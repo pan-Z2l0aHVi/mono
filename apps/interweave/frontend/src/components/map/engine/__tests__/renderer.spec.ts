@@ -758,7 +758,8 @@ describe('map/engine/renderer', () => {
         expect(promotedPlanetIdx).toBeGreaterThanOrEqual(0)
         expect(promotedCometIdx).toBeGreaterThan(promotedPlanetIdx)
 
-        // 3. 飞镜追踪高速运动天体：0.85s 后仅释放 flyToTrackTarget，弹簧最终收敛不无限追逐
+        // 3. 飞镜追踪高速运动天体：保持 motionEnabled=true，0.85s 后仅释放 flyToTrackTarget，
+        // 弹簧平滑收敛到释放时刻目标，不再随继续高速运动的彗星无限追逐
         renderer.setState({
           universe: uni,
           focusedTarget: { kind: 'comet', id: 'cm-z' },
@@ -769,27 +770,29 @@ describe('map/engine/renderer', () => {
           thumbVersion: 0
         })
         renderer.animateCameraTo({ x: 500, y: 500, zoom: 1.0 }, { kind: 'comet', id: 'cm-z' })
-        // 推进 0.95s (20 帧 * 48ms)，超过 0.85s 追踪上限
+        // 先推进 2.2s（超过 0.85s 追踪上限并留足弹簧收敛时间），全程保持 motionEnabled=true
         let now = 100
-        for (let i = 0; i < 20; i++) {
-          now += 48
-          queuedFrames.shift()?.(now)
-        }
-        // 再推进 1.5s，期间关闭运动仅保留弹簧收敛，相机应完全停稳
-        renderer.setState({
-          universe: uni,
-          focusedTarget: { kind: 'comet', id: 'cm-z' },
-          hoveredTarget: null,
-          searchPreviewIds: new Set(),
-          motionEnabled: false,
-          pausedByOverlay: false,
-          thumbVersion: 0
-        })
-        for (let i = 0; i < 60 && queuedFrames.length > 0; i++) {
+        for (let i = 0; i < 55; i++) {
           now += 40
           queuedFrames.shift()?.(now)
         }
-        expect(renderer.isRunning()).toBe(false)
+        const camSettled = renderer.getCamera()
+        const cometAtSettled = { ...renderer.getPositions().comets.get('cm-z')! }
+
+        // 再推进 2.0s：彗星继续沿椭圆轨道高速远离，但相机坐标与缩放必须完全保持静止
+        for (let i = 0; i < 50; i++) {
+          now += 40
+          queuedFrames.shift()?.(now)
+        }
+        const camLater = renderer.getCamera()
+        const cometLater = renderer.getPositions().comets.get('cm-z')!
+
+        expect(camSettled.zoom).toBeCloseTo(1.0, 2)
+        expect(camLater.x).toBeCloseTo(camSettled.x, 4)
+        expect(camLater.y).toBeCloseTo(camSettled.y, 4)
+        expect(camLater.zoom).toBeCloseTo(camSettled.zoom, 4)
+        expect(Math.hypot(cometLater.x - cometAtSettled.x, cometLater.y - cometAtSettled.y)).toBeGreaterThan(20)
+        expect(Math.hypot(cometLater.x - camLater.x, cometLater.y - camLater.y)).toBeGreaterThan(15)
       } finally {
         renderer?.destroy()
       }

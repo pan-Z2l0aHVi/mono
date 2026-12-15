@@ -209,13 +209,21 @@ export function evaluateUniversePositions(
   const isScalar = typeof clocks === 'number'
   const masterTime = isScalar ? clocks : clocks.masterTime
   const galacticTime = isScalar ? clocks : masterTime - clocks.galacticPauseOffset
+  const hasCoreOffsets = !isScalar && (clocks.systemCorePauseOffsets?.size ?? 0) > 0
+  const hasPlanetOffsets = !isScalar && (clocks.planetOrbitPauseOffsets?.size ?? 0) > 0
+  const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
 
   const systems = new Map<number, EvaluatedSystemPos>()
-  const sysKeyById = new Map<number, string>()
+  const sysKeyById = hasCoreOffsets || hasPlanetOffsets ? new Map<number, string>() : null
   for (const sys of universe.systems) {
-    const sk = systemClockKey(sys)
-    sysKeyById.set(sys.id, sk)
-    const coreTime = isScalar ? clocks : masterTime - (clocks.systemCorePauseOffsets?.get(sk) ?? 0)
+    let coreTime = masterTime
+    if (sysKeyById) {
+      const sk = systemClockKey(sys)
+      sysKeyById.set(sys.id, sk)
+      if (hasCoreOffsets) {
+        coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
+      }
+    }
     systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
   }
 
@@ -228,9 +236,10 @@ export function evaluateUniversePositions(
 
   const planets = new Map<string, WorldPoint>()
   for (const planet of universe.planets) {
-    const pTime = isScalar
-      ? clocks
-      : masterTime - (clocks.planetOrbitPauseOffsets?.get(planetOrbitKey(planet, sysKeyById.get(planet.systemId))) ?? 0)
+    const pTime = hasPlanetOffsets
+      ? masterTime -
+        (clocks.planetOrbitPauseOffsets!.get(planetOrbitKey(planet, sysKeyById?.get(planet.systemId))) ?? 0)
+      : masterTime
     const pos = evaluatePlanetPosition(planet, pTime, stars, systems)
     const off = transitionOffsets?.get(`res:${planet.id}`)
     planets.set(planet.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
@@ -238,7 +247,7 @@ export function evaluateUniversePositions(
 
   const comets = new Map<string, EvaluatedCometPos>()
   for (const comet of universe.comets) {
-    const cTime = isScalar ? clocks : masterTime - (clocks.cometPauseOffsets?.get(comet.id) ?? 0)
+    const cTime = hasCometOffsets ? masterTime - (clocks.cometPauseOffsets!.get(comet.id) ?? 0) : masterTime
     const pos = evaluateCometPosition(comet, cTime)
     const off = transitionOffsets?.get(`res:${comet.id}`)
     comets.set(comet.id, off ? { x: pos.x + off.x, y: pos.y + off.y, tailAngle: pos.tailAngle } : pos)
