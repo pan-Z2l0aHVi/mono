@@ -107,12 +107,14 @@ export class WebUiLayout extends LitElement {
   @property({ type: Boolean, attribute: 'sidebar-open', reflect: true })
   sidebarOpen = false
 
+  /**
+   * 在头部插槽内容背后显示装饰性晕染。
+   *
+   * 静止位于顶部时默认保持透明（`opacity: 0`），避免首行内容发白遮挡；当正文随滚动进入 `header` 下方（前 `16px`
+   * 重叠区间）时平滑渐显至 `1`。如需在顶部常驻显示，可通过 `--wui-glow-opacity: 1` 显式覆盖。
+   */
   @property({ type: Boolean, attribute: 'header-glow', reflect: true })
   headerGlow = false
-
-  /** 仅在内容滚入 header 下方时渐显 header-glow；未滚动到顶或回顶时透明，避免首屏发白遮挡。 */
-  @property({ type: Boolean, attribute: 'header-glow-on-scroll', reflect: true })
-  headerGlowOnScroll = false
 
   /** 移动端 header 占满宽度，消费方为悬浮的侧栏开关预留首行空间。 */
   @property({ type: Boolean, attribute: 'mobile-header-full-width', reflect: true })
@@ -285,14 +287,16 @@ export class WebUiLayout extends LitElement {
   protected override updated(changed: PropertyValues) {
     super.updated(changed)
     this._headerGlowScroll.sync({
-      active: this.headerGlow && this.headerGlowOnScroll,
+      active: this.headerGlow,
       header: this.renderRoot.querySelector('header'),
-      main: this.renderRoot.querySelector('main')
+      main: this.renderRoot.querySelector('main'),
+      banner: this.renderRoot.querySelector<HTMLElement>('.layout-banner')
     })
   }
 
   private _onBannerSlotChange() {
     this._syncBannerPresence()
+    this._headerGlowScroll.refresh()
   }
 
   private _syncBannerPresence() {

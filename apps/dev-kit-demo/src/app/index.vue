@@ -2,6 +2,7 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
+  DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   isNavActive,
   NAV_ITEM_CLASS,
@@ -35,6 +36,7 @@ import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i1
 import { getNavSectionsFromRoutes } from '@/router/meta'
 import { useUiStore } from '@/stores/ui'
 
+import AccentPicker from './accent-picker.vue'
 import RouteProgressBar from './route-progress-bar.vue'
 import SidebarNavGroup from './sidebar-nav-group.vue'
 import SidebarNavLink from './sidebar-nav-link.vue'
@@ -59,6 +61,8 @@ onScopeDispose(ui.bindViewport())
 const {
   mobile: isMobileSidebarViewport,
   appearance: themeAppearance,
+  accent: themeAccent,
+  onAccent: themeOnAccent,
   motion: themeMotion,
   sidebarCollapsed,
   sidebarOpen,
@@ -66,6 +70,38 @@ const {
   navCollapsed,
   searchOpen
 } = storeToRefs(ui)
+
+const themeAccentStyle = computed(() =>
+  themeAccent.value === DEFAULT_THEME_ACCENT
+    ? undefined
+    : {
+        '--wui-color-accent': themeAccent.value,
+        '--wui-color-on-accent': themeOnAccent.value
+      }
+)
+
+// 将非默认强调色同步到 :root，保证传送到 body 的浮层（toast/dropdown/modal）继承一致的强调色；
+// 默认蓝时移除 inline override，让 dark 模式继续走 web-ui-theme 内置暗色蓝 token。
+watch(
+  [themeAccent, themeOnAccent],
+  ([accent, onAccent]) => {
+    if (typeof document === 'undefined') return
+    if (accent === DEFAULT_THEME_ACCENT) {
+      document.documentElement.style.removeProperty('--wui-color-accent')
+      document.documentElement.style.removeProperty('--wui-color-on-accent')
+      return
+    }
+    document.documentElement.style.setProperty('--wui-color-accent', accent)
+    document.documentElement.style.setProperty('--wui-color-on-accent', onAccent)
+  },
+  { immediate: true }
+)
+
+onScopeDispose(() => {
+  if (typeof document === 'undefined') return
+  document.documentElement.style.removeProperty('--wui-color-accent')
+  document.documentElement.style.removeProperty('--wui-color-on-accent')
+})
 
 function updateLayoutEvent(
   event: WebUiEvent<WebUiLayout, 'sidebar-collapsed-change' | 'sidebar-open-change' | 'sidebar-width-change'>
@@ -156,7 +192,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <web-ui-theme :appearance="themeAppearance" :motion="themeMotion">
+  <web-ui-theme :appearance="themeAppearance" :motion="themeMotion" :style="themeAccentStyle">
     <div class="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
       <RouteProgressBar />
       <web-ui-layout
@@ -204,9 +240,13 @@ onUnmounted(() => {
           slot="header"
           class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
         >
-          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-1.5">
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-1">
             <div
-              :class="searchOpen ? 'flex items-center gap-2 mobile:hidden' : 'flex items-center gap-2 mobile:gap-1.5'"
+              :class="
+                searchOpen
+                  ? 'flex items-center gap-2 mobile:hidden'
+                  : 'flex items-center gap-2 mobile:gap-1 mobile:[--wui-space-3:5px] mobile:[--wui-space-2:2px]'
+              "
             >
               <web-ui-select icon :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
                 <web-ui-icon
@@ -254,6 +294,7 @@ onUnmounted(() => {
                 <web-ui-option value="zh-CN" :label="ZH_LABEL">{{ ZH_LABEL }}</web-ui-option>
                 <web-ui-option value="en" :label="EN_LABEL">{{ EN_LABEL }}</web-ui-option>
               </web-ui-select>
+              <AccentPicker :value="themeAccent" @change="ui.setAccent" />
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
             <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />

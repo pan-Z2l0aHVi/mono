@@ -413,3 +413,71 @@ msgstr "重载失败"
 #: src/pages/home/index.vue
 msgid "7 个模块"
 msgstr "7 个模块"
+
+#: src/app/accent-picker.vue
+msgid "蓝色（当前已选）"
+msgstr "蓝色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "蓝色"
+msgstr "蓝色"
+
+#: src/app/accent-picker.vue
+msgid "紫色（当前已选）"
+msgstr "紫色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "紫色"
+msgstr "紫色"
+
+#: src/app/accent-picker.vue
+msgid "粉色（当前已选）"
+msgstr "粉色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "粉色"
+msgstr "粉色"
+
+#: src/app/accent-picker.vue
+msgid "红色（当前已选）"
+msgstr "红色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "红色"
+msgstr "红色"
+
+#: src/app/accent-picker.vue
+msgid "橙色（当前已选）"
+msgstr "橙色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "橙色"
+msgstr "橙色"
+
+#: src/app/accent-picker.vue
+msgid "黄色（当前已选）"
+msgstr "黄色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "黄色"
+msgstr "黄色"
+
+#: src/app/accent-picker.vue
+msgid "绿色（当前已选）"
+msgstr "绿色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "绿色"
+msgstr "绿色"
+
+#: src/app/accent-picker.vue
+msgid "灰色（当前已选）"
+msgstr "灰色（当前已选）"
+
+#: src/app/accent-picker.vue
+msgid "灰色"
+msgstr "灰色"
+
+#: src/app/accent-picker.vue
+msgid "全局强调色"
+msgstr "全局强调色"

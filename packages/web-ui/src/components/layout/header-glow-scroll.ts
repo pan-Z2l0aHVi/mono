@@ -4,6 +4,7 @@ export interface HeaderGlowScrollSyncOptions {
   active: boolean
   header: HTMLElement | null
   main: HTMLElement | null
+  banner: HTMLElement | null
 }
 
 const FADE_DISTANCE_PX = 16
@@ -53,6 +54,7 @@ export class HeaderGlowScrollController implements ReactiveController {
   private _active = false
   private _header: HTMLElement | null = null
   private _main: HTMLElement | null = null
+  private _banner: HTMLElement | null = null
   private _scrollContainer: HTMLElement | Window | null = null
   private _resizeObserver: ResizeObserver | null = null
   private _rafId: number | null = null
@@ -76,7 +78,7 @@ export class HeaderGlowScrollController implements ReactiveController {
   }
 
   sync(options: HeaderGlowScrollSyncOptions): void {
-    const { active, header, main } = options
+    const { active, header, main, banner } = options
 
     if (!active || !header || !main || !this._host.isConnected) {
       if (this._header && this._header !== header) {
@@ -86,11 +88,13 @@ export class HeaderGlowScrollController implements ReactiveController {
       this._active = active
       this._header = header
       this._main = main
+      this._banner = banner
       return
     }
 
     const headerChanged = this._header !== header
     const mainChanged = this._main !== main
+    const bannerChanged = this._banner !== banner
     const becameActive = !this._active
 
     if (headerChanged && this._header) {
@@ -100,8 +104,9 @@ export class HeaderGlowScrollController implements ReactiveController {
     this._active = true
     this._header = header
     this._main = main
+    this._banner = banner
 
-    if (becameActive || headerChanged || mainChanged || !this._listenersBound) {
+    if (becameActive || headerChanged || mainChanged || bannerChanged || !this._listenersBound) {
       this._teardown(false)
       this._scrollContainer = findScrollContainer(this._host)
       this._bindObserversAndListeners()
@@ -110,8 +115,12 @@ export class HeaderGlowScrollController implements ReactiveController {
     }
   }
 
+  refresh(): void {
+    this._handleScrollOrResize()
+  }
+
   private readonly _handleScrollOrResize = (): void => {
-    if (!this._active || !this._header || !this._main) return
+    if (!this._active || !this._header || !this._main || !this._host.isConnected || !this._listenersBound) return
 
     const next = this._computeQuantizedOpacity()
     if (next === this._lastApplied) return
@@ -162,10 +171,21 @@ export class HeaderGlowScrollController implements ReactiveController {
 
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(this._handleScrollOrResize)
+      if (this._header) {
+        this._resizeObserver.observe(this._header)
+      }
       if (this._main) {
         this._resizeObserver.observe(this._main)
       }
-      if (container instanceof HTMLElement && container !== this._main) {
+      if (this._banner) {
+        this._resizeObserver.observe(this._banner)
+      }
+      if (
+        container instanceof HTMLElement &&
+        container !== this._main &&
+        container !== this._header &&
+        container !== this._banner
+      ) {
         this._resizeObserver.observe(container)
       }
     }
