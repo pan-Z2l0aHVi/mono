@@ -79,8 +79,12 @@ tasks:
       # -windowsfilename 必须显式给相对本任务 dir 的路径：wails3 的默认值是
       # build/windows/icon.ico（相对仓库根），在这里会解析成 build/build/windows/icon.ico，
       # 而 generateWindowsIcon 直接 os.WriteFile 不建目录，两端原生构建都会 open 失败。
-      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
-      - go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+      # 仅 macOS 需要生成 darwin/icons.icns；必须传 -windowsfilename= 避免 wails3 覆写 git 中已有的 windows/icon.ico。
+      - cmd: wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename=
+        platforms: [darwin]
+      # 仅 Windows 需要生成高分圆角 windows/icon.ico；macOS/Linux 直接复用 git 中已提交的产物。
+      - cmd: go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+        platforms: [windows]
 
   dev:frontend:
     summary: Runs the frontend development server through the pnpm workspace

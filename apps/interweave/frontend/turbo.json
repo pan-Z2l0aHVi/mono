@@ -5,6 +5,7 @@
     "generate:bindings": {
       "env": ["RUNNER_OS"],
       "inputs": [
+        "package.json",
         "$TURBO_ROOT$/apps/interweave/**/*.go",
         "!$TURBO_ROOT$/apps/interweave/**/*_test.go",
         "$TURBO_ROOT$/apps/interweave/go.mod",

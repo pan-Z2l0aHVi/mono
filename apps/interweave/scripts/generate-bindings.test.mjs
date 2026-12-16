@@ -99,6 +99,26 @@ assert.ok(rootTurbo.tasks.build.outputs.includes('dist/**'), 'the root build tas
 const frontendTurbo = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/interweave/frontend/turbo.json'), 'utf8'))
 assert.equal(frontendTurbo.tasks.build.outputs, undefined, 'the frontend build must inherit the root dist/** output')
 assert.ok(
+  frontendTurbo.tasks.build.dependsOn.includes('generate:bindings'),
+  'the frontend build must depend on generate:bindings'
+)
+assert.deepEqual(
+  frontendTurbo.tasks['generate:bindings'].outputs,
+  ['bindings/**'],
+  'generate:bindings must own bindings/** outputs'
+)
+for (const expectedInput of [
+  'package.json',
+  '$TURBO_ROOT$/apps/interweave/**/*.go',
+  '!$TURBO_ROOT$/apps/interweave/**/*_test.go',
+  '$TURBO_ROOT$/apps/interweave/scripts/generate-bindings.mjs'
+]) {
+  assert.ok(
+    frontendTurbo.tasks['generate:bindings'].inputs.includes(expectedInput),
+    `generate:bindings inputs must include ${expectedInput}`
+  )
+}
+assert.ok(
   appTurbo.tasks.build.inputs.includes('!frontend/bindings/**'),
   'the app build must exclude generated bindings from its hash'
 )
