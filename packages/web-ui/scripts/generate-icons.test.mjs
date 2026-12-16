@@ -122,4 +122,50 @@ try {
   fs.rmSync(fixture, { recursive: true, force: true })
 }
 
+// 真实仓库契约：packages/web-ui/icons.used.json 与 package.json 的 @iconify-json/* 双向一致，
+// 且图标包仅允许声明在 devDependencies（构建期按 icons.used.json 动态读取）。
+{
+  const pkgRoot = path.resolve(import.meta.dirname, '..')
+  const pkg = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'))
+  const used = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'icons.used.json'), 'utf8'))
+  assert.ok(Array.isArray(used), 'icons.used.json must be a JSON array')
+
+  const iconEntryPattern = /^[^:\s]+:[^:\s]+$/
+  const usedSets = new Set()
+  for (const entry of used) {
+    assert.equal(typeof entry, 'string', `icons.used.json entry must be string: ${String(entry)}`)
+    assert.match(entry, iconEntryPattern, `invalid icon entry in icons.used.json: ${entry}`)
+    usedSets.add(entry.slice(0, entry.indexOf(':')))
+  }
+
+  const iconPrefix = '@iconify-json/'
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    const misplaced = Object.keys(pkg[field] ?? {}).filter(name => name.startsWith(iconPrefix))
+    assert.deepEqual(
+      misplaced,
+      [],
+      `@iconify-json/* packages must only be declared in devDependencies, found in ${field}`
+    )
+  }
+
+  const declaredSets = new Set(
+    Object.keys(pkg.devDependencies ?? {})
+      .filter(name => name.startsWith(iconPrefix))
+      .map(name => name.slice(iconPrefix.length))
+  )
+
+  const extra = [...declaredSets].filter(set => !usedSets.has(set)).sort((a, b) => a.localeCompare(b))
+  const missing = [...usedSets].filter(set => !declaredSets.has(set)).sort((a, b) => a.localeCompare(b))
+  assert.deepEqual(
+    extra,
+    [],
+    `unused @iconify-json/* devDependencies in packages/web-ui/package.json: ${extra.join(', ')}`
+  )
+  assert.deepEqual(
+    missing,
+    [],
+    `missing @iconify-json/* devDependencies for icons.used.json sets: ${missing.join(', ')}`
+  )
+}
+
 console.log('packages/web-ui/scripts/generate-icons.test.mjs: all assertions passed')

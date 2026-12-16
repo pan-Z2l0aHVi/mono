@@ -1,3 +1,4 @@
+export { defineCatalogUsage } from './catalog-usage'
 export { defineCommandConventions, type CommandConventionsOptions } from './command-conventions'
 export { defineContextCorpus, type ContextCorpusOptions, type SkillsSurface } from './context-corpus'
 export { defineNoMutualLinks, type NoMutualLinksOptions } from './no-mutual-links'

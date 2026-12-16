@@ -92,10 +92,6 @@ const BUILT_IN: ReadonlyMap<string, AgentProfile> = new Map([
   [CODEX_PROFILE.name, CODEX_PROFILE]
 ])
 
-export function builtInProfileNames(): string[] {
-  return [...BUILT_IN.keys()]
-}
-
 /**
  * 解析 profile 白名单。内置名走内置模板；config 里的同名条目只允许覆写
  * `binary` / `interactiveShell` / `extraArgs`（追加在全部模板之后，含 resume），不允许

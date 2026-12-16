@@ -31,8 +31,6 @@ import type { WorkerRegistry } from './state-machine'
 import { createWorkerLifecycle } from './worker-lifecycle'
 import { cleanupWorkers, closeWorker } from './worker-teardown'
 
-export { extractSessionId } from './worker-lifecycle'
-
 /** 装配用的 Pi 面；与 `pi-types.ts` 的 `ExtensionAPI` 结构一致。 */
 export interface BridgePi {
   on(event: string, handler: (event: never, ctx: ExtensionContext) => unknown): () => void
