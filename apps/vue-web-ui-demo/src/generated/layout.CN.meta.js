@@ -121,6 +121,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>header-glow-on-scroll</code>" },
+      { label: 'td', content: "仅在正文内容滚入 <code>header</code> 下方时渐显 <code>header-glow</code>（静止在顶部时保持透明，避免首行内容发白遮挡）；需与 <code>header-glow</code> 同时开启才生效。" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
       { label: 'td', content: "内置无障碍名（侧栏折叠/展开、调宽、打开导航菜单、主导航）的成组覆盖（property）；未提供的键使用内置英文文案，<code>no-sidebar</code> 下侧栏相关的键不参与渲染。" },
       { label: 'td', content: "<code>LayoutAriaLabels</code>" },
@@ -311,7 +320,8 @@ const meta = [
   { label: 'p', content: "<code>web-ui-layout</code> 的 <code>header-glow</code> 使用 <code>.wui-glow-bottom</code>（默认 <code>to bottom</code>）；要改颜色，在 <code>web-ui-layout</code>、theme 或其上层任意位置覆盖 <code>--wui-glow-color</code> 即可，浅色/暗色模式自动跟随。" },
   { label: 'p', content: "<code>header-glow</code> 默认向下探出 <code>44px</code>（<code>--wui-glow-overhang</code>），模糊按 <code>88px</code>（<code>--wui-glow-fade</code>）绝对长度衰减（通用 <code>.wui-glow</code> 默认分别为 <code>28px</code> 与 <code>56px</code>），头部更高时底缘强度不变，且可在祖先或宿主上覆盖且不会向插槽内容泄漏。" },
   { label: 'p', content: "横向不越出头部盒，纵向尾巴自然融合头部下方 <code>44px</code> 内的内容。" },
-  { label: 'p', content: "可通过 <code>--wui-glow-overhang</code>、<code>--wui-glow-fade</code>、<code>--wui-glow-blur</code>、<code>--wui-glow-inset</code>、<code>--wui-glow-direction</code>、<code>--wui-glow-gradient</code> 与 <code>--wui-glow-gradient-direction</code> 调整；设为 <code>--wui-glow-gradient: none</code> 只保留模糊。" },
+  { label: 'p', content: "可通过 <code>--wui-glow-overhang</code>、<code>--wui-glow-fade</code>、<code>--wui-glow-blur</code>、<code>--wui-glow-inset</code>、<code>--wui-glow-direction</code>、<code>--wui-glow-gradient</code>、<code>--wui-glow-gradient-direction</code> 与 <code>--wui-glow-opacity</code> 调整；设为 <code>--wui-glow-gradient: none</code> 只保留模糊。" },
+  { label: 'p', content: "同时开启 <code>header-glow</code> 与 <code>header-glow-on-scroll</code> 时，晕染在静止顶部保持透明（<code>opacity: 0</code>），当正文内容随滚动进入 <code>header</code> 下方（前 <code>16px</code> 重叠区间）时平滑升至 <code>1</code>，既避免首行内容发白遮挡，又保持头部与正文的紧凑间距。" },
   { label: 'p', content: "完整 token 表见包根 README 的 Classes 小节。" },
   { label: 'p', content: "布局层级顺序为头部（<code>100</code>，<code>--wui-layer-header</code>）&lt; 辅助控件（<code>200</code>，<code>--wui-layer-auxiliary</code>）&lt; 横幅（<code>300</code>，<code>--wui-layer-banner</code>）&lt; 标签栏（<code>400</code>，<code>--wui-layer-tabbar</code>）&lt; 侧边栏（<code>500</code>，<code>--wui-layer-sidebar</code>）。" },
   { label: 'p', content: "侧边栏卡片表面使用 <code>--wui-color-surface-sidebar</code>：浅色保持半透明中性分层，深色比 <code>--wui-color-page</code> 浅一级，与 <code>--wui-color-surface</code> 相同。" },

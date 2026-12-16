@@ -253,6 +253,7 @@ watch(
   <web-ui-layout
     .ariaLabels="webUiLayoutAriaLabels()"
     .headerGlow="!isMapRoute"
+    header-glow-on-scroll
     .sidebarOverlay="isMapRoute"
     :collapsedWidth="COLLAPSED_SIDEBAR_WIDTH"
     sidebar-collapsible

@@ -78,6 +78,82 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
     }
   })
 
+  it('支持通过 side/align/offsetX/offsetY/triggerClass 外部配置 ? 按钮的对齐方式与位置', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+
+    const anchorBlock = () => h('div', { class: 'h-16 w-24' }, '多行锚点')
+
+    const app = createApp({
+      render: () =>
+        h('div', { class: 'flex flex-col items-start gap-6 p-12' }, [
+          h('div', { 'data-case': 'start' }, [
+            h(HelpTooltip, { content: '顶部对齐', label: '顶部对齐说明', align: 'start' }, { default: anchorBlock })
+          ]),
+          h('div', { 'data-case': 'center' }, [
+            h(HelpTooltip, { content: '居中对齐', label: '居中对齐说明', align: 'center' }, { default: anchorBlock })
+          ]),
+          h('div', { 'data-case': 'end' }, [
+            h(HelpTooltip, { content: '底部对齐', label: '底部对齐说明', align: 'end' }, { default: anchorBlock })
+          ]),
+          h('div', { 'data-case': 'offset' }, [
+            h(
+              HelpTooltip,
+              { content: '偏移微调', label: '偏移微调说明', align: 'center', offsetX: 12, offsetY: 2 },
+              { default: anchorBlock }
+            )
+          ]),
+          h('div', { 'data-case': 'left' }, [
+            h(
+              HelpTooltip,
+              { content: '左侧定位', label: '左侧定位说明', side: 'left', offsetX: 8, triggerClass: 'custom-help-pos' },
+              { default: anchorBlock }
+            )
+          ])
+        ])
+    })
+    apps.push(app)
+    app.mount(host)
+    await nextTick()
+
+    const measure = async (name: string) => {
+      const box = query<HTMLElement>(host, `[data-case="${name}"]`)
+      const tooltip = query<HTMLElement>(box, 'web-ui-tooltip')
+      const btn = query<WebUiButton>(box, 'web-ui-button')
+      await btn.updateComplete
+      return {
+        boxRect: box.getBoundingClientRect(),
+        btnRect: btn.getBoundingClientRect(),
+        tooltip
+      }
+    }
+
+    const startM = await measure('start')
+    const centerM = await measure('center')
+    const endM = await measure('end')
+    const offsetM = await measure('offset')
+    const leftM = await measure('left')
+
+    // 垂直对齐单调关系：start 相对锚点顶偏上 < center < end
+    const startRelY = startM.btnRect.top - startM.boxRect.top
+    const centerRelY = centerM.btnRect.top - centerM.boxRect.top
+    const endRelY = endM.btnRect.top - endM.boxRect.top
+    expect(startRelY).toBeLessThan(centerRelY)
+    expect(centerRelY).toBeLessThan(endRelY)
+
+    // offsetX 与 offsetY 生效
+    const centerGapX = centerM.btnRect.left - centerM.boxRect.right
+    const offsetGapX = offsetM.btnRect.left - offsetM.boxRect.right
+    expect(offsetGapX).toBeGreaterThan(centerGapX)
+    const offsetRelY = offsetM.btnRect.top - offsetM.boxRect.top
+    expect(offsetRelY).toBeGreaterThan(centerRelY)
+
+    // side="left" 位于锚点左侧，且透传 triggerClass
+    expect(leftM.btnRect.right).toBeLessThan(leftM.boxRect.left)
+    expect(leftM.tooltip.classList.contains('custom-help-pos')).toBe(true)
+  })
+
   it('SettingsDialog 中的 ? 按钮不撑高标题/行且不与右侧开关重叠', async () => {
     await page.viewport(1280, 800)
     setActivePinia(createPinia())
