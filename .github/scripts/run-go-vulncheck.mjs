@@ -155,7 +155,43 @@ export function classifyGovulncheckOutput(raw) {
   }
 }
 
-function formatSummaryMarkdown(results) {
+const MAX_ERROR_OUTPUT_BYTES = 4096
+
+export function truncateOutput(text, maxBytes = MAX_ERROR_OUTPUT_BYTES) {
+  const raw = typeof text === 'string' ? text.trim() : ''
+  const totalBytes = Buffer.byteLength(raw, 'utf8')
+  if (totalBytes <= maxBytes) return raw
+  const tail = Buffer.from(raw, 'utf8')
+    .subarray(totalBytes - maxBytes)
+    .toString('utf8')
+  return `... (truncated, showing last ${maxBytes} of ${totalBytes} bytes)\n${tail}`
+}
+
+/**
+ * 校验单个模块的 govulncheck 子进程结果并分级：
+ * - 允许退出码 0（无漏洞或 JSON 模式正常结束）与 3（govulncheck 发现漏洞约定退出码）；
+ * - 进程错误、信号终止或其他非零退出码一律 fail-closed 抛错（错误信息截断避免淹没日志）。
+ */
+export function evaluateGovulncheckResult(proc, moduleName) {
+  if (proc.error) {
+    throw new Error(`${moduleName}: failed to execute govulncheck: ${proc.error.message}`)
+  }
+  if (proc.signal || (proc.status !== 0 && proc.status !== 3)) {
+    const exitReason = proc.signal ? `status ${proc.status} (signal ${proc.signal})` : `status ${proc.status}`
+    const detailSource = proc.stderr && proc.stderr.trim() ? proc.stderr : proc.stdout
+    const detail = truncateOutput(detailSource)
+    throw new Error(`${moduleName}: govulncheck exited with ${exitReason}${detail ? `\n${detail}` : ''}`)
+  }
+
+  const classified = classifyGovulncheckOutput(proc.stdout)
+  return {
+    name: moduleName,
+    ...classified,
+    isBlocking: classified.thirdPartyCalled.length > 0
+  }
+}
+
+export function formatSummaryMarkdown(results) {
   const lines = [
     '## Go Vulnerability Audit (`govulncheck`)',
     '',
@@ -204,21 +240,12 @@ function runAll(repoRoot) {
       maxBuffer: 64 * 1024 * 1024
     })
 
-    if (proc.error) {
-      throw new Error(`${mod.name}: failed to execute govulncheck: ${proc.error.message}`)
-    }
-    if (proc.status !== 0) {
-      const exitReason = proc.signal ? `status ${proc.status} (signal ${proc.signal})` : `status ${proc.status}`
-      throw new Error(
-        `${mod.name}: govulncheck exited with ${exitReason}\n${(proc.stderr || proc.stdout || '').trim()}`
-      )
-    }
-
-    const classified = classifyGovulncheckOutput(proc.stdout)
-    results.push({ name: mod.name, ...classified })
-    if (classified.thirdPartyCalled.length > 0) {
+    const evaluated = evaluateGovulncheckResult(proc, mod.name)
+    results.push(evaluated)
+    if (evaluated.isBlocking) {
       hasBlocking = true
     }
+    const classified = evaluated
 
     console.log(
       `[go-vulncheck] ${mod.name}: 3rd-party called=${classified.thirdPartyCalled.length}, 3rd-party uncalled=${classified.thirdPartyUncalled.length}, stdlib called=${classified.stdlibCalled.length}, stdlib uncalled=${classified.stdlibUncalled.length}`

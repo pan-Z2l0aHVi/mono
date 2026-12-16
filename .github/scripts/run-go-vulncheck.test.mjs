@@ -1,7 +1,12 @@
 // cspell:ignore govulncheck purego stdlib uncalled vulncheck
 import assert from 'node:assert/strict'
 
-import { classifyGovulncheckOutput, parseConcatenatedJsonObjects } from './run-go-vulncheck.mjs'
+import {
+  classifyGovulncheckOutput,
+  evaluateGovulncheckResult,
+  formatSummaryMarkdown,
+  parseConcatenatedJsonObjects
+} from './run-go-vulncheck.mjs'
 
 // 1. 解析多行连续 JSON 对象（含字符串内花括号与转义引号）
 {
@@ -94,6 +99,47 @@ import { classifyGovulncheckOutput, parseConcatenatedJsonObjects } from './run-g
   assert.equal(result.stdlibCalled[0].pkg, 'net/http')
   assert.equal(result.stdlibUncalled.length, 1)
   assert.equal(result.stdlibUncalled[0].id, 'GO-STD-UNCALLED')
+}
+
+// 4. 退出码 3（发现漏洞）且仅有 stdlib called 时不阻断并生成完整告警摘要；退出码 1 与信号终止 fail-closed 并截断超长输出
+{
+  const stdlibOnlyStream = [
+    JSON.stringify({ config: { protocol_version: 'v1.0.0' } }),
+    JSON.stringify({ osv: { id: 'GO-STD-ONLY', summary: 'stdlib warning only' } }),
+    JSON.stringify({
+      finding: {
+        osv: 'GO-STD-ONLY',
+        fixed_version: 'go1.26.12',
+        trace: [{ module: 'stdlib', package: 'net/http', function: 'ListenAndServe' }]
+      }
+    })
+  ].join('\n')
+
+  const evaluated = evaluateGovulncheckResult(
+    { status: 3, signal: null, stdout: stdlibOnlyStream, stderr: '' },
+    'apps/demo'
+  )
+  assert.equal(evaluated.isBlocking, false)
+  assert.equal(evaluated.stdlibCalled.length, 1)
+  const summary = formatSummaryMarkdown([evaluated])
+  assert.match(summary, /### Warning: stdlib Called Vulnerabilities \(Non-Blocking\)/)
+  assert.match(summary, /GO-STD-ONLY/)
+
+  const hugeStdout = 'x'.repeat(10000)
+  assert.throws(
+    () => evaluateGovulncheckResult({ status: 1, signal: null, stdout: hugeStdout, stderr: '' }, 'apps/demo'),
+    err => {
+      assert.match(err.message, /exited with status 1/)
+      assert.match(err.message, /truncated, showing last 4096 of 10000 bytes/)
+      assert.ok(err.message.length < 5000)
+      return true
+    }
+  )
+
+  assert.throws(
+    () => evaluateGovulncheckResult({ status: null, signal: 'SIGKILL', stdout: '', stderr: 'oom' }, 'apps/demo'),
+    /status null \(signal SIGKILL\)/
+  )
 }
 
 console.log('.github/scripts/run-go-vulncheck.test.mjs: all assertions passed')
