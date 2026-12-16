@@ -85,10 +85,10 @@ fi
 printf '%b📦 首次发布 %s@1.0.0%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
 
 printf '→ 构建公开包...\n'
-mise x -- pnpm exec turbo build --filter='./packages/*'
+CI=true mise x -- pnpm exec turbo build --filter='./packages/*'
 
 printf '→ 校验发布包契约...\n'
-mise x -- pnpm run check-pack
+CI=true mise x -- pnpm run check-pack
 
 printf '→ 发布...\n'
 mise x -- pnpm --dir "$PKG_DIR" publish --registry https://registry.npmjs.org/ --access public --no-git-checks

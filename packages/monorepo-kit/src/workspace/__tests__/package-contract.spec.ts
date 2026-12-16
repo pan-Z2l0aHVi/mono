@@ -13,12 +13,17 @@ const packageContract = definePackageContract()
 const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-contract-'))
 
 // 链里会 spawn `pnpm pack`，env 显式给出一份不依赖开发者 shell 的副本。
-function run(root: string) {
-  return packageContract.make({ root, env: { ...process.env } }).run()
+function run(root: string, envOverrides: Record<string, string | undefined> = {}) {
+  const nextEnv: NodeJS.ProcessEnv = { ...process.env }
+  for (const [key, value] of Object.entries(envOverrides)) {
+    if (value === undefined) delete nextEnv[key]
+    else nextEnv[key] = value
+  }
+  return packageContract.make({ root, env: nextEnv }).run()
 }
 
-async function failure(root: string): Promise<string> {
-  const result = await run(root)
+async function failure(root: string, envOverrides: Record<string, string | undefined> = {}): Promise<string> {
+  const result = await run(root, envOverrides)
   if (result.ok) assert.fail('expected package-contract to fail')
   return result.error
 }
@@ -200,6 +205,23 @@ it('package-contract', async () => {
     JSON.stringify({ name: '@greypan/fixture', license: 'MIT', exports: { '.': { import: './dist/index.js' } } })
   )
   assert.match(await failure(fixtureRoot), /^pack:[\s\S]*non-empty files allowlist/)
+
+  // 9b. Packed node_modules paths are rejected
+  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js'), 'export const value = 1\n')
+  fs.mkdirSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite'), { recursive: true })
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite', 'index.d.ts'), 'export {}\n')
+  assert.match(await failure(fixtureRoot, { CI: undefined }), /^pack:[\s\S]*contains node_modules paths/)
+  fs.rmSync(path.join(fixturePackageRoot, 'dist', 'node_modules'), { recursive: true, force: true })
+
+  // 9c. Packed sourcemap files are rejected only when CI is truthy (excluding '', '0', 'false')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'), '{"version":3}\n')
+  assert.match(await failure(fixtureRoot, { CI: 'true' }), /^pack:[\s\S]*must not contain sourcemap files/)
+  assert.ok((await run(fixtureRoot, { CI: undefined })).ok)
+  assert.ok((await run(fixtureRoot, { CI: '' })).ok)
+  assert.ok((await run(fixtureRoot, { CI: '0' })).ok)
+  assert.ok((await run(fixtureRoot, { CI: 'false' })).ok)
+  fs.rmSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'))
 
   // 10. Public package turning private is removed from pack validation
   fs.writeFileSync(

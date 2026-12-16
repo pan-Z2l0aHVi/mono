@@ -1,6 +1,7 @@
 import type { UserConfig } from 'vite-plus'
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default {
   pack: {

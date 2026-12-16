@@ -2,7 +2,8 @@ import { resolve } from 'node:path'
 
 import type { UserConfig } from 'vite-plus'
 
-const isVerbose = Boolean(process.env.CI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default {
   resolve: {
@@ -25,11 +26,11 @@ export default {
     root: resolve(import.meta.dirname, 'src'),
     // pack 在 node 平台默认输出 `.mjs` / `.d.mts`，而 exports 指向 `.js` / `.d.ts`。
     fixedExtension: false,
-    sourcemap: true,
+    // 本地保留 sourcemap 方便调试，CI 发布产物同步关闭 JS 与声明映射，
+    // 避免 npm tarball 携带大体积 `.map` 及指向未打包 `../../src/` 的悬空引用。
+    sourcemap: !isCI,
     dts: {
-      // 顶层 sourcemap 会给 `.d.ts` 也写 sourceMappingURL，只有同时打开声明映射才不会
-      // 留下指向不存在文件的引用。
-      sourcemap: true
+      sourcemap: !isCI
     },
     tsconfig: './tsconfig.app.json'
   },

@@ -26,8 +26,8 @@ const externalRuntimeDeps = Object.keys(pkg.dependencies ?? {}).filter(
   name => !name.startsWith('@greypan/') && name !== '@wailsio/runtime'
 )
 
-const isCI = Boolean(process.env.CI)
-const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -61,7 +61,7 @@ export default defineConfig({
     // CI 以 turbo --concurrency=2 跑在 4 vCPU 上；限制单包 worker 上限为 2（2 × 2 = 4），
     // 避免多 project 并发 Chromium + jsdom 过载导致重负载 jsdom/browser 用例超时或 IPC 抖动。
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: process.env.CI ?? '' },
+    env: { CI: isCI ? 'true' : '' },
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',

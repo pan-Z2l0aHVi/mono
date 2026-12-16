@@ -6,6 +6,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": ["CI"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
