@@ -193,12 +193,6 @@ export async function createWorktree(exec: GitExec, setup: WorktreeSetup, baseCo
   await runGit(exec, setup.mainCwd, ['worktree', 'add', '-b', setup.branch, setup.path, baseCommit ?? 'HEAD'])
 }
 
-/** worktree 工作区是否干净。 */
-export async function isWorktreeClean(exec: GitExec, worktreePath: string): Promise<boolean> {
-  const status = await runGit(exec, worktreePath, ['status', '--porcelain'])
-  return status.trim() === ''
-}
-
 /** 分支是否已合进主仓 HEAD。 */
 export async function isBranchMerged(exec: GitExec, mainCwd: string, branch: string): Promise<boolean> {
   const merged = await runGit(exec, mainCwd, ['branch', '--merged', 'HEAD'])

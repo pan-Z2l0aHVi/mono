@@ -269,9 +269,6 @@ catalogs:
     '@iconify-json/radix-icons':
       specifier: ^1.2.6
       version: 1.2.6
-    '@iconify-json/si':
-      specifier: ^1.2.17
-      version: 1.2.17
     '@iconify-json/skill-icons':
       specifier: ^1.2.4
       version: 1.2.4
@@ -371,9 +368,6 @@ catalogs:
     '@wuchale/jsx':
       specifier: ^0.13.0
       version: 0.13.0
-    browserslist:
-      specifier: ^4.29.6
-      version: 4.29.6
     change-case:
       specifier: ^5.4.4
       version: 5.4.4
@@ -563,9 +557,6 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.2(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(msw@2.15.0(@types/node@26.6.11)(typescript@6.0.3))(playwright@1.65.0)(vitest@5.1.2)
-      browserslist:
-        specifier: 'catalog:'
-        version: 4.29.6
       commitizen:
         specifier: 'catalog:'
         version: 4.3.2(@types/node@26.6.11)(typescript@6.0.3)
@@ -1162,9 +1153,6 @@ importers:
       '@total-typescript/shoehorn':
         specifier: 'catalog:'
         version: 0.1.2
-      vite:
-        specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
-        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)'
       vite-plus:
         specifier: 'catalog:'
         version: 1.9.0(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@6.0.3))(playwright@1.65.0)(terser@5.51.2)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)
@@ -1404,9 +1392,6 @@ importers:
       '@iconify-json/radix-icons':
         specifier: 'catalog:'
         version: 1.2.6
-      '@iconify-json/si':
-        specifier: 'catalog:'
-        version: 1.2.17
       '@iconify-json/skill-icons':
         specifier: 'catalog:'
         version: 1.2.4
@@ -2135,9 +2120,6 @@ packages:
 
   '@iconify-json/radix-icons@1.2.6':
     resolution: {integrity: sha512-izgVBJwk37dSvsma1QsRMfCWQ4FIImbBmJId1WUURzRZA5fFyKlCcG/nZC8se0KhOBWszo2mYgLmhKJv/DFPoA==}
-
-  '@iconify-json/si@1.2.17':
-    resolution: {integrity: sha512-Jzz3DlAhQCjIhTvLA7PQ/cFhHp4mAS4rzbwwWPOlIqUeYotfocy0VFQjaKGsSk9rLmM5mOuEocyqZpf3sYHDvw==}
 
   '@iconify-json/skill-icons@1.2.4':
     resolution: {integrity: sha512-S6iRKHGlGCb/zfx3Isv1TBe5PunbDE5FEwJcaXji60+yRZMrcFFtYEI1xivKqaGKXyVZ508yjGDItsehQdJmSg==}
@@ -7098,10 +7080,6 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
-  '@iconify-json/si@1.2.17':
-    dependencies:
-      '@iconify/types': 2.0.0
-
   '@iconify-json/skill-icons@1.2.4':
     dependencies:
       '@iconify/types': 2.0.0
@@ -8818,7 +8796,8 @@ snapshots:
 
   baseline-browser-mapping@2.11.33: {}
 
-  baseline-browser-mapping@2.11.42: {}
+  baseline-browser-mapping@2.11.42:
+    optional: true
 
   bcp-47-match@2.0.3: {}
 
@@ -8864,6 +8843,7 @@ snapshots:
       electron-to-chromium: 1.5.501
       node-releases: 2.0.67
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
+    optional: true
 
   buffer-from@1.1.2: {}
 
@@ -8880,7 +8860,8 @@ snapshots:
 
   caniuse-lite@1.0.30001819: {}
 
-  caniuse-lite@1.0.30001830: {}
+  caniuse-lite@1.0.30001830:
+    optional: true
 
   ccount@2.0.1: {}
 
@@ -9235,7 +9216,8 @@ snapshots:
 
   electron-to-chromium@1.5.465: {}
 
-  electron-to-chromium@1.5.501: {}
+  electron-to-chromium@1.5.501:
+    optional: true
 
   emoji-regex@10.6.0: {}
 
@@ -10082,7 +10064,8 @@ snapshots:
 
   node-releases@2.0.60: {}
 
-  node-releases@2.0.67: {}
+  node-releases@2.0.67:
+    optional: true
 
   nopt@10.0.1:
     dependencies:
@@ -11073,6 +11056,7 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
+    optional: true
 
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:

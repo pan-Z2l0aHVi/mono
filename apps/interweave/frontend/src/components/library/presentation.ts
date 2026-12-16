@@ -63,17 +63,6 @@ const KIND_CONTAINERS: Partial<Record<string, string>> = {
   file: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-200'
 }
 
-const KIND_TEXT: Partial<Record<string, string>> = {
-  image: 'text-blue-600 dark:text-blue-300',
-  video: 'text-purple-600 dark:text-purple-300',
-  audio: 'text-red-600 dark:text-red-300',
-  document: 'text-amber-600 dark:text-amber-300',
-  archive: 'text-indigo-600 dark:text-indigo-300',
-  web: 'text-cyan-600 dark:text-cyan-300',
-  json: 'text-green-600 dark:text-green-300',
-  file: 'text-orange-600 dark:text-orange-300'
-}
-
 export const DEFAULT_TAG_CLASS = 'bg-[#1b1b20]/5 text-gray-500 dark:bg-white/10 dark:text-neutral-300'
 
 /**
@@ -109,10 +98,7 @@ const TAG_COLOR_CLASSES = {
   gray: 'bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-neutral-300'
 } satisfies Record<TagColor, string>
 
-export const metadataRowClass =
-  "relative flex min-w-0 items-center justify-between gap-4 px-4 py-3 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-(--interweave-divider) after:content-[''] last:after:hidden"
 export const metadataLabelClass = 'shrink-0 text-xs leading-5 text-(--wui-color-text-secondary)'
-export const metadataValueClass = 'min-w-0 truncate text-right text-xs leading-5 text-(--wui-color-text)'
 
 const EXTENSION_KIND_MAP: Record<string, ResourceKind> = {
   avif: StorageResourceKind.ResourceKindImage,
@@ -264,10 +250,6 @@ export function resourceKindLabel(kind: ResourceKind) {
 
 export function resourceKindClass(kind: ResourceKind) {
   return KIND_CONTAINERS[kind] ?? 'bg-[#1b1b20]/5 text-(--wui-color-text-secondary) dark:bg-white/8'
-}
-
-export function resourceKindTextClass(kind: ResourceKind) {
-  return KIND_TEXT[kind] ?? 'text-(--wui-color-text-secondary)'
 }
 
 /**

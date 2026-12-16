@@ -46,7 +46,6 @@
     "@types/jsdom": "catalog:",
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
-    "browserslist": "catalog:",
     "commitizen": "catalog:",
     "cspell": "catalog:",
     "cz-git": "catalog:",

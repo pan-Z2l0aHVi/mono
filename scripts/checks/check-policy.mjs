@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { defineCatch, defineRunner, getWorkspaceRoot } from '@greypan/monorepo-kit'
 
+import { catalogUsage } from '../policies/catalog-usage.mjs'
 import { changesetIgnoreCoverage } from '../policies/changeset-ignore-coverage.mjs'
 import { fullCheckout } from '../policies/full-checkout.mjs'
 import { interweaveTurboInputs } from '../policies/interweave-turbo-inputs.mjs'
@@ -15,6 +16,7 @@ import { workspaceDepBoundaries } from '../policies/workspace-dep-boundaries.mjs
 import { runCheck } from './run-check.mjs'
 
 export const policyOnlyPolicies = [
+  catalogUsage,
   changesetIgnoreCoverage,
   interweaveTurboInputs,
   themeTokenParity,

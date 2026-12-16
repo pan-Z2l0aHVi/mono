@@ -19,8 +19,6 @@ export type WorkerMode = 'interactive' | 'headless'
 
 export type WorkerStatus = 'starting' | 'working' | 'idle' | 'blocked' | 'done' | 'error' | 'closed'
 
-export const TERMINAL_STATUSES: readonly WorkerStatus[] = ['done', 'error', 'closed']
-
 export interface WorkerWorktree {
   readonly path: string
   readonly branch: string
