@@ -166,7 +166,7 @@ export default function Demo() {
 
 ### Styling
 
-Diameter, relative stroke width, linecap, colors, and gap are all controlled through CSS Custom Properties. `--wui-progress-circle-stroke-width` is a unitless number in the `100×100` viewBox coordinate space (clamped to `0..50`).
+Diameter, value font size, relative stroke width, linecap, colors, and gap are all controlled through CSS Custom Properties. `--wui-progress-circle-stroke-width` is a unitless number in the `100×100` viewBox coordinate space (clamped to `0..50`).
 
 ```tsx
 export default function Demo() {
@@ -174,7 +174,7 @@ export default function Demo() {
     <div className="flex flex-wrap items-center gap-6">
       <web-ui-progress-circle
         aria-label="Large success ring"
-        className="[--wui-progress-circle-size:72px] [--wui-progress-circle-stroke-width:10] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
+        className="[--wui-progress-circle-size:72px] [--wui-progress-circle-font-size:16px] [--wui-progress-circle-stroke-width:14] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
         value={84}
         showValue
       ></web-ui-progress-circle>
@@ -200,7 +200,7 @@ export default function Demo() {
   <div class="flex flex-wrap items-center gap-6">
     <web-ui-progress-circle
       aria-label="Large success ring"
-      class="[--wui-progress-circle-size:72px] [--wui-progress-circle-stroke-width:10] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
+      class="[--wui-progress-circle-size:72px] [--wui-progress-circle-font-size:16px] [--wui-progress-circle-stroke-width:14] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
       :value="84"
       show-value
     ></web-ui-progress-circle>
@@ -243,11 +243,12 @@ export default function Demo() {
 | Name                                 | Description                                                                                   | Default                                   |
 | ------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | `--wui-progress-circle-size`         | Graphic diameter (width and height).                                                          | `48px`                                    |
-| `--wui-progress-circle-stroke-width` | Relative stroke width in `ring` mode (unitless in the `100×100` viewBox, clamped to `0..50`). | `8`                                       |
+| `--wui-progress-circle-stroke-width` | Relative stroke width in `ring` mode (unitless in the `100×100` viewBox, clamped to `0..50`). | `12`                                      |
 | `--wui-progress-circle-linecap`      | Linecap in `ring` mode (`round`, `butt`, or `square`).                                        | `round`                                   |
 | `--wui-progress-circle-track-color`  | `track` color.                                                                                | `var(--wui-color-surface-track, #eeeef3)` |
 | `--wui-progress-circle-fill-color`   | `indicator` fill color.                                                                       | `var(--wui-color-accent, #0088fe)`        |
 | `--wui-progress-circle-gap`          | Gap between `svg` and `value` for non-`center` placements.                                    | `var(--wui-space-2, 8px)`                 |
+| `--wui-progress-circle-font-size`    | Font size of the built-in percentage or default slot content.                                 | `var(--wui-font-size-caption, 12px)`      |
 
 ### Parts
 

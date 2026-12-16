@@ -157,13 +157,13 @@ export class WebUiProgressCircle extends LitElement {
       <div class="wui-progress-circle" part="base" ?data-empty-value=${!hasVisibleValue}>
         <svg class="wui-progress-circle-svg" part="svg" viewBox="0 0 100 100" aria-hidden="true">
           <g transform="rotate(-90 50 50)">
-            <circle class="wui-progress-circle-track" part="track" cx="50" cy="50" r="46"></circle>
+            <circle class="wui-progress-circle-track" part="track" cx="50" cy="50" r="44"></circle>
             <circle
               class="wui-progress-circle-indicator"
               part="indicator"
               cx="50"
               cy="50"
-              r="46"
+              r="44"
               pathLength="100"
               ?data-empty=${percent <= 0}
               style=${styleMap({ '--wui-progress-dashoffset': `${100 - percent}` })}
