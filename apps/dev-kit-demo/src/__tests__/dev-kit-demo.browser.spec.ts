@@ -3,7 +3,16 @@ import 'virtual:mdm-theme.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import type { WebUiButton, WebUiCollapse, WebUiIcon, WebUiInput, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
+import type {
+  WebUiButton,
+  WebUiCollapse,
+  WebUiIcon,
+  WebUiInput,
+  WebUiLayout,
+  WebUiProgress,
+  WebUiSelect,
+  WebUiTheme
+} from '@greypan/web-ui'
 import {
   icOutlineMotionPhotosOff,
   materialSymbolsMotionPhotosAutoOutlineRounded,
@@ -41,6 +50,8 @@ async function mountAppAt(initialPath: string) {
       disposePinia(pinia)
       host.remove()
       localStorage.clear()
+      document.documentElement.style.removeProperty('--wui-color-page')
+      document.documentElement.style.removeProperty('--wui-scrollbar-handle')
     }
   }
 }
@@ -733,6 +744,41 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
 
       const reExpandedMasthead = await runToggleAndAssertStable(false)
       expect(reExpandedMasthead.textContent?.trim()).toContain('Dev Kit')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('全局路由进度条在浅色与深色模式下轨道色与页面底色一致', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      const theme = await waitFor(() => host.querySelector<WebUiTheme>('web-ui-theme'))
+      const pageSurface = await waitFor(() => theme.querySelector<HTMLElement>(':scope > div'))
+      const progress = await waitFor(() => theme.querySelector<WebUiProgress>('web-ui-progress'))
+      await progress.updateComplete
+
+      const readTrackColor = () => {
+        const track = progress.shadowRoot?.querySelector<HTMLElement>('.wui-progress-track')
+        return track ? getComputedStyle(track).backgroundColor : null
+      }
+
+      theme.appearance = 'light'
+      const lightTrackColor = await waitFor(() => {
+        if (theme.resolvedAppearance !== 'light') return null
+        const pageColor = getComputedStyle(pageSurface).backgroundColor
+        const trackColor = readTrackColor()
+        return trackColor && trackColor === pageColor ? trackColor : null
+      })
+
+      theme.appearance = 'dark'
+      const darkTrackColor = await waitFor(() => {
+        if (theme.resolvedAppearance !== 'dark') return null
+        const pageColor = getComputedStyle(pageSurface).backgroundColor
+        const trackColor = readTrackColor()
+        return trackColor && trackColor === pageColor ? trackColor : null
+      })
+
+      expect(darkTrackColor).not.toBe(lightTrackColor)
     } finally {
       cleanup()
     }

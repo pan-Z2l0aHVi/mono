@@ -1,6 +1,6 @@
 import '@greypan/web-ui'
 
-import { akarIconsPause, akarIconsPlay, biViewList } from '@greypan/web-ui/icons'
+import { akarIconsPause, akarIconsPlay, lucideGalleryHorizontalEnd } from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -237,7 +237,7 @@ describe('图谱页与相册页 Header 图标更新', () => {
     expect(playIcon?.icon).toEqual(akarIconsPlay)
   })
 
-  it('GalleryToolbar 视图大小按钮使用 bi:view-list 图标', async () => {
+  it('GalleryToolbar 视图大小按钮使用 lucide:gallery-horizontal-end 图标', async () => {
     const host = mountTracked(() =>
       h(GalleryToolbar, {
         selectedKind: 'all',
@@ -265,6 +265,6 @@ describe('图谱页与相册页 Header 图标更新', () => {
     const sizeIcon = host.querySelector('web-ui-select[aria-label="卡片宽度"] web-ui-icon') as
       | (HTMLElement & { icon?: unknown })
       | null
-    expect(sizeIcon?.icon).toEqual(biViewList)
+    expect(sizeIcon?.icon).toEqual(lucideGalleryHorizontalEnd)
   })
 })

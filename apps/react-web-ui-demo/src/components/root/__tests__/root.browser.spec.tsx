@@ -1,11 +1,20 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import type { WebUiIcon, WebUiToast, WebUiButton, WebUiInput, WebUiSelect } from '@greypan/web-ui'
+import type {
+  WebUiButton,
+  WebUiIcon,
+  WebUiInput,
+  WebUiProgress,
+  WebUiSelect,
+  WebUiTheme,
+  WebUiToast
+} from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideSunMoon,
   lucideMoon,
+  lucidePalette,
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
@@ -23,7 +32,6 @@ import { routeProgress } from '@/router/progress'
 import { resetUiStore } from '@/stores/ui'
 
 import { Root } from '..'
-import { RouteProgressBar } from '../route-progress-bar'
 
 /*
  * 应用自己的全局样式必须真的进页面：这一档量的是渲染后的结果，样式没到就只剩一串不生效的
@@ -189,6 +197,8 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     localStorage.removeItem('sidebar-width')
     document.documentElement.style.removeProperty('--wui-color-accent')
     document.documentElement.style.removeProperty('--wui-color-on-accent')
+    document.documentElement.style.removeProperty('--wui-color-page')
+    document.documentElement.style.removeProperty('--wui-scrollbar-handle')
     await changeViewport(DESKTOP_VIEWPORT)
     resetUiStore()
   })
@@ -771,7 +781,6 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     try {
       render(
         <LocaleProvider>
-          <RouteProgressBar />
           <RouterProvider router={router} />
         </LocaleProvider>
       )
@@ -1096,18 +1105,29 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(actionBtn!.textContent?.trim()).toContain('更新日志')
   })
 
-  it('顶栏强调色选择器支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {
+  it('顶栏强调色选择器渲染调色盘图标、支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {
     await mountAppShell()
 
-    const theme = document.querySelector<HTMLElement & { getOverlayRoot: () => ShadowRoot | null }>('web-ui-theme')!
+    const theme = document.querySelector<WebUiTheme>('web-ui-theme')!
     const trigger = document.querySelector<WebUiButton>('web-ui-button[aria-label="全局强调色"]')!
     const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
     expect(trigger).toBeTruthy()
+
+    const triggerIcon = trigger.querySelector<WebUiIcon>('web-ui-icon')!
+    expect(triggerIcon).toBeTruthy()
+    expect(triggerIcon.icon).toEqual(lucidePalette)
+    await triggerIcon.updateComplete
+    const triggerSvg = await waitFor(() => {
+      const svg = triggerIcon.shadowRoot?.querySelector<SVGSVGElement>('svg')
+      if (!svg) throw new Error('调色盘图标 SVG 尚未渲染')
+      return svg
+    })
+
     const triggerRect = trigger.getBoundingClientRect()
     const searchRect = search.getBoundingClientRect()
-    const triggerDotRect = trigger.querySelector<HTMLElement>('[aria-hidden="true"]')!.getBoundingClientRect()
+    const triggerIconRect = triggerIcon.getBoundingClientRect()
     expect(triggerRect.top + triggerRect.height / 2).toBeCloseTo(searchRect.top + searchRect.height / 2, 1)
-    expect(triggerDotRect.top + triggerDotRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
+    expect(triggerIconRect.top + triggerIconRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
 
     // 打开面板并验证 Portal ShadowRoot 内的 4x2 网格原生 click 生效（React 19 不受 retargeting 阻塞）
     await act(async () => {
@@ -1136,6 +1156,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(theme.style.getPropertyValue('--wui-color-on-accent')).toBe('#000000')
       expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
       expect(JSON.parse(localStorage.getItem('theme-accent') ?? 'null')?.v).toBe('#ffbe00')
+      expect(getComputedStyle(triggerSvg).color).toBe('rgb(255, 190, 0)')
     })
 
     // 重新打开后测试 4x2 网格方向键导航（ArrowRight / ArrowDown）与清除 focus-suppressed
@@ -1166,12 +1187,70 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     })
 
     // 切回默认蓝后移除内联覆写，恢复 web-ui-theme 原生亮/暗分档
-    await act(async () => {
-      await userEvent.click(items[0]!)
-    })
+    const accentProbe = document.createElement('span')
+    accentProbe.style.color = 'var(--wui-color-accent)'
+    theme.append(accentProbe)
+    try {
+      await act(async () => {
+        await userEvent.click(items[0]!)
+      })
+      let lightDefaultAccent = ''
+      await waitFor(() => {
+        expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('')
+        expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('')
+        const expected = getComputedStyle(accentProbe).color
+        expect(getComputedStyle(triggerSvg).color).toBe(expected)
+        lightDefaultAccent = expected
+      })
+
+      theme.appearance = 'dark'
+      await waitFor(() => {
+        expect(theme.resolvedAppearance).toBe('dark')
+        const expectedDark = getComputedStyle(accentProbe).color
+        expect(getComputedStyle(triggerSvg).color).toBe(expectedDark)
+        expect(expectedDark).not.toBe(lightDefaultAccent)
+      })
+    } finally {
+      accentProbe.remove()
+    }
+  })
+
+  it('全局路由进度条挂载于 web-ui-theme 内部，浅色与深色模式下轨道色与页面底色一致', async () => {
+    await mountAppShell()
+
+    const theme = document.querySelector<WebUiTheme>('web-ui-theme')!
+    const pageSurface = theme.querySelector<HTMLElement>(':scope > div')!
+    const progress = theme.querySelector<WebUiProgress>('web-ui-progress')!
+    expect(pageSurface).toBeTruthy()
+    expect(progress).toBeTruthy()
+    await progress.updateComplete
+
+    const readTrackColor = () => {
+      const track = progress.shadowRoot?.querySelector<HTMLElement>('.wui-progress-track')
+      if (!track) throw new Error('progress track not rendered')
+      return getComputedStyle(track).backgroundColor
+    }
+
+    theme.appearance = 'light'
+    let lightTrackColor = ''
     await waitFor(() => {
-      expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('')
-      expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('')
+      expect(theme.resolvedAppearance).toBe('light')
+      const pageColor = getComputedStyle(pageSurface).backgroundColor
+      const trackColor = readTrackColor()
+      expect(trackColor).toBe(pageColor)
+      lightTrackColor = trackColor
     })
+
+    theme.appearance = 'dark'
+    let darkTrackColor = ''
+    await waitFor(() => {
+      expect(theme.resolvedAppearance).toBe('dark')
+      const pageColor = getComputedStyle(pageSurface).backgroundColor
+      const trackColor = readTrackColor()
+      expect(trackColor).toBe(pageColor)
+      darkTrackColor = trackColor
+    })
+
+    expect(darkTrackColor).not.toBe(lightTrackColor)
   })
 })

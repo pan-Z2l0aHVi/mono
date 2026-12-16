@@ -28,6 +28,7 @@ onScopeDispose(() => {
     :style="{
       '--wui-progress-height': '3px',
       '--wui-progress-radius': '0',
+      '--wui-progress-track-color': 'var(--wui-color-page)',
       '--wui-duration-trigger': snapshot.value === 0 ? '0ms' : '200ms'
     }"
   >

@@ -1,0 +1,7 @@
+import type { IconifyIcon } from '@iconify/types'
+
+export default {
+  body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2 7v10M6 5v14"/><rect width="12" height="18" x="10" y="3" rx="2"/></g>',
+  width: 24,
+  height: 24
+} satisfies IconifyIcon

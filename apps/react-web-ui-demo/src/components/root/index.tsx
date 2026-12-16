@@ -46,6 +46,7 @@ import { Search } from '../search'
 
 import { AccentPicker } from './accent-picker'
 import { RootErrorFallback } from './root-error-fallback'
+import { RouteProgressBar } from './route-progress-bar'
 
 // 语种名按该语言自己的写法给出，两版都不译：误切到读不懂的界面语言时，靠「简体中文」四个字
 // 就能找回母语，不必先读懂当前界面上的 "Simplified Chinese"。
@@ -374,10 +375,11 @@ export function Root() {
   }, [themeAccent, themeOnAccent])
 
   return (
-    <ErrorBoundary FallbackComponent={RootErrorFallback}>
-      <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
-        <div className="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
-          <title>{resolvedTitle}</title>
+    <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
+      <div className="min-h-screen bg-(--wui-color-page) text-(--wui-color-text)">
+        <title>{resolvedTitle}</title>
+        <RouteProgressBar />
+        <ErrorBoundary FallbackComponent={RootErrorFallback}>
           <web-ui-layout
             mobile={isMobileSidebar}
             className="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
@@ -614,9 +616,9 @@ export function Root() {
               <Outlet />
             </div>
           </web-ui-layout>
-          <web-ui-back-top></web-ui-back-top>
-        </div>
-      </web-ui-theme>
-    </ErrorBoundary>
+        </ErrorBoundary>
+        <web-ui-back-top></web-ui-back-top>
+      </div>
+    </web-ui-theme>
   )
 }

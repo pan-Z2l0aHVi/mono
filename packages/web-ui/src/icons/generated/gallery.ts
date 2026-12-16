@@ -85,6 +85,7 @@ import lucideFilm from './lucide-film'
 import lucideFolder from './lucide-folder'
 import lucideFolderOpen from './lucide-folder-open'
 import lucideGalaxy from './lucide-galaxy'
+import lucideGalleryHorizontalEnd from './lucide-gallery-horizontal-end'
 import lucideGalleryVerticalEnd from './lucide-gallery-vertical-end'
 import lucideGlobe from './lucide-globe'
 import lucideGraphStar from './lucide-graph-star'
@@ -107,6 +108,7 @@ import lucideMinus from './lucide-minus'
 import lucideMoon from './lucide-moon'
 import lucideMusic from './lucide-music'
 import lucidePackage from './lucide-package'
+import lucidePalette from './lucide-palette'
 import lucidePenLine from './lucide-pen-line'
 import lucidePencil from './lucide-pencil'
 import lucidePlay from './lucide-play'
@@ -253,6 +255,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideFolder,
   lucideFolderOpen,
   lucideGalaxy,
+  lucideGalleryHorizontalEnd,
   lucideGalleryVerticalEnd,
   lucideGlobe,
   lucideGraphStar,
@@ -275,6 +278,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideMoon,
   lucideMusic,
   lucidePackage,
+  lucidePalette,
   lucidePenLine,
   lucidePencil,
   lucidePlay,

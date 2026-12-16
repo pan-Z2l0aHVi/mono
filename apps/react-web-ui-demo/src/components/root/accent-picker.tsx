@@ -6,7 +6,7 @@ import {
   type ThemeAccentId
 } from '@greypan/doc-demo-kit'
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucidePalette } from '@greypan/web-ui/icons'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 
 const GRID_COLUMNS = 4
@@ -130,7 +130,13 @@ export function AccentPicker({ value, onChange }: AccentPickerProps) {
         className="[--wui-button-px:12px] mobile:[--wui-button-px:5px]"
       >
         <span className="flex items-center gap-2 mobile:gap-0.5">
-          <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-4 border-(--wui-color-accent)" />
+          <web-ui-icon
+            icon={lucidePalette}
+            size={18}
+            color="var(--wui-color-accent)"
+            aria-hidden="true"
+            className="shrink-0"
+          ></web-ui-icon>
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
