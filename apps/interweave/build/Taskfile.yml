@@ -7,6 +7,9 @@ tasks:
     # Universal/multi-arch builds invoke this concurrently from parallel deps;
     # two `go mod tidy` processes racing on go.mod can corrupt it (#4637).
     run: once
+    # CI 环境已恢复 gomod 缓存且 go build 默认走 -mod=readonly；跳过 go mod tidy 避免每次拉取未出现在 go.mod 的传递/测试模块。
+    status:
+      - 'node -e "process.exit(process.env.CI ? 0 : 1)"'
     cmds:
       - go mod tidy
 
@@ -77,7 +80,9 @@ tasks:
       # build/windows/icon.ico（相对仓库根），在这里会解析成 build/build/windows/icon.ico，
       # 而 generateWindowsIcon 直接 os.WriteFile 不建目录，两端原生构建都会 open 失败。
       - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
-      - go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+      # 仅 Windows 需要生成高分 icon.ico；macOS/Linux 跳过可消除无意义的跨平台编译等待。
+      - cmd: go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+        platforms: [windows]
 
   dev:frontend:
     summary: Runs the frontend development server through the pnpm workspace

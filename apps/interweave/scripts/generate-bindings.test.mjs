@@ -46,9 +46,14 @@ const frontendManifest = JSON.parse(
   fs.readFileSync(path.join(repoRoot, 'apps/interweave/frontend/package.json'), 'utf8')
 )
 assert.match(
+  frontendManifest.scripts['generate:bindings'],
+  /^node \.\.\/scripts\/generate-bindings\.mjs$/,
+  'generate:bindings script must invoke generate-bindings.mjs directly for Turbo caching'
+)
+assert.match(
   frontendManifest.scripts.build,
-  /^node \.\.\/scripts\/generate-bindings\.mjs && pnpm run build:bundle$/,
-  'standalone production build must generate bindings once before the shared bundle command'
+  /^pnpm run build:bundle$/,
+  'turbo build delegates binding generation to the generate:bindings task'
 )
 assert.match(
   frontendManifest.scripts['build:dev'],
