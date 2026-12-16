@@ -40,6 +40,7 @@ Build a native desktop target directly:
 pnpm exec turbo build --filter=@greypan/interweave-frontend^...
 pnpm --filter @greypan/interweave build:macos
 pnpm --filter @greypan/interweave build:windows
+pnpm --filter @greypan/interweave build:linux
 ```
 
 Do not install or build `apps/interweave/frontend` as a standalone npm, Yarn, or Bun project. It consumes workspace packages from `packages/*` and is driven by the root commands.
@@ -48,12 +49,14 @@ Do not install or build `apps/interweave/frontend` as a standalone npm, Yarn, or
 
 Native builds are written to `apps/interweave/bin/`:
 
-- `build`: builds only for the host platform. On macOS it produces `interweave.app` for the host architecture, with no `.dmg`. On Windows it produces `interweave.exe`. On Linux it validates the WebView build without producing a desktop artifact.
+- `build`: builds only for the host platform. On macOS it produces `interweave.app` for the host architecture, with no `.dmg`. On Windows it produces `interweave.exe`. On Linux it runs `build:linux:bin` to compile the native ELF binary (requires GTK4 and WebKitGTK 6.0 development headers).
 - `build:macos:app`: produces `interweave.app` for the host architecture.
 - `build:macos`: produces `interweave.dmg` for macOS arm64.
 - `build:windows`: produces `interweave.exe` for Windows x64.
+- `build:linux:bin`: compiles the native Linux ELF binary.
+- `build:linux`: packages a `.deb` for Linux amd64 (used for local Linux packaging and CI verification in `wails-verify.yml`).
 
-`build:macos` and `build:windows` produce the release artifacts. Release builds are not formally signed.
+`build:macos` and `build:windows` produce the GitHub Release artifacts. Release builds are not formally signed.
 
 ## Releases
 

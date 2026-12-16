@@ -23,6 +23,7 @@
 | [`@greypan/web-ui`](./packages/web-ui/README.CN.md)                                   | 基于 Lit 的 Web Components、主题 token、图标与 React/Vue 类型。 | [Vue demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo/) · [React demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/) |
 | [`@greypan/unplugin-web-components`](./packages/unplugin-web-components/README.CN.md) | 在标签出现时自动导入 Web Components 的 Vite/Webpack 插件。      | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/unplugin-web-components/getting-started)                                    |
 | [`@greypan/deps-reload`](./packages/deps-reload/README.CN.md)                         | 依赖构建产物变化时刷新页面的 Vite/Webpack 插件。                | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/deps-reload/getting-started)                                                |
+| [`@greypan/codeblock-sandbox`](./packages/codeblock-sandbox/README.CN.md)             | 框架无关同源 iframe 代码块沙箱 SDK 与 Vite 插件。               | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)                                          |
 
 ## Workspace 内部包
 
@@ -41,14 +42,16 @@
 
 ## 应用
 
-这些应用不发布到 npm。它们是集成示例和可分发的终端软件：两个 Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包。
+这些应用不发布到 npm。它们是集成示例和可分发的终端软件：三个 Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包，Go 后端服务通过 GHCR 与 GitHub Releases 分发容器镜像。
 
-| 应用                                                         | 技术栈                                                                       |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS                      |
-| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS                       |
-| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（`@greypan/js-kit`、`@greypan/browser-kit`） |
-| [`interweave`](./apps/interweave/)                           | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                                 |
+| 应用                                                         | 技术栈                                                                                                                                                                 |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS                                                                                                                |
+| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS                                                                                                                 |
+| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（`@greypan/js-kit`、`@greypan/browser-kit`、`@greypan/codeblock-sandbox`、`@greypan/deps-reload`、`@greypan/unplugin-web-components`） |
+| [`interweave`](./apps/interweave/)                           | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                                                                                                                           |
+| [`user-server`](./apps/user-server/)                         | Go、Gin HTTP、gRPC、PostgreSQL 用户与认证中心服务                                                                                                                      |
+| [`analytics-server`](./apps/analytics-server/)               | Go、Gin HTTP、PostgreSQL 产品分析采集与聚合服务                                                                                                                        |
 
 ## 开发
 
