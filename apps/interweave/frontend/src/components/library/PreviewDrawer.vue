@@ -15,7 +15,7 @@ import PreviewMarkdown from './PreviewMarkdown.vue'
 import PreviewMoreMenu from './PreviewMoreMenu.vue'
 import { createPreviewSession } from './previewSession'
 import ResourceThumbnail from './ResourceThumbnail.vue'
-import { useVideoPreviewShortcuts } from './useVideoPreviewShortcuts'
+import { MEDIA_KEY_SHORTCUTS, useMediaPreviewShortcuts } from './useMediaPreviewShortcuts'
 import { useVideoThumbnailBackfill } from './useVideoThumbnailBackfill'
 
 const previewLoadingScrimClass =
@@ -69,8 +69,10 @@ const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
+const audioFocusRef = ref<HTMLElement | null>(null)
 const mediaStopped = ref(false)
 const mediaActivationEpoch = ref(0)
+const videoAspectRatio = ref<number | null>(null)
 
 function stopMediaElement(element: HTMLMediaElement | null | undefined) {
   if (!element || !element.hasAttribute('src')) return
@@ -171,11 +173,13 @@ const videoBackfill = useVideoThumbnailBackfill({
   saveThumbnail: () => props.saveThumbnail
 })
 
-useVideoPreviewShortcuts({
+useMediaPreviewShortcuts({
   open: () => props.open,
   state,
   drawerRef,
-  videoRef
+  videoRef,
+  audioRef,
+  audioFocusRef
 })
 
 watch(
@@ -194,6 +198,7 @@ watch(
   () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null),
   (nextKey, prevKey) => {
     if (nextKey !== prevKey) {
+      videoAspectRatio.value = null
       stopActiveMedia()
       if (nextKey && props.open) {
         mediaStopped.value = false
@@ -252,6 +257,14 @@ function handleVideoTimeUpdate(mediaKey: string, event: Event) {
 function handleVideoMetadata(mediaKey: string, event: Event) {
   const video = event.target as HTMLVideoElement
   session.onVideoMetadata(mediaKey, video.videoWidth, video.videoHeight)
+  if (
+    state.value.kind === 'video' &&
+    state.value.mediaKey === mediaKey &&
+    video.videoWidth > 0 &&
+    video.videoHeight > 0
+  ) {
+    videoAspectRatio.value = video.videoWidth / video.videoHeight
+  }
 }
 </script>
 
@@ -341,26 +354,45 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </div>
       </div>
 
-      <div v-else-if="state.kind === 'video'" class="relative min-h-0 overflow-hidden">
-        <div class="relative grid size-full place-items-center overflow-hidden">
-          <PreviewEmptyState
-            v-if="state.status === 'failed'"
-            title="无法播放这个视频"
-            description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-            :icon="unavailableResourceIcon(resource.kind, session.source.value)"
-            :action-label="failedPreviewAction?.label"
-            @action="failedPreviewAction?.run()"
-          />
+      <div
+        v-else-if="state.kind === 'video'"
+        data-media-focus-stage="video"
+        class="relative flex min-h-0 items-center justify-center overflow-hidden rounded-[inherit] [container-type:size]"
+      >
+        <PreviewEmptyState
+          v-if="state.status === 'failed'"
+          title="无法播放这个视频"
+          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <!--
+          收缩包裹容器：保持视频零留白全宽/全高铺排，同时让内发光 focus 覆盖层严格贴合
+          <video> 自身四边内缘（横屏/竖屏一致，不裁切且不拦截控件点击）。
+        -->
+        <div
+          v-else
+          data-video-focus-box
+          class="video-box relative flex max-h-full max-w-full bg-black"
+          :class="[
+            videoAspectRatio
+              ? 'h-[min(100cqh,calc(100cqw/var(--video-ar)))] w-[min(100cqw,calc(100cqh*var(--video-ar)))]'
+              : '',
+            { invisible: state.status === 'loading' }
+          ]"
+          :style="videoAspectRatio ? { '--video-ar': String(videoAspectRatio) } : undefined"
+        >
           <video
-            v-else
             ref="videoRef"
+            data-media-focus-surface
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
             :aria-label="resource.title"
-            aria-keyshortcuts="Space k ArrowLeft ArrowRight j l Home End"
+            :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
             tabindex="0"
-            :class="[state.portrait ? 'h-full w-auto' : 'h-auto w-full', { invisible: state.status === 'loading' }]"
-            class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 bg-black focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-(--wui-color-focus-ring)"
+            :class="videoAspectRatio ? 'size-full' : 'h-auto w-auto max-h-[100cqh] max-w-[100cqw]'"
+            class="media-focus-surface block bg-black"
             controls
             controlslist="nodownload nofullscreen"
             autoplay
@@ -372,17 +404,23 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             @error="session.onMediaError(state.mediaKey)"
           ></video>
           <div
-            v-if="state.status === 'loading'"
-            :class="previewLoadingScrimClass"
-            role="status"
-            aria-label="正在加载预览"
-          >
-            <web-ui-spinner :size="40" />
-          </div>
+            v-if="state.status === 'ready'"
+            aria-hidden="true"
+            data-video-focus-ring
+            class="video-focus-inset-halo pointer-events-none absolute inset-0 z-[3]"
+          />
+        </div>
+        <div
+          v-if="state.status === 'loading'"
+          :class="previewLoadingScrimClass"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner :size="40" />
         </div>
       </div>
 
-      <div v-else-if="state.kind === 'audio'" class="relative grid min-h-0 place-items-center overflow-hidden">
+      <div v-else-if="state.kind === 'audio'" class="relative grid min-h-0 place-items-center overflow-hidden p-4">
         <PreviewEmptyState
           v-if="state.status === 'failed'"
           title="无法播放这段音频"
@@ -391,7 +429,18 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
-        <div v-else class="grid w-full max-w-md justify-items-center gap-5 p-6">
+        <div
+          v-else
+          ref="audioFocusRef"
+          data-media-focus-stage="audio"
+          data-media-focus-surface
+          data-audio-focus-card
+          tabindex="0"
+          role="region"
+          :aria-label="resource.title"
+          :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
+          class="audio-focus-card media-focus-surface relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl p-6"
+        >
           <ResourceThumbnail
             class="!size-24 !rounded-3xl"
             :kind="resource.kind"
@@ -411,7 +460,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             ref="audioRef"
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
-            class="w-full"
+            class="audio-native-control w-full"
             :class="{ invisible: state.status === 'loading' }"
             controls
             controlslist="nodownload"
@@ -499,3 +548,53 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     </div>
   </web-ui-drawer>
 </template>
+
+<style scoped>
+/* 覆写 global.css 未分层的 3px outline，视频与音频统一采用内发光微框语言 */
+.media-focus-surface:focus-visible,
+.audio-native-control:focus-visible {
+  outline: none;
+}
+
+.video-focus-inset-halo {
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--wui-color-accent) 78%, #fff 16%),
+    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 30%, transparent);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audio-focus-card {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--wui-color-text) 2.5%, transparent);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audio-focus-card:focus-visible,
+.audio-focus-card:has(:focus-visible) {
+  border-color: color-mix(in srgb, var(--wui-color-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--wui-color-accent) 4%, var(--wui-color-page));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--wui-color-accent) 45%, transparent),
+    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
+}
+
+:global(web-ui-theme[motion='reduced']) .video-focus-inset-halo,
+:global(web-ui-theme[motion='reduced']) .audio-focus-card {
+  transition: none;
+}
+
+.video-box:has([data-media-focus-surface]:focus-visible) .video-focus-inset-halo {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-focus-inset-halo,
+  .audio-focus-card {
+    transition: none;
+  }
+}
+</style>

@@ -216,10 +216,16 @@ function createMockCanvas() {
     getContext: vi.fn<() => typeof ctx>(() => ctx)
   })
 
-  const drawLog: Array<{ op: string; style: string; r?: number }> = []
+  const drawLog: Array<{ op: string; style: string; x?: number; y?: number; r?: number }> = []
   const origArc = ctx.arc
   ctx.arc = vi.fn<(...args: unknown[]) => void>((...args: unknown[]) => {
-    drawLog.push({ op: 'arc', style: String(ctx.fillStyle || ctx.strokeStyle), r: Number(args[2] ?? 0) })
+    drawLog.push({
+      op: 'arc',
+      style: String(ctx.fillStyle || ctx.strokeStyle),
+      x: Number(args[0] ?? 0),
+      y: Number(args[1] ?? 0),
+      r: Number(args[2] ?? 0)
+    })
     return origArc(...(args as []))
   })
   const origEllipse = ctx.ellipse
@@ -799,6 +805,7 @@ describe('map/engine/renderer', () => {
       }
     })
   })
+
   it('微观与中观绘制时按行星与彗星各自的 spinAngle 旋转本体，暂停时自转角冻结', () => {
     withMockRaf(queuedFrames => {
       let renderer: MapCanvasRendererApi | null = null
@@ -879,6 +886,62 @@ describe('map/engine/renderer', () => {
         const pl0SpinNext = posHovered.planets.get('pl-shared')!.spinAngle
         expect(Math.abs(pl0SpinNext)).toBeGreaterThan(Math.abs(pl0Spin))
         expect(Math.sign(pl0SpinNext - pl0Spin)).toBe(Math.sign(pl0Speed))
+      } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+
+  it('极远景宏观缩放下行星严格按世界半径绘制，不设屏幕最小尺寸保底且不会反超恒星', () => {
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      try {
+        const uni = createSampleUniverse()
+        const maxPlanetWorldRadius = Math.max(...uni.planets.map(p => p.radius))
+        const minStarWorldRadius = Math.min(...uni.stars.map(s => s.radius))
+        expect(maxPlanetWorldRadius).toBeLessThan(minStarWorldRadius)
+
+        const { canvas, drawLog } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        // 极低缩放进入 macro LOD，旧逻辑 3.6 / 0.05 = 72 会让行星与 cutout 远大于恒星 (25~28)
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.05 })
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        drawLog.length = 0
+        queuedFrames.shift()?.(16)
+
+        const palette = MAP_PALETTES.light
+        const positions = renderer.getPositions().planets
+        const cutoutArcs = drawLog.filter(e => e.op === 'arc' && e.style === palette.rimCutout)
+        expect(cutoutArcs).toHaveLength(uni.planets.length)
+
+        for (const pl of uni.planets) {
+          const pos = positions.get(pl.id)!
+          const planetArcs = drawLog.filter(
+            e => e.op === 'arc' && Math.abs((e.x ?? NaN) - pos.x) < 1e-6 && Math.abs((e.y ?? NaN) - pos.y) < 1e-6
+          )
+          const planetCutouts = planetArcs.filter(e => e.style === palette.rimCutout)
+          const planetDiscs = planetArcs.filter(e => e.style !== palette.rimCutout)
+
+          // cutout 包裹行星本体的同时，严格小于最小恒星的世界半径，不再随 1/z 膨胀
+          expect(planetCutouts).toHaveLength(1)
+          expect(planetCutouts[0].r!).toBeGreaterThan(pl.radius)
+          expect(planetCutouts[0].r!).toBeLessThan(minStarWorldRadius)
+
+          // 每颗行星的扇区/圆盘绘制半径严格等于各自的世界半径，没有任何屏幕最小尺寸保底
+          expect(planetDiscs).toHaveLength(Math.max(1, pl.starIds.length))
+          for (const disc of planetDiscs) {
+            expect(disc.r).toBeCloseTo(pl.radius, 5)
+          }
+        }
       } finally {
         renderer?.destroy()
       }

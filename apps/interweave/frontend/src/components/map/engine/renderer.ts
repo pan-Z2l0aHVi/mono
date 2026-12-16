@@ -59,7 +59,6 @@ export function computeSpiralStrokeMetrics(zoom: number): SpiralStrokeMetrics {
 
 export const LABEL_HIDE_BELOW_ZOOM = 0.28
 export const LABEL_FULL_AT_ZOOM = 0.42
-export const MACRO_MIN_PIE_SCREEN_RADIUS = 3.6
 
 export const FOCUS_DIM_ALPHAS = {
   body: 0.1,
@@ -1211,8 +1210,8 @@ export const defineMapCanvasRenderer = () =>
           const isSearch = state.searchPreviewIds.has(pl.id)
           ctx.save()
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
-          const drawR = Math.max(pl.radius, MACRO_MIN_PIE_SCREEN_RADIUS / z)
-          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 1.4 / z, p.spinAngle)
+          const drawR = pl.radius
+          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 2.0, p.spinAngle)
           if (isSearch) {
             ctx.strokeStyle = palette.searchRing
             ctx.lineWidth = 2.2 / Math.max(0.25, z)

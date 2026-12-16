@@ -189,3 +189,131 @@ describe('图像预览抽屉的控制组', () => {
     expect(controlsList?.contains('nofullscreen')).toBe(true)
   })
 })
+
+function createSilentWavUrl(durationSeconds = 20, sampleRate = 8000): string {
+  const numSamples = durationSeconds * sampleRate
+  const buffer = new ArrayBuffer(44 + numSamples)
+  const view = new DataView(buffer)
+  const writeString = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i))
+  }
+  writeString(0, 'RIFF')
+  view.setUint32(4, 36 + numSamples, true)
+  writeString(8, 'WAVE')
+  writeString(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate, true)
+  view.setUint16(32, 1, true)
+  view.setUint16(34, 8, true)
+  writeString(36, 'data')
+  view.setUint32(40, numSamples, true)
+  new Uint8Array(buffer, 44).fill(128)
+  return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }))
+}
+
+describe('媒体预览抽屉的焦点态、快捷键与视频画幅贴合', () => {
+  it('原生媒体元素聚焦时，Space / ArrowRight / ArrowUp 只触发一次，不与 Chromium 原生控件双重触发', async () => {
+    const wavUrl = createSilentWavUrl(20)
+    try {
+      const preferred = imageSource({
+        id: 'source-audio',
+        location: '/tmp/sample.wav',
+        mediaUrl: wavUrl
+      })
+      const audioRes: ResourceView = {
+        id: 'resource-audio',
+        title: '音频目标',
+        note: '',
+        createdAt: 0,
+        updatedAt: 0,
+        sources: [preferred],
+        preferred,
+        tags: [],
+        tagNames: [],
+        available: true,
+        kind: ResourceKind.ResourceKindAudio,
+        sizeBytes: 16000
+      }
+      const { host } = await mountOpenDrawer({ resource: audioRes })
+      const audio = await vi.waitFor(() => {
+        const el = host.querySelector<HTMLAudioElement>('audio')
+        expect(el).not.toBeNull()
+        expect(el!.readyState).toBeGreaterThanOrEqual(2)
+        return el!
+      })
+
+      // 显式将焦点移入原生 <audio controls> 本身，复现 Chromium 原生 MediaControlsImpl 冲突路径
+      audio.pause()
+      audio.currentTime = 5
+      audio.volume = 0.5
+      audio.focus()
+      expect(document.activeElement).toBe(audio)
+
+      await userEvent.keyboard(' ')
+      await vi.waitFor(() => expect(audio.paused).toBe(false))
+
+      await userEvent.keyboard(' ')
+      await vi.waitFor(() => expect(audio.paused).toBe(true))
+
+      const beforeSeek = audio.currentTime
+      await userEvent.keyboard('{ArrowRight}')
+      expect(audio.currentTime - beforeSeek).toBeCloseTo(5, 1)
+
+      await userEvent.keyboard('{ArrowUp}')
+      expect(audio.volume).toBeCloseTo(0.55, 2)
+    } finally {
+      URL.revokeObjectURL(wavUrl)
+    }
+  })
+
+  it('画幅受纵轴约束时，视频外框与内发光焦点层严格贴合视频真实比例而不出现黑边分离', async () => {
+    const preferred = imageSource({
+      id: 'source-video-ar',
+      location: '/tmp/square.mp4',
+      mediaUrl: 'data:video/mp4;base64,'
+    })
+    const videoRes: ResourceView = {
+      id: 'resource-video-ar',
+      title: '方形视频',
+      note: '',
+      createdAt: 0,
+      updatedAt: 0,
+      sources: [preferred],
+      preferred,
+      tags: [],
+      tagNames: [],
+      available: true,
+      kind: ResourceKind.ResourceKindVideo,
+      sizeBytes: 4096
+    }
+    const { host } = await mountOpenDrawer({ resource: videoRes, mobile: true })
+    const video = await vi.waitFor(() => {
+      const el = host.querySelector<HTMLVideoElement>('video')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const box = host.querySelector<HTMLElement>('[data-video-focus-box]')!
+    const stage = host.querySelector<HTMLElement>('[data-media-focus-stage="video"]')!
+
+    Object.defineProperty(video, 'videoWidth', { value: 600, configurable: true })
+    Object.defineProperty(video, 'videoHeight', { value: 800, configurable: true })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    video.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+
+    const boxRect = box.getBoundingClientRect()
+    const videoRect = video.getBoundingClientRect()
+    const stageRect = stage.getBoundingClientRect()
+
+    expect(boxRect.width).toBeGreaterThan(0)
+    expect(boxRect.height).toBeGreaterThan(0)
+    expect(Math.abs(boxRect.width - videoRect.width)).toBeLessThan(1)
+    expect(Math.abs(boxRect.height - videoRect.height)).toBeLessThan(1)
+    expect(boxRect.width / boxRect.height).toBeCloseTo(600 / 800, 2)
+    expect(boxRect.width).toBeLessThanOrEqual(stageRect.width + 1)
+    expect(boxRect.height).toBeLessThanOrEqual(stageRect.height + 1)
+  })
+})
