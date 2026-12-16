@@ -42,16 +42,16 @@
 
 ## 应用
 
-这些应用不发布到 npm。它们是集成示例和可分发的终端软件：三个 Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包，Go 后端服务通过 GHCR 与 GitHub Releases 分发容器镜像。
+这些应用不发布到 npm。它们是集成示例和可分发的终端软件：Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包，Go 后端服务通过 GHCR 与 GitHub Releases 分发容器镜像。
 
-| 应用                                                         | 技术栈                                                                                                                                                                 |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS                                                                                                                |
-| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS                                                                                                                 |
-| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（`@greypan/js-kit`、`@greypan/browser-kit`、`@greypan/codeblock-sandbox`、`@greypan/deps-reload`、`@greypan/unplugin-web-components`） |
-| [`interweave`](./apps/interweave/)                           | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                                                                                                                           |
-| [`user-server`](./apps/user-server/)                         | Go、Gin HTTP、gRPC、PostgreSQL 用户与认证中心服务                                                                                                                      |
-| [`analytics-server`](./apps/analytics-server/)               | Go、Gin HTTP、PostgreSQL 产品分析采集与聚合服务                                                                                                                        |
+| 应用                                                         | 技术栈                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS           |
+| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS            |
+| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（非 UI 公开包的文档与交互示例站） |
+| [`interweave`](./apps/interweave/)                           | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                      |
+| [`user-server`](./apps/user-server/)                         | Go、Gin HTTP、gRPC、PostgreSQL 用户与认证中心服务                 |
+| [`analytics-server`](./apps/analytics-server/)               | Go、Gin HTTP、PostgreSQL 产品分析采集与聚合服务                   |
 
 ## 开发
 
