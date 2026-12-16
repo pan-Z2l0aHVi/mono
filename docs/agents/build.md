@@ -20,8 +20,8 @@
 - **`vp pack` 陷阱**：含通配子路径导出的包须保持产物与源码树一一对应、扩展名对齐 `exports`（`.js`/`.d.ts`）、CSS 入口显式列出；纯转发 barrel（`export * from`）会被拍平进叶子模块，子目录入口键必须写成 `<dir>/index`（写成 `<dir>` 会落为 `<dir>.js`）；纯类型入口逐个显式列出，不用目录 glob（会导致声明生成慢数倍）。
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 会影响所有继承方（`pre-push` 会自动升级全量校验）。
-- **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用（如 `apps/react-web-ui-demo`）的类型检查，因此其 `build` 脚本只跑 `vp build`，无需额外 `tsc -b`；Vue 应用（`apps/vue-web-ui-demo`、`apps/dev-kit-demo`、`apps/interweave/frontend`）的 `.vue` SFC 模板不在 `vp check` 类型检查范围内，故在 `build` 前显式串联 `vue-tsc --build`。
-- **浏览器目标**：消费方 manifest 的 `browserslist` 是声明事实源——`@greypan/web-ui`、`@greypan/browser-kit`、`@greypan/react-web-ui-demo`、`@greypan/vue-web-ui-demo`、`@greypan/dev-kit-demo`、`@greypan/interweave-frontend`；纯 Node 包不纳入。`@greypan/web-ui`（[`packages/web-ui/vite.config.ts`](../../packages/web-ui/vite.config.ts)）与 `@greypan/browser-kit`（[`packages/browser-kit/vite.config.ts`](../../packages/browser-kit/vite.config.ts)）的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。查目标读 manifest，不在此处复制版本号。
+- **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用的类型检查，因此其 `build` 无需额外 `tsc -b`；`.vue` SFC 模板不在 `vp check` 范围内，故 Vue 应用在 `build` 前显式串联 `vue-tsc --build`。
+- **浏览器目标**：所有浏览器端包与应用的 `package.json` `browserslist` 为声明事实源（纯 Node 包不纳入）。公开浏览器包（`@greypan/web-ui` 与 `@greypan/browser-kit`）`vite.config.ts` 的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。
 
 ## 浏览器测试端口与本地 HTTPS
 
@@ -31,13 +31,13 @@
 ## 生成链路与缓存顺序
 
 - **Build 前只判校验**：CI 在 Build 前运行 `check-generated` 与 `check-generated-parity`，防止 Build 原地治愈掩盖失步；`check-generated-parity` 的 `inputs` 须与其外部 import 同步。
-- **片段独立编译在 Build 后**：`check-codeblocks` 检查三个文档 demo 的 `src/generated/**/codeblock/*.ts`，片段 import 的 workspace 包导出 `dist`，所以 CI 与 pre-push 都排在 Build 之后；README 摘录与 `.tsx`/`.vue`/`.js` 不在检查面内，失败以 `ts:` 归因。
+- **片段独立编译在 Build 后**：`check-codeblocks` 检查各文档 demo 的 `src/generated/**/codeblock/*.ts`，片段 import 的 workspace 包导出 `dist`，所以 CI 与 pre-push 都排在 Build 之后；README 摘录与 `.tsx`/`.vue`/`.js` 不在检查面内，失败以 `ts:` 归因。
 - **语料与 `test.inputs`**：动 `packages/web-ui/docs/` 布局须同步 [`packages/web-ui/turbo.json`](../../packages/web-ui/turbo.json) 的 `test.inputs`（由 `web-ui-docs-inputs` 策略守护）。
 - **读写顺序与缓存防 miss**：读生成物的 `test` 必须通过 `dependsOn` 依赖对应 `build`（`inputs` 不建立先后）；同一 workspace 的 `build` 会重写 tracked 生成物时，必须将该产物排除出同类 `inputs`，仅保留真正上游源文件。
 - **壳文案（wuchale）**：源码只写中文，PO 是入库译文源；dev/build 只编译不抽取。**增删壳文案后必须在对应应用目录运行 `pnpm exec wuchale --clean`**（严禁用 `--modify`），由各应用 `catalog.spec.ts` 校验中英同步与无废弃条目。Vue 文档站 build 显式传 `--mode build`。
 
 ## Lint 与格式化盲区
 
-- 非交互环境运行 `check-code` / `fix-code` 传 `CI=true` 关闭 vp 提示；`.vite-hooks/pre-commit` 先运行 `vp staged --no-concurrent` 对暂存文件自动修复格式化/lint 并校验 `cspell`，随后运行的 `check-pre-commit` 只判定不改写（详见 [`workflow.md`](./workflow.md#git-提交与-hooks)）。
+- 非交互环境运行 `check-code` / `fix-code` 传 `CI=true` 关闭 vp 提示；`.vite-hooks/pre-commit` 自动修复与门禁顺序见 [`workflow.md`](./workflow.md#git-提交与-hooks)。
 - **Vue 模板盲区**：oxlint 与 shadcn 规则不解析 `.vue` 模板（仅覆盖 `<script>` 块），模板内 class 与内联样式无 JS lint 覆盖；不要把 `.vue` 加进 `lint.ignorePatterns`（会连 `<script>` 一起丢掉）。
 - `packages/web-ui` 组件样式为原生 CSS，由 LightningCSS 转译嵌套，优先写原生嵌套。

@@ -4,8 +4,8 @@
 
 ## Changesets
 
-- **版本化范围**：共 **9 个对外交付物**参与版本管理与 CHANGELOG 生成——6 个公开 npm 包（`@greypan/web-ui`、`@greypan/js-kit`、`@greypan/browser-kit`、`@greypan/deps-reload`、`@greypan/unplugin-web-components`、`@greypan/codeblock-sandbox`）、桌面端宿主应用 `@greypan/interweave`，以及 2 个 Go 后端容器服务（`@greypan/user-server`、`@greypan/analytics-server`）。其余内部私有包与 demo 均位于 [`.changeset/config.json`](../../.changeset/config.json) 的 `ignore` 表中，严禁在 changeset 中声明它们。
-- **空壳 changeset 边界**：仅改内部私有包、独立 demo、docs、test、chore、根配置或注释（未改变上述 9 个交付物的用户可见行为）时，写空壳 changeset（正文仅两行 `---`，**不得写任何正文**）。新增公开 npm 包通过 `pnpm publish-new-pack` 手动完成首次 `1.0.0` 发版的 PR 同理使用空壳 changeset，避免合入 `main` 后被 Changesets 重复升版。
+- **版本化范围**：参与版本管理与 CHANGELOG 生成的对外交付物以 [`.changeset/config.json`](../../.changeset/config.json) 为准（未列入 `ignore` 的公开 npm 包、桌面端应用与 `apps/*-server` 后端服务，清单见 [`ARCHITECTURE.md`](../../ARCHITECTURE.md)）；严禁在 changeset 中声明位于 `ignore` 表的内部私有包或 demo。
+- **空壳 changeset 边界**：仅改内部私有包、独立 demo、docs、test、chore、根配置或注释（未改变上述对外交付物的用户可见行为）时，写空壳 changeset（正文仅两行 `---`，**不得写任何正文**）。新增公开 npm 包通过 `pnpm publish-new-pack` 手动完成首次 `1.0.0` 发版的 PR 同理使用空壳 changeset，避免合入 `main` 后被 Changesets 重复升版。
 - **一包一 changeset（门禁强制）与视角隔离（审查必检）**：
   - 每个非空壳 `.changeset/*.md` 的 frontmatter **只能声明 1 个包**（由 `check-changeset` 机检拦截）；跨包联动 PR 必须拆分为多个独立 `.changeset/*.md` 文件。
   - 每份 changeset 正文**只允许描述目标包自身的变化**（由 PR review 核对）：公开 npm 包的 changeset 严禁提及 Interweave、demo 站点或其他包的变更；`@greypan/interweave` 与各后端服务的 changeset 严禁混入上游包或无关服务的实现细节。
@@ -14,7 +14,7 @@
 
 ## 三轨版本号定级矩阵
 
-### Library 轨道（6 个公开 npm 包）
+### Library 轨道（公开 npm 包）
 
 | 层级        | 适用范围                                                            | 典型示例                                                                      |
 | :---------- | :------------------------------------------------------------------ | :---------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@
 
 - **严禁以「无已知外部消费者」为由将破坏性变更私自降级为 `minor` 或 `patch`**；反过来，亦严禁将样式微调、Bug 修复、内部重构或单图标新增抬升为 `minor` / `major`。
 
-### Desktop App 轨道（`@greypan/interweave`）
+### Desktop App 轨道（Interweave）
 
 | 层级                  | 适用范围                                 | 典型示例                                                          |
 | :-------------------- | :--------------------------------------- | :---------------------------------------------------------------- |
@@ -32,7 +32,7 @@
 | **`minor`（中版本）** | 迭代大功能或重要新能力模块               | 文件系统实时监听、系统托盘与轻量模式、应用内检查更新与一键更新    |
 | **`major`（大版本）** | 产品架构或存储范式的破坏性重构           | 跨代信息架构重做、本地核心数据模型不兼容升级                      |
 
-### Backend Service 轨道（`@greypan/user-server`、`@greypan/analytics-server` 及后续 `apps/*-server`）
+### Backend Service 轨道（apps/*-server）
 
 纯后端容器服务按**契约兼容性与运维/回滚影响面**定级：
 
@@ -54,4 +54,4 @@
 - **禁止直接 `npm publish`**：首次发布新包必须用 `pnpm publish-new-pack <package-dir-name>`；后续发布统一走版本 PR 与 [`npm-publish.yml`](../../.github/workflows/npm-publish.yml)。
 - **npm release-notes 取舍**：`publish` 成功即创建 GitHub Release，不轮询 npm registry 可见性；重跑按当前 merge commit 幂等跳过已存在且同 SHA 的 published release，指向其它 SHA 或 draft 时失败。
 - **Wails desktop release 不可自动重建**：native build 前只读核对 release 不存在且 tag 为空或指向当前 merge SHA；`publish` 阶段若 release 已创建后失败，重跑会被拒绝，须人工核对 tag、release 与资产后处置。
-- **后端容器发布与部署解耦**：版本 PR 合入 `main` 后由 [`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推送纯 SemVer GHCR 镜像（`X.Y.Z` 及最高稳定版 `latest`）并幂等创建 `<service>/vX.Y.Z` annotated tag 与 GitHub Release；生产上线与按 tag 回滚统一通过 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发（当前 SSH 执行步骤在生产 VPS 就绪前处于注释占位状态，运行完 runner 侧校验后按 fail-closed 退出，避免假绿）。
+- **后端容器发布与部署解耦**：版本 PR 合入 `main` 后由 [`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推送纯 SemVer GHCR 镜像（`X.Y.Z` 及最高稳定版 `latest`）并幂等创建 `<service>/vX.Y.Z` annotated tag 与 GitHub Release；生产上线与按 tag 回滚统一通过 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发。

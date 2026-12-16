@@ -14,7 +14,7 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `P
 
 ## 审查范围与生成物
 
-- **生成物滤除**：自动审查与人工审查在 `git diff` 入口按 [`generated-artifacts.md`](./generated-artifacts.md#审查范围与编辑拦截的分工) 滤除入库生成物；被滤除路径不计入 `coverage.inspected` / `coverage.uncovered`。生成物正确性由 generator 重建、`check-generated` 与消费者类型检查证明，不由审查结论证明。仅改生成物的 PR 得到 `empty_diff: true`，不算「结论即 review」。
+- **生成物滤除**：入口滤除与证明边界见 [`generated-artifacts.md`](./generated-artifacts.md#审查范围与编辑拦截的分工)；仅改生成物的 PR 得到 `empty_diff: true`，不算「结论即 review」。
 - **增量复审与零增量短路**：复审以前次已审 head 为基线，核查增量与前次发现处置。配置指纹一致、同步 `main` 无合并冲突且滤除生成物后净增量为 0（`zero_incremental_diff`）时，原样继承前次结论（含 `Block` 判定）并依赖 `check` 在新合并树全量复检；基线失效或冲突时重新完整审查。
 - **人工复核关注面**：当无有效自动结论或补位 `coverage.uncovered` 时，优先核查公共契约、失败路径、权限/安全、并发/资源、跨包接口、`.changeset/*.md`（见 [`release.md`](./release.md)）及指令/context 改动（见 [ADR-0012](../adr/0012-agent-context-architecture.md)）。
 
@@ -33,4 +33,6 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `P
 
 ## 合并前核对
 
-合并前重读 PR 的 `draft`、base/head、该 head 上的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `PR review gate`（以该 head 上 PR 触发 workflow run 快照 + required `check` 与 `PR review gate` 均绿且早于合并时刻为判据；auto-merge 路径上持久评论允许落后一个 head）。同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered`、该 head required `check` 绿且该 head 上无未完成/未通过的 PR 触发 workflow run 时，由队列自动开启 `auto-merge` 或原子 squash 合并；队列 reconcile 因失败中断时，可通过 `gh run rerun <run-id> --failed` 重入（`workflow_dispatch` 仅推进 `advance-queue`，不执行 `reconcile`）；若已开启 `auto-merge` 后追加提交引入 `Should fix` / `Nit` / `uncovered`，`PR review gate` 会升级严格门禁判红并在撤销 `auto-merge` 后提示重跑门禁方可人工合并。其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及 `.github/workflows/ci.yml` 的审查 job、`.github/workflows/pr-review-report.yml`、`wails-verify.yml`、`pr-auto-update-queue.yml` 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
+- **合并前快照核对**：重读 PR 的 `draft`、base/head、该 head 的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `PR review gate`（以快照全绿且早于合并时刻为准；auto-merge 路径上持久评论允许落后一个 head）。
+- **自动合并与严格撤销**：同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 且该 head 上所有 PR 触发 workflow 与 required `check` 全绿时，由队列自动开启 `auto-merge` 或原子 squash 合并；若开启后追加提交引入 `Should fix` / `Nit` / `uncovered`，`PR review gate` 会判红并撤销 `auto-merge`（需重跑门禁后方可人工合并）。队列异常重入排查见 [`.github/pr-review/README.md`](../../.github/pr-review/README.md#单仓-pr-自动推进队列pr-auto-update-queue)。
+- **人工合并与安全不变量**：其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及审查/队列/Wails 验证 workflow 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
