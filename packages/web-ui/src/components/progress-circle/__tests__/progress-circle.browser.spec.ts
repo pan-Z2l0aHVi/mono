@@ -181,4 +181,35 @@ describe('web-ui-progress-circle（浏览器）', () => {
       expect(reducedDuration).toBe(0)
     })
   })
+
+  describe('组件级字号 token', () => {
+    it('--wui-progress-circle-font-size 可独立覆盖内置数值与默认插槽字号，未设置时回退到 --wui-font-size-caption', async () => {
+      const el = mountCircle({ value: 65, showValue: true })
+      await waitForUpdate(el)
+
+      const valueEl = query<HTMLElement>(el.shadowRoot, '[part="value"]')
+      const defaultSize = Number.parseFloat(getComputedStyle(valueEl).fontSize)
+
+      // 未设置组件级 token 时响应 --wui-font-size-caption 回退
+      el.style.setProperty('--wui-font-size-caption', '15px')
+      await waitForUpdate(el)
+      const captionSize = Number.parseFloat(getComputedStyle(valueEl).fontSize)
+      expect(captionSize).toBeGreaterThan(defaultSize)
+      expect(captionSize).toBeCloseTo(15, 1)
+
+      // 设置 --wui-progress-circle-font-size 时优先覆盖
+      el.style.setProperty('--wui-progress-circle-font-size', '18px')
+      await waitForUpdate(el)
+      const updatedSize = Number.parseFloat(getComputedStyle(valueEl).fontSize)
+      expect(updatedSize).toBeGreaterThan(captionSize)
+      expect(updatedSize).toBeCloseTo(18, 1)
+
+      // 默认插槽同样受 --wui-progress-circle-font-size 控制
+      const slotted = mountCircle({ value: 40, slotText: '2/5' })
+      slotted.style.setProperty('--wui-progress-circle-font-size', '17px')
+      await waitForUpdate(slotted)
+      const slottedValueEl = query<HTMLElement>(slotted.shadowRoot, '[part="value"]')
+      expect(Number.parseFloat(getComputedStyle(slottedValueEl).fontSize)).toBeCloseTo(17, 1)
+    })
+  })
 })
