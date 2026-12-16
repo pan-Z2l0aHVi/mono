@@ -12,20 +12,18 @@ import (
 
 // 作为 Wails 外观呈现 Source 能力，产品规则与写后完整视图回读由 core 承载。
 type SourceService struct {
-	core             *core.Library
-	urls             assets.URLBuilder
-	locale           func() i18n.Locale
-	availabilityGate func(ctx context.Context, sourceID string, available bool) error
+	core   *core.Library
+	urls   assets.URLBuilder
+	locale func() i18n.Locale
 }
 
 // 保持外观与产品规则解耦。
 func NewSourceService(c *core.Library, opts ...ServiceOption) *SourceService {
 	cfg := resolveServiceConfig(opts...)
 	return &SourceService{
-		core:             c,
-		urls:             cfg.urls,
-		locale:           cfg.locale,
-		availabilityGate: cfg.availabilityGate,
+		core:   c,
+		urls:   cfg.urls,
+		locale: cfg.locale,
 	}
 }
 
@@ -143,15 +141,6 @@ func (s *SourceService) ProbeURLSourceOnOpen(ctx context.Context, sourceID strin
 		Resource: resourceViewToDTOWithURLs(result.Resource, s.urls),
 		Outcome:  sourceProbeOutcomeDTO(result.Outcome),
 	}, nil
-}
-
-// MarkSourceUnavailable 在用户取消「原文件已移动」路径更新时立即将该文件来源标记为失效。
-// 严格经 AvailabilityGate 写入并推送可用性翻转事件。
-func (s *SourceService) MarkSourceUnavailable(ctx context.Context, sourceID string) error {
-	if s.availabilityGate == nil {
-		return errors.New("availability gate is not configured")
-	}
-	return s.availabilityGate(ctx, sourceID, false)
 }
 
 // ReportSourceMediaMeta 懒回写浏览器解码媒体时观测到的宽高与时长，供瀑布流首帧占位与时长展示复用。

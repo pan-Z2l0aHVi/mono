@@ -149,16 +149,19 @@ export interface EvaluatedSystemPos {
   coreAngle: number
 }
 
-export interface EvaluatedCometPos {
-  x: number
-  y: number
+export interface EvaluatedPlanetPos extends WorldPoint {
+  spinAngle: number
+}
+
+export interface EvaluatedCometPos extends WorldPoint {
   tailAngle: number
+  spinAngle: number
 }
 
 export interface EvaluatedUniversePositions {
   systems: Map<number, EvaluatedSystemPos>
   stars: Map<string, WorldPoint>
-  planets: Map<string, WorldPoint>
+  planets: Map<string, EvaluatedPlanetPos>
   comets: Map<string, EvaluatedCometPos>
 }
 

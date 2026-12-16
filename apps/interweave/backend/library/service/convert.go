@@ -27,10 +27,9 @@ type ExclusionPathPicker func(ctx context.Context, req ExclusionPickerRequest) (
 type ServiceOption func(*serviceConfig)
 
 type serviceConfig struct {
-	urls             assets.URLBuilder
-	locale           func() i18n.Locale
-	exclusionPicker  ExclusionPathPicker
-	availabilityGate func(ctx context.Context, sourceID string, available bool) error
+	urls            assets.URLBuilder
+	locale          func() i18n.Locale
+	exclusionPicker ExclusionPathPicker
 }
 
 // WithMediaURLBuilder 注入媒体与缩略图 URL 构造器（Windows LocalServer 或默认 AssetServer）。
@@ -311,22 +310,4 @@ func topologyThumbnailURL(item core.ResourceTopologyItem, urls assets.URLBuilder
 		return ""
 	}
 	return versionedThumbnailURL(urls.SourceThumbnailURL(item.PreferredSourceID), item.PreferredSourceUpdatedAt)
-}
-
-// WithAvailabilityReporter 注入经 AvailabilityGate 的可用性上报回调，供 SourceService 标失效时遵守单一出口不变量。
-func WithAvailabilityReporter(fn func(ctx context.Context, sourceID string, available bool) error) ServiceOption {
-	return func(cfg *serviceConfig) {
-		cfg.availabilityGate = fn
-	}
-}
-
-// NewFileMovedEventDTO 把领域层文件移动候选映射为 Wails 事件载荷。
-func NewFileMovedEventDTO(candidate core.FileMovedCandidate) FileMovedEventDTO {
-	return FileMovedEventDTO{
-		SourceID:      candidate.SourceID,
-		ResourceID:    candidate.ResourceID,
-		ResourceTitle: candidate.ResourceTitle,
-		OldLocation:   candidate.OldLocation,
-		NewLocation:   candidate.NewLocation,
-	}
 }

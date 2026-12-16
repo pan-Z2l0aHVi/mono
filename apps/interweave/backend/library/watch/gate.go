@@ -72,3 +72,55 @@ func (g *AvailabilityGate) ListFileSourceLocations(ctx context.Context) ([]strin
 func (g *AvailabilityGate) FileSourceIDsByLocations(ctx context.Context, locations []string) ([]core.SourceLocationRef, error) {
 	return g.sink.FileSourceIDsByLocations(ctx, locations)
 }
+
+// ReconcileAvailabilityOnce 在应用启动时对非同步托管的本地文件来源做一次性可用性对账：
+// 应用完全退出期间被移动或删除的本地文件直接标记为已失效（不触发找回扫描或用户提示），
+// 且仅在状态确实需要翻转时才调用 Report，避免对已可用文件重复写库或重算指纹。
+func (g *AvailabilityGate) ReconcileAvailabilityOnce(ctx context.Context) {
+	locations, err := g.ListFileSourceLocations(ctx)
+	if err != nil || len(locations) == 0 {
+		return
+	}
+	seen := make(map[string]struct{}, len(locations))
+	var unavailablePaths []string
+	var servablePaths []string
+	for _, loc := range locations {
+		if ctx.Err() != nil {
+			return
+		}
+		if loc == "" {
+			continue
+		}
+		if _, dup := seen[loc]; dup {
+			continue
+		}
+		seen[loc] = struct{}{}
+		switch verdict, _ := probeFileServability(loc); verdict {
+		case core.FileDefinitelyUnavailable:
+			unavailablePaths = append(unavailablePaths, loc)
+		case core.FileServable:
+			servablePaths = append(servablePaths, loc)
+		}
+	}
+
+	applyPaths := func(paths []string, available bool) {
+		if len(paths) == 0 {
+			return
+		}
+		refs, resolveErr := g.FileSourceIDsByLocations(ctx, paths)
+		if resolveErr != nil {
+			return
+		}
+		for _, ref := range refs {
+			if ctx.Err() != nil {
+				return
+			}
+			if ref.Available == available {
+				continue
+			}
+			_, _ = g.Report(ctx, ref.ID, available)
+		}
+	}
+	applyPaths(unavailablePaths, false)
+	applyPaths(servablePaths, true)
+}

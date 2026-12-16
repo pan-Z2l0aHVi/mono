@@ -1,7 +1,6 @@
 import { Dialogs, Events } from '@wailsio/runtime'
 
 import {
-  LibraryFileMoved,
   LibraryFilesDropped,
   LibraryPreviewsRevoked,
   LibraryResourceBatchProgress,
@@ -30,7 +29,6 @@ import {
   isPreviewRevokedEvent,
   isResourceBatchProgressEvent,
   isDownloadProgressEvent,
-  isFileMovedEvent,
   isSourceAvailabilityEvent,
   isLibraryChangedEvent,
   isSyncBatchEvent,
@@ -43,7 +41,6 @@ import {
   type FilePickerOptions,
   type ResourceBatchProgressDTO,
   type DownloadProgressEventDTO,
-  type FileMovedEventDTO,
   type SourceAvailabilityEventDTO,
   type LibraryChangedEventDTO,
   type SyncBatchEventDTO,
@@ -126,9 +123,6 @@ class WailsLibraryRuntime implements LibraryRuntime {
       const result = await SourceService.ReplaceResourceSource(sourceId, targetType, input, forceTakeover)
       if (!result) throw new Error('更换资源未返回结果')
       return result
-    },
-    markSourceUnavailable: async (sourceId: string) => {
-      await SourceService.MarkSourceUnavailable(sourceId)
     },
     reportSourceMediaMeta: async (
       sourceId: string,
@@ -218,12 +212,6 @@ class WailsLibraryRuntime implements LibraryRuntime {
       if (!this.isAvailable) return () => {}
       return Events.On(LibrarySourceAvailabilityChanged, event => {
         if (isSourceAvailabilityEvent(event.data)) listener(event.data)
-      })
-    },
-    onFileMoved: (listener: (event: FileMovedEventDTO) => void) => {
-      if (!this.isAvailable) return () => {}
-      return Events.On(LibraryFileMoved, event => {
-        if (isFileMovedEvent(event.data)) listener(event.data)
       })
     },
     onPreviewRevoked: (listener: (tokens: string[]) => void) => {

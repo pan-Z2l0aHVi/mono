@@ -58,8 +58,9 @@ type AvailabilityChange struct {
 
 // SourceLocationRef 是按位置反查 Source 得到的最小身份。
 type SourceLocationRef struct {
-	ID       string
-	Location string
+	ID        string
+	Location  string
+	Available bool
 }
 
 // ListFileSourceLocations 返回不由活跃同步目录非 dir 排除范围接管的文件 Source 位置，供 watch.Watcher 全量重建监听集合。
@@ -167,7 +168,7 @@ func (s *Library) FileSourceIDsByLocations(ctx context.Context, locations []stri
 			if owned {
 				continue
 			}
-			refs = append(refs, SourceLocationRef{ID: model.ID, Location: model.Location})
+			refs = append(refs, SourceLocationRef{ID: model.ID, Location: model.Location, Available: model.Available})
 		}
 		filtered = refs
 		return nil
