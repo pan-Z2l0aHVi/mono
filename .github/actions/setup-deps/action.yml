@@ -79,7 +79,7 @@ runs:
           --print-uris --yes --no-install-recommends install \
           libgtk-4-dev libwebkitgtk-6.0-dev)"
         # 只对 URI 行的包名、大小与校验和建键，剥离跨云镜像域名（Azure vs EC2）与 `not upgraded` 摘要行。
-        apt_plan_hash="$(printf '%s\n' "$apt_plan" | awk '/^'''/ {print $2, $3, $4}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"
+        apt_plan_hash="$(printf '%s\n' "$apt_plan" | awk '/^\x27/ {print $2, $3, $4}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"
         source /etc/os-release
         cache_scope="${ID}-${VERSION_ID}-$(dpkg --print-architecture)"
         echo "key=${cache_scope}-${apt_plan_hash}" >> "$GITHUB_OUTPUT"

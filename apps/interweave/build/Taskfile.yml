@@ -80,9 +80,7 @@ tasks:
       # build/windows/icon.ico（相对仓库根），在这里会解析成 build/build/windows/icon.ico，
       # 而 generateWindowsIcon 直接 os.WriteFile 不建目录，两端原生构建都会 open 失败。
       - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
-      # 仅 Windows 需要生成高分 icon.ico；macOS/Linux 跳过可消除无意义的跨平台编译等待。
-      - cmd: go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
-        platforms: [windows]
+      - go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
 
   dev:frontend:
     summary: Runs the frontend development server through the pnpm workspace
