@@ -24,21 +24,61 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      # 空壳 changeset 快退预检（fail-closed）：仅在无 pre.json 且全部 .changeset/*.md 为合法空壳 frontmatter 时跳过全量 pnpm install；
+      # 任意 pre.json、非空包声明或畸形 frontmatter 一律回落走完整 changesets 流程。
+      - name: Precheck pending Changesets
+        id: precheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f .changeset/pre.json ]; then
+            echo "has-work=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          has_work=false
+          for f in .changeset/*.md; do
+            [ -f "$f" ] || continue
+            base="$(basename "$f")"
+            [ "$base" = "README.md" ] && continue
+            if awk '
+              BEGIN { closed = 0; has_entry = 0; malformed = 0 }
+              {
+                sub(/\r$/, "")
+                if (NR == 1) {
+                  if ($0 != "---") { malformed = 1; exit 0 }
+                  next
+                }
+                if ($0 == "---") { closed = 1; exit 0 }
+                if ($0 !~ /^[[:space:]]*$/ && $0 !~ /^[[:space:]]*#/) { has_entry = 1 }
+              }
+              END {
+                if (malformed || !closed || has_entry) exit 0
+                exit 1
+              }
+            ' "$f"; then
+              has_work=true
+              break
+            fi
+          done
+          echo "has-work=${has_work}" >> "$GITHUB_OUTPUT"
+
       # This job only runs changeset status and a shell script; scoping the install
       # keeps it off the go toolchain and the wails3 build.
-      - uses: ./.github/actions/setup-deps
+      - if: steps.precheck.outputs.has-work == 'true'
+        uses: ./.github/actions/setup-deps
         with:
           mise-install: 'node pnpm'
 
-      - id: changesets
-        name: Detect pending Changesets
+      - name: Detect pending Changesets
+        id: changesets
+        if: steps.precheck.outputs.has-work == 'true'
         shell: bash
         run: |
           pnpm exec changeset status --output="$RUNNER_TEMP/changeset-status.json"
           node .github/scripts/detect-pending-changesets.mjs "$RUNNER_TEMP/changeset-status.json"
 
       - name: Create or update version pull request
-        if: steps.changesets.outputs.has-changesets == 'true'
+        if: steps.precheck.outputs.has-work == 'true' && steps.changesets.outputs.has-changesets == 'true'
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}

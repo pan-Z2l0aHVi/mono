@@ -1,0 +1,56 @@
+name: Prune Actions Caches
+
+# 在 main 预热缓存完成后裁剪默认分支受管冗余缓存，将仓库活跃缓存压回 10 GB 配额安全线内。
+# 独立成低频写权限 workflow，确保 ci.yml 保持全文件只读不变量（ADR-0011）。
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview caches to prune without deleting'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-prune
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Prune Actions caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}
+
+    steps:
+      - name: Require main ref for workflow_dispatch
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+        shell: bash
+        run: |
+          echo "cache-prune workflow_dispatch must run on refs/heads/main (got ${GITHUB_REF})" >&2
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - name: Prune redundant Actions caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PRUNE_DRY_RUN: ${{ inputs.dry_run || false }}
+        run: node .github/scripts/prune-caches.mjs

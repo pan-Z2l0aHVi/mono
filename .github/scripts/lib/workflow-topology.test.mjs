@@ -2147,17 +2147,17 @@ function matrixEntries(text) {
   assert.match(setup, /gomod_restore_prefix=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gomod-\$\{goversion\}-/)
   assert.match(
     setup,
-    /gobuild_key=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-\$\{goversion\}-\$\{GO_MOD_HASH\}-\$\{TASKFILE_HASH\}-\$\{week_slot\}/
+    /gobuild_key=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-v2-\$\{goversion\}-\$\{GO_MOD_HASH\}-\$\{TASKFILE_HASH\}-\$\{week_slot\}/
   )
   assert.match(
     setup,
-    /gobuild_restore_taskfile=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-\$\{goversion\}-\$\{GO_MOD_HASH\}-\$\{TASKFILE_HASH\}-/
+    /gobuild_restore_taskfile=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-v2-\$\{goversion\}-\$\{GO_MOD_HASH\}-\$\{TASKFILE_HASH\}-/
   )
   assert.match(
     setup,
-    /gobuild_restore_mod=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-\$\{goversion\}-\$\{GO_MOD_HASH\}-/
+    /gobuild_restore_mod=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-v2-\$\{goversion\}-\$\{GO_MOD_HASH\}-/
   )
-  assert.match(setup, /gobuild_restore_go=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-\$\{goversion\}-/)
+  assert.match(setup, /gobuild_restore_go=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gobuild-v2-\$\{goversion\}-/)
   assert.match(setup, /pnpm_key=\$\{RUNNER_OS\}-pnpm-\$\{PNPM_LOCK_HASH\}/)
   assert.match(setup, /pnpm_restore_prefix=\$\{RUNNER_OS\}-pnpm-/)
   assert.match(
@@ -2535,6 +2535,222 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
       `analytics-server PostgreSQL integration test gate must include ${requiredFragment}`
     )
   }
+}
+
+// cache-prune.yml 安全隔离与单行触发过滤契约（不污染 ci.yml 全文件只读不变量）。
+{
+  const pruneText = workflowText['cache-prune.yml']
+  const pruneWorkflow = parsed['cache-prune.yml']
+  assert.ok(pruneText && pruneWorkflow, 'cache-prune.yml must exist')
+  assert.deepEqual(
+    pruneWorkflow.permissions,
+    { contents: 'read' },
+    'cache-prune.yml workflow permissions must be read-only'
+  )
+  const pruneJob = pruneWorkflow.jobs.prune
+  assert.ok(pruneJob, 'cache-prune.yml must define prune job')
+  assert.deepEqual(
+    pruneJob.permissions,
+    { contents: 'read', actions: 'write' },
+    'cache-prune.yml prune job must scope write permission strictly to actions: write'
+  )
+  assert.equal(
+    pruneJob.if,
+    "${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}",
+    'cache-prune.yml prune job if must stay single-line and restrict workflow_run to main ci.yml non-cancelled runs'
+  )
+  assert.match(pruneText, /concurrency:\n {2}group: cache-prune\n {2}cancel-in-progress: false/)
+  assert.match(pruneText, /timeout-minutes: 10/)
+  assertCheckoutRef(pruneText, 'prune', 'main')
+  assert.match(workflowJob(pruneText, 'prune'), /persist-credentials: false/)
+  const dispatchGuard = namedStep(workflowJob(pruneText, 'prune'), 'Require main ref for workflow_dispatch')
+  assert.match(dispatchGuard, /github\.event_name == 'workflow_dispatch' && github\.ref != 'refs\/heads\/main'/)
+  assert.match(dispatchGuard, /exit 1/)
+  const pruneStep = namedStep(workflowJob(pruneText, 'prune'), 'Prune redundant Actions caches')
+  assert.match(pruneStep, /GH_TOKEN: \$\{\{ github\.token \}\}/)
+  assert.match(pruneStep, /node \.github\/scripts\/prune-caches\.mjs/)
+}
+
+// setup-deps wails-apt 前置版本化幂等检查与 /tmp/wails-apt-archives 权限/symlink 防护。
+{
+  const setup = fs.readFileSync(path.join(repoRoot, '.github/actions/setup-deps/action.yml'), 'utf8')
+  const precheckStart = setup.indexOf('    - name: Check Wails Linux prerequisites\n')
+  const updateStart = setup.indexOf('    - name: Update Wails package indexes\n')
+  assert.ok(precheckStart >= 0 && precheckStart < updateStart, 'wails-apt-precheck must precede apt-get update')
+  assert.match(setup, /id: wails-apt-precheck[\s\S]*?pkg-config --exists "gtk4 >= 4\.14" webkitgtk-6\.0/)
+  assert.doesNotMatch(
+    setup,
+    /wails-apt-archives.*RUNNER_TEMP|RUNNER_TEMP.*wails-apt-archives|runner\.temp.*wails-apt-archives/
+  )
+  assert.match(setup, /path: \/tmp\/wails-apt-archives/)
+  const resolveBlock = setup.slice(
+    setup.indexOf('    - name: Resolve Wails Linux package cache key\n'),
+    setup.indexOf('    - name: Restore Wails Linux package archives\n')
+  )
+  const installBlock = setup.slice(
+    setup.indexOf('    - name: Install Wails Linux prerequisites\n'),
+    setup.indexOf('    - name: Prepare Wails Linux package archives for caching\n')
+  )
+  for (const [label, block] of [
+    ['Resolve', resolveBlock],
+    ['Install', installBlock]
+  ]) {
+    assert.match(block, /set -euo pipefail/, `${label} must enable set -euo pipefail`)
+    assert.match(block, /\[ -L "\$apt_cache_dir" \]/, `${label} must refuse symlinked apt cache dir`)
+    assert.match(block, /chmod 755 "\$apt_cache_dir"/, `${label} must set 755 on apt cache dir`)
+    assert.match(block, /chmod 1777 "\$apt_cache_dir\/partial"/, `${label} must set 1777 on partial dir`)
+  }
+  const gatedStepNames = [
+    'Update Wails package indexes',
+    'Resolve Wails Linux package cache key',
+    'Restore Wails Linux package archives',
+    'Install Wails Linux prerequisites',
+    'Prepare Wails Linux package archives for caching',
+    'Save Wails Linux package archives'
+  ]
+  for (const name of gatedStepNames) {
+    const start = setup.indexOf(`    - name: ${name}\n`)
+    const next = setup.indexOf('\n    - ', start + 1)
+    const block = next === -1 ? setup.slice(start) : setup.slice(start, next)
+    assert.match(
+      block,
+      /steps\.wails-apt-precheck\.outputs\.installed != 'true'/,
+      `${name} must be gated on wails-apt-precheck`
+    )
+  }
+}
+
+// ci.yml: check 按需启动 postgres:16-alpine（无顶层 services）、Playwright 缓存命中跳过、双模式 go test -c 预热。
+{
+  const checkBlock = workflowJob(workflowText['ci.yml'], REQUIRED_CONTEXT)
+  assert.doesNotMatch(
+    checkBlock,
+    /^ {4}services:/m,
+    'check job must not start top-level postgres service unconditionally'
+  )
+  const pgStep = namedStep(checkBlock, 'Run analytics-server PostgreSQL integration tests')
+  assert.match(
+    pgStep,
+    /TEST_DATABASE_URL: postgres:\/\/analytics:analytics_test_password@127\.0\.0\.1:5432\/analytics_test\?sslmode=disable/
+  )
+  const trapPos = pgStep.indexOf("trap 'docker rm -f analytics-pg")
+  const runPos = pgStep.indexOf('docker run -d --name analytics-pg')
+  assert.ok(trapPos >= 0 && runPos > trapPos, 'postgres cleanup trap must be registered before docker run')
+  assert.match(pgStep, /docker inspect -f '\{\{\.State\.Running\}\}' analytics-pg/)
+  assert.match(pgStep, /pg_isready -h 127\.0\.0\.1 -p 5432 -U analytics -d analytics_test/)
+  assert.match(
+    pgStep,
+    /docker exec -e PGPASSWORD=analytics_test_password analytics-pg psql -h 127\.0\.0\.1 -p 5432 -U analytics -d analytics_test -c 'SELECT 1'/
+  )
+  assert.match(pgStep, /if \[ "\$pg_ready" != "true" \]; then/)
+
+  const pwRestore = namedStep(checkBlock, 'Restore Playwright browsers')
+  const pwInstall = namedStep(checkBlock, 'Install Playwright browsers')
+  assert.match(pwRestore, /id: playwright-cache/)
+  assert.match(pwInstall, /if: steps\.playwright-cache\.outputs\.cache-hit != 'true'/)
+
+  const warmCiGo = namedStep(workflowJob(workflowText['ci.yml'], 'warm-ci-caches'), 'Warm Go module and build caches')
+  assert.match(warmCiGo, /go test -c -trimpath -buildvcs=false -o "\$RUNNER_TEMP\/interweave-test-warm" \./)
+  assert.match(warmCiGo, /trap 'rm -rf[^\n]*\$RUNNER_TEMP\/interweave-test-warm/)
+
+  const warmWailsGo = namedStep(
+    workflowJob(workflowText['ci.yml'], 'warm-wails-caches'),
+    'Warm Go module and build caches'
+  )
+  assert.match(warmWailsGo, /go test -c -trimpath -buildvcs=false -o "\$RUNNER_TEMP\/interweave-test-warm" \./)
+  assert.match(warmWailsGo, /go test -c -trimpath -buildvcs=false -o "\$RUNNER_TEMP\/interweave-test-warm\.exe" \./)
+  assert.match(
+    warmWailsGo,
+    /trap 'rm -rf[^\n]*\$RUNNER_TEMP\/interweave-test-warm[^\n]*\$RUNNER_TEMP\/interweave-test-warm\.exe/
+  )
+}
+
+// deploy-pages.yml 动态去重上游 workspace 包构建且不接入 Remote Cache。
+{
+  const buildStep = namedStep(workflowJob(workflowText['deploy-pages.yml'], 'build'), 'Build demo apps')
+  assert.match(buildStep, /UPSTREAM_FILTERS\+=\(--filter="\{\.\/apps\/\$\{APP_DIR\}\}\^\.\.\."\)/)
+  assert.match(buildStep, /pnpm exec turbo build "\$\{UPSTREAM_FILTERS\[@\]\}"/)
+  assert.match(buildStep, /GITHUB_BASE_PATH="\/mono\/\$\{APP_DIR\}\/" pnpm --filter "\.\/apps\/\$\{APP_DIR\}" build/)
+}
+
+// changeset-version.yml 空壳 changeset 快退预检（结构 + 真实 bash 子进程单测）。
+{
+  const versionText = workflowText['changeset-version.yml']
+  const precheckStep = namedStep(workflowJob(versionText, 'version'), 'Precheck pending Changesets')
+  assert.match(precheckStep, /id: precheck/)
+  assert.match(
+    versionText,
+    /if: steps\.precheck\.outputs\.has-work == 'true'\n {8}uses: \.\/\.github\/actions\/setup-deps/
+  )
+  assert.match(
+    namedStep(workflowJob(versionText, 'version'), 'Detect pending Changesets'),
+    /if: steps\.precheck\.outputs\.has-work == 'true'/
+  )
+  assert.match(
+    namedStep(workflowJob(versionText, 'version'), 'Create or update version pull request'),
+    /if: steps\.precheck\.outputs\.has-work == 'true' && steps\.changesets\.outputs\.has-changesets == 'true'/
+  )
+
+  const scriptMatch = precheckStep.match(/ {8}run: \|\n([\s\S]+)$/)
+  assert.ok(scriptMatch, 'precheck step must contain a block bash script')
+  const precheckScript = scriptMatch[1]
+    .split('\n')
+    .map(line => line.replace(/^ {10}/, ''))
+    .join('\n')
+
+  const runPrecheckFixture = files => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'changeset-precheck-'))
+    const outputFile = path.join(tmpDir, 'github-output.txt')
+    fs.mkdirSync(path.join(tmpDir, '.changeset'), { recursive: true })
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(tmpDir, '.changeset', name), content)
+    }
+    try {
+      const res = spawnSync('bash', ['--noprofile', '--norc', '-c', precheckScript], {
+        cwd: tmpDir,
+        env: { ...process.env, BASH_ENV: '', ENV: '', GITHUB_OUTPUT: outputFile },
+        encoding: 'utf8'
+      })
+      assert.equal(res.status, 0, `precheck failed: ${res.stderr}`)
+      return fs.readFileSync(outputFile, 'utf8').trim()
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
+  assert.equal(runPrecheckFixture({}), 'has-work=false', 'empty .changeset dir skips')
+  assert.equal(runPrecheckFixture({ 'README.md': '# Changesets\n' }), 'has-work=false', 'README-only skips')
+  assert.equal(runPrecheckFixture({ 'empty.md': '---\n---\n' }), 'has-work=false', 'empty frontmatter (LF) skips')
+  assert.equal(
+    runPrecheckFixture({ 'empty-crlf.md': '---\r\n---\r\n' }),
+    'has-work=false',
+    'empty frontmatter (CRLF) skips'
+  )
+  assert.equal(
+    runPrecheckFixture({ 'comment.md': '---\n# internal change\n\n---\nBody\n' }),
+    'has-work=false',
+    'comment-only frontmatter skips'
+  )
+  assert.equal(
+    runPrecheckFixture({ 'real.md': '---\n"@greypan/dev-kit": patch\n---\nFix\n' }),
+    'has-work=true',
+    'package bump triggers work'
+  )
+  assert.equal(
+    runPrecheckFixture({ 'malformed-open.md': 'not frontmatter\n' }),
+    'has-work=true',
+    'missing opening --- fails closed'
+  )
+  assert.equal(
+    runPrecheckFixture({ 'malformed-close.md': '---\n\n' }),
+    'has-work=true',
+    'missing closing --- fails closed'
+  )
+  assert.equal(
+    runPrecheckFixture({ 'pre.json': '{"mode":"pre"}\n', 'empty.md': '---\n---\n' }),
+    'has-work=true',
+    'pre.json fails closed'
+  )
 }
 
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')
