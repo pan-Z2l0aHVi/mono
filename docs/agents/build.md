@@ -21,7 +21,7 @@
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 会影响所有继承方（`pre-push` 会自动升级全量校验）。
 - **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用的类型检查，因此其 `build` 无需额外 `tsc -b`；`.vue` SFC 模板不在 `vp check` 范围内，故 Vue 应用在 `build` 前显式串联 `vue-tsc --build`。
-- **浏览器目标**：所有浏览器端包与应用的 `package.json` `browserslist` 为声明事实源（纯 Node 包不纳入）。公开浏览器包（`@greypan/web-ui` 与 `@greypan/browser-kit`）`vite.config.ts` 的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。
+- **浏览器目标**：所有浏览器端包与应用的 `package.json` `browserslist` 为声明事实源（纯 Node 包不纳入）。公开浏览器包 `@greypan/web-ui`（[`packages/web-ui/vite.config.ts`](../../packages/web-ui/vite.config.ts)）与 `@greypan/browser-kit`（[`packages/browser-kit/vite.config.ts`](../../packages/browser-kit/vite.config.ts)）的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。
 
 ## 浏览器测试端口与本地 HTTPS
 
