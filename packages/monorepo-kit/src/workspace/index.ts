@@ -3,6 +3,11 @@ export { defineCommandConventions, type CommandConventionsOptions } from './comm
 export { defineContextCorpus, type ContextCorpusOptions, type SkillsSurface } from './context-corpus'
 export { defineNoMutualLinks, type NoMutualLinksOptions } from './no-mutual-links'
 export { definePackageContract } from './package-contract'
+export {
+  definePublicPackageLicenses,
+  isSpdxExpressionAllowed,
+  type PublicPackageLicensesOptions
+} from './public-package-licenses'
 export { defineReadmeLocales, type ReadmeLocalesOptions } from './readme-locales'
 export { defineThemeTokenParity, type ThemeTokenParityOptions } from './theme-token-parity'
 export {
