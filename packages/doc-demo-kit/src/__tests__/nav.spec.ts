@@ -44,7 +44,8 @@ const COMPONENT_PATHS = [
   '/components/image-preview',
   '/components/shake',
   '/components/spinner',
-  '/components/progress'
+  '/components/progress',
+  '/components/progress-circle'
 ]
 
 describe('导航数据', () => {
@@ -64,7 +65,7 @@ describe('导航数据', () => {
       zhName: '按钮',
       docs: ['button', 'button-group']
     })
-    expect(items.at(-1)).toEqual({ path: '/components/progress', label: 'Progress', zhName: '进度' })
+    expect(items.at(-1)).toEqual({ path: '/components/progress-circle', label: 'ProgressCircle', zhName: '环形进度' })
     for (const item of items) {
       expect(item.label.length).toBeGreaterThan(0)
       expect(item.zhName.length).toBeGreaterThan(0)

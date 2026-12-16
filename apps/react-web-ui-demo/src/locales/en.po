@@ -931,3 +931,15 @@ msgstr "Shake button"
 #: src/components/components-overview/index.tsx
 msgid "抖动页面"
 msgstr "Shake page"
+
+#: src/components/components-overview/index.tsx
+msgid "环形进度 68%"
+msgstr "Ring progress 68%"
+
+#: src/components/components-overview/index.tsx
+msgid "饼状进度 42%"
+msgstr "Pie progress 42%"
+
+#: src/routes/home/-component.tsx
+msgid "环状与饼状圆形进度指示"
+msgstr "Ring and pie circular progress indicator"

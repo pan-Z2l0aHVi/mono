@@ -1,5 +1,6 @@
 import '@/components/checkbox'
 import '@/components/progress'
+import '@/components/progress-circle'
 import '@/components/radio'
 import '@/components/switch'
 
@@ -17,7 +18,8 @@ const controls = [
   { name: 'switch', selector: '.wui-switch-thumb', property: 'checked' },
   { name: 'radio', selector: '.wui-radio-dot', property: 'checked' },
   { name: 'checkbox', selector: '.wui-checkbox-box', property: 'checked' },
-  { name: 'progress', selector: '[part="indicator"]', property: 'value' }
+  { name: 'progress', selector: '[part="indicator"]', property: 'value' },
+  { name: 'progress-circle', selector: '[part="indicator"]', property: 'value' }
 ] as const
 
 afterEach(() => document.body.replaceChildren())

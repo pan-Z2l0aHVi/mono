@@ -106,7 +106,8 @@ const componentDescriptions: Record<string, () => string> = {
   '/components/image-preview': () => '多图预览、滑动切换、手势缩放',
   '/components/shake': () => '校验失败或提示时的抖动反馈',
   '/components/spinner': () => '加载中的等待提示',
-  '/components/progress': () => '线性任务完成度指示'
+  '/components/progress': () => '线性任务完成度指示',
+  '/components/progress-circle': () => '环状与饼状圆形进度指示'
 }
 
 const mapLinks = (items: (typeof NAV_SECTIONS)[number]['items']) =>

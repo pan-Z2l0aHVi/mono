@@ -534,6 +534,14 @@ export function ComponentsOverview() {
       <web-ui-progress className="w-40" value={68} show-value aria-label="进度 68%"></web-ui-progress>
       <web-ui-progress className="w-36" value={82} sport aria-label="运动进度 82%"></web-ui-progress>
 
+      <web-ui-progress-circle
+        data-overview-component="progress-circle"
+        value={68}
+        showValue
+        aria-label="环形进度 68%"
+      ></web-ui-progress-circle>
+      <web-ui-progress-circle variant="pie" value={42} aria-label="饼状进度 42%"></web-ui-progress-circle>
+
       {/* 7. Overlays, Menus & Interactive Feedback: Dialog, Drawer (up to 8 layers), Tooltip, Popover, Dropdown, ContextMenu, Toast, ImagePreview, Shake */}
       <web-ui-button data-testid="overview-dialog-trigger" onClick={() => setDialogOpen(true)}>
         对话框
