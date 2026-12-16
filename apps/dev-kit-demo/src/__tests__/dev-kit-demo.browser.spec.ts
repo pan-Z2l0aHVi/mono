@@ -1,11 +1,13 @@
 import '@/assets/global.css'
 import 'virtual:mdm-theme.css'
 
+import { DEFAULT_THEME_ACCENT, THEME_ACCENT_PRESETS } from '@greypan/doc-demo-kit'
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import type {
   WebUiButton,
   WebUiCollapse,
+  WebUiDropdown,
   WebUiIcon,
   WebUiInput,
   WebUiLayout,
@@ -15,6 +17,7 @@ import type {
 } from '@greypan/web-ui'
 import {
   icOutlineMotionPhotosOff,
+  lucidePalette,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
 } from '@greypan/web-ui/icons'
@@ -50,8 +53,11 @@ async function mountAppAt(initialPath: string) {
       disposePinia(pinia)
       host.remove()
       localStorage.clear()
+      document.documentElement.style.removeProperty('--wui-color-accent')
+      document.documentElement.style.removeProperty('--wui-color-on-accent')
       document.documentElement.style.removeProperty('--wui-color-page')
       document.documentElement.style.removeProperty('--wui-scrollbar-handle')
+      window.scrollTo(0, 0)
     }
   }
 }
@@ -780,6 +786,131 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
 
       expect(darkTrackColor).not.toBe(lightTrackColor)
     } finally {
+      cleanup()
+    }
+  })
+
+  it('顶栏全局强调色选择器使用 lucide:palette 图标，切换颜色同步 theme 与 :root，切回默认蓝恢复内置暗色蓝', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      const theme = await waitFor(() => host.querySelector<WebUiTheme>('web-ui-theme'))
+      const trigger = await waitFor(() =>
+        host.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="全局强调色"]')
+      )
+      const paletteIcon = trigger.querySelector<WebUiIcon>('web-ui-icon')
+      expect(paletteIcon?.icon).toBe(lucidePalette)
+      expect(paletteIcon?.getAttribute('color')).toBe('var(--wui-color-accent)')
+
+      const dropdown = trigger.closest<WebUiDropdown>('web-ui-dropdown')
+      expect(dropdown).toBeTruthy()
+      trigger.click()
+      const purple = THEME_ACCENT_PRESETS.find(preset => preset.id === 'purple')!
+      const purpleItem = await waitFor(() =>
+        document.querySelector<HTMLElement>(`web-ui-dropdown-item[data-accent="${purple.value}"]`)
+      )
+      purpleItem.click()
+
+      await waitFor(() =>
+        theme.style.getPropertyValue('--wui-color-accent').trim() === purple.value &&
+        document.documentElement.style.getPropertyValue('--wui-color-accent').trim() === purple.value
+          ? true
+          : null
+      )
+      expect(theme.style.getPropertyValue('--wui-color-on-accent').trim()).toBe(purple.onAccent)
+      expect(document.documentElement.style.getPropertyValue('--wui-color-on-accent').trim()).toBe(purple.onAccent)
+
+      dropdown!.show()
+      const defaultItem = await waitFor(() =>
+        document.querySelector<HTMLElement>(`web-ui-dropdown-item[data-accent="${DEFAULT_THEME_ACCENT}"]`)
+      )
+      defaultItem.click()
+
+      await waitFor(() =>
+        theme.style.getPropertyValue('--wui-color-accent') === '' &&
+        document.documentElement.style.getPropertyValue('--wui-color-accent') === ''
+          ? true
+          : null
+      )
+      expect(theme.style.getPropertyValue('--wui-color-on-accent')).toBe('')
+      expect(document.documentElement.style.getPropertyValue('--wui-color-on-accent')).toBe('')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('320px 移动端顶栏 5 个控件不溢出且不与侧栏按钮重叠，展开搜索时隐藏内层控件组', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    try {
+      await setViewport(320, 640)
+      await nextTick()
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      await waitFor(() => (layout.mobile ? true : null))
+      await layout.updateComplete
+
+      const headerSlot = await waitFor(() => host.querySelector<HTMLElement>('[slot="header"]'))
+      const mobileToggle = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('.mobile-toggle'))
+      const selects = [...headerSlot.querySelectorAll<HTMLElement>('web-ui-select')]
+      const accentButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="全局强调色"]')!
+      const searchButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
+      expect(selects).toHaveLength(3)
+
+      const controls = [...selects, accentButton, searchButton]
+      const toggleRect = mobileToggle.getBoundingClientRect()
+      const rects = controls.map(el => el.getBoundingClientRect())
+
+      for (const rect of rects) {
+        expect(rect.width).toBeGreaterThan(0)
+        expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
+        expect(rect.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5)
+      }
+      for (let index = 1; index < rects.length; index += 1) {
+        expect(rects[index].left).toBeGreaterThanOrEqual(rects[index - 1].right - 0.5)
+      }
+
+      searchButton.click()
+      const innerControls = [...selects, accentButton]
+      await waitFor(() => (innerControls.every(control => control.getBoundingClientRect().width === 0) ? true : null))
+      for (const control of innerControls) {
+        expect(control.getBoundingClientRect().width).toBe(0)
+      }
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('header-glow 在顶部与 banner 区间保持透明，正文滚入 header 下方后渐显至 1，回顶归 0', async () => {
+    const { host, cleanup } = await mountAppAt('/home')
+    const spacer = document.createElement('div')
+    spacer.style.height = '2400px'
+    try {
+      const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
+      await layout.updateComplete
+      const mainSlotHost = layout.querySelector<HTMLElement>(':scope > div:not([slot])') ?? layout
+      mainSlotHost.appendChild(spacer)
+
+      const header = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('header'))
+      const banner = layout.querySelector<HTMLElement>('[slot="banner"]')
+      const bannerHeight = banner ? Math.round(banner.getBoundingClientRect().height) : 0
+      const readOpacity = () => Number.parseFloat(getComputedStyle(header, '::before').opacity)
+
+      expect(bannerHeight).toBeGreaterThan(12)
+      window.scrollTo(0, 0)
+      await waitFor(() => (readOpacity() === 0 ? true : null))
+      expect(readOpacity()).toBe(0)
+
+      window.scrollTo(0, Math.floor(bannerHeight / 2))
+      await waitFor(() => (readOpacity() === 0 ? true : null))
+      expect(readOpacity()).toBe(0)
+
+      window.scrollTo(0, bannerHeight + 40)
+      await waitFor(() => (readOpacity() === 1 ? true : null))
+      expect(readOpacity()).toBe(1)
+
+      window.scrollTo(0, 0)
+      await waitFor(() => (readOpacity() === 0 ? true : null))
+      expect(readOpacity()).toBe(0)
+    } finally {
+      spacer.remove()
       cleanup()
     }
   })

@@ -10,7 +10,7 @@
 
 五个插槽各占一区。`banner` 在主体上方全宽，`header` 是内容区的吸顶头部，`sidebar` 是侧边栏卡片内容，默认插槽是主内容区，`tabbar` 是底部栏。
 
-`header-glow` 在头部插槽内容背后加一层装饰性晕染，它属于背景层，插槽内容始终在它上方。
+`header-glow` 在头部插槽内容背后加一层装饰性晕染，静止位于顶部时保持透明、正文滚入下方后平滑渐显；它属于背景层，插槽内容始终在它上方。
 
 layout 是应用外壳级的整屏布局，默认铺满视口；装进限高容器时，把 `--wui-layout-viewport-height` 设为容器高度，页面最小高度和桌面端侧边栏都限制在这个容器内。
 
@@ -544,8 +544,7 @@ const open = ref(false)
 | `sidebar-collapsed`        | 桌面端侧边栏的受控收起状态；只收窄桌面端，不影响移动端抽屉。                                                                                                       | `boolean`          | `false`   |
 | `sidebar-open`             | 移动端侧边栏抽屉受控打开状态。                                                                                                                                     | `boolean`          | `false`   |
 | `mobile-header-full-width` | 移动端头部插槽占满整行，侧栏按钮悬浮其上；消费方负责给首行按钮留出空间。                                                                                           | `boolean`          | `false`   |
-| `header-glow`              | 在头部插槽内容背后显示装饰性晕染。                                                                                                                                 | `boolean`          | `false`   |
-| `header-glow-on-scroll`    | 仅在正文内容滚入 `header` 下方时渐显 `header-glow`（静止在顶部时保持透明，避免首行内容发白遮挡）；需与 `header-glow` 同时开启才生效。                              | `boolean`          | `false`   |
+| `header-glow`              | 在头部插槽内容背后显示装饰性晕染；静止在顶部时默认保持透明，正文滚入 `header` 下方后平滑渐显（设置 `--wui-glow-opacity: 1` 可固定常显）。                          | `boolean`          | `false`   |
 | `ariaLabels`               | 内置无障碍名（侧栏折叠/展开、调宽、打开导航菜单、主导航）的成组覆盖（property）；未提供的键使用内置英文文案，`no-sidebar` 下侧栏相关的键不参与渲染。               | `LayoutAriaLabels` | —         |
 | `mobile`                   | 是否使用移动端布局，由调用方控制。                                                                                                                                 | `boolean`          | `false`   |
 | `sidebar-width`            | 桌面端和移动端展开时的侧边栏宽度。                                                                                                                                 | `string`           | `'240px'` |
@@ -662,7 +661,7 @@ const open = ref(false)
 
 可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-inset`、`--wui-glow-direction`、`--wui-glow-gradient`、`--wui-glow-gradient-direction` 与 `--wui-glow-opacity` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
 
-同时开启 `header-glow` 与 `header-glow-on-scroll` 时，晕染在静止顶部保持透明（`opacity: 0`），当正文内容随滚动进入 `header` 下方（前 `16px` 重叠区间）时平滑升至 `1`，既避免首行内容发白遮挡，又保持头部与正文的紧凑间距。
+默认情况下，`header-glow` 在静止顶部保持透明（`opacity: 0`），当正文内容随滚动进入 `header` 下方（前 `16px` 重叠区间）时平滑升至 `1`，既避免首行内容发白遮挡，又保持头部与正文的紧凑间距。如需在顶部常驻显示，可在 `web-ui-layout` 或其祖先上设置 `--wui-glow-opacity: 1`。
 
 完整 token 表见包根 README 的 Classes 小节。
 

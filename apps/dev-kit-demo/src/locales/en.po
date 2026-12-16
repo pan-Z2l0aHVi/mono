@@ -413,3 +413,71 @@ msgstr "Reload failed"
 #: src/pages/home/index.vue
 msgid "7 个模块"
 msgstr "7 modules"
+
+#: src/app/accent-picker.vue
+msgid "蓝色（当前已选）"
+msgstr "Blue (selected)"
+
+#: src/app/accent-picker.vue
+msgid "蓝色"
+msgstr "Blue"
+
+#: src/app/accent-picker.vue
+msgid "紫色（当前已选）"
+msgstr "Purple (selected)"
+
+#: src/app/accent-picker.vue
+msgid "紫色"
+msgstr "Purple"
+
+#: src/app/accent-picker.vue
+msgid "粉色（当前已选）"
+msgstr "Pink (selected)"
+
+#: src/app/accent-picker.vue
+msgid "粉色"
+msgstr "Pink"
+
+#: src/app/accent-picker.vue
+msgid "红色（当前已选）"
+msgstr "Red (selected)"
+
+#: src/app/accent-picker.vue
+msgid "红色"
+msgstr "Red"
+
+#: src/app/accent-picker.vue
+msgid "橙色（当前已选）"
+msgstr "Orange (selected)"
+
+#: src/app/accent-picker.vue
+msgid "橙色"
+msgstr "Orange"
+
+#: src/app/accent-picker.vue
+msgid "黄色（当前已选）"
+msgstr "Yellow (selected)"
+
+#: src/app/accent-picker.vue
+msgid "黄色"
+msgstr "Yellow"
+
+#: src/app/accent-picker.vue
+msgid "绿色（当前已选）"
+msgstr "Green (selected)"
+
+#: src/app/accent-picker.vue
+msgid "绿色"
+msgstr "Green"
+
+#: src/app/accent-picker.vue
+msgid "灰色（当前已选）"
+msgstr "Gray (selected)"
+
+#: src/app/accent-picker.vue
+msgid "灰色"
+msgstr "Gray"
+
+#: src/app/accent-picker.vue
+msgid "全局强调色"
+msgstr "Global accent"

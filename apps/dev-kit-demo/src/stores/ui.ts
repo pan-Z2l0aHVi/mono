@@ -59,6 +59,8 @@ export const useUiStore = defineStore('ui', () => {
   return {
     mobile: computed(() => snapshot.value.mobile),
     appearance: computed(() => snapshot.value.appearance),
+    accent: computed(() => snapshot.value.accent),
+    onAccent: computed(() => snapshot.value.onAccent),
     motion: computed(() => snapshot.value.motion),
     sidebarCollapsed: computed(() => snapshot.value.sidebarCollapsed),
     sidebarOpen: computed(() => snapshot.value.sidebarOpen),
@@ -67,6 +69,7 @@ export const useUiStore = defineStore('ui', () => {
     searchOpen: computed(() => snapshot.value.searchOpen),
     bindViewport,
     setAppearance: (value: unknown) => shell.setAppearance(value),
+    setAccent: (value: unknown) => shell.setAccent(value),
     setMotion: (value: unknown) => shell.setMotion(value),
     closeSidebar: () => shell.setSidebarOpen(false),
     setSearchOpen: (open: boolean) => shell.setSearchOpen(open),

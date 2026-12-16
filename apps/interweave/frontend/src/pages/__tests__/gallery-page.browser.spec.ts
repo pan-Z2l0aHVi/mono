@@ -177,10 +177,7 @@ async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] 
 
   const GalleryTestRoot = defineComponent(function GalleryTestRoot() {
     onScopeDispose(useUiStore().bindViewport())
-    return () =>
-      h('web-ui-theme', { appearance: 'light' }, [
-        h('web-ui-layout', { headerGlow: true, headerGlowOnScroll: true }, [h(RouterView)])
-      ])
+    return () => h('web-ui-theme', { appearance: 'light' }, [h('web-ui-layout', { headerGlow: true }, [h(RouterView)])])
   })
   const app = createApp(GalleryTestRoot)
   const pinia = createPinia()

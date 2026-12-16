@@ -199,6 +199,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     document.documentElement.style.removeProperty('--wui-color-on-accent')
     document.documentElement.style.removeProperty('--wui-color-page')
     document.documentElement.style.removeProperty('--wui-scrollbar-handle')
+    window.scrollTo(0, 0)
     await changeViewport(DESKTOP_VIEWPORT)
     resetUiStore()
   })
@@ -1253,5 +1254,48 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     })
 
     expect(darkTrackColor).not.toBe(lightTrackColor)
+  })
+
+  it('header-glow 在顶部与 banner 区间保持透明，正文滚入 header 下方后渐显至 1，回顶归 0', async () => {
+    await mountAppShell()
+    const layout = layoutRoot()
+    await layout.updateComplete
+
+    const spacer = document.createElement('div')
+    spacer.style.height = '2400px'
+    const mainSlotHost = layout.querySelector<HTMLElement>('main, :scope > div:not([slot])') ?? layout
+    mainSlotHost.appendChild(spacer)
+
+    try {
+      const header = layout.shadowRoot?.querySelector<HTMLElement>('header')
+      if (!header) throw new Error('layout shadow header not found')
+      const banner = layout.querySelector<HTMLElement>('[slot="banner"]')
+      const bannerHeight = banner ? Math.round(banner.getBoundingClientRect().height) : 0
+      const readOpacity = () => Number.parseFloat(getComputedStyle(header, '::before').opacity)
+
+      window.scrollTo(0, 0)
+      await waitFor(() => {
+        expect(readOpacity()).toBe(0)
+      })
+
+      expect(bannerHeight).toBeGreaterThan(12)
+      window.scrollTo(0, Math.floor(bannerHeight / 2))
+      await waitFor(() => {
+        expect(readOpacity()).toBe(0)
+      })
+
+      window.scrollTo(0, bannerHeight + 40)
+      await waitFor(() => {
+        expect(readOpacity()).toBe(1)
+      })
+
+      window.scrollTo(0, 0)
+      await waitFor(() => {
+        expect(readOpacity()).toBe(0)
+      })
+    } finally {
+      spacer.remove()
+      window.scrollTo(0, 0)
+    }
   })
 })
