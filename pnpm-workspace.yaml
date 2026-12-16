@@ -150,6 +150,9 @@ overrides:
   # ^4.0.3，但 lowest-direct 下直接依赖落到 4.0.2 触发 unmet peer。
   '@csstools/css-parser-algorithms@^4.0.2': ^4.0.3
   '@csstools/css-tokenizer@^4.0.2': ^4.0.3
+  # terser@5.51.2 存在已知安全漏洞（GHSA-6jpm-p5cq-9q44，修复版本 >=5.51.3）；
+  # 上游依赖（@voidzero-dev/vite-plus-core 等）锁到 >=5.51.3 后可移除本条。
+  'terser@>=5.0.0 <5.51.3': ^5.51.3
 
 peerDependencyRules:
   allowAny:

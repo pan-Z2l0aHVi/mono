@@ -8,6 +8,7 @@ import { catalogUsage } from '../policies/catalog-usage.mjs'
 import { changesetIgnoreCoverage } from '../policies/changeset-ignore-coverage.mjs'
 import { fullCheckout } from '../policies/full-checkout.mjs'
 import { interweaveTurboInputs } from '../policies/interweave-turbo-inputs.mjs'
+import { publicPackageLicenses } from '../policies/public-package-licenses.mjs'
 import { sharedPolicies } from '../policies/shared-policies.mjs'
 import { themeTokenParity } from '../policies/theme-token-parity.mjs'
 import { vueWebComponentBoolProps } from '../policies/vue-web-component-bool-props.mjs'
@@ -19,6 +20,7 @@ export const policyOnlyPolicies = [
   catalogUsage,
   changesetIgnoreCoverage,
   interweaveTurboInputs,
+  publicPackageLicenses,
   themeTokenParity,
   vueWebComponentBoolProps,
   workspaceDepBoundaries

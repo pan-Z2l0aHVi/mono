@@ -1,0 +1,79 @@
+# cspell:ignore GOPATH govulncheck purego stdlib vulncheck
+name: Security Audit
+
+on:
+  schedule:
+    # 每周一 UTC 02:00 定时巡检全仓依赖 CVE，不阻断常规 PR
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  js-audit:
+    name: JS/TS dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node & pnpm
+        uses: ./.github/actions/setup-deps
+        with:
+          mise-install: node pnpm
+          skip-install: 'true'
+
+      - name: Audit production dependencies (moderate+)
+        run: pnpm audit --prod --audit-level=moderate --registry=https://registry.npmjs.org/
+
+      - name: Audit all workspace dependencies (high+)
+        run: pnpm audit --audit-level=high --registry=https://registry.npmjs.org/
+
+      - name: Record informational workspace audit summary
+        if: always()
+        run: |
+          {
+            echo "## JS/TS Dependency Audit (\`pnpm audit\`)"
+            echo ""
+            echo "Blocking gates: \`--prod --audit-level=moderate\` and full workspace \`--audit-level=high\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  go-vulncheck:
+    name: Go dependency vulnerability check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node & Go
+        uses: ./.github/actions/setup-deps
+        with:
+          mise-install: node go
+          skip-install: 'true'
+          go-cache: 'true'
+
+      - name: Install pinned govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare interweave embed placeholder
+        run: |
+          if [ ! -d apps/interweave/frontend/dist ]; then
+            mkdir -p apps/interweave/frontend/dist
+            touch apps/interweave/frontend/dist/.keep
+          fi
+
+      - name: Run govulncheck across Go modules
+        run: node .github/scripts/run-go-vulncheck.mjs

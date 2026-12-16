@@ -1,4 +1,4 @@
-// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk mmacosx
+// cspell:ignore buildvcs ldflags noprofile norc unreviewed GOMODCACHE gomod gobuild libwebkitgtk mmacosx govulncheck vulncheck
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -2569,6 +2569,40 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   const pruneStep = namedStep(workflowJob(pruneText, 'prune'), 'Prune redundant Actions caches')
   assert.match(pruneStep, /GH_TOKEN: \$\{\{ github\.token \}\}/)
   assert.match(pruneStep, /node \.github\/scripts\/prune-caches\.mjs/)
+}
+
+// security-audit.yml 低噪定时依赖安全审计契约（全文件只读、不挂 PR、防凭据残留）。
+{
+  const auditText = workflowText['security-audit.yml']
+  const auditWorkflow = parsed['security-audit.yml']
+  assert.ok(auditText && auditWorkflow, 'security-audit.yml must exist')
+  assert.deepEqual(
+    auditWorkflow.permissions,
+    { contents: 'read' },
+    'security-audit.yml workflow permissions must be read-only'
+  )
+  assert.deepEqual(
+    auditWorkflow.triggers.map(trigger => trigger.on).sort(compareStrings),
+    ['schedule', 'workflow_dispatch'],
+    'security-audit.yml must only trigger on schedule and workflow_dispatch'
+  )
+  assert.match(
+    auditText,
+    /concurrency:\n {2}group: security-audit-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false/
+  )
+  for (const jobName of ['js-audit', 'go-vulncheck']) {
+    const jobText = workflowJob(auditText, jobName)
+    assert.ok(auditWorkflow.jobs?.[jobName], `security-audit.yml must define ${jobName} job`)
+    assert.deepEqual(
+      auditWorkflow.jobs[jobName].permissions,
+      {},
+      `security-audit.yml ${jobName} job must not escalate permissions`
+    )
+    assert.match(jobText, /timeout-minutes: 15/)
+    assert.match(jobText, /persist-credentials: false/)
+  }
+  assert.match(workflowJob(auditText, 'go-vulncheck'), /golang\.org\/x\/vuln\/cmd\/govulncheck@v1\.11\.0/)
+  assert.match(workflowJob(auditText, 'go-vulncheck'), /node \.github\/scripts\/run-go-vulncheck\.mjs/)
 }
 
 // setup-deps wails-apt 前置版本化幂等检查与 /tmp/wails-apt-archives 权限/symlink 防护。
