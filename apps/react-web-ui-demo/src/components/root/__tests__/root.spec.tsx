@@ -68,7 +68,7 @@ async function requestCollapse(collapsed: boolean) {
 
 // 挂载要渲染完整导航与 layout 交互；本地实测 0.2–0.4s，CI 并发下实测 5.3–8.6s。
 // 只在 CI 放宽，本地保留 Vitest 默认 5s。
-const SHELL_TIMEOUT = process.env.CI ? 15_000 : undefined
+const SHELL_TIMEOUT = import.meta.env.CI ? 15_000 : undefined
 
 describe('应用外壳接线 smoke', () => {
   afterEach(() => {

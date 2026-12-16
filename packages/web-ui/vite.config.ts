@@ -6,8 +6,8 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 
 import { generateIcons } from './scripts/generate-icons'
 
-const isCI = Boolean(process.env.CI)
-const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   resolve: {
@@ -72,11 +72,11 @@ export default defineConfig({
     css: {
       minify: true
     },
-    sourcemap: true,
+    // 本地保留 sourcemap 方便调试，CI 发布产物同步关闭 JS 与声明映射，
+    // 避免 npm tarball 携带大体积 `.map` 及指向未打包 `../../src/` 的悬空引用。
+    sourcemap: !isCI,
     dts: {
-      // 顶层 sourcemap 会给 `.d.ts` 也写 sourceMappingURL，只有同时打开声明映射才不会
-      // 留下指向不存在文件的引用。
-      sourcemap: true
+      sourcemap: !isCI
     },
     tsconfig: './tsconfig.app.json',
     deps: {
@@ -102,7 +102,7 @@ export default defineConfig({
     maxWorkers: isCI ? 2 : undefined,
     // browser runtime 没有 process.env；顶层 test.env 经 extends: true 透传到全部 project 的
     // import.meta.env，供需要在 CI 区分环境的 spec 统一读取。
-    env: { CI: process.env.CI ?? '' },
+    env: { CI: isCI ? 'true' : '' },
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',

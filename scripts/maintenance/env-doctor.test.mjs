@@ -144,6 +144,84 @@ try {
   const missingSkillsDirEntry = entry(runDoctor({}, missingSkillsDir), 'agent-symlinks')
   assert.equal(missingSkillsDirEntry.level, 'fail')
   assert.match(missingSkillsDirEntry.detail, /\.agents\/skills/)
+
+  // dist-audit 覆盖：多条件 exports、字符串 exports、null 排除、bin（字符串与对象）、module、0 字节、目录误占、dist/node_modules 泄漏
+  const validDistFixture = makeSymlinkFixture(fixture => {
+    const pkgDir = path.join(fixture, 'packages', 'demo')
+    fs.mkdirSync(path.join(pkgDir, 'dist'), { recursive: true })
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: '@greypan/demo',
+        main: './dist/index.js',
+        module: './dist/index.mjs',
+        types: './dist/index.d.ts',
+        bin: { demo: './dist/cli.mjs' },
+        exports: {
+          '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+          './internal/*': null
+        }
+      })
+    )
+    for (const file of ['index.js', 'index.mjs', 'index.d.ts', 'cli.mjs']) {
+      fs.writeFileSync(path.join(pkgDir, 'dist', file), 'export {}\n')
+    }
+  })
+  const validDistEntry = entry(runDoctor({}, validDistFixture), 'dist-audit')
+  assert.equal(validDistEntry.level, 'ok', validDistEntry.detail)
+
+  const missingJsInMultiCondition = makeSymlinkFixture(fixture => {
+    const pkgDir = path.join(fixture, 'packages', 'demo')
+    fs.mkdirSync(path.join(pkgDir, 'dist'), { recursive: true })
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: '@greypan/demo',
+        exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } }
+      })
+    )
+    fs.writeFileSync(path.join(pkgDir, 'dist', 'index.d.ts'), 'export {}\n')
+  })
+  const missingJsEntry = entry(runDoctor({}, missingJsInMultiCondition), 'dist-audit')
+  assert.equal(missingJsEntry.level, 'fail')
+  assert.match(missingJsEntry.detail, /missing \.\/dist\/index\.js/)
+
+  const stringExportsAndBin = makeSymlinkFixture(fixture => {
+    const pkgDir = path.join(fixture, 'packages', 'demo')
+    fs.mkdirSync(path.join(pkgDir, 'dist'), { recursive: true })
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: '@greypan/demo',
+        exports: './dist/index.js',
+        bin: './dist/cli.mjs',
+        module: './dist/mod.js'
+      })
+    )
+    fs.writeFileSync(path.join(pkgDir, 'dist', 'cli.mjs'), '')
+    fs.mkdirSync(path.join(pkgDir, 'dist', 'mod.js'))
+  })
+  const stringExportsEntry = entry(runDoctor({}, stringExportsAndBin), 'dist-audit')
+  assert.equal(stringExportsEntry.level, 'fail')
+  assert.match(stringExportsEntry.detail, /missing \.\/dist\/index\.js/)
+  assert.match(stringExportsEntry.detail, /zero-byte \.\/dist\/cli\.mjs/)
+  assert.match(stringExportsEntry.detail, /non-file \.\/dist\/mod\.js/)
+
+  const leakedNodeModules = makeSymlinkFixture(fixture => {
+    const pkgDir = path.join(fixture, 'packages', 'demo')
+    fs.mkdirSync(path.join(pkgDir, 'dist', 'node_modules', 'vite'), { recursive: true })
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: '@greypan/demo',
+        exports: { '.': { import: './dist/index.js' } }
+      })
+    )
+    fs.writeFileSync(path.join(pkgDir, 'dist', 'index.js'), 'export {}\n')
+  })
+  const leakedEntry = entry(runDoctor({}, leakedNodeModules), 'dist-audit')
+  assert.equal(leakedEntry.level, 'fail')
+  assert.match(leakedEntry.detail, /dist\/node_modules exists/)
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true })
 }

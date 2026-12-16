@@ -53,10 +53,18 @@ function record(id, level, detail) {
 // ===== dist 声明审计 =====
 // package.json exports 指向的 dist 产物缺失或为零字节即 fail——零字节是
 // vp build --watch 中断留下截断产物的特征（曾导致 apps 构建 TS7016）。
-function resolveExportTarget(packageDir, target) {
-  if (typeof target === 'string') return target
-  if (target && typeof target === 'object') return target.types ?? target.import ?? target.require ?? target.default
-  return undefined
+function collectTargets(value, out) {
+  if (typeof value === 'string') {
+    out.add(value)
+    return
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectTargets(item, out)
+    return
+  }
+  if (value && typeof value === 'object') {
+    for (const nested of Object.values(value)) collectTargets(nested, out)
+  }
 }
 
 function collectPackageDirs() {
@@ -80,26 +88,33 @@ function collectPackageDirs() {
 function distAudit() {
   const broken = []
   for (const packageDir of collectPackageDirs()) {
+    const relPkg = path.relative(root, packageDir)
     const manifest = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'))
     const targets = new Set()
-    for (const value of Object.values(manifest.exports ?? {})) {
-      const target = resolveExportTarget(packageDir, value)
-      if (target) targets.add(target)
-    }
-    if (manifest.types) targets.add(manifest.types)
-    if (manifest.main) targets.add(manifest.main)
+    collectTargets(manifest.exports, targets)
+    collectTargets(manifest.bin, targets)
+    if (typeof manifest.types === 'string') targets.add(manifest.types)
+    if (typeof manifest.main === 'string') targets.add(manifest.main)
+    if (typeof manifest.module === 'string') targets.add(manifest.module)
     for (const target of targets) {
-      // 通配符 subpath（如 "./*"）无法按字面 stat；v1 只审计字面入口产物。
+      // 通配符 subpath（如 "./*"）无法按字面 stat；只审计字面入口产物。
       if (!target.includes('dist/') || target.includes('*')) continue
       const absolute = path.join(packageDir, target)
       let stat
       try {
         stat = fs.statSync(absolute)
       } catch {
-        broken.push(`${path.relative(root, packageDir)}: missing ${target}`)
+        broken.push(`${relPkg}: missing ${target}`)
         continue
       }
-      if (stat.size === 0) broken.push(`${path.relative(root, packageDir)}: zero-byte ${target} (truncation signature)`)
+      if (!stat.isFile()) {
+        broken.push(`${relPkg}: non-file ${target}`)
+        continue
+      }
+      if (stat.size === 0) broken.push(`${relPkg}: zero-byte ${target} (truncation signature)`)
+    }
+    if (fs.existsSync(path.join(packageDir, 'dist', 'node_modules'))) {
+      broken.push(`${relPkg}: dist/node_modules exists (bundled dependency leaked into dist)`)
     }
   }
   if (broken.length === 0) {

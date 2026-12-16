@@ -38,7 +38,7 @@ writeShim(
     '  esac',
     '  exit 0',
     'fi',
-    'printf "pnpm %s\\n" "$*" >> "$CALLS_FILE"',
+    'printf "CI=%s pnpm %s\\n" "${CI:-}" "$*" >> "$CALLS_FILE"',
     'exit 0'
   ].join('\n') + '\n'
 )
@@ -57,6 +57,7 @@ function run(args, { cwd = repo, env = {} } = {}) {
     cwd,
     env: {
       ...process.env,
+      CI: '',
       PATH: `${shim}${path.delimiter}${process.env.PATH ?? ''}`,
       CALLS_FILE: callsFile,
       MOCK_PKG_NAME: '@greypan/my-new-kit',
@@ -111,9 +112,9 @@ try {
 
   const recordedCalls = fs.readFileSync(callsFile, 'utf8').trim().split('\n')
   assert.deepEqual(recordedCalls, [
-    'pnpm exec turbo build --filter=./packages/*',
-    'pnpm run check-pack',
-    'pnpm --dir packages/my-new-kit publish --registry https://registry.npmjs.org/ --access public --no-git-checks'
+    'CI=true pnpm exec turbo build --filter=./packages/*',
+    'CI=true pnpm run check-pack',
+    'CI= pnpm --dir packages/my-new-kit publish --registry https://registry.npmjs.org/ --access public --no-git-checks'
   ])
 } finally {
   fs.rmSync(fixture, { recursive: true, force: true })

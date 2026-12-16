@@ -40,8 +40,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isCI = Boolean(process.env.CI)
-const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -93,7 +93,7 @@ export default defineConfig({
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: process.env.CI ?? '' },
+    env: { CI: isCI ? 'true' : '' },
     // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
     // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
     attachmentsDir: '.vitest-attachments',

@@ -33,6 +33,12 @@ interface TarInspectionResult {
 }
 
 const DISALLOWED_PACKED_PROTOCOL = /^(?:workspace|catalog|npm|link|file):/
+const PACKED_NODE_MODULES_PATH = /(?:^|\/)node_modules\//
+const PACKED_SOURCEMAP_FILE = /\.map$/i
+
+function isCIEnv(value: string | undefined): boolean {
+  return !['', '0', 'false'].includes(value ?? '')
+}
 const RUNTIME_EXPORT_CONDITIONS = new Set([
   'import',
   'require',
@@ -395,6 +401,22 @@ export const definePackageContract = (): Chain =>
                 errors.push(`${packageName}: published package requires a non-empty license field`)
               } else if (license !== 'UNLICENSED' && !packedFiles.some(file => /^\.\/license[^/]*$/i.test(file))) {
                 errors.push(`${packageName}: published package is missing a LICENSE file in the packed artifact`)
+              }
+
+              const leakedNodeModules = packedFiles.filter(file => PACKED_NODE_MODULES_PATH.test(file))
+              if (leakedNodeModules.length > 0) {
+                errors.push(
+                  `${packageName}: packed artifact contains node_modules paths (${leakedNodeModules.slice(0, 3).join(', ')})`
+                )
+              }
+
+              if (isCIEnv(ctx.env.CI)) {
+                const packedMaps = packedFiles.filter(file => PACKED_SOURCEMAP_FILE.test(file))
+                if (packedMaps.length > 0) {
+                  errors.push(
+                    `${packageName}: CI packed artifact must not contain sourcemap files (${packedMaps.slice(0, 3).join(', ')})`
+                  )
+                }
               }
             }
 

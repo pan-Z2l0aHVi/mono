@@ -71,8 +71,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isCI = Boolean(process.env.CI)
-const isVerbose = Boolean(isCI || process.env.MONO_VERBOSE_LOGS)
+const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
@@ -109,7 +109,7 @@ export default defineConfig({
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: process.env.CI ?? '' },
+    env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
     projects: [
       {

@@ -14,7 +14,7 @@ import ResourceList from '../ResourceList.vue'
 import { currentScrollY, stubLayout, ROW_ESTIMATE, ROW_HEIGHT, VIEWPORT_HEIGHT } from './virtualLayout'
 
 // 扫选用例要连续推进多帧 rAF；CI runner 核数少时排队更久，本地实测 0.1–0.7s 保留默认 5s。
-const SWEEP_TIMEOUT = process.env.CI ? 15_000 : undefined
+const SWEEP_TIMEOUT = import.meta.env.CI ? 15_000 : undefined
 
 // context menu 的渲染由 web-ui 自己接管，单测只需要它有这两个接口。detail 那一项的用例
 // 要真的走一遍「右键唤起 → 点详情」。
