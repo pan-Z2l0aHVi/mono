@@ -7,7 +7,7 @@ import {
   type ThemeAccentId
 } from '@greypan/doc-demo-kit'
 import type { WebUiDropdown, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucidePalette } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const GRID_COLUMNS = 4
@@ -83,17 +83,13 @@ function onGridKeydown(event: KeyboardEvent) {
   >
     <web-ui-button slot="trigger" aria-label="全局强调色" class="[--wui-button-px:12px] mobile:[--wui-button-px:5px]">
       <span class="flex items-center gap-2 mobile:gap-0.5">
-        <span
+        <web-ui-icon
+          :icon="lucidePalette"
+          :size="18"
+          color="var(--wui-color-accent)"
           aria-hidden="true"
-          :style="{
-            width: '16px',
-            height: '16px',
-            borderRadius: '9999px',
-            border: '4px solid var(--wui-color-accent)',
-            boxSizing: 'border-box',
-            flexShrink: '0'
-          }"
-        />
+          class="shrink-0"
+        ></web-ui-icon>
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
