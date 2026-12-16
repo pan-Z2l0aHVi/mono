@@ -7,6 +7,7 @@ import '@/components/editable-text'
 import '@/components/input'
 import '@/components/popover'
 import '@/components/progress'
+import '@/components/progress-circle'
 import '@/components/radio'
 import '@/components/segmented'
 import '@/components/select'
@@ -110,6 +111,31 @@ describe('强制色回退（浏览器）', () => {
     expect(getComputedStyle(progressIndicator).backgroundColor).toBe(colors.highlight)
     expectOutline(checkboxBox, '1px')
     expectOutline(radioCircle, '1px')
+  })
+
+  it('progress-circle 的 ring 与 pie 模式保留系统色轨道、进度与外轮廓', async () => {
+    const [colors, theme] = [readSystemColors(), await mountTheme()]
+
+    const ring = document.createElement('web-ui-progress-circle')
+    ring.value = 60
+    const pie = document.createElement('web-ui-progress-circle')
+    pie.variant = 'pie'
+    pie.value = 60
+    theme.append(ring, pie)
+    await Promise.all([ring.updateComplete, pie.updateComplete])
+
+    const ringTrack = query<SVGCircleElement>(ring.shadowRoot, '.wui-progress-circle-track')
+    const ringIndicator = query<SVGCircleElement>(ring.shadowRoot, '.wui-progress-circle-indicator')
+    expect(getComputedStyle(ringTrack).stroke).toBe(colors.buttonText)
+    expect(getComputedStyle(ringIndicator).stroke).toBe(colors.highlight)
+
+    const pieSvg = query<SVGSVGElement>(pie.shadowRoot, '.wui-progress-circle-svg')
+    const pieTrack = query<SVGCircleElement>(pie.shadowRoot, '.wui-progress-circle-track')
+    const pieIndicator = query<SVGCircleElement>(pie.shadowRoot, '.wui-progress-circle-indicator')
+    expect(getComputedStyle(pieTrack).fill).toBe(colors.canvas)
+    expect(getComputedStyle(pieIndicator).stroke).toBe(colors.highlight)
+    expectOutline(pieSvg, '1px')
+    expect(getComputedStyle(pieSvg).outlineColor).toBe(colors.buttonText)
   })
 
   it('switch 与 slider 的轨道、进度和滑块保留系统色边界', async () => {

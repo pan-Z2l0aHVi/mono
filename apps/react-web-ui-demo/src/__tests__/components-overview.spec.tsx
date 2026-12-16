@@ -15,7 +15,7 @@ describe('React 组件总览聚合页覆盖契约', () => {
     cleanup()
   })
 
-  it('覆盖 COMPONENTS_OVERVIEW_ITEMS 全部 31 个原子组件与 8 个子组件，且不包含被排除的布局壳组件', () => {
+  it('覆盖 COMPONENTS_OVERVIEW_ITEMS 全部 32 个原子组件与 8 个子组件，且不包含被排除的布局壳组件', () => {
     render(<ComponentsOverview />)
     const root = screen.getByTestId('components-overview')
 

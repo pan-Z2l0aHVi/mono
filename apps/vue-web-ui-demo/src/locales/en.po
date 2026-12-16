@@ -296,12 +296,12 @@ msgstr "Back to Overview"
 msgid "搜索文档"
 msgstr "Search Docs"
 
-#. 0: `${(item.label)}`
+#. 0: item.label
 #: src/app/sidebar-component-item.vue
 msgid "收起 {0} 子菜单"
 msgstr "Collapse {0} submenu"
 
-#. 0: `${(item.label)}`
+#. 0: item.label
 #: src/app/sidebar-component-item.vue
 msgid "展开 {0} 子菜单"
 msgstr "Expand {0} submenu"
@@ -890,7 +890,7 @@ msgstr "Star"
 msgid "下载"
 msgstr "Download"
 
-#. 0: `${(index + 1)}`
+#. 0: index + 1
 #: src/pages/components/index.vue
 msgid "详情面板 · 第 {0} 层"
 msgstr "Detail panel · Layer {0}"
@@ -903,7 +903,7 @@ msgstr "Drag to resize or swipe to dismiss, double-click the edge for fullscreen
 msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
 msgstr "Maximum stack depth reached (layer 8). Drag or click the backdrop to dismiss layer by layer."
 
-#. 0: `${(index + 2)}`
+#. 0: index + 2
 #: src/pages/components/index.vue
 msgid "打开第 {0} 层"
 msgstr "Open layer {0}"
@@ -915,3 +915,15 @@ msgstr "Back"
 #: src/pages/components/index.vue
 msgid "前进"
 msgstr "Forward"
+
+#: src/pages/components/index.vue
+msgid "环形进度 68%"
+msgstr "Ring progress 68%"
+
+#: src/pages/components/index.vue
+msgid "饼状进度 42%"
+msgstr "Pie progress 42%"
+
+#: src/pages/home/index.vue
+msgid "环状与饼状圆形进度指示"
+msgstr "Ring and pie circular progress indicator"

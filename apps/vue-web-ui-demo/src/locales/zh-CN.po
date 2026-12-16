@@ -296,12 +296,12 @@ msgstr "返回总览"
 msgid "搜索文档"
 msgstr "搜索文档"
 
-#. 0: `${(item.label)}`
+#. 0: item.label
 #: src/app/sidebar-component-item.vue
 msgid "收起 {0} 子菜单"
 msgstr "收起 {0} 子菜单"
 
-#. 0: `${(item.label)}`
+#. 0: item.label
 #: src/app/sidebar-component-item.vue
 msgid "展开 {0} 子菜单"
 msgstr "展开 {0} 子菜单"
@@ -890,7 +890,7 @@ msgstr "设为星标"
 msgid "下载"
 msgstr "下载"
 
-#. 0: `${(index + 1)}`
+#. 0: index + 1
 #: src/pages/components/index.vue
 msgid "详情面板 · 第 {0} 层"
 msgstr "详情面板 · 第 {0} 层"
@@ -903,7 +903,7 @@ msgstr "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；
 msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
 msgstr "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
 
-#. 0: `${(index + 2)}`
+#. 0: index + 2
 #: src/pages/components/index.vue
 msgid "打开第 {0} 层"
 msgstr "打开第 {0} 层"
@@ -915,3 +915,15 @@ msgstr "后退"
 #: src/pages/components/index.vue
 msgid "前进"
 msgstr "前进"
+
+#: src/pages/components/index.vue
+msgid "环形进度 68%"
+msgstr "环形进度 68%"
+
+#: src/pages/components/index.vue
+msgid "饼状进度 42%"
+msgstr "饼状进度 42%"
+
+#: src/pages/home/index.vue
+msgid "环状与饼状圆形进度指示"
+msgstr "环状与饼状圆形进度指示"

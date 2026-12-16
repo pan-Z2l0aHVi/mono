@@ -57,7 +57,7 @@ describe('导航搜索', () => {
     const overviewSlugs = COMPONENTS_OVERVIEW_ITEMS.map(item => item.slug)
     expect(COMPONENTS_OVERVIEW_EXCLUDED_SLUGS).toEqual(['layout', 'theme', 'back-top'])
     expect(overviewSlugs).toEqual(allSlugs.filter(slug => !COMPONENTS_OVERVIEW_EXCLUDED_SLUGS.includes(slug)))
-    expect(overviewSlugs.length).toBe(31)
+    expect(overviewSlugs.length).toBe(32)
   })
 
   it('仅收录 8 个唯一子组件规范路径，搜索 Option 不重复且包含另一父组件关键词', () => {

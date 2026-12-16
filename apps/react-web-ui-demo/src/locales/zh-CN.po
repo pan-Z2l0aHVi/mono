@@ -931,3 +931,15 @@ msgstr "抖动按钮"
 #: src/components/components-overview/index.tsx
 msgid "抖动页面"
 msgstr "抖动页面"
+
+#: src/components/components-overview/index.tsx
+msgid "环形进度 68%"
+msgstr "环形进度 68%"
+
+#: src/components/components-overview/index.tsx
+msgid "饼状进度 42%"
+msgstr "饼状进度 42%"
+
+#: src/routes/home/-component.tsx
+msgid "环状与饼状圆形进度指示"
+msgstr "环状与饼状圆形进度指示"

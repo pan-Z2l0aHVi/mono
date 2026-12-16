@@ -70,7 +70,8 @@ export const NAV_SECTIONS: readonly NavSection<NavSectionId>[] = Object.freeze([
     { path: '/components/image-preview', label: 'ImagePreview', zhName: '图片预览' },
     { path: '/components/shake', label: 'Shake', zhName: '抖动' },
     { path: '/components/spinner', label: 'Spinner', zhName: '加载' },
-    { path: '/components/progress', label: 'Progress', zhName: '进度' }
+    { path: '/components/progress', label: 'Progress', zhName: '进度' },
+    { path: '/components/progress-circle', label: 'ProgressCircle', zhName: '环形进度' }
   ])
 ])
 
