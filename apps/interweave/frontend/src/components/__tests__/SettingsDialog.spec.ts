@@ -156,7 +156,7 @@ describe('SettingsDialog', () => {
     try {
       await nextTick()
 
-      expect(dialogElement(mounted.host).getAttribute('aria-dialog-label')).toBe('设置')
+      expect(dialogElement(mounted.host).ariaDialogLabel).toBe('设置')
       expect(mounted.host.querySelector('h2')?.textContent).toBe('设置')
       expect(dialogElement(mounted.host).closable).toBe(true)
       // 宿主不自绘 header 关闭 button，也没有 footer「关闭」——标题行那一枚由 web-ui-dialog
@@ -558,7 +558,7 @@ describe('SettingsDialog', () => {
       await applyLocale('en')
       await nextTick()
 
-      expect(dialogElement(mounted.host).getAttribute('aria-dialog-label')).toBe('Settings')
+      expect(dialogElement(mounted.host).ariaDialogLabel).toBe('Settings')
       expect(mounted.host.querySelector('h2')?.textContent).toBe('Settings')
       expect(mounted.host.textContent).toContain('Enable MCP Server')
       expect(mounted.host.textContent).toContain('Status')

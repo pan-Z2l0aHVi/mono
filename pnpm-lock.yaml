@@ -368,6 +368,9 @@ catalogs:
     '@wuchale/jsx':
       specifier: ^0.13.0
       version: 0.13.0
+    axe-core:
+      specifier: ^4.14.1
+      version: 4.14.1
     change-case:
       specifier: ^5.4.4
       version: 5.4.4
@@ -692,6 +695,9 @@ importers:
       '@vue/test-utils':
         specifier: 'catalog:'
         version: 2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.45)(vue@3.5.47(typescript@6.0.3))
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -798,6 +804,9 @@ importers:
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
         version: 6.1.1(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -901,6 +910,9 @@ importers:
       '@wuchale/jsx':
         specifier: 'catalog:'
         version: 0.13.0(react@19.3.1)
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       oxc-transform-react:
         specifier: 'catalog:'
         version: 0.156.0
@@ -994,6 +1006,9 @@ importers:
       '@vue/test-utils':
         specifier: 'catalog:'
         version: 2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.45)(vue@3.5.47(typescript@6.0.3))
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1218,6 +1233,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       vite-plus:
         specifier: 'catalog:'
         version: 1.9.0(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(jsdom@31.0.1)(msw@3.0.3(@types/node@26.6.11)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@6.0.3))(playwright@1.65.0)(terser@5.51.2)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)
@@ -1422,6 +1440,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.3)
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -3964,6 +3985,10 @@ packages:
   at-least-node@1.0.0:
     resolution: {integrity: sha512-+q/t7Ekv1EDY2l6Gda6LLiX14rU9TV20Wa3ofeQmwPFZbOMo9DXrLbOjFaaclkXKWidIaopwAObQDqwWtGUjqg==}
     engines: {node: '>= 4.0.0'}
+
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
 
   babel-dead-code-elimination@1.0.12:
     resolution: {integrity: sha512-GERT7L2TiYcYDtYk1IpD+ASAYXjKbLTDPhBtYj7X1NuRMDTMtAx9kyBenub1Ev41lo91OHCKdmP+egTDmfQ7Ig==}
@@ -8776,6 +8801,8 @@ snapshots:
       ast-kit: 3.0.0
 
   at-least-node@1.0.0: {}
+
+  axe-core@4.14.1: {}
 
   babel-dead-code-elimination@1.0.12(supports-color@10.2.2):
     dependencies:

@@ -30,7 +30,7 @@ const isRowActive = computed(
 const rowClass = computed(
   () =>
     `${props.itemClass} w-full min-w-0 justify-between pr-1.5` +
-    (isRowActive.value ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6')
+    (isRowActive.value ? '' : ' hover:bg-(--wui-color-state-layer-hover)')
 )
 
 const arrowClass = computed(() => [
@@ -67,7 +67,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
       </AppRouterLink>
       <button
         type="button"
-        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/8 dark:hover:bg-white/12 cursor-pointer"
+        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active) cursor-pointer"
         :aria-expanded="expanded"
         :aria-label="expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`"
         @click="emit('toggle', item.path, !expanded)"

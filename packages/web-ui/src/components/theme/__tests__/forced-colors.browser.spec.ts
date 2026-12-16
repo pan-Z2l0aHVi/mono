@@ -5,6 +5,7 @@ import '@/components/dialog'
 import '@/components/drawer'
 import '@/components/editable-text'
 import '@/components/input'
+import '@/components/layout'
 import '@/components/popover'
 import '@/components/progress'
 import '@/components/progress-circle'
@@ -24,6 +25,7 @@ import type { WebUiButton } from '@/components/button'
 import type { WebUiCheckbox } from '@/components/checkbox'
 import type { WebUiEditableText } from '@/components/editable-text'
 import type { WebUiInput } from '@/components/input'
+import type { WebUiLayout } from '@/components/layout'
 import type { WebUiPopover } from '@/components/popover'
 import type { WebUiRadio } from '@/components/radio'
 import type { WebUiSlider } from '@/components/slider'
@@ -266,5 +268,67 @@ describe('强制色回退（浏览器）', () => {
     expectOutline(layers, '2px')
     expect(getComputedStyle(layers).outlineColor).toBe(colors.highlight)
     expect(getComputedStyle(editor).outlineStyle, '非编辑态 .editor 不重复画轮廓').toBe('none')
+  })
+
+  it('switch 与 slider 键盘聚焦切换为更粗的 Highlight 环，指针点击保留 ButtonText 轨道轮廓', async () => {
+    const colors = readSystemColors()
+    const theme = await mountTheme()
+
+    const before = document.createElement('button')
+    before.textContent = 'Before'
+    const toggle = document.createElement('web-ui-switch') as WebUiSwitch
+    const slider = document.createElement('web-ui-slider') as WebUiSlider
+    slider.value = 50
+    theme.append(before, toggle, slider)
+    await Promise.all([toggle.updateComplete, slider.updateComplete])
+
+    const switchTrack = query<HTMLElement>(toggle.shadowRoot, '.wui-switch-track')
+    const sliderTrack = query<HTMLElement>(slider.shadowRoot, '.wui-slider-track')
+    const switchIdleWidth = parseFloat(getComputedStyle(switchTrack).outlineWidth)
+    const sliderIdleWidth = parseFloat(getComputedStyle(sliderTrack).outlineWidth)
+
+    before.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(toggle.matches(':focus-visible')).toBe(true)
+    expect(getComputedStyle(switchTrack).outlineColor).toBe(colors.highlight)
+    expect(parseFloat(getComputedStyle(switchTrack).outlineWidth)).toBeGreaterThan(switchIdleWidth)
+
+    await userEvent.keyboard('{Tab}')
+    expect(sliderTrack.matches(':focus-visible')).toBe(true)
+    expect(getComputedStyle(sliderTrack).outlineColor).toBe(colors.highlight)
+    expect(parseFloat(getComputedStyle(sliderTrack).outlineWidth)).toBeGreaterThan(sliderIdleWidth)
+
+    await userEvent.click(switchTrack)
+    expect(getComputedStyle(switchTrack).outlineStyle).toBe('solid')
+    expect(getComputedStyle(switchTrack).outlineColor).toBe(colors.buttonText)
+    expect(parseFloat(getComputedStyle(switchTrack).outlineWidth)).toBe(switchIdleWidth)
+
+    await userEvent.click(sliderTrack)
+    expect(getComputedStyle(sliderTrack).outlineStyle).toBe('solid')
+    expect(getComputedStyle(sliderTrack).outlineColor).toBe(colors.buttonText)
+    expect(parseFloat(getComputedStyle(sliderTrack).outlineWidth)).toBe(sliderIdleWidth)
+  })
+
+  it('layout 拖拽分隔条在强制色下保留系统 Highlight 焦点指示', async () => {
+    const colors = readSystemColors()
+    const theme = await mountTheme()
+
+    const layout = document.createElement('web-ui-layout') as WebUiLayout
+    layout.sidebarResizable = true
+    layout.innerHTML = '<div slot="sidebar"><a href="#nav">Nav</a></div><div>Content</div>'
+    theme.append(layout)
+    await layout.updateComplete
+
+    const handle = query<HTMLElement>(layout.shadowRoot, '.sidebar-resize-handle')
+    expect(getComputedStyle(handle, '::before').backgroundColor).toBe(colors.highlight)
+
+    const navLink = query<HTMLAnchorElement>(layout, 'a')
+    navLink.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(handle.matches(':focus-visible')).toBe(true)
+    await pollUntil(
+      () => Number(getComputedStyle(handle, '::before').opacity) === 1,
+      '拖拽分隔条聚焦后 ::before 未显现'
+    )
   })
 })

@@ -541,7 +541,7 @@ defineExpose({
       ref="pillRef"
       type="button"
       data-testid="map-focus-pill"
-      class="absolute left-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#1b1b20]/10 bg-white/92 px-3.5 py-1.5 text-xs font-medium text-[#22212a] shadow-md backdrop-blur-md transition-colors hover:bg-white dark:border-white/14 dark:bg-[#232533]/92 dark:text-white dark:hover:bg-[#2c2f40]"
+      class="absolute left-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-(--wui-color-border) bg-(--wui-color-surface-overlay) px-3.5 py-1.5 text-xs font-medium text-(--wui-color-text) shadow-md backdrop-blur-md transition-colors hover:bg-[color-mix(in_srgb,var(--wui-color-text)_6%,var(--wui-color-surface-overlay))]"
       @click="handlePillClick"
     >
       <MonoDigits :text="pillLabel" />
@@ -553,7 +553,7 @@ defineExpose({
       ref="tooltipRef"
       role="tooltip"
       data-testid="map-hover-tooltip"
-      class="pointer-events-none absolute left-0 top-0 z-10 max-w-56 truncate rounded-lg border border-[#1b1b20]/10 bg-white/92 px-2.5 py-1 text-xs font-medium text-[#22212a] shadow-sm backdrop-blur-md dark:border-white/14 dark:bg-[#232533]/92 dark:text-white"
+      class="pointer-events-none absolute left-0 top-0 z-10 max-w-56 truncate rounded-lg border border-(--wui-color-border) bg-(--wui-color-surface-overlay) px-2.5 py-1 text-xs font-medium text-(--wui-color-text) shadow-sm backdrop-blur-md"
     >
       {{ hoveredResourceTitle }}
     </div>

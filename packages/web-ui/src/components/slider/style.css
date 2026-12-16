@@ -234,6 +234,16 @@
     outline-offset: -1px;
   }
 
+  :host(:not([data-wui-pointer-focus])) .wui-slider-track:focus-visible {
+    outline: var(--wui-focus-ring-width, 3px) solid Highlight;
+    outline-offset: 2px;
+  }
+
+  :host([data-wui-pointer-focus]) .wui-slider-track:focus-visible {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
   .wui-slider-progress {
     background-color: Highlight;
   }

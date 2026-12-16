@@ -50,7 +50,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>disabled</code>" },
-      { label: 'td', content: "禁用整组，并把禁用态下发给成员。" },
+      { label: 'td', content: "禁用整组，并把禁用态下发给成员；组容器暴露 <code>aria-disabled</code>。" },
       { label: 'td', content: "<code>boolean</code>" },
       { label: 'td', content: "<code>false</code>" }
       ]
@@ -80,6 +80,24 @@ const meta = [
       { label: 'td', content: "当前选中的值集合。" },
       { label: 'td', content: "<code>string[]</code>" },
       { label: 'td', content: "<code>[]</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>aria-label</code>" },
+      { label: 'td', content: "组容器的可访问名称。" },
+      { label: 'td', content: "<code>string | null</code>" },
+      { label: 'td', content: "<code>null</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>aria-labelledby</code>" },
+      { label: 'td', content: "提供组容器可访问名称的元素 ID。" },
+      { label: 'td', content: "<code>string | undefined</code>" },
+      { label: 'td', content: "—" }
       ]
     }
     ]

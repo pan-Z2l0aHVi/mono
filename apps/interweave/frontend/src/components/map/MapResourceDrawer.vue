@@ -102,9 +102,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     >
       <!-- 关联标签 iOS 卡片 -->
       <template v-if="mode?.kind === 'tag' && cooccurringTags.length > 0">
-        <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">
-          关联标签
-        </p>
+        <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-(--wui-color-text-secondary)">关联标签</p>
         <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface) px-4 py-3">
           <div class="flex flex-wrap gap-2">
             <button
@@ -125,7 +123,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 
       <!-- 资源列表 iOS 卡片 -->
       <p
-        class="mx-3.5 mb-1.5 flex shrink-0 items-center justify-between text-xs text-[#777780] dark:text-(--wui-color-text-secondary)"
+        class="mx-3.5 mb-1.5 flex shrink-0 items-center justify-between text-xs text-(--wui-color-text-secondary)"
         :class="mode?.kind === 'tag' && cooccurringTags.length > 0 ? 'mt-4' : 'mt-0'"
       >
         <span>{{ resourceSectionTitle }}</span>
@@ -136,7 +134,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         v-if="loading && resources.length === 0"
         class="flex min-h-0 flex-1 items-center justify-center rounded-[18px] bg-(--wui-color-surface) py-12"
       >
-        <span class="text-xs text-[#777780] dark:text-(--wui-color-text-secondary)">正在加载资源…</span>
+        <span class="text-xs text-(--wui-color-text-secondary)">正在加载资源…</span>
       </div>
 
       <div

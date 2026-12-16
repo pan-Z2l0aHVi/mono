@@ -50,7 +50,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>disabled</code>" },
-      { label: 'td', content: "Disables the whole group and pushes the disabled state down to the members." },
+      { label: 'td', content: "Disables the whole group and pushes the disabled state down to the members; the group container exposes <code>aria-disabled</code>." },
       { label: 'td', content: "<code>boolean</code>" },
       { label: 'td', content: "<code>false</code>" }
       ]
@@ -80,6 +80,24 @@ const meta = [
       { label: 'td', content: "The currently selected set of values." },
       { label: 'td', content: "<code>string[]</code>" },
       { label: 'td', content: "<code>[]</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>aria-label</code>" },
+      { label: 'td', content: "The group's accessible name." },
+      { label: 'td', content: "<code>string | null</code>" },
+      { label: 'td', content: "<code>null</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>aria-labelledby</code>" },
+      { label: 'td', content: "ID of the element that provides the group's accessible name." },
+      { label: 'td', content: "<code>string | undefined</code>" },
+      { label: 'td', content: "" }
       ]
     }
     ]

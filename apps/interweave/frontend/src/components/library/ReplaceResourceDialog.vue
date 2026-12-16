@@ -572,10 +572,10 @@ function handleSecondaryAction() {
 
         <div
           v-if="hasConflicts"
-          class="grid min-w-0 gap-2 rounded-xl border border-[#b45309]/25 bg-[#b45309]/[0.07] p-3 text-xs leading-5 dark:border-[#fcd34d]/25 dark:bg-[#fcd34d]/[0.08]"
+          class="grid min-w-0 gap-2 rounded-xl border border-[color-mix(in_srgb,var(--wui-color-warning)_25%,transparent)] bg-[color-mix(in_srgb,var(--wui-color-warning)_8%,transparent)] p-3 text-xs leading-5"
           role="alert"
         >
-          <div class="flex items-center gap-1.5 font-medium text-[#92400e] dark:text-[#fcd34d]">
+          <div class="flex items-center gap-1.5 font-medium text-(--interweave-warning-text)">
             <web-ui-icon :icon="lucideTriangleAlert" :size="15" />
             <span>该来源已关联至其他资源</span>
           </div>

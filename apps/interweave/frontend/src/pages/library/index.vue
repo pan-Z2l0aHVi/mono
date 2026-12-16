@@ -643,8 +643,9 @@ onMounted(() => {
       虚拟滚动在整页滚动下由 ResourceList 内的 virtua WindowVirtualizer 负责：它自己沿
       offsetParent 链量出列表到文档顶的距离，本页只提供整页滚动的布局，不参与行定位。
     -->
-    <main
+    <div
       ref="contentRef"
+      data-library-content
       class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(64px,env(safe-area-inset-bottom))] pt-2"
       @contextmenu.capture.prevent
     >
@@ -687,7 +688,7 @@ onMounted(() => {
         @cancel-rename="stopResourceRename"
         @activate="activeResourceId = $event.id"
       />
-    </main>
+    </div>
 
     <DetailDrawer
       :open="detailOpen"

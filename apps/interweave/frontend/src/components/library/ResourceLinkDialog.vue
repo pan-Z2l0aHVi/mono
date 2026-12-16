@@ -218,7 +218,7 @@ function submit() {
         <OverlayScrollbarsComponent
           v-if="candidates.length"
           :options="appScrollbarsOptions"
-          class="max-h-56 overflow-auto rounded-[14px] bg-[#f5f5f7] p-1 [--app-scrollbar-padding-axis:9px] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_6%,transparent)]"
+          class="max-h-56 overflow-auto rounded-[14px] bg-(--wui-color-surface-raised) p-1 [--app-scrollbar-padding-axis:9px]"
           data-link-preview
           @os-initialized="handlePreviewScrollbarsInitialized"
           @os-destroyed="handlePreviewScrollbarsDestroyed"

@@ -89,7 +89,8 @@ export default defineConfig({
       '@vue/test-utils',
       'overlayscrollbars',
       'overlayscrollbars-vue',
-      'wuchale'
+      'wuchale',
+      'axe-core'
     ]
   },
   build: {

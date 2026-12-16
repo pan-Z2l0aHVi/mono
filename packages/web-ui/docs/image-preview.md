@@ -356,21 +356,21 @@ function open() {
 
 ### Options
 
-| Name              | Description                                                                                                                                                | Type                     | Default |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- |
-| `images`          | Image list, at least one item; each item is `{ src, alt? }`.                                                                                               | `ImagePreviewItem[]`     | -       |
-| `index`           | Initial image index; clamped to the valid range when out of bounds.                                                                                        | `number`                 | `0`     |
-| `loop`            | Wrap-around switching between the first and last images.                                                                                                   | `boolean`                | `true`  |
-| `target`          | Trigger element used to resolve the nearest theme overlay container.                                                                                       | `Element`                | -       |
-| `container`       | Explicit mount container; takes precedence over the theme scope.                                                                                           | `HTMLElement`            | -       |
-| `nav`             | Shows the previous / next buttons.                                                                                                                         | `boolean`                | `false` |
-| `toolbar`         | Shows the zoom toolbar.                                                                                                                                    | `boolean`                | `false` |
-| `closable`        | Shows the close button.                                                                                                                                    | `boolean`                | `false` |
-| `indicator`       | Shows the "current / total" indicator.                                                                                                                     | `boolean`                | `false` |
-| `swipe`           | Allows left/right swipe to switch images at 1x.                                                                                                            | `boolean`                | `false` |
-| `noScrollLock`    | Does not lock page scrolling while open.                                                                                                                   | `boolean`                | `false` |
-| `noBackdropClose` | Clicking outside the image does not close.                                                                                                                 | `boolean`                | `false` |
-| `ariaLabels`      | Grouped overrides for the built-in accessible names (close / previous / next / zoom / reset); keys without a value fall back to the built-in English copy. | `ImagePreviewAriaLabels` | -       |
+| Name              | Description                                                                                                                                                               | Type                     | Default |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- |
+| `images`          | Image list, at least one item; each item is `{ src, alt? }`.                                                                                                              | `ImagePreviewItem[]`     | -       |
+| `index`           | Initial image index; clamped to the valid range when out of bounds.                                                                                                       | `number`                 | `0`     |
+| `loop`            | Wrap-around switching between the first and last images.                                                                                                                  | `boolean`                | `true`  |
+| `target`          | Trigger element used to resolve the nearest theme overlay container.                                                                                                      | `Element`                | -       |
+| `container`       | Explicit mount container; takes precedence over the theme scope.                                                                                                          | `HTMLElement`            | -       |
+| `nav`             | Shows the previous / next buttons.                                                                                                                                        | `boolean`                | `false` |
+| `toolbar`         | Shows the zoom toolbar.                                                                                                                                                   | `boolean`                | `false` |
+| `closable`        | Shows the close button.                                                                                                                                                   | `boolean`                | `false` |
+| `indicator`       | Shows the "current / total" indicator.                                                                                                                                    | `boolean`                | `false` |
+| `swipe`           | Allows left/right swipe to switch images at 1x.                                                                                                                           | `boolean`                | `false` |
+| `noScrollLock`    | Does not lock page scrolling while open.                                                                                                                                  | `boolean`                | `false` |
+| `noBackdropClose` | Clicking outside the image does not close.                                                                                                                                | `boolean`                | `false` |
+| `ariaLabels`      | Grouped overrides for the built-in accessible names (imagePreview / close / previous / next / zoom / reset); keys without a value fall back to the built-in English copy. | `ImagePreviewAriaLabels` | -       |
 
 ### Methods
 
@@ -428,7 +428,7 @@ Holding the mouse and dragging, or holding one finger and dragging, both pan the
 
 Pinch zoom is always on and has no option: the first finger pans / swipes as usual, and only when a second finger lands does it enter pinch, aborting any in-progress gesture. Pinching does not close the overlay.
 
-Clicking anywhere outside the image or pressing Escape closes. The preview always exposes the accessible name `image preview`.
+Clicking anywhere outside the image or pressing Escape closes. The preview exposes the accessible name `Image preview` by default, which can be overridden via `ariaLabels.imagePreview`.
 
 With `swipe` on and more than one image, a horizontal drag at 1x switches images and vertical displacement is ignored; when zoomed in, dragging always pans and does not switch images.
 

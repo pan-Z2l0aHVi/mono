@@ -167,13 +167,15 @@ export default function Demo() {
 
 ### 属性
 
-| 名称        | 说明                                     | 类型                         | 默认值       |
-| ----------- | ---------------------------------------- | ---------------------------- | ------------ |
-| `name`      | 表单字段名，每个选中项各占一个同名字段。 | `string`                     | `''`         |
-| `disabled`  | 禁用整组，并把禁用态下发给成员。         | `boolean`                    | `false`      |
-| `required`  | 必填校验：组为空时拦截原生提交。         | `boolean`                    | `false`      |
-| `direction` | 成员排列方向。                           | `'horizontal' \| 'vertical'` | `'vertical'` |
-| `value`     | 当前选中的值集合。                       | `string[]`                   | `[]`         |
+| 名称              | 说明                                                         | 类型                         | 默认值       |
+| ----------------- | ------------------------------------------------------------ | ---------------------------- | ------------ |
+| `name`            | 表单字段名，每个选中项各占一个同名字段。                     | `string`                     | `''`         |
+| `disabled`        | 禁用整组，并把禁用态下发给成员；组容器暴露 `aria-disabled`。 | `boolean`                    | `false`      |
+| `required`        | 必填校验：组为空时拦截原生提交。                             | `boolean`                    | `false`      |
+| `direction`       | 成员排列方向。                                               | `'horizontal' \| 'vertical'` | `'vertical'` |
+| `value`           | 当前选中的值集合。                                           | `string[]`                   | `[]`         |
+| `aria-label`      | 组容器的可访问名称。                                         | `string \| null`             | `null`       |
+| `aria-labelledby` | 提供组容器可访问名称的元素 ID。                              | `string \| undefined`        | —            |
 
 ### 事件
 

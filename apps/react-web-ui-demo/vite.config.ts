@@ -76,7 +76,8 @@ export default defineConfig({
       'wuchale',
       'zustand',
       'zustand/react/shallow',
-      ...webUiOptimizeDeps
+      ...webUiOptimizeDeps,
+      'axe-core'
     ]
   },
   test: {

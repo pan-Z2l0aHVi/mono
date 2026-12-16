@@ -17,6 +17,8 @@ export class WebUiCheckboxGroup extends FormAssociated(LitElement) {
   @property({ type: String, reflect: true }) name = ''
   @property({ type: Boolean, reflect: true }) disabled = false
   @property({ type: Boolean, reflect: true }) required = false
+  @property({ type: String, attribute: 'aria-label', reflect: true }) override ariaLabel: string | null = null
+  @property({ type: String, attribute: 'aria-labelledby', reflect: true }) ariaLabelledby: string | undefined
 
   @property({ type: String, reflect: true })
   get direction(): 'horizontal' | 'vertical' {
@@ -119,8 +121,25 @@ export class WebUiCheckboxGroup extends FormAssociated(LitElement) {
       }
     },
     syncValidity: () => this._syncValidity(),
-    onDisabledChange: () => this._groupController.sync()
+    onDisabledChange: () => {
+      this._syncHostSemantics()
+      this._groupController.sync()
+    }
   })
+
+  override connectedCallback() {
+    this._syncHostSemantics()
+    super.connectedCallback()
+  }
+
+  override updated() {
+    this._syncHostSemantics()
+  }
+
+  private _syncHostSemantics() {
+    this.setAttribute('role', 'group')
+    this.setAttribute('aria-disabled', String(this._isDisabled))
+  }
 
   private _syncValidity() {
     const internals = this._formAssociation.getInternals()

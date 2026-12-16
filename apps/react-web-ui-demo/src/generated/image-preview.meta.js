@@ -163,7 +163,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
-      { label: 'td', content: "Grouped overrides for the built-in accessible names (close / previous / next / zoom / reset); keys without a value fall back to the built-in English copy." },
+      { label: 'td', content: "Grouped overrides for the built-in accessible names (imagePreview / close / previous / next / zoom / reset); keys without a value fall back to the built-in English copy." },
       { label: 'td', content: "<code>ImagePreviewAriaLabels</code>" },
       { label: 'td', content: "" }
       ]
@@ -288,7 +288,7 @@ const meta = [
   { label: 'p', content: "Zoom is anchored: the wheel fixes the point under the cursor, a two-finger pinch fixes the midpoint of the two fingers, while toolbar buttons, keyboard shortcuts, and double-click zoom around the viewport center. Double-clicking toggles between 1x and 2x." },
   { label: 'p', content: "Holding the mouse and dragging, or holding one finger and dragging, both pan the image in any direction and independently of the zoom factor; the image can never be dragged out of the viewport, and continuing to drag at the boundary clamps rather than bouncing back. <code>resetZoom()</code> is available for a panned 1x image too." },
   { label: 'p', content: "Pinch zoom is always on and has no option: the first finger pans / swipes as usual, and only when a second finger lands does it enter pinch, aborting any in-progress gesture. Pinching does not close the overlay." },
-  { label: 'p', content: "Clicking anywhere outside the image or pressing Escape closes. The preview always exposes the accessible name <code>image preview</code>." },
+  { label: 'p', content: "Clicking anywhere outside the image or pressing Escape closes. The preview exposes the accessible name <code>Image preview</code> by default, which can be overridden via <code>ariaLabels.imagePreview</code>." },
   { label: 'p', content: "With <code>swipe</code> on and more than one image, a horizontal drag at 1x switches images and vertical displacement is ignored; when zoomed in, dragging always pans and does not switch images." },
   { label: 'p', content: "A close request does not destroy the preview immediately: <code>closed</code> resolves after the exit transition ends. While open, page scrolling is locked by default. The preview is a full-viewport modal surface, and wheel and touch gestures are used for zooming and panning, so <code>noScrollLock</code> mainly affects other ways of scrolling the page (for example PageDown, programmatic scrolling, or an outer container). It does not let wheel events pass through to scroll the page." },
   { label: 'h3', id: 'section-15', content: "CSS Custom Properties" },

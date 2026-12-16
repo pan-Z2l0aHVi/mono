@@ -282,8 +282,9 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     :open="open"
     controlled
     closable
-    aria-dialog-label="设置"
-    :aria-close-label="webUiCloseLabel()"
+    data-settings-dialog
+    .ariaDialogLabel="'设置'"
+    .ariaCloseLabel="webUiCloseLabel()"
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
     @open-change="handleOpenChange"
   >
