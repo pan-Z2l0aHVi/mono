@@ -22,6 +22,6 @@
 
 ## 示例文档与公共契约同步
 
-- 示例文档（[`docs/*.md`](./docs/)，中文源 `<name>.CN.md`、英文 `<name>.md`，无 frontmatter）是示例、代码与 `## API` 表的唯一 source of truth，组件源码不参与自动生成——**修改组件 API 必须手工同步对应 markdown**，并同步包根 `README.md`/`README.CN.md` 索引表与受影响 demo 的 type fixtures（跨包影响面查 [monorepo-change-impact](../../.agents/skills/monorepo-change-impact/SKILL.md)）。
+- 示例文档（[`docs/*.md`](./docs/)，中文源 `<name>.CN.md`、英文 `<name>.md`，无 frontmatter）是示例、代码与 `## API` 表的唯一 source of truth，组件源码不参与自动生成——**修改组件 API 必须手工同步对应 markdown**，涉及顶层工具类或额外导出入口时同步包根 `README.md`/`README.CN.md`，并同步受影响 demo 的 type fixtures（跨包影响面查 [monorepo-change-impact](../../.agents/skills/monorepo-change-impact/SKILL.md)）。
 - 同一份示例源码在 markdown 围栏、demo `src/generated/**/codeblock/` 落盘文件（仅多一个行尾换行）与页面 `<pre>` 三处必须逐字一致；围栏语言即扩展名（React `tsx`、Vue `vue`）。
 - 改动 `docs/` 布局或包根 `.md` 时同步 `turbo.json` 的 `test.inputs`（见 [`docs/agents/build.md`](../../docs/agents/build.md)）。
