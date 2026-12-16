@@ -47,7 +47,7 @@ linters:
           - gosec
         text: '^G(115|602):'
       # Desktop app opens user-chosen local files and writes local cache/settings/update files.
-      - path: "^apps/interweave/(main\\.go$|scripts/generate-windows-icon/|backend/library/core/fingerprint\\.go$|backend/(library/assets|native|settings|updater)/)"
+      - path: "^apps/interweave/(main\\.go$|internal/shell/dock_drop\\.go$|scripts/generate-windows-icon/|backend/library/core/fingerprint\\.go$|backend/(library/assets|native|settings|updater)/)"
         linters:
           - gosec
         text: '^G(301|302|304|306):'
