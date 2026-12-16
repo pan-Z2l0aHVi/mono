@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import { assertNoA11yViolations } from '@greypan/monorepo-kit/a11y'
+import { assertNoA11yViolations, flushWebComponents } from '@greypan/monorepo-kit/a11y'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -62,7 +62,7 @@ describe('Interweave a11y smoke (axe-core)', () => {
     })
 
     await nextTick()
-    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+    await flushWebComponents(host)
 
     // 不应出现嵌套 main 地标
     const nestedMains = host.querySelectorAll('main main')
@@ -124,7 +124,7 @@ describe('Interweave a11y smoke (axe-core)', () => {
     })
 
     await nextTick()
-    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+    await flushWebComponents(host)
 
     const trigger = host.querySelector<HTMLButtonElement>('[data-gallery-card-trigger]')
     const slider = host.querySelector<HTMLElement>('[data-audio-progress-bar]')

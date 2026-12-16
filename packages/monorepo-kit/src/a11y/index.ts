@@ -13,7 +13,8 @@ export interface A11yAuditOptions {
    */
   readonly profile?: A11yAuditProfile
   readonly disabledRules?: readonly string[]
-  readonly runOptions?: Omit<RunOptions, 'rules'>
+  readonly enabledRules?: readonly string[]
+  readonly runOptions?: RunOptions
 }
 
 const DEFAULT_DISABLED_RULES: Record<A11yAuditProfile, readonly string[]> = {
@@ -21,13 +22,24 @@ const DEFAULT_DISABLED_RULES: Record<A11yAuditProfile, readonly string[]> = {
   page: ['color-contrast']
 }
 
-function buildRulesMap(profile: A11yAuditProfile, disabledRules: readonly string[]): RuleObject {
+function buildRulesMap(
+  profile: A11yAuditProfile,
+  disabledRules: readonly string[],
+  enabledRules: readonly string[],
+  runOptionRules?: RuleObject
+): RuleObject {
   const rules: RuleObject = {}
   for (const id of DEFAULT_DISABLED_RULES[profile]) {
     rules[id] = { enabled: false }
   }
   for (const id of disabledRules) {
     rules[id] = { enabled: false }
+  }
+  for (const id of enabledRules) {
+    rules[id] = { enabled: true }
+  }
+  if (runOptionRules) {
+    Object.assign(rules, runOptionRules)
   }
   return rules
 }
@@ -121,7 +133,12 @@ export async function flushWebComponents(root: WebComponentQueryRoot): Promise<v
 
 export async function assertNoA11yViolations(root: ElementContext, options: A11yAuditOptions = {}): Promise<void> {
   const profile = options.profile ?? 'component'
-  const rules = buildRulesMap(profile, options.disabledRules ?? [])
+  const rules = buildRulesMap(
+    profile,
+    options.disabledRules ?? [],
+    options.enabledRules ?? [],
+    options.runOptions?.rules
+  )
   const results = await axe.run(root, {
     ...options.runOptions,
     rules

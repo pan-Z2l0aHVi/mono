@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-
 import '@greypan/web-ui'
 
 import type {
@@ -14,6 +13,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+import { findByAriaDialogLabel } from '@/__tests__/test-utils'
 import { SyncExclusionKind, SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SyncFoldersSettings from '../SyncFoldersSettings.vue'
@@ -402,7 +402,7 @@ describe('SyncFoldersSettings', () => {
           el => el.text ?? el.getAttribute('text') ?? ''
         )
 
-      const filterDialog = host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="过滤规则"]')!
+      const filterDialog = findByAriaDialogLabel<WebUiDialog>(host, 'web-ui-dialog', '过滤规则')!
       expect(filterDialog.open).toBe(true)
       expect(middleEllipsisTexts(filterDialog)).toContain('Docs')
       expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无排除项')
@@ -431,9 +431,7 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       expect(removeExclusion).not.toHaveBeenCalled()
 
-      const confirmExclDialog = Array.from(document.body.querySelectorAll<WebUiDialog>('web-ui-dialog')).find(
-        dialog => dialog.getAttribute('aria-dialog-label') === '确认移除排除项'
-      )!
+      const confirmExclDialog = findByAriaDialogLabel<WebUiDialog>(document.body, 'web-ui-dialog', '确认移除排除项')!
       expect(confirmExclDialog.open).toBe(true)
       const confirmBtn = Array.from(confirmExclDialog.querySelectorAll<WebUiButton>('web-ui-button')).find(
         btn => btn.textContent?.trim() === '移除'

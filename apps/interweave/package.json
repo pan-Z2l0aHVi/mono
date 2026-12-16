@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:frontend": "pnpm --dir frontend run build",
+    "build:frontend": "pnpm exec turbo build --filter=@greypan/interweave-frontend",
     "build:linux": "wails3 task linux:create:deb ARCH=amd64",
     "build:linux:bin": "wails3 task linux:build",
     "build:macos": "wails3 task darwin:package:dmg ARCH=arm64",

@@ -270,7 +270,6 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 	// 若立即删除失败，则注册重启兜底删除，并拉起已校验的新版 targetPath --cleanup-backup
 	// （继承当前权限且不占用 .bak）在旧进程退出后立即清除 .bak。
 	if err := os.Remove(bakPath); err != nil && !os.IsNotExist(err) {
-		scheduleDeleteOnReboot(bakPath)
 		cleanupCmd := exec.Command(
 			targetPath,
 			SubcommandCleanupBackup,
@@ -279,7 +278,10 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 		cleanupCmd.SysProcAttr = &syscall.SysProcAttr{
 			CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS,
 		}
-		_ = cleanupCmd.Start()
+		if startErr := cleanupCmd.Start(); startErr != nil {
+			// 仅当清理子进程启动失败时立即注册重启删除，避免正常场景向 PendingFileRenameOperations 写入冗余表项。
+			scheduleDeleteOnReboot(bakPath)
+		}
 	}
 	return nil
 }
@@ -313,18 +315,22 @@ func runCleanupBackup(args CleanupBackupArgs) error {
 		return err
 	}
 	cleanupBackupFiles(exePath, 15*time.Second, true)
+	bakPath := filepath.Clean(exePath) + ".bak"
+	if _, statErr := os.Lstat(bakPath); statErr == nil && !isReparsePoint(bakPath) && !isReparsePoint(filepath.Dir(bakPath)) {
+		scheduleDeleteOnReboot(bakPath)
+	}
 	return nil
 }
 
 func removeBackupIfSafe(path string, timeout time.Duration) {
-	if _, err := os.Lstat(path); os.IsNotExist(err) {
-		return
-	}
-	if isReparsePoint(path) || isReparsePoint(filepath.Dir(path)) {
-		return
-	}
 	deadline := time.Now().Add(timeout)
 	for {
+		if _, err := os.Lstat(path); os.IsNotExist(err) {
+			return
+		}
+		if isReparsePoint(path) || isReparsePoint(filepath.Dir(path)) {
+			return
+		}
 		if err := os.Remove(path); err == nil || os.IsNotExist(err) {
 			return
 		}

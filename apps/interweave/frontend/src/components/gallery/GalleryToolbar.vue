@@ -251,7 +251,7 @@ function formatSourceLabel(value: SourceType) {
           placeholder="搜索标题、标签、备注或路径"
           aria-label="搜索相册资源"
           clearable
-          :aria-clear-label="webUiClearLabel()"
+          .ariaClearLabel="webUiClearLabel()"
           :value="searchQuery"
           @input="handleSearchInput"
         >

@@ -257,7 +257,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           ref="searchInputRef"
           :value="searchQuery"
           clearable
-          :aria-clear-label="webUiClearLabel()"
+          .ariaClearLabel="webUiClearLabel()"
           placeholder="搜索资源"
           aria-label="搜索资源"
           class="min-w-0 w-60 [--wui-input-width:100%]"
@@ -345,7 +345,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
               :value="filterTag"
               clearable
               :disabled="selectionMode"
-              :aria-clear-label="webUiClearLabel()"
+              .ariaClearLabel="webUiClearLabel()"
               placeholder="按标签筛选"
               aria-label="按标签筛选"
               class="[--wui-input-width:200px]"

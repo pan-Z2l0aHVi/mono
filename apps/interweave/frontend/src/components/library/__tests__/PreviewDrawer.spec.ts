@@ -304,14 +304,16 @@ describe('PreviewDrawer', () => {
     const { host, setOpen } = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
     )
+    const videoBox = host.querySelector<HTMLElement>('[data-video-focus-box]')!
     const video = host.querySelector('video')!
-    expect(video.getAttribute('tabindex')).toBe('0')
+    expect(videoBox.getAttribute('tabindex')).toBe('0')
+    expect(videoBox.getAttribute('aria-label')).toBe('预览目标')
+    expect(videoBox.getAttribute('aria-keyshortcuts')).toContain('Space')
     expect(video.getAttribute('aria-label')).toBe('预览目标')
-    expect(video.getAttribute('aria-keyshortcuts')).toContain('Space')
 
     const { state: videoState, play, pause } = stubMediaElement(video, { duration: 100, currentTime: 20 })
 
-    const focusSpy = vi.spyOn(video, 'focus')
+    const focusSpy = vi.spyOn(videoBox, 'focus')
     video.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     await nextTick()
@@ -648,6 +650,37 @@ describe('PreviewDrawer', () => {
     reactivatedVideo.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     expect(playSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('存在打开的顶层对话框或焦点位于交互控件时不劫持媒体快捷键', async () => {
+    const { host } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/guard.mp3' }), ResourceKind.ResourceKindAudio)
+    )
+    const audio = host.querySelector('audio')!
+    const { pause } = stubMediaElement(audio, { duration: 60, currentTime: 10, paused: false })
+    audio.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+
+    // 1. 外部顶层 web-ui-dialog 打开时，即使 activeElement 退回 body 也不触发媒体快捷键
+    const externalDialog = document.createElement('web-ui-dialog')
+    externalDialog.setAttribute('open', '')
+    document.body.append(externalDialog)
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+      expect(pause).not.toHaveBeenCalled()
+    } finally {
+      externalDialog.remove()
+    }
+
+    // 2. 焦点在 role="slider" 交互控件上时不触发媒体快捷键
+    const slider = document.createElement('div')
+    slider.setAttribute('role', 'slider')
+    slider.tabIndex = 0
+    host.append(slider)
+    slider.focus()
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(audio.currentTime).toBe(10)
+    slider.remove()
   })
 
   it('桌面端启用 dragHandleOnly，移动端关闭以允许整条边缘拖拽', async () => {

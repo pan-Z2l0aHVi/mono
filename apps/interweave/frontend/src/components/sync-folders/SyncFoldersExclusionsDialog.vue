@@ -245,8 +245,8 @@ async function handleClearDeletedFiles() {
     :open="Boolean(folder)"
     controlled
     closable
-    aria-dialog-label="过滤规则"
-    :aria-close-label="webUiCloseLabel()"
+    .ariaDialogLabel="'过滤规则'"
+    .ariaCloseLabel="webUiCloseLabel()"
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:20px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_116px_-_var(--wui-control-size,36px)))]"
     @open-change="handleExclusionsOpenChange"
   >
@@ -446,7 +446,7 @@ async function handleClearDeletedFiles() {
   <web-ui-dialog
     :open="Boolean(removingExclusion)"
     controlled
-    aria-dialog-label="确认移除排除项"
+    .ariaDialogLabel="'确认移除排除项'"
     class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
     @open-change="handleRemoveExclusionOpenChange"
   >

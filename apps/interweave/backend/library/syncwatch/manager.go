@@ -457,6 +457,7 @@ func (w *folderWorker) run() {
 			debounceC = nil
 			res, recErr := w.lib.ReconcileSyncFolder(w.ctx, w.folderID, core.ReconcileOptions{
 				IncludeManualHealth: false,
+				FollowManualMoves:   true,
 			})
 			if recErr == nil && (res.TrippedState == storage.SyncFolderStatusPausedRootMissing || res.TrippedState == storage.SyncFolderStatusPausedMassDelete) {
 				// 进入熔断态后立即挂起该目录的实时事件消费，等待用户显式恢复。
@@ -466,6 +467,7 @@ func (w *folderWorker) run() {
 		case <-degradedC:
 			res, recErr := w.lib.ReconcileSyncFolder(w.ctx, w.folderID, core.ReconcileOptions{
 				IncludeManualHealth: true,
+				FollowManualMoves:   true,
 			})
 			if recErr == nil && (res.TrippedState == storage.SyncFolderStatusPausedRootMissing || res.TrippedState == storage.SyncFolderStatusPausedMassDelete) {
 				return

@@ -6,6 +6,8 @@ import '@/components/drawer'
 import '@/components/input'
 import '@/components/layout'
 import '@/components/option'
+import '@/components/progress'
+import '@/components/progress-circle'
 import '@/components/radio'
 import '@/components/radio-group'
 import '@/components/segmented'
@@ -57,6 +59,8 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
         <web-ui-option value="us">US</web-ui-option>
         <web-ui-option value="eu">EU</web-ui-option>
       </web-ui-select>
+      <web-ui-progress value="60"></web-ui-progress>
+      <web-ui-progress-circle value="60" show-value></web-ui-progress-circle>
     `
     await flushWebComponents(theme)
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
@@ -87,7 +91,7 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
     dialog.open = true
     dialog.innerHTML = '<span slot="title">Confirm action</span><p>Are you sure?</p>'
     theme.append(dialog)
-    await dialog.updateComplete
+    await flushWebComponents(theme)
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
     dialog.open = false
     await dialog.updateComplete
@@ -97,7 +101,7 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
     drawer.open = true
     drawer.innerHTML = '<span slot="title">Details</span><p>Drawer body</p>'
     theme.append(drawer)
-    await drawer.updateComplete
+    await flushWebComponents(theme)
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
     drawer.open = false
     await drawer.updateComplete
@@ -115,10 +119,7 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
       toolbar: true,
       closable: true
     })
-    const host = theme.querySelector('web-ui-image-preview') as
-      | (HTMLElement & { updateComplete: Promise<boolean> })
-      | null
-    if (host) await host.updateComplete
+    await flushWebComponents(theme)
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
     preview.close()
     await preview.closed

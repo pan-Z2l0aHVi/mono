@@ -31,7 +31,28 @@ linters:
         linters:
           - bodyclose
           - gosec
-      - path: "^apps/interweave/(main\\.go|internal/shell/|scripts/generate-windows-icon/|backend/(internal/formatprobe|library/(assets|core|storage)|native|settings|updater)/)"
+      # CGo / Win32 / AppKit FFI syscall wrappers legitimately use unsafe pointers.
+      - path: '^apps/interweave/backend/(library/assets/nativethumb|native|updater)/'
         linters:
           - gosec
-        text: '^G(103|115|204|301|302|304|306|404|602):'
+        text: '^G103:'
+      # Subprocess launch is restricted to shell opener, OS native helpers, updater, and native thumbnailer.
+      - path: '^apps/interweave/(internal/shell/|backend/(library/assets/nativethumb|native|updater)/)'
+        linters:
+          - gosec
+        text: '^G204:'
+      # Binary container parsers, pixel/icon buffers, and OS stat/dialog structs perform checked integer/slice conversions.
+      - path: '^apps/interweave/(scripts/generate-windows-icon/|backend/(internal/formatprobe|library/(assets|core/maplayout)|native|updater)/)'
+        linters:
+          - gosec
+        text: '^G(115|602):'
+      # Desktop app opens user-chosen local files and writes local cache/settings/update files.
+      - path: "^apps/interweave/(main\\.go$|scripts/generate-windows-icon/|backend/library/core/fingerprint\\.go$|backend/(library/assets|native|settings|updater)/)"
+        linters:
+          - gosec
+        text: '^G(301|302|304|306):'
+      # Non-cryptographic ULID/jitter ID generation in storage models.
+      - path: "^apps/interweave/backend/library/storage/models\\.go$"
+        linters:
+          - gosec
+        text: '^G404:'

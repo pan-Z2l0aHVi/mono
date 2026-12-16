@@ -152,7 +152,7 @@ func (s *fakeSink) FileSourceIDsByLocations(_ context.Context, locations []strin
 	for _, location := range locations {
 		s.probes[location]++
 		for _, id := range s.sourceIDs[location] {
-			refs = append(refs, core.SourceLocationRef{ID: id, Location: location})
+			refs = append(refs, core.SourceLocationRef{ID: id, Location: location, Available: s.available[id]})
 		}
 	}
 	return refs, nil

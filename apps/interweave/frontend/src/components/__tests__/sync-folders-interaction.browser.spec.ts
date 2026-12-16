@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
-import { query } from '@/__tests__/test-utils'
+import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
 import { SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SettingsDialog from '../SettingsDialog.vue'
@@ -150,7 +150,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
 
     await userEvent.click(removeBtn)
     await nextTick()
-    const removeDialog = host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="移除同步文件夹"]')!
+    const removeDialog = findByAriaDialogLabel<WebUiDialog>(host, 'web-ui-dialog', '移除同步文件夹')!
     expect(removeDialog.open).toBe(true)
   })
 

@@ -68,7 +68,7 @@ export const defineProgressController = () =>
   definePlugin<ProgressControllerApi, ProgressControllerHost>(({ host }) => {
     let rawValue = 0
     let max = PROGRESS_DEFAULT_MAX
-    let appliedBuiltinLabel = false
+    let lastBuiltinLabel: string | null = null
     let ariaObserver: MutationObserver | undefined
 
     const getValue = (): number => Math.min(rawValue, max)
@@ -91,18 +91,18 @@ export const defineProgressController = () =>
       const currentLabel = host.getAttribute('aria-label')
 
       if (labelledBy) {
-        if (appliedBuiltinLabel && currentLabel === builtinLabel) {
+        if (lastBuiltinLabel !== null && (currentLabel === lastBuiltinLabel || currentLabel === builtinLabel)) {
           host.removeAttribute('aria-label')
         }
-        appliedBuiltinLabel = false
+        lastBuiltinLabel = null
         return
       }
 
-      if (!currentLabel?.trim()) {
-        appliedBuiltinLabel = true
+      if (!currentLabel?.trim() || (lastBuiltinLabel !== null && currentLabel === lastBuiltinLabel)) {
+        lastBuiltinLabel = builtinLabel
         syncAttr('aria-label', builtinLabel)
       } else if (currentLabel !== builtinLabel) {
-        appliedBuiltinLabel = false
+        lastBuiltinLabel = null
       }
     }
 

@@ -69,7 +69,7 @@ function confirmRemoveFolder() {
   <web-ui-dialog
     :open="Boolean(folder)"
     controlled
-    aria-dialog-label="移除同步文件夹"
+    .ariaDialogLabel="'移除同步文件夹'"
     class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
     @open-change="handleOpenChange"
   >

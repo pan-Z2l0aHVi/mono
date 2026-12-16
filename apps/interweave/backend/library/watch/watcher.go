@@ -73,12 +73,20 @@ var (
 	probeQueueCapacity   = 256
 	maxProbeBatch        = 64
 	moveQueueCapacity    = 64
+	moveRetryBaseDelay   = 1 * time.Second
+	maxMoveRetries       = 3
 )
 
 type moveCheckTask struct {
 	sourceID      string
 	oldPath       string
 	recentCreates []string
+}
+
+type moveRetryState struct {
+	timer    *time.Timer
+	attempts int
+	gen      uint64
 }
 
 func newRealFSWatcher() (fsEvents, error) {
@@ -99,12 +107,13 @@ type Watcher struct {
 	moveMu       sync.RWMutex
 	moveFollower MoveFollower
 
-	mu           sync.Mutex
-	dirRefs      map[string]int      // 目录 → 引用它的 file source 数
-	dirPaths     map[string]int      // 目录 → 估算占用的 fd 数（1 + 条目数）
-	dirLocations map[string][]string // 目录 → 归属该目录的 file source 路径列表
-	degraded     bool
-	warnOnce     sync.Once
+	mu                 sync.Mutex
+	dirRefs            map[string]int      // 目录 → 引用它的 file source 数
+	dirPaths           map[string]int      // 目录 → 估算占用的 fd 数（1 + 条目数）
+	dirLocations       map[string][]string // 目录 → 归属该目录的 file source 路径列表
+	deferMissingProbes bool                // 启动冷对账期间暂缓缺失目录异步探测，避免与 ReconcileAvailabilityOnce 竞态
+	degraded           bool
+	warnOnce           sync.Once
 
 	// runCancel 与 stopped 由 mu 保护：Start 在锁内原子完成「未停止检查 + 上下文派生 +
 	// wg 计量」，Stop 在锁内置位后取走 cancel——未 Start 即 Stop 绝不调用 nil cancel。
@@ -112,9 +121,11 @@ type Watcher struct {
 	stopped   bool
 
 	pendMu        sync.Mutex
-	pending       map[string]*time.Timer // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
-	suspects      map[string]bool        // 路径 → 已失败一次，等待第二个窗口确认
-	recentCreates map[string]time.Time   // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
+	pending       map[string]*time.Timer    // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
+	suspects      map[string]bool           // 路径 → 已失败一次，等待第二个窗口确认
+	recentCreates map[string]time.Time      // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
+	moveRetries   map[string]moveRetryState // sourceID → moveQ 满载时的有界退避重试状态；Stop 置 nil
+	moveRetrySeq  uint64                    // 单调递增代数，防旧 AfterFunc 回调误删新 timer 或在恢复后复活
 	probeQ        chan string
 	moveQ         chan moveCheckTask
 	// syncCh 是缓冲为 1 的对账请求通道：RequestSync 非阻塞投递，多次未消费的请求
@@ -139,6 +150,7 @@ func NewWatcher(gate *AvailabilityGate) (*Watcher, error) {
 		pending:       map[string]*time.Timer{},
 		suspects:      map[string]bool{},
 		recentCreates: map[string]time.Time{},
+		moveRetries:   map[string]moveRetryState{},
 		probeQ:        make(chan string, probeQueueCapacity),
 		moveQ:         make(chan moveCheckTask, moveQueueCapacity),
 		syncCh:        make(chan struct{}, 1),
@@ -155,6 +167,14 @@ func (w *Watcher) SetMoveFollower(follower MoveFollower) {
 	w.moveMu.Lock()
 	defer w.moveMu.Unlock()
 	w.moveFollower = follower
+}
+
+// SetDeferMissingProbes 控制是否在 SyncSources 发现父目录不存在时暂缓调度异步探测。
+// 启动阶段在 ReconcileAvailabilityOnce 完成前开启，避免冷启动已离线文件误入实时移动跟随。
+func (w *Watcher) SetDeferMissingProbes(deferProbes bool) {
+	w.mu.Lock()
+	w.deferMissingProbes = deferProbes
+	w.mu.Unlock()
 }
 
 // Start 先全量对账再启动事件循环、探测 worker 与定期对账。
@@ -268,9 +288,10 @@ func (w *Watcher) syncSources(ctx context.Context, scheduleMissingProbes bool) e
 		}
 	}
 	started := w.runCancel != nil
+	deferMissing := w.deferMissingProbes
 	w.mu.Unlock()
 
-	if scheduleMissingProbes && started {
+	if scheduleMissingProbes && started && !deferMissing {
 		for _, loc := range missingDirLocations {
 			w.scheduleProbe(loc)
 		}
@@ -296,9 +317,16 @@ func (w *Watcher) Stop() {
 		pending := w.pending
 		w.pending = nil
 		w.suspects = nil
+		moveRetries := w.moveRetries
+		w.moveRetries = nil
 		w.pendMu.Unlock()
 		for _, timer := range pending {
 			timer.Stop()
+		}
+		for _, state := range moveRetries {
+			if state.timer != nil {
+				state.timer.Stop()
+			}
 		}
 
 		w.wg.Wait()
@@ -536,14 +564,14 @@ func (w *Watcher) applyBatch(ctx context.Context, paths []string) {
 		log.Printf("interweave: resolve watched sources failed: %v", err)
 		return
 	}
-	sourceIDsByLocation := make(map[string][]string, len(paths))
+	sourceRefsByLocation := make(map[string][]core.SourceLocationRef, len(paths))
 	for _, ref := range refs {
-		sourceIDsByLocation[ref.Location] = append(sourceIDsByLocation[ref.Location], ref.ID)
+		sourceRefsByLocation[ref.Location] = append(sourceRefsByLocation[ref.Location], ref)
 	}
 
 	for _, path := range paths {
-		sourceIDs := sourceIDsByLocation[path]
-		if len(sourceIDs) == 0 {
+		locRefs := sourceRefsByLocation[path]
+		if len(locRefs) == 0 {
 			// 与库内已登记入口无关的目录变动：同一个目录里还有别的文件是正常的。
 			continue
 		}
@@ -555,32 +583,38 @@ func (w *Watcher) applyBatch(ctx context.Context, paths []string) {
 		servable := verdict == core.FileServable
 		if servable {
 			w.clearSuspect(path)
-		} else if !w.confirmUnavailable(path) {
+			for _, ref := range locRefs {
+				w.clearMoveRetry(ref.ID)
+				w.applyAvailability(ctx, ref.ID, true)
+			}
+			continue
+		}
+
+		// 已经标记为不可用的来源不再重复触发二次探测或移动跟随（例如每 60s 定期对账扫到的永久缺失目录）。
+		activeRefs := make([]core.SourceLocationRef, 0, len(locRefs))
+		for _, ref := range locRefs {
+			if ref.Available {
+				activeRefs = append(activeRefs, ref)
+			}
+		}
+		if len(activeRefs) == 0 {
+			w.clearSuspect(path)
+			continue
+		}
+
+		if !w.confirmUnavailable(path) {
 			// 第一次失败只标记嫌疑并等下一个窗口复探：单次失败可能是 iCloud 重新物化、
 			// 「先删后写」的保存方式或临时文件改名造成的瞬态。
 			w.scheduleProbe(path)
 			continue
 		}
-		var recentCreates []string
-		if !servable {
-			recentCreates = w.snapshotRecentCreates()
-		}
-		for _, sourceID := range sourceIDs {
-			if servable {
-				w.applyAvailability(ctx, sourceID, true)
-				continue
-			}
-			enqueued, hasHandler := w.enqueueMoveCheck(sourceID, path, recentCreates)
-			if enqueued {
-				continue
-			}
-			if hasHandler {
-				// 移动检测队列已满（例如包含大量手动来源的目录被重命名）：
-				// 延后重试而非立即置失效，避免误标随目录一起迁走的文件。
-				w.scheduleProbe(path)
-				continue
-			}
-			w.applyAvailability(ctx, sourceID, false)
+		recentCreates := w.snapshotRecentCreates()
+		for _, ref := range activeRefs {
+			w.dispatchMoveCheck(ctx, moveCheckTask{
+				sourceID:      ref.ID,
+				oldPath:       path,
+				recentCreates: recentCreates,
+			})
 		}
 	}
 }
@@ -640,16 +674,16 @@ func (w *Watcher) snapshotRecentCreates() []string {
 	return out
 }
 
-func (w *Watcher) enqueueMoveCheck(sourceID, oldPath string, recentCreates []string) (enqueued bool, hasHandler bool) {
+func (w *Watcher) enqueueMoveCheck(task moveCheckTask) (enqueued bool, hasHandler bool) {
 	w.moveMu.RLock()
 	hasHandler = w.moveFollower != nil
 	w.moveMu.RUnlock()
 	if !hasHandler {
 		return false, false
 	}
-	copied := append([]string(nil), recentCreates...)
+	task.recentCreates = append([]string(nil), task.recentCreates...)
 	select {
-	case w.moveQ <- moveCheckTask{sourceID: sourceID, oldPath: oldPath, recentCreates: copied}:
+	case w.moveQ <- task:
 		return true, true
 	default:
 		return false, true
@@ -670,6 +704,124 @@ func (w *Watcher) runMoveChecks(ctx context.Context) {
 	}
 }
 
+func (w *Watcher) dispatchMoveCheck(ctx context.Context, task moveCheckTask) {
+	enqueued, hasHandler := w.enqueueMoveCheck(task)
+	if enqueued {
+		w.clearMoveRetry(task.sourceID)
+		return
+	}
+	if hasHandler {
+		// 移动检测队列已满（例如包含大量手动来源的目录被重命名或批量删除）：
+		// 使用有界指数退避重试入队，超过上限后降级置失效，避免 300ms 无限探测风暴。
+		w.scheduleMoveRetry(ctx, task)
+		return
+	}
+	w.clearMoveRetry(task.sourceID)
+	w.applyAvailability(ctx, task.sourceID, false)
+}
+
+func (w *Watcher) clearMoveRetry(sourceID string) {
+	w.pendMu.Lock()
+	var timer *time.Timer
+	if w.moveRetries != nil {
+		if state, ok := w.moveRetries[sourceID]; ok {
+			timer = state.timer
+			delete(w.moveRetries, sourceID)
+		}
+	}
+	w.pendMu.Unlock()
+	if timer != nil {
+		timer.Stop()
+	}
+}
+
+func (w *Watcher) scheduleMoveRetry(ctx context.Context, task moveCheckTask) {
+	w.pendMu.Lock()
+	fallback := w.scheduleMoveRetryLocked(ctx, task)
+	w.pendMu.Unlock()
+	if fallback {
+		defer w.wg.Done()
+		w.applyAvailability(ctx, task.sourceID, false)
+	}
+}
+
+// scheduleMoveRetryLocked 在持有 pendMu 时推进单次有界重试状态机。
+// 返回 true 表示已超过重试上限（或已无 MoveFollower）且已对 w.wg.Add(1)，调用方必须在解锁后
+// 执行 applyAvailability 并在完成后调用 w.wg.Done()，确保 Stop() 不会在落库期间提前返回。
+func (w *Watcher) scheduleMoveRetryLocked(ctx context.Context, task moveCheckTask) (fallbackUnavailable bool) {
+	if w.moveRetries == nil {
+		return false
+	}
+	state := w.moveRetries[task.sourceID]
+	if state.timer != nil {
+		state.timer.Stop()
+	}
+	if state.attempts >= maxMoveRetries {
+		delete(w.moveRetries, task.sourceID)
+		w.wg.Add(1)
+		return true
+	}
+	copiedTask := moveCheckTask{
+		sourceID:      task.sourceID,
+		oldPath:       task.oldPath,
+		recentCreates: append([]string(nil), task.recentCreates...),
+	}
+	delay := moveRetryBaseDelay << state.attempts
+	w.moveRetrySeq++
+	gen := w.moveRetrySeq
+	state.attempts++
+	state.gen = gen
+	state.timer = time.AfterFunc(delay, func() {
+		w.onMoveRetryTimer(ctx, copiedTask, gen)
+	})
+	w.moveRetries[task.sourceID] = state
+	return false
+}
+
+// onMoveRetryTimer 在 pendMu 锁内原子完成代数校验、非阻塞入队与下一次退避排期，
+// 消除解锁到派发之间的 TOCTOU 窗口；仅在降级落库时于解锁后执行并由 w.wg 护航。
+func (w *Watcher) onMoveRetryTimer(ctx context.Context, task moveCheckTask, gen uint64) {
+	w.pendMu.Lock()
+	if w.moveRetries == nil {
+		w.pendMu.Unlock()
+		return
+	}
+	cur, ok := w.moveRetries[task.sourceID]
+	if !ok || cur.gen != gen {
+		// 该 sourceID 已被恢复、超限清理或被更新一代定时器替代，直接丢弃陈旧回调。
+		w.pendMu.Unlock()
+		return
+	}
+	if ctx.Err() != nil {
+		delete(w.moveRetries, task.sourceID)
+		w.pendMu.Unlock()
+		return
+	}
+	cur.timer = nil
+	w.moveRetries[task.sourceID] = cur
+
+	enqueued, hasHandler := w.enqueueMoveCheck(task)
+	if enqueued {
+		delete(w.moveRetries, task.sourceID)
+		w.pendMu.Unlock()
+		return
+	}
+	if !hasHandler {
+		delete(w.moveRetries, task.sourceID)
+		w.wg.Add(1)
+		w.pendMu.Unlock()
+		defer w.wg.Done()
+		w.applyAvailability(ctx, task.sourceID, false)
+		return
+	}
+	fallback := w.scheduleMoveRetryLocked(ctx, task)
+	w.pendMu.Unlock()
+	if fallback {
+		defer w.wg.Done()
+		w.applyAvailability(ctx, task.sourceID, false)
+	}
+}
+
 func (w *Watcher) handleMoveCheck(ctx context.Context, task moveCheckTask) {
 	w.moveMu.RLock()
 	follower := w.moveFollower
@@ -679,6 +831,9 @@ func (w *Watcher) handleMoveCheck(ctx context.Context, task moveCheckTask) {
 		return
 	}
 	followed, err := follower.FollowMovedFile(ctx, task.sourceID, task.recentCreates)
+	if err != nil && ctx.Err() != nil {
+		return
+	}
 	if err != nil || !followed {
 		w.applyAvailability(ctx, task.sourceID, false)
 	}

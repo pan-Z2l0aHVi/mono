@@ -9,7 +9,7 @@ tasks:
     run: once
     # CI 环境已恢复 gomod 缓存且 go build 默认走 -mod=readonly；跳过 go mod tidy 避免每次拉取未出现在 go.mod 的传递/测试模块。
     status:
-      - 'node -e "process.exit(process.env.CI ? 0 : 1)"'
+      - 'node -e "process.exit(/^(|0|false)$/i.test(process.env.CI ?? \"\") ? 1 : 0)"'
     cmds:
       - go mod tidy
 
@@ -61,28 +61,40 @@ tasks:
     cmds:
       - node scripts/generate-bindings.mjs --skip-if-frontend-built -f '{{.BUILD_FLAGS}}'{{if eq .OBFUSCATED "true"}} -obfuscated{{end}}
 
-  generate:icons:
-    summary: |-
-      Generates Mac `.icns` (full-bleed square; macOS masks it into the squircle itself) and
-      Windows `.ico` (macOS-style continuous squircle with hairline border and multi-DPI 16–256px frames,
-      shared by both the Windows app icon and system tray icon) from `appicon.png`.
-      The DMG volume icon is a darwin-only artifact and lives in `darwin:generate:dmg-icon`.
+  generate:icons:darwin:
+    summary: Generates Mac `.icns` from `appicon.png` (macOS host only).
+    run: once
+    dir: build
+    sources:
+      - 'appicon.png'
+    generates:
+      - 'darwin/icons.icns'
+    cmds:
+      # wails3 默认值 build/windows/icon.ico 在本任务 dir 下会解析成 build/build/windows/icon.ico，
+      # 必须传空值 -windowsfilename= 跳过 windows 图标输出，避免覆写 git 中的 windows/icon.ico。
+      - cmd: wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename=
+        platforms: [darwin]
+
+  generate:icons:windows:
+    summary: Generates multi-DPI Windows `.ico` from `appicon.png` using pure Go (host-independent).
     run: once
     dir: build
     sources:
       - 'appicon.png'
       - '../scripts/generate-windows-icon/main.go'
     generates:
-      - 'darwin/icons.icns'
       - 'windows/icon.ico'
     cmds:
-      # 仅 macOS 需要生成 darwin/icons.icns；wails3 默认值 build/windows/icon.ico 在本任务 dir 下会解析成
-      # build/build/windows/icon.ico（不存在），因此必须传空值 -windowsfilename= 跳过 windows 图标输出，避免覆写 git 中的 windows/icon.ico。
-      - cmd: wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename=
-        platforms: [darwin]
-      # 仅 Windows 需要生成高分圆角 windows/icon.ico；macOS/Linux 直接复用 git 中已提交的产物。
-      - cmd: go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
-        platforms: [windows]
+      - go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+
+  generate:icons:
+    summary: |-
+      Generates Mac `.icns` (on darwin hosts) and Windows `.ico` (pure Go, host-independent) from `appicon.png`.
+      The DMG volume icon is a darwin-only artifact and lives in `darwin:generate:dmg-icon`.
+    run: once
+    deps:
+      - task: generate:icons:darwin
+      - task: generate:icons:windows
 
   dev:frontend:
     summary: Runs the frontend development server through the pnpm workspace
