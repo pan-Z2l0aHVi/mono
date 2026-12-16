@@ -97,7 +97,7 @@ defineExpose({
 <template>
   <web-ui-svg-draw-lines
     ref="lines"
-    class="inline-flex transition-transform duration-150 motion-reduce:transition-none"
+    class="inline-flex transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
     :duration="300"
     easing="ease-out"
     no-autoplay

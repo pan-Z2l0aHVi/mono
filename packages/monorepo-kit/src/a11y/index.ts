@@ -45,27 +45,78 @@ function formatViolation(violation: Result): string {
 
 export interface WebComponentQueryRoot {
   querySelectorAll(selectors: string): Iterable<object>
+  readonly shadowRoot?: WebComponentQueryRoot | null
 }
 
 interface UpdatableElement {
   readonly updateComplete: Promise<unknown>
 }
 
+interface ShadowHostElement {
+  readonly shadowRoot: WebComponentQueryRoot
+}
+
 function hasUpdateComplete(node: object): node is UpdatableElement {
   return 'updateComplete' in node && node.updateComplete instanceof Promise
 }
 
-/**
- * 等待指定容器下所有 Lit / Web Component 后代完成异步渲染，避免在 Shadow DOM 尚未就绪时执行扫描。
- */
-export async function flushWebComponents(root: WebComponentQueryRoot): Promise<void> {
-  const pending: Promise<unknown>[] = []
-  for (const node of root.querySelectorAll('*')) {
-    if (hasUpdateComplete(node)) {
-      pending.push(node.updateComplete)
+function hasShadowRoot(node: object): node is ShadowHostElement {
+  return (
+    'shadowRoot' in node &&
+    typeof node.shadowRoot === 'object' &&
+    node.shadowRoot !== null &&
+    'querySelectorAll' in node.shadowRoot &&
+    typeof node.shadowRoot.querySelectorAll === 'function'
+  )
+}
+
+const MAX_FLUSH_PASSES = 10
+
+function collectPendingUpdates(
+  root: WebComponentQueryRoot,
+  seenPromises: WeakSet<Promise<unknown>>,
+  pending: Promise<unknown>[]
+): void {
+  const visitedRoots = new Set<WebComponentQueryRoot>()
+  const queue: WebComponentQueryRoot[] = [root]
+
+  while (queue.length > 0) {
+    const current = queue.shift()!
+    if (visitedRoots.has(current)) continue
+    visitedRoots.add(current)
+
+    if (hasUpdateComplete(current) && !seenPromises.has(current.updateComplete)) {
+      seenPromises.add(current.updateComplete)
+      pending.push(current.updateComplete)
+    }
+    if (hasShadowRoot(current) && !visitedRoots.has(current.shadowRoot)) {
+      queue.push(current.shadowRoot)
+    }
+
+    for (const node of current.querySelectorAll('*')) {
+      if (hasUpdateComplete(node) && !seenPromises.has(node.updateComplete)) {
+        seenPromises.add(node.updateComplete)
+        pending.push(node.updateComplete)
+      }
+      if (hasShadowRoot(node) && !visitedRoots.has(node.shadowRoot)) {
+        queue.push(node.shadowRoot)
+      }
     }
   }
-  await Promise.all(pending)
+}
+
+/**
+ * 递归等待指定容器及其开放 Shadow DOM 下所有 Lit / Web Component 后代完成异步渲染，
+ * 避免在嵌套 Shadow DOM 尚未就绪时执行扫描。
+ */
+export async function flushWebComponents(root: WebComponentQueryRoot): Promise<void> {
+  const seenPromises = new WeakSet<Promise<unknown>>()
+  for (let pass = 0; pass < MAX_FLUSH_PASSES; pass += 1) {
+    const pending: Promise<unknown>[] = []
+    collectPendingUpdates(root, seenPromises, pending)
+    if (pending.length === 0) return
+    await Promise.all(pending)
+  }
 }
 
 export async function assertNoA11yViolations(root: ElementContext, options: A11yAuditOptions = {}): Promise<void> {

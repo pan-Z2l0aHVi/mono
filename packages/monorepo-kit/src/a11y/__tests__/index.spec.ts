@@ -89,21 +89,27 @@ describe('monorepo-kit/a11y', () => {
     )
   })
 
-  it('awaits updateComplete on all matching web-component descendants in flushWebComponents', async () => {
-    let resolved = false
-    const root = {
-      querySelectorAll: () => [
-        {},
-        { updateComplete: 'not-a-promise' },
-        {
+  it('awaits updateComplete across light DOM and nested open shadow roots until settled', async () => {
+    const settled: string[] = []
+    const shadowChildren: object[] = []
+    const host = {
+      shadowRoot: {
+        querySelectorAll: () => shadowChildren
+      },
+      updateComplete: Promise.resolve().then(() => {
+        settled.push('host')
+        shadowChildren.push({
           updateComplete: Promise.resolve().then(() => {
-            resolved = true
+            settled.push('shadow-child')
           })
-        }
-      ]
+        })
+      })
+    }
+    const root = {
+      querySelectorAll: () => [{}, { updateComplete: 'not-a-promise' }, host]
     }
 
     await flushWebComponents(root)
-    expect(resolved).toBe(true)
+    expect(settled).toEqual(['host', 'shadow-child'])
   })
 })
