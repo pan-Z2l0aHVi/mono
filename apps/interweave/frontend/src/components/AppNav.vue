@@ -35,7 +35,7 @@ const navItems = computed(
  * 全属性过渡会把它从深色文字色补间到浅蓝，Tab 过去时边缘先黑一下再变蓝。
  */
 const navItemClass =
-  'flex items-center gap-2 w-full min-w-9 min-h-9 px-2.5 border-0 rounded-full cursor-pointer text-left text-(--wui-color-text) [--wui-icon-color:var(--wui-color-accent)] active:bg-[rgb(27_27_48/0.12)] dark:active:bg-white/15 data-[active=true]:bg-(--wui-color-surface-control) dark:data-[active=true]:bg-(--wui-color-surface-control) data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_95%,#1b1b30)] data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_85%,#1b1b30)] dark:data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_90%,var(--wui-color-text))] dark:data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_70%,var(--wui-color-text))]'
+  'flex items-center gap-2 w-full min-w-9 min-h-9 px-2.5 border-0 rounded-full cursor-pointer text-left text-(--wui-color-text) [--wui-icon-color:var(--wui-color-accent)] active:bg-(--wui-color-state-layer-active) data-[active=true]:bg-(--wui-color-surface-control) data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_95%,var(--wui-color-text))] data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_85%,var(--wui-color-text))] dark:data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_90%,var(--wui-color-text))] dark:data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_70%,var(--wui-color-text))]'
 
 function selectNav(item: (typeof navItems.value)[number]) {
   emit('navigate', item.key)
@@ -60,7 +60,12 @@ function prefetchNav(path: string) {
         v-for="item in navItems"
         :key="item.key"
         type="button"
-        :class="[navItemClass, route.path === item.path ? '' : 'hover:bg-[#1b1b30]/4 dark:hover:bg-white/6']"
+        :class="[
+          navItemClass,
+          route.path === item.path
+            ? ''
+            : 'hover:bg-(--wui-color-state-layer-hover) focus-visible:bg-(--wui-color-state-layer-hover)'
+        ]"
         :data-active="route.path === item.path"
         :aria-current="route.path === item.path ? 'page' : undefined"
         :aria-label="item.label"
@@ -81,7 +86,10 @@ function prefetchNav(path: string) {
     <div role="separator" class="mt-auto mb-2 h-px shrink-0 bg-(--interweave-divider)" />
     <button
       type="button"
-      :class="[navItemClass, 'hover:bg-[#1b1b30]/4 dark:hover:bg-white/6']"
+      :class="[
+        navItemClass,
+        'hover:bg-(--wui-color-state-layer-hover) focus-visible:bg-(--wui-color-state-layer-hover)'
+      ]"
       aria-label="设置"
       @click="emit('openSettings')"
     >

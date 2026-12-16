@@ -98,7 +98,7 @@ export function Search({
                   key={item.path}
                   to={item.path}
                   tabIndex={-1}
-                  className="demo-search-link text-sm hover:bg-[#1b1b20]/5 focus:bg-[#1b1b20]/5 dark:hover:bg-white/10 dark:focus:bg-white/10"
+                  className="demo-search-link text-sm hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover)"
                   onClick={event => controller.handleResultClick(event.nativeEvent)}
                 >
                   {locale === 'zh-CN' ? item.zh : item.en}

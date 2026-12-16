@@ -167,13 +167,15 @@ export default function Demo() {
 
 ### Props
 
-| Name        | Description                                                                 | Type                         | Default      |
-| ----------- | --------------------------------------------------------------------------- | ---------------------------- | ------------ |
-| `name`      | Form field name; each selected item occupies a field of the same name.      | `string`                     | `''`         |
-| `disabled`  | Disables the whole group and pushes the disabled state down to the members. | `boolean`                    | `false`      |
-| `required`  | Required validation: blocks native submission while the group is empty.     | `boolean`                    | `false`      |
-| `direction` | Layout direction of the members.                                            | `'horizontal' \| 'vertical'` | `'vertical'` |
-| `value`     | The currently selected set of values.                                       | `string[]`                   | `[]`         |
+| Name              | Description                                                                                                              | Type                         | Default      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------ |
+| `name`            | Form field name; each selected item occupies a field of the same name.                                                   | `string`                     | `''`         |
+| `disabled`        | Disables the whole group and pushes the disabled state down to the members; the group container exposes `aria-disabled`. | `boolean`                    | `false`      |
+| `required`        | Required validation: blocks native submission while the group is empty.                                                  | `boolean`                    | `false`      |
+| `direction`       | Layout direction of the members.                                                                                         | `'horizontal' \| 'vertical'` | `'vertical'` |
+| `value`           | The currently selected set of values.                                                                                    | `string[]`                   | `[]`         |
+| `aria-label`      | The group's accessible name.                                                                                             | `string \| null`             | `null`       |
+| `aria-labelledby` | ID of the element that provides the group's accessible name.                                                             | `string \| undefined`        | -            |
 
 ### Events
 

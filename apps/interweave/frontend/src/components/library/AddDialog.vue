@@ -393,7 +393,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
           <button
             slot="trigger"
             type="button"
-            class="grid h-full w-full place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
+            class="grid h-full w-full place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-(--wui-color-surface-secondary) px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-(--wui-color-surface-secondary-hover) file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
             data-file-drop-target="library-add-files"
             :class="dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)]' : ''"
             @dragenter.prevent="dragActive = true"
@@ -440,7 +440,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
         <button
           v-else
           type="button"
-          class="grid h-full select-none place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-[#f0f0f4] px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-[#e9e9ee] file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
+          class="grid h-full select-none place-content-center justify-items-center gap-3 rounded-[18px] border-0 bg-(--wui-color-surface-secondary) px-6 py-7 text-center transition-[background-color] duration-(--wui-duration-trigger) hover:bg-(--wui-color-surface-secondary-hover) file-drop-target-active:scale-[1.005] file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)] dark:file-drop-target-active:bg-[color-mix(in_srgb,var(--wui-color-text)_7%,transparent)] mobile:gap-2 mobile:px-4 mobile:py-2"
           data-file-drop-target="library-add-files"
           :class="dragActive ? 'scale-[1.005] bg-[color-mix(in_srgb,var(--wui-color-accent)_9%,transparent)]' : ''"
           @click="emit('pickFiles')"

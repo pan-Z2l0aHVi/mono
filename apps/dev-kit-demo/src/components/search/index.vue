@@ -135,7 +135,7 @@ function onInput(event: WebUiEvent<WebUiInput, 'input'>) {
             :key="result.path"
             :to="result.path"
             :tabindex="-1"
-            class="demo-search-link text-sm hover:bg-[#1b1b20]/5 focus:bg-[#1b1b20]/5 dark:hover:bg-white/10 dark:focus:bg-white/10"
+            class="demo-search-link text-sm hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover)"
             @click="controller.handleResultClick"
           >
             <span class="demo-search-label block">

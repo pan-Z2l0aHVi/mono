@@ -23,7 +23,7 @@ const triggerClass = computed(() => [
   'demo-nav-link',
   props.itemClass,
   props.collapsed ? 'w-9 justify-center' : 'w-full min-w-0 justify-between',
-  isSelected.value ? '' : 'hover:bg-[#1b1b30]/4 dark:hover:bg-white/6'
+  isSelected.value ? '' : 'hover:bg-(--wui-color-state-layer-hover)'
 ])
 
 const arrowClass = computed(() => [

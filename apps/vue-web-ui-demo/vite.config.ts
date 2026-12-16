@@ -86,7 +86,8 @@ export default defineConfig({
       'overlayscrollbars',
       'overlayscrollbars-vue',
       'wuchale',
-      ...webUiOptimizeDeps
+      ...webUiOptimizeDeps,
+      'axe-core'
     ]
   },
   test: {

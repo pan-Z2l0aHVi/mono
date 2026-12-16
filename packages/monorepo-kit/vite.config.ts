@@ -5,30 +5,49 @@ import type { UserConfig } from 'vite-plus'
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
+const sharedPack = {
+  logLevel: isVerbose ? 'info' : 'warn',
+  report: isVerbose,
+  // 产物与源码树一一对应：unbundle 让 dist 下的栈帧落回具体模块，而不是一个整包文件。
+  unbundle: true,
+  root: resolve(import.meta.dirname, 'src'),
+  // pack 在 node 平台默认输出 `.mjs` / `.d.mts`，而 exports 指向 `.js` / `.d.ts`。
+  fixedExtension: false,
+  sourcemap: true,
+  dts: {
+    sourcemap: true
+  }
+} as const
+
 export default {
   resolve: {
     tsconfigPaths: true
   },
-  pack: {
-    logLevel: isVerbose ? 'info' : 'warn',
-    report: isVerbose,
-    entry: {
-      index: resolve(import.meta.dirname, 'src/index.ts'),
-      // 键写成 `vite/index`：unbundle 下产物落点由键决定（写成 `vite` 会得到 `dist/vite.js`），
-      // 而 `exports["./vite"]` 指向 `dist/vite/index.js`。
-      'vite/index': resolve(import.meta.dirname, 'src/vite/index.ts')
+  pack: [
+    {
+      ...sharedPack,
+      entry: {
+        index: resolve(import.meta.dirname, 'src/index.ts'),
+        // 键写成 `vite/index`：unbundle 下产物落点由键决定（写成 `vite` 会得到 `dist/vite.js`），
+        // 而 `exports["./vite"]` 指向 `dist/vite/index.js`。
+        'vite/index': resolve(import.meta.dirname, 'src/vite/index.ts')
+      },
+      clean: true,
+      tsconfig: './tsconfig.node.json'
     },
-    // 产物与源码树一一对应：unbundle 让 dist 下的栈帧落回具体模块，而不是一个整包文件。
-    unbundle: true,
-    root: resolve(import.meta.dirname, 'src'),
-    // pack 在 node 平台默认输出 `.mjs` / `.d.mts`，而 exports 指向 `.js` / `.d.ts`。
-    fixedExtension: false,
-    sourcemap: true,
-    dts: {
-      sourcemap: true
-    },
-    tsconfig: './tsconfig.node.json'
-  },
+    {
+      ...sharedPack,
+      entry: {
+        'a11y/index': resolve(import.meta.dirname, 'src/a11y/index.ts')
+      },
+      platform: 'browser',
+      clean: false,
+      deps: {
+        neverBundle: ['axe-core']
+      },
+      tsconfig: './tsconfig.browser.json'
+    }
+  ],
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',

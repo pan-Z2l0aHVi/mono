@@ -14,13 +14,41 @@ const emit = defineEmits<{
 }>()
 
 const audioTrackRef = ref<HTMLElement | null>(null)
+const KEYBOARD_SEEK_STEP = 0.05
+
 const audioScrubHovering = ref(false)
+const audioScrubFocused = ref(false)
 const audioDragging = ref(false)
 const audioDragRatio = ref(0)
 let audioDragPointerId: number | null = null
 
 const displayedAudioProgress = computed(() => (audioDragging.value ? audioDragRatio.value : props.progress))
-const audioScrubActive = computed(() => (audioScrubHovering.value || audioDragging.value) && !props.selectionMode)
+const progressPercent = computed(() => Math.round(displayedAudioProgress.value * 100))
+const audioScrubActive = computed(
+  () => (audioScrubHovering.value || audioDragging.value || audioScrubFocused.value) && !props.selectionMode
+)
+
+function handleAudioScrubKeydown(event: KeyboardEvent) {
+  if (props.selectionMode) return
+  let nextRatio: number | null = null
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+    nextRatio = Math.max(0, displayedAudioProgress.value - KEYBOARD_SEEK_STEP)
+  } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+    nextRatio = Math.min(1, displayedAudioProgress.value + KEYBOARD_SEEK_STEP)
+  } else if (event.key === 'Home') {
+    nextRatio = 0
+  } else if (event.key === 'End') {
+    nextRatio = 1
+  } else if (event.key === ' ' || event.key === 'Enter') {
+    event.stopPropagation()
+    return
+  } else {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  emit('seek', nextRatio)
+}
 
 function computeAudioSeekRatio(event: PointerEvent, fallbackEl: HTMLElement | null) {
   const track = audioTrackRef.value ?? fallbackEl
@@ -112,9 +140,19 @@ onBeforeUnmount(() => {
   <div
     v-if="active"
     data-audio-progress-bar
+    role="slider"
+    :tabindex="selectionMode ? -1 : 0"
+    aria-label="音频播放进度"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    :aria-valuenow="progressPercent"
+    :aria-valuetext="`${progressPercent}%`"
     class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-8 px-5 pb-2.5 touch-none"
     :class="selectionMode ? 'pointer-events-none' : audioDragging ? 'cursor-grabbing' : 'cursor-pointer'"
     @click.stop
+    @keydown="handleAudioScrubKeydown"
+    @focus="audioScrubFocused = true"
+    @blur="audioScrubFocused = false"
     @pointerdown.stop="handleAudioScrubDown"
     @pointermove="handleAudioScrubMove"
     @pointerup="handleAudioScrubUp"

@@ -656,8 +656,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       const underlineEl = card.querySelector<HTMLElement>('[data-gallery-focus-underline]')!
       const weightBefore = getComputedStyle(titleEl).fontWeight
       const colorBefore = getComputedStyle(titleEl).color
-      card.focus()
-      expect(getComputedStyle(card).outlineStyle).toBe('none')
+      const trigger = card.querySelector<HTMLButtonElement>('[data-gallery-card-trigger]')!
+      trigger.focus()
+      expect(getComputedStyle(trigger).outlineStyle).toBe('none')
       expect(card.querySelector('[data-gallery-focus-bevel]')).toBeNull()
       const beforeCS = getComputedStyle(underlineEl, '::before')
       expect(beforeCS.height).toBe('4px')
@@ -692,7 +693,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     const tallSpacer = document.createElement('div')
     tallSpacer.style.height = '1200px'
-    const mainEl = query<HTMLElement>(host, 'main')
+    const mainEl = query<HTMLElement>(host, '[data-gallery-content]')
     mainEl.append(tallSpacer)
     try {
       window.scrollTo(0, 40)
@@ -820,6 +821,27 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
       expect(audioThumb.classList.contains('scale-0')).toBe(true)
 
+      // 音频进度条具备标准 slider 语义，并支持键盘方向键与 Home/End 微调
+      expect(audioBar.getAttribute('role')).toBe('slider')
+      expect(audioBar.getAttribute('tabindex')).toBe('0')
+      expect(audioBar.getAttribute('aria-valuemin')).toBe('0')
+      expect(audioBar.getAttribute('aria-valuemax')).toBe('100')
+      audioBar.focus()
+      await nextTick()
+      expect(audioScrim.classList.contains('opacity-100')).toBe(true)
+      const beforeKey = Number(audioBar.getAttribute('aria-valuenow'))
+      audioBar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(Number(audioBar.getAttribute('aria-valuenow'))).toBeGreaterThan(beforeKey)
+      audioBar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(Number(audioBar.getAttribute('aria-valuenow'))).toBe(0)
+      audioBar.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(Number(audioBar.getAttribute('aria-valuenow'))).toBe(100)
+      audioBar.blur()
+      await nextTick()
+
       // 音频播放中展示多层波纹涟漪，暂停后立即移除
       const ripples = audioCard.querySelectorAll<HTMLElement>('[data-audio-play-ripple]')
       expect(ripples.length).toBe(4)
@@ -886,9 +908,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     card1.click()
     await nextTick()
 
-    expect(card1.getAttribute('aria-pressed')).toBe('true')
-    expect(card2.getAttribute('aria-pressed')).toBe('true')
-    expect(card3.getAttribute('aria-pressed')).toBe('true')
+    expect(card1.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(card2.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('true')
+    expect(card3.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('true')
 
     // 从已选中的 card1 再次按下划过 card2，锁定为取消勾选方向
     card1.dispatchEvent(
@@ -915,9 +937,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     card1.click()
     await nextTick()
 
-    expect(card1.getAttribute('aria-pressed')).toBe('false')
-    expect(card2.getAttribute('aria-pressed')).toBe('false')
-    expect(card3.getAttribute('aria-pressed')).toBe('true')
+    expect(card1.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('false')
+    expect(card2.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('false')
+    expect(card3.querySelector('[data-gallery-card-trigger]')!.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('窄桌面主区下小卡片严格遵守 200px 最小宽度，且 header 按自身宽度将 segmented 折行独占一行无重叠', async () => {
@@ -999,7 +1021,10 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     // 悬停第一张卡片自动聚焦并从左到右展开 4px 全圆角下划线，同时保持文字原色
     await userEvent.hover(card1)
-    await waitFor(() => document.activeElement === card1, 'hover 第一张卡片后自动聚焦')
+    await waitFor(
+      () => document.activeElement === card1.querySelector('[data-gallery-card-trigger]'),
+      'hover 第一张卡片后自动聚焦'
+    )
     await waitFor(
       () => getComputedStyle(underline1, '::before').transform === 'matrix(1, 0, 0, 1, 0, 0)',
       '聚焦后 ::before 下划线展开至 scaleX(1)'
@@ -1011,7 +1036,10 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     // 悬停第二张卡片切换焦点，第一张卡片下划线收起，第二张卡片下划线展开
     await userEvent.hover(card2)
-    await waitFor(() => document.activeElement === card2, 'hover 第二张卡片后切换焦点')
+    await waitFor(
+      () => document.activeElement === card2.querySelector('[data-gallery-card-trigger]'),
+      'hover 第二张卡片后切换焦点'
+    )
     await waitFor(
       () => getComputedStyle(underline2, '::before').transform === 'matrix(1, 0, 0, 1, 0, 0)',
       '第二张卡片聚焦后 ::before 下划线展开'

@@ -88,7 +88,7 @@ function SidebarNavLink({ to, label, title, active, collapsed, className, onNavi
       className={
         NAV_ITEM_CLASS +
         ' demo-nav-link' +
-        (active ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6') +
+        (active ? '' : ' hover:bg-(--wui-color-state-layer-hover)') +
         (collapsed ? ' w-9 justify-center' : ' w-full') +
         (className ? ` ${className}` : '')
       }
@@ -162,7 +162,7 @@ function SidebarComponentItem({
         className={
           NAV_ITEM_CLASS +
           ' w-full min-w-0 justify-between pr-1.5' +
-          (isRowActive ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6')
+          (isRowActive ? '' : ' hover:bg-(--wui-color-state-layer-hover)')
         }
         data-active={isRowActive}
       >
@@ -177,7 +177,7 @@ function SidebarComponentItem({
         </Link>
         <button
           type="button"
-          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-[#1b1b30]/8 dark:hover:bg-white/12 cursor-pointer"
+          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active) cursor-pointer"
           aria-expanded={expanded}
           aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
           onClick={() => onToggle(item.path, !expanded)}

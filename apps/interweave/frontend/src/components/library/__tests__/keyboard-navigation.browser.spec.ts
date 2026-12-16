@@ -437,7 +437,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await userEvent.tab() // 设置
     expect(document.activeElement).toBe(settingsBtn)
     await userEvent.keyboard(' ')
-    const dialog = () => host.querySelector<WebUiDialog>('web-ui-dialog[aria-dialog-label="设置"]')
+    const dialog = () => host.querySelector<WebUiDialog>('web-ui-dialog[data-settings-dialog]')
     await waitFor(() => dialog()?.open === true, 'Space 打开设置弹窗')
 
     // Tab 进入设置分区 segmented，再用方向键切换分区、Escape 关闭弹窗

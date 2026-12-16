@@ -323,3 +323,10 @@ footer {
 :host([mobile]) .sidebar-viewport {
   height: 100%;
 }
+
+@media (forced-colors: active) {
+  .sidebar-resize-handle::before {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}

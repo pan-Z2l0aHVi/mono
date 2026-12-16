@@ -30,7 +30,8 @@ export default defineConfig({
       'react-dom/client',
       'vue/dist/vue.esm-bundler.js',
       '@total-typescript/shoehorn',
-      'vite-plus/test/browser-playwright/context'
+      'vite-plus/test/browser-playwright/context',
+      'axe-core'
     ]
   },
   // 四个 browser project 同时跑，各自占一段端口；host 与 strictPort 由 testPorts() 一起给出，
