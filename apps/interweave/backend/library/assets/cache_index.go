@@ -1271,27 +1271,32 @@ func (c *cacheIndex) RunLRUEviction(
 		return 0, nil
 	}
 
-	rows, err := c.readDB.QueryContext(ctx, `
+	all, err := func() ([]lruCandidate, error) {
+		rows, qErr := c.readDB.QueryContext(ctx, `
 SELECT filename, source_id, tier, size_bytes, flags, last_accessed_at
 FROM thumb_entries
 ORDER BY last_accessed_at ASC, tier DESC
 `)
-	if err != nil {
-		return 0, err
-	}
-	var all []lruCandidate
-	for rows.Next() {
-		var item lruCandidate
-		var flags int64
-		if err := rows.Scan(&item.Filename, &item.SourceID, &item.Tier, &item.SizeBytes, &flags, &item.LastAccessedAt); err != nil {
-			_ = rows.Close()
-			return 0, err
+		if qErr != nil {
+			return nil, qErr
 		}
-		item.Flags = uint32(flags)
-		all = append(all, item)
-	}
-	_ = rows.Close()
-	if err := rows.Err(); err != nil {
+		defer rows.Close()
+		var items []lruCandidate
+		for rows.Next() {
+			var item lruCandidate
+			var flags int64
+			if scanErr := rows.Scan(&item.Filename, &item.SourceID, &item.Tier, &item.SizeBytes, &flags, &item.LastAccessedAt); scanErr != nil {
+				return nil, scanErr
+			}
+			item.Flags = uint32(flags)
+			items = append(items, item)
+		}
+		if rErr := rows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return items, nil
+	}()
+	if err != nil {
 		return 0, err
 	}
 
@@ -1445,16 +1450,20 @@ func (c *cacheIndex) PruneAgainstSources(
 		}
 	}
 
-	rows, err := c.readDB.QueryContext(ctx, `SELECT filename, source_id, base_version FROM thumb_entries`)
-	if err == nil {
-		type candidate struct {
-			filename, sourceID, baseVersion string
+	type staleCandidate struct {
+		filename, sourceID, baseVersion string
+	}
+	stale, err := func() ([]staleCandidate, error) {
+		rows, qErr := c.readDB.QueryContext(ctx, `SELECT filename, source_id, base_version FROM thumb_entries`)
+		if qErr != nil {
+			return nil, qErr
 		}
-		var stale []candidate
+		defer rows.Close()
+		var out []staleCandidate
 		for rows.Next() {
-			var it candidate
+			var it staleCandidate
 			if scanErr := rows.Scan(&it.filename, &it.sourceID, &it.baseVersion); scanErr != nil {
-				break
+				return nil, scanErr
 			}
 			entry, exists := byID[it.sourceID]
 			if exists {
@@ -1465,10 +1474,16 @@ func (c *cacheIndex) PruneAgainstSources(
 					continue
 				}
 			}
-			stale = append(stale, it)
+			out = append(out, it)
 		}
-		_ = rows.Close()
-
+		if rErr := rows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return out, nil
+	}()
+	if err != nil {
+		log.Printf("interweave: prune thumb_entries query failed: %v", err)
+	} else {
 		for _, it := range stale {
 			if ctx.Err() != nil {
 				return
@@ -1512,83 +1527,123 @@ func (c *cacheIndex) pruneURLMetaTables(ctx context.Context, byID map[string]thu
 	}
 	defer c.releaseCommit()
 
-	rows, err := c.readDB.QueryContext(ctx, `SELECT source_id, location_hash FROM url_source_state`)
-	if err == nil {
-		var deadKeys []originCacheKey
+	deadKeys, err := func() ([]originCacheKey, error) {
+		rows, qErr := c.readDB.QueryContext(ctx, `SELECT source_id, location_hash FROM url_source_state`)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		var keys []originCacheKey
 		for rows.Next() {
 			var sid, lh string
-			if rows.Scan(&sid, &lh) == nil {
-				entry, ok := byID[sid]
-				keep := false
-				if ok {
-					if len(entry.Versions) == 0 {
-						keep = true
-					} else {
-						_, kURL := entry.Versions["url-"+lh]
-						_, kArt := entry.Versions["art-"+lh]
-						keep = kURL || kArt
-					}
-				}
-				if !keep {
-					deadKeys = append(deadKeys, originCacheKey{sourceID: sid, locHash: lh})
+			if scanErr := rows.Scan(&sid, &lh); scanErr != nil {
+				return nil, scanErr
+			}
+			entry, ok := byID[sid]
+			keep := false
+			if ok {
+				if len(entry.Versions) == 0 {
+					keep = true
+				} else {
+					_, kURL := entry.Versions["url-"+lh]
+					_, kArt := entry.Versions["art-"+lh]
+					keep = kURL || kArt
 				}
 			}
+			if !keep {
+				keys = append(keys, originCacheKey{sourceID: sid, locHash: lh})
+			}
 		}
-		_ = rows.Close()
-		if len(deadKeys) > 0 {
-			if tx, txErr := c.writeDB.BeginTx(ctx, nil); txErr == nil {
+		if rErr := rows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return keys, nil
+	}()
+	if err != nil {
+		log.Printf("interweave: prune url_source_state query failed: %v", err)
+	} else if len(deadKeys) > 0 {
+		if tx, txErr := c.writeDB.BeginTx(ctx, nil); txErr == nil {
+			if func() bool {
 				stmt, pErr := tx.PrepareContext(ctx, `DELETE FROM url_source_state WHERE source_id = ? AND location_hash = ?`)
-				if pErr == nil {
-					for _, k := range deadKeys {
-						_, _ = stmt.ExecContext(ctx, k.sourceID, k.locHash)
-					}
-					_ = stmt.Close()
-					if tx.Commit() == nil {
-						c.hotMu.Lock()
-						for _, k := range deadKeys {
-							delete(c.hotOrigin, k)
-						}
-						c.hotMu.Unlock()
-					}
-				} else {
-					_ = tx.Rollback()
+				if pErr != nil {
+					return false
 				}
+				defer stmt.Close()
+				for _, k := range deadKeys {
+					if _, execErr := stmt.ExecContext(ctx, k.sourceID, k.locHash); execErr != nil {
+						log.Printf("interweave: prune url_source_state delete failed: %v", execErr)
+						return false
+					}
+				}
+				return true
+			}() {
+				if commitErr := tx.Commit(); commitErr != nil {
+					log.Printf("interweave: prune url_source_state commit failed: %v", commitErr)
+				} else {
+					c.hotMu.Lock()
+					for _, k := range deadKeys {
+						delete(c.hotOrigin, k)
+					}
+					c.hotMu.Unlock()
+				}
+			} else {
+				_ = tx.Rollback()
 			}
 		}
 	}
 
 	nowMs := c.nowFn().UnixMilli()
-	rRows, err := c.readDB.QueryContext(ctx, `SELECT location_hash, neg_until FROM url_remote_state`)
-	if err == nil {
-		var deadHashes []string
+	deadHashes, err := func() ([]string, error) {
+		rRows, qErr := c.readDB.QueryContext(ctx, `SELECT location_hash, neg_until FROM url_remote_state`)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rRows.Close()
+		var hashes []string
 		for rRows.Next() {
 			var lh string
 			var negUntil int64
-			if rRows.Scan(&lh, &negUntil) == nil {
-				if _, active := activeLocHashes[lh]; !active && negUntil <= nowMs {
-					deadHashes = append(deadHashes, lh)
-				}
+			if scanErr := rRows.Scan(&lh, &negUntil); scanErr != nil {
+				return nil, scanErr
+			}
+			if _, active := activeLocHashes[lh]; !active && negUntil <= nowMs {
+				hashes = append(hashes, lh)
 			}
 		}
-		_ = rRows.Close()
-		if len(deadHashes) > 0 {
-			if tx, txErr := c.writeDB.BeginTx(ctx, nil); txErr == nil {
+		if rErr := rRows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return hashes, nil
+	}()
+	if err != nil {
+		log.Printf("interweave: prune url_remote_state query failed: %v", err)
+	} else if len(deadHashes) > 0 {
+		if tx, txErr := c.writeDB.BeginTx(ctx, nil); txErr == nil {
+			if func() bool {
 				stmt, pErr := tx.PrepareContext(ctx, `DELETE FROM url_remote_state WHERE location_hash = ?`)
-				if pErr == nil {
-					for _, lh := range deadHashes {
-						_, _ = stmt.ExecContext(ctx, lh)
-					}
-					_ = stmt.Close()
-					if tx.Commit() == nil {
-						c.hotMu.Lock()
-						for _, lh := range deadHashes {
-							delete(c.hotRemote, lh)
-						}
-						c.hotMu.Unlock()
-					}
-				} else {
-					_ = tx.Rollback()
+				if pErr != nil {
+					return false
 				}
+				defer stmt.Close()
+				for _, lh := range deadHashes {
+					if _, execErr := stmt.ExecContext(ctx, lh); execErr != nil {
+						log.Printf("interweave: prune url_remote_state delete failed: %v", execErr)
+						return false
+					}
+				}
+				return true
+			}() {
+				if commitErr := tx.Commit(); commitErr != nil {
+					log.Printf("interweave: prune url_remote_state commit failed: %v", commitErr)
+				} else {
+					c.hotMu.Lock()
+					for _, lh := range deadHashes {
+						delete(c.hotRemote, lh)
+					}
+					c.hotMu.Unlock()
+				}
+			} else {
+				_ = tx.Rollback()
 			}
 		}
 	}
@@ -1670,17 +1725,30 @@ func (c *cacheIndex) runFullDiskAudit(
 	}
 
 	// 清理库里有但磁盘已不存在的幽灵索引行
-	if rows, qErr := c.readDB.QueryContext(ctx, `SELECT filename FROM thumb_entries`); qErr == nil {
-		var ghostNames []string
+	ghostNames, ghostErr := func() ([]string, error) {
+		rows, qErr := c.readDB.QueryContext(ctx, `SELECT filename FROM thumb_entries`)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		var names []string
 		for rows.Next() {
 			var name string
-			if rows.Scan(&name) == nil {
-				if _, exists := seenOnDisk[name]; !exists {
-					ghostNames = append(ghostNames, name)
-				}
+			if scanErr := rows.Scan(&name); scanErr != nil {
+				return nil, scanErr
+			}
+			if _, exists := seenOnDisk[name]; !exists {
+				names = append(names, name)
 			}
 		}
-		_ = rows.Close()
+		if rErr := rows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return names, nil
+	}()
+	if ghostErr != nil {
+		log.Printf("interweave: full disk audit thumb_entries query failed: %v", ghostErr)
+	} else {
 		for _, name := range ghostNames {
 			_ = c.DeleteThumbEntry(ctx, name)
 		}

@@ -1,5 +1,7 @@
 package menu
 
+// cspell:ignore nolint
+
 import (
 	"context"
 	"reflect"
@@ -38,7 +40,7 @@ func TestGetMenuReturnsNonNilEmptySliceWhenUnboundCancelledOrNilSnapshot(t *test
 	if got := service.GetMenu(context.Background()); got == nil || len(got) != 0 {
 		t.Fatalf("expected non-nil empty slice when unbound, got %#v", got)
 	}
-	if got := service.GetMenu(nil); got == nil || len(got) != 0 {
+	if got := service.GetMenu(nil); got == nil || len(got) != 0 { //nolint:staticcheck // intentionally testing defensive nil context handling
 		t.Fatalf("expected non-nil empty slice with nil ctx when unbound, got %#v", got)
 	}
 
@@ -65,7 +67,7 @@ func TestInvokeMenuItemValidatesCommandBlocksFallthroughAndHonoursContext(t *tes
 	service := NewService()
 	// 未绑定时安全 no-op。
 	service.InvokeMenuItem(context.Background(), CommandOpenSettings, "")
-	service.InvokeMenuItem(nil, "", RoleAbout)
+	service.InvokeMenuItem(nil, "", RoleAbout) //nolint:staticcheck // intentionally testing defensive nil context handling
 
 	ctrl := &stubMenuController{}
 	service.Bind(ctrl)

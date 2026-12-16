@@ -43,16 +43,27 @@ func Open(ctx context.Context, cfg OpenConfig, logger *slog.Logger) (*Store, err
 		return nil, fmt.Errorf("connect database: %w", err)
 	}
 
+	if err := ctx.Err(); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("startup canceled before migrations: %w", err)
+	}
+
 	migrateTimeout := cfg.MigrateTimeout
 	if migrateTimeout <= 0 {
 		migrateTimeout = 30 * time.Second
 	}
-	migrateCtx, migrateCancel := context.WithTimeout(ctx, migrateTimeout)
+	// Detach migrations from outer shutdown signal context so an in-flight migration
+	// is not interrupted mid-DDL; enforce a bounded timeout independently.
+	migrateCtx, migrateCancel := context.WithTimeout(context.Background(), migrateTimeout)
 	err = migrations.RunUp(migrateCtx, cfg.DatabaseURL, cfg.ConnectTimeout)
 	migrateCancel()
 	if err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("run startup migrations: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("startup canceled during migrations: %w", err)
 	}
 	logger.Info("database migrations up to date")
 	return NewStore(pool, cfg.QueryTimeout), nil

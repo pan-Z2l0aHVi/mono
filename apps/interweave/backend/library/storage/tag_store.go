@@ -63,29 +63,31 @@ func (TagStore) EnsureColor(ctx context.Context, q Queryer, name string, color T
 // 之后每次启动都是幂等重放（OR IGNORE 全部命中），已确定的颜色不会变。
 // 一次补完而不是等下次打标再补：后者会让用户看到「半灰的库 + 偶尔跳色的标签」。
 func (TagStore) BackfillTagColors(ctx context.Context, q Queryer) error {
-	rows, err := q.QueryContext(ctx, `
-		SELECT t.name FROM tags t
-		LEFT JOIN tag_colors c ON c.name = t.name
-		WHERE c.name IS NULL
-	`)
-	if err != nil {
-		return err
-	}
-	var missing []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		missing = append(missing, name)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
 	// 读完再写：同连接上边遍历结果集边写会与 SQLite 的语句状态冲突。
-	if err := rows.Close(); err != nil {
+	missing, err := func() ([]string, error) {
+		rows, qErr := q.QueryContext(ctx, `
+			SELECT t.name FROM tags t
+			LEFT JOIN tag_colors c ON c.name = t.name
+			WHERE c.name IS NULL
+		`)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		var names []string
+		for rows.Next() {
+			var name string
+			if scanErr := rows.Scan(&name); scanErr != nil {
+				return nil, scanErr
+			}
+			names = append(names, name)
+		}
+		if rErr := rows.Err(); rErr != nil {
+			return nil, rErr
+		}
+		return names, nil
+	}()
+	if err != nil {
 		return err
 	}
 

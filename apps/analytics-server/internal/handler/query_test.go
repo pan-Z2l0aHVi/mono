@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/middleware"
@@ -158,5 +159,92 @@ func TestHandleEventsHTTPBindingAndErrorMapping(t *testing.T) {
 	r.ServeHTTP(recErr, reqErr)
 	if recErr.Code != http.StatusInternalServerError {
 		t.Fatalf("backend error status=%d body=%s, want 500", recErr.Code, recErr.Body.String())
+	}
+}
+
+type deadlineCapturingExecutor struct {
+	err         error
+	hasDeadline bool
+	remaining   time.Duration
+}
+
+func (e *deadlineCapturingExecutor) FetchRollups(ctx context.Context, _ query.RollupFilter) (query.RollupPage, error) {
+	dl, ok := ctx.Deadline()
+	e.hasDeadline = ok
+	if ok {
+		e.remaining = time.Until(dl)
+	}
+	return query.RollupPage{}, e.err
+}
+
+func (e *deadlineCapturingExecutor) FetchEvents(ctx context.Context, _ query.EventFilter) (query.EventPage, error) {
+	dl, ok := ctx.Deadline()
+	e.hasDeadline = ok
+	if ok {
+		e.remaining = time.Until(dl)
+	}
+	return query.EventPage{}, e.err
+}
+
+func TestQueryHandlerTimeoutAndCancelMapping(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		url      string
+		execErr  error
+		cancel   bool
+		wantCode int
+	}{
+		{
+			name:     "rollups timeout returns 504",
+			url:      "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02",
+			execErr:  context.DeadlineExceeded,
+			wantCode: http.StatusGatewayTimeout,
+		},
+		{
+			name:     "events timeout returns 504",
+			url:      "/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z",
+			execErr:  context.DeadlineExceeded,
+			wantCode: http.StatusGatewayTimeout,
+		},
+		{
+			name:     "client canceled request does not return 504",
+			url:      "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02",
+			execErr:  context.Canceled,
+			cancel:   true,
+			wantCode: http.StatusInternalServerError,
+		},
+		{
+			name:     "client canceled with executor deadline error does not return 504",
+			url:      "/v1/rollups?granularity=1d&from=2026-12-01&to=2026-12-02",
+			execErr:  context.DeadlineExceeded,
+			cancel:   true,
+			wantCode: http.StatusInternalServerError,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			exec := &deadlineCapturingExecutor{err: tc.execErr}
+			r := newTestQueryEngine(exec, "tok")
+
+			ctx, cancel := context.WithCancel(context.Background())
+			if tc.cancel {
+				cancel()
+			} else {
+				defer cancel()
+			}
+			req := httptest.NewRequest(http.MethodGet, tc.url, nil).WithContext(ctx)
+			req.Header.Set("Authorization", "Bearer tok")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status=%d body=%s, want %d", rec.Code, rec.Body.String(), tc.wantCode)
+			}
+			if !exec.hasDeadline {
+				t.Fatal("expected query handler to enforce a context deadline")
+			}
+			if !tc.cancel && (exec.remaining <= 0 || exec.remaining > defaultQueryTimeout) {
+				t.Fatalf("unexpected query deadline remaining=%v (want within 0..%v)", exec.remaining, defaultQueryTimeout)
+			}
+		})
 	}
 }

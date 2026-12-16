@@ -43,7 +43,10 @@ func run() error {
 
 	logger.Info("starting user-server", "version", version, "commit", commit, "config", cfg)
 
-	store, err := postgres.Open(context.Background(), postgres.OpenConfig{
+	sigCtx, stopSig := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stopSig()
+
+	store, err := postgres.Open(sigCtx, postgres.OpenConfig{
 		DatabaseURL:      cfg.DatabaseURL,
 		MaxConns:         cfg.DBMaxConns,
 		MinConns:         cfg.DBMinConns,
@@ -98,9 +101,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-
-	sigCtx, stopSig := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stopSig()
 
 	return rt.Run(sigCtx)
 }

@@ -388,17 +388,19 @@ func (SyncStore) ListSyncedResourceIDs(ctx context.Context, q Queryer, resourceI
 		for i, id := range chunk {
 			args[i] = id
 		}
-		rows, err := q.QueryContext(ctx, `
-			SELECT resource_id FROM sync_resource_meta
-			WHERE resource_id IN (`+placeholders(len(chunk))+`)
-		`, args...)
+		ids, err := func() ([]string, error) {
+			rows, err := q.QueryContext(ctx, `
+				SELECT resource_id FROM sync_resource_meta
+				WHERE resource_id IN (`+placeholders(len(chunk))+`)
+			`, args...)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { _ = rows.Close() }()
+			return collectRows(rows, scanString)
+		}()
 		if err != nil {
 			return nil, err
-		}
-		ids, scanErr := collectRows(rows, scanString)
-		rows.Close()
-		if scanErr != nil {
-			return nil, scanErr
 		}
 		for _, id := range ids {
 			result[id] = true
@@ -427,30 +429,32 @@ func (SyncStore) ListSourceSyncOwnership(ctx context.Context, q Queryer, sourceI
 		for i, id := range chunk {
 			args[i] = id
 		}
-		rows, err := q.QueryContext(ctx, `
-			SELECT l.source_id, l.folder_id, f.root_path, f.enabled, f.status
-			FROM sync_source_links l
-			JOIN sync_folders f ON f.id = l.folder_id
-			WHERE l.source_id IN (`+placeholders(len(chunk))+`)
-			ORDER BY l.source_id ASC, l.folder_id ASC
-		`, args...)
+		items, err := func() ([]SourceSyncOwnership, error) {
+			rows, err := q.QueryContext(ctx, `
+				SELECT l.source_id, l.folder_id, f.root_path, f.enabled, f.status
+				FROM sync_source_links l
+				JOIN sync_folders f ON f.id = l.folder_id
+				WHERE l.source_id IN (`+placeholders(len(chunk))+`)
+				ORDER BY l.source_id ASC, l.folder_id ASC
+			`, args...)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { _ = rows.Close() }()
+			return collectRows(rows, func(sc rowScanner) (SourceSyncOwnership, error) {
+				var item SourceSyncOwnership
+				var enabledInt int
+				var status string
+				if err := sc.Scan(&item.SourceID, &item.FolderID, &item.RootPath, &enabledInt, &status); err != nil {
+					return SourceSyncOwnership{}, err
+				}
+				item.Enabled = enabledInt != 0
+				item.Status = SyncFolderStatus(status)
+				return item, nil
+			})
+		}()
 		if err != nil {
 			return nil, err
-		}
-		items, scanErr := collectRows(rows, func(sc rowScanner) (SourceSyncOwnership, error) {
-			var item SourceSyncOwnership
-			var enabledInt int
-			var status string
-			if err := sc.Scan(&item.SourceID, &item.FolderID, &item.RootPath, &enabledInt, &status); err != nil {
-				return SourceSyncOwnership{}, err
-			}
-			item.Enabled = enabledInt != 0
-			item.Status = SyncFolderStatus(status)
-			return item, nil
-		})
-		rows.Close()
-		if scanErr != nil {
-			return nil, scanErr
 		}
 		out = append(out, items...)
 	}

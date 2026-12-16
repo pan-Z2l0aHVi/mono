@@ -118,12 +118,14 @@ func (SourceStore) ListSourcesByLocations(ctx context.Context, q Queryer, srcTyp
 		for _, location := range chunk {
 			args = append(args, location)
 		}
-		rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location != '' AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
-		if err != nil {
-			return nil, err
-		}
-		scanned, err := collectRows(rows, scanSource)
-		_ = rows.Close()
+		scanned, err := func() ([]SourceModel, error) {
+			rows, qErr := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location != '' AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
+			if qErr != nil {
+				return nil, qErr
+			}
+			defer rows.Close()
+			return collectRows(rows, scanSource)
+		}()
 		if err != nil {
 			return nil, err
 		}

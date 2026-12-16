@@ -2,6 +2,7 @@ package password
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 	"time"
@@ -67,5 +68,22 @@ func TestVerifyRejectsExcessiveParameters(t *testing.T) {
 	ok, err := h.Verify(context.Background(), "StrongPass123!", malicious)
 	if err == nil || ok {
 		t.Fatalf("expected error rejecting excessive memory parameter, got ok=%v err=%v", ok, err)
+	}
+}
+
+func TestVerifyRejectsOversizedKeyLength(t *testing.T) {
+	fast := Params{MemoryKiB: 1024, Iterations: 1, Parallelism: 1, SaltLength: 16, KeyLength: 32}
+	h, err := NewHasher(fast, 2, time.Second, nil)
+	if err != nil {
+		t.Fatalf("NewHasher failed: %v", err)
+	}
+
+	salt := base64.RawStdEncoding.EncodeToString(make([]byte, 16))
+	oversizedKey := base64.RawStdEncoding.EncodeToString(make([]byte, 1025))
+	encoded := "$argon2id$v=19$m=1024,t=1,p=1$" + salt + "$" + oversizedKey
+
+	ok, err := h.Verify(context.Background(), "StrongPass123!", encoded)
+	if err == nil || ok {
+		t.Fatalf("expected error rejecting oversized key length, got ok=%v err=%v", ok, err)
 	}
 }

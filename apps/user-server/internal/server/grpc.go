@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ const (
 	grpcHealthWatchMethod = "/grpc.health.v1.Health/Watch"
 	grpcAuthServiceName   = "user.v1.AuthService"
 	grpcUserServiceName   = "user.v1.UserService"
+	grpcMaxRecvMsgBytes   = 1 << 20
 )
 
 type GRPCOptions struct {
@@ -48,8 +50,9 @@ func NewGRPCServer(opts GRPCOptions) (*grpc.Server, *health.Server, error) {
 
 	expectedHash := sha256.Sum256([]byte(opts.InternalToken))
 
-	serverOpts := make([]grpc.ServerOption, 0, len(opts.ServerOptions)+2)
+	serverOpts := make([]grpc.ServerOption, 0, len(opts.ServerOptions)+3)
 	serverOpts = append(serverOpts,
+		grpc.MaxRecvMsgSize(grpcMaxRecvMsgBytes),
 		grpc.UnaryInterceptor(unaryInternalAuthAndLog(expectedHash, opts.Logger)),
 		grpc.StreamInterceptor(streamInternalAuthAndLog(expectedHash, opts.Logger)),
 	)
@@ -138,19 +141,31 @@ func authorizeInternalMetadata(ctx context.Context, expectedTokenHash [32]byte) 
 }
 
 func unaryInternalAuthAndLog(expectedTokenHash [32]byte, logger *slog.Logger) grpc.UnaryServerInterceptor {
-	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		started := time.Now()
-		if !isHealthMethod(info.FullMethod) {
-			if err := authorizeInternalMetadata(ctx, expectedTokenHash); err != nil {
-				logger.Warn("gRPC request rejected",
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Error("gRPC unary panic recovered",
 					"method", info.FullMethod,
-					"code", status.Code(err).String(),
+					"panic", rec,
+					"stack", string(debug.Stack()),
 					"latency_ms", time.Since(started).Milliseconds(),
 				)
-				return nil, err
+				resp = nil
+				err = status.Error(codes.Internal, "internal server error")
+			}
+		}()
+		if !isHealthMethod(info.FullMethod) {
+			if authErr := authorizeInternalMetadata(ctx, expectedTokenHash); authErr != nil {
+				logger.Warn("gRPC request rejected",
+					"method", info.FullMethod,
+					"code", status.Code(authErr).String(),
+					"latency_ms", time.Since(started).Milliseconds(),
+				)
+				return nil, authErr
 			}
 		}
-		resp, err := handler(ctx, req)
+		resp, err = handler(ctx, req)
 		if !isHealthMethod(info.FullMethod) {
 			logger.Info("gRPC request",
 				"method", info.FullMethod,
@@ -163,16 +178,27 @@ func unaryInternalAuthAndLog(expectedTokenHash [32]byte, logger *slog.Logger) gr
 }
 
 func streamInternalAuthAndLog(expectedTokenHash [32]byte, logger *slog.Logger) grpc.StreamServerInterceptor {
-	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) (err error) {
 		started := time.Now()
-		if !isHealthMethod(info.FullMethod) {
-			if err := authorizeInternalMetadata(ss.Context(), expectedTokenHash); err != nil {
-				logger.Warn("gRPC stream rejected",
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Error("gRPC stream panic recovered",
 					"method", info.FullMethod,
-					"code", status.Code(err).String(),
+					"panic", rec,
+					"stack", string(debug.Stack()),
 					"latency_ms", time.Since(started).Milliseconds(),
 				)
-				return err
+				err = status.Error(codes.Internal, "internal server error")
+			}
+		}()
+		if !isHealthMethod(info.FullMethod) {
+			if authErr := authorizeInternalMetadata(ss.Context(), expectedTokenHash); authErr != nil {
+				logger.Warn("gRPC stream rejected",
+					"method", info.FullMethod,
+					"code", status.Code(authErr).String(),
+					"latency_ms", time.Since(started).Milliseconds(),
+				)
+				return authErr
 			}
 		}
 		return handler(srv, ss)

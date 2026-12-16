@@ -513,7 +513,7 @@ func TestOpenCachedThumbnailBuildsOfflineIndexOnce(t *testing.T) {
 		t.Fatalf("subsequent lookup must hit the same indexed entry, got ETag %s", etag)
 	}
 
-	asset, err = openCached(t, store, "src-video")
+	_, err = openCached(t, store, "src-video")
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("post-index miss must fail with os.ErrNotExist, got %v", err)
 	}

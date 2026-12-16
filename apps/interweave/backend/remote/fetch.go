@@ -200,7 +200,7 @@ func (f *Fetcher) doDownloadStreamRequest(ctx context.Context, client *http.Clie
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return StreamResult{}, &HTTPStatusError{
 			URL:         targetURL,
 			StatusCode:  resp.StatusCode,
@@ -255,7 +255,7 @@ func (f *Fetcher) doStreamRequest(
 		return StreamResult{}, err
 	}
 	if maxSuccessExclusive > http.StatusNotModified && resp.StatusCode == http.StatusNotModified {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return StreamResult{
 			Body:         nil,
 			StatusCode:   http.StatusNotModified,
@@ -269,7 +269,7 @@ func (f *Fetcher) doStreamRequest(
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return StreamResult{}, &HTTPStatusError{
 			URL:         targetURL,
 			StatusCode:  resp.StatusCode,

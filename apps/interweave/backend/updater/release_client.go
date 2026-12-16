@@ -292,13 +292,13 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 		}
 
 		if page == 1 && resp.StatusCode == http.StatusNotModified && cached != nil && cached.LatestRelease != nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			cp := *cached.LatestRelease
 			return &cp, nil
 		}
 
 		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if info, fbErr := c.fetchLatestStableFromWeb(ctx); fbErr == nil {
 				return info, nil
 			} else if ctx.Err() != nil {
@@ -309,7 +309,7 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 			return nil, ErrRateLimited
 		}
 		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return nil, fmt.Errorf("检查更新返回异常状态码: HTTP %d", resp.StatusCode)
 		}
 
@@ -319,7 +319,7 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 
 		body, err := readLimited(resp.Body, 8<<20)
 		linkHeader := resp.Header.Get("Link")
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if err != nil {
 			return nil, fmt.Errorf("读取更新列表失败: %w", err)
 		}
@@ -401,7 +401,7 @@ func (c *ReleaseClient) fetchLatestStableFromWeb(ctx context.Context) (*ReleaseI
 		return nil, err
 	}
 	body, readErr := readLimited(resp.Body, 4<<20)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("web feed HTTP %d", resp.StatusCode)
 	}
@@ -468,7 +468,7 @@ func (c *ReleaseClient) fetchExpandedAssets(ctx context.Context, tag string) ([]
 		return nil, err
 	}
 	body, readErr := readLimited(resp.Body, 2<<20)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("expanded_assets HTTP %d", resp.StatusCode)
 	}
