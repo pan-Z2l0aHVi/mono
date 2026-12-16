@@ -1,0 +1,268 @@
+// cspell:ignore govulncheck purego stdlib uncalled vulncheck
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+export const GO_MODULES = [
+  {
+    name: 'apps/analytics-server',
+    dir: 'apps/analytics-server',
+    args: ['-json', './...'],
+    env: {}
+  },
+  {
+    name: 'apps/user-server',
+    dir: 'apps/user-server',
+    args: ['-json', './...'],
+    env: {}
+  },
+  {
+    name: 'apps/interweave',
+    dir: 'apps/interweave',
+    args: ['-json', '-tags=purego', './...'],
+    env: { CGO_ENABLED: '0' }
+  }
+]
+
+/**
+ * 解析 `govulncheck -json` 输出的连续多行 JSON 对象流。
+ * 遇到未闭合对象、非空白垃圾字符或非法 JSON 时严格抛错（fail-closed）。
+ *
+ * @param {string} raw
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function parseConcatenatedJsonObjects(raw) {
+  const objects = []
+  let depth = 0
+  let start = -1
+  let inString = false
+  let escaped = false
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+
+    if (depth === 0) {
+      if (/\s/u.test(ch)) continue
+      if (ch !== '{') {
+        throw new Error(`unexpected character ${JSON.stringify(ch)} at offset ${i}`)
+      }
+      start = i
+      depth = 1
+      continue
+    }
+
+    if (ch === '"') {
+      inString = true
+    } else if (ch === '{') {
+      depth += 1
+    } else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) {
+        objects.push(JSON.parse(raw.slice(start, i + 1)))
+        start = -1
+      }
+    }
+  }
+
+  if (inString || depth !== 0) {
+    throw new Error('unexpected end of govulncheck JSON stream')
+  }
+
+  return objects
+}
+
+/**
+ * 按模块归属（第三方 vs `stdlib`）与可达性（`called` vs `uncalled`）对 `govulncheck -json` 输出分级。
+ * 若输出缺少合法 `config` 消息则严格抛错（fail-closed）。
+ *
+ * @param {string} raw
+ */
+export function classifyGovulncheckOutput(raw) {
+  const objects = parseConcatenatedJsonObjects(raw)
+  const hasConfig = objects.some(item => item && typeof item === 'object' && 'config' in item)
+  if (!hasConfig) {
+    throw new Error('govulncheck JSON output is missing required config record')
+  }
+
+  const osvById = new Map()
+  for (const item of objects) {
+    const osv = item.osv
+    if (osv && typeof osv === 'object' && typeof osv.id === 'string') {
+      osvById.set(osv.id, osv)
+    }
+  }
+
+  const buckets = {
+    thirdPartyCalled: new Map(),
+    thirdPartyUncalled: new Map(),
+    stdlibCalled: new Map(),
+    stdlibUncalled: new Map()
+  }
+
+  for (const item of objects) {
+    const finding = item.finding
+    if (!finding || typeof finding !== 'object' || typeof finding.osv !== 'string') continue
+
+    const trace = Array.isArray(finding.trace) ? finding.trace : []
+    const modulePath = typeof trace[0]?.module === 'string' && trace[0].module ? trace[0].module : 'unknown'
+    const isCalled = trace.some(frame => typeof frame?.function === 'string' && frame.function.length > 0)
+    const isStdlib = modulePath === 'stdlib'
+
+    const osv = osvById.get(finding.osv)
+    const pkgPath = typeof trace[0]?.package === 'string' && trace[0].package ? trace[0].package : ''
+    const entry = {
+      id: finding.osv,
+      module: modulePath,
+      pkg: pkgPath,
+      fixedVersion: typeof finding.fixed_version === 'string' ? finding.fixed_version : '',
+      summary: typeof osv?.summary === 'string' ? osv.summary : ''
+    }
+    const key = `${entry.id}@${entry.module}`
+
+    if (isStdlib) {
+      if (isCalled) {
+        buckets.stdlibCalled.set(key, entry)
+        buckets.stdlibUncalled.delete(key)
+      } else if (!buckets.stdlibCalled.has(key)) {
+        buckets.stdlibUncalled.set(key, entry)
+      }
+    } else if (isCalled) {
+      buckets.thirdPartyCalled.set(key, entry)
+      buckets.thirdPartyUncalled.delete(key)
+    } else if (!buckets.thirdPartyCalled.has(key)) {
+      buckets.thirdPartyUncalled.set(key, entry)
+    }
+  }
+
+  const sortEntries = map =>
+    [...map.values()].sort((a, b) => a.id.localeCompare(b.id) || a.module.localeCompare(b.module))
+  return {
+    thirdPartyCalled: sortEntries(buckets.thirdPartyCalled),
+    thirdPartyUncalled: sortEntries(buckets.thirdPartyUncalled),
+    stdlibCalled: sortEntries(buckets.stdlibCalled),
+    stdlibUncalled: sortEntries(buckets.stdlibUncalled)
+  }
+}
+
+function formatSummaryMarkdown(results) {
+  const lines = [
+    '## Go Vulnerability Audit (`govulncheck`)',
+    '',
+    '| Module | 3rd-party Called (Blocking) | 3rd-party Uncalled | stdlib Called (Warn) | stdlib Uncalled |',
+    '| --- | ---: | ---: | ---: | ---: |'
+  ]
+  for (const item of results) {
+    lines.push(
+      `| \`${item.name}\` | ${item.thirdPartyCalled.length} | ${item.thirdPartyUncalled.length} | ${item.stdlibCalled.length} | ${item.stdlibUncalled.length} |`
+    )
+  }
+
+  const blocking = results.flatMap(item =>
+    item.thirdPartyCalled.map(
+      entry =>
+        `- \`${item.name}\`: **${entry.id}** (\`${entry.module}\`${entry.fixedVersion ? `, fixed in \`${entry.fixedVersion}\`` : ''})${entry.summary ? ` — ${entry.summary}` : ''}`
+    )
+  )
+  if (blocking.length > 0) {
+    lines.push('', '### Blocking Third-Party Called Vulnerabilities', ...blocking)
+  }
+
+  const stdlibWarnings = results.flatMap(item =>
+    item.stdlibCalled.map(
+      entry =>
+        `- \`${item.name}\`: **${entry.id}** (\`${entry.pkg || entry.module}\`${entry.fixedVersion ? `, fixed in \`${entry.fixedVersion}\`` : ''})${entry.summary ? ` — ${entry.summary}` : ''}`
+    )
+  )
+  if (stdlibWarnings.length > 0) {
+    lines.push('', '### Warning: stdlib Called Vulnerabilities (Non-Blocking)', ...stdlibWarnings)
+  }
+
+  return `${lines.join('\n')}\n`
+}
+
+function runAll(repoRoot) {
+  const results = []
+  let hasBlocking = false
+
+  for (const mod of GO_MODULES) {
+    const cwd = path.join(repoRoot, mod.dir)
+    const proc = spawnSync('govulncheck', mod.args, {
+      cwd,
+      env: { ...process.env, ...mod.env },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024
+    })
+
+    if (proc.error) {
+      throw new Error(`${mod.name}: failed to execute govulncheck: ${proc.error.message}`)
+    }
+    if (proc.status !== 0) {
+      const exitReason = proc.signal ? `status ${proc.status} (signal ${proc.signal})` : `status ${proc.status}`
+      throw new Error(
+        `${mod.name}: govulncheck exited with ${exitReason}\n${(proc.stderr || proc.stdout || '').trim()}`
+      )
+    }
+
+    const classified = classifyGovulncheckOutput(proc.stdout)
+    results.push({ name: mod.name, ...classified })
+    if (classified.thirdPartyCalled.length > 0) {
+      hasBlocking = true
+    }
+
+    console.log(
+      `[go-vulncheck] ${mod.name}: 3rd-party called=${classified.thirdPartyCalled.length}, 3rd-party uncalled=${classified.thirdPartyUncalled.length}, stdlib called=${classified.stdlibCalled.length}, stdlib uncalled=${classified.stdlibUncalled.length}`
+    )
+    for (const entry of classified.thirdPartyCalled) {
+      console.error(
+        `  BLOCK ${entry.id} (${entry.module}${entry.fixedVersion ? ` -> ${entry.fixedVersion}` : ''}): ${entry.summary}`
+      )
+    }
+    for (const entry of classified.stdlibCalled) {
+      console.warn(
+        `  WARN  ${entry.id} (${entry.pkg || entry.module}${entry.fixedVersion ? ` -> ${entry.fixedVersion}` : ''}): ${entry.summary}`
+      )
+    }
+  }
+
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (summaryPath) {
+    fs.appendFileSync(summaryPath, formatSummaryMarkdown(results))
+  }
+
+  if (hasBlocking) {
+    process.exit(1)
+  }
+}
+
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return (
+      pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href ===
+      pathToFileURL(fs.realpathSync(fileURLToPath(import.meta.url))).href
+    )
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  }
+}
+
+if (isMain()) {
+  const repoRoot = path.resolve(import.meta.dirname, '../..')
+  try {
+    runAll(repoRoot)
+  } catch (error) {
+    console.error(`[go-vulncheck] ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
+}
