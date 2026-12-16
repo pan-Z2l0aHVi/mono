@@ -7,6 +7,9 @@ tasks:
     # Universal/multi-arch builds invoke this concurrently from parallel deps;
     # two `go mod tidy` processes racing on go.mod can corrupt it (#4637).
     run: once
+    # CI 环境已恢复 gomod 缓存且 go build 默认走 -mod=readonly；跳过 go mod tidy 避免每次拉取未出现在 go.mod 的传递/测试模块。
+    status:
+      - 'node -e "process.exit(process.env.CI ? 0 : 1)"'
     cmds:
       - go mod tidy
 
@@ -73,11 +76,13 @@ tasks:
       - 'darwin/icons.icns'
       - 'windows/icon.ico'
     cmds:
-      # -windowsfilename 必须显式给相对本任务 dir 的路径：wails3 的默认值是
-      # build/windows/icon.ico（相对仓库根），在这里会解析成 build/build/windows/icon.ico，
-      # 而 generateWindowsIcon 直接 os.WriteFile 不建目录，两端原生构建都会 open 失败。
-      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
-      - go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+      # 仅 macOS 需要生成 darwin/icons.icns；wails3 默认值 build/windows/icon.ico 在本任务 dir 下会解析成
+      # build/build/windows/icon.ico（不存在），因此必须传空值 -windowsfilename= 跳过 windows 图标输出，避免覆写 git 中的 windows/icon.ico。
+      - cmd: wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename=
+        platforms: [darwin]
+      # 仅 Windows 需要生成高分圆角 windows/icon.ico；macOS/Linux 直接复用 git 中已提交的产物。
+      - cmd: go run ../scripts/generate-windows-icon -input appicon.png -output windows/icon.ico
+        platforms: [windows]
 
   dev:frontend:
     summary: Runs the frontend development server through the pnpm workspace

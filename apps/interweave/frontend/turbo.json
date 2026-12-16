@@ -2,7 +2,20 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "generate:bindings": {
+      "env": ["RUNNER_OS"],
+      "inputs": [
+        "package.json",
+        "$TURBO_ROOT$/apps/interweave/**/*.go",
+        "!$TURBO_ROOT$/apps/interweave/**/*_test.go",
+        "$TURBO_ROOT$/apps/interweave/go.mod",
+        "$TURBO_ROOT$/apps/interweave/go.sum",
+        "$TURBO_ROOT$/apps/interweave/scripts/generate-bindings.mjs"
+      ],
+      "outputs": ["bindings/**"]
+    },
     "build": {
+      "dependsOn": ["^build", "generate:bindings"],
       "env": ["RUNNER_OS"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -16,12 +29,7 @@
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.test.mjs",
-        "!**/__tests__/**",
-        "$TURBO_ROOT$/apps/interweave/**/*.go",
-        "!$TURBO_ROOT$/apps/interweave/**/*_test.go",
-        "$TURBO_ROOT$/apps/interweave/go.mod",
-        "$TURBO_ROOT$/apps/interweave/go.sum",
-        "$TURBO_ROOT$/apps/interweave/scripts/generate-bindings.mjs"
+        "!**/__tests__/**"
       ]
     },
     "test": {

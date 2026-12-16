@@ -78,7 +78,8 @@ runs:
           -o "Dir::Cache::archives=$apt_cache_dir" \
           --print-uris --yes --no-install-recommends install \
           libgtk-4-dev libwebkitgtk-6.0-dev)"
-        apt_plan_hash="$(printf '%s\n' "$apt_plan" | sha256sum | cut -d' ' -f1)"
+        # 只对 URI 行的包名、大小与校验和建键，剥离跨云镜像域名（Azure vs EC2）与 `not upgraded` 摘要行。
+        apt_plan_hash="$(printf '%s\n' "$apt_plan" | awk '/^\x27/ {print $2, $3, $4}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"
         source /etc/os-release
         cache_scope="${ID}-${VERSION_ID}-$(dpkg --print-architecture)"
         echo "key=${cache_scope}-${apt_plan_hash}" >> "$GITHUB_OUTPUT"
@@ -108,7 +109,7 @@ runs:
         mkdir -p "$apt_cache_dir/partial"
         chmod 755 "$apt_cache_dir"
         chmod 1777 "$apt_cache_dir/partial"
-        sudo apt-get \
+        sudo NEEDRESTART_SUSPEND=1 apt-get \
           -o "Dir::Cache::archives=$apt_cache_dir" \
           -o APT::Keep-Downloaded-Packages=true \
           -o Dpkg::Options::="--force-unsafe-io" \
@@ -257,3 +258,9 @@ runs:
       # 项目 .npmrc 的 registry 优先级高于用户级配置，`pnpm config set registry` 不会改变
       # 本仓的安装源；只有 CLI flag 能覆盖。仓库本地保留镜像，CI 固定走官方源。
       run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
+
+    - name: Prune orphaned pnpm store entries
+      if: inputs.skip-install != 'true' && inputs.cache-save == 'true'
+      shell: bash
+      # 仅在 warm 写回缓存前清理历史孤立包，避免跨 lockfile 变更持续膨胀。
+      run: pnpm store prune
