@@ -277,7 +277,6 @@ func (s *Server) runLoop() {
 			if closed {
 				if active != nil {
 					s.stopInstance(active)
-					active = nil
 				}
 				s.publishStatus(Status{
 					State:       StateStopped,

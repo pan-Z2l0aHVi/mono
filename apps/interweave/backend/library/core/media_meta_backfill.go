@@ -121,13 +121,11 @@ func (s *Library) BackfillMissingMediaMeta(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
-				probeCtx := ctx
-				var cancel context.CancelFunc
 				budget := 8 * time.Second
 				if item.artworkOnly {
 					budget = mediaMetaArtworkBudget
 				}
-				probeCtx, cancel = context.WithTimeout(ctx, budget)
+				probeCtx, cancel := context.WithTimeout(ctx, budget)
 
 				switch item.source.Type {
 				case storage.SourceTypeFile:

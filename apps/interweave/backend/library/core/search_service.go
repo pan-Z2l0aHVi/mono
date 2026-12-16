@@ -140,7 +140,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 	}
 
 	sortOrder := strings.ToLower(strings.TrimSpace(query.SortOrder))
-	sortDesc := true
+	var sortDesc bool
 	switch sortOrder {
 	case "", "desc":
 		sortDesc = true

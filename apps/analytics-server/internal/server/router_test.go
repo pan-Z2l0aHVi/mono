@@ -376,3 +376,37 @@ func TestQueryRoutesMountingAndAuth(t *testing.T) {
 		})
 	}
 }
+
+func TestReadyEndpointSetsBoundedPingTimeout(t *testing.T) {
+	var ready atomic.Bool
+	ready.Store(true)
+
+	var observedDeadline time.Duration
+	var hasDeadline bool
+	ping := func(ctx context.Context) error {
+		dl, ok := ctx.Deadline()
+		hasDeadline = ok
+		if ok {
+			observedDeadline = time.Until(dl)
+		}
+		return context.DeadlineExceeded
+	}
+
+	store := repository.NewMemoryRawStore(10)
+	svc := service.NewIngestService(store, 10, 5*time.Second)
+	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: testHTTPConfig(), StorePing: ping, Ingest: svc, Ready: &ready})
+
+	req := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d body=%s, want 503", rec.Code, rec.Body.String())
+	}
+	if !hasDeadline {
+		t.Fatal("expected /health/ready to pass a context with deadline to StorePing")
+	}
+	if observedDeadline <= 0 || observedDeadline > readyCheckTimeout {
+		t.Fatalf("unexpected StorePing deadline remaining=%v (want within 0..%v)", observedDeadline, readyCheckTimeout)
+	}
+}

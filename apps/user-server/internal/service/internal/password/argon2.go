@@ -1,5 +1,7 @@
 package password
 
+// cspell:ignore nolint gosec
+
 import (
 	"context"
 	"crypto/rand"
@@ -159,6 +161,7 @@ func verifyRaw(password, encodedHash string) (bool, error) {
 		maxVerifyMemoryKiB   = 256 * 1024
 		maxVerifyIterations  = 16
 		maxVerifyParallelism = 8
+		maxVerifyKeyBytes    = 1024
 	)
 	if memory == 0 || iterations == 0 || parallelism == 0 {
 		return false, fmt.Errorf("incomplete argon2id parameters")
@@ -172,10 +175,11 @@ func verifyRaw(password, encodedHash string) (bool, error) {
 		return false, fmt.Errorf("invalid argon2id salt")
 	}
 	expectedKey, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(expectedKey) == 0 {
+	if err != nil || len(expectedKey) == 0 || len(expectedKey) > maxVerifyKeyBytes {
 		return false, fmt.Errorf("invalid argon2id key")
 	}
 
-	computed := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(expectedKey)))
+	keyLen := uint32(len(expectedKey)) //nolint:gosec // bounded by maxVerifyKeyBytes (1024)
+	computed := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLen)
 	return subtle.ConstantTimeCompare(computed, expectedKey) == 1, nil
 }

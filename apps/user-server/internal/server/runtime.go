@@ -23,6 +23,7 @@ const (
 	httpReadTimeout         = 10 * time.Second
 	httpWriteTimeout        = 15 * time.Second
 	httpIdleTimeout         = 60 * time.Second
+	httpMaxHeaderBytes      = 16384
 	grpcHealthProbeInterval = 5 * time.Second
 )
 
@@ -88,6 +89,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		ReadTimeout:       httpReadTimeout,
 		WriteTimeout:      httpWriteTimeout,
 		IdleTimeout:       httpIdleTimeout,
+		MaxHeaderBytes:    httpMaxHeaderBytes,
 	}
 
 	var (
@@ -215,11 +217,11 @@ func (r *Runtime) Run(ctx context.Context) error {
 		r.logger.Error("fatal server error, initiating shutdown", "err", err)
 	}
 
-	r.shutdown(bgCancel, &bgWG)
+	r.shutdown(bgCancel, &bgWG, runErr == nil)
 	return runErr
 }
 
-func (r *Runtime) shutdown(bgCancel context.CancelFunc, bgWG *sync.WaitGroup) {
+func (r *Runtime) shutdown(bgCancel context.CancelFunc, bgWG *sync.WaitGroup, allowDrainDelay bool) {
 	// Step 1: mark draining, fail gRPC health, cancel background workers immediately, optional drain delay.
 	r.draining.Store(true)
 	if r.grpcHealth != nil {
@@ -227,7 +229,7 @@ func (r *Runtime) shutdown(bgCancel context.CancelFunc, bgWG *sync.WaitGroup) {
 	}
 	bgCancel()
 
-	if r.shutdownDrainDelay > 0 {
+	if allowDrainDelay && r.shutdownDrainDelay > 0 {
 		r.logger.Info("waiting shutdown drain delay", "delay", r.shutdownDrainDelay)
 		time.Sleep(r.shutdownDrainDelay)
 	}
@@ -242,6 +244,7 @@ func (r *Runtime) shutdown(bgCancel context.CancelFunc, bgWG *sync.WaitGroup) {
 		defer stopWG.Done()
 		if err := r.httpServer.Shutdown(shutdownCtx); err != nil {
 			r.logger.Error("HTTP graceful shutdown error", "err", err)
+			_ = r.httpServer.Close()
 		}
 	}()
 

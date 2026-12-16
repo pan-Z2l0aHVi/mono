@@ -53,7 +53,7 @@ func waitDoneWithTimeout(done <-chan struct{}, timeout time.Duration, label stri
 	}
 }
 
-var hashBufs = sync.Pool{New: func() any { return make([]byte, 128*1024) }}
+var hashBufs = sync.Pool{New: func() any { b := make([]byte, 128*1024); return &b }}
 
 var errCloudPlaceholder = errors.New("cloud placeholder file")
 
@@ -67,8 +67,9 @@ func hashFile(ctx context.Context, path string) (string, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	buf := hashBufs.Get().([]byte)
-	defer hashBufs.Put(buf)
+	bufPtr := hashBufs.Get().(*[]byte)
+	defer hashBufs.Put(bufPtr)
+	buf := *bufPtr
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/handler"
@@ -13,6 +14,8 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/query"
 	"github.com/pan-Z2l0aHVi/mono/apps/analytics-server/internal/service"
 )
+
+const readyCheckTimeout = 2 * time.Second
 
 type WorkerStatus interface {
 	Role() string
@@ -69,7 +72,10 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			return
 		}
 		if deps.StorePing != nil {
-			if err := deps.StorePing(c.Request.Context()); err != nil {
+			pingCtx, cancel := context.WithTimeout(c.Request.Context(), readyCheckTimeout)
+			err := deps.StorePing(pingCtx)
+			cancel()
+			if err != nil {
 				httpx.WriteError(c, http.StatusServiceUnavailable, "not_ready", "analytics store not ready")
 				return
 			}

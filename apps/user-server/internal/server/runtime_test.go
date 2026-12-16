@@ -157,3 +157,35 @@ func TestRuntimeGracefulShutdownTimeoutForcesGRPCStop(t *testing.T) {
 		t.Fatalf("expected Stop() to abort blocked stream promptly, took %v", elapsed)
 	}
 }
+
+func TestRuntimeFatalErrorSkipsDrainDelay(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	_, core := newTestCore(t)
+
+	rt, err := NewRuntime(RuntimeOptions{
+		Core:               core,
+		HTTPAddr:           "127.0.0.1:0",
+		GRPCAddr:           "127.0.0.1:0",
+		GRPCInternalToken:  testInternalToken,
+		ShutdownDrainDelay: time.Second,
+		ShutdownTimeout:    2 * time.Second,
+		Logger:             logger,
+	})
+	if err != nil {
+		t.Fatalf("NewRuntime failed: %v", err)
+	}
+
+	// Close the HTTP listener before Run so httpServer.Serve immediately fails with a fatal error.
+	_ = rt.httpListener.Close()
+
+	started := time.Now()
+	runErr := rt.Run(context.Background())
+	elapsed := time.Since(started)
+
+	if runErr == nil {
+		t.Fatalf("expected fatal runErr from closed listener, got nil")
+	}
+	if elapsed >= 500*time.Millisecond {
+		t.Fatalf("expected fatal shutdown to skip 1s drain delay, elapsed=%v", elapsed)
+	}
+}

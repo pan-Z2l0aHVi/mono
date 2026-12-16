@@ -1074,7 +1074,7 @@ func (t *ThumbnailStore) OpenCachedThumbnailWithSize(sourceID string, size int) 
 	if len(candidates) == 0 {
 		return nil, os.ErrNotExist
 	}
-	var lastErr error = os.ErrNotExist
+	lastErr := os.ErrNotExist
 	for _, entry := range candidates {
 		etag := `"` + entry.filename + `"`
 		asset, err := t.openFile(filepath.Join(t.dir, entry.filename), etag)

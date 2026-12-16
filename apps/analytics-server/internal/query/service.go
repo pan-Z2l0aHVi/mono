@@ -248,8 +248,5 @@ func (s *Service) QueryEvents(ctx context.Context, req EventRequest) (EventRespo
 		page.Items = []EventItem{}
 	}
 
-	return EventResponse{
-		Items:      page.Items,
-		NextCursor: page.NextCursor,
-	}, nil
+	return EventResponse(page), nil
 }

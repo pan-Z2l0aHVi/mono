@@ -2620,7 +2620,8 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   }
 }
 
-// ci.yml: check 按需启动 postgres:16-alpine（无顶层 services）、Playwright 缓存命中跳过、双模式 go test -c 预热。
+// cspell:ignore golangci
+// ci.yml: check 按需启动 postgres:17-alpine（无顶层 services）、Playwright 缓存命中跳过、双模式 go test -c 预热、fast-check golangci-lint SHA 锁定与只读缓存。
 {
   const checkBlock = workflowJob(workflowText['ci.yml'], REQUIRED_CONTEXT)
   assert.doesNotMatch(
@@ -2643,6 +2644,16 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     /docker exec -e PGPASSWORD=analytics_test_password analytics-pg psql -h 127\.0\.0\.1 -p 5432 -U analytics -d analytics_test -c 'SELECT 1'/
   )
   assert.match(pgStep, /if \[ "\$pg_ready" != "true" \]; then/)
+  assert.match(pgStep, /postgres:17-alpine/, 'analytics-server integration postgres container must track PG 17')
+
+  const golangciInstall = namedStep(workflowJob(workflowText['ci.yml'], FAST_CHECK_JOB_NAME), 'Install golangci-lint')
+  assert.match(
+    golangciInstall,
+    /uses: golangci\/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a/,
+    'Install golangci-lint must pin golangci-lint-action to a 40-char commit SHA'
+  )
+  assert.match(golangciInstall, /install-only: 'true'/, 'Install golangci-lint must use install-only mode')
+  assert.match(golangciInstall, /skip-cache: 'true'/, 'PR fast-check must not write to GitHub Actions cache')
 
   const pwRestore = namedStep(checkBlock, 'Restore Playwright browsers')
   const pwInstall = namedStep(checkBlock, 'Install Playwright browsers')

@@ -1,5 +1,7 @@
 package assets
 
+// cspell:ignore nolint gosec
+
 import (
 	"bytes"
 	"context"
@@ -515,7 +517,7 @@ func (h *Handler) enqueueUnavailable(sourceID string) {
 	select {
 	case h.unavailableCh <- sourceID:
 	default:
-		log.Printf("interweave: unavailable report queue full, dropping source %s", sourceID)
+		log.Printf("interweave: unavailable report queue full, dropping source %q", sourceID) //nolint:gosec // %q escapes control characters and newlines
 	}
 }
 

@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"io"
+	"log/slog"
 	"net"
 	"testing"
 
@@ -155,5 +158,39 @@ func TestNewGRPCServerRejectsShortToken(t *testing.T) {
 		InternalToken: "too-short",
 	}); err == nil {
 		t.Fatal("expected NewGRPCServer to reject short InternalToken")
+	}
+}
+
+type stubServerStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (s *stubServerStream) Context() context.Context {
+	return s.ctx
+}
+
+func TestGRPCPanicRecoveryInterceptors(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	expectedHash := sha256.Sum256([]byte(testInternalToken))
+	authedCtx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+testInternalToken))
+
+	unary := unaryInternalAuthAndLog(expectedHash, logger)
+	resp, err := unary(authedCtx, nil, &grpc.UnaryServerInfo{FullMethod: "/user.v1.UserService/GetUser"}, func(context.Context, any) (any, error) {
+		panic("boom unary")
+	})
+	if resp != nil {
+		t.Fatalf("expected nil response on unary panic, got %v", resp)
+	}
+	if status.Code(err) != codes.Internal {
+		t.Fatalf("expected codes.Internal on unary panic, got %v", err)
+	}
+
+	stream := streamInternalAuthAndLog(expectedHash, logger)
+	err = stream(nil, &stubServerStream{ctx: authedCtx}, &grpc.StreamServerInfo{FullMethod: "/user.v1.UserService/Stream"}, func(any, grpc.ServerStream) error {
+		panic("boom stream")
+	})
+	if status.Code(err) != codes.Internal {
+		t.Fatalf("expected codes.Internal on stream panic, got %v", err)
 	}
 }

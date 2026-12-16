@@ -40,7 +40,14 @@ func NewPGPool(ctx context.Context, cfg PGPoolConfig) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create pgx pool: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
+	pingTimeout := cfg.ConnectTimeout
+	if pingTimeout <= 0 {
+		pingTimeout = 10 * time.Second
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
+	err = pool.Ping(pingCtx)
+	cancel()
+	if err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("ping postgres: %w", err)
 	}

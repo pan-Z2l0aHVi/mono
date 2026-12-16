@@ -46,7 +46,9 @@ func (s *MemoryRawStore) AppendBatch(ctx context.Context, events []domain.RawEve
 	toWrite := events
 	if len(toWrite) > s.capacity {
 		skipped := len(toWrite) - s.capacity
-		s.overwritten += uint64(skipped)
+		if skipped > 0 {
+			s.overwritten += uint64(skipped)
+		}
 		toWrite = toWrite[skipped:]
 	}
 

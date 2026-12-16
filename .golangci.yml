@@ -1,0 +1,37 @@
+version: '2'
+
+run:
+  relative-path-mode: cfg
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - bodyclose
+    - rowserrcheck
+    - sqlclosecheck
+    - ineffassign
+    - gosec
+  settings:
+    staticcheck:
+      checks:
+        - 'all'
+        - '-QF*'
+        - '-ST1000'
+        - '-ST1003'
+        - '-ST1005'
+        - '-ST1016'
+        - '-ST1020'
+        - '-ST1021'
+        - '-ST1022'
+  exclusions:
+    rules:
+      - path: "_test\\.go$"
+        linters:
+          - bodyclose
+          - gosec
+      - path: "^apps/interweave/(main\\.go|internal/shell/|scripts/generate-windows-icon/|backend/(internal/formatprobe|library/(assets|core|storage)|native|settings|updater)/)"
+        linters:
+          - gosec
+        text: '^G(103|115|204|301|302|304|306|404|602):'
