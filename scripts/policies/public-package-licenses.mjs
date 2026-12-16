@@ -21,5 +21,6 @@ export const publicPackageLicenses = definePublicPackageLicenses({
     'Zlib',
     'Python-2.0'
   ],
+  allowedExceptions: ['LLVM-exception'],
   allowedPackageExceptions: {}
 })

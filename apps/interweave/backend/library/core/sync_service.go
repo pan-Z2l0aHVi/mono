@@ -894,6 +894,7 @@ type ReconcileOptions struct {
 	ConfirmGeneration   int64
 	SubtreeRelPrefix    string // 非空时仅对账该相对路径前缀下的子树
 	IncludeManualHealth bool   // 为 true 时对目录内 manual=true 资源执行只读可用性自愈
+	FollowManualMoves   bool   // 为 true 时（仅实时监听/降级轮询）对目录内缺失的 manual=true 资源执行静默移动跟随
 }
 
 // ReconcileResult 汇报一次对账的增删改摘要与是否触发熔断。
@@ -1182,9 +1183,10 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 		}
 	}
 
-	// 6.5 运行期对账时，同步目录内非排除范围的手动资源（manual=true）若原路径消失，
+	// 6.5 运行期实时对账时，同步目录内非排除范围的手动资源（manual=true）若原路径消失，
 	// 优先基于本次未配对新增路径静默跟随（防产生重复自动同步资源），否则直接标记为已失效。
-	if !opts.IsInitialScan {
+	// 冷启动/首扫/手动刷新/唤醒扫描保持 FollowManualMoves=false，只做只读可用性对账。
+	if opts.FollowManualMoves {
 		unmatchedNew = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, unmatchedNew, true, &result)
 	}
 
@@ -1246,8 +1248,8 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 		}
 	}
 
-	// 9. 初始扫描启用了手动资源只读自愈时，对同步目录非排除范围内的 manual=true 资源执行只读探测（不触发移动跟随）
-	if opts.IncludeManualHealth && opts.IsInitialScan {
+	// 9. 非移动跟随对账（首扫、冷启动、手动/唤醒恢复）启用手动资源只读自愈时，仅执行只读探测（不触发移动跟随）
+	if opts.IncludeManualHealth && !opts.FollowManualMoves {
 		_ = s.reconcileManualSourcesInFolder(ctx, folder, exclusions, linked, nil, false, nil)
 	}
 
@@ -1621,6 +1623,9 @@ func (s *Library) reconcileManualSourcesInFolder(
 					recentCreates = append(recentCreates, disk.absPath)
 				}
 				followed, followErr := s.FollowMovedFile(ctx, src.ID, recentCreates)
+				if followErr != nil && ctx.Err() != nil {
+					return remaining
+				}
 				if followErr == nil && followed {
 					if updated, getErr := s.sources.Get(ctx, s.db.SqlDB(), src.ID); getErr == nil {
 						matchedKey := PlatformPathKey(ResolvePathForSyncComparison(updated.Location))

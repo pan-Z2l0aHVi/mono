@@ -69,6 +69,7 @@ const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
+const videoFocusRef = ref<HTMLElement | null>(null)
 const audioFocusRef = ref<HTMLElement | null>(null)
 const mediaStopped = ref(false)
 const mediaActivationEpoch = ref(0)
@@ -178,6 +179,7 @@ useMediaPreviewShortcuts({
   state,
   drawerRef,
   videoRef,
+  videoFocusRef,
   audioRef,
   audioFocusRef
 })
@@ -278,7 +280,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     page-shift
     :open="open"
     :placement="placement"
-    aria-dialog-label="资源预览"
+    .ariaDialogLabel="'资源预览'"
     draggable
     .dragHandleOnly="!mobile"
     fullable
@@ -373,8 +375,14 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         -->
         <div
           v-else
+          ref="videoFocusRef"
           data-video-focus-box
-          class="video-box relative flex max-h-full max-w-full bg-black"
+          data-media-focus-surface
+          role="region"
+          tabindex="0"
+          :aria-label="resource.title"
+          :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
+          class="video-box media-focus-surface relative flex max-h-full max-w-full bg-black"
           :class="[
             videoAspectRatio
               ? 'h-[min(100cqh,calc(100cqw/var(--video-ar)))] w-[min(100cqw,calc(100cqh*var(--video-ar)))]'
@@ -385,14 +393,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         >
           <video
             ref="videoRef"
-            data-media-focus-surface
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
             :aria-label="resource.title"
-            :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
-            tabindex="0"
             :class="videoAspectRatio ? 'size-full' : 'h-auto w-auto max-h-[100cqh] max-w-[100cqw]'"
-            class="media-focus-surface block bg-black"
+            class="block bg-black"
             controls
             controlslist="nodownload nofullscreen"
             autoplay
@@ -587,7 +592,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
   transition: none;
 }
 
-.video-box:has([data-media-focus-surface]:focus-visible) .video-focus-inset-halo {
+.video-box:focus-visible .video-focus-inset-halo,
+.video-box:has(:focus-visible) .video-focus-inset-halo {
   opacity: 1;
 }
 

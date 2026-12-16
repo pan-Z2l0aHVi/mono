@@ -6,8 +6,28 @@ import type { PreviewState } from './previewSession'
 const MEDIA_SEEK_STEP_SECONDS = 5
 const MEDIA_SEEK_LARGE_STEP_SECONDS = 10
 const MEDIA_VOLUME_STEP = 0.05
-const INTERACTIVE_SHORTCUT_SELECTOR =
-  'button, a[href], input, textarea, select, [contenteditable="true"], web-ui-button, web-ui-dropdown-item, [role="menuitem"]'
+const INTERACTIVE_SHORTCUT_SELECTOR = [
+  'button',
+  'a[href]',
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable="true"]',
+  'web-ui-button',
+  'web-ui-dropdown',
+  'web-ui-dropdown-item',
+  'web-ui-select',
+  'web-ui-switch',
+  'web-ui-slider',
+  '[role="menuitem"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="option"]',
+  '[role="slider"]',
+  '[role="switch"]',
+  '[role="checkbox"]',
+  '[role="tab"]'
+].join(', ')
 
 export const MEDIA_KEY_SHORTCUTS = 'Space k ArrowLeft ArrowRight j l Home End ArrowUp ArrowDown m'
 
@@ -23,6 +43,16 @@ function isInteractiveEventTarget(event: Event): boolean {
     .some(
       node => node instanceof HTMLElement && (node.isContentEditable || node.matches(INTERACTIVE_SHORTCUT_SELECTOR))
     )
+}
+
+function hasExternalOpenDialog(drawer: HTMLElement | null): boolean {
+  const dialogs = document.querySelectorAll('dialog[open], web-ui-dialog[open]')
+  for (const dialog of dialogs) {
+    if (!drawer || !drawer.contains(dialog)) {
+      return true
+    }
+  }
+  return false
 }
 
 function seekMedia(media: HTMLMediaElement, deltaSeconds: number) {
@@ -52,6 +82,7 @@ export interface UseMediaPreviewShortcutsOptions {
   state: Ref<PreviewState>
   drawerRef: Ref<WebUiDrawer | null>
   videoRef: Ref<HTMLVideoElement | null>
+  videoFocusRef: Ref<HTMLElement | null>
   audioRef: Ref<HTMLAudioElement | null>
   audioFocusRef: Ref<HTMLElement | null>
 }
@@ -70,6 +101,7 @@ export function useMediaPreviewShortcuts(options: UseMediaPreviewShortcutsOption
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
 
     const drawer = options.drawerRef.value
+    if (hasExternalOpenDialog(drawer)) return
     const active = document.activeElement
     if (
       drawer &&
@@ -145,7 +177,7 @@ export function useMediaPreviewShortcuts(options: UseMediaPreviewShortcutsOption
       void nextTick(() => {
         const current = options.state.value
         if (!options.open() || !isMediaPreviewState(current) || current.status !== 'ready') return
-        const target = current.kind === 'video' ? options.videoRef.value : options.audioFocusRef.value
+        const target = current.kind === 'video' ? options.videoFocusRef.value : options.audioFocusRef.value
         if (!target || !target.isConnected) return
         target.focus({ preventScroll: true })
       })

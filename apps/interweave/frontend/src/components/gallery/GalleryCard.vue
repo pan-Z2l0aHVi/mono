@@ -337,7 +337,6 @@ const mediaBadgeClass =
     ref="cardRef"
     data-gallery-card
     :data-resource-id="resource.id"
-    :aria-label="resource.title"
     class="group relative w-full min-w-0 cursor-default select-none rounded-[18px]"
     @click="handleCardClick"
     @contextmenu.prevent.stop="handleCardContextMenu"

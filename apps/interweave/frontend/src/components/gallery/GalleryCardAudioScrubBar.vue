@@ -40,6 +40,9 @@ function handleAudioScrubKeydown(event: KeyboardEvent) {
   } else if (event.key === 'End') {
     nextRatio = 1
   } else if (event.key === ' ' || event.key === 'Enter') {
+    if (event.key === ' ') {
+      event.preventDefault()
+    }
     event.stopPropagation()
     return
   } else {

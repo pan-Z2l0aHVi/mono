@@ -303,7 +303,7 @@ assert.ok(
 )
 assert.ok(
   interweaveApiPlan.verification.some(
-    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/interweave-frontend build'
+    item => item.level === 'required' && item.command === 'pnpm exec turbo build --filter=@greypan/interweave-frontend'
   )
 )
 
@@ -312,7 +312,7 @@ const interweaveServicePlan = JSON.parse(
 )
 assert.ok(
   interweaveServicePlan.verification.some(
-    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/interweave-frontend build'
+    item => item.level === 'required' && item.command === 'pnpm exec turbo build --filter=@greypan/interweave-frontend'
   )
 )
 

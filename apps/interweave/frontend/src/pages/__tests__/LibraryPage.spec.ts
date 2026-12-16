@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-
 import type {
   WebUiDialog,
   WebUiButton,
@@ -13,7 +12,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
 
-import { query } from '@/__tests__/test-utils'
+import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
 
 import type {
   ResourceDTO,
@@ -463,7 +462,7 @@ function dialogOpen(dialog: HTMLElement) {
 
 /** drawer 的 open 是 reflect 属性，jsdom 里按属性读；没升级成自定义元素时退回读 attribute。 */
 function drawerOpen(host: HTMLElement, label: string) {
-  const drawer = host.querySelector<WebUiDrawer>(`web-ui-drawer[aria-dialog-label="${label}"]`)
+  const drawer = findByAriaDialogLabel<WebUiDrawer>(host, 'web-ui-drawer', label)
   if (!drawer) throw new Error(`没有找到「${label}」drawer`)
   return drawer.open ?? drawer.hasAttribute('open')
 }
@@ -1836,7 +1835,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
       expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
 
-      const closeDetailDrawer = mounted.host.querySelector<WebUiDrawer>('web-ui-drawer[aria-dialog-label="资源详情"]')
+      const closeDetailDrawer = findByAriaDialogLabel<WebUiDrawer>(mounted.host, 'web-ui-drawer', '资源详情')
       expect(closeDetailDrawer).toBeTruthy()
       closeDetailDrawer!.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
       await nextTick()

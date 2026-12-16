@@ -36,7 +36,11 @@ describe('isSpdxExpressionAllowed', () => {
     expect(isSpdxExpressionAllowed('MIT', allowed)).toBe(true)
     expect(isSpdxExpressionAllowed('(MIT OR GPL-3.0-only)', allowed)).toBe(true)
     expect(isSpdxExpressionAllowed('(MIT AND BSD-3-Clause)', allowed)).toBe(true)
-    expect(isSpdxExpressionAllowed('Apache-2.0 WITH LLVM-exception', allowed)).toBe(true)
+    expect(isSpdxExpressionAllowed('Apache-2.0 WITH LLVM-exception', allowed, new Set(['LLVM-exception']))).toBe(true)
+    expect(isSpdxExpressionAllowed('Apache-2.0 WITH LLVM-exception', allowed)).toBe(false)
+    expect(isSpdxExpressionAllowed('Apache-2.0 WITH Unknown-Exception', allowed, new Set(['LLVM-exception']))).toBe(
+      false
+    )
     expect(isSpdxExpressionAllowed('(GPL-3.0-only AND MIT) OR (ISC AND BSD-2-Clause)', allowed)).toBe(true)
   })
 

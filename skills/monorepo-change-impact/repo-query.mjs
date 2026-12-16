@@ -724,7 +724,7 @@ if (hasReactRouteSourceChange)
 if (hasWailsPublicApiChange)
   addVerification(
     'required',
-    'pnpm --filter @greypan/interweave-frontend build',
+    'pnpm exec turbo build --filter=@greypan/interweave-frontend',
     'Wails 公开 Go API 变更必须生成 frontend bindings，并验证 TypeScript 消费端。'
   )
 for (const workspace of directlyChanged) {

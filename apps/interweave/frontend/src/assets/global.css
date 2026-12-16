@@ -138,6 +138,17 @@ body {
   outline: none;
 }
 
+@media (forced-colors: active) {
+  :where(
+    [data-resource-row][data-active]:not([data-selection-mode]),
+    [data-sync-folder-row][data-active]
+  ):focus-visible,
+  [data-gallery-card-cover]:has([data-gallery-card-trigger]:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 [data-audio-progress-bar]:focus-visible {
   outline-offset: -3px;
 }

@@ -370,6 +370,10 @@ func (r *Runtime) Start(ctx context.Context) {
 	if r.syncCoordinator != nil {
 		r.syncCoordinator.Start(ctx)
 	}
+	deferMissingProbes := r.watcher != nil && r.gate != nil
+	if deferMissingProbes {
+		r.watcher.SetDeferMissingProbes(true)
+	}
 	if r.watcher != nil {
 		if err := r.watcher.Start(ctx); err != nil {
 			log.Printf("interweave: failed to start file watch: %v", err)
@@ -379,6 +383,9 @@ func (r *Runtime) Start(ctx context.Context) {
 		r.startWg.Add(1)
 		go func() {
 			defer r.startWg.Done()
+			if deferMissingProbes {
+				defer r.watcher.SetDeferMissingProbes(false)
+			}
 			r.gate.ReconcileAvailabilityOnce(startCtx)
 		}()
 	}

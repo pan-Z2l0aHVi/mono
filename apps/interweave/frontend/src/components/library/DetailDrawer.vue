@@ -193,7 +193,7 @@ const quickButtonClass =
     page-shift
     :open="open"
     :placement="placement"
-    aria-dialog-label="资源详情"
+    .ariaDialogLabel="'资源详情'"
     :draggable="mobile || undefined"
     fullable
     controlled

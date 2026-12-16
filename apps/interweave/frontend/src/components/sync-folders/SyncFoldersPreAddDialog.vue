@@ -86,7 +86,7 @@ function confirmAddFolder() {
   <web-ui-dialog
     :open="Boolean(prescan)"
     controlled
-    aria-dialog-label="确认添加同步文件夹"
+    .ariaDialogLabel="'确认添加同步文件夹'"
     class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,440px)]"
     @open-change="handleOpenChange"
   >

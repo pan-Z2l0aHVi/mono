@@ -333,3 +333,236 @@ func TestWatcherStartWithMissingDirDoesNotTriggerMoveFollow(t *testing.T) {
 		t.Fatalf("expected 0 probeFileServability calls during startup for missing dir, got %d", got)
 	}
 }
+
+func TestWatcherApplyBatchSkipsAlreadyUnavailableSources(t *testing.T) {
+	origNewFS := newFSWatcher
+	origProbe := probeFileServability
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+		probeFileServability = origProbe
+	})
+
+	newFSWatcher = func() (fsEvents, error) {
+		return &noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}, nil
+	}
+	probeFileServability = func(string) (core.FileServability, *int64) {
+		return core.FileDefinitelyUnavailable, nil
+	}
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-already-gone": "/tmp/missing-dir/old.txt",
+		},
+		initialAvail: map[string]bool{
+			"src-already-gone": false,
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+
+	var followCalls atomic.Int32
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(context.Context, string, []string) (bool, error) {
+			followCalls.Add(1)
+			return false, nil
+		},
+	})
+
+	// 即便被触发两次探测，已不可用的 source 不应进入 confirmUnavailable 或 MoveFollower。
+	w.applyBatch(context.Background(), []string{"/tmp/missing-dir/old.txt"})
+	w.applyBatch(context.Background(), []string{"/tmp/missing-dir/old.txt"})
+
+	if followCalls.Load() != 0 {
+		t.Fatalf("expected 0 MoveFollower calls for already-unavailable source, got %d", followCalls.Load())
+	}
+	if ids := sink.unavailableIDs(); len(ids) != 0 {
+		t.Fatalf("expected no redundant unavailable writes, got %v", ids)
+	}
+}
+
+func TestWatcherMoveQueueFullBoundedRetryFallsBackToUnavailable(t *testing.T) {
+	origNewFS := newFSWatcher
+	origProbe := probeFileServability
+	origMoveCap := moveQueueCapacity
+	origRetryDelay := moveRetryBaseDelay
+	origMaxRetries := maxMoveRetries
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+		probeFileServability = origProbe
+		moveQueueCapacity = origMoveCap
+		moveRetryBaseDelay = origRetryDelay
+		maxMoveRetries = origMaxRetries
+	})
+
+	newFSWatcher = func() (fsEvents, error) {
+		return &noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}, nil
+	}
+	probeFileServability = func(string) (core.FileServability, *int64) {
+		return core.FileDefinitelyUnavailable, nil
+	}
+	moveQueueCapacity = 1
+	moveRetryBaseDelay = 10 * time.Millisecond
+	maxMoveRetries = 2
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-overflow": "/tmp/overflow.txt",
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(context.Context, string, []string) (bool, error) {
+			return false, nil
+		},
+	})
+	defer w.Stop()
+
+	// 预先填满 moveQ（不启动 runMoveChecks 消费），模拟队列持续满载。
+	w.moveQ <- moveCheckTask{sourceID: "blocker", oldPath: "/tmp/blocker.txt"}
+	w.confirmUnavailable("/tmp/overflow.txt")
+	w.applyBatch(context.Background(), []string{"/tmp/overflow.txt"})
+
+	// 确认没有回退到 scheduleProbe 引发探测风暴。
+	w.pendMu.Lock()
+	pendingCount := len(w.pending)
+	w.pendMu.Unlock()
+	if pendingCount != 0 {
+		t.Fatalf("expected moveQ overflow to use bounded retry instead of scheduleProbe, got pending=%d", pendingCount)
+	}
+
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		ids := sink.unavailableIDs()
+		if len(ids) == 1 && ids[0] == "src-overflow" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("expected src-overflow to fall back to unavailable after bounded retries, got %v", sink.unavailableIDs())
+}
+
+type errNotExistAddFS struct {
+	noopFSEvents
+}
+
+func (e *errNotExistAddFS) Add(string) error { return os.ErrNotExist }
+
+func TestWatcherDeferMissingProbesSuppressesStartupRace(t *testing.T) {
+	origNewFS := newFSWatcher
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+	})
+
+	newFSWatcher = func() (fsEvents, error) {
+		return &errNotExistAddFS{noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}}, nil
+	}
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-missing-parent": "/tmp/nonexistent-dir/file.txt",
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+	w.SetDeferMissingProbes(true)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer w.Stop()
+
+	if err := w.SyncSources(ctx); err != nil {
+		t.Fatalf("SyncSources: %v", err)
+	}
+	w.pendMu.Lock()
+	pendingWhileDeferred := len(w.pending)
+	w.pendMu.Unlock()
+	if pendingWhileDeferred != 0 {
+		t.Fatalf("expected no missing-dir probes while deferred, got %d", pendingWhileDeferred)
+	}
+
+	w.SetDeferMissingProbes(false)
+	if err := w.SyncSources(ctx); err != nil {
+		t.Fatalf("SyncSources after clearing defer: %v", err)
+	}
+	w.pendMu.Lock()
+	pendingAfterClear := len(w.pending)
+	w.pendMu.Unlock()
+	if pendingAfterClear == 0 {
+		t.Fatalf("expected missing-dir probe to be scheduled once defer is cleared")
+	}
+}
+
+func TestWatcherMoveRetryStaleCallbackIgnoredAfterClear(t *testing.T) {
+	origNewFS := newFSWatcher
+	origMoveCap := moveQueueCapacity
+	origRetryDelay := moveRetryBaseDelay
+	origMaxRetries := maxMoveRetries
+	t.Cleanup(func() {
+		newFSWatcher = origNewFS
+		moveQueueCapacity = origMoveCap
+		moveRetryBaseDelay = origRetryDelay
+		maxMoveRetries = origMaxRetries
+	})
+
+	newFSWatcher = func() (fsEvents, error) {
+		return &noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}, nil
+	}
+	moveQueueCapacity = 1
+	moveRetryBaseDelay = 20 * time.Millisecond
+	maxMoveRetries = 1
+
+	sink := &stubMoveSink{
+		locations: map[string]string{
+			"src-recover": "/tmp/recover.txt",
+		},
+	}
+	gate := NewAvailabilityGate(sink)
+	w, err := NewWatcher(gate)
+	if err != nil {
+		t.Fatalf("NewWatcher: %v", err)
+	}
+	w.SetMoveFollower(stubMoveFollower{
+		fn: func(context.Context, string, []string) (bool, error) {
+			return false, nil
+		},
+	})
+	defer w.Stop()
+
+	// 预先填满 moveQ，确保若旧回调未被 cur.gen != gen 拦截则会直接命中 maxMoveRetries 并触发降级标失效。
+	w.moveQ <- moveCheckTask{sourceID: "blocker", oldPath: "/tmp/blocker.txt"}
+
+	// 持锁构造「旧 timer 正在等待 pendMu，此时同 sourceID 已被新一代重试条目替换」的并发窗口。
+	w.scheduleMoveRetry(context.Background(), moveCheckTask{sourceID: "src-recover", oldPath: "/tmp/recover.txt"})
+	w.pendMu.Lock()
+	// 等待足够长让旧 timer 触发并阻塞在 pendMu 上。
+	time.Sleep(40 * time.Millisecond)
+	cur := w.moveRetries["src-recover"]
+	cur.gen++
+	cur.timer = nil
+	w.moveRetries["src-recover"] = cur
+	w.pendMu.Unlock()
+
+	// 给陈旧回调足够时间跑完并确认被 cur.gen != gen 拦截：既不会标失效，也不会破坏新一代条目。
+	time.Sleep(40 * time.Millisecond)
+	if ids := sink.unavailableIDs(); len(ids) != 0 {
+		t.Fatalf("expected stale move retry callback to be ignored on gen mismatch, got unavailable=%v", ids)
+	}
+	w.pendMu.Lock()
+	got, ok := w.moveRetries["src-recover"]
+	w.pendMu.Unlock()
+	if !ok || got.gen != cur.gen {
+		t.Fatalf("expected newer generation entry (gen=%d) to remain intact, got ok=%v gen=%d", cur.gen, ok, got.gen)
+	}
+}

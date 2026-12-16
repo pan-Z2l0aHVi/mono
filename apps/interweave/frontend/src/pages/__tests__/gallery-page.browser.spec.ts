@@ -9,7 +9,7 @@ import { cdp } from 'vite-plus/test/browser-playwright/context'
 import { createApp, defineComponent, h, nextTick, onScopeDispose } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-import { query } from '@/__tests__/test-utils'
+import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
 import type { LibraryRuntime } from '@/services/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -247,7 +247,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     )
 
     // 图像卡片封面移除 hover scale 效果
-    const imageCardImg = host.querySelector<HTMLImageElement>('article[aria-label="山间晨雾"] img')!
+    const imageCardImg = host.querySelector<HTMLImageElement>(
+      'article[data-gallery-card]:has([data-gallery-card-trigger][aria-label="山间晨雾"]) img'
+    )!
     expect(imageCardImg.className).not.toContain('scale-')
 
     // segmented 使用凹陷 inset 变体、无前缀图标且不再展示 3 / 3 计数
@@ -285,15 +287,16 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 点击第一张卡片打开 PreviewDrawer，再点高级筛选互斥关闭预览抽屉
     const firstCard = host.querySelector('article')!
     firstCard.click()
-    await waitFor(
-      () => Boolean(host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]')),
-      '打开预览抽屉'
-    )
+    const isPreviewDrawerOpen = () => {
+      const preview = findByAriaDialogLabel<HTMLElement & { open?: boolean }>(host, 'web-ui-drawer', '资源预览')
+      return Boolean(preview && (preview.open ?? preview.hasAttribute('open')))
+    }
+    await waitFor(isPreviewDrawerOpen, '打开预览抽屉')
     advancedFilterBtn!.click()
     await waitFor(
       () =>
         Boolean(host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]')) &&
-        !host.querySelector('web-ui-drawer[aria-dialog-label="资源预览"][open]'),
+        !isPreviewDrawerOpen(),
       '打开高级筛选抽屉时互斥关闭预览抽屉'
     )
   })
@@ -406,12 +409,16 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 3, '大图模式渲染 3 张卡片')
 
     // 图像卡片走高档位动态压缩图（large 卡片宽 >= 340px，请求 >= 640 档位），不直接拉原图
-    const imgCard = host.querySelector<HTMLElement>('article[aria-label="山间晨雾"]')
+    const imgCard = host.querySelector<HTMLElement>(
+      'article[data-gallery-card]:has([data-gallery-card-trigger][aria-label="山间晨雾"])'
+    )
     const imgSrc = imgCard?.querySelector('img')?.getAttribute('src') ?? ''
     expect(imgSrc).toMatch(/^\/resource-thumbnail\/src-img\?size=(640|960|1280)$/)
 
     // 右上角视频时长胶囊距离封面顶边与右边均为 8px
-    const vidCard = host.querySelector<HTMLElement>('article[aria-label="溪流延时"]')!
+    const vidCard = host.querySelector<HTMLElement>(
+      'article[data-gallery-card]:has([data-gallery-card-trigger][aria-label="溪流延时"])'
+    )!
     const coverEl = vidCard.firstElementChild as HTMLElement
     const badgeBtn = vidCard.querySelector<HTMLElement>('[data-gallery-media-badge]')!
     const coverRect = coverEl.getBoundingClientRect()

@@ -153,7 +153,7 @@ function handleTagClick(tag: string) {
     page-shift
     :open="open"
     :placement="placement"
-    aria-dialog-label="高级筛选"
+    .ariaDialogLabel="'高级筛选'"
     :draggable="mobile || undefined"
     fullable
     controlled
@@ -252,7 +252,7 @@ function handleTagClick(tag: string) {
                   placeholder="筛选标签"
                   aria-label="筛选标签"
                   clearable
-                  :aria-clear-label="webUiClearLabel()"
+                  .ariaClearLabel="webUiClearLabel()"
                   :value="tagSearchQuery"
                   @input="handleTagSearchInput"
                 >

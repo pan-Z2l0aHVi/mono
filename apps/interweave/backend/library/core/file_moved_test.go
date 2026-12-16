@@ -196,7 +196,7 @@ func TestReconcileSyncFolder_ManualFileLiveMoveFollowsWithoutDuplicate(t *testin
 	if err := os.Rename(oldPath, newPath); err != nil {
 		t.Fatalf("rename: %v", err)
 	}
-	recRes, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{})
+	recRes, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{FollowManualMoves: true})
 	if err != nil {
 		t.Fatalf("live reconcile after rename: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestReconcileSyncFolder_ManualFileLiveMoveFollowsWithoutDuplicate(t *testin
 	if err := os.Remove(newPath); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
-	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{}); err != nil {
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{FollowManualMoves: true}); err != nil {
 		t.Fatalf("live reconcile after delete: %v", err)
 	}
 	afterDelete, err := lib.GetResource(ctx, res.Resource.ID)
@@ -225,5 +225,50 @@ func TestReconcileSyncFolder_ManualFileLiveMoveFollowsWithoutDuplicate(t *testin
 	}
 	if afterDelete.Sources[0].Available {
 		t.Fatalf("expected manual source to be marked unavailable after delete")
+	}
+}
+
+func TestReconcileColdStartDoesNotFollowMovedManualFile(t *testing.T) {
+	lib := openTestMoveLibrary(t)
+	ctx := context.Background()
+	root := resolveFixtureRoot(t, t.TempDir())
+	oldPath := filepath.Join(root, "offline-manual.txt")
+	if err := os.WriteFile(oldPath, []byte("offline moved manual file"), 0o600); err != nil {
+		t.Fatalf("write original: %v", err)
+	}
+
+	res, err := lib.CreateResource(ctx, CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: oldPath,
+	})
+	if err != nil {
+		t.Fatalf("CreateResource: %v", err)
+	}
+	folder, err := lib.AddSyncFolder(ctx, AddSyncFolderInput{RootPath: root})
+	if err != nil {
+		t.Fatalf("AddSyncFolder: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IsInitialScan: true}); err != nil {
+		t.Fatalf("initial reconcile: %v", err)
+	}
+
+	// 模拟应用关闭期间文件被移走，随后冷启动执行普通对账（IsInitialScan=false, IncludeManualHealth=true, FollowManualMoves=false）。
+	newPath := filepath.Join(root, "offline-manual-moved.txt")
+	if err := os.Rename(oldPath, newPath); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	if _, err := lib.ReconcileSyncFolder(ctx, folder.ID, ReconcileOptions{IncludeManualHealth: true}); err != nil {
+		t.Fatalf("cold-start reconcile: %v", err)
+	}
+
+	after, err := lib.GetResource(ctx, res.Resource.ID)
+	if err != nil {
+		t.Fatalf("GetResource: %v", err)
+	}
+	if after.Sources[0].Location != oldPath {
+		t.Fatalf("cold-start reconcile must not silently follow moved manual file, got loc=%q", after.Sources[0].Location)
+	}
+	if after.Sources[0].Available {
+		t.Fatalf("expected offline-moved manual file to be marked unavailable on cold-start reconcile")
 	}
 }

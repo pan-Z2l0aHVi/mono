@@ -17,6 +17,8 @@ export interface PublicPackageLicensesOptions {
   readonly scopePrefix?: string
   /** 允许的 SPDX 许可证标识符白名单 */
   readonly allowedLicenses: readonly string[]
+  /** 允许的 SPDX `WITH` 异常标识符白名单（默认空集，未显式放行的 `WITH <exception>` fail-closed 拒绝） */
+  readonly allowedExceptions?: readonly string[]
   /** 按 `name@version` 精确锁定的例外表（值为豁免原因），升级版本后自动失效 */
   readonly allowedPackageExceptions?: Readonly<Record<string, string>>
 }
@@ -87,7 +89,11 @@ function tokenizeSpdx(expression: string): SpdxToken[] | null {
  * 严格 fail-closed 的 SPDX 表达式求值器，支持 `(`、`)`、`AND`、`OR`、`WITH`（大小写敏感）。
  * 缺失、非字符串、`UNLICENSED`、`SEE LICENSE IN ...` 或无法解析的表达式一律返回 `false`。
  */
-export function isSpdxExpressionAllowed(expression: unknown, allowedLicenses: ReadonlySet<string>): boolean {
+export function isSpdxExpressionAllowed(
+  expression: unknown,
+  allowedLicenses: ReadonlySet<string>,
+  allowedExceptions: ReadonlySet<string> = new Set()
+): boolean {
   if (typeof expression !== 'string') return false
   const trimmed = expression.trim()
   if (!trimmed) return false
@@ -117,6 +123,7 @@ export function isSpdxExpressionAllowed(expression: unknown, allowedLicenses: Re
         const exception = tokens[cursor]
         if (exception?.type !== 'ID') return null
         cursor += 1
+        return allowedLicenses.has(token.value) && allowedExceptions.has(exception.value)
       }
       return allowedLicenses.has(token.value)
     }
@@ -203,6 +210,7 @@ function resolveDependencyManifest(fromManifestPath: string, depName: string, st
 export const definePublicPackageLicenses = ({
   scopePrefix,
   allowedLicenses,
+  allowedExceptions = [],
   allowedPackageExceptions = {}
 }: PublicPackageLicensesOptions): Chain =>
   defineRunner().use(
@@ -210,6 +218,7 @@ export const definePublicPackageLicenses = ({
       run: () =>
         andThen(ctx.run(), async () => {
           const allowedSet = new Set(allowedLicenses)
+          const allowedExceptionSet = new Set(allowedExceptions)
           const manifests = listPnpmWorkspaceManifests(ctx.root)
           const violations: string[] = []
           let matchedCount = 0
@@ -224,7 +233,10 @@ export const definePublicPackageLicenses = ({
             const rootName = manifest.name
             const rootVersion = typeof manifest.version === 'string' ? manifest.version : 'unknown'
             const rootKey = `${rootName}@${rootVersion}`
-            if (!allowedPackageExceptions[rootKey] && !isSpdxExpressionAllowed(manifest.license, allowedSet)) {
+            if (
+              !allowedPackageExceptions[rootKey] &&
+              !isSpdxExpressionAllowed(manifest.license, allowedSet, allowedExceptionSet)
+            ) {
               violations.push(`${rootName}: disallowed or missing license ${JSON.stringify(manifest.license ?? null)}`)
             }
 
@@ -257,7 +269,10 @@ export const definePublicPackageLicenses = ({
                 const depVersion = typeof depManifest.version === 'string' ? depManifest.version : 'unknown'
                 const depKey = `${depIdName}@${depVersion}`
 
-                if (!allowedPackageExceptions[depKey] && !isSpdxExpressionAllowed(depManifest.license, allowedSet)) {
+                if (
+                  !allowedPackageExceptions[depKey] &&
+                  !isSpdxExpressionAllowed(depManifest.license, allowedSet, allowedExceptionSet)
+                ) {
                   violations.push(
                     `${chain.join(' -> ')} -> ${depKey}: disallowed or missing license ${JSON.stringify(depManifest.license ?? null)}`
                   )

@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { cdp } from 'vite-plus/test/browser-playwright/context'
 import { createApp, h, nextTick, ref, type App, type Ref } from 'vue'
 
+import { findByAriaDialogLabel } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -161,7 +162,7 @@ function rowById(host: HTMLElement, id: string): HTMLElement {
 
 /** 与 LibraryPage.spec 的 drawerOpen 同构：open 是 reflect 属性，真实浏览器里按属性读。 */
 function drawerOpen(host: HTMLElement, label: string): boolean {
-  const drawer = host.querySelector<WebUiDrawer>(`web-ui-drawer[aria-dialog-label="${label}"]`)
+  const drawer = findByAriaDialogLabel<WebUiDrawer>(host, 'web-ui-drawer', label)
   if (!drawer) throw new Error(`没有找到「${label}」drawer`)
   return drawer.open ?? drawer.hasAttribute('open')
 }
