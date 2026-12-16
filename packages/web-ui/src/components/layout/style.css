@@ -207,21 +207,18 @@ header {
 header.wui-glow.wui-glow-bottom {
   --wui-internal-glow-default-overhang: 44px;
   --wui-internal-glow-default-fade: 88px;
+  --wui-internal-glow-default-opacity: 0;
+
+  &::before,
+  &::after {
+    will-change: opacity;
+  }
 }
 
 header.wui-glow.wui-glow-bottom ::slotted(*) {
   --wui-internal-glow-default-overhang: initial;
   --wui-internal-glow-default-fade: initial;
   --wui-internal-glow-default-opacity: initial;
-}
-
-:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom {
-  --wui-internal-glow-default-opacity: 0;
-}
-
-:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom::before,
-:host([header-glow-on-scroll]) header.wui-glow.wui-glow-bottom::after {
-  will-change: opacity;
 }
 
 /*

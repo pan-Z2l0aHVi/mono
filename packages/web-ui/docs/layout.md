@@ -10,7 +10,7 @@ Responsive page layout with an optional full-width banner, a collapsible sidebar
 
 Five slots each take one region. `banner` spans the full width above the body, `header` is the sticky header of the content area, `sidebar` is the sidebar card content, the default slot is the main content area, and `tabbar` is the bottom bar.
 
-`header-glow` adds a decorative glow behind the header slot content; it belongs to the background layer, so the slot content always sits above it.
+`header-glow` adds a decorative glow behind the header slot content that stays transparent at rest and fades in as content scrolls underneath; it belongs to the background layer, so the slot content always sits above it.
 
 layout is an app-shell-level full-screen layout that fills the viewport by default. Inside a height-constrained container, set `--wui-layout-viewport-height` to the container height so the page minimum height and the desktop sidebar are limited to this container.
 
@@ -568,8 +568,7 @@ const open = ref(false)
 | `sidebar-collapsed`        | Controlled collapsed state of the desktop sidebar; it only narrows the desktop side and does not affect the mobile Drawer.                                                                                                                                 | `boolean`          | `false`   |
 | `sidebar-open`             | Controlled open state of the mobile sidebar Drawer.                                                                                                                                                                                                        | `boolean`          | `false`   |
 | `mobile-header-full-width` | Makes the mobile header slot full width and overlays the sidebar toggle; the consumer reserves space for it.                                                                                                                                               | `boolean`          | `false`   |
-| `header-glow`              | Shows a decorative glow behind the header slot content.                                                                                                                                                                                                    | `boolean`          | `false`   |
-| `header-glow-on-scroll`    | Fades `header-glow` in as content scrolls underneath `header` (staying transparent at rest so top cards are not washed out); only takes effect when `header-glow` is also `true`.                                                                          | `boolean`          | `false`   |
+| `header-glow`              | Shows a decorative glow behind the header slot content; stays transparent at rest and fades in as content scrolls underneath `header` (set `--wui-glow-opacity: 1` to keep it visible at rest).                                                            | `boolean`          | `false`   |
 | `ariaLabels`               | Grouped overrides for the built-in accessible names (sidebar collapse/expand, resize, open navigation menu, main navigation) (property); keys without a value use the built-in English copy, and sidebar-related keys are not rendered under `no-sidebar`. | `LayoutAriaLabels` | -         |
 | `mobile`                   | Whether to use the mobile layout, controlled by the caller.                                                                                                                                                                                                | `boolean`          | `false`   |
 | `sidebar-width`            | Sidebar width when expanded on desktop and mobile.                                                                                                                                                                                                         | `string`           | `'240px'` |
@@ -686,7 +685,7 @@ It never extends horizontally beyond the header box, while the vertical tail ble
 
 It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-inset`, `--wui-glow-direction`, `--wui-glow-gradient`, `--wui-glow-gradient-direction`, and `--wui-glow-opacity`; setting `--wui-glow-gradient: none` keeps only the blur.
 
-When `header-glow-on-scroll` is set alongside `header-glow`, `web-ui-layout` starts the glow transparent (`opacity: 0`) and ramps it smoothly to `1` as `main` overlaps underneath `header` (over the first `16px`), preventing initial top-row content washout while keeping compact spacing.
+By default, `header-glow` starts transparent at rest (`opacity: 0`) and ramps smoothly to `1` as `main` overlaps underneath `header` (over the first `16px`), preventing initial top-row content washout while keeping compact spacing. Set `--wui-glow-opacity: 1` on `web-ui-layout` (or an ancestor) to keep the glow always visible at the top.
 
 See the Classes section of the package README for the full token table.
 
