@@ -506,10 +506,12 @@ func TestWatcherDeferMissingProbesSuppressesStartupRace(t *testing.T) {
 
 func TestWatcherMoveRetryStaleCallbackIgnoredAfterClear(t *testing.T) {
 	origNewFS := newFSWatcher
+	origMoveCap := moveQueueCapacity
 	origRetryDelay := moveRetryBaseDelay
 	origMaxRetries := maxMoveRetries
 	t.Cleanup(func() {
 		newFSWatcher = origNewFS
+		moveQueueCapacity = origMoveCap
 		moveRetryBaseDelay = origRetryDelay
 		maxMoveRetries = origMaxRetries
 	})
@@ -517,6 +519,7 @@ func TestWatcherMoveRetryStaleCallbackIgnoredAfterClear(t *testing.T) {
 	newFSWatcher = func() (fsEvents, error) {
 		return &noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}, nil
 	}
+	moveQueueCapacity = 1
 	moveRetryBaseDelay = 20 * time.Millisecond
 	maxMoveRetries = 1
 
