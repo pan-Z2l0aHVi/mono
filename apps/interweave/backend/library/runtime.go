@@ -164,12 +164,13 @@ type Runtime struct {
 	urlBuilder        assets.URLBuilder
 	appVersionChanged bool
 
-	stateMu   sync.Mutex
-	started   bool
-	closed    bool
-	startWg   sync.WaitGroup
-	closeOnce sync.Once
-	closeErr  error
+	stateMu     sync.Mutex
+	started     bool
+	closed      bool
+	cancelStart context.CancelFunc
+	startWg     sync.WaitGroup
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 // NewRuntime 打开本地资源库并完成全部核心组件与媒体/监听/同步管线的装配。
@@ -351,6 +352,8 @@ func (r *Runtime) Start(ctx context.Context) {
 		return
 	}
 	r.started = true
+	startCtx, cancelStart := context.WithCancel(ctx)
+	r.cancelStart = cancelStart
 	r.startWg.Add(1)
 	r.stateMu.Unlock()
 	defer r.startWg.Done()
@@ -376,7 +379,7 @@ func (r *Runtime) Start(ctx context.Context) {
 		r.startWg.Add(1)
 		go func() {
 			defer r.startWg.Done()
-			r.gate.ReconcileAvailabilityOnce(ctx)
+			r.gate.ReconcileAvailabilityOnce(startCtx)
 		}()
 	}
 }
@@ -399,7 +402,12 @@ func (r *Runtime) Close() error {
 	r.closeOnce.Do(func() {
 		r.stateMu.Lock()
 		r.closed = true
+		cancelStart := r.cancelStart
+		r.cancelStart = nil
 		r.stateMu.Unlock()
+		if cancelStart != nil {
+			cancelStart()
+		}
 
 		// 先等待在途 Start 退出（若 Start 正在初始化），再按序排空。
 		if r.watcher != nil {

@@ -570,7 +570,14 @@ func (w *Watcher) applyBatch(ctx context.Context, paths []string) {
 				w.applyAvailability(ctx, sourceID, true)
 				continue
 			}
-			if w.enqueueMoveCheck(sourceID, path, recentCreates) {
+			enqueued, hasHandler := w.enqueueMoveCheck(sourceID, path, recentCreates)
+			if enqueued {
+				continue
+			}
+			if hasHandler {
+				// 移动检测队列已满（例如包含大量手动来源的目录被重命名）：
+				// 延后重试而非立即置失效，避免误标随目录一起迁走的文件。
+				w.scheduleProbe(path)
 				continue
 			}
 			w.applyAvailability(ctx, sourceID, false)
@@ -633,19 +640,19 @@ func (w *Watcher) snapshotRecentCreates() []string {
 	return out
 }
 
-func (w *Watcher) enqueueMoveCheck(sourceID, oldPath string, recentCreates []string) bool {
+func (w *Watcher) enqueueMoveCheck(sourceID, oldPath string, recentCreates []string) (enqueued bool, hasHandler bool) {
 	w.moveMu.RLock()
-	hasHandler := w.moveFollower != nil
+	hasHandler = w.moveFollower != nil
 	w.moveMu.RUnlock()
 	if !hasHandler {
-		return false
+		return false, false
 	}
 	copied := append([]string(nil), recentCreates...)
 	select {
 	case w.moveQ <- moveCheckTask{sourceID: sourceID, oldPath: oldPath, recentCreates: copied}:
-		return true
+		return true, true
 	default:
-		return false
+		return false, true
 	}
 }
 
