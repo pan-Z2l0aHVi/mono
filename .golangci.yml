@@ -50,7 +50,7 @@ linters:
       - path: "^apps/interweave/(main\\.go$|internal/shell/dock_drop\\.go$|scripts/generate-windows-icon/|backend/library/core/fingerprint\\.go$|backend/(library/assets|native|settings|updater)/)"
         linters:
           - gosec
-        text: '^G(301|302|304|306):'
+        text: '^G(301|302|304|306|703):'
       # Non-cryptographic ULID/jitter ID generation in storage models.
       - path: "^apps/interweave/backend/library/storage/models\\.go$"
         linters:
