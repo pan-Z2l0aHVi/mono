@@ -15,24 +15,6 @@ import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 
 const fileDrop = vi.hoisted(() => ({ listener: null as ((paths: string[]) => void) | null }))
-const fileMoved = vi.hoisted(() => ({
-  listener: null as
-    | ((event: {
-        source_id: string
-        resource_id: string
-        resource_title: string
-        old_location: string
-        new_location: string
-      }) => void)
-    | null
-}))
-const replaceResourceSource = vi.hoisted(() =>
-  vi.fn<() => Promise<{ resource: null; conflicts: never[]; displaced_resources: never[] }>>(async () => ({
-    resource: null,
-    conflicts: [],
-    displaced_resources: []
-  }))
-)
 /** 截获壳注册的菜单命令处理函数，让测试直接驱动「命令到达」这一侧。 */
 const menuHandlers = vi.hoisted(() => ({
   handlers: null as Record<string, () => void> | null
@@ -66,23 +48,8 @@ vi.mock('@/services/library', () => ({
         }
       },
       onURLsDropped: () => () => {},
-      onPreviewRevoked: () => () => {},
-      onFileMoved: (
-        listener: (event: {
-          source_id: string
-          resource_id: string
-          resource_title: string
-          old_location: string
-          new_location: string
-        }) => void
-      ) => {
-        fileMoved.listener = listener
-        return () => {
-          fileMoved.listener = null
-        }
-      }
+      onPreviewRevoked: () => () => {}
     },
-    sources: { replaceResourceSource, markSourceUnavailable: vi.fn<() => Promise<void>>(async () => {}) },
     system: { openExternal, writeClipboardText }
   })
 }))
@@ -768,28 +735,5 @@ describe('AppLayout：菜单命令', () => {
       selection.removeAllRanges()
       paragraph.remove()
     }
-  })
-
-  it('在图谱等非资源库页监听到原文件移动事件时主动弹出确认弹窗', async () => {
-    await mountLayout()
-    await router.push('/map')
-    await nextTick()
-    expect(fileMoved.listener).not.toBeNull()
-
-    fileMoved.listener!({
-      source_id: 'src-moved-1',
-      resource_id: 'res-moved-1',
-      resource_title: '测试素材.png',
-      old_location: '/old/测试素材.png',
-      new_location: '/new/测试素材.png'
-    })
-
-    await vi.waitFor(
-      () => {
-        const dialogs = [...document.body.querySelectorAll<WebUiDialog>('web-ui-dialog')]
-        expect(dialogs.some(d => d.open && d.textContent?.includes('原文件已移动'))).toBe(true)
-      },
-      { timeout: 1500 }
-    )
   })
 })

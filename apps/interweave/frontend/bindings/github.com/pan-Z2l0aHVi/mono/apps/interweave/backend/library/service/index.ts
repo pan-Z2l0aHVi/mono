@@ -22,7 +22,6 @@ export {
     CooccurringTagDTO,
     CreateResourceBatchResultDTO,
     CreateResourceInputDTO,
-    FileMovedEventDTO,
     FilePreviewDTO,
     GravityLinkDTO,
     ImportExpansionDTO,

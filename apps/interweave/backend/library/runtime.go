@@ -164,12 +164,13 @@ type Runtime struct {
 	urlBuilder        assets.URLBuilder
 	appVersionChanged bool
 
-	stateMu   sync.Mutex
-	started   bool
-	closed    bool
-	startWg   sync.WaitGroup
-	closeOnce sync.Once
-	closeErr  error
+	stateMu     sync.Mutex
+	started     bool
+	closed      bool
+	cancelStart context.CancelFunc
+	startWg     sync.WaitGroup
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 // NewRuntime 打开本地资源库并完成全部核心组件与媒体/监听/同步管线的装配。
@@ -223,6 +224,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		log.Printf("interweave: file watch unavailable, availability relies on manual refresh: %v", watchErr)
 	} else {
 		coreLib.SetIndexSync(watcher)
+		watcher.SetMoveFollower(coreLib)
 	}
 
 	var thumbs *assets.ThumbnailStore
@@ -332,19 +334,6 @@ func (r *Runtime) SetAvailabilityEmitter(emit watch.Emitter) {
 	r.gate.SetEmitter(emit)
 }
 
-// SetFileMovedEmitter 晚绑定运行期文件移动候选事件出口，须在 Start 之前调用。
-func (r *Runtime) SetFileMovedEmitter(emit watch.MoveEmitter) {
-	if r.watcher != nil {
-		r.watcher.SetMoveHandler(r.core, emit)
-	}
-}
-
-// ReportFileAvailability 经 AvailabilityGate 写入文件来源可用性并推送翻转事件。
-func (r *Runtime) ReportFileAvailability(ctx context.Context, sourceID string, available bool) error {
-	_, err := r.gate.Report(ctx, sourceID, available)
-	return err
-}
-
 // SetLibraryChangedHandler 晚绑定资源/来源/标签写事务提交后的粗粒度变更事件出口。
 func (r *Runtime) SetLibraryChangedHandler(fn func(core.LibraryChangeEvent)) {
 	r.core.SetLibraryChangedHandler(fn)
@@ -363,6 +352,8 @@ func (r *Runtime) Start(ctx context.Context) {
 		return
 	}
 	r.started = true
+	startCtx, cancelStart := context.WithCancel(ctx)
+	r.cancelStart = cancelStart
 	r.startWg.Add(1)
 	r.stateMu.Unlock()
 	defer r.startWg.Done()
@@ -384,6 +375,13 @@ func (r *Runtime) Start(ctx context.Context) {
 			log.Printf("interweave: failed to start file watch: %v", err)
 		}
 	}
+	if r.gate != nil {
+		r.startWg.Add(1)
+		go func() {
+			defer r.startWg.Done()
+			r.gate.ReconcileAvailabilityOnce(startCtx)
+		}()
+	}
 }
 
 func runCloseStage(stage string, fn func()) {
@@ -404,7 +402,12 @@ func (r *Runtime) Close() error {
 	r.closeOnce.Do(func() {
 		r.stateMu.Lock()
 		r.closed = true
+		cancelStart := r.cancelStart
+		r.cancelStart = nil
 		r.stateMu.Unlock()
+		if cancelStart != nil {
+			cancelStart()
+		}
 
 		// 先等待在途 Start 退出（若 Start 正在初始化），再按序排空。
 		if r.watcher != nil {

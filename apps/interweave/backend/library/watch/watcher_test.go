@@ -538,7 +538,7 @@ func TestWatcherDebounceCoalescesStorm(t *testing.T) {
 
 // Chmod 与被监听目录自身的事件都不产生探测：前者与可用性无关，
 // 后者的旧路径已无法定位库内位置。
-func TestWatcherIgnoresChmodAndWatchedDirEvents(t *testing.T) {
+func TestWatcherIgnoresChmodAndWatchedDirWriteEvents(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fs := newFakeFS()
 		useFakeFS(t, fs)
@@ -559,7 +559,7 @@ func TestWatcherIgnoresChmodAndWatchedDirEvents(t *testing.T) {
 		}
 
 		fs.events <- fsnotify.Event{Name: file, Op: fsnotify.Chmod}
-		fs.events <- fsnotify.Event{Name: directory, Op: fsnotify.Remove}
+		fs.events <- fsnotify.Event{Name: directory, Op: fsnotify.Write}
 		advanceProbeWindow()
 		if got := sink.batchCount(); got != 0 {
 			t.Fatalf("expected 0 completed probes/batches, got %d", got)

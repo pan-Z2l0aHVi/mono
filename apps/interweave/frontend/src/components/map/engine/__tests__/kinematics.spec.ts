@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { ResourceKind, TagColor } from '@/stores/library'
 
 import {
+  computeBodySpinAngularSpeed,
+  evaluateBodySpinAngle,
   evaluateCometPosition,
   evaluateUniversePositions,
   planetOrbitKey,
@@ -349,7 +351,8 @@ describe('map/engine/kinematics', () => {
     const degPos = evaluateCometPosition(degenerate, 10)
     expect(Number.isFinite(degPos.x)).toBe(true)
     expect(Number.isFinite(degPos.y)).toBe(true)
-    expect(degPos).toEqual({ x: 123, y: -45, tailAngle: 0.9 })
+    expect(degPos).toMatchObject({ x: 123, y: -45, tailAngle: 0.9 })
+    expect(Number.isFinite(degPos.spinAngle)).toBe(true)
   })
 
   it('UniverseClockState 支持各层级独立暂停偏移而不互相干扰', () => {
@@ -402,5 +405,41 @@ describe('map/engine/kinematics', () => {
         pausedS.planets.get('p-planet')!.y - base0.planets.get('p-planet')!.y
       )
     ).toBeGreaterThan(1)
+  })
+  it('每颗行星与彗星均具确定性自转，且速度与正反方向随个体差异分布并受悬停暂停控制', () => {
+    const planetSpeeds = Array.from({ length: 24 }, (_, i) => computeBodySpinAngularSpeed(`planet-${i}`, 'planet'))
+    const cometSpeeds = Array.from({ length: 24 }, (_, i) => computeBodySpinAngularSpeed(`comet-${i}`, 'comet'))
+
+    // 所有天体均非零自转，且同 ID 确定性一致
+    for (const s of [...planetSpeeds, ...cometSpeeds]) {
+      expect(Math.abs(s)).toBeGreaterThan(0)
+    }
+    expect(computeBodySpinAngularSpeed('planet-3', 'planet')).toBe(planetSpeeds[3])
+
+    // 存在顺时针（>0）与逆时针（<0）两个方向以及不同速率
+    expect(planetSpeeds.some(s => s > 0)).toBe(true)
+    expect(planetSpeeds.some(s => s < 0)).toBe(true)
+    expect(cometSpeeds.some(s => s > 0)).toBe(true)
+    expect(cometSpeeds.some(s => s < 0)).toBe(true)
+    expect(new Set(planetSpeeds.map(s => Math.abs(s).toFixed(4))).size).toBeGreaterThan(8)
+    expect(new Set(cometSpeeds.map(s => Math.abs(s).toFixed(4))).size).toBeGreaterThan(8)
+
+    // t=0 时保持端正姿态（spinAngle = 0），t>0 按角速度线性演进
+    expect(evaluateBodySpinAngle('planet-1', 'planet', 0)).toBe(0)
+    expect(evaluateBodySpinAngle('planet-1', 'planet', 2)).toBeCloseTo(planetSpeeds[1]! * 2, 9)
+
+    // 悬停冻结单轨行星时，该行星自转角同步冻结，其余天体继续自转
+    const uni = makeCosmologyUniverse()
+    const sys1Key = systemClockKey(uni.systems[0])
+    const sPlanetKey = planetOrbitKey(uni.planets[0], sys1Key)
+    const pos = evaluateUniversePositions(uni, {
+      masterTime: 4,
+      galacticPauseOffset: 4,
+      systemCorePauseOffsets: new Map([[sys1Key, 4]]),
+      planetOrbitPauseOffsets: new Map([[sPlanetKey, 4]]),
+      cometPauseOffsets: new Map()
+    })
+    expect(pos.planets.get('s-planet')!.spinAngle).toBe(0)
+    expect(Math.abs(pos.planets.get('p-planet')!.spinAngle)).toBeGreaterThan(0)
   })
 })

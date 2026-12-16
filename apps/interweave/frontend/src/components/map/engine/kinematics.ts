@@ -1,5 +1,6 @@
 import type {
   EvaluatedCometPos,
+  EvaluatedPlanetPos,
   EvaluatedSystemPos,
   EvaluatedUniversePositions,
   RenderComet,
@@ -16,6 +17,45 @@ const TWO_PI = Math.PI * 2
 const MAX_KEPLER_ECCENTRICITY = 0.95
 const MAX_KEPLER_ITERATIONS = 8
 const KEPLER_TOLERANCE = 1e-12
+const PLANET_SPIN_SPEED_MIN = 0.28
+const PLANET_SPIN_SPEED_MAX = 0.82
+const COMET_SPIN_SPEED_MIN = 0.42
+const COMET_SPIN_SPEED_MAX = 1.05
+
+/**
+ * 基于天体类型与稳定 ID 派生确定性自转角速度（rad/s）：
+ * - 每颗行星与彗星均具有非零自转速度，且在区间内平滑分布；
+ * - 正负号对应顺时针 / 逆时针两个自转方向。
+ */
+export function computeBodySpinAngularSpeed(id: string, kind: 'planet' | 'comet'): number {
+  let h = 0x811c9dc5
+  const key = `${kind}:${id}`
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  // Murmur3 最终混合，保证相近 ID（如 res-1 / res-2）在方向与速率上充分分散
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+
+  const unsigned = h >>> 0
+  const dir = (unsigned & 1) === 0 ? 1 : -1
+  const ratio = ((unsigned >>> 1) & 0xffff) / 0xffff
+  const min = kind === 'comet' ? COMET_SPIN_SPEED_MIN : PLANET_SPIN_SPEED_MIN
+  const max = kind === 'comet' ? COMET_SPIN_SPEED_MAX : PLANET_SPIN_SPEED_MAX
+  return dir * (min + ratio * (max - min))
+}
+
+/**
+ * 求值行星或彗星在自转时钟 t（秒）下的当前自转角度（rad）；t=0 时保持 0（端正姿态）。
+ */
+export function evaluateBodySpinAngle(id: string, kind: 'planet' | 'comet', t: number): number {
+  if (t === 0) return 0
+  return computeBodySpinAngularSpeed(id, kind) * t
+}
 
 /**
  * 最多 8 步 Newton 迭代（|f| < 1e-12 早停）求解偏心椭圆开普勒方程（宿主恒星或银心位于焦点原点、椭圆中心偏移 +focusShift）：
@@ -159,9 +199,15 @@ export function evaluatePlanetPosition(
  * 以中心黑洞 (0,0) 为焦点；orbit.semiMajor <= 0 时回退静态坐标防 NaN。
  */
 export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedCometPos {
+  const spinAngle = evaluateBodySpinAngle(comet.id, 'comet', t)
   const { orbit } = comet
   if (orbit.semiMajor <= 0 || orbit.semiMinor <= 0) {
-    return { x: comet.x, y: comet.y, tailAngle: comet.tailAngle }
+    return {
+      x: comet.x,
+      y: comet.y,
+      tailAngle: comet.tailAngle,
+      spinAngle
+    }
   }
 
   const ecc = orbit.focusShift / orbit.semiMajor
@@ -181,7 +227,7 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
   const y = ex * sinR + ey * cosR
 
   if (orbit.angularSpeed === 0) {
-    return { x, y, tailAngle: comet.tailAngle }
+    return { x, y, tailAngle: comet.tailAngle, spinAngle }
   }
 
   const dir = orbit.angularSpeed > 0 ? 1 : -1
@@ -193,7 +239,8 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
   return {
     x,
     y,
-    tailAngle: Math.atan2(-vyWorld, -vxWorld)
+    tailAngle: Math.atan2(-vyWorld, -vxWorld),
+    spinAngle
   }
 }
 
@@ -234,15 +281,16 @@ export function evaluateUniversePositions(
     stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
   }
 
-  const planets = new Map<string, WorldPoint>()
+  const planets = new Map<string, EvaluatedPlanetPos>()
   for (const planet of universe.planets) {
     const pTime = hasPlanetOffsets
       ? masterTime -
         (clocks.planetOrbitPauseOffsets!.get(planetOrbitKey(planet, sysKeyById?.get(planet.systemId))) ?? 0)
       : masterTime
     const pos = evaluatePlanetPosition(planet, pTime, stars, systems)
+    const spinAngle = evaluateBodySpinAngle(planet.id, 'planet', pTime)
     const off = transitionOffsets?.get(`res:${planet.id}`)
-    planets.set(planet.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
+    planets.set(planet.id, off ? { x: pos.x + off.x, y: pos.y + off.y, spinAngle } : { x: pos.x, y: pos.y, spinAngle })
   }
 
   const comets = new Map<string, EvaluatedCometPos>()
@@ -250,7 +298,10 @@ export function evaluateUniversePositions(
     const cTime = hasCometOffsets ? masterTime - (clocks.cometPauseOffsets!.get(comet.id) ?? 0) : masterTime
     const pos = evaluateCometPosition(comet, cTime)
     const off = transitionOffsets?.get(`res:${comet.id}`)
-    comets.set(comet.id, off ? { x: pos.x + off.x, y: pos.y + off.y, tailAngle: pos.tailAngle } : pos)
+    comets.set(
+      comet.id,
+      off ? { x: pos.x + off.x, y: pos.y + off.y, tailAngle: pos.tailAngle, spinAngle: pos.spinAngle } : pos
+    )
   }
 
   return { systems, stars, planets, comets }

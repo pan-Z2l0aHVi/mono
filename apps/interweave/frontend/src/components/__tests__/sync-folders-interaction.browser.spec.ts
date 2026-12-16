@@ -204,6 +204,36 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
     expect(Math.abs(fRect.top - sRect.top)).toBeLessThan(1.5)
   })
 
+  it('过滤规则弹窗在排除列表与已移除分区下，底部留白与左右留白保持一致', async () => {
+    await page.viewport(1280, 800)
+    const syncHost = await mountSyncSettings([makeFolder({ id: 'f-1', root_path: '/Users/demo/Docs' })])
+    const filterBtn = syncHost.querySelector<WebUiButton>('[data-sync-folder-row] web-ui-button')!
+    filterBtn.click()
+    await nextTick()
+    const filterDialogHost = syncHost.querySelectorAll<WebUiDialog>('web-ui-dialog')[1]!
+    await vi.waitFor(() => expect(filterDialogHost.hasAttribute('open')).toBe(true))
+
+    const assertBottomMatchesInlinePadding = () => {
+      const card = query(filterDialogHost.shadowRoot, '.wui-dialog-body')
+      const footerButton = filterDialogHost.querySelector<HTMLElement>('[slot="footer"] web-ui-button')!
+      const cardRect = card.getBoundingClientRect()
+      const btnRect = footerButton.getBoundingClientRect()
+      const leftGap = btnRect.left - cardRect.left
+      const rightGap = cardRect.right - btnRect.right
+      const bottomGap = cardRect.bottom - btnRect.bottom
+      expect(Math.abs(bottomGap - leftGap)).toBeLessThan(1.5)
+      expect(Math.abs(bottomGap - rightGap)).toBeLessThan(1.5)
+    }
+
+    assertBottomMatchesInlinePadding()
+
+    const deletedTrigger = filterDialogHost.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')[1]!
+    await userEvent.click(deletedTrigger)
+    await nextTick()
+    await vi.waitFor(() => expect(filterDialogHost.querySelector('[slot="footer"]')?.textContent).toContain('全部恢复'))
+    assertBottomMatchesInlinePadding()
+  })
+
   it('嵌套在设置弹窗内部打开过滤规则时，Teleport 逃逸 transform 包含块后仍与设置弹窗严丝合缝', async () => {
     await page.viewport(505, 550)
     const outerHost = document.createElement('div')
