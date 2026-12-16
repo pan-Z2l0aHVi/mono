@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -290,7 +291,9 @@ func TestWatcherStartWithMissingDirDoesNotTriggerMoveFollow(t *testing.T) {
 	fakeFS := &missingDirFSEvents{noopFSEvents{events: make(chan fsnotify.Event), errs: make(chan error)}}
 	newFSWatcher = func() (fsEvents, error) { return fakeFS, nil }
 	probeDebounce = 10 * time.Millisecond
+	var probeCalls atomic.Int32
 	probeFileServability = func(string) (core.FileServability, *int64) {
+		probeCalls.Add(1)
 		return core.FileDefinitelyUnavailable, nil
 	}
 
@@ -320,10 +323,13 @@ func TestWatcherStartWithMissingDirDoesNotTriggerMoveFollow(t *testing.T) {
 	}
 	defer w.Stop()
 
-	// 启动期目录已不存在时，不应排入探测或调用 MoveFollower（交由 ReconcileAvailabilityOnce 直接标失效）。
+	// 启动期目录已不存在时，不应排入任何探测（probeCalls == 0）或调用 MoveFollower（交由 ReconcileAvailabilityOnce 直接标失效）。
 	select {
 	case id := <-followCh:
 		t.Fatalf("unexpected MoveFollower call during startup for %s", id)
 	case <-time.After(80 * time.Millisecond):
+	}
+	if got := probeCalls.Load(); got != 0 {
+		t.Fatalf("expected 0 probeFileServability calls during startup for missing dir, got %d", got)
 	}
 }
