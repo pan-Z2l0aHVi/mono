@@ -38,6 +38,7 @@
     "@total-typescript/shoehorn": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "@vue/test-utils": "catalog:",
+    "axe-core": "catalog:",
     "tailwindcss": "catalog:",
     "unplugin-auto-import": "catalog:",
     "vite": "catalog:",

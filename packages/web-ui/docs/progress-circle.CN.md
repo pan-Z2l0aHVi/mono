@@ -161,7 +161,7 @@ export default function Demo() {
 
 ### 样式定制
 
-尺寸、描边相对宽度、端点样式、颜色与间距均由 CSS Custom Properties 控制。`--wui-progress-circle-stroke-width` 为对应 `100×100` viewBox 坐标系的无单位数值（夹紧至 `0..50`）。
+尺寸、文字大小、描边相对宽度、端点样式、颜色与间距均由 CSS Custom Properties 控制。`--wui-progress-circle-stroke-width` 为对应 `100×100` viewBox 坐标系的无单位数值（夹紧至 `0..50`）。
 
 ```tsx
 export default function Demo() {
@@ -169,7 +169,7 @@ export default function Demo() {
     <div className="flex flex-wrap items-center gap-6">
       <web-ui-progress-circle
         aria-label="成功色大环"
-        className="[--wui-progress-circle-size:72px] [--wui-progress-circle-stroke-width:10] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
+        className="[--wui-progress-circle-size:72px] [--wui-progress-circle-font-size:16px] [--wui-progress-circle-stroke-width:14] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
         value={84}
         showValue
       ></web-ui-progress-circle>
@@ -195,7 +195,7 @@ export default function Demo() {
   <div class="flex flex-wrap items-center gap-6">
     <web-ui-progress-circle
       aria-label="成功色大环"
-      class="[--wui-progress-circle-size:72px] [--wui-progress-circle-stroke-width:10] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
+      class="[--wui-progress-circle-size:72px] [--wui-progress-circle-font-size:16px] [--wui-progress-circle-stroke-width:14] [--wui-progress-circle-fill-color:var(--wui-color-success)]"
       :value="84"
       show-value
     ></web-ui-progress-circle>
@@ -238,11 +238,12 @@ export default function Demo() {
 | 名称                                 | 说明                                                                              | 默认值                                    |
 | ------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------- |
 | `--wui-progress-circle-size`         | 图形直径（宽高）。                                                                | `48px`                                    |
-| `--wui-progress-circle-stroke-width` | `ring` 模式的描边相对宽度（无单位数值，对应 `100×100` viewBox，夹紧至 `0..50`）。 | `8`                                       |
+| `--wui-progress-circle-stroke-width` | `ring` 模式的描边相对宽度（无单位数值，对应 `100×100` viewBox，夹紧至 `0..50`）。 | `12`                                      |
 | `--wui-progress-circle-linecap`      | `ring` 模式的端点样式（`round` / `butt` / `square`）。                            | `round`                                   |
 | `--wui-progress-circle-track-color`  | `track` 颜色。                                                                    | `var(--wui-color-surface-track, #eeeef3)` |
 | `--wui-progress-circle-fill-color`   | `indicator` 完成部分颜色。                                                        | `var(--wui-color-accent, #0088fe)`        |
 | `--wui-progress-circle-gap`          | 非 `center` 位置时 `svg` 与 `value` 之间的间距。                                  | `var(--wui-space-2, 8px)`                 |
+| `--wui-progress-circle-font-size`    | 内置百分比或默认插槽文字大小。                                                    | `var(--wui-font-size-caption, 12px)`      |
 
 ### 构件
 

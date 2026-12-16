@@ -41,14 +41,14 @@
     font-family: var(--font-sans);
     font-size: 13px;
     line-height: 1.6;
-    color: var(--wui-color-text, #18181b);
+    color: var(--wui-color-text, #1b1b20);
 
     background: var(--wui-color-page, #fff);
   }
 
   :root[data-theme='dark'] body {
-    color: var(--wui-color-text, #f4f4f5);
-    background: var(--wui-color-page, #141416);
+    color: var(--wui-color-text, #e9e9ed);
+    background: var(--wui-color-page, #242428);
   }
 
   :not(:defined) {

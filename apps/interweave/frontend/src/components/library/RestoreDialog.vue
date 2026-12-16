@@ -253,7 +253,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <div
         v-if="scanning || scanProgress || scanIncomplete"
         role="status"
-        class="scan-status relative mt-4 shrink-0 items-center gap-4 overflow-hidden rounded-[18px] bg-[#eceef4] p-3 dark:bg-white/6"
+        class="scan-status relative mt-4 shrink-0 items-center gap-4 overflow-hidden rounded-[18px] bg-(--wui-color-surface-secondary) p-3"
         :class="[mobile ? 'block' : 'flex', { 'scan-status-active': scanning, 'motion-reduced': !scanning }]"
       >
         <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -434,7 +434,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <p class="m-0">
         确认接管后，以下资源中的冲突来源将被清空或移除（仅单来源的资源会变为未关联来源占位，名称、标签与备注保留）：
       </p>
-      <ul class="m-0 list-none rounded-xl bg-[#1b1b20]/3 p-2.5 text-xs text-(--wui-color-text) dark:bg-white/5">
+      <ul
+        class="m-0 list-none rounded-xl bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] p-2.5 text-xs text-(--wui-color-text)"
+      >
         <li
           v-for="conflict in conflictPrompt.conflicts"
           :key="conflict.source_id"

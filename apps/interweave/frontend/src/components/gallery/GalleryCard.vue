@@ -46,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const cardRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
 const mediaCoverRef = ref<HTMLElement | null>(null)
 const audioCoverRef = ref<HTMLElement | null>(null)
 const thumbTargetRef = ref<HTMLElement | null>(null)
@@ -249,12 +250,6 @@ function handleCardClick() {
   emit('openPreview', props.resource)
 }
 
-function handleCardKeydown(event: KeyboardEvent) {
-  if (event.target !== event.currentTarget) return
-  event.preventDefault()
-  handleCardClick()
-}
-
 function handleCardContextMenu(event: MouseEvent) {
   emit('cardContextMenu', props.resource, event)
 }
@@ -272,8 +267,9 @@ function hasOverlayFocus(): boolean {
 function handlePointerEnter(event: PointerEvent) {
   if (event.pointerType !== 'touch') {
     const card = cardRef.value
-    if (card && !card.contains(document.activeElement) && !hasEditableFocus() && !hasOverlayFocus()) {
-      card.focus({ preventScroll: true })
+    const trigger = triggerRef.value
+    if (card && trigger && !card.contains(document.activeElement) && !hasEditableFocus() && !hasOverlayFocus()) {
+      trigger.focus({ preventScroll: true })
     }
   }
   if (!props.selectionMode && isVideo.value && props.resource.available && originalMediaUrl.value) {
@@ -341,14 +337,9 @@ const mediaBadgeClass =
     ref="cardRef"
     data-gallery-card
     :data-resource-id="resource.id"
-    tabindex="0"
-    role="button"
     :aria-label="resource.title"
-    :aria-pressed="selectionMode ? checked : undefined"
-    class="group relative w-full min-w-0 cursor-default select-none outline-none rounded-[18px]"
+    class="group relative w-full min-w-0 cursor-default select-none rounded-[18px]"
     @click="handleCardClick"
-    @keydown.enter="handleCardKeydown"
-    @keydown.space="handleCardKeydown"
     @contextmenu.prevent.stop="handleCardContextMenu"
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
@@ -366,6 +357,14 @@ const mediaBadgeClass =
       ]"
       :style="mediaAspectStyle"
     >
+      <button
+        ref="triggerRef"
+        type="button"
+        data-gallery-card-trigger
+        :aria-label="resource.title"
+        :aria-pressed="selectionMode ? checked : undefined"
+        class="absolute inset-0 z-0 border-0 bg-transparent p-0 cursor-default"
+      />
       <!-- 音频卡片：2:1 严格左右 55 分（左侧 1:1 封面/fallback + 右侧 1:1 居中播放控制） -->
       <template v-if="isAudio">
         <div
@@ -541,7 +540,7 @@ const mediaBadgeClass =
       <p class="min-w-0 w-full text-sm leading-snug font-medium text-(--wui-color-text) m-0">
         <span
           data-gallery-focus-underline
-          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-focus:before:[transform:scaleX(1)]"
+          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-has-[[data-gallery-card-trigger]:focus]:before:[transform:scaleX(1)]"
         >
           {{ resource.title }}
         </span>

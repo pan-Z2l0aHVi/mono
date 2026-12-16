@@ -24,6 +24,7 @@ export interface ImagePreviewItem {
 
 /** imagePreview 的无障碍名成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0003）。 */
 export interface ImagePreviewAriaLabels {
+  imagePreview?: string
   close?: string
   previousImage?: string
   nextImage?: string
@@ -319,7 +320,7 @@ class WebUiImagePreview extends LitElement {
 
     return html`
       <dialog
-        aria-label="Image preview"
+        aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'imagePreview')}
         @cancel=${this._handleCancel}
         @close=${this._handleNativeClose}
         @pointerdown=${this._interaction.handlePointerDown}

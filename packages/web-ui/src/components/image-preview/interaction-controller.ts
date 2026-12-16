@@ -1,5 +1,6 @@
 import { definePlugin } from '@greypan/js-kit'
 
+import { trapNestedDialogTabKey } from '@/shared/focus/tabbable'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp } from '@/shared/gesture/physics'
 
@@ -445,6 +446,11 @@ export const defineImagePreviewInteraction = () =>
     const handleKeydown = (event: KeyboardEvent) => {
       if (!adapter.isOpen() || event.defaultPrevented) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
+
+      if (event.key === 'Tab') {
+        trapNestedDialogTabKey(event, adapter.getDialog())
+        return
+      }
 
       switch (event.key) {
         case 'ArrowLeft':

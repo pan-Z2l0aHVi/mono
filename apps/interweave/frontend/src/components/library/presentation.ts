@@ -63,7 +63,7 @@ const KIND_CONTAINERS: Partial<Record<string, string>> = {
   file: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-200'
 }
 
-export const DEFAULT_TAG_CLASS = 'bg-[#1b1b20]/5 text-gray-500 dark:bg-white/10 dark:text-neutral-300'
+export const DEFAULT_TAG_CLASS = 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
 
 /**
  * 持久化颜色 key → chip 样式。
@@ -249,7 +249,7 @@ export function resourceKindLabel(kind: ResourceKind) {
 }
 
 export function resourceKindClass(kind: ResourceKind) {
-  return KIND_CONTAINERS[kind] ?? 'bg-[#1b1b20]/5 text-(--wui-color-text-secondary) dark:bg-white/8'
+  return KIND_CONTAINERS[kind] ?? 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
 }
 
 /**

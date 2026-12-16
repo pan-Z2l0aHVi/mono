@@ -849,3 +849,80 @@ describe('imagePreview 相对 src（浏览器）', () => {
     await handle.closed
   })
 })
+
+describe('imagePreview 键盘焦点陷阱与 dialog aria-label 国际化', () => {
+  it('存在工具按钮时 Tab / Shift+Tab 在预览层内部循环，不逃逸到外部按钮', async () => {
+    const outside = document.createElement('button')
+    outside.textContent = 'Outside'
+    document.body.append(outside)
+    outside.focus()
+
+    const handle = imagePreview({
+      images: [
+        { src: IMAGE_SRC, alt: 'First' },
+        { src: IMAGE_SRC, alt: 'Second' }
+      ],
+      nav: true,
+      toolbar: true,
+      closable: true
+    })
+    const host = hostElement()
+    await host.updateComplete
+    const dialog = query<HTMLDialogElement>(host.shadowRoot, 'dialog')
+    const buttons = [...dialog.querySelectorAll<HTMLElement>('web-ui-button:not([disabled])')]
+    expect(buttons.length).toBeGreaterThan(1)
+
+    const last = buttons.at(-1)!
+    last.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(host.shadowRoot?.activeElement).toBe(buttons[0])
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(host.shadowRoot?.activeElement).toBe(last)
+    expect(document.activeElement).not.toBe(outside)
+
+    handle.close()
+    await handle.closed
+    outside.remove()
+  })
+
+  it('无任何可聚焦子按钮时 Tab 仍被拦截在 dialog 内', async () => {
+    const outside = document.createElement('button')
+    outside.textContent = 'Outside'
+    document.body.append(outside)
+
+    const handle = imagePreview({
+      images: [{ src: IMAGE_SRC, alt: 'Only' }],
+      nav: false,
+      toolbar: false,
+      closable: false
+    })
+    const host = hostElement()
+    await host.updateComplete
+    const dialog = query<HTMLDialogElement>(host.shadowRoot, 'dialog')
+
+    dialog.focus()
+    const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    dialog.dispatchEvent(tabEvent)
+    expect(tabEvent.defaultPrevented).toBe(true)
+    expect(document.activeElement).not.toBe(outside)
+
+    handle.close()
+    await handle.closed
+    outside.remove()
+  })
+
+  it('ariaLabels.imagePreview 可覆盖 dialog 的默认 aria-label', async () => {
+    const handle = imagePreview({
+      images: [{ src: IMAGE_SRC, alt: 'Sample' }],
+      ariaLabels: { imagePreview: '图片预览' }
+    })
+    const host = hostElement()
+    await host.updateComplete
+    const dialog = query<HTMLDialogElement>(host.shadowRoot, 'dialog')
+    expect(dialog.getAttribute('aria-label')).toBe('图片预览')
+
+    handle.close()
+    await handle.closed
+  })
+})

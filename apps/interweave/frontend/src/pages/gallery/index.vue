@@ -435,8 +435,9 @@ function goForward() {
     class="flex min-h-0 flex-1"
     :style="{ minHeight: `calc(var(--wui-layout-viewport-height, 100dvh) - ${headerHeight}px)` }"
   >
-    <main
+    <div
       ref="contentRef"
+      data-gallery-content
       class="flex flex-col flex-1 min-w-0 px-8 mobile:px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-2"
       @contextmenu.prevent
     >
@@ -501,7 +502,7 @@ function goForward() {
         @replace-source="handleReplaceSource"
         @recover="handleRecoverSource"
       />
-    </main>
+    </div>
 
     <GalleryAdvancedFilterDrawer
       v-model:open="advancedFilterOpen"

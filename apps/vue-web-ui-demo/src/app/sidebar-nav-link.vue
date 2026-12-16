@@ -22,7 +22,7 @@ const linkClass = computed(
     'demo-nav-link ' +
     props.itemClass +
     (props.collapsed ? ' w-9' : props.extraClass ? ` ${props.extraClass}` : ' w-full') +
-    (props.active ? '' : ' hover:bg-[#1b1b30]/4 dark:hover:bg-white/6')
+    (props.active ? '' : ' hover:bg-(--wui-color-state-layer-hover)')
 )
 </script>
 

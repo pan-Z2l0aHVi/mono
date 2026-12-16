@@ -16,6 +16,10 @@
     "./vite": {
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite/index.js"
+    },
+    "./a11y": {
+      "types": "./dist/a11y/index.d.ts",
+      "import": "./dist/a11y/index.js"
     }
   },
   "scripts": {
@@ -28,9 +32,13 @@
     "minimatch": "catalog:"
   },
   "peerDependencies": {
+    "axe-core": "catalog:",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {
+    "axe-core": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }
@@ -39,6 +47,7 @@
     "@greypan/tsconfig": "workspace:*",
     "@total-typescript/shoehorn": "catalog:",
     "@types/node": "catalog:",
+    "axe-core": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },

@@ -127,11 +127,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     class="group relative flex w-full min-w-0 items-center gap-3 px-4 mobile:px-2 py-3 transition-[background-color] duration-(--wui-duration-press)"
     :class="[
       rowRadiusClass,
-      checked
-        ? 'bg-[#1b1b20]/8 dark:bg-white/12'
-        : active
-          ? 'bg-[#1b1b20]/8 dark:bg-white/12'
-          : 'hover:bg-[#1b1b20]/[3.5%] dark:hover:bg-white/5',
+      checked || active ? 'bg-(--wui-color-state-layer-active)' : 'hover:bg-(--wui-color-state-layer-hover)',
       resource.available ? '' : '[&>div]:opacity-60'
     ]"
     data-resource-row

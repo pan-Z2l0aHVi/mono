@@ -596,3 +596,50 @@ describe('WebUiCheckboxGroup 成员移除后的值剪枝', () => {
     cleanupElement(el)
   })
 })
+
+describe('checkbox-group 无障碍语义', () => {
+  it('挂载后声明 role="group" 且同步 aria-disabled（不向 role="group" 写入 aria-required）', async () => {
+    const el = createGroup()
+    el.required = true
+    await waitForUpdate(el)
+
+    expect(el.getAttribute('role')).toBe('group')
+    expect(el.getAttribute('aria-disabled')).toBe('false')
+    expect(el.hasAttribute('aria-required')).toBe(false)
+
+    el.disabled = true
+    await waitForUpdate(el)
+    expect(el.getAttribute('aria-disabled')).toBe('true')
+
+    cleanupElement(el)
+  })
+
+  it('fieldset 禁用态变化时同步宿主 aria-disabled', async () => {
+    const fieldset = document.createElement('fieldset')
+    const el = document.createElement('web-ui-checkbox-group') as WebUiCheckboxGroup
+    el.innerHTML = '<web-ui-checkbox value="a">A</web-ui-checkbox>'
+    fieldset.append(el)
+    document.body.append(fieldset)
+    await waitForUpdate(el)
+
+    expect(el.getAttribute('aria-disabled')).toBe('false')
+    el.formDisabledCallback(true)
+    expect(el.getAttribute('aria-disabled')).toBe('true')
+    el.formDisabledCallback(false)
+    expect(el.getAttribute('aria-disabled')).toBe('false')
+
+    fieldset.remove()
+  })
+
+  it('支持 aria-label 与 aria-labelledby 反射', async () => {
+    const el = createGroup()
+    el.ariaLabel = 'Toppings'
+    el.ariaLabelledby = 'group-heading'
+    await waitForUpdate(el)
+
+    expect(el.getAttribute('aria-label')).toBe('Toppings')
+    expect(el.getAttribute('aria-labelledby')).toBe('group-heading')
+
+    cleanupElement(el)
+  })
+})

@@ -52,7 +52,8 @@ export default defineConfig({
       // 资源长按的 browser spec 经它拿 CDP 会话派发真实触控（镜像 web-ui 的 realTouchPress）。
       // 冷缓存下同样会在用例中途触发 re-optimize + reload，把 spec 的收集直接打断。
       'vite-plus/test/browser-playwright/context',
-      '@total-typescript/shoehorn'
+      '@total-typescript/shoehorn',
+      'axe-core'
     ]
   },
   test: {

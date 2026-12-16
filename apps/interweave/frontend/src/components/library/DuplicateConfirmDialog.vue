@@ -70,7 +70,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     @open-change="handleOpenChange"
   >
     <span slot="header" class="flex items-center gap-2">
-      <web-ui-icon :icon="lucideTriangleAlert" class="text-[#b45309] dark:text-[#fcd34d]" />
+      <web-ui-icon :icon="lucideTriangleAlert" class="text-(--interweave-warning-text)" />
       <MonoDigits v-if="isBatch" :text="`资源库中已有 ${activePrompts.length} 个重复项`" />
       <template v-else>{{ duplicateHeaderTitle }}</template>
     </span>
@@ -83,7 +83,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <OverlayScrollbarsComponent
         :options="appScrollbarsOptions"
         :class="[
-          'mt-3 max-h-64 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
+          'mt-3 max-h-64 overflow-y-auto rounded-xl bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] [--app-scrollbar-padding-axis:8px]',
           resourceDialogScrollbarFocusClass
         ]"
       >
@@ -136,7 +136,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         v-if="renderedPrompt"
         :options="appScrollbarsOptions"
         :class="[
-          'mt-3 max-h-56 overflow-y-auto rounded-xl bg-[#1b1b20]/3 [--app-scrollbar-padding-axis:8px] dark:bg-white/5',
+          'mt-3 max-h-56 overflow-y-auto rounded-xl bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] [--app-scrollbar-padding-axis:8px]',
           resourceDialogScrollbarFocusClass
         ]"
       >

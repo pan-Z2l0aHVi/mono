@@ -62,8 +62,7 @@
 html,
 body,
 #app,
-web-ui-theme,
-main {
+web-ui-theme {
   min-height: 100%;
 }
 
@@ -134,9 +133,13 @@ body {
 :where(
   [data-resource-row][data-active]:not([data-selection-mode]),
   [data-sync-folder-row][data-active],
-  [data-gallery-card]
+  [data-gallery-card-trigger]
 ):focus-visible {
   outline: none;
+}
+
+[data-audio-progress-bar]:focus-visible {
+  outline-offset: -3px;
 }
 
 /*
@@ -222,12 +225,12 @@ web-ui-theme[motion='reduced'] {
 }
 
 /*
- * 分割线统一走一个 iOS 风格 token：卡片内行间线、dropdown 分割线、标题栏下沿共用，
- * 亮色取 rgb(60 60 67 / 0.12)、暗色取 rgb(255 255 255 / 0.14)，贴近 iOS 系统分割线质感。
- * 写在 web-ui-theme 宿主上，所有后代（含 top layer 里的 dialog）经继承取得。
+ * 应用级分割线别名直接指向 `--wui-color-border`，随主题浅/深色自动切换，
+ * 避免与 `web-ui-dropdown-divider` 重复维护独立的硬编码分隔色。
  */
 web-ui-theme {
-  --interweave-divider: rgb(60 60 67 / 0.12);
+  --interweave-divider: var(--wui-color-border);
+  --interweave-warning-text: color-mix(in srgb, var(--wui-color-warning) 65%, var(--wui-color-text));
   --wui-font-size-caption: 12px;
   --wui-font-size: 14px;
   --wui-font-size-title: 18px;
@@ -236,11 +239,7 @@ web-ui-theme {
 }
 
 web-ui-theme[resolved-appearance='dark'] {
-  --interweave-divider: rgb(255 255 255 / 0.14);
-}
-
-web-ui-dropdown-divider {
-  --wui-color-border: var(--interweave-divider);
+  --interweave-warning-text: var(--wui-color-warning);
 }
 
 /*

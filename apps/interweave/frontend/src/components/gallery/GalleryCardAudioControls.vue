@@ -27,7 +27,7 @@ const playMetrics = computed(() => AUDIO_PLAY_METRICS[props.cardSize])
 </script>
 
 <template>
-  <div class="relative z-[4] w-1/2 h-full shrink-0 flex items-center justify-center">
+  <div class="pointer-events-none relative z-[4] w-1/2 h-full shrink-0 flex items-center justify-center">
     <div v-if="visible" class="relative inline-flex items-center justify-center">
       <template v-if="playing">
         <span
@@ -42,7 +42,7 @@ const playMetrics = computed(() => AUDIO_PLAY_METRICS[props.cardSize])
       </template>
       <web-ui-button
         icon
-        class="relative z-[1] [--wui-button-color:var(--wui-color-accent)]"
+        class="pointer-events-auto relative z-[1] [--wui-button-color:var(--wui-color-accent)]"
         :style="{
           '--wui-control-size': `${playMetrics.button}px`,
           '--wui-button-width': `${playMetrics.button}px`

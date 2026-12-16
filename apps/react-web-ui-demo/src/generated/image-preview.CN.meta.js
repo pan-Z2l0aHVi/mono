@@ -163,7 +163,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
-      { label: 'td', content: "按组覆盖内置无障碍名称（关闭 / 前后切换 / 缩放 / 重置）；未提供的键回退到内置英文文案。" },
+      { label: 'td', content: "按组覆盖内置无障碍名称（预览对话框 / 关闭 / 前后切换 / 缩放 / 重置）；未提供的键回退到内置英文文案。" },
       { label: 'td', content: "<code>ImagePreviewAriaLabels</code>" },
       { label: 'td', content: "—" }
       ]
@@ -288,7 +288,7 @@ const meta = [
   { label: 'p', content: "缩放带锚点：滚轮固定光标下的那一点，双指捏合固定两指中点，工具条按钮、键盘快捷键与双击则以视口中心为中心放大。双击在 1x 与 2x 之间切换。" },
   { label: 'p', content: "按住鼠标或单指拖拽都能平移图片，方向不限且与倍率无关；图片不会被拖出视口，拖到边界后继续拖是钳制而非回弹。<code>resetZoom()</code> 对已平移的 1x 图片同样可用。" },
   { label: 'p', content: "双指缩放始终开启且不提供选项：第一根手指照常负责平移 / 滑动，第二根手指落下才进入捏合，并中止进行中的手势。捏合不会关闭 overlay。" },
-  { label: 'p', content: "点击图片以外的空白区域或按 Escape 关闭。预览始终暴露 <code>image preview</code> 这一可访问名称。" },
+  { label: 'p', content: "点击图片以外的空白区域或按 Escape 关闭。预览默认暴露 <code>Image preview</code> 这一可访问名称，可通过 <code>ariaLabels.imagePreview</code> 覆盖。" },
   { label: 'p', content: "<code>swipe</code> 开启且图片多于一张时，1x 下横向拖拽用于切图，纵向位移被忽略；放大后拖动一律平移，不切换图片。" },
   { label: 'p', content: "关闭请求不会立刻销毁预览：退场过渡结束后 <code>closed</code> 才兑现。打开期间默认锁定页面滚动。预览是全视口模态层，滚轮与触摸手势都用于缩放 / 平移，所以 <code>noScrollLock</code> 主要影响页面级的其他滚动方式（例如 PageDown、程序化滚动或外部容器），不会让滚轮穿透去滚页面。" },
   { label: 'h3', id: 'section-15', content: "CSS 自定义属性" },

@@ -25,7 +25,7 @@
 
 .wui-progress-circle-track,
 .wui-progress-circle-indicator {
-  --wui-progress-circle-stroke-clamped: clamp(0, var(--wui-progress-circle-stroke-width, 8), 50);
+  --wui-progress-circle-stroke-clamped: clamp(0, var(--wui-progress-circle-stroke-width, 12), 50);
 
   r: calc((50 - var(--wui-progress-circle-stroke-clamped) / 2) * 1px);
   fill: none;
@@ -60,7 +60,7 @@
 
   max-width: var(--wui-progress-circle-size, 48px);
 
-  font-size: var(--wui-font-size-caption, 12px);
+  font-size: var(--wui-progress-circle-font-size, var(--wui-font-size-caption, 12px));
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--wui-color-text, #1b1b20);

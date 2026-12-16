@@ -41,11 +41,11 @@ function sources(...directories: string[]): Source[] {
   return found.sort((left, right) => left.file.localeCompare(right.file))
 }
 
-// 判定层 = src 下除这三处以外的目录：`shared` 是与链无关的纯工具，`runner` 是基座本身（它不产
+// 判定层 = src 下除这四处以外的目录：`shared` 是与链无关的纯工具，`runner` 是基座本身（它不产
 // `Err` 文案，只在 runnerSources 里受协议类型的约束），`vite` 是 Vite 插件面（配置求值期抛错，
-// 不在这条链上）。名单按目录现取，新增一个能力目录就自动进判据；反过来，被排除的名字对不上任何
-// 目录就说明分区变了，先在这里失败，别让扫描面静默缩水。
-const EXCLUDED_DIRS = ['runner', 'shared', 'vite']
+// 不在这条链上），`a11y` 是浏览器端无障碍测试断言辅助。名单按目录现取，新增一个能力目录就自动进
+// 判据；反过来，被排除的名字对不上任何目录就说明分区变了，先在这里失败，别让扫描面静默缩水。
+const EXCLUDED_DIRS = ['a11y', 'runner', 'shared', 'vite']
 
 function inSrc(...names: string[]): string[] {
   return names.map(name => path.join(srcDir, name))

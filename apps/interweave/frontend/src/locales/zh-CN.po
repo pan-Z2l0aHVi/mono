@@ -2484,3 +2484,7 @@ msgstr "已检查"
 #: src/components/library/RestoreDialog.vue
 msgid "已跳过"
 msgstr "已跳过"
+
+#: src/components/gallery/GalleryCardAudioScrubBar.vue
+msgid "音频播放进度"
+msgstr "音频播放进度"

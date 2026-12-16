@@ -20,6 +20,7 @@ export type BuiltinLabelKey =
   | 'unread'
   | 'unreadCount'
   | 'noUnread'
+  | 'imagePreview'
   | 'previousImage'
   | 'nextImage'
   | 'zoomIn'
@@ -41,6 +42,7 @@ const LABELS: Record<BuiltinLabelKey, string> = {
   unread: 'Unread',
   unreadCount: '{count} unread messages',
   noUnread: 'No unread messages',
+  imagePreview: 'Image preview',
   previousImage: 'Previous image',
   nextImage: 'Next image',
   zoomIn: 'Zoom in',

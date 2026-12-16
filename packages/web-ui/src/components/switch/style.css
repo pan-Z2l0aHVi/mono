@@ -164,6 +164,16 @@
     outline-offset: -1px;
   }
 
+  :host(:focus-visible:not([data-wui-pointer-focus])) .wui-switch-track {
+    outline: var(--wui-focus-ring-width, 3px) solid Highlight;
+    outline-offset: 2px;
+  }
+
+  :host([data-wui-pointer-focus]:focus-visible) .wui-switch-track {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
   .wui-switch-track.is-open {
     background-color: Highlight;
   }
