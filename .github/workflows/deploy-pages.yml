@@ -27,9 +27,16 @@ jobs:
           mise-install: 'node pnpm'
 
       - name: Build demo apps
+        shell: bash
         run: |
+          set -euo pipefail
+          UPSTREAM_FILTERS=()
           for APP_DIR in $DEMO_APPS; do
-            GITHUB_BASE_PATH="/mono/${APP_DIR}/" pnpm --filter "{./apps/${APP_DIR}}..." build
+            UPSTREAM_FILTERS+=(--filter="{./apps/${APP_DIR}}^...")
+          done
+          pnpm exec turbo build "${UPSTREAM_FILTERS[@]}"
+          for APP_DIR in $DEMO_APPS; do
+            GITHUB_BASE_PATH="/mono/${APP_DIR}/" pnpm --filter "./apps/${APP_DIR}" build
           done
 
       - name: Prepare deployment directory

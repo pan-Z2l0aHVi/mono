@@ -128,13 +128,13 @@ jobs:
         run: pnpm exec playwright install chromium
 
       # apps/interweave/main.go:28 含 `//go:embed all:frontend/dist`；无 dist 时 go vet 必败并阻断 post-save。
-      # 仅用临时点文件占位并经 trap 在同一步清理，预热 GOMODCACHE、非 -race GOCACHE 以及 Linux 生产 CGO 缓存。
+      # 仅用临时点文件占位并经 trap 在同一步清理，预热 GOMODCACHE、Linux 生产与非 production `go test -c` 双模式 GOCACHE。
       - name: Warm Go module and build caches
         shell: bash
         run: |
           set -euo pipefail
           repo_root="$(pwd)"
-          trap 'rm -rf "$repo_root/apps/interweave/frontend/dist" "$RUNNER_TEMP/interweave-warm"' EXIT
+          trap 'rm -rf "$repo_root/apps/interweave/frontend/dist" "$RUNNER_TEMP/interweave-warm" "$RUNNER_TEMP/interweave-test-warm"' EXIT
           mkdir -p "$repo_root/apps/interweave/frontend/dist"
           touch "$repo_root/apps/interweave/frontend/dist/.keep"
           while IFS= read -r mod_file; do
@@ -143,7 +143,10 @@ jobs:
           done < <(find apps -maxdepth 2 -name go.mod | sort)
           (
             cd "$repo_root/apps/interweave"
-            GOOS=linux GOARCH=amd64 CGO_ENABLED=1               go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "$RUNNER_TEMP/interweave-warm" .
+            GOOS=linux GOARCH=amd64 CGO_ENABLED=1 \
+              go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "$RUNNER_TEMP/interweave-warm" .
+            GOOS=linux GOARCH=amd64 CGO_ENABLED=1 \
+              go test -c -trimpath -buildvcs=false -o "$RUNNER_TEMP/interweave-test-warm" .
           )
 
       - name: Cache cspell results
@@ -181,28 +184,30 @@ jobs:
           go-cache: 'true'
           cache-save: 'true'
 
-      # 预热 GOMODCACHE 与 darwin/windows Taskfile.yml 参数一致的生产 GOCACHE；
+      # 预热 GOMODCACHE 与 darwin/windows Taskfile.yml 参数一致的生产与非 production `go test -c` 双模式 GOCACHE；
       # 仅用临时点文件占位并通过 trap 在仓库根目录清理，避免 cd 后误删失败或残留二进制。
       - name: Warm Go module and build caches
         shell: bash
         run: |
           set -euo pipefail
           repo_root="$(pwd)"
-          trap 'rm -rf "$repo_root/apps/interweave/frontend/dist" "$RUNNER_TEMP/interweave-warm" "$RUNNER_TEMP/interweave-warm.exe"' EXIT
+          trap 'rm -rf "$repo_root/apps/interweave/frontend/dist" "$RUNNER_TEMP/interweave-warm" "$RUNNER_TEMP/interweave-warm.exe" "$RUNNER_TEMP/interweave-test-warm" "$RUNNER_TEMP/interweave-test-warm.exe"' EXIT
           mkdir -p "$repo_root/apps/interweave/frontend/dist"
           touch "$repo_root/apps/interweave/frontend/dist/.keep"
           (
             cd "$repo_root/apps/interweave"
             go mod download
             if [ "$RUNNER_OS" = 'macOS' ]; then
-              GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 \
-                CGO_CFLAGS='-mmacosx-version-min=12.0' \
-                CGO_LDFLAGS='-mmacosx-version-min=12.0' \
-                MACOSX_DEPLOYMENT_TARGET='12.0' \
-                go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "$RUNNER_TEMP/interweave-warm" .
+              export GOOS=darwin GOARCH=arm64 CGO_ENABLED=1
+              export CGO_CFLAGS='-mmacosx-version-min=12.0'
+              export CGO_LDFLAGS='-mmacosx-version-min=12.0'
+              export MACOSX_DEPLOYMENT_TARGET='12.0'
+              go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "$RUNNER_TEMP/interweave-warm" .
+              go test -c -trimpath -buildvcs=false -o "$RUNNER_TEMP/interweave-test-warm" .
             elif [ "$RUNNER_OS" = 'Windows' ]; then
-              GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-                go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "$RUNNER_TEMP/interweave-warm.exe" .
+              export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
+              go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "$RUNNER_TEMP/interweave-warm.exe" .
+              go test -c -trimpath -buildvcs=false -o "$RUNNER_TEMP/interweave-test-warm.exe" .
             fi
           )
 
@@ -365,20 +370,6 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ always() && github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: analytics
-          POSTGRES_PASSWORD: analytics_test_password
-          POSTGRES_DB: analytics_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U analytics -d analytics_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
 
     steps:
       - name: Require fast-check
@@ -403,6 +394,7 @@ jobs:
         run: echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Restore Playwright browsers
+        id: playwright-cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright
@@ -411,6 +403,7 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
 
       - name: Test
@@ -422,8 +415,9 @@ jobs:
         run: pnpm exec turbo test --concurrency=2
 
       - name: Run analytics-server PostgreSQL integration tests
+        shell: bash
         env:
-          TEST_DATABASE_URL: postgres://analytics:analytics_test_password@localhost:5432/analytics_test?sslmode=disable
+          TEST_DATABASE_URL: postgres://analytics:analytics_test_password@127.0.0.1:5432/analytics_test?sslmode=disable
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -434,6 +428,32 @@ jobs:
               echo "Skipping analytics-server PostgreSQL integration tests (no relevant files changed)."
               exit 0
             fi
+          fi
+          trap 'docker rm -f analytics-pg >/dev/null 2>&1 || true' EXIT
+          docker run -d --name analytics-pg \
+            -e POSTGRES_USER=analytics \
+            -e POSTGRES_PASSWORD=analytics_test_password \
+            -e POSTGRES_DB=analytics_test \
+            -p 127.0.0.1:5432:5432 \
+            postgres:16-alpine
+          pg_ready=false
+          for _ in $(seq 1 25); do
+            if [ "$(docker inspect -f '{{.State.Running}}' analytics-pg 2>/dev/null || echo false)" != "true" ]; then
+              echo "PostgreSQL container stopped unexpectedly." >&2
+              docker logs analytics-pg >&2 || true
+              exit 1
+            fi
+            if docker exec analytics-pg pg_isready -h 127.0.0.1 -p 5432 -U analytics -d analytics_test >/dev/null 2>&1 \
+              && docker exec -e PGPASSWORD=analytics_test_password analytics-pg psql -h 127.0.0.1 -p 5432 -U analytics -d analytics_test -c 'SELECT 1' >/dev/null 2>&1; then
+              pg_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$pg_ready" != "true" ]; then
+            echo "Timed out waiting for PostgreSQL container to become ready." >&2
+            docker logs analytics-pg >&2 || true
+            exit 1
           fi
           # PostgreSQL advisory locks (WorkerLeaderLockID / MigrationLockID) are database-wide rather than schema-scoped;
           # -p 1 serializes test packages sharing analytics_test so migrations, repository, and worker never race on the lock.

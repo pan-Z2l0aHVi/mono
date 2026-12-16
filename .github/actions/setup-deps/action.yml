@@ -42,20 +42,37 @@ runs:
   steps:
     # Wails Go 工具在 Linux 上编译会链接 GTK4/WebKitGTK，必须先于 mise install 安装系统库，
     # 否则 mise 编译 go:.../wails3 会因 pkg-config 找不到 gtk4/webkitgtk-6.0 而失败。
-    - name: Update Wails package indexes
+    - name: Check Wails Linux prerequisites
       if: inputs.wails == 'true' && runner.os == 'Linux'
+      id: wails-apt-precheck
+      shell: bash
+      run: |
+        set -euo pipefail
+        if pkg-config --exists "gtk4 >= 4.14" webkitgtk-6.0 2>/dev/null; then
+          echo "installed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "installed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Update Wails package indexes
+      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
       shell: bash
       run: |
         sudo apt-get update
 
     - name: Resolve Wails Linux package cache key
-      if: inputs.wails == 'true' && runner.os == 'Linux'
+      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
       id: wails-apt-cache
       shell: bash
       run: |
         set -euo pipefail
-        apt_cache_dir="${RUNNER_TEMP}/wails-apt-archives"
+        apt_cache_dir="/tmp/wails-apt-archives"
+        if [ -L "$apt_cache_dir" ] || [ -L "$apt_cache_dir/partial" ]; then
+          echo "Refusing symlinked apt cache directory: $apt_cache_dir" >&2
+          exit 1
+        fi
         mkdir -p "$apt_cache_dir/partial"
+        chmod 755 "$apt_cache_dir"
         chmod 1777 "$apt_cache_dir/partial"
         apt_plan="$(sudo apt-get \
           -o "Dir::Cache::archives=$apt_cache_dir" \
@@ -68,22 +85,31 @@ runs:
         echo "scope=${cache_scope}" >> "$GITHUB_OUTPUT"
 
     - name: Restore Wails Linux package archives
-      if: inputs.wails == 'true' && runner.os == 'Linux'
+      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
       id: wails-apt-restore
       uses: actions/cache/restore@v5
       with:
-        path: ${{ runner.temp }}/wails-apt-archives
+        path: /tmp/wails-apt-archives
         key: wails-apt-${{ steps.wails-apt-cache.outputs.key }}
         restore-keys: |
           wails-apt-${{ steps.wails-apt-cache.outputs.scope }}-
 
     - name: Install Wails Linux prerequisites
-      if: inputs.wails == 'true' && runner.os == 'Linux'
+      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
       id: wails-apt-install
       shell: bash
       run: |
+        set -euo pipefail
+        apt_cache_dir="/tmp/wails-apt-archives"
+        if [ -L "$apt_cache_dir" ] || [ -L "$apt_cache_dir/partial" ]; then
+          echo "Refusing symlinked apt cache directory: $apt_cache_dir" >&2
+          exit 1
+        fi
+        mkdir -p "$apt_cache_dir/partial"
+        chmod 755 "$apt_cache_dir"
+        chmod 1777 "$apt_cache_dir/partial"
         sudo apt-get \
-          -o "Dir::Cache::archives=${RUNNER_TEMP}/wails-apt-archives" \
+          -o "Dir::Cache::archives=$apt_cache_dir" \
           -o APT::Keep-Downloaded-Packages=true \
           -o Dpkg::Options::="--force-unsafe-io" \
           -o Dpkg::Options::="--path-exclude=/usr/share/doc/*" \
@@ -95,16 +121,18 @@ runs:
     - name: Prepare Wails Linux package archives for caching
       if: >-
         inputs.wails == 'true' && runner.os == 'Linux' &&
+        steps.wails-apt-precheck.outputs.installed != 'true' &&
         inputs.cache-save == 'true' &&
         steps.wails-apt-install.outcome == 'success'
       id: wails-apt-permissions
       shell: bash
       run: |
-        sudo chown -R "$(id -u):$(id -g)" "${RUNNER_TEMP}/wails-apt-archives"
+        sudo chown -R "$(id -u):$(id -g)" "/tmp/wails-apt-archives"
 
     - name: Save Wails Linux package archives
       if: >-
         inputs.wails == 'true' && runner.os == 'Linux' &&
+        steps.wails-apt-precheck.outputs.installed != 'true' &&
         inputs.cache-save == 'true' &&
         steps.wails-apt-cache.outputs.key != '' &&
         steps.wails-apt-restore.outputs.cache-hit != 'true' &&
@@ -112,7 +140,7 @@ runs:
         steps.wails-apt-install.outcome == 'success'
       uses: actions/cache/save@v5
       with:
-        path: ${{ runner.temp }}/wails-apt-archives
+        path: /tmp/wails-apt-archives
         key: wails-apt-${{ steps.wails-apt-cache.outputs.key }}
 
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
@@ -142,10 +170,10 @@ runs:
           echo "goversion=${goversion}"
           echo "gomod_key=${RUNNER_OS}-${RUNNER_ARCH}-gomod-${goversion}-${GO_MOD_HASH}"
           echo "gomod_restore_prefix=${RUNNER_OS}-${RUNNER_ARCH}-gomod-${goversion}-"
-          echo "gobuild_key=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-${goversion}-${GO_MOD_HASH}-${TASKFILE_HASH}-${week_slot}"
-          echo "gobuild_restore_taskfile=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-${goversion}-${GO_MOD_HASH}-${TASKFILE_HASH}-"
-          echo "gobuild_restore_mod=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-${goversion}-${GO_MOD_HASH}-"
-          echo "gobuild_restore_go=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-${goversion}-"
+          echo "gobuild_key=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-v2-${goversion}-${GO_MOD_HASH}-${TASKFILE_HASH}-${week_slot}"
+          echo "gobuild_restore_taskfile=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-v2-${goversion}-${GO_MOD_HASH}-${TASKFILE_HASH}-"
+          echo "gobuild_restore_mod=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-v2-${goversion}-${GO_MOD_HASH}-"
+          echo "gobuild_restore_go=${RUNNER_OS}-${RUNNER_ARCH}-gobuild-v2-${goversion}-"
         } >> "$GITHUB_OUTPUT"
 
     - name: Cache Go modules
