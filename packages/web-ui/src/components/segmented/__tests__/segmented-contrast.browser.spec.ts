@@ -35,6 +35,7 @@ async function mount(
   track: HTMLElement
   indicator: HTMLElement
   control: HTMLElement
+  glass: HTMLElement
   triggers: WebUiSegmentedTrigger[]
 }> {
   const theme = document.createElement('web-ui-theme')
@@ -53,7 +54,9 @@ async function mount(
   // 让它和 indicator 走同一条 calc 路径，两边拿到的都是可比的计算值。
   const control = document.createElement('div')
   control.style.backgroundColor = 'var(--wui-color-surface-control)'
-  theme.append(segmented, control)
+  const glass = document.createElement('div')
+  glass.style.backgroundColor = 'var(--wui-color-surface-glass)'
+  theme.append(segmented, control, glass)
   document.body.append(theme)
 
   await waitForUpdate(segmented)
@@ -62,7 +65,7 @@ async function mount(
   if (!(track instanceof HTMLElement)) throw new Error('未找到 role="listbox" 的 track surface')
   const indicator = queryA11y(segmented, '.wui-segmented-indicator')
   if (!(indicator instanceof HTMLElement)) throw new Error('未找到静止态 indicator')
-  return { track, indicator, control, triggers }
+  return { track, indicator, control, glass, triggers }
 }
 
 function textColorOf(trigger: WebUiSegmentedTrigger): string {
@@ -165,11 +168,11 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
   /*
    * 凸变种的静止 indicator 靠投影与几何读出「浮起」，与 track 之间要有一档可测的亮度断层；
    * 断层的亮暗方向随主题反转——浅色 chip 取 page 色、比 track 亮（#fff on #eeeef3 ≈1.16:1），
-   * 深色按对换等式取凹 track 面、反而比 track 暗（#2c2c2e on #3a3a3c ≈1.23:1）。
+   * 深色取 surface-selected 面、比 track 暗（#1c1c1f on #3a3a3e ≈1.53:1）。
    *
    * 断言拿两档各自量出的比值，不写色值字面量：调色板整体重排它仍然成立。下限 1.05 兜住
-   * 「对换等式退化成同色」，上限 2.0 兜住「chip 被抬成一整条高亮」——投影还在，选中块仍是
-   * 浮起的面而不是一条亮条。方向由这里钉住，等式由下面那条对换用例钉住。
+   * 「chip 与 track 退化成同色」，上限 2.0 兜住「chip 被抬成一整条高亮」——投影还在，选中块仍是
+   * 浮起的面而不是一条亮条。方向由这里钉住，同面关系由下面那条用例钉住。
    */
   it('raised 变体两档下 indicator 与 track 有一档断层，亮暗方向随主题反转', async () => {
     for (const appearance of ['light', 'dark'] as const) {
@@ -190,33 +193,31 @@ describe('WebUiSegmented 可辨度（浏览器）', () => {
   })
 
   /*
-   * 凸/凹两变体 bg 的对换等式，浅深两档同律：凸 track 与凹 indicator 同面、凸 chip 与凹 track
-   * 同面。参照物是另一变体挂载后的真实计算值而不是色值字面量，失效模式自己说话——单方面把
-   * 凸 track 挪离凹 indicator 的面、或把凸 chip 挪离凹 track 的面，任何一档都会红。
+   * 凸/凹两变体与 glass 面的同色约束，浅深两档同律：凸 track 与凹 indicator 同面，凹 track
+   * 与 glass 按钮面同色。参照物是挂载后的真实计算值而不是色值字面量，单方面把凸 track 挪离
+   * 凹 indicator 的面、或把凹 track 挪离 glass 面，任何一档都会红。
    *
    * 这条只管「与谁同色」，不管方向；方向由上面那条亮度断言兜住。
    */
   for (const appearance of ['light', 'dark'] as const) {
-    it(`${appearance} 下凸 track = 凹 indicator、凸 indicator = 凹 track`, async () => {
+    it(`${appearance} 下凸 track = 凹 indicator、凹 track = glass 面`, async () => {
       const inset = await mount(appearance, 'inset')
       const raised = await mount(appearance, 'raised')
       const insetTrackBg = getComputedStyle(inset.track).backgroundColor
       const insetIndicatorBg = getComputedStyle(inset.indicator).backgroundColor
       const raisedTrackBg = getComputedStyle(raised.track).backgroundColor
-      const raisedIndicatorBg = getComputedStyle(raised.indicator).backgroundColor
+      const glassBg = getComputedStyle(inset.glass).backgroundColor
 
       expect(raisedTrackBg, `${appearance}: 凸 track ${raisedTrackBg} 应等于凹 indicator ${insetIndicatorBg}`).toBe(
         insetIndicatorBg
       )
-      expect(raisedIndicatorBg, `${appearance}: 凸 indicator ${raisedIndicatorBg} 应等于凹 track ${insetTrackBg}`).toBe(
-        insetTrackBg
-      )
+      expect(insetTrackBg, `${appearance}: 凹 track ${insetTrackBg} 应等于 glass 面 ${glassBg}`).toBe(glassBg)
     })
   }
 
   /*
    * 凹变种那颗走的是另一条等式：静止 indicator 与同主题的 control 面同色（浅色 #eeeef3、深色
-   * #3a3a3c）。`secondary` button 浅色还会从 control 向 shade 压深半档，不在这条等式的覆盖内。
+   * #3a3a3e）。`secondary` button 浅色还会从 control 向 shade 压深半档，不在这条等式的覆盖内。
    * 写法与上一条完全对称，只是参照物从 page 换成 control——两个变体各自钉住一档，谁也不跟着谁漂。
    *
    * 失效模式：只把 control 或 segmented 的颜色挪走，这条就红。两枚 token 在 theme 里是互不引用的

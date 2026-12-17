@@ -23,6 +23,7 @@
     0 12px 28px rgb(0 0 0 / 0.14)
   );
   --wui-glass-corner-radius: var(--wui-radius-menu, 22px);
+  --wui-color-glass-ring: transparent;
   position: relative;
   transform: translate(var(--toast-slide-x, 0), var(--toast-slide-y, -8px)) scale(var(--wui-scale-enter, 0.9));
 

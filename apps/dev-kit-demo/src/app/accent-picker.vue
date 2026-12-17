@@ -96,7 +96,6 @@ function onGridKeydown(event: KeyboardEvent) {
           aria-hidden="true"
           :style="{
             color: 'var(--wui-color-text-secondary)',
-            transition: 'transform var(--wui-duration-trigger, 150ms) var(--wui-ease-standard, ease)',
             transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)'
           }"
         ></web-ui-icon>
