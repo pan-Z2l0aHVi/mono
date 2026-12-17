@@ -33,8 +33,8 @@ const timer = defineControllableInterval({
 // --- 2. Sandbox interactive DOM ---
 const input = Object.assign(document.createElement('web-ui-input'), { placeholder: 'Type to test debounce', value: '' })
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
+const btn = (label: string, fn: () => void, variant: 'primary' | 'secondary' | 'glass' | 'danger' = 'secondary') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 
 function render(extra = '') {
   out.textContent = `ticks=${ticks} debouncedCount=${debouncedCount} ${extra}`
@@ -45,10 +45,10 @@ render()
 document.body.append(
   input,
   ' ',
-  btn('Start', () => timer.start()),
-  btn('Pause', () => timer.pause()),
-  btn('Resume', () => timer.resume()),
-  btn('Stop', () => timer.stop()),
+  btn('Start', () => timer.start(), 'primary'),
+  btn('Pause', () => timer.pause(), 'secondary'),
+  btn('Resume', () => timer.resume(), 'glass'),
+  btn('Stop', () => timer.stop(), 'danger'),
   out
 )
 ```

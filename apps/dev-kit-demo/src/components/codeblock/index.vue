@@ -72,6 +72,10 @@ const sandboxId = computed(() => {
 })
 
 const sandboxRef = shallowRef<InstanceType<typeof CodeblockSandbox> | null>(null)
+const sandboxHeight = ref(0)
+watch(sandboxId, () => {
+  sandboxHeight.value = 0
+})
 const reloadIconRef = shallowRef<InstanceType<typeof PressDrawIcon> | null>(null)
 const reloadStatus = ref<'idle' | 'reloaded' | 'failed'>('idle')
 const RELOAD_IDLE_DELAY = 1600
@@ -140,15 +144,21 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
 
 <template>
   <article
-    class="flex flex-col gap-3 [--codeblock-radius:calc(var(--wui-control-size,36px)_/_2_+_var(--wui-space-3,12px))]"
+    class="flex flex-col [--codeblock-radius:calc(var(--wui-control-size,36px)_/_2_+_var(--wui-space-3,12px))]"
+    :class="sandboxId && sandboxHeight > 0 ? 'gap-3' : ''"
     :data-codeblock="active?.lang || 'text'"
     :data-sandbox-id="sandboxId || undefined"
   >
-    <div v-if="sandboxId" class="relative z-20 px-1 py-4" data-codeblock-preview>
+    <div
+      v-if="sandboxId"
+      :class="sandboxHeight > 0 ? 'relative z-20 px-1 py-4' : 'h-0 overflow-hidden'"
+      data-codeblock-preview
+    >
       <CodeblockSandbox
         :key="sandboxId"
         ref="sandboxRef"
         :sandbox-id="sandboxId"
+        @height-change="sandboxHeight = $event"
         @reloaded="setReloadFeedback('reloaded')"
         @reload-error="setReloadFeedback('failed')"
       />

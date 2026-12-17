@@ -20,7 +20,7 @@ const ICONIFY_DEFAULT_CANVAS = 16
  * SVG 的 width/height 属性值，与 CSS 里 `--wui-empty-icon-size` 的默认值一致。
  * 只负责首帧与 CSS 未生效时的高度，实际边长由 CSS 变量决定。
  */
-const FALLBACK_ICON_SIZE = 40
+const FALLBACK_ICON_SIZE = 56
 
 /**
  * 空态图形区。

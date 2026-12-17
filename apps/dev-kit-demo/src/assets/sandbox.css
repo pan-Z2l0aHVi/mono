@@ -96,18 +96,49 @@
   }
 
   :where(pre) {
+    position: relative;
+
     overflow-x: auto;
 
-    margin: 6px 0 0;
-    padding: 10px 12px;
+    margin: 10px 0 0;
+    padding: 28px 14px 12px;
     border: 1px solid var(--wui-color-border);
-    border-radius: 8px;
+    border-radius: 10px;
 
     font-family: var(--font-mono);
     font-size: 12px;
-    line-height: 1.55;
+    line-height: 1.6;
+    color: var(--wui-color-text);
 
-    background: var(--wui-color-surface);
+    background: var(--wui-color-surface-raised, #f2f2f7);
+  }
+
+  :where(pre)::before {
+    content: 'OUTPUT';
+
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+
+    display: flex;
+    align-items: center;
+
+    height: 22px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--wui-color-border);
+
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--wui-color-text-secondary);
+    letter-spacing: 0.08em;
+
+    background: color-mix(in srgb, var(--wui-color-text) 3%, transparent);
+  }
+
+  :root[data-theme='dark'] :where(pre) {
+    background: color-mix(in srgb, #000 28%, var(--wui-color-page, #242428));
   }
 
   :where(pre):empty {

@@ -234,7 +234,7 @@ export default function Demo() {
 
 ### 分隔线
 
-通过 `--wui-button-group-divider-length`（默认 `20px`）可控制横排分隔线高度或竖排分隔线宽度。
+通过 `--wui-button-group-divider-length`（默认 `14px`）可控制横排分隔线高度或竖排分隔线宽度。
 
 ```tsx
 import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
@@ -391,7 +391,7 @@ function onSubmit(event: Event) {
 
 | 名称                                | 说明                                                             | 默认值 |
 | ----------------------------------- | ---------------------------------------------------------------- | ------ |
-| `--wui-button-group-divider-length` | 相邻成员之间分割线的长边；短边恒为 1px，横排给高度、竖排给宽度。 | `20px` |
+| `--wui-button-group-divider-length` | 相邻成员之间分割线的长边；短边恒为 1px，横排给高度、竖排给宽度。 | `14px` |
 
 ## FAQ
 

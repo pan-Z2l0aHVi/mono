@@ -127,17 +127,27 @@
     border-radius: 50%;
   }
 
+  /* iOS 下载进度风格：外细环 + 呼吸内间距 + 内缩实心扇形 */
   .wui-progress-circle-track {
-    r: 49.75px;
-    fill: var(--wui-progress-circle-track-color, var(--wui-color-surface-track, #eeeef3));
-    stroke: none;
+    r: 46.5px;
+    fill: color-mix(
+      in srgb,
+      var(--wui-progress-circle-track-color, var(--wui-color-surface-track, #eeeef3)) 55%,
+      transparent
+    );
+    stroke: color-mix(
+      in srgb,
+      var(--wui-progress-circle-fill-color, var(--wui-color-accent, #0088fe)) 36%,
+      var(--wui-progress-circle-track-color, var(--wui-color-surface-track, #eeeef3))
+    );
+    stroke-width: 5px;
   }
 
   .wui-progress-circle-indicator {
-    r: 25px;
+    r: 19px;
     fill: none;
     stroke-linecap: butt;
-    stroke-width: 50.5px;
+    stroke-width: 38.5px;
   }
 }
 
@@ -168,7 +178,8 @@
 
     .wui-progress-circle-track {
       fill: Canvas;
-      stroke: none;
+      stroke: ButtonText;
+      stroke-width: 5px;
     }
   }
 

@@ -13,12 +13,12 @@
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
-const IMAGES = [{ src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' }]
+const IMAGES = [{ src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' }]
 
 export default function Demo() {
   return <web-ui-button onClick={() => imagePreview({ images: IMAGES })}>打开单张预览</web-ui-button>
@@ -33,12 +33,12 @@ export default function Demo() {
 <script setup lang="ts">
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
-const IMAGES = [{ src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' }]
+const IMAGES = [{ src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' }]
 
 function open() {
   imagePreview({ images: IMAGES })
@@ -53,16 +53,16 @@ function open() {
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 export default function Demo() {
@@ -78,16 +78,16 @@ export default function Demo() {
 <script setup lang="ts">
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 function open() {
@@ -103,16 +103,16 @@ function open() {
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 export default function Demo() {
@@ -134,16 +134,16 @@ export default function Demo() {
 <script setup lang="ts">
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 function open() {
@@ -159,16 +159,16 @@ function open() {
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 export default function Demo() {
@@ -188,16 +188,16 @@ export default function Demo() {
 <script setup lang="ts">
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 function open() {
@@ -213,16 +213,16 @@ function open() {
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 export default function Demo() {
@@ -242,16 +242,16 @@ export default function Demo() {
 <script setup lang="ts">
 import { imagePreview } from '@greypan/web-ui'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 function open() {
@@ -268,16 +268,16 @@ function open() {
 import { imagePreview } from '@greypan/web-ui'
 import { useState } from 'react'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 export default function Demo() {
@@ -313,16 +313,16 @@ export default function Demo() {
 import { imagePreview } from '@greypan/web-ui'
 import { ref } from 'vue'
 
-const gradientImage = (label: string, from: string, to: string) =>
+const artworkImage = (sky: string, horizon: string, ridge: string, glow: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${sky}"/><stop offset="100%" stop-color="${horizon}"/></linearGradient><radialGradient id="o" cx="68%" cy="32%" r="36%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.9"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="960" height="640" fill="url(#s)"/><circle cx="650" cy="205" r="210" fill="url(#o)"/><circle cx="650" cy="205" r="56" fill="${glow}" fill-opacity="0.88"/><path d="M0 440 Q220 330 460 405 T960 375 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.48"/><path d="M0 500 Q280 410 560 485 T960 455 L960 640 L0 640 Z" fill="${ridge}" fill-opacity="0.88"/></svg>`
   )}`
 
 const IMAGES = [
-  { src: gradientImage('第一张', '#0a84ff', '#5e5ce6'), alt: '蓝色渐变的示例图' },
-  { src: gradientImage('第二张', '#ff375f', '#ff9f0a'), alt: '橙红渐变的示例图' },
-  { src: gradientImage('第三张', '#30d158', '#0a84ff'), alt: '青绿渐变的示例图' },
-  { src: gradientImage('第四张', '#bf5af2', '#ff375f'), alt: '紫色渐变的示例图' }
+  { src: artworkImage('#1c2a44', '#5b7aa6', '#162033', '#f4d9b8'), alt: '暮色雪山剪影插画' },
+  { src: artworkImage('#3a2433', '#c97d5d', '#2a1a24', '#fde4c3'), alt: '落日赤陶沙丘插画' },
+  { src: artworkImage('#183032', '#5b9288', '#122426', '#d9f0e6'), alt: '海雾远山插画' },
+  { src: artworkImage('#1d1e33', '#56598a', '#141526', '#e2d9f3'), alt: '月夜山脊插画' }
 ]
 
 const status = ref('尚未打开')
@@ -383,12 +383,13 @@ function open() {
 
 ### CSS 自定义属性
 
-| 名称                             | 说明                     | 默认值                           |
-| -------------------------------- | ------------------------ | -------------------------------- |
-| `--wui-image-preview-overlay-bg` | 全视口遮罩背景色         | `rgb(0 0 0 / 0.72)`              |
-| `--wui-image-preview-edge-gap`   | 控件到视口边缘的可见距离 | `20px`                           |
-| `--wui-duration-swipe-settle`    | 轮播滑入/回位的过渡时长  | `220ms`                          |
-| `--wui-ease-swipe`               | 轮播滑入/回位的缓动曲线  | `cubic-bezier(0.32, 0.72, 0, 1)` |
+| 名称                                | 说明                         | 默认值                                                       |
+| ----------------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| `--wui-image-preview-overlay-bg`    | 全视口遮罩背景色（跟随主题） | `color-mix(in srgb, var(--wui-color-page) 88%, transparent)` |
+| `--wui-image-preview-backdrop-blur` | 遮罩背景模糊半径             | `18px`                                                       |
+| `--wui-image-preview-edge-gap`      | 控件到视口边缘的可见距离     | `20px`                                                       |
+| `--wui-duration-swipe-settle`       | 轮播滑入/回位的过渡时长      | `220ms`                                                      |
+| `--wui-ease-swipe`                  | 轮播滑入/回位的缓动曲线      | `cubic-bezier(0.32, 0.72, 0, 1)`                             |
 
 ## FAQ
 

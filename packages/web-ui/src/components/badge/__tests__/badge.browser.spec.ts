@@ -24,8 +24,15 @@ function expectBadgeOverContent(el: WebUiBadge): void {
 
   const hostBox = el.getBoundingClientRect()
   const badgeBox = status.getBoundingClientRect()
-  expect(badgeBox.left + badgeBox.width / 2).toBeCloseTo(hostBox.right, 0)
-  expect(badgeBox.top + badgeBox.height / 2).toBeCloseTo(hostBox.top, 0)
+  const centerX = badgeBox.left + badgeBox.width / 2
+  const centerY = badgeBox.top + badgeBox.height / 2
+  // 默认向内收拢锚点，使角标贴合宿主右上角而非悬空在外接角外侧
+  expect(centerX).toBeLessThanOrEqual(hostBox.right)
+  expect(centerX).toBeGreaterThan(hostBox.left)
+  expect(badgeBox.right).toBeGreaterThan(hostBox.right)
+  expect(centerY).toBeGreaterThanOrEqual(hostBox.top)
+  expect(badgeBox.top).toBeLessThan(hostBox.top)
+  expect(getComputedStyle(status).boxShadow).not.toBe('none')
 }
 
 function expectBadgeInline(el: WebUiBadge): void {

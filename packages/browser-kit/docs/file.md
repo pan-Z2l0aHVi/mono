@@ -21,8 +21,14 @@ async function inspectFile(file: File) {
 
 // --- 2. Sandbox interactive DOM ---
 const input = Object.assign(document.createElement('input'), { type: 'file', hidden: true })
-const pickBtn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Choose file' })
-const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Inspect 1x1 PNG' })
+const pickBtn = Object.assign(document.createElement('web-ui-button'), {
+  textContent: 'Choose file',
+  variant: 'secondary' as const
+})
+const btn = Object.assign(document.createElement('web-ui-button'), {
+  textContent: 'Inspect 1x1 PNG',
+  variant: 'primary' as const
+})
 const out = document.createElement('pre')
 
 const show = async (file: File) => {

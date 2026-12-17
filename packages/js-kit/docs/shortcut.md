@@ -32,10 +32,15 @@ function pushLog(msg: string) {
   logs.unshift(msg)
   out.textContent = logs.slice(0, 5).join('\n')
 }
-const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
+const btn = (label: string, fn: () => void, variant: 'secondary' | 'danger' = 'secondary') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 
-document.body.append(btn('Trigger sync error', runSyncFail), ' ', btn('Trigger async error', runAsyncFail), out)
+document.body.append(
+  btn('Trigger sync error', runSyncFail, 'danger'),
+  ' ',
+  btn('Trigger async error', runAsyncFail, 'secondary'),
+  out
+)
 ```
 
 ## API

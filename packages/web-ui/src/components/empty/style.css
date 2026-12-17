@@ -30,8 +30,8 @@
    * 盒与图形同尺寸：底色退役后隐形内边距只会把图形推离标题（#440）。盒不比图形大，
    * 图形与标题之间的距离就正好是 .empty-title 的 margin-top。
    */
-  inline-size: var(--wui-empty-icon-size, 40px);
-  block-size: var(--wui-empty-icon-size, 40px);
+  inline-size: var(--wui-empty-icon-size, 56px);
+  block-size: var(--wui-empty-icon-size, 56px);
 
   /*
    * 纯图形，不绘制底面：盒只负责占位与居中，图形直接坐在它背后那张表面上，

@@ -35,7 +35,7 @@ function render() {
 
 input.addEventListener('input', render)
 render()
-document.body.append(input, output)
+document.body.append('URL: ', input, output)
 ```
 
 ## API
