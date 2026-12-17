@@ -1,3 +1,4 @@
+import { vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type WebUiCodeSplittingGroup, webUiCodeSplittingGroups } from '../index'
@@ -120,5 +121,35 @@ describe('webUiCodeSplittingGroups', () => {
         ]
       })
     ).toEqual([])
+  })
+})
+
+function priorityOf(groups: readonly { name: string; priority?: number }[], name: string): number {
+  const group = groups.find(item => item.name === name)
+  if (!group) throw new Error(`missing code-splitting group: ${name}`)
+  if (typeof group.priority !== 'number') throw new Error(`group "${name}" is missing numeric priority`)
+  return group.priority
+}
+
+describe('webUiCodeSplittingGroups 与 vendorCodeSplittingGroups 优先级偏序', () => {
+  it('严格满足 framework-vendor > lit > third-party-vendor > web-ui-icons > web-ui-shared', () => {
+    const webUi = webUiCodeSplittingGroups()
+    const litPriority = priorityOf(webUi, 'lit')
+    const iconsPriority = priorityOf(webUi, 'web-ui-icons')
+    const sharedPriority = priorityOf(webUi, 'web-ui-shared')
+
+    for (const framework of ['vue', 'react'] as const) {
+      const vendors = vendorCodeSplittingGroups({
+        framework,
+        thirdParty: ['overlayscrollbars']
+      })
+      const corePriority = priorityOf(vendors, `${framework}-vendor`)
+      const thirdPartyPriority = priorityOf(vendors, `${framework}-third-party-vendor`)
+
+      expect(corePriority).toBeGreaterThan(litPriority)
+      expect(litPriority).toBeGreaterThan(thirdPartyPriority)
+      expect(thirdPartyPriority).toBeGreaterThan(iconsPriority)
+      expect(iconsPriority).toBeGreaterThan(sharedPriority)
+    }
   })
 })
