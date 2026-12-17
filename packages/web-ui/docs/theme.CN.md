@@ -741,12 +741,13 @@ Portal 类组件在未显式传入 `overlayContainer` 时，会解析到最近�
 
 ### 基础 token
 
-| 名称                      | 说明                     | 默认值  |
-| ------------------------- | ------------------------ | ------- |
-| `--wui-input-width`       | 紧凑表单控件默认宽度     | `200px` |
-| `--wui-control-size`      | 控件默认高度和方形最小宽 | `36px`  |
-| `--wui-overlay-min-width` | 锚定 overlay 最小宽度    | `200px` |
-| `--wui-focus-ring-width`  | focus indicator 宽度     | `3px`   |
+| 名称                       | 说明                             | 默认值  |
+| -------------------------- | -------------------------------- | ------- |
+| `--wui-input-width`        | 紧凑表单控件默认宽度             | `200px` |
+| `--wui-input-number-width` | `<web-ui-input-number>` 默认宽度 | `160px` |
+| `--wui-control-size`       | 控件默认高度和方形最小宽         | `36px`  |
+| `--wui-overlay-min-width`  | 锚定 overlay 最小宽度            | `200px` |
+| `--wui-focus-ring-width`   | focus indicator 宽度             | `3px`   |
 
 ### 排版 token
 

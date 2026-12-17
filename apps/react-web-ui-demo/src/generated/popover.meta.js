@@ -227,7 +227,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-popover-padding</code>" },
       { label: 'td', content: "Panel padding; read on open in portal mode." },
-      { label: 'td', content: "<code>8px 12px</code>" }
+      { label: 'td', content: "<code>12px 16px</code>" }
       ]
     },
     {

@@ -6,8 +6,10 @@
 
 :host {
   display: inline-flex;
+  gap: var(--wui-space-2, 8px);
   align-items: center;
   justify-content: center;
+
   color: var(--wui-color-text-secondary, #6a6a70);
 }
 

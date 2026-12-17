@@ -268,7 +268,7 @@ function reset() {
 
 ### CSS 变量
 
-通过 `--wui-input-width` 调整控件宽度。
+通过 `--wui-input-number-width` 调整控件宽度。
 
 ```tsx
 export default function Demo() {
@@ -276,12 +276,12 @@ export default function Demo() {
     <div className="flex w-full max-w-full flex-wrap items-center gap-3">
       <web-ui-input-number
         value={12}
-        className="max-w-full [--wui-input-width:280px]"
+        className="max-w-full [--wui-input-number-width:280px]"
         aria-label="加宽数字输入"
       ></web-ui-input-number>
       <web-ui-input-number
         value={12}
-        className="[--wui-input-width:120px]"
+        className="[--wui-input-number-width:120px]"
         aria-label="窄数字输入"
       ></web-ui-input-number>
     </div>
@@ -294,10 +294,14 @@ export default function Demo() {
   <div class="flex w-full max-w-full flex-wrap items-center gap-3">
     <web-ui-input-number
       :value="12"
-      class="max-w-full [--wui-input-width:280px]"
+      class="max-w-full [--wui-input-number-width:280px]"
       aria-label="加宽数字输入"
     ></web-ui-input-number>
-    <web-ui-input-number :value="12" class="[--wui-input-width:120px]" aria-label="窄数字输入"></web-ui-input-number>
+    <web-ui-input-number
+      :value="12"
+      class="[--wui-input-number-width:120px]"
+      aria-label="窄数字输入"
+    ></web-ui-input-number>
   </div>
 </template>
 ```
@@ -377,9 +381,9 @@ export default function Demo() {
 
 ### CSS 自定义属性
 
-| 名称                | 说明                                                                 | 默认值  |
-| ------------------- | -------------------------------------------------------------------- | ------- |
-| `--wui-input-width` | 输入区宽度，与 `<web-ui-input>` 共用同一个 token；没有 `full` 变体。 | `200px` |
+| 名称                       | 说明                           | 默认值  |
+| -------------------------- | ------------------------------ | ------- |
+| `--wui-input-number-width` | 输入区宽度；没有 `full` 变体。 | `160px` |
 
 ## FAQ
 
@@ -405,4 +409,4 @@ export default function Demo() {
 
 ### 如何自定义宽度和步进按钮尺寸？
 
-通过 `--wui-input-width`（默认 `200px`，没有 `full` 属性）控制宽度，最小宽度与高度受 `--wui-control-size`（`36px`）约束。步进按钮默认是控件高度的 5/6，可通过 `--wui-input-number-button-size` 单独覆盖。
+通过 `--wui-input-number-width`（默认 `160px`，没有 `full` 属性）控制宽度，最小宽度与高度受 `--wui-control-size`（`36px`）约束。步进按钮默认是控件高度的 5/6，可通过 `--wui-input-number-button-size` 单独覆盖。

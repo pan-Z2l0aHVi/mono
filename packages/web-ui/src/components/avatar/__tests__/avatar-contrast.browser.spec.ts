@@ -97,10 +97,14 @@ describe('avatar 回退内容对比度（浏览器）', () => {
       'display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--wui-color-page);'
 
     const iconAvatar = document.createElement('web-ui-avatar')
-    const initialsAvatar = document.createElement('web-ui-avatar')
-    initialsAvatar.name = 'Alice'
+    const toneNames = ['Frank', 'Quinn', 'David', 'Liam', 'Alice', 'Bob'] as const
+    const initialsAvatars = toneNames.map(name => {
+      const el = document.createElement('web-ui-avatar')
+      el.name = name
+      return el
+    })
 
-    themedPage.append(iconAvatar, initialsAvatar)
+    themedPage.append(iconAvatar, ...initialsAvatars)
     theme.append(themedPage)
     plainParent.append(theme)
     document.body.append(plainParent)
@@ -108,22 +112,34 @@ describe('avatar 回退内容对比度（浏览器）', () => {
     // 首字母的像素取决于字体是否就位，先等字体，再等一个渲染步进落定。
     await document.fonts.ready
     await waitForUpdate(theme)
-    await Promise.all([waitForUpdate(iconAvatar), waitForUpdate(initialsAvatar)])
+    await Promise.all([waitForUpdate(iconAvatar), ...initialsAvatars.map(el => waitForUpdate(el))])
     await afterRenderStep()
 
     const expectedBackground = themeSurfaceRaisedColor(themedPage)
     const icon = await renderedColors(iconAvatar)
-    const initials = await renderedColors(initialsAvatar)
 
     expect(
       channelsClose(icon.background, expectedBackground),
       `${appearance} 默认图标回退底色应匹配主题 surface-raised（实测 ${icon.background.join(',')}）`
     ).toBe(true)
-    expect(
-      channelsClose(initials.background, expectedBackground),
-      `${appearance} 首字母回退底色应匹配主题 surface-raised（实测 ${initials.background.join(',')}）`
-    ).toBe(true)
     expect(icon.contrastRatio, `${appearance} 默认图标对比度应达到 4.5:1`).toBeGreaterThanOrEqual(4.5)
-    expect(initials.contrastRatio, `${appearance} 首字母对比度应达到 4.5:1`).toBeGreaterThanOrEqual(4.5)
+
+    const seenTones = new Set<string>()
+    for (const initialsAvatar of initialsAvatars) {
+      const tone = initialsAvatar.shadowRoot?.querySelector('.avatar-inner')?.getAttribute('data-tone')
+      expect(tone, `${appearance} ${initialsAvatar.name} 应解析出柔和色调`).toBeTruthy()
+      seenTones.add(tone!)
+
+      const initials = await renderedColors(initialsAvatar)
+      expect(
+        channelsClose(initials.background, expectedBackground),
+        `${appearance} ${initialsAvatar.name} (${tone}) 首字母底色应区别于中性 surface-raised`
+      ).toBe(false)
+      expect(
+        initials.contrastRatio,
+        `${appearance} ${initialsAvatar.name} (${tone}) 首字母对比度应达到 4.5:1`
+      ).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(seenTones.size).toBe(6)
   })
 })

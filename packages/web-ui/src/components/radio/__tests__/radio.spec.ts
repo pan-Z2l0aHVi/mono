@@ -58,4 +58,17 @@ describe('WebUiRadio 组件特有契约', () => {
     expect(el.checked).toBe(true)
     cleanupElement(el)
   })
+
+  it('未选中态指示圆环启用玻璃材质，选中态移除玻璃材质', async () => {
+    const el = createRadio()
+    await waitForUpdate(el)
+
+    const circle = el.shadowRoot?.querySelector('.wui-radio-circle')
+    expect(circle?.classList.contains('wui-glass')).toBe(true)
+
+    controlOf(el).click()
+    await waitForUpdate(el)
+    expect(circle?.classList.contains('wui-glass')).toBe(false)
+    cleanupElement(el)
+  })
 })
