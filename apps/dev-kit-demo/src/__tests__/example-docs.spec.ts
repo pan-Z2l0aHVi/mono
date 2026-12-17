@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
 import { routes } from 'vue-router/auto-routes'
 
-import MetaComp from '../components/meta/index.vue'
+import MetaComp from '../components/example-doc/components/meta/index.vue'
 import { loadMeta, resolveDocSandboxNamespace } from '../i18n/examples'
 import { DEV_KIT_PKGS, getNavSectionsFromRoutes } from '../router/meta'
 
@@ -140,7 +140,7 @@ describe('file-based 路由非叶子目录契约', () => {
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue
-        if (entry.name.startsWith('[...')) continue
+        if (entry.name.startsWith('[...') || entry.name.startsWith('-') || entry.name === '__tests__') continue
         const full = path.join(dir, entry.name)
         if (!fs.existsSync(path.join(full, 'index.vue'))) {
           missing.push(path.relative(pagesDir, full))

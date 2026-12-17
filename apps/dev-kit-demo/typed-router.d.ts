@@ -52,64 +52,64 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/browser-kit/changelog': RouteRecordInfo<
+    '/browser-kit/changelog/': RouteRecordInfo<
+      '/browser-kit/changelog/',
       '/browser-kit/changelog',
-      '/browser-kit/changelog',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/copy': RouteRecordInfo<
+    '/browser-kit/copy/': RouteRecordInfo<
+      '/browser-kit/copy/',
       '/browser-kit/copy',
-      '/browser-kit/copy',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/dom': RouteRecordInfo<
+    '/browser-kit/dom/': RouteRecordInfo<
+      '/browser-kit/dom/',
       '/browser-kit/dom',
-      '/browser-kit/dom',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/env': RouteRecordInfo<
+    '/browser-kit/env/': RouteRecordInfo<
+      '/browser-kit/env/',
       '/browser-kit/env',
-      '/browser-kit/env',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/file': RouteRecordInfo<
+    '/browser-kit/file/': RouteRecordInfo<
+      '/browser-kit/file/',
       '/browser-kit/file',
-      '/browser-kit/file',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/getting-started': RouteRecordInfo<
+    '/browser-kit/getting-started/': RouteRecordInfo<
+      '/browser-kit/getting-started/',
       '/browser-kit/getting-started',
-      '/browser-kit/getting-started',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/history-nav': RouteRecordInfo<
+    '/browser-kit/history-nav/': RouteRecordInfo<
+      '/browser-kit/history-nav/',
       '/browser-kit/history-nav',
-      '/browser-kit/history-nav',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/storage': RouteRecordInfo<
-      '/browser-kit/storage',
+    '/browser-kit/storage/': RouteRecordInfo<
+      '/browser-kit/storage/',
       '/browser-kit/storage',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/browser-kit/tracker': RouteRecordInfo<
-      '/browser-kit/tracker',
+    '/browser-kit/tracker/': RouteRecordInfo<
+      '/browser-kit/tracker/',
       '/browser-kit/tracker',
       Record<never, never>,
       Record<never, never>,
@@ -122,36 +122,36 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/codeblock-sandbox/changelog': RouteRecordInfo<
+    '/codeblock-sandbox/changelog/': RouteRecordInfo<
+      '/codeblock-sandbox/changelog/',
       '/codeblock-sandbox/changelog',
-      '/codeblock-sandbox/changelog',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/codeblock-sandbox/client': RouteRecordInfo<
+    '/codeblock-sandbox/client/': RouteRecordInfo<
+      '/codeblock-sandbox/client/',
       '/codeblock-sandbox/client',
-      '/codeblock-sandbox/client',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/codeblock-sandbox/getting-started': RouteRecordInfo<
+    '/codeblock-sandbox/getting-started/': RouteRecordInfo<
+      '/codeblock-sandbox/getting-started/',
       '/codeblock-sandbox/getting-started',
-      '/codeblock-sandbox/getting-started',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/codeblock-sandbox/host': RouteRecordInfo<
-      '/codeblock-sandbox/host',
+    '/codeblock-sandbox/host/': RouteRecordInfo<
+      '/codeblock-sandbox/host/',
       '/codeblock-sandbox/host',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/codeblock-sandbox/vite': RouteRecordInfo<
-      '/codeblock-sandbox/vite',
+    '/codeblock-sandbox/vite/': RouteRecordInfo<
+      '/codeblock-sandbox/vite/',
       '/codeblock-sandbox/vite',
       Record<never, never>,
       Record<never, never>,
@@ -164,29 +164,29 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/deps-reload/changelog': RouteRecordInfo<
+    '/deps-reload/changelog/': RouteRecordInfo<
+      '/deps-reload/changelog/',
       '/deps-reload/changelog',
-      '/deps-reload/changelog',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/deps-reload/getting-started': RouteRecordInfo<
+    '/deps-reload/getting-started/': RouteRecordInfo<
+      '/deps-reload/getting-started/',
       '/deps-reload/getting-started',
-      '/deps-reload/getting-started',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/deps-reload/vite': RouteRecordInfo<
-      '/deps-reload/vite',
+    '/deps-reload/vite/': RouteRecordInfo<
+      '/deps-reload/vite/',
       '/deps-reload/vite',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/deps-reload/webpack': RouteRecordInfo<
-      '/deps-reload/webpack',
+    '/deps-reload/webpack/': RouteRecordInfo<
+      '/deps-reload/webpack/',
       '/deps-reload/webpack',
       Record<never, never>,
       Record<never, never>,
@@ -206,78 +206,78 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/js-kit/changelog': RouteRecordInfo<
+    '/js-kit/changelog/': RouteRecordInfo<
+      '/js-kit/changelog/',
       '/js-kit/changelog',
-      '/js-kit/changelog',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/date': RouteRecordInfo<
+    '/js-kit/date/': RouteRecordInfo<
+      '/js-kit/date/',
       '/js-kit/date',
-      '/js-kit/date',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/getting-started': RouteRecordInfo<
+    '/js-kit/getting-started/': RouteRecordInfo<
+      '/js-kit/getting-started/',
       '/js-kit/getting-started',
-      '/js-kit/getting-started',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/number': RouteRecordInfo<
+    '/js-kit/number/': RouteRecordInfo<
+      '/js-kit/number/',
       '/js-kit/number',
-      '/js-kit/number',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/paradigm': RouteRecordInfo<
+    '/js-kit/paradigm/': RouteRecordInfo<
+      '/js-kit/paradigm/',
       '/js-kit/paradigm',
-      '/js-kit/paradigm',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/plugin-system': RouteRecordInfo<
+    '/js-kit/plugin-system/': RouteRecordInfo<
+      '/js-kit/plugin-system/',
       '/js-kit/plugin-system',
-      '/js-kit/plugin-system',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/shortcut': RouteRecordInfo<
+    '/js-kit/shortcut/': RouteRecordInfo<
+      '/js-kit/shortcut/',
       '/js-kit/shortcut',
-      '/js-kit/shortcut',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/string': RouteRecordInfo<
+    '/js-kit/string/': RouteRecordInfo<
+      '/js-kit/string/',
       '/js-kit/string',
-      '/js-kit/string',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/timer': RouteRecordInfo<
+    '/js-kit/timer/': RouteRecordInfo<
+      '/js-kit/timer/',
       '/js-kit/timer',
-      '/js-kit/timer',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/url': RouteRecordInfo<
-      '/js-kit/url',
+    '/js-kit/url/': RouteRecordInfo<
+      '/js-kit/url/',
       '/js-kit/url',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/js-kit/utility-types': RouteRecordInfo<
-      '/js-kit/utility-types',
+    '/js-kit/utility-types/': RouteRecordInfo<
+      '/js-kit/utility-types/',
       '/js-kit/utility-types',
       Record<never, never>,
       Record<never, never>,
@@ -290,29 +290,29 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/unplugin-web-components/changelog': RouteRecordInfo<
+    '/unplugin-web-components/changelog/': RouteRecordInfo<
+      '/unplugin-web-components/changelog/',
       '/unplugin-web-components/changelog',
-      '/unplugin-web-components/changelog',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/unplugin-web-components/getting-started': RouteRecordInfo<
+    '/unplugin-web-components/getting-started/': RouteRecordInfo<
+      '/unplugin-web-components/getting-started/',
       '/unplugin-web-components/getting-started',
-      '/unplugin-web-components/getting-started',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/unplugin-web-components/html-injection': RouteRecordInfo<
-      '/unplugin-web-components/html-injection',
+    '/unplugin-web-components/html-injection/': RouteRecordInfo<
+      '/unplugin-web-components/html-injection/',
       '/unplugin-web-components/html-injection',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/unplugin-web-components/module-transforms': RouteRecordInfo<
-      '/unplugin-web-components/module-transforms',
+    '/unplugin-web-components/module-transforms/': RouteRecordInfo<
+      '/unplugin-web-components/module-transforms/',
       '/unplugin-web-components/module-transforms',
       Record<never, never>,
       Record<never, never>,
@@ -355,73 +355,73 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/changelog.vue': {
+    'src/pages/browser-kit/changelog/index.vue': {
       routes:
-        | '/browser-kit/changelog'
+        | '/browser-kit/changelog/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/copy.vue': {
+    'src/pages/browser-kit/copy/index.vue': {
       routes:
-        | '/browser-kit/copy'
+        | '/browser-kit/copy/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/dom.vue': {
+    'src/pages/browser-kit/dom/index.vue': {
       routes:
-        | '/browser-kit/dom'
+        | '/browser-kit/dom/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/env.vue': {
+    'src/pages/browser-kit/env/index.vue': {
       routes:
-        | '/browser-kit/env'
+        | '/browser-kit/env/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/file.vue': {
+    'src/pages/browser-kit/file/index.vue': {
       routes:
-        | '/browser-kit/file'
+        | '/browser-kit/file/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/getting-started.vue': {
+    'src/pages/browser-kit/getting-started/index.vue': {
       routes:
-        | '/browser-kit/getting-started'
+        | '/browser-kit/getting-started/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/history-nav.vue': {
+    'src/pages/browser-kit/history-nav/index.vue': {
       routes:
-        | '/browser-kit/history-nav'
+        | '/browser-kit/history-nav/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/storage.vue': {
+    'src/pages/browser-kit/storage/index.vue': {
       routes:
-        | '/browser-kit/storage'
+        | '/browser-kit/storage/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/browser-kit/tracker.vue': {
+    'src/pages/browser-kit/tracker/index.vue': {
       routes:
-        | '/browser-kit/tracker'
+        | '/browser-kit/tracker/'
       views:
         | never
       pathParamNames:
@@ -435,41 +435,41 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/codeblock-sandbox/changelog.vue': {
+    'src/pages/codeblock-sandbox/changelog/index.vue': {
       routes:
-        | '/codeblock-sandbox/changelog'
+        | '/codeblock-sandbox/changelog/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/codeblock-sandbox/client.vue': {
+    'src/pages/codeblock-sandbox/client/index.vue': {
       routes:
-        | '/codeblock-sandbox/client'
+        | '/codeblock-sandbox/client/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/codeblock-sandbox/getting-started.vue': {
+    'src/pages/codeblock-sandbox/getting-started/index.vue': {
       routes:
-        | '/codeblock-sandbox/getting-started'
+        | '/codeblock-sandbox/getting-started/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/codeblock-sandbox/host.vue': {
+    'src/pages/codeblock-sandbox/host/index.vue': {
       routes:
-        | '/codeblock-sandbox/host'
+        | '/codeblock-sandbox/host/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/codeblock-sandbox/vite.vue': {
+    'src/pages/codeblock-sandbox/vite/index.vue': {
       routes:
-        | '/codeblock-sandbox/vite'
+        | '/codeblock-sandbox/vite/'
       views:
         | never
       pathParamNames:
@@ -483,33 +483,33 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/deps-reload/changelog.vue': {
+    'src/pages/deps-reload/changelog/index.vue': {
       routes:
-        | '/deps-reload/changelog'
+        | '/deps-reload/changelog/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/deps-reload/getting-started.vue': {
+    'src/pages/deps-reload/getting-started/index.vue': {
       routes:
-        | '/deps-reload/getting-started'
+        | '/deps-reload/getting-started/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/deps-reload/vite.vue': {
+    'src/pages/deps-reload/vite/index.vue': {
       routes:
-        | '/deps-reload/vite'
+        | '/deps-reload/vite/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/deps-reload/webpack.vue': {
+    'src/pages/deps-reload/webpack/index.vue': {
       routes:
-        | '/deps-reload/webpack'
+        | '/deps-reload/webpack/'
       views:
         | never
       pathParamNames:
@@ -531,89 +531,89 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/changelog.vue': {
+    'src/pages/js-kit/changelog/index.vue': {
       routes:
-        | '/js-kit/changelog'
+        | '/js-kit/changelog/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/date.vue': {
+    'src/pages/js-kit/date/index.vue': {
       routes:
-        | '/js-kit/date'
+        | '/js-kit/date/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/getting-started.vue': {
+    'src/pages/js-kit/getting-started/index.vue': {
       routes:
-        | '/js-kit/getting-started'
+        | '/js-kit/getting-started/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/number.vue': {
+    'src/pages/js-kit/number/index.vue': {
       routes:
-        | '/js-kit/number'
+        | '/js-kit/number/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/paradigm.vue': {
+    'src/pages/js-kit/paradigm/index.vue': {
       routes:
-        | '/js-kit/paradigm'
+        | '/js-kit/paradigm/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/plugin-system.vue': {
+    'src/pages/js-kit/plugin-system/index.vue': {
       routes:
-        | '/js-kit/plugin-system'
+        | '/js-kit/plugin-system/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/shortcut.vue': {
+    'src/pages/js-kit/shortcut/index.vue': {
       routes:
-        | '/js-kit/shortcut'
+        | '/js-kit/shortcut/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/string.vue': {
+    'src/pages/js-kit/string/index.vue': {
       routes:
-        | '/js-kit/string'
+        | '/js-kit/string/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/timer.vue': {
+    'src/pages/js-kit/timer/index.vue': {
       routes:
-        | '/js-kit/timer'
+        | '/js-kit/timer/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/url.vue': {
+    'src/pages/js-kit/url/index.vue': {
       routes:
-        | '/js-kit/url'
+        | '/js-kit/url/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/js-kit/utility-types.vue': {
+    'src/pages/js-kit/utility-types/index.vue': {
       routes:
-        | '/js-kit/utility-types'
+        | '/js-kit/utility-types/'
       views:
         | never
       pathParamNames:
@@ -627,33 +627,33 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/unplugin-web-components/changelog.vue': {
+    'src/pages/unplugin-web-components/changelog/index.vue': {
       routes:
-        | '/unplugin-web-components/changelog'
+        | '/unplugin-web-components/changelog/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/unplugin-web-components/getting-started.vue': {
+    'src/pages/unplugin-web-components/getting-started/index.vue': {
       routes:
-        | '/unplugin-web-components/getting-started'
+        | '/unplugin-web-components/getting-started/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/unplugin-web-components/html-injection.vue': {
+    'src/pages/unplugin-web-components/html-injection/index.vue': {
       routes:
-        | '/unplugin-web-components/html-injection'
+        | '/unplugin-web-components/html-injection/'
       views:
         | never
       pathParamNames:
         | never
     }
-    'src/pages/unplugin-web-components/module-transforms.vue': {
+    'src/pages/unplugin-web-components/module-transforms/index.vue': {
       routes:
-        | '/unplugin-web-components/module-transforms'
+        | '/unplugin-web-components/module-transforms/'
       views:
         | never
       pathParamNames:

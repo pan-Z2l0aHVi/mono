@@ -30,9 +30,8 @@ import { computed, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect }
 
 import { resolveDocSandboxNamespace } from '@/i18n/examples'
 
-import PressDrawIcon from '../press-draw-icon/index.vue'
-
-import CodeblockSandbox from './CodeblockSandbox.vue'
+import CodeblockSandbox from './components/codeblock-sandbox/index.vue'
+import PressDrawIcon from './components/press-draw-icon/index.vue'
 
 const NATIVE_FLAVOR: TsJsFlavor = 'ts'
 const FLAVOR_ORDER: readonly TsJsFlavor[] = TS_JS_FLAVORS

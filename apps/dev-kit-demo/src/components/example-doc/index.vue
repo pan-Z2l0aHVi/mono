@@ -4,7 +4,7 @@ import { computed, watchEffect } from 'vue'
 import { resolveDocLinks } from '@/i18n/examples'
 import { currentDocs, ensureExampleDoc, registerExampleDoc } from '@/i18n/locale'
 
-import MetaComp from '../meta/index.vue'
+import MetaComp from './components/meta/index.vue'
 
 const props = withDefaults(
   defineProps<{

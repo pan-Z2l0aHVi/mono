@@ -23,7 +23,7 @@ import {
 } from '@greypan/web-ui/icons'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
-import Codeblock from '../codeblock/index.vue'
+import Codeblock from './components/codeblock/index.vue'
 
 const HEADING_MARK_ICONS = {
   1: cooliconsHeading1Bulk,
