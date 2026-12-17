@@ -259,10 +259,6 @@ msgstr "Package manager"
 msgid "安装"
 msgstr "Install"
 
-#: src/routes/home/-component.tsx
-msgid "支持触摸&手势"
-msgstr "Touch and gesture support"
-
 #: src/components/root/route-progress-bar.tsx
 msgid "页面加载失败，请重试"
 msgstr "Failed to load the page. Please try again."
@@ -943,3 +939,7 @@ msgstr "Pie progress 42%"
 #: src/routes/home/-component.tsx
 msgid "环状与饼状圆形进度指示"
 msgstr "Ring and pie circular progress indicator"
+
+#: src/routes/home/-component.tsx
+msgid "支持触摸与手势"
+msgstr "Touch and gesture support"

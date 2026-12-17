@@ -251,10 +251,6 @@ msgstr "Install"
 msgid "包管理器"
 msgstr "Package manager"
 
-#: src/pages/home/index.vue
-msgid "支持触摸&手势"
-msgstr "Touch and gesture support"
-
 #: src/app/route-progress-bar.vue
 msgid "页面加载失败，请重试"
 msgstr "Failed to load the page. Please try again."
@@ -927,3 +923,7 @@ msgstr "Pie progress 42%"
 #: src/pages/home/index.vue
 msgid "环状与饼状圆形进度指示"
 msgstr "Ring and pie circular progress indicator"
+
+#: src/pages/home/index.vue
+msgid "支持触摸与手势"
+msgstr "Touch and gesture support"

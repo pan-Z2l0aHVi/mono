@@ -6,28 +6,66 @@
 
 ## 示例
 
-### 快捷操作
+### 状态画廊与快捷操作
 
-使用 `toast.success`、`toast.info`、`toast.warning` 与 `toast.error` 在默认 `top-right` 位置弹出不同语义的 toast。
+静态预览 4 种语义状态（`success`、`info`、`warning`、`error`）的视觉气质，并可通过下方按钮调用 `toast.success`、`toast.info`、`toast.warning`、`toast.error` 实时弹出。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={() => setLast(toast.success('操作成功'))}>success</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.info('提示信息'))}>info</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.warning('请注意'))}>warning</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.error('出错了'))}>error</web-ui-button>
+    <div className="flex w-full flex-col items-start gap-4">
+      <div className="flex flex-wrap gap-3">
+        <web-ui-toast
+          visible
+          no-close-button
+          type="success"
+          heading="更改已保存"
+          message="刚刚已同步至云端"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="info"
+          heading="有可用更新"
+          message="2.4 版本已准备就绪"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="warning"
+          heading="存储空间即将用满"
+          message="已使用 50 GB 配额的 92%"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="error"
+          heading="导出失败"
+          message="请检查网络连接后重试"
+        ></web-ui-toast>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">最近创建的 id：{last}</output>
+      <div className="flex flex-wrap gap-2">
+        <web-ui-button variant="secondary" onClick={() => toast.success('更改已保存', { message: '刚刚已同步至云端' })}>
+          弹出 success
+        </web-ui-button>
+        <web-ui-button variant="secondary" onClick={() => toast.info('有可用更新', { message: '2.4 版本已准备就绪' })}>
+          弹出 info
+        </web-ui-button>
+        <web-ui-button
+          variant="secondary"
+          onClick={() => toast.warning('存储空间即将用满', { message: '已使用 50 GB 配额的 92%' })}
+        >
+          弹出 warning
+        </web-ui-button>
+        <web-ui-button variant="secondary" onClick={() => toast.error('导出失败', { message: '请检查网络连接后重试' })}>
+          弹出 error
+        </web-ui-button>
+      </div>
     </div>
   )
 }
@@ -35,37 +73,64 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="showSuccess">success</web-ui-button>
-      <web-ui-button @click="showInfo">info</web-ui-button>
-      <web-ui-button @click="showWarning">warning</web-ui-button>
-      <web-ui-button @click="showError">error</web-ui-button>
+  <div class="flex w-full flex-col items-start gap-4">
+    <div class="flex flex-wrap gap-3">
+      <web-ui-toast
+        visible
+        no-close-button
+        type="success"
+        heading="更改已保存"
+        message="刚刚已同步至云端"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="info"
+        heading="有可用更新"
+        message="2.4 版本已准备就绪"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="warning"
+        heading="存储空间即将用满"
+        message="已使用 50 GB 配额的 92%"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="error"
+        heading="导出失败"
+        message="请检查网络连接后重试"
+      ></web-ui-toast>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">最近创建的 id：{{ last }}</output>
+    <div class="flex flex-wrap gap-2">
+      <web-ui-button variant="secondary" @click="showSuccess">弹出 success</web-ui-button>
+      <web-ui-button variant="secondary" @click="showInfo">弹出 info</web-ui-button>
+      <web-ui-button variant="secondary" @click="showWarning">弹出 warning</web-ui-button>
+      <web-ui-button variant="secondary" @click="showError">弹出 error</web-ui-button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
-
-const last = ref('-')
+import { onBeforeUnmount } from 'vue'
 
 function showSuccess() {
-  last.value = toast.success('操作成功')
+  toast.success('更改已保存', { message: '刚刚已同步至云端' })
 }
 
 function showInfo() {
-  last.value = toast.info('提示信息')
+  toast.info('有可用更新', { message: '2.4 版本已准备就绪' })
 }
 
 function showWarning() {
-  last.value = toast.warning('请注意')
+  toast.warning('存储空间即将用满', { message: '已使用 50 GB 配额的 92%' })
 }
 
 function showError() {
-  last.value = toast.error('出错了')
+  toast.error('导出失败', { message: '请检查网络连接后重试' })
 }
 
 onBeforeUnmount(() => toast.clear())
@@ -74,7 +139,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 位置
 
-通过 `position` 在视口六个固定边缘与角落位置弹出 toast。
+通过 `position` 将 toast 放置在视口六个固定方位中的任意一处。
 
 ```tsx
 import { toast, type ToastPosition } from '@greypan/web-ui'
@@ -93,9 +158,9 @@ export default function Demo() {
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid max-w-md grid-cols-3 gap-2">
       {POSITIONS.map(position => (
-        <web-ui-button key={position} variant="secondary" onClick={() => toast.info(position, { position })}>
+        <web-ui-button key={position} full variant="secondary" onClick={() => toast.info(position, { position })}>
           {position}
         </web-ui-button>
       ))}
@@ -106,8 +171,8 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-wrap gap-2">
-    <web-ui-button v-for="position in POSITIONS" :key="position" variant="secondary" @click="notify(position)">
+  <div class="grid max-w-md grid-cols-3 gap-2">
+    <web-ui-button v-for="position in POSITIONS" :key="position" full variant="secondary" @click="notify(position)">
       {{ position }}
     </web-ui-button>
   </div>
@@ -136,57 +201,46 @@ onBeforeUnmount(() => toast.clear())
 
 ### 完整选项
 
-在一次 `toast()` 调用中组合配置 `heading`、`message`、`position`、`duration` 与 `closable`。
+在单次 `toast()` 调用中组合 `heading`、`message`、`position`、`duration` 与 `closable`。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 export default function Demo() {
-  const [id, setId] = useState('-')
-
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button
-          onClick={() => {
-            setId(
-              toast({
-                heading: '已保存',
-                message: '更改已写入云端',
-                type: 'info',
-                position: 'top-center',
-                duration: 4000,
-                closable: true
-              })
-            )
-          }}
-        >
-          创建完整 option 的 toast
-        </web-ui-button>
-        <web-ui-button
-          variant="secondary"
-          onClick={() => {
-            setId(
-              toast({
-                heading: '不可关闭',
-                message: '这条没有关闭按钮',
-                type: 'warning',
-                position: 'bottom-right',
-                duration: 6000,
-                closable: false
-              })
-            )
-          }}
-        >
-          创建不可关闭的 toast
-        </web-ui-button>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        id：{id} · 第一条 4 秒后自动关闭，第二条 6 秒后自动关闭
-      </output>
+    <div className="flex flex-wrap gap-2">
+      <web-ui-button
+        onClick={() => {
+          toast({
+            heading: '已保存',
+            message: '改动已写入云端',
+            type: 'info',
+            position: 'top-center',
+            duration: 4000,
+            closable: true
+          })
+        }}
+      >
+        带标题与关闭按钮
+      </web-ui-button>
+      <web-ui-button
+        variant="secondary"
+        onClick={() => {
+          toast({
+            heading: '正在后台同步',
+            message: '该提示将在 6 秒后自动关闭',
+            type: 'warning',
+            position: 'bottom-right',
+            duration: 6000,
+            closable: false
+          })
+        }}
+      >
+        不显示关闭按钮
+      </web-ui-button>
     </div>
   )
 }
@@ -194,27 +248,20 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="notify">创建完整 option 的 toast</web-ui-button>
-      <web-ui-button variant="secondary" @click="notifyWithoutClose">创建不可关闭的 toast</web-ui-button>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      id：{{ id }} · 第一条 4 秒后自动关闭，第二条 6 秒后自动关闭
-    </output>
+  <div class="flex flex-wrap gap-2">
+    <web-ui-button @click="notify">带标题与关闭按钮</web-ui-button>
+    <web-ui-button variant="secondary" @click="notifyWithoutClose">不显示关闭按钮</web-ui-button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
-
-const id = ref('-')
+import { onBeforeUnmount } from 'vue'
 
 function notify() {
-  id.value = toast({
+  toast({
     heading: '已保存',
-    message: '更改已写入云端',
+    message: '改动已写入云端',
     type: 'info',
     position: 'top-center',
     duration: 4000,
@@ -223,9 +270,9 @@ function notify() {
 }
 
 function notifyWithoutClose() {
-  id.value = toast({
-    heading: '不可关闭',
-    message: '这条没有关闭按钮',
+  toast({
+    heading: '正在后台同步',
+    message: '该提示将在 6 秒后自动关闭',
     type: 'warning',
     position: 'bottom-right',
     duration: 6000,
@@ -239,44 +286,26 @@ onBeforeUnmount(() => toast.clear())
 
 ### 合并为一条 toast
 
-传入相同的 `id` 原地更新已有 toast，而不会新增重复条目。
+复用相同的 `id` 原地更新已有 toast，避免重复堆叠多条通知。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 const UPLOAD_ID = 'demo-upload'
 
 export default function Demo() {
-  const [step, setStep] = useState('尚未开始')
-
   useEffect(() => () => toast.clear(), [])
 
-  function start() {
-    setStep('0%')
-    toast.info('上传中 0%', { id: UPLOAD_ID, duration: 0 })
-  }
-
-  function progress() {
-    setStep('60%')
-    toast.info('上传中 60%', { id: UPLOAD_ID })
-  }
-
-  function finish() {
-    setStep('完成')
-    toast.success('上传完成', { id: UPLOAD_ID, duration: 3000 })
-  }
-
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={start}>开始上传</web-ui-button>
-        <web-ui-button onClick={progress}>进度 60%</web-ui-button>
-        <web-ui-button onClick={finish}>完成</web-ui-button>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        id：{UPLOAD_ID} · 当前：{step}
-      </output>
+    <div className="flex flex-wrap gap-2">
+      <web-ui-button onClick={() => toast.info('正在上传 0%', { id: UPLOAD_ID, duration: 0 })}>开始上传</web-ui-button>
+      <web-ui-button variant="secondary" onClick={() => toast.info('正在上传 60%', { id: UPLOAD_ID })}>
+        进度 60%
+      </web-ui-button>
+      <web-ui-button variant="secondary" onClick={() => toast.success('上传完成', { id: UPLOAD_ID, duration: 3000 })}>
+        完成
+      </web-ui-button>
     </div>
   )
 }
@@ -284,35 +313,28 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="start">开始上传</web-ui-button>
-      <web-ui-button @click="progress">进度 60%</web-ui-button>
-      <web-ui-button @click="finish">完成</web-ui-button>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">id：{{ UPLOAD_ID }} · 当前：{{ step }}</output>
+  <div class="flex flex-wrap gap-2">
+    <web-ui-button @click="start">开始上传</web-ui-button>
+    <web-ui-button variant="secondary" @click="progress">进度 60%</web-ui-button>
+    <web-ui-button variant="secondary" @click="finish">完成</web-ui-button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount } from 'vue'
 
 const UPLOAD_ID = 'demo-upload'
-const step = ref('尚未开始')
 
 function start() {
-  step.value = '0%'
-  toast.info('上传中 0%', { id: UPLOAD_ID, duration: 0 })
+  toast.info('正在上传 0%', { id: UPLOAD_ID, duration: 0 })
 }
 
 function progress() {
-  step.value = '60%'
-  toast.info('上传中 60%', { id: UPLOAD_ID })
+  toast.info('正在上传 60%', { id: UPLOAD_ID })
 }
 
 function finish() {
-  step.value = '完成'
   toast.success('上传完成', { id: UPLOAD_ID, duration: 3000 })
 }
 
@@ -322,7 +344,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 关闭
 
-通过 `toast.close(id)` 关闭指定 toast，或通过 `toast.clear()` 一次性关闭当前全部 toast。
+通过 `toast.close(id)` 关闭指定 toast，或使用 `toast.clear()` 一次清空全部通知。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -331,12 +353,17 @@ import { useEffect, useState } from 'react'
 const DEMO_ID = 'demo-close'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
+  const [last, setLast] = useState('—')
 
   useEffect(() => () => toast.clear(), [])
 
   function create() {
-    setLast(`创建 ${toast.info('这条 toast 不会自动关闭', { id: DEMO_ID, duration: 0 })}`)
+    const id = toast.info('已关闭自动消失', {
+      id: DEMO_ID,
+      duration: 0,
+      message: '这条通知需要手动或代码关闭'
+    })
+    setLast(`已创建 (${id})`)
   }
 
   function closeOne() {
@@ -352,7 +379,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={create}>创建一条</web-ui-button>
+        <web-ui-button onClick={create}>创建常驻通知</web-ui-button>
         <web-ui-button variant="secondary" onClick={closeOne}>
           关闭这一条
         </web-ui-button>
@@ -370,7 +397,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="create">创建一条</web-ui-button>
+      <web-ui-button @click="create">创建常驻通知</web-ui-button>
       <web-ui-button variant="secondary" @click="closeOne">关闭这一条</web-ui-button>
       <web-ui-button variant="secondary" @click="clearAll">清空全部</web-ui-button>
     </div>
@@ -383,10 +410,15 @@ import { toast } from '@greypan/web-ui'
 import { onBeforeUnmount, ref } from 'vue'
 
 const DEMO_ID = 'demo-close'
-const last = ref('-')
+const last = ref('—')
 
 function create() {
-  last.value = `创建 ${toast.info('这条 toast 不会自动关闭', { id: DEMO_ID, duration: 0 })}`
+  const id = toast.info('已关闭自动消失', {
+    id: DEMO_ID,
+    duration: 0,
+    message: '这条通知需要手动或代码关闭'
+  })
+  last.value = `已创建 (${id})`
 }
 
 function closeOne() {
