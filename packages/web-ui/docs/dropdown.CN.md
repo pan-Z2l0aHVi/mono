@@ -8,14 +8,17 @@ dropdown 菜单，将 `trigger` 插槽与 overlay panel 内的菜单项、分隔
 
 ### 基础用法
 
-在 `trigger` 插槽中放入可交互元素，其余 `<web-ui-dropdown-item>` 与 `<web-ui-dropdown-divider>` 子元素作为菜单项渲染进 overlay panel。
+在 `trigger` slot 中放置交互元素，并以 `<web-ui-dropdown-item>` 和 `<web-ui-dropdown-divider>` 组成菜单内容。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         操作
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
       <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
@@ -32,7 +35,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">操作</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      操作
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
     <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
     <web-ui-dropdown-item value="paste">粘贴</web-ui-dropdown-item>
@@ -40,20 +46,25 @@ export default function Demo() {
     <web-ui-dropdown-item value="delete" disabled>删除</web-ui-dropdown-item>
   </web-ui-dropdown>
 </template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
 ```
 
 ### 图标和快捷键
 
-使用 `prefix` / `suffix` 插槽添加图标与快捷键文本，用 `<web-ui-dropdown-header>` 为分组加标题。
+通过 `prefix` 和 `suffix` slot 放置图标与快捷键提示，使用 `<web-ui-dropdown-header>` 为菜单分组。
 
 ```tsx
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         文件
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-header>编辑</web-ui-dropdown-header>
       <web-ui-dropdown-item value="copy">
@@ -76,7 +87,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">文件</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      文件
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-header>编辑</web-ui-dropdown-header>
     <web-ui-dropdown-item value="copy">
       <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>复制
@@ -90,20 +104,23 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### 多级子菜单
 
-在菜单项上设置 `submenu` 并嵌套子项，悬停或按方向键即可展开多级 submenu。
+给菜单项加上 `submenu` 并在内部嵌套子项，悬停或方向键即可展开级联子菜单。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         文件
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-item submenu>
         新建
@@ -127,7 +144,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">文件</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      文件
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-item submenu>
       新建
       <web-ui-dropdown-item submenu>
@@ -144,37 +164,308 @@ export default function Demo() {
     <web-ui-dropdown-item value="export">导出</web-ui-dropdown-item>
   </web-ui-dropdown>
 </template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
 ```
 
 ### 触发方式
 
-通过空格或逗号分隔的 `trigger` 值（`click`、`hover`、`focus`、`none`）控制菜单的触发手势。
+通过 `trigger` 配置 `click`、`hover`、`focus` 或 `none`（空格或逗号分隔），控制打开菜单的手势组合。
 
 ```tsx
-import { useState } from 'react'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [last, setLast] = useState('—')
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          点击菜单
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+      </web-ui-dropdown>
+      <web-ui-dropdown trigger="hover focus">
+        <web-ui-button slot="trigger" variant="secondary">
+          悬停或聚焦
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        点击菜单
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+      <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+    </web-ui-dropdown>
+    <web-ui-dropdown trigger="hover focus">
+      <web-ui-button slot="trigger" variant="secondary">
+        悬停或聚焦
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+      <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
+```
+
+### 位置
+
+通过 `placement`（默认 `bottom-start`）控制面板展开方向，空间不足时自动翻转与偏移。
+
+```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <web-ui-dropdown placement="bottom-start">
+        <web-ui-button slot="trigger" variant="secondary">
+          bottom-start (默认)
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="bottom-end">
+        <web-ui-button slot="trigger" variant="secondary">
+          bottom-end
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="top-start">
+        <web-ui-button slot="trigger" variant="secondary">
+          top-start
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="top-end">
+        <web-ui-button slot="trigger" variant="secondary">
+          top-end
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-start gap-3">
+    <web-ui-dropdown placement="bottom-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        bottom-start (默认)
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="bottom-end">
+      <web-ui-button slot="trigger" variant="secondary">
+        bottom-end
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="top-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        top-start
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="top-end">
+      <web-ui-button slot="trigger" variant="secondary">
+        top-end
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
+      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
+```
+
+### 长列表滚动
+
+高度超过默认 `280px` 上限的菜单会在面板内纵向滚动，短菜单则自然贴合内容高度。
+
+```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+const timezones = [
+  'UTC-08:00 太平洋时间',
+  'UTC-07:00 山地时间',
+  'UTC-06:00 中部时间',
+  'UTC-05:00 东部时间',
+  'UTC+00:00 伦敦',
+  'UTC+01:00 巴黎 / 柏林',
+  'UTC+02:00 开罗 / 雅典',
+  'UTC+03:00 莫斯科 / 利雅得',
+  'UTC+04:00 迪拜',
+  'UTC+05:30 孟买',
+  'UTC+07:00 曼谷 / 雅加达',
+  'UTC+08:00 北京 / 上海 / 台北',
+  'UTC+09:00 东京 / 首尔',
+  'UTC+10:00 悉尼'
+]
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          短菜单（无滚动条）
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
+        <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
+        <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          长菜单（超过 280px 滚动）
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        {timezones.map(tz => (
+          <web-ui-dropdown-item key={tz} value={tz}>
+            {tz}
+          </web-ui-dropdown-item>
+        ))}
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        短菜单（无滚动条）
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
+      <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
+      <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        长菜单（超过 280px 滚动）
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+const timezones = [
+  'UTC-08:00 太平洋时间',
+  'UTC-07:00 山地时间',
+  'UTC-06:00 中部时间',
+  'UTC-05:00 东部时间',
+  'UTC+00:00 伦敦',
+  'UTC+01:00 巴黎 / 柏林',
+  'UTC+02:00 开罗 / 雅典',
+  'UTC+03:00 莫斯科 / 利雅得',
+  'UTC+04:00 迪拜',
+  'UTC+05:30 孟买',
+  'UTC+07:00 曼谷 / 雅加达',
+  'UTC+08:00 北京 / 上海 / 台北',
+  'UTC+09:00 东京 / 首尔',
+  'UTC+10:00 悉尼'
+]
+</script>
+```
+
+### 命令式调用
+
+调用实例的 `show()` / `hide()` 以代码展开或收起全部层级，或设置 `disabled` 阻止打开。
+
+```tsx
+import type { WebUiDropdown } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { useRef } from 'react'
+
+export default function Demo() {
+  const menu = useRef<WebUiDropdown>(null)
 
   return (
     <div className="flex flex-col items-start gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <web-ui-dropdown onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
+        <web-ui-button variant="secondary" onClick={() => menu.current?.show()}>
+          调用 show()
+        </web-ui-button>
+        <web-ui-button variant="secondary" onClick={() => menu.current?.hide()}>
+          调用 hide()
+        </web-ui-button>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-3">
+        <web-ui-dropdown ref={menu}>
           <web-ui-button slot="trigger" variant="secondary">
-            点击菜单
+            命令式菜单
+            <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
           </web-ui-button>
-          <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-          <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+          <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
+          <web-ui-dropdown-item submenu>
+            更多
+            <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
+          </web-ui-dropdown-item>
         </web-ui-dropdown>
-        <web-ui-dropdown trigger="hover focus" onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
+
+        <web-ui-dropdown disabled>
           <web-ui-button slot="trigger" variant="secondary">
-            悬停或聚焦
+            禁用菜单
+            <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
           </web-ui-button>
-          <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-          <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+          <web-ui-dropdown-item>无法打开</web-ui-dropdown-item>
         </web-ui-dropdown>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">最近一次 detail.open = {last}</output>
     </div>
   )
 }
@@ -184,41 +475,57 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <div class="flex flex-wrap items-center gap-3">
-      <web-ui-dropdown @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">点击菜单</web-ui-button>
-        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+      <web-ui-button variant="secondary" @click="menu?.show()">调用 show()</web-ui-button>
+      <web-ui-button variant="secondary" @click="menu?.hide()">调用 hide()</web-ui-button>
+    </div>
+
+    <div class="flex flex-wrap items-start gap-3">
+      <web-ui-dropdown ref="menu">
+        <web-ui-button slot="trigger" variant="secondary">
+          命令式菜单
+          <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
+        <web-ui-dropdown-item submenu>
+          更多
+          <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
+        </web-ui-dropdown-item>
       </web-ui-dropdown>
-      <web-ui-dropdown trigger="hover focus" @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">悬停或聚焦</web-ui-button>
-        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+
+      <web-ui-dropdown disabled>
+        <web-ui-button slot="trigger" variant="secondary">
+          禁用菜单
+          <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>无法打开</web-ui-dropdown-item>
       </web-ui-dropdown>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">最近一次 detail.open = {{ last }}</output>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import type { WebUiDropdown } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { useTemplateRef } from 'vue'
 
-const last = ref('—')
+const menu = useTemplateRef<WebUiDropdown>('menu')
 </script>
 ```
 
 ### 受控开启状态
 
-绑定 `open` 并监听 `open-change` 回写状态，由外部完全控制菜单的展开与收起。
+绑定 `open` 并监听 `open-change`，由应用状态控制菜单展开与收起。
 
 ```tsx
 import type { WebUiDropdownItem } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useCallback, useState } from 'react'
 
 export default function Demo() {
   const [open, setOpen] = useState(false)
   const [last, setLast] = useState('-')
 
-  // menu item 打开时被迁进 portal panel，React 的 onClick 委托在根容器收不到；这里直接挂原生 click。
+  // 菜单项展开时会移入 portal 面板，React 根节点委托收不到点击事件；通过 ref 绑定原生 click。
   const handleItemRef = useCallback((item: WebUiDropdownItem | null) => {
     if (!item) return
     const element = item
@@ -237,13 +544,14 @@ export default function Demo() {
           {open ? '关闭菜单' : '打开菜单'}
         </web-ui-button>
         <output className="text-sm text-(--wui-color-text-secondary)">
-          状态：{open ? 'open' : 'closed'} · 最近选择：{last}
+          状态：{open ? '已打开' : '已关闭'} · 最近选择：{last}
         </output>
       </div>
 
       <web-ui-dropdown open={open} onopen-change={event => setOpen(event.detail.open)}>
         <web-ui-button slot="trigger" variant="secondary">
           受控菜单
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
         </web-ui-button>
         <web-ui-dropdown-item ref={handleItemRef} value="edit">
           编辑
@@ -268,12 +576,15 @@ export default function Demo() {
         {{ open ? '关闭菜单' : '打开菜单' }}
       </web-ui-button>
       <output class="text-sm text-(--wui-color-text-secondary)">
-        状态：{{ open ? 'open' : 'closed' }} · 最近选择：{{ last }}
+        状态：{{ open ? '已打开' : '已关闭' }} · 最近选择：{{ last }}
       </output>
     </div>
 
     <web-ui-dropdown :open="open" @open-change="open = $event.detail.open">
-      <web-ui-button slot="trigger" variant="secondary">受控菜单</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">
+        受控菜单
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
       <web-ui-dropdown-item value="edit" @click="select('编辑')">编辑</web-ui-dropdown-item>
       <web-ui-dropdown-item value="copy" @click="select('复制')">复制</web-ui-dropdown-item>
       <web-ui-dropdown-item value="archive" @click="select('归档')">归档</web-ui-dropdown-item>
@@ -282,6 +593,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const open = ref(false)
@@ -291,246 +603,6 @@ function select(label: string) {
   last.value = label
   open.value = false
 }
-</script>
-```
-
-### 位置
-
-设置 `placement`（默认 `bottom-start`）指定 panel 位置，视口空间不足时会自动翻转或平移。
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-wrap items-start gap-3">
-      <web-ui-dropdown placement="bottom-start">
-        <web-ui-button slot="trigger" variant="secondary">
-          bottom-start（默认）
-        </web-ui-button>
-        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="bottom-end">
-        <web-ui-button slot="trigger" variant="secondary">
-          bottom-end
-        </web-ui-button>
-        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="top-start">
-        <web-ui-button slot="trigger" variant="secondary">
-          top-start
-        </web-ui-button>
-        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="top-end">
-        <web-ui-button slot="trigger" variant="secondary">
-          top-end
-        </web-ui-button>
-        <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-        <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-      </web-ui-dropdown>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-wrap items-start gap-3">
-    <web-ui-dropdown placement="bottom-start">
-      <web-ui-button slot="trigger" variant="secondary">bottom-start（默认）</web-ui-button>
-      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="bottom-end">
-      <web-ui-button slot="trigger" variant="secondary">bottom-end</web-ui-button>
-      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="top-start">
-      <web-ui-button slot="trigger" variant="secondary">top-start</web-ui-button>
-      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="top-end">
-      <web-ui-button slot="trigger" variant="secondary">top-end</web-ui-button>
-      <web-ui-dropdown-item>新建</web-ui-dropdown-item>
-      <web-ui-dropdown-item>打开</web-ui-dropdown-item>
-    </web-ui-dropdown>
-  </div>
-</template>
-```
-
-### 命令式调用
-
-调用元素实例的 `show()` / `hide()` 程序化开合菜单，或设置 `disabled` 阻止触发与打开。
-
-```tsx
-import type { WebUiDropdown } from '@greypan/web-ui'
-import { useRef } from 'react'
-
-export default function Demo() {
-  const menu = useRef<WebUiDropdown>(null)
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button variant="secondary" onClick={() => menu.current?.show()}>
-          调用 show()
-        </web-ui-button>
-        <web-ui-button variant="secondary" onClick={() => menu.current?.hide()}>
-          调用 hide()
-        </web-ui-button>
-      </div>
-
-      <div className="flex flex-wrap items-start gap-3">
-        <web-ui-dropdown ref={menu}>
-          <web-ui-button slot="trigger" variant="secondary">
-            命令式菜单
-          </web-ui-button>
-          <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
-          <web-ui-dropdown-item submenu>
-            更多
-            <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
-          </web-ui-dropdown-item>
-        </web-ui-dropdown>
-
-        <web-ui-dropdown disabled>
-          <web-ui-button slot="trigger" variant="secondary">
-            禁用菜单
-          </web-ui-button>
-          <web-ui-dropdown-item>不可打开</web-ui-dropdown-item>
-        </web-ui-dropdown>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button variant="secondary" @click="menu?.show()">调用 show()</web-ui-button>
-      <web-ui-button variant="secondary" @click="menu?.hide()">调用 hide()</web-ui-button>
-    </div>
-
-    <div class="flex flex-wrap items-start gap-3">
-      <web-ui-dropdown ref="menu">
-        <web-ui-button slot="trigger" variant="secondary">命令式菜单</web-ui-button>
-        <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
-        <web-ui-dropdown-item submenu>
-          更多
-          <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
-        </web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown disabled>
-        <web-ui-button slot="trigger" variant="secondary">禁用菜单</web-ui-button>
-        <web-ui-dropdown-item>不可打开</web-ui-dropdown-item>
-      </web-ui-dropdown>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiDropdown } from '@greypan/web-ui'
-import { useTemplateRef } from 'vue'
-
-const menu = useTemplateRef<WebUiDropdown>('menu')
-</script>
-```
-
-### 长列表滚动
-
-panel 高度超过默认 `280px` 上限时自动在内部垂直滚动，选项较少时则自适应高度。
-
-```tsx
-const timezones = [
-  'UTC-08:00 太平洋时间',
-  'UTC-07:00 山地时间',
-  'UTC-06:00 中部时间',
-  'UTC-05:00 东部时间',
-  'UTC+00:00 伦敦',
-  'UTC+01:00 巴黎 / 柏林',
-  'UTC+02:00 开罗 / 雅典',
-  'UTC+03:00 莫斯科 / 利雅得',
-  'UTC+04:00 迪拜',
-  'UTC+05:30 孟买',
-  'UTC+07:00 曼谷 / 雅加达',
-  'UTC+08:00 北京 / 上海 / 台北',
-  'UTC+09:00 东京 / 首尔',
-  'UTC+10:00 悉尼'
-]
-
-export default function Demo() {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <web-ui-dropdown>
-        <web-ui-button slot="trigger" variant="secondary">
-          少量选项（无滚动条）
-        </web-ui-button>
-        <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
-        <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
-        <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown>
-        <web-ui-button slot="trigger" variant="secondary">
-          长列表菜单（超出 280px 滚动）
-        </web-ui-button>
-        {timezones.map(tz => (
-          <web-ui-dropdown-item key={tz} value={tz}>
-            {tz}
-          </web-ui-dropdown-item>
-        ))}
-      </web-ui-dropdown>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-wrap items-center gap-3">
-    <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">少量选项（无滚动条）</web-ui-button>
-      <web-ui-dropdown-item value="edit">编辑</web-ui-dropdown-item>
-      <web-ui-dropdown-item value="copy">复制</web-ui-dropdown-item>
-      <web-ui-dropdown-item value="archive">归档</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">长列表菜单（超出 280px 滚动）</web-ui-button>
-      <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
-    </web-ui-dropdown>
-  </div>
-</template>
-
-<script setup lang="ts">
-const timezones = [
-  'UTC-08:00 太平洋时间',
-  'UTC-07:00 山地时间',
-  'UTC-06:00 中部时间',
-  'UTC-05:00 东部时间',
-  'UTC+00:00 伦敦',
-  'UTC+01:00 巴黎 / 柏林',
-  'UTC+02:00 开罗 / 雅典',
-  'UTC+03:00 莫斯科 / 利雅得',
-  'UTC+04:00 迪拜',
-  'UTC+05:30 孟买',
-  'UTC+07:00 曼谷 / 雅加达',
-  'UTC+08:00 北京 / 上海 / 台北',
-  'UTC+09:00 东京 / 首尔',
-  'UTC+10:00 悉尼'
-]
 </script>
 ```
 

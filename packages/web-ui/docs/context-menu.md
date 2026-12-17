@@ -8,97 +8,109 @@ A modal context menu opened by right-click (or optional touch long press), using
 
 ### Basic
 
-Right-click inside the first slotted element to open the menu at the pointer, and listen to `open-change` for open/close state.
+Right-click the first slotted element to open the menu at the pointer.
 
 ```tsx
-import { lucideClipboardPaste, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
-import { useState } from 'react'
+import {
+  lucideClipboardPaste,
+  lucideCopy,
+  lucideDownload,
+  lucideImage,
+  lucidePencil,
+  lucideTrash2
+} from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          Right-click in this area
+    <web-ui-context-menu className="w-full max-w-xs">
+      <div className="flex flex-col gap-2.5 rounded-[20px] border border-(--wui-color-border) bg-(--wui-color-surface) p-2 shadow-xs transition-colors hover:bg-(--wui-color-state-layer-hover)">
+        <div className="flex h-32 w-full items-center justify-center rounded-xl bg-linear-to-br from-[#6366f1]/15 via-[#8b5cf6]/15 to-[#ec4899]/15 text-(--wui-color-accent)">
+          <web-ui-icon icon={lucideImage} size={32}></web-ui-icon>
         </div>
-        <web-ui-dropdown-item>
-          <web-ui-icon slot="prefix" size={14} icon={lucideCopy}></web-ui-icon>Copy
-          <span slot="suffix" className="opacity-40">
-            ⌘C
+        <div className="flex flex-col gap-0.5 px-1.5 pb-1">
+          <span className="text-sm font-medium text-(--wui-color-text)">Design System Cover.png</span>
+          <span className="text-xs text-(--wui-color-text-secondary)">
+            3840 × 2160 · 4.2 MB · Right-click for actions
           </span>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item>
-          <web-ui-icon slot="prefix" size={14} icon={lucideClipboardPaste}></web-ui-icon>Paste
-          <span slot="suffix" className="opacity-40">
-            ⌘V
-          </span>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-divider></web-ui-dropdown-divider>
-        <web-ui-dropdown-item disabled>
-          <web-ui-icon slot="prefix" size={14} icon={lucideTrash2}></web-ui-icon>Delete
-          <span slot="suffix" className="opacity-40">
-            ⌫
-          </span>
-        </web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change: {count} times · last detail.open = {last}
-      </output>
-    </div>
+        </div>
+      </div>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideCopy}></web-ui-icon>Copy
+        <span slot="suffix" className="opacity-40">
+          ⌘C
+        </span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideClipboardPaste}></web-ui-icon>Duplicate
+        <span slot="suffix" className="opacity-40">
+          ⌘D
+        </span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucidePencil}></web-ui-icon>Rename
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideDownload}></web-ui-icon>Download
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider></web-ui-dropdown-divider>
+      <web-ui-dropdown-item disabled>
+        <web-ui-icon slot="prefix" size={14} icon={lucideTrash2}></web-ui-icon>Delete
+        <span slot="suffix" className="opacity-40">
+          ⌫
+        </span>
+      </web-ui-dropdown-item>
+    </web-ui-context-menu>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" @open-change="onOpenChange">
+  <web-ui-context-menu class="w-full max-w-xs">
+    <div
+      class="flex flex-col gap-2.5 rounded-[20px] border border-(--wui-color-border) bg-(--wui-color-surface) p-2 shadow-xs transition-colors hover:bg-(--wui-color-state-layer-hover)"
+    >
       <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex h-32 w-full items-center justify-center rounded-xl bg-linear-to-br from-[#6366f1]/15 via-[#8b5cf6]/15 to-[#ec4899]/15 text-(--wui-color-accent)"
       >
-        Right-click in this area
+        <web-ui-icon :icon="lucideImage" :size="32"></web-ui-icon>
       </div>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>Copy
-        <span slot="suffix" class="opacity-40">⌘C</span>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideClipboardPaste"></web-ui-icon>Paste
-        <span slot="suffix" class="opacity-40">⌘V</span>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider></web-ui-dropdown-divider>
-      <web-ui-dropdown-item disabled>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideTrash2"></web-ui-icon>Delete
-        <span slot="suffix" class="opacity-40">⌫</span>
-      </web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change: {{ count }} times · last detail.open = {{ last }}
-    </output>
-  </div>
+      <div class="flex flex-col gap-0.5 px-1.5 pb-1">
+        <span class="text-sm font-medium text-(--wui-color-text)">Design System Cover.png</span>
+        <span class="text-xs text-(--wui-color-text-secondary)">3840 × 2160 · 4.2 MB · Right-click for actions</span>
+      </div>
+    </div>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>Copy
+      <span slot="suffix" class="opacity-40">⌘C</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideClipboardPaste"></web-ui-icon>Duplicate
+      <span slot="suffix" class="opacity-40">⌘D</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucidePencil"></web-ui-icon>Rename
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideDownload"></web-ui-icon>Download
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-divider></web-ui-dropdown-divider>
+    <web-ui-dropdown-item disabled>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideTrash2"></web-ui-icon>Delete
+      <span slot="suffix" class="opacity-40">⌫</span>
+    </web-ui-dropdown-item>
+  </web-ui-context-menu>
 </template>
 
 <script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { lucideClipboardPaste, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import {
+  lucideClipboardPaste,
+  lucideCopy,
+  lucideDownload,
+  lucideImage,
+  lucidePencil,
+  lucideTrash2
+} from '@greypan/web-ui/icons'
 </script>
 ```
 
@@ -107,145 +119,62 @@ function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
 Enable `long-press` and configure `long-press-delay` to open the menu by holding on touch devices without affecting mouse right-click.
 
 ```tsx
-import { useState } from 'react'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        long-press
-        long-press-delay={600}
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          Press and hold for 600 ms in this area (touch)
+    <web-ui-context-menu className="w-full max-w-sm" long-press long-press-delay={600}>
+      <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-3.5 shadow-xs">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)">
+          <web-ui-icon icon={lucideFileText} size={18}></web-ui-icon>
         </div>
-        <web-ui-dropdown-item>Rename</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Move</web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change: {count} times · last detail.open = {last}
-      </output>
-    </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium text-(--wui-color-text)">Quarterly Notes.md</span>
+          <span className="text-xs text-(--wui-color-text-secondary)">
+            Press and hold for 600 ms on touch, or right-click
+          </span>
+        </div>
+      </div>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucidePencil}></web-ui-icon>Rename
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideFolder}></web-ui-icon>Move to folder
+      </web-ui-dropdown-item>
+    </web-ui-context-menu>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" long-press :long-press-delay="600" @open-change="onOpenChange">
+  <web-ui-context-menu class="w-full max-w-sm" long-press :long-press-delay="600">
+    <div
+      class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-3.5 shadow-xs"
+    >
       <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)"
       >
-        Press and hold for 600 ms in this area (touch)
+        <web-ui-icon :icon="lucideFileText" :size="18"></web-ui-icon>
       </div>
-      <web-ui-dropdown-item>Rename</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Move</web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change: {{ count }} times · last detail.open = {{ last }}
-    </output>
-  </div>
+      <div class="flex flex-col gap-0.5">
+        <span class="text-sm font-medium text-(--wui-color-text)">Quarterly Notes.md</span>
+        <span class="text-xs text-(--wui-color-text-secondary)"
+          >Press and hold for 600 ms on touch, or right-click</span
+        >
+      </div>
+    </div>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucidePencil"></web-ui-icon>Rename
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideFolder"></web-ui-icon>Move to folder
+    </web-ui-dropdown-item>
+  </web-ui-context-menu>
 </template>
 
 <script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
-</script>
-```
-
-### Disabled
-
-Set `disabled` to suppress opening via right-click or `openAt()` while leaving the trigger area visually unchanged.
-
-```tsx
-import { useState } from 'react'
-
-export default function Demo() {
-  const [disabled, setDisabled] = useState(false)
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
-  return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        disabled={disabled}
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          {disabled ? 'The menu is disabled: right-click does not open it' : 'Right-click in this area'}
-        </div>
-        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button variant="secondary" onClick={() => setDisabled(value => !value)}>
-          {disabled ? 'Enable menu' : 'Disable menu'}
-        </web-ui-button>
-        <output className="text-sm text-(--wui-color-text-secondary)">
-          disabled = {String(disabled)} · open-change: {count} times · last detail.open = {last}
-        </output>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" :disabled="disabled" @open-change="onOpenChange">
-      <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
-      >
-        {{ disabled ? 'The menu is disabled: right-click does not open it' : 'Right-click in this area' }}
-      </div>
-      <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button variant="secondary" @click="disabled = !disabled">
-        {{ disabled ? 'Enable menu' : 'Disable menu' }}
-      </web-ui-button>
-      <output class="text-sm text-(--wui-color-text-secondary)">
-        disabled = {{ disabled }} · open-change: {{ count }} times · last detail.open = {{ last }}
-      </output>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const disabled = ref(false)
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
 </script>
 ```
 
@@ -254,6 +183,8 @@ function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
 Menus taller than the default `280px` maximum height scroll vertically inside the panel while shorter menus fit their content.
 
 ```tsx
+import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+
 const actions = [
   'New File',
   'New Folder',
@@ -275,8 +206,12 @@ export default function Demo() {
   return (
     <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-context-menu className="w-full">
-        <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          Short menu (right-click, no scrollbar)
+        <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs">
+          <web-ui-icon icon={lucideFile} size={18} className="text-(--wui-color-text-secondary)"></web-ui-icon>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-(--wui-color-text)">Quick actions</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">Right-click · compact menu</span>
+          </div>
         </div>
         <web-ui-dropdown-item>Rename</web-ui-dropdown-item>
         <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
@@ -284,8 +219,12 @@ export default function Demo() {
       </web-ui-context-menu>
 
       <web-ui-context-menu className="w-full">
-        <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          Long menu (right-click, scrolls past 280px)
+        <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs">
+          <web-ui-icon icon={lucideFolder} size={18} className="text-(--wui-color-text-secondary)"></web-ui-icon>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-(--wui-color-text)">Workspace folder</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">Right-click · scrolls past 280px</span>
+          </div>
         </div>
         {actions.map(action => (
           <web-ui-dropdown-item key={action}>{action}</web-ui-dropdown-item>
@@ -301,9 +240,13 @@ export default function Demo() {
   <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-context-menu class="w-full">
       <div
-        class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs"
       >
-        Short menu (right-click, no scrollbar)
+        <web-ui-icon :icon="lucideFile" :size="18" class="text-(--wui-color-text-secondary)"></web-ui-icon>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">Quick actions</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">Right-click · compact menu</span>
+        </div>
       </div>
       <web-ui-dropdown-item>Rename</web-ui-dropdown-item>
       <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
@@ -312,9 +255,13 @@ export default function Demo() {
 
     <web-ui-context-menu class="w-full">
       <div
-        class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs"
       >
-        Long menu (right-click, scrolls past 280px)
+        <web-ui-icon :icon="lucideFolder" :size="18" class="text-(--wui-color-text-secondary)"></web-ui-icon>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">Workspace folder</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">Right-click · scrolls past 280px</span>
+        </div>
       </div>
       <web-ui-dropdown-item v-for="action in actions" :key="action">{{ action }}</web-ui-dropdown-item>
     </web-ui-context-menu>
@@ -322,6 +269,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+
 const actions = [
   'New File',
   'New Folder',
@@ -338,6 +287,74 @@ const actions = [
   'Open Timeline',
   'Delete'
 ]
+</script>
+```
+
+### Disabled and events
+
+Set `disabled` to suppress opening via right-click or `openAt()`, and listen to `open-change` for open and close transitions.
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [disabled, setDisabled] = useState(false)
+  const [last, setLast] = useState('—')
+
+  return (
+    <div className="flex w-full max-w-md flex-col items-start gap-3">
+      <web-ui-context-menu
+        className="w-full"
+        disabled={disabled}
+        onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
+      >
+        <div className="flex items-center justify-between rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3.5 text-sm text-(--wui-color-text)">
+          <span>{disabled ? 'Menu disabled — right-click is suppressed' : 'Right-click this card'}</span>
+        </div>
+        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+      </web-ui-context-menu>
+      <div className="flex flex-wrap items-center gap-3">
+        <web-ui-button variant="secondary" onClick={() => setDisabled(value => !value)}>
+          {disabled ? 'Enable menu' : 'Disable menu'}
+        </web-ui-button>
+        <output className="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {last}</output>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex w-full max-w-md flex-col items-start gap-3">
+    <web-ui-context-menu
+      class="w-full"
+      :disabled="disabled || undefined"
+      @open-change="last = $event.detail.open ? 'true' : 'false'"
+    >
+      <div
+        class="flex items-center justify-between rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3.5 text-sm text-(--wui-color-text)"
+      >
+        <span>{{ disabled ? 'Menu disabled — right-click is suppressed' : 'Right-click this card' }}</span>
+      </div>
+      <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+    </web-ui-context-menu>
+    <div class="flex flex-wrap items-center gap-3">
+      <web-ui-button variant="secondary" @click="disabled = !disabled">
+        {{ disabled ? 'Enable menu' : 'Disable menu' }}
+      </web-ui-button>
+      <output class="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {{ last }}</output>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const disabled = ref(false)
+const last = ref('—')
 </script>
 ```
 

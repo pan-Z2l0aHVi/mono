@@ -259,10 +259,6 @@ msgstr "包管理器"
 msgid "安装"
 msgstr "安装"
 
-#: src/routes/home/-component.tsx
-msgid "支持触摸&手势"
-msgstr "支持触摸&手势"
-
 #: src/components/root/route-progress-bar.tsx
 msgid "页面加载失败，请重试"
 msgstr "页面加载失败，请重试"
@@ -943,3 +939,7 @@ msgstr "饼状进度 42%"
 #: src/routes/home/-component.tsx
 msgid "环状与饼状圆形进度指示"
 msgstr "环状与饼状圆形进度指示"
+
+#: src/routes/home/-component.tsx
+msgid "支持触摸与手势"
+msgstr "支持触摸与手势"

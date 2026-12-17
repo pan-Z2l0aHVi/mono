@@ -11,11 +11,14 @@ A dropdown menu that pairs a `trigger` slot with menu items, dividers, group hea
 Place an interactive element in the `trigger` slot and render `<web-ui-dropdown-item>` and `<web-ui-dropdown-divider>` children as the menu.
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         Actions
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
       <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
@@ -32,7 +35,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">Actions</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      Actions
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
     <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
     <web-ui-dropdown-item value="paste">Paste</web-ui-dropdown-item>
@@ -40,6 +46,10 @@ export default function Demo() {
     <web-ui-dropdown-item value="delete" disabled>Delete</web-ui-dropdown-item>
   </web-ui-dropdown>
 </template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
 ```
 
 ### Icons and shortcuts
@@ -47,13 +57,14 @@ export default function Demo() {
 Use `prefix` and `suffix` slots for icons and shortcut labels, and `<web-ui-dropdown-header>` to title a group.
 
 ```tsx
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         File
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-header>Edit</web-ui-dropdown-header>
       <web-ui-dropdown-item value="copy">
@@ -76,7 +87,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">File</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      File
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-header>Edit</web-ui-dropdown-header>
     <web-ui-dropdown-item value="copy">
       <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>Copy
@@ -90,7 +104,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 </script>
 ```
 
@@ -99,11 +113,14 @@ import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 Add `submenu` to a menu item and nest child items inside it to open cascading submenus on hover or with arrow keys.
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
 export default function Demo() {
   return (
     <web-ui-dropdown>
       <web-ui-button slot="trigger" variant="secondary">
         File
+        <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
       </web-ui-button>
       <web-ui-dropdown-item submenu>
         New
@@ -127,7 +144,10 @@ export default function Demo() {
 ```vue
 <template>
   <web-ui-dropdown>
-    <web-ui-button slot="trigger" variant="secondary">File</web-ui-button>
+    <web-ui-button slot="trigger" variant="secondary">
+      File
+      <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+    </web-ui-button>
     <web-ui-dropdown-item submenu>
       New
       <web-ui-dropdown-item submenu>
@@ -144,6 +164,10 @@ export default function Demo() {
     <web-ui-dropdown-item value="export">Export</web-ui-dropdown-item>
   </web-ui-dropdown>
 </template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
 ```
 
 ### Trigger modes
@@ -151,30 +175,297 @@ export default function Demo() {
 Configure `trigger` with `click`, `hover`, `focus`, or `none` (space- or comma-separated) to control how gestures open the menu.
 
 ```tsx
-import { useState } from 'react'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [last, setLast] = useState('—')
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          Click menu
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+      </web-ui-dropdown>
+      <web-ui-dropdown trigger="hover focus">
+        <web-ui-button slot="trigger" variant="secondary">
+          Hover or focus
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        Click menu
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+    </web-ui-dropdown>
+    <web-ui-dropdown trigger="hover focus">
+      <web-ui-button slot="trigger" variant="secondary">
+        Hover or focus
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
+```
+
+### Placement
+
+Set `placement` (default `bottom-start`) to position the panel, with automatic flipping and shifting when viewport space is tight.
+
+```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <web-ui-dropdown placement="bottom-start">
+        <web-ui-button slot="trigger" variant="secondary">
+          bottom-start (default)
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>New</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="bottom-end">
+        <web-ui-button slot="trigger" variant="secondary">
+          bottom-end
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>New</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="top-start">
+        <web-ui-button slot="trigger" variant="secondary">
+          top-start
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>New</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown placement="top-end">
+        <web-ui-button slot="trigger" variant="secondary">
+          top-end
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>New</web-ui-dropdown-item>
+        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-start gap-3">
+    <web-ui-dropdown placement="bottom-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        bottom-start (default)
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>New</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="bottom-end">
+      <web-ui-button slot="trigger" variant="secondary">
+        bottom-end
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>New</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="top-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        top-start
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>New</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown placement="top-end">
+      <web-ui-button slot="trigger" variant="secondary">
+        top-end
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item>New</web-ui-dropdown-item>
+      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
+```
+
+### Scrollable long list
+
+Menus taller than the default `280px` maximum height scroll vertically inside the panel, while shorter menus size to fit.
+
+```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+const timezones = [
+  'UTC-08:00 Pacific Time',
+  'UTC-07:00 Mountain Time',
+  'UTC-06:00 Central Time',
+  'UTC-05:00 Eastern Time',
+  'UTC+00:00 London',
+  'UTC+01:00 Paris / Berlin',
+  'UTC+02:00 Cairo / Athens',
+  'UTC+03:00 Moscow / Riyadh',
+  'UTC+04:00 Dubai',
+  'UTC+05:30 Mumbai',
+  'UTC+07:00 Bangkok / Jakarta',
+  'UTC+08:00 Beijing / Shanghai / Taipei',
+  'UTC+09:00 Tokyo / Seoul',
+  'UTC+10:00 Sydney'
+]
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          Short menu (no scrollbar)
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
+        <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
+        <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
+      </web-ui-dropdown>
+
+      <web-ui-dropdown>
+        <web-ui-button slot="trigger" variant="secondary">
+          Long menu (scrolls past 280px)
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
+        </web-ui-button>
+        {timezones.map(tz => (
+          <web-ui-dropdown-item key={tz} value={tz}>
+            {tz}
+          </web-ui-dropdown-item>
+        ))}
+      </web-ui-dropdown>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        Short menu (no scrollbar)
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
+      <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
+      <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
+    </web-ui-dropdown>
+
+    <web-ui-dropdown>
+      <web-ui-button slot="trigger" variant="secondary">
+        Long menu (scrolls past 280px)
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
+      <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
+    </web-ui-dropdown>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+
+const timezones = [
+  'UTC-08:00 Pacific Time',
+  'UTC-07:00 Mountain Time',
+  'UTC-06:00 Central Time',
+  'UTC-05:00 Eastern Time',
+  'UTC+00:00 London',
+  'UTC+01:00 Paris / Berlin',
+  'UTC+02:00 Cairo / Athens',
+  'UTC+03:00 Moscow / Riyadh',
+  'UTC+04:00 Dubai',
+  'UTC+05:30 Mumbai',
+  'UTC+07:00 Bangkok / Jakarta',
+  'UTC+08:00 Beijing / Shanghai / Taipei',
+  'UTC+09:00 Tokyo / Seoul',
+  'UTC+10:00 Sydney'
+]
+</script>
+```
+
+### Imperative
+
+Call `show()` and `hide()` on the element to open or close all menu levels programmatically, or set `disabled` to block opening.
+
+```tsx
+import type { WebUiDropdown } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { useRef } from 'react'
+
+export default function Demo() {
+  const menu = useRef<WebUiDropdown>(null)
 
   return (
     <div className="flex flex-col items-start gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <web-ui-dropdown onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
+        <web-ui-button variant="secondary" onClick={() => menu.current?.show()}>
+          Call show()
+        </web-ui-button>
+        <web-ui-button variant="secondary" onClick={() => menu.current?.hide()}>
+          Call hide()
+        </web-ui-button>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-3">
+        <web-ui-dropdown ref={menu}>
           <web-ui-button slot="trigger" variant="secondary">
-            Click menu
+            Imperative menu
+            <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
           </web-ui-button>
-          <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-          <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+          <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
+          <web-ui-dropdown-item submenu>
+            More
+            <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
+          </web-ui-dropdown-item>
         </web-ui-dropdown>
-        <web-ui-dropdown trigger="hover focus" onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
+
+        <web-ui-dropdown disabled>
           <web-ui-button slot="trigger" variant="secondary">
-            Hover or focus
+            Disabled menu
+            <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
           </web-ui-button>
-          <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-          <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+          <web-ui-dropdown-item>Cannot be opened</web-ui-dropdown-item>
         </web-ui-dropdown>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">Last detail.open = {last}</output>
     </div>
   )
 }
@@ -184,25 +475,40 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <div class="flex flex-wrap items-center gap-3">
-      <web-ui-dropdown @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">Click menu</web-ui-button>
-        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+      <web-ui-button variant="secondary" @click="menu?.show()">Call show()</web-ui-button>
+      <web-ui-button variant="secondary" @click="menu?.hide()">Call hide()</web-ui-button>
+    </div>
+
+    <div class="flex flex-wrap items-start gap-3">
+      <web-ui-dropdown ref="menu">
+        <web-ui-button slot="trigger" variant="secondary">
+          Imperative menu
+          <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
+        <web-ui-dropdown-item submenu>
+          More
+          <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
+        </web-ui-dropdown-item>
       </web-ui-dropdown>
-      <web-ui-dropdown trigger="hover focus" @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">Hover or focus</web-ui-button>
-        <web-ui-dropdown-item>Edit</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Copy</web-ui-dropdown-item>
+
+      <web-ui-dropdown disabled>
+        <web-ui-button slot="trigger" variant="secondary">
+          Disabled menu
+          <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-dropdown-item>Cannot be opened</web-ui-dropdown-item>
       </web-ui-dropdown>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">Last detail.open = {{ last }}</output>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import type { WebUiDropdown } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { useTemplateRef } from 'vue'
 
-const last = ref('—')
+const menu = useTemplateRef<WebUiDropdown>('menu')
 </script>
 ```
 
@@ -212,6 +518,7 @@ Bind `open` and sync it from `open-change` to control menu visibility from appli
 
 ```tsx
 import type { WebUiDropdownItem } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useCallback, useState } from 'react'
 
 export default function Demo() {
@@ -244,6 +551,7 @@ export default function Demo() {
       <web-ui-dropdown open={open} onopen-change={event => setOpen(event.detail.open)}>
         <web-ui-button slot="trigger" variant="secondary">
           Controlled menu
+          <web-ui-icon slot="suffix" size={14} icon={lucideChevronDown}></web-ui-icon>
         </web-ui-button>
         <web-ui-dropdown-item ref={handleItemRef} value="edit">
           Edit
@@ -273,7 +581,10 @@ export default function Demo() {
     </div>
 
     <web-ui-dropdown :open="open" @open-change="open = $event.detail.open">
-      <web-ui-button slot="trigger" variant="secondary">Controlled menu</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">
+        Controlled menu
+        <web-ui-icon slot="suffix" :size="14" :icon="lucideChevronDown"></web-ui-icon>
+      </web-ui-button>
       <web-ui-dropdown-item value="edit" @click="select('Edit')">Edit</web-ui-dropdown-item>
       <web-ui-dropdown-item value="copy" @click="select('Copy')">Copy</web-ui-dropdown-item>
       <web-ui-dropdown-item value="archive" @click="select('Archive')">Archive</web-ui-dropdown-item>
@@ -282,6 +593,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const open = ref(false)
@@ -291,246 +603,6 @@ function select(label: string) {
   last.value = label
   open.value = false
 }
-</script>
-```
-
-### Placement
-
-Set `placement` (default `bottom-start`) to position the panel, with automatic flipping and shifting when viewport space is tight.
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-wrap items-start gap-3">
-      <web-ui-dropdown placement="bottom-start">
-        <web-ui-button slot="trigger" variant="secondary">
-          bottom-start (default)
-        </web-ui-button>
-        <web-ui-dropdown-item>New</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="bottom-end">
-        <web-ui-button slot="trigger" variant="secondary">
-          bottom-end
-        </web-ui-button>
-        <web-ui-dropdown-item>New</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="top-start">
-        <web-ui-button slot="trigger" variant="secondary">
-          top-start
-        </web-ui-button>
-        <web-ui-dropdown-item>New</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown placement="top-end">
-        <web-ui-button slot="trigger" variant="secondary">
-          top-end
-        </web-ui-button>
-        <web-ui-dropdown-item>New</web-ui-dropdown-item>
-        <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-      </web-ui-dropdown>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-wrap items-start gap-3">
-    <web-ui-dropdown placement="bottom-start">
-      <web-ui-button slot="trigger" variant="secondary">bottom-start (default)</web-ui-button>
-      <web-ui-dropdown-item>New</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="bottom-end">
-      <web-ui-button slot="trigger" variant="secondary">bottom-end</web-ui-button>
-      <web-ui-dropdown-item>New</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="top-start">
-      <web-ui-button slot="trigger" variant="secondary">top-start</web-ui-button>
-      <web-ui-dropdown-item>New</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown placement="top-end">
-      <web-ui-button slot="trigger" variant="secondary">top-end</web-ui-button>
-      <web-ui-dropdown-item>New</web-ui-dropdown-item>
-      <web-ui-dropdown-item>Open</web-ui-dropdown-item>
-    </web-ui-dropdown>
-  </div>
-</template>
-```
-
-### Imperative
-
-Call `show()` and `hide()` on the element to open or close all menu levels programmatically, or set `disabled` to block opening.
-
-```tsx
-import type { WebUiDropdown } from '@greypan/web-ui'
-import { useRef } from 'react'
-
-export default function Demo() {
-  const menu = useRef<WebUiDropdown>(null)
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button variant="secondary" onClick={() => menu.current?.show()}>
-          Call show()
-        </web-ui-button>
-        <web-ui-button variant="secondary" onClick={() => menu.current?.hide()}>
-          Call hide()
-        </web-ui-button>
-      </div>
-
-      <div className="flex flex-wrap items-start gap-3">
-        <web-ui-dropdown ref={menu}>
-          <web-ui-button slot="trigger" variant="secondary">
-            Imperative menu
-          </web-ui-button>
-          <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
-          <web-ui-dropdown-item submenu>
-            More
-            <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
-          </web-ui-dropdown-item>
-        </web-ui-dropdown>
-
-        <web-ui-dropdown disabled>
-          <web-ui-button slot="trigger" variant="secondary">
-            Disabled menu
-          </web-ui-button>
-          <web-ui-dropdown-item>Cannot be opened</web-ui-dropdown-item>
-        </web-ui-dropdown>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button variant="secondary" @click="menu?.show()">Call show()</web-ui-button>
-      <web-ui-button variant="secondary" @click="menu?.hide()">Call hide()</web-ui-button>
-    </div>
-
-    <div class="flex flex-wrap items-start gap-3">
-      <web-ui-dropdown ref="menu">
-        <web-ui-button slot="trigger" variant="secondary">Imperative menu</web-ui-button>
-        <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
-        <web-ui-dropdown-item submenu>
-          More
-          <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
-        </web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown disabled>
-        <web-ui-button slot="trigger" variant="secondary">Disabled menu</web-ui-button>
-        <web-ui-dropdown-item>Cannot be opened</web-ui-dropdown-item>
-      </web-ui-dropdown>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiDropdown } from '@greypan/web-ui'
-import { useTemplateRef } from 'vue'
-
-const menu = useTemplateRef<WebUiDropdown>('menu')
-</script>
-```
-
-### Scrollable long list
-
-Menus taller than the default `280px` maximum height scroll vertically inside the panel, while shorter menus size to fit.
-
-```tsx
-const timezones = [
-  'UTC-08:00 Pacific Time',
-  'UTC-07:00 Mountain Time',
-  'UTC-06:00 Central Time',
-  'UTC-05:00 Eastern Time',
-  'UTC+00:00 London',
-  'UTC+01:00 Paris / Berlin',
-  'UTC+02:00 Cairo / Athens',
-  'UTC+03:00 Moscow / Riyadh',
-  'UTC+04:00 Dubai',
-  'UTC+05:30 Mumbai',
-  'UTC+07:00 Bangkok / Jakarta',
-  'UTC+08:00 Beijing / Shanghai / Taipei',
-  'UTC+09:00 Tokyo / Seoul',
-  'UTC+10:00 Sydney'
-]
-
-export default function Demo() {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <web-ui-dropdown>
-        <web-ui-button slot="trigger" variant="secondary">
-          Short menu (no scrollbar)
-        </web-ui-button>
-        <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
-        <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
-        <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
-      </web-ui-dropdown>
-
-      <web-ui-dropdown>
-        <web-ui-button slot="trigger" variant="secondary">
-          Long menu (scrolls past 280px)
-        </web-ui-button>
-        {timezones.map(tz => (
-          <web-ui-dropdown-item key={tz} value={tz}>
-            {tz}
-          </web-ui-dropdown-item>
-        ))}
-      </web-ui-dropdown>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-wrap items-center gap-3">
-    <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">Short menu (no scrollbar)</web-ui-button>
-      <web-ui-dropdown-item value="edit">Edit</web-ui-dropdown-item>
-      <web-ui-dropdown-item value="copy">Copy</web-ui-dropdown-item>
-      <web-ui-dropdown-item value="archive">Archive</web-ui-dropdown-item>
-    </web-ui-dropdown>
-
-    <web-ui-dropdown>
-      <web-ui-button slot="trigger" variant="secondary">Long menu (scrolls past 280px)</web-ui-button>
-      <web-ui-dropdown-item v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</web-ui-dropdown-item>
-    </web-ui-dropdown>
-  </div>
-</template>
-
-<script setup lang="ts">
-const timezones = [
-  'UTC-08:00 Pacific Time',
-  'UTC-07:00 Mountain Time',
-  'UTC-06:00 Central Time',
-  'UTC-05:00 Eastern Time',
-  'UTC+00:00 London',
-  'UTC+01:00 Paris / Berlin',
-  'UTC+02:00 Cairo / Athens',
-  'UTC+03:00 Moscow / Riyadh',
-  'UTC+04:00 Dubai',
-  'UTC+05:30 Mumbai',
-  'UTC+07:00 Bangkok / Jakarta',
-  'UTC+08:00 Beijing / Shanghai / Taipei',
-  'UTC+09:00 Tokyo / Seoul',
-  'UTC+10:00 Sydney'
-]
 </script>
 ```
 
