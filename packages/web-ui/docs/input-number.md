@@ -284,7 +284,7 @@ function reset() {
 
 ### CSS variables
 
-Adjust the control width with `--wui-input-width`.
+Adjust the control width with `--wui-input-number-width`.
 
 ```tsx
 export default function Demo() {
@@ -292,12 +292,12 @@ export default function Demo() {
     <div className="flex w-full max-w-full flex-wrap items-center gap-3">
       <web-ui-input-number
         value={12}
-        className="max-w-full [--wui-input-width:280px]"
+        className="max-w-full [--wui-input-number-width:280px]"
         aria-label="Wide number input"
       ></web-ui-input-number>
       <web-ui-input-number
         value={12}
-        className="[--wui-input-width:120px]"
+        className="[--wui-input-number-width:120px]"
         aria-label="Narrow number input"
       ></web-ui-input-number>
     </div>
@@ -310,12 +310,12 @@ export default function Demo() {
   <div class="flex w-full max-w-full flex-wrap items-center gap-3">
     <web-ui-input-number
       :value="12"
-      class="max-w-full [--wui-input-width:280px]"
+      class="max-w-full [--wui-input-number-width:280px]"
       aria-label="Wide number input"
     ></web-ui-input-number>
     <web-ui-input-number
       :value="12"
-      class="[--wui-input-width:120px]"
+      class="[--wui-input-number-width:120px]"
       aria-label="Narrow number input"
     ></web-ui-input-number>
   </div>
@@ -400,9 +400,9 @@ export default function Demo() {
 
 ### CSS Custom Properties
 
-| Name                | Description                                                                               | Default |
-| ------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `--wui-input-width` | Input area width, sharing the same token as `<web-ui-input>`; there is no `full` variant. | `200px` |
+| Name                       | Description                                   | Default |
+| -------------------------- | --------------------------------------------- | ------- |
+| `--wui-input-number-width` | Input area width; there is no `full` variant. | `160px` |
 
 ## FAQ
 
@@ -428,4 +428,4 @@ No. Unlike `<web-ui-input>`, `web-ui-input-number` has no slots (child nodes are
 
 ### How can I customize width and step button size?
 
-Set `--wui-input-width` (default `200px`; there is no `full` prop), with `--wui-control-size` (`36px`) as the minimum width and height. Step buttons default to 5/6 of the control height and can be sized independently with `--wui-input-number-button-size`.
+Set `--wui-input-number-width` (default `160px`; there is no `full` prop), with `--wui-control-size` (`36px`) as the minimum width and height. Step buttons default to 5/6 of the control height and can be sized independently with `--wui-input-number-button-size`.

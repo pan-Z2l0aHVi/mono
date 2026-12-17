@@ -62,4 +62,21 @@ describe('WebUiCheckbox 组件特有契约', () => {
     expect(inputEvents).toHaveLength(3)
     cleanupElement(el)
   })
+
+  it('未选中态指示框启用玻璃材质，选中态移除玻璃材质', async () => {
+    const el = createCheckbox()
+    await waitForUpdate(el)
+
+    const box = el.shadowRoot?.querySelector('.wui-checkbox-box')
+    expect(box?.classList.contains('wui-glass')).toBe(true)
+
+    controlOf(el).click()
+    await waitForUpdate(el)
+    expect(box?.classList.contains('wui-glass')).toBe(false)
+
+    controlOf(el).click()
+    await waitForUpdate(el)
+    expect(box?.classList.contains('wui-glass')).toBe(true)
+    cleanupElement(el)
+  })
 })

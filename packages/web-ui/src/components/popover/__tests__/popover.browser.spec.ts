@@ -27,6 +27,24 @@ describe('WebUiPopover 组件（浏览器）', () => {
     await pollUntil(() => getPortalPanel('dialog') !== null, 'portal panel 未挂载')
     expect(getComputedStyle(getPortalPanel('dialog')!).padding).toBe('0px')
   })
+
+  it('默认面板内边距在本地与 portal 模式下均为 12px 16px', async () => {
+    const local = createPopover()
+    await local.updateComplete
+    local.show()
+    await local.updateComplete
+    await waitForFrame()
+
+    const localPanel = query<HTMLElement>(local.shadowRoot, '[role="dialog"]')
+    expect(getComputedStyle(localPanel).padding).toBe('12px 16px')
+
+    const portal = createPopover()
+    portal.portal = true
+    await portal.updateComplete
+    portal.show()
+    await pollUntil(() => getPortalPanel('dialog') !== null, 'portal panel 未挂载')
+    expect(getComputedStyle(getPortalPanel('dialog')!).padding).toBe('12px 16px')
+  })
   it('show() 以即时状态打开 panel', async () => {
     const popover = createPopover()
     await popover.updateComplete

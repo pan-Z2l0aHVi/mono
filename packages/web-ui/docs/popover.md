@@ -278,10 +278,10 @@ const open = ref(false)
 
 ### CSS Custom Properties
 
-| Name                       | Description                                                                                      | Default    |
-| -------------------------- | ------------------------------------------------------------------------------------------------ | ---------- |
-| `--wui-popover-padding`    | Panel padding; read on open in portal mode.                                                      | `8px 12px` |
-| `--wui-popover-max-height` | Panel max height; unconstrained by default. Overflow scrolls with the themed scrollbar when set. | `none`     |
+| Name                       | Description                                                                                      | Default     |
+| -------------------------- | ------------------------------------------------------------------------------------------------ | ----------- |
+| `--wui-popover-padding`    | Panel padding; read on open in portal mode.                                                      | `12px 16px` |
+| `--wui-popover-max-height` | Panel max height; unconstrained by default. Overflow scrolls with the themed scrollbar when set. | `none`      |
 
 ## FAQ
 

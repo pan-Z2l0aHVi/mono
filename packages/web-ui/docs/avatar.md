@@ -44,7 +44,7 @@ const photo =
 
 ### Initials fallback
 
-Without `src`, the avatar renders uppercased initials from up to the first two whitespace-separated words of `name`.
+Without `src`, the avatar renders uppercased initials from up to the first two whitespace-separated words of `name`, paired with a deterministic soft pastel tint.
 
 ```tsx
 export default function Demo() {

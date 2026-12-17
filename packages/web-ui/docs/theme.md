@@ -777,12 +777,13 @@ When the page color must vary independently of the theme appearance, define your
 
 ### Foundation tokens
 
-| Name                      | Description                                     | Default |
-| ------------------------- | ----------------------------------------------- | ------- |
-| `--wui-input-width`       | Default width of compact form controls          | `200px` |
-| `--wui-control-size`      | Default control height and square minimum width | `36px`  |
-| `--wui-overlay-min-width` | Minimum width of anchored overlays              | `200px` |
-| `--wui-focus-ring-width`  | Focus indicator width                           | `3px`   |
+| Name                       | Description                                     | Default |
+| -------------------------- | ----------------------------------------------- | ------- |
+| `--wui-input-width`        | Default width of compact form controls          | `200px` |
+| `--wui-input-number-width` | Default width of `<web-ui-input-number>`        | `160px` |
+| `--wui-control-size`       | Default control height and square minimum width | `36px`  |
+| `--wui-overlay-min-width`  | Minimum width of anchored overlays              | `200px` |
+| `--wui-focus-ring-width`   | Focus indicator width                           | `3px`   |
 
 ### Typography notes
 

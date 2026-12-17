@@ -44,7 +44,7 @@ const photo =
 
 ### 首字母回退
 
-未设置 `src` 时，从 `name` 按空白切分的前两个词提取大写首字母。
+未设置 `src` 时，从 `name` 按空白切分的前两个词提取大写首字母，并按名称稳定映射到柔和低饱和色调。
 
 ```tsx
 export default function Demo() {

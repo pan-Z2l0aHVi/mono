@@ -42,6 +42,23 @@ describe('WebUiInputNumber 尺寸（浏览器）', () => {
     expect(el.value).toBe(1)
     cleanupElement(el)
   })
+
+  it('宽度由独立 token --wui-input-number-width 控制，不受 --wui-input-width 影响', async () => {
+    const el = createNumber()
+    await waitForUpdate(el)
+    const defaultWidth = el.getBoundingClientRect().width
+    expect(defaultWidth).toBeCloseTo(160, 1)
+
+    el.style.setProperty('--wui-input-width', '280px')
+    await waitForUpdate(el)
+    expect(el.getBoundingClientRect().width).toBeCloseTo(defaultWidth, 1)
+
+    el.style.setProperty('--wui-input-number-width', '220px')
+    await waitForUpdate(el)
+    expect(el.getBoundingClientRect().width).toBeCloseTo(220, 1)
+    expect(el.getBoundingClientRect().width).toBeGreaterThan(defaultWidth)
+    cleanupElement(el)
+  })
 })
 
 describe('WebUiInputNumber 可访问名称（浏览器）', () => {

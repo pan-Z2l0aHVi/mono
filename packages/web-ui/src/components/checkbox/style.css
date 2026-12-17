@@ -1,4 +1,5 @@
 .wui-checkbox-box {
+  --wui-glass-corner-radius: var(--wui-checkbox-radius, 6px);
   border-radius: var(--wui-checkbox-radius, 6px);
 }
 
