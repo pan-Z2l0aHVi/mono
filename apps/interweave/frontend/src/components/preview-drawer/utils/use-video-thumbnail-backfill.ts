@@ -1,22 +1,21 @@
 import { watch, type ComputedRef, type Ref } from 'vue'
 
 import type { ResourceSourceView } from '@/stores/library'
-
-import type { PreviewState } from './previewSession'
+import type { PreviewState } from '@/utils/library/preview-session'
 import {
   SAMPLE_CANVAS_EDGE,
   THUMBNAIL_JPEG_QUALITY,
   THUMBNAIL_MAX_EDGE,
   canvasToJpegBlob,
   isBlackFrame
-} from './thumbnail'
+} from '@/utils/library/thumbnail'
 import {
   bumpThumbnailVersion,
   isThumbnailBackfillAttempted,
   isThumbnailKnownCached,
   markThumbnailBackfillAttempted,
   markThumbnailKnownCached
-} from './thumbnailState'
+} from '@/utils/library/thumbnail-state'
 
 const VIDEO_CAPTURE_MAX_ATTEMPTS = 4
 const VIDEO_CAPTURE_RETRY_INTERVAL_MS = 1000

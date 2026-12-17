@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { createSyncBatchConsumer } from '../syncBatchConsumer'
+import { createSyncBatchConsumer } from '../sync-batch-consumer'
 
 function fakeResource(id: string): ResourceDTO {
   return {

@@ -4,7 +4,7 @@ import { effectScope, nextTick, ref } from 'vue'
 
 import type { LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO, UniverseDTO } from '@/services/library'
 
-import { useMapSession } from '../mapSession'
+import { useMapSession } from '../map-session'
 
 type MapCaps = NonNullable<LibraryRuntime['map']>
 type TagColor = UniverseDTO['stars'][number]['color']

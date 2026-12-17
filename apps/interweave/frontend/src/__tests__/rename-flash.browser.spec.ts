@@ -15,10 +15,15 @@ type ResourceDTO = Parameters<typeof toResourceView>[0]
 import {
   ResourceKind,
   SourceType
-} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import DetailDrawer from '../DetailDrawer.vue'
-import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle, type NameEditorRef } from '../rename'
-import ResourceList from '../ResourceList.vue'
+} from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import DetailDrawer from '../components/detail-drawer/index.vue'
+import ResourceList from '../pages/library/-components/resource-list/index.vue'
+import {
+  createOptimisticRename,
+  DRAWER_TITLE_EDITOR_KEY,
+  normalizeRenameTitle,
+  type NameEditorRef
+} from '../utils/library/rename'
 
 function makeResourceDTO(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
   return {

@@ -1,4 +1,4 @@
-import '../../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -6,10 +6,10 @@ import { page } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
+import type { LibraryQueueItem } from '@/services/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryQueueItem } from '../../../services/library'
-import AddDialog from '../AddDialog.vue'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import AddDialog from '../index.vue'
 
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='

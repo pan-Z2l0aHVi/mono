@@ -33,7 +33,7 @@
  */
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 
-import { dismissStartupLayer, scheduleStartupTimeout } from './startupLayer'
+import { dismissStartupLayer, scheduleStartupTimeout } from './startup-layer'
 
 /** 超时撤层后压制兜底解除的截止时长。 */
 export const SUPPRESSION_DEADLINE_MS = 2000

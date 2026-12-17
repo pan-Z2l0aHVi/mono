@@ -3,12 +3,11 @@ import { lucideFolderOpen, lucideLink, radixIconsReset } from '@greypan/web-ui/i
 import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
+import ResourceThumbnail from '@/components/resource-thumbnail/index.vue'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
-
-import { formatListJoin } from './presentation'
-import { resourceDialogRowClass } from './resourceDialogStyles'
-import ResourceThumbnail from './ResourceThumbnail.vue'
-import type { LibraryRestoreQueueItem } from './restore'
+import { formatListJoin } from '@/utils/library/presentation'
+import { resourceDialogRowClass } from '@/utils/library/resource-dialog-styles'
+import type { LibraryRestoreQueueItem } from '@/utils/library/restore'
 
 const props = defineProps<{
   item: LibraryRestoreQueueItem

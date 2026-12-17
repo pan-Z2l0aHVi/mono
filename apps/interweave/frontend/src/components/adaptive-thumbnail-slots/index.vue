@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { ThumbnailSlotState } from '@/composables/useAdaptiveThumbnailUrl'
-
-import { isCrossOriginMediaUrl } from './thumbnail'
+import type { ThumbnailSlotState } from '@/composables/use-adaptive-thumbnail-url'
+import { isCrossOriginMediaUrl } from '@/utils/library/thumbnail'
 
 const props = defineProps<{
   slots: readonly [ThumbnailSlotState, ThumbnailSlotState]

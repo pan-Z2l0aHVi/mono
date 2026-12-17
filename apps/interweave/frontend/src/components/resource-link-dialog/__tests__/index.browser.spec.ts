@@ -1,15 +1,15 @@
-import '../../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import ReplaceResourceDialog from '@/app/components/app-layout/components/replace-resource-dialog/index.vue'
+import AddDialog from '@/pages/library/-components/add-dialog/index.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import AddDialog from '../AddDialog.vue'
-import ReplaceResourceDialog from '../ReplaceResourceDialog.vue'
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []

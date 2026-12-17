@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import GalleryCardProgressTrack from './GalleryCardProgressTrack.vue'
+import GalleryCardProgressTrack from '@/components/gallery-card-progress-track/index.vue'
 
 const props = defineProps<{
   active: boolean

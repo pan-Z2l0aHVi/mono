@@ -7,7 +7,7 @@ import {
   type RecoveryScanErrorStage,
   type RecoveryScanHost,
   type RecoveryScanTimers
-} from '../recoveryScan'
+} from '../recovery-scan'
 import type { RecoveryScanUpdate } from '../restore'
 
 function deferred<T>() {

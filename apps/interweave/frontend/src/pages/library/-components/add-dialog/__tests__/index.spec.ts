@@ -6,15 +6,15 @@ import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
+import type { LibraryQueueItem } from '@/services/library'
+import type { PreviewLeaseEntry } from '@/utils/library/preview-lease'
+
 import {
   ResourceKind,
   TagColor
-} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryQueueItem } from '../../../services/library'
-import AddDialog from '../AddDialog.vue'
-import type { PreviewLeaseEntry } from '../previewLease'
-
-import { stubLayout } from './virtualLayout'
+} from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import AddDialog from '../index.vue'
 
 const toastError = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => string>())
 const readClipboardText = vi.hoisted(() => vi.fn<() => Promise<string>>())

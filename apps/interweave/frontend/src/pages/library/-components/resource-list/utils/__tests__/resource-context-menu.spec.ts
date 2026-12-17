@@ -4,14 +4,15 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { ResourceSourceView, ResourceView } from '../../../stores/library'
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { ResourceKind } from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import {
   CONTEXT_MENU_LONG_PRESS_MS,
   createResourceContextMenu,
   type ResourceContextMenuHost,
   type ResourceContextMenuTimers
-} from '../resourceContextMenu'
+} from '../resource-context-menu'
 
 const source: ResourceSourceView = {
   id: 'source-1',

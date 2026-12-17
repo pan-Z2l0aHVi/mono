@@ -1,25 +1,24 @@
 import { ref, type ComputedRef, type Ref } from 'vue'
 
-import type { ConfirmRequest } from '@/composables/useConfirmQueue'
+import type { ConfirmRequest } from '@/composables/use-confirm-queue'
 import { currentLocale } from '@/i18n'
 import type { LibraryQueueItem, LibraryRuntime } from '@/services/library'
-
-import type {
-  CreateResourceInputDTO,
-  ResourceDTO
-} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
-
 import {
   createLibraryAddQueue,
   type LibraryAddQueueController,
   type LibraryBatchSettlement,
   type LibraryBatchTask
-} from './addQueue'
-import { extractImportLinks } from './linkImport'
-import { formatBatchTimeEstimate } from './presentation'
-import type { PreviewLease } from './previewLease'
+} from '@/utils/library/add-queue'
+import { extractImportLinks } from '@/utils/library/link-import'
+import { formatBatchTimeEstimate } from '@/utils/library/presentation'
+import type { PreviewLease } from '@/utils/library/preview-lease'
+
+import type {
+  CreateResourceInputDTO,
+  ResourceDTO
+} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { SourceType } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import type { ClipboardContentDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
 
 /**
  * 单批导入的确认阈值，按展开后的文件总数计（文件多选、文件夹递归、两者混选同一条链）。

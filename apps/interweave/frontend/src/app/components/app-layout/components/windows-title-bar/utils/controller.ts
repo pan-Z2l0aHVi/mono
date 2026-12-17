@@ -2,7 +2,7 @@
 import type { WebUiDropdown } from '@greypan/web-ui'
 import { ref, type Ref } from 'vue'
 
-import { deepestActiveElement } from '@/composables/plainTextClipboard'
+import { deepestActiveElement } from '@/composables/plain-text-clipboard'
 import {
   executeWebViewEditRole,
   findMenuItemByShortcut,
@@ -10,7 +10,10 @@ import {
   type MenuTreeRuntime
 } from '@/services/menu/tree'
 
-import { Command, type MenuItem } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
+import {
+  Command,
+  type MenuItem
+} from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 
 interface SavedFocusSnapshot {
   element: HTMLElement | null

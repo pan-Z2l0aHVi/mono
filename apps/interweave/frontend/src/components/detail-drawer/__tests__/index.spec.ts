@@ -8,7 +8,7 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import DetailDrawer from '../DetailDrawer.vue'
+import DetailDrawer from '../index.vue'
 
 type NoteChangeHandler = (resource: ResourceView, note: string, editor: WebUiTextarea | null) => void
 

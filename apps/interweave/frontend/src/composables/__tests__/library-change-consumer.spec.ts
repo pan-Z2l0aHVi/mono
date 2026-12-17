@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { createLibraryChangeConsumer } from '../libraryChangeConsumer'
+import { createLibraryChangeConsumer } from '../library-change-consumer'
 
 describe('createLibraryChangeConsumer', () => {
   it('ignores gui-origin events to avoid redundant self-refetch', async () => {

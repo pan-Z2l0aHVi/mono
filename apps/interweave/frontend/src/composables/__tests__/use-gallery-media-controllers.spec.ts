@@ -9,7 +9,7 @@ import {
   useGalleryAudioController,
   useVideoHoverController,
   VIDEO_HOVER_DEBOUNCE_MS
-} from '../useGalleryMediaControllers'
+} from '../use-gallery-media-controllers'
 
 function makeAudioResource(id: string): ResourceView {
   return {

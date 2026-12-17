@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import type { LibraryRuntime } from '@/services/library'
 
-import { useWebPreviewSync } from '../useWebPreviewSync'
+import { useWebPreviewSync } from '../use-web-preview-sync'
 
 describe('useWebPreviewSync', () => {
   it('打开抽屉、进入多选或切换路由时关闭预览窗，关闭抽屉时不重复触发', async () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { MarkdownNodeView } from './markdown-node-view'
-import type { SafeMarkdownNode } from './previewSession'
+import type { SafeMarkdownNode } from '@/utils/library/preview-session'
+
+import { MarkdownNodeView } from './utils/markdown-node-view'
 
 /*
  * Markdown 纯展示视图：解析与一次性安全清洗由 previewSession 完成；

@@ -5,12 +5,11 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import ResourceList from '../ResourceList.vue'
-
-import { stubLayout } from './virtualLayout'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
 
 if (!customElements.get('web-ui-context-menu')) {
   customElements.define(

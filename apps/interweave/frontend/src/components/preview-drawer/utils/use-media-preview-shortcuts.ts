@@ -1,7 +1,7 @@
 import type { WebUiDrawer } from '@greypan/web-ui'
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 
-import type { PreviewState } from './previewSession'
+import type { PreviewState } from '@/utils/library/preview-session'
 
 const MEDIA_SEEK_STEP_SECONDS = 5
 const MEDIA_SEEK_LARGE_STEP_SECONDS = 10

@@ -1,4 +1,4 @@
-import '../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import type { WebUiDialog, WebUiRadio, WebUiSegmented } from '@greypan/web-ui'
@@ -9,7 +9,7 @@ import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 
-import SettingsDialog from '../SettingsDialog.vue'
+import SettingsDialog from '../index.vue'
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []

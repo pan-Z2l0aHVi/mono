@@ -10,7 +10,7 @@ import type { SettingsRuntime, Snapshot } from '@/services/settings'
 import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
 import { useSettingsStore } from '@/stores/settings'
 
-import App from '../App.vue'
+import App from '../index.vue'
 
 /*
  * App.vue 模板的 no-reveal 绑定守护。
@@ -86,7 +86,7 @@ vi.mock('@/services/settings', async importOriginal => {
 })
 
 // 壳的整页排版（layout / 导航 / router）不属于本用例的接线面。
-vi.mock('@/components/AppLayout.vue', async () => {
+vi.mock('@/app/components/app-layout/index.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return { default: defineComponent({ name: 'AppLayout', setup: () => () => h('div') }) }
 })

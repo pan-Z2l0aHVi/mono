@@ -6,9 +6,9 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, toRef, watch } from 'vue'
 import { z } from 'zod'
 
-import { metadataLabelClass } from '@/components/library/presentation'
-import { useLingering } from '@/composables/useLingering'
+import { useLingering } from '@/composables/use-lingering'
 import type { SyncPrescanResultDTO } from '@/services/library'
+import { metadataLabelClass } from '@/utils/library/presentation'
 
 const props = defineProps<{
   prescan: SyncPrescanResultDTO | null

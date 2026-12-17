@@ -9,7 +9,7 @@ import {
   markThumbnailKnownCached,
   markThumbnailKnownFailed,
   resetThumbnailState
-} from '../thumbnailState'
+} from '../thumbnail-state'
 
 describe('thumbnailState knownFailedKeys', () => {
   afterEach(() => {

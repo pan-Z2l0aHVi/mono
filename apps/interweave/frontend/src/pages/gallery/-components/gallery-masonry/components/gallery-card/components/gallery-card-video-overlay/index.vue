@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import { releaseVideoElement } from '@/composables/useGalleryMediaControllers'
+import GalleryCardProgressTrack from '@/components/gallery-card-progress-track/index.vue'
+import { releaseVideoElement } from '@/composables/use-gallery-media-controllers'
 import { formatMediaDuration } from '@/stores/gallery'
-
-import GalleryCardProgressTrack from './GalleryCardProgressTrack.vue'
 
 const props = defineProps<{
   active: boolean

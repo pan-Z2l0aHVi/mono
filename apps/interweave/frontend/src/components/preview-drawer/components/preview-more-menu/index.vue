@@ -9,9 +9,9 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, ref } from 'vue'
 
+import SystemAppIcon from '@/components/system-app-icon/index.vue'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
-
-import { arrowUpRight } from './icons'
+import { arrowUpRight } from '@/utils/library/icons'
 import {
   availableFileSource,
   canCopyResource,
@@ -19,8 +19,7 @@ import {
   downloadableUrlSource,
   fileManagerIcon,
   fileManagerLabel
-} from './presentation'
-import SystemAppIcon from './SystemAppIcon.vue'
+} from '@/utils/library/presentation'
 
 const props = defineProps<{
   resource: ResourceView

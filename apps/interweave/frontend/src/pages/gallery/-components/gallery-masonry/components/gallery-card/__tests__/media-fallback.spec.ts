@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import { bumpThumbnailVersion, isThumbnailKnownFailed, resetThumbnailState } from '@/components/library/thumbnailState'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { bumpThumbnailVersion, isThumbnailKnownFailed, resetThumbnailState } from '@/utils/library/thumbnail-state'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import GalleryCard from '../GalleryCard.vue'
+import { ResourceKind } from '../../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import GalleryCard from '../index.vue'
 
 function makeResource(kind: ResourceKind, sourceOverrides: Partial<ResourceSourceView> = {}): ResourceView {
   const source: ResourceSourceView = {

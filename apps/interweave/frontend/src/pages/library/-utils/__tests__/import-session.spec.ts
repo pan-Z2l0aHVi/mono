@@ -1,13 +1,13 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { useConfirmQueue } from '@/composables/useConfirmQueue'
+import { useConfirmQueue } from '@/composables/use-confirm-queue'
 import type { LibraryRuntime } from '@/services/library'
+import { createPreviewLease } from '@/utils/library/preview-lease'
 
-import type { ResourceDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { createImportSession, IMPORT_CONFIRM_THRESHOLD } from '../importSession'
-import { createPreviewLease } from '../previewLease'
+import type { ResourceDTO } from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { ResourceKind } from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { createImportSession, IMPORT_CONFIRM_THRESHOLD } from '../import-session'
 
 function makePaths(prefix: string, count: number) {
   return Array.from({ length: count }, (_, idx) => `/${prefix}/${idx + 1}.png`)

@@ -9,8 +9,9 @@ import type { WebUiButton } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import type { AvailabilityFilter, ResourceKind, SortOption, SourceType } from '../../../stores/library'
-import Toolbar from '../Toolbar.vue'
+import type { AvailabilityFilter, ResourceKind, SortOption, SourceType } from '@/stores/library'
+
+import Toolbar from '../index.vue'
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []

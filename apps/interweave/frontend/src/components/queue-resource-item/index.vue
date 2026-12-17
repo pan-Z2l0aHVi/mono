@@ -4,10 +4,10 @@ import { lucidePenLine, lucideTags, octiconTrash16 } from '@greypan/web-ui/icons
 import type { ComponentPublicInstance } from 'vue'
 
 import type { ResourceKind, ResourceSourceView, TagColor } from '@/stores/library'
+import { resourceDialogRowClass } from '@/utils/library/resource-dialog-styles'
 
-import { resourceDialogRowClass } from './resourceDialogStyles'
-import ResourceTag from './ResourceTag.vue'
-import ResourceThumbnail from './ResourceThumbnail.vue'
+import ResourceTag from '../resource-tag/index.vue'
+import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
 withDefaults(
   defineProps<{

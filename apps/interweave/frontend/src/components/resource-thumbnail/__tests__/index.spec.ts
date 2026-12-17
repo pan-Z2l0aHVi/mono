@@ -14,15 +14,15 @@ import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView } from '@/stores/library'
-
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import ResourceThumbnail from '../ResourceThumbnail.vue'
 import {
   bumpThumbnailVersion,
   isThumbnailKnownCached,
   isThumbnailKnownFailed,
   resetThumbnailState
-} from '../thumbnailState'
+} from '@/utils/library/thumbnail-state'
+
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceThumbnail from '../index.vue'
 
 function fileSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {

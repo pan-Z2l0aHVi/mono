@@ -11,7 +11,7 @@ import {
   type PreviewRendererPort,
   type PreviewTextResponse,
   type RawPreviewMarkdownNode
-} from '../previewSession'
+} from '../preview-session'
 
 function fileSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {

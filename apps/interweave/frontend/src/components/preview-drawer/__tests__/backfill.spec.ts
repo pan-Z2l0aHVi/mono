@@ -4,15 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
-
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import PreviewDrawer from '../PreviewDrawer.vue'
 import {
   getThumbnailVersion,
   isThumbnailBackfillAttempted,
   isThumbnailKnownCached,
   resetThumbnailState
-} from '../thumbnailState'
+} from '@/utils/library/thumbnail-state'
+
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import PreviewDrawer from '../index.vue'
 
 function makeVideoResource(overrides: Partial<ResourceSourceView> = {}): ResourceView {
   const source: ResourceSourceView = {

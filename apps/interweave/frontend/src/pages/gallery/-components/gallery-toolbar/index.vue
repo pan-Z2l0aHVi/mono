@@ -15,9 +15,9 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref } from 'vue'
 
-import PageHistoryNav from '@/components/PageHistoryNav.vue'
-import { focusLitControl } from '@/composables/useEditorFocusRestore'
-import { useExpandingField } from '@/composables/useExpandingField'
+import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import { focusLitControl } from '@/composables/use-editor-focus-restore'
+import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
 import type { SortDirection, SourceType } from '@/stores/library'

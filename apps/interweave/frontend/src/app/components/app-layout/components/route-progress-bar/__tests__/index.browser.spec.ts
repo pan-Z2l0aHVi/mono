@@ -5,7 +5,7 @@ import type { WebUiProgress, WebUiTheme } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
-import RouteProgressBar from '../RouteProgressBar.vue'
+import RouteProgressBar from '../index.vue'
 
 const cleanups: Array<() => void> = []
 

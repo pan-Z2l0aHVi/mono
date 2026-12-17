@@ -21,7 +21,7 @@ import {
   ResourceKind,
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { createLibraryEventSync, type LibraryEventSyncOptions } from '../libraryEventSync'
+import { createLibraryEventSync, type LibraryEventSyncOptions } from '../library-event-sync'
 
 function createResource(id: string, title = `Resource ${id}`, available = true): ResourceDTO {
   return ResourceDTO.createFrom({

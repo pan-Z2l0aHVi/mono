@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { createBatchDialogCollector } from '../useBatchDialogCollector'
+import { createBatchDialogCollector } from '../use-batch-dialog-collector'
 
 describe('createBatchDialogCollector', () => {
   beforeEach(() => {

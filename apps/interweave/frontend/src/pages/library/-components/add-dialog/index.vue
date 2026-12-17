@@ -16,26 +16,25 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type Compone
 import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
-import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
-import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
+import QueueResourceItem from '@/components/queue-resource-item/index.vue'
+import ResourceLinkDialog from '@/components/resource-link-dialog/index.vue'
+import { selectLitEditor, useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
+import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import type { LibraryQueueItem } from '@/services/library'
 import { supportsMixedFileDirectoryPicker } from '@/services/runtime'
 import type { ResourceSourceView, TagColor } from '@/stores/library'
-
-import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-
-import { queueItemTitle } from './addQueue'
-import { doubleArrowRight, linkPlus } from './icons'
-import type { PreviewLeaseEntry } from './previewLease'
-import QueueResourceItem from './QueueResourceItem.vue'
-import type { NameEditorRef } from './rename'
+import { queueItemTitle } from '@/utils/library/add-queue'
+import { doubleArrowRight, linkPlus } from '@/utils/library/icons'
+import type { PreviewLeaseEntry } from '@/utils/library/preview-lease'
+import type { NameEditorRef } from '@/utils/library/rename'
 import {
   resourceDialogColumnClass,
   resourceDialogEmptyClass,
   resourceDialogQueueClass,
   resourceDialogScrollbarFocusClass
-} from './resourceDialogStyles'
-import ResourceLinkDialog from './ResourceLinkDialog.vue'
+} from '@/utils/library/resource-dialog-styles'
+
+import { ResourceKind } from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 const props = defineProps<{
   open: boolean

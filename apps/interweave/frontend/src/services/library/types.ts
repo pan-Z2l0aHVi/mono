@@ -1,4 +1,4 @@
-import type { RecoveryScanUpdate } from '@/components/library/restore'
+import type { RecoveryScanUpdate } from '@/utils/library/restore'
 
 import type {
   AddSyncExclusionPathsResultDTO,

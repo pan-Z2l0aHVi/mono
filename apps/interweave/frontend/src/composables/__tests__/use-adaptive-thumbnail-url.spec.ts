@@ -3,7 +3,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, nextTick, ref, createApp } from 'vue'
 
-import { resetAdaptiveThumbnailGlobalsForTest, useAdaptiveThumbnailUrl } from '../useAdaptiveThumbnailUrl'
+import { resetAdaptiveThumbnailGlobalsForTest, useAdaptiveThumbnailUrl } from '../use-adaptive-thumbnail-url'
 
 class MockResizeObserver {
   static instances: MockResizeObserver[] = []

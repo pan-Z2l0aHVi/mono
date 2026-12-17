@@ -2,12 +2,13 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
+import type { LibraryRuntime } from '@/services/library'
+
 import type { ResourceDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRuntime } from '../../../services/library'
-import { createPreviewLease } from '../previewLease'
+import { createPreviewLease } from '../preview-lease'
 import type { LibraryRestoreQueueItem, RecoveryCandidate, RecoveryScanUpdate } from '../restore'
-import { createRestoreSession, formatMatchReason, type RestorePorts } from '../restoreSession'
+import { createRestoreSession, formatMatchReason, type RestorePorts } from '../restore-session'
 
 function createTestLease() {
   const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async path => ({

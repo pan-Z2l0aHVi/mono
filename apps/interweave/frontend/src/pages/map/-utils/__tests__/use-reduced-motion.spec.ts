@@ -5,7 +5,7 @@ import { effectScope } from 'vue'
 
 import { useSettingsStore } from '@/stores/settings'
 
-import { useReducedMotion } from '../useReducedMotion'
+import { useReducedMotion } from '../use-reduced-motion'
 
 function createMockMediaQuery(initialMatches: boolean) {
   let matches = initialMatches

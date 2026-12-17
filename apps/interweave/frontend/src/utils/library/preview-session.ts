@@ -11,9 +11,9 @@ import {
   type PreviewMode,
   type TextPreviewBody
 } from './preview'
-import { createDefaultPreviewRenderer, type PreviewRendererPort, type RawPreviewMarkdownNode } from './previewRuntime'
+import { createDefaultPreviewRenderer, type PreviewRendererPort, type RawPreviewMarkdownNode } from './preview-runtime'
 
-export type { PreviewRendererPort, RawPreviewMarkdownNode } from './previewRuntime'
+export type { PreviewRendererPort, RawPreviewMarkdownNode } from './preview-runtime'
 
 export type SafeMarkdownNode =
   | { label: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'; id?: string; html: string }

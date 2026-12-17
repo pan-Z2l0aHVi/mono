@@ -8,8 +8,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { query } from '@/__tests__/test-utils'
-
-import AppLayout from '../AppLayout.vue'
+import AppLayout from '@/app/components/app-layout/index.vue'
 
 const DummyPage = defineComponent({
   render: () => h('div', { class: 'p-4' }, [h('button', { type: 'button', 'data-testid': 'page-btn' }, '页面按钮')])

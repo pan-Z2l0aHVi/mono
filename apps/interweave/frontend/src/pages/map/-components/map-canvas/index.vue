@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
-
 import {
   computeFitViewCamera,
   DEFAULT_FIT_PADDING,
@@ -22,7 +21,7 @@ import {
   type UniverseFocusTarget,
   type UniverseHitTarget,
   type ViewportSize
-} from './engine'
+} from '@/utils/map-engine'
 
 const DRAG_THRESHOLD_PX = 4
 const DOUBLE_CLICK_MS = 320

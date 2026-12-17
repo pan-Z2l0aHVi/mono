@@ -4,13 +4,13 @@ import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 
-import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
-import { getResourceDownloadProgress } from '@/composables/downloadProgress'
-import { SweepScrollController } from '@/composables/sweepScroll'
+import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
+import { getResourceDownloadProgress } from '@/composables/download-progress'
+import { SweepScrollController } from '@/composables/sweep-scroll'
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import GalleryCard from './GalleryCard.vue'
+import GalleryCard from './components/gallery-card/index.vue'
 
 const props = defineProps<{
   resources: ResourceView[]

@@ -5,13 +5,12 @@ import type { WebUiTooltip, WebUiDialog } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+import { createTestRestoreSession } from '@/__tests__/fixtures/test-restore-session'
 import { query } from '@/__tests__/test-utils'
+import type { LibraryRestoreQueueItem } from '@/utils/library/restore'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRestoreQueueItem } from '../restore'
-import RestoreDialog from '../RestoreDialog.vue'
-
-import { createTestRestoreSession } from './testRestoreSession'
+import RestoreDialog from '../index.vue'
 
 const items: LibraryRestoreQueueItem[] = [
   {

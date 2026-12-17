@@ -1,13 +1,13 @@
 import type { WebUiContextMenu } from '@greypan/web-ui'
 import { computed, type ComputedRef, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
-import { SweepScrollController } from '@/composables/sweepScroll'
+import { SweepScrollController } from '@/composables/sweep-scroll'
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { hasActiveTextSelection, wallpaperCapableResource } from '@/utils/library/presentation'
 
-import type { FocusNavigator } from './focusNavigator'
-import { hasActiveTextSelection, wallpaperCapableResource } from './presentation'
-import { createResourceContextMenu } from './resourceContextMenu'
+import type { FocusNavigator } from './focus-navigator'
+import { createResourceContextMenu } from './resource-context-menu'
 
 // 菜单打开时透明遮罩位于主题 overlay 中，不再属于列表的 DOM 子树。
 function preventScrimContextMenu(event: MouseEvent) {

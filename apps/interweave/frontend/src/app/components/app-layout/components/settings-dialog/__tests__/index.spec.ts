@@ -22,7 +22,7 @@ import { applyLocale } from '@/i18n'
 import type * as LibraryModule from '@/services/library'
 import { useSettingsStore } from '@/stores/settings'
 
-import SettingsDialog from '../SettingsDialog.vue'
+import SettingsDialog from '../index.vue'
 
 const writeClipboardText = vi.hoisted(() => vi.fn<(text: string) => Promise<void>>(async () => {}))
 

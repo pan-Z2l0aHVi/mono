@@ -10,12 +10,12 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { resourceIcon, tagClass } from '@/components/library/presentation'
-import type { MapSearchCandidate } from '@/components/map/mapSession'
-import PageHistoryNav from '@/components/PageHistoryNav.vue'
-import { focusLitControl } from '@/composables/useEditorFocusRestore'
-import { useExpandingField } from '@/composables/useExpandingField'
+import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import { focusLitControl } from '@/composables/use-editor-focus-restore'
+import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
+import type { MapSearchCandidate } from '@/pages/map/-utils/map-session'
+import { resourceIcon, tagClass } from '@/utils/library/presentation'
 
 const props = defineProps<{
   candidates: readonly MapSearchCandidate[]

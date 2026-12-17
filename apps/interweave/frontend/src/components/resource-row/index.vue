@@ -3,10 +3,9 @@ import type { WebUiCheckbox, WebUiEditableText, WebUiEvent } from '@greypan/web-
 import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
-import type { ResourceDownloadProgress } from '@/composables/downloadProgress'
+import type { ResourceDownloadProgress } from '@/composables/download-progress'
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
-
 import {
   fileExtension,
   formatSize,
@@ -15,10 +14,11 @@ import {
   primarySource,
   sourceTypeIcon,
   sourceTypeLabel
-} from './presentation'
-import type { NameEditorRef } from './rename'
-import ResourceTag from './ResourceTag.vue'
-import ResourceThumbnail from './ResourceThumbnail.vue'
+} from '@/utils/library/presentation'
+import type { NameEditorRef } from '@/utils/library/rename'
+
+import ResourceTag from '../resource-tag/index.vue'
+import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
 const props = defineProps<{
   resource: ResourceView

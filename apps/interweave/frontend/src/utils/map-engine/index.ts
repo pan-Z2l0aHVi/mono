@@ -1,5 +1,5 @@
 export * from './camera'
-export * from './hitTest'
+export * from './hit-test'
 export * from './kinematics'
 export * from './palette'
 export * from './renderer'

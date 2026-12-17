@@ -6,7 +6,7 @@ import { createApp, h, nextTick } from 'vue'
 
 import type { TagColor } from '@/stores/library'
 
-import GalleryAdvancedFilterDrawer from '../GalleryAdvancedFilterDrawer.vue'
+import GalleryAdvancedFilterDrawer from '../index.vue'
 
 function mountFilterDrawer(overrides: Record<string, unknown> = {}) {
   const host = document.createElement('div')

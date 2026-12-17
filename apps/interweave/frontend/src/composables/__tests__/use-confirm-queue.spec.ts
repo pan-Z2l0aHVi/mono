@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { ref } from 'vue'
 
-import { useConfirmQueue } from '../useConfirmQueue'
+import { useConfirmQueue } from '../use-confirm-queue'
 
 describe('useConfirmQueue', () => {
   it('确认队列严格串行排队，重复关闭幂等，失败时上报错误并保持打开', async () => {

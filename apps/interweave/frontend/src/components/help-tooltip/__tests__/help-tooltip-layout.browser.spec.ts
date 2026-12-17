@@ -1,4 +1,4 @@
-import '../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import type { WebUiButton, WebUiDialog, WebUiRadio, WebUiSegmented } from '@greypan/web-ui'
@@ -8,9 +8,9 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
+import SettingsDialog from '@/app/components/app-layout/components/settings-dialog/index.vue'
 
-import HelpTooltip from '../HelpTooltip.vue'
-import SettingsDialog from '../SettingsDialog.vue'
+import HelpTooltip from '../index.vue'
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []

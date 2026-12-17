@@ -1,10 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
-import { getResourceDownloadProgress, resetAllResourceDownloadProgress } from '@/composables/downloadProgress'
+import { getResourceDownloadProgress, resetAllResourceDownloadProgress } from '@/composables/download-progress'
 import type { LibraryRuntime } from '@/services/library'
 import { toResourceView, type ResourceSourceView } from '@/stores/library'
+import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import {
   FilePreviewDTO,
@@ -17,9 +17,9 @@ import {
   ResourceKind,
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { useResourceActions, type ResourceActionsNotifier } from '../useResourceActions'
+import { useResourceActions, type ResourceActionsNotifier } from '../use-resource-actions'
 
-vi.mock('@/components/library/thumbnailState', () => ({
+vi.mock('@/utils/library/thumbnail-state', () => ({
   clearThumbnailStateForSource: vi.fn<(sourceId: string) => void>()
 }))
 

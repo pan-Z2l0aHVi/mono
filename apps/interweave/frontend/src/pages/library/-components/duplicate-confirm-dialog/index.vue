@@ -6,14 +6,12 @@ import { lucideTriangleAlert } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, watch } from 'vue'
 
+import CopyIconButton from '@/components/copy-icon-button/index.vue'
 import { MonoDigits } from '@/components/mono-digits'
-import { useCopiedState } from '@/composables/useCopiedState'
-import { useLingering } from '@/composables/useLingering'
-
-import CopyIconButton from '../CopyIconButton.vue'
-
-import type { LibraryDuplicatePrompt } from './addQueue'
-import { resourceDialogScrollbarFocusClass } from './resourceDialogStyles'
+import { useCopiedState } from '@/composables/use-copied-state'
+import { useLingering } from '@/composables/use-lingering'
+import type { LibraryDuplicatePrompt } from '@/utils/library/add-queue'
+import { resourceDialogScrollbarFocusClass } from '@/utils/library/resource-dialog-styles'
 
 const props = defineProps<{
   open: boolean

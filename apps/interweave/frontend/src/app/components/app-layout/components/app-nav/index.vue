@@ -3,10 +3,9 @@ import { ciSettingsFuture, lucideGalleryVerticalEnd, lucideGraphStar, withiconsS
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import PressDrawIcon from '@/components/press-draw-icon/index.vue'
 import { prefetchRouteIntent } from '@/router/prefetch'
 import { queryClient } from '@/router/query-client'
-
-import PressDrawIcon from './PressDrawIcon.vue'
 
 type NavKey = 'library' | 'gallery' | 'map'
 

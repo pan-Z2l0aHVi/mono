@@ -1,8 +1,8 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 
-import type { RenderUniverse, UniverseFocusTarget } from '@/components/map/engine'
 import type { CooccurringTagDTO, LibraryRuntime, StarDTO, UniverseDTO } from '@/services/library'
 import { toResourceView, type ResourceKind, type ResourceView, type TagColor } from '@/stores/library'
+import type { RenderUniverse, UniverseFocusTarget } from '@/utils/map-engine'
 
 export const MAP_DRAWER_FETCH_ALL_LIMIT = 0
 export const MAP_REFRESH_DEBOUNCE_MS = 200

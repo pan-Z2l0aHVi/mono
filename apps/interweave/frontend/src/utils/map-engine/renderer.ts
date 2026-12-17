@@ -1,10 +1,6 @@
 import { definePlugin } from '@greypan/js-kit'
 
-import {
-  buildAdaptiveThumbnailUrl,
-  isCrossOriginMediaUrl,
-  selectThumbnailSizeTier
-} from '@/components/library/thumbnail'
+import { buildAdaptiveThumbnailUrl, isCrossOriginMediaUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
 
 import {
   applyLeftInsetToCameraX,

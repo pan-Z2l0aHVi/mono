@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
 
-import { dismissStartupLayer, STARTUP_TIMEOUT_MS } from '../startupLayer'
-import { SUPPRESSION_DEADLINE_MS, useStartupRevealSuppression } from '../useStartupRevealSuppression'
+import { dismissStartupLayer, STARTUP_TIMEOUT_MS } from '../startup-layer'
+import { SUPPRESSION_DEADLINE_MS, useStartupRevealSuppression } from '../use-startup-reveal-suppression'
 
 function mountLayer() {
   const layer = document.createElement('div')

@@ -7,8 +7,11 @@ import { createApp, h, nextTick } from 'vue'
 
 import { createMenuTreeRuntime, formatWindowsAccelerator, type MenuTreeRuntime } from '@/services/menu/tree'
 
-import { Command, type MenuItem } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
-import WindowsTitleBar from '../WindowsTitleBar.vue'
+import {
+  Command,
+  type MenuItem
+} from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
+import WindowsTitleBar from '../index.vue'
 
 const sampleMenu: MenuItem[] = [
   {

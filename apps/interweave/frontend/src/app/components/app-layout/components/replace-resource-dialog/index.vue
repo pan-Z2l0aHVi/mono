@@ -18,22 +18,21 @@ import {
 } from '@greypan/web-ui/icons'
 import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 
-import HelpTooltip from '@/components/HelpTooltip.vue'
-import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
+import HelpTooltip from '@/components/help-tooltip/index.vue'
+import QueueResourceItem from '@/components/queue-resource-item/index.vue'
+import { selectLitEditor, useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import type { LibraryQueueItem, SourceLocationConflictDTO } from '@/services/library'
 import type { ResourceSourceView, ResourceView, TagColor } from '@/stores/library'
+import { inferResourceKindFromPath } from '@/utils/library/presentation'
+import type { PreviewLease } from '@/utils/library/preview-lease'
+import { normalizeLibraryURL } from '@/utils/library/restore'
 
 import {
   ResourceKind,
   SourceType
-} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+} from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
-import { inferResourceKindFromPath } from './presentation'
-import type { PreviewLease } from './previewLease'
-import QueueResourceItem from './QueueResourceItem.vue'
-import { normalizeLibraryURL } from './restore'
-
-const EditTagsDialog = defineAsyncComponent(() => import('./EditTagsDialog.vue'))
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 
 const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
 const PREVIEW_LEASE_KEY = 'replace-preview'

@@ -16,7 +16,7 @@ import { createApp, h, nextTick } from 'vue'
 import { findByAriaDialogLabel } from '@/__tests__/test-utils'
 import { SyncExclusionKind, SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
-import SyncFoldersSettings from '../SyncFoldersSettings.vue'
+import SyncFoldersSettings from '../index.vue'
 
 function makeFolder(overrides: Partial<SyncFolderDTO> = {}): SyncFolderDTO {
   return {

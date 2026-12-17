@@ -10,13 +10,13 @@ import { createApp, h, nextTick, ref, type ComponentPublicInstance, type Ref } f
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
+import type { NameEditorRef } from '@/utils/library/rename'
 
 import {
   ResourceKind,
   TagColor
-} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { NameEditorRef } from '../rename'
-import ResourceList from '../ResourceList.vue'
+} from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
 
 /*
  * 虚拟列表的行高：真实浏览器 + 真实组件（不是 jsdom 桩）。

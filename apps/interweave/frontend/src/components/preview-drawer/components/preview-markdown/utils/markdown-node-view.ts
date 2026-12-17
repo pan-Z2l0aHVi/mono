@@ -2,8 +2,8 @@ import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-table'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
-import { SANITIZED_LINK_ATTRIBUTE } from './markdown-html'
-import type { SafeMarkdownNode } from './previewSession'
+import { SANITIZED_LINK_ATTRIBUTE } from '@/utils/library/markdown-html'
+import type { SafeMarkdownNode } from '@/utils/library/preview-session'
 
 /*
  * 单个已清洗 Markdown 节点的纯递归渲染：所有行内 HTML 清洗与图片协议白名单均已在

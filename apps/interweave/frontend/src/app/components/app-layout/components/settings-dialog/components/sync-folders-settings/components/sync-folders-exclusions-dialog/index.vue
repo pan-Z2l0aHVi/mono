@@ -6,17 +6,20 @@ import { lucideFile, lucideFolder, lucideListFilter, lucidePlus, octiconTrash16 
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onScopeDispose, ref, toRef, watch } from 'vue'
 
-import FolderTileIcon from '@/components/FolderTileIcon.vue'
-import HelpTooltip from '@/components/HelpTooltip.vue'
-import { inferResourceKindFromPath } from '@/components/library/presentation'
-import { createPreviewLease } from '@/components/library/previewLease'
-import ResourceThumbnail from '@/components/library/ResourceThumbnail.vue'
-import { useLingering } from '@/composables/useLingering'
+import {
+  folderDisplayName,
+  joinSyncPath,
+  notifySyncError
+} from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils'
+import FolderTileIcon from '@/components/folder-tile-icon/index.vue'
+import HelpTooltip from '@/components/help-tooltip/index.vue'
+import ResourceThumbnail from '@/components/resource-thumbnail/index.vue'
+import { useLingering } from '@/composables/use-lingering'
 import { webUiCloseLabel } from '@/i18n'
 import type { LibraryRuntime, SyncExclusionDTO, SyncFolderDTO } from '@/services/library'
 import { supportsMixedFileDirectoryPicker } from '@/services/runtime'
-
-import { folderDisplayName, joinSyncPath, notifySyncError } from './utils'
+import { inferResourceKindFromPath } from '@/utils/library/presentation'
+import { createPreviewLease } from '@/utils/library/preview-lease'
 
 type ExclusionsTab = 'manual' | 'deleted'
 

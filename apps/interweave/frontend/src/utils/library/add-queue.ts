@@ -1,7 +1,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
-import { createBatchDialogCollector } from '@/composables/useBatchDialogCollector'
 import type { LibraryQueueItem, LibraryQueueItemStatus, LibraryRuntime } from '@/services/library'
+import { createBatchDialogCollector } from '@/utils/library/use-batch-dialog-collector'
 
 import type { ResourceLocationMatchDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
@@ -9,7 +9,7 @@ import {
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
-import type { PreviewLease } from './previewLease'
+import type { PreviewLease } from './preview-lease'
 
 type PreviewRuntime = Pick<LibraryRuntime, 'isAvailable' | 'resources'>
 

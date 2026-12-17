@@ -13,8 +13,7 @@ import {
 import { computed } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
-
-import { arrowUpRight } from './icons'
+import { arrowUpRight } from '@/utils/library/icons'
 import {
   availableFileSource,
   canCopyResource,
@@ -26,8 +25,9 @@ import {
   primarySource,
   unavailableResourceSource,
   wallpaperCapableResource
-} from './presentation'
-import SystemAppIcon from './SystemAppIcon.vue'
+} from '@/utils/library/presentation'
+
+import SystemAppIcon from '../system-app-icon/index.vue'
 
 const props = withDefaults(
   defineProps<{

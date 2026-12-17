@@ -3,7 +3,7 @@ import type { WebUiDialog } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import ConfirmDialog from '../ConfirmDialog.vue'
+import ConfirmDialog from '../index.vue'
 
 // 断言失败时也要卸载：挂在 document.body 上的宿主节点不能残留到后续用例。
 const mountedApps: Array<() => void> = []

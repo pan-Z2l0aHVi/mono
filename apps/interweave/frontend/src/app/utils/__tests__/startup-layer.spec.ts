@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { dismissStartupLayer, scheduleStartupTimeout, STARTUP_TIMEOUT_MS } from '../startupLayer'
+import { dismissStartupLayer, scheduleStartupTimeout, STARTUP_TIMEOUT_MS } from '../startup-layer'
 
 function mountLayer() {
   const layer = document.createElement('div')

@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { createPreviewSession, type PreviewTextResponse } from '@/utils/library/preview-session'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import PreviewCode from '../PreviewCode.vue'
-import PreviewMarkdown from '../PreviewMarkdown.vue'
-import { createPreviewSession, type PreviewTextResponse } from '../previewSession'
+import PreviewCode from '../components/preview-code/index.vue'
+import PreviewMarkdown from '../components/preview-markdown/index.vue'
 
 /*
  * markdown / 代码预览渲染管线的浏览器冒烟：经真实 createPreviewSession +

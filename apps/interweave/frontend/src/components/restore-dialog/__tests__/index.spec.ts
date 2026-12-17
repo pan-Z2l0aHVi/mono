@@ -16,15 +16,15 @@ vi.mock('@greypan/web-ui/components/image-preview', () => ({
 
 import type { WebUiButton, WebUiDialog, WebUiTextarea } from '@greypan/web-ui'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRuntime } from '../../../services/library'
-import { createPreviewLease } from '../previewLease'
-import type { LibraryRestoreQueueItem, RecoveryScanUpdate } from '../restore'
-import RestoreDialog from '../RestoreDialog.vue'
-import RestoreRow from '../RestoreRow.vue'
+import { createTestRestoreSession } from '@/__tests__/fixtures/test-restore-session'
+import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
+import type { LibraryRuntime } from '@/services/library'
+import { createPreviewLease } from '@/utils/library/preview-lease'
+import type { LibraryRestoreQueueItem, RecoveryScanUpdate } from '@/utils/library/restore'
 
-import { createTestRestoreSession } from './testRestoreSession'
-import { stubLayout } from './virtualLayout'
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import RestoreRow from '../components/restore-row/index.vue'
+import RestoreDialog from '../index.vue'
 
 function createLease(
   prepareFilePreview: LibraryRuntime['resources']['prepareFilePreview'],

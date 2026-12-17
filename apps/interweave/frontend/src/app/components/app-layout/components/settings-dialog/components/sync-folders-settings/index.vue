@@ -3,12 +3,16 @@ import type { WebUiButton, WebUiSwitch } from '@greypan/web-ui'
 import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
-import FolderTileIcon from '@/components/FolderTileIcon.vue'
-import HelpTooltip from '@/components/HelpTooltip.vue'
-import SyncFoldersExclusionsDialog from '@/components/sync-folders/SyncFoldersExclusionsDialog.vue'
-import SyncFoldersPreAddDialog from '@/components/sync-folders/SyncFoldersPreAddDialog.vue'
-import SyncFoldersRemoveDialog from '@/components/sync-folders/SyncFoldersRemoveDialog.vue'
-import { folderDisplayName, isMissingRoot, notifySyncError } from '@/components/sync-folders/utils'
+import SyncFoldersExclusionsDialog from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue'
+import SyncFoldersPreAddDialog from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue'
+import SyncFoldersRemoveDialog from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue'
+import {
+  folderDisplayName,
+  isMissingRoot,
+  notifySyncError
+} from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils'
+import FolderTileIcon from '@/components/folder-tile-icon/index.vue'
+import HelpTooltip from '@/components/help-tooltip/index.vue'
 import {
   createLibraryRuntime,
   SyncExclusionKind,

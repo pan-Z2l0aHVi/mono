@@ -7,9 +7,9 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
+import type { SortOption } from '@/stores/library'
 
-import type { SortOption } from '../../../stores/library'
-import Toolbar from '../Toolbar.vue'
+import Toolbar from '../index.vue'
 
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []

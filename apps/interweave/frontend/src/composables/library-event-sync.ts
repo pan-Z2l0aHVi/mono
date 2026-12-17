@@ -3,8 +3,8 @@ import { ref } from 'vue'
 import type { LibraryRuntime } from '@/services/library'
 import type { useLibraryStore } from '@/stores/library'
 
-import { createLibraryChangeConsumer } from './libraryChangeConsumer'
-import { createSyncBatchConsumer } from './syncBatchConsumer'
+import { createLibraryChangeConsumer } from './library-change-consumer'
+import { createSyncBatchConsumer } from './sync-batch-consumer'
 
 export interface LibraryEventSyncOptions {
   reportError?: (cause: unknown, fallback?: string) => void

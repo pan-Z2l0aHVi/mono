@@ -1,4 +1,4 @@
-import '../../../assets/global.css'
+import '@/assets/global.css'
 // 图片 complete 语义与真实 load/error 事件只在真实浏览器成立，jsdom 无法覆盖。
 import '@greypan/web-ui'
 
@@ -15,17 +15,16 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import { createTestRestoreSession } from '@/__tests__/fixtures/test-restore-session'
 import { query } from '@/__tests__/test-utils'
+import EditTagsDialog from '@/components/edit-tags-dialog/index.vue'
+import RestoreDialog from '@/components/restore-dialog/index.vue'
+import type { LibraryQueueItem } from '@/services/library'
+import type { PreviewLeaseEntry } from '@/utils/library/preview-lease'
+import type { LibraryRestoreQueueItem } from '@/utils/library/restore'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryQueueItem } from '../../../services/library'
-import AddDialog from '../AddDialog.vue'
-import EditTagsDialog from '../EditTagsDialog.vue'
-import type { PreviewLeaseEntry } from '../previewLease'
-import type { LibraryRestoreQueueItem } from '../restore'
-import RestoreDialog from '../RestoreDialog.vue'
-
-import { createTestRestoreSession } from './testRestoreSession'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import AddDialog from '../index.vue'
 
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='

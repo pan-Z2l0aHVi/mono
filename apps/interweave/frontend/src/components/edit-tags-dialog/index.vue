@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { LibraryQueueItem } from '@/services/library'
 import type { ResourceView, TagColor } from '@/stores/library'
 
-import ResourceTag from './ResourceTag.vue'
+import ResourceTag from '../resource-tag/index.vue'
 
 const props = defineProps<{
   open: boolean

@@ -4,9 +4,10 @@ import '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick, type VNode } from 'vue'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { ResourceView } from '../../../stores/library'
-import ResourceList from '../ResourceList.vue'
+import type { ResourceView } from '@/stores/library'
+
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
 
 const hosts: HTMLElement[] = []
 

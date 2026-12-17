@@ -2,24 +2,24 @@
 import { lucideFilm, lucideMusic, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import AdaptiveThumbnailSlots from '@/components/library/AdaptiveThumbnailSlots.vue'
-import { formatSize } from '@/components/library/presentation'
+import AdaptiveThumbnailSlots from '@/components/adaptive-thumbnail-slots/index.vue'
+import type { ResourceDownloadProgress } from '@/composables/download-progress'
+import { hasEditableFocus } from '@/composables/plain-text-clipboard'
+import { useAdaptiveThumbnailUrl } from '@/composables/use-adaptive-thumbnail-url'
+import { useDelayedLoading } from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/utils/use-delayed-loading'
+import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
+import type { ResourceView } from '@/stores/library'
+import { formatSize } from '@/utils/library/presentation'
 import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
   markThumbnailKnownCached,
   markThumbnailKnownFailed
-} from '@/components/library/thumbnailState'
-import type { ResourceDownloadProgress } from '@/composables/downloadProgress'
-import { hasEditableFocus } from '@/composables/plainTextClipboard'
-import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
-import { useDelayedLoading } from '@/composables/useDelayedLoading'
-import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
-import type { ResourceView } from '@/stores/library'
+} from '@/utils/library/thumbnail-state'
 
-import GalleryCardAudioControls from './GalleryCardAudioControls.vue'
-import GalleryCardAudioScrubBar from './GalleryCardAudioScrubBar.vue'
-import GalleryCardVideoOverlay from './GalleryCardVideoOverlay.vue'
+import GalleryCardAudioControls from './components/gallery-card-audio-controls/index.vue'
+import GalleryCardAudioScrubBar from './components/gallery-card-audio-scrub-bar/index.vue'
+import GalleryCardVideoOverlay from './components/gallery-card-video-overlay/index.vue'
 
 const props = defineProps<{
   resource: ResourceView

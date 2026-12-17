@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { MONO_DIGITS_CLASS, splitNumericSegments } from './segments'
+import { MONO_DIGITS_CLASS, splitNumericSegments } from './utils/segments'
 
 const props = defineProps<{
   /** 需要渲染的动态文案或纯数值；默认自动切分其中的数字片段应用等宽数字字体。 */

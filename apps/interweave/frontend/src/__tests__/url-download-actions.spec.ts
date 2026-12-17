@@ -5,10 +5,10 @@ import { createApp, h, nextTick } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import DetailDrawer from '../DetailDrawer.vue'
-import PreviewMoreMenu from '../PreviewMoreMenu.vue'
-import ResourceContextMenuItems from '../ResourceContextMenuItems.vue'
+import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import DetailDrawer from '../components/detail-drawer/index.vue'
+import PreviewMoreMenu from '../components/preview-drawer/components/preview-more-menu/index.vue'
+import ResourceContextMenuItems from '../components/resource-context-menu-items/index.vue'
 
 function makeSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {

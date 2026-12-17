@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatMenuAccelerator } from '@/services/menu/tree'
 
-import type { MenuItem } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
+import type { MenuItem } from '../../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 
 defineOptions({ name: 'WindowsMenuItems' })
 

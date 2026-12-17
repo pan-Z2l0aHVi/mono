@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { extractImportLinks, normalizeImportURL, scanTextLinks } from '../linkImport'
+import { extractImportLinks, normalizeImportURL, scanTextLinks } from '../link-import'
 
 function urlsOf(text: string) {
   return extractImportLinks({ text }).candidates.map(candidate => candidate.url)

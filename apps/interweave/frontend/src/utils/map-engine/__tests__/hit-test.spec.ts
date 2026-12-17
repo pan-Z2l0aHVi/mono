@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { ResourceKind, TagColor } from '@/stores/library'
 
-import { hitTestUniverse } from '../hitTest'
+import { hitTestUniverse } from '../hit-test'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from '../kinematics'
 import type { RenderUniverse } from '../types'
 

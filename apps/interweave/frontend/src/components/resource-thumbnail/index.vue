@@ -2,17 +2,17 @@
 import { lucideTriangleAlert } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import { useAdaptiveThumbnailUrl } from '@/composables/useAdaptiveThumbnailUrl'
+import { useAdaptiveThumbnailUrl } from '@/composables/use-adaptive-thumbnail-url'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
-
-import AdaptiveThumbnailSlots from './AdaptiveThumbnailSlots.vue'
-import { resourceIcon, resourceKindClass, unavailableResourceIcon } from './presentation'
+import { resourceIcon, resourceKindClass, unavailableResourceIcon } from '@/utils/library/presentation'
 import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
   markThumbnailKnownCached,
   markThumbnailKnownFailed
-} from './thumbnailState'
+} from '@/utils/library/thumbnail-state'
+
+import AdaptiveThumbnailSlots from '../adaptive-thumbnail-slots/index.vue'
 
 const LOADING_REVEAL_DELAY_MS = 250
 

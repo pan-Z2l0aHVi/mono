@@ -7,7 +7,7 @@ import { createApp, h, nextTick } from 'vue'
 import { query } from '@/__tests__/test-utils'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import PreviewDrawer from '../PreviewDrawer.vue'
+import PreviewDrawer from '../index.vue'
 
 async function waitFor(predicate: () => boolean, label: string, maxFrames = 300) {
   const startedAt = performance.now()

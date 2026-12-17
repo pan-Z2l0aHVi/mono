@@ -1,9 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
+import type { LibraryRuntime } from '@/services/library'
+
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryRuntime } from '../../../services/library'
-import { createPreviewLease } from '../previewLease'
+import { createPreviewLease } from '../preview-lease'
 
 type PreparePreview = LibraryRuntime['resources']['prepareFilePreview']
 type ReleasePreview = LibraryRuntime['resources']['releaseFilePreview']

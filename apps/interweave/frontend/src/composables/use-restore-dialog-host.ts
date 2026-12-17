@@ -1,13 +1,13 @@
 import { toast } from '@greypan/web-ui/components/toast'
 import { computed, onScopeDispose, type Ref } from 'vue'
 
-import { isEmptySource } from '@/components/library/presentation'
-import { createPreviewLease, type PreviewLease } from '@/components/library/previewLease'
-import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/components/library/restore'
-import { createRestoreSession, type RestoreSession } from '@/components/library/restoreSession'
-import { openReplaceResource, useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
+import { openReplaceResource, useReplaceResourceHost } from '@/composables/use-replace-resource-host'
 import type { LibraryRuntime, ReplaceSourceResultDTO } from '@/services/library'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+import { isEmptySource } from '@/utils/library/presentation'
+import { createPreviewLease, type PreviewLease } from '@/utils/library/preview-lease'
+import { createLibraryRestoreQueue, createLibraryRestoreQueueItem } from '@/utils/library/restore'
+import { createRestoreSession, type RestoreSession } from '@/utils/library/restore-session'
 
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'

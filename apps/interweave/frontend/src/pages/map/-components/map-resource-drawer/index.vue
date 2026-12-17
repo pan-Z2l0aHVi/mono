@@ -6,14 +6,14 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed } from 'vue'
 
-import { hasActiveTextSelection, primarySource, tagClass } from '@/components/library/presentation'
-import { resourceDialogScrollbarFocusClass } from '@/components/library/resourceDialogStyles'
-import ResourceRow from '@/components/library/ResourceRow.vue'
-import type { MapDrawerMode } from '@/components/map/mapSession'
 import { MonoDigits } from '@/components/mono-digits'
-import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
+import ResourceRow from '@/components/resource-row/index.vue'
+import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
+import type { MapDrawerMode } from '@/pages/map/-utils/map-session'
 import type { CooccurringTagDTO } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
+import { hasActiveTextSelection, primarySource, tagClass } from '@/utils/library/presentation'
+import { resourceDialogScrollbarFocusClass } from '@/utils/library/resource-dialog-styles'
 
 export type { MapDrawerMode }
 

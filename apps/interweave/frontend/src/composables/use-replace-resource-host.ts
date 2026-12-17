@@ -1,12 +1,12 @@
 import { toast } from '@greypan/web-ui/components/toast'
 import { computed, onScopeDispose, ref } from 'vue'
 
-import { primarySource } from '@/components/library/presentation'
-import { createPreviewLease } from '@/components/library/previewLease'
-import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
 import { createLibraryRuntime, type SourceLocationConflictDTO } from '@/services/library'
-import { userMessage } from '@/services/library/userMessage'
+import { userMessage } from '@/services/library/user-message'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+import { primarySource } from '@/utils/library/presentation'
+import { createPreviewLease } from '@/utils/library/preview-lease'
+import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import type { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 

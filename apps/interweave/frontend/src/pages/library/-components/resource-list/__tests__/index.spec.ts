@@ -4,14 +4,19 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import {
+  currentScrollY,
+  stubLayout,
+  ROW_ESTIMATE,
+  ROW_HEIGHT,
+  VIEWPORT_HEIGHT
+} from '@/__tests__/fixtures/virtual-layout'
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { FOCUS_POLL_INTERVAL_MS } from '../focusNavigator'
-import ResourceList from '../ResourceList.vue'
-
-import { currentScrollY, stubLayout, ROW_ESTIMATE, ROW_HEIGHT, VIEWPORT_HEIGHT } from './virtualLayout'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
+import { FOCUS_POLL_INTERVAL_MS } from '../utils/focus-navigator'
 
 // 扫选用例要连续推进多帧 rAF；CI runner 核数少时排队更久，本地实测 0.1–0.7s 保留默认 5s。
 const SWEEP_TIMEOUT = import.meta.env.CI ? 15_000 : undefined

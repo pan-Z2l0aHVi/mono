@@ -9,14 +9,14 @@ import { query } from '@/__tests__/test-utils'
 import {
   ResourceKind,
   TagColor
-} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import GalleryAdvancedFilterDrawer from '../../gallery/GalleryAdvancedFilterDrawer.vue'
-import GalleryToolbar from '../../gallery/GalleryToolbar.vue'
-import MapResourceDrawer from '../../map/MapResourceDrawer.vue'
-import ConfirmDialog from '../ConfirmDialog.vue'
-import DetailDrawer from '../DetailDrawer.vue'
-import EditTagsDialog from '../EditTagsDialog.vue'
-import ResourceRow from '../ResourceRow.vue'
+} from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ConfirmDialog from '../components/confirm-dialog/index.vue'
+import DetailDrawer from '../components/detail-drawer/index.vue'
+import EditTagsDialog from '../components/edit-tags-dialog/index.vue'
+import ResourceRow from '../components/resource-row/index.vue'
+import GalleryAdvancedFilterDrawer from '../pages/gallery/-components/gallery-advanced-filter-drawer/index.vue'
+import GalleryToolbar from '../pages/gallery/-components/gallery-toolbar/index.vue'
+import MapResourceDrawer from '../pages/map/-components/map-resource-drawer/index.vue'
 
 const LONG_TITLE =
   '风堇超长无空格资源标题_SUPERCALIFRAGILISTICEXPIALIDOCIOUS_20261213_FINAL_V99_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'

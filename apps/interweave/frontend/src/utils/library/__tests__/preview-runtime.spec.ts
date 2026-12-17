@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vite-plus/test'
 
-import { loadPreviewRuntime, type RuntimeModule } from '../previewRuntime'
+import { loadPreviewRuntime, type RuntimeModule } from '../preview-runtime'
 
 describe('loadPreviewRuntime', () => {
   it('首次加载失败后清空缓存，二次调用可重新加载并复用成功后的模块实例', async () => {

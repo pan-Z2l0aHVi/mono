@@ -5,9 +5,10 @@ import type { WebUiButton, WebUiDialog, WebUiMiddleEllipsis } from '@greypan/web
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
-import { ResourceLocationMatchDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import type { LibraryDuplicatePrompt } from '../addQueue'
-import DuplicateConfirmDialog from '../DuplicateConfirmDialog.vue'
+import type { LibraryDuplicatePrompt } from '@/utils/library/add-queue'
+
+import { ResourceLocationMatchDTO } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import DuplicateConfirmDialog from '../index.vue'
 
 function prompt(overrides: Partial<LibraryDuplicatePrompt> = {}): LibraryDuplicatePrompt {
   return {

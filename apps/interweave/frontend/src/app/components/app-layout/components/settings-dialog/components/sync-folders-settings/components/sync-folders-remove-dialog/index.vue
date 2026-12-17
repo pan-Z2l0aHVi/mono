@@ -4,10 +4,9 @@ import { useForm } from '@tanstack/vue-form'
 import { toRef, watch } from 'vue'
 import { z } from 'zod'
 
-import { useLingering } from '@/composables/useLingering'
+import { folderDisplayName } from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils'
+import { useLingering } from '@/composables/use-lingering'
 import type { SyncFolderDTO } from '@/services/library'
-
-import { folderDisplayName } from './utils'
 
 const props = defineProps<{
   folder: SyncFolderDTO | null

@@ -3,16 +3,16 @@ import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/w
 import { WindowVirtualizer } from 'virtua/vue'
 import { computed, ref } from 'vue'
 
-import { getResourceDownloadProgress } from '@/composables/downloadProgress'
+import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
+import ResourceRow from '@/components/resource-row/index.vue'
+import { getResourceDownloadProgress } from '@/composables/download-progress'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import type { NameEditorRef } from '@/utils/library/rename'
 
-import type { NameEditorRef } from './rename'
-import ResourceContextMenuItems from './ResourceContextMenuItems.vue'
-import ResourceRow from './ResourceRow.vue'
-import { useResourceListInteractions } from './useResourceListInteractions'
-import { useResourceListKeyboard } from './useResourceListKeyboard'
-import { useResourceListViewport } from './useResourceListViewport'
+import { useResourceListInteractions } from './utils/use-resource-list-interactions'
+import { useResourceListKeyboard } from './utils/use-resource-list-keyboard'
+import { useResourceListViewport } from './utils/use-resource-list-viewport'
 
 const props = defineProps<{
   resources: ResourceView[]

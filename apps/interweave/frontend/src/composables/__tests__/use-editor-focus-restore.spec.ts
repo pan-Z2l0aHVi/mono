@@ -4,7 +4,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
-import { focusLitControl, selectLitEditor, useEditorFocusRestore } from '../useEditorFocusRestore'
+import { focusLitControl, selectLitEditor, useEditorFocusRestore } from '../use-editor-focus-restore'
 
 function nextFrame() {
   return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))

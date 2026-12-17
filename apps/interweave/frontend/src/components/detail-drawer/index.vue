@@ -15,15 +15,12 @@ import {
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
-import { useCopiedState } from '@/composables/useCopiedState'
-import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
-import { useLingering } from '@/composables/useLingering'
+import { useCopiedState } from '@/composables/use-copied-state'
+import { useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
+import { useLingering } from '@/composables/use-lingering'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
-
-import CopyIconButton from '../CopyIconButton.vue'
-
-import { arrowUpRight } from './icons'
-import { useDefaultOpenWith } from './openWith'
+import { arrowUpRight } from '@/utils/library/icons'
+import { useDefaultOpenWith } from '@/utils/library/open-with'
 import {
   availableFileSource,
   canCopyResource,
@@ -37,11 +34,13 @@ import {
   resourceKindLabel,
   sourceTypeDisplayLabel,
   unavailableResourceSource
-} from './presentation'
-import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from './rename'
-import ResourceTag from './ResourceTag.vue'
-import ResourceThumbnail from './ResourceThumbnail.vue'
-import SystemAppIcon from './SystemAppIcon.vue'
+} from '@/utils/library/presentation'
+import { DRAWER_TITLE_EDITOR_KEY, type NameEditorRef } from '@/utils/library/rename'
+
+import CopyIconButton from '../copy-icon-button/index.vue'
+import ResourceTag from '../resource-tag/index.vue'
+import ResourceThumbnail from '../resource-thumbnail/index.vue'
+import SystemAppIcon from '../system-app-icon/index.vue'
 
 const props = withDefaults(
   defineProps<{

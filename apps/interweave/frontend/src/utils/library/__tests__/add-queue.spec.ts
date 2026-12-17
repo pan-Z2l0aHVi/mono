@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { effect, ref } from 'vue'
 
+import type { LibraryQueueItem, LibraryRuntime } from '@/services/library'
+
 import { ResourceLocationMatchDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
   ResourceKind,
   SourceType
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { LibraryQueueItem, LibraryRuntime } from '../../../services/library'
-import { createLibraryAddQueue, queueItemTitle } from '../addQueue'
-import { createPreviewLease, type PreviewLease } from '../previewLease'
+import { createLibraryAddQueue, queueItemTitle } from '../add-queue'
+import { createPreviewLease, type PreviewLease } from '../preview-lease'
 
 // 队列只需要 isAvailable 与 resources 簇；其余能力给最小实现即可。
 function createRuntime(

@@ -7,10 +7,10 @@
 - **Wails Service Allowlist**：只有 `library`、`native`、`settings` 与 `menu` 可注册 Wails Service 并暴露给前端；`backend/remote/` 与 `backend/internal/` **禁止注册 Service 或被前端直接调用**，`backend/native/menu/` 只由 `main.go` 装配。公开 Go API 变更后跑 `pnpm exec turbo build --filter=@greypan/interweave-frontend` 重生 `frontend/bindings/`（见 [`generated-artifacts.md`](../../docs/agents/generated-artifacts.md)）。
 - **native 子能力边界**：`backend/native/` 各能力子包不注册 Wails Service，也不被前端直接调用，统一通过 `backend/native/service/` 的 Wails Service facade 与 `OSService` 组合暴露。
 - **媒体元数据与封面边界**：格式知识只存在于 `backend/internal/formatprobe/`（`Probe` / `ExtractArtwork` / `JPEGOrientation`），`library/assets/` 只做展示资产与降级策略，`library/core/` 只做字段白名单、补全判定与写入模式；两边都不得再实现容器遍历、EXIF 或封面定位。宽高与时长以后端为权威，前端回写仅补缺且必须带 location。文档封面仅对 `backend/library/core/media_meta.go` 的 `DocumentThumbnailAllowed` / `ThumbnailAllowed` 白名单格式开放，其余文档不产生 `ThumbnailURL`、不能上传缩略图、pending 不暴露原文；不支持的远程媒体格式在打开详情时直接短路，不发起抓取。详见 [ADR-0015](../../docs/adr/0015-interweave-media-metadata-architecture.md)。
-- **单应用壳**：[`frontend/src/components/AppLayout.vue`](./frontend/src/components/AppLayout.vue) 独占 `web-ui-layout`，页面需要顶栏时在根节点写 `slot="header"`，不得自带 `web-ui-layout` 或按 route meta 分叉壳（会重建 sidebar 并掐断 icon 动画）。不保留泛化 `@api/*` / `@bindings/*` alias。
+- **单应用壳**：[`frontend/src/app/components/app-layout/index.vue`](./frontend/src/app/components/app-layout/index.vue) 独占 `web-ui-layout`，页面需要顶栏时在根节点写 `slot="header"`，不得自带 `web-ui-layout` 或按 route meta 分叉壳（会重建 sidebar 并掐断 icon 动画）。不保留泛化 `@api/*` / `@bindings/*` alias。
 - **Runtime 注入时序**：Go 在 `WebViewDidFinishNavigation` 后才注入 `window._wails`，启动序在挂载前等待 runtime 就绪后再一次性读取平台与 bindings，不改成先渲染再响应式重读。
 - **窗口拖动区**：`data-window-drag` 必须挂在与控件同级的透明底层（`absolute inset-0 -z-10`），不挂容器（`--wails-draggable` 会继承），也禁止用 `Mac.InvisibleTitleBarHeight`（会把 header 按钮整条变成拖窗口）。
-- **剪贴板、缩放与预览租约**：纯文本剪贴板走 `runtime.system`（Go 实现，leaf 组件不直接 import `@wailsio/runtime`）；缩放档位归 `backend/settings/`，窗口缩放只由前端 `App.vue` 调 `Window.SetZoom`（Go 不直接调 `window.Zoom*`）；添加资源的 preview token 租约与 `waitForPreview` 时序由资源库添加队列 controller 统一拥有。
+- **剪贴板、缩放与预览租约**：纯文本剪贴板走 `runtime.system`（Go 实现，leaf 组件不直接 import `@wailsio/runtime`）；缩放档位归 `backend/settings/`，窗口缩放只由前端 `src/app/index.vue` 调 `Window.SetZoom`（Go 不直接调 `window.Zoom*`）；添加资源的 preview token 租约与 `waitForPreview` 时序由资源库添加队列 controller 统一拥有。
 - **展开式字段焦点**：工具条展开式字段的收起/焦点交还策略归专用 composable，只用 ref 与 `document.activeElement` 判断，不枚举 `closest('web-ui-…')`。
 - **Bindings 返回类型**：class-mode bindings 已将顶层 Wails slice 规范化为非 nullable 数组，前端直接消费生成类型，不重复写 `?? []`。
 

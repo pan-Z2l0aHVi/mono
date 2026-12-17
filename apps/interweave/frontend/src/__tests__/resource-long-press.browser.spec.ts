@@ -18,10 +18,10 @@ import { createApp, h, nextTick, ref, type App, type Ref } from 'vue'
 import { findByAriaDialogLabel } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import PreviewDrawer from '../PreviewDrawer.vue'
-import type { NameEditorRef } from '../rename'
-import ResourceList from '../ResourceList.vue'
+import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import PreviewDrawer from '../components/preview-drawer/index.vue'
+import ResourceList from '../pages/library/-components/resource-list/index.vue'
+import type { NameEditorRef } from '../utils/library/rename'
 
 function resource(overrides: Partial<ResourceView> = {}): ResourceView {
   return {

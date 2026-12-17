@@ -15,21 +15,22 @@ import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
-import { useLingering } from '@/composables/useLingering'
-import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
+import { useLingering } from '@/composables/use-lingering'
+import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import { currentLocale, formatLocalizedNumber } from '@/i18n'
-
-import { doubleArrowRight } from './icons'
-import { formatBatchTimeEstimate, formatDate, formatListJoin, formatSize } from './presentation'
+import { doubleArrowRight } from '@/utils/library/icons'
+import { formatBatchTimeEstimate, formatDate, formatListJoin, formatSize } from '@/utils/library/presentation'
 import {
   resourceDialogColumnClass,
   resourceDialogQueueClass,
   resourceDialogScrollbarFocusClass
-} from './resourceDialogStyles'
-import ResourceLinkDialog from './ResourceLinkDialog.vue'
-import type { LibraryRestoreQueueItem } from './restore'
-import RestoreRow from './RestoreRow.vue'
-import { formatMatchReason, type RestoreSession } from './restoreSession'
+} from '@/utils/library/resource-dialog-styles'
+import type { LibraryRestoreQueueItem } from '@/utils/library/restore'
+import { formatMatchReason, type RestoreSession } from '@/utils/library/restore-session'
+
+import ResourceLinkDialog from '../resource-link-dialog/index.vue'
+
+import RestoreRow from './components/restore-row/index.vue'
 
 const props = defineProps<{
   open: boolean

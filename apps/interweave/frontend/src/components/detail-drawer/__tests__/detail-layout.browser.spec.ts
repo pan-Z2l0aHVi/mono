@@ -8,7 +8,7 @@ import { createApp, h, nextTick } from 'vue'
 import { query } from '@/__tests__/test-utils'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import DetailDrawer from '../DetailDrawer.vue'
+import DetailDrawer from '../index.vue'
 
 interface MountOptions {
   sourceType: 'file' | 'url'

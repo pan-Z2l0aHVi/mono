@@ -1,4 +1,4 @@
-import '../../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import { fromAny } from '@total-typescript/shoehorn'
@@ -8,10 +8,10 @@ import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView } from '@/stores/library'
+import { resetThumbnailState } from '@/utils/library/thumbnail-state'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import ResourceThumbnail from '../ResourceThumbnail.vue'
-import { resetThumbnailState } from '../thumbnailState'
+import ResourceThumbnail from '../index.vue'
 
 const PENDING_MEDIA_PREFIX = '/__test-pending-media'
 

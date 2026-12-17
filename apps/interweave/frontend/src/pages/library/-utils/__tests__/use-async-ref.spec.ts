@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, effectScope, h, nextTick, shallowRef } from 'vue'
 
-import { useAsyncRef } from '../useAsyncRef'
+import { useAsyncRef } from '../use-async-ref'
 
 describe('useAsyncRef', () => {
   it('引用已就绪时 invoke 立即同步执行', () => {

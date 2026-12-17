@@ -5,12 +5,11 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
+import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import ResourceList from '../ResourceList.vue'
-
-import { stubLayout } from './virtualLayout'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
 
 /**
  * 资源行的三态底色：hover、当前行、勾选行。

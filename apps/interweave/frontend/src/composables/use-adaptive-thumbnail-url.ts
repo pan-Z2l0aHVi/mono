@@ -1,6 +1,6 @@
 import { computed, type MaybeRefOrGetter, onMounted, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
 
-import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/components/library/thumbnail'
+import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
 
 export interface ThumbnailSlotState {
   key: number

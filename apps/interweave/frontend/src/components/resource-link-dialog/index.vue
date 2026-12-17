@@ -8,11 +8,10 @@ import { Virtualizer } from 'virtua/vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
-import { useOverlayScrollbarsViewport } from '@/composables/useOverlayScrollbarsViewport'
+import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import { createLibraryRuntime } from '@/services/library'
-
-import { extractImportLinks } from './linkImport'
-import { normalizeLibraryURL } from './restore'
+import { extractImportLinks } from '@/utils/library/link-import'
+import { normalizeLibraryURL } from '@/utils/library/restore'
 
 const props = defineProps<{ open: boolean; initialValue: string; mode: 'add' | 'restore' }>()
 /** submit 一律传数组：add 模式是多链接，restore 模式固定一条。 */

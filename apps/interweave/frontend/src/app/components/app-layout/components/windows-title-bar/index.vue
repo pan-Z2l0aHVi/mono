@@ -5,8 +5,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { createMenuTreeRuntime, type MenuTreeRuntime } from '@/services/menu/tree'
 
-import WindowsMenuItems from './WindowsMenuItems.vue'
-import { createWindowsTitleBarController } from './windowsTitleBarController'
+import WindowsMenuItems from './components/windows-menu-items/index.vue'
+import { createWindowsTitleBarController } from './utils/controller'
 
 const props = defineProps<{
   mobile?: boolean

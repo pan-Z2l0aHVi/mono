@@ -12,7 +12,18 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
 
+import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
 import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
+import { MENU_FOCUS_SEARCH_EVENT, MENU_IMPORT_FROM_LINK_EVENT } from '@/composables/menu-actions'
+import {
+  pendingWindowFileDrops,
+  pendingWindowURLDrops,
+  queueWindowFileDrop,
+  queueWindowURLDrop
+} from '@/composables/window-file-drop'
+import type { LibraryRuntime, SourceAvailabilityEventDTO } from '@/services/library'
+import { useLibraryStore } from '@/stores/library'
+import { useUiStore } from '@/stores/ui'
 
 import type {
   ResourceDTO,
@@ -23,17 +34,6 @@ import {
   ResourceKind,
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { stubLayout } from '../../components/library/__tests__/virtualLayout'
-import { MENU_FOCUS_SEARCH_EVENT, MENU_IMPORT_FROM_LINK_EVENT } from '../../composables/menuActions'
-import {
-  pendingWindowFileDrops,
-  pendingWindowURLDrops,
-  queueWindowFileDrop,
-  queueWindowURLDrop
-} from '../../composables/windowFileDrop'
-import type { LibraryRuntime, SourceAvailabilityEventDTO } from '../../services/library'
-import { useLibraryStore } from '../../stores/library'
-import { useUiStore } from '../../stores/ui'
 import LibraryPage from '../library/index.vue'
 
 // 页面测试只验证事件接线；原生弹层行为由组件浏览器测试覆盖。

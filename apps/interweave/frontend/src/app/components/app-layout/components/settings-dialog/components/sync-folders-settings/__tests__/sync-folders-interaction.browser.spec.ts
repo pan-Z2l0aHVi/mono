@@ -1,4 +1,4 @@
-import '../../assets/global.css'
+import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import type { WebUiButton, WebUiDialog } from '@greypan/web-ui'
@@ -9,10 +9,10 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
 import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
+import SettingsDialog from '@/app/components/app-layout/components/settings-dialog/index.vue'
 import { SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
-import SettingsDialog from '../SettingsDialog.vue'
-import SyncFoldersSettings from '../SyncFoldersSettings.vue'
+import SyncFoldersSettings from '../index.vue'
 
 function makeFolder(overrides: Partial<SyncFolderDTO> = {}): SyncFolderDTO {
   return {

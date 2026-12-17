@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { FOCUS_POLL_INTERVAL_MS, FOCUS_WAIT_TIMEOUT_MS, FocusNavigator, rowFocusTarget } from '../focusNavigator'
+import { ResourceKind } from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { FOCUS_POLL_INTERVAL_MS, FOCUS_WAIT_TIMEOUT_MS, FocusNavigator, rowFocusTarget } from '../focus-navigator'
 
 /*
  * 只测落焦状态机，不 mount 组件：资源解析、activate、渲染等待、滚动与行查询全用手工桩，

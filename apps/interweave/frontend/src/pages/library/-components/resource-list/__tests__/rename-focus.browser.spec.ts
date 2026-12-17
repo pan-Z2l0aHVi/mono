@@ -11,10 +11,10 @@ import { createApp, h, nextTick, ref, type Ref } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceView } from '@/stores/library'
+import type { NameEditorRef } from '@/utils/library/rename'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { NameEditorRef } from '../rename'
-import ResourceList from '../ResourceList.vue'
+import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ResourceList from '../index.vue'
 
 /*
  * 右键 →「重命名」的焦点落点，真实浏览器 + 真实输入（issue #220）。

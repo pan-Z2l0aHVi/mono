@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
-import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/menuActions'
-import { pendingWindowFileDrops } from '@/composables/windowFileDrop'
+import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/menu-actions'
+import { pendingWindowFileDrops } from '@/composables/window-file-drop'
 import type * as menuStateModule from '@/services/menu/state'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
@@ -72,7 +72,7 @@ const history = vi.hoisted(() => ({
   canGoBack: null as null | { value: boolean },
   canGoForward: null as null | { value: boolean }
 }))
-vi.mock('@/composables/useHistoryNav', async () => {
+vi.mock('@/composables/use-history-nav', async () => {
   const { ref } = await import('vue')
   const canGoBack = ref(false)
   const canGoForward = ref(false)
@@ -94,7 +94,7 @@ vi.mock('@/services/menu/state', async () => {
   }
 })
 
-import AppLayout from '../AppLayout.vue'
+import AppLayout from '../index.vue'
 
 /**
  * 页面 stub 复刻生产页面的根节点形状：占 header slot 的节点 + 走默认 slot 的节点。

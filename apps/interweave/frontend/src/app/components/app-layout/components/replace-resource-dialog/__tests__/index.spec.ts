@@ -5,16 +5,16 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import type { LibraryRuntime } from '@/services/library'
-import { userMessage } from '@/services/library/userMessage'
+import { userMessage } from '@/services/library/user-message'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { createPreviewLease } from '@/utils/library/preview-lease'
 
-import { SourceLocationConflictDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { SourceLocationConflictDTO } from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
   ResourceKind,
   SourceType
-} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { createPreviewLease } from '../previewLease'
-import ReplaceResourceDialog from '../ReplaceResourceDialog.vue'
+} from '../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import ReplaceResourceDialog from '../index.vue'
 
 function sampleSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {

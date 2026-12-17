@@ -20,14 +20,14 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import AppLayout from '../../AppLayout.vue'
-import DetailDrawer from '../DetailDrawer.vue'
-import PreviewDrawer from '../PreviewDrawer.vue'
-import type { NameEditorRef } from '../rename'
-import { DRAWER_TITLE_EDITOR_KEY } from '../rename'
-import ResourceList from '../ResourceList.vue'
-import Toolbar from '../Toolbar.vue'
+import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import AppLayout from '../app/components/app-layout/index.vue'
+import DetailDrawer from '../components/detail-drawer/index.vue'
+import PreviewDrawer from '../components/preview-drawer/index.vue'
+import ResourceList from '../pages/library/-components/resource-list/index.vue'
+import Toolbar from '../pages/library/-components/toolbar/index.vue'
+import type { NameEditorRef } from '../utils/library/rename'
+import { DRAWER_TITLE_EDITOR_KEY } from '../utils/library/rename'
 
 function resource(overrides: Partial<ResourceView> = {}): ResourceView {
   return {

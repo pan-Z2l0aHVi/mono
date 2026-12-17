@@ -4,17 +4,17 @@ import { akarIconsPause, akarIconsPlay, lucideGalleryHorizontalEnd } from '@grey
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import GalleryCard from '@/components/gallery/GalleryCard.vue'
-import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
-import ResourceContextMenuItems from '@/components/library/ResourceContextMenuItems.vue'
-import ResourceRow from '@/components/library/ResourceRow.vue'
-import MapHeader from '@/components/map/MapHeader.vue'
-import WindowsMenuItems from '@/components/WindowsMenuItems.vue'
+import WindowsMenuItems from '@/app/components/app-layout/components/windows-title-bar/components/windows-menu-items/index.vue'
+import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
+import ResourceRow from '@/components/resource-row/index.vue'
+import GalleryCard from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue'
+import GalleryToolbar from '@/pages/gallery/-components/gallery-toolbar/index.vue'
+import MapHeader from '@/pages/map/-components/map-header/index.vue'
 import { formatPlatformAccelerator } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { MenuItem } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
+import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { MenuItem } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 
 const cleanups: Array<() => void> = []
 

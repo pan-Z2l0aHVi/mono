@@ -1,14 +1,14 @@
 import { computed, effectScope, ref, watch, type ComputedRef, type Ref } from 'vue'
 
 import type { ReplaceSourceResultDTO, SourceLocationConflictDTO } from '@/services/library'
-import { userMessage } from '@/services/library/userMessage'
+import { userMessage } from '@/services/library/user-message'
 import type { ResourceSourceView } from '@/stores/library'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
-import type { PreviewLease, PreviewLeaseEntry } from './previewLease'
-import { createRecoveryScanController, type RecoveryScanTimers } from './recoveryScan'
+import type { PreviewLease, PreviewLeaseEntry } from './preview-lease'
+import { createRecoveryScanController, type RecoveryScanTimers } from './recovery-scan'
 import {
   restoreLibraryQueue,
   type LibraryRestoreQueueItem,

@@ -9,8 +9,8 @@ import { page } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import AppLayout from '@/components/AppLayout.vue'
-import GalleryCard from '@/components/gallery/GalleryCard.vue'
+import AppLayout from '@/app/components/app-layout/index.vue'
+import GalleryCard from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue'
 import type { ResourceView } from '@/stores/library'
 
 import type { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'

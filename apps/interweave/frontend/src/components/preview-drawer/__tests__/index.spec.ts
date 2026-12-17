@@ -8,7 +8,7 @@ import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import PreviewDrawer from '../PreviewDrawer.vue'
+import PreviewDrawer from '../index.vue'
 
 interface MountOptions {
   open?: boolean

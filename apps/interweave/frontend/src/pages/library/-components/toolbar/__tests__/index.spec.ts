@@ -2,7 +2,7 @@ import type { WebUiInput } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import Toolbar from '../Toolbar.vue'
+import Toolbar from '../index.vue'
 
 const hosts: HTMLElement[] = []
 

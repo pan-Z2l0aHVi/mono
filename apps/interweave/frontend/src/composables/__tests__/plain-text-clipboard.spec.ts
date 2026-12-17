@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '../plainTextClipboard'
+import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '../plain-text-clipboard'
 
 /** 让某个元素成为文档焦点；jsdom 支持 focus，但不实现 shadow root 的 activeElement 传递。 */
 function focus<T extends HTMLElement>(element: T): T {

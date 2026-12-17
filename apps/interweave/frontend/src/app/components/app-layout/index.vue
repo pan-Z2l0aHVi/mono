@@ -6,19 +6,19 @@ import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
-import AppNav from '@/components/AppNav.vue'
-import RouteProgressBar from '@/components/RouteProgressBar.vue'
-import WindowsTitleBar from '@/components/WindowsTitleBar.vue'
+import AppNav from '@/app/components/app-layout/components/app-nav/index.vue'
+import RouteProgressBar from '@/app/components/app-layout/components/route-progress-bar/index.vue'
+import WindowsTitleBar from '@/app/components/app-layout/components/windows-title-bar/index.vue'
 import {
   MENU_ADD_RESOURCE_EVENT,
   MENU_FOCUS_SEARCH_EVENT,
   MENU_IMPORT_FROM_CLIPBOARD_EVENT,
   MENU_IMPORT_FROM_LINK_EVENT
-} from '@/composables/menuActions'
-import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plainTextClipboard'
-import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useReplaceResourceHost } from '@/composables/useReplaceResourceHost'
-import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/windowFileDrop'
+} from '@/composables/menu-actions'
+import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plain-text-clipboard'
+import { canGoBack, canGoForward } from '@/composables/use-history-nav'
+import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
+import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { onMenuCommand } from '@/services/menu'
@@ -27,8 +27,12 @@ import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
 
-const ReplaceResourceDialog = defineAsyncComponent(() => import('@/components/library/ReplaceResourceDialog.vue'))
-const SettingsDialog = defineAsyncComponent(() => import('@/components/SettingsDialog.vue'))
+const ReplaceResourceDialog = defineAsyncComponent(
+  () => import('@/app/components/app-layout/components/replace-resource-dialog/index.vue')
+)
+const SettingsDialog = defineAsyncComponent(
+  () => import('@/app/components/app-layout/components/settings-dialog/index.vue')
+)
 
 const router = useRouter()
 const ui = useUiStore()

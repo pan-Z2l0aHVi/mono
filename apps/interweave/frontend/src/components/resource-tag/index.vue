@@ -3,8 +3,7 @@ import { heroiconsXMark16Solid } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
 import type { TagColor } from '@/stores/library'
-
-import { tagClass } from './presentation'
+import { tagClass } from '@/utils/library/presentation'
 
 const props = defineProps<{
   name: string

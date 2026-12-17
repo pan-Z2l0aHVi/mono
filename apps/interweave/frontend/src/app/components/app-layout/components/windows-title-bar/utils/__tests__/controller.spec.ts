@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { MenuTreeRuntime } from '@/services/menu/tree'
 
-import { Command, type MenuItem } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
-import { createWindowsTitleBarController } from '../windowsTitleBarController'
+import {
+  Command,
+  type MenuItem
+} from '../../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
+import { createWindowsTitleBarController } from '../controller'
 
 const sampleMenu: MenuItem[] = [
   {

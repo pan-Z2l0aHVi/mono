@@ -1,7 +1,7 @@
 import type { WindowVirtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, onMounted, ref, type Ref, watch } from 'vue'
 
-import { useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
+import { useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import type { ResourceView } from '@/stores/library'
 
 export interface UseResourceListViewportOptions {

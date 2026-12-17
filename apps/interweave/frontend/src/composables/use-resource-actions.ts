@@ -1,12 +1,12 @@
 import { toast } from '@greypan/web-ui/components/toast'
 import { computed, ref } from 'vue'
 
-import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/components/library/presentation'
-import { clearThumbnailStateForSource } from '@/components/library/thumbnailState'
-import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/downloadProgress'
+import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/download-progress'
 import { createLibraryRuntime, type LibraryRuntime, type ReplaceSourceResultDTO } from '@/services/library'
-import { userMessage } from '@/services/library/userMessage'
+import { userMessage } from '@/services/library/user-message'
 import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
+import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/utils/library/presentation'
+import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'

@@ -2,9 +2,9 @@ import { type ComputedRef, nextTick, onBeforeUnmount, type Ref } from 'vue'
 
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
+import { hasActiveTextSelection } from '@/utils/library/presentation'
 
-import { FocusNavigator, rowFocusTarget } from './focusNavigator'
-import { hasActiveTextSelection } from './presentation'
+import { FocusNavigator, rowFocusTarget } from './focus-navigator'
 
 const ROW_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 

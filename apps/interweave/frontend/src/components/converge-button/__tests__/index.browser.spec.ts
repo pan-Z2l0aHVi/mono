@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, type VNode } from 'vue'
 
-import ConvergeButton from '../ConvergeButton.vue'
+import ConvergeButton from '../index.vue'
 
 interface MountOptions {
   prefix?: boolean
