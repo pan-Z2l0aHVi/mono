@@ -259,7 +259,6 @@ describe('AddDialog', () => {
     const mounted = mountDialog([], { onAddUrl: addUrl })
     try {
       button(mounted.host, '导入链接').click()
-      await vi.dynamicImportSettled()
       await nextTick()
       const textarea = mounted.host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新链接"]')!
       // 空输入时主按钮禁用，不会把空批次交给队列。
@@ -274,7 +273,6 @@ describe('AddDialog', () => {
       expect(addUrl).toHaveBeenCalledWith(['https://example.com/a', 'https://example.com/b'])
 
       button(mounted.host, '导入链接').click()
-      await vi.dynamicImportSettled()
       await nextTick()
       const dialogs = mounted.host.querySelectorAll('web-ui-dialog')
       const cancel = [...dialogs[1].querySelectorAll<WebUiButton>('web-ui-button')].find(
@@ -297,7 +295,6 @@ describe('AddDialog', () => {
     const mounted = mountDialog([])
     try {
       button(mounted.host, '导入链接').click()
-      await vi.dynamicImportSettled()
       await nextTick()
       const textarea = mounted.host.querySelector<WebUiTextarea>('web-ui-textarea[aria-label="新链接"]')!
       button(mounted.host, '粘贴链接').click()
@@ -321,7 +318,6 @@ describe('AddDialog', () => {
     const mounted = mountDialog([], { onAddUrl: addUrl })
     try {
       button(mounted.host, '导入链接').click()
-      await vi.dynamicImportSettled()
       await nextTick()
       button(mounted.host, '粘贴链接').click()
       await vi.waitFor(() => expect(buttonByText(mounted.host, '添加 1 条链接')).toBeTruthy())

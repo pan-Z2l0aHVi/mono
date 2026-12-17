@@ -12,16 +12,7 @@ import {
 import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onMounted,
-  onScopeDispose,
-  ref,
-  watch,
-  type ComponentPublicInstance
-} from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
@@ -44,8 +35,7 @@ import {
   resourceDialogQueueClass,
   resourceDialogScrollbarFocusClass
 } from './resourceDialogStyles'
-
-const ResourceLinkDialog = defineAsyncComponent(() => import('./ResourceLinkDialog.vue'))
+import ResourceLinkDialog from './ResourceLinkDialog.vue'
 
 const props = defineProps<{
   open: boolean
