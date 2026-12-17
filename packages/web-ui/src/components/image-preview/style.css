@@ -52,7 +52,8 @@ dialog {
   inset: 0;
 
   opacity: 0;
-  background: var(--wui-image-preview-overlay-bg, rgb(0 0 0 / 0.72));
+  background: var(--wui-image-preview-overlay-bg, color-mix(in srgb, var(--wui-color-page, #fff) 88%, transparent));
+  backdrop-filter: blur(var(--wui-image-preview-backdrop-blur, 18px)) saturate(140%);
 
   transition: opacity var(--wui-duration-dialog-enter, 320ms) var(--wui-ease-dialog, cubic-bezier(0.2, 0, 0, 1));
 }
@@ -217,18 +218,24 @@ dialog::backdrop {
 }
 
 .wui-image-preview-counter {
-  /* pill 高 ≈ 24px（13px 行盒 + 上下 4px padding），光影取短边一半 */
-  --wui-glass-corner-radius: 12px;
+  /* 与右上 36px 关闭按钮等高居中对齐，光影取短边一半 */
+  --wui-glass-corner-radius: 18px;
 
   position: absolute;
   top: var(--wui-image-preview-edge-gap, 20px);
   left: var(--wui-image-preview-edge-gap, 20px);
 
-  padding: var(--wui-space-1, 4px) var(--wui-space-3, 12px);
+  display: inline-flex;
+  align-items: center;
+
+  height: 36px;
+  padding: 0 var(--wui-space-3, 12px);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
   font-size: var(--wui-font-size-readout, 13px);
+  font-weight: var(--wui-font-weight-medium, 500);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
   color: var(--wui-color-text, #1b1b20);
 }
 
@@ -253,8 +260,8 @@ dialog::backdrop {
 }
 
 .wui-image-preview-toolbar {
-  /* 高 = 30px icon button + 上下 6px padding，光影取短边一半 */
-  --wui-glass-corner-radius: 21px;
+  /* 高 = 30px icon button + 上下 5px padding，光影取短边一半 */
+  --wui-glass-corner-radius: 20px;
 
   position: absolute;
   bottom: var(--wui-image-preview-edge-gap, 20px);
@@ -262,17 +269,28 @@ dialog::backdrop {
   translate: -50% 0;
 
   display: flex;
-  gap: 6px;
+  gap: var(--wui-space-1, 4px);
   align-items: center;
 
-  padding: 6px;
+  padding: 5px 6px;
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 }
 
+.wui-image-preview-toolbar-divider {
+  flex: none;
+
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+
+  background: var(--wui-color-border, rgb(0 0 0 / 0.1));
+}
+
 .wui-image-preview-scale {
-  min-width: 48px;
+  min-width: 44px;
 
   font-size: var(--wui-font-size-readout, 13px);
+  font-weight: var(--wui-font-weight-medium, 500);
   font-variant-numeric: tabular-nums;
   color: var(--wui-color-text, #1b1b20);
   text-align: center;

@@ -49,16 +49,16 @@ const emitter = defineBatchEmitter<string>({
 
 // --- 2. 沙箱交互 DOM ---
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' = 'glass') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 const render = () => {
   out.textContent = batches.map((b, i) => `#${batches.length - i}: ${JSON.stringify(b)}`).join('\n') || '(空)'
 }
 render()
 document.body.append(
-  btn('Emit click', () => void emitter.batchEmit('click', 300)),
-  btn('Emit scroll', () => void emitter.batchEmit('scroll', 300)),
-  btn('Flush', () => emitter.flush()),
+  btn('Emit click', () => void emitter.batchEmit('click', 300), 'glass'),
+  btn('Emit scroll', () => void emitter.batchEmit('scroll', 300), 'glass'),
+  btn('Flush', () => emitter.flush(), 'primary'),
   out
 )
 ```
@@ -84,16 +84,16 @@ const queue = defineAckQueue<string>({
 
 // --- 2. 沙箱交互 DOM ---
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' | 'danger' = 'glass') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 const render = () => {
   out.textContent = logs.slice(0, 5).join('\n') || '(待入队)'
 }
 render()
 document.body.append(
-  btn('Pause', () => queue.pause()),
-  btn('Enqueue', () => void queue.enqueue(`job-${++seq}`)),
-  btn('Resume', () => void queue.resume()),
+  btn('Pause', () => queue.pause(), 'danger'),
+  btn('Enqueue', () => void queue.enqueue(`job-${++seq}`), 'primary'),
+  btn('Resume', () => void queue.resume(), 'glass'),
   out
 )
 ```

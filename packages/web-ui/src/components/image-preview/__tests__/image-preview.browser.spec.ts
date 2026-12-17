@@ -1,3 +1,5 @@
+import '@/components/theme'
+
 import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
@@ -924,5 +926,47 @@ describe('imagePreview 键盘焦点陷阱与 dialog aria-label 国际化', () =>
 
     handle.close()
     await handle.closed
+  })
+
+  it('backdrop 具备 blur 虚化效果并随 web-ui-theme 明暗主题切换底色', async () => {
+    const readBackdrop = async (appearance: 'light' | 'dark') => {
+      const theme = document.createElement('web-ui-theme')
+      theme.appearance = appearance
+      const trigger = document.createElement('button')
+      theme.append(trigger)
+      document.body.append(theme)
+      await theme.updateComplete
+
+      const handle = imagePreview({ images: [{ src: IMAGE_SRC, alt: 'Sample' }], target: trigger })
+      const host = theme.shadowRoot?.querySelector<LitElement>('web-ui-image-preview') ?? hostElement()
+      await host.updateComplete
+      const backdrop = query<HTMLElement>(host.shadowRoot, '.wui-image-preview-backdrop')
+      const style = getComputedStyle(backdrop)
+      const result = { bg: style.backgroundColor, filter: style.backdropFilter }
+
+      handle.close()
+      await handle.closed
+      theme.remove()
+      return result
+    }
+
+    const light = await readBackdrop('light')
+    const dark = await readBackdrop('dark')
+
+    const parseBlur = (value: string) => Number(/blur\(([\d.]+)px\)/.exec(value)?.[1] ?? 0)
+    expect(parseBlur(light.filter)).toBeGreaterThan(0)
+    expect(parseBlur(dark.filter)).toBeGreaterThan(0)
+    expect(light.bg).not.toBe(dark.bg)
+
+    const parseLuminance = (color: string) => {
+      const srgb = color.match(/color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
+      if (srgb) return (Number(srgb[1]) + Number(srgb[2]) + Number(srgb[3])) / 3
+      const nums = color
+        .match(/[\d.]+/g)
+        ?.slice(0, 3)
+        .map(Number) ?? [0, 0, 0]
+      return (nums[0] + nums[1] + nums[2]) / (3 * 255)
+    }
+    expect(parseLuminance(light.bg)).toBeGreaterThan(parseLuminance(dark.bg))
   })
 })

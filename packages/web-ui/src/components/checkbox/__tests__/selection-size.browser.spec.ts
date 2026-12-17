@@ -21,7 +21,8 @@ it('外框尺寸改变时对勾和圆点按比例变化，内部图形可以独�
   await icon.updateComplete
   const svg = query(icon.shadowRoot, 'svg')
   const dot = query<HTMLElement>(radio.shadowRoot, '.wui-radio-dot')
-  expect(svg.getBoundingClientRect().width).toBe(30)
+  const boxSize = query(checkbox.shadowRoot, '.wui-checkbox-box').getBoundingClientRect().width
+  expect(svg.getBoundingClientRect().width).toBe(boxSize + 2)
   // 圆点默认走 radio/style.css 的 control/3 公式：按关系断言，不钉 10px（token 覆盖半边在下面）。
   const circleSize = query(radio.shadowRoot, '.wui-radio-circle').getBoundingClientRect().width
   expect(dot.offsetWidth).toBeCloseTo(circleSize / 3, 5)

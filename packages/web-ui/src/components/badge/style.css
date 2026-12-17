@@ -29,7 +29,7 @@
   min-width: var(--wui-badge-size, 18px);
   height: var(--wui-badge-size, 18px);
   padding: 0 var(--wui-space-1, 4px);
-  border: 1px solid var(--wui-color-page, #fff);
+  border: none;
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
   font-size: var(--wui-font-size-caption, 12px);
@@ -40,52 +40,58 @@
   white-space: nowrap;
 
   background-color: var(--wui-color-danger, #dc2626);
+  box-shadow: 0 0 0 2px var(--wui-color-page, #fff);
 }
 
 .badge-fixed {
+  --badge-shift: 35%;
+
   position: absolute;
   transform: translate(
-    calc(var(--badge-x, 50%) + var(--badge-offset-x, 0px)),
-    calc(var(--badge-y, -50%) + var(--badge-offset-y, 0px))
+    calc(var(--badge-dir-x, 1) * var(--badge-shift) + var(--badge-offset-x, 0px)),
+    calc(var(--badge-dir-y, -1) * var(--badge-shift) + var(--badge-offset-y, 0px))
   );
 }
 
 :host([placement='top-right']) .badge {
-  --badge-x: 50%;
-  --badge-y: -50%;
+  --badge-dir-x: 1;
+  --badge-dir-y: -1;
   top: 0;
   right: 0;
 }
 
 :host([placement='top-left']) .badge {
-  --badge-x: -50%;
-  --badge-y: -50%;
+  --badge-dir-x: -1;
+  --badge-dir-y: -1;
   top: 0;
   left: 0;
 }
 
 :host([placement='bottom-right']) .badge {
-  --badge-x: 50%;
-  --badge-y: 50%;
+  --badge-dir-x: 1;
+  --badge-dir-y: 1;
   right: 0;
   bottom: 0;
 }
 
 :host([placement='bottom-left']) .badge {
-  --badge-x: -50%;
-  --badge-y: 50%;
+  --badge-dir-x: -1;
+  --badge-dir-y: 1;
   bottom: 0;
   left: 0;
 }
 
 .badge-dot {
+  --badge-shift: 20%;
+
   min-width: var(--wui-badge-dot-size, 8px);
   height: var(--wui-badge-dot-size, 8px);
   padding: 0;
   font-size: 0;
 }
 
-.badge-fixed.badge-dot {
-  --badge-x: 40%;
-  --badge-y: -40%;
+@media (forced-colors: active) {
+  .badge {
+    outline: 1px solid CanvasText;
+  }
 }

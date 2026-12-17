@@ -23,7 +23,10 @@ const input = Object.assign(document.createElement('web-ui-input'), {
   clearable: true
 })
 input.style.setProperty('--wui-input-width', 'min(100%, 300px)')
-const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Copy text' })
+const btn = Object.assign(document.createElement('web-ui-button'), {
+  textContent: 'Copy text',
+  variant: 'primary' as const
+})
 const status = document.createElement('pre')
 
 btn.addEventListener('click', async () => {
@@ -34,7 +37,7 @@ btn.addEventListener('click', async () => {
     status.textContent = `Failed: ${e instanceof Error ? e.message : String(e)}`
   }
 })
-document.body.append(input, ' ', btn, status)
+document.body.append('text: ', input, ' ', btn, status)
 ```
 
 ## API

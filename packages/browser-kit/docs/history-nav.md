@@ -16,8 +16,8 @@ const logs: string[] = []
 // --- 2. Sandbox interactive DOM ---
 let step = 0
 const status = document.createElement('pre')
-const btn = (label: string, onClick: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: onClick })
+const btn = (label: string, onClick: () => void, variant: 'primary' | 'secondary' | 'glass' = 'glass') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: onClick })
 
 function render(tag?: string) {
   if (tag) logs.unshift(`[${tag}] url=${nav.currentEntry?.url ?? '-'}`)
@@ -27,10 +27,10 @@ function render(tag?: string) {
 nav.onCurrentEntryChange(e => render(e.navigationType))
 render('init')
 document.body.append(
-  btn('Push', () => history.pushState({ step: ++step }, '', `?step=${step}`)),
-  btn('Replace', () => history.replaceState({ step }, '', `?step=${step}&r=1`)),
-  btn('Back', () => history.back()),
-  btn('Forward', () => history.forward()),
+  btn('Push', () => history.pushState({ step: ++step }, '', `?step=${step}`), 'primary'),
+  btn('Replace', () => history.replaceState({ step }, '', `?step=${step}&r=1`), 'secondary'),
+  btn('Back', () => history.back(), 'glass'),
+  btn('Forward', () => history.forward(), 'glass'),
   status
 )
 ```

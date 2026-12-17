@@ -235,14 +235,17 @@ describe('WebUiCheckbox 勾画线（浏览器）', () => {
    * 默认档具体是哪支白不由这里钉（那是设计决策，钉住它只会随调色板腐化）：这里钉的是
    * 「描边跟着这枚 token 换」，用一个显式覆盖值来证明依赖关系。
    */
-  it('勾的默认画布与外框同尺寸', async () => {
+  it('勾的默认画布比外框大 2px 且保持居中', async () => {
     const el = mountElement<WebUiCheckbox>('web-ui-checkbox', { attrs: { checked: '' } })
     await waitForUpdate(el)
-    // 默认画布 = selection control 尺寸（checkbox/style.css 的 icon-size fallback 链）：
-    // 按关系断言不钉 18px；icon-size 独立覆盖半边由 selection-size.browser.spec.ts 承担。
-    const boxSize = query(el.shadowRoot, '.wui-checkbox-box').getBoundingClientRect().width
-    await expect.poll(() => checkPath(el)?.ownerSVGElement?.getBoundingClientRect().width).toBe(boxSize)
-    expect(checkPath(el)?.ownerSVGElement?.getBoundingClientRect().height).toBe(boxSize)
+    // 默认画布 = selection control 尺寸 + 2px（checkbox/style.css 的 icon-size fallback 链）：
+    // 按关系断言不钉 20px；icon-size 独立覆盖半边由 selection-size.browser.spec.ts 承担。
+    const boxRect = query(el.shadowRoot, '.wui-checkbox-box').getBoundingClientRect()
+    await expect.poll(() => checkPath(el)?.ownerSVGElement?.getBoundingClientRect().width).toBe(boxRect.width + 2)
+    const svgRect = checkPath(el)!.ownerSVGElement!.getBoundingClientRect()
+    expect(svgRect.height).toBe(boxRect.height + 2)
+    expect(Math.abs(svgRect.left + svgRect.width / 2 - (boxRect.left + boxRect.width / 2))).toBeLessThan(0.5)
+    expect(Math.abs(svgRect.top + svgRect.height / 2 - (boxRect.top + boxRect.height / 2))).toBeLessThan(0.5)
     cleanupElement(el)
   })
 

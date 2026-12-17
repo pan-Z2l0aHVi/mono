@@ -236,7 +236,7 @@ export default function Demo() {
 
 ### Divider
 
-Use `--wui-button-group-divider-length` (default `20px`) to control divider height in horizontal mode or width in vertical mode.
+Use `--wui-button-group-divider-length` (default `14px`) to control divider height in horizontal mode or width in vertical mode.
 
 ```tsx
 import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
@@ -393,7 +393,7 @@ function onSubmit(event: Event) {
 
 | Name                                | Description                                                                                                                                    | Default |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--wui-button-group-divider-length` | Long side of the divider between adjacent members; the short side is always 1px, and it sets the height horizontally and the width vertically. | `20px`  |
+| `--wui-button-group-divider-length` | Long side of the divider between adjacent members; the short side is always 1px, and it sets the height horizontally and the width vertically. | `14px`  |
 
 ## FAQ
 

@@ -489,6 +489,7 @@ class WebUiImagePreview extends LitElement {
                       >
                         <web-ui-icon .icon=${lucidePlus}></web-ui-icon>
                       </web-ui-button>
+                      <span class="wui-image-preview-toolbar-divider" aria-hidden="true"></span>
                       <web-ui-button
                         variant="glass"
                         icon

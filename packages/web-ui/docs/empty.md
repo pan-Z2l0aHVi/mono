@@ -115,8 +115,8 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
-    <web-ui-empty className="[--wui-empty-icon-size:51px]">
-      <web-ui-icon slot="icon" icon={lucideSearch} size={51}></web-ui-icon>
+    <web-ui-empty className="[--wui-empty-icon-size:64px]">
+      <web-ui-icon slot="icon" icon={lucideSearch} size={64}></web-ui-icon>
       <strong>No matching entries</strong>
       <span slot="description">Try a shorter keyword, or switch to another filter.</span>
       <div slot="action" className="flex items-center justify-center gap-3">
@@ -130,8 +130,8 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-empty class="[--wui-empty-icon-size:51px]">
-    <web-ui-icon slot="icon" :icon="lucideSearch" :size="51"></web-ui-icon>
+  <web-ui-empty class="[--wui-empty-icon-size:64px]">
+    <web-ui-icon slot="icon" :icon="lucideSearch" :size="64"></web-ui-icon>
     <strong>No matching entries</strong>
     <span slot="description">Try a shorter keyword, or switch to another filter.</span>
     <div slot="action" class="flex items-center justify-center gap-3">
@@ -155,7 +155,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col gap-3">
       <web-ui-empty
-        className="[--wui-empty-icon-size:24px] [--wui-empty-title-font-size:14px] [--wui-empty-description-font-size:13px] [--wui-empty-min-height:120px] [--wui-empty-padding:20px_16px]"
+        className="[--wui-empty-icon-size:36px] [--wui-empty-title-font-size:14px] [--wui-empty-description-font-size:13px] [--wui-empty-min-height:120px] [--wui-empty-padding:20px_16px]"
         title="Compact empty state"
       ></web-ui-empty>
       <web-ui-empty title="Default empty state"></web-ui-empty>
@@ -173,7 +173,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col gap-3">
     <web-ui-empty
-      class="[--wui-empty-icon-size:24px] [--wui-empty-title-font-size:14px] [--wui-empty-description-font-size:13px] [--wui-empty-min-height:120px] [--wui-empty-padding:20px_16px]"
+      class="[--wui-empty-icon-size:36px] [--wui-empty-title-font-size:14px] [--wui-empty-description-font-size:13px] [--wui-empty-min-height:120px] [--wui-empty-padding:20px_16px]"
       title="Compact empty state"
     ></web-ui-empty>
     <web-ui-empty title="Default empty state"></web-ui-empty>
@@ -225,7 +225,7 @@ export default function Demo() {
       ></web-ui-empty>
 
       <web-ui-empty
-        className="[--wui-empty-icon-size:56px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+        className="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
         title="Graphic enlarged and recolored"
         description="Changing only the color leaves opacity alone, so the graphic keeps the default lighter step."
       ></web-ui-empty>
@@ -260,7 +260,7 @@ export default function Demo() {
     ></web-ui-empty>
 
     <web-ui-empty
-      class="[--wui-empty-icon-size:56px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+      class="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
       title="Graphic enlarged and recolored"
       description="Changing only the color leaves opacity alone, so the graphic keeps the default lighter step."
     ></web-ui-empty>
@@ -306,7 +306,7 @@ export default function Demo() {
 | ----------------------------------- | ------------------------------------------------------ | ---------------------------- |
 | `--wui-empty-min-height`            | Minimum height                                         | `240px`                      |
 | `--wui-empty-padding`               | Padding                                                | `32px 24px`                  |
-| `--wui-empty-icon-size`             | Graphic edge length, shared by the box and the glyph   | `40px`                       |
+| `--wui-empty-icon-size`             | Graphic edge length, shared by the box and the glyph   | `48px`                       |
 | `--wui-empty-icon-color`            | Graphic color (solid, opaque)                          | `--wui-color-text-secondary` |
 | `--wui-empty-icon-opacity`          | Overall depth of the graphic                           | `0.72`                       |
 | `--wui-empty-content-width`         | Maximum width of the title / description / action area | `480px`                      |
@@ -323,9 +323,9 @@ export default function Demo() {
 
 Graphic size, minimum height, padding, and title/description font sizes are independent `--wui-empty-*` variables so you can tune each axis freely. To scale the whole empty state proportionally, set them together using these recommended presets (`step` / `--wui-empty-icon-size` / `--wui-empty-min-height` / `--wui-empty-padding` / `--wui-empty-title-font-size` / `--wui-empty-description-font-size`):
 
-- `40`: `29px` / `171px` / `23px 17px` / `14px` / `13px`
-- `56` (default): `40px` / `240px` / `32px 24px` / `16px` / `14px`
-- `72`: `51px` / `309px` / `41px 31px` / `16px` / `14px`
+- `36`: `36px` / `180px` / `24px 18px` / `14px` / `13px`
+- `48` (default): `48px` / `240px` / `32px 24px` / `16px` / `14px`
+- `64`: `64px` / `320px` / `43px 32px` / `16px` / `14px`
 
 ### How do I size and color the default icon or a custom icon slot?
 

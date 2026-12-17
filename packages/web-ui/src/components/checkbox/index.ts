@@ -180,7 +180,7 @@ export class WebUiCheckbox extends FormAssociated(LitElement) {
         <span class=${classMap({ 'wui-checkbox-box': true, 'wui-glass': !this._checked })}>
           <span class="wui-checkbox-icon"
             ><web-ui-svg-draw-lines duration=${this._drawDurationMs} no-autoplay
-              ><web-ui-icon .icon=${codexCheck} size="18"></web-ui-icon></web-ui-svg-draw-lines
+              ><web-ui-icon .icon=${codexCheck} size="20"></web-ui-icon></web-ui-svg-draw-lines
           ></span>
         </span>
         <span class="wui-checkbox-label"><slot></slot></span>

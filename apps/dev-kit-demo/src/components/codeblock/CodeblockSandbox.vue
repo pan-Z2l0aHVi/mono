@@ -21,6 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   reloaded: []
   reloadError: []
+  heightChange: [height: number]
 }>()
 
 function readHostTheme(): SandboxTheme {
@@ -41,7 +42,9 @@ function createActiveLayer(next: SandboxSnapshot): SandboxLayer {
 const host = createSandboxHost({
   baseUrl: import.meta.env.BASE_URL,
   sandboxId: props.sandboxId,
-  initialTheme: readHostTheme()
+  initialTheme: readHostTheme(),
+  minHeight: 0,
+  defaultHeight: 0
 })
 
 const snapshot = shallowRef<SandboxSnapshot>(host.getSnapshot())
@@ -157,6 +160,14 @@ const containerHeight = computed(() => {
   return visible ? visible.height : snapshot.value.height
 })
 
+watch(
+  containerHeight,
+  height => {
+    emit('heightChange', height)
+  },
+  { immediate: true }
+)
+
 let observer: MutationObserver | undefined
 onMounted(() => {
   const themeEl = document.querySelector('web-ui-theme')
@@ -186,7 +197,11 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative w-full" :style="{ height: `${containerHeight}px` }">
+  <div
+    class="relative w-full"
+    :class="containerHeight > 0 ? '' : 'overflow-hidden'"
+    :style="{ height: `${containerHeight}px` }"
+  >
     <iframe
       v-for="layer in layers"
       :key="layer.key"

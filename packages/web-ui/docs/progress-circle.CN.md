@@ -61,6 +61,7 @@ export default function Demo() {
         value={68}
         showValue
         valuePlacement="top"
+        className="pb-5"
       ></web-ui-progress-circle>
       <web-ui-progress-circle
         aria-label="下方显示"
@@ -68,6 +69,7 @@ export default function Demo() {
         value={68}
         showValue
         valuePlacement="bottom"
+        className="pt-5"
       ></web-ui-progress-circle>
     </div>
   )
@@ -101,6 +103,7 @@ export default function Demo() {
       :value="68"
       show-value
       value-placement="top"
+      class="pb-5"
     ></web-ui-progress-circle>
     <web-ui-progress-circle
       aria-label="下方显示"
@@ -108,6 +111,7 @@ export default function Demo() {
       :value="68"
       show-value
       value-placement="bottom"
+      class="pt-5"
     ></web-ui-progress-circle>
   </div>
 </template>

@@ -29,27 +29,36 @@ const valInput = Object.assign(document.createElement('web-ui-input'), {
   clearable: true
 })
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void) =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, onclick: fn })
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' | 'danger' = 'glass') =>
+  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 
 const refresh = () => {
   out.textContent = `has=${store.has(keyInput.value)} value=${JSON.stringify(store.get<string>(keyInput.value))}`
 }
 refresh()
 document.body.append(
+  'key: ',
   keyInput,
-  ' ',
+  ' value: ',
   valInput,
   ' ',
-  btn('Save (5s TTL)', () => {
-    saveEntry(keyInput.value, valInput.value, 5000)
-    refresh()
-  }),
-  btn('Read', refresh),
-  btn('Remove', () => {
-    store.remove(keyInput.value)
-    refresh()
-  }),
+  btn(
+    'Save (5s TTL)',
+    () => {
+      saveEntry(keyInput.value, valInput.value, 5000)
+      refresh()
+    },
+    'primary'
+  ),
+  btn('Read', refresh, 'glass'),
+  btn(
+    'Remove',
+    () => {
+      store.remove(keyInput.value)
+      refresh()
+    },
+    'danger'
+  ),
   out
 )
 ```
