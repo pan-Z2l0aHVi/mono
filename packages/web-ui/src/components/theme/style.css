@@ -293,56 +293,49 @@
 }
 
 :host([appearance='dark']) {
-  --wui-color-page: #242428;
+  --wui-color-page: #111113;
   --wui-color-surface: #2c2c2e;
-  --wui-color-surface-raised: #2c2c2e;
-  --wui-color-surface-control: #3a3a3c;
+  --wui-color-surface-raised: #303034;
+  --wui-color-surface-control: #3a3a3e;
   --wui-color-surface-control-shade: #000;
-  --wui-color-surface-secondary: #343438;
+  --wui-color-surface-secondary: #28282c;
   --wui-color-surface-secondary-hover: color-mix(in srgb, var(--wui-color-text) 6%, var(--wui-color-surface-secondary));
   --wui-color-surface-secondary-active: color-mix(
     in srgb,
     var(--wui-color-text) 15%,
     var(--wui-color-surface-secondary)
   );
-  --wui-color-surface-track: #444446;
-  --wui-color-surface-menu: rgb(49 49 53 / 0.74);
-  --wui-color-surface-glass: rgb(44 44 46 / 0.42);
+  --wui-color-surface-track: #444448;
+  --wui-color-surface-menu: rgb(48 48 52 / 0.82);
+  --wui-color-surface-glass: rgb(36 36 40 / 0.56);
   --wui-color-surface-glass-hover: color-mix(in srgb, var(--wui-color-text) 6%, var(--wui-color-surface-glass));
   --wui-color-surface-glass-active: color-mix(in srgb, var(--wui-color-text) 15%, var(--wui-color-surface-glass));
-  --wui-color-surface-overlay: rgb(32 32 36 / 0.92);
+  --wui-color-surface-overlay: rgb(32 32 36 / 0.88);
 
-  /* 深色 elevation：浮动 panel 与侧边栏都比 page 浅一档。取 --wui-color-surface
-     （#2c2c2e）作为「page 之上一档」的基准色，panel 按自身 alpha 叠在 page 上，
-     合成结果约 rgb(46 46 50)，与 #2c2c2e 相差不超过 4/255。
-     alpha 不取 0.92/0.9：颜色抬升后高 alpha 会让 panel 读成实心纸片，
-     取 0.74/0.8 才保留透感（模糊底内容可透出），层级方向不变。
-     overlay 是唯一的例外：dialog/drawer/toast 背后的内容是被遮住的主体内容，
-     透过去会与 overlay 自身文字叠出干扰读的对比，因此单独抬到 0.92 换取可读性，
-     代价是失去透感——它本来也不属于「panel 透出 page」的层级语义。 */
-  --wui-color-surface-sidebar: rgb(44 44 46 / 0.8);
+  /* 深色 iOS Elevation 体系（Apple HIG Elevated Grouped）：
+     page (#111113) < sidebar (rgb 26 26 29 / 0.84) < overlay (rgb 32 32 36 / 0.88) < menu (rgb 48 48 52 / 0.82)；
+     同时弹窗/抽屉内的分组卡片（surface #2c2c2e / surface-raised #303034）亮于 overlay 底色，
+     与 iOS 深色 Elevated Grouped（#1C1C1E 弹窗底 + #2C2C2E 分组卡片）保持一致。 */
+  --wui-color-surface-sidebar: rgb(26 26 29 / 0.84);
 
-  /* Segmented 的深色两档。两个变种之间维持与浅色同一组对换等式：凸 track 取凹 indicator 的面
-     （surface-segmented-track = #3a3a3c，与 control 同档、浮到 page 之上），凸 chip 取凹 track 的面
-     （surface-selected = #2c2c2e）。深色把浅色的亮暗方向反转：chip 比 track 低一档（WCAG 亮度比约
-     1.23:1，浅色 #fff on #eeeef3 为 1.16:1），等式本身不随主题变，变的只是两档谁亮谁暗。
-     凹变种（inset）不受影响：语义是「按下去的灰面」，track 取 surface（#2c2c2e）、indicator 取
-     control（#3a3a3c）。 */
-  --wui-color-surface-segmented: #3a3a3c;
-  --wui-color-surface-segmented-track: #3a3a3c;
-  --wui-color-surface-selected: #2c2c2e;
+  /* Segmented 的深色两档。凹 track 与 glass 按钮同色（--wui-color-surface-glass，在深色页面合成约
+     #1c1c1f），凹 indicator 与 control 同档（#3a3a3e）；凸 track 取凹 indicator 的面（#3a3a3e），
+     凸 chip 取对应实色（surface-selected = #1c1c1f），比 track 低一档（WCAG 亮度比约 1.53:1）。 */
+  --wui-color-surface-segmented: #3a3a3e;
+  --wui-color-surface-segmented-track: #3a3a3e;
+  --wui-color-surface-selected: #1c1c1f;
   --wui-color-text: #e9e9ed;
-  --wui-color-text-secondary: #a6a6ac;
+  --wui-color-text-secondary: #9e9ea6;
   --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
   --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
   --wui-color-text-placeholder: #84848c;
   --wui-color-state-layer-hover: color-mix(in srgb, var(--wui-color-text) 6%, transparent);
   --wui-color-state-layer-active: color-mix(in srgb, var(--wui-color-text) 15%, transparent);
-  --wui-color-border: rgb(255 255 255 / 0.14);
-  --wui-color-glass-highlight: rgb(255 255 255 / 0.1);
-  --wui-color-glass-ring: rgb(255 255 255 / 0.05);
-  --wui-color-glass-ring-sheen: rgb(255 255 255 / 0.2);
-  --wui-color-glass-ring-shade: rgb(0 0 0 / 0.5);
+  --wui-color-border: rgb(255 255 255 / 0.11);
+  --wui-color-glass-highlight: rgb(255 255 255 / 0.22);
+  --wui-color-glass-ring: rgb(255 255 255 / 0.08);
+  --wui-color-glass-ring-sheen: rgb(255 255 255 / 0.24);
+  --wui-color-glass-ring-shade: rgb(0 0 0 / 0.55);
   --wui-glass-brightness: 1.02;
   --wui-color-accent: #0a84ff;
   --wui-color-on-accent: #fff;
@@ -353,10 +346,10 @@
   --wui-color-danger: #ff453a;
   --wui-color-danger-tint: #ff453a;
   --wui-color-info: #64d2ff;
-  --wui-color-backdrop: rgb(0 0 0 / 0.48);
-  --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
-  --wui-shadow-panel: 0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38);
-  --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
+  --wui-color-backdrop: rgb(0 0 0 / 0.52);
+  --wui-shadow-overlay: 0 22px 52px rgb(0 0 0 / 0.6), 0 4px 14px rgb(0 0 0 / 0.34);
+  --wui-shadow-panel: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 20px rgb(0 0 0 / 0.4), 0 18px 40px rgb(0 0 0 / 0.54);
+  --wui-shadow-glass: 0 8px 20px -4px rgb(0 0 0 / 0.26);
   --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
   --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
   --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.08);
@@ -368,12 +361,12 @@
 
 @media (prefers-color-scheme: dark) {
   :host([appearance='system']) {
-    --wui-color-page: #242428;
+    --wui-color-page: #111113;
     --wui-color-surface: #2c2c2e;
-    --wui-color-surface-raised: #2c2c2e;
-    --wui-color-surface-control: #3a3a3c;
+    --wui-color-surface-raised: #303034;
+    --wui-color-surface-control: #3a3a3e;
     --wui-color-surface-control-shade: #000;
-    --wui-color-surface-secondary: #343438;
+    --wui-color-surface-secondary: #28282c;
     --wui-color-surface-secondary-hover: color-mix(
       in srgb,
       var(--wui-color-text) 6%,
@@ -384,28 +377,28 @@
       var(--wui-color-text) 15%,
       var(--wui-color-surface-secondary)
     );
-    --wui-color-surface-track: #444446;
-    --wui-color-surface-menu: rgb(49 49 53 / 0.74);
-    --wui-color-surface-glass: rgb(44 44 46 / 0.42);
+    --wui-color-surface-track: #444448;
+    --wui-color-surface-menu: rgb(48 48 52 / 0.82);
+    --wui-color-surface-glass: rgb(36 36 40 / 0.56);
     --wui-color-surface-glass-hover: color-mix(in srgb, var(--wui-color-text) 6%, var(--wui-color-surface-glass));
     --wui-color-surface-glass-active: color-mix(in srgb, var(--wui-color-text) 15%, var(--wui-color-surface-glass));
-    --wui-color-surface-overlay: rgb(32 32 36 / 0.92);
-    --wui-color-surface-sidebar: rgb(44 44 46 / 0.8);
-    --wui-color-surface-segmented: #3a3a3c;
-    --wui-color-surface-segmented-track: #3a3a3c;
-    --wui-color-surface-selected: #2c2c2e;
+    --wui-color-surface-overlay: rgb(32 32 36 / 0.88);
+    --wui-color-surface-sidebar: rgb(26 26 29 / 0.84);
+    --wui-color-surface-segmented: #3a3a3e;
+    --wui-color-surface-segmented-track: #3a3a3e;
+    --wui-color-surface-selected: #1c1c1f;
     --wui-color-text: #e9e9ed;
-    --wui-color-text-secondary: #a6a6ac;
+    --wui-color-text-secondary: #9e9ea6;
     --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
     --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
     --wui-color-text-placeholder: #84848c;
     --wui-color-state-layer-hover: color-mix(in srgb, var(--wui-color-text) 6%, transparent);
     --wui-color-state-layer-active: color-mix(in srgb, var(--wui-color-text) 15%, transparent);
-    --wui-color-border: rgb(255 255 255 / 0.14);
-    --wui-color-glass-highlight: rgb(255 255 255 / 0.1);
-    --wui-color-glass-ring: rgb(255 255 255 / 0.05);
-    --wui-color-glass-ring-sheen: rgb(255 255 255 / 0.2);
-    --wui-color-glass-ring-shade: rgb(0 0 0 / 0.5);
+    --wui-color-border: rgb(255 255 255 / 0.11);
+    --wui-color-glass-highlight: rgb(255 255 255 / 0.22);
+    --wui-color-glass-ring: rgb(255 255 255 / 0.08);
+    --wui-color-glass-ring-sheen: rgb(255 255 255 / 0.24);
+    --wui-color-glass-ring-shade: rgb(0 0 0 / 0.55);
     --wui-glass-brightness: 1.02;
     --wui-color-accent: #0a84ff;
     --wui-color-on-accent: #fff;
@@ -416,10 +409,10 @@
     --wui-color-danger: #ff453a;
     --wui-color-danger-tint: #ff453a;
     --wui-color-info: #64d2ff;
-    --wui-color-backdrop: rgb(0 0 0 / 0.48);
-    --wui-shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.48);
-    --wui-shadow-panel: 0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38);
-    --wui-shadow-glass: 0 12px 24px -4px rgb(0 0 0 / 0.08);
+    --wui-color-backdrop: rgb(0 0 0 / 0.52);
+    --wui-shadow-overlay: 0 22px 52px rgb(0 0 0 / 0.6), 0 4px 14px rgb(0 0 0 / 0.34);
+    --wui-shadow-panel: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 20px rgb(0 0 0 / 0.4), 0 18px 40px rgb(0 0 0 / 0.54);
+    --wui-shadow-glass: 0 8px 20px -4px rgb(0 0 0 / 0.26);
     --wui-internal-switch-thumb-shadow: 1px 2px 6px rgb(0 0 0 / 0.2);
     --wui-internal-switch-thumb-shadow-pressed: 0 2px 20px rgb(0 0 0 / 0.2);
     --wui-internal-segmented-indicator-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.08);

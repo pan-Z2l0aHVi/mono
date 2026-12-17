@@ -25,21 +25,10 @@
   padding: var(--wui-space-1, 4px);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
-  /* inset 变体（默认，「凹」）：track 是不透明实体面——底色取 --wui-color-surface、
-     backdrop-filter 移除，描边环（::before）与投影由 .wui-glass 提供且静止/按压/拖拽
-     全状态同值。
-     为什么不是 surface-raised：#169 追加验收要求浅色下 track 与页面同色——surface-raised
-     的 #f2f2f7 在纯白页面上像一颗浅灰药丸凸出来，凹感不足。浅色 surface 与 page 同为
-     #fff，track 因此与页面同色，深度只由常驻的 1px 描边环与投影承担；深色 surface 与
-     surface-raised 同为 #2c2c2e，「比页面高一档」的 elevation 原样保留（theme 里这两个
-     token 在深色下同值，选 surface 不改变深色观感）。
-     实体化的取证依据：indicator 的 backdrop 采样面整个落在 track 之内（slider thumb 探出
-     track 外、能采到页面背景，segmented 没有这个条件），玻璃 track 会把背后的条纹/色斑
-     连同自身边缘一起模糊进采样图——均匀深底上全透明 indicator 与相邻 track 仅差 +0.5 阶
-     （42.8 vs 42.3）、本体不可感知，条纹底实测 indicator 内部灰度 std 1.89（背景渗透）。
-     track 改实色后同一采样 std 归零，弧线与两条横线随磨砂边界一同消失，look3/4/5 为
-     压制这些采样痕迹引入的按压态特判（inset 高光淡出、环半隐、hover tint）全部移除。 */
-  background-color: var(--wui-color-surface, #fff);
+  /* inset 变体（默认，「凹」）：track 底色与 glass 按钮同源（--wui-color-surface-glass），
+     backdrop-filter 保持 none 以避免按压态玻璃 indicator 双重模糊，描边环（::before）与投影
+     由 .wui-glass 提供且静止/按压/拖拽全状态同值。 */
+  background-color: var(--wui-color-surface-glass, rgb(250 250 253 / 0.34));
   backdrop-filter: none;
 
   &.is-disabled {
@@ -54,8 +43,7 @@
 
 /* raised 变体（「凸」）：经典形态的 flat 灰 track——surface-segmented-track 实色，无描边环、无投影
    （.wui-glass 的 box-shadow 与 ::before 环整体关掉），三种状态下保持同值。track 与凹变体的 indicator
-   同面对换（浅深两档同律）：浅色 #eeeef3（=control 档）、深色 #3a3a3c（浮到 page 之上），给 indicator
-   留出与凹 track 同色的那一档；亮暗方向随主题反转，对换等式本身不变。 */
+   同面（浅深两档同律，均落到 control 档），亮暗方向随主题反转。 */
 :host([variant='raised']) .wui-segmented {
   background-color: var(--wui-color-surface-segmented-track, #eeeef3);
   box-shadow: none;
@@ -134,9 +122,8 @@
     box-shadow var(--wui-duration-press, 80ms) ease;
 }
 
-/* raised 变体静止态：实体 indicator + 柔投影（经典形态）。chip 与凹变体的 track 同面对换
-   （surface-selected：浅色 #fff = page 色，深色 #2c2c2e = surface；深色下 chip 反而比 track 低一档，
-   亮暗方向随主题反转、对换等式不变）。仅换底与投影，
+/* raised 变体静止态：实体 indicator + 柔投影（经典形态）。底色取 surface-selected
+   （浅色 #fff = page 色，深色 #1c1c1f，在深色下比 track 低一档，亮暗方向随主题反转）。仅换底与投影，
    几何与过渡和 inset 变体同源。
    注意源顺序：本规则与下方按压/拖拽规则特异性相同（(0,3,0)），按压态必须排在更后面，
    才能把实体底/柔投影覆盖成透明玻璃配方。 */

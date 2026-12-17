@@ -167,28 +167,30 @@ describe('表面 token 归属与 elevation（浏览器）', () => {
   })
 
   /*
-   * elevation 关系：panel 是半透明玻璃底，合成后必须比 page 浅一档。
-   * 上下界都留了余量——低于 3/255 读不出层级，越过 12/255 就不止「一档」——但都不是具体色值，
-   * 调色板整体位移不改变这条关系。改成与 page 同层的 token（sidebar→overlay）会让合成色
-   * 塌到下界之外，这里即红。
+   * 深色四层 elevation 单调阶梯：page < sidebar < overlay < 下拉 panel（surface-menu）。
+   * 各级在 page 底色上合成后每档至少抬升 3/255（低于 3/255 读不出层级），不锁具体色值，
+   * 调色板整体位移不改变这条关系；任两层倒挂或塌到同层时这里即红。
    */
-  it('sidebar 与下拉 panel 合成后都比 page 浅一档', async () => {
+  it('深色表面合成后按 page < sidebar < overlay < 下拉 panel 单调抬升', async () => {
     const theme = await createTheme('dark')
-    const pageColor = tryParseColor(resolveToken(theme, '--wui-color-page'))
+    const pageToken = resolveToken(theme, '--wui-color-page')
+    const pageColor = tryParseColor(pageToken)
     const layout = await createLayoutIn(theme)
     const select = await createOpenSelectIn(theme)
 
-    const panels: Array<[string, string]> = [
-      ['sidebar', getComputedStyle(panelOf(layout, '.aside-panel')).backgroundColor],
-      ['下拉 panel', getComputedStyle(panelOf(select, '.select-overlay')).backgroundColor]
-    ]
+    const sidebarColor = compositeOn(getComputedStyle(panelOf(layout, '.aside-panel')).backgroundColor, pageToken)
+    const overlayColor = compositeOn(resolveToken(theme, '--wui-color-surface-overlay'), pageToken)
+    const menuColor = compositeOn(getComputedStyle(panelOf(select, '.select-overlay')).backgroundColor, pageToken)
 
     expect(pageColor, 'page 色应解析为具体颜色').not.toBeNull()
-    for (const [name, background] of panels) {
-      compositeOn(background, resolveToken(theme, '--wui-color-page')).forEach((value, channel) => {
-        expect(value, `${name} 通道 ${channel} 比 page 亮的量应读得出层级`).toBeGreaterThan(pageColor!.rgb[channel] + 3)
-        expect(value, `${name} 通道 ${channel} 比 page 亮的量不应超过一档`).toBeLessThan(pageColor!.rgb[channel] + 12)
-      })
+    for (const channel of [0, 1, 2] as const) {
+      expect(sidebarColor[channel], `sidebar 通道 ${channel} 应比 page 亮`).toBeGreaterThan(pageColor!.rgb[channel] + 3)
+      expect(overlayColor[channel], `overlay 通道 ${channel} 应比 sidebar 亮`).toBeGreaterThan(
+        sidebarColor[channel] + 3
+      )
+      expect(menuColor[channel], `下拉 panel 通道 ${channel} 应比 overlay 亮`).toBeGreaterThan(
+        overlayColor[channel] + 3
+      )
     }
   })
 

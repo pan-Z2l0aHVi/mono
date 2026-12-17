@@ -620,7 +620,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-page</code>" },
       { label: 'td', content: "页面背景" },
       { label: 'td', content: "<code>#fff</code>" },
-      { label: 'td', content: "<code>#242428</code>" }
+      { label: 'td', content: "<code>#111113</code>" }
       ]
     },
     {
@@ -638,7 +638,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-raised</code>" },
       { label: 'td', content: "抬升表面" },
       { label: 'td', content: "<code>#f2f2f7</code>" },
-      { label: 'td', content: "<code>#2c2c2e</code>" }
+      { label: 'td', content: "<code>#303034</code>" }
       ]
     },
     {
@@ -647,7 +647,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-control</code>" },
       { label: 'td', content: "中性可交互控件表面" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#3a3a3e</code>" }
       ]
     },
     {
@@ -665,7 +665,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-secondary</code>" },
       { label: 'td', content: "Secondary 变体控件表面" },
       { label: 'td', content: "<code>#ebebf2</code>" },
-      { label: 'td', content: "<code>#343438</code>" }
+      { label: 'td', content: "<code>#28282c</code>" }
       ]
     },
     {
@@ -692,7 +692,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-track</code>" },
       { label: 'td', content: "Slider/Switch 轨道表面" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#444446</code>" }
+      { label: 'td', content: "<code>#444448</code>" }
       ]
     },
     {
@@ -701,7 +701,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-menu</code>" },
       { label: 'td', content: "菜单和浮动面板表面" },
       { label: 'td', content: "<code>rgb(250 250 253 / 0.76)</code>" },
-      { label: 'td', content: "<code>rgb(49 49 53 / 0.74)</code>" }
+      { label: 'td', content: "<code>rgb(48 48 52 / 0.82)</code>" }
       ]
     },
     {
@@ -710,7 +710,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-glass</code>" },
       { label: 'td', content: "液态玻璃表面" },
       { label: 'td', content: "<code>rgb(250 250 253 / 0.34)</code>" },
-      { label: 'td', content: "<code>rgb(44 44 46 / 0.42)</code>" }
+      { label: 'td', content: "<code>rgb(36 36 40 / 0.56)</code>" }
       ]
     },
     {
@@ -737,7 +737,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-overlay</code>" },
       { label: 'td', content: "半透明覆盖层表面" },
       { label: 'td', content: "<code>rgb(248 248 252 / 0.92)</code>" },
-      { label: 'td', content: "<code>rgb(32 32 36 / 0.92)</code>" }
+      { label: 'td', content: "<code>rgb(32 32 36 / 0.88)</code>" }
       ]
     },
     {
@@ -746,34 +746,34 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-surface-sidebar</code>" },
       { label: 'td', content: "侧边栏面板表面" },
       { label: 'td', content: "<code>rgb(247 248 252 / 0.82)</code>" },
-      { label: 'td', content: "<code>rgb(44 44 46 / 0.8)</code>" }
+      { label: 'td', content: "<code>rgb(26 26 29 / 0.84)</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-color-surface-segmented</code>" },
-      { label: 'td', content: "Segmented 凹变种 indicator 表面（与控件同级）" },
+      { label: 'td', content: "Segmented <code>inset</code> 变体 indicator 表面（与控件同级）" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#3a3a3e</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-color-surface-segmented-track</code>" },
-      { label: 'td', content: "Segmented 凸变种轨道表面" },
+      { label: 'td', content: "Segmented <code>raised</code> 变体轨道表面" },
       { label: 'td', content: "<code>#eeeef3</code>" },
-      { label: 'td', content: "<code>#3a3a3c</code>" }
+      { label: 'td', content: "<code>#3a3a3e</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-color-surface-selected</code>" },
-      { label: 'td', content: "选中面（凸变种 indicator；与凹变种 track 同色）" },
+      { label: 'td', content: "选中面（<code>raised</code> 变体 indicator）" },
       { label: 'td', content: "<code>#fff</code>" },
-      { label: 'td', content: "<code>#2c2c2e</code>" }
+      { label: 'td', content: "<code>#1c1c1f</code>" }
       ]
     },
     {
@@ -791,7 +791,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-text-secondary</code>" },
       { label: 'td', content: "次要文本" },
       { label: 'td', content: "<code>#6a6a70</code>" },
-      { label: 'td', content: "<code>#a6a6ac</code>" }
+      { label: 'td', content: "<code>#9e9ea6</code>" }
       ]
     },
     {
@@ -845,7 +845,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-border</code>" },
       { label: 'td', content: "常规边框和分隔线" },
       { label: 'td', content: "<code>rgb(0 0 0 / 0.1)</code>" },
-      { label: 'td', content: "<code>rgb(255 255 255 / 0.14)</code>" }
+      { label: 'td', content: "<code>rgb(255 255 255 / 0.11)</code>" }
       ]
     },
     {
@@ -854,7 +854,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-glass-highlight</code>" },
       { label: 'td', content: "表面 inset 高光" },
       { label: 'td', content: "<code>rgb(255 255 255 / 0.9)</code>" },
-      { label: 'td', content: "<code>rgb(255 255 255 / 0.1)</code>" }
+      { label: 'td', content: "<code>rgb(255 255 255 / 0.22)</code>" }
       ]
     },
     {
@@ -863,7 +863,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-glass-ring</code>" },
       { label: 'td', content: "1px 描边环底色" },
       { label: 'td', content: "<code>rgb(0 0 0 / 0.05)</code>" },
-      { label: 'td', content: "<code>rgb(255 255 255 / 0.05)</code>" }
+      { label: 'td', content: "<code>rgb(255 255 255 / 0.08)</code>" }
       ]
     },
     {
@@ -872,7 +872,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-glass-ring-sheen</code>" },
       { label: 'td', content: "描边环角落受光光泽" },
       { label: 'td', content: "<code>rgb(255 255 255 / 0.5)</code>" },
-      { label: 'td', content: "<code>rgb(255 255 255 / 0.2)</code>" }
+      { label: 'td', content: "<code>rgb(255 255 255 / 0.24)</code>" }
       ]
     },
     {
@@ -881,7 +881,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-glass-ring-shade</code>" },
       { label: 'td', content: "描边环角落背光压暗" },
       { label: 'td', content: "<code>rgb(0 0 0 / 0.03)</code>" },
-      { label: 'td', content: "<code>rgb(0 0 0 / 0.5)</code>" }
+      { label: 'td', content: "<code>rgb(0 0 0 / 0.55)</code>" }
       ]
     },
     {
@@ -971,7 +971,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-backdrop</code>" },
       { label: 'td', content: "模态遮罩" },
       { label: 'td', content: "<code>rgb(0 0 0 / 0.12)</code>" },
-      { label: 'td', content: "<code>rgb(0 0 0 / 0.48)</code>" }
+      { label: 'td', content: "<code>rgb(0 0 0 / 0.52)</code>" }
       ]
     },
     {
@@ -1014,7 +1014,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-shadow-overlay</code>" },
       { label: 'td', content: "模态 / 抽屉阴影" },
       { label: 'td', content: "<code>2px 16px 40px rgb(0 0 0 / 0.4)</code>" },
-      { label: 'td', content: "<code>0 18px 48px rgb(0 0 0 / 0.48)</code>" }
+      { label: 'td', content: "<code>0 22px 52px rgb(0 0 0 / 0.6), 0 4px 14px rgb(0 0 0 / 0.34)</code>" }
       ]
     },
     {
@@ -1023,7 +1023,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-shadow-panel</code>" },
       { label: 'td', content: "小型浮动面板阴影" },
       { label: 'td', content: "<code>0 0 0 0.5px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 28px rgb(0 0 0 / 0.14)</code>" },
-      { label: 'td', content: "<code>0 0 0 0.5px rgb(0 0 0 / 0.36), 0 4px 12px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.38)</code>" }
+      { label: 'td', content: "<code>0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 20px rgb(0 0 0 / 0.4), 0 18px 40px rgb(0 0 0 / 0.54)</code>" }
       ]
     },
     {
@@ -1032,7 +1032,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-shadow-glass</code>" },
       { label: 'td', content: "液态玻璃基础阴影" },
       { label: 'td', content: "<code>0 0.5px 1px rgb(0 0 0 / 0.009), 0 3px 6px -1px rgb(0 0 0 / 0.011), 0 5px 12px -2px rgb(0 0 0 / 0.009), 0 10px 24px -3px rgb(0 0 0 / 0.006)</code>" },
-      { label: 'td', content: "<code>0 12px 24px -4px rgb(0 0 0 / 0.08)</code>" }
+      { label: 'td', content: "<code>0 8px 20px -4px rgb(0 0 0 / 0.26)</code>" }
       ]
     }
     ]
