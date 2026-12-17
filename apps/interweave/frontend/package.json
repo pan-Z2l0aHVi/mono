@@ -10,8 +10,7 @@
     "build:dev": "node ../scripts/generate-bindings.mjs && pnpm run build:bundle:dev",
     "build": "pnpm run build:bundle",
     "build:bundle:dev": "vue-tsc --build && vp build --minify false --mode development",
-    "build:bundle": "vue-tsc --build && vp build --mode production",
-    "check:bundle": "node ./scripts/check-bundle-budget.mjs"
+    "build:bundle": "vue-tsc --build && vp build --mode production"
   },
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",

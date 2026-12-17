@@ -364,8 +364,10 @@ async function mountPage(mark: (stage: string) => void = () => {}, piniaInstance
     mark('mount:start')
     app.mount(host)
     mark('mount:end')
+    await vi.dynamicImportSettled()
     await nextTick()
     mark('mount:tick1')
+    await vi.dynamicImportSettled()
     await nextTick()
     mark('mount:tick2')
   } catch (error) {

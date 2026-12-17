@@ -5,7 +5,7 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import { testPorts } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
-import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import wails from '@wailsio/runtime/plugins/vite'
@@ -32,7 +32,30 @@ const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 export default defineConfig({
   logLevel: isVerbose ? 'info' : 'warn',
   build: {
-    reportCompressedSize: isVerbose
+    reportCompressedSize: isVerbose,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            ...webUiCodeSplittingGroups(),
+            {
+              name: 'vue-vendor',
+              test: /^(?!\0).*[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia)[\\/]/,
+              priority: 35,
+              tags: ['$initial'],
+              includeDependenciesRecursively: false
+            },
+            {
+              name: 'ui-vendor',
+              test: /^(?!\0).*[\\/]node_modules[\\/](?:@tanstack|@vueuse|overlayscrollbars(?:-vue)?|virtua)[\\/]/,
+              priority: 28,
+              tags: ['$initial'],
+              includeDependenciesRecursively: false
+            }
+          ]
+        }
+      }
+    }
   },
   resolve: {
     tsconfigPaths: true

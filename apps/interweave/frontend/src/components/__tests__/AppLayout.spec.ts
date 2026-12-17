@@ -137,6 +137,9 @@ async function mountLayout() {
   app.use(createPinia())
   await router.isReady()
   app.mount(host)
+  await vi.dynamicImportSettled()
+  await nextTick()
+  await vi.dynamicImportSettled()
   await nextTick()
 }
 

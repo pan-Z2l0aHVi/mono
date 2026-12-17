@@ -6,6 +6,7 @@ import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onActivated,
   onDeactivated,
@@ -17,11 +18,8 @@ import {
 } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
-import AddDialog from '@/components/library/AddDialog.vue'
-import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
+import type AddDialogComponent from '@/components/library/AddDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
-import DuplicateConfirmDialog from '@/components/library/DuplicateConfirmDialog.vue'
-import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { createImportSession } from '@/components/library/importSession'
 import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
@@ -33,7 +31,6 @@ import {
   type NameEditorRef
 } from '@/components/library/rename'
 import ResourceList from '@/components/library/ResourceList.vue'
-import RestoreDialog from '@/components/library/RestoreDialog.vue'
 import Toolbar from '@/components/library/Toolbar.vue'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import {
@@ -43,6 +40,7 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menuActions'
+import { useAsyncRef } from '@/composables/useAsyncRef'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
 import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
@@ -201,8 +199,14 @@ const {
 
 const resourceListRef = ref<InstanceType<typeof ResourceList>>()
 let pendingDeleteFocus: number | null = null
-/** 菜单「导入来自 › 链接」要把 AddDialog 直接翻到链接输入，因此保留组件引用。 */
-const addDialogRef = ref<InstanceType<typeof AddDialog> | null>(null)
+const AddDialog = defineAsyncComponent(() => import('@/components/library/AddDialog.vue'))
+const ConfirmDialog = defineAsyncComponent(() => import('@/components/library/ConfirmDialog.vue'))
+const DuplicateConfirmDialog = defineAsyncComponent(() => import('@/components/library/DuplicateConfirmDialog.vue'))
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/library/EditTagsDialog.vue'))
+const RestoreDialog = defineAsyncComponent(() => import('@/components/library/RestoreDialog.vue'))
+
+/** 菜单「导入来自 › 链接」要把 AddDialog 直接翻到链接输入，通过 useAsyncRef 兼容异步挂载时序。 */
+const { target: addDialogRef, invoke: callAddDialog } = useAsyncRef<InstanceType<typeof AddDialogComponent>>()
 
 watch(
   pendingWindowFileDrops,
@@ -489,7 +493,7 @@ function openAddLinkDialog() {
   importSession.openDialog()
   // 同步调用是安全的：AddDialog 的 open watch 复位的是它自己的子面板状态，
   // 而 openLinkDialog 写的是同一个 ref，后写的这一次才是用户要的结果。
-  addDialogRef.value?.openLinkDialog()
+  callAddDialog(dialog => dialog.openLinkDialog())
 }
 
 function renameQueueItem(itemId: string, title: string) {

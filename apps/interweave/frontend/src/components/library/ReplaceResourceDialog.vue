@@ -16,7 +16,7 @@ import {
   lucideLink,
   lucideTriangleAlert
 } from '@greypan/web-ui/icons'
-import { computed, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 
 import HelpTooltip from '@/components/HelpTooltip.vue'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/useEditorFocusRestore'
@@ -28,11 +28,12 @@ import {
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
-import EditTagsDialog from './EditTagsDialog.vue'
 import { inferResourceKindFromPath } from './presentation'
 import type { PreviewLease } from './previewLease'
 import QueueResourceItem from './QueueResourceItem.vue'
 import { normalizeLibraryURL } from './restore'
+
+const EditTagsDialog = defineAsyncComponent(() => import('./EditTagsDialog.vue'))
 
 const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
 const PREVIEW_LEASE_KEY = 'replace-preview'

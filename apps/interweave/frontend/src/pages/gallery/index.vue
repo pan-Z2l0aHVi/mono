@@ -2,15 +2,13 @@
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import GalleryAdvancedFilterDrawer from '@/components/gallery/GalleryAdvancedFilterDrawer.vue'
 import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
 import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
-import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
-import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
 import {
@@ -19,7 +17,6 @@ import {
   normalizeRenameTitle,
   type NameEditorRef
 } from '@/components/library/rename'
-import RestoreDialog from '@/components/library/RestoreDialog.vue'
 import { createLibraryEventSync } from '@/composables/libraryEventSync'
 import { useConfirmQueue } from '@/composables/useConfirmQueue'
 import { selectLitEditor } from '@/composables/useEditorFocusRestore'
@@ -37,6 +34,10 @@ import { useUiStore } from '@/stores/ui'
 const props = defineProps<{
   runtime?: LibraryRuntime
 }>()
+
+const ConfirmDialog = defineAsyncComponent(() => import('@/components/library/ConfirmDialog.vue'))
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/library/EditTagsDialog.vue'))
+const RestoreDialog = defineAsyncComponent(() => import('@/components/library/RestoreDialog.vue'))
 
 const router = useRouter()
 const { mobile } = storeToRefs(useUiStore())

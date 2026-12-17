@@ -3,13 +3,11 @@ import type { WebUiEvent, WebUiLayout } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { System } from '@wailsio/runtime'
 import { storeToRefs } from 'pinia'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
-import ReplaceResourceDialog from '@/components/library/ReplaceResourceDialog.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
-import SettingsDialog from '@/components/SettingsDialog.vue'
 import WindowsTitleBar from '@/components/WindowsTitleBar.vue'
 import {
   MENU_ADD_RESOURCE_EVENT,
@@ -28,6 +26,9 @@ import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
+
+const ReplaceResourceDialog = defineAsyncComponent(() => import('@/components/library/ReplaceResourceDialog.vue'))
+const SettingsDialog = defineAsyncComponent(() => import('@/components/SettingsDialog.vue'))
 
 const router = useRouter()
 const ui = useUiStore()
