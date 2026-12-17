@@ -110,10 +110,6 @@ msgid "无障碍"
 msgstr "Accessibility"
 
 #: src/pages/home/index.vue
-msgid "快速预览"
-msgstr "Quick preview"
-
-#: src/pages/home/index.vue
 msgid "跨框架一致"
 msgstr "Cross-framework"
 
@@ -221,11 +217,13 @@ msgstr "Example code framework"
 
 #: src/app/index.vue
 #: src/app/index.vue
+#: src/pages/home/index.vue
 msgid "快速开始"
 msgstr "Getting Started"
 
 #: src/components/search/index.vue
 #: src/components/search/index.vue
+#: src/pages/home/index.vue
 msgid "搜索"
 msgstr "Search"
 
@@ -406,10 +404,6 @@ msgstr "Shake feedback for validation or alerts"
 msgid "线性任务完成度指示"
 msgstr "Linear task completion indicator"
 
-#: src/pages/home/index.vue
-msgid "精选组件"
-msgstr "Featured components"
-
 #: src/app/index.vue
 msgid "Web UI Vue 3 · 查看更新日志 →"
 msgstr "Web UI for Vue 3 · View changelog →"
@@ -433,6 +427,7 @@ msgid "首页"
 msgstr "Home"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "主要按钮"
 msgstr "Primary"
 
@@ -465,6 +460,7 @@ msgid "新增"
 msgstr "Add"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "输入文本"
 msgstr "Enter text"
 
@@ -473,6 +469,7 @@ msgid "多行输入"
 msgstr "Multiline text"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "选择框架"
 msgstr "Select framework"
 
@@ -486,6 +483,7 @@ msgid "自动补全"
 msgstr "Autocomplete"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "启用开关"
 msgstr "Enabled switch"
 
@@ -522,22 +520,27 @@ msgid "未选"
 msgstr "Unchecked"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "周期切换"
 msgstr "Switch period"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "日"
 msgstr "Day"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "周"
 msgstr "Week"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "月"
 msgstr "Month"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "可编辑文本"
 msgstr "Editable text"
 
@@ -546,6 +549,7 @@ msgid "重播线条动画"
 msgstr "Replay line animation"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "消息"
 msgstr "Messages"
 
@@ -554,6 +558,8 @@ msgid "对话框"
 msgstr "Dialog"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
+#: src/pages/home/index.vue
 msgid "取消"
 msgstr "Cancel"
 
@@ -590,6 +596,7 @@ msgid "查看全部组件"
 msgstr "View all components"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "默认按钮"
 msgstr "Default"
 
@@ -740,10 +747,14 @@ msgid "重置"
 msgstr "Reset"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
+#: src/pages/home/index.vue
 msgid "已保存更改"
 msgstr "Changes saved"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
+#: src/pages/home/index.vue
 msgid "最新设置已同步生效"
 msgstr "Your latest settings are now active."
 
@@ -756,6 +767,7 @@ msgid "垂直折叠"
 msgstr "Vertical collapse"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "点击按钮平滑展开或收起内容区域。"
 msgstr "Click to smoothly expand or collapse this content."
 
@@ -796,10 +808,12 @@ msgid "尝试调整筛选条件，或稍后再试。"
 msgstr "Try adjusting your filters or check back later."
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "确认保存更改？"
 msgstr "Save these changes?"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "确认后将立即应用本次修改，之后仍可随时调整。"
 msgstr "Changes take effect immediately and can be adjusted anytime."
 
@@ -808,6 +822,7 @@ msgid "保存更改"
 msgstr "Save changes"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "悬停查看补充说明"
 msgstr "Hover for quick context"
 
@@ -875,10 +890,12 @@ msgid "拷贝"
 msgstr "Copy"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "更多操作"
 msgstr "More Actions"
 
 #: src/pages/components/index.vue
+#: src/pages/home/index.vue
 msgid "设为星标"
 msgstr "Star"
 
@@ -926,4 +943,73 @@ msgstr "Ring and pie circular progress indicator"
 
 #: src/pages/home/index.vue
 msgid "支持触摸与手势"
-msgstr "Touch and gesture support"
+msgstr "Touch & gestures"
+
+#: src/pages/home/index.vue
+msgid "点击就地编辑"
+msgstr "Click to edit inline"
+
+#: src/pages/home/index.vue
+msgid "浏览组件"
+msgstr "Components"
+
+#: src/pages/home/index.vue
+msgid "喜欢"
+msgstr "Favorite"
+
+#: src/pages/home/index.vue
+msgid "点赞"
+msgstr "Like"
+
+#: src/pages/home/index.vue
+msgid "切换侧栏"
+msgstr "Toggle sidebar"
+
+#: src/pages/home/index.vue
+msgid "切换明暗模式"
+msgstr "Toggle appearance"
+
+#: src/pages/home/index.vue
+msgid "已开启"
+msgstr "On"
+
+#: src/pages/home/index.vue
+msgid "已关闭"
+msgstr "Off"
+
+#: src/pages/home/index.vue
+msgid "展开内容"
+msgstr "Toggle panel"
+
+#: src/pages/home/index.vue
+msgid "消息通知"
+msgstr "Notifications"
+
+#: src/pages/home/index.vue
+#: src/pages/home/index.vue
+msgid "确认保存"
+msgstr "Confirm"
+
+#: src/pages/home/index.vue
+msgid "打开抽屉"
+msgstr "Open drawer"
+
+#: src/pages/home/index.vue
+msgid "悬停提示"
+msgstr "Hover me"
+
+#: src/pages/home/index.vue
+msgid "触发通知"
+msgstr "Show toast"
+
+#: src/pages/home/index.vue
+msgid "侧边抽屉预览"
+msgstr "Drawer preview"
+
+#: src/pages/home/index.vue
+msgid "关闭"
+msgstr "Close"
+
+#: src/pages/home/index.vue
+msgid "支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。"
+msgstr "Supports drag-to-close and mobile bottom sheet. Explore full options on the component page."

@@ -1,13 +1,15 @@
 import { DEFAULT_DURATION_MS, pointerOffset, renderTilt, resetTilt, tiltEnabled } from '@greypan/doc-demo-kit'
 import type { WebUiTheme } from '@greypan/web-ui'
 import { Link } from '@tanstack/react-router'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useRef } from 'react'
 
 interface QuickLinkCardProps {
   path: string
   label: string
   desc: string
+  /** 卡片上半区的可交互活体预览内容。 */
+  preview?: ReactNode
   /** 关闭倾斜效果，链接本身仍可点击。 */
   disabled?: boolean
   /** 进入/离开的过渡时长，单位毫秒。 */
@@ -17,7 +19,7 @@ interface QuickLinkCardProps {
 }
 
 /**
- * 指针事件挂在没有 transform 的外层链接上，它的盒子是稳定的、命中区域不随倾斜变化；
+ * 指针事件挂在没有 transform 的外层容器上，它的盒子是稳定的、命中区域不随倾斜变化；
  * 倾斜只作用于内层视觉元素，包围盒不会随倾斜变大、反过来推动倾斜形成抖动。
  *
  * 过渡交给 CSS：进入和离开各占 duration，进入后这段时间内指针的移动也走同一条过渡，
@@ -27,6 +29,7 @@ export default function QuickLinkCard({
   path,
   label,
   desc,
+  preview,
   disabled = false,
   duration = DEFAULT_DURATION_MS,
   linear = false
@@ -54,7 +57,7 @@ export default function QuickLinkCard({
     trackingRef.current = false
   }
 
-  function handlePointerMove(event: ReactPointerEvent<HTMLAnchorElement>) {
+  function handlePointerMove(event: ReactPointerEvent<HTMLElement>) {
     if (event.pointerType !== 'mouse') return
     const visual = getVisual()
     if (!visual) return
@@ -95,9 +98,8 @@ export default function QuickLinkCard({
   }
 
   return (
-    <Link
-      to={path}
-      className="demo-quick-link-card relative block rounded-3xl text-left"
+    <article
+      className="demo-quick-link-card relative block h-full rounded-3xl text-left"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -105,18 +107,27 @@ export default function QuickLinkCard({
       <div
         ref={visualRef}
         className={[
-          'wui-glass pointer-events-none flex min-h-32 flex-col justify-between rounded-3xl p-5',
+          'wui-glass flex h-full min-h-60 flex-col justify-between rounded-3xl p-6',
           'transition-[transform,box-shadow]',
           easingClass,
           '[--wui-glass-corner-radius:24px]'
         ].join(' ')}
       >
-        <div>
-          <div className="text-sm font-semibold text-(--wui-color-text)">{label}</div>
-          <p className="mt-2 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{desc}</p>
+        {preview ? <div className="flex min-h-32 w-full flex-1 items-center justify-center py-3">{preview}</div> : null}
+
+        <div className="mt-4 border-t border-(--wui-color-border)/45 pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[15px] font-semibold tracking-tight text-(--wui-color-text)">{label}</div>
+            <Link
+              to={path}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-(--wui-color-accent) transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+            >
+              查看演示 →
+            </Link>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{desc}</p>
         </div>
-        <div className="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">查看演示 →</div>
       </div>
-    </Link>
+    </article>
   )
 }

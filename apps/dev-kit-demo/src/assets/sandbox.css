@@ -109,4 +109,8 @@
 
     background: var(--wui-color-surface);
   }
+
+  :where(pre):empty {
+    display: none;
+  }
 }

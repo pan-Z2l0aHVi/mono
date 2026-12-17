@@ -83,7 +83,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col items-center px-2 py-8 sm:px-4 sm:py-12">
+  <div class="mx-auto flex max-w-6xl flex-col items-center px-2 py-8 sm:px-4 sm:py-12">
     <header class="mb-10 flex flex-col items-center text-center">
       <div class="group relative mb-7">
         <div
@@ -131,22 +131,22 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 通用 JavaScript / TypeScript 工具与可组合插件系统，适用于浏览器、Node.js 与 Worker。
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-              <web-ui-button variant="secondary" size="32" @click="go('/js-kit/getting-started')">
-                快速开始
-              </web-ui-button>
-              <RouterLink
-                to="/js-kit/plugin-system"
-                class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+            <div class="flex flex-wrap items-center gap-1">
+              <web-ui-button size="32" @click="go('/js-kit/getting-started')"> 快速开始 </web-ui-button>
+              <web-ui-button
+                variant="ghost"
+                size="32"
+                class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                @click="go('/js-kit/plugin-system')"
+                >浏览模块</web-ui-button
               >
-                浏览模块
-              </RouterLink>
-              <RouterLink
-                to="/js-kit/changelog"
-                class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+              <web-ui-button
+                variant="ghost"
+                size="32"
+                class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                @click="go('/js-kit/changelog')"
+                >更新日志</web-ui-button
               >
-                更新日志
-              </RouterLink>
             </div>
           </article>
 
@@ -164,22 +164,22 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 浏览器运行时工具集：带 TTL 的命名空间存储、可组合埋点、环境检测、文件下载、剪贴板与历史导航。
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-              <web-ui-button variant="secondary" size="32" @click="go('/browser-kit/getting-started')">
-                快速开始
-              </web-ui-button>
-              <RouterLink
-                to="/browser-kit/storage"
-                class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+            <div class="flex flex-wrap items-center gap-1">
+              <web-ui-button size="32" @click="go('/browser-kit/getting-started')"> 快速开始 </web-ui-button>
+              <web-ui-button
+                variant="ghost"
+                size="32"
+                class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                @click="go('/browser-kit/storage')"
+                >浏览模块</web-ui-button
               >
-                浏览模块
-              </RouterLink>
-              <RouterLink
-                to="/browser-kit/changelog"
-                class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+              <web-ui-button
+                variant="ghost"
+                size="32"
+                class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                @click="go('/browser-kit/changelog')"
+                >更新日志</web-ui-button
               >
-                更新日志
-              </RouterLink>
             </div>
           </article>
         </div>
@@ -188,12 +188,12 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
       <div class="flex flex-col gap-4">
         <h2 class="text-xl font-semibold text-(--wui-color-text)">构建插件</h2>
         <div class="@container/pkg-grid w-full">
-          <div class="grid w-full grid-cols-1 gap-6 @[520px]/pkg-grid:grid-cols-2 @[780px]/pkg-grid:grid-cols-3">
+          <div class="grid w-full grid-cols-1 gap-6 @[520px]/pkg-grid:grid-cols-2 @[1020px]/pkg-grid:grid-cols-3">
             <article
               class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
             >
               <div class="flex flex-col gap-2.5">
-                <div class="flex flex-col gap-1">
+                <div class="flex min-h-10 flex-col justify-start gap-1">
                   <h3 class="min-w-0 break-words text-sm font-semibold text-(--wui-color-text)">
                     @greypan/<wbr />deps-reload
                   </h3>
@@ -203,22 +203,22 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   本地依赖构建产物变化时自动刷新页面，支持 Vite 与 Webpack，始终消费真实 dist 产物。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <web-ui-button variant="secondary" size="32" @click="go('/deps-reload/getting-started')">
-                  快速开始
-                </web-ui-button>
-                <RouterLink
-                  to="/deps-reload/vite"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+              <div class="flex flex-wrap items-center gap-1">
+                <web-ui-button size="32" @click="go('/deps-reload/getting-started')"> 快速开始 </web-ui-button>
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/deps-reload/vite')"
+                  >浏览文档</web-ui-button
                 >
-                  浏览文档
-                </RouterLink>
-                <RouterLink
-                  to="/deps-reload/changelog"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/deps-reload/changelog')"
+                  >更新日志</web-ui-button
                 >
-                  更新日志
-                </RouterLink>
               </div>
             </article>
 
@@ -226,7 +226,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
             >
               <div class="flex flex-col gap-2.5">
-                <div class="flex flex-col gap-1">
+                <div class="flex min-h-10 flex-col justify-start gap-1">
                   <h3 class="min-w-0 break-words text-sm font-semibold text-(--wui-color-text)">
                     @greypan/<wbr />unplugin-web-components
                   </h3>
@@ -236,22 +236,26 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   在 Vue、React（JSX/TSX）与 Vite HTML 入口中按标签自动注入 Web Components 导入。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <web-ui-button variant="secondary" size="32" @click="go('/unplugin-web-components/getting-started')">
+              <div class="flex flex-wrap items-center gap-1">
+                <web-ui-button size="32" @click="go('/unplugin-web-components/getting-started')">
                   快速开始
                 </web-ui-button>
-                <RouterLink
-                  to="/unplugin-web-components/module-transforms"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/unplugin-web-components/module-transforms')"
                 >
                   浏览文档
-                </RouterLink>
-                <RouterLink
-                  to="/unplugin-web-components/changelog"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+                </web-ui-button>
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/unplugin-web-components/changelog')"
                 >
                   更新日志
-                </RouterLink>
+                </web-ui-button>
               </div>
             </article>
 
@@ -259,7 +263,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-4 [--wui-glass-corner-radius:24px] sm:p-6"
             >
               <div class="flex flex-col gap-2.5">
-                <div class="flex flex-col gap-1">
+                <div class="flex min-h-10 flex-col justify-start gap-1">
                   <h3 class="min-w-0 break-words text-sm font-semibold text-(--wui-color-text)">
                     @greypan/<wbr />codeblock-sandbox
                   </h3>
@@ -269,22 +273,23 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <web-ui-button variant="secondary" size="32" @click="go('/codeblock-sandbox/getting-started')">
-                  快速开始
-                </web-ui-button>
-                <RouterLink
-                  to="/codeblock-sandbox/host"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+              <div class="flex flex-wrap items-center gap-1">
+                <web-ui-button size="32" @click="go('/codeblock-sandbox/getting-started')"> 快速开始 </web-ui-button>
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/codeblock-sandbox/host')"
+                  >浏览文档</web-ui-button
                 >
-                  浏览文档
-                </RouterLink>
-                <RouterLink
-                  to="/codeblock-sandbox/changelog"
-                  class="text-xs font-medium text-(--wui-color-text-secondary) transition-colors hover:text-(--wui-color-accent)"
+                <web-ui-button
+                  variant="ghost"
+                  size="32"
+                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
+                  @click="go('/codeblock-sandbox/changelog')"
                 >
                   更新日志
-                </RouterLink>
+                </web-ui-button>
               </div>
             </article>
           </div>

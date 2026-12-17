@@ -392,7 +392,7 @@ msgstr "Module Transforms · unplugin-web-components"
 
 #: src/pages/home/index.vue
 msgid "3 篇文档"
-msgstr "3 Docs"
+msgstr "3 docs"
 
 #: src/pages/home/index.vue
 msgid "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"

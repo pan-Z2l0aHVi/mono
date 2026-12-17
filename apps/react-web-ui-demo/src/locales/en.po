@@ -122,10 +122,6 @@ msgid "无障碍"
 msgstr "Accessibility"
 
 #: src/routes/home/-component.tsx
-msgid "快速预览"
-msgstr "Quick preview"
-
-#: src/routes/home/-component.tsx
 msgid "跨框架一致"
 msgstr "Cross-framework"
 
@@ -229,11 +225,13 @@ msgstr "Example code framework"
 
 #: src/components/root/index.tsx
 #: src/components/root/index.tsx
+#: src/routes/home/-component.tsx
 msgid "快速开始"
 msgstr "Getting Started"
 
 #: src/components/search/index.tsx
 #: src/components/search/index.tsx
+#: src/routes/home/-component.tsx
 msgid "搜索"
 msgstr "Search"
 
@@ -406,10 +404,6 @@ msgstr "Shake feedback for validation or alerts"
 msgid "线性任务完成度指示"
 msgstr "Linear task completion indicator"
 
-#: src/routes/home/-component.tsx
-msgid "精选组件"
-msgstr "Featured components"
-
 #: src/components/root/index.tsx
 msgid "Web UI React 19 · 查看更新日志 →"
 msgstr "Web UI for React 19 · View changelog →"
@@ -433,6 +427,7 @@ msgid "首页"
 msgstr "Home"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "点击就地编辑"
 msgstr "Click to edit inline"
 
@@ -441,6 +436,7 @@ msgid "新增"
 msgstr "Add"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "输入文本"
 msgstr "Enter text"
 
@@ -457,6 +453,7 @@ msgid "禁用多行"
 msgstr "Disabled textarea"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "选择框架"
 msgstr "Select framework"
 
@@ -470,6 +467,7 @@ msgid "自动补全"
 msgstr "Autocomplete"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "启用开关"
 msgstr "Enabled switch"
 
@@ -514,22 +512,27 @@ msgid "未选"
 msgstr "Unchecked"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "日"
 msgstr "Day"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "周"
 msgstr "Week"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "月"
 msgstr "Month"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "周期切换"
 msgstr "Switch period"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "可编辑文本"
 msgstr "Editable text"
 
@@ -538,10 +541,13 @@ msgid "重播线条动画"
 msgstr "Replay line animation"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "消息"
 msgstr "Messages"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
+#: src/routes/home/-component.tsx
 msgid "取消"
 msgstr "Cancel"
 
@@ -558,6 +564,7 @@ msgid "进度 35%"
 msgstr "Progress 35%"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "主要按钮"
 msgstr "Primary"
 
@@ -664,6 +671,7 @@ msgid "运动进度 82%"
 msgstr "Sport progress 82%"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "默认按钮"
 msgstr "Default"
 
@@ -768,6 +776,7 @@ msgid "垂直折叠"
 msgstr "Vertical collapse"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "点击按钮平滑展开或收起内容区域。"
 msgstr "Click to smoothly expand or collapse this content."
 
@@ -808,6 +817,7 @@ msgid "尝试调整筛选条件，或稍后再试。"
 msgstr "Try adjusting your filters or check back later."
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "确认后将立即应用本次修改，之后仍可随时调整。"
 msgstr "Changes take effect immediately and can be adjusted anytime."
 
@@ -816,10 +826,12 @@ msgid "保存更改"
 msgstr "Save changes"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "确认保存更改？"
 msgstr "Save these changes?"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "悬停查看补充说明"
 msgstr "Hover for quick context"
 
@@ -871,6 +883,7 @@ msgid "拷贝"
 msgstr "Copy"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "设为星标"
 msgstr "Star"
 
@@ -879,6 +892,7 @@ msgid "下载"
 msgstr "Download"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
 msgid "更多操作"
 msgstr "More Actions"
 
@@ -887,10 +901,14 @@ msgid "在此右键打开菜单"
 msgstr "Right-click here"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
+#: src/routes/home/-component.tsx
 msgid "已保存更改"
 msgstr "Changes saved"
 
 #: src/components/components-overview/index.tsx
+#: src/routes/home/-component.tsx
+#: src/routes/home/-component.tsx
 msgid "最新设置已同步生效"
 msgstr "Your latest settings are now active."
 
@@ -942,4 +960,69 @@ msgstr "Ring and pie circular progress indicator"
 
 #: src/routes/home/-component.tsx
 msgid "支持触摸与手势"
-msgstr "Touch and gesture support"
+msgstr "Touch & gestures"
+
+#: src/routes/home/-component.tsx
+msgid "喜欢"
+msgstr "Favorite"
+
+#: src/routes/home/-component.tsx
+msgid "点赞"
+msgstr "Like"
+
+#: src/routes/home/-component.tsx
+msgid "切换侧栏"
+msgstr "Toggle sidebar"
+
+#: src/routes/home/-component.tsx
+msgid "切换明暗模式"
+msgstr "Toggle appearance"
+
+#: src/routes/home/-component.tsx
+msgid "已开启"
+msgstr "On"
+
+#: src/routes/home/-component.tsx
+msgid "已关闭"
+msgstr "Off"
+
+#: src/routes/home/-component.tsx
+msgid "展开内容"
+msgstr "Toggle panel"
+
+#: src/routes/home/-component.tsx
+msgid "消息通知"
+msgstr "Notifications"
+
+#: src/routes/home/-component.tsx
+#: src/routes/home/-component.tsx
+msgid "确认保存"
+msgstr "Confirm"
+
+#: src/routes/home/-component.tsx
+msgid "打开抽屉"
+msgstr "Open drawer"
+
+#: src/routes/home/-component.tsx
+msgid "悬停提示"
+msgstr "Hover me"
+
+#: src/routes/home/-component.tsx
+msgid "触发通知"
+msgstr "Show toast"
+
+#: src/routes/home/-component.tsx
+msgid "浏览组件"
+msgstr "Components"
+
+#: src/routes/home/-component.tsx
+msgid "支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。"
+msgstr "Supports drag-to-close and mobile bottom sheet. Explore full options on the component page."
+
+#: src/routes/home/-component.tsx
+msgid "关闭"
+msgstr "Close"
+
+#: src/routes/home/-component.tsx
+msgid "侧边抽屉预览"
+msgstr "Drawer preview"

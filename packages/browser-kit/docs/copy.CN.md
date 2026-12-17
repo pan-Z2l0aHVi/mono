@@ -22,6 +22,7 @@ const input = Object.assign(document.createElement('web-ui-input'), {
   placeholder: '待复制文本',
   clearable: true
 })
+input.style.setProperty('--wui-input-width', 'min(100%, 300px)')
 const btn = Object.assign(document.createElement('web-ui-button'), { textContent: '复制文本' })
 const status = document.createElement('pre')
 
