@@ -103,6 +103,32 @@ describe('WebUiAvatar 组件', () => {
       expect(innerOf(el)?.textContent?.trim()).toBe('A')
       cleanupElement(el)
     })
+
+    it('首字母回退按 name 稳定映射色调，无 name 或自定义 slot 时不着色', async () => {
+      const a = createAvatar({ name: 'Grey Pan' })
+      const b = createAvatar({ name: '  Grey Pan  ' })
+      const blank = createAvatar({ name: '   ' })
+      const iconOnly = createAvatar()
+      await Promise.all([waitForUpdate(a), waitForUpdate(b), waitForUpdate(blank), waitForUpdate(iconOnly)])
+
+      const toneA = innerOf(a)?.getAttribute('data-tone')
+      const toneB = innerOf(b)?.getAttribute('data-tone')
+      expect(toneA).toBeTruthy()
+      expect(toneB).toBe(toneA)
+      expect(innerOf(blank)?.getAttribute('data-tone')).toBeNull()
+      expect(innerOf(blank)?.querySelector('web-ui-icon')).toBeTruthy()
+      expect(innerOf(iconOnly)?.getAttribute('data-tone')).toBeNull()
+
+      const slotChild = document.createElement('span')
+      slotChild.textContent = 'VIP'
+      a.append(slotChild)
+      await flushSlotChange(a)
+      expect(innerOf(a)?.getAttribute('data-tone')).toBeNull()
+      cleanupElement(a)
+      cleanupElement(b)
+      cleanupElement(blank)
+      cleanupElement(iconOnly)
+    })
   })
 
   describe('light DOM 归属', () => {

@@ -165,6 +165,58 @@ describe('WebUiToast 组件', () => {
     })
   })
 
+  describe('属性：show-timestamp 与关闭按钮尺寸', () => {
+    it('默认隐藏时间戳，设置 show-timestamp 后展示并反射到 host', async () => {
+      const el = createToastElement({ heading: '已保存' })
+      await el.updateComplete
+      expect(el.showTimestamp).toBe(false)
+      expect(el.hasAttribute('show-timestamp')).toBe(false)
+      expect(el.shadowRoot?.querySelector('.toast-time')).toBeNull()
+
+      el.showTimestamp = true
+      await el.updateComplete
+      expect(el.hasAttribute('show-timestamp')).toBe(true)
+      expect(el.shadowRoot?.querySelector('.toast-time')?.textContent?.trim()).toBeTruthy()
+      el.remove()
+    })
+
+    it('关闭按钮使用 20px 尺寸', async () => {
+      const el = createToastElement({ heading: '可关闭' })
+      await el.updateComplete
+      const closeBtn = el.shadowRoot?.querySelector('.toast-close-btn')
+      expect(closeBtn?.getAttribute('size')).toBe('20')
+      el.remove()
+    })
+
+    it('toast() 支持初始 showTimestamp、同 tick 合并与挂载后切换，且创建时间保持稳定', async () => {
+      const preFlushId = toast.info('排队中', { duration: 0 })
+      toast.info('排队更新', { id: preFlushId, showTimestamp: true })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]!
+      expect(el.showTimestamp).toBe(true)
+      const initialTime = el.shadowRoot?.querySelector('.toast-time')?.textContent?.trim()
+      expect(initialTime).toBeTruthy()
+
+      await vi.advanceTimersByTimeAsync(120_000)
+      toast.info('省略 showTimestamp 保持展示', { id: preFlushId })
+      await el.updateComplete
+      expect(el.showTimestamp).toBe(true)
+      expect(el.shadowRoot?.querySelector('.toast-time')?.textContent?.trim()).toBe(initialTime)
+
+      toast.info('隐藏时间戳', { id: preFlushId, showTimestamp: false })
+      await el.updateComplete
+      expect(el.showTimestamp).toBe(false)
+      expect(el.shadowRoot?.querySelector('.toast-time')).toBeNull()
+
+      toast.info('初始即带时间戳', { duration: 0, showTimestamp: true })
+      await waitForToastMounted()
+      const second = mountedToasts()[1]!
+      expect(second.showTimestamp).toBe(true)
+      expect(second.shadowRoot?.querySelector('.toast-time')).not.toBeNull()
+    })
+  })
+
   describe('方法：show()', () => {
     it('show() 设置 visible 为 true', async () => {
       const el = createToastElement()

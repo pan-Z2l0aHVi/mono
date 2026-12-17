@@ -423,7 +423,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                       :min="1024"
                       :max="65535"
                       aria-label="MCP 端口"
-                      class="[--wui-input-width:136px]"
+                      class="[--wui-input-number-width:136px]"
                       @input="handleMCPPortInput"
                       @change="handleMCPPortChange"
                     />

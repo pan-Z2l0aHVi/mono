@@ -24,6 +24,35 @@
   background-color: var(--wui-color-surface-raised, #f2f2f7);
 }
 
+/* 字母回退态：按 name 稳定哈希映射到柔和淡彩，浅/深色通过与 surface-raised / text 混色自适应并保持 AA 对比度。 */
+.avatar-inner[data-tone] {
+  background-color: color-mix(in srgb, var(--wui-internal-avatar-tone) 16%, var(--wui-color-surface-raised, #f2f2f7));
+}
+
+.avatar-inner[data-tone='blue'] {
+  --wui-internal-avatar-tone: #3b82f6;
+}
+
+.avatar-inner[data-tone='violet'] {
+  --wui-internal-avatar-tone: #8b5cf6;
+}
+
+.avatar-inner[data-tone='rose'] {
+  --wui-internal-avatar-tone: #ec4899;
+}
+
+.avatar-inner[data-tone='amber'] {
+  --wui-internal-avatar-tone: #d97706;
+}
+
+.avatar-inner[data-tone='emerald'] {
+  --wui-internal-avatar-tone: #10b981;
+}
+
+.avatar-inner[data-tone='cyan'] {
+  --wui-internal-avatar-tone: #06b6d4;
+}
+
 :host([shape='square']) .avatar-inner {
   --wui-glass-corner-radius: min(
     var(--wui-internal-avatar-square-radius, 12px),
@@ -63,7 +92,10 @@ slot {
 
 .avatar-initials {
   user-select: none;
+
   font-size: calc(var(--wui-avatar-size, 40px) * 0.4);
-  font-weight: var(--wui-font-weight-medium, 500);
+  font-weight: var(--wui-font-weight-semibold, 600);
   line-height: 1;
+  color: color-mix(in srgb, var(--wui-internal-avatar-tone) 38%, var(--wui-color-text, #1b1b20));
+  letter-spacing: 0.02em;
 }

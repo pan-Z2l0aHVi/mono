@@ -11,6 +11,7 @@
 绑定 `open` 并在 `open-change` 中回写 `detail.open`，使页面状态与面板展开状态保持同步。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -21,9 +22,14 @@ export default function Demo() {
       <web-ui-collapse open={open} onopen-change={event => setOpen(event.detail.open)}>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          展开详情
+          <span>展开详情</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -43,9 +49,14 @@ export default function Demo() {
     <web-ui-collapse :open="open" @open-change="open = $event.detail.open">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        展开详情
+        <span>展开详情</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -58,6 +69,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const open = ref(false)
@@ -69,15 +81,21 @@ const open = ref(false)
 不监听 `open-change` 时面板会自动切换状态，静态设置 `open` 可让面板初始即展开且不播放进场动画。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       <web-ui-collapse>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          初始收起
+          <span>初始收起</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -89,9 +107,14 @@ export default function Demo() {
       <web-ui-collapse open>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          初始展开
+          <span>初始展开</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -110,9 +133,14 @@ export default function Demo() {
     <web-ui-collapse>
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        初始收起
+        <span>初始收起</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -124,9 +152,14 @@ export default function Demo() {
     <web-ui-collapse :open="true">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        初始展开
+        <span>初始展开</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -136,6 +169,10 @@ export default function Demo() {
     </web-ui-collapse>
   </div>
 </template>
+
+<script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
+</script>
 ```
 
 ### 触发类型
@@ -151,9 +188,14 @@ export default function Demo() {
       <web-ui-collapse>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          原生按钮
+          <span>原生按钮</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">Enter / Space 与焦点都由这个原生按钮自己提供。</div>
@@ -195,9 +237,14 @@ export default function Demo() {
     <web-ui-collapse>
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        原生按钮
+        <span>原生按钮</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">Enter / Space 与焦点都由这个原生按钮自己提供。</div>
@@ -240,6 +287,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 设置 `disabled` 会拦截触发点击并向触发元素同步 `disabled`，同时不影响已展开的内容。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -254,9 +302,14 @@ export default function Demo() {
       <web-ui-collapse disabled={disabled}>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          随开关禁用
+          <span>随开关禁用</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">取消勾选就能展开；勾选后点它不动，但这条的内容本来就没展开。</div>
@@ -266,9 +319,14 @@ export default function Demo() {
       <web-ui-collapse open disabled>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          已展开且禁用
+          <span>已展开且禁用</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">禁用不会把已展开的内容收掉：这条一直可见，点 trigger 无效。</div>
@@ -289,9 +347,14 @@ export default function Demo() {
     <web-ui-collapse :disabled="disabled">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        随开关禁用
+        <span>随开关禁用</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">取消勾选就能展开；勾选后点它不动，但这条的内容本来就没展开。</div>
@@ -301,9 +364,14 @@ export default function Demo() {
     <web-ui-collapse :open="true" disabled>
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        已展开且禁用
+        <span>已展开且禁用</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">禁用不会把已展开的内容收掉：这条一直可见，点 trigger 无效。</div>
@@ -313,6 +381,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const disabled = ref(true)
@@ -325,6 +394,7 @@ const disabled = ref(true)
 
 ```tsx
 import type { WebUiCollapse } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useRef, useState } from 'react'
 
 export default function Demo() {
@@ -355,9 +425,14 @@ export default function Demo() {
       >
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          点击触发器开合
+          <span>点击触发器开合</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">上面三个按钮能让面板开合，却不产生计数。</div>
@@ -384,9 +459,14 @@ export default function Demo() {
     <web-ui-collapse ref="panel" @open-change="onOpenChange">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        点击触发器开合
+        <span>点击触发器开合</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">上面三个按钮能让面板开合，却不产生计数。</div>
@@ -401,6 +481,7 @@ export default function Demo() {
 
 <script setup lang="ts">
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref, useTemplateRef } from 'vue'
 
 const panel = useTemplateRef<WebUiCollapse>('panel')
@@ -419,6 +500,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 添加 `keep-mounted` 可在关闭时保留内容挂载（不可交互），从而保持其内部滚动位置与尺寸。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 export default function Demo() {
   const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 
@@ -427,9 +509,14 @@ export default function Demo() {
       <web-ui-collapse className="w-full sm:max-w-xs">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          默认关闭状态
+          <span>默认关闭状态</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="max-h-32 overflow-y-auto p-3 text-sm">
@@ -445,9 +532,14 @@ export default function Demo() {
       <web-ui-collapse keepMounted className="w-full sm:max-w-xs">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          keep-mounted 关闭状态
+          <span>keep-mounted 关闭状态</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="max-h-32 overflow-y-auto p-3 text-sm">
@@ -470,9 +562,14 @@ export default function Demo() {
     <web-ui-collapse class="w-full sm:max-w-xs">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        默认关闭状态
+        <span>默认关闭状态</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="max-h-32 overflow-y-auto p-3 text-sm">
@@ -484,9 +581,14 @@ export default function Demo() {
     <web-ui-collapse keep-mounted class="w-full sm:max-w-xs">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        keep-mounted 关闭状态
+        <span>keep-mounted 关闭状态</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="max-h-32 overflow-y-auto p-3 text-sm">
@@ -498,6 +600,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 </script>
 ```
@@ -507,15 +610,21 @@ const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 将 `peek` 设为任意 CSS 长度，使面板关闭时露出一段不可交互的预览区域而不是完全收起。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
       <web-ui-collapse peek="80px">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          peek 80px（内容比它长）
+          <span>peek 80px（内容比它长）</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -531,9 +640,14 @@ export default function Demo() {
       <web-ui-collapse peek="200px">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          peek 200px（内容比它短）
+          <span>peek 200px（内容比它短）</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">内容不足 200px：收起高度取内容实际高度，不会被撑到 200px。</div>
@@ -550,9 +664,14 @@ export default function Demo() {
     <web-ui-collapse peek="80px">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        peek 80px（内容比它长）
+        <span>peek 80px（内容比它长）</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -564,9 +683,14 @@ export default function Demo() {
     <web-ui-collapse peek="200px">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        peek 200px（内容比它短）
+        <span>peek 200px（内容比它短）</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">内容不足 200px：收起高度取内容实际高度，不会被撑到 200px。</div>
@@ -576,6 +700,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 const longRows = Array.from(
   { length: 8 },
   (_, index) => `段落 ${index + 1}：关闭时只露出前 80px，露出的这一截也点不动。`
@@ -588,15 +713,21 @@ const longRows = Array.from(
 通过 `--wui-collapse-peek-edge-ratio` 调整 `peek` 露出区域边缘的渐隐与模糊占比。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
       <web-ui-collapse peek="200px">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          peek 200px · 默认比例 0.4
+          <span>peek 200px · 默认比例 0.4</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -612,9 +743,14 @@ export default function Demo() {
       <web-ui-collapse peek="200px" className="[--wui-collapse-peek-edge-ratio:0.7]">
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          peek 200px · 比例 0.7，被上限夹住
+          <span>peek 200px · 比例 0.7，被上限夹住</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -637,9 +773,14 @@ export default function Demo() {
     <web-ui-collapse peek="200px">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        peek 200px · 默认比例 0.4
+        <span>peek 200px · 默认比例 0.4</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -651,9 +792,14 @@ export default function Demo() {
     <web-ui-collapse peek="200px" class="[--wui-collapse-peek-edge-ratio:0.7]">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        peek 200px · 比例 0.7，被上限夹住
+        <span>peek 200px · 比例 0.7，被上限夹住</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -665,6 +811,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 const derivedRows = Array.from(
   { length: 6 },
   (_, index) => `段落 ${index + 1}：末端那 80px（200px × 0.4）是渐隐加模糊的区域。`
@@ -681,6 +828,7 @@ const cappedRows = Array.from(
 通过 `--wui-collapse-peek-edge`、`--wui-collapse-peek-edge-color` 和 `--wui-collapse-peek-edge-blur` 自定义渐隐长度、起色与模糊半径。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import type { CSSProperties } from 'react'
 
 export default function Demo() {
@@ -697,9 +845,14 @@ export default function Demo() {
       >
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          显式长度 28px · 模糊 10px
+          <span>显式长度 28px · 模糊 10px</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -718,9 +871,14 @@ export default function Demo() {
       >
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          边缘颜色取共享 border 色
+          <span>边缘颜色取共享 border 色</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -749,9 +907,14 @@ export default function Demo() {
     >
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        显式长度 28px · 模糊 10px
+        <span>显式长度 28px · 模糊 10px</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -763,9 +926,14 @@ export default function Demo() {
     <web-ui-collapse peek="160px" :style="{ '--wui-collapse-peek-edge-color': 'var(--wui-color-border)' }">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        边缘颜色取共享 border 色
+        <span>边缘颜色取共享 border 色</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -777,6 +945,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 const blurRows = Array.from(
   { length: 5 },
   (_, index) => `段落 ${index + 1}：渐隐区长度由 token 设为 28px，模糊半径为 10px。`
@@ -801,9 +970,9 @@ export default function Demo() {
       <web-ui-collapse horizontal className="flex max-w-full items-center gap-2">
         <button
           type="button"
-          className="flex-none cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2"
+          className="inline-flex flex-none cursor-pointer items-center gap-2 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-2.5 text-sm font-medium text-(--wui-color-text) transition-colors hover:bg-(--wui-color-surface-control)"
         >
-          <web-ui-icon className="align-[-2px]" icon={radixIconsPanelLeftMinimized} size={14}></web-ui-icon>
+          <web-ui-icon icon={radixIconsPanelLeftMinimized} size={14}></web-ui-icon>
           展开侧栏
         </button>
         <div slot="content" className="min-w-0">
@@ -814,7 +983,7 @@ export default function Demo() {
       <web-ui-collapse horizontal peek="120px" className="flex max-w-full items-center gap-2">
         <button
           type="button"
-          className="flex-none cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2"
+          className="inline-flex flex-none cursor-pointer items-center gap-2 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-2.5 text-sm font-medium text-(--wui-color-text) transition-colors hover:bg-(--wui-color-surface-control)"
         >
           水平 peek
         </button>
@@ -831,8 +1000,11 @@ export default function Demo() {
 <template>
   <div class="flex w-full max-w-md flex-col items-start gap-4">
     <web-ui-collapse horizontal class="flex max-w-full items-center gap-2">
-      <button type="button" class="flex-none cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2">
-        <web-ui-icon class="align-[-2px]" :icon="radixIconsPanelLeftMinimized" :size="14"></web-ui-icon>
+      <button
+        type="button"
+        class="inline-flex flex-none cursor-pointer items-center gap-2 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-2.5 text-sm font-medium text-(--wui-color-text) transition-colors hover:bg-(--wui-color-surface-control)"
+      >
+        <web-ui-icon :icon="radixIconsPanelLeftMinimized" :size="14"></web-ui-icon>
         展开侧栏
       </button>
       <div slot="content" class="min-w-0">
@@ -841,7 +1013,10 @@ export default function Demo() {
     </web-ui-collapse>
 
     <web-ui-collapse horizontal peek="120px" class="flex max-w-full items-center gap-2">
-      <button type="button" class="flex-none cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2">
+      <button
+        type="button"
+        class="inline-flex flex-none cursor-pointer items-center gap-2 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-2.5 text-sm font-medium text-(--wui-color-text) transition-colors hover:bg-(--wui-color-surface-control)"
+      >
         水平 peek
       </button>
       <div slot="content" class="min-w-0">
@@ -861,6 +1036,7 @@ import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
 在 `slot="content"` 中嵌套子级 `<web-ui-collapse>` 时，外层 `open-change` 监听需通过 `event.target === event.currentTarget` 过滤。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -878,9 +1054,14 @@ export default function Demo() {
       >
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          外层 collapse
+          <span>外层 collapse</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3">
@@ -888,9 +1069,14 @@ export default function Demo() {
             <web-ui-collapse open={inner} onopen-change={event => setInner(event.detail.open)}>
               <button
                 type="button"
-                className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-raised) px-3 py-2 text-left"
+                className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
               >
-                内层 collapse
+                <span>内层 collapse</span>
+                <web-ui-icon
+                  icon={lucideChevronDown}
+                  size={16}
+                  className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+                ></web-ui-icon>
               </button>
               <div slot="content">
                 <div className="p-3 text-sm">内层展开后外层随之变高，两层各自持有 open。</div>
@@ -914,9 +1100,14 @@ export default function Demo() {
     <web-ui-collapse :open="outer" @open-change="onOuterChange">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        外层 collapse
+        <span>外层 collapse</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3">
@@ -924,9 +1115,14 @@ export default function Demo() {
           <web-ui-collapse :open="inner" @open-change="inner = $event.detail.open">
             <button
               type="button"
-              class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-raised) px-3 py-2 text-left"
+              class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
             >
-              内层 collapse
+              <span>内层 collapse</span>
+              <web-ui-icon
+                :icon="lucideChevronDown"
+                :size="16"
+                class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+              ></web-ui-icon>
             </button>
             <div slot="content">
               <div class="p-3 text-sm">内层展开后外层随之变高，两层各自持有 open。</div>
@@ -942,6 +1138,7 @@ export default function Demo() {
 
 <script setup lang="ts">
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const outer = ref(false)
@@ -959,6 +1156,7 @@ function onOuterChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 需要手风琴式互斥展开时，可在页面状态中统一协调多个独立的 `<web-ui-collapse>` 实例。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 const sections = [
@@ -992,9 +1190,14 @@ export default function Demo() {
         >
           <button
             type="button"
-            className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {item.title}
+            <span>{item.title}</span>
+            <web-ui-icon
+              icon={lucideChevronDown}
+              size={16}
+              className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            ></web-ui-icon>
           </button>
           <div slot="content">
             <div className="p-3 text-sm">{item.body}</div>
@@ -1021,9 +1224,14 @@ export default function Demo() {
     >
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {{ item.title }}
+        <span>{{ item.title }}</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">{{ item.body }}</div>
@@ -1035,6 +1243,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const sections = [
@@ -1061,6 +1270,7 @@ function setAt(title: string, value: boolean) {
 面板展开后，内部插槽内容增删或高度变化时面板会自动跟随伸缩。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -1089,9 +1299,14 @@ export default function Demo() {
       <web-ui-collapse open={open} onopen-change={event => setOpen(event.detail.open)}>
         <button
           type="button"
-          className="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
         >
-          展开着改内容
+          <span>展开着改内容</span>
+          <web-ui-icon
+            icon={lucideChevronDown}
+            size={16}
+            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          ></web-ui-icon>
         </button>
         <div slot="content">
           <div className="p-3 text-sm">
@@ -1120,9 +1335,14 @@ export default function Demo() {
     <web-ui-collapse :open="open" @open-change="open = $event.detail.open">
       <button
         type="button"
-        class="w-full cursor-pointer rounded-md bg-(--wui-color-surface-control) px-3 py-2 text-left"
+        class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface-raised) px-4 py-3 text-left text-sm font-medium text-(--wui-color-text) transition-colors enabled:hover:bg-(--wui-color-surface-control) disabled:cursor-not-allowed disabled:opacity-40"
       >
-        展开着改内容
+        <span>展开着改内容</span>
+        <web-ui-icon
+          :icon="lucideChevronDown"
+          :size="16"
+          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+        ></web-ui-icon>
       </button>
       <div slot="content">
         <div class="p-3 text-sm">
@@ -1134,6 +1354,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const open = ref(true)

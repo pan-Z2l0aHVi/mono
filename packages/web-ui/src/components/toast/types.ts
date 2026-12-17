@@ -8,6 +8,8 @@ export interface ToastOptions {
   type?: ToastType
   duration?: number
   closable?: boolean
+  /** 是否显示时间戳，默认隐藏。 */
+  showTimestamp?: boolean
   // 合并键：传入相同 id 的后续调用更新同一条 toast，而不是再建一条。
   id?: string
   /** 标题（粗体单行）；`toast.success/info/warning/error(text)` 的 text 写在这里。 */

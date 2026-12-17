@@ -179,6 +179,14 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-input-number-width</code>" },
+      { label: 'td', content: "Default width of <code>&lt;web-ui-input-number></code>" },
+      { label: 'td', content: "<code>160px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-control-size</code>" },
       { label: 'td', content: "Default control height and square minimum width" },
       { label: 'td', content: "<code>36px</code>" }

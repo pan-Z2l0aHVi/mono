@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { afterRenderStep, pollUntil, queryA11y } from '@/shared/test-utils'
+import { afterRenderStep, pollUntil, query, queryA11y } from '@/shared/test-utils'
 
 import { WebUiSpinner } from '..'
 
@@ -103,5 +103,18 @@ describe('WebUiSpinner 命令式 overlay（浏览器）', () => {
 
     expect(spinnerDialog?.open).toBe(true)
     expect(underlyingDialog.open).toBe(true)
+  })
+
+  it('行内带 description 时在旋转器与文本之间保留可见间距', async () => {
+    const spinner = document.createElement('web-ui-spinner')
+    spinner.description = 'Loading data'
+    document.body.append(spinner)
+    await spinner.updateComplete
+    await afterRenderStep()
+
+    const indicator = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner')
+    const desc = query<HTMLElement>(spinner.shadowRoot, '.spinner-description')
+    const gap = desc.getBoundingClientRect().left - indicator.getBoundingClientRect().right
+    expect(gap).toBeGreaterThanOrEqual(7)
   })
 })

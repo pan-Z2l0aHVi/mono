@@ -212,6 +212,7 @@ function mergePatch(base: ToastInstanceOptions, patch: ToastInstanceOptions): To
     type: patch.type ?? base.type,
     duration: patch.duration ?? base.duration,
     closable: patch.closable ?? base.closable,
+    showTimestamp: patch.showTimestamp ?? base.showTimestamp,
     position: patch.position ?? base.position,
     container: base.container,
     target: base.target
@@ -223,6 +224,7 @@ function applyPatch(el: WebUiToast, options: ToastInstanceOptions) {
   if (options.heading !== undefined) el.heading = options.heading
   if (options.type !== undefined) el.type = options.type
   if (options.closable !== undefined) el.noCloseButton = !options.closable
+  if (options.showTimestamp !== undefined) el.showTimestamp = options.showTimestamp
   // duration 只有显式传入才重启计时；message/heading/type 都是 Lit 属性，赋值不碰 _closeTimer。
   // 悬停暂停期间交给元素自己裁决：setDuration() 只记新值不点火，否则鼠标还压在 toast 上
   // 时倒计时就被重启，「悬停暂停」在这条路径上会静默失效。
@@ -300,6 +302,7 @@ function mountToast(id: string, options: ToastInstanceOptions, container: HTMLEl
   // duration」而每次 upsert 都重启倒计时，与「duration 只有显式传入才重启」的契约冲突。
   el.duration = options.duration ?? (type === 'error' ? 5000 : 3000)
   el.noCloseButton = options.closable === false
+  el.showTimestamp = options.showTimestamp === true
 
   el.addEventListener('toast-close', () => removeToastElement(el))
 
