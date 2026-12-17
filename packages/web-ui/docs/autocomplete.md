@@ -743,7 +743,7 @@ Put any focusable editable element that exposes a string `value` property and di
 </web-ui-autocomplete>
 ```
 
-`variant`, `prefix`, `suffix`, and default input properties do not affect a custom trigger—configure the custom trigger directly (the dropdown panel always keeps its glass surface). Single-line custom triggers keep standard Enter and ArrowUp/ArrowDown navigation, whereas a multiline `<textarea>` trigger keeps Enter as a newline and moves the text caret with ArrowUp/ArrowDown while open (select options with a pointer, and close with Escape or blur when `focus` is enabled).
+`variant`, `prefix`, `suffix`, and default input properties do not affect a custom trigger—configure the custom trigger directly (the dropdown panel always keeps its glass surface). While a custom trigger is in use, the trigger wrapper `<div>` inside the shadow DOM carries `data-custom-trigger` and the overlay always anchors to the trigger element; the host itself does not carry `data-custom-trigger`, so outside styles cannot select it. The component's `focus()` and `blur()` delegate to the active trigger: `web-ui-input` and `web-ui-textarea` land focus on their inner native control, whereas a custom trigger without its own focus redirection receives focus on the trigger element itself. Single-line custom triggers keep standard Enter and ArrowUp/ArrowDown navigation, whereas a multiline `<textarea>` trigger keeps Enter as a newline and moves the text caret with ArrowUp/ArrowDown while open (select options with a pointer, and close with Escape or blur when `focus` is enabled).
 
 ### How does allow-custom-value behave with Enter and disabled options?
 

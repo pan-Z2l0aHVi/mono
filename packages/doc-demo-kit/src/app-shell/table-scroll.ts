@@ -45,11 +45,12 @@ export function syncTableOverflowAttrs(shellEl: HTMLElement | null, viewportEl: 
 }
 
 /**
- * 为文档表格 `.mdm-table-wrap` 创建兼容 React / Vue 的 ref 绑定器：
- * 接入 `@greypan/app-scrollbars` 的 OverlayScrollbars 选项（仅启用横向滚动），
- * 并在初始化、尺寸变化与横向滚动时同步父级 `.mdm-table-shell` 的左右晕染状态。
+ * 为文档表格 `.mdm-table-wrap` 创建兼容 React 19 / Vue 3 的 ref 绑定器：
+ * - 接入 `@greypan/app-scrollbars` 的 OverlayScrollbars 选项（仅启用横向滚动），并在初始化、尺寸变化与滚动时同步左右晕染；
+ * - 挂载时返回 React 19 ref 清理函数，卸载时主动调用 `instance.destroy()` 并移出缓存；
+ * - 收到 `null`（Vue 3 卸载回调）时同步及微任务清理已脱离文档的实例，避免观察者与监听残留。
  */
-export function createTableScrollBinder(baseOptions: PartialOptions): (target: unknown) => void {
+export function createTableScrollBinder(baseOptions: PartialOptions): (target: unknown) => (() => void) | void {
   const options: PartialOptions = {
     ...baseOptions,
     overflow: {
@@ -57,9 +58,40 @@ export function createTableScrollBinder(baseOptions: PartialOptions): (target: u
       y: 'hidden'
     }
   }
+  const activeTargets = new Set<HTMLElement>()
+  let sweepScheduled = false
+
+  const destroyTarget = (target: HTMLElement) => {
+    activeTargets.delete(target)
+    const instance = tableScrollInstances.get(target)
+    if (!instance) return
+    tableScrollInstances.delete(target)
+    if (!instance.state().destroyed) {
+      instance.destroy()
+    }
+  }
+
+  const sweepDisconnected = () => {
+    for (const el of activeTargets) {
+      if (!el.isConnected) {
+        destroyTarget(el)
+      }
+    }
+  }
 
   return (target: unknown) => {
-    if (!(target instanceof HTMLElement)) return
+    if (!(target instanceof HTMLElement)) {
+      sweepDisconnected()
+      if (!sweepScheduled && activeTargets.size > 0) {
+        sweepScheduled = true
+        queueMicrotask(() => {
+          sweepScheduled = false
+          sweepDisconnected()
+        })
+      }
+      return
+    }
+
     const sync = (instance: OverlayScrollbars) => {
       const shellEl = target.closest<HTMLElement>(`.${MDM_TABLE_SHELL_CLASS}`)
       syncTableOverflowAttrs(shellEl, instance.elements().viewport)
@@ -70,8 +102,9 @@ export function createTableScrollBinder(baseOptions: PartialOptions): (target: u
       if (existing.state().destroyed) {
         tableScrollInstances.delete(target)
       } else {
+        activeTargets.add(target)
         sync(existing)
-        return
+        return () => destroyTarget(target)
       }
     }
 
@@ -81,6 +114,9 @@ export function createTableScrollBinder(baseOptions: PartialOptions): (target: u
       scroll: sync
     })
     tableScrollInstances.set(target, instance)
+    activeTargets.add(target)
     sync(instance)
+
+    return () => destroyTarget(target)
   }
 }

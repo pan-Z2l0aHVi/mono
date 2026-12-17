@@ -732,7 +732,7 @@ const languages = [
 </web-ui-autocomplete>
 ```
 
-`variant`、`prefix`、`suffix` 与默认输入框属性不作用于自定义 trigger，请直接配置自定义元素本身（下拉面板始终保持玻璃态）。单行自定义 trigger 保留默认 Enter 与 ArrowUp/ArrowDown 导航；多行 `<textarea>` trigger 保留 Enter 换行语义，且面板打开时 ArrowUp/ArrowDown 移动文本光标（需用指针选择候选，按 Escape 或在启用 `focus` 时失焦关闭）。
+`variant`、`prefix`、`suffix` 与默认输入框属性不作用于自定义 trigger，请直接配置自定义元素本身（下拉面板始终保持玻璃态）。使用自定义 trigger 时，shadow DOM 内的触发器包装 `<div>` 会携带 `data-custom-trigger`，overlay 始终以触发器元素为锚点；宿主自身不带该属性，外部样式无法直接选中它。组件的 `focus()` / `blur()` 委托到当前生效的触发器：`web-ui-input` 与 `web-ui-textarea` 会把焦点落到内部原生控件，没有自身焦点重定向的自定义触发器则聚焦触发器元素本身。单行自定义 trigger 保留默认 Enter 与 ArrowUp/ArrowDown 导航；多行 `<textarea>` trigger 保留 Enter 换行语义，且面板打开时 ArrowUp/ArrowDown 移动文本光标（需用指针选择候选，按 Escape 或在启用 `focus` 时失焦关闭）。
 
 ### 开启 allow-custom-value 后，Enter 提交与禁用项如何处理？
 

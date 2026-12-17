@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { OverlayScrollbars } from 'overlayscrollbars'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { MDM_TABLE_SHELL_CLASS, syncTableOverflowAttrs } from '../app-shell/table-scroll'
+import { createTableScrollBinder, MDM_TABLE_SHELL_CLASS, syncTableOverflowAttrs } from '../app-shell/table-scroll'
 
 function mockScrollMetrics(el: HTMLElement, metrics: { scrollWidth: number; clientWidth: number; scrollLeft: number }) {
   Object.defineProperty(el, 'scrollWidth', { configurable: true, value: metrics.scrollWidth })
@@ -49,5 +50,40 @@ describe('syncTableOverflowAttrs', () => {
     syncTableOverflowAttrs(shell, viewport)
     expect(shell.hasAttribute('data-overflow-left')).toBe(true)
     expect(shell.hasAttribute('data-overflow-right')).toBe(false)
+  })
+})
+
+describe('createTableScrollBinder', () => {
+  it('React ref 清理函数与 Vue null 卸载路径均会销毁 OverlayScrollbars 实例', async () => {
+    const bind = createTableScrollBinder({})
+
+    const shellA = document.createElement('div')
+    shellA.className = MDM_TABLE_SHELL_CLASS
+    const wrapA = document.createElement('div')
+    shellA.append(wrapA)
+    document.body.append(shellA)
+
+    const cleanupA = bind(wrapA)
+    expect(typeof cleanupA).toBe('function')
+    expect(OverlayScrollbars(wrapA)).toBeDefined()
+
+    cleanupA?.()
+    expect(OverlayScrollbars(wrapA)).toBeUndefined()
+    shellA.remove()
+
+    const shellB = document.createElement('div')
+    shellB.className = MDM_TABLE_SHELL_CLASS
+    const wrapB = document.createElement('div')
+    shellB.append(wrapB)
+    document.body.append(shellB)
+
+    bind(wrapB)
+    expect(OverlayScrollbars(wrapB)).toBeDefined()
+
+    // 模拟 Vue 卸载先调用 ref(null) 再移除节点
+    bind(null)
+    shellB.remove()
+    await Promise.resolve()
+    expect(OverlayScrollbars(wrapB)).toBeUndefined()
   })
 })
