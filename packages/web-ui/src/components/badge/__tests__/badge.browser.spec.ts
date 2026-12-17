@@ -26,11 +26,11 @@ function expectBadgeOverContent(el: WebUiBadge): void {
   const badgeBox = status.getBoundingClientRect()
   const centerX = badgeBox.left + badgeBox.width / 2
   const centerY = badgeBox.top + badgeBox.height / 2
-  // 默认向内收拢锚点，使角标贴合宿主右上角而非悬空在外接角外侧
-  expect(centerX).toBeLessThanOrEqual(hostBox.right)
+  // 默认向内收拢锚点（相对 50% 外挂更靠内，同时仍跨在宿主右上角上）
+  expect(hostBox.right - centerX).toBeGreaterThan(1)
   expect(centerX).toBeGreaterThan(hostBox.left)
   expect(badgeBox.right).toBeGreaterThan(hostBox.right)
-  expect(centerY).toBeGreaterThanOrEqual(hostBox.top)
+  expect(centerY - hostBox.top).toBeGreaterThan(1)
   expect(badgeBox.top).toBeLessThan(hostBox.top)
   expect(getComputedStyle(status).boxShadow).not.toBe('none')
 }
@@ -56,6 +56,14 @@ describe('web-ui-badge 尺寸（浏览器）', () => {
     expect(dot.offsetHeight).toBe(12)
     expect(dot.offsetWidth).toBe(12)
     expect(dot.getAttribute('aria-label')).toBe('Unread')
+    const hostBox = el.getBoundingClientRect()
+    const dotBox = dot.getBoundingClientRect()
+    const dotCenterX = dotBox.left + dotBox.width / 2
+    const dotCenterY = dotBox.top + dotBox.height / 2
+    expect(hostBox.right - dotCenterX).toBeGreaterThan(1)
+    expect(dotBox.right).toBeGreaterThan(hostBox.right)
+    expect(dotCenterY - hostBox.top).toBeGreaterThan(1)
+    expect(dotBox.top).toBeLessThan(hostBox.top)
   })
 })
 
