@@ -12,7 +12,7 @@ import {
 } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/useLingering'
@@ -26,10 +26,11 @@ import {
   resourceDialogQueueClass,
   resourceDialogScrollbarFocusClass
 } from './resourceDialogStyles'
-import ResourceLinkDialog from './ResourceLinkDialog.vue'
 import type { LibraryRestoreQueueItem } from './restore'
 import RestoreRow from './RestoreRow.vue'
 import { formatMatchReason, type RestoreSession } from './restoreSession'
+
+const ResourceLinkDialog = defineAsyncComponent(() => import('./ResourceLinkDialog.vue'))
 
 const props = defineProps<{
   open: boolean

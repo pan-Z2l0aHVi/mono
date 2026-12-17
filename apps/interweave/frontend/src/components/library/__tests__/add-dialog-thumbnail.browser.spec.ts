@@ -180,8 +180,11 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     expect(path.scrollWidth).toBeGreaterThan(path.clientWidth)
     host.querySelector<WebUiButton>('web-ui-button[aria-label^="手动选择"]')!.click()
     await nextTick()
+    await waitFor(
+      () => (host.querySelector<WebUiTextarea>('web-ui-textarea')?.getBoundingClientRect().height ?? 0) > 0,
+      '找回输入框已渲染'
+    )
     const input = host.querySelector<WebUiTextarea>('web-ui-textarea')!
-    await waitFor(() => input.getBoundingClientRect().height > 0, '找回输入框已渲染')
     expect(input.querySelector('[slot="suffix"] web-ui-button[aria-label="粘贴链接"]')).not.toBeNull()
     query<HTMLTextAreaElement>(input.shadowRoot, 'textarea').focus()
     expectFocusRingFits(input)

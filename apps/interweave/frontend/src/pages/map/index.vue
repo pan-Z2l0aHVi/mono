@@ -3,13 +3,11 @@ import type { WebUiContextMenu, WebUiEditableText, WebUiEvent, WebUiTextarea } f
 import { toast } from '@greypan/web-ui/components/toast'
 import { lucideArrowRight } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ConvergeButton from '@/components/ConvergeButton.vue'
-import ConfirmDialog from '@/components/library/ConfirmDialog.vue'
 import DetailDrawer from '@/components/library/DetailDrawer.vue'
-import EditTagsDialog from '@/components/library/EditTagsDialog.vue'
 import { wallpaperCapableResource } from '@/components/library/presentation'
 import { resolveWebPreviewTarget } from '@/components/library/preview'
 import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
@@ -31,6 +29,9 @@ import { userMessage as userErrorMessage } from '@/services/library/userMessage'
 import { isPrimaryModifier } from '@/services/runtime'
 import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
 import { SIDEBAR_COLLAPSED_WIDTH, useUiStore } from '@/stores/ui'
+
+const ConfirmDialog = defineAsyncComponent(() => import('@/components/library/ConfirmDialog.vue'))
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/library/EditTagsDialog.vue'))
 
 const goToLibraryLabel = computed(() => '前往资源库导入')
 

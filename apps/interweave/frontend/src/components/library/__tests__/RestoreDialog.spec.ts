@@ -138,6 +138,7 @@ describe('RestoreDialog', () => {
       await nextTick()
       expect(find('手动选择 文件')).not.toBeNull()
       find('手动选择 网页')!.click()
+      await vi.dynamicImportSettled()
       await nextTick()
       expect(find('手动选择 网页')).not.toBeNull()
       const dialogs = host.querySelectorAll('web-ui-dialog')
