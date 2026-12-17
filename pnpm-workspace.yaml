@@ -30,6 +30,7 @@ catalog:
   '@iconify-json/mdi': ^1.2.3
   '@iconify-json/octicon': ^1.2.41
   '@iconify-json/ooui': ^1.2.25
+  '@iconify-json/pajamas': ^1.2.15
   '@iconify-json/radix-icons': ^1.2.6
   '@iconify-json/skill-icons': ^1.2.4
   '@iconify-json/tabler': ^1.2.49

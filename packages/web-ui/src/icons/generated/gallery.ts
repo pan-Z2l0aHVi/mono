@@ -148,6 +148,7 @@ import mdiTagSearchOutline from './mdi-tag-search-outline'
 import octiconMarkGithub24 from './octicon-mark-github-24'
 import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
+import pajamasResize from './pajamas-resize'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
 import radixIconsReset from './radix-icons-reset'
 import radixIconsTrash from './radix-icons-trash'
@@ -319,6 +320,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   octiconMarkGithub24,
   octiconTrash16,
   oouiClose,
+  pajamasResize,
   radixIconsPanelLeftMinimized,
   radixIconsReset,
   radixIconsTrash,

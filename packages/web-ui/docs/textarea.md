@@ -76,21 +76,157 @@ export default function Demo() {
 
 ### Prefix and suffix
 
-Places top-aligned icons or text alongside the first line via the `prefix` and `suffix` slots.
+Places `web-ui-button` controls inside the `prefix` and `suffix` slots—mixing icon vs. text buttons and `ghost` vs. `secondary` variants—as compact real-world micro-scenarios.
 
 ```tsx
-import { lucideFileText } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { useState } from 'react'
 
 export default function Demo() {
+  const [prompt, setPrompt] = useState('')
+  const [note, setNote] = useState('Meeting notes to organize')
+  const [draft, setDraft] = useState('This copy works well for the launch hero section.')
+  const [status, setStatus] = useState('')
+
   return (
-    <div className="flex flex-col gap-3">
-      <web-ui-textarea aria-label="Notes" clearable placeholder="With a prefix icon">
-        <web-ui-icon slot="prefix" icon={lucideFileText}></web-ui-icon>
-      </web-ui-textarea>
-      <web-ui-textarea aria-label="Feedback" clearable placeholder="Both prefix and suffix are text">
-        <span slot="prefix">Notes: </span>
-        <span slot="suffix">up to 200 characters</span>
-      </web-ui-textarea>
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Ghost icon + Ghost icon · AI prompt</span>
+        <web-ui-textarea
+          full
+          clearable
+          rows={2}
+          aria-label="AI prompt"
+          value={prompt}
+          placeholder="Type a prompt, or polish with AI..."
+          onInput={event => setPrompt(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            aria-label="Add attachment"
+            onClick={() => setStatus('Attachment picker opened')}
+          >
+            <web-ui-icon icon={lucidePlus} size={14}></web-ui-icon>
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="Polish with AI"
+            onClick={() => {
+              setPrompt('Rewrite this paragraph to be tighter and clearer.')
+              setStatus('Polish instruction inserted')
+            }}
+          >
+            <web-ui-icon icon={lucideSparkles} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Secondary icon + Secondary text · Quick note</span>
+        <web-ui-textarea
+          full
+          rows={2}
+          aria-label="Quick note"
+          value={note}
+          placeholder="Jot down a thought..."
+          onInput={event => setNote(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            icon
+            variant="secondary"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            aria-label="Paste text"
+            onClick={() => {
+              setNote(prev => (prev ? `${prev} · pasted` : 'Pasted from clipboard'))
+              setStatus('Clipboard snippet inserted')
+            }}
+          >
+            <web-ui-icon icon={lucideClipboardPaste} size={14}></web-ui-icon>
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            variant="secondary"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            onClick={() => setStatus(`Note saved (${note.length} chars)`)}
+          >
+            Save
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Ghost text + Ghost icon · Copy review</span>
+        <web-ui-textarea
+          full
+          rows={2}
+          aria-label="Copy review"
+          value={draft}
+          placeholder="Enter copy to review..."
+          onInput={event => setDraft(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            variant="ghost"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            onClick={() => setStatus('Switched to English review mode')}
+          >
+            EN
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="Copy text"
+            onClick={() => setStatus(`Copied ${draft.length} characters`)}
+          >
+            <web-ui-icon icon={lucideCopy} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">
+          Secondary text + Secondary icon · Template send
+        </span>
+        <web-ui-textarea full rows={2} aria-label="Template send" placeholder="Write a message or load a template...">
+          <web-ui-button
+            slot="prefix"
+            variant="secondary"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            onClick={() => setStatus('Reply template loaded')}
+          >
+            Template
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="secondary"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="Send"
+            onClick={() => setStatus('Message sent')}
+          >
+            <web-ui-icon icon={lucideArrowRight} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      {status ? <output className="text-xs text-(--wui-color-text-secondary)">Last action: {status}</output> : null}
     </div>
   )
 }
@@ -98,19 +234,157 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col gap-3">
-    <web-ui-textarea aria-label="Notes" clearable placeholder="With a prefix icon">
-      <web-ui-icon slot="prefix" :icon="lucideFileText"></web-ui-icon>
-    </web-ui-textarea>
-    <web-ui-textarea aria-label="Feedback" clearable placeholder="Both prefix and suffix are text">
-      <span slot="prefix">Notes: </span>
-      <span slot="suffix">up to 200 characters</span>
-    </web-ui-textarea>
+  <div class="flex w-full flex-col gap-4">
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Ghost icon + Ghost icon · AI prompt</span>
+      <web-ui-textarea
+        full
+        clearable
+        :rows="2"
+        aria-label="AI prompt"
+        :value="prompt"
+        placeholder="Type a prompt, or polish with AI..."
+        @input="prompt = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          aria-label="Add attachment"
+          @click="status = 'Attachment picker opened'"
+        >
+          <web-ui-icon :icon="lucidePlus" :size="14"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="Polish with AI"
+          @click="applyPolish"
+        >
+          <web-ui-icon :icon="lucideSparkles" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Secondary icon + Secondary text · Quick note</span>
+      <web-ui-textarea
+        full
+        :rows="2"
+        aria-label="Quick note"
+        :value="note"
+        placeholder="Jot down a thought..."
+        @input="note = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          icon
+          variant="secondary"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          aria-label="Paste text"
+          @click="pasteNote"
+        >
+          <web-ui-icon :icon="lucideClipboardPaste" :size="14"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          variant="secondary"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          @click="status = `Note saved (${note.length} chars)`"
+        >
+          Save
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Ghost text + Ghost icon · Copy review</span>
+      <web-ui-textarea
+        full
+        :rows="2"
+        aria-label="Copy review"
+        :value="draft"
+        placeholder="Enter copy to review..."
+        @input="draft = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          variant="ghost"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          @click="status = 'Switched to English review mode'"
+        >
+          EN
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="Copy text"
+          @click="status = `Copied ${draft.length} characters`"
+        >
+          <web-ui-icon :icon="lucideCopy" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Secondary text + Secondary icon · Template send</span>
+      <web-ui-textarea full :rows="2" aria-label="Template send" placeholder="Write a message or load a template...">
+        <web-ui-button
+          slot="prefix"
+          variant="secondary"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          @click="status = 'Reply template loaded'"
+        >
+          Template
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="secondary"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="Send"
+          @click="status = 'Message sent'"
+        >
+          <web-ui-icon :icon="lucideArrowRight" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <output v-if="status" class="text-xs text-(--wui-color-text-secondary)">Last action: {{ status }}</output>
   </div>
 </template>
 
 <script setup lang="ts">
-import { lucideFileText } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const prompt = ref('')
+const note = ref('Meeting notes to organize')
+const draft = ref('This copy works well for the launch hero section.')
+const status = ref('')
+
+function applyPolish() {
+  prompt.value = 'Rewrite this paragraph to be tighter and clearer.'
+  status.value = 'Polish instruction inserted'
+}
+
+function pasteNote() {
+  note.value = note.value ? `${note.value} · pasted` : 'Pasted from clipboard'
+  status.value = 'Clipboard snippet inserted'
+}
 </script>
 ```
 
@@ -213,7 +487,7 @@ export default function Demo() {
 
 ### Disabled and readonly
 
-Compares `disabled` (non-interactive) with `readonly` (selectable, copyable, and resizable without editing).
+Compares `disabled` (non-editable while still resizable via the corner handle) with `readonly` (selectable, copyable, and resizable without editing).
 
 ```tsx
 export default function Demo() {
@@ -526,8 +800,9 @@ export default function Demo() {
 | `rows`             | Number of visible rows; also the starting point for autosize.                                                                         | `number`                            | `3`       |
 | `minlength`        | Minimum length validation.                                                                                                            | `number \| undefined`               | -         |
 | `maxlength`        | Maximum length validation.                                                                                                            | `number \| undefined`               | -         |
-| `autosize`         | Adjusts the height automatically and forces `resize: none`.                                                                           | `boolean`                           | `false`   |
-| `max-height`       | Upper bound for the automatic height (px); 0 means no limit.                                                                          | `number`                            | `0`       |
+| `autosize`         | Adjusts the height automatically and hides the custom resize handle.                                                                  | `boolean`                           | `false`   |
+| `no-resizable`     | Hides the custom bottom-right resize handle and disables manual vertical resizing.                                                    | `boolean`                           | `false`   |
+| `max-height`       | Upper bound for the automatic height (px) when `autosize` is enabled; 0 means no limit.                                               | `number`                            | `0`       |
 | `aria-label`       | Accessible label.                                                                                                                     | `string \| null`                    | `null`    |
 | `aria-labelledby`  | Accessible label reference.                                                                                                           | `string \| undefined`               | -         |
 | `value`            | Input value, also the form-submitted value.                                                                                           | `string`                            | `''`      |
@@ -564,9 +839,9 @@ The host is not focusable and has no tab stop: both Tab and clicks hand focus to
 
 The clear button dispatches only `input`, not `change`. This differs from `<web-ui-input>`, so code that only listens to `change` do not receive this clearing.
 
-`autosize` owns the height exclusively and turns off the native resize handle.
+`autosize` owns the height exclusively and hides the custom resize handle; `no-resizable` also disables manual vertical resizing.
 
-`max-height` clamps the height independently of `autosize`: with autosize on it caps the automatic height and the box scrolls once the cap is reached; with autosize off it clamps the height produced by dragging. `0` means no limit.
+`max-height` applies only when `autosize` is enabled, capping automatic growth so the box scrolls once reached; manual dragging is not capped by `max-height` and clamps its lower bound to the natural height of the current `rows`. `0` means no limit.
 
 The `required` / `minlength` / `maxlength` checks (`valueMissing` / `tooShort` / `tooLong`) are handled by the host `<form>`; `disabled` and form-level disabling also turn validation off.
 
@@ -584,7 +859,7 @@ The visible text in the `prefix` slot does not become the control's accessible n
 
 The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `calc(var(--wui-control-size) / 2)` (`18px`); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
 
-When `autosize` is off, the native resize handle is available.
+When neither `autosize` nor `no-resizable` is set, a custom resize handle is anchored to the bottom-right corner of the container (unaffected by `suffix`, and kept visible and draggable in both `disabled` and `readonly` states).
 
 Text takes `--wui-font-size` and line height `--wui-line-height-normal`, at least 16px on coarse-pointer devices so that iOS Safari does not zoom on focus. Placeholder text and slot content take the secondary text color.
 
@@ -605,7 +880,7 @@ Clicking the clear button clears the value and dispatches `input` only, not `cha
 
 ### How do max-height and autosize work together?
 
-`autosize` automatically fits the height to the content and disables the native resize handle. `max-height` (in px, `0` for unlimited) works either way: with `autosize` enabled it caps automatic growth and scrolls inside the box, and with `autosize` off it clamps the height reached by manual dragging.
+`autosize` automatically fits the height to the content and hides the custom resize handle. `max-height` (in px, `0` for unlimited) applies only when `autosize` is enabled, capping automatic growth so the box scrolls once reached; when `autosize` is off, manual dragging is not capped by `max-height` and cannot shrink below the natural height of the current `rows`.
 
 ### How should I label Textarea for accessibility?
 

@@ -8,7 +8,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
 import glass from '@/classes/glass.css?inline'
-import { jamCloseCircleF } from '@/icons'
+import { jamCloseCircleF, pajamasResize } from '@/icons'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { FormAssociated, FormAssociationController, forwardInputValidity } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
@@ -46,6 +46,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   @property({ type: Number, reflect: true }) minlength: number | undefined
   @property({ type: Number, reflect: true }) maxlength: number | undefined
   @property({ type: Boolean, reflect: true }) autosize = false
+  @property({ type: Boolean, reflect: true, attribute: 'no-resizable' }) noResizable = false
   // 自动高度上限（px）；0 表示不限制，随内容无限增高
   @property({ type: Number, reflect: true, attribute: 'max-height' }) maxHeight = 0
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
@@ -58,6 +59,13 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
 
   private _textarea: HTMLTextAreaElement | null = null
   private _unobserveResize: (() => void) | null = null
+  private _resizeDrag: {
+    pointerId: number
+    startY: number
+    startHeight: number
+    minHeight: number
+    handle: HTMLElement
+  } | null = null
   private readonly _fieldId = createFieldId('web-ui-textarea')
   private readonly _labelledby = new LabelledbyController(this, {
     getIdRefs: () => this.ariaLabelledby,
@@ -103,6 +111,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._endResizeDrag()
     this._teardownAutosize()
   }
 
@@ -134,9 +143,23 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
     if (this.autosize && (changed.has('_value') || changed.has('rows'))) this._autosize()
     if (changed.has('autosize')) {
       if (this.autosize) {
+        this._endResizeDrag()
         this._setupAutosize()
       } else {
         this._teardownAutosize(true)
+      }
+    }
+    if (changed.has('noResizable') && this.noResizable) {
+      this._endResizeDrag()
+    }
+    if (!this.autosize && changed.has('rows')) {
+      const textarea = this._getTextarea()
+      if (textarea && textarea.style.height) {
+        const currentHeight = textarea.getBoundingClientRect().height
+        const naturalHeight = this._measureRowsNaturalHeight(textarea)
+        if (currentHeight < naturalHeight) {
+          textarea.style.removeProperty('height')
+        }
       }
     }
     this._syncValidity()
@@ -146,6 +169,70 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   private _getTextarea(): HTMLTextAreaElement | null {
     this._textarea ??= this.shadowRoot?.querySelector('textarea') ?? null
     return this._textarea
+  }
+
+  private _measureRowsNaturalHeight(textarea: HTMLTextAreaElement): number {
+    const prevHeight = textarea.style.height
+    textarea.style.height = ''
+    const naturalHeight = textarea.getBoundingClientRect().height
+    textarea.style.height = prevHeight
+    return naturalHeight
+  }
+
+  private _handleResizePointerDown(e: PointerEvent) {
+    if (this.autosize || this.noResizable) return
+    if (e.button !== 0) return
+    const textarea = this._getTextarea()
+    const handle = e.currentTarget instanceof HTMLElement ? e.currentTarget : null
+    if (!textarea || !handle) return
+
+    e.preventDefault()
+    e.stopPropagation()
+
+    const startHeight = textarea.getBoundingClientRect().height
+    const minHeight = this._measureRowsNaturalHeight(textarea)
+
+    this._resizeDrag = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startHeight,
+      minHeight,
+      handle
+    }
+    handle.setPointerCapture?.(e.pointerId)
+  }
+
+  private _handleResizePointerMove(e: PointerEvent) {
+    const drag = this._resizeDrag
+    if (!drag || e.pointerId !== drag.pointerId) return
+    const textarea = this._getTextarea()
+    if (!textarea) return
+
+    const nextHeight = Math.max(drag.minHeight, drag.startHeight + (e.clientY - drag.startY))
+    if (nextHeight <= drag.minHeight) {
+      textarea.style.removeProperty('height')
+    } else {
+      textarea.style.height = `${nextHeight}px`
+    }
+  }
+
+  private _handleResizePointerEnd(e: PointerEvent) {
+    const drag = this._resizeDrag
+    if (!drag || e.pointerId !== drag.pointerId) return
+    this._endResizeDrag()
+  }
+
+  private _endResizeDrag() {
+    const drag = this._resizeDrag
+    if (!drag) return
+    this._resizeDrag = null
+    if (drag.handle.hasPointerCapture?.(drag.pointerId)) {
+      drag.handle.releasePointerCapture(drag.pointerId)
+    }
+  }
+
+  private _stopResizeClick(e: Event) {
+    e.stopPropagation()
   }
 
   private _syncValidity() {
@@ -256,6 +343,9 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
   override render() {
     // disabled / readonly 时隐藏清除 button，避免暴露不可执行的值修改操作
     const showClear = this.clearable && this._value && !this._isDisabled && !this.readonly
+    // autosize 独占高度、no-resizable 显式关闭拖拽时隐藏自绘 resize handle；
+    // disabled 与 readonly 均保留展示并允许拖拽。
+    const showResizeHandle = !this.autosize && !this.noResizable
 
     return html`
       <div
@@ -277,7 +367,7 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
           ?readonly=${this.readonly}
           ?required=${this.required}
           .value=${this._value}
-          style=${this.maxHeight > 0 ? styleMap({ 'max-height': `${this.maxHeight}px` }) : nothing}
+          style=${this.autosize && this.maxHeight > 0 ? styleMap({ 'max-height': `${this.maxHeight}px` }) : nothing}
           @input=${this.handleInput}
           @change=${this.handleNativeChange}
           @focus=${this.handleFocus}
@@ -298,6 +388,22 @@ export class WebUiTextarea extends FormAssociated(LitElement) {
             : ''
         }
         <slot name="suffix" class=${classMap({ empty: !this._hasSuffix })} @slotchange=${this._onSlotChange}></slot>
+        ${
+          showResizeHandle
+            ? html`<span
+                class="wui-textarea-resize"
+                aria-hidden="true"
+                @pointerdown=${this._handleResizePointerDown}
+                @pointermove=${this._handleResizePointerMove}
+                @pointerup=${this._handleResizePointerEnd}
+                @pointercancel=${this._handleResizePointerEnd}
+                @lostpointercapture=${this._handleResizePointerEnd}
+                @click=${this._stopResizeClick}
+              >
+                <web-ui-icon .icon=${pajamasResize} size="11"></web-ui-icon>
+              </span>`
+            : ''
+        }
       </div>
     `
   }
