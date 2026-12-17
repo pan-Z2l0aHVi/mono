@@ -8,142 +8,140 @@
 
 ### 基础用法
 
-点击 trigger 切换面板开合，点击面板外或按 Escape 关闭。
+点击触发元素切换浮层卡片，点击外部区域或按 Escape 关闭。
 
 ```tsx
-import { useState } from 'react'
+import { lucideSparkles } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-popover
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <web-ui-button slot="trigger" variant="secondary">
-          显示详情
-        </web-ui-button>
-        <div className="flex max-w-xs flex-col gap-1 text-sm">
-          <span className="font-semibold">发布详情</span>
-          <span>面板放任意节点；点触发器切换，点外面或按 Escape 关闭。</span>
+    <web-ui-popover placement="bottom-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        <web-ui-icon slot="prefix" size={14} icon={lucideSparkles}></web-ui-icon>
+        发布说明 v2.4
+      </web-ui-button>
+      <div className="flex w-64 flex-col gap-2.5 p-1 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-(--wui-color-text)">Release v2.4.0</span>
+          <span className="rounded-full bg-(--wui-color-state-layer-hover) px-2 py-0.5 text-xs text-(--wui-color-text-secondary)">
+            12 月 16 日
+          </span>
         </div>
-      </web-ui-popover>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change：{count} 次 · 最后一次 detail.open = {last}
-      </output>
-    </div>
+        <p className="m-0 text-(--wui-color-text-secondary)">
+          优化玻璃浮层层次感与退场缓动曲线，并增强关闭后的键盘焦点恢复体验。
+        </p>
+        <div className="flex items-center gap-2 pt-1 text-xs text-(--wui-color-text-secondary)">
+          <span>更新 3 个组件</span>
+          <span>·</span>
+          <span>无破坏性变更</span>
+        </div>
+      </div>
+    </web-ui-popover>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-popover @open-change="onOpenChange">
-      <web-ui-button slot="trigger" variant="secondary">显示详情</web-ui-button>
-      <div class="flex max-w-xs flex-col gap-1 text-sm">
-        <span class="font-semibold">发布详情</span>
-        <span>面板放任意节点；点触发器切换，点外面或按 Escape 关闭。</span>
+  <web-ui-popover placement="bottom-start">
+    <web-ui-button slot="trigger" variant="secondary">
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideSparkles"></web-ui-icon>
+      发布说明 v2.4
+    </web-ui-button>
+    <div class="flex w-64 flex-col gap-2.5 p-1 text-sm">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold text-(--wui-color-text)">Release v2.4.0</span>
+        <span
+          class="rounded-full bg-(--wui-color-state-layer-hover) px-2 py-0.5 text-xs text-(--wui-color-text-secondary)"
+        >
+          12 月 16 日
+        </span>
       </div>
-    </web-ui-popover>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change：{{ count }} 次 · 最后一次 detail.open = {{ last }}
-    </output>
-  </div>
+      <p class="m-0 text-(--wui-color-text-secondary)">
+        优化玻璃浮层层次感与退场缓动曲线，并增强关闭后的键盘焦点恢复体验。
+      </p>
+      <div class="flex items-center gap-2 pt-1 text-xs text-(--wui-color-text-secondary)">
+        <span>更新 3 个组件</span>
+        <span>·</span>
+        <span>无破坏性变更</span>
+      </div>
+    </div>
+  </web-ui-popover>
 </template>
 
 <script setup lang="ts">
-import type { WebUiEvent, WebUiPopover } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiPopover, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideSparkles } from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### 悬停触发
 
-设置 `trigger="hover"` 实现带延迟的悬停开合，指针移入面板不会收起。
+设置 `trigger="hover"` 展示悬停名片或预览面板，指针移入面板内时保持开启。
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-popover
-        trigger="hover"
-        placement="top"
-        onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
-      >
-        <web-ui-button slot="trigger" variant="secondary">
-          悬停我
-        </web-ui-button>
-        <div className="max-w-xs text-sm">悬停显示的面板；移进面板内仍然开着，离开 100ms 后才收起。</div>
-      </web-ui-popover>
-      <output className="text-sm text-(--wui-color-text-secondary)">最后一次 detail.open = {last}</output>
-    </div>
+    <web-ui-popover trigger="hover" placement="top-start">
+      <web-ui-button slot="trigger" variant="ghost">
+        <web-ui-avatar slot="prefix" name="Lin Chen" size={22}></web-ui-avatar>
+        林晨
+      </web-ui-button>
+      <div className="flex w-64 flex-col gap-3 p-1 text-sm">
+        <div className="flex items-center gap-3">
+          <web-ui-avatar name="Lin Chen" size={40}></web-ui-avatar>
+          <div className="flex flex-col">
+            <span className="font-semibold text-(--wui-color-text)">林晨</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">@linchen · 设计系统</span>
+          </div>
+        </div>
+        <p className="m-0 text-(--wui-color-text-secondary)">专注于高质感交互原语与跨框架 Web Components 体验打磨。</p>
+      </div>
+    </web-ui-popover>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-popover trigger="hover" placement="top" @open-change="last = $event.detail.open ? 'true' : 'false'">
-      <web-ui-button slot="trigger" variant="secondary">悬停我</web-ui-button>
-      <div class="max-w-xs text-sm">悬停显示的面板；移进面板内仍然开着，离开 100ms 后才收起。</div>
-    </web-ui-popover>
-    <output class="text-sm text-(--wui-color-text-secondary)">最后一次 detail.open = {{ last }}</output>
-  </div>
+  <web-ui-popover trigger="hover" placement="top-start">
+    <web-ui-button slot="trigger" variant="ghost">
+      <web-ui-avatar slot="prefix" name="Lin Chen" :size="22"></web-ui-avatar>
+      林晨
+    </web-ui-button>
+    <div class="flex w-64 flex-col gap-3 p-1 text-sm">
+      <div class="flex items-center gap-3">
+        <web-ui-avatar name="Lin Chen" :size="40"></web-ui-avatar>
+        <div class="flex flex-col">
+          <span class="font-semibold text-(--wui-color-text)">林晨</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">@linchen · 设计系统</span>
+        </div>
+      </div>
+      <p class="m-0 text-(--wui-color-text-secondary)">专注于高质感交互原语与跨框架 Web Components 体验打磨。</p>
+    </div>
+  </web-ui-popover>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
 ### 聚焦触发
 
-设置 `trigger="focus"` 或组合手势（如 `trigger="click focus"`）在键盘聚焦时展开。
+设置 `trigger="focus"` 或组合 `trigger="click focus"`，在键盘聚焦时打开浮层。
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-popover trigger="focus" onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
-          <web-ui-button slot="trigger" variant="secondary">
-            键盘聚焦
-          </web-ui-button>
-          <div className="max-w-xs text-sm">Tab 走到这个按钮时展开，焦点离开后收起；用鼠标点它不会开。</div>
-        </web-ui-popover>
-        <web-ui-popover trigger="click focus" placement="top">
-          <web-ui-button slot="trigger" variant="secondary">
-            点击或聚焦
-          </web-ui-button>
-          <div className="max-w-xs text-sm">点击切换开合，键盘聚焦直接展开。</div>
-        </web-ui-popover>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">「键盘聚焦」最近一次 detail.open = {last}</output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-popover trigger="focus">
+        <web-ui-button slot="trigger" variant="secondary">
+          键盘聚焦
+        </web-ui-button>
+        <div className="max-w-xs text-sm">Tab 聚焦到按钮时打开，焦点离开后关闭；鼠标点击不会打开。</div>
+      </web-ui-popover>
+      <web-ui-popover trigger="click focus" placement="top">
+        <web-ui-button slot="trigger" variant="secondary">
+          点击或聚焦
+        </web-ui-button>
+        <div className="max-w-xs text-sm">点击可切换开关，键盘聚焦时直接打开。</div>
+      </web-ui-popover>
     </div>
   )
 }
@@ -151,31 +149,22 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-popover trigger="focus" @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">键盘聚焦</web-ui-button>
-        <div class="max-w-xs text-sm">Tab 走到这个按钮时展开，焦点离开后收起；用鼠标点它不会开。</div>
-      </web-ui-popover>
-      <web-ui-popover trigger="click focus" placement="top">
-        <web-ui-button slot="trigger" variant="secondary">点击或聚焦</web-ui-button>
-        <div class="max-w-xs text-sm">点击切换开合，键盘聚焦直接展开。</div>
-      </web-ui-popover>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">「键盘聚焦」最近一次 detail.open = {{ last }}</output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-popover trigger="focus">
+      <web-ui-button slot="trigger" variant="secondary">键盘聚焦</web-ui-button>
+      <div class="max-w-xs text-sm">Tab 聚焦到按钮时打开，焦点离开后关闭；鼠标点击不会打开。</div>
+    </web-ui-popover>
+    <web-ui-popover trigger="click focus" placement="top">
+      <web-ui-button slot="trigger" variant="secondary">点击或聚焦</web-ui-button>
+      <div class="max-w-xs text-sm">点击可切换开关，键盘聚焦时直接打开。</div>
+    </web-ui-popover>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
 ### 受控开启状态
 
-设置 `trigger="none"` 关闭所有内置手势，仅通过 `open` 或 `show()` / `hide()` 控制开合。
+设置 `trigger="none"` 关闭全部内置手势，通过 `open` 或 `show()` / `hide()` 控制显示，并监听 `open-change` 同步状态。
 
 ```tsx
 import type { WebUiPopover } from '@greypan/web-ui'
@@ -189,11 +178,11 @@ export default function Demo() {
     <div className="flex w-full max-w-md flex-col items-start gap-3">
       <web-ui-popover ref={panel} trigger="none" open={open} onopen-change={event => setOpen(event.detail.open)}>
         <web-ui-button slot="trigger" variant="secondary">
-          手动开合
+          手动锚点
         </web-ui-button>
         <div className="flex max-w-xs flex-col gap-1 text-sm">
           <span className="font-semibold">none 模式</span>
-          <span>不响应手势；点击面板外或按 Escape 也不关闭。</span>
+          <span>不响应手势，点击外部或按 Escape 也不会关闭。</span>
         </div>
       </web-ui-popover>
       <div className="flex flex-wrap items-center gap-2">
@@ -214,10 +203,10 @@ export default function Demo() {
 <template>
   <div class="flex w-full max-w-md flex-col items-start gap-3">
     <web-ui-popover ref="panel" trigger="none" :open="open" @open-change="open = $event.detail.open">
-      <web-ui-button slot="trigger" variant="secondary">手动开合</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">手动锚点</web-ui-button>
       <div class="flex max-w-xs flex-col gap-1 text-sm">
         <span class="font-semibold">none 模式</span>
-        <span>不响应手势；点击面板外或按 Escape 也不关闭。</span>
+        <span>不响应手势，点击外部或按 Escape 也不会关闭。</span>
       </div>
     </web-ui-popover>
     <div class="flex flex-wrap items-center gap-2">

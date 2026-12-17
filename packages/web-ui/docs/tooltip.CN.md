@@ -8,29 +8,40 @@
 
 ### 基础用法
 
-在默认 slot 放置 trigger，通过 `content` 提供纯文本提示，并监听 `open-change`。
+在默认 slot 放入触发元素并通过 `content` 提供纯文本提示；指针在相邻 tooltip 间移动时会立即切换。
 
 ```tsx
-import { useState } from 'react'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-tooltip
-        content="保存当前更改"
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <web-ui-button variant="secondary">保存</web-ui-button>
+    <div className="inline-flex items-center gap-1 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-1.5 shadow-xs">
+      <web-ui-tooltip content="撤销 (⌘Z)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="撤销">
+          <web-ui-icon icon={lucideUndo2} size={16}></web-ui-icon>
+        </web-ui-button>
       </web-ui-tooltip>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change：{count} 次 · 最后一次 detail.open = {last}
-      </output>
+      <web-ui-tooltip content="重做 (⇧⌘Z)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="重做">
+          <web-ui-icon icon={lucideRedo2} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <div className="mx-1 h-4 w-px bg-(--wui-color-border)"></div>
+      <web-ui-tooltip content="复制所选内容 (⌘C)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="复制">
+          <web-ui-icon icon={lucideCopy} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="复制链接">
+        <web-ui-button icon size="32" variant="ghost" aria-label="复制链接">
+          <web-ui-icon icon={lucideLink} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="移到废纸篓 (⌫)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="删除">
+          <web-ui-icon icon={lucideTrash2} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
     </div>
   )
 }
@@ -38,59 +49,65 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-tooltip content="保存当前更改" @open-change="onOpenChange">
-      <web-ui-button variant="secondary">保存</web-ui-button>
+  <div
+    class="inline-flex items-center gap-1 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-1.5 shadow-xs"
+  >
+    <web-ui-tooltip content="撤销 (⌘Z)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="撤销">
+        <web-ui-icon :icon="lucideUndo2" :size="16"></web-ui-icon>
+      </web-ui-button>
     </web-ui-tooltip>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change：{{ count }} 次 · 最后一次 detail.open = {{ last }}
-    </output>
+    <web-ui-tooltip content="重做 (⇧⌘Z)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="重做">
+        <web-ui-icon :icon="lucideRedo2" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <div class="mx-1 h-4 w-px bg-(--wui-color-border)"></div>
+    <web-ui-tooltip content="复制所选内容 (⌘C)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="复制">
+        <web-ui-icon :icon="lucideCopy" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="复制链接">
+      <web-ui-button icon size="32" variant="ghost" aria-label="复制链接">
+        <web-ui-icon :icon="lucideLink" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="移到废纸篓 (⌫)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="删除">
+        <web-ui-icon :icon="lucideTrash2" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { WebUiEvent, WebUiTooltip } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiTooltip, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### 富文本内容
 
-通过直接子节点 `slot="content"` 渲染包含换行、粗体或行内代码的富文本内容。
+通过直接子元素声明 `slot="content"`，用富文本结构替代纯文本 `content`。
 
 ```tsx
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { useState } from 'react'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-tooltip onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
-          <web-ui-button icon variant="ghost" aria-label="查看快捷键">
-            <web-ui-icon icon={lucideInfo}></web-ui-icon>
-          </web-ui-button>
-          <div slot="content" className="flex flex-col gap-1 text-sm">
-            <span className="font-semibold">快捷键提示</span>
-            <span>
-              按 <kbd className="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd>{' '}
-              打开命令面板
-            </span>
-          </div>
-        </web-ui-tooltip>
-        <span className="text-sm text-(--wui-color-text-secondary)">悬停图标按钮</span>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">最后一次 detail.open = {last}</output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-tooltip>
+        <web-ui-button icon variant="ghost" aria-label="查看快捷键">
+          <web-ui-icon icon={lucideInfo}></web-ui-icon>
+        </web-ui-button>
+        <div slot="content" className="flex flex-col gap-1 text-sm">
+          <span className="font-semibold">快捷键</span>
+          <span>
+            按 <kbd className="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd> 打开命令面板
+          </span>
+        </div>
+      </web-ui-tooltip>
+      <span className="text-sm text-(--wui-color-text-secondary)">将指针悬停在图标按钮上</span>
     </div>
   )
 }
@@ -98,62 +115,41 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-tooltip @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button icon variant="ghost" aria-label="查看快捷键">
-          <web-ui-icon :icon="lucideInfo"></web-ui-icon>
-        </web-ui-button>
-        <div slot="content" class="flex flex-col gap-1 text-sm">
-          <span class="font-semibold">快捷键提示</span>
-          <span>
-            按 <kbd class="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd>
-            打开命令面板
-          </span>
-        </div>
-      </web-ui-tooltip>
-      <span class="text-sm text-(--wui-color-text-secondary)">悬停图标按钮</span>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">最后一次 detail.open = {{ last }}</output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-tooltip>
+      <web-ui-button icon variant="ghost" aria-label="查看快捷键">
+        <web-ui-icon :icon="lucideInfo"></web-ui-icon>
+      </web-ui-button>
+      <div slot="content" class="flex flex-col gap-1 text-sm">
+        <span class="font-semibold">快捷键</span>
+        <span>
+          按 <kbd class="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd> 打开命令面板
+        </span>
+      </div>
+    </web-ui-tooltip>
+    <span class="text-sm text-(--wui-color-text-secondary)">将指针悬停在图标按钮上</span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { ref } from 'vue'
-
-const last = ref('-')
 </script>
 ```
 
 ### 延迟
 
-通过 `show-delay` / `hide-delay` 调整悬停显示与隐藏延迟，并用 `disabled` 禁用所有触发方式。
+通过 `show-delay` 和 `hide-delay` 调整悬停时序，或设置 `disabled` 禁用全部触发。
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-tooltip
-          content="立即出现"
-          show-delay={0}
-          hide-delay={0}
-          onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
-        >
-          <web-ui-button variant="secondary">即时提示</web-ui-button>
-        </web-ui-tooltip>
-        <web-ui-tooltip content="禁用后不会出现" disabled>
-          <web-ui-button variant="secondary">禁用提示</web-ui-button>
-        </web-ui-tooltip>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        即时提示最近一次 detail.open = {last} · 禁用提示不派发
-      </output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-tooltip content="无延迟立即出现" show-delay={0} hide-delay={0}>
+        <web-ui-button variant="secondary">立即提示</web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="禁用时不会显示" disabled>
+        <web-ui-button variant="secondary">已禁用提示</web-ui-button>
+      </web-ui-tooltip>
     </div>
   )
 }
@@ -161,36 +157,20 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-tooltip
-        content="立即出现"
-        :show-delay="0"
-        :hide-delay="0"
-        @open-change="last = $event.detail.open ? 'true' : 'false'"
-      >
-        <web-ui-button variant="secondary">即时提示</web-ui-button>
-      </web-ui-tooltip>
-      <web-ui-tooltip content="禁用后不会出现" disabled>
-        <web-ui-button variant="secondary">禁用提示</web-ui-button>
-      </web-ui-tooltip>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      即时提示最近一次 detail.open = {{ last }} · 禁用提示不派发
-    </output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-tooltip content="无延迟立即出现" :show-delay="0" :hide-delay="0">
+      <web-ui-button variant="secondary">立即提示</web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="禁用时不会显示" disabled>
+      <web-ui-button variant="secondary">已禁用提示</web-ui-button>
+    </web-ui-tooltip>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
-### 触发方式
+### 触发方式与事件
 
-通过 `trigger` 单独或组合配置 `hover`、`click`、`focus` 与 `none` 触发模式。
+通过 `trigger` 配置 `hover`、`click`、`focus` 或 `none`，配合 `show()` / `hide()` 与 `open-change` 同步可见性。
 
 ```tsx
 import type { WebUiTooltip } from '@greypan/web-ui'
@@ -204,15 +184,15 @@ export default function Demo() {
     <div className="flex w-full max-w-md flex-col items-start gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <web-ui-tooltip
-          content="点一下开，再点一下关"
+          content="点击打开，再次点击关闭"
           trigger="click"
           onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
         >
-          <web-ui-button variant="secondary">点击提示</web-ui-button>
+          <web-ui-button variant="secondary">点击触发</web-ui-button>
         </web-ui-tooltip>
         <web-ui-tooltip
           ref={hint}
-          content="只跟着 show() / hide() 走"
+          content="仅响应 show() / hide()"
           trigger="none"
           onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
         >
@@ -224,7 +204,7 @@ export default function Demo() {
           hide()
         </web-ui-button>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">最近一次 detail.open = {last}</output>
+      <output className="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {last}</output>
     </div>
   )
 }
@@ -235,15 +215,15 @@ export default function Demo() {
   <div class="flex w-full max-w-md flex-col items-start gap-3">
     <div class="flex flex-wrap items-center gap-3">
       <web-ui-tooltip
-        content="点一下开，再点一下关"
+        content="点击打开，再次点击关闭"
         trigger="click"
         @open-change="last = $event.detail.open ? 'true' : 'false'"
       >
-        <web-ui-button variant="secondary">点击提示</web-ui-button>
+        <web-ui-button variant="secondary">点击触发</web-ui-button>
       </web-ui-tooltip>
       <web-ui-tooltip
         ref="hint"
-        content="只跟着 show() / hide() 走"
+        content="仅响应 show() / hide()"
         trigger="none"
         @open-change="last = $event.detail.open ? 'true' : 'false'"
       >
@@ -251,7 +231,7 @@ export default function Demo() {
       </web-ui-tooltip>
       <web-ui-button size="28" variant="secondary" @click="hint?.hide()">hide()</web-ui-button>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">最近一次 detail.open = {{ last }}</output>
+    <output class="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {{ last }}</output>
   </div>
 </template>
 

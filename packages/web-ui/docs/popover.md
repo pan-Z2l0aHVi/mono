@@ -8,117 +8,122 @@ A floating panel anchored to a `trigger` element, supporting `click`, `hover`, `
 
 ### Basic
 
-Toggle the panel by clicking the trigger, and dismiss it by clicking outside or pressing Escape.
+Click the trigger to toggle a rich floating card, and dismiss it by clicking outside or pressing Escape.
 
 ```tsx
-import { useState } from 'react'
+import { lucideSparkles } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-popover
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <web-ui-button slot="trigger" variant="secondary">
-          Show details
-        </web-ui-button>
-        <div className="flex max-w-xs flex-col gap-1 text-sm">
-          <span className="font-semibold">Release details</span>
-          <span>The panel accepts any node; click the trigger to toggle, click outside or press Escape to close.</span>
+    <web-ui-popover placement="bottom-start">
+      <web-ui-button slot="trigger" variant="secondary">
+        <web-ui-icon slot="prefix" size={14} icon={lucideSparkles}></web-ui-icon>
+        Release v2.4
+      </web-ui-button>
+      <div className="flex w-64 flex-col gap-2.5 p-1 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-(--wui-color-text)">Release v2.4.0</span>
+          <span className="rounded-full bg-(--wui-color-state-layer-hover) px-2 py-0.5 text-xs text-(--wui-color-text-secondary)">
+            Dec 16
+          </span>
         </div>
-      </web-ui-popover>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change: {count} times · last detail.open = {last}
-      </output>
-    </div>
+        <p className="m-0 text-(--wui-color-text-secondary)">
+          Refined glass overlay depth, smoother spring exit curves, and tighter keyboard focus restoration.
+        </p>
+        <div className="flex items-center gap-2 pt-1 text-xs text-(--wui-color-text-secondary)">
+          <span>3 components updated</span>
+          <span>·</span>
+          <span>Zero breaking changes</span>
+        </div>
+      </div>
+    </web-ui-popover>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-popover @open-change="onOpenChange">
-      <web-ui-button slot="trigger" variant="secondary">Show details</web-ui-button>
-      <div class="flex max-w-xs flex-col gap-1 text-sm">
-        <span class="font-semibold">Release details</span>
-        <span>The panel accepts any node; click the trigger to toggle, click outside or press Escape to close.</span>
+  <web-ui-popover placement="bottom-start">
+    <web-ui-button slot="trigger" variant="secondary">
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideSparkles"></web-ui-icon>
+      Release v2.4
+    </web-ui-button>
+    <div class="flex w-64 flex-col gap-2.5 p-1 text-sm">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold text-(--wui-color-text)">Release v2.4.0</span>
+        <span
+          class="rounded-full bg-(--wui-color-state-layer-hover) px-2 py-0.5 text-xs text-(--wui-color-text-secondary)"
+        >
+          Dec 16
+        </span>
       </div>
-    </web-ui-popover>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change: {{ count }} times · last detail.open = {{ last }}
-    </output>
-  </div>
+      <p class="m-0 text-(--wui-color-text-secondary)">
+        Refined glass overlay depth, smoother spring exit curves, and tighter keyboard focus restoration.
+      </p>
+      <div class="flex items-center gap-2 pt-1 text-xs text-(--wui-color-text-secondary)">
+        <span>3 components updated</span>
+        <span>·</span>
+        <span>Zero breaking changes</span>
+      </div>
+    </div>
+  </web-ui-popover>
 </template>
 
 <script setup lang="ts">
-import type { WebUiEvent, WebUiPopover } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiPopover, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideSparkles } from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### Hover trigger
 
-Set `trigger="hover"` to open and close on pointer enter and leave with configurable delays.
+Set `trigger="hover"` for preview cards that stay open while the pointer moves inside the panel.
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-popover
-        trigger="hover"
-        placement="top"
-        onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
-      >
-        <web-ui-button slot="trigger" variant="secondary">
-          Hover me
-        </web-ui-button>
-        <div className="max-w-xs text-sm">
-          A panel shown on hover; it stays open when the pointer moves into it and closes 100ms after leaving.
+    <web-ui-popover trigger="hover" placement="top-start">
+      <web-ui-button slot="trigger" variant="ghost">
+        <web-ui-avatar slot="prefix" name="Lin Chen" size={22}></web-ui-avatar>
+        Lin Chen
+      </web-ui-button>
+      <div className="flex w-64 flex-col gap-3 p-1 text-sm">
+        <div className="flex items-center gap-3">
+          <web-ui-avatar name="Lin Chen" size={40}></web-ui-avatar>
+          <div className="flex flex-col">
+            <span className="font-semibold text-(--wui-color-text)">Lin Chen</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">@linchen · Design Systems</span>
+          </div>
         </div>
-      </web-ui-popover>
-      <output className="text-sm text-(--wui-color-text-secondary)">last detail.open = {last}</output>
-    </div>
+        <p className="m-0 text-(--wui-color-text-secondary)">
+          Crafting tactile interaction primitives and cross-framework web components.
+        </p>
+      </div>
+    </web-ui-popover>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-popover trigger="hover" placement="top" @open-change="last = $event.detail.open ? 'true' : 'false'">
-      <web-ui-button slot="trigger" variant="secondary">Hover me</web-ui-button>
-      <div class="max-w-xs text-sm">
-        A panel shown on hover; it stays open when the pointer moves into it and closes 100ms after leaving.
+  <web-ui-popover trigger="hover" placement="top-start">
+    <web-ui-button slot="trigger" variant="ghost">
+      <web-ui-avatar slot="prefix" name="Lin Chen" :size="22"></web-ui-avatar>
+      Lin Chen
+    </web-ui-button>
+    <div class="flex w-64 flex-col gap-3 p-1 text-sm">
+      <div class="flex items-center gap-3">
+        <web-ui-avatar name="Lin Chen" :size="40"></web-ui-avatar>
+        <div class="flex flex-col">
+          <span class="font-semibold text-(--wui-color-text)">Lin Chen</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">@linchen · Design Systems</span>
+        </div>
       </div>
-    </web-ui-popover>
-    <output class="text-sm text-(--wui-color-text-secondary)">last detail.open = {{ last }}</output>
-  </div>
+      <p class="m-0 text-(--wui-color-text-secondary)">
+        Crafting tactile interaction primitives and cross-framework web components.
+      </p>
+    </div>
+  </web-ui-popover>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
 ### Focus trigger
@@ -126,30 +131,23 @@ const last = ref('-')
 Set `trigger="focus"` or combine gestures like `trigger="click focus"` to open on keyboard focus.
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-popover trigger="focus" onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
-          <web-ui-button slot="trigger" variant="secondary">
-            Keyboard focus
-          </web-ui-button>
-          <div className="max-w-xs text-sm">
-            Opens when Tab reaches this button and closes once focus leaves; clicking it does not open.
-          </div>
-        </web-ui-popover>
-        <web-ui-popover trigger="click focus" placement="top">
-          <web-ui-button slot="trigger" variant="secondary">
-            Click or focus
-          </web-ui-button>
-          <div className="max-w-xs text-sm">Click toggles it, keyboard focus opens it directly.</div>
-        </web-ui-popover>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">Keyboard focus last detail.open = {last}</output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-popover trigger="focus">
+        <web-ui-button slot="trigger" variant="secondary">
+          Keyboard focus
+        </web-ui-button>
+        <div className="max-w-xs text-sm">
+          Opens when Tab reaches this button and closes once focus leaves; clicking it does not open.
+        </div>
+      </web-ui-popover>
+      <web-ui-popover trigger="click focus" placement="top">
+        <web-ui-button slot="trigger" variant="secondary">
+          Click or focus
+        </web-ui-button>
+        <div className="max-w-xs text-sm">Click toggles it, keyboard focus opens it directly.</div>
+      </web-ui-popover>
     </div>
   )
 }
@@ -157,33 +155,24 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-popover trigger="focus" @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button slot="trigger" variant="secondary">Keyboard focus</web-ui-button>
-        <div class="max-w-xs text-sm">
-          Opens when Tab reaches this button and closes once focus leaves; clicking it does not open.
-        </div>
-      </web-ui-popover>
-      <web-ui-popover trigger="click focus" placement="top">
-        <web-ui-button slot="trigger" variant="secondary">Click or focus</web-ui-button>
-        <div class="max-w-xs text-sm">Click toggles it, keyboard focus opens it directly.</div>
-      </web-ui-popover>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">Keyboard focus last detail.open = {{ last }}</output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-popover trigger="focus">
+      <web-ui-button slot="trigger" variant="secondary">Keyboard focus</web-ui-button>
+      <div class="max-w-xs text-sm">
+        Opens when Tab reaches this button and closes once focus leaves; clicking it does not open.
+      </div>
+    </web-ui-popover>
+    <web-ui-popover trigger="click focus" placement="top">
+      <web-ui-button slot="trigger" variant="secondary">Click or focus</web-ui-button>
+      <div class="max-w-xs text-sm">Click toggles it, keyboard focus opens it directly.</div>
+    </web-ui-popover>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
 ### Controlled open state
 
-Set `trigger="none"` to disable all built-in gestures and control visibility via `open` or `show()` / `hide()`.
+Set `trigger="none"` to disable all built-in gestures and control visibility via `open` or `show()` / `hide()` while syncing `open-change`.
 
 ```tsx
 import type { WebUiPopover } from '@greypan/web-ui'
@@ -197,7 +186,7 @@ export default function Demo() {
     <div className="flex w-full max-w-md flex-col items-start gap-3">
       <web-ui-popover ref={panel} trigger="none" open={open} onopen-change={event => setOpen(event.detail.open)}>
         <web-ui-button slot="trigger" variant="secondary">
-          Manual toggle
+          Manual anchor
         </web-ui-button>
         <div className="flex max-w-xs flex-col gap-1 text-sm">
           <span className="font-semibold">none mode</span>
@@ -224,12 +213,12 @@ export default function Demo() {
 <template>
   <div class="flex w-full max-w-md flex-col items-start gap-3">
     <web-ui-popover ref="panel" trigger="none" :open="open" @open-change="open = $event.detail.open">
-      <web-ui-button slot="trigger" variant="secondary">Manual toggle</web-ui-button>
+      <web-ui-button slot="trigger" variant="secondary">Manual anchor</web-ui-button>
       <div class="flex max-w-xs flex-col gap-1 text-sm">
         <span class="font-semibold">none mode</span>
-        <span
-          >Does not respond to gestures; clicking outside the panel or pressing Escape does not close it either.</span
-        >
+        <span>
+          Does not respond to gestures; clicking outside the panel or pressing Escape does not close it either.
+        </span>
       </div>
     </web-ui-popover>
     <div class="flex flex-wrap items-center gap-2">

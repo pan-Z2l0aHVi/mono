@@ -8,29 +8,40 @@ A floating tooltip triggered by hover by default, supporting plain-text `content
 
 ### Basic
 
-Wraps a trigger in the default slot with a plain-text `content` hint and listens to `open-change`.
+Wrap triggers in `<web-ui-tooltip>` with plain-text `content`. Moving the pointer between adjacent tooltips switches immediately.
 
 ```tsx
-import { useState } from 'react'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <web-ui-tooltip
-        content="Save current changes"
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <web-ui-button variant="secondary">Save</web-ui-button>
+    <div className="inline-flex items-center gap-1 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-1.5 shadow-xs">
+      <web-ui-tooltip content="Undo (⌘Z)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="Undo">
+          <web-ui-icon icon={lucideUndo2} size={16}></web-ui-icon>
+        </web-ui-button>
       </web-ui-tooltip>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change: {count} times · last detail.open = {last}
-      </output>
+      <web-ui-tooltip content="Redo (⇧⌘Z)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="Redo">
+          <web-ui-icon icon={lucideRedo2} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <div className="mx-1 h-4 w-px bg-(--wui-color-border)"></div>
+      <web-ui-tooltip content="Copy selection (⌘C)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="Copy">
+          <web-ui-icon icon={lucideCopy} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="Copy link">
+        <web-ui-button icon size="32" variant="ghost" aria-label="Copy link">
+          <web-ui-icon icon={lucideLink} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="Move to trash (⌫)">
+        <web-ui-button icon size="32" variant="ghost" aria-label="Delete">
+          <web-ui-icon icon={lucideTrash2} size={16}></web-ui-icon>
+        </web-ui-button>
+      </web-ui-tooltip>
     </div>
   )
 }
@@ -38,27 +49,40 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <web-ui-tooltip content="Save current changes" @open-change="onOpenChange">
-      <web-ui-button variant="secondary">Save</web-ui-button>
+  <div
+    class="inline-flex items-center gap-1 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-1.5 shadow-xs"
+  >
+    <web-ui-tooltip content="Undo (⌘Z)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="Undo">
+        <web-ui-icon :icon="lucideUndo2" :size="16"></web-ui-icon>
+      </web-ui-button>
     </web-ui-tooltip>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change: {{ count }} times · last detail.open = {{ last }}
-    </output>
+    <web-ui-tooltip content="Redo (⇧⌘Z)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="Redo">
+        <web-ui-icon :icon="lucideRedo2" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <div class="mx-1 h-4 w-px bg-(--wui-color-border)"></div>
+    <web-ui-tooltip content="Copy selection (⌘C)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="Copy">
+        <web-ui-icon :icon="lucideCopy" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="Copy link">
+      <web-ui-button icon size="32" variant="ghost" aria-label="Copy link">
+        <web-ui-icon :icon="lucideLink" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="Move to trash (⌫)">
+      <web-ui-button icon size="32" variant="ghost" aria-label="Delete">
+        <web-ui-icon :icon="lucideTrash2" :size="16"></web-ui-icon>
+      </web-ui-button>
+    </web-ui-tooltip>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { WebUiEvent, WebUiTooltip } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiTooltip, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
 </script>
 ```
 
@@ -68,29 +92,23 @@ Replaces plain text with formatted markup via a direct child using `slot="conten
 
 ```tsx
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { useState } from 'react'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-tooltip onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}>
-          <web-ui-button icon variant="ghost" aria-label="View shortcuts">
-            <web-ui-icon icon={lucideInfo}></web-ui-icon>
-          </web-ui-button>
-          <div slot="content" className="flex flex-col gap-1 text-sm">
-            <span className="font-semibold">Keyboard shortcuts</span>
-            <span>
-              Press <kbd className="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd> to open
-              the command palette
-            </span>
-          </div>
-        </web-ui-tooltip>
-        <span className="text-sm text-(--wui-color-text-secondary)">Hover over the icon button</span>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">last detail.open = {last}</output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-tooltip>
+        <web-ui-button icon variant="ghost" aria-label="View shortcuts">
+          <web-ui-icon icon={lucideInfo}></web-ui-icon>
+        </web-ui-button>
+        <div slot="content" className="flex flex-col gap-1 text-sm">
+          <span className="font-semibold">Keyboard shortcuts</span>
+          <span>
+            Press <kbd className="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd> to open
+            the command palette
+          </span>
+        </div>
+      </web-ui-tooltip>
+      <span className="text-sm text-(--wui-color-text-secondary)">Hover over the icon button</span>
     </div>
   )
 }
@@ -98,31 +116,25 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-tooltip @open-change="last = $event.detail.open ? 'true' : 'false'">
-        <web-ui-button icon variant="ghost" aria-label="View shortcuts">
-          <web-ui-icon :icon="lucideInfo"></web-ui-icon>
-        </web-ui-button>
-        <div slot="content" class="flex flex-col gap-1 text-sm">
-          <span class="font-semibold">Keyboard shortcuts</span>
-          <span>
-            Press <kbd class="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd>
-            to open the command palette
-          </span>
-        </div>
-      </web-ui-tooltip>
-      <span class="text-sm text-(--wui-color-text-secondary)">Hover over the icon button</span>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">last detail.open = {{ last }}</output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-tooltip>
+      <web-ui-button icon variant="ghost" aria-label="View shortcuts">
+        <web-ui-icon :icon="lucideInfo"></web-ui-icon>
+      </web-ui-button>
+      <div slot="content" class="flex flex-col gap-1 text-sm">
+        <span class="font-semibold">Keyboard shortcuts</span>
+        <span>
+          Press <kbd class="rounded border border-(--wui-color-border) px-1 font-mono text-xs">⌘K</kbd>
+          to open the command palette
+        </span>
+      </div>
+    </web-ui-tooltip>
+    <span class="text-sm text-(--wui-color-text-secondary)">Hover over the icon button</span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { ref } from 'vue'
-
-const last = ref('-')
 </script>
 ```
 
@@ -131,29 +143,15 @@ const last = ref('-')
 Adjusts hover timing with `show-delay` and `hide-delay`, and disables all triggers with `disabled`.
 
 ```tsx
-import { useState } from 'react'
-
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-tooltip
-          content="Appears instantly"
-          show-delay={0}
-          hide-delay={0}
-          onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
-        >
-          <web-ui-button variant="secondary">Instant tooltip</web-ui-button>
-        </web-ui-tooltip>
-        <web-ui-tooltip content="Does not appear when disabled" disabled>
-          <web-ui-button variant="secondary">Disabled tooltip</web-ui-button>
-        </web-ui-tooltip>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        Instant tooltip last detail.open = {last} · the disabled one dispatches nothing
-      </output>
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-tooltip content="Appears without delay" show-delay={0} hide-delay={0}>
+        <web-ui-button variant="secondary">Instant tooltip</web-ui-button>
+      </web-ui-tooltip>
+      <web-ui-tooltip content="Does not appear when disabled" disabled>
+        <web-ui-button variant="secondary">Disabled tooltip</web-ui-button>
+      </web-ui-tooltip>
     </div>
   )
 }
@@ -161,36 +159,20 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex w-full max-w-md flex-col items-start gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-tooltip
-        content="Appears instantly"
-        :show-delay="0"
-        :hide-delay="0"
-        @open-change="last = $event.detail.open ? 'true' : 'false'"
-      >
-        <web-ui-button variant="secondary">Instant tooltip</web-ui-button>
-      </web-ui-tooltip>
-      <web-ui-tooltip content="Does not appear when disabled" disabled>
-        <web-ui-button variant="secondary">Disabled tooltip</web-ui-button>
-      </web-ui-tooltip>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      Instant tooltip last detail.open = {{ last }} · the disabled one dispatches nothing
-    </output>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-tooltip content="Appears without delay" :show-delay="0" :hide-delay="0">
+      <web-ui-button variant="secondary">Instant tooltip</web-ui-button>
+    </web-ui-tooltip>
+    <web-ui-tooltip content="Does not appear when disabled" disabled>
+      <web-ui-button variant="secondary">Disabled tooltip</web-ui-button>
+    </web-ui-tooltip>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('-')
-</script>
 ```
 
-### Trigger modes
+### Trigger modes and events
 
-Configures `trigger` with `hover`, `click`, `focus`, or `none`, individually or combined.
+Configure `trigger` with `hover`, `click`, `focus`, or `none`, drive visibility via `show()` / `hide()`, and listen to `open-change`.
 
 ```tsx
 import type { WebUiTooltip } from '@greypan/web-ui'
@@ -224,7 +206,7 @@ export default function Demo() {
           hide()
         </web-ui-button>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">Last detail.open = {last}</output>
+      <output className="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {last}</output>
     </div>
   )
 }
@@ -251,7 +233,7 @@ export default function Demo() {
       </web-ui-tooltip>
       <web-ui-button size="28" variant="secondary" @click="hint?.hide()">hide()</web-ui-button>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">Last detail.open = {{ last }}</output>
+    <output class="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {{ last }}</output>
   </div>
 </template>
 

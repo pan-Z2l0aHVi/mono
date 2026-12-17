@@ -8,16 +8,21 @@ An inline plain-text editor that switches into edit mode in place without shifti
 
 ### Basic
 
-Click text to edit with the caret at the click position (or Tab to place it at the end), inheriting typography from the surrounding context.
+Click text to edit with the caret at the click position (or Tab to place it at the end), inheriting typography from the surrounding context without layout shift.
 
 ```tsx
 export default function Demo() {
   return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text value="Click to edit in place" aria-label="Title"></web-ui-editable-text>
+    <div className="flex w-full max-w-md flex-col gap-1.5 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-5 shadow-xs">
       <web-ui-editable-text
-        value="This block inherits its typography into the edit layer"
-        className="text-lg font-medium"
+        value="Q4 Design System Roadmap"
+        aria-label="Document title"
+        className="text-lg font-semibold text-(--wui-color-text)"
+      ></web-ui-editable-text>
+      <web-ui-editable-text
+        value="Click either line to edit in place — typography carries smoothly into edit mode"
+        aria-label="Document subtitle"
+        className="text-sm text-(--wui-color-text-secondary)"
       ></web-ui-editable-text>
     </div>
   )
@@ -26,130 +31,21 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text value="Click to edit in place" aria-label="Title"></web-ui-editable-text>
+  <div
+    class="flex w-full max-w-md flex-col gap-1.5 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-5 shadow-xs"
+  >
     <web-ui-editable-text
-      value="This block inherits its typography into the edit layer"
-      class="text-lg font-medium"
+      value="Q4 Design System Roadmap"
+      aria-label="Document title"
+      class="text-lg font-semibold text-(--wui-color-text)"
+    ></web-ui-editable-text>
+    <web-ui-editable-text
+      value="Click either line to edit in place — typography carries smoothly into edit mode"
+      aria-label="Document subtitle"
+      class="text-sm text-(--wui-color-text-secondary)"
     ></web-ui-editable-text>
   </div>
 </template>
-```
-
-### Controlled value and commit
-
-Listen to `input` for live drafts and `change` for committed values on Enter or blur.
-
-```tsx
-import { useState } from 'react'
-
-export default function Demo() {
-  const [title, setTitle] = useState('Quarterly review')
-  const [draft, setDraft] = useState('')
-  const [committed, setCommitted] = useState('')
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text
-        value={title}
-        aria-label="Title"
-        placeholder="Untitled"
-        onInput={event => setDraft(event.currentTarget.value)}
-        onChange={event => {
-          setTitle(event.currentTarget.value)
-          setCommitted(event.currentTarget.value)
-        }}
-      ></web-ui-editable-text>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        input draft: {draft || '(nothing typed yet)'} · change commit: {committed || '(not committed)'}
-      </output>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text
-      :value="title"
-      aria-label="Title"
-      placeholder="Untitled"
-      @input="onInput"
-      @change="onChange"
-    ></web-ui-editable-text>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      input draft: {{ draft || '(nothing typed yet)' }} · change commit: {{ committed || '(not committed)' }}
-    </output>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const title = ref('Quarterly review')
-const draft = ref('')
-const committed = ref('')
-
-function onInput(event: WebUiEvent<WebUiEditableText, 'input'>) {
-  draft.value = event.currentTarget.value
-}
-
-function onChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
-  const value = event.currentTarget.value
-  title.value = value
-  committed.value = value
-}
-</script>
-```
-
-### Escape cancels
-
-Pressing Escape restores the pre-edit value, returns focus to the host, and dispatches a non-bubbling `cancel` event.
-
-```tsx
-import type { WebUiEditableText } from '@greypan/web-ui'
-import { useEffect, useRef, useState } from 'react'
-
-export default function Demo() {
-  const fieldRef = useRef<WebUiEditableText>(null)
-  const [last, setLast] = useState('No action yet')
-
-  useEffect(() => {
-    const element = fieldRef.current
-    if (!element) return
-    const onCancel = () => setLast('cancel: Escape restored the value to the state when editing began')
-    element.addEventListener('cancel', onCancel)
-    return () => element.removeEventListener('cancel', onCancel)
-  }, [])
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text ref={fieldRef} value="Change a few characters, then press Escape"></web-ui-editable-text>
-      <output className="text-sm text-(--wui-color-text-secondary)">{last}</output>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text value="Change a few characters, then press Escape" @cancel="onCancel"></web-ui-editable-text>
-    <output class="text-sm text-(--wui-color-text-secondary)">{{ last }}</output>
-  </div>
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const last = ref('No action yet')
-
-function onCancel() {
-  last.value = 'cancel: Escape restored the value to the state when editing began'
-}
-</script>
 ```
 
 ### Empty value and placeholder
@@ -269,6 +165,224 @@ export default function Demo() {
     ></web-ui-editable-text>
   </div>
 </template>
+```
+
+### Focus and select all
+
+Call `focus()` or `select()` to enter edit mode programmatically, with `select()` also highlighting the full value.
+
+```tsx
+import type { WebUiEditableText } from '@greypan/web-ui'
+import { useRef } from 'react'
+
+export default function Demo() {
+  const fieldRef = useRef<WebUiEditableText>(null)
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text
+        ref={fieldRef}
+        value="Type directly to replace after selecting all"
+        aria-label="Replace"
+      ></web-ui-editable-text>
+      <div className="flex flex-wrap items-center gap-3">
+        <web-ui-button onClick={() => fieldRef.current?.focus()}>Focus</web-ui-button>
+        <web-ui-button onClick={() => fieldRef.current?.select()}>Select all</web-ui-button>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text
+      ref="field"
+      value="Type directly to replace after selecting all"
+      aria-label="Replace"
+    ></web-ui-editable-text>
+    <div class="flex flex-wrap items-center gap-3">
+      <web-ui-button @click="field?.focus()">Focus</web-ui-button>
+      <web-ui-button @click="field?.select()">Select all</web-ui-button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { WebUiEditableText } from '@greypan/web-ui'
+import { useTemplateRef } from 'vue'
+
+const field = useTemplateRef<WebUiEditableText>('field')
+</script>
+```
+
+### CSS variables
+
+Customize whitespace, word-breaking, and caret color using `--wui-editable-text-white-space`, `--wui-editable-text-overflow-wrap`, and `--wui-color-accent`.
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text
+        value="AAAABBBBCCCCDDDDEEEE"
+        className="w-32"
+        aria-label="Long word breaking"
+      ></web-ui-editable-text>
+      <web-ui-editable-text
+        value={'Whitespace is preserved as-is\npre-wrap by default'}
+        className="w-40 [--wui-editable-text-white-space:pre]"
+        aria-label="Preserve whitespace"
+      ></web-ui-editable-text>
+      <web-ui-editable-text
+        value="Caret color changed to this accent"
+        className="[--wui-color-accent:#7c3aed]"
+      ></web-ui-editable-text>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text
+      value="AAAABBBBCCCCDDDDEEEE"
+      class="w-32"
+      aria-label="Long word breaking"
+    ></web-ui-editable-text>
+    <web-ui-editable-text
+      :value="spacing"
+      class="w-40 [--wui-editable-text-white-space:pre]"
+      aria-label="Preserve whitespace"
+    ></web-ui-editable-text>
+    <web-ui-editable-text
+      value="Caret color changed to this accent"
+      class="[--wui-color-accent:#7c3aed]"
+    ></web-ui-editable-text>
+  </div>
+</template>
+
+<script setup lang="ts">
+const spacing = 'Whitespace is preserved as-is\npre-wrap by default'
+</script>
+```
+
+### Controlled value and commit
+
+Listen to `input` for live drafts and `change` for committed values on Enter or blur.
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [title, setTitle] = useState('Quarterly review')
+  const [draft, setDraft] = useState('')
+  const [committed, setCommitted] = useState('')
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text
+        value={title}
+        aria-label="Title"
+        placeholder="Untitled"
+        onInput={event => setDraft(event.currentTarget.value)}
+        onChange={event => {
+          setTitle(event.currentTarget.value)
+          setCommitted(event.currentTarget.value)
+        }}
+      ></web-ui-editable-text>
+      <output className="text-sm text-(--wui-color-text-secondary)">
+        input draft: {draft || '(nothing typed yet)'} · change commit: {committed || '(not committed)'}
+      </output>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text
+      :value="title"
+      aria-label="Title"
+      placeholder="Untitled"
+      @input="onInput"
+      @change="onChange"
+    ></web-ui-editable-text>
+    <output class="text-sm text-(--wui-color-text-secondary)">
+      input draft: {{ draft || '(nothing typed yet)' }} · change commit: {{ committed || '(not committed)' }}
+    </output>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
+import { ref } from 'vue'
+
+const title = ref('Quarterly review')
+const draft = ref('')
+const committed = ref('')
+
+function onInput(event: WebUiEvent<WebUiEditableText, 'input'>) {
+  draft.value = event.currentTarget.value
+}
+
+function onChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
+  const value = event.currentTarget.value
+  title.value = value
+  committed.value = value
+}
+</script>
+```
+
+### Escape cancels
+
+Pressing Escape restores the pre-edit value, returns focus to the host, and dispatches a non-bubbling `cancel` event.
+
+```tsx
+import type { WebUiEditableText } from '@greypan/web-ui'
+import { useEffect, useRef, useState } from 'react'
+
+export default function Demo() {
+  const fieldRef = useRef<WebUiEditableText>(null)
+  const [last, setLast] = useState('No action yet')
+
+  useEffect(() => {
+    const element = fieldRef.current
+    if (!element) return
+    const onCancel = () => setLast('cancel: Escape restored the value to the state when editing began')
+    element.addEventListener('cancel', onCancel)
+    return () => element.removeEventListener('cancel', onCancel)
+  }, [])
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text ref={fieldRef} value="Change a few characters, then press Escape"></web-ui-editable-text>
+      <output className="text-sm text-(--wui-color-text-secondary)">{last}</output>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text value="Change a few characters, then press Escape" @cancel="onCancel"></web-ui-editable-text>
+    <output class="text-sm text-(--wui-color-text-secondary)">{{ last }}</output>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const last = ref('No action yet')
+
+function onCancel() {
+  last.value = 'cancel: Escape restored the value to the state when editing began'
+}
+</script>
 ```
 
 ### Form value
@@ -457,108 +571,6 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
   const value = event.currentTarget.value
   queueMicrotask(() => (saved.value = value))
 }
-</script>
-```
-
-### Focus and select all
-
-Call `focus()` or `select()` to enter edit mode programmatically, with `select()` also highlighting the full value.
-
-```tsx
-import type { WebUiEditableText } from '@greypan/web-ui'
-import { useRef } from 'react'
-
-export default function Demo() {
-  const fieldRef = useRef<WebUiEditableText>(null)
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text
-        ref={fieldRef}
-        value="Type directly to replace after selecting all"
-        aria-label="Replace"
-      ></web-ui-editable-text>
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button onClick={() => fieldRef.current?.focus()}>Focus</web-ui-button>
-        <web-ui-button onClick={() => fieldRef.current?.select()}>Select all</web-ui-button>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text
-      ref="field"
-      value="Type directly to replace after selecting all"
-      aria-label="Replace"
-    ></web-ui-editable-text>
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button @click="field?.focus()">Focus</web-ui-button>
-      <web-ui-button @click="field?.select()">Select all</web-ui-button>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiEditableText } from '@greypan/web-ui'
-import { useTemplateRef } from 'vue'
-
-const field = useTemplateRef<WebUiEditableText>('field')
-</script>
-```
-
-### CSS variables
-
-Customize whitespace, word-breaking, and caret color using `--wui-editable-text-white-space`, `--wui-editable-text-overflow-wrap`, and `--wui-color-accent`.
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text
-        value="AAAABBBBCCCCDDDDEEEE"
-        className="w-32"
-        aria-label="Long word breaking"
-      ></web-ui-editable-text>
-      <web-ui-editable-text
-        value={'Whitespace is preserved as-is\npre-wrap by default'}
-        className="w-40 [--wui-editable-text-white-space:pre]"
-        aria-label="Preserve whitespace"
-      ></web-ui-editable-text>
-      <web-ui-editable-text
-        value="Caret color changed to this accent"
-        className="[--wui-color-accent:#7c3aed]"
-      ></web-ui-editable-text>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text
-      value="AAAABBBBCCCCDDDDEEEE"
-      class="w-32"
-      aria-label="Long word breaking"
-    ></web-ui-editable-text>
-    <web-ui-editable-text
-      :value="spacing"
-      class="w-40 [--wui-editable-text-white-space:pre]"
-      aria-label="Preserve whitespace"
-    ></web-ui-editable-text>
-    <web-ui-editable-text
-      value="Caret color changed to this accent"
-      class="[--wui-color-accent:#7c3aed]"
-    ></web-ui-editable-text>
-  </div>
-</template>
-
-<script setup lang="ts">
-const spacing = 'Whitespace is preserved as-is\npre-wrap by default'
 </script>
 ```
 
