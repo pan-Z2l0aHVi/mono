@@ -7,7 +7,7 @@
     ></web-ui-empty>
 
     <web-ui-empty
-      class="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+      class="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
       title="Graphic enlarged and recolored"
       description="Changing only the color leaves opacity alone, so the graphic keeps the default lighter step."
     ></web-ui-empty>

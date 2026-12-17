@@ -8,7 +8,7 @@ export default function Demo() {
       ></web-ui-empty>
 
       <web-ui-empty
-        className="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+        className="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
         title="Graphic enlarged and recolored"
         description="Changing only the color leaves opacity alone, so the graphic keeps the default lighter step."
       ></web-ui-empty>

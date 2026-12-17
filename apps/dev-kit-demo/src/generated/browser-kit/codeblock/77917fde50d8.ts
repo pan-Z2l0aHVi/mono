@@ -1,6 +1,6 @@
 import { defineLocal } from '@greypan/browser-kit'
 
-// --- 1. 核心 API 用法 ---
+// --- 1. Core API usage ---
 const store = defineLocal('demo:storage-ttl')
 
 function saveEntry(key: string, val: string, ttlMs: number) {
@@ -8,19 +8,19 @@ function saveEntry(key: string, val: string, ttlMs: number) {
   return store.get<string>(key)
 }
 
-// --- 2. 沙箱交互 DOM ---
+// --- 2. Sandbox interactive DOM ---
 const keyInput = Object.assign(document.createElement('web-ui-input'), {
   value: 'otp',
-  placeholder: '键名',
+  placeholder: 'Key',
   clearable: true
 })
 const valInput = Object.assign(document.createElement('web-ui-input'), {
   value: '482910',
-  placeholder: '键值',
+  placeholder: 'Value',
   clearable: true
 })
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void, variant: 'primary' | 'secondary' | 'danger' = 'secondary') =>
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' | 'danger' = 'glass') =>
   Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 
 const refresh = () => {
@@ -28,22 +28,22 @@ const refresh = () => {
 }
 refresh()
 document.body.append(
-  '键: ',
+  'key: ',
   keyInput,
-  ' 值: ',
+  ' value: ',
   valInput,
   ' ',
   btn(
-    '写入(5s TTL)',
+    'Save (5s TTL)',
     () => {
       saveEntry(keyInput.value, valInput.value, 5000)
       refresh()
     },
     'primary'
   ),
-  btn('读取', refresh, 'secondary'),
+  btn('Read', refresh, 'glass'),
   btn(
-    '删除',
+    'Remove',
     () => {
       store.remove(keyInput.value)
       refresh()
