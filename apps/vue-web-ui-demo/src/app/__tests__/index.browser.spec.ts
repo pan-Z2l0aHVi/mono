@@ -1099,9 +1099,51 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(banner!.querySelector('a')).toBeNull()
 
     const actionBtn = banner!.querySelector<WebUiButton>('web-ui-button:not([icon])')
-    expect(actionBtn).toBeTruthy()
-    expect(actionBtn!.getAttribute('variant')).toBe('ghost')
-    expect(actionBtn!.textContent?.trim()).toMatch(/更新日志|changelog/i)
+    const closeIcon = banner!.querySelector<HTMLElement>('web-ui-button[icon] web-ui-icon')
+    if (!actionBtn || !closeIcon) throw new Error('banner action button or close icon not found')
+    const actionInnerBtn = actionBtn.shadowRoot?.querySelector<HTMLButtonElement>('button')
+    if (!actionInnerBtn) throw new Error('banner action inner button not found')
+    expect(actionBtn.getAttribute('variant')).toBe('ghost')
+    expect(actionBtn.textContent?.trim()).toMatch(/更新日志|changelog/i)
+
+    const theme = document.querySelector<HTMLElement>('web-ui-theme')
+    if (!theme) throw new Error('web-ui-theme not found')
+    const readThemeTokens = () => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--wui-color-accent)'
+      probe.style.backgroundColor = 'var(--wui-color-page)'
+      theme.appendChild(probe)
+      const tokens = {
+        accent: getComputedStyle(probe).color,
+        page: getComputedStyle(probe).backgroundColor
+      }
+      probe.remove()
+      return tokens
+    }
+
+    const initialTokens = readThemeTokens()
+    const initialBg = getComputedStyle(banner!).backgroundColor
+    expect(initialBg).not.toBe('rgba(0, 0, 0, 0)')
+    expect(initialBg).not.toBe(initialTokens.accent)
+    expect(initialBg).not.toBe(initialTokens.page)
+    expect(getComputedStyle(actionInnerBtn).color).toBe(initialTokens.accent)
+    expect(getComputedStyle(closeIcon).color).toBe(initialTokens.accent)
+
+    const prevAccent = theme.style.getPropertyValue('--wui-color-accent')
+    try {
+      theme.style.setProperty('--wui-color-accent', '#bf5af2')
+      const updatedTokens = readThemeTokens()
+      const updatedBg = getComputedStyle(banner!).backgroundColor
+      expect(updatedBg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(updatedBg).not.toBe(initialBg)
+      expect(updatedBg).not.toBe(updatedTokens.accent)
+      expect(updatedBg).not.toBe(updatedTokens.page)
+      expect(getComputedStyle(actionInnerBtn).color).toBe(updatedTokens.accent)
+      expect(getComputedStyle(closeIcon).color).toBe(updatedTokens.accent)
+    } finally {
+      if (prevAccent) theme.style.setProperty('--wui-color-accent', prevAccent)
+      else theme.style.removeProperty('--wui-color-accent')
+    }
   })
 
   it('顶栏强调色选择器渲染调色盘图标、支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {

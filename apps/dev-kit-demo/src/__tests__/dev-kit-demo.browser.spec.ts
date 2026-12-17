@@ -31,6 +31,24 @@ import { routes } from 'vue-router/auto-routes'
 import App from '@/app/index.vue'
 import { loadDemoLocale, loadShellLocale } from '@/i18n/locale'
 
+async function getNavCollapses(host: HTMLElement) {
+  const [js, browser, depsReload, unplugin, codeblock] = await Promise.all([
+    waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="js-kit"]')),
+    waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="browser-kit"]')),
+    waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="deps-reload"]')),
+    waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="unplugin-web-components"]')),
+    waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="codeblock-sandbox"]'))
+  ])
+  await Promise.all([
+    js.updateComplete,
+    browser.updateComplete,
+    depsReload.updateComplete,
+    unplugin.updateComplete,
+    codeblock.updateComplete
+  ])
+  return { js, browser, depsReload, unplugin, codeblock }
+}
+
 async function mountAppAt(initialPath: string) {
   await setViewport(1280, 800)
   await loadShellLocale()
@@ -122,44 +140,52 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
   it('侧边栏一级菜单通过 web-ui-collapse 折叠展开、无参考线，120px 窄宽与收起态均仅由 click 触发且无横向溢出', async () => {
     const { host, router, cleanup } = await mountAppAt('/home')
     try {
-      const jsCollapse = await waitFor(() => host.querySelector<WebUiCollapse>('[data-nav-collapse="js-kit"]'))
-      const browserCollapse = await waitFor(() =>
-        host.querySelector<WebUiCollapse>('[data-nav-collapse="browser-kit"]')
-      )
-      const depsReloadCollapse = await waitFor(() =>
-        host.querySelector<WebUiCollapse>('[data-nav-collapse="deps-reload"]')
-      )
-      const unpluginCollapse = await waitFor(() =>
-        host.querySelector<WebUiCollapse>('[data-nav-collapse="unplugin-web-components"]')
-      )
+      const {
+        js: jsCollapse,
+        browser: browserCollapse,
+        depsReload: depsReloadCollapse,
+        unplugin: unpluginCollapse,
+        codeblock: codeblockCollapse
+      } = await getNavCollapses(host)
       const jsTrigger = await waitFor(() => host.querySelector<HTMLButtonElement>('[data-nav-group="js-kit"]'))
+      const browserTrigger = await waitFor(() =>
+        host.querySelector<HTMLButtonElement>('[data-nav-group="browser-kit"]')
+      )
       const jsContent = jsCollapse.querySelector<HTMLElement>('[slot="content"]')!
-
-      await jsCollapse.updateComplete
-      await browserCollapse.updateComplete
-      await depsReloadCollapse.updateComplete
-      await unpluginCollapse.updateComplete
 
       // 一级菜单沿用圆角胶囊样式，子菜单无左侧参考线
       expect(jsTrigger.classList.contains('rounded-full')).toBe(true)
       expect(jsContent.querySelector('.border-l')).toBeNull()
 
-      expect(jsCollapse.open).toBe(true)
-      expect(browserCollapse.open).toBe(true)
-      expect(depsReloadCollapse.open).toBe(true)
-      expect(unpluginCollapse.open).toBe(true)
-      await waitFor(() => (jsContent.getBoundingClientRect().height > 0 ? true : null))
+      // /home 首页默认全部折叠
+      expect(jsCollapse.open).toBe(false)
+      expect(browserCollapse.open).toBe(false)
+      expect(depsReloadCollapse.open).toBe(false)
+      expect(unpluginCollapse.open).toBe(false)
+      expect(codeblockCollapse.open).toBe(false)
+      await waitFor(() => (jsContent.getBoundingClientRect().height === 0 ? true : null))
 
-      // 点击收起：open 变为 false，动画落稳态后内容高度归 0
+      // 手动点击支持独立展开多个分组，再点击可收起
+      jsTrigger.click()
+      await waitFor(() => (jsCollapse.open ? true : null))
+      await waitFor(() => (jsContent.getBoundingClientRect().height > 0 ? true : null))
+      expect(browserCollapse.open).toBe(false)
+
+      browserTrigger.click()
+      await waitFor(() => (browserCollapse.open ? true : null))
+      expect(jsCollapse.open).toBe(true)
+
+      // 点击收起：open 变为 false，动画落稳态后内容高度归 0，且不影响其他已展开分组
       jsTrigger.click()
       await waitFor(() => (!jsCollapse.open ? true : null))
       await waitFor(() => (jsContent.getBoundingClientRect().height === 0 ? true : null))
       expect(browserCollapse.open).toBe(true)
 
-      // 导航至子路由后自动重新展开对应一级菜单并标记激活态；再收起时一级菜单呈现 selected 灰底
+      // 导航至子路由后自动展开对应一级菜单且保留已展开的其它分组；再收起时一级菜单呈现 selected 灰底
       await router.push('/js-kit/number')
       await waitFor(() => (jsCollapse.open ? true : null))
       await waitFor(() => (jsContent.getBoundingClientRect().height > 0 ? true : null))
+      expect(browserCollapse.open).toBe(true)
       expect(jsTrigger.getAttribute('data-group-active')).toBe('true')
       expect(jsTrigger.getAttribute('data-active')).toBeNull()
 
@@ -204,6 +230,27 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
 
       collapsedTrigger.click()
       await waitFor(() => (jsCollapse.open ? true : null))
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('直接进入子包路由时仅默认展开当前所属菜单树', async () => {
+    const { host, cleanup } = await mountAppAt('/browser-kit/history-nav')
+    try {
+      const {
+        js: jsCollapse,
+        browser: browserCollapse,
+        depsReload: depsReloadCollapse,
+        unplugin: unpluginCollapse,
+        codeblock: codeblockCollapse
+      } = await getNavCollapses(host)
+
+      expect(browserCollapse.open).toBe(true)
+      expect(jsCollapse.open).toBe(false)
+      expect(depsReloadCollapse.open).toBe(false)
+      expect(unpluginCollapse.open).toBe(false)
+      expect(codeblockCollapse.open).toBe(false)
     } finally {
       cleanup()
     }
@@ -555,7 +602,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
   })
 
   it('侧边栏 brand 区域固定在顶部不随导航滚动，且 banner 文案使用 ghost button', async () => {
-    const { host, cleanup } = await mountAppAt('/home')
+    const { host, cleanup } = await mountAppAt('/js-kit/getting-started')
     try {
       await setViewport(1280, 420)
       const sidebar = await waitFor(() => host.querySelector<HTMLElement>('[slot="sidebar"]'))
@@ -573,9 +620,52 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const banner = await waitFor(() => host.querySelector<HTMLElement>('[slot="banner"]'))
       expect(banner.querySelector('a')).toBeNull()
       const actionBtn = banner.querySelector<HTMLElement>('web-ui-button:not([aria-label="关闭横幅"])')
-      expect(actionBtn).toBeTruthy()
-      expect(actionBtn!.getAttribute('variant')).toBe('ghost')
-      expect(actionBtn!.textContent?.trim()).toContain('codeblock-sandbox')
+      const closeIcon = banner.querySelector<HTMLElement>('web-ui-button[icon] web-ui-icon')
+      if (!actionBtn || !closeIcon) throw new Error('banner action button or close icon not found')
+      const actionInnerBtn = actionBtn.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      if (!actionInnerBtn) throw new Error('banner action inner button not found')
+      expect(actionBtn.getAttribute('variant')).toBe('ghost')
+      expect(actionBtn.textContent?.trim()).toContain('codeblock-sandbox')
+
+      const theme = host.querySelector<HTMLElement>('web-ui-theme')
+      if (!theme) throw new Error('web-ui-theme not found')
+      const readThemeTokens = () => {
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--wui-color-accent)'
+        probe.style.backgroundColor = 'var(--wui-color-page)'
+        theme.appendChild(probe)
+        const tokens = {
+          accent: getComputedStyle(probe).color,
+          page: getComputedStyle(probe).backgroundColor
+        }
+        probe.remove()
+        return tokens
+      }
+
+      const initialTokens = readThemeTokens()
+      const initialBg = getComputedStyle(banner).backgroundColor
+      expect(initialBg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(initialBg).not.toBe(initialTokens.accent)
+      expect(initialBg).not.toBe(initialTokens.page)
+      expect(getComputedStyle(actionInnerBtn).color).toBe(initialTokens.accent)
+      expect(getComputedStyle(closeIcon).color).toBe(initialTokens.accent)
+
+      // 切换强调色后，banner 浅底与 CTA/关闭图标前景色应同步联动
+      const prevAccent = theme.style.getPropertyValue('--wui-color-accent')
+      try {
+        theme.style.setProperty('--wui-color-accent', '#bf5af2')
+        const updatedTokens = readThemeTokens()
+        const updatedBg = getComputedStyle(banner).backgroundColor
+        expect(updatedBg).not.toBe('rgba(0, 0, 0, 0)')
+        expect(updatedBg).not.toBe(initialBg)
+        expect(updatedBg).not.toBe(updatedTokens.accent)
+        expect(updatedBg).not.toBe(updatedTokens.page)
+        expect(getComputedStyle(actionInnerBtn).color).toBe(updatedTokens.accent)
+        expect(getComputedStyle(closeIcon).color).toBe(updatedTokens.accent)
+      } finally {
+        if (prevAccent) theme.style.setProperty('--wui-color-accent', prevAccent)
+        else theme.style.removeProperty('--wui-color-accent')
+      }
     } finally {
       cleanup()
       await setViewport(1280, 800)

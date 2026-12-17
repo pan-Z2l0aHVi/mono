@@ -239,10 +239,10 @@ onUnmounted(() => {
         <div
           v-if="bannerVisible"
           slot="banner"
-          class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-(--wui-color-accent) px-3 py-1.5 text-xs text-(--wui-color-on-accent) sm:px-4 sm:py-2 sm:text-sm"
+          class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-page))] px-3 py-1.5 text-xs text-(--wui-color-accent) sm:px-4 sm:py-2 sm:text-sm"
         >
           <web-ui-button
-            class="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-on-accent)] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
+            class="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
             size="24"
             variant="ghost"
             @click="router.push('/changelog')"
@@ -257,7 +257,7 @@ onUnmounted(() => {
             aria-label="关闭横幅"
             @click="bannerVisible = false"
           >
-            <web-ui-icon class="text-(--wui-color-on-accent)" :icon="lucideX"></web-ui-icon>
+            <web-ui-icon class="text-(--wui-color-accent)" :icon="lucideX"></web-ui-icon>
           </web-ui-button>
         </div>
         <!--
