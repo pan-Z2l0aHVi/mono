@@ -69,6 +69,15 @@
         }
       }
     </style>
+    <!--
+      同步经典脚本，严格早于 Vite 注入 <head> 的 <script type="module"> 与静态拆出的
+      vue-third-party-vendor（含 overlayscrollbars 顶层求值）执行：在 macOS WKWebView 中
+      禁用 ScrollTimeline，防止 OverlayScrollbars v2 在虚拟列表动态高度下出现 thumb 漂移。
+      详见 src/scroll-timeline-guard.ts（保留供不经 index.html 的 Vitest 环境兜底）。
+    -->
+    <script>
+      window.ScrollTimeline = undefined
+    </script>
   </head>
   <body data-overlayscrollbars-initialize data-file-drop-target="window">
     <!--
