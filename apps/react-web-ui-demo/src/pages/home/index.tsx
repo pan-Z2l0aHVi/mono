@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import component from './-component'
+import component from './-components/home'
 
 export const Route = createFileRoute('/home/')({
   staticData: {

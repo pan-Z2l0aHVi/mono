@@ -42,7 +42,7 @@
       "inputs": [
         "scripts/checks/**",
         "apps/react-web-ui-demo/src/generated/**",
-        "apps/react-web-ui-demo/src/routes/components/**",
+        "apps/react-web-ui-demo/src/pages/components/**",
         "apps/vue-web-ui-demo/src/generated/**",
         "apps/vue-web-ui-demo/src/pages/components/**",
         "packages/doc-demo-kit/src/web-ui-catalog/index.ts"

@@ -19,7 +19,7 @@ function GettingStarted() {
   )
 }
 
-export const Route = createFileRoute('/getting-started')({
+export const Route = createFileRoute('/getting-started/')({
   staticData: { title: 'Getting Started' },
   component: GettingStarted
 })

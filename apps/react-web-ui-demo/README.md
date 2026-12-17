@@ -27,7 +27,7 @@ Do not run package-local `pnpm dev` alone to verify cross-package integration, a
 ## Development Notes
 
 - Example code, API tables, and home docs are generated into `src/generated/` from `packages/web-ui/docs/*.md` and `packages/web-ui/README*.md` by `@greypan/md-to-meta`. Do not edit generated files by hand; dev and build regenerate them automatically after Markdown changes.
-- Routes are defined by `src/routes/**` and `vite.config.ts`—do not hand-edit `src/routeTree.gen.ts`. App shell state and route progress reuse `@greypan/doc-demo-kit` and `@greypan/route-progress`.
+- Routes are defined by `src/pages/**` and `vite.config.ts`—do not hand-edit `src/routeTree.gen.ts`. App shell state and route progress reuse `@greypan/doc-demo-kit` and `@greypan/route-progress`.
 - UI copy is authored in Chinese in source files, with translations in `src/locales/<locale>.po`. Run `pnpm exec wuchale --clean` in the app directory after adding or removing copy.
 
 See [`AGENTS.md`](./AGENTS.md) in the same directory for more details.

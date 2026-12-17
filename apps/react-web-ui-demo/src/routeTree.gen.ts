@@ -8,33 +8,33 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as ChangelogRouteImport } from './routes/changelog'
-import { Route as GettingStartedRouteImport } from './routes/getting-started'
-import { Route as ComponentsIndexRouteImport } from './routes/components/index'
-import { Route as HomeIndexRouteImport } from './routes/home/index'
-import { Route as ComponentsComponentIndexRouteImport } from './routes/components/$component/index'
-import { Route as ComponentsComponentSubdocRouteImport } from './routes/components/$component/$subdoc'
+import { Route as rootRouteImport } from './pages/__root'
+import { Route as IndexRouteImport } from './pages/index'
+import { Route as ChangelogIndexRouteImport } from './pages/changelog/index'
+import { Route as ComponentsIndexRouteImport } from './pages/components/index'
+import { Route as GettingStartedIndexRouteImport } from './pages/getting-started/index'
+import { Route as HomeIndexRouteImport } from './pages/home/index'
+import { Route as ComponentsComponentIndexRouteImport } from './pages/components/$component/index'
+import { Route as ComponentsComponentSubdocIndexRouteImport } from './pages/components/$component/$subdoc/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChangelogRoute = ChangelogRouteImport.update({
-  id: '/changelog',
-  path: '/changelog',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GettingStartedRoute = GettingStartedRouteImport.update({
-  id: '/getting-started',
-  path: '/getting-started',
+const ChangelogIndexRoute = ChangelogIndexRouteImport.update({
+  id: '/changelog/',
+  path: '/changelog/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComponentsIndexRoute = ComponentsIndexRouteImport.update({
   id: '/components/',
   path: '/components/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GettingStartedIndexRoute = GettingStartedIndexRouteImport.update({
+  id: '/getting-started/',
+  path: '/getting-started/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HomeIndexRoute = HomeIndexRouteImport.update({
@@ -48,79 +48,79 @@ const ComponentsComponentIndexRoute =
     path: '/components/$component/',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ComponentsComponentSubdocRoute =
-  ComponentsComponentSubdocRouteImport.update({
-    id: '/components/$component/$subdoc',
-    path: '/components/$component/$subdoc',
+const ComponentsComponentSubdocIndexRoute =
+  ComponentsComponentSubdocIndexRouteImport.update({
+    id: '/components/$component/$subdoc/',
+    path: '/components/$component/$subdoc/',
     getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/changelog': typeof ChangelogRoute
-  '/getting-started': typeof GettingStartedRoute
+  '/changelog/': typeof ChangelogIndexRoute
   '/components/': typeof ComponentsIndexRoute
+  '/getting-started/': typeof GettingStartedIndexRoute
   '/home/': typeof HomeIndexRoute
-  '/components/$component/$subdoc': typeof ComponentsComponentSubdocRoute
   '/components/$component/': typeof ComponentsComponentIndexRoute
+  '/components/$component/$subdoc/': typeof ComponentsComponentSubdocIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/changelog': typeof ChangelogRoute
-  '/getting-started': typeof GettingStartedRoute
+  '/changelog': typeof ChangelogIndexRoute
   '/components': typeof ComponentsIndexRoute
+  '/getting-started': typeof GettingStartedIndexRoute
   '/home': typeof HomeIndexRoute
-  '/components/$component/$subdoc': typeof ComponentsComponentSubdocRoute
   '/components/$component': typeof ComponentsComponentIndexRoute
+  '/components/$component/$subdoc': typeof ComponentsComponentSubdocIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/changelog': typeof ChangelogRoute
-  '/getting-started': typeof GettingStartedRoute
+  '/changelog/': typeof ChangelogIndexRoute
   '/components/': typeof ComponentsIndexRoute
+  '/getting-started/': typeof GettingStartedIndexRoute
   '/home/': typeof HomeIndexRoute
-  '/components/$component/$subdoc': typeof ComponentsComponentSubdocRoute
   '/components/$component/': typeof ComponentsComponentIndexRoute
+  '/components/$component/$subdoc/': typeof ComponentsComponentSubdocIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/changelog'
-    | '/getting-started'
+    | '/changelog/'
     | '/components/'
+    | '/getting-started/'
     | '/home/'
-    | '/components/$component/$subdoc'
     | '/components/$component/'
+    | '/components/$component/$subdoc/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/changelog'
-    | '/getting-started'
     | '/components'
+    | '/getting-started'
     | '/home'
-    | '/components/$component/$subdoc'
     | '/components/$component'
+    | '/components/$component/$subdoc'
   id:
     | '__root__'
     | '/'
-    | '/changelog'
-    | '/getting-started'
+    | '/changelog/'
     | '/components/'
+    | '/getting-started/'
     | '/home/'
-    | '/components/$component/$subdoc'
     | '/components/$component/'
+    | '/components/$component/$subdoc/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ChangelogRoute: typeof ChangelogRoute
-  GettingStartedRoute: typeof GettingStartedRoute
+  ChangelogIndexRoute: typeof ChangelogIndexRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
+  GettingStartedIndexRoute: typeof GettingStartedIndexRoute
   HomeIndexRoute: typeof HomeIndexRoute
-  ComponentsComponentSubdocRoute: typeof ComponentsComponentSubdocRoute
   ComponentsComponentIndexRoute: typeof ComponentsComponentIndexRoute
+  ComponentsComponentSubdocIndexRoute: typeof ComponentsComponentSubdocIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -132,18 +132,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/changelog': {
-      id: '/changelog'
+    '/changelog/': {
+      id: '/changelog/'
       path: '/changelog'
-      fullPath: '/changelog'
-      preLoaderRoute: typeof ChangelogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/getting-started': {
-      id: '/getting-started'
-      path: '/getting-started'
-      fullPath: '/getting-started'
-      preLoaderRoute: typeof GettingStartedRouteImport
+      fullPath: '/changelog/'
+      preLoaderRoute: typeof ChangelogIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/components/': {
@@ -151,6 +144,13 @@ declare module '@tanstack/react-router' {
       path: '/components'
       fullPath: '/components/'
       preLoaderRoute: typeof ComponentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/getting-started/': {
+      id: '/getting-started/'
+      path: '/getting-started'
+      fullPath: '/getting-started/'
+      preLoaderRoute: typeof GettingStartedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/home/': {
@@ -167,11 +167,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComponentsComponentIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/components/$component/$subdoc': {
-      id: '/components/$component/$subdoc'
+    '/components/$component/$subdoc/': {
+      id: '/components/$component/$subdoc/'
       path: '/components/$component/$subdoc'
-      fullPath: '/components/$component/$subdoc'
-      preLoaderRoute: typeof ComponentsComponentSubdocRouteImport
+      fullPath: '/components/$component/$subdoc/'
+      preLoaderRoute: typeof ComponentsComponentSubdocIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -179,12 +179,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ChangelogRoute: ChangelogRoute,
-  GettingStartedRoute: GettingStartedRoute,
+  ChangelogIndexRoute: ChangelogIndexRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
+  GettingStartedIndexRoute: GettingStartedIndexRoute,
   HomeIndexRoute: HomeIndexRoute,
-  ComponentsComponentSubdocRoute: ComponentsComponentSubdocRoute,
   ComponentsComponentIndexRoute: ComponentsComponentIndexRoute,
+  ComponentsComponentSubdocIndexRoute: ComponentsComponentSubdocIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

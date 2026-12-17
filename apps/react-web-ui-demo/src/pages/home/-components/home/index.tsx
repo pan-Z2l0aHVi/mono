@@ -27,8 +27,9 @@ import { useNavigate } from '@tanstack/react-router'
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import Codeblock from '@/components/codeblock'
-import QuickLinkCard from '@/components/quick-link-card'
 import { useUiStore } from '@/stores/ui'
+
+import QuickLinkCard from '../quick-link-card'
 
 const INSTALL_COMMANDS = [
   ['npm', 'npm install @greypan/web-ui'],

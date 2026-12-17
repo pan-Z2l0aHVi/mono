@@ -1,6 +1,5 @@
+import { MetaComp } from '@/components/meta'
 import changelogMeta from '@/generated/CHANGELOG.meta'
-
-import { MetaComp } from '../meta'
 
 export function Changelog() {
   return (

@@ -45,11 +45,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { useLocale } from '@/i18n/locale'
 import { useUiStore } from '@/stores/ui'
 
-import { Search } from '../search'
-
-import { AccentPicker } from './accent-picker'
-import { RootErrorFallback } from './root-error-fallback'
-import { RouteProgressBar } from './route-progress-bar'
+import { AccentPicker } from './components/accent-picker'
+import { RootErrorFallback } from './components/root-error-fallback'
+import { RouteProgressBar } from './components/route-progress-bar'
+import { Search } from './components/search'
 
 // 语种名按该语言自己的写法给出，两版都不译：误切到读不懂的界面语言时，靠「简体中文」四个字
 // 就能找回母语，不必先读懂当前界面上的 "Simplified Chinese"。

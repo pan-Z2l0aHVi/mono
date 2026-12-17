@@ -280,7 +280,7 @@ assert.ok(reactDemoPlan.verification.some(item => item.command === 'pnpm --filte
 assert.ok(reactDemoPlan.verification.some(item => item.command === 'pnpm run test'))
 assert.ok(reactDemoPlan.verification.some(item => item.command === 'agent-browser 真实浏览器验证'))
 
-const reactRoutePlan = JSON.parse(run('verify', '--json', 'apps/react-web-ui-demo/src/routes/about.tsx'))
+const reactRoutePlan = JSON.parse(run('verify', '--json', 'apps/react-web-ui-demo/src/pages/about/index.tsx'))
 assert.ok(reactRoutePlan.context.includes('docs/agents/build.md'))
 assert.ok(
   reactRoutePlan.requiredEvidence.some(item => item.kind === 'generator' && item.location.includes('routeTree.gen.ts'))

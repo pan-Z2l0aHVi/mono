@@ -8,7 +8,7 @@ function SubComponent() {
   return <ExampleDoc component={subdoc.doc} />
 }
 
-export const Route = createFileRoute('/components/$component/$subdoc')({
+export const Route = createFileRoute('/components/$component/$subdoc/')({
   beforeLoad: ({ params }) => {
     const subdoc = findComponentSubdoc(params.component, params.subdoc)
     if (!subdoc) throw notFound()
