@@ -2,13 +2,13 @@
 
 English | [简体中文](./progress-circle.CN.md)
 
-progress-circle / circular progress indicator: an SVG-based progress indicator supporting `ring` and `pie` variants for determinate progress.
+SVG circular progress indicator for determinate completion, supporting `ring` and `pie` variants.
 
 ## Samples
 
 ### Variants and basic usage
 
-`variant` defaults to `ring` and switches to a filled sector chart when set to `pie`. `value` is clamped to `0..max`, and the host always exposes `role="progressbar"`; provide an accessible name via `aria-label`.
+Switch between the default `ring` track and the filled `pie` sector using `variant`.
 
 ```tsx
 export default function Demo() {
@@ -36,7 +36,7 @@ export default function Demo() {
 
 ### Value display and placement
 
-`show-value` renders the rounded percentage, and `value-placement` (`center`, `left`, `right`, `top`, `bottom`; default `center`) positions the value relative to the graphic independently of `variant`.
+Combine `show-value` with `value-placement` (`center`, `left`, `right`, `top`, `bottom`) independently of `variant`.
 
 ```tsx
 export default function Demo() {
@@ -120,7 +120,7 @@ export default function Demo() {
 
 ### Custom slot
 
-Passing non-empty default slot content automatically shows it and replaces the built-in percentage text without requiring `show-value`. Pair custom non-percentage copy with `aria-valuetext` so assistive technologies announce the full status.
+Provide default slot content to replace the built-in percentage, paired with `aria-valuetext` for assistive technologies.
 
 ```tsx
 export default function Demo() {
@@ -166,7 +166,7 @@ export default function Demo() {
 
 ### Styling
 
-Diameter, value font size, relative stroke width, linecap, colors, and gap are all controlled through CSS Custom Properties. `--wui-progress-circle-stroke-width` is a unitless number in the `100×100` viewBox coordinate space (clamped to `0..50`).
+Customize diameter, font size, stroke width, linecap, and colors with CSS custom properties.
 
 ```tsx
 export default function Demo() {
@@ -250,12 +250,16 @@ export default function Demo() {
 | `--wui-progress-circle-gap`          | Gap between `svg` and `value` for non-`center` placements.                                    | `var(--wui-space-2, 8px)`                 |
 | `--wui-progress-circle-font-size`    | Font size of the built-in percentage or default slot content.                                 | `var(--wui-font-size-caption, 12px)`      |
 
-### Parts
+## FAQ
 
-The public style parts are `base`, `svg`, `track`, `indicator`, and `value`. `--wui-progress-dashoffset` is written by the component into the `indicator`'s inline style and cannot be overridden externally.
+### How do custom slot content and accessibility work together?
 
-### Accessibility
+Passing non-empty default slot content displays it automatically and overrides the built-in percentage without requiring `show-value`. Because `role="progressbar"` has presentational children (`childrenPresentational: true`), pair custom non-percentage copy with `aria-valuetext` and avoid placing interactive controls (such as buttons or links) inside the slot. When neither `aria-label` nor `aria-labelledby` is provided, the accessible name falls back to `Progress`.
 
-The host carries `role="progressbar"` and always maintains `aria-valuemin`, `aria-valuemax`, and `aria-valuenow`. When neither `aria-label` nor `aria-labelledby` is provided, the accessible name falls back to the built-in English `Progress`. `web-ui-progress-circle` is strictly for determinate progress; use `web-ui-spinner` for indeterminate loading states.
+### Does progress-circle support indeterminate loading?
 
-Per the ARIA specification, `role="progressbar"` has `childrenPresentational: true`. The built-in percentage text is visual-only; when placing custom non-percentage status inside the default slot, pair it with `aria-valuetext` and avoid placing interactive controls such as buttons or links inside the slot.
+No. `web-ui-progress-circle` is strictly for determinate progress; use `<web-ui-spinner>` for indeterminate loading states.
+
+### What shadow parts and stroke units are used for styling?
+
+Public style parts are `base`, `svg`, `track`, `indicator`, and `value`. `--wui-progress-circle-stroke-width` is a unitless number in the `100×100` viewBox coordinate space (clamped to `0..50`). `--wui-progress-dashoffset` is written inline on `indicator` by the component and cannot be overridden externally.

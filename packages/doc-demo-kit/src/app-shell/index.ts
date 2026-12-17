@@ -12,6 +12,7 @@ export {
   type ThemeMotion
 } from './state'
 export { findDropdownItemFromEvent, navigateDropdownGridKeydown } from './accent-grid'
+export { GITHUB_LABEL, MONO_GITHUB_REPO_URL, openGithubRepo } from './github'
 export { contentEndGutter, DOC_CONTENT_CLASS } from './layout'
 export {
   scrollActiveSidebarLink,
@@ -21,3 +22,13 @@ export {
   type SidebarScrollBlock,
   type SidebarScrollContainer
 } from './sidebar-scroll'
+export {
+  createTableScrollBinder,
+  MDM_TABLE_GLOW_CLASS,
+  MDM_TABLE_GLOW_LEFT_CLASS,
+  MDM_TABLE_GLOW_LEFT_CLASSES,
+  MDM_TABLE_GLOW_RIGHT_CLASS,
+  MDM_TABLE_GLOW_RIGHT_CLASSES,
+  MDM_TABLE_SHELL_CLASS,
+  syncTableOverflowAttrs
+} from './table-scroll'

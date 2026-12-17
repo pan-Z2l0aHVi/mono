@@ -2,13 +2,13 @@
 
 English | [简体中文](./checkbox.CN.md)
 
-A single checkbox that toggles with Enter / Space. It integrates with a native `<form>` and submits `value` into `FormData` when checked.
+A form-associated checkbox that toggles via pointer click, Enter, or Space and submits its `value` to `FormData` when checked.
 
 ## Samples
 
 ### Basic
 
-`checked` is the control state and the default slot is the label text; the indicator, the gap, and the label on the right are all part of the trigger area, so a click anywhere counts as one toggle.
+Bind `checked` and listen to `change` (or `input`) to manage checkbox state, with the label in the default slot.
 
 ```tsx
 import { useState } from 'react'
@@ -66,7 +66,7 @@ function toggle(channel: string) {
 
 ### Disabled
 
-`disabled` turns interaction off: pressing does nothing and validation is skipped; group-level disabling goes on `<web-ui-checkbox-group>`, see the checkbox group docs.
+Set `disabled` to prevent toggling and skip form validation.
 
 ```tsx
 export default function Demo() {
@@ -92,7 +92,7 @@ export default function Demo() {
 
 ### Form value
 
-`name` is the field name and `value` is the value submitted when checked: several checkboxes can share one field name, each checked item contributes its own `FormData` entry, and unchecked ones stay out of the form. `required` lets native validation block submission while the box is unchecked.
+Set `name`, `value`, and `required` to participate in native `<form>` submission, reset, and validation.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -182,8 +182,6 @@ function reset() {
 </script>
 ```
 
-To collapse several independent checkboxes into one `string[]`, with the group dispatching events and submission centrally, use `<web-ui-checkbox-group>`, see the checkbox group docs.
-
 ## API
 
 ### Props
@@ -209,36 +207,20 @@ To collapse several independent checkboxes into one `string[]`, with the group d
 | --------- | ------------------------------------------------------------------------------- |
 | `default` | Label text; when empty, the gap between the indicator and the label is removed. |
 
-### Behavior
+## FAQ
 
-The host exposes `checkbox` semantics, keeping `aria-checked`, `aria-disabled`, and `tabindex` in sync; Enter/Space toggles it.
+### How does checkbox submit values to FormData?
 
-Unchecked items are not written into `FormData`; `value` falls back to `'on'` when empty, matching a native checkbox.
+Unchecked checkboxes are omitted from `FormData`. When checked, an empty `value` defaults to `'on'` (matching native HTML checkboxes). To collect multiple checkboxes as a single `string[]` with unified events, group-level disabling, and validation, wrap them in `<web-ui-checkbox-group>`.
 
-The `input` / `change` dispatched by group members are not forwarded; the group dispatches the events once on its host, so outside the host there is one set of events.
+### Why do child checkboxes inside a checkbox group not fire their own events?
 
-### Layout
+When `<web-ui-checkbox>` is inside `<web-ui-checkbox-group>`, member-level `input` and `change` events are not forwarded outside the group. Instead, `<web-ui-checkbox-group>` dispatches a single pair of `input` / `change` events on the group host.
 
-The host height is set by its content and does not inherit the page line height; `--wui-selection-control-size` (`18px`) sets the indicator width and height, and alignment with adjacent text is fixed at `vertical-align: middle`. Override `--wui-checkbox-radius` (default `6px`) to customize the indicator corner radius (for example `9999px` for a circular selection badge).
+### How do I hide the label visually without breaking accessibility or leaving extra spacing?
 
-`<web-ui-radio>` follows the same rules.
+When the `default` slot has zero rendered width—either empty or containing only a visually hidden label such as an `.sr-only` `<span>`—the gap between the indicator and label collapses automatically. Avoid hiding the label with `display: none`, which removes the accessible name from the accessibility tree.
 
-When the default slot draws nothing (it is empty, or holds only a visually hidden accessible name such as an `.sr-only` span), the gap between the indicator and the label is removed and the host becomes as wide as the indicator.
+### How do I customize the indicator size, border radius, check icon, and animation?
 
-Emptiness is judged by the rendered width, so an assigned-but-invisible accessible name counts as empty; do not remove the label with `display: none`, since that would take the name out of the accessibility tree.
-
-### Check animation
-
-On check the mark is drawn from the left end, and on uncheck it retracts along the same path; with `motion="reduced"` the two states switch directly, and a control already checked at mount shows a static check.
-
-The mark uses `--wui-color-on-control` and defaults to the size of `--wui-selection-control-size`. Override `--wui-checkbox-icon-size` to size it independently.
-
-### Inactive state
-
-The unchecked indicator takes its background from `--wui-color-surface-control`, the same control surface the neutral button derives from. The secondary button darkens that surface half a step in light mode, so it no longer matches the indicator exactly. Both stay distinguishable from `--wui-color-page` in dark mode too.
-
-When any part of the trigger area (the indicator, the gap, or the slot label on the right) is hovered, a state layer is overlaid on that background.
-
-Hover applies only on devices matching `(hover: hover) and (pointer: fine)`; there is no pressed state, and the checked and disabled states keep their own backgrounds.
-
-`<web-ui-radio>` shares this same set of states.
+Set `--wui-selection-control-size` (default `18px`) for the indicator dimensions, `--wui-checkbox-radius` (default `6px`, e.g. `9999px` for a circular indicator) for the corner radius, and `--wui-checkbox-icon-size` to size the check mark independently of the box. Setting `motion="reduced"` disables the draw/retract check animation so states switch immediately; controls that mount already checked render statically.

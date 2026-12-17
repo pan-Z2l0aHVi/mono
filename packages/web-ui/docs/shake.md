@@ -2,15 +2,13 @@
 
 English | [简体中文](./shake.CN.md)
 
-Imperative shake. `shake()` moves a target a few times and back to where it started, which signals "not allowed" or "handle this first". Use it when a form still has unsaved content and the user is leaving, or when attention needs to return to a field. It is a function imported straight from `@greypan/web-ui`.
-
-Without `target` it shakes the whole page. Pass `target` to shake only that one box. The horizontal amplitude comes from `--wui-shake-x-distance` (default `12px`), the vertical one from `--wui-shake-y-distance` (default `12px`, the same as the horizontal one), and the total duration from `--wui-shake-duration` (default `420ms`). All three can also be overridden per call through options.
+An imperative `shake()` utility imported from `@greypan/web-ui` that briefly shakes an element or the whole page to signal an invalid or blocked action.
 
 ## Samples
 
 ### Whole page
 
-`shake()` with no arguments shakes the whole page. In-flow and `position: fixed` content both travel with it. An open dialog or drawer is not affected. Both axes stay in phase, so the composite motion runs along one straight line. With the default amplitudes the first swing goes up and to the left, and the target settles back at rest without a snap at the end.
+Calls `shake()` with no arguments to shake the entire page, including `position: fixed` content, without affecting open dialogs or drawers.
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -32,9 +30,7 @@ import { shake } from '@greypan/web-ui'
 
 ### One element
 
-Passing `target` shakes only that element and leaves the rest of the page alone. One call leaves exactly one animation on the target. Calling again cancels the previous one and restarts instead of stacking into a larger displacement.
-
-A `transform` the target already carries is preserved, so centring such as `translate(-50%, -50%)` is not lost when the shake runs; the element is still centred when it settles.
+Passes `target` to shake only a specific element while leaving the rest of the page still.
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -85,11 +81,7 @@ function shakeCard() {
 
 ### Amplitude and duration
 
-`xDistance` and `yDistance` are the horizontal and vertical amplitudes in px, and `duration` is the total time in ms. Each one reads its own token from the target's computed style when omitted. Both axes default to the same amplitude (`12px` each), so calling with no arguments shakes diagonally. Setting one axis to `0` leaves only the other one swinging.
-
-With a `target`, declare the token on any ancestor of that target. When shaking the page, write it on `html` / `:root`.
-
-`0` is per axis. Zeroing one axis only removes that axis, and the other keeps swinging. When both amplitudes are `0` (or the duration is `0`) nothing happens.
+Overrides horizontal/vertical amplitude (`xDistance`, `yDistance`) and `duration` per call or via CSS custom properties.
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -147,3 +139,13 @@ Under reduced motion (the system `prefers-reduced-motion`, or the `motion` mode 
 | `--wui-shake-x-distance` | Horizontal amplitude, i.e. the largest displacement actually swung on the x axis; accepts viewport units and `calc()`, not percentages. | `12px`  |
 | `--wui-shake-y-distance` | Vertical amplitude, in phase with the horizontal one; defaults to the horizontal amplitude. Same units as above.                        | `12px`  |
 | `--wui-shake-duration`   | Total duration, written as `420ms` or `0.42s`; `0` turns the effect off.                                                                | `420ms` |
+
+## FAQ
+
+### What happens if shake() is called repeatedly or on an element with an existing transform?
+
+Each call keeps only one active animation on the target—calling `shake()` again cancels the previous run and restarts instead of stacking displacement. Any existing `transform` on the target (such as `translate(-50%, -50%)`) is preserved during and after the shake.
+
+### How do single-axis shaking, zero values, and CSS tokens work?
+
+Both axes default to `12px` in phase, producing a straight diagonal motion; set either `xDistance` or `yDistance` to `0` to shake along the other axis only. When both amplitudes are `0` or `duration` is `0`, no animation runs. To configure defaults via CSS tokens (`--wui-shake-x-distance`, `--wui-shake-y-distance`, `--wui-shake-duration`), declare them on any ancestor of `target`, or on `html` / `:root` for whole-page shakes.

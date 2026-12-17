@@ -2,13 +2,13 @@
 
 English | [简体中文](./input.CN.md)
 
-A text input with a clear button and prefix/suffix slots that integrates with the native `<form>`. The host itself is not focusable, so focus lands on the native input; `focus()` / `blur()` / `select()` act on it.
+A text input with native `<form>` integration, optional clear button, `prefix`/`suffix` slots, and multiple surface variants.
 
 ## Samples
 
 ### Basic
 
-`placeholder` is shown only when the value is empty, and `value` is both the displayed value and the value submitted with the form. When `input` is not handled, the component holds the typed content itself. To sync the value from the page, write `value` and handle `input`, as in Controlled value and events below.
+Use `placeholder` and `value` for uncontrolled or initial text input.
 
 ```tsx
 export default function Demo() {
@@ -32,7 +32,7 @@ export default function Demo() {
 
 ### Input types
 
-`type` is forwarded as-is to the native input, and masking and format validation both come from the native type: `password` masks the content, and `email` validates the format on form submit.
+Pass standard HTML `type` values (such as `text`, `password`, or `email`) directly to the inner native input.
 
 ```tsx
 export default function Demo() {
@@ -58,7 +58,7 @@ export default function Demo() {
 
 ### Prefix and suffix
 
-The `prefix` / `suffix` slots place an icon or text on either side of the input area; a side with no assigned nodes collapses entirely and leaves no `gap`. An input with no visible label uses `aria-label` to provide the accessible name.
+Add icons or text on either side with the `prefix` and `suffix` slots; empty slots collapse without leaving gaps.
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -98,7 +98,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Clear button
 
-`clearable` draws the clear button only when there is a value and neither `disabled` nor `readonly` is set; an empty value, disabled, or readonly draws nothing. Clicking the clear button clears the value and dispatches both `input` and `change`. Clearing is a committed discrete change rather than continuous typing, so code that listens only to `change` receives it too. `full` makes the control fill the parent's width.
+Enable `clearable` to show a clear button when non-empty and editable, and `full` to stretch across the parent width.
 
 ```tsx
 export default function Demo() {
@@ -122,7 +122,7 @@ export default function Demo() {
 
 ### Disabled and readonly
 
-`disabled` turns off typing, validation, and clearing, and drops the whole host to 40% opacity. `readonly` keeps the content readable, selectable, and copyable but rejects input and hides the clear button. Clearing would change the value, which conflicts with readonly semantics.
+`disabled` blocks editing and dims the control, while `readonly` allows selecting and copying but hides the clear button.
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -158,7 +158,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Variants
 
-`variant` supports `glass` (default), `secondary` (soft gray filled surface aligned with `button[variant="secondary"]`), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring for an outer container); the input area width still comes from `--wui-input-width`.
+Choose `variant` from `glass` (default), `secondary` (soft gray fill), or `ghost` (borderless transparent).
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -196,7 +196,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Controlled value and events
 
-`input` is dispatched on every keystroke; `change` aligns with the inner native control and is forwarded once when the value has changed and the field loses focus. Both carry only the event itself; read the host's `value` for the value.
+Listen to `input` for every keystroke and `change` for committed blur changes, reading the value from `event.currentTarget.value`.
 
 ```tsx
 import { useState } from 'react'
@@ -250,7 +250,7 @@ const committed = ref('')
 
 ### Form value
 
-`name` is the field name and the submitted value is the current content; `required` blocks native submission when the field is empty (`valueMissing`), and a malformed `type="email"` value blocks it as well (`typeMismatch`). Validation is handled by the native `<form>`, and the bubble points at this control.
+Integrates with native `<form>` submission, `required`/`email` constraint validation, and `form.reset()`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -340,9 +340,7 @@ function reset() {
 
 ### Focus and select all
 
-`focus()` / `blur()` / `select()` act on the native input; `focus()` and `select()` have no effect when `disabled`, while `blur()` has no such guard.
-
-The host itself has no tab stop, so pressing Tab lands on the native input.
+Call `focus()`, `select()`, or `blur()` on the element to control the inner native input programmatically.
 
 ```tsx
 import type { WebUiInput } from '@greypan/web-ui'
@@ -382,7 +380,7 @@ const field = useTemplateRef<WebUiInput>('field')
 
 ### CSS variables
 
-`--wui-input-width` sets the input area width (taken over by 100% under `full`), and `--wui-input-clear-color` sets the clear button color, which defaults to the tertiary text color.
+Customize default width and clear button color via `--wui-input-width` and `--wui-input-clear-color`.
 
 ```tsx
 export default function Demo() {
@@ -426,7 +424,7 @@ export default function Demo() {
 
 ### Custom size
 
-Set the clear button size with `--wui-input-clear-size` (default 20px); its icon scales with it.
+Set `--wui-input-clear-size` (default `20px`) to resize the clear button and its icon proportionally.
 
 ```tsx
 export default function Demo() {
@@ -486,37 +484,31 @@ export default function Demo() {
 | `blur()`          | Blurs the inner native input.                                                          |
 | `select()`        | Selects the current value; no effect when `disabled`, still available when `readonly`. |
 
-### Behavior
-
-The host is not focusable and has no tab stop: both Tab and clicks hand focus to the inner native input, and the `focused` attribute tracks the focus state and drives the focus ring. `focus()` / `blur()` / `select()` act on it.
-
-`input` bubbles and is composed, so the host receives it directly; `change` is re-dispatched by the component as a `composed` event on the host.
-
-The clear button triggers the same discrete change, dispatching `input` and `change` together, so code that only listens to `change`, such as `v-model.lazy`, do not miss the clearing.
-
-`disabled` and form-level disabling (an ancestor `<fieldset disabled>`) both withdraw typing and validation: the `required` and `type="email"` checks (`valueMissing` / `typeMismatch`) are handled by the host `<form>`, and do not block submission while disabled.
-
-`readonly` withdraws validation as well: an empty `required readonly` value does not block submission.
-
-`form.reset()` restores the value from mount time.
-
-For an expandable toolbar field (such as a collapsible search input) whose sibling controls must stay clickable without prematurely collapsing the field, use `bindExpandingField({ close, onEscapeClose? })` and attach the field and its controls container via `attachField()` / `attachControls()`. It keeps the field open and restores focus when clicking sibling controls, closes when focus leaves the container or moves into an external overlay, and handles `Escape`. Import it from `@greypan/web-ui` or the side-effect-free `@greypan/web-ui/expanding-field` subpath.
-
-### Layout
-
-The host is inline-block; with `full` it fills the parent. The input area takes its height from `--wui-control-size` (`36px`) and its radius from `--wui-radius-control` (pill); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
-
-Text takes `--wui-font-size`, at least `16px` on coarse-pointer devices so that iOS Safari does not zoom the page on focus.
-
-Placeholder text and slot content take the secondary text color.
-
-A side whose slot has no assigned nodes leaves no `gap`; assigning a node that is itself `display: none` still counts as "has content", and the `gap` stays.
-
-The clear button appears only when there is a value and neither `disabled` nor `readonly` is set, and sits against the input text.
-
 ### CSS Custom Properties
 
 | Name                      | Description                                                | Default                          |
 | ------------------------- | ---------------------------------------------------------- | -------------------------------- |
 | `--wui-input-width`       | Input area width; taken over by `100%` when `full` is set. | `200px`                          |
 | `--wui-input-clear-color` | Clear button color.                                        | `var(--wui-color-text-tertiary)` |
+
+## FAQ
+
+### How do input, change, focus, and blur events work?
+
+`input` fires on every keystroke and bubbles across shadow boundaries, while `change` is re-dispatched as a composed event when the value changes on blur. Clicking the clear button dispatches both `input` and `change` together so listeners that only handle `change` (such as `v-model.lazy`) still receive the update. `focus` and `blur` are composed but do not bubble—listen for them on the host in the capture phase.
+
+### How do disabled, readonly, and form validation interact?
+
+`disabled` (or an ancestor `<fieldset disabled>`) and `readonly` both withdraw the control from native form validation, so an empty `required` field does not block submission while disabled or readonly. Both also hide the `clearable` button, and `form.reset()` restores the mount-time value.
+
+### Why is there an unexpected gap next to a hidden prefix or suffix node?
+
+A `prefix` or `suffix` slot collapses only when no nodes are assigned to it. Assigning a node styled with `display: none` still counts as assigned content and preserves the slot gap—conditionally omit the slotted element instead.
+
+### How do I build a collapsible toolbar search input with clickable sibling controls?
+
+Use `bindExpandingField({ close, onEscapeClose? })` (imported from `@greypan/web-ui` or `@greypan/web-ui/expanding-field`) and connect the input and its controls container with `attachField()` and `attachControls()`. It keeps the field open and restores focus when clicking sibling controls, closes when focus leaves the container or enters an external overlay, and handles `Escape`.
+
+### Why is the font size at least 16px on touch devices?
+
+On coarse-pointer devices, `<web-ui-input>` floors text size at `16px` (even if `--wui-font-size` is smaller) to prevent iOS Safari from auto-zooming the page on focus.

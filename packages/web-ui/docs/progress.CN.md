@@ -2,13 +2,13 @@
 
 [English](./progress.md) | 简体中文
 
-progress / 进度指示：用一条线性轨道表示已完成比例，也支持 `sport` 循环滑动形态。
+线性进度指示组件，通过 track 展示已知完成比例，并支持 `sport` 循环滑动形态。
 
 ## 示例
 
 ### 基础用法
 
-`value` 的取值范围是 `0..max`，超过上限的值会收敛到 `max`。宿主始终带 `role="progressbar"`，用 `aria-label` 给它可访问名称。
+通过 `value` 与 `aria-label` 展示基础的确定进度。
 
 ```tsx
 export default function Demo() {
@@ -34,7 +34,7 @@ export default function Demo() {
 
 ### 自定义范围
 
-`max` 可以不是 100，适合「已选 12 / 共 40」这类业务计数。`show-value` 把四舍五入后的百分比显示在轨道右侧。屏幕阅读器读取的是 `aria-valuenow` / `aria-valuemax`，不会重复读可见的百分比。
+设置自定义 `max` 适配非 100 上限，并开启 `show-value` 在 track 右侧显示四舍五入后的百分比。
 
 ```tsx
 export default function Demo() {
@@ -58,11 +58,7 @@ export default function Demo() {
 
 ### 运动模式
 
-`sport` 把完成部分变成一条在轨道内从左到右循环滑动的短条。条的**宽度**仍是 `value / max` 的百分比，**位置**由动画决定；首尾两帧短条都完全在轨道外，同一进度下循环首尾衔接无跳变。短条为方角。动画采用非线性缓动（两端减速、中段加速），周期默认为 1s（主题 spinner token 的 1.25 倍），在主题的减少动效设置下放慢到 2s 而不会停止。
-
-`sport` 的进度是已知的，宿主保留 `aria-valuenow`，`show-value` 仍显示百分比。进度在动画运行中变化会同步更新条宽与位移终点。
-
-`progressbar` 只表达已知进度。操作已开始、但还无法计算百分比时，应改用 `web-ui-spinner` 这类 loading indicator，而不是进度条。`indeterminate` 不在契约里：写上它会被忽略，**未给 `value` 时为 0%**；需要不确定进度时用 `web-ui-spinner`。
+开启 `sport` 让 indicator 以循环滑动短条形式呈现，同时保留确定进度语义。
 
 ```tsx
 export default function Demo() {
@@ -86,7 +82,7 @@ export default function Demo() {
 
 ### 样式
 
-轨道高度、圆角、轨道色和完成色都由 CSS Custom Properties 控制。把变量写在宿主或任意祖先上即可覆盖。宿主默认 `display: block; width: 100%`，由外层容器限制最大宽度。
+通过 CSS 自定义属性调整 track 高度、圆角与填充色。
 
 ```tsx
 export default function Demo() {
@@ -149,10 +145,16 @@ export default function Demo() {
 | `--wui-progress-sport-duration` | sport 动画周期。           | `calc(var(--wui-duration-spinner, 800ms) * 1.25)` |
 | `--wui-progress-sport-easing`   | sport 动画缓动曲线。       | `cubic-bezier(0.65, 0, 0.35, 1)`                  |
 
-### 构件
+## FAQ
 
-公开样式部件为 `base`、`track`、`indicator` 与 `value`。需要更细的视觉控制时，可以经 `::part(...)` 选中；数值与尺寸变化仍应优先通过上面的 CSS Custom Properties 表达。`--wui-progress-percent` 与 `--wui-progress-sport-shift` 由组件按进度写入 `indicator` 的内联样式，不能从外部覆盖。
+### progress 支持不确定进度（indeterminate）吗？
 
-### 无障碍
+不支持。`web-ui-progress` 只表达已知确定进度（写上 `indeterminate` 会被忽略，未给 `value` 时显示 `0%`）；不确定进度场景请使用 `<web-ui-spinner>`。即使在 `sport` 模式下，短条宽度仍反映 `value / max`，`aria-valuenow` 与 `show-value` 保持有效（减少动效设置下周期从 `1s` 放慢到 `2s` 而不会停止）。
 
-宿主承担 `progressbar` 语义，并始终维护 `aria-valuemin`、`aria-valuemax` 与 `aria-valuenow`。`sport` 只改变视觉表现，不改变进度语义。未提供 `aria-label` 或 `aria-labelledby` 时，名称为内置英文 `Progress`。调用方应优先传入与业务含义一致的可访问名称。
+### 除了 CSS 自定义属性，还可以如何定制内部样式？
+
+宿主默认 `display: block; width: 100%`。需要更细的视觉控制时，可通过 `::part(...)` 选中 `base`、`track`、`indicator` 与 `value` 部件。`--wui-progress-percent` 与 `--wui-progress-sport-shift` 由组件写入 `indicator` 内联样式，不能从外部覆盖。
+
+### progress 与 show-value 的无障碍行为是怎样的？
+
+宿主始终维护 `role="progressbar"` 及 `aria-valuemin`、`aria-valuemax`、`aria-valuenow`，未提供 `aria-label` 或 `aria-labelledby` 时回退为内置英文 `Progress`。建议传入符合业务含义的名称；屏幕阅读器只读 ARIA 数值，不会重复朗读 `show-value` 文本。

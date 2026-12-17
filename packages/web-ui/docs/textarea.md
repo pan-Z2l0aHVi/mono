@@ -2,13 +2,13 @@
 
 English | [简体中文](./textarea.CN.md)
 
-A multiline text input with a clear button, autosize, and prefix/suffix slots. Focus lands on the native textarea; `focus()` / `blur()` / `select()` act on it.
+A multiline text input supporting autosize, a clear button, prefix/suffix slots, variants, and form validation.
 
 ## Samples
 
 ### Basic
 
-`rows` sets the initial number of visible rows (3 by default), and `placeholder` is shown when the value is empty. When `input` is not handled, the component holds the content itself. To sync it from the page, write `value` and handle `input`, as in Controlled value and character count below.
+Configures initial visible height with `rows` and empty-state hint with `placeholder`.
 
 ```tsx
 export default function Demo() {
@@ -34,9 +34,7 @@ export default function Demo() {
 
 ### Autosize
 
-`autosize` makes the height follow the content and turns off the native resize handle.
-
-`max-height` (px, `0` meaning no limit) works independently of `autosize`: with autosize on it caps the automatic height and the box scrolls once the cap is reached; with autosize off it clamps the height produced by dragging.
+Grows height automatically with `autosize` and caps height using `max-height`.
 
 ```tsx
 export default function Demo() {
@@ -78,7 +76,7 @@ export default function Demo() {
 
 ### Prefix and suffix
 
-The `prefix` / `suffix` slots hold an icon or text and are top-aligned with the first line of text; without a visible label, use `aria-label` to provide the accessible name (see Behavior below for the limits of `aria-labelledby`).
+Places top-aligned icons or text alongside the first line via the `prefix` and `suffix` slots.
 
 ```tsx
 import { lucideFileText } from '@greypan/web-ui/icons'
@@ -118,7 +116,7 @@ import { lucideFileText } from '@greypan/web-ui/icons'
 
 ### Controlled value and character count
 
-`value` is the input value and also the form-submitted value; `input` is dispatched on every keystroke (including newlines), and `change` aligns with the inner native control and is forwarded once when the value has changed and the field loses focus. `maxlength` limits the length that can be typed, and the counter is computed by the page from `value`.
+Syncs `value` on `input`, enforces `maxlength`, and computes a character counter in page state.
 
 ```tsx
 import { useState } from 'react'
@@ -181,7 +179,7 @@ const committed = ref('')
 
 ### Clear button
 
-`clearable` draws the clear button only when there is a value and neither `disabled` nor `readonly` is set; an empty value, disabled, or readonly draws nothing. The clear button is aligned with the first line rather than centered vertically in the whole box; clicking it clears the value and dispatches `input`. `full` makes the control fill the parent's width, and `--wui-textarea-width` only takes effect when `full` is not set.
+Shows a first-line-aligned clear button via `clearable` and stretches width to 100% with `full`.
 
 ```tsx
 export default function Demo() {
@@ -215,7 +213,7 @@ export default function Demo() {
 
 ### Disabled and readonly
 
-`disabled` turns off typing, validation, and clearing, and drops the whole host to 40% opacity. `readonly` keeps the content readable, selectable, and copyable and still lets the user drag the bottom-right corner to change the height, but rejects input and hides the clear button.
+Compares `disabled` (non-interactive) with `readonly` (selectable, copyable, and resizable without editing).
 
 ```tsx
 export default function Demo() {
@@ -261,7 +259,7 @@ export default function Demo() {
 
 ### Variants
 
-`variant` supports `glass` (default), `secondary` (soft gray fill), and `ghost` (removes border, background, backdrop blur, and shadow while keeping padding and the focus ring); the radius still comes from `calc(var(--wui-control-size) / 2)` (`18px`).
+Switches the surface style between `glass`, `secondary`, and `ghost` via `variant`.
 
 ```tsx
 export default function Demo() {
@@ -299,7 +297,7 @@ export default function Demo() {
 
 ### Form value
 
-`name` is the field name and the submitted value is the current content. `required` blocks submission when the field is empty (`valueMissing`), and `minlength` blocks it when the text is too short (`tooShort`); both checks are handled by the host `<form>`.
+Submits content under `name` and validates `required` and `minlength` through the host `<form>`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -391,7 +389,7 @@ function reset() {
 
 ### Focus and select all
 
-`focus()` / `blur()` / `select()` act on the inner native textarea; none of the three has any effect when `disabled`. The host itself has no tab stop, so pressing Tab always lands on the inner control.
+Delegates `focus()`, `blur()`, and `select()` directly to the inner native `<textarea>`.
 
 ```tsx
 import type { WebUiTextarea } from '@greypan/web-ui'
@@ -445,7 +443,7 @@ const field = useTemplateRef<WebUiTextarea>('field')
 
 ### CSS variables
 
-`--wui-textarea-width` sets the input area width (taken over by `100%` under `full`), and `--wui-textarea-clear-color` sets the clear button color.
+Customizes width and clear button color with `--wui-textarea-width` and `--wui-textarea-clear-color`.
 
 ```tsx
 export default function Demo() {
@@ -489,7 +487,7 @@ export default function Demo() {
 
 ### Custom size
 
-Set the clear button size with `--wui-textarea-clear-size` (default 20px); its icon scales with it.
+Scales the clear button and its icon using `--wui-textarea-clear-size`.
 
 ```tsx
 export default function Demo() {
@@ -598,3 +596,21 @@ The clear button aligns with the first line, staying against it even in a multil
 | ---------------------------- | ---------------------------------------------------------- | -------------------------------- |
 | `--wui-textarea-width`       | Input area width; taken over by `100%` when `full` is set. | `200px`                          |
 | `--wui-textarea-clear-color` | Clear button color.                                        | `var(--wui-color-text-tertiary)` |
+
+## FAQ
+
+### Why does clicking the clear button not fire a change event?
+
+Clicking the clear button clears the value and dispatches `input` only, not `change`. Listen to `input` if your state or handler needs to react to clearing.
+
+### How do max-height and autosize work together?
+
+`autosize` automatically fits the height to the content and disables the native resize handle. `max-height` (in px, `0` for unlimited) works either way: with `autosize` enabled it caps automatic growth and scrolls inside the box, and with `autosize` off it clamps the height reached by manual dragging.
+
+### How should I label Textarea for accessibility?
+
+Use `aria-label` on `<web-ui-textarea>`. External `<label for>` elements cannot associate with the host, `aria-labelledby` cannot resolve IDs outside the shadow root, and text in the `prefix` slot does not act as the accessible name.
+
+### How does readonly affect validation and the clear button?
+
+When `readonly` is set, the clear button is hidden and constraint validation is turned off (an empty `required readonly` field does not block form submission), while the text remains selectable, copyable, and resizable.

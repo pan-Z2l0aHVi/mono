@@ -2,19 +2,13 @@
 
 English | [简体中文](./layout.CN.md)
 
-Responsive page layout with an optional full-width banner, a collapsible sidebar on desktop, and a drawer when the application sets `mobile` to `true`. Set `no-sidebar` to drop the entire sidebar and keep the content-only layout, or set `sidebar-overlay` to float the desktop sidebar over full-bleed content (such as maps, canvases, or media views) while automatically offsetting `header` and `footer`. The page itself scrolls; once the banner scrolls out, the desktop sidebar and header stay fixed within the viewport.
+Responsive app-shell page layout with an optional full-width banner, a collapsible, resizable, or floating desktop sidebar, and a mobile drawer.
 
 ## Samples
 
 ### Basic
 
-Five slots each take one region. `banner` spans the full width above the body, `header` is the sticky header of the content area, `sidebar` is the sidebar card content, the default slot is the main content area, and `tabbar` is the bottom bar.
-
-`header-glow` adds a decorative glow behind the header slot content that stays transparent at rest and fades in as content scrolls underneath; it belongs to the background layer, so the slot content always sits above it.
-
-layout is an app-shell-level full-screen layout that fills the viewport by default. Inside a height-constrained container, set `--wui-layout-viewport-height` to the container height so the page minimum height and the desktop sidebar are limited to this container.
-
-The mobile Toggle only requests opening through `sidebar-open-change`; opening the Drawer requires your app to write that value back to `sidebar-open`.
+Combines the `banner`, `header` (with `header-glow`), `sidebar`, default content, and `tabbar` slots inside a height-constrained container.
 
 ```tsx
 import { useState } from 'react'
@@ -102,9 +96,7 @@ const open = ref(false)
 
 ### No sidebar
 
-`no-sidebar` removes the sidebar structure from the layout entirely: desktop has no aside or collapse toggle, and narrow viewports have no header toggle or drawer either, leaving only the `banner` / `header` / default content / `tabbar` regions.
-
-The `sidebar` slot is not rendered, but your app nodes stay in the light DOM. Removing the attribute restores the normal sidebar layout.
+Set `no-sidebar` to omit the sidebar, toggles, and mobile drawer so the content column spans the full width.
 
 ```tsx
 import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
@@ -194,11 +186,7 @@ const tab = ref('home')
 
 ### Collapsible sidebar
 
-`sidebar-collapsed` is the controlled collapsed state of the desktop sidebar. It only narrows the desktop aside to `collapsed-width` and does not affect the mobile Drawer.
-
-The desktop Toggle is rendered only when `sidebar-collapsible` is set; your app then writes the requested value from `sidebar-collapsed-change` back.
-
-Both branches render the same `sidebar` slot content. If the content density should follow the collapsed state, your app must narrow that condition by `mobile` (for example `collapsed && !layout.mobile`, or CSS `web-ui-layout[mobile]`), otherwise the collapsed state also appears in the Drawer.
+Enable `sidebar-collapsible` and control `sidebar-collapsed` via `sidebar-collapsed-change` to collapse the desktop sidebar.
 
 ```tsx
 import { useState } from 'react'
@@ -278,13 +266,7 @@ const open = ref(false)
 
 ### Resize by dragging
 
-With `sidebar-resizable` enabled, a resize handle appears on the right edge of the desktop sidebar (hidden in the collapsed state), and dragging changes the width in real time. After focusing it with the keyboard, ←/→ step by 16px (Shift accelerates to 64px), and Home/End jump to the lower/upper bound.
-
-The handle supports mouse, touch, and pen input. In mobile layout the sidebar becomes a drawer and the resize handle is not shown.
-
-Releasing a drag or stepping with the keyboard dispatches `sidebar-width-change` carrying the target pixel width. Once your app writes it back, the width stays controlled by `sidebar-width`.
-
-`sidebar-min-width` / `sidebar-max-width` are px literals; the upper bound is also limited to half the viewport, and the built-in limit takes precedence over the configured value.
+Enable `sidebar-resizable` with `sidebar-min-width` and `sidebar-max-width` to resize the desktop sidebar by dragging or keyboard.
 
 ```tsx
 import { useState } from 'react'
@@ -366,9 +348,7 @@ const open = ref(false)
 
 ### Floating sidebar
 
-With `sidebar-overlay` enabled, the desktop sidebar floats over a full-bleed content column instead of reserving a separate side track, eliminating visual seams along the sidebar's outer padding. Outer padding gaps remain click-through (`pointer-events: none`), while `header` and `footer` automatically offset right by the active sidebar width.
-
-The component exposes `--wui-layout-sidebar-inset` on the host so slotted content can inherit the active intrusion width (for example, to visually center an overlay or keep controls clear of the sidebar). In `mobile` or `no-sidebar` mode, `sidebar-overlay` has no effect and `--wui-layout-sidebar-inset` resolves to `0px`.
+Enable `sidebar-overlay` to float the desktop sidebar over full-bleed content while offsetting `header` and `footer` via `--wui-layout-sidebar-inset`.
 
 ```tsx
 import { useState } from 'react'
@@ -510,7 +490,7 @@ const open = ref(false)
 
 ### Mobile drawer
 
-The application controls `mobile`. When it is `true`, the sidebar uses a drawer. The application can choose the value based on its viewport or its own layout policy. The sample is placed in a height-constrained container so it shows only the mobile toggle and content area instead of taking over the full screen.
+Set `mobile` to switch the sidebar into a controlled drawer with customizable toggle offsets.
 
 ```tsx
 import { useState } from 'react'
@@ -595,49 +575,50 @@ const open = ref(false)
 | `default` | Main content area.                                                                                                                                      |
 | `tabbar`  | Bottom tabbar.                                                                                                                                          |
 
-### Mobile state
+### CSS Custom Properties
 
-The caller supplies `mobile`, which is reflected as an attribute. CSS can select mobile layouts with `web-ui-layout[mobile]`.
+| Name                                   | Description                                                                                                  | Default                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `--wui-layout-viewport-height`         | Available layout viewport height; set it to the container height when embedding layout in a fixed-height box | `100vh` / `100dvh`      |
+| `--wui-layout-sticky-top`              | Top offset for sticky sidebar and header; set it to the titlebar height when a custom titlebar sits above    | `0`                     |
+| `--wui-layout-sidebar-content-padding` | Mobile sidebar drawer content padding                                                                        | `20px`                  |
+| `--wui-layout-sidebar-radius`          | Sidebar card radius (shared by desktop and mobile)                                                           | `24px`                  |
+| `--wui-layout-sidebar-padding-top`     | Space above the sidebar card on desktop and mobile                                                           | `--wui-space-2` (`8px`) |
+| `--wui-layout-sidebar-padding-left`    | Space to the left of the sidebar card on desktop and mobile                                                  | `--wui-space-2` (`8px`) |
+| `--wui-layout-sidebar-padding-bottom`  | Space below the sidebar card on desktop and mobile                                                           | `--wui-space-2` (`8px`) |
+| `--wui-layout-mobile-toggle-top`       | Top margin of the mobile header Toggle                                                                       | `8px`                   |
+| `--wui-layout-mobile-toggle-right`     | Right margin of the mobile header Toggle                                                                     | `0`                     |
+| `--wui-layout-mobile-toggle-bottom`    | Bottom margin of the mobile header Toggle                                                                    | `0`                     |
+| `--wui-layout-mobile-toggle-left`      | Left inset of the mobile header Toggle                                                                       | `8px`                   |
+| `--wui-layout-sidebar-toggle-width`    | Width of the desktop sidebar collapse toggle; the lower bound is `--wui-control-size` (36px)                 | `36px`                  |
 
-### Collapse applies to the desktop only
+### Read-only CSS Custom Properties
 
-`sidebar-collapsed` only narrows the desktop sidebar. The layout does not apply the collapsed size to the mobile Drawer.
+| Name                         | Description                                                                                                                                                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--wui-layout-sidebar-inset` | Horizontal intrusion width of the floating desktop sidebar (`min(50vw, <active width>)`), maintained by the component for subtree inheritance. Always `0px` when `sidebar-overlay` is off, `mobile` is `true`, or `no-sidebar` is set. Do not override manually. |
 
-Both branches carry the same `sidebar` slot content. If the sidebar content density follows that attribute, your app must narrow the condition by `mobile` (for example `collapsed && !layout.mobile`, or CSS `web-ui-layout[mobile]`), otherwise the desktop collapsed state also appears in the Drawer.
+## FAQ
 
-### Sidebar-less layout
+### How do I embed layout inside a fixed-height container?
 
-With `no-sidebar` set, desktop renders no aside, collapse toggle, or resize handle, and mobile renders no header toggle or drawer; the `banner`, `header`, default content, and `tabbar` regions keep their layout and scrolling behavior, and the content column fills the row.
+`web-ui-layout` fills the viewport by default. Inside a height-constrained container, set `--wui-layout-viewport-height` to the container height so the minimum height and sticky desktop sidebar stay bounded to that container.
 
-The `sidebar` slot has no render outlet, while your app nodes stay in the light DOM. In this mode `sidebar-collapsed`, `sidebar-open`, `sidebar-width`, and the other `sidebar-*` attributes and events have no visible effect. Sidebar-related `ariaLabels` keys and CSS custom properties have no visible effect either.
+### How do mobile mode and sidebar-collapsed interact?
 
-The caller continues to control `mobile`. Switching into this mode ends an ongoing drag gesture and any uncommitted width change. Removing the attribute returns to the layout governed by the `sidebar-*` attributes.
+`mobile` is controlled by your app and reflected as an attribute (`web-ui-layout[mobile]`). When `mobile` is `true`, the sidebar renders as a draggable `web-ui-drawer` (with `page-shift`, width from `sidebar-width`, and radius from `--wui-layout-sidebar-radius`), and the mobile toggle requests opening via `sidebar-open-change`, which you must write back to `sidebar-open`. Because `sidebar-collapsed` only narrows the desktop sidebar while both modes share the same `sidebar` slot, narrow any collapsed-density styling with `collapsed && !layout.mobile` (or `web-ui-layout[mobile]`) so it does not leak into the drawer.
 
-### Sidebar resizing
+### What happens when no-sidebar is set?
 
-After enabling `sidebar-resizable`, a resize handle appears on the right edge of the desktop sidebar (hidden in the collapsed state). Hovering, keyboard-focusing or dragging shows a 3px-wide accent vertical line and a `col-resize` cursor.
+Desktop renders no aside, collapse toggle, or resize handle, and mobile renders no header toggle or drawer. The `sidebar` slot is not rendered (though your light DOM nodes remain intact), any ongoing drag is cancelled, and `sidebar-*` attributes, events, `ariaLabels` keys, and CSS custom properties have no visible effect until `no-sidebar` is removed.
 
-- Dragging updates the width in real time (transitions are disabled, and the width is limited to `[min, max]` and to the viewport).
-- On release it fires the `sidebar-width-change` event carrying the final pixel width. After your app writes it back, the width is taken over by the `sidebar-width` attribute again. `pointercancel` restores the attribute-controlled width and fires no event.
-- Keyboard operation (WAI-ARIA splitter pattern): after focusing, use ←/→ to step by 16px (Shift accelerates to 64px) and Home/End to jump to min/max; each effective key press immediately dispatches `sidebar-width-change`. Keyboard focus is indicated only by the vertical line; no focus ring is drawn.
-- The mobile Drawer always supports drag-to-close through its built-in `draggable` drawer, and enables `page-shift`. Opening it slides the page toward the Drawer's entry direction (to the right) by `10vw`, the page does not follow the drag, and closing restores it.
+### How do pointer and keyboard resizing work?
 
-### Floating sidebar behavior
+With `sidebar-resizable`, the right-edge resize handle (hidden while collapsed or in `mobile` mode) supports mouse, touch, and pen dragging, updating width live and firing `sidebar-width-change` on release (`pointercancel` restores the attribute width without firing). When focused by keyboard, Left/Right step by `16px` (`64px` with Shift) and Home/End jump to the bounds, dispatching `sidebar-width-change` immediately. `sidebar-min-width` and `sidebar-max-width` accept `px` literals, and the upper bound is always capped at half the viewport width.
 
-When `sidebar-overlay` is enabled on desktop (with `mobile` and `no-sidebar` both `false`), the sidebar leaves normal flow and floats over the left edge of the layout body, letting the default content slot span the full width behind it.
+### How do I make only part of the desktop sidebar scroll?
 
-- Outer padding gaps around the sidebar card use `pointer-events: none` so clicks and drags pass through to the underlying content, while the sidebar card and resize handle remain interactive.
-- `header` and `footer` automatically shift right with `margin-left: var(--wui-layout-sidebar-inset)` so controls and `header-glow` stay aligned to the unobstructed region.
-- Transitions on the sidebar and `header` / `footer` offsets are suppressed during drag-resizing and when toggling `sidebar-overlay`, preventing jitter or double animation.
-- Slotted content can read `--wui-layout-sidebar-inset` directly in CSS to keep overlays, empty states, or visual centers clear of the floating sidebar.
-
-### Behavior
-
-`web-ui-layout` only constrains the space available to the sidebar card and manages the desktop Toggle; it does not create a scrollport for the desktop sidebar.
-
-To scroll only part of the desktop sidebar, make the `sidebar` slot root a flex column with `height: 100%; min-height: 0`, then set `overflow-y: auto` on the target child.
-
-That lets your app fix a header and footer itself without extra public slots:
+`web-ui-layout` constrains the sidebar card space without creating a scrollport. Make the `sidebar` slot root a flex column with `height: 100%; min-height: 0` and set `overflow-y: auto` on the scrollable section:
 
 ```html
 <div slot="sidebar" class="sidebar-root">
@@ -665,55 +646,14 @@ That lets your app fix a header and footer itself without extra public slots:
 }
 ```
 
-When `mobile` is `true`, the sidebar switches to a `web-ui-drawer` with the built-in glass body, scrollable content, and drag zone.
+### How do I keep content clear of a floating sidebar?
 
-The mobile Drawer's width follows `sidebar-width`, and its radius follows `--wui-layout-sidebar-radius`.
+With `sidebar-overlay` enabled on desktop (when `mobile` and `no-sidebar` are `false`), outer padding gaps around the sidebar card are click-through (`pointer-events: none`), while `header` and `footer` automatically shift right by `--wui-layout-sidebar-inset`. Read `--wui-layout-sidebar-inset` in your slotted content CSS to offset controls or center visuals in the unobstructed area; it resolves to `0px` when `sidebar-overlay` is off or in `mobile` / `no-sidebar` mode.
 
-The mobile Toggle sits inline in the header row as the glass variant. Each side has its own offset token — top and left default to `8px`, right and bottom to `0` — so the Toggle can line up with your app's own header padding.
+### How do I customize header-glow?
 
-`header-glow` adds a decorative glow with `pointer-events: none` behind the header slot content and the mobile Toggle. It belongs to the header background rather than the foreground layer, so the slot content always sits above it.
+`header-glow` renders a non-interactive background glow behind the `header` slot and mobile toggle (using the shared `.wui-glow` and `.wui-glow-bottom` classes from `@greypan/web-ui/classes.css`). By default it starts transparent at the top and fades in as content scrolls underneath `header`; set `--wui-glow-opacity: 1` on `web-ui-layout` or an ancestor to keep it visible at rest. You can also override `--wui-glow-color`, `--wui-glow-overhang` (default `44px`), `--wui-glow-fade` (default `88px`), `--wui-glow-blur`, `--wui-glow-inset`, `--wui-glow-direction`, `--wui-glow-gradient` (`none` keeps blur only), and `--wui-glow-gradient-direction`.
 
-The glow comes from the shared `.wui-glow` and `.wui-glow-bottom` classes (`@greypan/web-ui/classes.css`), so the same utility classes work on any container — use `.wui-glow` alone for radial center-outward diffusion, or pair it with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for directional edge glow.
+### What are the layer stacking order and sidebar surface token?
 
-The glow uses pure-CSS dual-stage progressive feathering: the primary `backdrop-filter` blur (`8px` by default) fades to zero before reaching the outer edge, while a multi-stop eased color scrim paired with a `0.35×` outer blur feather transitions smoothly from `--wui-color-page` to fully transparent with no visible cutoff line.
-
-In `web-ui-layout`, `header-glow` uses `.wui-glow-bottom` (`to bottom`); to change the color, override `--wui-glow-color` on `web-ui-layout`, the theme, or any ancestor, and light/dark mode follows automatically.
-
-`header-glow` defaults to extending `44px` downward (`--wui-glow-overhang`) with an `88px` absolute blur fade (`--wui-glow-fade`) (shared `.wui-glow` defaults are `28px` and `56px`), keeping the bottom-edge strength consistent on taller headers while remaining overridable from any ancestor or host without leaking to slotted content.
-
-It never extends horizontally beyond the header box, while the vertical tail blends content within `44px` below the header.
-
-It can be tuned through `--wui-glow-overhang`, `--wui-glow-fade`, `--wui-glow-blur`, `--wui-glow-inset`, `--wui-glow-direction`, `--wui-glow-gradient`, `--wui-glow-gradient-direction`, and `--wui-glow-opacity`; setting `--wui-glow-gradient: none` keeps only the blur.
-
-By default, `header-glow` starts transparent at rest (`opacity: 0`) and ramps smoothly to `1` as `main` overlaps underneath `header` (over the first `16px`), preventing initial top-row content washout while keeping compact spacing. Set `--wui-glow-opacity: 1` on `web-ui-layout` (or an ancestor) to keep the glow always visible at the top.
-
-See the Classes section of the package README for the full token table.
-
-The layout stacking order is Header (`100`, `--wui-layer-header`) < Auxiliary (`200`, `--wui-layer-auxiliary`) < Banner (`300`, `--wui-layer-banner`) < Tabbar (`400`, `--wui-layer-tabbar`) < Sidebar (`500`, `--wui-layer-sidebar`).
-
-The sidebar card surface uses `--wui-color-surface-sidebar`: light keeps a translucent neutral layer, while dark is one step lighter than `--wui-color-page`, the same as `--wui-color-surface`.
-
-It is independent of `--wui-color-surface-overlay`, which dialog, drawer, and toast share, so the sidebar can adopt a different surface.
-
-### CSS Custom Properties
-
-| Name                                   | Description                                                                                                  | Default                 |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| `--wui-layout-viewport-height`         | Available layout viewport height; set it to the container height when embedding layout in a fixed-height box | `100vh` / `100dvh`      |
-| `--wui-layout-sticky-top`              | Top offset for sticky sidebar and header; set it to the titlebar height when a custom titlebar sits above    | `0`                     |
-| `--wui-layout-sidebar-content-padding` | Mobile sidebar drawer content padding                                                                        | `20px`                  |
-| `--wui-layout-sidebar-radius`          | Sidebar card radius (shared by desktop and mobile)                                                           | `24px`                  |
-| `--wui-layout-sidebar-padding-top`     | Space above the sidebar card on desktop and mobile                                                           | `--wui-space-2` (`8px`) |
-| `--wui-layout-sidebar-padding-left`    | Space to the left of the sidebar card on desktop and mobile                                                  | `--wui-space-2` (`8px`) |
-| `--wui-layout-sidebar-padding-bottom`  | Space below the sidebar card on desktop and mobile                                                           | `--wui-space-2` (`8px`) |
-| `--wui-layout-mobile-toggle-top`       | Top margin of the mobile header Toggle                                                                       | `8px`                   |
-| `--wui-layout-mobile-toggle-right`     | Right margin of the mobile header Toggle                                                                     | `0`                     |
-| `--wui-layout-mobile-toggle-bottom`    | Bottom margin of the mobile header Toggle                                                                    | `0`                     |
-| `--wui-layout-mobile-toggle-left`      | Left inset of the mobile header Toggle                                                                       | `8px`                   |
-| `--wui-layout-sidebar-toggle-width`    | Width of the desktop sidebar collapse toggle; the lower bound is `--wui-control-size` (36px)                 | `36px`                  |
-
-### Read-only CSS Custom Properties
-
-| Name                         | Description                                                                                                                                                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--wui-layout-sidebar-inset` | Horizontal intrusion width of the floating desktop sidebar (`min(50vw, <active width>)`), maintained by the component for subtree inheritance. Always `0px` when `sidebar-overlay` is off, `mobile` is `true`, or `no-sidebar` is set. Do not override manually. |
+Stacking order from bottom to top: Header (`100`, `--wui-layer-header`) < Auxiliary (`200`, `--wui-layer-auxiliary`) < Banner (`300`, `--wui-layer-banner`) < Tabbar (`400`, `--wui-layer-tabbar`) < Sidebar (`500`, `--wui-layer-sidebar`). The sidebar card surface uses `--wui-color-surface-sidebar`, independent of `--wui-color-surface-overlay` shared by dialog, drawer, and toast.

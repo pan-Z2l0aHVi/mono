@@ -2,15 +2,13 @@
 
 [English](./toast.md) | 简体中文
 
-命令式 toast。调用 `toast()` 创建一条 toast 并拿到它的 id，再用 `toast.close(id)` 关闭。同一个 `id` 再次调用会更新那一条，不会新建。直接传给 `toast()` 或任一快捷方法的字符串是这条 toast 的 `heading`；需要在标题下面补一行正文时，用选项里的 `message`。下面的表分别列出 `toast()` 的选项、命令式入口，以及 `<web-ui-toast>` 元素自身的属性、事件和方法。
+命令式 toast 通知 API（`toast()`），支持类型快捷方法、六个视口位置、按 `id` 合并更新与程序式关闭。
 
 ## 示例
 
 ### 快捷操作
 
-`toast.success` / `info` / `warning` / `error` 是 `toast()` 加 `type` 的快捷写法。第一个参数是 `heading`；需要正文时在选项里传 `message`。每次调用都返回这条 toast 的最终 id。`error` 的默认时长是 `5000`，比其余类型的 `3000` 长。
-
-四个快捷方法默认都出现在 `top-right`。
+使用 `toast.success`、`toast.info`、`toast.warning` 与 `toast.error` 在默认 `top-right` 位置弹出不同语义的 toast。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -76,7 +74,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 位置
 
-`position` 接受 `top-left`、`top-center`、`top-right`、`bottom-left`、`bottom-center`、`bottom-right` 六个值。每个值对应一个固定在视口边缘的容器，位置不随页面滚动改变。下面每个按钮在对应位置弹出一条默认时长的 toast。
+通过 `position` 在视口六个固定边缘与角落位置弹出 toast。
 
 ```tsx
 import { toast, type ToastPosition } from '@greypan/web-ui'
@@ -138,7 +136,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 完整选项
 
-`toast()` 接受完整选项：`heading` 是粗体标题，`message` 是正文，`position` 决定出现在屏幕的哪个位置（这里是 `top-center`），`duration` 是自动关闭的毫秒数，`closable` 控制是否渲染关闭按钮。第二个按钮把 `closable` 设为 `false`，没有关闭按钮，只能等 `duration` 到期。
+在一次 `toast()` 调用中组合配置 `heading`、`message`、`position`、`duration` 与 `closable`。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -241,7 +239,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 合并为一条 toast
 
-同一个 `id` 的后续调用更新那一条，不会新增。不传 `duration` 时倒计时保持不动，只有显式传入才重新开始计时。`duration: 0` 让这一条不自动关闭。
+传入相同的 `id` 原地更新已有 toast，而不会新增重复条目。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -324,7 +322,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 关闭
 
-每次调用都返回最终 id。`toast.close(id)` 关闭指定的那一条，`toast.clear()` 关闭当前全部。两者对 `duration: 0`、不会自动关闭的 toast 同样有效。
+通过 `toast.close(id)` 关闭指定 toast，或通过 `toast.clear()` 一次性关闭当前全部 toast。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -542,3 +540,17 @@ toast.success('上传完成', { id: 'upload', duration: 3000 }) // 换 type，�
 | `--wui-toast-viewport-gap`      | Toast 到视口边缘的可见距离                                         | `16px` |
 | `--wui-toast-container-padding` | 容器预留的扩散阴影绘制空间                                         | `40px` |
 | `--wui-toast-top-offset`        | 顶部 Toast 容器的额外下移量，用于避让固定头部；只影响 `top-*` 位置 | `0px`  |
+
+## FAQ
+
+### 直接传字符串给 toast() 时，它会作为 heading 还是 message？
+
+直接传给 `toast()` 或四个快捷方法的字符串始终写入 `heading`，不会写入 `message`。需要在标题下方显示正文时，请在选项对象中传入 `message`。
+
+### 用相同 id 更新 toast 时，为什么倒计时有时不会重置？
+
+仅更新 `heading`、`message` 或 `type` 会保留剩余倒计时，只有显式传入 `duration` 才会重新计时（若正处于悬停暂停，则等指针离开后生效）。`toast.error` 默认的 `5000` ms 仅在创建时作为回退值，不算显式传入，因此重复调用 `toast.error(msg, { id })` 不会重置倒计时。传入 `duration: 0` 可禁用自动关闭。
+
+### 悬停暂停和已打开的模态层对 toast 有什么影响？
+
+鼠标悬停会暂停自动关闭计时器，指针离开后继续剩余时长。当受管理的 Web UI 模态层打开时，自动挂载的 toast 会迁移到当前模态层以保持可见，关闭后再迁回；显式指定 `container` 时则始终保持在该容器中。

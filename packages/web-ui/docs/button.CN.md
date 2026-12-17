@@ -2,21 +2,13 @@
 
 [English](./button.md) | 简体中文
 
-按钮触发一个即时操作：提交表单、打开对话框、切换状态。
-
-它不向 `FormData` 贡献值。`type="submit"` 与 `type="reset"` 把这两个原生动作转发给外层 `<form>`。对外只有原生按钮的 `click`，组件不派发自定义事件。
+用于触发即时操作，例如提交表单、打开对话框或切换状态。
 
 ## 示例
 
 ### 变体
 
-`variant` 决定视觉层级。合法值只有 `primary` / `secondary` / `ghost` / `danger` / `glass`，集合外的值回退到 `glass`。`glass` 与页面背景融合，适合工具栏；`primary` 一页只应有一个。
-
-`primary` 与 `danger` 取 macOS 按钮的配色：`primary` 用系统蓝做实心填充；`danger` 是 tinted destructive 按钮——浅红衬底配一枚比实心危险红亮一档的红 label。
-
-`danger` 的 label 取 `--wui-color-danger-tint`，衬底是该 label 的 28% 压到 `--wui-color-surface`——浅色 `#f8c9c9`、深色 `#673331`，与 macOS 的 tinted destructive 对齐。tint 不从 `--wui-color-danger` 混出来是有意的：那颗红是 red-600，比 Apple 的 tint 红更暗更艳，任何单一比例都同时满足不了目标的两个通道——按衬底走会偏深一档落在 `#f6c9c9`，把红抬上去 G 又冲过头。这是色相差，不是强度差。替换 `--wui-color-danger-tint` 会带着 label、衬底与两个状态一起走；`--wui-color-danger` 继续只服务实心红填充（`badge` 计数、`--wui-color-on-danger`）。
-
-这样 label 相对自己的衬底约 2.8:1，低于 WCAG AA 常规文字要求的 4.5:1。这是对齐 Apple destructive 按钮的显式代价，不是漏算：危险语义由浅红衬底承担，label 不需要靠对比度独自撑起可读性。grouped 是例外：组内没有浅红衬底，直接上 `#e63e3e` 会掉到 4.1:1，所以组件在组内把 label 压向 `--wui-color-text`，仍是 AA——浅色 9.06:1、深色 6.44:1。实心危险 chip（`badge` 计数）仍走 `--wui-color-danger` + 白字那条 4.5:1 的路。需要给独立按钮恢复 AA 时，把 `--wui-button-color` 与两个状态色一起覆盖。
+通过 `variant` 选择视觉层级，支持 `primary`、`secondary`、`ghost`、`danger` 和默认 `glass`。
 
 ```tsx
 export default function Demo() {
@@ -48,11 +40,7 @@ export default function Demo() {
 
 ### 尺寸
 
-`size` 接受裸数字或 CSS 长度。裸数字按 px 解释，`size="28"` 即 28px；带单位的写法（`32px`、`1.5rem`）原样使用。它只决定高度，留空时高度取 theme 的 `--wui-control-size`（36px）。
-
-`icon` 模式下宿主是正方形，尺寸随 `size` 一起变。
-
-组内成员的高度由 `<web-ui-button-group>` 统一成 30px，成员自己写的 `size` 在组里不生效。
+使用 `size` 传入裸像素数字或 CSS 长度即可调整按钮高度（默认取 `--wui-control-size`，即 `36px`）。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -94,11 +82,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 宽度
 
-宽度有两种设置：`full` 让控件铺满父容器，`--wui-button-width` 给按钮一个固定宽度（默认 `max-content`）。
-
-两者同时设置时 `full` 优先，`--wui-button-width` 被忽略。
-
-标签不折行，容器不够宽时会溢出。
+设置 `full` 可占满父容器宽度，或通过 `--wui-button-width` 指定固定宽度（同时设置时 `full` 优先）。
 
 ```tsx
 export default function Demo() {
@@ -148,9 +132,7 @@ export default function Demo() {
 
 ### 前缀和后缀
 
-默认插槽是标签文字，`prefix` / `suffix` 命名插槽排在它两侧，三段之间的间距取 `--wui-button-gap`。
-
-空着的一侧不占 `gap`。前后缀不限类型，`<web-ui-icon>` 和 `<span>` 都能投影。
+通过 `prefix` 和 `suffix` 具名 slot 在标签两侧放置图标或辅助内容。
 
 ```tsx
 import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
@@ -214,11 +196,7 @@ import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/we
 
 ### 图标模式
 
-`icon` 让宿主成为正方形，默认插槽整体当作图标内容，`prefix` / `suffix` 这时不渲染。
-
-没有可见文字的图标按钮必须写 `aria-label`，否则读屏只念出一个空按钮。
-
-`loading` 优先于图标内容：spinner 取代默认插槽，插槽里的图标不渲染。
+设置 `icon` 将按钮渲染为正方形图标按钮，并在默认插槽中放入图标同时提供 `aria-label`。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -290,11 +268,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 禁用和加载
 
-`disabled` 与 `loading` 都会真正禁用控件：不派发 `click`，也退出 Tab 序。禁用态整体降到四成不透明度，没有悬停与按下态。
-
-非图标模式下 `loading` 在标签之前渲染 spinner 并替换 `prefix` 插槽，文字与 `suffix` 照常显示；无前缀时宽度会变，需要固定宽度时用图标模式。
-
-`loading` 由页面持有：点「保存」进入加载态，点「结束等待」退出。
+`disabled` 和 `loading` 都会阻断交互并移出 Tab 序，`loading` 还会展示加载中的 spinner。
 
 ```tsx
 import { useState } from 'react'
@@ -360,13 +334,7 @@ const pending = ref(false)
 
 ### 点击和按压状态
 
-按钮没有自定义事件，监听原生 `click` 即可。这个事件组合并冒泡到宿主，`event.target` 会重定向到宿主，所以 React 与 Vue 都能直接在 `<web-ui-button>` 上写处理函数。
-
-Enter 与空格也产生同一个 `click`。
-
-悬停只在 `(hover: hover) and (pointer: fine)` 的设备上出现，按下态在所有设备上都有。
-
-禁用与加载的按钮不产生点击。
+直接在 `<web-ui-button>` 上监听原生 `click` 事件，指针点击、Enter 和 Space 都会触发同一事件。
 
 ```tsx
 import { useState } from 'react'
@@ -410,15 +378,7 @@ const clicks = ref(0)
 
 ### 表单提交与重置
 
-`type` 只有 `button` / `submit` / `reset` 三个合法值，非法值规范化成 `button`。
-
-`submit` / `reset` 在这次 `click` 的同步监听全部派发完之后转发给外层 `<form>`。对这次点击调用 `preventDefault()` 即可取消。
-
-`SubmitEvent.submitter` 是 `null`。
-
-「重置」转发 `form.reset()`，`<web-ui-input>` 回到挂载时的初值。
-
-这个表单只提交 `nickname`：按钮不贡献值，外层 `<fieldset disabled>` 会把这几个按钮一起禁用。
+设置 `type="submit"` 或 `type="reset"` 可将原生提交与重置动作转发给外层 `<form>`。
 
 ```tsx
 import { useState } from 'react'
@@ -497,11 +457,7 @@ function onCancelledClick(event: MouseEvent) {
 
 ### CSS 变量
 
-表里七个变量都写在 `<web-ui-button>` 宿主上。`--wui-button-width` / `--wui-button-px` / `--wui-button-gap` 挂在宿主的 class 上即可。
-
-`--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` 由变体声明在宿主上，继承值覆盖不了它。要么写在这枚宿主上，要么写进行内 `style`。
-
-`primary` 与 `secondary` 的悬停 / 激活由 `--wui-button-bg` 派生，只换底色时这两个状态会跟着变深。`danger` 的 label 取 `--wui-color-danger-tint`，衬底再由该 label 派生，调 tint 时衬底与两个状态一起走。`glass` 不派生，换底色时这两个状态要自己补上。自定义 `--wui-button-bg` 时必须同时校验 `--wui-button-color` 的对比度，白字只在底色足够深时成立。
+直接在 `<web-ui-button>` 宿主上覆盖间距和颜色变量，即可自定义内边距、插槽间距与各状态配色。
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
@@ -591,44 +547,6 @@ const fourStates = {
 | `prefix`  | 标签左侧的图标或标识；`icon` 模式下不渲染。                  |
 | `suffix`  | 标签右侧的图标或标识；空着的一侧不生成盒子，因此不占 `gap`。 |
 
-### 行为说明
-
-`click` 由原生按钮组合并冒泡到宿主，`event.target` 会重定向到宿主。Enter 与空格触发同一次原生激活，所以指针与键盘共用这一个事件。
-
-`disabled`、`loading` 与表单级禁用（祖先 `<fieldset disabled>`）都会真正禁用控件：不产生点击，Tab 序也进不去。
-
-`aria-label` 与 `aria-expanded` 委派到内部原生按钮；`aria-controls` 及其他属性留在宿主上，不会自动复制。
-
-用 `<web-ui-button>` 作折叠触发器时，辅助技术能读到 `aria-expanded`。
-
-`submit` 与 `reset` 在 composed `click` 的同步监听全部派发完之后转发到原生 `<form>`；对这次点击调 `preventDefault()` 会取消该动作。
-
-`SubmitEvent.submitter` 为 `null`。
-
-按钮不向 `FormData` 贡献值（表单状态恒为 `null`）。
-
-禁用只有 `disabled` 一条路径：点击与表单动作都不发生。`aria-disabled` 不读取也不转发，写上去只留在宿主，对行为没有影响。
-
-`icon` 与 `loading` 同时开启时只渲染 spinner，默认插槽不投影；非图标模式下 spinner 排在标签之前，与前后缀并存。
-
-`variant` 与 `type` 的非法值分别回退到 `glass` 与 `button`。
-
-默认形状是正方形，由 `icon` 决定；`full` 或显式设置 `--wui-button-width` 时除外。
-
-### 布局
-
-宿主是 inline-flex 盒，高度由内部按钮决定、不继承页面行高；`full` 时宽度铺到 100%。
-
-高度取 `--wui-control-size`（`36px`，`size` 覆盖它），圆角是胶囊，水平内边距取 `--wui-button-px`。
-
-标签不折行，宽度不足时溢出。字号取 `--wui-font-size`。
-
-光标固定为 `default`，禁用时是 `not-allowed`；禁用态不透明度 0.4。
-
-焦点环使用 `--wui-focus-ring-width` / `--wui-color-focus-ring`；指针点击时不显示，键盘 Tab 回来时恢复。
-
-内部按钮暴露为 `::part(button)`。
-
 ### CSS 自定义属性
 
 | 名称                     | 说明                                                                                                                                               | 默认值               |
@@ -640,3 +558,25 @@ const fourStates = {
 | `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                                                         | 随变体               |
 | `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。 | 随变体               |
 | `--wui-button-bg-active` | 按下背景颜色，`:active` 且非禁用时生效，不挑指针设备；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。         | 随变体               |
+
+## FAQ
+
+### disabled、loading 与 aria-disabled 对交互有什么影响？
+
+`disabled`、`loading` 以及外层 `<fieldset disabled>` 都会真正禁用内部原生按钮：阻断点击和表单动作，同时移出 Tab 序。`aria-disabled` 既不会被读取也不会被转发，手动写在宿主上不会阻止点击。
+
+### icon 模式与 loading、prefix/suffix 及无障碍有什么关系？
+
+`icon` 模式下宿主呈正方形（除非设置了 `full` 或 `--wui-button-width`），`prefix` 与 `suffix` 不会渲染，且需要提供 `aria-label` 以免读屏播报空按钮。同时开启 `loading` 时 spinner 会直接替换 `default` slot；非 `icon` 模式下，`loading` 会在标签前以 spinner 替代 `prefix`，标签与 `suffix` 保持显示。
+
+### submit 和 reset 按钮在表单中如何工作？
+
+`type="submit"` 与 `type="reset"` 会在当前 `click` 的所有同步监听器执行完毕后再转发给外层 `<form>`，因此在点击事件中调用 `event.preventDefault()` 可以取消提交或重置。`<web-ui-button>` 不会向 `FormData` 贡献值，且 `SubmitEvent.submitter` 始终为 `null`。
+
+### 为什么祖先元素上继承的按钮颜色变量不生效？
+
+各变体会直接在 `<web-ui-button>` 宿主上声明 `--wui-button-color`、`--wui-button-bg`、`--wui-button-bg-hover` 和 `--wui-button-bg-active`，因此祖先元素上的继承值无法覆盖它们，需要写在按钮宿主自身或行内 `style` 中。`primary` 与 `secondary` 的悬停/按下态会从 `--wui-button-bg` 自动派生，`danger` 的浅红衬底与状态色从 `--wui-color-danger-tint` 派生；`glass` 则不会自动派生，修改 `--wui-button-bg` 时需一并提供 `--wui-button-bg-hover` 和 `--wui-button-bg-active`。如需直接定制内部原生按钮样式，可使用 `::part(button)`。
+
+### 非法的 variant/type 值与 ARIA 属性如何处理？
+
+集合外的 `variant` 会回退到 `glass`，非法 `type` 会规范为 `button`。`aria-label` 与 `aria-expanded` 会委派到内部原生按钮，其他如 `aria-controls` 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。

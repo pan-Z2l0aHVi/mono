@@ -2,17 +2,13 @@
 
 [English](./segmented.md) | 简体中文
 
-segmented 是单选按钮组，子项是 `<web-ui-segmented-trigger>`。`value` 同步选中项，组件与原生 `<form>` 集成。
+由 `<web-ui-segmented-trigger>` 组成的单选分段按钮组，支持点击、键盘、拖拽切换与原生 `<form>` 集成。
 
 ## 示例
 
 ### 基础受控用法
 
-默认插槽投影 segmented-trigger，`value` 决定哪一项选中。用户点击（或按 Enter / Space）后，`input` 带回新值，页面把它写回 `value` 以维持受控。
-
-按住当前选中项横向拖拽也能连续切换。松手后 indicator 吸附到最近的触发器；快速划过时按速度切换。
-
-`aria-label` 会转发给组内的 listbox，作为这组选项的名称。`aria-labelledby` 的 IDREF 无法跨组件边界解析，需要可见文本标签时请直接用 `aria-label`。
+绑定 `value` 并监听 `input` 实现受控单选切换。
 
 ```tsx
 import { useState } from 'react'
@@ -58,7 +54,7 @@ const day = ref('wed')
 
 ### 变体对比
 
-`variant` 决定轨道与 indicator 的材质。`inset`（默认）把 indicator 嵌进带常驻描边环与投影的轨道；`raised` 的 indicator 浮在轨道上方。两个变体的交互、按压态与文字色一致，只有静止外观不同。
+对比 `inset`（默认）与 `raised` 两种 track 与 indicator 材质变体。
 
 ```tsx
 import { useState } from 'react'
@@ -146,7 +142,7 @@ const raisedView = ref('week')
 
 ### 选项和 group 的禁用状态
 
-`disabled` 加在触发器上只禁用这一项，其余项照常切换。加在 `<web-ui-segmented>` 上禁用整组：子项自身的 `disabled` 属性不变，但全部退出 Tab 序列，也不再响应点击。
+在单个 trigger 上设置 `disabled` 禁用单项，或在 `<web-ui-segmented>` 上设置 `disabled` 禁用整组。
 
 ```tsx
 import { useState } from 'react'
@@ -218,7 +214,7 @@ const lockedView = ref('list')
 
 ### 仅图标
 
-纯图标触发器仍需要自己的可访问名，请给每个 `<web-ui-segmented-trigger>` 写 `aria-label`。组的单选、拖拽与键盘行为保持不变。
+纯图标 trigger 需各自提供 `aria-label` 以保证无障碍可访问性。
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -268,7 +264,7 @@ const view = ref('grid')
 
 ### 表单字段
 
-`name` 让当前选中值以该字段名进入 `FormData`；没有选中任何项时不提交该字段。`form.reset()` 把 `value` 退回挂载时的初始值。
+通过 `name` 将当前选中值随 `FormData` 提交，并支持 `form.reset()` 恢复初始值。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -364,7 +360,7 @@ function reset() {
 
 ### input 和 change 事件
 
-每次用户切换（点击、Enter / Space 或拖拽）都会先派发 `input`，再派发 `change`，各一次；点击已是当前项的触发器不派发。直接改 `value` 属于程序化更新：indicator 会移动，两个计数都不变。
+用户切换会依次派发 `input` 与 `change`，程序化更新 `value` 不派发事件。
 
 ```tsx
 import { useState } from 'react'
@@ -462,32 +458,24 @@ function onChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 | --------- | ---------------------------------------- |
 | `default` | 投影 `<web-ui-segmented-trigger>` 子项。 |
 
-### 变体
+## FAQ
 
-`inset`（默认）的 indicator 嵌在带常驻 1px 描边环与投影的不透明轨道里；`raised` 的轨道没有描边环与投影，indicator 带柔和投影浮在其上。两个变体的交互与文字色一致。
+### 键盘导航和拖拽切换有什么规则？
 
-非法值回退到 `inset`。
+Tab 进入当前选中项（无选中项时进入首个启用项），组内只有这一项参与 Tab 顺序。`ArrowLeft` / `ArrowRight` 在启用项间循环移动焦点并更新选中值，`Home` / `End` 移至首个 / 末个启用项（跳过禁用项），`ArrowUp` / `ArrowDown` 不移动焦点。按住当前项横向拖拽可滑动 indicator（触发器宽度不等时自动匹配离中心最近一项的宽度），松手或快速划过时吸附切换，并通过 `touch-action: none` 防止触屏滚动中断手势。
 
-与原生 `<form>` 集成：`name` 提交当前值，`form.reset()` 退回初始值。
+### 为什么要用 aria-label 而不是 aria-labelledby？
 
-组件按 `value` 同步子触发器的 `checked` 状态。`disabled` 为整组提供可继承的有效禁用状态，不改写触发器自身的 `disabled` 属性。直接设置 `value` 不派发事件。
+`aria-label` 会转发到 shadow DOM 内的 `role="listbox"` 元素。`aria-labelledby` 的 IDREF 无法跨组件边界解析，因此请直接用 `aria-label` 为组命名。
 
-键盘用户按 Tab 进入当前选中项；没有选中项时进入首个启用项。组内只有这一项参与 Tab 顺序。
+### inset、raised 变体与按压态、文字色有何区别？
 
-水平组中，ArrowLeft / ArrowRight 在启用项之间循环移动焦点并更新选中值；Home / End 移到首个 / 末个启用项；禁用项会跳过。
+`inset`（默认，非法值也回退至此）将 indicator 嵌在带描边环与投影的 track 内，`raised` 让 indicator 浮在无描边 track 上方。两者共用相同的透明玻璃按压 / 拖拽态，且所有标签统一使用 `--wui-color-text`（由 indicator 表达选中态，而非强调色文字）。
 
-ArrowUp / ArrowDown 不移动焦点。
+### 组级 disabled 和程序化修改 value 有什么行为特点？
 
-按住当前选中项横向拖拽可以滑动 indicator，松手后吸附到最近的选项；快速划过时按速度切换。
+在 `<web-ui-segmented>` 上设置 `disabled` 会为所有 trigger 提供可继承的有效禁用状态，不改写子项自身的 `disabled` 属性，并使其退出 Tab 序列且不再响应交互。直接设置 `value` 会同步子项 `checked` 并移动 indicator，但不会派发 `input` 或 `change`。
 
-触发器宽度不等时，拖拽中的 indicator 使用离自身中心最近的那一项的宽度，也就是松手后会落到的那一项。它不会保持按下那一项的宽度。
+### 与原生表单如何集成？
 
-触摸面声明 `touch-action: none`，拖拽激活期间阻止 `touchmove` 的默认滚动，避免 iOS Safari 中断手势。
-
-### 按压态
-
-两个变体的按压 / 拖拽态一致：indicator 转成透明玻璃面（模糊、描边环与 1.5x 放大），按下第一帧就到位，松开后淡回各自的静止外观。
-
-### 文字色
-
-所有标签一律使用 `--wui-color-text`，选中与未选中项同色。选中状态由 indicator 表现，任何标签都不使用 `--wui-color-accent`。在内建浅色 / 深色主题下，14px 文字满足 4.5:1。
+设置 `name` 后，当前选中值以该字段名进入 `FormData`（无选中项时不提交），`form.reset()` 恢复挂载时的初值。`required` 仅反射属性，不参与原生校验。

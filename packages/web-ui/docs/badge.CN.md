@@ -2,13 +2,13 @@
 
 [English](./badge.md) | 简体中文
 
-badge / 通知计数：把 `count` 角标叠加在默认插槽内容的一角；`dot` 模式只显示一个圆点。
+在默认插槽内容的一角叠加通知计数或状态圆点，留空时也可作为行内角标独立使用。
 
 ## 示例
 
 ### 基础用法
 
-默认插槽是要装饰的内容，`count` 就是角标上的数字。`count` 为 0 时角标不画，被装饰的内容照常显示；要让 0 也占位，就写 `show-zero`。图形（图标）和控件（按钮）都能作为内容被包住。
+在默认插槽中包裹目标元素并传入 `count` 即可显示角标，需要展示 `0` 时添加 `show-zero`。
 
 ```tsx
 import { lucideBell } from '@greypan/web-ui/icons'
@@ -64,7 +64,7 @@ import { lucideBell } from '@greypan/web-ui/icons'
 
 ### 数量限制
 
-`count` 超过 `max` 时画 `max+`；`max` 默认为 99。
+`count` 超过 `max`（默认 `99`）时显示 `max+`。
 
 ```tsx
 export default function Demo() {
@@ -106,7 +106,7 @@ export default function Demo() {
 
 ### 圆点模式
 
-`dot` 只画一枚圆点，不画数字，用来表示「有事发生但不计件」。它是显示层优先级最高的开关：写了 `dot` 就始终显示，`count` 是多少都不参与判定。
+设置 `dot` 后无论 `count` 为何值，都只渲染一个状态圆点而不显示数字。
 
 ```tsx
 export default function Demo() {
@@ -148,7 +148,7 @@ export default function Demo() {
 
 ### 位置
 
-`placement` 把角标固定在内容盒的四个角之一，默认 `top-right`。非法值不参与渲染：组件把它规范回 `top-right`，宿主 attribute 也随之修正。
+通过 `placement` 将角标固定在内容盒的四个角之一（默认 `top-right`）。
 
 ```tsx
 export default function Demo() {
@@ -198,7 +198,7 @@ export default function Demo() {
 
 ### 偏移量
 
-`offset-x` / `offset-y` 在 `placement` 选中的角上做像素微调：负值向内容内侧收，正值向外推。圆角或带描边的内容常常需要收回一点，让角标不落在轮廓外面。
+使用 `offset-x` 和 `offset-y` 在选定角位上按像素微调角标位置。
 
 ```tsx
 export default function Demo() {
@@ -240,7 +240,7 @@ export default function Demo() {
 
 ### 独立使用
 
-默认插槽空着时没有「内容的一角」可以定位，角标回到行内流，自己就是一枚可读的数字或圆点，适合和文字并排出现在列表项、标签页标题这类位置。
+默认插槽留空时，角标会回到行内流，可直接与文字、列表项或标签页标题并排展示。
 
 ```tsx
 export default function Demo() {
@@ -268,7 +268,7 @@ export default function Demo() {
 
 ### 隐藏
 
-`badge-hidden` 让角标整个不画，内容照常显示。它的优先级高于 `dot` 与 `count`：数字或未读状态仍然保留，只是这一次不显示。
+设置 `badge-hidden` 可在保留原有 `count` 或 `dot` 状态的同时隐藏角标。
 
 ```tsx
 export default function Demo() {
@@ -310,7 +310,7 @@ export default function Demo() {
 
 ### 受控计数
 
-`count` 是普通属性，值由页面持有：数字涨到超过 `max` 就显示 `max+`，归 0 时角标自己消失，页面不需要额外做条件渲染。
+由页面状态驱动 `count`，数值超过上限时自动显示 `max+`，归零时自动隐藏角标。
 
 ```tsx
 import { useState } from 'react'
@@ -354,7 +354,7 @@ const count = ref(3)
 
 ### 自定义尺寸
 
-数字和圆点分别使用 `--wui-badge-size`（默认 18px）和 `--wui-badge-dot-size`（默认 8px）；数字角标的最小宽度随高度变化。
+通过 `--wui-badge-size`（默认 `18px`）和 `--wui-badge-dot-size`（默认 `8px`）分别调整数字角标与圆点的尺寸。
 
 ```tsx
 export default function Demo() {
@@ -400,20 +400,20 @@ export default function Demo() {
 | --------- | ------------------------------------ |
 | `default` | 被装饰的内容，badge 叠加在它的一角。 |
 
-### 行为说明
+## FAQ
 
-显示判定只有一条优先级链：`badge-hidden` 最先，写了就不画；其次是 `dot`，写了就始终画；最后才看 `count > 0 || show-zero`。`dot` 下不画数字，否则显示 `count > max ? 'max+' : count`。
+### badge-hidden、dot、count 与 show-zero 的显示优先级是什么？
 
-`count` 与 `max` 使用同一套数值规范化：非有限数（`NaN`、±Infinity）与非数值回落到各自默认值 `0` / `99`；负数与超出 `Number.MAX_SAFE_INTEGER` 的值裁剪到区间内，所以 `count={-5}` 落回 0，角标随之消失。
+显示判定遵循固定优先级链：`badge-hidden` 最高，开启后完全不渲染角标；其次是 `dot`，开启后始终渲染圆点且不显示数字；最后才根据 `count > 0 || show-zero` 决定是否显示，内容为 `count > max ? 'max+' : count`。
 
-`placement` 只接受字面量白名单里的值。不在四个角里的值（含空串）回落到 `top-right`，宿主 attribute 会立即修正成规范后的值。
+### 无效的 count、max 或 placement 值如何处理？
 
-角标是 `role="status"` 的活跃区域。未设置 `aria-label` 时按状态回退到内置英文文案：`dot` 报 `Unread`，`count` 大于 0 报 `<count> unread messages`，`show-zero` 报 `No unread messages`；设置 `aria-label` 后三种状态都用它，支持 `{count}` 占位。`badge-hidden` 时这个节点整个不渲染，无障碍树里没有播报。
+`count` 与 `max` 收到非有限数（`NaN`、±Infinity）或非数值时会回退到各自的默认值 `0` 与 `99`；负数或超出 `Number.MAX_SAFE_INTEGER` 的值会被裁剪到有效区间内（例如 `count={-5}` 会落回 `0` 并隐藏角标）。`placement` 收到四个合法角位之外的值（含空字符串）时会规范回 `top-right`，并同步修正宿主 attribute。
 
-### 布局
+### 为什么 default slot 里只放纯文本时角标会留在行内？
 
-宿主是 inline-block；有内容时角标绝对定位到 `placement` 选中的角，`offset-x` / `offset-y` 在该角上做像素微调。
+组件通过检测 `default` slot 中元素子节点的数量来判断是否启用角位定位，纯文本节点不计入元素子节点。需要给一段文字叠加角标时，请用 `<span>` 等元素包裹文字。
 
-内容按元素子节点的个数判定：只放纯文本时不算有内容，角标会留在行内流里，所以要「包住一段文字」时，请给文字套一个元素。
+### 如何自定义角标颜色和屏幕阅读器播报文案？
 
-角标的尺寸由 `--wui-badge-size` 与 `--wui-badge-dot-size` 控制；底色取 `--wui-color-danger`，文字取 `--wui-color-on-danger`，描边取 `--wui-color-page`。要换颜色，请改这几枚语义 token 的作用域，不要在角标上找属性。
+角标配色由语义 token 控制，组件本身不提供颜色属性：背景取 `--wui-color-danger`，文字取 `--wui-color-on-danger`，描边取 `--wui-color-page`，在对应作用域覆盖这些 token 即可。无障碍方面，角标渲染为 `role="status"` 活跃区域（`badge-hidden` 时不渲染），未设置 `aria-label` 时默认播报 `Unread`（`dot`）、`<count> unread messages`（`count > 0`）或 `No unread messages`（`show-zero`）；设置 `aria-label`（支持 `{count}` 占位符）后会统一覆盖这三种状态。

@@ -2,15 +2,13 @@
 
 [English](./popover.md) | 简体中文
 
-锚定在触发元素上的弹出层。`trigger` 用手势集合说明哪些操作能开合它，可写 `click`、`hover`、`focus`、`none`；`trigger` 插槽放触发器，默认插槽放面板内容。
+锚定在 `trigger` 元素上的弹出层，支持 `click`、`hover`、`focus` 与 `none` 触发模式。
 
 ## 示例
 
 ### 基础用法
 
-点击模式下点触发器切换开合，点面板外或按 Escape 关闭。触发器里请放可交互元素（`web-ui-button` 或原生 `button`），开合状态会回写到它的 `aria-expanded` / `aria-controls`。
-
-`open-change` 在手势或 `show()` / `hide()` 改变开合后派发；直接写 `open` 是静默的。
+点击 trigger 切换面板开合，点击面板外或按 Escape 关闭。
 
 ```tsx
 import { useState } from 'react'
@@ -75,7 +73,7 @@ function onOpenChange(event: WebUiEvent<WebUiPopover, 'open-change'>) {
 
 ### 悬停触发
 
-`trigger="hover"` 由指针进出控制开合，带延迟：进入触发器后按 `show-delay` 展开，离开触发器与面板后按 `hide-delay` 收起。指针从触发器移进面板不会收起。这个取值下点击与焦点都不触发；要让指针和键盘都能开，把两个手势并排写：`trigger="hover focus"`。
+设置 `trigger="hover"` 实现带延迟的悬停开合，指针移入面板不会收起。
 
 ```tsx
 import { useState } from 'react'
@@ -121,7 +119,7 @@ const last = ref('-')
 
 ### 聚焦触发
 
-`trigger="focus"` 由键盘聚焦展开：判定跟浏览器的焦点环一致（`:focus-visible`），用鼠标点出来的聚焦不算。焦点离开触发器和面板之后收起。
+设置 `trigger="focus"` 或组合手势（如 `trigger="click focus"`）在键盘聚焦时展开。
 
 ```tsx
 import { useState } from 'react'
@@ -177,7 +175,7 @@ const last = ref('-')
 
 ### 受控开启状态
 
-`trigger="none"` 不接受任何手势，也不参与点面板外关闭和 Escape。开合只由 `show()` / `hide()` 或写在 `open` 上的声明式属性控制。`show()` / `hide()` 会派发 `open-change`，可以像下面这样把 `detail.open` 回写到 `open`；直接给 `open` 赋值是静默的。
+设置 `trigger="none"` 关闭所有内置手势，仅通过 `open` 或 `show()` / `hide()` 控制开合。
 
 ```tsx
 import type { WebUiPopover } from '@greypan/web-ui'
@@ -277,34 +275,35 @@ const open = ref(false)
 | `hide()`   | 关闭弹出层并派发 `open-change`；已关闭时不产生效果。              |
 | `toggle()` | 按当前 `open` 切换，并派发 `open-change`。                        |
 
-### 行为说明
-
-需要用方向键在输入控件与一组真实链接之间移动时，可使用 `navigatePopoverLinks(event, input, links)`。它只处理上下方向键与焦点，不负责打开面板、Escape 或路由；链接仍保留原生行为。调用方可将链接设为 `tabindex="-1"`，以便 Tab 离开结果区域。
-
-`trigger` 里的每个手势各接各的事件，可以任意组合；未知取值会被丢弃，一个已知手势都没写时回退到默认的 `click`。
-
-- `click`：点触发器切换；点面板外面收起。键盘激活（Enter / Space）与点击同等对待。
-- `hover`：指针进入触发器后按 `show-delay` 展开；指针离开触发器与面板后按 `hide-delay` 收起；启用 `focus` 时焦点可保持层打开。触屏指针不算。
-- `focus`：键盘聚焦（`:focus-visible`）立即展开；焦点离开触发器和面板之后收起。
-- `none`：不接受任何手势，点面板外与 Escape 都不关闭；只能由 `open` 属性或 `show()` / `hide()` 控制。
-
-`show-delay` / `hide-delay` 只作用于 hover 来源的开合；点击、焦点与程序式调用都立即生效。
-
-弹出层能否打开看的是 `default` 插槽里还有没有内容可展示；`trigger` 插槽不算内容。没有内容时手势不展开，`show()` 与写 `open` 仍可空开。关闭态新增内容不会打开面板；打开期间内容清空时立即收起，不播退场过渡。
-
-外点仅收起包含 `click` 的层，失焦仅收起包含 `focus` 的层。按 Escape 收起由覆盖层统一仲裁：非 `none` 的层都能关，`none` 既不响应也不拦截这次按键，它会继续传给外层 overlay。
-
-`open` 是组件自行管理的状态。手势和 `show()` / `hide()` 都会更新它，直接给 property 赋值也会开合面板，但该写入是静默的，不派发 `open-change`。
-
-### trigger 的 ARIA 属性
-
-开合状态回写到触发器元素：`aria-expanded` 与 `aria-controls`（指向面板）设在 `trigger` 插槽的第一个元素上。
-
-触发器插槽请放可交互元素（原生按钮、`web-ui-button`）。
-
 ### CSS 自定义属性
 
 | 名称                       | 说明                                                             | 默认值     |
 | -------------------------- | ---------------------------------------------------------------- | ---------- |
 | `--wui-popover-padding`    | 面板内边距；portal 模式在打开时读取。                            | `8px 12px` |
 | `--wui-popover-max-height` | 面板最大高度；默认不限高，设置后超高内容滚动并使用主题化滚动条。 | `none`     |
+
+## FAQ
+
+### trigger 手势如何组合与关闭？
+
+`trigger` 支持以空格或逗号组合 `click`、`hover`、`focus` 与 `none`（未知取值会被丢弃，无有效手势时回退为 `click`）。`click` 在点击或按 Enter / Space 时切换、点面板外关闭；`hover` 在指针进入后按 `show-delay` 展开、离开 trigger 与面板后按 `hide-delay` 收起（触屏指针不触发 hover）；`focus` 在键盘 `:focus-visible` 时立即展开、焦点离开 trigger 与面板后收起；`none` 关闭所有手势、外点关闭与 Escape。按 Escape 可关闭除 `none` 外的所有模式，`none` 不会拦截该按键并继续透传给外层 overlay。
+
+### show-delay 和 hide-delay 什么时候生效？
+
+仅作用于 hover 来源的开合；点击、焦点与程序式 `show()` / `hide()` 调用都会立即生效。
+
+### 为什么直接写 open 不触发 open-change？
+
+`open-change` 只在手势或 `show()` / `hide()` / `toggle()` 改变开合状态时派发。直接给 `open` 属性赋值是静默更新，不会派发 `open-change`。
+
+### default 插槽为空时会怎样？
+
+`default` 插槽没有内容时（`trigger` 插槽不算内容），手势不会展开面板，但 `show()` 与直接写 `open` 仍可空开。打开期间清空内容会立即收起面板且不播放退场过渡。
+
+### trigger 插槽里应该放什么元素？
+
+请将可交互元素（如 `<web-ui-button>` 或原生 `<button>`）作为 `trigger` 插槽的第一个元素，组件会自动将 `aria-expanded` 与 `aria-controls` 回写到该元素上。
+
+### 如何实现输入框与 popover 链接之间的方向键导航？
+
+可使用 `navigatePopoverLinks(event, input, links)`。它只处理上下方向键与焦点移动，不接管面板开合、Escape 或路由；如需让 Tab 直接离开结果区域，可将链接设为 `tabindex="-1"`。

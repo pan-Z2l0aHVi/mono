@@ -2,17 +2,13 @@
 
 English | [简体中文](./dialog.CN.md)
 
-A modal dialog with a built-in heading bar and a footer, plus a `headless` mode you draw entirely yourself.
+A modal dialog with a built-in header, scrollable body, and footer, or a `headless` overlay mode for fully custom card layouts.
 
 ## Samples
 
 ### Basic
 
-The page owns `open`. A button sets it to true. Escape and backdrop clicks close it from the component side, and the component hands the result back through `open-change`; the page writes it back from `detail.open`.
-
-The footer buttons change `open` directly. That is a programmatic update, so no further event is dispatched.
-
-When the `header` slot is empty, the title comes from `heading`.
+Control visibility with `open` and sync Escape or backdrop closes back through `open-change`.
 
 ```tsx
 import { useState } from 'react'
@@ -83,7 +79,7 @@ function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 
 ### Horizontal footer
 
-`footer-orientation="horizontal"` lays the footer actions out in one row. When both buttons set `full`, they share the action area's width evenly.
+Set `footer-orientation="horizontal"` to lay out footer actions in one row (add `full` on buttons to share width evenly).
 
 ```tsx
 import { useState } from 'react'
@@ -143,7 +139,7 @@ const open = ref(false)
 
 ### No backdrop close
 
-`no-backdrop-close` only blocks the backdrop click; the footer button and Escape still close the dialog.
+Set `no-backdrop-close` to ignore backdrop clicks while keeping Escape and footer buttons active.
 
 ```tsx
 import { useState } from 'react'
@@ -195,7 +191,7 @@ const open = ref(false)
 
 ### Closable without footer
 
-`closable` renders the built-in close button in the card's top-right corner; without a `footer`, that button is the only action supplied by the component.
+Add `closable` to show the built-in top-right close button when no footer actions are needed.
 
 ```tsx
 import { useState } from 'react'
@@ -238,9 +234,7 @@ const open = ref(false)
 
 ### Controlled closing
 
-`controlled` hands the closing decision to the page. Escape and backdrop clicks do not change `open`; they only dispatch `open-change` to request closing.
-
-If the page does not write back, the dialog stays open. "Discard changes" in the footer writes `false` directly. That is a programmatic close, and `controlled` does not intercept it.
+Enable `controlled` so Escape, backdrop clicks, and the close button only request closure via `open-change` until your app updates `open`.
 
 ```tsx
 import { useState } from 'react'
@@ -298,11 +292,7 @@ function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 
 ### Headless
 
-`headless` keeps only the overlay behavior: backdrop, enter and exit animations, and scroll lock. The built-in heading bar, content area, and footer are not rendered, and the default slot becomes the scrolling layer inside the card.
-
-There is no built-in heading to associate automatically, so the page must provide `aria-dialog-label`, and it also draws the card appearance and the close button itself.
-
-The React example sets the `ariaDialogLabel` property through a ref so React does not validate the component-specific name as a standard ARIA attribute.
+Use `headless` to keep only the modal overlay, animations, and scroll lock while rendering your own card chrome and `aria-dialog-label`.
 
 ```tsx
 import { useState } from 'react'
@@ -379,7 +369,7 @@ const open = ref(false)
 
 ### Custom close button size
 
-Set the close button size with `--wui-dialog-close-size` (default 26px); its icon scales proportionally.
+Set `--wui-dialog-close-size` (default `26px`) to resize the built-in close button and scale its icon proportionally.
 
 ```tsx
 import { useState } from 'react'
@@ -463,42 +453,6 @@ const open = ref(false)
 | `showModal()` | Opens the dialog, equivalent to setting `open` to `true`.   |
 | `close()`     | Closes the dialog, equivalent to setting `open` to `false`. |
 
-### Behavior
-
-The `header` slot renders the heading bar at the top of the card. It does not scroll, carries its own horizontal padding (`--wui-dialog-inline-padding`), and content never touches the card's inner edge.
-
-The `heading` property is its fallback. Once the slot has content it takes over entirely; when both are empty the whole bar is hidden.
-
-The `default` slot carries the body in both modes. In default mode it sits in the content area between the heading bar and the footer.
-
-The `footer` only owns direction, gap, alignment, and padding; it does not override child styles. It stacks vertically by default, each button still sized by its own content and centered within the row. A button that should fill the action area opts in with `full`. With `footer-orientation="horizontal"`, actions share one row, the gap is fixed to the global `--wui-space-3`, and the row is centered by default.
-
-Under `headless` the whole card is one scrolling layer. The `header`, content area, and `footer` are not rendered, and `heading` stops applying.
-
-Unless `no-escape-close` is set, Escape closes the dialog; unless `no-backdrop-close` is set, clicking the backdrop closes it. With `controlled` enabled, both only dispatch a close request and do not close by themselves.
-
-> Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes with `:no-escape-close="cond"` or `:no-backdrop-close="cond"` directly. Vue's `patchAttr` only removes native HTML boolean attributes on `false` and serializes custom attributes as `no-escape-close="false"`, which Lit parses as `true` because the attribute is present. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
-
-With `closable` enabled, both the default and `headless` modes render the built-in close button. It uses the same closing path as Escape and backdrop clicks (`controlled` applies to it too).
-
-The close button sits in the card's top-right corner, and the offsets to the top and right edges are controlled by `--wui-dialog-close-top` / `--wui-dialog-close-right` (both `20px` by default).
-
-In default mode the heading bar leaves room for the button, so long content does not run under it.
-
-With `closable` off no close button is rendered.
-
-> Escape ownership: one key press closes only the innermost open overlay (popover, select, autocomplete, dropdown, context-menu, drawer, dialog, and image-preview all participate). For example, with a select open inside a drawer, the first Escape closes only the select and the second closes the drawer. Sibling overlays that do not nest close topmost by open order. A panel that is playing its exit animation still handles Escape, but as long as another overlay is open, that key press belongs to that layer.
-
-> Height semantics: `--wui-dialog-max-height` limits the content area, not the whole card. The heading bar and footer are still sized by their content, the excess scrolls inside the content area, and the host does not have to compute that height. A host that wants to cap the whole card has to measure the heading bar, the footer, and the padding itself and subtract them from that value.
->
-> `headless` mode does not use this token: the card hugs its content when it fits and falls back to the viewport height when it does not, with scrolling inside the content area. The built-in close button keeps the position given by `--wui-dialog-close-top` / `--wui-dialog-close-right` while the content scrolls.
-
-### Accessible name
-
-When `aria-dialog-label` is set, it is the accessible name of the dialog. Otherwise, in default mode with a visible heading bar, the name comes from that bar.
-
-`headless` has no built-in heading to point at, so the name must come from your app: `aria-dialog-label`, or a self-drawn heading element that can be associated.
-
 ### CSS Custom Properties
 
 | Name                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Default                                      |
@@ -517,3 +471,29 @@ When `aria-dialog-label` is set, it is the accessible name of the dialog. Otherw
 | `--wui-dialog-footer-gap`         | Gap between footer buttons when stacked vertically. The token does not apply when `footer-orientation="horizontal"`, where the gap is fixed to the global `--wui-space-3`.                                                                                                                                                                                                                                                                                                                                                                     | `10px`                                       |
 | `--wui-dialog-footer-justify`     | The footer's `justify-content`. The horizontal mode supplies a different default; this token can adjust the alignment                                                                                                                                                                                                                                                                                                                                                                                                                          | `flex-end` (default) / `center` (horizontal) |
 | `--wui-dialog-scale-enter`        | Enter scale start point: the card shrinks from `1.1` to `1`, reversed on exit                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `1.1`                                        |
+
+## FAQ
+
+### How do header, heading, footer, and closable work together?
+
+When the `header` slot has content it replaces `heading`; when both are empty the header bar is hidden. The `footer` slot stacks actions vertically by default (buttons keep their intrinsic width unless given `full`) and switches to a single centered row with `--wui-space-3` spacing under `footer-orientation="horizontal"`. Enabling `closable` renders the top-right close button in both default and `headless` modes (positioned via `--wui-dialog-close-top` and `--wui-dialog-close-right`, `20px` by default), with automatic space reserved in the default header bar.
+
+### What is the difference between open-change and closed, and how does controlled work?
+
+`open-change` fires when the user requests a state change via Escape, backdrop click, or the `closable` button (`detail.open` carries the requested state); programmatic updates to `open`, `showModal()`, or `close()` do not fire `open-change`. With `controlled`, user close actions only dispatch `open-change` and leave the dialog open until your app sets `open` to `false`. `closed` fires after the exit animation completes and the native `<dialog>` leaves the top layer—use it for post-close cleanup such as resetting form state.
+
+### Why does dynamic :no-escape-close="cond" stay true in Vue templates?
+
+In Vue templates, `:no-escape-close="cond"` and `:no-backdrop-close="cond"` serialize `false` as the attribute string `"false"`, which Lit treats as `true` because the boolean attribute is present. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`) or omit the attribute when false (`:no-escape-close="cond || undefined"`).
+
+### How does Escape key handling work when multiple overlays are open?
+
+One Escape press closes only the innermost open overlay across participating components (`popover`, `select`, `autocomplete`, `dropdown`, `context-menu`, `drawer`, `dialog`, and `image-preview`). For example, if a select is open inside a dialog, the first Escape closes the select and the second closes the dialog; sibling overlays close topmost by open order.
+
+### What does --wui-dialog-max-height limit, and how does headless height behave?
+
+In default mode, `--wui-dialog-max-height` caps the scrollable content area rather than the entire card, while the header and footer size to their content. In `headless` mode, `--wui-dialog-max-height` is not used: the card hugs its content up to viewport height and scrolls internally, while the `closable` button stays pinned at `--wui-dialog-close-top` / `--wui-dialog-close-right`.
+
+### How should I provide an accessible name for headless dialogs (including in React)?
+
+In default mode, a visible header bar automatically provides the dialog's accessible name unless `aria-dialog-label` is set. In `headless` mode there is no built-in header, so provide `aria-dialog-label` (or associate your own heading element); in React, set the `ariaDialogLabel` property via a ref (or use `dialog-label`) so React does not warn on the non-standard `aria-*` attribute name.

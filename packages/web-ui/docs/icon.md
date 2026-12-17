@@ -2,15 +2,13 @@
 
 English | [简体中文](./icon.CN.md)
 
-icon renders an icon; the result is an `<svg>` with `aria-hidden="true"`, and the icon itself provides no accessible name. The input is an Iconify data object, not an icon name: the component accepts any valid `IconifyIcon`, where `body` is required and holds a fragment of inner SVG markup, and `width` / `height` / `left` / `top` describe the canvas. A hand-built object renders the same way and does not have to be registered in `@greypan/web-ui/icons` first.
-
-`@greypan/web-ui/icons` exports these objects named by icon set, so common icons can be imported by name; `iconGallery` aggregates that set for browsing and picking. An icon outside the set needs no waiting for an expansion: pass any valid `IconifyIcon` data to `icon`, either hand-written or taken from the data package of the icon set (for example `@iconify-json/lucide`).
+Renders an Iconify data object as an `aria-hidden="true"` `<svg>` with configurable size, color, and spin animation.
 
 ## Samples
 
 ### Basic
 
-`icon` accepts only a property binding, not an attribute; the value is an Iconify data object, not an icon name. Without `icon` the component draws nothing, not even an `<svg>`.
+Import icon objects from `@greypan/web-ui/icons` and pass them to the `icon` property.
 
 ```tsx
 import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
@@ -60,7 +58,7 @@ import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/
 
 ### Bring your own icon data
 
-A hand-built object renders the same way: `clock` never goes through `@greypan/web-ui/icons` and is passed straight to `icon`.
+Pass any valid `IconifyIcon` object (hand-written or from an `@iconify-json/*` package) directly to `icon`.
 
 ```tsx
 const clock = {
@@ -110,7 +108,7 @@ const clock = {
 
 ### Size
 
-`size` is a pixel size. The graphic scales proportionally with the asset's own viewBox and is never stretched. The default is `16`.
+Set `size` (in pixels, default `16`) to scale the icon proportionally using its viewBox.
 
 ```tsx
 import { lucideStar } from '@greypan/web-ui/icons'
@@ -150,7 +148,7 @@ const sizes = [14, 18, 24, 32]
 
 ### Color
 
-Color is taken in priority order: the `color` property wins, then `--wui-icon-color` on the host, then the text color, because the asset draws with `currentColor`.
+Customize icon color via the `color` prop, `--wui-icon-color`, or inherited text color.
 
 ```tsx
 import { lucideHeart } from '@greypan/web-ui/icons'
@@ -190,7 +188,7 @@ import { lucideHeart } from '@greypan/web-ui/icons'
 
 ### Spin
 
-`spin` adds an infinite rotation to the `<svg>`, with the period taken from `--wui-duration-spin` (`600ms`). Under the `motion="reduced"` theme or a system reduce preference, the token slows to `1600ms` and does not stop: a stopped loading indicator reads as a frozen interface.
+Enable `spin` to rotate the icon continuously, useful for loading indicators.
 
 ```tsx
 import { lucideLoaderCircle } from '@greypan/web-ui/icons'
@@ -228,7 +226,7 @@ const spinning = ref(true)
 
 ### Combined with button
 
-The button's `prefix` / `suffix` slots hold icons. The icon and the label sit on the same flex line and share the label's text color. An icon-only button sets `icon` and writes an `aria-label`: the icon is `aria-hidden`, so when the button has no other visible content the accessible name can only come from `aria-label`.
+Place icons in `<web-ui-button>` `prefix`/`suffix` slots or inside an icon-only button with an `aria-label`.
 
 ```tsx
 import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
@@ -276,7 +274,7 @@ import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui
 
 ### Icon gallery
 
-`iconGallery` is a `Record<string, IconifyIcon>` keyed by the same camelCase names as the named exports, collecting every icon currently exported by `@greypan/web-ui/icons`. Iterating it is how you browse the full list of icons available today; once you find one, a named import of the same name gives you the identical data object.
+Iterate `iconGallery` from `@greypan/web-ui/icons` to browse all bundled icons and their camelCase export names.
 
 ```tsx
 import { iconGallery } from '@greypan/web-ui/icons'
@@ -325,21 +323,31 @@ import { iconGallery } from '@greypan/web-ui/icons'
 | `size`  | Pixel size, written into both the `<svg>`'s `width` and `height`.                 | `number`      | `16`    |
 | `color` | Icon color; when empty, `--wui-icon-color` is read first, then the text color.    | `string`      | -       |
 
-### Behavior
-
-The icon itself is `aria-hidden="true"` and carries no semantics, so the name always comes from outside: the adjacent text or the host control's `aria-label`. The host sets `user-select: none`, so a mixed icon-and-text run is not selected and dragged away as a whole.
-
-The `spin`, `size`, and `color` properties are written back to attributes, so you can read their current values from the DOM. `icon` is not, because it is an object.
-
-### Canvas
-
-The canvas comes from the data object's `left` / `top` / `width` / `height` and defaults to `0 0 16 16`. Assets from `@greypan/web-ui/icons` carry their own canvas, so the default applies only to raw objects you pass in directly.
-
-A wrong canvas does not raise an error. It scales the graphic at the wrong ratio and pushes it into a corner. When you hand-build an object, write `width` / `height` in the real SVG coordinate system.
-
 ### CSS Custom Properties
 
 | Name                  | Description                                                                 | Default   |
 | --------------------- | --------------------------------------------------------------------------- | --------- |
 | `--wui-icon-color`    | Icon color; the `color` property overrides it                               | `inherit` |
 | `--wui-duration-spin` | Rotation period of `spin`; slows to `1600ms` under reduce, without stopping | `600ms`   |
+
+## FAQ
+
+### Why does icon require a property binding instead of a string name?
+
+`icon` accepts an `IconifyIcon` data object (`{ body, width?, height?, left?, top? }`) via property binding so icons can be tree-shaken and custom SVGs work without a global registry. Passing nothing renders no `<svg>` at all. Unlike `spin`, `size`, and `color`, `icon` does not reflect to an HTML attribute.
+
+### How is icon color resolved?
+
+Color resolves in order: the `color` property takes highest priority, followed by `--wui-icon-color`, and finally the inherited text color (`currentColor`).
+
+### How do I make an icon accessible?
+
+`<web-ui-icon>` renders with `aria-hidden="true"` and `user-select: none`, so it carries no accessible name of its own. Always rely on adjacent visible text or set `aria-label` on the enclosing interactive control (such as an icon-only button).
+
+### What happens to spin under reduced motion?
+
+Under `prefers-reduced-motion` or `motion="reduced"` on `<web-ui-theme>`, `--wui-duration-spin` slows from `600ms` to `1600ms` instead of stopping completely so loading indicators do not appear frozen.
+
+### Why is my custom icon clipped or misaligned?
+
+The SVG `viewBox` comes from `left`, `top`, `width`, and `height` on the `IconifyIcon` object, defaulting to `0 0 16 16`. When hand-building an icon object, make sure `width` and `height` match your SVG path's actual coordinate system.

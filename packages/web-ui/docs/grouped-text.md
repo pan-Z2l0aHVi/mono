@@ -2,13 +2,13 @@
 
 English | [简体中文](./grouped-text.CN.md)
 
-Grouped display: spread a long digit or text string into visible groups while "select and copy" still yields the **original continuous string**. It fits continuous identifiers that must stay usable after copying, such as bank card numbers, phone numbers, and large amounts.
+Displays long identifiers like card numbers, phone numbers, and amounts in visual groups while keeping select, copy, and in-page find working on the original continuous string.
 
 ## Samples
 
 ### Card number
 
-`groups="card"` makes one group every 4 characters. The gap is spread by letter-spacing, not written into the text: select the whole string and the clipboard still holds `6222021234567890`, and in-page find matches that exact string.
+Use `groups="card"` to split digits into 4-character groups with copy and in-page find matching the without spacing original string.
 
 ```tsx
 const CARD = '6222021234567890'
@@ -50,7 +50,7 @@ const CARD = '6222021234567890'
 
 ### Phone number
 
-`groups="phone"` cuts 3-4-4. When the sizes run out and characters remain, the **last size** keeps repeating, so no character is dropped.
+Use `groups="phone"` for 3-4-4 grouping, repeating the last group size for any remaining characters.
 
 ```tsx
 const PHONE = '13800138000'
@@ -94,7 +94,7 @@ const PHONE = '13800138000'
 
 ### Amount
 
-`groups="amount"` groups by 3 from the right, and the decimal point stays with the fraction as its own group: `1234567.89` becomes `1 | 234 | 567 | .89`. The point is content, not typography decoration, so find works against the original string. Searching with the point hits. Searching without it misses.
+Use `groups="amount"` to group integer digits by 3 from the right while keeping the decimal point attached to the fractional part.
 
 ```tsx
 export default function Demo() {
@@ -142,7 +142,7 @@ export default function Demo() {
 
 ### Explicit group sizes
 
-`groups` can also list the size of each group; as an attribute write `4,4,4,4` (space separated works too). Cuts always land on grapheme cluster boundaries, so surrogate pairs, combining sequences and ZWJ emoji are never split.
+Pass comma- or space-separated sizes (or a number array) to `groups`, splitting safely on grapheme cluster boundaries.
 
 ```tsx
 const ID = '110101199003078888'
@@ -193,7 +193,7 @@ const EMOJI = '\u{1F469}\u200D\u{1F4BB}'
 
 ### Gap width
 
-The gap is `--wui-grouped-text-gap`, defaulting to `0.25em`, one share per group boundary. Four groups mean three shares. It scales with font size: 4px at `16px`, 5px at `20px`.
+Adjust group spacing with `--wui-grouped-text-gap` (default `0.25em`), which scales with font size.
 
 ```tsx
 const CARD = '6222021234567890'
@@ -241,7 +241,7 @@ const GAPS = ['0px', '2px', '6px', '12px']
 
 ### Separator
 
-`separator` draws a visible delimiter between groups. It never enters the text nodes: select the whole string and the clipboard still holds `6222021234567890`, and in-page find still matches that exact string.
+Set `separator` to display a visual delimiter between groups without adding it to copied text or in-page find.
 
 ```tsx
 const CARD = '6222021234567890'
@@ -291,71 +291,22 @@ const CARD = '6222021234567890'
 | `groups`    | Group shape: a preset name (`'card'` for every 4, `'phone'` for 3-4-4, `'amount'` for 3 from the right), or the cluster count per group, `[4, 4, 4, 4]`. The string form of a size list, `"4,4,4,4"`, is accepted too. The array channel silently drops non-positive sizes, while an invalid string form drops the whole list. | `string \| readonly number[]` | `undefined` (no grouping) |
 | `separator` | The delimiter shown between groups (e.g. `'-'`, `'·'`). Display only: rendered as generated content, never entering the text nodes, so copy, find and selection still yield the original continuous string. See "Separator".                                                                                                   | `string`                      | `''`, i.e. not rendered   |
 
-### Behavior
-
-`value` is the original text and grouping is only a rendering parameter: the groups join head to tail, rejoin to exactly `value`, and contain no filler characters between groups. The shadow tree therefore holds only the characters themselves; the separator shown when `separator` is set is rendered as generated content and likewise never enters the text nodes (see "Separator").
-
-An explicit size list advances from the left group by group; when the sizes run out and characters remain, the last size keeps repeating and the final group holds what is left, so no character is dropped and no group is empty. When `groups` is omitted, empty, or unreadable (`cards`, `4,0`, `card,4`), the whole string becomes one group, i.e. no grouping. That case deliberately does not guess a shape: cutting an ID number every 4 characters, or a large amount every 4, is a visibly wrong cut, and a wrong cut costs more than no grouping.
-
-Cuts always land on grapheme cluster boundaries. Cutting by UTF-16 index would split surrogate pairs and ZWJ sequences down the middle, and half an emoji on screen is worse than "this group has one digit less".
-
-The string spelling of `groups` is accepted on both the attribute and the property channel. Frameworks such as Vue assign the property directly once `'groups' in el` holds, so Lit's `fromAttribute` converter never runs and a template's `groups="4,4,4,4"` arrives as the raw string; both channels share one parse, so `groups="4,4,4,4"` and `:groups="[4, 4, 4, 4]"` produce the same groups.
-
-### Gap
-
-The gap hangs on the `letter-spacing` of each group's last grapheme cluster. Only the last cluster carries it, so the rest of the group is not widened, and the final group's last cluster carries none, so no spare gap is left at the line end. The spacing belongs to that character's own text fragment, so selecting the fragment paints the spacing too. This is how "groups are visible" and "highlight is continuous" both hold.
-
-`--wui-grouped-text-gap` defaults to `0.25em` (3.5px at `14px`, 4px at `16px`, 5px at `20px`). Gaps are counted per boundary: `n` groups means `n - 1` shares. With `separator` enabled, that one share is split evenly on either side of the separator, so the total width is unchanged. A 16-digit card number is about 192px in a 20px monospace font; with `groups="card"` and 3 shares of 5px it is about 207px.
-
 ### CSS Custom Properties
 
 | Name                     | Description                                                                                                                                              | Default  |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `--wui-grouped-text-gap` | Width of the gap between groups, applied as the `letter-spacing` of each group's last grapheme cluster; see "Gap". Set on the component or any ancestor. | `0.25em` |
 
-### Separator
+## FAQ
 
-`separator` renders a display delimiter between each group and the next. It hangs on the group element's own `::after`, taking its value through `content: attr(data-separator)`, and never enters the text nodes: the text nodes of the shadow tree still rejoin to exactly `value`, and the separator is only a visible mark layered on top of the layout.
+### What happens when groups is omitted, invalid, or shorter than the text?
 
-The separator sits in the middle of the boundary gap: the group's last cluster and the separator's `::after` each carry half the `letter-spacing`, so it is equidistant from the groups on either side.
+When `groups` is omitted, empty, or invalid (such as `"cards"` or `"4,0"`), the component renders the entire string as a single ungrouped run instead of guessing a format. For an explicit size list, if characters remain after the last size, the last size repeats until the end so no character is dropped. Both string attributes (`groups="4,4,4,4"`) and array properties (`[4, 4, 4, 4]`) produce the same grouping.
 
-The behavioral boundary follows: copy, in-page find, double-click word selection and per-character selection all work as before. Copying and find read the data of the text nodes, and generated content can be neither read nor selected. The selection highlight is never painted on the separator: across a group boundary the highlight lands on the characters on either side, while the separator itself belongs to no text fragment. If that concession is unacceptable, do not use `separator`. It is visible content, not a hideable layout parameter.
+### How do copy, selection, and in-page find behave with separator?
 
-Group boundaries decide where separators appear. With a single group (`groups` omitted, unreadable, or the whole string as one group) there is no boundary, so no separator is rendered. The final group has no next group, so no separator appears at the line end. When `separator` is omitted or empty, no separator is rendered and the output is identical to not having the attribute at all. Generated content counts toward the accessible name per the accname spec. The separator is visible content, and a screen reader reading it is expected.
+Because `separator` is rendered as CSS generated content, copying (full or partial), double-click word selection, and in-page find all operate on the original continuous `value`. Selection highlights only paint the text characters, not the separator itself, and screen readers may announce the visible separator. No separator is rendered when there is only one group or at the end of the line.
 
-### Copy, find and selection
+### How does grouped-text handle typography, wrapping, and numbers?
 
-Copying yields the original. Select all and you get the whole string. Select only the last group and you get those four digits. The component installs no `copy` listener. In testing, a listener replaced even a "last group only" partial copy with the whole string, which rewrote more than it should.
-
-In-page find works against the original string. `window.find('6222021234567890')` hits (measured in Chromium: the browser search backend pierces open shadow roots) and continuous substrings crossing group boundaries hit as well. Searching an amount with its decimal point hits; dropping the point necessarily misses, because the original string contains it. Double-clicking any digit in a numeric run selects the whole run.
-
-Selection highlight does not break between groups: measured pixel by pixel in Chromium, gaps made of `letter-spacing` sit entirely inside the highlight, with zero holes.
-
-### Assistive technology
-
-The component provides no `aria-label` and rewrites no text. A screen reader reads the characters themselves. In Chromium, the four groups of a card number appear as seven text nodes in the accessibility tree. The first three groups split into a head fragment and a last-character fragment, and the final group stays as one node. This matches the same structure written in light DOM. Wrap the component in a `<button>` and the button's computed accessible name is exactly `6222021234567890`. An `aria-label` fallback is unnecessary and would flatten the whole block into a single label, removing per-character selection.
-
-Whether VoiceOver and TalkBack pause between groups, or read digit by digit or as a number, was not measured.
-
-### Typography
-
-The component sets `font-variant-numeric: tabular-nums` on its own `:host`. Chromium uses tabular numerals by default, but WebKit does not. In the same `0123456789` string at 24px system font, `1` is about 4px narrower than `6`. Without this line, group alignment differs across the two engines on the same page.
-
-`white-space: nowrap` is set on `:host` as well. A narrow container makes the string overflow instead of wrapping. Letter-spacing gaps never introduce break opportunities, but placeholder elements, `::after`, and `display: inline-block` do. See the next two sections.
-
-Inside `text-align: justify` text flow the spacing gap is not treated as a justification opportunity: measured in Chromium, the line does stretch under `text-align-last: justify` while the component's own width and every group's width stay byte for byte unchanged.
-
-### Known behavior: gaps made of margin
-
-If you would rather not split the characters, the gap can fall back to `margin-inline-start` on each group's first element. The tradeoff is that selection highlight breaks at every group boundary with a hole exactly as wide as the gap. In Chromium, an 8px gap leaves exactly three 8px holes for four groups. This follows from the layout, not from a bug. The blank that `margin` creates sits outside both text fragments and belongs to neither. `::selection` can only use properties that do not affect layout, so it cannot fill that space. The component does not take this route.
-
-### Shapes that must not be used
-
-- Writing a separator into the text node (`U+0020`, `U+2009`, `U+202F`, `U+200B`): all four codepoints were measured going into the clipboard verbatim, and they break double-click word selection and in-page find.
-- `display: inline-block` groups: in Chromium it makes `window.find` miss a continuous digit string outright. This is the only grouping shape that breaks in-page find.
-- Empty placeholder `span` or `::after` gaps: the blank cannot carry highlight, and it creates extra break opportunities.
-- A `copy` listener rewriting the selection, `user-select: none`, SVG `textLength`: the first overreaches, the second makes copying unusable, the third breaks highlight per glyph and stays out of normal text layout.
-
-### Boundaries
-
-Read-only display: no events, no slots, no form participation. Apart from `--wui-grouped-text-gap` the component reads no `--wui-*` token; font family, size, colour and line height all inherit from the host, and `groups` of `undefined` means no split.
+`<web-ui-grouped-text>` is a read-only display component that inherits font family, size, color, and line height from its host, while enforcing `font-variant-numeric: tabular-nums` (for consistent digit width across browsers) and `white-space: nowrap` (so narrow containers overflow rather than breaking mid-identifier). Pass numeric values as strings to `value`.

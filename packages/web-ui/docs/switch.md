@@ -2,15 +2,13 @@
 
 English | [简体中文](./switch.CN.md)
 
-Switch, declaring `role="switch"` and `aria-checked`. A click toggles it immediately. Holding the track to drag horizontally or flicking it also sets the value, and both Space and Enter toggle from the keyboard.
-
-Text children of the default slot become the visible label and the default accessible name; `aria-label` or `aria-labelledby` can also be set on the host.
+A toggle switch with `role="switch"` supporting click, horizontal drag/flick gestures, keyboard toggling, and form integration.
 
 ## Samples
 
 ### Basic
 
-`checked` is the on/off state. Text written inside `<web-ui-switch>` renders as the visible label next to the switch (see Slots); when you do not want a visible label, keep the label outside the host. When the page owns this value, catch `change` and write it back to `checked`.
+Toggles `checked` state with a visible label in the default slot.
 
 ```tsx
 import { useState } from 'react'
@@ -53,9 +51,7 @@ function onChange(event: WebUiEvent<WebUiSwitch, 'change'>) {
 
 ### Disabled and loading
 
-`disabled` and `loading` both block interaction and both use the same disabled appearance.
-
-The difference is in semantics and validation: `loading` draws a spinning icon in the thumb while `checked` stays put; the `required` check honors only `disabled` (including form-level disabling), so while `loading` an unchecked switch still reports `valueMissing` and blocks submission.
+Blocks interaction using `disabled` or `loading`, with `loading` showing a spinner in the thumb.
 
 ```tsx
 export default function Demo() {
@@ -93,7 +89,7 @@ export default function Demo() {
 
 ### Event timing
 
-Events are dispatched only after user action: a click, Enter, and Space all make the component dispatch both `input` and `change`. Writing `checked` programmatically dispatches neither. The button below takes exactly that path.
+Demonstrates that user interactions dispatch `input` and `change`, while programmatic `checked` writes stay silent.
 
 ```tsx
 import type { WebUiSwitch } from '@greypan/web-ui'
@@ -161,11 +157,7 @@ function writeChecked() {
 
 ### Drag and flick
 
-Hold the track and drag horizontally: on release, moving past half the distance sets the value, and a fast flick sets it in the flick direction.
-
-One drag counts as one value change, with `input` and `change` dispatched once each; it does not flip twice.
-
-Vertical page scrolling does not steal this gesture.
+Sets the switch by dragging past half the track width or flicking horizontally without conflicting with vertical scrolling.
 
 ```tsx
 import { useState } from 'react'
@@ -225,11 +217,7 @@ function record(name: string) {
 
 ### Form value
 
-`name` is the field name and `value` is the submitted value, which defaults to `'on'` when left empty.
-
-When unchecked the field does not enter `FormData` at all; `required` blocks submission while unchecked (`valueMissing`), and validation yields as well when an outer `<fieldset disabled>` disables it.
-
-The visible label also names the switch; `aria-label` or `aria-labelledby` can override the default name.
+Submits `value` (default `'on'`) under `name` when checked, and enforces `required` validation.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -307,7 +295,7 @@ function reset() {
 
 ### Custom size
 
-Set the track height with `--wui-switch-height`. Its width defaults to twice the height and can be overridden with `--wui-switch-width`. The thumb and drag travel follow the track geometry.
+Resizes the track and derived thumb geometry via `--wui-switch-height` and `--wui-switch-width`.
 
 ```tsx
 export default function Demo() {
@@ -384,3 +372,17 @@ The thumb defaults to a 16×16 dot; at rest it is solid `--wui-color-on-control`
 Disabled and loading drop the whole control to forty percent opacity and switch to a `not-allowed` cursor.
 
 The track height is controlled by `--wui-switch-height` (default `20px`); `--wui-switch-width` defaults to twice that height. Colors use the theme variables `--wui-color-surface-track` and `--wui-color-accent`.
+
+## FAQ
+
+### How do disabled and loading differ in form validation?
+
+Both block interaction and share the disabled appearance, while `loading` also renders a spinner inside the thumb and preserves `checked`. However, `required` validation is bypassed only when `disabled` (or inside a disabled `<fieldset>`); an unchecked `required` switch in `loading` state still reports `valueMissing` and blocks submission.
+
+### How should I bind checked or name a switch without a visible label?
+
+`checked` is not reflected back to an HTML attribute, so dynamic framework bindings must write the `checked` property and sync back on `change`. Text in the default slot serves as both the visible label and accessible name; if you omit visible text, keep the slot empty and set `aria-label` or `aria-labelledby` on `<web-ui-switch>`.
+
+### Can a drag gesture fire duplicate events, and is --wui-switch-drag-offset customizable?
+
+A single drag or flick commits at most once, dispatching `input` and `change` once each without double-toggling. `--wui-switch-drag-offset` is driven internally during drag gestures and should not be used as a styling hook.

@@ -2,19 +2,13 @@
 
 English | [简体中文](./button-group.CN.md)
 
-Groups several `<web-ui-button>` elements into one. The group does two things: it makes adjacent buttons read as one control (a shared glass base, dividers between adjacent buttons) and it sets the layout direction. It does not manage selection state and does not change members' own events or form behavior. A member's own `size` is ignored inside the group, where every member renders 30px high.
+Groups adjacent `<web-ui-button>` elements onto a shared glass surface with automatic dividers and horizontal or vertical layout.
 
 ## Samples
 
 ### Horizontal group
 
-The whole row shares a glass base, with a divider between adjacent members and none after the last one.
-
-A member's `variant` carries only text color here: the background is transparent and hover / active use a shared state layer.
-
-As a result `secondary` / `ghost` / `glass` look identical inside the group, and only the red text of `danger` remains.
-
-`primary` keeps only its white text, which is almost unreadable on the light glass. Use `secondary` or `ghost` inside a group.
+Place `<web-ui-button>` elements inside `<web-ui-button-group>` to share a glass base with dividers between adjacent members.
 
 ```tsx
 export default function Demo() {
@@ -40,11 +34,7 @@ export default function Demo() {
 
 ### Member content
 
-A member can be icon-only, text-only, or have an icon wrapped in `prefix` / `suffix`; member heights are set to 30px and centered, so mixed content is neither stretched nor squeezed.
-
-An icon-only member still needs an `aria-label`, otherwise a screen reader announces an empty button.
-
-Nodes that are not `<web-ui-button>` are still projected but do not participate in last-position and divider calculation.
+Members can be icon-only, text-only, or mixed with `prefix`/`suffix` icons at a unified `30px` height.
 
 ```tsx
 import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
@@ -146,13 +136,7 @@ import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
 
 ### Vertical group
 
-`direction` decides horizontal or vertical layout and defaults to `horizontal`; the only valid values are those two, and any value outside the set falls back to `horizontal`.
-
-This attribute only decides the layout direction; the group does not rewrite any member attribute.
-
-Vertically, the minimum width is `--wui-control-size` (36px) and the height is driven by the members. Members still render at 30px, so an icon-only member stays a 30px square with 3px of slack on each side; a text member can widen the track because its label does not wrap.
-
-The divider is then drawn below the member, and `--wui-button-group-divider-length` controls the width.
+Set `direction="vertical"` to stack members vertically with horizontal dividers between them.
 
 ```tsx
 import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
@@ -196,11 +180,7 @@ import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
 
 ### Member gap
 
-button-group has no gap token of its own: the gap between members and the inner padding of the glass box both take the theme's `--wui-space-1` (4px), so changing that one moves both.
-
-An override on an ancestor outside `<web-ui-theme>` does not reach the group; writing it on the group host itself takes precedence.
-
-The divider does not follow `--wui-space-1`: after increasing the gap it drifts toward the left member.
+Override `--wui-space-1` on `<web-ui-button-group>` to adjust both the gap between members and the container's inner padding.
 
 ```tsx
 export default function Demo() {
@@ -256,11 +236,7 @@ export default function Demo() {
 
 ### Divider
 
-The divider is rendered by non-last members, carries `aria-hidden`, and the last member has none.
-
-The short side is always 1px and the long side comes from `--wui-button-group-divider-length` (20px by default): horizontally it controls the height, vertically the width; the color comes from the global `--wui-color-border`.
-
-A class on the group host is enough; written on a single member, it only affects the divider on that member's right (or bottom) side.
+Use `--wui-button-group-divider-length` (default `20px`) to control divider height in horizontal mode or width in vertical mode.
 
 ```tsx
 import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
@@ -326,15 +302,7 @@ import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
 
 ### Member events
 
-The group does not intercept member `click`s; they bubble through the group host unchanged.
-
-`event.target` is that member host, so one handler catches the whole group and uses `data-id` to tell which member it was; `data-*` stays on the host and is safe as an identity marker.
-
-Members with `disabled` and `loading` still produce no click.
-
-Grouping does not change form behavior either: a member with `type="submit"` still submits the outer `<form>`.
-
-button-group has no `disabled` of its own: to disable the whole group, put it inside `<fieldset disabled>` (members are disabled through form-level disabling and turn gray together), or write it on each member.
+Member `click` and form actions bubble through `<web-ui-button-group>` unchanged so a single delegated listener can handle the whole group.
 
 ```tsx
 import { useState } from 'react'
@@ -421,28 +389,26 @@ function onSubmit(event: Event) {
 | --------- | ------------------------------------------------------------------------------- |
 | `default` | `<web-ui-button>` members of the group; other nodes are projected as usual too. |
 
-### Behavior
-
-The group holds no selection, value, or disabled state, rewrites no member attribute, and makes no exclusive choice for members. When `direction` receives a value outside the set, it falls back to `horizontal`.
-
-A member's `size` is ignored inside the group and its height is unified to 30px; when a member leaves the group it regains standalone control semantics (it draws its own background by variant and takes its height from its own `size`).
-
-Member `click`s bubble out of the group host unchanged, and `event.target` is that member host.
-
-The component dispatches no custom events of its own and has no group-level state such as `disabled` / `required`: disabling the whole group relies on an ancestor `<fieldset disabled>` (members' form-level disabling takes effect together) or is written per member.
-
-The divider is rendered by non-last members with `aria-hidden`; adding, removing, or reordering members recomputes the divider and last-position detection automatically.
-
-### Layout
-
-The host is inline-block and the glass box is flex: horizontal uses `row`, width `max-content`, height `var(--wui-control-size)` (36px); vertical switches to `column` with `min-width: var(--wui-control-size)`, height driven by the content, and the inner padding rotated to top and bottom.
-
-Both directions center their members, the gap between members and the inner padding of the box both take `--wui-space-1` (4px), and the radius takes `--wui-radius-control` (a pill).
-
-`--wui-control-size` sets this group's width and height but does not override member height: members are fixed at 30px, leaving 3px above and below inside the 36px box.
-
 ### CSS Custom Properties
 
 | Name                                | Description                                                                                                                                    | Default |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--wui-button-group-divider-length` | Long side of the divider between adjacent members; the short side is always 1px, and it sets the height horizontally and the width vertically. | `20px`  |
+
+## FAQ
+
+### Why is member size ignored and which button variants work best inside a group?
+
+Inside `<web-ui-button-group>`, every member height is unified to `30px` inside the `36px` (`--wui-control-size`) glass container, so a member's own `size` is ignored while grouped. Member backgrounds become transparent with a shared hover/active layer: `secondary`, `ghost`, and `glass` look identical, `danger` keeps its red text, and `primary` only keeps its white text (which is hard to read on light glass), so use `secondary`, `ghost`, or `danger` inside a group.
+
+### How do I disable an entire button group or delegate member click events?
+
+`<web-ui-button-group>` does not manage selection or `disabled` state of its own—wrap the group in `<fieldset disabled>` to disable all members together, or set `disabled` per button. Member `click` events bubble through the group with `event.target` set to the clicked `<web-ui-button>` host, so you can attach a single click listener on the group and identify buttons with `data-*` attributes.
+
+### Why does changing --wui-space-1 shift the divider off-center?
+
+The group uses `--wui-space-1` (default `4px`) for both member gap and inner padding, and overrides must be set on `<web-ui-button-group>` (or inside `<web-ui-theme>`) rather than outside `<web-ui-theme>`. Because the divider position does not scale with `--wui-space-1`, increasing the gap makes the divider sit closer to the preceding button.
+
+### What happens to non-button nodes or invalid direction values?
+
+Non-`<web-ui-button>` nodes in the default slot are still projected, but they are excluded from divider and last-member calculations (which recompute automatically when buttons are added, removed, or reordered). Any `direction` value other than `horizontal` or `vertical` falls back to `horizontal`.

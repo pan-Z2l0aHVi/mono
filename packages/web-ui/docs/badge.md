@@ -2,13 +2,13 @@
 
 English | [简体中文](./badge.CN.md)
 
-badge / notification count: stacks a `count` corner badge on one corner of the default slot content; `dot` mode shows only a dot.
+Displays a notification count or status dot overlaid on a corner of the slotted content, or inline when standalone.
 
 ## Samples
 
 ### Basic
 
-The default slot is the content to decorate, and `count` is the number on the corner badge. When `count` is 0 the badge is not drawn and the decorated content shows as usual; use `show-zero` to keep a placeholder for 0 as well. Both graphics (icons) and controls (buttons) can be wrapped as content.
+Wrap an element in the default slot with `count` to show a corner badge, and add `show-zero` when `0` should remain visible.
 
 ```tsx
 import { lucideBell } from '@greypan/web-ui/icons'
@@ -64,7 +64,7 @@ import { lucideBell } from '@greypan/web-ui/icons'
 
 ### Number limit
 
-When `count` exceeds `max`, `max+` is drawn; `max` defaults to 99.
+When `count` exceeds `max` (default `99`), the badge renders `max+`.
 
 ```tsx
 export default function Demo() {
@@ -106,7 +106,7 @@ export default function Demo() {
 
 ### Dot mode
 
-`dot` draws only a dot and no number, for "something happened but it is not countable". It is the highest-priority switch at the display layer: once `dot` is set the badge is always drawn, and `count` takes no part in the decision.
+Set `dot` to render a status dot without a number regardless of `count`.
 
 ```tsx
 export default function Demo() {
@@ -148,7 +148,7 @@ export default function Demo() {
 
 ### Placement
 
-`placement` fixes the badge to one of the four corners of the content box, `top-right` by default. Invalid values take no part in rendering: the component normalizes them back to `top-right`, and the host attribute is corrected along with it.
+Use `placement` to anchor the badge to any of the four corners (`top-right` by default).
 
 ```tsx
 export default function Demo() {
@@ -198,7 +198,7 @@ export default function Demo() {
 
 ### Offset
 
-`offset-x` / `offset-y` fine-tune in pixels at the corner chosen by `placement`: negative values pull the badge toward the content, positive values push it outward. Rounded or outlined content often needs the badge pulled back a little so it does not hang outside the outline.
+Use `offset-x` and `offset-y` to fine-tune the badge position in pixels relative to its anchored corner.
 
 ```tsx
 export default function Demo() {
@@ -240,7 +240,7 @@ export default function Demo() {
 
 ### Standalone use
 
-When the default slot is empty there is no "corner of content" to attach to, so the badge returns to inline flow and is itself a readable number or dot, suitable for sitting next to text in places such as list items and tab titles.
+Leave the default slot empty to render the badge inline next to text, list items, or tab titles.
 
 ```tsx
 export default function Demo() {
@@ -268,7 +268,7 @@ export default function Demo() {
 
 ### Hidden
 
-`badge-hidden` stops the badge from being drawn at all while the content shows as usual. It outranks `dot` and `count`: the number or unread state is still kept, it is just not shown this time.
+Set `badge-hidden` to suppress the badge while preserving its underlying `count` or `dot` state.
 
 ```tsx
 export default function Demo() {
@@ -310,7 +310,7 @@ export default function Demo() {
 
 ### Controlled count
 
-`count` is a plain property whose value the page owns. When the number grows past `max` the badge shows `max+`, and when it returns to 0 the badge disappears on its own, with no extra conditional rendering in the page.
+Update `count` from application state so the badge automatically caps at `max+` or hides when it reaches `0`.
 
 ```tsx
 import { useState } from 'react'
@@ -354,7 +354,7 @@ const count = ref(3)
 
 ### Custom size
 
-Use `--wui-badge-size` (18px by default) for counts and `--wui-badge-dot-size` (8px by default) for dots. The count badge minimum width follows its height.
+Set `--wui-badge-size` (default `18px`) for count badges and `--wui-badge-dot-size` (default `8px`) for dots.
 
 ```tsx
 export default function Demo() {
@@ -400,20 +400,20 @@ export default function Demo() {
 | --------- | ------------------------------------------------------------------ |
 | `default` | The decorated content; the badge is stacked on one of its corners. |
 
-### Behavior
+## FAQ
 
-Display is decided by a single priority chain: `badge-hidden` first, and if set nothing is drawn; then `dot`, and if set the badge is always drawn; only then `count > 0 || show-zero`. Under `dot` no number is drawn; otherwise it shows `count > max ? 'max+' : count`.
+### How do badge-hidden, dot, count, and show-zero interact?
 
-`count` and `max` use the same numeric normalization: non-finite numbers (`NaN`, ±Infinity) and non-numeric values fall back to their defaults `0` / `99`, while negative values and values beyond `Number.MAX_SAFE_INTEGER` are clamped to the range, so `count={-5}` falls back to 0 and the badge disappears with it.
+Visibility follows a strict priority chain: `badge-hidden` wins first and removes the badge completely; next, `dot` always renders a dot without a number; otherwise the badge renders when `count > 0 || show-zero` and displays `count > max ? 'max+' : count`.
 
-`placement` accepts only the literal whitelist. Values outside the four corners (including the empty string) fall back to `top-right`, and the host attribute is immediately corrected to the normalized value.
+### How are invalid count, max, and placement values handled?
 
-The badge is a `role="status"` live region. When `aria-label` is unset it falls back to built-in English copy per state: `dot` announces `Unread`, a `count` greater than 0 announces `<count> unread messages`, and `show-zero` announces `No unread messages`; once `aria-label` is set it is used for all three states and supports the `{count}` placeholder. With `badge-hidden` the node is not rendered at all, so nothing is announced in the accessibility tree.
+Non-finite or non-numeric values for `count` and `max` fall back to `0` and `99`, while negative values and numbers above `Number.MAX_SAFE_INTEGER` are clamped into range (so `count={-5}` becomes `0` and hides the badge). Any `placement` outside the four supported corners (including an empty string) normalizes back to `top-right` and corrects the host attribute.
 
-### Layout
+### Why does plain text inside the default slot render the badge inline?
 
-The host is inline-block; when there is content the badge is positioned absolutely at the corner chosen by `placement`, and `offset-x` / `offset-y` fine-tune it at that corner.
+Corner positioning checks for element children in the `default` slot, so bare text nodes do not count as slotted content. Wrap text in an element such as `<span>` if you want the badge anchored to its corner.
 
-Content is judged by the number of element child nodes: plain text alone does not count as content, so the badge stays in inline flow. When you wrap a piece of text, wrap that text in an element.
+### How do I customize the badge colors and screen reader announcements?
 
-The badge sizes use `--wui-badge-size` and `--wui-badge-dot-size`. The background uses `--wui-color-danger`, the text uses `--wui-color-on-danger`, and the outline uses `--wui-color-page`. To change the colors, change the scope of these semantic tokens instead of looking for a property on the badge.
+Badge colors are driven by semantic theme tokens rather than component props: `--wui-color-danger` for the background, `--wui-color-on-danger` for the text, and `--wui-color-page` for the outline. For accessibility, the badge renders a `role="status"` live region (omitted when `badge-hidden` is set) that defaults to `Unread` for `dot`, `<count> unread messages` for `count > 0`, and `No unread messages` for `show-zero`; set `aria-label` (supporting `{count}`) to override all three states.

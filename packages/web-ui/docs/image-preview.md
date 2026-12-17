@@ -2,17 +2,13 @@
 
 English | [简体中文](./image-preview.CN.md)
 
-Imperative image preview. Open it through `imagePreview()` and control it with the returned handle. Without `container`, the preview mounts into the overlay container of the root theme (`web-ui-theme`); when the page has no theme scope, it falls back to the global default container. Passing `target` resolves the nearest theme scope from that element instead.
-
-The tables below list the `imagePreview()` options and the members of the returned handle.
+An imperative full-viewport image preview launched via `imagePreview()`, returning a handle for paging, zooming, panning, and closing.
 
 ## Samples
 
 ### Single image
 
-With a single image there is no previous / next switching. The rest still works: arrow keys, wheel and `+` / `-` zoom, `0` reset, and double-click toggling between 1x and 2x.
-
-Clicking outside the image or pressing Escape closes. The close request plays the exit transition first, and the handle's `closed` resolves only after the preview leaves the page.
+Open a single image with zoom, reset, double-click toggle, and Escape or backdrop closing.
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -52,9 +48,7 @@ function open() {
 
 ### Multiple images
 
-Passing multiple images lets the arrow keys switch between them; `loop` defaults to `true` and wraps around.
-
-With only `images`, the four display options stay off by default and only the image itself is on screen. The previous / next buttons, zoom toolbar, close button, and indicator all need to be enabled explicitly.
+Pass multiple images to switch with arrow keys and wrap-around `loop` (on by default), while keeping overlay controls hidden unless enabled.
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -104,9 +98,7 @@ function open() {
 
 ### Display options
 
-`nav`, `toolbar`, `closable`, and `indicator` are independent and all off by default. Only when all four are `true` do the previous / next buttons, the zoom toolbar, the close button, and the "current / total" indicator appear together.
-
-`nav` is rendered only when there is more than one image. `loop` defaults to `true` and wraps around, so the images here can be paged in the same direction forever.
+Enable `nav`, `toolbar`, `closable`, and `indicator` independently to show the corresponding overlay controls.
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -162,7 +154,7 @@ function open() {
 
 ### Swipe
 
-With `swipe: true` and more than one image, a left/right drag at 1x switches images; vertical displacement is ignored, and dragging after zooming pans instead.
+Set `swipe: true` to switch between multiple images by dragging horizontally at 1x zoom (zoomed images still pan).
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -216,7 +208,7 @@ function open() {
 
 ### No backdrop close
 
-With `noBackdropClose: true`, clicking outside the image does not close it; press Escape, or use the close button in the top-right corner (`closable: true`).
+Set `noBackdropClose: true` to disable closing on backdrop clicks while keeping Escape and the close button active.
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -270,11 +262,7 @@ function open() {
 
 ### Handle
 
-The handle is the controller for this preview instance: `imagePreview()` returns it when the preview opens, and paging, zooming, and closing all go through it.
-
-The handle's `index`, `scale`, `images`, and `closed` are read-only members; after a method call the new values are readable synchronously. Gestures and keyboard operations inside the preview do not call back to the outside; read them yourself when needed.
-
-The order matters: call `goTo(1)` before `zoomIn()`. Switching images resets the zoom to 1x, so zooming first and then switching loses the zoom.
+Use the returned handle's methods (`goTo`, `zoomIn`, etc.), read-only state (`index`, `scale`), and `closed` promise to control the preview imperatively.
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -384,9 +372,33 @@ function open() {
 | `resetZoom()` | Resets zoom and pan: back to 1x and centered.                                                                                                           |
 | `close()`     | Closes the preview; the handle's `closed` resolves after the exit transition ends.                                                                      |
 
-### Behavior
+### Return handle
 
-The preview is a full-viewport modal layer that does not reuse `<web-ui-dialog>` and brings its own pointer gestures. `noScrollLock` / `noBackdropClose` behave as described in the options table above.
+| Name     | Description                                                     | Type                          |
+| -------- | --------------------------------------------------------------- | ----------------------------- |
+| `index`  | Current index; keeps the last value after closing               | `number`                      |
+| `scale`  | Current zoom factor, in the range `[1, 4]`                      | `number`                      |
+| `images` | Normalized image list                                           | `readonly ImagePreviewItem[]` |
+| `closed` | Resolves after the exit transition ends and the host is removed | `Promise<void>`               |
+
+### CSS Custom Properties
+
+| Name                             | Description                                             | Default                          |
+| -------------------------------- | ------------------------------------------------------- | -------------------------------- |
+| `--wui-image-preview-overlay-bg` | Full-viewport backdrop background color                 | `rgb(0 0 0 / 0.72)`              |
+| `--wui-image-preview-edge-gap`   | Visible distance from the controls to the viewport edge | `20px`                           |
+| `--wui-duration-swipe-settle`    | Transition duration for the carousel sliding in / back  | `220ms`                          |
+| `--wui-ease-swipe`               | Easing curve for the carousel sliding in / back         | `cubic-bezier(0.32, 0.72, 0, 1)` |
+
+## FAQ
+
+### How do I mount the preview in a specific theme scope or container?
+
+Without `container`, `imagePreview()` mounts into the root `<web-ui-theme>` overlay container (or a global fallback if no theme exists). Pass `target` to resolve the nearest theme scope from a trigger element, or pass `container` to mount into an explicit `HTMLElement`.
+
+### How do I control an open preview programmatically via the handle?
+
+`imagePreview()` returns a handle whose `index`, `scale`, `images`, and `closed` properties are read-only and update synchronously after method calls (`closed` resolves after the exit transition finishes). Call `goTo()` / `next()` / `prev()` before `zoomIn()` because switching images resets zoom to `1x`:
 
 ```ts
 import { imagePreview } from '@greypan/web-ui'
@@ -405,40 +417,10 @@ function openPreview() {
 }
 ```
 
-`ImagePreviewItem` is `{ src: string; alt?: string }`; `alt` defaults to an empty string.
+### What keyboard shortcuts and pointer gestures are built in?
 
-Display options are all off by default: with no option passed only the image itself is rendered. Navigation, toolbar, close button, and indicator all need to be enabled explicitly.
+Arrow keys switch images regardless of `nav`, `+` / `-` and the mouse wheel zoom (`1x`–`4x`), `0` resets zoom and pan, double-click toggles between `1x` and `2x`, and Escape closes. Wheel zoom anchors at the cursor, two-finger pinch (always enabled) anchors at the midpoint between fingers, and toolbar/keyboard/double-click zoom anchors at the viewport center. Dragging pans the image (clamped to viewport edges) at any zoom level unless `swipe: true` is switching images at `1x`.
 
-### Return handle
+### Why does noScrollLock not let the mouse wheel scroll the page behind the preview?
 
-| Name     | Description                                                     | Type                          |
-| -------- | --------------------------------------------------------------- | ----------------------------- |
-| `index`  | Current index; keeps the last value after closing               | `number`                      |
-| `scale`  | Current zoom factor, in the range `[1, 4]`                      | `number`                      |
-| `images` | Normalized image list                                           | `readonly ImagePreviewItem[]` |
-| `closed` | Resolves after the exit transition ends and the host is removed | `Promise<void>`               |
-
-### Interaction
-
-Arrow keys always switch images, regardless of `nav`. The `+` / `-` keys and the wheel zoom the image, and `0` resets it.
-
-Zoom is anchored: the wheel fixes the point under the cursor, a two-finger pinch fixes the midpoint of the two fingers, while toolbar buttons, keyboard shortcuts, and double-click zoom around the viewport center. Double-clicking toggles between 1x and 2x.
-
-Holding the mouse and dragging, or holding one finger and dragging, both pan the image in any direction and independently of the zoom factor; the image can never be dragged out of the viewport, and continuing to drag at the boundary clamps rather than bouncing back. `resetZoom()` is available for a panned 1x image too.
-
-Pinch zoom is always on and has no option: the first finger pans / swipes as usual, and only when a second finger lands does it enter pinch, aborting any in-progress gesture. Pinching does not close the overlay.
-
-Clicking anywhere outside the image or pressing Escape closes. The preview exposes the accessible name `Image preview` by default, which can be overridden via `ariaLabels.imagePreview`.
-
-With `swipe` on and more than one image, a horizontal drag at 1x switches images and vertical displacement is ignored; when zoomed in, dragging always pans and does not switch images.
-
-A close request does not destroy the preview immediately: `closed` resolves after the exit transition ends. While open, page scrolling is locked by default. The preview is a full-viewport modal surface, and wheel and touch gestures are used for zooming and panning, so `noScrollLock` mainly affects other ways of scrolling the page (for example PageDown, programmatic scrolling, or an outer container). It does not let wheel events pass through to scroll the page.
-
-### CSS Custom Properties
-
-| Name                             | Description                                             | Default                          |
-| -------------------------------- | ------------------------------------------------------- | -------------------------------- |
-| `--wui-image-preview-overlay-bg` | Full-viewport backdrop background color                 | `rgb(0 0 0 / 0.72)`              |
-| `--wui-image-preview-edge-gap`   | Visible distance from the controls to the viewport edge | `20px`                           |
-| `--wui-duration-swipe-settle`    | Transition duration for the carousel sliding in / back  | `220ms`                          |
-| `--wui-ease-swipe`               | Easing curve for the carousel sliding in / back         | `cubic-bezier(0.32, 0.72, 0, 1)` |
+Because the preview is a full-viewport modal surface that uses wheel and touch gestures for zooming and panning, `noScrollLock` only prevents locking page-level scrolling (such as PageDown, programmatic scrolling, or an outer scroll container) and does not pass wheel events through to the page.

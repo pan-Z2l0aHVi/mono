@@ -2,13 +2,13 @@
 
 English | [简体中文](./autocomplete.CN.md)
 
-A single-value selector that accepts input and filters candidates. Typed text filters candidates by `option` label. A selection fills the label back into the input and exposes that option's value as the readonly `selected-value`.
+A single-value combobox that filters `web-ui-option` candidates as you type and exposes the matched option's value as `selected-value`.
 
 ## Samples
 
 ### Basic
 
-`value` is the current input text and is owned by the page. Typing filters candidates by label (default `contains`); the panel stays closed when nothing is left to show. After a selection, the text is filled back with that option's label and `selected-value` gives that option's value.
+Bind input text with `value`, filter candidates by label, and read `selected-value` on `change`.
 
 ```tsx
 import { useState } from 'react'
@@ -82,7 +82,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### Filter modes
 
-`filter` takes `contains` (default), `prefix`, or `none`. The first two match labels by substring or prefix; `none` turns filtering off and always lists all candidates.
+Switch `filter` between `contains` (default), `prefix`, and `none` to control how candidates are matched.
 
 ```tsx
 import { useState } from 'react'
@@ -153,7 +153,7 @@ function onModeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
 
 ### change and selected-value
 
-After a candidate is selected, `selected-value` is that option's value; it clears when the input does not exactly match any label. Reading it in `input` takes one more frame (`requestAnimationFrame`); in `change` you see the value committed by that interaction.
+Compare live `input` updates with the committed `selected-value` reported in `change`.
 
 ```tsx
 import { useState } from 'react'
@@ -253,11 +253,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### Trigger modes
 
-`trigger` is a gesture set separated by spaces or commas: `click`, `hover`, `focus`, `none`. It defaults to `click`. Clicking the input only opens the panel, never closes it; a second click does not collapse it, and closing goes through outside clicks, Escape or `hide()`. `hover` opens and closes with pointer entry and exit, and `focus` opens on keyboard focus (`:focus-visible`); gestures can be written side by side.
-
-`none` disables all automatic opening: clicks, typing, arrow keys, focus and hover no longer expand the panel. Only the `open` property or `show()` / `hide()` moves it. `none` and gestures are mutually exclusive: when both appear, `none` wins and a development warning is printed.
-
-`show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, typing, focus and programmatic calls act immediately.
+Disable automatic opening with `trigger="none"` and control the panel programmatically using `show()` and `hide()`.
 
 ```tsx
 import type { WebUiAutocomplete } from '@greypan/web-ui'
@@ -325,7 +321,7 @@ const last = ref('—')
 
 ### Custom trigger slot
 
-Put an editable component into the `trigger` slot to replace the default input. A multiline trigger keeps Enter as a newline and closes the panel with Escape or blur. `filter="none"` lists all candidates regardless of input. `focus()` lands on the native control inside `web-ui-textarea`.
+Replace the default input with a multiline `web-ui-textarea` in the `trigger` slot.
 
 ```tsx
 import type { WebUiAutocomplete } from '@greypan/web-ui'
@@ -393,7 +389,7 @@ const field = useTemplateRef<WebUiAutocomplete>('field')
 
 ### Allow custom values
 
-With `allow-custom-value` on, text that is not among the candidates can still be submitted. Pressing Enter submits the raw input as a custom value, the panel closes, `change` fires, and `selected-value` stays empty. When filtering leaves nothing to show, the panel does not open, and Enter still submits.
+Enable `allow-custom-value` so pressing Enter submits text outside the candidate list.
 
 ```tsx
 import { useState } from 'react'
@@ -461,7 +457,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### Disabled and readonly
 
-`disabled` and `readonly` both reject input and do not open the panel; a prefilled `value` is still displayed as usual. Both count as passing required validation.
+Both `disabled` and `readonly` display the current `value` while blocking editing and dropdown opening.
 
 ```tsx
 const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
@@ -503,7 +499,7 @@ const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
 
 ### Input configuration
 
-The default trigger supports input properties and prefix/suffix slots. Clearing dispatches `input` followed by `change`. Configure a custom trigger directly.
+Configure the default trigger with `clearable`, `autocomplete`, and the `prefix` / `suffix` slots.
 
 ```tsx
 export default function Demo() {
@@ -531,7 +527,7 @@ export default function Demo() {
 
 ### Variants
 
-`variant` controls the surface of the default input: `glass` (default), `secondary` (soft gray fill), or `ghost` (transparent borderless while keeping padding and the focus ring). Custom `trigger` slots are left untouched, and the dropdown panel always keeps its glass surface.
+Switch the default input surface between `glass` (default), `secondary`, and `ghost`.
 
 ```tsx
 export default function Demo() {
@@ -575,7 +571,7 @@ export default function Demo() {
 
 ### Scrollable long list
 
-The suggestion scroll area defaults to a maximum height of `280px`. Short lists render without a scrollbar, while longer lists scroll vertically inside the panel.
+Lists taller than the default `280px` max height scroll vertically inside the dropdown panel.
 
 ```tsx
 const languages = [
@@ -713,27 +709,31 @@ const languages = [
 | `hide()`   | Closes the panel and dispatches `open-change`; no effect when already closed.                                                                                                                                         |
 | `toggle()` | Toggles according to the current `open` and dispatches `open-change`.                                                                                                                                                 |
 
-### Behavior
+### CSS Custom Properties
 
-Typing filters candidates by label (`contains` or `prefix`; `none` turns filtering off).
+| Name                            | Description                                | Default |
+| ------------------------------- | ------------------------------------------ | ------- |
+| `--wui-autocomplete-max-width`  | Dropdown maximum width                     | `500px` |
+| `--wui-autocomplete-max-height` | Maximum height of the dropdown scroll area | `280px` |
+| `--wui-overlay-min-width`       | Dropdown minimum width                     | `200px` |
 
-Whether the panel can open depends on whether anything is left to show: a matching candidate, or any other node in the `default` slot. Filtered or `hidden` candidates, comments, whitespace-only text, `script` / `style` / `template`, and nodes kept for the removed `slot="empty"` do not count; an empty wrapper does. With nothing to show, automatic gestures (click, typing, arrow keys, focus, hover) do nothing. `show()` and writing `open` still open the empty panel, and content added while closed does not open it. If the last content disappears while the panel is open, it collapses immediately without an exit transition.
+## FAQ
 
-Selecting an option fills the text back with that option's label and exposes that option's value as `selected-value`. `change` fires when the selection is committed.
+### How do value and selected-value differ during input and change?
 
-ArrowDown/ArrowUp/Enter/Escape keyboard navigation is supported; under `none`, ArrowDown no longer auto-opens the panel while it is closed.
+`value` is the current input text (and the value submitted in a form), while `selected-value` holds the matched option's value and clears whenever the text no longer exactly matches an enabled option's label. Because `selected-value` updates during the component's update cycle, reading it inside an `input` handler requires waiting one frame (`requestAnimationFrame`); in `change`, `selected-value` already reflects the committed selection. Clicking the clear button (`clearable`) dispatches `input` followed by `change`.
 
-Clicking the input only opens the panel, never closes it; closing goes through outside clicks, Escape, selecting a candidate or `hide()`. `hover` opens and closes with pointer entry and exit, and once the pointer leaves both the trigger and the panel it closes after `hide-delay` when focus is outside them if `focus` is enabled. `show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, typing, focus and programmatic calls act immediately. Outside clicks close panels with `click`, focus loss closes panels with `focus`, and Escape closes panels except those in `none`.
+### When does the dropdown panel open or stay closed?
 
-A portal panel reads these variables as resolved on the host when it is created; after updating the host, the portal panel must be reopened for the change to take effect.
+Automatic gestures (click, typing, arrow keys, focus, and hover) only open the panel when there is visible content to show: either a matching candidate or any other element in the `default` slot (such as a custom empty state; filtered or `hidden` options, comments, whitespace-only text, and `script` / `style` / `template` nodes do not count). If the last visible content disappears while the panel is open, it collapses immediately. `show()` and writing `open` can still open an empty panel, and adding content while closed does not auto-open it.
 
-### Trigger slot
+### How do trigger modes and hover delays work?
 
-The default trigger is a `web-ui-input`.
+`trigger` accepts space- or comma-separated `click`, `hover`, `focus`, or `none` (default `click`). Clicking the input opens the panel without toggling it closed; closing happens on outside click (for `click`), focus loss (for `focus`), Escape (except under `none`), selecting an option, or calling `hide()`. `none` disables all automatic opening—including typing and ArrowDown—and takes precedence with a development warning if combined with other gestures. `show-delay` and `hide-delay` apply only to `hover` opens and closes; other triggers act immediately.
 
-Put any editable component into the `trigger` slot to replace it. While a custom trigger is in use, the trigger wrapper `<div>` inside the shadow DOM carries `data-custom-trigger`, and the overlay always anchors to the trigger element; the host itself does not carry the attribute, so outside styles cannot select it.
+### How do I use a custom trigger slot and what changes for multiline inputs?
 
-The component's `focus()` / `blur()` delegate to the trigger currently in effect: `web-ui-input` and `web-ui-textarea` land focus on their inner native control; a custom trigger without its own focus redirection gets focus on the trigger element itself.
+Put any focusable editable element that exposes a string `value` property and dispatches `input`, `click`, `focus`, and `blur` (such as `web-ui-input` or `web-ui-textarea`) into `slot="trigger"`:
 
 ```html
 <web-ui-autocomplete placeholder="Describe the problem">
@@ -743,28 +743,12 @@ The component's `focus()` / `blur()` delegate to the trigger currently in effect
 </web-ui-autocomplete>
 ```
 
-Custom triggers follow the same rules as the default trigger: a string `value` carries the text, the trigger is focusable, and it dispatches the events the component listens to by delegation (`input`, `click`, `focus`, `blur`).
+`variant`, `prefix`, `suffix`, and default input properties do not affect a custom trigger—configure the custom trigger directly (the dropdown panel always keeps its glass surface). Single-line custom triggers keep standard Enter and ArrowUp/ArrowDown navigation, whereas a multiline `<textarea>` trigger keeps Enter as a newline and moves the text caret with ArrowUp/ArrowDown while open (select options with a pointer, and close with Escape or blur when `focus` is enabled).
 
-`web-ui-input` and `web-ui-textarea` work out of the box; a custom element only has to expose a string `value` property to plug in.
+### How does allow-custom-value behave with Enter and disabled options?
 
-Sequential focus belongs to the trigger itself, so a custom trigger must be focusable for keyboard users to reach the combobox.
+With `allow-custom-value` enabled, pressing Enter when no option is active submits the raw untrimmed input text, closes the panel, dispatches `change`, and leaves `selected-value` empty—even if filtering left nothing to show and the panel stayed closed. The component never creates options on its own, and typing text that matches a disabled option does not select it. Both `disabled` and `readonly` pass `required` validation.
 
-A multiline trigger (an editable `<textarea>`) keeps Enter as a newline: Enter neither selects the highlighted option nor submits a custom value; the panel closes with Escape or, when `focus` is enabled, blur. Selecting an option still writes that option's label back into the trigger.
+### How do portal panels handle CSS custom properties?
 
-A single-line custom trigger keeps the default Enter semantics.
-
-While the panel is open, ArrowUp/ArrowDown follow the same exception: the arrow keys move the text caret instead of navigating candidates, and in that state the keyboard cannot navigate options, so select with a pointer instead. While the panel is closed, ArrowDown/ArrowUp can still open it.
-
-With `allow-custom-value` enabled, when there is no match and no active option, Enter submits the current raw input as a custom value and closes the panel; `change` fires and `selected-value` stays empty.
-
-When filtering leaves nothing to show, the panel does not open (and collapses if it is open); Enter still uses the same submission path.
-
-The component never creates options on its own and never trims the raw text. Text that hits a disabled option does not bypass the disabled semantics and is not derived into a selected option.
-
-### CSS Custom Properties
-
-| Name                            | Description                                | Default |
-| ------------------------------- | ------------------------------------------ | ------- |
-| `--wui-autocomplete-max-width`  | Dropdown maximum width                     | `500px` |
-| `--wui-autocomplete-max-height` | Maximum height of the dropdown scroll area | `280px` |
-| `--wui-overlay-min-width`       | Dropdown minimum width                     | `200px` |
+When `portal` is enabled, the panel reads `--wui-autocomplete-max-width`, `--wui-autocomplete-max-height`, and `--wui-overlay-min-width` from the host when created. After updating these variables on the host, reopen the panel for the changes to take effect.

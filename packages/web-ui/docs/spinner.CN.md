@@ -2,13 +2,13 @@
 
 [English](./spinner.md) | 简体中文
 
-加载旋转器。可以在页面里声明式使用，也可以用静态方法 `WebUiSpinner.show()` / `hide()` 挂载一个全屏实例。
+加载 spinner 组件，支持在页面中声明式渲染，也支持通过 `WebUiSpinner.show()` / `hide()` 挂载全屏覆盖层。
 
 ## 示例
 
 ### 基础用法
 
-`size` 是像素尺寸，只改变旋转器本体的宽高。宿主带 `role="status"` 和 `aria-label`，已有的值不会被改写，可以按语境直接写在元素上。
+使用 `size`（像素）和 `color` 渲染不同尺寸与颜色的行内 spinner。
 
 ```tsx
 export default function Demo() {
@@ -52,7 +52,7 @@ export default function Demo() {
 
 ### 描述文本
 
-说明有两条通道：`description` 属性由组件渲染一段带样式的文字，`description` 插槽把内容交给你自己排版。两者同时提供会渲染两行，组件不判断互斥。声明式实例把说明排在旋转器右侧，全屏实例排在下方。
+通过 `description` 属性或 `description` slot 添加加载说明文本。
 
 ```tsx
 export default function Demo() {
@@ -82,11 +82,7 @@ export default function Demo() {
 
 ### 全屏实例
 
-`show()` 在当前主题的 overlay 容器（没有主题作用域时回退到主体的默认 overlay 容器）挂载一个全屏实例，`size` / `description` / `color` 覆盖外观，`duration` 大于 0 时到期自动 `hide()`。
-
-全屏实例的覆盖层不接收指针事件。它只报告加载状态，不接管点击、焦点或页面滚动。`hide()` 会关闭它，并清除 `duration` 计时器。
-
-连续点击不会叠层：新实例挂载时会移除上一个命令式实例。
+通过 `WebUiSpinner.show()` 挂载不阻塞交互的全屏 spinner，并通过 `duration` 或 `WebUiSpinner.hide()` 关闭。
 
 ```tsx
 import { WebUiSpinner } from '@greypan/web-ui'
@@ -144,7 +140,7 @@ function showWithDescription() {
 
 ### 速度
 
-旋转动画的周期由 `--wui-duration-spinner` 控制（`800ms`），在宿主上覆盖它就能改变速度。主题为 `motion="reduced"` 或系统偏好减少动效时，这个 token 放慢到 `1600ms`，不会停止。
+在宿主上覆盖 `--wui-duration-spinner` 以调整旋转周期。
 
 ```tsx
 export default function Demo() {
@@ -241,3 +237,17 @@ indicator 颜色默认取宿主的 `--wui-color-text-secondary`，`color` 属性
 | `--wui-spinner-size`     | 旋转器宽高；覆盖无效，尺寸由 `size` 决定          | `24px`  |
 | `--wui-duration-spinner` | 旋转动画周期；减少动效时放慢到 `1600ms`，不会停止 | `800ms` |
 | `--wui-layer-loading`    | 命令式 overlay 的 `z-index`，属主题的层级 token   | `3000`  |
+
+## FAQ
+
+### description 属性与 description slot 有什么区别？
+
+`description` 属性由组件排版并渲染默认样式文本，`description` slot 则交由调用方自行排版；两者不互斥，同时提供会渲染两行。声明式实例将说明排在 spinner 右侧，全屏实例排在下方。
+
+### WebUiSpinner.show() 会阻塞页面交互或叠层吗？
+
+不会。全屏 overlay 对指针事件透明，不拦截点击、焦点或页面滚动。重复调用 `show()` 会移除上一个命令式实例而不会叠层，`hide()` 会关闭实例并清除 `duration` 计时器。
+
+### 为什么覆盖 --wui-spinner-size 无法改变尺寸？
+
+调整尺寸请使用 `size` 属性或选项（像素值），直接覆盖 `--wui-spinner-size` 不生效。在 `show()` 中，`size: 0` 会被忽略并保持默认值 `24`。

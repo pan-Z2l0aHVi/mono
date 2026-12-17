@@ -2,13 +2,13 @@
 
 English | [简体中文](./editable-text.CN.md)
 
-An inline plain-text editor. Click the text to edit it in place; Enter and blur commit, and only Escape cancels. Entering edit mode does not shift the layout.
+An inline plain-text editor that switches into edit mode in place without shifting layout, committing on Enter or blur and cancelling on Escape.
 
 ## Samples
 
 ### Basic
 
-Clicking the text enters edit mode with the caret at the click position; focusing with Tab puts the caret at the end of the text. Font, color, and alignment are inherited entirely from the outer context, so before editing it is just a piece of ordinary text.
+Click text to edit with the caret at the click position (or Tab to place it at the end), inheriting typography from the surrounding context.
 
 ```tsx
 export default function Demo() {
@@ -38,7 +38,7 @@ export default function Demo() {
 
 ### Controlled value and commit
 
-`value` is the current value and also the form-submitted value. `input` fires on every input; `change` is dispatched once at a commit point, which is Enter or blur. To have the page own the value, handle `change` and write it back.
+Listen to `input` for live drafts and `change` for committed values on Enter or blur.
 
 ```tsx
 import { useState } from 'react'
@@ -106,7 +106,7 @@ function onChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### Escape cancels
 
-Only Escape cancels: the value returns to the state it had when editing began, `cancel` is dispatched instead of `change`, and focus goes back to the host. The component handles this key press, so an outer overlay (drawer, menu) does not close on the same key press. `cancel` neither bubbles nor is composed, so listeners always attach to the component itself. React has no synthetic event for it, so a native listener is the only option.
+Pressing Escape restores the pre-edit value, returns focus to the host, and dispatches a non-bubbling `cancel` event.
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -154,7 +154,7 @@ function onCancel() {
 
 ### Empty value and placeholder
 
-`placeholder` is shown only when the value is empty. Submitting an empty value still counts as a commit, and after the value becomes empty the display shows the placeholder again. With an empty value and no `placeholder`, a clickable line is still kept so the user can click into edit mode.
+Shows `placeholder` when empty and keeps a clickable line even when both `value` and `placeholder` are empty.
 
 ```tsx
 export default function Demo() {
@@ -188,7 +188,7 @@ export default function Demo() {
 
 ### Multiline
 
-Newlines already present in the value render as lines as usual (`white-space` defaults to `pre-wrap`), and the second line wraps naturally at the box width. Enter commits rather than inserting a newline, so multiline copy relies on the value containing `\n`. Entering edit mode does not shift the content by a pixel.
+Renders existing `\n` line breaks and wraps long text naturally (`pre-wrap`) without layout shifts when entering edit mode.
 
 ```tsx
 export default function Demo() {
@@ -223,7 +223,7 @@ const multiline =
 
 ### Disabled and readonly
 
-`disabled` removes the host from the tab order and blocks editing from both pointer and keyboard; it only switches the cursor to `not-allowed`, with no visual dimming. `readonly` can still be focused and selected, but input is rejected and leaving edit mode dispatches no `change`.
+`disabled` blocks editing and removes the tab stop without dimming, while `readonly` still allows focusing and copying.
 
 ```tsx
 export default function Demo() {
@@ -273,7 +273,7 @@ export default function Demo() {
 
 ### Form value
 
-`name` is the field name and the submitted value is the current value; an empty value still enters `FormData` as an empty string. The component has no `required` and forwards no validation state, so required checks belong to the outer layer. `form.reset()` restores the value from mount time.
+Participates in native `<form>` submission via `name` and restores its mount-time value on `form.reset()`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -377,9 +377,7 @@ function reset() {
 
 ### Preserving the draft on unmount
 
-When an element that is halfway through editing is removed from the DOM, Chromium dispatches `blur` and finishes with commit semantics, while WebKit dispatches nothing and the draft is discarded with the component. `commit-on-unmount` exists for the latter case.
-
-Once enabled, unmounting also finishes with commit semantics: the draft becomes the new value, exactly one `change` is dispatched, and it is only committed when the draft really differs from the value at the start of editing. When the unmount is driven by the framework's own render, `change` cannot reach the framework's event delegation root, so attach a native listener and read the value from the element.
+Enable `commit-on-unmount` to commit unsaved edits as a `change` event when the element is removed mid-edit.
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -464,7 +462,7 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### Focus and select all
 
-The host itself is focusable (it carries `tabindex="0"` when not disabled). `focus()` focuses the host and enters edit mode; `select()` enters edit mode and selects the content, and when already in edit mode it only selects again. Neither has any effect when `disabled`.
+Call `focus()` or `select()` to enter edit mode programmatically, with `select()` also highlighting the full value.
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -514,7 +512,7 @@ const field = useTemplateRef<WebUiEditableText>('field')
 
 ### CSS variables
 
-The whitespace and word-break variables apply to both the display state and the edit state, so overrides keep them consistent. The caret color follows the shared `--wui-color-accent`, and setting it on the host or any ancestor works.
+Customize whitespace, word-breaking, and caret color using `--wui-editable-text-white-space`, `--wui-editable-text-overflow-wrap`, and `--wui-color-accent`.
 
 ```tsx
 export default function Demo() {
@@ -594,45 +592,27 @@ const spacing = 'Whitespace is preserved as-is\npre-wrap by default'
 | `blur()`   | While editing it is equivalent to a blur commit: the draft becomes the new value and exactly one `change` is dispatched (under `readonly` it only exits editing without dispatching). Outside edit mode it is a no-op; moving focus outside the component is the same commit path. |
 | `select()` | Enters edit mode and selects the content; when already in edit mode it only selects again. Does not enter edit mode when `disabled`.                                                                                                                                               |
 
-### Behavior
-
-Clicking puts the caret at the click position; keyboard focus puts it at the end of the text.
-
-Both `Enter` and `blur` commit the draft and dispatch exactly one `change`: `Enter` inserts no newline and returns focus to the host; `blur` does not touch focus, which stays where the user moved it. While editing, the input stays borderless (showing only the accent caret); once focus returns to the host outside edit mode, the host shows the standard keyboard focus ring.
-
-Only `Escape` cancels: the value returns to the state it had when editing began, `cancel` is dispatched instead of `change`, and focus goes back to the host. The component handles this key press, so an outer overlay (drawer, menu) does not close on the same key press.
-
-`cancel` neither bubbles nor is composed and is dispatched only on the component itself, so listeners always attach to the component itself.
-
-Newlines already in the value still render as multiple lines; Enter cannot add new lines. An empty value keeps showing the placeholder. An empty or whitespace-only draft still has a place to hold the caret even when the host itself collapses (a flex item with `min-width: 0`, a table cell).
-
-Edit mode is expressed by the `editing` attribute on the host, and the attribute is not set when `disabled`.
-
-`select()` enters edit mode and selects the content; when already in edit mode it only selects again. When `disabled` it has no effect, just like `focus()`.
-
-When `readonly`, the component can still be focused and selected, but input is rejected and leaving edit mode dispatches no `change`.
-
-There are two layout constraints. `line-height` must be at least `1`, otherwise the text shifts. With `nowrap` and a fixed width, copy wider than the box overflows in the display state and scrolls inside the box in the edit state.
-
-### Unmounted mid-edit
-
-Engines differ when an element being edited is removed from the DOM: Chromium dispatches `blur` and finishes with commit semantics, WebKit dispatches nothing and the draft is discarded with the element, and Gecko is unverified, so treat it as unknown.
-
-To keep "the draft survives when a line is recycled", enable `commit-on-unmount`. On Safari and iOS it is the only way to preserve the draft; on Chromium it moves the commit ahead of the `blur` that removal already produces.
-
-With it enabled, unmounting finishes with commit semantics: the draft becomes the new value, editing ends, exactly one `change` is dispatched, and it only commits when the draft really differs from the value at the start of editing. Outside edit mode, under `disabled`, and under `readonly` no commit event is dispatched, but the draft stays on the component under `disabled` while under `readonly` it is really discarded. This is not treated as a cancel: the user gets neither `change` nor `cancel`.
-
-`change` still dispatches upward along the composed path, including ancestors that are themselves being unmounted, so listeners cannot assume the component is still in the document. When the result must outlive this removal, hand it explicitly to state outside the host tree, for example with `queueMicrotask`. An unmount driven by the framework's own render never reaches the framework's delegated event root, so the value has to be read from the element instead.
-
-Setting `display: none` on an ancestor does not count as removal. The component is still in the document and dispatches no event; that situation needs your app to end editing explicitly.
-
-The host is an inline-level box: without a set width it sizes to its content, and when lines wrap its height grows with the line count. Font, color, text alignment, and whitespace handling are all inherited from the outer context, so before editing it is just a piece of ordinary text.
-
-The caret color follows the shared semantic token `--wui-color-accent` by default; setting that token on the host or any ancestor recolors it everywhere. A long run without spaces (consecutive letters and digits) wider than the box breaks inside the box, and the display state does not overflow the host box.
-
 ### CSS Custom Properties
 
 | Name                                | Description                                                                                                           | Default    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------- |
 | `--wui-editable-text-white-space`   | Whitespace handling shared by the display state and the edit state                                                    | `pre-wrap` |
 | `--wui-editable-text-overflow-wrap` | Word-break handling shared by both; by default long runs without spaces break inside the box, matching native editing | `anywhere` |
+
+## FAQ
+
+### How do Enter, blur, and Escape behave during editing?
+
+Both `Enter` and `blur` commit the draft and dispatch one `change` event: `Enter` does not insert a newline and returns focus to the host (showing the keyboard focus ring), while `blur` leaves focus wherever the user moved it. Only `Escape` cancels—restoring the initial value, returning focus to the host, dispatching `cancel` instead of `change`, and consuming the key press so an enclosing drawer or menu does not close.
+
+### Why is my cancel listener not firing in React?
+
+`cancel` neither bubbles nor crosses shadow boundaries (`composed: false`), and React has no synthetic `onCancel` for it. Attach a native `addEventListener('cancel', ...)` directly on the `<web-ui-editable-text>` ref.
+
+### When should I enable commit-on-unmount, and how should I read the value?
+
+Enable `commit-on-unmount` if an editable row can be unmounted mid-edit (for example in virtual lists or tabs), because WebKit discards the draft without firing `blur` on removal. When enabled, unmounting commits a modified draft and dispatches one `change` event (not under `disabled` or `readonly`). Because framework-driven unmounts prevent `change` from reaching delegated event roots, attach a native `change` listener and copy `element.value` into external state (e.g. via `queueMicrotask`). Hiding an ancestor with `display: none` is not an unmount—call `blur()` explicitly in that case.
+
+### Does editable-text support form validation or custom line-height?
+
+`<web-ui-editable-text>` submits its current value (including an empty string) via `name`, but has no `required` prop or built-in constraint validation—handle validation externally. For layout, keep `line-height` at least `1` so text does not shift when entering edit mode; edit mode is reflected via the `editing` attribute on the host.

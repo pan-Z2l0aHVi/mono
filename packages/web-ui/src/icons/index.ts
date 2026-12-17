@@ -143,6 +143,7 @@ export { default as materialSymbolsMotionPhotosAutoOutlineRounded } from './gene
 export { default as materialSymbolsMotionPhotosOnOutlineRounded } from './generated/material-symbols-motion-photos-on-outline-rounded'
 export { default as materialSymbolsMotionSensorActiveRounded } from './generated/material-symbols-motion-sensor-active-rounded'
 export { default as mdiTagSearchOutline } from './generated/mdi-tag-search-outline'
+export { default as octiconMarkGithub24 } from './generated/octicon-mark-github-24'
 export { default as octiconTrash16 } from './generated/octicon-trash-16'
 export { default as oouiClose } from './generated/ooui-close'
 export { default as radixIconsPanelLeftMinimized } from './generated/radix-icons-panel-left-minimized'

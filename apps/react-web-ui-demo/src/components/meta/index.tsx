@@ -1,7 +1,15 @@
-import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel } from '@greypan/doc-demo-kit'
+import appScrollbarsOptions from '@greypan/app-scrollbars'
+import {
+  createTableScrollBinder,
+  fenceGroupVariants,
+  groupedMetaNodes,
+  headingMarkLevel,
+  MDM_TABLE_GLOW_LEFT_CLASSES,
+  MDM_TABLE_GLOW_RIGHT_CLASSES,
+  MDM_TABLE_SHELL_CLASS
+} from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-table'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -22,6 +30,8 @@ const HEADING_MARK_ICONS = {
   5: cooliconsHeading5Bulk,
   6: cooliconsHeading6Bulk
 } as const
+
+const bindTableScroll = createTableScrollBinder(appScrollbarsOptions)
 
 interface MetaCompProps {
   nodes: readonly MetaNode[]
@@ -94,8 +104,12 @@ function MetaNodeView({
    */
   if (node.label === 'table') {
     return (
-      <div ref={bindScrollableWrap} className={MDM_TABLE_WRAP_CLASS}>
-        {createElement('table', properties, createElement('tbody', null, children))}
+      <div className={MDM_TABLE_SHELL_CLASS}>
+        <div className={MDM_TABLE_GLOW_LEFT_CLASSES} aria-hidden="true" />
+        <div className={MDM_TABLE_GLOW_RIGHT_CLASSES} aria-hidden="true" />
+        <div ref={bindTableScroll} className={MDM_TABLE_WRAP_CLASS}>
+          {createElement('table', properties, createElement('tbody', null, children))}
+        </div>
       </div>
     )
   }

@@ -2,15 +2,13 @@
 
 English | [简体中文](./popover.CN.md)
 
-A popover anchored to a trigger element. `trigger` declares which gestures can open and close it, as a set of `click`, `hover`, `focus`, and `none`. The `trigger` slot holds the trigger and the default slot holds the panel content.
+A floating panel anchored to a `trigger` element, supporting `click`, `hover`, `focus`, and `none` trigger modes.
 
 ## Samples
 
 ### Basic
 
-In click mode, clicking the trigger toggles the panel, and clicking outside the panel or pressing Escape closes it. Put an interactive element in the trigger (`web-ui-button` or a native `button`); the open state is written back to its `aria-expanded` / `aria-controls`.
-
-`open-change` is dispatched after gestures or `show()` / `hide()` change the open state. Writing `open` directly is silent.
+Toggle the panel by clicking the trigger, and dismiss it by clicking outside or pressing Escape.
 
 ```tsx
 import { useState } from 'react'
@@ -75,7 +73,7 @@ function onOpenChange(event: WebUiEvent<WebUiPopover, 'open-change'>) {
 
 ### Hover trigger
 
-`trigger="hover"` opens and closes as the pointer enters and leaves, with delays: entering the trigger opens after `show-delay`, and once the pointer leaves both the trigger and the panel it closes after `hide-delay`. Moving the pointer from the trigger into the panel does not collapse it. In this value neither click nor focus triggers it; to accept both the pointer and the keyboard, write the gestures side by side: `trigger="hover focus"`.
+Set `trigger="hover"` to open and close on pointer enter and leave with configurable delays.
 
 ```tsx
 import { useState } from 'react'
@@ -125,7 +123,7 @@ const last = ref('-')
 
 ### Focus trigger
 
-`trigger="focus"` opens on keyboard focus: the check matches the browser's own focus ring (`:focus-visible`), so focusing with a mouse click does not count. It closes once focus leaves the trigger and the panel.
+Set `trigger="focus"` or combine gestures like `trigger="click focus"` to open on keyboard focus.
 
 ```tsx
 import { useState } from 'react'
@@ -185,7 +183,7 @@ const last = ref('-')
 
 ### Controlled open state
 
-`trigger="none"` accepts no gesture and takes no part in outside-click closing or Escape. The open state changes only through `show()` / `hide()` or a declarative `open` property. `show()` / `hide()` dispatch `open-change`, so the value can be written back to `open` as below; assigning `open` directly is silent.
+Set `trigger="none"` to disable all built-in gestures and control visibility via `open` or `show()` / `hide()`.
 
 ```tsx
 import type { WebUiPopover } from '@greypan/web-ui'
@@ -289,34 +287,35 @@ const open = ref(false)
 | `hide()`   | Closes the popover and dispatches `open-change`; no effect when already closed.            |
 | `toggle()` | Toggles according to the current `open` and dispatches `open-change`.                      |
 
-### Behavior
-
-For arrow-key navigation between an input and real links, use `navigatePopoverLinks(event, input, links)`. It handles vertical arrow keys and focus only; the caller controls the panel, Escape, and routing. Set link `tabindex="-1"` when Tab should leave the results region.
-
-Each gesture in `trigger` wires up its own events, and the gestures combine freely. Unknown values are dropped; when no known gesture remains it falls back to the default `click`.
-
-- `click`: clicking the trigger toggles the panel; clicking outside the panel closes it. Keyboard activation (Enter / Space) is treated like a click.
-- `hover`: pointer entry opens after `show-delay`; once the pointer leaves both the trigger and the panel, it closes after `hide-delay`; focus keeps it open only when `focus` is enabled. Touch pointers do not count.
-- `focus`: keyboard focus (`:focus-visible`) opens it immediately; it closes once focus leaves the trigger and the panel.
-- `none`: no gesture moves it, and neither outside clicks nor Escape close it; only the `open` property or `show()` / `hide()` does.
-
-`show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, focus and programmatic calls act immediately.
-
-Opening requires content in the `default` slot; the `trigger` slot does not count. With nothing to show, gestures do nothing, while `show()` and writing `open` still open an empty panel. Content added while closed does not open it; clearing the content while open collapses the panel immediately without an exit transition.
-
-Outside clicks close layers with `click`; focus loss closes layers with `focus`. Escape is arbitrated by the overlay stack: every value except `none` closes on it, and `none` neither responds to nor intercepts the key, so it continues to an outer overlay.
-
-`open` is a self-managed state. Gestures and `show()` / `hide()` update it, and assigning the property directly also opens or closes the panel, but that write is silent and does not dispatch `open-change`.
-
-### trigger ARIA
-
-The open state is written back to the trigger element: `aria-expanded` and `aria-controls` (pointing at the panel) are set on the first element in the `trigger` slot.
-
-Put an interactive element in the trigger slot (a native button, `web-ui-button`).
-
 ### CSS Custom Properties
 
 | Name                       | Description                                                                                      | Default    |
 | -------------------------- | ------------------------------------------------------------------------------------------------ | ---------- |
 | `--wui-popover-padding`    | Panel padding; read on open in portal mode.                                                      | `8px 12px` |
 | `--wui-popover-max-height` | Panel max height; unconstrained by default. Overflow scrolls with the themed scrollbar when set. | `none`     |
+
+## FAQ
+
+### How do trigger gestures combine and dismiss?
+
+`trigger` accepts any space- or comma-separated combination of `click`, `hover`, `focus`, and `none` (unknown tokens are dropped, and an empty result falls back to `click`). `click` toggles on click or Enter / Space and closes on outside click; `hover` opens after `show-delay` and closes after `hide-delay` when the pointer leaves both the trigger and panel (touch pointers do not trigger hover); `focus` opens immediately on keyboard `:focus-visible` and closes when focus leaves both trigger and panel; `none` disables all gestures, outside clicks, and Escape. Escape closes every mode except `none`, while `none` lets Escape pass through to outer overlays.
+
+### When do show-delay and hide-delay apply?
+
+`show-delay` and `hide-delay` apply only to hover-originated opens and closes. Click, focus, and programmatic `show()` / `hide()` calls act immediately.
+
+### Why did setting open not fire open-change?
+
+`open-change` is dispatched only when gestures or `show()` / `hide()` / `toggle()` change the open state. Assigning the `open` property directly updates visibility silently without dispatching `open-change`.
+
+### What happens when the default slot is empty?
+
+Gestures do not open the popover when the `default` slot has no content (`trigger` does not count), though `show()` and assigning `open` still open an empty panel. Clearing the content while open collapses the panel immediately without an exit transition.
+
+### What element should I put in the trigger slot?
+
+Place an interactive element (such as `<web-ui-button>` or a native `<button>`) as the first element in the `trigger` slot. The component automatically writes `aria-expanded` and `aria-controls` back to that element.
+
+### How do I handle arrow-key navigation between an input and popover links?
+
+Use `navigatePopoverLinks(event, input, links)`. It handles vertical arrow keys and focus movement while leaving panel visibility, Escape handling, and routing to your app; set `tabindex="-1"` on links when Tab should leave the results region.

@@ -2,15 +2,13 @@
 
 English | [简体中文](./dropdown-item.CN.md)
 
-A menu item for `<web-ui-dropdown>` and `<web-ui-context-menu>`. `disabled` keeps it in the menu but unselectable, and both keyboard navigation and hover skip it. The `prefix` / `suffix` slots hold icons and shortcut hints at either end. `submenu` attaches a nested submenu at the next level.
-
-It dispatches no events of its own. The menu does not read `value`; it is an identifier for your app to read in the native `click`.
+A menu item for `<web-ui-dropdown>` and `<web-ui-context-menu>`, supporting disabled states, `prefix`/`suffix` slots, and nested submenus.
 
 ## Samples
 
 ### Basic menu
 
-A menu item is a child of the host and renders into the overlay panel. A `disabled` item stays in the list but cannot be selected.
+Render menu items as children of the menu host, using `disabled` to keep an item visible but not selectable.
 
 ```tsx
 export default function Demo() {
@@ -42,7 +40,7 @@ export default function Demo() {
 
 ### Icons and shortcuts
 
-`prefix` / `suffix` are the two decoration slots. `pl` sets the item's left padding, which lines a plain text item up with an item that carries an icon.
+Use the `prefix` and `suffix` slots for icons and shortcut labels, and set `pl` to align plain-text items with items that have a prefix icon.
 
 ```tsx
 import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
@@ -90,7 +88,7 @@ import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 ### Items with a submenu
 
-`submenu` turns the item into an entry to the next menu level. Menu items nested inside it become that level, an expand arrow appears on the right, and both hovering and the arrow keys enter it.
+Set `submenu` on an item and nest child items inside it to create a cascading submenu.
 
 ```tsx
 export default function Demo() {
@@ -126,7 +124,7 @@ export default function Demo() {
 
 ### Custom size
 
-Set `--wui-dropdown-item-height` for item height; it falls back to `--wui-menu-item-height`, then `--wui-control-size` (default 36px). Set any of them on the dropdown or individual item.
+Set `--wui-dropdown-item-height` on the dropdown or an individual item to customize row height.
 
 ```tsx
 export default function Demo() {
@@ -173,6 +171,16 @@ export default function Demo() {
 | ------------- | ---------------------------------------------------------------------- |
 | `focusItem()` | Focuses the menu item; focus is preserved across component boundaries. |
 
-### Behavior
+## FAQ
 
-Role: `menuitem`. Keyboard focus and hover use the same background shade; the text color stays unchanged.
+### How do I handle clicks and read value?
+
+`<web-ui-dropdown-item>` dispatches no custom selection event, and the menu itself does not read `value`. Attach a native `click` listener on the item and read `value` (or text content) from the element directly.
+
+### How does item height fall back across CSS variables?
+
+`--wui-dropdown-item-height` falls back to `--wui-menu-item-height`, then to `--wui-control-size` (default `36px`). Setting any of them on the dropdown applies to all items inside it, or set it on an individual item to override a single row.
+
+### What happens to the suffix slot when submenu is enabled?
+
+When `submenu` is enabled, the right side of the item is reserved for the submenu expand arrow, replacing the position normally used by the `suffix` slot.

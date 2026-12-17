@@ -2,17 +2,13 @@
 
 [English](./dialog.md) | 简体中文
 
-模态对话框，带内置标题栏和页脚，也可以用 `headless` 完全自绘。
+模态对话框组件，内置标题栏、可滚动正文区与页脚，也支持通过 `headless` 模式完全自绘卡片内容。
 
 ## 示例
 
 ### 基础用法
 
-`open` 由页面持有。点击按钮把它设为 `true`；Escape 和遮罩点击由组件发起关闭，组件再通过 `open-change` 把结果交回页面，页面按 `detail.open` 回写。
-
-页脚里的按钮直接修改 `open`。这属于程序式更新，不会再派发一次事件。
-
-`header` 槽为空时，标题由 `heading` 提供。
+通过 `open` 控制显示状态，并在 `open-change` 中同步 Escape 或遮罩点击引发的关闭。
 
 ```tsx
 import { useState } from 'react'
@@ -83,7 +79,7 @@ function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 
 ### 水平 footer
 
-`footer-orientation="horizontal"` 让页脚的操作按钮排在一行。两个按钮都设置 `full` 时，它们等分操作区的可用宽度。
+设置 `footer-orientation="horizontal"` 可将页脚按钮排成一行，按钮加上 `full` 可等分可用宽度。
 
 ```tsx
 import { useState } from 'react'
@@ -139,7 +135,7 @@ const open = ref(false)
 
 ### 禁止点击遮罩关闭
 
-`no-backdrop-close` 只拦截遮罩点击。页脚按钮和 Escape 仍能关闭对话框。
+设置 `no-backdrop-close` 可拦截遮罩点击关闭，同时保留 Escape 与页脚按钮关闭。
 
 ```tsx
 import { useState } from 'react'
@@ -186,7 +182,7 @@ const open = ref(false)
 
 ### 无 footer 时关闭
 
-`closable` 在卡片右上角显示内置关闭按钮。没有 `footer` 时，它是组件提供的唯一操作入口。
+不需要页脚操作时，可开启 `closable` 在卡片右上角显示内置关闭按钮。
 
 ```tsx
 import { useState } from 'react'
@@ -224,9 +220,7 @@ const open = ref(false)
 
 ### 受控关闭
 
-`controlled` 把关闭的决定权交给页面。Escape 和遮罩点击都不修改 `open`，只派发 `open-change` 请求关闭。
-
-页面不回写时对话框保持打开。页脚的「放弃更改」直接写入 `false`，这属于程序式关闭，`controlled` 不拦截。
+开启 `controlled` 后，Escape、遮罩点击与内置关闭按钮仅通过 `open-change` 发起关闭请求，由页面决定是否写入 `open=false`。
 
 ```tsx
 import { useState } from 'react'
@@ -284,11 +278,7 @@ function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 
 ### 无界面模式
 
-`headless` 只保留遮罩、进出场动画、滚动锁这些 overlay 行为。内置标题栏、内容区和页脚都不渲染，默认插槽直接成为卡片内的滚动层。
-
-此时没有可自动关联的内置标题，页面必须提供 `aria-dialog-label`，卡片外观和关闭按钮也由页面自绘。
-
-React 示例通过 ref 设置 `ariaDialogLabel` property，避免 React 把组件专用名称当作标准 ARIA 属性校验。
+使用 `headless` 可仅保留遮罩、动画与滚动锁，由页面自绘卡片外观并提供 `aria-dialog-label`。
 
 ```tsx
 import { useState } from 'react'
@@ -369,7 +359,7 @@ const open = ref(false)
 
 ### 自定义关闭按钮尺寸
 
-使用 `--wui-dialog-close-size` 设置关闭按钮尺寸（默认 26px）；图标按比例缩放。
+通过 `--wui-dialog-close-size`（默认 `26px`）可调整内置关闭按钮的尺寸，图标会按比例缩放。
 
 ```tsx
 import { useState } from 'react'
@@ -453,44 +443,6 @@ const open = ref(false)
 | `showModal()` | 打开对话框，等同于把 `open` 设为 `true`。  |
 | `close()`     | 关闭对话框，等同于把 `open` 设为 `false`。 |
 
-### 行为说明
-
-`header` 槽渲染卡片顶部的标题栏。它不参与滚动，自带水平内边距（`--wui-dialog-inline-padding`），内容不会贴到卡片内沿。
-
-`heading` 属性是它的回退：槽里一旦有内容，标题栏就完全由槽接管；两者都为空时，整个标题栏隐藏。
-
-`default` 槽在两种模式下都承载正文。默认模式下，它位于标题栏和页脚之间的内容区。
-
-`footer` 只负责方向、间距、对齐和内边距，不改动子元素的样式。默认纵向排列，按钮仍按自身内容宽度渲染，并在行内居中。需要占满操作区的按钮，由调用方显式设置 `full`。设置 `footer-orientation="horizontal"` 后，按钮排成一行，间距固定取全局 `--wui-space-3`，整行默认居中。
-
-`headless` 下整张卡片就是一个滚动层。`header`、内容区和 `footer` 都不渲染，`heading` 一并失效。
-
-未设置 `no-escape-close` 时，Escape 会关闭对话框；未设置 `no-backdrop-close` 时，点击遮罩会关闭。启用 `controlled` 后，两者都只派发关闭请求，不会自行关闭。
-
-> Vue 动态绑定注意：在 Vue 模板中不要直接写 `:no-escape-close="cond"` 或 `:no-backdrop-close="cond"`。Vue 的 `patchAttr` 只对原生 HTML 布尔属性在 `false` 时移除 attribute，对自定义多词属性会把 `false` 序列化成 `no-escape-close="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`），或 `:no-escape-close="cond || undefined"`。
-
-关闭完成后会再派发一次 `closed`（`CustomEvent<void>`）。它在视觉退场结束、原生 `<dialog>` 离开 top layer 之后到达，供宿主做关闭后的收尾（恢复焦点、清空内容）；`controlled` 下同样在调用方回写 `open=false` 并播完退场后派发。它不替代 `open-change`：后者表达请求与状态，`closed` 只表示「已经关完」。
-
-启用 `closable` 后，默认模式和 `headless` 模式都会渲染内置关闭按钮。它和 Escape、遮罩点击使用同一条关闭路径（`controlled` 对它同样生效）。
-
-关闭按钮位于卡片右上角，距上沿和右沿的偏移由 `--wui-dialog-close-top` / `--wui-dialog-close-right` 控制（默认都是 `20px`）。
-
-默认模式下，标题栏会为按钮留出空间，长内容不会延伸到按钮下方。
-
-不启用 `closable` 时不会渲染关闭按钮。
-
-> Escape 归属：一次按键只关闭最内层的已打开 overlay（popover、select、autocomplete、dropdown、context-menu、抽屉、dialog、image-preview 都参与）。例如在一个抽屉里打开 select，第一次 Escape 只关 select，第二次才关抽屉。互不嵌套的并列 overlay 按打开顺序关闭最上层。正在播退场动画的面板仍会处理 Escape，但只要还有别的 overlay 开着，这次按键仍归那一层。
-
-> 高度语义：`--wui-dialog-max-height` 限制的是内容区，不是整张卡片。标题栏和页脚仍由内容撑开，超出部分在内容区内滚动，宿主不必自己算这个高度。要给整张卡片定上限的宿主，需要自行量出标题栏、页脚和内边距的高度，再从该值里减掉。
->
-> `headless` 模式不适用这个 token：卡片在内容装得下时贴合内容，装不下时回退到视口高度，滚动发生在内容区。内置关闭按钮在内容滚动时保持 `--wui-dialog-close-top` / `--wui-dialog-close-right` 给出的位置。
-
-### 可访问名称
-
-设置了 `aria-dialog-label` 时，它就是对话框的可访问名称。未设置时，如果处于默认模式且标题栏可见，名称来自标题栏。
-
-`headless` 没有可指向的内置标题，所以名字必须由调用方提供：`aria-dialog-label`，或一个自绘且可关联的标题元素。
-
 ### CSS 自定义属性
 
 | 名称                              | 说明                                                                                                                                                                                                                                                                                                                                                          | 默认值                                  |
@@ -509,3 +461,29 @@ const open = ref(false)
 | `--wui-dialog-footer-gap`         | 页脚按钮纵向堆叠时的间距；`footer-orientation="horizontal"` 时本 token 不生效，横排间距固定取全局 `--wui-space-3`。                                                                                                                                                                                                                                           | `10px`                                  |
 | `--wui-dialog-footer-justify`     | 页脚的 `justify-content`。横向模式下会覆盖默认值，可用这个 token 调整对齐                                                                                                                                                                                                                                                                                     | `flex-end`（默认）/ `center`（横向）    |
 | `--wui-dialog-scale-enter`        | 进场缩放的起点：从 `1.1` 收缩到 `1`，退场时反向                                                                                                                                                                                                                                                                                                               | `1.1`                                   |
+
+## FAQ
+
+### header、heading、footer 与 closable 如何配合工作？
+
+`header` slot 有内容时会完全接管 `heading`，两者都为空时标题栏隐藏。`footer` slot 默认纵向排列且按钮保持自身内容宽度（需要占满整行请显式加 `full`），设置 `footer-orientation="horizontal"` 后改为水平居中单行排布且间距固定为 `--wui-space-3`。开启 `closable` 在默认模式与 `headless` 模式下都会渲染右上角关闭按钮（偏移由 `--wui-dialog-close-top` 与 `--wui-dialog-close-right` 控制，默认 `20px`），默认模式的标题栏会自动为其留出空间。
+
+### open-change 和 closed 事件有什么区别，controlled 模式如何生效？
+
+`open-change` 在用户通过 Escape、点击遮罩或点击 `closable` 按钮请求变更状态时触发（`detail.open` 为目标状态）；直接修改 `open` 或调用 `showModal()` / `close()` 属于程序式更新，不派发 `open-change`。开启 `controlled` 后，上述用户关闭操作只会派发 `open-change`，直到页面把 `open` 写回 `false` 才会真正关闭。`closed` 在退场动画结束、原生 `<dialog>` 离开 top layer 后派发，适合执行清空内容或恢复状态等收尾操作。
+
+### 为什么 Vue 模板里动态绑定 :no-escape-close="cond" 为 false 时仍然生效？
+
+Vue 的 `patchAttr` 仅对原生 HTML 布尔属性在 `false` 时移除 attribute，对自定义多词属性会把 `false` 序列化成 `no-escape-close="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`）或在为假时省略属性（`:no-escape-close="cond || undefined"`）。
+
+### 多个 overlay 同时打开时，按 Escape 会关闭哪一层？
+
+一次 Escape 按键只关闭最内层的已打开 overlay（`popover`、`select`、`autocomplete`、`dropdown`、`context-menu`、`drawer`、`dialog`、`image-preview` 均参与）。例如在 dialog 中打开了 select，第一次 Escape 只关闭 select，第二次才关闭 dialog；互不嵌套的并列 overlay 按打开顺序关闭最上层。
+
+### --wui-dialog-max-height 限制的是哪部分高度，headless 模式有何不同？
+
+默认模式下，`--wui-dialog-max-height` 限制的是中间可滚动内容区的高度而非整张卡片，标题栏与页脚仍按自身内容撑开。`headless` 模式不使用该 token，卡片在内容装得下时贴合内容，装不下时回退到视口高度并在内部滚动，同时 `closable` 按钮固定在 `--wui-dialog-close-top` / `--wui-dialog-close-right` 位置。
+
+### headless 模式下（包括 React 中）如何正确提供无障碍名称？
+
+默认模式下若未设置 `aria-dialog-label`，可见标题栏会自动作为对话框的无障碍名称。`headless` 模式没有内置标题栏，必须由调用方提供 `aria-dialog-label`（或关联自绘标题元素）；在 React 中建议通过 ref 设置 `ariaDialogLabel` property（或使用 `dialog-label`），避免 React 对非标准 `aria-*` 属性名报校验警告。

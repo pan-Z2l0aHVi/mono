@@ -2,13 +2,13 @@
 
 [English](./progress-circle.md) | 简体中文
 
-progress-circle / 环形进度：基于 SVG 展示已知完成比例，支持 `ring`（环状）与 `pie`（饼状）两种形态。
+基于 SVG 的环形进度组件，支持 `ring` 与 `pie` 两种确定进度形态。
 
 ## 示例
 
 ### 形态与基础用法
 
-`variant` 默认为 `ring`，设为 `pie` 时切换为实心扇形饼状图。`value` 按 `0..max` 收敛，宿主始终带 `role="progressbar"`，用 `aria-label` 指定可访问名称。
+通过 `variant` 在默认 `ring` 环状与 `pie` 实心扇形之间切换。
 
 ```tsx
 export default function Demo() {
@@ -36,7 +36,7 @@ export default function Demo() {
 
 ### 数值显示与方位
 
-`show-value` 控制是否显示四舍五入后的百分比，`value-placement` 控制数值相对图形的方位（`center` / `left` / `right` / `top` / `bottom`，默认 `center`），与 `variant` 正交组合。
+组合 `show-value` 与 `value-placement`（`center`、`left`、`right`、`top`、`bottom`）控制数值显示位置。
 
 ```tsx
 export default function Demo() {
@@ -115,7 +115,7 @@ export default function Demo() {
 
 ### 自定义内容插槽
 
-传入非空默认插槽时自动展示并覆盖内置百分比文本，无需额外设置 `show-value`。当插槽展示非百分比业务文案时，配合 `aria-valuetext` 为辅助技术提供完整读屏描述。
+通过默认插槽替换内置百分比文本，并配合 `aria-valuetext` 提供完整读屏描述。
 
 ```tsx
 export default function Demo() {
@@ -161,7 +161,7 @@ export default function Demo() {
 
 ### 样式定制
 
-尺寸、文字大小、描边相对宽度、端点样式、颜色与间距均由 CSS Custom Properties 控制。`--wui-progress-circle-stroke-width` 为对应 `100×100` viewBox 坐标系的无单位数值（夹紧至 `0..50`）。
+通过 CSS 自定义属性定制尺寸、字号、描边宽度、端点样式与颜色。
 
 ```tsx
 export default function Demo() {
@@ -245,12 +245,16 @@ export default function Demo() {
 | `--wui-progress-circle-gap`          | 非 `center` 位置时 `svg` 与 `value` 之间的间距。                                  | `var(--wui-space-2, 8px)`                 |
 | `--wui-progress-circle-font-size`    | 内置百分比或默认插槽文字大小。                                                    | `var(--wui-font-size-caption, 12px)`      |
 
-### 构件
+## FAQ
 
-公开样式部件为 `base`、`svg`、`track`、`indicator` 与 `value`。`--wui-progress-dashoffset` 由组件按进度写入 `indicator` 的内联样式，不能从外部覆盖。
+### 自定义默认插槽与无障碍属性如何配合？
 
-### 无障碍
+传入非空默认插槽时会自动展示并覆盖内置百分比文本，无需额外设置 `show-value`。由于 `role="progressbar"` 具有 `childrenPresentational: true` 语义，在插槽中展示非百分比业务信息时应配合 `aria-valuetext`，且不要放入按钮或链接等可交互控件。未提供 `aria-label` 或 `aria-labelledby` 时，名称回退为内置英文 `Progress`。
 
-宿主承担 `progressbar` 语义，并始终维护 `aria-valuemin`、`aria-valuemax` 与 `aria-valuenow`。未提供 `aria-label` 或 `aria-labelledby` 时，名称为内置英文 `Progress`。`web-ui-progress-circle` 仅用于已知确定进度；不确定加载场景请使用 `web-ui-spinner`。
+### progress-circle 支持不确定加载状态吗？
 
-依据 ARIA 规范，`role="progressbar"` 具有 `childrenPresentational: true` 语义：内置百分比文本仅作视觉呈现，当默认插槽渲染非百分比业务信息时，应配合 `aria-valuetext` 提供完整读屏描述，且不要在插槽内放置按钮或链接等可交互控件。
+不支持。`web-ui-progress-circle` 仅用于已知确定进度；不确定加载场景请使用 `<web-ui-spinner>`。
+
+### 样式定制支持哪些 shadow parts？描边宽度如何取值？
+
+公开样式部件为 `base`、`svg`、`track`、`indicator` 与 `value`。`--wui-progress-circle-stroke-width` 是对应 `100×100` viewBox 坐标系的无单位数值（夹紧至 `0..50`）。`--wui-progress-dashoffset` 由组件写入 `indicator` 内联样式，不能从外部覆盖。

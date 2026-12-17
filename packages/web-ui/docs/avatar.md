@@ -2,13 +2,13 @@
 
 English | [简体中文](./avatar.CN.md)
 
-avatar draws an image from `src`; when there is no image or the image fails to load, it falls back to the initials of `name`, and when `name` is also empty, to the default icon.
+Displays a user image from `src`, falling back to custom slot content, initials from `name`, or a default person icon.
 
 ## Samples
 
 ### Image
 
-`src` is the image URL, `alt` supplies both the image alternative text and the accessible name, and `size` sets the avatar's edge length (px).
+Display an image with `src`, alternative and accessible text via `alt`, and edge length in pixels via `size`.
 
 ```tsx
 // The sample image is an inline SVG: the corpus ships no binary assets and does not depend on the network.
@@ -44,7 +44,7 @@ const photo =
 
 ### Initials fallback
 
-Without `src`, no image is drawn and initials are taken from `name`: the name is split on whitespace, at most the first two words are used, and the first character of each is uppercased, so `Grey Pan` gives GP, `Ada` gives only A, and `John Michael Doe` is truncated to JM. `name` also provides the accessible name.
+Without `src`, the avatar renders uppercased initials from up to the first two whitespace-separated words of `name`.
 
 ```tsx
 export default function Demo() {
@@ -70,7 +70,7 @@ export default function Demo() {
 
 ### Icon fallback
 
-When `src` and `name` are both empty and the `default` slot is empty too, it falls back to the built-in `<web-ui-icon>` person icon. That icon has no name to announce, so the whole avatar is treated as decorative content; see Behavior below.
+When `src`, `name`, and the `default` slot are all empty, the built-in person icon is shown.
 
 ```tsx
 export default function Demo() {
@@ -96,9 +96,7 @@ export default function Demo() {
 
 ### Sizes
 
-`size` is the only size setting and sets the avatar's edge length (px); the fallback content scales with it.
-
-The image is cropped into this square box with `object-fit: cover`: a mismatched aspect ratio is center-cropped, not stretched.
+Set `size` in pixels to scale the square container and fallback content; images are center-cropped with `object-fit: cover`.
 
 ```tsx
 export default function Demo() {
@@ -130,7 +128,7 @@ export default function Demo() {
 
 ### Square
 
-`shape="square"` caps the square radius at 12px (it resolves to `min(12px, size × 0.25)`, i.e. 10px at the default 40px edge), and image, initials, and the default icon all share this shape. Invalid values take no part in rendering and are normalized to `circle`.
+Set `shape="square"` to render a rounded-square avatar across image, initials, and icon states.
 
 ```tsx
 // The sample image is an inline SVG: the corpus ships no binary assets and does not depend on the network.
@@ -166,7 +164,7 @@ const photo =
 
 ### Load failure
 
-After the image reports `error`, the component treats it as a fallback: initials if there is a `name`, otherwise the default icon, never a broken image. The fallback decision applies per `src`: replacing `src` clears the previous failure record.
+When the image fails to load, the avatar automatically falls back to `name` initials or the default icon.
 
 ```tsx
 export default function Demo() {
@@ -190,7 +188,7 @@ export default function Demo() {
 
 ### Custom fallback content
 
-The `default` slot replaces the initials or the default icon, for example to fill the spot with an employee ID or a rank marker. Slot content is judged by element children: a single element is enough to take effect, and it wins over `name`.
+Provide an element in the `default` slot to override the initials and default icon fallback.
 
 ```tsx
 export default function Demo() {
@@ -240,22 +238,20 @@ export default function Demo() {
 | --------- | ------------------------------------------------------------------------------ |
 | `default` | Fallback content when the image fails to load, replacing the default initials. |
 
-### Behavior
+## FAQ
 
-The three kinds of content are mutually exclusive, and the first one that can be drawn wins in the order `src` → `default` slot → initials from `name` → default icon. An image is drawn when `src` has a value and has not errored; otherwise the component enters the fallback state: it uses the `default` slot when it has element children, then the initials from `name`, and finally the built-in person icon.
+### What is the fallback priority and can I pass both src and default slot content?
 
-`shape` accepts only the literal allowlist: `circle` / `square`. Any other value (including an empty string) falls back to `circle`, and the host attribute is corrected.
+Content resolves in the order `src` → `default` slot (requires at least one element child) → initials from `name` → built-in person icon. Updating `src` clears any previous load failure so the new URL is tried fresh. Do not provide both `src` and `default` slot content at the same time: when `src` loads successfully, slot content renders layered on top of the image.
 
-`size` has no such normalization. It is a numeric property copied as-is, so input that does not parse to a number, such as `size="abc"`, is used as `NaN`; keeping its value in range is therefore up to the page.
+### How are initials extracted for names without spaces?
 
-The accessible name is taken in the order `alt` → `name`; only when one is found does it declare `role="img"` and write `aria-label`. When both are empty the avatar is treated as decorative (`role="presentation"`, `aria-hidden="true"`), so screen readers do not announce it.
+Initials take the uppercased first character of up to the first two whitespace-separated words, so names without spaces (such as `潘某某`) produce only the first character (`潘`). Split the name with a space or use the `default` slot if you need two characters.
 
-Initials are the first character of the first two words of `name`, uppercased. Names that cannot be split on spaces, such as Chinese ones, therefore yield only the first character (`潘某某` yields `潘`); to get two characters, split the words yourself or switch to the `default` slot.
+### How is the accessible name determined?
 
-### Layout
+The accessible name is taken from `alt`, falling back to `name`, which sets `role="img"` and `aria-label`. When both `alt` and `name` are empty, the avatar is marked decorative (`role="presentation"`, `aria-hidden="true"`) so screen readers skip it.
 
-The host is inline-block and `size` sets the edge length; the circle shape uses a pill radius and the square shape `min(12px, size × 0.25)`.
+### How are shape and size values validated?
 
-The fallback state uses the glass material (blur, inner stroke ring, and shadow): the background is `--wui-color-surface-raised`, while initials and the default icon use `--wui-color-text` and therefore follow theme switches. The image state has only the image itself.
-
-The `default` slot box fills the whole avatar and is centered. It takes no part in deciding what to draw, so when `src` is set and the image loads successfully the slot content is layered on top of the image. Fallback content and the image are alternatives, so do not supply both. The component has no other style variables; size and shape are set with `size` / `shape`.
+`shape` accepts only `circle` or `square` (square radius is `min(12px, size × 0.25)`); any other value normalizes back to `circle`. `size` is used directly as a numeric pixel value without clamping or fallback, so ensure the caller passes a valid positive number.

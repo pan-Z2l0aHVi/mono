@@ -2,19 +2,13 @@
 
 [English](./button-group.md) | 简体中文
 
-把若干个 `<web-ui-button>` 并成一组。组只负责两件事：让相邻的按钮连成整体（共享一块 glass 底，相邻按钮之间画分割线），以及决定排列方向。它不管选中态，也不改变成员各自的事件与表单行为。成员自己的 `size` 在组内被忽略，所有成员都按 30px 高渲染。
+将相邻的 `<web-ui-button>` 组合在同一块 glass 容器中，自动处理分隔线与水平/垂直排列。
 
 ## 示例
 
 ### 水平 group
 
-整组共享一块 glass 底，相邻成员之间有分割线，末尾那枚没有。
-
-成员的 `variant` 在这里只剩文字色的意义：背景透明，悬停 / 激活使用共用的状态层。
-
-因此 `secondary` / `ghost` / `glass` 三种在组内看起来一样，只有 `danger` 的红字保留。
-
-`primary` 只剩白字，落在浅色玻璃上几乎读不出来，组内请用 `secondary` 或 `ghost`。
+将多个 `<web-ui-button>` 放入 `<web-ui-button-group>`，整组共享 glass 背景并在相邻按钮间显示分隔线。
 
 ```tsx
 export default function Demo() {
@@ -40,11 +34,7 @@ export default function Demo() {
 
 ### 成员内容
 
-成员可以是纯图标、纯文字，或用 `prefix` / `suffix` 夹一个图标；成员高度统一成 30px 并居中对齐，混排不会被拉伸或压窄。
-
-纯图标成员照旧要写 `aria-label`，否则读屏只念出一个空按钮。
-
-非 `<web-ui-button>` 的节点也照常投影，但不参与末位与分割线的计算。
+成员可以是纯图标、纯文字或带 `prefix`/`suffix` 图标的按钮，统一按 `30px` 高度居中对齐。
 
 ```tsx
 import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
@@ -146,13 +136,7 @@ import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
 
 ### 垂直 group
 
-`direction` 决定横排还是竖排，默认 `horizontal`。合法值只有这两个，集合外的值回退成 `horizontal`。
-
-这个属性只决定排列方向，组不改写成员的任何属性。
-
-竖排时最小宽为 `--wui-control-size`（36px），高度由成员撑开。成员仍按 30px 渲染，纯图标成员是 30px 方形、两侧各留 3px；文字成员的标签不折行，可以撑宽轨道。
-
-分割线这时画在成员下方，`--wui-button-group-divider-length` 控制的是宽度。
+设置 `direction="vertical"` 可将成员改为纵向排列并在成员间绘制水平分隔线。
 
 ```tsx
 import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
@@ -196,11 +180,7 @@ import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
 
 ### 成员间距
 
-按钮组没有自己的间距 token：成员间距与玻璃盒子内衬都取主题的 `--wui-space-1`（4px），改一处两者一起变。
-
-写在 `<web-ui-theme>` 之外的祖先上到不了组；写在组宿主自己身上则优先。
-
-分割线不随 `--wui-space-1` 移动：间距调大后它会偏向左边那一枚。
+在 `<web-ui-button-group>` 上覆盖 `--wui-space-1` 可同时调整成员间距与容器内边距。
 
 ```tsx
 export default function Demo() {
@@ -254,11 +234,7 @@ export default function Demo() {
 
 ### 分隔线
 
-分割线由除末位之外的成员渲染，带 `aria-hidden`；末位成员没有分割线。
-
-短边恒为 1px，长边取 `--wui-button-group-divider-length`（默认 20px）：横排控制高度，竖排控制宽度；颜色取全局 `--wui-color-border`。
-
-写在组宿主上一个 class 即可；写在某一枚成员上只影响它自己右侧（或下方）那一条。
+通过 `--wui-button-group-divider-length`（默认 `20px`）可控制横排分隔线高度或竖排分隔线宽度。
 
 ```tsx
 import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
@@ -324,15 +300,7 @@ import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
 
 ### 成员事件
 
-组不拦截成员的 `click`，点击原样冒泡过组宿主。
-
-`event.target` 是那一枚成员宿主，所以一个处理函数就能接住整组，用 `data-id` 区分是哪一枚。`data-*` 留在宿主上，可以放心当身份标记。
-
-`disabled` 与 `loading` 的成员照样不产生点击。
-
-入组也不改表单行为：`type="submit"` 的成员仍然提交外层 `<form>`。
-
-button-group 自己没有 `disabled`：要整组禁用，把组放进 `<fieldset disabled>`（成员经表单级禁用一起变灰），或者逐枚写。
+成员的 `click` 与表单动作会原样冒泡通过 `<web-ui-button-group>`，可在组宿主上使用事件委托统一处理。
 
 ```tsx
 import { useState } from 'react'
@@ -419,28 +387,26 @@ function onSubmit(event: Event) {
 | --------- | --------------------------------------------------- |
 | `default` | 组内的 `<web-ui-button>` 成员；其他节点也照常投影。 |
 
-### 行为说明
-
-组不持有选中态、值或禁用态，不改写成员的任何属性，也不替成员做排他选择。`direction` 传入集合外的值时回退成 `horizontal`。
-
-成员的 `size` 在组内被忽略，高度统一成 30px；成员被移出组时恢复独立控件的表现（按变体画背景，按自己的 `size` 定高）。
-
-成员的 `click` 原样冒泡出组宿主，`event.target` 是那一枚成员宿主。
-
-组件自己不派发任何自定义事件，也没有 `disabled` / `required` 之类的组级状态：整组禁用要靠祖先 `<fieldset disabled>`（成员的表单级禁用一起生效）或逐枚写。
-
-分割线由非末尾成员渲染，带 `aria-hidden`；成员增删或顺序变化后分割线与末位判定会自动重算。
-
-### 布局
-
-宿主是 inline-block，玻璃盒子是 flex：横排为 `row`、宽 `max-content`、高 `var(--wui-control-size)`（36px）；竖排改为 `column`，宽度至少 `--wui-control-size`，高度由内容撑开，内衬转到上下。
-
-两个方向都居中对齐，成员间距与盒子内衬同取 `--wui-space-1`（4px），整体圆角取 `--wui-radius-control`（胶囊）。
-
-`--wui-control-size` 决定组的宽高，但不能决定成员高度：成员固定 30px，所以 36px 的盒子里上下各留 3px。
-
 ### CSS 自定义属性
 
 | 名称                                | 说明                                                             | 默认值 |
 | ----------------------------------- | ---------------------------------------------------------------- | ------ |
 | `--wui-button-group-divider-length` | 相邻成员之间分割线的长边；短边恒为 1px，横排给高度、竖排给宽度。 | `20px` |
+
+## FAQ
+
+### 为什么成员的 size 不生效，组内推荐使用哪些 variant？
+
+在 `<web-ui-button-group>` 内，所有成员高度统一为 `30px`（外层容器高 `36px`，取自 `--wui-control-size`），成员自身设置的 `size` 会被忽略。同时成员背景变为透明并共享悬停/按下状态层：`secondary`、`ghost` 与 `glass` 外观一致，`danger` 保留红字，而 `primary` 只剩白字在浅色 glass 上可读性极差，因此组内建议使用 `secondary`、`ghost` 或 `danger`。
+
+### 如何禁用整组按钮，或统一监听成员点击事件？
+
+`<web-ui-button-group>` 不管理选中态或 `disabled` 状态；如需整组禁用，可将组件放入 `<fieldset disabled>` 中，或逐个在成员上设置 `disabled`。成员的 `click` 事件会原样冒泡出组宿主且 `event.target` 指向被点击的 `<web-ui-button>`，可直接在组上绑定一次点击监听并配合 `data-*` 区分成员。
+
+### 为什么修改 --wui-space-1 后分割线会偏移？
+
+成员间距与容器内边距共用 `--wui-space-1`（默认 `4px`），覆盖时需写在 `<web-ui-button-group>` 自身或 `<web-ui-theme>` 内部。由于分隔线位置不随 `--wui-space-1` 联动，调大间距后分隔线会偏向左侧（或上方）按钮。
+
+### 放入非 web-ui-button 节点或非法 direction 值会怎样？
+
+非 `<web-ui-button>` 节点仍会正常投影，但不参与分隔线和末位判定（成员增删或重排时会自动重算）。`direction` 传入 `horizontal` 或 `vertical` 之外的值时会回退到 `horizontal`。

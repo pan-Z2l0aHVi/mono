@@ -2,13 +2,13 @@
 
 English | [简体中文](./svg-draw-lines.CN.md)
 
-An SVG line-drawing animation. The component animates the original elements in the slot directly and does not clone the DOM. By default it draws in; `replay({ reverse: true })` retracts along the same path.
+An SVG stroke-drawing animation wrapper that animates slotted SVG geometry directly without cloning the DOM, supporting forward draw-in and reverse rewind.
 
 ## Samples
 
 ### Basic
 
-Put the SVG content you want to animate in the default slot. The first time that content is stable, the component plays one draw-in. `duration` is the number of milliseconds for that playback and defaults to `1000`.
+Plays an automatic draw-in animation on slotted SVG content with configurable `duration`.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -74,7 +74,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### Stroked geometry
 
-The elements that take part in the animation are `path`, `rect`, `circle`, `line`, `polyline`, `polygon`, and `ellipse`. Within one playback they start together and advance together. The component has no delay or stagger option, so a one-by-one effect needs multiple instances.
+Animates all supported SVG geometry elements (`path`, `rect`, `circle`, `line`, `polyline`, `polygon`, `ellipse`) together in one batch.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -206,9 +206,7 @@ const closedPath = useTemplateRef<WebUiSvgDrawLines>('closedPath')
 
 ### Duration and easing
 
-`duration` is clamped between 0 and 30000 milliseconds, and a non-numeric value falls back to `1000`. `easing` is a CSS easing function and defaults to `linear`.
-
-Both values are read when each playback starts. Changing the properties during an animation does not affect the current playback; the next `replay()` uses the new values.
+Customizes playback timing and curve using `duration` and `easing`.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -356,7 +354,7 @@ const bounce = useTemplateRef<WebUiSvgDrawLines>('bounce')
 
 ### Multiple paths and nesting
 
-Each `replay()` collects all light DOM descendants of the host again. Multiple `<path>` elements inside one `<svg>`, several `<svg>` elements side by side, and `<g>` nesting at any depth all join the same batch and start and finish together. The number of elements never queues animations.
+Collects and animates multiple `<path>` elements, sibling `<svg>` nodes, and arbitrarily nested `<g>` groups in parallel.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -420,7 +418,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### Nested shadow roots
 
-Geometry elements inside nested open shadow roots take part in the animation too, such as the `<path>` inside `<web-ui-icon>`; closed shadow roots are skipped. Two instances therefore must not cover the same geometry elements; see End state after a rewind.
+Animates geometry elements inside nested open shadow roots such as `<web-ui-icon>`.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -494,7 +492,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### Disabling autoplay
 
-`no-autoplay` turns off autoplay on first appearance, and the content stays as the fully stroked asset. `replay()` still works, and the caller decides when to play.
+Uses `no-autoplay` to keep the SVG fully drawn on mount until `replay()` is called manually.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -540,9 +538,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### Manual replay
 
-`replay()` cancels the current animation, collects the geometry elements again, and draws from empty to full. `replay({ reverse: true })` retracts along the same path and leaves the resulting blank in the inline styles on the DOM; showing it again requires calling `replay()` once more.
-
-The returned promise settles after all animations of that playback finish. It settles immediately when there are no targets, or when reduced motion is enabled in the current theme scope.
+Triggers forward draw-in with `replay()` and reverse retraction with `replay({ reverse: true })`.
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -631,3 +627,17 @@ The blank left by a rewind is an inline style on the animated geometry elements.
 Cloning these nodes (`cloneNode`, an `innerHTML` round trip) copies the blank with them, and reattaching does not restore the stroke. Call `replay()` to show it again.
 
 Two `<web-ui-svg-draw-lines>` layers must not cover the same geometry elements. Otherwise the outer layer treats a blank left by the inner rewind as its own value.
+
+## FAQ
+
+### Can paths be staggered one by one within a single instance?
+
+No. All collected geometry elements in an instance start and finish together without queueing or stagger; wrap elements in separate `<web-ui-svg-draw-lines>` instances if you need sequential or staggered playback.
+
+### When do changes to duration or easing take effect?
+
+Both `duration` (clamped to `0`–`30000` ms, falling back to `1000` for non-numeric values) and `easing` are read when each playback starts. Changing them mid-animation does not affect the running playback; they apply on the next `replay()`.
+
+### What happens to the DOM after a reverse rewind, and can instances be nested?
+
+`replay({ reverse: true })` leaves the blank end state as inline styles on the animated geometry elements (including nodes inside open shadow roots). Cloning or reattaching those nodes preserves the blank state—call `replay()` to draw them back in. Do not nest two `<web-ui-svg-draw-lines>` instances over the same geometry elements, or an outer instance will treat an inner rewind's blank inline style as its baseline. Closed shadow roots are skipped.

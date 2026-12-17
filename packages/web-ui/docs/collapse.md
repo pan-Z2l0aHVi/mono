@@ -2,17 +2,13 @@
 
 English | [简体中文](./collapse.CN.md)
 
-A collapse panel packs the trigger and the content into one element. Put the trigger in the default slot and the content in the `content` slot.
-
-When the user clicks the trigger, the component updates `open` and then dispatches `open-change`. The handler writes `detail.open` back into page state, so the page state matches the panel.
+Packs a trigger in the default slot and collapsible content in the `content` slot into a single animated panel.
 
 ## Samples
 
 ### Basic
 
-`open` is the single source of truth. The `content` slot holds the content to collapse, and the default slot holds the trigger.
-
-A trigger click updates `open` and then dispatches `open-change`. The handler only has to write `detail.open` back into page state.
+Bind `open` and write back `detail.open` from `open-change` to keep page state synchronized with the panel.
 
 ```tsx
 import { useState } from 'react'
@@ -70,7 +66,7 @@ const open = ref(false)
 
 ### Without binding open
 
-The component toggles `open` on its own, so it works with no binding at all. Just provide the default slot and the `content` slot. A static `open` means the panel starts expanded. When it is already `open` at mount, it shows the expanded state directly and plays no enter animation. A static value applies only once at mount. After that the component keeps toggling the property itself, and the page plays no part in it.
+Omit `open-change` to let the panel toggle itself, or pass a static `open` attribute to start expanded without an enter animation.
 
 ```tsx
 export default function Demo() {
@@ -150,13 +146,7 @@ export default function Demo() {
 
 ### Trigger types
 
-Interaction semantics come from the element in the default slot. A native `<button>` and a `<web-ui-button>` already provide Enter / Space activation and focus. The component writes `aria-expanded` back to the first element in the default slot and adds `disabled` to it while it is disabled.
-
-`aria-controls` is not written back: `aria-expanded` expresses the expanded relationship, and `<web-ui-button>` syncs it to its inner `button`.
-
-The whole default slot is clickable, so a click anywhere in it counts as a toggle. Do not put explanatory text in it.
-
-A plain-text trigger can be clicked, but it cannot take focus and has no keyboard activation.
+Place an interactive element such as `<button>` or `<web-ui-button>` in the default slot for keyboard activation and `aria-expanded` syncing.
 
 ```tsx
 import { lucideChevronDown } from '@greypan/web-ui/icons'
@@ -267,7 +257,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 
 ### Disabled
 
-`disabled` makes clicks be ignored and adds `disabled` to the trigger element. Removing the disabled state removes that attribute and lets the trigger report its own disabled state again. It does not change a panel that is already expanded. With both `open` and `disabled` set, the content stays visible. `disabled` only blocks triggering, not the current state.
+Set `disabled` to block trigger toggles and propagate `disabled` to the trigger element without closing already-expanded content.
 
 ```tsx
 import { useState } from 'react'
@@ -361,9 +351,7 @@ const disabled = ref(true)
 
 ### Events and methods
 
-`open-change` is dispatched only after a user gesture. `detail.open` is the state the component has already set.
-
-The three buttons on the right call the element instance's `show()` / `close()` / `toggle()`. They change the same `open` and the animation still plays, but they dispatch no event. Programmatic calls must stay silent, otherwise the handler's write-back and the notification would form a loop.
+Call `show()`, `close()`, or `toggle()` to animate the panel programmatically without dispatching `open-change`.
 
 ```tsx
 import type { WebUiCollapse } from '@greypan/web-ui'
@@ -460,11 +448,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 
 ### Closed state and scroll position
 
-Both panels close to a visible height of 0. The difference is what happens to the content while closed.
-
-By default, closed content is not rendered, so its scroll position is lost. With `keep-mounted` the content stays mounted but non-interactive, preserving its scroll position and size. The cost is that closed content remains in the page.
-
-`keep-mounted` does not give the closed panel any height. Scroll the right panel to the middle, collapse and expand it, and the position is still there. Do the same on the left and it returns to the top.
+Add `keep-mounted` to keep closed content mounted (non-interactive) so its internal scroll position and dimensions are preserved.
 
 ```tsx
 export default function Demo() {
@@ -552,11 +536,7 @@ const rows = Array.from({ length: 20 }, (_, index) => `List item ${index + 1}`)
 
 ### Peek preview
 
-`peek` makes the closed panel keep a fixed length instead of 0, and the exposed strip hints that more content follows. Its closed-state behavior equals `keep-mounted`. The content stays mounted but is entirely non-interactive, so the exposed part is not clickable and cannot be reached with Tab. Expand first to interact.
-
-When the content is shorter than `peek`, the closed height equals the content height and leaves no blank space.
-
-`peek` accepts any CSS length. Written in `rem`, it scales with the root font size.
+Set `peek` to a CSS length so the closed panel exposes a non-interactive preview strip instead of collapsing to zero.
 
 ```tsx
 export default function Demo() {
@@ -643,9 +623,7 @@ const longRows = Array.from(
 
 ### Edge fade
 
-The clipping edge of the exposed region carries an transparency fade, and the same area also gets a background blur. The length is calculated from `peek`: the default ratio is 0.4, capped at `--wui-collapse-peek-edge-max` (`112px`).
-
-`--wui-collapse-peek-edge-ratio` adjusts the fade area as a ratio of `peek`, and the result never exceeds `--wui-collapse-peek-edge-max`.
+Adjust `--wui-collapse-peek-edge-ratio` to control how much of the `peek` strip fades and blurs into the background.
 
 ```tsx
 export default function Demo() {
@@ -738,9 +716,7 @@ const cappedRows = Array.from(
 
 ### CSS variables
 
-`--wui-collapse-peek-edge` sets the gradient length explicitly, overriding the default. `--wui-collapse-peek-edge-blur` is the radius of the background blur on the same area. `--wui-collapse-peek-edge-color` is the gradient's starting color at the clipping edge (the page background by default), fading to fully transparent towards the content.
-
-When `peek` is a percentage no fade is produced; in that form set the length explicitly with `--wui-collapse-peek-edge`.
+Customize the fade length, color, and blur radius with `--wui-collapse-peek-edge`, `--wui-collapse-peek-edge-color`, and `--wui-collapse-peek-edge-blur`.
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -854,11 +830,7 @@ const edgeColorRows = Array.from(
 
 ### Horizontal
 
-`horizontal` switches the animation axis from height to width, so the content expands along the width and the trigger and content sit on one row. The host is a block box, so add flex on the host to get a row, for example `flex items-center gap-2`.
-
-After the axis change `peek` also becomes a width, and the fade area falls on the right edge.
-
-The cost is that the content reflows as the width changes during the animation.
+Add `horizontal` to animate along the width axis instead of height (pair with `flex` on the host for single-row layout).
 
 ```tsx
 import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
@@ -934,11 +906,7 @@ import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
 
 ### Nested
 
-The inner collapse sits in the outer one's `content` slot. Expanding the inner one makes the outer one grow, with its height decided by the content.
-
-The two collapses do not interfere. Clicking the inner trigger does not toggle the outer one as well.
-
-However, `open-change` has `bubbles` and `composed`, so the inner notification passes through the outer host. When binding a handler on the outer one, filter by `event.target === event.currentTarget`, otherwise an inner toggle is read as an outer toggle.
+Place a child `<web-ui-collapse>` inside `slot="content"` and check `event.target === event.currentTarget` on outer `open-change` handlers.
 
 ```tsx
 import { useState } from 'react'
@@ -1040,9 +1008,7 @@ function onOuterChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 
 ### Multiple instances
 
-The three panels each hold their own `open`, and the page uses an array as the source of truth. Each `open` is written as whether the panel is in the array, and write-back goes through `open-change`'s `detail.open`. With "Only one at a time" checked, the page guarantees exclusivity. Collapse does not manage groups; exclusivity is the page's state management, not a component property.
-
-Multiple instances on the same page each own their `open` and their own ARIA write-back, so they do not interfere with each other.
+Coordinate multiple independent panels from page state when you need accordion-style single-open exclusivity.
 
 ```tsx
 import { useState } from 'react'
@@ -1146,7 +1112,7 @@ function setAt(title: string, value: boolean) {
 
 ### Content height changes
 
-In the expanded state the height is decided by the content. When the content grows or shrinks inside the panel, the panel grows or shrinks with it. Add or remove a row and it takes effect immediately.
+While expanded, the panel automatically grows or shrinks whenever its slotted content changes height.
 
 ```tsx
 import { useState } from 'react'
@@ -1270,71 +1236,6 @@ function removeRow() {
 | `close()`  | Collapses: sets `open` to `false`; programmatic changes dispatch no `open-change`. |
 | `toggle()` | Toggles expansion according to the current `open`.                                 |
 
-### Behavior
-
-A panel mounted with the `open` attribute shows the expanded state directly and plays no enter animation. Only later changes go through the transition. The expanded height is always decided by the content; when the content grows or shrinks, the panel grows or shrinks with it.
-
-Once fully expanded and the transition has finished, the content area no longer clips (`overflow: visible`): the panel then behaves like a plain container, so focus rings, shadows and intentional horizontal overflow stay visible. While a transition is running, or while collapsed, it still clips — otherwise content would spill out of a box that has not finished growing.
-
-Durations come from `--wui-duration-collapse-enter` / `--wui-duration-collapse-exit` (200ms / 160ms, defined by `<web-ui-theme>`). With theme `motion="reduced"` or the system `prefers-reduced-motion`, no animation plays and the panel goes straight to the final state.
-
-`open-change` is dispatched only after a user gesture (`bubbles` and `composed`). `show()` / `close()` / `toggle()` and writing `open` directly are all silent.
-
-Not writing it back will not revert the value, but the page state then disagrees with the panel.
-
-When nested, clicks do not interfere: a click on the inner trigger does not toggle the outer one as well. The inner `open-change` does pass through the outer host, so a listener bound on the outer one must filter by `event.target === event.currentTarget`.
-
-### Trigger semantics
-
-Interaction semantics come from the element placed in the default slot. A native `<button>`, a `<web-ui-button>`, or another interactive element provides Enter / Space activation and focus.
-
-collapse writes `aria-expanded` back to the first element in the trigger slot and adds `disabled` to it while it is disabled. `<web-ui-button>` passes both to its inner `button`.
-
-`aria-controls` is not written back; `aria-expanded` expresses the expanded relationship.
-
-Use an interactive element as the trigger. A plain `<span>` is clickable but has no keyboard or focus semantics.
-
-All content of the default slot is clickable, so explanatory text placed in the default slot also counts as a toggle when clicked. The component only writes back to the first element in the slot, so put the interactive element first.
-
-### Closed state semantics
-
-By default the content is not rendered when closed, invisible and non-interactive, and its own scroll position is lost with it.
-
-`keep-mounted` keeps the content mounted but non-interactive, preserving both its scroll position and its size. The closed content remains in the page but takes no visible height.
-
-`peek` has the same behavior as `keep-mounted`. During a toggle animation the content is non-interactive as well.
-
-### Peek preview
-
-With `peek` set, the closed panel exposes the head of the content along the animation axis for `peek` length (width with `horizontal`) instead of collapsing to 0.
-
-Its behavior equals `keep-mounted`. The content stays mounted but all of it is unfocusable and unclickable, including the exposed strip.
-
-When the content itself is shorter than `peek`, it collapses to the content's actual size and leaves no blank space.
-
-```html
-<web-ui-collapse peek="120px">
-  <button type="button">Toggle</button>
-  <div slot="content">Very long content: when closed only the first 120px shows</div>
-</web-ui-collapse>
-```
-
-### Edge fade
-
-The clipping edge of the exposed region carries an transparency fade (on the right with `horizontal`), and the same area also gets a background blur, so the clipped part fades into the background instead of cutting off hard. The gradient length is calculated from `peek`. There is no extra attribute to adjust it; use CSS variables when needed.
-
-Setting the ratio to `0` turns the fade off. When `peek` is in rem the gradient length follows the root font size.
-
-Known limitation: when `peek` is a percentage no fade appears. In that case set the length explicitly with `--wui-collapse-peek-edge`.
-
-```html
-<!-- Stronger fade: ratio 0.5 → a 120px peek gets a 60px fade -->
-<web-ui-collapse peek="120px" style="--wui-collapse-peek-edge-ratio: 0.5">
-  <button type="button">Toggle</button>
-  <div slot="content">Very long content: the fade at the bottom of the 120px exposed area is stronger</div>
-</web-ui-collapse>
-```
-
 ### CSS Custom Properties
 
 | Name                             | Description                                                               | Default                       |
@@ -1345,6 +1246,43 @@ Known limitation: when `peek` is a percentage no fade appears. In that case set 
 | `--wui-collapse-peek-edge-color` | Gradient start color at the clipping edge                                 | `var(--wui-color-page, #fff)` |
 | `--wui-collapse-peek-edge-blur`  | Radius of the background blur on the same gradient area                   | `8px`                         |
 
-### Known limitations
+## FAQ
 
-During a `horizontal` animation the content reflows as the width changes.
+### Why do show(), close(), and toggle() not fire open-change?
+
+`open-change` is dispatched only for user-initiated trigger clicks, after the component has already updated `open` to its new value. Programmatic updates via `show()`, `close()`, `toggle()`, or setting `open` directly stay silent so handler write-backs cannot form a feedback loop. Not writing `detail.open` back will not revert the panel, but page state will drift out of sync.
+
+### How should I structure the default trigger slot for accessibility?
+
+Place an interactive element (`<button>`, `<web-ui-button>`, etc.) first in the `default` slot so users get focus and Enter/Space activation; plain text or `<span>` triggers are clickable but lack keyboard focus. The component writes `aria-expanded` (and `disabled` when disabled) only to the first element in the slot and does not write `aria-controls`. Because the entire `default` slot is clickable, avoid putting non-trigger explanatory text inside it.
+
+### Why did an inner collapse trigger my outer open-change listener?
+
+Clicks on an inner trigger do not toggle an outer `<web-ui-collapse>`, but `open-change` is both `bubbles` and `composed`, so inner events travel through ancestor hosts. Guard outer listeners with `if (event.target !== event.currentTarget) return`.
+
+### How do default closed mode, keep-mounted, and peek differ?
+
+By default, closed content is not rendered, so its internal scroll position is reset when reopened. With `keep-mounted`, closed content stays mounted at zero visible height while remaining non-interactive, preserving scroll position and layout measurements. Setting `peek` behaves like `keep-mounted` while exposing a non-interactive preview strip along the animation axis (collapsing to the content's actual size when shorter than `peek`):
+
+```html
+<web-ui-collapse peek="120px">
+  <button type="button">Toggle</button>
+  <div slot="content">Very long content: when closed only the first 120px shows</div>
+</web-ui-collapse>
+```
+
+### Why does the peek edge fade disappear when peek is a percentage, and how do I customize it?
+
+The clipping edge fade and blur length defaults to `peek` × `--wui-collapse-peek-edge-ratio` (`0.4`, capped by `--wui-collapse-peek-edge-max` at `112px`; set the ratio to `0` to turn it off). Because percentage `peek` values cannot be used to compute an edge fade length automatically, set `--wui-collapse-peek-edge` explicitly when using a percentage `peek`:
+
+```html
+<!-- Stronger fade: ratio 0.5 → a 120px peek gets a 60px fade -->
+<web-ui-collapse peek="120px" style="--wui-collapse-peek-edge-ratio: 0.5">
+  <button type="button">Toggle</button>
+  <div slot="content">Very long content: the fade at the bottom of the 120px exposed area is stronger</div>
+</web-ui-collapse>
+```
+
+### How do horizontal layout, overflow clipping, and reduced motion behave?
+
+With `horizontal`, the host remains a block box—apply `flex` on the host to align trigger and content on one row, and note that content reflows as the width animates. Once an expand transition completes, the content wrapper switches to `overflow: visible` so focus rings and shadows are not clipped (clipping applies only while collapsed or animating). Durations follow `--wui-duration-collapse-enter` (`200ms`) and `--wui-duration-collapse-exit` (`160ms`), and animations are skipped under `motion="reduced"` or `prefers-reduced-motion`.

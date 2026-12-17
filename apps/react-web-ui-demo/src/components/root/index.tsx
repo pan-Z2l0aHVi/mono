@@ -3,10 +3,12 @@ import {
   contentEndGutter,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
+  GITHUB_LABEL,
   isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
   NAV_SECTION_TITLE_CLASS,
+  openGithubRepo,
   scrollActiveSidebarLink,
   type NavItem
 } from '@greypan/doc-demo-kit'
@@ -27,7 +29,8 @@ import {
   lucideSun,
   lucideX,
   materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
+  materialSymbolsMotionPhotosOnOutlineRounded,
+  octiconMarkGithub24
 } from '@greypan/web-ui/icons'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
@@ -426,14 +429,42 @@ export function Root() {
               slot="header"
               className="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
             >
-              <div ref={controlsRef} className="flex min-w-0 items-center gap-2 mobile:gap-1">
+              <div
+                ref={controlsRef}
+                className="flex min-w-0 items-center gap-2 mobile:gap-0.5 mobile:[--wui-control-size:32px]"
+              >
                 <div
                   className={
                     searchOpen
                       ? 'flex items-center gap-2 mobile:hidden'
-                      : 'flex items-center gap-2 mobile:gap-1 mobile:[--wui-space-3:5px] mobile:[--wui-space-2:2px]'
+                      : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
                   }
                 >
+                  <web-ui-button
+                    icon
+                    variant="ghost"
+                    className="cursor-pointer"
+                    aria-label={GITHUB_LABEL}
+                    onClick={openGithubRepo}
+                  >
+                    <web-ui-icon icon={octiconMarkGithub24} size={18} aria-hidden="true"></web-ui-icon>
+                  </web-ui-button>
+                  <web-ui-select
+                    icon
+                    value={locale}
+                    disabled={localePending}
+                    aria-busy={localePending ? 'true' : 'false'}
+                    aria-label="全局语言"
+                    onChange={updateLocale}
+                  >
+                    <web-ui-icon slot="trigger" icon={lucideLanguages} size={18}></web-ui-icon>
+                    <web-ui-option value="zh-CN" label={ZH_CN_LABEL}>
+                      {ZH_CN_LABEL}
+                    </web-ui-option>
+                    <web-ui-option value="en" label={EN_LABEL}>
+                      {EN_LABEL}
+                    </web-ui-option>
+                  </web-ui-select>
                   <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
                     <web-ui-icon
                       slot="trigger"
@@ -483,22 +514,6 @@ export function Root() {
                     </web-ui-option>
                     <web-ui-option value="system" label="跟随系统">
                       跟随系统
-                    </web-ui-option>
-                  </web-ui-select>
-                  <web-ui-select
-                    icon
-                    value={locale}
-                    disabled={localePending}
-                    aria-busy={localePending ? 'true' : 'false'}
-                    aria-label="全局语言"
-                    onChange={updateLocale}
-                  >
-                    <web-ui-icon slot="trigger" icon={lucideLanguages} size={18}></web-ui-icon>
-                    <web-ui-option value="zh-CN" label={ZH_CN_LABEL}>
-                      {ZH_CN_LABEL}
-                    </web-ui-option>
-                    <web-ui-option value="en" label={EN_LABEL}>
-                      {EN_LABEL}
                     </web-ui-option>
                   </web-ui-select>
                   <AccentPicker value={themeAccent} onChange={setAccent} />

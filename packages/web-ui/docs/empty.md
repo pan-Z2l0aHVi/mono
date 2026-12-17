@@ -2,13 +2,13 @@
 
 English | [简体中文](./empty.CN.md)
 
-An empty-state placeholder: `title` and `description` provide the copy, and the `icon` / `action` slots add a graphic and an action entry point. Apart from `title` and `description` the component has no other properties; the sizes and colors of the graphic, the copy, and the whitespace all come from `--wui-empty-*` variables.
+An empty-state placeholder with optional `title`, `description`, `icon`, and `action` areas, styled via `--wui-empty-*` CSS custom properties.
 
 ## Samples
 
 ### Basic
 
-`title` and `description` are the two main copy slots, and writing both is the most common use of this empty state. The default graphic (`andrsrxn:inbox`) ships with the component, and its edge length and color each have a variable of their own.
+Pass `title` and `description` for a standard empty state with the built-in default icon.
 
 ```tsx
 export default function Demo() {
@@ -24,7 +24,7 @@ export default function Demo() {
 
 ### Collapsing copy slots
 
-Title, description, and action each decide whether to take space based on whether they have content. The grid below walks through all eight combinations of the three segments. The component carries no margin toward the outside — spacing lives only between its internal segments, and the cases are separated by the layout's gap.
+Title, description, and action segments each render and take space only when they have content.
 
 ```tsx
 export default function Demo() {
@@ -84,7 +84,7 @@ export default function Demo() {
 
 ### Action area
 
-The `action` slot holds the recovery entry point. It has no corresponding property and only accepts slot content. An empty state usually needs just one primary action.
+Use the `action` slot to provide a recovery button or call to action.
 
 ```tsx
 export default function Demo() {
@@ -108,7 +108,7 @@ export default function Demo() {
 
 ### Slot content
 
-The four slots replace the whole set of content: `icon` replaces the graphic, the default slot replaces the title, `description` replaces the description, and `action` replaces the action area. Slot content overrides the property of the same name, so once a slot is written there is no need for `title` / `description`. Put multiple actions in a container of your own; the action area only provides the gap above it.
+Replace the graphic, title, description, and action areas with custom markup using the `icon`, default, `description`, and `action` slots.
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -148,7 +148,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Size and color
 
-There is no `size` property: the graphic's edge length, the two font sizes, the colors, and the whitespace are four independent groups of variables. To scale the whole empty state, write them together; enlarging only the graphic leaves whitespace that does not match the type.
+Combine `--wui-empty-*` variables for icon size, typography, color, and spacing to scale or emphasize the empty state.
 
 ```tsx
 export default function Demo() {
@@ -188,7 +188,7 @@ export default function Demo() {
 
 ### Long copy
 
-Title and description both wrap to the content width, and long words break with `overflow-wrap: anywhere`. A pasted URL or a long identifier therefore neither widens the box nor overflows into neighboring sections.
+Long titles, descriptions, and unbroken URLs wrap within `--wui-empty-content-width` using `overflow-wrap: anywhere`.
 
 ```tsx
 export default function Demo() {
@@ -212,7 +212,7 @@ export default function Demo() {
 
 ### Overriding one variable at a time
 
-A single variable can also be changed on its own: `--wui-empty-icon-size` is the edge length shared by the box and the graphic, while `--wui-empty-content-width` and the two section gaps can only be adjusted through variables.
+Override individual `--wui-empty-*` variables to tune height, icon size, content width, or text colors independently.
 
 ```tsx
 export default function Demo() {
@@ -300,40 +300,6 @@ export default function Demo() {
 | `description` | Description content, overriding the `description` property. |
 | `action`      | Action area content, such as a primary button.              |
 
-### Behavior
-
-The graphic box and the graphic are the same size, so the distance between the graphic and the first copy segment is exactly `--wui-empty-title-margin-top` (`16px` by default). The first copy segment is the title when present, otherwise the description: a description-only empty state keeps the same gap instead of hugging the graphic.
-
-Edge length, the two font sizes, colors, and whitespace are each a group of variables and do not move together. Scaling the whole empty state means writing several of them; writing only `--wui-empty-icon-size` gives an empty state with a very large graphic and a very small title.
-
-The default graphic is `andrsrxn:inbox`, and its color is decided by `--wui-empty-icon-color` alone, never overridden by a fixed color inside the asset.
-
-Color and depth are two variables: `--wui-empty-icon-color` sets a solid color, and the lighter result is handled by `--wui-empty-icon-opacity` (`0.72` by default). To bring the graphic back to full color, write `--wui-empty-icon-opacity: 1`.
-
-`--wui-empty-icon-opacity` only affects the default graphic; content in the `icon` slot does not fade with it.
-
-The three copy segments are decided separately: the title segment checks whether the default slot has content and then `title`; the description segment checks the `description` slot and then the `description` property; the action segment only accepts the `action` slot.
-
-What is checked is "is there content", not "does the content render", so even a single `.sr-only` span makes that segment take space. The graphic area does not participate in this check and always takes space; an empty state with all three copy segments empty keeps only the graphic.
-
-Multiple elements in the `action` slot do not lay themselves out in a row; the action area only provides the gap above it.
-
-The component carries no margin toward the outside: spacing exists only between the internal segments, all of it `margin-top`. Separating several empty states on one page is the surrounding layout's job (a flex/grid gap), not the component's.
-
-Graphics in the `icon` slot must carry their own size: the component only centers the slot content inside the `--wui-empty-icon-size` box, and neither measures nor scales it. The default edge length is `40px`; when swapping in a `web-ui-icon`, write its `size` to the same value, or adjust `--wui-empty-icon-size` along with it.
-
-`title` is also shown as a native tooltip on hover. To avoid that hint, put the title in the default slot; the result is the same, it is just not treated as tooltip text.
-
-### Size presets
-
-`size` is not a supported property. The graphic, `min-height`, padding, and both font sizes are each controlled by their own variable. The presets below write the values that belong together.
-
-Each item lists size step / graphic / `min-height` / padding / title / description:
-
-- `40` / `29px` / `171px` / `23px 17px` / `14px` / `13px`
-- `56` (default) / `40px` / `240px` / `32px 24px` / `16px` / `14px`
-- `72` / `51px` / `309px` / `41px 31px` / `16px` / `14px`
-
 ### CSS Custom Properties
 
 | Name                                | Description                                            | Default                      |
@@ -350,3 +316,25 @@ Each item lists size step / graphic / `min-height` / padding / title / descripti
 | `--wui-empty-description-font-size` | Description font size                                  | `14px`                       |
 | `--wui-empty-description-color`     | Description color                                      | `--wui-color-text-secondary` |
 | `--wui-empty-action-margin-top`     | Gap above the action area                              | `20px`                       |
+
+## FAQ
+
+### Why is there no size prop, and what variable presets work well together?
+
+Graphic size, minimum height, padding, and title/description font sizes are independent `--wui-empty-*` variables so you can tune each axis freely. To scale the whole empty state proportionally, set them together using these recommended presets (`step` / `--wui-empty-icon-size` / `--wui-empty-min-height` / `--wui-empty-padding` / `--wui-empty-title-font-size` / `--wui-empty-description-font-size`):
+
+- `40`: `29px` / `171px` / `23px 17px` / `14px` / `13px`
+- `56` (default): `40px` / `240px` / `32px 24px` / `16px` / `14px`
+- `72`: `51px` / `309px` / `41px 31px` / `16px` / `14px`
+
+### How do I size and color the default icon or a custom icon slot?
+
+The default icon (`andrsrxn:inbox`) uses `--wui-empty-icon-color` for its solid color and `--wui-empty-icon-opacity` (default `0.72`) for its lighter tone; set `--wui-empty-icon-opacity: 1` for full color. `--wui-empty-icon-opacity` only applies to the default icon, not content in the `icon` slot. Custom graphics in the `icon` slot are centered inside the `--wui-empty-icon-size` box without being scaled, so give a slotted `<web-ui-icon>` a matching `size`.
+
+### How do slots override props, and how does spacing work?
+
+The default slot overrides `title`, and the `description` slot overrides `description`. Any assigned node (including a `.sr-only` span) counts as content and reserves that segment's space, while the graphic area always takes space. The `action` slot only adds `--wui-empty-action-margin-top` above it—wrap multiple action buttons in your own flex container. The component has no outer margin, so use parent layout gaps when placing multiple empty states together.
+
+### How do I prevent the browser tooltip caused by the title attribute?
+
+Because `title` is also a standard HTML attribute, hovering displays a native browser tooltip. Pass the heading text via the default slot instead of the `title` attribute to render the same title without a tooltip.

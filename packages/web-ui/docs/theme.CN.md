@@ -2,15 +2,13 @@
 
 [English](./theme.md) | 简体中文
 
-主题提供者在自己的子树内定义基础、颜色、层级、阴影与动效 token，同时是这个子树的 overlay 容器。
+主题提供者，在其子树内定义基础、颜色、层级、阴影与动效 token，并作为该子树的 overlay 容器。
 
 ## 示例
 
 ### 浅色和深色
 
-`appearance` 决定这一层作用域解析出哪一套颜色与阴影 token。`light` 与 `dark` 可以在同一页并存。
-
-theme 宿主不生成盒子，也不绘制任何内容。作用域的颜色要由子元素自己应用 `--wui-color-page` 与 `--wui-color-text` 来呈现。
+通过 `appearance` 在同一页面并存渲染独立的 `light` 与 `dark` 主题作用域。
 
 ```tsx
 const appearances = ['light', 'dark'] as const
@@ -70,9 +68,7 @@ const labels: Record<(typeof appearances)[number], string> = {
 
 ### 切换外观
 
-把 `appearance` 绑定到页面状态上就是主题切换。`system` 由 `prefers-color-scheme` 解析。
-
-开关放在同一个作用域里，只改动这一层。内层换色只影响它自己的作用域，外层外观与页面色都不受影响。这一层是否播放揭示动画，由它自己的 `motion` 决定。
+将 `appearance` 绑定到页面状态，在当前作用域内切换 `light`、`dark` 与 `system`。
 
 ```tsx
 import type { ThemeAppearance } from '@greypan/web-ui'
@@ -174,11 +170,7 @@ function pick(value: string) {
 
 ### 派生输出
 
-`resolved-appearance`（同时以 `resolvedAppearance` property 暴露）的值始终是 `light` 或 `dark`。显式的 `appearance` 直接透传。`system` 从 `prefers-color-scheme` 解析，并在系统深浅切换时实时更新。未设置 `appearance` 时输出默认值 `light`。
-
-要观察解析后的外观，可用 CSS 选择器或 MutationObserver 监听这个 attribute。
-
-只有组件会写入这个 attribute。外部改写会被组件恢复。
+通过只读的 `resolved-appearance` attribute 或 `resolvedAppearance` property 读取实时解析后的 `light` / `dark` 外观。
 
 ```tsx
 import type { WebUiTheme } from '@greypan/web-ui'
@@ -238,11 +230,7 @@ function inspect() {
 
 ### 嵌套作用域
 
-主题可以层层嵌套，每一层解析自己的 token。内层的值覆盖外层，离开内层后回到外层的值。每一层的 `resolved-appearance` 各自输出。
-
-`appearance` 也是每层自己的输入。改中间层只重绘中间与内层区域，改内层不会影响外侧两层。`motion` 同样按层设置，不从祖先继承，省略时默认是 `system`。
-
-宿主不生成盒子，所以布局（这里的边框、内边距与间距）要写在作用域内的子元素上。写在 `<web-ui-theme>` 宿主上不会生效。
+层层嵌套多个 `<web-ui-theme>`，每一层独立解析各自的 `appearance` 与 `motion`。
 
 ```tsx
 import type { ThemeAppearance } from '@greypan/web-ui'
@@ -405,11 +393,7 @@ function pick(value: string): ThemeAppearance {
 
 ### 动效预设
 
-`motion` 设置这一层的动效模式。`reduced` 把转场时长归零，但两个无限加载循环不会停，只放慢到 `1600ms`。`full` 始终播放动效。`system` 跟随 `prefers-reduced-motion`。
-
-`motion` 不参与 `appearance` 的解析。`isReducedMotion()` 返回这一层的判定结果。
-
-打开 portal 模式的 select 面板可以直接比较进场与退场的时长。面板挂载到这一层的 overlay 容器，使用的就是这一层的时长 token。
+通过 `motion`（`full`、`reduced`、`system`）控制作用域内的动效策略，并用 `isReducedMotion()` 查询结果。
 
 ```tsx
 import type { ThemeMotion, WebUiTheme } from '@greypan/web-ui'
@@ -524,11 +508,7 @@ function inspect() {
 
 ### Overlay root 与 portal
 
-每个启用的主题同时是它自己的 overlay 容器。`getOverlayRoot()` 返回它。未设置 `appearance` 的主题不创建 overlay 容器，返回 `undefined`。
-
-Portal 类组件没有显式容器时，会挂载到最近的启用主题的 overlay 容器，所以面板使用的是这一层的 token。`toast()` 不带 `target` 时优先使用根主题。
-
-`<web-ui-dialog>` 同样能取到这一层的颜色与动效 token。
+演示 portal 组件、`toast()` 与 `<web-ui-dialog>` 如何挂载到对应主题的 overlay 容器并继承该层 token。
 
 ```tsx
 import { toast, type WebUiButton, type WebUiTheme } from '@greypan/web-ui'
@@ -645,11 +625,7 @@ function inspect() {
 
 ### 在作用域内覆盖 token
 
-token 的默认值由 `<web-ui-theme>` 为自己的子树声明，所以覆盖要写在作用域内的元素上。调高 `--wui-control-size` 与 `--wui-input-width` 可以改变控件的高度与宽度。
-
-调高 `--wui-space-4` 会改变整体间距。组件各自的覆盖 token（`--wui-button-px`、`--wui-dialog-padding` 那一类）只把这些级作为回退默认值。
-
-`--wui-color-focus-ring` 由 `--wui-color-accent` 派生。在子元素上覆盖 accent 时，它不会跟着一起变。
+在 `<web-ui-theme>` 作用域内的子元素上覆盖 `--wui-*` 尺寸与间距 token。
 
 ```tsx
 export default function Demo() {
@@ -970,3 +946,25 @@ duration 默认值：
 以 `--wui-internal-*` 为前缀的变量不属于公共 token API，调用方不应覆盖。
 
 其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：`--wui-internal-switch-thumb-shadow`、`--wui-internal-switch-thumb-shadow-pressed`、`--wui-internal-segmented-indicator-shadow`、`--wui-internal-segmented-indicator-shadow-pressed`。
+
+## FAQ
+
+### 为什么给 web-ui-theme 设置布局样式或背景色没有效果？
+
+`<web-ui-theme>` 宿主不生成布局盒，也不绘制任何背景。请将边框、内边距、间距以及 `--wui-color-page`、`--wui-color-text` 等样式写在作用域内的子元素上。
+
+### 应该在哪里覆盖 CSS token？为什么在子元素上改 --wui-color-accent 不会更新焦点环？
+
+请在 `<web-ui-theme>` 作用域内的子元素上覆盖 token，以覆盖主题自身的声明。由于 `--wui-color-focus-ring` 在主题层由 `--wui-color-accent` 派生，仅在子元素上覆盖 `--wui-color-accent` 不会自动重算焦点环颜色，必要时请一并覆盖 `--wui-color-focus-ring`。
+
+### motion 会向嵌套主题继承吗？动态绑定 no-reveal 有什么注意事项？
+
+`motion` 按作用域独立设置，不会从祖先主题继承，省略时默认为 `system`。`no-reveal` 用于跳过启动期非用户触发外观变更时的 View Transition，且仅以属性是否存在判定：动态绑定时必须增删属性（如 Vue 中 `:no-reveal="cond ? '' : null"`），切勿直接绑定 `false`（会序列化为 `no-reveal="false"` 导致揭示动画永久关闭）。
+
+### 如何监听解析后的浅色或深色外观？
+
+读取 `resolvedAppearance` 或使用 CSS 选择器、`MutationObserver` 观察 `resolved-appearance` attribute。该值始终为 `'light'` 或 `'dark'`（未设置 `appearance` 时默认为 `'light'`），在 `appearance="system"` 下会随系统深浅实时更新，且外部改写会被组件自动恢复。
+
+### 嵌套主题与页面根节点背景色同步如何工作？
+
+只有最外层已启用的 `<web-ui-theme>` 会在连接或 `appearance` 变化时将 `--wui-color-page` 同步到 `document.documentElement`（不会实时监听宿主行内样式改动），嵌套主题不改写根节点。若页面背景需独立于主题变化，请在 `:root` 或 `body` 上用 `!important` 定义 `--wui-color-page`。

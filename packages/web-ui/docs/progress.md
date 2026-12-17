@@ -2,13 +2,13 @@
 
 English | [简体中文](./progress.CN.md)
 
-progress / progress indicator: a linear track for completed work, with a `sport` loop animation for visual emphasis.
+Linear progress indicator displaying determinate completion along a track, with an optional `sport` loop animation.
 
 ## Samples
 
 ### Basic
 
-`value` falls in the `0..max` range, and values above the limit are clamped to `max`. The host always exposes `role="progressbar"`; give it an accessible name with `aria-label`.
+Display determinate progress by setting `value` and an accessible `aria-label`.
 
 ```tsx
 export default function Demo() {
@@ -34,7 +34,7 @@ export default function Demo() {
 
 ### Custom range
 
-`max` does not have to be 100, so the component also fits business counts such as "12 of 40 selected". `show-value` displays the rounded percentage beside the track. Assistive technology reads `aria-valuenow` / `aria-valuemax` and does not repeat the visible percentage.
+Use a custom `max` for non-100 counts and enable `show-value` to display the rounded percentage beside the track.
 
 ```tsx
 export default function Demo() {
@@ -58,11 +58,7 @@ export default function Demo() {
 
 ### Sport
 
-`sport` turns the completed portion into a short bar that loops from left to right across the track. Its **width** is still the `value / max` percentage, while its **position** comes from the animation; both the first and last frames place the bar fully outside the track, so the loop joins without a jump at a fixed percentage. The bar has square corners. A non-linear easing slows both ends and accelerates through the middle; the period defaults to 1s (1.25 times the theme's spinner token) and slows to 2s under the theme's reduced-motion setting, never stopping.
-
-Progress stays knowable in `sport` mode: the host keeps `aria-valuenow`, and `show-value` still shows the percentage. Changing the value mid-animation updates the bar width and the travel endpoint together.
-
-A `progressbar` only expresses known progress. When work has started but its percentage cannot be calculated yet, use a loading indicator such as `web-ui-spinner` instead. `indeterminate` is not part of the contract: writing it is ignored, and **0% is shown when no `value` is given**; use `web-ui-spinner` when progress is indeterminate.
+Enable `sport` to animate the completed indicator as a looping bar across the track while keeping determinate progress semantics.
 
 ```tsx
 export default function Demo() {
@@ -86,7 +82,7 @@ export default function Demo() {
 
 ### Styling
 
-Track height, radius, track color, and fill color all use CSS Custom Properties, which you can override on the host or any ancestor. The host is `display: block; width: 100%` by default, so the surrounding container limits the width.
+Customize track height, border radius, and fill color through CSS custom properties.
 
 ```tsx
 export default function Demo() {
@@ -149,10 +145,16 @@ export default function Demo() {
 | `--wui-progress-sport-duration` | Loop duration in sport mode.               | `calc(var(--wui-duration-spinner, 800ms) * 1.25)` |
 | `--wui-progress-sport-easing`   | Easing curve in sport mode.                | `cubic-bezier(0.65, 0, 0.35, 1)`                  |
 
-### Parts
+## FAQ
 
-The public style parts are `base`, `track`, `indicator` and `value`. Use `::part(...)` when visual control beyond the CSS Custom Properties is required; keep numeric and sizing updates on the documented properties. `--wui-progress-percent` and `--wui-progress-sport-shift` are written by the component into the `indicator`'s inline style and cannot be overridden externally.
+### Does progress support an indeterminate state?
 
-### Accessibility
+No. `web-ui-progress` only expresses determinate progress (`indeterminate` is ignored, and omitting `value` renders `0%`). Use `<web-ui-spinner>` when completion cannot be calculated yet. In `sport` mode, the bar width still reflects `value / max`, `aria-valuenow` stays accurate, and `show-value` continues showing the percentage (under reduced motion, the loop slows from `1s` to `2s` rather than stopping).
 
-The host carries the `progressbar` role and always maintains `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. `sport` only changes the visual treatment, not the progress semantics. When neither `aria-label` nor `aria-labelledby` is supplied, the name is the built-in English `Progress`. Provide a name that matches the actual task.
+### How do I style internal parts beyond CSS custom properties?
+
+The host is `display: block; width: 100%` by default. When you need visual control beyond the documented tokens, target the `base`, `track`, `indicator`, and `value` parts with `::part(...)`. `--wui-progress-percent` and `--wui-progress-sport-shift` are written inline on `indicator` by the component and cannot be overridden externally.
+
+### How does accessibility work for progress and show-value?
+
+The host exposes `role="progressbar"` with `aria-valuemin`, `aria-valuemax`, and `aria-valuenow`, falling back to `Progress` when neither `aria-label` nor `aria-labelledby` is provided. Provide a task-specific label; assistive technologies read the ARIA values and do not repeat the visible `show-value` text.

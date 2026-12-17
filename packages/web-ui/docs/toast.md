@@ -2,15 +2,13 @@
 
 English | [简体中文](./toast.CN.md)
 
-An imperative toast. Call `toast()` to create one and get its id, then `toast.close(id)` to close it. Calling again with the same `id` updates that toast and does not create a new one. A plain string passed to `toast()` or to any shortcut is the toast's `heading`; use `message` in the options when the toast needs a body line under it. The tables below list the options of `toast()`, the imperative entry points, and the attributes, events, and methods of the `<web-ui-toast>` element itself.
+An imperative toast notification API (`toast()`) supporting type shortcuts, six viewport positions, ID-based merging, and programmatic closing.
 
 ## Samples
 
 ### Shortcuts
 
-`toast.success` / `info` / `warning` / `error` are shorthands for `toast()` plus `type`. The first argument is the `heading`; pass `message` in the options for a body line. Each call returns the final id of that toast. `error` defaults to a duration of `5000`, longer than the `3000` of the other types.
-
-All four appear in the default `top-right` position.
+Triggers typed notifications in the default `top-right` position with `toast.success`, `toast.info`, `toast.warning`, and `toast.error`.
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -76,7 +74,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### Positions
 
-`position` accepts six values: `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, and `bottom-right`. Each maps to a container pinned to a viewport edge, so its place does not change when the page scrolls. Each button below shows a toast at its own position with the default duration.
+Places toasts at any of the six fixed viewport corners and edges via `position`.
 
 ```tsx
 import { toast, type ToastPosition } from '@greypan/web-ui'
@@ -138,7 +136,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### Full options
 
-`toast()` accepts the full set of options: `heading` is the bold title, `message` is the body, `position` decides where on screen it appears (here `top-center`), `duration` is the auto-close time in milliseconds, and `closable` controls whether a close button is rendered. The second button sets `closable` to `false`: it has no close button and only goes away when `duration` expires.
+Combines `heading`, `message`, `position`, `duration`, and `closable` in a single `toast()` call.
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -243,7 +241,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### Merging into one toast
 
-A subsequent call with the same `id` updates that toast and does not add a new one. Omitting `duration` leaves the countdown alone, and only an explicit value restarts it. `duration: 0` keeps that toast from auto-closing.
+Reuses the same `id` to update an existing toast in place instead of creating a duplicate.
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -326,7 +324,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### Closing
 
-Every call returns the final id. `toast.close(id)` closes the given toast, and `toast.clear()` closes all current ones. Both also work on a toast created with `duration: 0` that never auto-closes.
+Dismisses a specific toast with `toast.close(id)` or clears all active toasts with `toast.clear()`.
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -546,3 +544,17 @@ The element also exposes a set of instance methods: `show()` plays the entrance 
 | `--wui-toast-viewport-gap`      | Visible distance from the toast to the viewport edge                                                               | `16px`  |
 | `--wui-toast-container-padding` | Clearance reserved in the container for the soft drop shadow to paint                                              | `40px`  |
 | `--wui-toast-top-offset`        | Extra top offset for top-positioned toast containers, used to clear a fixed header; only affects `top-*` positions | `0px`   |
+
+## FAQ
+
+### When I pass a plain string to toast(), is it set as heading or message?
+
+A plain string passed to `toast()` or any shortcut (`toast.success`, etc.) is always used as `heading`, never `message`. Pass `message` in the options object whenever you want a body line beneath the heading.
+
+### Why does updating a toast with the same id sometimes not reset the countdown?
+
+Updating `heading`, `message`, or `type` preserves the remaining countdown; only passing `duration` explicitly restarts it (taking effect after pointer leave if currently hovered). Note that `toast.error`'s `5000` ms default is a creation-time fallback, not an explicit value, so repeated `toast.error(msg, { id })` calls do not reset the timer. Use `duration: 0` to keep a toast open until closed manually.
+
+### How do hover pausing and open modals affect toasts?
+
+Hovering a toast pauses its auto-close timer and resumes the remaining time once the pointer leaves. Automatically mounted toasts migrate to the active managed Web UI modal layer so they stay visible, then return when the modal closes; an explicit `container` keeps its own mount target.

@@ -2,13 +2,13 @@
 
 [English](./avatar.md) | 简体中文
 
-avatar，按 `src` 画图片；没有图片或图片加载失败时回退到 `name` 的首字母，`name` 也留空时回退到默认图标。
+按 `src` 展示头像图片，无图片或加载失败时依次回退到自定义 slot、`name` 首字母或默认人形图标。
 
 ## 示例
 
 ### 图片
 
-`src` 是图片 URL，`alt` 同时给出图片替代文本与无障碍名称，`size` 决定头像边长（px）。
+通过 `src` 指定图片、`alt` 提供替代文本与无障碍名称，`size` 设置边长（px）。
 
 ```tsx
 // 示例图是一段内联 SVG：语料不带二进制素材，也不依赖网络。
@@ -44,7 +44,7 @@ const photo =
 
 ### 首字母回退
 
-没有 `src` 时不画图片，改为从 `name` 取首字母：按空白切词，最多取前两个词，各取第一个字符并转成大写，所以 `Grey Pan` 是 GP、`Ada` 只有 A、`John Michael Doe` 截到 JM。`name` 同时充当无障碍名称。
+未设置 `src` 时，从 `name` 按空白切分的前两个词提取大写首字母。
 
 ```tsx
 export default function Demo() {
@@ -70,7 +70,7 @@ export default function Demo() {
 
 ### 图标回退
 
-`src` 与 `name` 都留空、`default` 插槽也空着时，回退到内置的 `<web-ui-icon>` 人形图标。这个图标没有名字可播报，整个头像因此按装饰性内容处理，详见下面的行为说明。
+`src`、`name` 与 `default` slot 均为空时，回退显示内置人形图标。
 
 ```tsx
 export default function Demo() {
@@ -96,9 +96,7 @@ export default function Demo() {
 
 ### 尺寸
 
-`size` 是唯一的尺寸设置，决定头像边长（px）；回退内容跟着它缩放。
-
-图片按 `object-fit: cover` 裁进这个方盒；长宽比不一致时居中裁切，不会被拉伸。
+通过 `size`（px）统一缩放容器与回退内容，图片按 `object-fit: cover` 居中裁切。
 
 ```tsx
 export default function Demo() {
@@ -130,7 +128,7 @@ export default function Demo() {
 
 ### 正方形
 
-`shape="square"` 把圆角压在 12px 上限内（实际取 `min(12px, size × 0.25)`，默认 40px 边长时是 10px）的方块，图片、首字母与默认图标三种内容共用这个形状。非法值不参与渲染，会被规范回 `circle`。
+设置 `shape="square"` 将图片、首字母和默认图标统一渲染为圆角方形。
 
 ```tsx
 // 示例图是一段内联 SVG：语料不带二进制素材，也不依赖网络。
@@ -166,7 +164,7 @@ const photo =
 
 ### 加载失败
 
-图片触发 `error` 后，组件按回退处理：有 `name` 就显示首字母，没有就显示默认图标，不会留下破图。回退判定按 `src` 生效：换掉 `src` 时，上一次的失败记录会被清掉。
+图片加载失败时自动回退到 `name` 首字母或默认图标，不会显示破图。
 
 ```tsx
 export default function Demo() {
@@ -190,7 +188,7 @@ export default function Demo() {
 
 ### 自定义回退内容
 
-`default` 插槽用来替换首字母或默认图标，例如用工号、等级标记填上这个位置。插槽内容按元素子节点判定，只要有一个元素就生效，并且优先于 `name`。
+在 `default` slot 中放入元素节点以替代首字母或默认图标回退。
 
 ```tsx
 export default function Demo() {
@@ -240,22 +238,20 @@ export default function Demo() {
 | --------- | ------------------------------------------ |
 | `default` | 图片加载失败时的回退内容，替代默认首字母。 |
 
-### 行为说明
+## FAQ
 
-三种内容互斥，按 `src` → `default` 插槽 → `name` 首字母 → 默认图标的顺序取第一个能画的。`src` 有值且没有报过错时画图片；否则进入回退态：`default` 插槽有元素子节点就用它，其次是 `name` 首字母，最后是内置的人形图标。
+### 回退优先级是什么？可以同时传 src 和 default slot 吗？
 
-`shape` 只接受字面量白名单里的值：`circle` / `square`。其他值（含空串）回落到 `circle`，宿主 attribute 也会被修正。
+内容按 `src` → `default` slot（需包含至少一个元素子节点）→ `name` 首字母 → 内置人形图标的顺序回退。更换 `src` 会清除上一次的失败记录并重新加载。不要同时传入 `src` 与 `default` slot 内容：`src` 加载成功时，slot 内容会叠加在图片之上。
 
-`size` 没有这层规范化。它是原样反射的数值属性，`size="abc"` 这类解析不出数值的输入会按 `NaN` 继续使用，因此取值范围由页面自己保证。
+### 不含空格的名字（如中文）如何提取首字母？
 
-无障碍名按 `alt` → `name` 的顺序取，取到了才声明 `role="img"` 并写 `aria-label`；两个都留空时头像按装饰处理（`role="presentation"`、`aria-hidden="true"`），屏幕阅读器不会播报。
+首字母取 `name` 按空白切分后前两个词的第一个字符并转大写，因此中文等不含空格的名字只会取到第一个字（例如 `潘某某` 显示为 `潘`）。若需显示两个字符，请手动加空格或改用 `default` slot。
 
-首字母取自 `name` 前两个词的第一个字符，并转成大写。中文这类按空格分不开的名字因此只会取到第一个字（`潘某某` 出「潘」）；要两个字就自己把词分开，或者改用 `default` 插槽。
+### 无障碍名称是如何确定的？
 
-### 布局
+无障碍名称按 `alt` → `name` 的顺序取值，取到后设置 `role="img"` 与 `aria-label`。两者均为空时，avatar 会被标记为装饰性内容（`role="presentation"`、`aria-hidden="true"`），屏幕阅读器不会播报。
 
-宿主是 inline-block，边长由 `size` 决定；圆形用胶囊圆角，方形用 `min(12px, size × 0.25)`。
+### 传入非法的 shape 或 size 会怎样？
 
-回退态是玻璃材质（模糊、内描边环与投影）：底色 `--wui-color-surface-raised`，首字母与默认图标使用 `--wui-color-text`，随主题切换。图片态只有图片本身。
-
-`default` 插槽的盒子铺满整个头像并居中。它不参与「该画什么」的判定，所以给了 `src` 且图片成功加载时，插槽内容会叠在图片之上。回退内容和图片二选一，不要同时提供。组件没有其他样式变量，尺寸与形状都用 `size` / `shape` 设置。
+`shape` 仅接受 `circle` 或 `square`（方形圆角为 `min(12px, size × 0.25)`），其他值会规范回 `circle`。`size` 直接按像素数值使用，不做范围裁剪或回退，请确保传入有效的正数。

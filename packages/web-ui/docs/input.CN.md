@@ -2,13 +2,13 @@
 
 [English](./input.md) | 简体中文
 
-文本输入框，支持清除按钮与前后缀插槽，并与原生 `<form>` 集成。宿主自身不可聚焦，焦点落在内部原生输入框上；`focus()` / `blur()` / `select()` 都作用于它。
+文本输入框，支持原生 `<form>` 集成、清除按钮、`prefix`/`suffix` 插槽与多种外观变体。
 
 ## 示例
 
 ### 基础用法
 
-`placeholder` 只在空值时显示，`value` 既是显示值也是表单提交值。不接 `input` 时，组件自己持有输入内容。要由页面同步这个值，就写 `value` 并接住 `input`，见下面的受控值与事件。
+通过 `placeholder` 与 `value` 进行基础输入或设置初始值。
 
 ```tsx
 export default function Demo() {
@@ -32,7 +32,7 @@ export default function Demo() {
 
 ### 输入类型
 
-`type` 原样传给原生输入框，掩码与格式判定都由原生类型提供：`password` 掩码输入内容，`email` 在表单提交时校验格式。
+通过 `type` 向内部原生输入框透传标准 HTML 类型（如 `text`、`password`、`email`）。
 
 ```tsx
 export default function Demo() {
@@ -58,7 +58,7 @@ export default function Demo() {
 
 ### 前缀和后缀
 
-`prefix` / `suffix` 插槽在输入区两侧放图标或文字；哪一侧没有指派节点就整块收起，不留 `gap` 的间距。没有可见标签的输入用 `aria-label` 提供无障碍名称。
+通过 `prefix` 与 `suffix` 插槽在输入区两侧放置图标或文字，空插槽自动收起不占间距。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -98,7 +98,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 清除按钮
 
-`clearable` 只在有值且未设置 `disabled` 或 `readonly` 时画出清除按钮；空值、禁用或只读时不画。点击清除按钮会清空值，同时派发 `input` 与 `change`。清空是一次已提交的离散变更，不是连续输入，所以只监听 `change` 的调用方也必须收到。`full` 让控件占满父容器宽度。
+开启 `clearable` 在有值且可编辑时显示清除按钮，搭配 `full` 占满父容器宽度。
 
 ```tsx
 export default function Demo() {
@@ -122,7 +122,7 @@ export default function Demo() {
 
 ### 禁用和只读
 
-`disabled` 关掉输入、校验与清除操作，宿主整体降到四成不透明度。`readonly` 保留可读、可全选与可复制，但不接受输入，并收起清除按钮。清除会改值，与只读语义冲突。
+`disabled` 禁用交互并降低透明度，`readonly` 保留选中复制但拒绝输入且隐藏清除按钮。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -158,7 +158,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 外观变体
 
-`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充，视觉与 `button[variant="secondary"]` 对齐）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环，供外层自绘容器）；输入区宽度仍取 `--wui-input-width`。
+通过 `variant` 切换 `glass`（默认）、`secondary`（浅灰填充）与 `ghost`（透明无边框）外观。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -196,7 +196,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 受控值与事件
 
-`input` 每敲一个字派发一次。`change` 与内部原生控件对齐：值改动后失焦时转发一次。两者都只带事件本身，取值读宿主的 `value`。
+监听 `input` 获取每次输入、监听 `change` 获取失焦提交，并从 `event.currentTarget.value` 读取值。
 
 ```tsx
 import { useState } from 'react'
@@ -250,7 +250,7 @@ const committed = ref('')
 
 ### 表单值
 
-`name` 是字段名，提交值就是当前输入内容；`required` 在未填时拦下原生提交（`valueMissing`），`type="email"` 的格式不符同样拦下（`typeMismatch`）。校验由原生 `<form>` 接管，气泡指向这个控件。
+与原生 `<form>` 集成，支持 `required` / `email` 校验与 `form.reset()` 重置。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -330,9 +330,7 @@ function reset() {
 
 ### 聚焦与全选
 
-`focus()` / `blur()` / `select()` 作用于内部原生输入框；`focus()` 与 `select()` 在 `disabled` 下不产生效果，`blur()` 没有这道守卫。
-
-宿主自身没有 Tab 位，Tab 进来的是内部控件。
+调用元素实例的 `focus()`、`select()` 与 `blur()` 程序化控制内部原生输入框。
 
 ```tsx
 import type { WebUiInput } from '@greypan/web-ui'
@@ -372,7 +370,7 @@ const field = useTemplateRef<WebUiInput>('field')
 
 ### CSS 变量
 
-`--wui-input-width` 决定输入区宽度（`full` 下由 100% 接管），`--wui-input-clear-color` 决定清除按钮的颜色，默认取三级文本色。
+通过 `--wui-input-width` 与 `--wui-input-clear-color` 自定义宽度与清除按钮颜色。
 
 ```tsx
 export default function Demo() {
@@ -411,7 +409,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-input-clear-size` 设置清除按钮尺寸（默认 20px），图标随之缩放。
+使用 `--wui-input-clear-size`（默认 `20px`）按比例调整清除按钮及其图标尺寸。
 
 ```tsx
 export default function Demo() {
@@ -471,37 +469,31 @@ export default function Demo() {
 | `blur()`          | 让内部原生输入框失焦。                                       |
 | `select()`        | 全选当前值；`disabled` 时不产生效果，`readonly` 下仍然可用。 |
 
-### 行为说明
-
-宿主自身不可聚焦，也没有 Tab 位：Tab 与点击都把焦点交给内部原生输入框，`focused` 属性反映焦点态并驱动焦点环。`focus()` / `blur()` / `select()` 都作用于它。
-
-`input` 原生冒泡且组合，宿主直接收得到；`change` 由组件在宿主上补发一个 `composed` 事件。
-
-清除按钮触发同一次离散变更，`input` 与 `change` 一起派发，`v-model.lazy` 这类只听 `change` 的调用方不会漏掉清空。
-
-`disabled` 与表单级禁用（外层 `<fieldset disabled>`）都让输入与校验退出：`required` 与 `type="email"` 的判定（`valueMissing` / `typeMismatch`）交给宿主 `<form>`，禁用时不拦截提交。
-
-`readonly` 同样让校验退出：`required readonly` 的空值拦不下提交。
-
-`form.reset()` 按挂载时的初值回填。
-
-对于工具条中的展开式输入字段（如可收起的搜索框），若希望点击同级控件时不提前收起并在点击后归还焦点、焦点移出容器或进入独立弹层时自动关闭并支持 `Escape` 退出，可使用 `bindExpandingField({ close, onEscapeClose? })`，通过 `attachField()` / `attachControls()` 绑定字段与控件容器。可从 `@greypan/web-ui` 或无副作用子路径 `@greypan/web-ui/expanding-field` 导入。
-
-### 布局
-
-宿主是 inline-block，`full` 时铺满父容器。输入区高度取 `--wui-control-size`（`36px`），圆角取 `--wui-radius-control`（胶囊）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
-
-文字取 `--wui-font-size`，粗指针设备上不小于 `16px`，避免 iOS Safari 聚焦时缩放页面。
-
-占位文本与插槽内容取二级文本色。
-
-某一侧插槽没有指派节点时不留 `gap`；指派一个自己 `display: none` 的节点仍算「有内容」，`gap` 照留。
-
-清除按钮只在有值、未禁用且非只读时出现，位置贴着输入文本。
-
 ### CSS 自定义属性
 
 | 名称                      | 说明                                  | 默认值                           |
 | ------------------------- | ------------------------------------- | -------------------------------- |
 | `--wui-input-width`       | 输入区宽度；`full` 时被 `100%` 接管。 | `200px`                          |
 | `--wui-input-clear-color` | 清除按钮的颜色。                      | `var(--wui-color-text-tertiary)` |
+
+## FAQ
+
+### input、change、focus 和 blur 事件的触发与监听方式是什么？
+
+`input` 每次输入时派发且原生冒泡组合，`change` 在值变动后失焦时以 `composed` 事件在宿主上补发。点击清除按钮会同时派发 `input` 与 `change`，确保 `v-model.lazy` 等只听 `change` 的调用方不会漏掉清空。`focus` 与 `blur` 组合但不冒泡，在宿主上监听请使用捕获阶段。
+
+### disabled、readonly 与表单校验如何联动？
+
+`disabled`（含外层 `<fieldset disabled>`）与 `readonly` 都会退出原生表单校验，因此在禁用或只读时空的 `required` 字段不会拦截提交。两者同时会隐藏 `clearable` 清除按钮，`form.reset()` 会回填挂载时的初值。
+
+### 为什么隐藏了 prefix 或 suffix 节点后仍有间距？
+
+只有未指派任何节点时，`prefix` / `suffix` 插槽才会收起。如果指派了一个 `display: none` 的节点，仍会被视为有内容并保留间距；请通过条件渲染移除该节点。
+
+### 如何在工具栏里做可收起的搜索框且点击同级控件时不提前关闭？
+
+使用 `bindExpandingField({ close, onEscapeClose? })`（可从 `@greypan/web-ui` 或 `@greypan/web-ui/expanding-field` 导入），并通过 `attachField()` / `attachControls()` 绑定输入框与控件容器。它会在点击同级控件时保持展开并归还焦点，焦点移出容器或进入独立弹层时自动关闭，并支持 `Escape` 退出。
+
+### 为什么在触控设备上字号至少为 16px？
+
+在粗指针设备上，`<web-ui-input>` 会将字号下限保持在 `16px`（即使 `--wui-font-size` 更小），以防止 iOS Safari 聚焦时自动放大页面。

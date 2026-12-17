@@ -2,15 +2,13 @@
 
 English | [简体中文](./segmented-trigger.CN.md)
 
-A segment button inside `<web-ui-segmented>`. `value` is the segment value it represents; the parent segmented writes the selected state back through `checked`; form submission is the parent's job.
-
-A click or Enter / Space dispatches `change`. Inside a group the event does not bubble; the parent dispatches one group-level event instead. Outside a group it bubbles and crosses the component boundary.
+Individual option trigger used inside `<web-ui-segmented>`, displaying its default slot content for a given `value`.
 
 ## Samples
 
 ### Basic
 
-`value` decides which trigger is the current one, and the parent segmented writes `checked` back to match. The text in the default slot is the button content.
+Place `<web-ui-segmented-trigger>` items inside `<web-ui-segmented>` with matching `value` attributes.
 
 ```tsx
 import { useState } from 'react'
@@ -46,7 +44,7 @@ const view = ref('day')
 
 ### Individual disabling
 
-`disabled` on a trigger disables only that item: it stays in the track but cannot be selected, and keyboard navigation skips it. On `<web-ui-segmented>` it disables every trigger.
+Set `disabled` on a trigger to prevent selecting that option while keeping other options active.
 
 ```tsx
 import { useState } from 'react'
@@ -103,10 +101,6 @@ const view = ref('list')
 | --------- | --------------------------------------------------------------------------------------- |
 | `default` | Button content; the trigger has no label attribute, so this content is all it displays. |
 
-### Behavior
-
-It is not a form-associated component; the parent segmented handles form submission.
-
 ### CSS Custom Properties
 
 | Name                                    | Description                | Default                          |
@@ -115,3 +109,13 @@ It is not a form-associated component; the parent segmented handles form submiss
 | `--wui-segmented-trigger-bg-hover`      | Trigger hover background   | `--wui-color-state-layer-hover`  |
 | `--wui-segmented-trigger-bg-active`     | Trigger pressed background | `--wui-color-state-layer-active` |
 | `--wui-segmented-trigger-color-checked` | Checked trigger text color | `--wui-color-text`               |
+
+## FAQ
+
+### How does the change event behave inside vs. outside web-ui-segmented?
+
+Inside `<web-ui-segmented>`, clicking or pressing Enter / Space on an unselected trigger dispatches a non-bubbling `change` event consumed by the parent, which then dispatches a single group-level `input` and `change` event. Outside a group, `change` bubbles across the component boundary.
+
+### Does segmented-trigger handle checked state or form submission itself?
+
+No. The parent `<web-ui-segmented>` writes `checked` back based on its `value` (setting `checked` directly on a trigger does not notify the parent) and handles all `<form>` submission.

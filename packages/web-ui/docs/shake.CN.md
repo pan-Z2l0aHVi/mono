@@ -2,15 +2,13 @@
 
 [English](./shake.md) | 简体中文
 
-命令式 shake：`shake()` 让目标摆动几次后回到原位，用于提示「不行」或「请先处理」，例如表单还有未保存内容却要离开，或需要把注意力拉回某个字段。它直接从 `@greypan/web-ui` 导入，调用方式是一个函数。
-
-不传 `target` 时震整页，传 `target` 时只震那一块。横向摆幅由 `--wui-shake-x-distance`（默认 `12px`）控制，纵向摆幅由 `--wui-shake-y-distance`（默认与横向同值，也是 `12px`）控制，整段时长由 `--wui-shake-duration`（默认 `420ms`）控制。三者都可以通过选项逐次覆盖。
+从 `@greypan/web-ui` 直接导入的命令式 `shake()` 函数，用于短暂抖动单个元素或整个页面以提示禁止操作或需要优先处理。
 
 ## 示例
 
 ### 整个页面
 
-`shake()` 不带参数就震整页：页面中的普通流内容和 `position: fixed` 内容一起移动；已打开的对话框 / 抽屉不受影响。两轴同相位，合成后的位移沿一条直线，默认幅度下第一次摆动朝左上，回到原位时不会突然跳动。
+无参调用 `shake()` 抖动整个页面（含 `position: fixed` 内容），已打开的 dialog 或 drawer 不受影响。
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -32,9 +30,7 @@ import { shake } from '@greypan/web-ui'
 
 ### 单个元素
 
-传 `target` 只震那个元素，页面其余部分保持不动：一次调用只在目标上保留一条动画，重复调用会取消上一条并重新开始，不会叠加成更大的位移。
-
-目标上已有的 `transform` 会被保留，因此 `translate(-50%, -50%)` 那类居中定位不会被震动覆盖，摆动结束后仍在原位。
+传入 `target` 仅抖动指定元素，页面其余部分保持静止。
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -85,11 +81,7 @@ function shakeCard() {
 
 ### 振幅与时长
 
-`xDistance` 与 `yDistance` 分别是横向与纵向的幅度（px），`duration` 是整段时长（ms）。都省略时读取目标计算样式上的同名 token。两轴默认同值（各 `12px`），所以不带参数时斜向摆动。把一轴设为 `0` 就只摆另一条轴。
-
-指定 `target` 时，token 写在 `target` 的任意祖先上即可；震整页时写在 `html` / `:root` 上。
-
-`0` 按轴计算。一条轴归零时只去掉这条轴，另一轴照常摆动。两条轴都为 0（或时长为 0）时什么都不发生。
+通过选项 `xDistance`、`yDistance`、`duration` 或 CSS 自定义属性调整横向/纵向振幅与总时长。
 
 ```tsx
 import { shake } from '@greypan/web-ui'
@@ -145,3 +137,13 @@ import { shake } from '@greypan/web-ui'
 | `--wui-shake-x-distance` | 横向幅度，即横轴上实际摆出的最大位移；可写视口单位与 `calc()`，不可写百分号。   | `12px`  |
 | `--wui-shake-y-distance` | 纵向幅度，与横向同相位，默认与横向同值；同样收视口单位与 `calc()`，不收百分号。 | `12px`  |
 | `--wui-shake-duration`   | 整段时长，可写 `420ms` 或 `0.42s`；置 `0` 关掉整条效果。                        | `420ms` |
+
+## FAQ
+
+### 重复调用 shake() 或目标已有 transform 时会怎样？
+
+每次调用只在目标上保留一条动画，重复调用会取消上一次并重新开始，不会叠加位移。目标原有的 `transform`（如 `translate(-50%, -50%)`）在抖动过程中与结束后都会完整保留。
+
+### 单轴抖动、0 值与 CSS token 如何生效？
+
+默认两轴均为 `12px` 且同相位，合成为直线斜向摆动；将 `xDistance` 或 `yDistance` 设为 `0` 可仅沿另一轴抖动，两轴均为 `0` 或 `duration` 为 `0` 时不产生动画。通过 CSS token（`--wui-shake-x-distance`、`--wui-shake-y-distance`、`--wui-shake-duration`）配置默认值时，指定 `target` 写在任意祖先上即可，整页抖动需写在 `html` / `:root` 上。

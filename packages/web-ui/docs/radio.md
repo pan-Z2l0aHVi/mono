@@ -2,13 +2,13 @@
 
 English | [简体中文](./radio.CN.md)
 
-A single radio button that shares the selection-control box model rules with `<web-ui-checkbox>`; `<web-ui-radio-group>` is responsible for keeping a single selection across a set of options.
+Single radio button control for selecting one option, typically paired with `<web-ui-radio-group>` to manage mutual exclusion.
 
 ## Samples
 
 ### Basic
 
-The default slot is the label text. A radio control only ever selects and stays selected; clicking an already selected item does not deselect it. When used standalone, the page therefore owns the value and writes `checked` as a comparison result.
+When used standalone, manage the selected value in page state and bind `checked` on each radio.
 
 ```tsx
 import { useState } from 'react'
@@ -48,7 +48,7 @@ const plan = ref('basic')
 
 ### Disabled
 
-`disabled` turns off interaction: an already selected item stays selected, pressing it changes nothing, and validation is skipped; group-level disabling is written on `<web-ui-radio-group>`, see the radio group docs.
+Use `disabled` to prevent interaction on individual radio items while preserving their checked appearance.
 
 ```tsx
 export default function Demo() {
@@ -74,7 +74,7 @@ export default function Demo() {
 
 ### Form value
 
-The selected item enters `FormData` with `name` as the field name and `value` as the value, while unselected ones do not. When `value` is left empty, `'on'` is submitted. When two items with the same name exist independently, whichever is clicked is the one submitted, so keeping a single selection is the page's job. Use `<web-ui-radio-group>` to let the component do it.
+Submit the selected radio's `name` and `value` through a native `<form>` and restore state on reset.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -191,16 +191,20 @@ function reset() {
 | --------- | ------------------------------------------------------------------------------ |
 | `default` | Label text; when empty, the gap between the indicator and the label collapses. |
 
-### Behavior
+## FAQ
 
-The interactive `<span>` inside the shadow DOM carries `role="radio"`, and `aria-checked`, `aria-disabled`, and `tabindex` stay in sync on that same element; the host itself carries no `role`. Enter/Space toggles it from the keyboard.
+### Why does clicking a standalone radio not uncheck siblings or deselect itself?
 
-A click only marks this item as selected; it does not deselect itself, nor its siblings. Single selection on a page is maintained by host state or by `<web-ui-radio-group>`.
+A radio control only transitions to selected; clicking an already selected radio does not deselect itself or siblings with the same `name`. Wrap radios in `<web-ui-radio-group>` to get automatic single selection, arrow-key navigation, and unified form handling.
 
-`required` blocks native submission while unselected (`valueMissing`); members inside a group hand that decision to the group.
+### How do events, form submission, and required differ inside vs. outside a radio group?
 
-Members inside a group do not dispatch events outward; the group dispatches `input` / `change` once on its host.
+Standalone, a selected radio enters `FormData` with its `name` and `value` (defaulting to `'on'` when `value` is empty), dispatches `input` and `change`, and enforces `required` (`valueMissing`). Inside `<web-ui-radio-group>`, individual radios do not dispatch events outward or validate independently—the group handles form submission, validation, and unified `input` / `change` events.
 
-### Layout
+### Where are ARIA attributes placed?
 
-Shares the same selection-control box model rules with `<web-ui-checkbox>`: the host height is opened by its content and does not inherit the page line height; when the label is empty the gap between the indicator and the label collapses; the indicator takes its width and height from `--wui-selection-control-size`. Its dot defaults to one third of the indicator size and can be overridden with `--wui-radio-dot-size`.
+`role="radio"`, `aria-checked`, `aria-disabled`, and `tabindex` live on the interactive element inside the shadow DOM rather than the host, and Enter / Space activates it from the keyboard.
+
+### How do I customize the radio indicator size?
+
+The indicator takes its width and height from `--wui-selection-control-size`, and its inner dot defaults to one third of that size (overridable via `--wui-radio-dot-size`). When the default slot is empty, the gap between the indicator and label collapses automatically.

@@ -2,13 +2,13 @@
 
 [English](./svg-draw-lines.md) | 简体中文
 
-SVG 线条绘制动画。组件直接对插槽里的原元素做动画，不克隆 DOM。默认播放画入，`replay({ reverse: true })` 沿原路径收回。
+SVG 线条绘制动画容器，直接对插槽内原 SVG 几何元素做动画而不克隆 DOM，支持正向画入与反向收回。
 
 ## 示例
 
 ### 基础用法
 
-把需要动画的 SVG 内容放进默认插槽。内容第一次稳定渲染时，组件自动播放一次画入。`duration` 是这次动画的毫秒数，默认 `1000`。
+对默认插槽中的 SVG 内容自动播放画入动画，可通过 `duration` 设置时长。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -74,7 +74,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### 描边图形
 
-参与动画的元素有 `path`、`rect`、`circle`、`line`、`polyline`、`polygon`、`ellipse`。一次播放中它们同时开始、同时推进。组件不提供延迟或错峰，需要逐条播放时请使用多个实例。
+同时对所有受支持的 SVG 几何元素（`path`、`rect`、`circle`、`line`、`polyline`、`polygon`、`ellipse`）执行画入动画。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -206,9 +206,7 @@ const closedPath = useTemplateRef<WebUiSvgDrawLines>('closedPath')
 
 ### 时长与缓动
 
-`duration` 限制在 0 到 30000 毫秒之间，非数字会回退到 `1000`。`easing` 是 CSS 缓动函数，默认 `linear`。
-
-两个值都在每次播放开始时读取。动画进行中修改属性不会影响当前这次播放，下一次 `replay()` 才会生效。
+通过 `duration` 与 `easing` 自定义播放时长与 CSS 缓动曲线。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -356,7 +354,7 @@ const bounce = useTemplateRef<WebUiSvgDrawLines>('bounce')
 
 ### 多条路径与嵌套
 
-每次 `replay()` 都会重新收集宿主的全部 light DOM 后代。同一个 `<svg>` 里的多条 `<path>`、并排的多个 `<svg>`，以及任意层 `<g>` 嵌套，都进入同一批，一起开始、一起结束。元素数量不会让动画排队。
+并行收集并动画化同一 `<svg>` 中的多条 `<path>`、多个并排 `<svg>` 及任意层级的 `<g>` 嵌套。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -420,7 +418,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### 嵌套 shadow root
 
-嵌套的开放 shadow root 里的几何元素同样参与动画，例如 `<web-ui-icon>` 里的 `<path>`；闭合的 shadow root 会被跳过。因此两层实例不能覆盖同一批几何元素，详见「收回末态」。
+支持穿透并动画化嵌套开放 shadow root（如 `<web-ui-icon>`）中的几何元素。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -490,7 +488,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### 禁用自动播放
 
-`no-autoplay` 关闭首次自动播放，内容保持资产的完整描边。`replay()` 照常可用，由调用方决定何时播放。
+使用 `no-autoplay` 关闭首次自动播放，保持完整描边直到手动调用 `replay()`。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -536,9 +534,7 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 
 ### 手动重播
 
-`replay()` 取消当前动画，重新收集几何元素，从空白画到完整。`replay({ reverse: true })` 沿原路径收回，收回后的空白以内联样式保留在 DOM 上，要重新显示只能再调用一次 `replay()`。
-
-返回的 Promise 在这一次全部动画结束后兑现。没有目标元素，或当前主题范围启用减少动态效果时，Promise 立即兑现。
+通过 `replay()` 重播画入，并通过 `replay({ reverse: true })` 沿原路径反向收回。
 
 ```tsx
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
@@ -627,3 +623,17 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 克隆这些节点（`cloneNode`、`innerHTML` 往返）会连空白一起复制，重新挂载也不会恢复描边。要重新显示就调用 `replay()`。
 
 两层 `<web-ui-svg-draw-lines>` 不能覆盖同一批几何元素。否则内层收回留下的空白会被外层当作自己的值。
+
+## FAQ
+
+### 单个实例内可以让多条路径错峰逐条播放吗？
+
+不能。单个实例内收集到的全部几何元素会同时开始并同时结束，不提供延迟或错峰；如需逐条播放，请使用多个 `<web-ui-svg-draw-lines>` 实例。
+
+### 修改 duration 或 easing 何时生效？
+
+`duration`（钳制在 `0`–`30000` ms，非数字回退为 `1000`）与 `easing` 均在每次播放开始时读取。动画进行中修改属性不会影响当前播放，将在下一次 `replay()` 时生效。
+
+### 反向收回后 DOM 会处于什么状态，实例可以嵌套吗？
+
+`replay({ reverse: true })` 会在被动画几何元素（含开放 shadow root 内节点）上以内联样式保留空白末态；克隆或重新挂载节点都会带走该空白，需再次调用 `replay()` 才能重新显示。不要让两层 `<web-ui-svg-draw-lines>` 覆盖同一批几何元素，否则外层会把内层收回后的空白当作基准值。闭合的 shadow root 会被跳过。

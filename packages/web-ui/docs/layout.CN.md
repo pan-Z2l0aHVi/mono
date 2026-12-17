@@ -2,19 +2,13 @@
 
 [English](./layout.md) | 简体中文
 
-响应式页面布局：可选全宽横幅、桌面端可折叠侧边栏，应用将 `mobile` 设为 `true` 时使用抽屉。设置 `no-sidebar` 可去掉整块侧边栏，只保留内容布局；设置 `sidebar-overlay` 可让桌面端侧边栏悬浮在全幅内容（如地图、画布、媒体视图）之上，并自动偏移 `header` 与 `footer`。页面本身滚动；横幅滚出后，桌面端侧边栏和头部固定在视口内。
+响应式应用外壳页面布局，提供可选全宽 banner、支持折叠/调宽/悬浮的桌面端 sidebar，以及移动端 drawer。
 
 ## 示例
 
 ### 基础用法
 
-五个插槽各占一区。`banner` 在主体上方全宽，`header` 是内容区的吸顶头部，`sidebar` 是侧边栏卡片内容，默认插槽是主内容区，`tabbar` 是底部栏。
-
-`header-glow` 在头部插槽内容背后加一层装饰性晕染，静止位于顶部时保持透明、正文滚入下方后平滑渐显；它属于背景层，插槽内容始终在它上方。
-
-layout 是应用外壳级的整屏布局，默认铺满视口；装进限高容器时，把 `--wui-layout-viewport-height` 设为容器高度，页面最小高度和桌面端侧边栏都限制在这个容器内。
-
-移动端开关只派发 `sidebar-open-change` 请求，打开抽屉需要调用方把值回写 `sidebar-open`。
+在限高容器内组合 `banner`、带 `header-glow` 的 `header`、`sidebar`、默认内容区与 `tabbar` 五个插槽。
 
 ```tsx
 import { useState } from 'react'
@@ -96,9 +90,7 @@ const open = ref(false)
 
 ### 无侧边栏
 
-`no-sidebar` 把侧边栏结构整块从布局里去掉：桌面端没有侧栏区域与收起按钮，窄视口也没有头部开关与抽屉，只留下 `banner` / `header` / 默认内容 / `tabbar` 四个分区。
-
-`sidebar` 插槽随之不渲染，但调用方节点仍留在 light DOM；撤下属性即恢复原布局。
+设置 `no-sidebar` 移除 sidebar、toggle 与移动端 drawer，让内容列占满整行。
 
 ```tsx
 import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
@@ -180,11 +172,7 @@ const tab = ref('home')
 
 ### 可折叠侧边栏
 
-`sidebar-collapsed` 是桌面端侧边栏的受控收起状态。它只把桌面端 aside 收窄到 `collapsed-width`，不影响移动端抽屉。
-
-只有声明 `sidebar-collapsible` 后 layout 才渲染桌面端收起 / 展开按钮，调用方再把 `sidebar-collapsed-change` 的请求值回写。
-
-两条分支渲染的是同一份 `sidebar` 插槽内容。如果内容密度要跟随收起状态变化，调用方必须按 `mobile` 收窄这个条件（例如 `collapsed && !layout.mobile`，或 CSS 的 `web-ui-layout[mobile]`），否则收起状态会同样出现在抽屉中。
+开启 `sidebar-collapsible` 并通过 `sidebar-collapsed-change` 回写 `sidebar-collapsed`，控制桌面端 sidebar 折叠。
 
 ```tsx
 import { useState } from 'react'
@@ -258,13 +246,7 @@ const open = ref(false)
 
 ### 拖拽调整尺寸
 
-开启 `sidebar-resizable` 后，桌面端侧边栏右缘出现宽度调整 handle（收起状态下隐藏），拖拽实时改宽。键盘聚焦后可用 ←/→ 以 16px 步进（Shift 加速到 64px），Home/End 跳到上下限。
-
-handle 支持鼠标、触摸和触控笔；移动端布局使用抽屉，不显示调宽 handle。
-
-拖拽释放或键盘按键调宽时派发 `sidebar-width-change`，携带最终像素宽度；调用方回写后宽度由 `sidebar-width` 受控接管。
-
-`sidebar-min-width` / `sidebar-max-width` 是 px 字面量，上限还受一半视口限制，内置上限优先于配置值。
+开启 `sidebar-resizable` 并配合 `sidebar-min-width` 与 `sidebar-max-width`，支持拖拽或键盘调整桌面端 sidebar 宽度。
 
 ```tsx
 import { useState } from 'react'
@@ -344,9 +326,7 @@ const open = ref(false)
 
 ### 悬浮侧边栏
 
-开启 `sidebar-overlay` 后，桌面端侧边栏悬浮于全幅内容列之上，不再切分独立侧栏轨道，消除侧边栏外边距与内容背景之间的视觉割裂。侧边栏外围留白保持点击穿透（`pointer-events: none`），同时 `header` 与 `footer` 自动按当前侧边栏宽度向右避让。
-
-组件会在宿主上维护只读 CSS 变量 `--wui-layout-sidebar-inset`，供内容子树继承以做视觉居中或控件避让。在 `mobile` 或 `no-sidebar` 模式下，`sidebar-overlay` 不生效且 `--wui-layout-sidebar-inset` 恒为 `0px`。
+开启 `sidebar-overlay` 让桌面端 sidebar 悬浮在全幅内容上方，并通过 `--wui-layout-sidebar-inset` 自动避让 `header` 与 `footer`。
 
 ```tsx
 import { useState } from 'react'
@@ -486,7 +466,7 @@ const open = ref(false)
 
 ### 移动端 drawer
 
-`mobile` 由应用控制。设置为 `true` 时侧边栏使用 drawer，应用可按视口或自己的布局策略决定该值。示例装进限高容器，只展示移动端开关与内容区，避免整屏占用。
+设置 `mobile` 将 sidebar 切换为受控 drawer，并自定义移动端 toggle 的偏移量。
 
 ```tsx
 import { useState } from 'react'
@@ -571,49 +551,50 @@ const open = ref(false)
 | `default` | 主内容区。                                                                              |
 | `tabbar`  | 底部标签栏。                                                                            |
 
-### 移动端状态
+### CSS 自定义属性
 
-`mobile` 由调用方传入，反射为同名 attribute；CSS 可通过 `web-ui-layout[mobile]` 选择移动端布局。
+| 名称                                   | 说明                                                                    | 默认值                   |
+| -------------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
+| `--wui-layout-viewport-height`         | layout 使用的可用视口高度；嵌入限高容器时设为容器高度                   | `100vh` / `100dvh`       |
+| `--wui-layout-sticky-top`              | sticky 侧边栏与头部的顶部偏移；上方存在固定自定义标题栏时设为标题栏高度 | `0`                      |
+| `--wui-layout-sidebar-content-padding` | 移动端侧边栏抽屉内容的内边距                                            | `20px`                   |
+| `--wui-layout-sidebar-radius`          | 侧边栏卡片圆角（桌面端和移动端共用）                                    | `24px`                   |
+| `--wui-layout-sidebar-padding-top`     | 侧边栏卡片上方间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
+| `--wui-layout-sidebar-padding-left`    | 侧边栏卡片左侧间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
+| `--wui-layout-sidebar-padding-bottom`  | 侧边栏卡片下方间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
+| `--wui-layout-mobile-toggle-top`       | 移动端头部开关的上边距                                                  | `8px`                    |
+| `--wui-layout-mobile-toggle-right`     | 移动端头部开关的右边距                                                  | `0`                      |
+| `--wui-layout-mobile-toggle-bottom`    | 移动端头部开关的下边距                                                  | `0`                      |
+| `--wui-layout-mobile-toggle-left`      | 移动端头部开关的左缩进                                                  | `8px`                    |
+| `--wui-layout-sidebar-toggle-width`    | 桌面端侧边栏收起按钮的宽度，下限为 `--wui-control-size`（36px）         | `36px`                   |
 
-### 收起只作用于桌面端
+### 只读 CSS 自定义属性
 
-`sidebar-collapsed` 只收窄桌面端侧边栏，布局不会对移动端抽屉应用收起后的尺寸。
+| 名称                         | 说明                                                                                                                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--wui-layout-sidebar-inset` | 桌面端 `sidebar-overlay` 生效时由组件维护的侧边栏水平侵入宽度（`min(50vw, <当前侧栏宽>)`），供子树继承用于避让或视觉居中。未开启 `sidebar-overlay`、处于 `mobile` 或 `no-sidebar` 时恒为 `0px`。请勿手动覆写。 |
 
-两条分支承载的是同一份 `sidebar` 插槽内容。如果侧边栏内容密度跟着该属性变化，调用方必须按 `mobile` 收窄这个条件（例如 `collapsed && !layout.mobile`，或 CSS 的 `web-ui-layout[mobile]`），否则桌面端的收起状态会同样出现在抽屉中。
+## FAQ
 
-### 无侧边栏布局
+### 如何将 layout 嵌入限高容器？
 
-`no-sidebar` 置位后，桌面端不渲染 aside、收起按钮与宽度调整 handle，移动端不渲染头部开关与抽屉；`banner`、`header`、默认内容与 `tabbar` 的分区与滚动行为不变，内容列直接占满整行。
+`web-ui-layout` 默认铺满视口。装进限高容器时，把 `--wui-layout-viewport-height` 设为容器高度，页面最小高度和桌面端 sticky sidebar 都会限制在该容器内。
 
-`sidebar` 插槽没有渲染出口，但调用方节点仍留在 light DOM。该模式下 `sidebar-collapsed`、`sidebar-open`、`sidebar-width` 等属性与 `sidebar-*` 事件都不产生可见效果。侧边栏相关的 `ariaLabels` key 与 CSS Custom Properties 也不产生可见效果。
+### mobile 模式与 sidebar-collapsed 如何配合？
 
-`mobile` 仍由调用方控制。切换进该模式时，进行中的拖拽手势与未提交的宽度调整会被终止，撤下属性后回到 `sidebar-*` 属性管辖的布局。
+`mobile` 由调用方控制并反射为同名 attribute（`web-ui-layout[mobile]`）。`mobile` 为 `true` 时，sidebar 切换为支持拖拽关闭与 `page-shift` 的 `web-ui-drawer`（宽度跟随 `sidebar-width`，圆角跟随 `--wui-layout-sidebar-radius`），移动端 toggle 通过 `sidebar-open-change` 请求打开，需要调用方回写 `sidebar-open`。由于 `sidebar-collapsed` 只收窄桌面端 sidebar，而两条分支共用同一份 `sidebar` 插槽，若内容密度需随收起状态变化，请用 `collapsed && !layout.mobile`（或 `web-ui-layout[mobile]`）收窄条件，避免收起样式泄漏到 drawer 中。
 
-### 侧边栏调整宽度
+### 设置 no-sidebar 后会发生什么？
 
-启用 `sidebar-resizable` 后，桌面端侧边栏右边缘会出现宽度调整 handle（收起状态下隐藏）；悬停、键盘聚焦或拖拽时显示 3px 宽的强调色垂直线和 `col-resize` 光标。
+桌面端不渲染 aside、收起按钮与调宽 handle，移动端不渲染头部 toggle 与 drawer。`sidebar` 插槽不渲染（调用方节点仍保留在 light DOM 中），进行中的拖拽会被终止，且 `sidebar-*` 属性、事件、侧栏相关 `ariaLabels` 键与 CSS 自定义属性均不产生可见效果，撤下 `no-sidebar` 后恢复。
 
-- 拖拽时实时更新宽度（禁止过渡动画，限制在 `[min, max]` 和视口范围内）。
-- 释放时触发 `sidebar-width-change` 事件并携带最终像素宽度，调用方回写后宽度重新由 `sidebar-width` 属性接管。`pointercancel` 会恢复属性控制的宽度，且不触发事件。
-- 键盘操作（WAI-ARIA splitter 模式）：聚焦后用 ←/→ 以 16px 步进调整（Shift 加速到 64px），Home/End 跳到 min/max，每次有效按键立即以 `sidebar-width-change` 请求提交。键盘焦点只用那条垂直线标示，不画焦点环。
-- 移动端抽屉始终通过其内置 `draggable` 抽屉支持拖拽关闭，并启用 `page-shift`。打开时整页朝抽屉的进场方向（向右）移动 `10vw`，拖拽期间页面不跟手，关闭后归位。
+### 拖拽与键盘调整 sidebar 宽度有什么规则？
 
-### 悬浮侧边栏行为
+启用 `sidebar-resizable` 后，桌面端 sidebar 右缘出现调宽 handle（收起状态或 `mobile` 模式下隐藏），支持鼠标、触摸和触控笔拖拽并实时更新宽度，释放时派发 `sidebar-width-change`（`pointercancel` 会恢复属性宽度且不派发事件）。键盘聚焦后，←/→ 以 `16px` 步进（Shift 加速至 `64px`），Home/End 跳至上下限，并立即派发 `sidebar-width-change`。`sidebar-min-width` / `sidebar-max-width` 为 `px` 字面量，上限始终受视口一半宽度限制。
 
-桌面端开启 `sidebar-overlay`（且 `mobile` 与 `no-sidebar` 均为 `false`）时，侧边栏脱离常规分栏流并悬浮于布局主体左侧，默认内容插槽铺满整行并延伸至侧边栏下方。
+### 如何只让桌面端 sidebar 的一部分滚动？
 
-- 侧边栏卡片外围的留白间隙保持 `pointer-events: none`，鼠标点击与画布拖拽可直接穿透到底层内容；侧边栏卡片本身与调宽 handle 保持正常交互。
-- `header` 与 `footer` 自动应用 `margin-left: var(--wui-layout-sidebar-inset)`，使头部控件与 `header-glow` 对齐在未被侧边栏遮挡的区域内。
-- 拖拽调宽与切换 `sidebar-overlay` 模式期间会临时关闭过渡动画，避免位置跳动或双重缓动。
-- 内容区可在 CSS 中直接继承 `--wui-layout-sidebar-inset`，使空状态、浮层或视觉中心避开悬浮侧边栏。
-
-### 行为说明
-
-`web-ui-layout` 只约束侧边栏卡片的可用空间并管理桌面端的收起 / 展开按钮，不创建桌面端侧边栏的滚动容器。
-
-若仅让桌面端侧边栏的一部分滚动，请将 `sidebar` 插槽根节点设为 `height: 100%; min-height: 0` 的 flex column，再将 `overflow-y: auto` 设置到目标子元素。
-
-这样调用方可以自行固定头部和底部，无需额外的公共插槽：
+`web-ui-layout` 只约束 sidebar 卡片的可用空间，不创建滚动容器。将 `sidebar` 插槽根节点设为 `height: 100%; min-height: 0` 的 flex column，再给需要滚动的子区域设置 `overflow-y: auto` 即可：
 
 ```html
 <div slot="sidebar" class="sidebar-root">
@@ -641,55 +622,14 @@ const open = ref(false)
 }
 ```
 
-当 `mobile` 为 `true` 时，侧边栏会切换为使用内置玻璃主体、可滚动内容和拖拽区的 `web-ui-drawer`。
+### 开启 sidebar-overlay 时如何让内容避开悬浮 sidebar？
 
-移动端抽屉的宽度跟随 `sidebar-width`，圆角跟随 `--wui-layout-sidebar-radius`。
+桌面端开启 `sidebar-overlay`（且 `mobile` 与 `no-sidebar` 均为 `false`）时，sidebar 卡片外围留白保持 `pointer-events: none` 点击穿透，`header` 与 `footer` 自动向右偏移 `--wui-layout-sidebar-inset`。内容区可在 CSS 中直接继承 `--wui-layout-sidebar-inset` 来避让控件或保持视觉居中；未开启 `sidebar-overlay` 或处于 `mobile` / `no-sidebar` 模式时该变量恒为 `0px`。
 
-移动端开关以玻璃变体位于头部行内。四个方向各有一个偏移 token，左、上默认 `8px`，右、下默认 `0`；用它们把开关与调用方自身的头部内边距对齐。
+### 如何自定义 header-glow？
 
-`header-glow` 会在头部插槽内容和移动端开关的背后添加 `pointer-events: none` 的装饰性晕染。它属于头部背景层，不在前景层，因此插槽内容始终位于其上方。
+`header-glow` 使用 `@greypan/web-ui/classes.css` 中共享的 `.wui-glow` 与 `.wui-glow-bottom` 类，在 `header` 插槽与移动端 toggle 背后渲染不拦截指针事件的背景晕染。默认在顶部静止时透明，随正文滚入 `header` 下方平滑渐显；在 `web-ui-layout` 或祖先上设置 `--wui-glow-opacity: 1` 可使其在顶部常驻。还可覆盖 `--wui-glow-color`、`--wui-glow-overhang`（默认 `44px`）、`--wui-glow-fade`（默认 `88px`）、`--wui-glow-blur`、`--wui-glow-inset`、`--wui-glow-direction`、`--wui-glow-gradient`（设为 `none` 仅保留模糊）与 `--wui-glow-gradient-direction`。
 
-晕染来自共享的 `.wui-glow` 与 `.wui-glow-bottom` 样式（`@greypan/web-ui/classes.css`），同一套工具类也能直接用在任意容器上：单独使用 `.wui-glow` 时从中心向四周径向扩散，搭配 `.wui-glow-bottom` / `.wui-glow-top` / `.wui-glow-left` / `.wui-glow-right` 时沿对应方向单边外探扩散。
+### 布局各层的堆叠顺序和 sidebar 背景 token 是什么？
 
-晕染采用纯 CSS 双段渐进羽化：主模糊层（默认 `8px`）在抵达外缘前提前归零，外缘由多段缓动色罩与 `0.35×` 轻模糊过渡层平滑接管至全透明，从 `--wui-color-page` 自然过渡到正文且无分割痕。
-
-`web-ui-layout` 的 `header-glow` 使用 `.wui-glow-bottom`（默认 `to bottom`）；要改颜色，在 `web-ui-layout`、theme 或其上层任意位置覆盖 `--wui-glow-color` 即可，浅色/暗色模式自动跟随。
-
-`header-glow` 默认向下探出 `44px`（`--wui-glow-overhang`），模糊按 `88px`（`--wui-glow-fade`）绝对长度衰减（通用 `.wui-glow` 默认分别为 `28px` 与 `56px`），头部更高时底缘强度不变，且可在祖先或宿主上覆盖且不会向插槽内容泄漏。
-
-横向不越出头部盒，纵向尾巴自然融合头部下方 `44px` 内的内容。
-
-可通过 `--wui-glow-overhang`、`--wui-glow-fade`、`--wui-glow-blur`、`--wui-glow-inset`、`--wui-glow-direction`、`--wui-glow-gradient`、`--wui-glow-gradient-direction` 与 `--wui-glow-opacity` 调整；设为 `--wui-glow-gradient: none` 只保留模糊。
-
-默认情况下，`header-glow` 在静止顶部保持透明（`opacity: 0`），当正文内容随滚动进入 `header` 下方（前 `16px` 重叠区间）时平滑升至 `1`，既避免首行内容发白遮挡，又保持头部与正文的紧凑间距。如需在顶部常驻显示，可在 `web-ui-layout` 或其祖先上设置 `--wui-glow-opacity: 1`。
-
-完整 token 表见包根 README 的 Classes 小节。
-
-布局层级顺序为头部（`100`，`--wui-layer-header`）< 辅助控件（`200`，`--wui-layer-auxiliary`）< 横幅（`300`，`--wui-layer-banner`）< 标签栏（`400`，`--wui-layer-tabbar`）< 侧边栏（`500`，`--wui-layer-sidebar`）。
-
-侧边栏卡片表面使用 `--wui-color-surface-sidebar`：浅色保持半透明中性分层，深色比 `--wui-color-page` 浅一级，与 `--wui-color-surface` 相同。
-
-它与 dialog、抽屉、toast 共用的 `--wui-color-surface-overlay` 相互独立，侧边栏可以采用不同表面。
-
-### CSS 自定义属性
-
-| 名称                                   | 说明                                                                    | 默认值                   |
-| -------------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
-| `--wui-layout-viewport-height`         | layout 使用的可用视口高度；嵌入限高容器时设为容器高度                   | `100vh` / `100dvh`       |
-| `--wui-layout-sticky-top`              | sticky 侧边栏与头部的顶部偏移；上方存在固定自定义标题栏时设为标题栏高度 | `0`                      |
-| `--wui-layout-sidebar-content-padding` | 移动端侧边栏抽屉内容的内边距                                            | `20px`                   |
-| `--wui-layout-sidebar-radius`          | 侧边栏卡片圆角（桌面端和移动端共用）                                    | `24px`                   |
-| `--wui-layout-sidebar-padding-top`     | 侧边栏卡片上方间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
-| `--wui-layout-sidebar-padding-left`    | 侧边栏卡片左侧间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
-| `--wui-layout-sidebar-padding-bottom`  | 侧边栏卡片下方间距（桌面及移动端）                                      | `--wui-space-2`（`8px`） |
-| `--wui-layout-mobile-toggle-top`       | 移动端头部开关的上边距                                                  | `8px`                    |
-| `--wui-layout-mobile-toggle-right`     | 移动端头部开关的右边距                                                  | `0`                      |
-| `--wui-layout-mobile-toggle-bottom`    | 移动端头部开关的下边距                                                  | `0`                      |
-| `--wui-layout-mobile-toggle-left`      | 移动端头部开关的左缩进                                                  | `8px`                    |
-| `--wui-layout-sidebar-toggle-width`    | 桌面端侧边栏收起按钮的宽度，下限为 `--wui-control-size`（36px）         | `36px`                   |
-
-### 只读 CSS 自定义属性
-
-| 名称                         | 说明                                                                                                                                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--wui-layout-sidebar-inset` | 桌面端 `sidebar-overlay` 生效时由组件维护的侧边栏水平侵入宽度（`min(50vw, <当前侧栏宽>)`），供子树继承用于避让或视觉居中。未开启 `sidebar-overlay`、处于 `mobile` 或 `no-sidebar` 时恒为 `0px`。请勿手动覆写。 |
+布局层级从低到高为：Header（`100`，`--wui-layer-header`）< Auxiliary（`200`，`--wui-layer-auxiliary`）< Banner（`300`，`--wui-layer-banner`）< Tabbar（`400`，`--wui-layer-tabbar`）< Sidebar（`500`，`--wui-layer-sidebar`）。sidebar 卡片表面使用 `--wui-color-surface-sidebar`，与 dialog、drawer、toast 共用的 `--wui-color-surface-overlay` 相互独立。

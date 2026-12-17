@@ -1,8 +1,17 @@
 <script lang="ts">
-import { fenceGroupVariants, groupedMetaNodes, headingMarkLevel, isHeadingLabel } from '@greypan/doc-demo-kit'
+import appScrollbarsOptions from '@greypan/app-scrollbars'
+import {
+  createTableScrollBinder,
+  fenceGroupVariants,
+  groupedMetaNodes,
+  headingMarkLevel,
+  isHeadingLabel,
+  MDM_TABLE_GLOW_LEFT_CLASSES,
+  MDM_TABLE_GLOW_RIGHT_CLASSES,
+  MDM_TABLE_SHELL_CLASS
+} from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-table'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -23,6 +32,8 @@ const HEADING_MARK_ICONS = {
   5: cooliconsHeading5Bulk,
   6: cooliconsHeading6Bulk
 } as const
+
+const bindTableScroll = createTableScrollBinder(appScrollbarsOptions)
 
 /**
  * 通用 meta 渲染：按 `label` 顺序渲染节点数组，宿主只负责「用哪个元素、挂什么类」。
@@ -73,8 +84,10 @@ function renderNode(node: MetaNode, preview: boolean, variantLabel?: string): VN
    * 宿主按元素语义补这一层。
    */
   if (node.label === 'table') {
-    return h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindScrollableWrap }, [
-      h('table', properties, [h('tbody', children)])
+    return h('div', { class: MDM_TABLE_SHELL_CLASS }, [
+      h('div', { class: MDM_TABLE_GLOW_LEFT_CLASSES, 'aria-hidden': 'true' }),
+      h('div', { class: MDM_TABLE_GLOW_RIGHT_CLASSES, 'aria-hidden': 'true' }),
+      h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindTableScroll }, [h('table', properties, [h('tbody', children)])])
     ])
   }
 

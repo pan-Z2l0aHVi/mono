@@ -2,13 +2,13 @@
 
 [English](./autocomplete.md) | 简体中文
 
-可输入并过滤候选的单值选择器。输入的文本按 `option` 的标签过滤候选；选中后，组件把标签回填到输入框，并把该项的值暴露为只读的 `selected-value`。
+可输入并按标签过滤 `web-ui-option` 候选的单值选择器，选中后回填标签并将该项的值暴露为只读的 `selected-value`。
 
 ## 示例
 
 ### 基础用法
 
-`value` 是当前输入文本，由页面持有。键入时按标签过滤候选（默认 `contains`）；没有可展示的内容时面板保持关闭。选中后，文本回填为该项标签，`selected-value` 给出该项的值。
+通过 `value` 绑定输入文本，按标签过滤候选并在 `change` 中读取 `selected-value`。
 
 ```tsx
 import { useState } from 'react'
@@ -82,7 +82,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### 筛选模式
 
-`filter` 取 `contains`（默认）、`prefix` 或 `none`。前两者按标签文本包含或前缀匹配；`none` 关闭过滤，候选始终全量列出。
+在 `contains`（默认）、`prefix` 与 `none` 之间切换 `filter`，控制候选的匹配方式。
 
 ```tsx
 import { useState } from 'react'
@@ -153,7 +153,7 @@ function onModeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
 
 ### change 事件和 selected-value
 
-选中候选后，`selected-value` 是该项的值；输入与任何标签都不完全一致时，它清空。在 `input` 里读它要等一帧（`requestAnimationFrame`），在 `change` 里读到的才是当次提交的值。
+对比 `input` 实时输入与 `change` 提交时的 `selected-value`。
 
 ```tsx
 import { useState } from 'react'
@@ -248,11 +248,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### 触发方式
 
-`trigger` 是手势集合，用空格或逗号分隔，可写 `click`、`hover`、`focus`、`none`，默认 `click`。输入框的点击只打开、不关闭；再次点击不会收起，关闭靠点外面、Escape 或 `hide()`。`hover` 由指针进出开合，`focus` 在键盘聚焦（`:focus-visible`）时展开；手势可以并排写。
-
-`none` 关掉所有自动打开：点击、键入、方向键、聚焦与悬停都不再展开面板，只能由 `open` 属性或 `show()` / `hide()` 控制。`none` 与手势互斥：同时写时按 `none` 处理，并在开发期打印 warning。
-
-`show-delay` / `hide-delay` 只作用于 hover 来源的开合；点击、键入、焦点与程序式调用都立即生效。
+使用 `trigger="none"` 关闭自动展开，通过 `show()` 和 `hide()` 以代码方式控制面板开合。
 
 ```tsx
 import type { WebUiAutocomplete } from '@greypan/web-ui'
@@ -320,7 +316,7 @@ const last = ref('—')
 
 ### 自定义 trigger slot
 
-把可编辑组件放进 `trigger` 插槽即可替换默认输入框。多行触发器保留 Enter 换行语义，关闭面板改用 Escape 或失焦。`filter="none"` 让候选始终全量列出。`focus()` 落在 `web-ui-textarea` 内部的原生控件上。
+通过 `trigger` slot 用多行 `web-ui-textarea` 替换默认输入框。
 
 ```tsx
 import type { WebUiAutocomplete } from '@greypan/web-ui'
@@ -382,7 +378,7 @@ const field = useTemplateRef<WebUiAutocomplete>('field')
 
 ### 允许自定义值
 
-开启 `allow-custom-value` 后，输入不在候选中的文本也能提交。按 Enter 时，输入原文作为自定义值提交，面板随之关闭，`change` 触发，`selected-value` 保持为空。过滤后没有可展示的内容时，面板不展开，Enter 仍可提交。
+开启 `allow-custom-value` 后，按 Enter 可提交不在候选列表中的输入文本。
 
 ```tsx
 import { useState } from 'react'
@@ -450,7 +446,7 @@ function onChange(event: WebUiEvent<WebUiAutocomplete, 'change'>) {
 
 ### 禁用和只读
 
-`disabled` 与 `readonly` 都不接受输入，也不展开面板；预填的 `value` 仍然照常显示。两者在必填校验上都按通过处理。
+`disabled` 与 `readonly` 均照常显示当前 `value`，同时阻止输入与展开面板。
 
 ```tsx
 const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
@@ -492,7 +488,7 @@ const frameworks = ['Vue', 'React', 'Svelte', 'Angular']
 
 ### 输入框配置
 
-默认 trigger 支持输入框属性和前后缀 slot。清除时依次派发 `input` 和 `change`；使用自定义 trigger 时由调用方配置对应输入框。
+为默认 trigger 配置 `clearable`、`autocomplete` 以及 `prefix` / `suffix` slot。
 
 ```tsx
 export default function Demo() {
@@ -520,7 +516,7 @@ export default function Demo() {
 
 ### 外观变体
 
-`variant` 控制默认输入框的外观：`glass`（默认玻璃态）、`secondary`（浅灰实体填充）或 `ghost`（透明无框，保留内边距与焦点环）；使用自定义 `trigger` 插槽时不干预自定义触发器，下拉面板始终保持玻璃态。
+通过 `variant` 在 `glass`（默认）、`secondary` 与 `ghost` 三种默认输入框外观间切换。
 
 ```tsx
 export default function Demo() {
@@ -564,7 +560,7 @@ export default function Demo() {
 
 ### 长列表滚动
 
-默认候选项滚动区域最大高度为 `280px`，候选项较少时无滚动条，超出最大高度后内部垂直滚动。
+候选列表超出默认 `280px` 最大高度时，在面板内部启用纵向滚动。
 
 ```tsx
 const languages = [
@@ -702,27 +698,31 @@ const languages = [
 | `hide()`   | 关闭面板并派发 `open-change`；已关闭时不产生效果。                                                                                        |
 | `toggle()` | 按当前 `open` 切换，并派发 `open-change`。                                                                                                |
 
-### 行为说明
+### CSS 自定义属性
 
-键入时按标签过滤候选（`contains` 或 `prefix`，`none` 关闭过滤）。
+| 名称                            | 说明                 | 默认值  |
+| ------------------------------- | -------------------- | ------- |
+| `--wui-autocomplete-max-width`  | 下拉框最大宽度       | `500px` |
+| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `280px` |
+| `--wui-overlay-min-width`       | 下拉框最小宽度       | `200px` |
 
-面板能否打开看的是「还有没有内容可展示」：匹配的候选，或 `default` 插槽里的任意其他节点。被过滤或被 `hidden` 的候选、注释、纯空白文本、`script` / `style` / `template`，以及为已移除的 `slot="empty"` 保留的节点都不算内容；空 wrapper 算内容。没有内容时，自动来源的手势（点击、键入、方向键、聚焦、悬停）都不展开。`show()` 与写 `open` 仍可空开；关闭态新增内容不会打开面板。面板打开期间最后一段内容消失时，立即收起，不播退场过渡。
+## FAQ
 
-选择选项时，文本回填为该项的标签，`selected-value` 暴露该项的值。`change` 在选择提交时触发。
+### value 与 selected-value 在 input 和 change 时有什么区别？
 
-支持 ArrowDown/ArrowUp/Enter/Escape 键盘导航；`none` 下关闭态的 ArrowDown 不再自动打开面板。
+`value` 是当前输入文本（也是表单提交值），`selected-value` 是匹配到的可用选项的值；当输入与任何可用选项的标签都不完全一致时，`selected-value` 会清空。由于 `selected-value` 在组件更新周期内派生，在 `input` 回调中读取需要等一帧（`requestAnimationFrame`）；在 `change` 回调中读到的则是当次提交的值。点击清除按钮（`clearable`）会依次派发 `input` 和 `change`。
 
-点击输入框只打开、不关闭；关闭由点外面、Escape、选择候选或 `hide()` 完成。`hover` 由指针进出开合，指针离开触发器与面板、启用 `focus` 时还需焦点离开，随后按 `hide-delay` 收起。`show-delay` / `hide-delay` 只作用于 hover 来源；点击、键入、焦点与程序式调用都立即生效。外点仅关闭包含 `click` 的面板，失焦仅关闭包含 `focus` 的面板；Escape 关闭非 `none` 的面板。
+### 下拉面板什么时候会自动展开或保持关闭？
 
-启用 `portal` 的面板在创建时读取宿主上的这些变量值；更新宿主后需重新打开面板才会生效。
+自动手势（点击、键入、方向键、聚焦、悬停）只有在面板内存在可展示内容时才会展开：匹配的候选，或 `default` slot 中的其他元素（例如自定义空态；被过滤或 `hidden` 的候选、注释、纯空白文本与 `script` / `style` / `template` 节点不计入）。打开期间最后一段内容消失时，面板会立即收起。`show()` 与直接写 `open` 仍可空开面板，关闭态新增内容不会自动展开。
 
-### trigger slot
+### trigger 模式和悬停延迟如何配合工作？
 
-默认触发器是一个 `web-ui-input`。
+`trigger` 接受空格或逗号分隔的 `click`、`hover`、`focus`、`none`（默认 `click`）。点击输入框只打开面板而不切换关闭；关闭通过外部点击（含 `click` 时）、失焦（含 `focus` 时）、Escape（非 `none` 时）、选中候选或调用 `hide()` 完成。`none` 关闭所有自动展开（含键入与 ArrowDown），与其他手势混写时按 `none` 处理并在开发期输出 warning。`show-delay` / `hide-delay` 仅作用于 `hover` 来源的开合，其余触发方式立即生效。
 
-把任意可编辑组件放进 `trigger` 插槽即可替换它。使用自定义触发器时，shadow DOM 内的触发器包装 `<div>` 带上 `data-custom-trigger`，overlay 始终以触发器元素为锚点；宿主自身不带这个属性，外部样式选不到它。
+### 如何使用自定义 trigger slot？多行输入有哪些行为变化？
 
-组件的 `focus()` / `blur()` 委托到当前生效的触发器：`web-ui-input` 与 `web-ui-textarea` 会把焦点落到内部原生控件；自定义触发器没有自己的焦点重定向时，聚焦触发器元素自身。
+把任意可聚焦、暴露字符串 `value` property 并派发 `input`、`click`、`focus`、`blur` 事件的可编辑元素（如 `web-ui-input` 或 `web-ui-textarea`）放进 `slot="trigger"`：
 
 ```html
 <web-ui-autocomplete placeholder="描述问题">
@@ -732,28 +732,12 @@ const languages = [
 </web-ui-autocomplete>
 ```
 
-自定义触发器与默认触发器共用同一套规则：用字符串 `value` 承载文本，可聚焦，并派发组件委托监听的事件（`input`、`click`、`focus`、`blur`）。
+`variant`、`prefix`、`suffix` 与默认输入框属性不作用于自定义 trigger，请直接配置自定义元素本身（下拉面板始终保持玻璃态）。单行自定义 trigger 保留默认 Enter 与 ArrowUp/ArrowDown 导航；多行 `<textarea>` trigger 保留 Enter 换行语义，且面板打开时 ArrowUp/ArrowDown 移动文本光标（需用指针选择候选，按 Escape 或在启用 `focus` 时失焦关闭）。
 
-`web-ui-input` 与 `web-ui-textarea` 开箱即用；自定义元素只要暴露字符串 `value` property 即可接入。
+### 开启 allow-custom-value 后，Enter 提交与禁用项如何处理？
 
-顺序焦点落在触发器自身，所以自定义触发器必须可聚焦，键盘用户才能到达 combobox。
+开启 `allow-custom-value` 后，无活动选项时按 Enter 会把当前输入原文（不裁剪首尾空白）作为自定义值提交，关闭面板、派发 `change` 并保持 `selected-value` 为空——即使过滤后无候选且面板未展开也同样生效。组件不会自动创建选项，输入文本命中禁用选项也不会选中它。`disabled` 与 `readonly` 在 `required` 校验上均按通过处理。
 
-多行触发器（可编辑元素为 `<textarea>`）保留 Enter 换行语义：Enter 不会选中高亮项，也不会提交自定义值；启用 `focus` 时可用失焦关闭面板，也可按 Escape 关闭。选择选项仍会把该项标签回写到触发器。
+### 启用 portal 时 CSS 自定义属性何时生效？
 
-单行自定义触发器保持默认的 Enter 语义。
-
-面板打开时，ArrowUp/ArrowDown 适用同样的例外：方向键移动文本光标，不导航候选，此时键盘无法导航选项，请用指针点击选择。面板关闭时，ArrowDown/ArrowUp 仍可打开面板。
-
-启用 `allow-custom-value` 后，无匹配且无活动选项时，Enter 会把当前输入原文作为自定义值提交并关闭面板；`change` 会触发，`selected-value` 保持为空。
-
-过滤后没有任何可展示的内容时，面板不展开（已展开则收起）；此时 Enter 仍使用同一条提交路径。
-
-组件不会自动创建选项，也不会去掉原文的首尾空白。命中禁用选项的文本不会绕过禁用语义，也不会派生为已选选项。
-
-### CSS 自定义属性
-
-| 名称                            | 说明                 | 默认值  |
-| ------------------------------- | -------------------- | ------- |
-| `--wui-autocomplete-max-width`  | 下拉框最大宽度       | `500px` |
-| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `280px` |
-| `--wui-overlay-min-width`       | 下拉框最小宽度       | `200px` |
+启用 `portal` 的面板在创建时从宿主读取 `--wui-autocomplete-max-width`、`--wui-autocomplete-max-height` 和 `--wui-overlay-min-width`。更新宿主上的这些变量后，需要重新打开面板才会生效。

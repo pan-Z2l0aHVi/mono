@@ -2,19 +2,13 @@
 
 English | [简体中文](./tooltip.CN.md)
 
-The gestures that show a tooltip are declared by `trigger`, which defaults to pointer hover only. The `content` attribute supplies plain text, and the `content` slot can hold richer content.
-
-Hover-only is deliberate: keyboard and screen-reader users get the same information from the trigger's own accessible name or visible text, without a transient panel appearing on focus and disturbing normal interaction. Put essential information on the element itself, as a visible label or `aria-label`. Treat the tooltip as a supplementary hint for pointer users. Set `trigger="hover focus"` only when the tooltip really is the element's accessible description.
+A floating tooltip triggered by hover by default, supporting plain-text `content` attributes, rich `content` slots, custom delays, and configurable trigger gestures.
 
 ## Samples
 
 ### Basic
 
-The default slot is the trigger. The `content` attribute gives the plain-text hint.
-
-Pointer entry shows it after the `show-delay`, and pointer exit hides it after the `hide-delay`. Set `trigger="hover focus"` to also show it on keyboard focus.
-
-`open-change` is dispatched after gestures or `show()` / `hide()` change visibility, and `detail.open` is the state the component has already moved to. Writing `open` directly is silent.
+Wraps a trigger in the default slot with a plain-text `content` hint and listens to `open-change`.
 
 ```tsx
 import { useState } from 'react'
@@ -70,9 +64,7 @@ function onOpenChange(event: WebUiEvent<WebUiTooltip, 'open-change'>) {
 
 ### Rich content
 
-The `content` slot replaces the plain text and can hold multiple lines, bold text, or inline code. The slot element must be a direct child of the tooltip with `slot="content"`. The trigger in the default slot should not carry a slot attribute.
-
-Use an icon button with an `aria-label` so keyboard and screen-reader users can identify the action. Set `trigger="hover focus"` to show the hint on focus.
+Replaces plain text with formatted markup via a direct child using `slot="content"`.
 
 ```tsx
 import { lucideInfo } from '@greypan/web-ui/icons'
@@ -136,7 +128,7 @@ const last = ref('-')
 
 ### Delay
 
-`show-delay` / `hide-delay` control the show and hide delays as the pointer enters and leaves, and `0` means no wait. `disabled` turns every trigger off: pointer, focus, and click all fail to bring the hint up, a hint already shown closes right away, and a pending delay is cancelled. The disabled state dispatches no `open-change`.
+Adjusts hover timing with `show-delay` and `hide-delay`, and disables all triggers with `disabled`.
 
 ```tsx
 import { useState } from 'react'
@@ -198,9 +190,7 @@ const last = ref('-')
 
 ### Trigger modes
 
-`trigger` is a gesture set separated by spaces or commas: `click`, `hover`, `focus`, `none`. It defaults to `hover`, so pointer hover shows the hint. With `trigger="click"` it toggles on a trigger click and closes when you click outside it. Gestures can be written side by side: `trigger="hover focus click"`.
-
-`none` accepts no gesture and takes no part in outside-click closing or Escape; only the `open` property or `show()` / `hide()` moves it. `none` and gestures are mutually exclusive: when both appear, `none` wins and a development warning is printed.
+Configures `trigger` with `hover`, `click`, `focus`, or `none`, individually or combined.
 
 ```tsx
 import type { WebUiTooltip } from '@greypan/web-ui'
@@ -341,3 +331,17 @@ While open, the tooltip text is written to `aria-description` on the trigger's f
 | `--wui-tooltip-max-width` | Maximum tooltip width | `240px`                           |
 | `--wui-tooltip-font-size` | Tooltip font size     | `13px`                            |
 | `--wui-tooltip-color`     | Tooltip text color    | `var(--wui-color-text-secondary)` |
+
+## FAQ
+
+### Why does Tooltip default to hover-only instead of hover and focus?
+
+Keyboard and screen-reader users should get essential information from the trigger's own visible label or `aria-label` without a transient panel popping up on every focus. Treat tooltips as supplementary hints for pointer users, and set `trigger="hover focus"` only when the tooltip genuinely serves as the element's accessible description (for example, on an icon button that also carries `aria-label`).
+
+### How do trigger="none", disabled, and open behave with events and delays?
+
+`none` disables all gestures, outside clicks, and Escape, leaving only `open` and `show()` / `hide()` to toggle visibility; combining `none` with other gestures resolves to `none` with a development warning. Setting `disabled` immediately hides an open tooltip and cancels pending delays without dispatching `open-change`. Writing `open` directly is silent, whereas gestures and `show()` / `hide()` dispatch `open-change`. `show-delay` and `hide-delay` apply only to hover.
+
+### What are the slot requirements for rich content?
+
+The element carrying `slot="content"` must be a direct child of `<web-ui-tooltip>`, and the trigger element in the default slot must not have a `slot` attribute.

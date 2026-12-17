@@ -2,13 +2,13 @@
 
 [English](./slider.md) | 简体中文
 
-范围 slider，支持刻度标记和垂直方向。键盘支持方向键、Home / End 与 PageUp / PageDown。每个实例都应通过 `aria-label` 或 `aria-labelledby` 提供可区分的名称。
+范围 slider 组件，支持刻度标记、垂直方向、键盘导航与表单集成。
 
 ## 示例
 
 ### 基础用法
 
-不写属性时，范围是 `0` 到 `100`，步进为 `1`。`min` / `max` / `step` 约束取值范围和步进幅度。`disabled` 让轨道与 thumb 不再响应交互。
+通过 `min`、`max`、`step` 约束取值范围与步进（默认 `0`–`100`、步进 `1`），并用 `disabled` 禁用交互。
 
 ```tsx
 export default function Demo() {
@@ -34,9 +34,7 @@ export default function Demo() {
 
 ### 刻度
 
-`marks` 沿轨道画出刻度点，间距取自 `step`。最多画 100 段；`step` 相对 `min` 到 `max` 太密时，只画前 100 段。
-
-开启 `marks` 时刻度行与轨道一样是取值入口：点击轨道或刻度点都按最近的刻度取值，落在两个刻度之间时按半格就近取整。
+通过 `marks` 沿 track 显示按 `step` 分布且可点击取值的刻度点。
 
 ```tsx
 export default function Demo() {
@@ -60,7 +58,7 @@ export default function Demo() {
 
 ### 垂直方向
 
-`vertical` 让轨道竖直，数值由下往上增长。`aria-orientation` 随之变为 `vertical`，调节改用上下方向键。
+使用 `vertical` 将 track 设为竖直方向，数值由下往上递增。
 
 ```tsx
 import { useState } from 'react'
@@ -134,7 +132,7 @@ const volume = ref(30)
 
 ### input 和 change 事件
 
-拖拽过程中 `input` 连续触发。松手时，如果数值确实变过，组件派发一次 `change`。用键盘时，每按一次调节键且值发生变化，都会先派发 `input`，再派发 `change`。点击轨道的空白处也算一次取值变更。
+演示拖拽时持续派发 `input`，以及松手、点击 track 或键盘调节提交时派发 `change`。
 
 ```tsx
 import { useState } from 'react'
@@ -192,7 +190,7 @@ const changeValue = ref(40)
 
 ### 表单值
 
-`name` 让当前值以该字段名进入 `FormData`。`form.reset()` 会把值退回初始值。
+通过 `name` 将当前值写入 `FormData`，并支持 `form.reset()` 恢复初始值。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -262,7 +260,7 @@ function reset() {
 
 ### CSS 变量
 
-`--wui-slider-width` / `--wui-slider-vertical-height` 决定宿主的轴长，`--wui-slider-track-size` 是轨道厚度。thumb 的厚度和按压态的长边各由一个变量控制。
+通过 `--wui-slider-*` 变量自定义轴长、track 厚度与 thumb 尺寸。
 
 ```tsx
 export default function Demo() {
@@ -370,3 +368,17 @@ thumb 静止时是正圆，直径取自 `--wui-slider-thumb-thickness`。按压�
 | `--wui-slider-thumb-length`    | thumb 按压/拖拽态沿轨道方向的长边 | `24px`  |
 | `--wui-slider-thumb-thickness` | thumb 厚度（静止态为正圆直径）    | `20px`  |
 | `--wui-slider-marks-inset`     | 刻度内缩                          | `0`     |
+
+## FAQ
+
+### 如何为 Slider 提供无障碍名称？
+
+请为每个 `<web-ui-slider>` 实例提供可区分的 `aria-label` 或 `aria-labelledby`，方便读屏软件识别其用途。
+
+### marks 最多渲染多少刻度，点击刻度如何取值？
+
+`marks` 按 `step` 间距最多渲染 100 段；当 `step` 相对 `min`–`max` 过密时只绘制前 100 段。开启 `marks` 后，点击 track 或刻度行都会吸附到最近的刻度，落在两刻度中间时按半格就近取整。
+
+### 拖拽、点击与键盘操作时 input 和 change 何时触发？
+
+拖拽过程中 `input` 连续触发，松手时仅在数值确实改变后派发一次 `change`。点击 track 空白处计为一次变更；使用键盘调节键且数值变化时，每次按键依次派发 `input` 与 `change`。
