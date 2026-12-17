@@ -141,10 +141,7 @@ export function AccentPicker({ value, onChange }: AccentPickerProps) {
             icon={lucideChevronDown}
             size={16}
             aria-hidden="true"
-            className={
-              'text-(--wui-color-text-secondary) transition-transform duration-(--wui-duration-trigger,150ms) ease-(--wui-ease-standard,ease)' +
-              (isOpen ? ' rotate-180' : '')
-            }
+            className={'text-(--wui-color-text-secondary)' + (isOpen ? ' rotate-180' : '')}
           ></web-ui-icon>
         </span>
       </web-ui-button>
