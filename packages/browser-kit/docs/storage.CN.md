@@ -29,7 +29,7 @@ const valInput = Object.assign(document.createElement('web-ui-input'), {
   clearable: true
 })
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void, variant: 'primary' | 'secondary' | 'danger' = 'secondary') =>
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' | 'danger' = 'glass') =>
   Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 
 const refresh = () => {
@@ -50,7 +50,7 @@ document.body.append(
     },
     'primary'
   ),
-  btn('读取', refresh, 'secondary'),
+  btn('读取', refresh, 'glass'),
   btn(
     '删除',
     () => {

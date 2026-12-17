@@ -225,7 +225,7 @@ export default function Demo() {
       ></web-ui-empty>
 
       <web-ui-empty
-        className="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+        className="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
         title="图形放大并换色"
         description="只换颜色不碰 opacity，图形仍是默认的淡一档。"
       ></web-ui-empty>
@@ -260,7 +260,7 @@ export default function Demo() {
     ></web-ui-empty>
 
     <web-ui-empty
-      class="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+      class="[--wui-empty-icon-size:64px] [--wui-empty-icon-color:var(--wui-color-accent)]"
       title="图形放大并换色"
       description="只换颜色不碰 opacity，图形仍是默认的淡一档。"
     ></web-ui-empty>

@@ -12,14 +12,18 @@
  * 勾是 @/icons 的描边资产，颜色经 web-ui-icon 的 --wui-icon-color 传入并取 on-control 档：勾选后
  * indicator 底是 accent，勾留在继承的文字色就是深灰压深蓝。资产必须是 fill:none + stroke:currentColor，
  * 换成实心 icon 那条 dash 动画照跑但什么都看不见（判据见 checkbox.motion.browser.spec.ts）。
- * 对勾默认随外框缩放，也可通过 --wui-checkbox-icon-size 单独调整。
+ * codex-check 的 24×24 viewBox 四周留白较大，默认画布比外框大 2px（仍完全落在框内），
+ * flex-shrink: 0 防止在 overflow: hidden 下被外框压窄导致偏心；也可通过 --wui-checkbox-icon-size 单独调整。
  */
 .wui-checkbox-icon {
   --wui-icon-color: var(--wui-color-on-control, #fff);
-  --wui-internal-icon-render-size: var(--wui-checkbox-icon-size, var(--wui-selection-control-size, 18px));
+  --wui-internal-icon-render-size: var(--wui-checkbox-icon-size, calc(var(--wui-selection-control-size, 18px) + 2px));
 
   overflow: hidden;
-  display: block;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
 
   font-size: 0;
   line-height: 0;

@@ -44,66 +44,50 @@
 }
 
 .badge-fixed {
+  --badge-shift: 35%;
+
   position: absolute;
   transform: translate(
-    calc(var(--badge-x, 35%) + var(--badge-offset-x, 0px)),
-    calc(var(--badge-y, -35%) + var(--badge-offset-y, 0px))
+    calc(var(--badge-dir-x, 1) * var(--badge-shift) + var(--badge-offset-x, 0px)),
+    calc(var(--badge-dir-y, -1) * var(--badge-shift) + var(--badge-offset-y, 0px))
   );
 }
 
 :host([placement='top-right']) .badge {
-  --badge-x: 35%;
-  --badge-y: -35%;
+  --badge-dir-x: 1;
+  --badge-dir-y: -1;
   top: 0;
   right: 0;
 }
 
 :host([placement='top-left']) .badge {
-  --badge-x: -35%;
-  --badge-y: -35%;
+  --badge-dir-x: -1;
+  --badge-dir-y: -1;
   top: 0;
   left: 0;
 }
 
 :host([placement='bottom-right']) .badge {
-  --badge-x: 35%;
-  --badge-y: 35%;
+  --badge-dir-x: 1;
+  --badge-dir-y: 1;
   right: 0;
   bottom: 0;
 }
 
 :host([placement='bottom-left']) .badge {
-  --badge-x: -35%;
-  --badge-y: 35%;
+  --badge-dir-x: -1;
+  --badge-dir-y: 1;
   bottom: 0;
   left: 0;
 }
 
 .badge-dot {
+  --badge-shift: 20%;
+
   min-width: var(--wui-badge-dot-size, 8px);
   height: var(--wui-badge-dot-size, 8px);
   padding: 0;
   font-size: 0;
-}
-
-:host([placement='top-right']) .badge-fixed.badge-dot {
-  --badge-x: 20%;
-  --badge-y: -20%;
-}
-
-:host([placement='top-left']) .badge-fixed.badge-dot {
-  --badge-x: -20%;
-  --badge-y: -20%;
-}
-
-:host([placement='bottom-right']) .badge-fixed.badge-dot {
-  --badge-x: 20%;
-  --badge-y: 20%;
-}
-
-:host([placement='bottom-left']) .badge-fixed.badge-dot {
-  --badge-x: -20%;
-  --badge-y: 20%;
 }
 
 @media (forced-colors: active) {

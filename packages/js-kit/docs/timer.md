@@ -43,6 +43,7 @@ function render(extra = '') {
 input.addEventListener('input', () => debounced.call(input.value))
 render()
 document.body.append(
+  'debounce: ',
   input,
   ' ',
   btn('Start', () => timer.start(), 'primary'),
