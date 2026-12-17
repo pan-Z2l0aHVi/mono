@@ -110,12 +110,6 @@ body {
   outline-offset: -3px;
 }
 
-.demo-quick-link-card:focus-visible {
-  outline: var(--wui-focus-ring-width, 3px) solid
-    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
-  outline-offset: 2px;
-}
-
 .mdm-markdown a:focus-visible {
   border-radius: 4px;
   outline: var(--wui-focus-ring-width, 3px) solid

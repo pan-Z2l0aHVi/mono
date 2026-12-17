@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { lucideBoxes, lucideCode, lucideLayoutGrid, lucidePackage, tablerBrandTypescript } from '@greypan/web-ui/icons'
 import { useHead } from '@unhead/vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
 
@@ -18,11 +18,10 @@ definePage({
 
 useHead({ title: () => '总览' })
 
-const router = useRouter()
-
-function go(path: string) {
-  void router.push(path)
-}
+const pkgPrimaryLinkClass =
+  'wui-glass inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap text-(--wui-color-text) no-underline transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) [--wui-glass-corner-radius:999px]'
+const pkgGhostLinkClass =
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-medium whitespace-nowrap text-(--wui-color-text-secondary) no-underline transition-colors hover:bg-(--wui-color-hover) hover:text-(--wui-color-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)'
 
 interface ModuleLink {
   path: string
@@ -132,21 +131,9 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-              <web-ui-button size="32" @click="go('/js-kit/getting-started')"> 快速开始 </web-ui-button>
-              <web-ui-button
-                variant="ghost"
-                size="32"
-                class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                @click="go('/js-kit/plugin-system')"
-                >浏览模块</web-ui-button
-              >
-              <web-ui-button
-                variant="ghost"
-                size="32"
-                class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                @click="go('/js-kit/changelog')"
-                >更新日志</web-ui-button
-              >
+              <RouterLink to="/js-kit/getting-started" :class="pkgPrimaryLinkClass">快速开始</RouterLink>
+              <RouterLink to="/js-kit/plugin-system" :class="pkgGhostLinkClass">浏览模块</RouterLink>
+              <RouterLink to="/js-kit/changelog" :class="pkgGhostLinkClass">更新日志</RouterLink>
             </div>
           </article>
 
@@ -165,21 +152,9 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-              <web-ui-button size="32" @click="go('/browser-kit/getting-started')"> 快速开始 </web-ui-button>
-              <web-ui-button
-                variant="ghost"
-                size="32"
-                class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                @click="go('/browser-kit/storage')"
-                >浏览模块</web-ui-button
-              >
-              <web-ui-button
-                variant="ghost"
-                size="32"
-                class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                @click="go('/browser-kit/changelog')"
-                >更新日志</web-ui-button
-              >
+              <RouterLink to="/browser-kit/getting-started" :class="pkgPrimaryLinkClass">快速开始</RouterLink>
+              <RouterLink to="/browser-kit/storage" :class="pkgGhostLinkClass">浏览模块</RouterLink>
+              <RouterLink to="/browser-kit/changelog" :class="pkgGhostLinkClass">更新日志</RouterLink>
             </div>
           </article>
         </div>
@@ -204,21 +179,9 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-1">
-                <web-ui-button size="32" @click="go('/deps-reload/getting-started')"> 快速开始 </web-ui-button>
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/deps-reload/vite')"
-                  >浏览文档</web-ui-button
-                >
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/deps-reload/changelog')"
-                  >更新日志</web-ui-button
-                >
+                <RouterLink to="/deps-reload/getting-started" :class="pkgPrimaryLinkClass">快速开始</RouterLink>
+                <RouterLink to="/deps-reload/vite" :class="pkgGhostLinkClass">浏览文档</RouterLink>
+                <RouterLink to="/deps-reload/changelog" :class="pkgGhostLinkClass">更新日志</RouterLink>
               </div>
             </article>
 
@@ -237,25 +200,13 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-1">
-                <web-ui-button size="32" @click="go('/unplugin-web-components/getting-started')">
-                  快速开始
-                </web-ui-button>
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/unplugin-web-components/module-transforms')"
+                <RouterLink to="/unplugin-web-components/getting-started" :class="pkgPrimaryLinkClass"
+                  >快速开始</RouterLink
                 >
-                  浏览文档
-                </web-ui-button>
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/unplugin-web-components/changelog')"
+                <RouterLink to="/unplugin-web-components/module-transforms" :class="pkgGhostLinkClass"
+                  >浏览文档</RouterLink
                 >
-                  更新日志
-                </web-ui-button>
+                <RouterLink to="/unplugin-web-components/changelog" :class="pkgGhostLinkClass">更新日志</RouterLink>
               </div>
             </article>
 
@@ -274,22 +225,9 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-1">
-                <web-ui-button size="32" @click="go('/codeblock-sandbox/getting-started')"> 快速开始 </web-ui-button>
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/codeblock-sandbox/host')"
-                  >浏览文档</web-ui-button
-                >
-                <web-ui-button
-                  variant="ghost"
-                  size="32"
-                  class="[--wui-button-px:8px] [--wui-font-size:12px]"
-                  @click="go('/codeblock-sandbox/changelog')"
-                >
-                  更新日志
-                </web-ui-button>
+                <RouterLink to="/codeblock-sandbox/getting-started" :class="pkgPrimaryLinkClass">快速开始</RouterLink>
+                <RouterLink to="/codeblock-sandbox/host" :class="pkgGhostLinkClass">浏览文档</RouterLink>
+                <RouterLink to="/codeblock-sandbox/changelog" :class="pkgGhostLinkClass">更新日志</RouterLink>
               </div>
             </article>
           </div>

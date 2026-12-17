@@ -103,7 +103,7 @@ function handlePointerLeave() {
 
 <template>
   <article
-    class="demo-quick-link-card relative block h-full rounded-3xl text-left"
+    class="relative block h-full rounded-3xl text-left"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
@@ -115,7 +115,11 @@ function handlePointerLeave() {
 
       <div class="mt-4 border-t border-(--wui-color-border)/45 pt-4">
         <div class="flex items-center justify-between gap-3">
-          <div class="text-[15px] font-semibold tracking-tight text-(--wui-color-text)">{{ label }}</div>
+          <RouterLink
+            :to="path"
+            class="rounded-md text-[15px] font-semibold tracking-tight text-(--wui-color-text) transition-colors hover:text-(--wui-color-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+            >{{ label }}</RouterLink
+          >
           <RouterLink
             :to="path"
             class="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-(--wui-color-accent) transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
