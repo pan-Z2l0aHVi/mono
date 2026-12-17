@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { resolveReadmeLinks } from '@greypan/doc-demo-kit'
 
+import MetaComp from '@/components/meta/index.vue'
 import readmeZh from '@/generated/readme/README.CN.meta'
 import readmeEn from '@/generated/readme/README.meta'
 import { currentLocale } from '@/i18n/locale'
-
-import MetaComp from '../components/meta/index.vue'
 
 definePage({
   meta: { title: 'Getting Started' }

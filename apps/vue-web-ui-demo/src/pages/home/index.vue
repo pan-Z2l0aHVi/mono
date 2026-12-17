@@ -38,8 +38,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import Codeblock from '@/components/codeblock/index.vue'
-import QuickLinkCard from '@/components/quick-link-card/index.vue'
 import { useUiStore } from '@/stores/ui'
+
+import QuickLinkCard from './-components/quick-link-card/index.vue'
 
 definePage({
   meta: { title: 'Home' }

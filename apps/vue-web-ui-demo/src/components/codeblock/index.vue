@@ -38,7 +38,7 @@ import {
   type Component
 } from 'vue'
 
-import PressDrawIcon from '../press-draw-icon/index.vue'
+import PressDrawIcon from './components/press-draw-icon/index.vue'
 
 // 本站框架既是切换器的第一项，也是打开页面时显示的源码；其余顺序由 kit 的 FLAVORS 决定。
 const NATIVE_FLAVOR: Flavor = 'vue'

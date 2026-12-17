@@ -5,8 +5,8 @@ import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
 import { lucideChevronRight } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
-import AppRouterLink from './app-router-link.vue'
-import SidebarNavLink from './sidebar-nav-link.vue'
+import AppRouterLink from '../app-router-link/index.vue'
+import SidebarNavLink from '../sidebar-nav-link/index.vue'
 
 const props = defineProps<{
   item: NavItem

@@ -89,7 +89,7 @@ msgstr "浅色模式"
 msgid "深色模式"
 msgstr "深色模式"
 
-#: src/components/quick-link-card/index.vue
+#: src/pages/home/-components/quick-link-card/index.vue
 msgid "查看演示 →"
 msgstr "查看演示 →"
 
@@ -203,7 +203,7 @@ msgstr "组件总览"
 
 #: src/app/index.vue
 #: src/app/index.vue
-#: src/pages/changelog.vue
+#: src/pages/changelog/index.vue
 msgid "更新日志"
 msgstr "更新日志"
 
@@ -221,22 +221,22 @@ msgstr "示例代码框架"
 msgid "快速开始"
 msgstr "快速开始"
 
-#: src/components/search/index.vue
-#: src/components/search/index.vue
+#: src/app/components/search/index.vue
+#: src/app/components/search/index.vue
 #: src/pages/home/index.vue
 msgid "搜索"
 msgstr "搜索"
 
-#: src/components/search/index.vue
-#: src/components/search/index.vue
+#: src/app/components/search/index.vue
+#: src/app/components/search/index.vue
 msgid "搜索页面和组件"
 msgstr "搜索页面和组件"
 
-#: src/components/search/index.vue
+#: src/app/components/search/index.vue
 msgid "搜索结果"
 msgstr "搜索结果"
 
-#: src/components/search/index.vue
+#: src/app/components/search/index.vue
 msgid "没有匹配结果"
 msgstr "没有匹配结果"
 
@@ -244,16 +244,16 @@ msgstr "没有匹配结果"
 msgid "安装"
 msgstr "安装"
 
-#: src/pages/getting-started.vue
+#: src/pages/getting-started/index.vue
 #: src/pages/home/index.vue
 msgid "包管理器"
 msgstr "包管理器"
 
-#: src/app/route-progress-bar.vue
+#: src/app/components/route-progress-bar/index.vue
 msgid "页面加载失败，请重试"
 msgstr "页面加载失败，请重试"
 
-#: src/app/route-progress-bar.vue
+#: src/app/components/route-progress-bar/index.vue
 msgid "页面加载进度"
 msgstr "页面加载进度"
 
@@ -291,12 +291,12 @@ msgid "搜索文档"
 msgstr "搜索文档"
 
 #. 0: item.label
-#: src/app/sidebar-component-item.vue
+#: src/app/components/sidebar-component-item/index.vue
 msgid "收起 {0} 子菜单"
 msgstr "收起 {0} 子菜单"
 
 #. 0: item.label
-#: src/app/sidebar-component-item.vue
+#: src/app/components/sidebar-component-item/index.vue
 msgid "展开 {0} 子菜单"
 msgstr "展开 {0} 子菜单"
 
@@ -666,71 +666,71 @@ msgstr "纵向滑块"
 msgid "Peek 折叠"
 msgstr "Peek 折叠"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "蓝色（当前已选）"
 msgstr "蓝色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "蓝色"
 msgstr "蓝色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "紫色（当前已选）"
 msgstr "紫色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "紫色"
 msgstr "紫色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "粉色（当前已选）"
 msgstr "粉色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "粉色"
 msgstr "粉色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "红色（当前已选）"
 msgstr "红色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "红色"
 msgstr "红色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "橙色（当前已选）"
 msgstr "橙色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "橙色"
 msgstr "橙色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "黄色（当前已选）"
 msgstr "黄色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "黄色"
 msgstr "黄色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "绿色（当前已选）"
 msgstr "绿色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "绿色"
 msgstr "绿色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "灰色（当前已选）"
 msgstr "灰色（当前已选）"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "灰色"
 msgstr "灰色"
 
-#: src/app/accent-picker.vue
+#: src/app/components/accent-picker/index.vue
 msgid "全局强调色"
 msgstr "全局强调色"
 

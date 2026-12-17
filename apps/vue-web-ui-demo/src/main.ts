@@ -9,7 +9,7 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { handleHotUpdate, routes } from 'vue-router/auto-routes'
 
-import BootError from '@/app/boot-error.vue'
+import BootError from '@/app/components/boot-error/index.vue'
 import App from '@/app/index.vue'
 import { bootstrapLocale, bootDegraded, loadShellLocale } from '@/i18n/locale'
 import { installRouteGuards } from '@/router/guards'

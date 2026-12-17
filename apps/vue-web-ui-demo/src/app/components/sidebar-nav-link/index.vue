@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import AppRouterLink from './app-router-link.vue'
+import AppRouterLink from '../app-router-link/index.vue'
 
 const props = defineProps<{
   to: string

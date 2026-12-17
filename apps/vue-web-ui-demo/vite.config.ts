@@ -148,6 +148,7 @@ export default defineConfig({
     vueRouter({
       // 显式保持不区分大小写，消除 vue-router/vite v5 默认变更提示 [VUE_ROUTER_B0030]。
       caseSensitive: false,
+      exclude: ['**/-*/**', '**/__tests__/**'],
       // 首屏是 /home（由 / 重定向而来，不是文件名 index），保持同步；其余页面各自拆 chunk，
       // 由路由守卫在跳转前预加载。正则同时兼容正反斜杠路径。
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')

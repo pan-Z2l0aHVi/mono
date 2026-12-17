@@ -140,8 +140,8 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
   )
   assert.deepEqual(
     filesIn(path.join(vuePages, '[component]')),
-    ['[subdoc].vue', 'index.vue'],
-    'Vue [component] 子目录只能包含 [subdoc].vue 与 index.vue'
+    ['[subdoc]', 'index.vue'],
+    'Vue [component] 子目录只能包含 [subdoc] 目录与 index.vue'
   )
   assert.match(
     read(path.join(reactRoutes, '$component'), 'index.tsx'),
@@ -159,7 +159,7 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
     'Vue 父组件动态页面必须调用 findComponentRoute'
   )
   assert.match(
-    read(path.join(vuePages, '[component]'), '[subdoc].vue'),
+    read(path.join(vuePages, '[component]', '[subdoc]'), 'index.vue'),
     /\bfindComponentSubdoc\b/,
     'Vue 子组件动态页面必须调用 findComponentSubdoc'
   )

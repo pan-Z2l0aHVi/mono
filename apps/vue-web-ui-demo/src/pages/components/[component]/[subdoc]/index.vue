@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import ExampleDoc from '@/components/example-doc/index.vue'
 import NotFound from '@/components/not-found/index.vue'
 
-const route = useRoute('/components/[component]/[subdoc]')
+const route = useRoute('/components/[component]/[subdoc]/')
 const entry = computed(() => {
   const { component, subdoc } = route.params
   return typeof component === 'string' && typeof subdoc === 'string'

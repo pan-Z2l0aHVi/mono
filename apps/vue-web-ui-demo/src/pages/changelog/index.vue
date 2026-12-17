@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import MetaComp from '@/components/meta/index.vue'
 import changelogMeta from '@/generated/CHANGELOG.meta'
-
-import MetaComp from '../components/meta/index.vue'
 
 definePage({
   meta: { title: 'Changelog' }
