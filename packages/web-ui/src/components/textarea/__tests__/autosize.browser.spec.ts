@@ -101,21 +101,23 @@ describe('WebUiTextarea autosize 高度跟随值变化', () => {
     expect(heightOf(el)).toBeGreaterThan(shortHeight)
   })
 
-  it('autosize 时关掉原生 resize grip，高度只由 autosize 决定', async () => {
+  it('autosize 时隐藏自绘 resize handle 且禁用原生 resize，高度只由 autosize 决定', async () => {
     const el = createTextarea({ autosize: '' })
     await el.updateComplete
     await nextFrame()
 
-    // 原生 resize grip 与 autosize 是两套高度来源：用户拖高后，下一次内容变化
+    // 自绘 resize handle 与 autosize 是两套高度来源：用户拖高后，下一次内容变化
     // 又会被 autosize 拉回去，拖拽变成假动作。
     expect(getComputedStyle(nativeTextarea(el)).resize).toBe('none')
+    expect(el.shadowRoot?.querySelector('.wui-textarea-resize')).toBeNull()
   })
 
-  it('未开 autosize 时保留原生 resize 行为', async () => {
+  it('未开 autosize 时禁用原生 resize，改由自绘 resize handle 承接', async () => {
     const el = createTextarea()
     await el.updateComplete
 
-    expect(getComputedStyle(nativeTextarea(el)).resize).toBe('vertical')
+    expect(getComputedStyle(nativeTextarea(el)).resize).toBe('none')
+    expect(el.shadowRoot?.querySelector('.wui-textarea-resize')).not.toBeNull()
   })
 
   it('挂载在隐藏容器内时不写死 0px 高度，容器显隐后保持自然行高', async () => {

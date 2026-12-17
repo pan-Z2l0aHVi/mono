@@ -74,6 +74,7 @@ const CONTROLS: ReadonlyArray<TextControlSpec> = [
       ['rows', 5, 'rows', '5'],
       ['full', true, 'full', ''],
       ['autosize', true, 'autosize', ''],
+      ['noResizable', true, 'no-resizable', ''],
       ['maxHeight', 120, 'max-height', '120'],
       ['value', 'hello', 'value', 'hello']
     ]

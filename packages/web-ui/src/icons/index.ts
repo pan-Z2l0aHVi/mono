@@ -146,6 +146,7 @@ export { default as mdiTagSearchOutline } from './generated/mdi-tag-search-outli
 export { default as octiconMarkGithub24 } from './generated/octicon-mark-github-24'
 export { default as octiconTrash16 } from './generated/octicon-trash-16'
 export { default as oouiClose } from './generated/ooui-close'
+export { default as pajamasResize } from './generated/pajamas-resize'
 export { default as radixIconsPanelLeftMinimized } from './generated/radix-icons-panel-left-minimized'
 export { default as radixIconsReset } from './generated/radix-icons-reset'
 export { default as radixIconsTrash } from './generated/radix-icons-trash'

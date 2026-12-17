@@ -182,7 +182,7 @@ export default function Demo() {
 
 ### 禁用和只读
 
-对比 `disabled`（完全不可交互）与 `readonly`（可读、可复制、可拖拽高度但不可编辑）。
+对比 `disabled`（不可编辑但保留右下角拖拽调高）与 `readonly`（可读、可复制、可拖拽高度但不可编辑）。
 
 ```tsx
 export default function Demo() {
@@ -477,8 +477,9 @@ export default function Demo() {
 | `rows`             | 显示行数，也是自动高度的起点。                                                                | `number`                            | `3`       |
 | `minlength`        | 最小长度校验。                                                                                | `number \| undefined`               | —         |
 | `maxlength`        | 最大长度校验。                                                                                | `number \| undefined`               | —         |
-| `autosize`         | 自动调整高度，同时强制 `resize: none`。                                                       | `boolean`                           | `false`   |
-| `max-height`       | 自动高度上限（px），0 表示不限制。                                                            | `number`                            | `0`       |
+| `autosize`         | 自动调整高度，同时隐藏自绘拖拽柄。                                                            | `boolean`                           | `false`   |
+| `no-resizable`     | 隐藏右下角自绘拖拽柄，禁用手动垂直拖拽调高。                                                  | `boolean`                           | `false`   |
+| `max-height`       | 自动高度上限（px），仅在 `autosize` 开启时生效，0 表示不限制。                                | `number`                            | `0`       |
 | `aria-label`       | 无障碍标签。                                                                                  | `string \| null`                    | `null`    |
 | `aria-labelledby`  | 无障碍标签引用。                                                                              | `string \| undefined`               | —         |
 | `value`            | 输入值，也是表单提交值。                                                                      | `string`                            | `''`      |
@@ -515,9 +516,9 @@ export default function Demo() {
 
 清除按钮只派发 `input`，不派发 `change`。这一点与 `<web-ui-input>` 不同，只听 `change` 的调用方收不到这次清空。
 
-`autosize` 独占高度，同时关掉原生 resize handle。
+`autosize` 独占高度，同时隐藏右下角自绘拖拽柄；设置 `no-resizable` 也可单独禁用手动拖拽。
 
-`max-height` 与 `autosize` 无关地钳制高度：开着时封顶自动高度，到顶框内滚动；没开时钳住拖拽出来的高度。`0` 表示不限。
+`max-height` 仅在开启 `autosize` 时生效，用于封顶自动高度并在超出后框内滚动；手动拖拽不受 `max-height` 限制，向下可自由拉高，向上最小缩回至当前 `rows` 的自然高度。`0` 表示不限。
 
 `required` / `minlength` / `maxlength` 的判定（`valueMissing` / `tooShort` / `tooLong`）交给宿主 `<form>`；`disabled` 与表单级禁用让校验一并失效。
 
@@ -535,7 +536,7 @@ export default function Demo() {
 
 宿主是块级盒，宽度取 `--wui-textarea-width`（`200px`），`full` 时铺满父容器；最小高度取 `--wui-control-size`（`36px`），圆角取 `calc(var(--wui-control-size) / 2)`（`18px`）；`variant="secondary"` 改用浅灰实体底色，`variant="ghost"` 去掉边框、背景与描边环。
 
-未开 `autosize` 时原生 resize handle 可用。
+未开 `autosize` 且未设置 `no-resizable` 时，右下角固定锚定自绘拖拽柄（不随 `suffix` 偏移，`disabled` 与 `readonly` 态均保留并允许垂直拖拽）。
 
 文字取 `--wui-font-size`，行高取 `--wui-line-height-normal`；粗指针设备上字号不小于 16px，避免 iOS Safari 聚焦时缩放。占位文本与插槽内容取二级文本色。
 
@@ -556,7 +557,7 @@ export default function Demo() {
 
 ### max-height 与 autosize 如何配合？
 
-`autosize` 会让高度随内容自适应并关闭原生 resize handle。`max-height`（单位 px，`0` 表示不限）可独立生效：开启 `autosize` 时作为自动增高的上限并在超出后内部滚动；关闭 `autosize` 时则限制手动拖拽的最大高度。
+`autosize` 会让高度随内容自适应并隐藏自绘拖拽柄。`max-height`（单位 px，`0` 表示不限）仅在开启 `autosize` 时生效，作为自动增高的上限并在超出后内部滚动；关闭 `autosize` 时手动拖拽不受 `max-height` 限制，最小高度下限为当前 `rows` 的自然高度。
 
 ### 如何为 Textarea 设置无障碍名称？
 

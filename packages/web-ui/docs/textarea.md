@@ -213,7 +213,7 @@ export default function Demo() {
 
 ### Disabled and readonly
 
-Compares `disabled` (non-interactive) with `readonly` (selectable, copyable, and resizable without editing).
+Compares `disabled` (non-editable while still resizable via the corner handle) with `readonly` (selectable, copyable, and resizable without editing).
 
 ```tsx
 export default function Demo() {
@@ -526,8 +526,9 @@ export default function Demo() {
 | `rows`             | Number of visible rows; also the starting point for autosize.                                                                         | `number`                            | `3`       |
 | `minlength`        | Minimum length validation.                                                                                                            | `number \| undefined`               | -         |
 | `maxlength`        | Maximum length validation.                                                                                                            | `number \| undefined`               | -         |
-| `autosize`         | Adjusts the height automatically and forces `resize: none`.                                                                           | `boolean`                           | `false`   |
-| `max-height`       | Upper bound for the automatic height (px); 0 means no limit.                                                                          | `number`                            | `0`       |
+| `autosize`         | Adjusts the height automatically and hides the custom resize handle.                                                                  | `boolean`                           | `false`   |
+| `no-resizable`     | Hides the custom bottom-right resize handle and disables manual vertical resizing.                                                    | `boolean`                           | `false`   |
+| `max-height`       | Upper bound for the automatic height (px) when `autosize` is enabled; 0 means no limit.                                               | `number`                            | `0`       |
 | `aria-label`       | Accessible label.                                                                                                                     | `string \| null`                    | `null`    |
 | `aria-labelledby`  | Accessible label reference.                                                                                                           | `string \| undefined`               | -         |
 | `value`            | Input value, also the form-submitted value.                                                                                           | `string`                            | `''`      |
@@ -564,9 +565,9 @@ The host is not focusable and has no tab stop: both Tab and clicks hand focus to
 
 The clear button dispatches only `input`, not `change`. This differs from `<web-ui-input>`, so code that only listens to `change` do not receive this clearing.
 
-`autosize` owns the height exclusively and turns off the native resize handle.
+`autosize` owns the height exclusively and hides the custom resize handle; `no-resizable` also disables manual vertical resizing.
 
-`max-height` clamps the height independently of `autosize`: with autosize on it caps the automatic height and the box scrolls once the cap is reached; with autosize off it clamps the height produced by dragging. `0` means no limit.
+`max-height` applies only when `autosize` is enabled, capping automatic growth so the box scrolls once reached; manual dragging is not capped by `max-height` and clamps its lower bound to the natural height of the current `rows`. `0` means no limit.
 
 The `required` / `minlength` / `maxlength` checks (`valueMissing` / `tooShort` / `tooLong`) are handled by the host `<form>`; `disabled` and form-level disabling also turn validation off.
 
@@ -584,7 +585,7 @@ The visible text in the `prefix` slot does not become the control's accessible n
 
 The host is a block box; the width comes from `--wui-textarea-width` (`200px`), and `full` fills the parent. The minimum height comes from `--wui-control-size` (`36px`) and the radius from `calc(var(--wui-control-size) / 2)` (`18px`); `variant="secondary"` uses a soft gray filled background, and `variant="ghost"` removes the border, background, backdrop blur, shadow, and ring.
 
-When `autosize` is off, the native resize handle is available.
+When neither `autosize` nor `no-resizable` is set, a custom resize handle is anchored to the bottom-right corner of the container (unaffected by `suffix`, and kept visible and draggable in both `disabled` and `readonly` states).
 
 Text takes `--wui-font-size` and line height `--wui-line-height-normal`, at least 16px on coarse-pointer devices so that iOS Safari does not zoom on focus. Placeholder text and slot content take the secondary text color.
 
@@ -605,7 +606,7 @@ Clicking the clear button clears the value and dispatches `input` only, not `cha
 
 ### How do max-height and autosize work together?
 
-`autosize` automatically fits the height to the content and disables the native resize handle. `max-height` (in px, `0` for unlimited) works either way: with `autosize` enabled it caps automatic growth and scrolls inside the box, and with `autosize` off it clamps the height reached by manual dragging.
+`autosize` automatically fits the height to the content and hides the custom resize handle. `max-height` (in px, `0` for unlimited) applies only when `autosize` is enabled, capping automatic growth so the box scrolls once reached; when `autosize` is off, manual dragging is not capped by `max-height` and cannot shrink below the natural height of the current `rows`.
 
 ### How should I label Textarea for accessibility?
 

@@ -50,7 +50,7 @@
 }
 
 textarea {
-  resize: vertical;
+  resize: none;
 
   display: block;
   flex: 1;
@@ -93,20 +93,33 @@ textarea {
   }
 }
 
-/*
- * autosize 由组件用 JS 独占高度（_autosize 写内联 height），原生 resize 拖拽与它是
- * 两套高度来源：用户拖高后，下一次内容变化又会被 autosize 拉回去，拖拽变成假动作。
- * 所以 autosize 下关掉 resize grip，需要上限高度请用 max-height（CSS 钳制）。
- */
-:host([autosize]) textarea {
-  resize: none;
-}
-
 /* Coarse pointers include iOS Safari, where a sub-16px font triggers focus zoom. */
 @media (pointer: coarse) {
   textarea {
     font-size: max(16px, var(--wui-font-size, 14px));
   }
+}
+
+/* 自绘 resize handle：固定锚定在容器右下角，不随 suffix / clearable 偏移，贴合 18px 圆角内缘 */
+.wui-textarea-resize {
+  touch-action: none;
+  cursor: ns-resize;
+  user-select: none;
+
+  position: absolute;
+  z-index: 1;
+  right: 2px;
+  bottom: 2px;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+
+  width: 20px;
+  height: 20px;
+  padding: 0 5px 5px 0;
+
+  color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 20%, transparent);
 }
 
 /* Focus ring 独立成 ::after 层：base/focused 都是显式 box-shadow，保证所有变体都能过渡 */
@@ -182,5 +195,9 @@ slot.empty {
   :host([focused]) .wui-textarea-inner {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+
+  .wui-textarea-resize {
+    color: GrayText;
   }
 }
