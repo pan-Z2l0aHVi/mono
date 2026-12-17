@@ -58,21 +58,155 @@ export default function Demo() {
 
 ### 前缀和后缀
 
-通过 `prefix` 与 `suffix` slot 在首行左右两侧放置图标或文本。
+通过 `prefix` 与 `suffix` slot 在首行左右两侧放置 `web-ui-button`，自由组合图标按钮与文字按钮、`ghost` 与 `secondary` 变体，构建贴近真实业务的微场景。
 
 ```tsx
-import { lucideFileText } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { useState } from 'react'
 
 export default function Demo() {
+  const [prompt, setPrompt] = useState('')
+  const [note, setNote] = useState('待整理会议纪要')
+  const [draft, setDraft] = useState('这段文案适合放在产品发布页首屏。')
+  const [status, setStatus] = useState('')
+
   return (
-    <div className="flex flex-col gap-3">
-      <web-ui-textarea aria-label="备注" clearable placeholder="带前缀 icon">
-        <web-ui-icon slot="prefix" icon={lucideFileText}></web-ui-icon>
-      </web-ui-textarea>
-      <web-ui-textarea aria-label="反馈" clearable placeholder="前后缀都是文字">
-        <span slot="prefix">备注：</span>
-        <span slot="suffix">最多 200 字</span>
-      </web-ui-textarea>
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Ghost 图标 + Ghost 图标 · AI 对话输入</span>
+        <web-ui-textarea
+          full
+          clearable
+          rows={2}
+          aria-label="AI 对话输入"
+          value={prompt}
+          placeholder="输入提示词，或点击右侧润色..."
+          onInput={event => setPrompt(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            aria-label="添加附件"
+            onClick={() => setStatus('已打开附件选择器')}
+          >
+            <web-ui-icon icon={lucidePlus} size={14}></web-ui-icon>
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="AI 润色"
+            onClick={() => {
+              setPrompt('请帮我把这段话改写得更简洁、有力量。')
+              setStatus('已填入润色指令')
+            }}
+          >
+            <web-ui-icon icon={lucideSparkles} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Secondary 图标 + Secondary 文字 · 快捷备注</span>
+        <web-ui-textarea
+          full
+          rows={2}
+          aria-label="快捷备注"
+          value={note}
+          placeholder="写下你的想法..."
+          onInput={event => setNote(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            icon
+            variant="secondary"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            aria-label="粘贴内容"
+            onClick={() => {
+              setNote(prev => (prev ? `${prev} · 已粘贴` : '来自剪贴板的备注'))
+              setStatus('已插入粘贴内容')
+            }}
+          >
+            <web-ui-icon icon={lucideClipboardPaste} size={14}></web-ui-icon>
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            variant="secondary"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            onClick={() => setStatus(`已保存备注（${note.length} 字）`)}
+          >
+            保存
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Ghost 文字 + Ghost 图标 · 文案校对</span>
+        <web-ui-textarea
+          full
+          rows={2}
+          aria-label="文案校对"
+          value={draft}
+          placeholder="输入待校对文案..."
+          onInput={event => setDraft(event.currentTarget.value)}
+        >
+          <web-ui-button
+            slot="prefix"
+            variant="ghost"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            onClick={() => setStatus('已切换为中文校对模式')}
+          >
+            中文
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="ghost"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="复制文案"
+            onClick={() => setStatus(`已复制 ${draft.length} 字文案`)}
+          >
+            <web-ui-icon icon={lucideCopy} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-(--wui-color-text-secondary)">Secondary 文字 + Secondary 图标 · 模板发送</span>
+        <web-ui-textarea full rows={2} aria-label="模板发送" placeholder="输入内容或从模板开始...">
+          <web-ui-button
+            slot="prefix"
+            variant="secondary"
+            size="24px"
+            className="-ml-1 -my-0.5"
+            onClick={() => setStatus('已加载回复模板')}
+          >
+            模板
+          </web-ui-button>
+          <web-ui-button
+            slot="suffix"
+            icon
+            variant="secondary"
+            size="24px"
+            className="-mr-1 -my-0.5"
+            aria-label="发送"
+            onClick={() => setStatus('已发送消息')}
+          >
+            <web-ui-icon icon={lucideArrowRight} size={14}></web-ui-icon>
+          </web-ui-button>
+        </web-ui-textarea>
+      </div>
+
+      {status ? <output className="text-xs text-(--wui-color-text-secondary)">最近操作：{status}</output> : null}
     </div>
   )
 }
@@ -80,19 +214,157 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col gap-3">
-    <web-ui-textarea aria-label="备注" clearable placeholder="带前缀 icon">
-      <web-ui-icon slot="prefix" :icon="lucideFileText"></web-ui-icon>
-    </web-ui-textarea>
-    <web-ui-textarea aria-label="反馈" clearable placeholder="前后缀都是文字">
-      <span slot="prefix">备注：</span>
-      <span slot="suffix">最多 200 字</span>
-    </web-ui-textarea>
+  <div class="flex w-full flex-col gap-4">
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Ghost 图标 + Ghost 图标 · AI 对话输入</span>
+      <web-ui-textarea
+        full
+        clearable
+        :rows="2"
+        aria-label="AI 对话输入"
+        :value="prompt"
+        placeholder="输入提示词，或点击右侧润色..."
+        @input="prompt = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          aria-label="添加附件"
+          @click="status = '已打开附件选择器'"
+        >
+          <web-ui-icon :icon="lucidePlus" :size="14"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="AI 润色"
+          @click="applyPolish"
+        >
+          <web-ui-icon :icon="lucideSparkles" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Secondary 图标 + Secondary 文字 · 快捷备注</span>
+      <web-ui-textarea
+        full
+        :rows="2"
+        aria-label="快捷备注"
+        :value="note"
+        placeholder="写下你的想法..."
+        @input="note = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          icon
+          variant="secondary"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          aria-label="粘贴内容"
+          @click="pasteNote"
+        >
+          <web-ui-icon :icon="lucideClipboardPaste" :size="14"></web-ui-icon>
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          variant="secondary"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          @click="status = `已保存备注（${note.length} 字）`"
+        >
+          保存
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Ghost 文字 + Ghost 图标 · 文案校对</span>
+      <web-ui-textarea
+        full
+        :rows="2"
+        aria-label="文案校对"
+        :value="draft"
+        placeholder="输入待校对文案..."
+        @input="draft = $event.currentTarget.value"
+      >
+        <web-ui-button
+          slot="prefix"
+          variant="ghost"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          @click="status = '已切换为中文校对模式'"
+        >
+          中文
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="ghost"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="复制文案"
+          @click="status = `已复制 ${draft.length} 字文案`"
+        >
+          <web-ui-icon :icon="lucideCopy" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <span class="text-xs text-(--wui-color-text-secondary)">Secondary 文字 + Secondary 图标 · 模板发送</span>
+      <web-ui-textarea full :rows="2" aria-label="模板发送" placeholder="输入内容或从模板开始...">
+        <web-ui-button
+          slot="prefix"
+          variant="secondary"
+          size="24px"
+          class="-ml-1 -my-0.5"
+          @click="status = '已加载回复模板'"
+        >
+          模板
+        </web-ui-button>
+        <web-ui-button
+          slot="suffix"
+          icon
+          variant="secondary"
+          size="24px"
+          class="-mr-1 -my-0.5"
+          aria-label="发送"
+          @click="status = '已发送消息'"
+        >
+          <web-ui-icon :icon="lucideArrowRight" :size="14"></web-ui-icon>
+        </web-ui-button>
+      </web-ui-textarea>
+    </div>
+
+    <output v-if="status" class="text-xs text-(--wui-color-text-secondary)">最近操作：{{ status }}</output>
   </div>
 </template>
 
 <script setup lang="ts">
-import { lucideFileText } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const prompt = ref('')
+const note = ref('待整理会议纪要')
+const draft = ref('这段文案适合放在产品发布页首屏。')
+const status = ref('')
+
+function applyPolish() {
+  prompt.value = '请帮我把这段话改写得更简洁、有力量。'
+  status.value = '已填入润色指令'
+}
+
+function pasteNote() {
+  note.value = note.value ? `${note.value} · 已粘贴` : '来自剪贴板的备注'
+  status.value = '已插入粘贴内容'
+}
 </script>
 ```
 
