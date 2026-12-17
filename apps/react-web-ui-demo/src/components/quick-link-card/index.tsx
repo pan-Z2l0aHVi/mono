@@ -99,7 +99,7 @@ export default function QuickLinkCard({
 
   return (
     <article
-      className="demo-quick-link-card relative block h-full rounded-3xl text-left"
+      className="relative block h-full rounded-3xl text-left"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -117,7 +117,12 @@ export default function QuickLinkCard({
 
         <div className="mt-4 border-t border-(--wui-color-border)/45 pt-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="text-[15px] font-semibold tracking-tight text-(--wui-color-text)">{label}</div>
+            <Link
+              to={path}
+              className="rounded-md text-[15px] font-semibold tracking-tight text-(--wui-color-text) transition-colors hover:text-(--wui-color-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+            >
+              {label}
+            </Link>
             <Link
               to={path}
               className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-(--wui-color-accent) transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"

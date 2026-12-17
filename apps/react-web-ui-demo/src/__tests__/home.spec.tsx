@@ -43,7 +43,7 @@ describe('首页壳文案跟随语种', () => {
     expect(screen.getByText('浏览组件')).toBeTruthy()
 
     const grid = screen.getByTestId('home-quick-links-grid')
-    expect(grid.querySelectorAll('a').length).toBe(16)
+    expect(new Set([...grid.querySelectorAll('a')].map(a => a.getAttribute('href'))).size).toBe(16)
 
     await act(async () => {
       await loadShellLocale('en')
