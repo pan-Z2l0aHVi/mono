@@ -1,5 +1,6 @@
 import { definePlugin } from '@greypan/js-kit'
 
+import { installPointerFocusSuppression, syncPointerFocusForActiveElement } from '@/shared/focus/pointer-focus'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 import { commitLayout } from '@/shared/transition/commit-layout'
 
@@ -132,6 +133,7 @@ export const defineModalDialog = () =>
         } catch {
           // 保留未打开状态
         }
+        if (dialog.open) syncPointerFocusForActiveElement()
       }
       if (dialog.open && ctx.isConnected()) registerModalLayer(dialog)
       // 强制计算初始 top-layer 布局，确保 Safari 等浏览器在下一帧切换 class 时
@@ -329,6 +331,7 @@ export const defineModalDialog = () =>
       setInert,
 
       connect() {
+        installPointerFocusSuppression()
         reconcilePresence()
         syncScrollLock()
         reclaimIfOpen()

@@ -1,6 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
-import { installPointerFocusSuppression, resetPointerFocusState } from '../pointer-focus'
+import {
+  installPointerFocusSuppression,
+  resetPointerFocusState,
+  syncPointerFocusForActiveElement
+} from '../pointer-focus'
 
 /**
  * 指针输入后的 focus ring 抑制（政策第 3 条「可访问性契约」）。
@@ -61,5 +65,32 @@ describe('pointer focus suppression', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     expect(document.activeElement).toBe(button)
     expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
+  })
+
+  it('嵌套 Shadow DOM 内指针聚焦会穿透标记深层宿主，并在键盘导航后一并清除', () => {
+    const outer = document.createElement('div')
+    const outerShadow = outer.attachShadow({ mode: 'open' })
+    const innerHost = document.createElement('div')
+    const innerShadow = innerHost.attachShadow({ mode: 'open' })
+    const button = document.createElement('button')
+    button.textContent = 'close'
+
+    innerShadow.append(button)
+    outerShadow.append(innerHost)
+    document.body.append(outer)
+
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, isPrimary: true }))
+    button.focus()
+    syncPointerFocusForActiveElement()
+
+    expect(button.dataset.wuiPointerFocus).toBe('true')
+    expect(innerHost.dataset.wuiPointerFocus).toBe('true')
+    expect(outer.dataset.wuiPointerFocus).toBe('true')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
+
+    expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
+    expect(innerHost.hasAttribute('data-wui-pointer-focus')).toBe(false)
+    expect(outer.hasAttribute('data-wui-pointer-focus')).toBe(false)
   })
 })
