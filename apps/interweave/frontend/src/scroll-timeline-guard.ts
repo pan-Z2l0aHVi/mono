@@ -13,12 +13,11 @@
  * `--os-scroll-percent` 变量，thumb 位置与库缓存的几何永远一致。代价是 thumb 位移从合成器
  * 动画退回主线程样式更新，肉眼无差别。
  *
- * 为什么放在这里而不是 `@greypan/app-scrollbars`：OverlayScrollbars 在模块顶层读取一次该
- * API，守卫必须先于它求值。打包器会把外部依赖的 import 提升到产物顶部，包内任何「先导入
- * 守卫模块」的写法经打包后都会落到 overlayscrollbars 求值之后——真机已复现失效。应用入口的
- * 第一条导入在 dev（vite 逐模块求值）与 prod（rollup 按执行序拼接）下都先于一切依赖求值，
- * 是唯一可靠的挂载点。仓库内其它直接依赖 overlayscrollbars 的代码（AddDialog、
- * DuplicateConfirmDialog 经 overlayscrollbars-vue）都在本入口的下游，天然被覆盖。
+ * 双路径挂载说明：当 `overlayscrollbars` 被 Rolldown 拆入独立 `vue-third-party-vendor`
+ * chunk 时，ESM 静态导入提升机制会让该 chunk 先于入口模块体求值，导致仅靠 JS 入口导入的守卫
+ * 落于 `overlayscrollbars` 顶层读取 `window.ScrollTimeline` 之后。因此生产与开发主路径已前移
+ * 至 `index.html` `<head>` 中的同步经典 `<script>`；本模块保留并继续由 `src/app-bootstrap.ts`
+ * 导入，专门为不经过 `index.html` 的 Vitest（jsdom / browser / browser-touch）测试环境兜底。
  */
 
 if (typeof window !== 'undefined') {
