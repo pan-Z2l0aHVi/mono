@@ -1,21 +1,45 @@
 <script setup lang="ts">
 import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
+import type {
+  WebUiCollapse,
+  WebUiDialog,
+  WebUiDrawer,
+  WebUiEditableText,
+  WebUiEvent,
+  WebUiInput,
+  WebUiSegmented,
+  WebUiSelect,
+  WebUiSwitch
+} from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import {
-  lucideAccessibility,
-  lucideBoxes,
-  lucideCode,
-  lucideKeyboard,
-  lucideLayoutGrid,
-  lucideSlidersHorizontal,
+  codexSidebar,
   icBaselinePhonelink,
+  lucideAccessibility,
+  lucideBell,
+  lucideBoxes,
+  lucideCheck,
+  lucideChevronDown,
+  lucideCode,
+  lucideHeart,
+  lucideInfo,
+  lucideKeyboard,
+  lucideMoon,
+  lucidePencil,
+  lucideSearch,
+  lucideSlidersHorizontal,
   lucideSparkles,
+  lucideStar,
+  lucideSun,
+  lucideThumbsUp,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import QuickLinkCard from '@/components/quick-link-card/index.vue'
+import { useUiStore } from '@/stores/ui'
 
 definePage({
   meta: { title: 'Home' }
@@ -36,7 +60,10 @@ const INSTALL_COMMANDS = [
   }
 }))
 
-// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），在 sm:grid-cols-2 与 2xl:grid-cols-3 下提供更宽的卡片阅读宽度。
+const AVATAR_SVG =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' fill='url(%23g)'/%3E%3Ccircle cx='48' cy='40' r='16' fill='%23eef2ff' fill-opacity='0.95'/%3E%3Ccircle cx='48' cy='84' r='26' fill='%23e0e7ff' fill-opacity='0.9'/%3E%3C/svg%3E"
+
+// 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），桌面端固定 2 列对称大卡。
 const FEATURED_COMPONENT_PATHS = new Set([
   '/components/button',
   '/components/icon',
@@ -57,6 +84,94 @@ const FEATURED_COMPONENT_PATHS = new Set([
 ])
 
 const router = useRouter()
+const ui = useUiStore()
+
+// 16 张活体预览卡片的本地交互状态
+const buttonLoading = ref(false)
+let buttonLoadingTimer: number | null = null
+const iconLiked = ref(true)
+const layoutCollapsed = ref(false)
+const previewThemeOverride = ref<'light' | 'dark' | null>(null)
+const resolvedPageAppearance = computed<'light' | 'dark'>(() => {
+  if (ui.appearance === 'dark') return 'dark'
+  if (ui.appearance === 'light') return 'light'
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light'
+})
+const previewAppearance = computed<'light' | 'dark'>(() => previewThemeOverride.value ?? resolvedPageAppearance.value)
+const inputValue = ref('')
+const selectValue = ref('vue')
+const switchChecked = ref(true)
+const segmentedValue = ref('day')
+const collapseOpen = ref(false)
+const editableValue = ref<string | null>(null)
+const editableDefaultText = () => '点击就地编辑'
+const badgeCount = ref(5)
+const dialogOpen = ref(false)
+const drawerOpen = ref(false)
+
+onBeforeUnmount(() => {
+  if (buttonLoadingTimer !== null) {
+    window.clearTimeout(buttonLoadingTimer)
+    buttonLoadingTimer = null
+  }
+})
+
+function triggerButtonLoading() {
+  if (buttonLoading.value) return
+  buttonLoading.value = true
+  buttonLoadingTimer = window.setTimeout(() => {
+    buttonLoading.value = false
+    buttonLoadingTimer = null
+  }, 900)
+}
+
+function togglePreviewAppearance() {
+  previewThemeOverride.value = previewAppearance.value === 'light' ? 'dark' : 'light'
+}
+
+function onInputChange(event: WebUiEvent<WebUiInput, 'input'>) {
+  inputValue.value = event.currentTarget.value
+}
+
+function onSelectChange(event: WebUiEvent<WebUiSelect, 'change'>) {
+  selectValue.value = event.currentTarget.value
+}
+
+function onSwitchChange(event: WebUiEvent<WebUiSwitch, 'change'>) {
+  switchChecked.value = event.currentTarget.checked
+}
+
+function onSegmentedInput(event: WebUiEvent<WebUiSegmented, 'input'>) {
+  segmentedValue.value = event.currentTarget.value
+}
+
+function onCollapseOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
+  collapseOpen.value = event.detail.open
+}
+
+function onEditableChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
+  editableValue.value = event.currentTarget.value
+}
+
+function onDialogOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
+  dialogOpen.value = event.detail.open
+}
+
+function onDrawerOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  drawerOpen.value = event.detail.open
+}
+
+function incrementBadge() {
+  badgeCount.value = badgeCount.value >= 9 ? 1 : badgeCount.value + 1
+}
+
+function triggerToast() {
+  toast.success('已保存更改', { message: '最新设置已同步生效' })
+}
 
 // 标题与描述延迟到渲染期求值：wuchale 的译文随当前语种变化，模块初始化的常量不会跟着更新。
 const sectionMeta: Record<NavSectionId, { title: () => string; description: () => string }> = {
@@ -175,15 +290,23 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </div>
 
     <h1 class="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4 text-balance">Web UI</h1>
-    <p class="text-sm text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-8 text-pretty">
+    <p class="text-sm text-(--wui-color-text-secondary) max-w-2xl leading-relaxed mb-6 text-pretty">
       基于 Web Components 的跨框架 UI 组件库 · Vue 3 交互示例与文档
     </p>
+
+    <div data-testid="home-hero-actions" class="mb-8 flex flex-wrap items-center justify-center gap-3">
+      <web-ui-button variant="primary" @click="router.push('/getting-started')">快速开始</web-ui-button>
+      <web-ui-button @click="router.push('/components')">浏览组件</web-ui-button>
+    </div>
 
     <section class="mb-12 w-full text-left" aria-label="安装">
       <Codeblock :nodes="[]" :preview="false" :variants="INSTALL_COMMANDS" switch-label="包管理器" />
     </section>
 
-    <div class="grid w-full grid-cols-1 gap-x-6 gap-y-3 mb-12 text-left md:grid-cols-2 xl:grid-cols-4">
+    <div
+      data-testid="home-features-grid"
+      class="grid w-full grid-cols-2 gap-x-4 gap-y-3 mb-14 text-left sm:gap-x-6 xl:grid-cols-4"
+    >
       <div
         v-for="feature in features"
         :key="feature.id"
@@ -195,15 +318,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </div>
 
     <div class="w-full text-left">
-      <div class="flex flex-col items-center gap-1.5 mb-10">
-        <div class="flex items-center justify-center gap-2 text-sm font-semibold text-(--wui-color-text-secondary)">
-          <web-ui-icon :icon="lucideLayoutGrid"></web-ui-icon>
-          <span>快速预览</span>
-        </div>
-        <span class="text-xs text-(--wui-color-text-tertiary)">精选组件</span>
-      </div>
-
-      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
+      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <template v-for="group in quickLinkGroups" :key="group.id">
           <div class="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">
             <h2 class="text-[20px] font-semibold text-(--wui-color-text)">{{ group.title() }}</h2>
@@ -216,13 +331,311 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
             :path="link.path"
             :label="link.label"
             :desc="link.desc()"
-          />
+          >
+            <template #preview>
+              <div v-if="link.path === '/components/button'" class="flex flex-wrap items-center justify-center gap-2.5">
+                <web-ui-button variant="primary" size="32" :loading="buttonLoading" @click="triggerButtonLoading">
+                  主要按钮
+                </web-ui-button>
+                <web-ui-button size="32" @click="triggerButtonLoading">默认按钮</web-ui-button>
+                <web-ui-button icon size="32" aria-label="搜索" @click="triggerButtonLoading">
+                  <web-ui-icon :icon="lucideSearch" :size="16"></web-ui-icon>
+                </web-ui-button>
+              </div>
+
+              <div v-else-if="link.path === '/components/icon'" class="flex items-center gap-2">
+                <web-ui-button icon variant="ghost" size="32" aria-label="喜欢" @click="iconLiked = !iconLiked">
+                  <web-ui-icon
+                    :icon="lucideHeart"
+                    :size="18"
+                    :class="iconLiked ? 'text-(--wui-color-accent)' : 'text-(--wui-color-text-secondary)'"
+                  ></web-ui-icon>
+                </web-ui-button>
+                <web-ui-button icon variant="ghost" size="32" aria-label="设为星标">
+                  <web-ui-icon :icon="lucideStar" :size="18" class="text-(--wui-color-text-secondary)"></web-ui-icon>
+                </web-ui-button>
+                <web-ui-button icon variant="ghost" size="32" aria-label="点赞">
+                  <web-ui-icon
+                    :icon="lucideThumbsUp"
+                    :size="18"
+                    class="text-(--wui-color-text-secondary)"
+                  ></web-ui-icon>
+                </web-ui-button>
+                <web-ui-button icon variant="ghost" size="32" aria-label="更多操作">
+                  <web-ui-icon :icon="lucideSparkles" :size="18" class="text-(--wui-color-text)"></web-ui-icon>
+                </web-ui-button>
+              </div>
+
+              <div
+                v-else-if="link.path === '/components/layout'"
+                class="flex h-28 w-full max-w-[280px] gap-2 overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-(--wui-color-page) p-2 shadow-xs"
+              >
+                <div
+                  class="flex shrink-0 flex-col justify-between rounded-lg border border-(--wui-color-border)/70 bg-(--wui-color-surface-sidebar) p-2 shadow-xs transition-[width] duration-200"
+                  :class="layoutCollapsed ? 'w-10 items-center' : 'w-22'"
+                >
+                  <div class="flex flex-col gap-1.5 pt-0.5">
+                    <div
+                      class="h-1.5 rounded-full bg-(--wui-color-accent)/80 transition-[width] duration-200"
+                      :class="layoutCollapsed ? 'w-3' : 'w-full'"
+                    ></div>
+                    <div
+                      class="h-1.5 rounded-full bg-(--wui-color-border) transition-[width] duration-200"
+                      :class="layoutCollapsed ? 'w-3' : 'w-4/5'"
+                    ></div>
+                    <div
+                      class="h-1.5 rounded-full bg-(--wui-color-border)/70 transition-[width] duration-200"
+                      :class="layoutCollapsed ? 'w-3' : 'w-3/5'"
+                    ></div>
+                  </div>
+                  <div class="flex" :class="layoutCollapsed ? 'justify-center' : 'justify-start'">
+                    <web-ui-button
+                      icon
+                      variant="ghost"
+                      size="24"
+                      aria-label="切换侧栏"
+                      @click="layoutCollapsed = !layoutCollapsed"
+                    >
+                      <web-ui-icon :icon="codexSidebar" :size="13"></web-ui-icon>
+                    </web-ui-button>
+                  </div>
+                </div>
+                <div class="flex flex-1 flex-col gap-2 py-1 pr-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="h-2 w-12 rounded-full bg-(--wui-color-surface-secondary)"></div>
+                    <div class="flex items-center gap-1">
+                      <span class="size-1.5 rounded-full bg-(--wui-color-border)"></span>
+                      <span class="size-1.5 rounded-full bg-(--wui-color-border)"></span>
+                    </div>
+                  </div>
+                  <div class="grid flex-1 grid-cols-2 gap-2">
+                    <div class="rounded-lg bg-(--wui-color-surface-secondary)"></div>
+                    <div class="rounded-lg bg-(--wui-color-surface-secondary)/70"></div>
+                  </div>
+                </div>
+              </div>
+
+              <web-ui-theme v-else-if="link.path === '/components/theme'" :appearance="previewAppearance" class="block">
+                <button
+                  type="button"
+                  class="flex w-full max-w-[240px] cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+                  @click="togglePreviewAppearance"
+                >
+                  <span
+                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--wui-color-surface-secondary)"
+                  >
+                    <web-ui-icon
+                      :icon="previewAppearance === 'light' ? lucideSun : lucideMoon"
+                      :size="15"
+                    ></web-ui-icon>
+                  </span>
+                  <span class="text-xs font-medium">切换明暗模式</span>
+                </button>
+              </web-ui-theme>
+
+              <web-ui-input
+                v-else-if="link.path === '/components/input'"
+                class="w-full max-w-[280px] [--wui-input-width:100%]"
+                placeholder="输入文本"
+                clearable
+                :value="inputValue"
+                @input="onInputChange"
+              >
+                <web-ui-icon slot="prefix" :icon="lucideSearch" :size="15"></web-ui-icon>
+              </web-ui-input>
+
+              <web-ui-select
+                v-else-if="link.path === '/components/select'"
+                class="w-full max-w-[240px] [--wui-input-width:100%]"
+                :value="selectValue"
+                aria-label="选择框架"
+                @change="onSelectChange"
+              >
+                <web-ui-option value="vue" label="Vue">Vue</web-ui-option>
+                <web-ui-option value="react" label="React">React</web-ui-option>
+                <web-ui-option value="lit" label="Lit">Lit</web-ui-option>
+              </web-ui-select>
+
+              <div
+                v-else-if="link.path === '/components/switch'"
+                class="flex w-full max-w-[220px] items-center justify-between gap-4"
+              >
+                <div class="flex items-center gap-2">
+                  <span
+                    class="size-2 rounded-full transition-colors duration-200"
+                    :class="switchChecked ? 'bg-(--wui-color-success)' : 'bg-(--wui-color-border)'"
+                  ></span>
+                  <span class="text-xs font-medium text-(--wui-color-text-secondary)">
+                    {{ switchChecked ? '已开启' : '已关闭' }}
+                  </span>
+                </div>
+                <web-ui-switch :checked="switchChecked" aria-label="启用开关" @change="onSwitchChange"></web-ui-switch>
+              </div>
+
+              <web-ui-segmented
+                v-else-if="link.path === '/components/segmented'"
+                aria-label="周期切换"
+                variant="inset"
+                :value="segmentedValue"
+                @input="onSegmentedInput"
+              >
+                <web-ui-segmented-trigger value="day">日</web-ui-segmented-trigger>
+                <web-ui-segmented-trigger value="week">周</web-ui-segmented-trigger>
+                <web-ui-segmented-trigger value="month">月</web-ui-segmented-trigger>
+              </web-ui-segmented>
+
+              <web-ui-collapse
+                v-else-if="link.path === '/components/collapse'"
+                class="w-full max-w-[260px]"
+                :open="collapseOpen"
+                @open-change="onCollapseOpenChange"
+              >
+                <web-ui-button full size="32">
+                  <span>展开内容</span>
+                  <web-ui-icon
+                    slot="suffix"
+                    :icon="lucideChevronDown"
+                    :size="14"
+                    class="transition-transform duration-200"
+                    :class="{ 'rotate-180': collapseOpen }"
+                  ></web-ui-icon>
+                </web-ui-button>
+                <div slot="content" class="px-2.5 pt-2.5 text-xs leading-relaxed text-(--wui-color-text-secondary)">
+                  点击按钮平滑展开或收起内容区域。
+                </div>
+              </web-ui-collapse>
+
+              <div
+                v-else-if="link.path === '/components/editable-text'"
+                class="flex items-center gap-2 border-b border-dashed border-(--wui-color-border) pb-1"
+              >
+                <web-ui-icon
+                  :icon="lucidePencil"
+                  :size="14"
+                  class="shrink-0 text-(--wui-color-text-tertiary)"
+                ></web-ui-icon>
+                <web-ui-editable-text
+                  class="text-sm font-medium text-(--wui-color-text)"
+                  :value="editableValue ?? editableDefaultText()"
+                  aria-label="可编辑文本"
+                  @change="onEditableChange"
+                ></web-ui-editable-text>
+              </div>
+
+              <div v-else-if="link.path === '/components/avatar'" class="flex items-center gap-3">
+                <web-ui-avatar :src="AVATAR_SVG" alt="Grey" :size="40"></web-ui-avatar>
+                <web-ui-avatar name="Grey Pan" :size="40"></web-ui-avatar>
+                <web-ui-avatar shape="square" alt="Web UI" :size="40"></web-ui-avatar>
+              </div>
+
+              <div v-else-if="link.path === '/components/badge'" class="flex items-center gap-4">
+                <web-ui-badge :count="badgeCount">
+                  <web-ui-button size="32" @click="incrementBadge">消息</web-ui-button>
+                </web-ui-badge>
+                <web-ui-badge dot>
+                  <web-ui-button icon size="32" aria-label="消息通知" @click="incrementBadge">
+                    <web-ui-icon :icon="lucideBell" :size="16"></web-ui-icon>
+                  </web-ui-button>
+                </web-ui-badge>
+              </div>
+
+              <div
+                v-else-if="link.path === '/components/dialog'"
+                class="wui-glass flex w-full max-w-[260px] flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="h-2.5 w-20 rounded-full bg-(--wui-color-text)/75"></div>
+                  <span class="size-2 rounded-full bg-(--wui-color-border)"></span>
+                </div>
+                <div class="flex flex-col gap-1.5 pb-1">
+                  <div class="h-1.5 w-full rounded-full bg-(--wui-color-surface-secondary)"></div>
+                  <div class="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <web-ui-button full variant="secondary" size="28" @click="dialogOpen = true">取消</web-ui-button>
+                  <web-ui-button full variant="primary" size="28" @click="dialogOpen = true">确认保存</web-ui-button>
+                </div>
+              </div>
+
+              <div
+                v-else-if="link.path === '/components/drawer'"
+                class="relative flex h-26 w-full max-w-[280px] overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 dark:bg-black/45"
+              >
+                <div class="flex flex-1 flex-col justify-center gap-1.5 p-3 opacity-45">
+                  <div class="h-2 w-12 rounded-full bg-(--wui-color-text)/40"></div>
+                  <div class="h-1.5 w-16 rounded-full bg-(--wui-color-text)/30"></div>
+                  <div class="h-1.5 w-10 rounded-full bg-(--wui-color-text)/25"></div>
+                </div>
+                <div
+                  class="relative flex w-[164px] shrink-0 flex-col justify-between rounded-l-[22px] bg-(--wui-color-surface) py-2.5 pl-5 pr-3 shadow-[var(--wui-shadow-panel)]"
+                >
+                  <span
+                    class="absolute left-2 top-1/2 h-9 w-1 -translate-y-1/2 rounded-full bg-(--wui-color-text)/25"
+                    aria-hidden="true"
+                  ></span>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="h-2 w-14 rounded-full bg-(--wui-color-text)/75"></div>
+                    <span class="size-2 rounded-full bg-(--wui-color-border)"></span>
+                  </div>
+                  <div class="flex flex-col gap-1.5">
+                    <div class="h-1.5 w-full rounded-full bg-(--wui-color-surface-secondary)"></div>
+                    <div class="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
+                  </div>
+                  <web-ui-button full size="24" @click="drawerOpen = true">打开抽屉</web-ui-button>
+                </div>
+              </div>
+
+              <div v-else-if="link.path === '/components/tooltip'" class="flex flex-col items-center gap-2">
+                <div
+                  role="tooltip"
+                  class="wui-glass rounded-[22px] bg-(--wui-color-surface-menu) px-2.5 py-1.5 text-[13px] text-(--wui-color-text-secondary) [--wui-color-glass-ring:transparent] [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                >
+                  悬停查看补充说明
+                </div>
+                <web-ui-button size="32">
+                  <web-ui-icon slot="prefix" :icon="lucideInfo" :size="15"></web-ui-icon>
+                  <span>悬停提示</span>
+                </web-ui-button>
+              </div>
+
+              <div
+                v-else-if="link.path === '/components/toast'"
+                class="wui-glass flex w-full max-w-[320px] items-center justify-between gap-3 rounded-[22px] bg-(--wui-color-surface-overlay) px-3.5 py-2.5 [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+              >
+                <div class="flex min-w-0 items-center gap-2">
+                  <web-ui-icon :icon="lucideCheck" :size="16" class="shrink-0 text-(--wui-color-success)"></web-ui-icon>
+                  <div class="min-w-0 text-left">
+                    <div class="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
+                    <div class="truncate text-[11px] text-(--wui-color-text-secondary)">最新设置已同步生效</div>
+                  </div>
+                </div>
+                <web-ui-button size="24" class="shrink-0" @click="triggerToast">触发通知</web-ui-button>
+              </div>
+            </template>
+          </QuickLinkCard>
         </template>
       </div>
 
       <div class="mt-10 flex justify-center">
-        <web-ui-button variant="secondary" @click="router.push('/components')">查看全部组件</web-ui-button>
+        <web-ui-button @click="router.push('/components')">查看全部组件</web-ui-button>
       </div>
     </div>
+
+    <web-ui-dialog :open="dialogOpen" heading="确认保存更改？" @open-change="onDialogOpenChange">
+      <p class="m-0 text-left text-sm">确认后将立即应用本次修改，之后仍可随时调整。</p>
+      <web-ui-button slot="footer" full variant="primary" @click="dialogOpen = false">确认保存</web-ui-button>
+      <web-ui-button slot="footer" full @click="dialogOpen = false">取消</web-ui-button>
+    </web-ui-dialog>
+
+    <web-ui-drawer
+      :open="drawerOpen"
+      :placement="ui.mobile ? 'bottom' : 'right'"
+      draggable
+      heading="侧边抽屉预览"
+      @open-change="onDrawerOpenChange"
+    >
+      <p class="m-0 text-left text-sm">支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。</p>
+      <web-ui-button slot="footer" full @click="drawerOpen = false">关闭</web-ui-button>
+    </web-ui-drawer>
   </div>
 </template>

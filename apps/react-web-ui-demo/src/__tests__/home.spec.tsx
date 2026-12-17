@@ -40,7 +40,7 @@ describe('首页壳文案跟随语种', () => {
     expect(await screen.findByText('变体、尺寸、图标、加载状态')).toBeTruthy()
     expect(screen.getByText('跨框架一致')).toBeTruthy()
     expect(screen.getByText('核心基础')).toBeTruthy()
-    expect(screen.getByText('精选组件')).toBeTruthy()
+    expect(screen.getByText('浏览组件')).toBeTruthy()
 
     const grid = screen.getByTestId('home-quick-links-grid')
     expect(grid.querySelectorAll('a').length).toBe(16)

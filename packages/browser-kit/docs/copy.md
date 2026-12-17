@@ -22,6 +22,7 @@ const input = Object.assign(document.createElement('web-ui-input'), {
   placeholder: 'Text to copy',
   clearable: true
 })
+input.style.setProperty('--wui-input-width', 'min(100%, 300px)')
 const btn = Object.assign(document.createElement('web-ui-button'), { textContent: 'Copy text' })
 const status = document.createElement('pre')
 
