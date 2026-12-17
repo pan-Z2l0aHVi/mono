@@ -34,14 +34,14 @@ const tracker = defineTracker({
 
 // --- 2. Sandbox interactive DOM ---
 const out = document.createElement('pre')
-const btn = (label: string, fn: () => void, variant: 'primary' | 'secondary' | 'glass' = 'secondary') =>
+const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' = 'glass') =>
   Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
 const render = () => {
   out.textContent = logs.slice(0, 4).join('\n') || '(idle)'
 }
 render()
 document.body.append(
-  btn('Track batch', () => tracker.track({ event: 'page_view', path: '/docs' }), 'secondary'),
+  btn('Track batch', () => tracker.track({ event: 'page_view', path: '/docs' }), 'glass'),
   btn('Track urgent', () => tracker.track({ event: 'checkout_start' }, 0), 'primary'),
   btn('Flush', () => void tracker.flush(), 'glass'),
   out

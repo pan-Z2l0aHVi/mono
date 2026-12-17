@@ -115,7 +115,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 export default function Demo() {
   return (
-    <web-ui-empty className="[--wui-empty-icon-size:72px]">
+    <web-ui-empty className="[--wui-empty-icon-size:64px]">
       <web-ui-icon slot="icon" icon={lucideSearch} size={64}></web-ui-icon>
       <strong>没有匹配的条目</strong>
       <span slot="description">试试更短的关键词，或者换一个筛选条件。</span>
@@ -130,7 +130,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-empty class="[--wui-empty-icon-size:72px]">
+  <web-ui-empty class="[--wui-empty-icon-size:64px]">
     <web-ui-icon slot="icon" :icon="lucideSearch" :size="64"></web-ui-icon>
     <strong>没有匹配的条目</strong>
     <span slot="description">试试更短的关键词，或者换一个筛选条件。</span>
@@ -160,7 +160,7 @@ export default function Demo() {
       ></web-ui-empty>
       <web-ui-empty title="默认空态"></web-ui-empty>
       <web-ui-empty
-        className="[--wui-empty-icon-size:72px] [--wui-empty-title-font-size:20px] [--wui-empty-icon-color:var(--wui-color-accent)] [--wui-empty-icon-opacity:1]"
+        className="[--wui-empty-icon-size:64px] [--wui-empty-title-font-size:20px] [--wui-empty-icon-color:var(--wui-color-accent)] [--wui-empty-icon-opacity:1]"
         title="醒目空态"
         description="颜色与深浅是两枚变量：换掉颜色，再让图形回到整颗原色。"
       ></web-ui-empty>
@@ -178,7 +178,7 @@ export default function Demo() {
     ></web-ui-empty>
     <web-ui-empty title="默认空态"></web-ui-empty>
     <web-ui-empty
-      class="[--wui-empty-icon-size:72px] [--wui-empty-title-font-size:20px] [--wui-empty-icon-color:var(--wui-color-accent)] [--wui-empty-icon-opacity:1]"
+      class="[--wui-empty-icon-size:64px] [--wui-empty-title-font-size:20px] [--wui-empty-icon-color:var(--wui-color-accent)] [--wui-empty-icon-opacity:1]"
       title="醒目空态"
       description="颜色与深浅是两枚变量：换掉颜色，再让图形回到整颗原色。"
     ></web-ui-empty>
@@ -225,7 +225,7 @@ export default function Demo() {
       ></web-ui-empty>
 
       <web-ui-empty
-        className="[--wui-empty-icon-size:56px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+        className="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
         title="图形放大并换色"
         description="只换颜色不碰 opacity，图形仍是默认的淡一档。"
       ></web-ui-empty>
@@ -260,7 +260,7 @@ export default function Demo() {
     ></web-ui-empty>
 
     <web-ui-empty
-      class="[--wui-empty-icon-size:56px] [--wui-empty-icon-color:var(--wui-color-accent)]"
+      class="[--wui-empty-icon-size:48px] [--wui-empty-icon-color:var(--wui-color-accent)]"
       title="图形放大并换色"
       description="只换颜色不碰 opacity，图形仍是默认的淡一档。"
     ></web-ui-empty>
@@ -306,7 +306,7 @@ export default function Demo() {
 | ----------------------------------- | -------------------------- | ---------------------------- |
 | `--wui-empty-min-height`            | 最小高度                   | `240px`                      |
 | `--wui-empty-padding`               | 内边距                     | `32px 24px`                  |
-| `--wui-empty-icon-size`             | 图形边长，盒与图形同尺寸   | `56px`                       |
+| `--wui-empty-icon-size`             | 图形边长，盒与图形同尺寸   | `48px`                       |
 | `--wui-empty-icon-color`            | 图形颜色（实色，不含透明） | `--wui-color-text-secondary` |
 | `--wui-empty-icon-opacity`          | 图形整体深浅               | `0.72`                       |
 | `--wui-empty-content-width`         | 标题/描述/操作区最大宽度   | `480px`                      |
@@ -323,9 +323,9 @@ export default function Demo() {
 
 图形边长、最小高度、内边距与标题/描述字号是独立的 `--wui-empty-*` 变量，方便分别微调。需要整体缩放时可成组设置以下推荐组合（档位 / `--wui-empty-icon-size` / `--wui-empty-min-height` / `--wui-empty-padding` / `--wui-empty-title-font-size` / `--wui-empty-description-font-size`）：
 
-- `40`：`29px` / `171px` / `23px 17px` / `14px` / `13px`
-- `56`（默认）：`56px` / `240px` / `32px 24px` / `16px` / `14px`
-- `72`：`51px` / `309px` / `41px 31px` / `16px` / `14px`
+- `36`：`36px` / `180px` / `24px 18px` / `14px` / `13px`
+- `48`（默认）：`48px` / `240px` / `32px 24px` / `16px` / `14px`
+- `64`：`64px` / `320px` / `43px 32px` / `16px` / `14px`
 
 ### 如何调整默认图形或自定义 icon 插槽的尺寸与颜色？
 

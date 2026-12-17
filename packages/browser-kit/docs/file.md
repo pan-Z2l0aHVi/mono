@@ -23,7 +23,7 @@ async function inspectFile(file: File) {
 const input = Object.assign(document.createElement('input'), { type: 'file', hidden: true })
 const pickBtn = Object.assign(document.createElement('web-ui-button'), {
   textContent: 'Choose file',
-  variant: 'secondary' as const
+  variant: 'glass' as const
 })
 const btn = Object.assign(document.createElement('web-ui-button'), {
   textContent: 'Inspect 1x1 PNG',
