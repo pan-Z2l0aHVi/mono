@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
-import { devHttpsPlugin, testPorts } from '@greypan/monorepo-kit/vite'
+import { devHttpsPlugin, testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -51,7 +51,19 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: webUiCodeSplittingGroups()
+          groups: [
+            ...webUiCodeSplittingGroups(),
+            ...vendorCodeSplittingGroups({
+              framework: 'react',
+              thirdParty: [
+                '@tanstack/react-router',
+                'zustand',
+                'react-error-boundary',
+                'overlayscrollbars',
+                'overlayscrollbars-react'
+              ]
+            })
+          ]
         }
       }
     }

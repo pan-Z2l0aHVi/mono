@@ -1,3 +1,4 @@
+import { vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type WebUiCodeSplittingGroup, webUiCodeSplittingGroups } from '../index'
@@ -120,5 +121,26 @@ describe('webUiCodeSplittingGroups', () => {
         ]
       })
     ).toEqual([])
+  })
+})
+
+describe('webUiCodeSplittingGroups 与 vendorCodeSplittingGroups 优先级偏序', () => {
+  it('严格满足 framework-vendor > lit > third-party-vendor > web-ui-icons > web-ui-shared', () => {
+    const webUi = webUiCodeSplittingGroups()
+    const litPriority = webUi.find(group => group.name === 'lit')!.priority!
+    const iconsPriority = webUi.find(group => group.name === 'web-ui-icons')!.priority!
+    const sharedPriority = webUi.find(group => group.name === 'web-ui-shared')!.priority!
+
+    for (const framework of ['vue', 'react'] as const) {
+      const [coreVendor, thirdPartyVendor] = vendorCodeSplittingGroups({
+        framework,
+        thirdParty: ['overlayscrollbars']
+      })
+
+      expect(coreVendor!.priority).toBeGreaterThan(litPriority)
+      expect(litPriority).toBeGreaterThan(thirdPartyVendor!.priority)
+      expect(thirdPartyVendor!.priority).toBeGreaterThan(iconsPriority)
+      expect(iconsPriority).toBeGreaterThan(sharedPriority)
+    }
   })
 })
