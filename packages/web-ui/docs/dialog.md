@@ -15,24 +15,11 @@ import { useState } from 'react'
 
 export default function Demo() {
   const [open, setOpen] = useState(false)
-  const [changes, setChanges] = useState(0)
-  const [last, setLast] = useState('-')
 
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-button onClick={() => setOpen(true)}>Open dialog</web-ui-button>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change: {changes} times · last detail.open = {last}
-      </output>
-      <web-ui-dialog
-        open={open}
-        heading="Confirm action"
-        onopen-change={event => {
-          setChanges(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-          setOpen(event.detail.open)
-        }}
-      >
+      <web-ui-dialog open={open} heading="Confirm action" onopen-change={event => setOpen(event.detail.open)}>
         <p className="m-0">This cannot be undone. Continue anyway?</p>
         <web-ui-button slot="footer" full variant="secondary" onClick={() => setOpen(false)}>
           Cancel
@@ -50,10 +37,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <web-ui-button @click="open = true">Open dialog</web-ui-button>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change: {{ changes }} times · last detail.open = {{ last }}
-    </output>
-    <web-ui-dialog :open="open" heading="Confirm action" @open-change="onOpenChange">
+    <web-ui-dialog :open="open" heading="Confirm action" @open-change="open = $event.detail.open">
       <p class="m-0">This cannot be undone. Continue anyway?</p>
       <web-ui-button slot="footer" full variant="secondary" @click="open = false">Cancel</web-ui-button>
       <web-ui-button slot="footer" full variant="danger" @click="open = false">Delete</web-ui-button>
@@ -62,18 +46,9 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { ref } from 'vue'
 
 const open = ref(false)
-const changes = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
-  changes.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-  open.value = event.detail.open
-}
 </script>
 ```
 
@@ -303,7 +278,6 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-button onClick={() => setOpen(true)}>Open image details</web-ui-button>
-      <output className="text-sm text-(--wui-color-text-secondary)">headless dialog: {open ? 'open' : 'closed'}</output>
       <web-ui-dialog
         open={open}
         headless
@@ -339,7 +313,6 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <web-ui-button @click="open = true">Open image details</web-ui-button>
-    <output class="text-sm text-(--wui-color-text-secondary)"> headless dialog: {{ open ? 'open' : 'closed' }} </output>
     <web-ui-dialog :open="open" headless aria-dialog-label="Image details" @open-change="open = $event.detail.open">
       <div class="flex flex-col gap-4">
         <div class="flex items-start justify-between gap-3">

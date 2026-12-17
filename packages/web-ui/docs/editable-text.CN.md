@@ -8,14 +8,57 @@
 
 ### 基础用法
 
-点击文字在点击处落光标进入编辑（按 Tab 则落在末尾），字体、颜色与对齐均继承外部上下文。
+点击文字即可在落点位置就地编辑（或用 Tab 聚焦到末尾），编辑态自然继承周围字号与字重，不引发布局跳动。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex w-full max-w-md flex-col gap-1.5 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-5 shadow-xs">
+      <web-ui-editable-text
+        value="Q4 设计系统路线图"
+        aria-label="文档标题"
+        className="text-lg font-semibold text-(--wui-color-text)"
+      ></web-ui-editable-text>
+      <web-ui-editable-text
+        value="点击任意一行就地编辑，文字排版会无感延续到编辑态"
+        aria-label="文档副标题"
+        className="text-sm text-(--wui-color-text-secondary)"
+      ></web-ui-editable-text>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div
+    class="flex w-full max-w-md flex-col gap-1.5 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-5 shadow-xs"
+  >
+    <web-ui-editable-text
+      value="Q4 设计系统路线图"
+      aria-label="文档标题"
+      class="text-lg font-semibold text-(--wui-color-text)"
+    ></web-ui-editable-text>
+    <web-ui-editable-text
+      value="点击任意一行就地编辑，文字排版会无感延续到编辑态"
+      aria-label="文档副标题"
+      class="text-sm text-(--wui-color-text-secondary)"
+    ></web-ui-editable-text>
+  </div>
+</template>
+```
+
+### 空值与占位文本
+
+值为空时显示 `placeholder`，即使 `value` 与 `placeholder` 均为空也保留一行可点击区域。
 
 ```tsx
 export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text value="点击就地编辑" aria-label="标题"></web-ui-editable-text>
-      <web-ui-editable-text value="这一段把排版继承给编辑层" className="text-lg font-medium"></web-ui-editable-text>
+      <web-ui-editable-text placeholder="未命名项目" aria-label="空值"></web-ui-editable-text>
+      <web-ui-editable-text value="有值时不显示占位" placeholder="未命名项目" aria-label="有值"></web-ui-editable-text>
+      <web-ui-editable-text aria-label="清空之后"></web-ui-editable-text>
     </div>
   )
 }
@@ -24,10 +67,152 @@ export default function Demo() {
 ```vue
 <template>
   <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text value="点击就地编辑" aria-label="标题"></web-ui-editable-text>
-    <web-ui-editable-text value="这一段把排版继承给编辑层" class="text-lg font-medium"></web-ui-editable-text>
+    <web-ui-editable-text placeholder="未命名项目" aria-label="空值"></web-ui-editable-text>
+    <web-ui-editable-text value="有值时不显示占位" placeholder="未命名项目" aria-label="有值"></web-ui-editable-text>
+    <web-ui-editable-text aria-label="清空之后"></web-ui-editable-text>
   </div>
 </template>
+```
+
+### 多行
+
+按 `pre-wrap` 渲染值中已有的 `\n` 换行与自然折行，进入编辑态时内容不发生位移。
+
+```tsx
+export default function Demo() {
+  return (
+    <web-ui-editable-text
+      className="w-80 max-w-full"
+      value={'第一行按值里的换行成行\n第二行的长文案会在盒宽处折行，文字态与编辑态共用同一个盒'}
+      placeholder="多行占位"
+      aria-label="多行"
+    ></web-ui-editable-text>
+  )
+}
+```
+
+```vue
+<template>
+  <web-ui-editable-text
+    class="w-80 max-w-full"
+    :value="multiline"
+    placeholder="多行占位"
+    aria-label="多行"
+  ></web-ui-editable-text>
+</template>
+
+<script setup lang="ts">
+const multiline = '第一行按值里的换行成行\n第二行的长文案会在盒宽处折行，文字态与编辑态共用同一个盒'
+</script>
+```
+
+### 禁用和只读
+
+`disabled` 阻止编辑并移出 Tab 序列（不置灰），`readonly` 仍允许聚焦与复制但拒绝输入。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text value="禁用：点不动，也不在 tab 序列里" disabled aria-label="禁用"></web-ui-editable-text>
+      <web-ui-editable-text placeholder="禁用且空值：仍显示占位" disabled aria-label="禁用空值"></web-ui-editable-text>
+      <web-ui-editable-text value="只读：能选中复制，改不动" readonly aria-label="只读"></web-ui-editable-text>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text value="禁用：点不动，也不在 tab 序列里" disabled aria-label="禁用"></web-ui-editable-text>
+    <web-ui-editable-text placeholder="禁用且空值：仍显示占位" disabled aria-label="禁用空值"></web-ui-editable-text>
+    <web-ui-editable-text value="只读：能选中复制，改不动" readonly aria-label="只读"></web-ui-editable-text>
+  </div>
+</template>
+```
+
+### 聚焦与全选
+
+调用 `focus()` 或 `select()` 程序化进入编辑态，其中 `select()` 会同时全选内容。
+
+```tsx
+import type { WebUiEditableText } from '@greypan/web-ui'
+import { useRef } from 'react'
+
+export default function Demo() {
+  const fieldRef = useRef<WebUiEditableText>(null)
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text ref={fieldRef} value="全选之后可以直接输入替换" aria-label="替换"></web-ui-editable-text>
+      <div className="flex flex-wrap items-center gap-3">
+        <web-ui-button onClick={() => fieldRef.current?.focus()}>聚焦</web-ui-button>
+        <web-ui-button onClick={() => fieldRef.current?.select()}>全选</web-ui-button>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text ref="field" value="全选之后可以直接输入替换" aria-label="替换"></web-ui-editable-text>
+    <div class="flex flex-wrap items-center gap-3">
+      <web-ui-button @click="field?.focus()">聚焦</web-ui-button>
+      <web-ui-button @click="field?.select()">全选</web-ui-button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { WebUiEditableText } from '@greypan/web-ui'
+import { useTemplateRef } from 'vue'
+
+const field = useTemplateRef<WebUiEditableText>('field')
+</script>
+```
+
+### CSS 变量
+
+通过 `--wui-editable-text-white-space`、`--wui-editable-text-overflow-wrap` 与 `--wui-color-accent` 自定义空白、断词与光标色。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-editable-text value="AAAABBBBCCCCDDDDEEEE" className="w-32" aria-label="长串断词"></web-ui-editable-text>
+      <web-ui-editable-text
+        value={'空白按原样保留\n默认就是 pre-wrap'}
+        className="w-40 [--wui-editable-text-white-space:pre]"
+        aria-label="保留空白"
+      ></web-ui-editable-text>
+      <web-ui-editable-text
+        value="光标色改到这个 accent"
+        className="[--wui-color-accent:#7c3aed]"
+      ></web-ui-editable-text>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-editable-text value="AAAABBBBCCCCDDDDEEEE" class="w-32" aria-label="长串断词"></web-ui-editable-text>
+    <web-ui-editable-text
+      :value="spacing"
+      class="w-40 [--wui-editable-text-white-space:pre]"
+      aria-label="保留空白"
+    ></web-ui-editable-text>
+    <web-ui-editable-text value="光标色改到这个 accent" class="[--wui-color-accent:#7c3aed]"></web-ui-editable-text>
+  </div>
+</template>
+
+<script setup lang="ts">
+const spacing = '空白按原样保留\n默认就是 pre-wrap'
+</script>
 ```
 
 ### 受控值与提交
@@ -144,90 +329,6 @@ function onCancel() {
   last.value = 'cancel：Escape 已把值恢复成进入编辑时的状态'
 }
 </script>
-```
-
-### 空值与占位文本
-
-值为空时显示 `placeholder`，即使 `value` 与 `placeholder` 均为空也保留一行可点击区域。
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text placeholder="未命名项目" aria-label="空值"></web-ui-editable-text>
-      <web-ui-editable-text value="有值时不显示占位" placeholder="未命名项目" aria-label="有值"></web-ui-editable-text>
-      <web-ui-editable-text aria-label="清空之后"></web-ui-editable-text>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text placeholder="未命名项目" aria-label="空值"></web-ui-editable-text>
-    <web-ui-editable-text value="有值时不显示占位" placeholder="未命名项目" aria-label="有值"></web-ui-editable-text>
-    <web-ui-editable-text aria-label="清空之后"></web-ui-editable-text>
-  </div>
-</template>
-```
-
-### 多行
-
-按 `pre-wrap` 渲染值中已有的 `\n` 换行与自然折行，进入编辑态时内容不发生位移。
-
-```tsx
-export default function Demo() {
-  return (
-    <web-ui-editable-text
-      className="w-80 max-w-full"
-      value={'第一行按值里的换行成行\n第二行的长文案会在盒宽处折行，文字态与编辑态共用同一个盒'}
-      placeholder="多行占位"
-      aria-label="多行"
-    ></web-ui-editable-text>
-  )
-}
-```
-
-```vue
-<template>
-  <web-ui-editable-text
-    class="w-80 max-w-full"
-    :value="multiline"
-    placeholder="多行占位"
-    aria-label="多行"
-  ></web-ui-editable-text>
-</template>
-
-<script setup lang="ts">
-const multiline = '第一行按值里的换行成行\n第二行的长文案会在盒宽处折行，文字态与编辑态共用同一个盒'
-</script>
-```
-
-### 禁用和只读
-
-`disabled` 阻止编辑并移出 Tab 序列（不置灰），`readonly` 仍允许聚焦与复制但拒绝输入。
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text value="禁用：点不动，也不在 tab 序列里" disabled aria-label="禁用"></web-ui-editable-text>
-      <web-ui-editable-text placeholder="禁用且空值：仍显示占位" disabled aria-label="禁用空值"></web-ui-editable-text>
-      <web-ui-editable-text value="只读：能选中复制，改不动" readonly aria-label="只读"></web-ui-editable-text>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text value="禁用：点不动，也不在 tab 序列里" disabled aria-label="禁用"></web-ui-editable-text>
-    <web-ui-editable-text placeholder="禁用且空值：仍显示占位" disabled aria-label="禁用空值"></web-ui-editable-text>
-    <web-ui-editable-text value="只读：能选中复制，改不动" readonly aria-label="只读"></web-ui-editable-text>
-  </div>
-</template>
 ```
 
 ### 表单值
@@ -410,89 +511,6 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
   const value = event.currentTarget.value
   queueMicrotask(() => (saved.value = value))
 }
-</script>
-```
-
-### 聚焦与全选
-
-调用 `focus()` 或 `select()` 程序化进入编辑态，其中 `select()` 会同时全选内容。
-
-```tsx
-import type { WebUiEditableText } from '@greypan/web-ui'
-import { useRef } from 'react'
-
-export default function Demo() {
-  const fieldRef = useRef<WebUiEditableText>(null)
-
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text ref={fieldRef} value="全选之后可以直接输入替换" aria-label="替换"></web-ui-editable-text>
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button onClick={() => fieldRef.current?.focus()}>聚焦</web-ui-button>
-        <web-ui-button onClick={() => fieldRef.current?.select()}>全选</web-ui-button>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text ref="field" value="全选之后可以直接输入替换" aria-label="替换"></web-ui-editable-text>
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button @click="field?.focus()">聚焦</web-ui-button>
-      <web-ui-button @click="field?.select()">全选</web-ui-button>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiEditableText } from '@greypan/web-ui'
-import { useTemplateRef } from 'vue'
-
-const field = useTemplateRef<WebUiEditableText>('field')
-</script>
-```
-
-### CSS 变量
-
-通过 `--wui-editable-text-white-space`、`--wui-editable-text-overflow-wrap` 与 `--wui-color-accent` 自定义空白、断词与光标色。
-
-```tsx
-export default function Demo() {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <web-ui-editable-text value="AAAABBBBCCCCDDDDEEEE" className="w-32" aria-label="长串断词"></web-ui-editable-text>
-      <web-ui-editable-text
-        value={'空白按原样保留\n默认就是 pre-wrap'}
-        className="w-40 [--wui-editable-text-white-space:pre]"
-        aria-label="保留空白"
-      ></web-ui-editable-text>
-      <web-ui-editable-text
-        value="光标色改到这个 accent"
-        className="[--wui-color-accent:#7c3aed]"
-      ></web-ui-editable-text>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex flex-col items-start gap-3">
-    <web-ui-editable-text value="AAAABBBBCCCCDDDDEEEE" class="w-32" aria-label="长串断词"></web-ui-editable-text>
-    <web-ui-editable-text
-      :value="spacing"
-      class="w-40 [--wui-editable-text-white-space:pre]"
-      aria-label="保留空白"
-    ></web-ui-editable-text>
-    <web-ui-editable-text value="光标色改到这个 accent" class="[--wui-color-accent:#7c3aed]"></web-ui-editable-text>
-  </div>
-</template>
-
-<script setup lang="ts">
-const spacing = '空白按原样保留\n默认就是 pre-wrap'
 </script>
 ```
 

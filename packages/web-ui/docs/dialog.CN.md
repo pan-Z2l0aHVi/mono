@@ -8,32 +8,19 @@
 
 ### 基础用法
 
-通过 `open` 控制显示状态，并在 `open-change` 中同步 Escape 或遮罩点击引发的关闭。
+通过 `open` 控制显隐，并经 `open-change` 同步 Escape 或点击遮罩触发的关闭状态。
 
 ```tsx
 import { useState } from 'react'
 
 export default function Demo() {
   const [open, setOpen] = useState(false)
-  const [changes, setChanges] = useState(0)
-  const [last, setLast] = useState('-')
 
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-button onClick={() => setOpen(true)}>打开对话框</web-ui-button>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change：{changes} 次 · 最后一次 detail.open = {last}
-      </output>
-      <web-ui-dialog
-        open={open}
-        heading="确认操作"
-        onopen-change={event => {
-          setChanges(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-          setOpen(event.detail.open)
-        }}
-      >
-        <p className="m-0">删除后无法恢复，确定继续吗？</p>
+      <web-ui-dialog open={open} heading="确认操作" onopen-change={event => setOpen(event.detail.open)}>
+        <p className="m-0">此操作不可撤销，确定继续吗？</p>
         <web-ui-button slot="footer" full variant="secondary" onClick={() => setOpen(false)}>
           取消
         </web-ui-button>
@@ -50,11 +37,8 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <web-ui-button @click="open = true">打开对话框</web-ui-button>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change：{{ changes }} 次 · 最后一次 detail.open = {{ last }}
-    </output>
-    <web-ui-dialog :open="open" heading="确认操作" @open-change="onOpenChange">
-      <p class="m-0">删除后无法恢复，确定继续吗？</p>
+    <web-ui-dialog :open="open" heading="确认操作" @open-change="open = $event.detail.open">
+      <p class="m-0">此操作不可撤销，确定继续吗？</p>
       <web-ui-button slot="footer" full variant="secondary" @click="open = false">取消</web-ui-button>
       <web-ui-button slot="footer" full variant="danger" @click="open = false">删除</web-ui-button>
     </web-ui-dialog>
@@ -62,18 +46,9 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { ref } from 'vue'
 
 const open = ref(false)
-const changes = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
-  changes.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-  open.value = event.detail.open
-}
 </script>
 ```
 
@@ -289,9 +264,6 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <web-ui-button onClick={() => setOpen(true)}>打开图片详情</web-ui-button>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        headless 对话框：{open ? '已打开' : '已关闭'}
-      </output>
       <web-ui-dialog
         open={open}
         headless
@@ -327,9 +299,6 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <web-ui-button @click="open = true">打开图片详情</web-ui-button>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      headless 对话框：{{ open ? '已打开' : '已关闭' }}
-    </output>
     <web-ui-dialog :open="open" headless aria-dialog-label="图片详情" @open-change="open = $event.detail.open">
       <div class="flex flex-col gap-4">
         <div class="flex items-start justify-between gap-3">

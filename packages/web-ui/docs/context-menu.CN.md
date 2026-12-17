@@ -8,252 +8,177 @@
 
 ### 基础用法
 
-在默认插槽的第一个元素区域内右键即可在光标处打开菜单，并通过 `open-change` 监听开合状态。
+在第一个子元素内右键点击，即在光标位置打开上下文菜单。
 
 ```tsx
-import { lucideClipboardPaste, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
-import { useState } from 'react'
+import {
+  lucideClipboardPaste,
+  lucideCopy,
+  lucideDownload,
+  lucideImage,
+  lucidePencil,
+  lucideTrash2
+} from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          在此区域右键点击
+    <web-ui-context-menu className="w-full max-w-xs">
+      <div className="flex flex-col gap-2.5 rounded-[20px] border border-(--wui-color-border) bg-(--wui-color-surface) p-2 shadow-xs transition-colors hover:bg-(--wui-color-state-layer-hover)">
+        <div className="flex h-32 w-full items-center justify-center rounded-xl bg-linear-to-br from-[#6366f1]/15 via-[#8b5cf6]/15 to-[#ec4899]/15 text-(--wui-color-accent)">
+          <web-ui-icon icon={lucideImage} size={32}></web-ui-icon>
         </div>
-        <web-ui-dropdown-item>
-          <web-ui-icon slot="prefix" size={14} icon={lucideCopy}></web-ui-icon>复制
-          <span slot="suffix" className="opacity-40">
-            ⌘C
-          </span>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-item>
-          <web-ui-icon slot="prefix" size={14} icon={lucideClipboardPaste}></web-ui-icon>粘贴
-          <span slot="suffix" className="opacity-40">
-            ⌘V
-          </span>
-        </web-ui-dropdown-item>
-        <web-ui-dropdown-divider></web-ui-dropdown-divider>
-        <web-ui-dropdown-item disabled>
-          <web-ui-icon slot="prefix" size={14} icon={lucideTrash2}></web-ui-icon>删除
-          <span slot="suffix" className="opacity-40">
-            ⌫
-          </span>
-        </web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change：{count} 次 · 最后一次 detail.open = {last}
-      </output>
-    </div>
+        <div className="flex flex-col gap-0.5 px-1.5 pb-1">
+          <span className="text-sm font-medium text-(--wui-color-text)">设计系统封面.png</span>
+          <span className="text-xs text-(--wui-color-text-secondary)">3840 × 2160 · 4.2 MB · 右键展开操作</span>
+        </div>
+      </div>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideCopy}></web-ui-icon>复制
+        <span slot="suffix" className="opacity-40">
+          ⌘C
+        </span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideClipboardPaste}></web-ui-icon>创建副本
+        <span slot="suffix" className="opacity-40">
+          ⌘D
+        </span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucidePencil}></web-ui-icon>重命名
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideDownload}></web-ui-icon>下载原图
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider></web-ui-dropdown-divider>
+      <web-ui-dropdown-item disabled>
+        <web-ui-icon slot="prefix" size={14} icon={lucideTrash2}></web-ui-icon>删除
+        <span slot="suffix" className="opacity-40">
+          ⌫
+        </span>
+      </web-ui-dropdown-item>
+    </web-ui-context-menu>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" @open-change="onOpenChange">
+  <web-ui-context-menu class="w-full max-w-xs">
+    <div
+      class="flex flex-col gap-2.5 rounded-[20px] border border-(--wui-color-border) bg-(--wui-color-surface) p-2 shadow-xs transition-colors hover:bg-(--wui-color-state-layer-hover)"
+    >
       <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex h-32 w-full items-center justify-center rounded-xl bg-linear-to-br from-[#6366f1]/15 via-[#8b5cf6]/15 to-[#ec4899]/15 text-(--wui-color-accent)"
       >
-        在此区域右键点击
+        <web-ui-icon :icon="lucideImage" :size="32"></web-ui-icon>
       </div>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>复制
-        <span slot="suffix" class="opacity-40">⌘C</span>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-item>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideClipboardPaste"></web-ui-icon>粘贴
-        <span slot="suffix" class="opacity-40">⌘V</span>
-      </web-ui-dropdown-item>
-      <web-ui-dropdown-divider></web-ui-dropdown-divider>
-      <web-ui-dropdown-item disabled>
-        <web-ui-icon slot="prefix" :size="14" :icon="lucideTrash2"></web-ui-icon>删除
-        <span slot="suffix" class="opacity-40">⌫</span>
-      </web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change：{{ count }} 次 · 最后一次 detail.open = {{ last }}
-    </output>
-  </div>
+      <div class="flex flex-col gap-0.5 px-1.5 pb-1">
+        <span class="text-sm font-medium text-(--wui-color-text)">设计系统封面.png</span>
+        <span class="text-xs text-(--wui-color-text-secondary)">3840 × 2160 · 4.2 MB · 右键展开操作</span>
+      </div>
+    </div>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideCopy"></web-ui-icon>复制
+      <span slot="suffix" class="opacity-40">⌘C</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideClipboardPaste"></web-ui-icon>创建副本
+      <span slot="suffix" class="opacity-40">⌘D</span>
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucidePencil"></web-ui-icon>重命名
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideDownload"></web-ui-icon>下载原图
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-divider></web-ui-dropdown-divider>
+    <web-ui-dropdown-item disabled>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideTrash2"></web-ui-icon>删除
+      <span slot="suffix" class="opacity-40">⌫</span>
+    </web-ui-dropdown-item>
+  </web-ui-context-menu>
 </template>
 
 <script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { lucideClipboardPaste, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import {
+  lucideClipboardPaste,
+  lucideCopy,
+  lucideDownload,
+  lucideImage,
+  lucidePencil,
+  lucideTrash2
+} from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### 触摸长按
 
-开启 `long-press` 并配置 `long-press-delay` 可在触屏设备上通过长按打开菜单，不影响鼠标右键。
+开启 `long-press` 并配置 `long-press-delay`，在触屏设备上按住即可打开菜单，不影响鼠标右键。
 
 ```tsx
-import { useState } from 'react'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
 
 export default function Demo() {
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
   return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        long-press
-        long-press-delay={600}
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          在此区域按住 600 ms（触屏）
+    <web-ui-context-menu className="w-full max-w-sm" long-press long-press-delay={600}>
+      <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-3.5 shadow-xs">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)">
+          <web-ui-icon icon={lucideFileText} size={18}></web-ui-icon>
         </div>
-        <web-ui-dropdown-item>重命名</web-ui-dropdown-item>
-        <web-ui-dropdown-item>移动</web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        open-change：{count} 次 · 最后一次 detail.open = {last}
-      </output>
-    </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium text-(--wui-color-text)">季度复盘笔记.md</span>
+          <span className="text-xs text-(--wui-color-text-secondary)">触屏长按 600 ms 或鼠标右键打开</span>
+        </div>
+      </div>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucidePencil}></web-ui-icon>重命名
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item>
+        <web-ui-icon slot="prefix" size={14} icon={lucideFolder}></web-ui-icon>移动到文件夹
+      </web-ui-dropdown-item>
+    </web-ui-context-menu>
   )
 }
 ```
 
 ```vue
 <template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" long-press :long-press-delay="600" @open-change="onOpenChange">
+  <web-ui-context-menu class="w-full max-w-sm" long-press :long-press-delay="600">
+    <div
+      class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-3.5 shadow-xs"
+    >
       <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)"
       >
-        在此区域按住 600 ms（触屏）
+        <web-ui-icon :icon="lucideFileText" :size="18"></web-ui-icon>
       </div>
-      <web-ui-dropdown-item>重命名</web-ui-dropdown-item>
-      <web-ui-dropdown-item>移动</web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      open-change：{{ count }} 次 · 最后一次 detail.open = {{ last }}
-    </output>
-  </div>
+      <div class="flex flex-col gap-0.5">
+        <span class="text-sm font-medium text-(--wui-color-text)">季度复盘笔记.md</span>
+        <span class="text-xs text-(--wui-color-text-secondary)">触屏长按 600 ms 或鼠标右键打开</span>
+      </div>
+    </div>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucidePencil"></web-ui-icon>重命名
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item>
+      <web-ui-icon slot="prefix" :size="14" :icon="lucideFolder"></web-ui-icon>移动到文件夹
+    </web-ui-dropdown-item>
+  </web-ui-context-menu>
 </template>
 
 <script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
-</script>
-```
-
-### 禁用
-
-设置 `disabled` 会阻止右键与 `openAt()` 打开菜单，但不会改变触发区域自身的外观。
-
-```tsx
-import { useState } from 'react'
-
-export default function Demo() {
-  const [disabled, setDisabled] = useState(false)
-  const [count, setCount] = useState(0)
-  const [last, setLast] = useState('-')
-
-  return (
-    <div className="flex w-full flex-col items-start gap-3">
-      <web-ui-context-menu
-        className="w-full"
-        disabled={disabled}
-        onopen-change={event => {
-          setCount(value => value + 1)
-          setLast(event.detail.open ? 'true' : 'false')
-        }}
-      >
-        <div className="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          {disabled ? 'menu 已禁用：右键不打开' : '在此区域右键点击'}
-        </div>
-        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
-      </web-ui-context-menu>
-      <div className="flex flex-wrap items-center gap-3">
-        <web-ui-button variant="secondary" onClick={() => setDisabled(value => !value)}>
-          {disabled ? '启用菜单' : '禁用菜单'}
-        </web-ui-button>
-        <output className="text-sm text-(--wui-color-text-secondary)">
-          disabled = {String(disabled)} · open-change：{count} 次 · 最后一次 detail.open = {last}
-        </output>
-      </div>
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="flex w-full flex-col items-start gap-3">
-    <web-ui-context-menu class="w-full" :disabled="disabled" @open-change="onOpenChange">
-      <div
-        class="flex h-32 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
-      >
-        {{ disabled ? 'menu 已禁用：右键不打开' : '在此区域右键点击' }}
-      </div>
-      <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
-      <web-ui-dropdown-item>复制</web-ui-dropdown-item>
-    </web-ui-context-menu>
-    <div class="flex flex-wrap items-center gap-3">
-      <web-ui-button variant="secondary" @click="disabled = !disabled">
-        {{ disabled ? '启用菜单' : '禁用菜单' }}
-      </web-ui-button>
-      <output class="text-sm text-(--wui-color-text-secondary)">
-        disabled = {{ disabled }} · open-change：{{ count }} 次 · 最后一次 detail.open = {{ last }}
-      </output>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import type { WebUiContextMenu, WebUiEvent } from '@greypan/web-ui'
-import { ref } from 'vue'
-
-const disabled = ref(false)
-const count = ref(0)
-const last = ref('-')
-
-function onOpenChange(event: WebUiEvent<WebUiContextMenu, 'open-change'>) {
-  count.value += 1
-  last.value = event.detail.open ? 'true' : 'false'
-}
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
 </script>
 ```
 
 ### 长列表滚动
 
-菜单面板默认最大高度为 `280px`，超出时自动启用纵向滚动，较短时按内容高度自适应。
+菜单高度超过默认 `280px` 上限时在面板内纵向滚动，短菜单保持自然贴合内容高度。
 
 ```tsx
+import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+
 const actions = [
   '新建文件',
   '新建文件夹',
@@ -267,7 +192,7 @@ const actions = [
   '粘贴',
   '格式化文档',
   '查找所有引用',
-  '查看时间线',
+  '打开时间线',
   '删除'
 ]
 
@@ -275,8 +200,12 @@ export default function Demo() {
   return (
     <div className="grid w-full gap-3 sm:grid-cols-2">
       <web-ui-context-menu className="w-full">
-        <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          短菜单（右键，无滚动条）
+        <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs">
+          <web-ui-icon icon={lucideFile} size={18} className="text-(--wui-color-text-secondary)"></web-ui-icon>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-(--wui-color-text)">快捷操作</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">右键展开 · 精简菜单</span>
+          </div>
         </div>
         <web-ui-dropdown-item>重命名</web-ui-dropdown-item>
         <web-ui-dropdown-item>复制</web-ui-dropdown-item>
@@ -284,8 +213,12 @@ export default function Demo() {
       </web-ui-context-menu>
 
       <web-ui-context-menu className="w-full">
-        <div className="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)">
-          长菜单（右键，超出 280px 滚动）
+        <div className="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs">
+          <web-ui-icon icon={lucideFolder} size={18} className="text-(--wui-color-text-secondary)"></web-ui-icon>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-(--wui-color-text)">工作区目录</span>
+            <span className="text-xs text-(--wui-color-text-secondary)">右键展开 · 超过 280px 滚动</span>
+          </div>
         </div>
         {actions.map(action => (
           <web-ui-dropdown-item key={action}>{action}</web-ui-dropdown-item>
@@ -301,9 +234,13 @@ export default function Demo() {
   <div class="grid w-full gap-3 sm:grid-cols-2">
     <web-ui-context-menu class="w-full">
       <div
-        class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs"
       >
-        短菜单（右键，无滚动条）
+        <web-ui-icon :icon="lucideFile" :size="18" class="text-(--wui-color-text-secondary)"></web-ui-icon>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">快捷操作</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">右键展开 · 精简菜单</span>
+        </div>
       </div>
       <web-ui-dropdown-item>重命名</web-ui-dropdown-item>
       <web-ui-dropdown-item>复制</web-ui-dropdown-item>
@@ -312,9 +249,13 @@ export default function Demo() {
 
     <web-ui-context-menu class="w-full">
       <div
-        class="flex h-28 w-full items-center justify-center rounded-xl border border-dashed border-(--wui-color-border) bg-(--wui-color-state-layer-hover) text-sm text-(--wui-color-text)"
+        class="flex items-center gap-3 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) p-4 shadow-xs"
       >
-        长菜单（右键，超出 280px 滚动）
+        <web-ui-icon :icon="lucideFolder" :size="18" class="text-(--wui-color-text-secondary)"></web-ui-icon>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-sm font-medium text-(--wui-color-text)">工作区目录</span>
+          <span class="text-xs text-(--wui-color-text-secondary)">右键展开 · 超过 280px 滚动</span>
+        </div>
       </div>
       <web-ui-dropdown-item v-for="action in actions" :key="action">{{ action }}</web-ui-dropdown-item>
     </web-ui-context-menu>
@@ -322,6 +263,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+
 const actions = [
   '新建文件',
   '新建文件夹',
@@ -335,9 +278,77 @@ const actions = [
   '粘贴',
   '格式化文档',
   '查找所有引用',
-  '查看时间线',
+  '打开时间线',
   '删除'
 ]
+</script>
+```
+
+### 禁用与事件
+
+设置 `disabled` 阻止右键与 `openAt()` 打开菜单，同时可监听 `open-change` 感知开关变化。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [disabled, setDisabled] = useState(false)
+  const [last, setLast] = useState('—')
+
+  return (
+    <div className="flex w-full max-w-md flex-col items-start gap-3">
+      <web-ui-context-menu
+        className="w-full"
+        disabled={disabled}
+        onopen-change={event => setLast(event.detail.open ? 'true' : 'false')}
+      >
+        <div className="flex items-center justify-between rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3.5 text-sm text-(--wui-color-text)">
+          <span>{disabled ? '菜单已禁用，右键不会触发' : '右键点击此卡片'}</span>
+        </div>
+        <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+        <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+      </web-ui-context-menu>
+      <div className="flex flex-wrap items-center gap-3">
+        <web-ui-button variant="secondary" onClick={() => setDisabled(value => !value)}>
+          {disabled ? '启用菜单' : '禁用菜单'}
+        </web-ui-button>
+        <output className="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {last}</output>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex w-full max-w-md flex-col items-start gap-3">
+    <web-ui-context-menu
+      class="w-full"
+      :disabled="disabled || undefined"
+      @open-change="last = $event.detail.open ? 'true' : 'false'"
+    >
+      <div
+        class="flex items-center justify-between rounded-2xl border border-(--wui-color-border) bg-(--wui-color-surface) px-4 py-3.5 text-sm text-(--wui-color-text)"
+      >
+        <span>{{ disabled ? '菜单已禁用，右键不会触发' : '右键点击此卡片' }}</span>
+      </div>
+      <web-ui-dropdown-item>编辑</web-ui-dropdown-item>
+      <web-ui-dropdown-item>复制</web-ui-dropdown-item>
+    </web-ui-context-menu>
+    <div class="flex flex-wrap items-center gap-3">
+      <web-ui-button variant="secondary" @click="disabled = !disabled">
+        {{ disabled ? '启用菜单' : '禁用菜单' }}
+      </web-ui-button>
+      <output class="text-sm text-(--wui-color-text-secondary)">open-change: detail.open = {{ last }}</output>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const disabled = ref(false)
+const last = ref('—')
 </script>
 ```
 

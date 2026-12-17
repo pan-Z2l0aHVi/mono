@@ -6,28 +6,75 @@ An imperative toast notification API (`toast()`) supporting type shortcuts, six 
 
 ## Samples
 
-### Shortcuts
+### Types and shortcuts
 
-Triggers typed notifications in the default `top-right` position with `toast.success`, `toast.info`, `toast.warning`, and `toast.error`.
+Four semantic states (`success`, `info`, `warning`, and `error`) previewed inline, with live triggers via `toast.success`, `toast.info`, `toast.warning`, and `toast.error`.
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
-
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={() => setLast(toast.success('Operation succeeded'))}>success</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.info('Informational message'))}>info</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.warning('Please note'))}>warning</web-ui-button>
-        <web-ui-button onClick={() => setLast(toast.error('Something went wrong'))}>error</web-ui-button>
+    <div className="flex w-full flex-col items-start gap-4">
+      <div className="flex flex-wrap gap-3">
+        <web-ui-toast
+          visible
+          no-close-button
+          type="success"
+          heading="Changes saved"
+          message="Synced to the cloud just now"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="info"
+          heading="Update ready"
+          message="Version 2.4 is ready to install"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="warning"
+          heading="Storage almost full"
+          message="92% of your 50 GB quota is in use"
+        ></web-ui-toast>
+        <web-ui-toast
+          visible
+          no-close-button
+          type="error"
+          heading="Export failed"
+          message="Check your connection and try again"
+        ></web-ui-toast>
       </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">Last created id: {last}</output>
+      <div className="flex flex-wrap gap-2">
+        <web-ui-button
+          variant="secondary"
+          onClick={() => toast.success('Changes saved', { message: 'Synced to the cloud just now' })}
+        >
+          Trigger success
+        </web-ui-button>
+        <web-ui-button
+          variant="secondary"
+          onClick={() => toast.info('Update ready', { message: 'Version 2.4 is ready to install' })}
+        >
+          Trigger info
+        </web-ui-button>
+        <web-ui-button
+          variant="secondary"
+          onClick={() => toast.warning('Storage almost full', { message: '92% of your 50 GB quota is in use' })}
+        >
+          Trigger warning
+        </web-ui-button>
+        <web-ui-button
+          variant="secondary"
+          onClick={() => toast.error('Export failed', { message: 'Check your connection and try again' })}
+        >
+          Trigger error
+        </web-ui-button>
+      </div>
     </div>
   )
 }
@@ -35,37 +82,64 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="showSuccess">success</web-ui-button>
-      <web-ui-button @click="showInfo">info</web-ui-button>
-      <web-ui-button @click="showWarning">warning</web-ui-button>
-      <web-ui-button @click="showError">error</web-ui-button>
+  <div class="flex w-full flex-col items-start gap-4">
+    <div class="flex flex-wrap gap-3">
+      <web-ui-toast
+        visible
+        no-close-button
+        type="success"
+        heading="Changes saved"
+        message="Synced to the cloud just now"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="info"
+        heading="Update ready"
+        message="Version 2.4 is ready to install"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="warning"
+        heading="Storage almost full"
+        message="92% of your 50 GB quota is in use"
+      ></web-ui-toast>
+      <web-ui-toast
+        visible
+        no-close-button
+        type="error"
+        heading="Export failed"
+        message="Check your connection and try again"
+      ></web-ui-toast>
     </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">Last created id: {{ last }}</output>
+    <div class="flex flex-wrap gap-2">
+      <web-ui-button variant="secondary" @click="showSuccess">Trigger success</web-ui-button>
+      <web-ui-button variant="secondary" @click="showInfo">Trigger info</web-ui-button>
+      <web-ui-button variant="secondary" @click="showWarning">Trigger warning</web-ui-button>
+      <web-ui-button variant="secondary" @click="showError">Trigger error</web-ui-button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
-
-const last = ref('-')
+import { onBeforeUnmount } from 'vue'
 
 function showSuccess() {
-  last.value = toast.success('Operation succeeded')
+  toast.success('Changes saved', { message: 'Synced to the cloud just now' })
 }
 
 function showInfo() {
-  last.value = toast.info('Informational message')
+  toast.info('Update ready', { message: 'Version 2.4 is ready to install' })
 }
 
 function showWarning() {
-  last.value = toast.warning('Please note')
+  toast.warning('Storage almost full', { message: '92% of your 50 GB quota is in use' })
 }
 
 function showError() {
-  last.value = toast.error('Something went wrong')
+  toast.error('Export failed', { message: 'Check your connection and try again' })
 }
 
 onBeforeUnmount(() => toast.clear())
@@ -93,9 +167,9 @@ export default function Demo() {
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid max-w-md grid-cols-3 gap-2">
       {POSITIONS.map(position => (
-        <web-ui-button key={position} variant="secondary" onClick={() => toast.info(position, { position })}>
+        <web-ui-button key={position} full variant="secondary" onClick={() => toast.info(position, { position })}>
           {position}
         </web-ui-button>
       ))}
@@ -106,8 +180,8 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-wrap gap-2">
-    <web-ui-button v-for="position in POSITIONS" :key="position" variant="secondary" @click="notify(position)">
+  <div class="grid max-w-md grid-cols-3 gap-2">
+    <web-ui-button v-for="position in POSITIONS" :key="position" full variant="secondary" @click="notify(position)">
       {{ position }}
     </web-ui-button>
   </div>
@@ -140,53 +214,42 @@ Combines `heading`, `message`, `position`, `duration`, and `closable` in a singl
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 export default function Demo() {
-  const [id, setId] = useState('-')
-
   useEffect(() => () => toast.clear(), [])
 
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button
-          onClick={() => {
-            setId(
-              toast({
-                heading: 'Saved',
-                message: 'Changes written to the cloud',
-                type: 'info',
-                position: 'top-center',
-                duration: 4000,
-                closable: true
-              })
-            )
-          }}
-        >
-          Create a toast with full options
-        </web-ui-button>
-        <web-ui-button
-          variant="secondary"
-          onClick={() => {
-            setId(
-              toast({
-                heading: 'Cannot close',
-                message: 'This toast has no close button',
-                type: 'warning',
-                position: 'bottom-right',
-                duration: 6000,
-                closable: false
-              })
-            )
-          }}
-        >
-          Create a toast without a close button
-        </web-ui-button>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        id: {id} · the first closes after 4 seconds, the second after 6
-      </output>
+    <div className="flex flex-wrap gap-2">
+      <web-ui-button
+        onClick={() => {
+          toast({
+            heading: 'Saved',
+            message: 'Changes written to the cloud',
+            type: 'info',
+            position: 'top-center',
+            duration: 4000,
+            closable: true
+          })
+        }}
+      >
+        With heading and close button
+      </web-ui-button>
+      <web-ui-button
+        variant="secondary"
+        onClick={() => {
+          toast({
+            heading: 'Syncing in background',
+            message: 'This notice closes automatically after 6 seconds',
+            type: 'warning',
+            position: 'bottom-right',
+            duration: 6000,
+            closable: false
+          })
+        }}
+      >
+        Without close button
+      </web-ui-button>
     </div>
   )
 }
@@ -194,27 +257,18 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="notify">Create a toast with full options</web-ui-button>
-      <web-ui-button variant="secondary" @click="notifyWithoutClose">
-        Create a toast without a close button
-      </web-ui-button>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">
-      id: {{ id }} · the first closes after 4 seconds, the second after 6
-    </output>
+  <div class="flex flex-wrap gap-2">
+    <web-ui-button @click="notify">With heading and close button</web-ui-button>
+    <web-ui-button variant="secondary" @click="notifyWithoutClose">Without close button</web-ui-button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
-
-const id = ref('-')
+import { onBeforeUnmount } from 'vue'
 
 function notify() {
-  id.value = toast({
+  toast({
     heading: 'Saved',
     message: 'Changes written to the cloud',
     type: 'info',
@@ -225,9 +279,9 @@ function notify() {
 }
 
 function notifyWithoutClose() {
-  id.value = toast({
-    heading: 'Cannot close',
-    message: 'This toast has no close button',
+  toast({
+    heading: 'Syncing in background',
+    message: 'This notice closes automatically after 6 seconds',
     type: 'warning',
     position: 'bottom-right',
     duration: 6000,
@@ -245,40 +299,27 @@ Reuses the same `id` to update an existing toast in place instead of creating a 
 
 ```tsx
 import { toast } from '@greypan/web-ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 const UPLOAD_ID = 'demo-upload'
 
 export default function Demo() {
-  const [step, setStep] = useState('Not started yet')
-
   useEffect(() => () => toast.clear(), [])
 
-  function start() {
-    setStep('0%')
-    toast.info('Uploading 0%', { id: UPLOAD_ID, duration: 0 })
-  }
-
-  function progress() {
-    setStep('60%')
-    toast.info('Uploading 60%', { id: UPLOAD_ID })
-  }
-
-  function finish() {
-    setStep('Done')
-    toast.success('Upload complete', { id: UPLOAD_ID, duration: 3000 })
-  }
-
   return (
-    <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={start}>Start upload</web-ui-button>
-        <web-ui-button onClick={progress}>Progress 60%</web-ui-button>
-        <web-ui-button onClick={finish}>Done</web-ui-button>
-      </div>
-      <output className="text-sm text-(--wui-color-text-secondary)">
-        id: {UPLOAD_ID} · current: {step}
-      </output>
+    <div className="flex flex-wrap gap-2">
+      <web-ui-button onClick={() => toast.info('Uploading 0%', { id: UPLOAD_ID, duration: 0 })}>
+        Start upload
+      </web-ui-button>
+      <web-ui-button variant="secondary" onClick={() => toast.info('Uploading 60%', { id: UPLOAD_ID })}>
+        Progress 60%
+      </web-ui-button>
+      <web-ui-button
+        variant="secondary"
+        onClick={() => toast.success('Upload complete', { id: UPLOAD_ID, duration: 3000 })}
+      >
+        Finish
+      </web-ui-button>
     </div>
   )
 }
@@ -286,35 +327,28 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-col items-start gap-3">
-    <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="start">Start upload</web-ui-button>
-      <web-ui-button @click="progress">Progress 60%</web-ui-button>
-      <web-ui-button @click="finish">Done</web-ui-button>
-    </div>
-    <output class="text-sm text-(--wui-color-text-secondary)">id: {{ UPLOAD_ID }} · current: {{ step }}</output>
+  <div class="flex flex-wrap gap-2">
+    <web-ui-button @click="start">Start upload</web-ui-button>
+    <web-ui-button variant="secondary" @click="progress">Progress 60%</web-ui-button>
+    <web-ui-button variant="secondary" @click="finish">Finish</web-ui-button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { toast } from '@greypan/web-ui'
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount } from 'vue'
 
 const UPLOAD_ID = 'demo-upload'
-const step = ref('Not started yet')
 
 function start() {
-  step.value = '0%'
   toast.info('Uploading 0%', { id: UPLOAD_ID, duration: 0 })
 }
 
 function progress() {
-  step.value = '60%'
   toast.info('Uploading 60%', { id: UPLOAD_ID })
 }
 
 function finish() {
-  step.value = 'Done'
   toast.success('Upload complete', { id: UPLOAD_ID, duration: 3000 })
 }
 
@@ -333,14 +367,17 @@ import { useEffect, useState } from 'react'
 const DEMO_ID = 'demo-close'
 
 export default function Demo() {
-  const [last, setLast] = useState('-')
+  const [last, setLast] = useState('—')
 
   useEffect(() => () => toast.clear(), [])
 
   function create() {
-    setLast(
-      `Created ${toast.info('Auto-close disabled', { id: DEMO_ID, duration: 0, message: 'This toast does not close automatically' })}`
-    )
+    const id = toast.info('Auto-close disabled', {
+      id: DEMO_ID,
+      duration: 0,
+      message: 'This toast stays open until dismissed'
+    })
+    setLast(`created (${id})`)
   }
 
   function closeOne() {
@@ -356,7 +393,7 @@ export default function Demo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <div className="flex flex-wrap gap-2">
-        <web-ui-button onClick={create}>Create one</web-ui-button>
+        <web-ui-button onClick={create}>Create persistent toast</web-ui-button>
         <web-ui-button variant="secondary" onClick={closeOne}>
           Close this one
         </web-ui-button>
@@ -374,7 +411,7 @@ export default function Demo() {
 <template>
   <div class="flex flex-col items-start gap-3">
     <div class="flex flex-wrap gap-2">
-      <web-ui-button @click="create">Create one</web-ui-button>
+      <web-ui-button @click="create">Create persistent toast</web-ui-button>
       <web-ui-button variant="secondary" @click="closeOne">Close this one</web-ui-button>
       <web-ui-button variant="secondary" @click="clearAll">Clear all</web-ui-button>
     </div>
@@ -387,10 +424,15 @@ import { toast } from '@greypan/web-ui'
 import { onBeforeUnmount, ref } from 'vue'
 
 const DEMO_ID = 'demo-close'
-const last = ref('-')
+const last = ref('—')
 
 function create() {
-  last.value = `Created ${toast.info('Auto-close disabled', { id: DEMO_ID, duration: 0, message: 'This toast does not close automatically' })}`
+  const id = toast.info('Auto-close disabled', {
+    id: DEMO_ID,
+    duration: 0,
+    message: 'This toast stays open until dismissed'
+  })
+  last.value = `created (${id})`
 }
 
 function closeOne() {
