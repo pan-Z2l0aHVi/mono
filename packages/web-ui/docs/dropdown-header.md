@@ -2,13 +2,13 @@
 
 English | [简体中文](./dropdown-header.CN.md)
 
-A group title inside a menu. It is a piece of small text that plays no part in interaction and names the menu items that follow it. It has no props or events, and keyboard navigation does not stop on it. The menu only moves focus to `<web-ui-dropdown-item>`. Group titles are often used together with `<web-ui-dropdown-divider>`.
+A non-interactive group title that labels a section of menu items inside `<web-ui-dropdown>` or `<web-ui-context-menu>`.
 
 ## Samples
 
 ### Group title
 
-The title names a group of menu items. It is not focusable and not clickable, and the up / down arrow keys skip it.
+Use group headers alongside dividers to label sections of a menu without interrupting keyboard navigation.
 
 ```tsx
 export default function Demo() {

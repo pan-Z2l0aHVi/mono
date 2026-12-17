@@ -2,13 +2,13 @@
 
 [English](./radio.md) | 简体中文
 
-单个单选按钮，与 `<web-ui-checkbox>` 共用选择控件的盒模型规则；`<web-ui-radio-group>` 负责在一组选项之间保持单选。
+单个单选按钮控件，通常配合 `<web-ui-radio-group>` 使用以管理同组互斥单选。
 
 ## 示例
 
 ### 基础用法
 
-默认插槽是标签文字。单选控件只会选中并保持选中，点击已选中的一项不会取消它。所以独立使用时由页面持有这个值，`checked` 写成比较结果。
+独立使用时由页面维护当前选中值，并将比较结果绑定到各项的 `checked`。
 
 ```tsx
 import { useState } from 'react'
@@ -48,7 +48,7 @@ const plan = ref('basic')
 
 ### 禁用
 
-`disabled` 关掉交互：已选中的一项停在选中态，按下没有反应，校验也不生效。组级禁用写在 `<web-ui-radio-group>` 上，见 RadioGroup 子文档。
+通过 `disabled` 禁用单个选项并保持其当前选中态外观。
 
 ```tsx
 export default function Demo() {
@@ -74,7 +74,7 @@ export default function Demo() {
 
 ### 表单值
 
-选中的那一项以 `name` 为字段名、`value` 为值进入 `FormData`，未选中的不进；`value` 留空时提交 `'on'`。同名的两项独立存在时，谁被点谁就提交，保持单选是页面的事。要交给组件做，就用 `<web-ui-radio-group>`。
+将选中项的 `name` 与 `value` 随原生 `<form>` 提交，并在重置时恢复状态。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -189,16 +189,20 @@ function reset() {
 | --------- | ------------------------------------------------- |
 | `default` | 标签文本；为空时收掉 indicator 与标签之间的间距。 |
 
-### 行为说明
+## FAQ
 
-shadow DOM 内的交互 `<span>` 声明 `role="radio"`，`aria-checked`、`aria-disabled` 与 `tabindex` 挂在同一元素上并随状态同步；宿主自身不带 `role`。Enter/Space 键盘切换。
+### 为什么单独使用 radio 时点击不会取消自己或取消兄弟项？
 
-点击只把该项置为选中，不会取消自己，也不会取消兄弟项；同页面的单选由宿主状态或 `<web-ui-radio-group>` 维持。
+单选控件只会进入选中态，点击已选项不会取消自己，也不会取消同 `name` 的兄弟项。需要自动维持单选、方向键导航与统一表单处理时，请配合 `<web-ui-radio-group>` 使用。
 
-`required` 在未选中时拦截原生提交（`valueMissing`），组内成员把这个判定交给组。
+### 组内与独立使用在事件、表单提交和 required 上有什么区别？
 
-组内成员不向外派发事件，由组在宿主上统一派发一次 `input` / `change`。
+独立使用时，选中项以 `name` 与 `value`（`value` 留空时提交 `'on'`）进入 `FormData`，自身派发 `input` / `change`，并由自身执行 `required` 校验（`valueMissing`）。放入 `<web-ui-radio-group>` 后，子项不再向外派发事件或单独校验，均由 group 统一处理。
 
-### 布局
+### ARIA 属性挂在哪个元素上？
 
-与 `<web-ui-checkbox>` 共用同一套选择控件盒模型规则：宿主高度由内容撑开，不继承页面行高，标签为空时 indicator 与标签之间的间距收起；indicator 宽高取 `--wui-selection-control-size`；圆点默认是 indicator 尺寸的三分之一，可用 `--wui-radio-dot-size` 单独覆盖。
+`role="radio"`、`aria-checked`、`aria-disabled` 与 `tabindex` 挂在 shadow DOM 内的交互元素上，宿主自身不带 `role`；键盘支持 Enter / Space 激活。
+
+### 如何自定义 radio 的 indicator 尺寸？
+
+indicator 宽高取 `--wui-selection-control-size`，内部圆点默认为其三分之一，可通过 `--wui-radio-dot-size` 单独覆盖。默认插槽为空时，indicator 与标签之间的间距会自动收起。

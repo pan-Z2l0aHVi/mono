@@ -2,15 +2,13 @@
 
 [English](./switch.md) | 简体中文
 
-开关，声明 `role="switch"` 与 `aria-checked`。点击即时开合，也支持按住轨道横向拖动与快速甩动定值；空格与 Enter 都能切换。
-
-默认插槽的文字会成为可见标签和默认的可访问名称。也可以在宿主上设置 `aria-label` 或 `aria-labelledby`。
+声明 `role="switch"` 的 switch 组件，支持点击、横向拖拽/甩动、键盘切换与表单集成。
 
 ## 示例
 
 ### 基础用法
 
-`checked` 是开合状态。写在 `<web-ui-switch>` 里的文字渲染成开关旁的可见标签（见插槽）；不要可见标签时，把标签放在宿主外面。由页面持有这个值时，接住 `change` 再写回 `checked`。
+通过 `checked` 控制开合状态，并在默认 slot 中放置可见标签。
 
 ```tsx
 import { useState } from 'react'
@@ -53,9 +51,7 @@ function onChange(event: WebUiEvent<WebUiSwitch, 'change'>) {
 
 ### 禁用和加载
 
-`disabled` 与 `loading` 都阻断交互，外观也相同。
-
-区别在语义与校验：`loading` 在 thumb 里画一个旋转图标，`checked` 保持不动；`required` 只认 `disabled`（含表单级禁用），`loading` 时未选中照旧上报 `valueMissing` 并拦下提交。
+通过 `disabled` 或 `loading` 阻止交互，其中 `loading` 会在 thumb 内显示旋转图标。
 
 ```tsx
 export default function Demo() {
@@ -91,7 +87,7 @@ export default function Demo() {
 
 ### 事件触发时机
 
-事件只在用户操作后派发：点击、Enter 与空格都由组件派发 `input` 加 `change` 两条。程序写入 `checked` 时两条都不派发。下面这个按钮就是这样做的。
+演示用户操作会派发 `input` 与 `change`，而程序直接写入 `checked` 不会派发事件。
 
 ```tsx
 import type { WebUiSwitch } from '@greypan/web-ui'
@@ -157,11 +153,7 @@ function writeChecked() {
 
 ### 拖拽和甩动
 
-按住轨道横向拖动：松手时位移过半就定值，快速甩动则按方向定值。
-
-一次拖拽只算一次取值变更，`input` 与 `change` 各派发一次，不会二次翻转。
-
-竖屏下滚动页面不会干扰这个手势。
+演示按住 track 横向拖动过半或快速甩动定值，且不与垂直页面滚动冲突。
 
 ```tsx
 import { useState } from 'react'
@@ -217,11 +209,7 @@ function record(name: string) {
 
 ### 表单值
 
-`name` 是字段名，`value` 是提交值，留空时提交 `'on'`。
-
-未选中时这个字段整个不进 `FormData`；`required` 在未选中时拦下提交（`valueMissing`），外层 `<fieldset disabled>` 禁用时校验一并失效。
-
-可见标签同时命名 switch；`aria-label` 或 `aria-labelledby` 可覆盖默认名称。
+选中时以 `name` 提交 `value`（默认 `'on'`），并支持 `required` 表单校验。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -295,7 +283,7 @@ function reset() {
 
 ### 自定义尺寸
 
-通过 `--wui-switch-height` 设置轨道高度；宽度默认是高度的两倍，也可用 `--wui-switch-width` 单独设置。thumb 与拖拽行程随轨道派生。
+通过 `--wui-switch-height` 与 `--wui-switch-width` 自定义 track 与 thumb 尺寸。
 
 ```tsx
 export default function Demo() {
@@ -372,3 +360,17 @@ thumb 默认是 16×16 圆点，静止态用 `--wui-color-on-control` 实心加�
 禁用与加载整块降到四成不透明度并用 `not-allowed` 光标。
 
 轨道高度由 `--wui-switch-height` 控制（默认 `20px`）；`--wui-switch-width` 默认是高度的两倍。颜色使用主题变量 `--wui-color-surface-track` 与 `--wui-color-accent`。
+
+## FAQ
+
+### disabled 与 loading 在表单校验上有什么区别？
+
+两者都会阻断交互并使用禁用外观，`loading` 还会保持 `checked` 并在 thumb 中显示旋转图标。但 `required` 校验仅在 `disabled`（含外层 `<fieldset disabled>`）时跳过；处于 `loading` 且未选中时仍会上报 `valueMissing` 并拦截提交。
+
+### 如何绑定 checked，以及无可见标签时如何命名？
+
+`checked` 不会写回 HTML attribute，动态绑定需写入 `checked` property 并在 `change` 中同步状态。默认 slot 文字同时作为可见标签与可访问名称；不需要可见标签时请留空 slot，并在 `<web-ui-switch>` 上设置 `aria-label` 或 `aria-labelledby`。
+
+### 拖拽会触发多次事件吗？可以自定义 --wui-switch-drag-offset 吗？
+
+一次拖拽或甩动最多只产生一次状态变更，各派发一次 `input` 与 `change`，不会二次翻转。`--wui-switch-drag-offset` 由组件在拖拽期间自行驱动，请勿作为样式钩子使用。

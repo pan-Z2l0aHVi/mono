@@ -2,19 +2,13 @@
 
 [English](./tooltip.md) | 简体中文
 
-tooltip 的显示手势由 `trigger` 声明，默认仅由指针悬停触发。`content` 属性提供纯文本，`content` 插槽可以放更丰富的内容。
-
-仅悬停触发是刻意设计：键盘与读屏用户从触发器自身的可访问名称或可见文本获取同样的信息，不必在聚焦时弹出短暂面板、干扰正常交互。关键信息应放在元素本身（可见标签或 `aria-label`），tooltip 只是给指针用户的补充提示。只有当 tooltip 确实承担元素的可访问描述时，才设置 `trigger="hover focus"`。
+默认由悬停触发的浮动 tooltip 组件，支持纯文本 `content` 属性、富文本 `content` slot、自定义延迟与多种触发手势。
 
 ## 示例
 
 ### 基础用法
 
-默认插槽是触发器。`content` 属性给出纯文本提示。
-
-指针进入后按 `show-delay` 延迟显示，指针离开后按 `hide-delay` 收起。需要键盘聚焦时显示，可设置 `trigger="hover focus"`。
-
-`open-change` 在手势或 `show()` / `hide()` 改变可见性后派发，`detail.open` 是组件已经切换到的状态；直接写 `open` 属性是静默的。
+在默认 slot 放置 trigger，通过 `content` 提供纯文本提示，并监听 `open-change`。
 
 ```tsx
 import { useState } from 'react'
@@ -70,9 +64,7 @@ function onOpenChange(event: WebUiEvent<WebUiTooltip, 'open-change'>) {
 
 ### 富文本内容
 
-`content` 插槽替代纯文本，可以放多行文本、粗体或行内代码。插槽元素必须是 tooltip 的直接子节点，并带 `slot="content"`。默认插槽里的触发器不要写 `slot` 属性。
-
-触发器请用带 `aria-label` 的图标按钮，确保键盘和读屏用户能识别操作。需要聚焦时显示提示，可设置 `trigger="hover focus"`。
+通过直接子节点 `slot="content"` 渲染包含换行、粗体或行内代码的富文本内容。
 
 ```tsx
 import { lucideInfo } from '@greypan/web-ui/icons'
@@ -136,7 +128,7 @@ const last = ref('-')
 
 ### 延迟
 
-`show-delay` / `hide-delay` 控制指针进出时的显示与隐藏延迟，`0` 表示不等待。`disabled` 关掉所有触发：指针、焦点和点击都不会让提示出现，已经显示的提示会立刻收起，等待中的延迟被取消；禁用期间不派发 `open-change`。
+通过 `show-delay` / `hide-delay` 调整悬停显示与隐藏延迟，并用 `disabled` 禁用所有触发方式。
 
 ```tsx
 import { useState } from 'react'
@@ -198,9 +190,7 @@ const last = ref('-')
 
 ### 触发方式
 
-`trigger` 是手势集合，用空格或逗号分隔，可写 `click`、`hover`、`focus`、`none`。默认 `hover`，由指针悬停打开。换成 `trigger="click"`，提示改由点触发器切换、点提示外面收起；手势可以并排写：`trigger="hover focus click"`。
-
-`none` 不接受任何手势，也不参与点外关闭和 Escape，只能由 `open` 属性或 `show()` / `hide()` 控制。`none` 与手势互斥：同时写时按 `none` 处理，并在开发期打印 warning。
+通过 `trigger` 单独或组合配置 `hover`、`click`、`focus` 与 `none` 触发模式。
 
 ```tsx
 import type { WebUiTooltip } from '@greypan/web-ui'
@@ -341,3 +331,17 @@ const last = ref('—')
 | `--wui-tooltip-max-width` | 提示最大宽度 | `240px`                           |
 | `--wui-tooltip-font-size` | 提示字号     | `13px`                            |
 | `--wui-tooltip-color`     | 提示文字颜色 | `var(--wui-color-text-secondary)` |
+
+## FAQ
+
+### 为什么 Tooltip 默认仅悬停触发，而不是悬停加聚焦？
+
+键盘与读屏用户应从 trigger 自身的可见标签或 `aria-label` 获取关键信息，避免每次聚焦都弹出短暂面板干扰操作。tooltip 应作为指针用户的补充提示，仅当它确实承担元素的可访问描述时（如已配 `aria-label` 的图标按钮）再设置 `trigger="hover focus"`。
+
+### trigger="none"、disabled 与 open 对事件和延迟有何影响？
+
+`none` 会禁用全部手势、点外关闭与 Escape，仅能通过 `open` 或 `show()` / `hide()` 控制；与其他手势同时写时以 `none` 为准并在开发期打印 warning。设置 `disabled` 会立即收起已显示的 tooltip 并取消待执行延迟，且不派发 `open-change`。直接写入 `open` 是静默的，只有手势与 `show()` / `hide()` 会派发 `open-change`。`show-delay` / `hide-delay` 仅对 hover 生效。
+
+### 使用富文本 content slot 有哪些要求？
+
+带有 `slot="content"` 的元素必须是 `<web-ui-tooltip>` 的直接子节点，默认 slot 中的 trigger 元素不应设置 `slot` 属性。

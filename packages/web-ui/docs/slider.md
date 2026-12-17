@@ -2,13 +2,13 @@
 
 English | [简体中文](./slider.CN.md)
 
-Range slider with tick marks and a vertical orientation. The keyboard supports the arrow keys, Home / End, and PageUp / PageDown. Every instance should provide a distinguishing name through `aria-label` or `aria-labelledby`.
+A range slider supporting tick marks, vertical orientation, keyboard navigation, and form integration.
 
 ## Samples
 
 ### Basic
 
-With no attributes the range is `0` to `100` and the step is `1`. `min` / `max` / `step` constrain the value range and the step size. `disabled` takes the track and thumb out of interaction.
+Configures the value range and increment with `min`, `max`, and `step`, and disables interaction with `disabled`.
 
 ```tsx
 export default function Demo() {
@@ -34,9 +34,7 @@ export default function Demo() {
 
 ### Tick marks
 
-`marks` draws tick points along the track, spaced by `step`. At most 100 segments are drawn; when `step` is too dense relative to `min` to `max`, only the first 100 appear.
-
-With `marks` on, the tick row is an input target just like the track: clicking the track or a tick point selects the nearest tick, and a click halfway between two ticks rounds to the closer one.
+Displays clickable tick marks spaced by `step` along the track with `marks`.
 
 ```tsx
 export default function Demo() {
@@ -60,7 +58,7 @@ export default function Demo() {
 
 ### Vertical orientation
 
-`vertical` stands the track upright, and values grow from bottom to top. `aria-orientation` becomes `vertical`, and you still adjust with the up and down arrow keys.
+Renders a vertical slider with `vertical`, increasing values from bottom to top.
 
 ```tsx
 import { useState } from 'react'
@@ -134,7 +132,7 @@ const volume = ref(30)
 
 ### input and change
 
-During a drag `input` fires continuously. On release the component dispatches one `change`, and only if the value really changed. With the keyboard, each press of an adjustment key that changes the value fires `input` and then `change`. Clicking an empty spot on the track also counts as one value change.
+Demonstrates `input` firing continuously during drag and `change` firing once on value commit.
 
 ```tsx
 import { useState } from 'react'
@@ -192,7 +190,7 @@ const changeValue = ref(40)
 
 ### Form value
 
-`name` puts the current value into `FormData` under that field name. `form.reset()` returns the value to its initial value.
+Submits the current value to `FormData` with `name` and restores the initial value on `form.reset()`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -262,7 +260,7 @@ function reset() {
 
 ### CSS variables
 
-`--wui-slider-width` / `--wui-slider-vertical-height` set the host's axis length, and `--wui-slider-track-size` is the track thickness. The thumb thickness and the long edge of its pressed state each have their own variable.
+Customizes axis length, track thickness, and thumb dimensions via `--wui-slider-*` CSS variables.
 
 ```tsx
 export default function Demo() {
@@ -370,3 +368,17 @@ At rest the thumb is a full circle with a diameter of `--wui-slider-thumb-thickn
 | `--wui-slider-thumb-length`    | Long edge of the thumb in pressed/dragged state along the track | `24px`  |
 | `--wui-slider-thumb-thickness` | Thumb thickness (diameter of the circle when idle)              | `20px`  |
 | `--wui-slider-marks-inset`     | Marks inset                                                     | `0`     |
+
+## FAQ
+
+### How should I provide an accessible name for Slider?
+
+Provide a distinguishing `aria-label` or `aria-labelledby` on every `<web-ui-slider>` instance so screen readers can identify what the slider controls.
+
+### How many tick marks can marks render, and how does clicking them work?
+
+`marks` draws at most 100 segments spaced by `step`; if `step` is denser relative to `min`–`max`, only the first 100 segments are rendered. Clicking either the track or the tick row selects the nearest tick, rounding halfway clicks to the closer tick.
+
+### When do input and change fire across drag, click, and keyboard interactions?
+
+During a drag, `input` fires continuously and `change` fires once on release only if the value actually changed. Clicking the track fires one value change, and each keyboard adjustment key that changes the value fires `input` followed by `change`.

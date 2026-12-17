@@ -2,13 +2,13 @@
 
 [English](./empty.md) | 简体中文
 
-空状态占位：`title` 和 `description` 提供文案，`icon` / `action` 插槽补上图形和操作入口。除 `title` 与 `description` 之外没有其它属性，图形、文案、留白的尺寸和颜色都用 `--wui-empty-*` 变量设置。
+空状态占位组件，支持 `title`、`description` 与 `icon` / `action` 插槽，并通过 `--wui-empty-*` 变量自定义尺寸与配色。
 
 ## 示例
 
 ### 基础用法
 
-`title` 和 `description` 是两个主要文案位，两个都写是这套空态最常见的用法。默认图形（`andrsrxn:inbox`）随组件提供，边长和颜色各有一枚变量。
+传入 `title` 与 `description` 即可使用内置默认图形展示常见空态。
 
 ```tsx
 export default function Demo() {
@@ -22,9 +22,9 @@ export default function Demo() {
 </template>
 ```
 
-### 折叠复制用 slot
+### 文案段自动折叠
 
-标题、描述、操作区三段各自按「有没有内容」决定是否占位。下面把三段的有无组合全部摆出来。组件对外不带任何 margin——间距只存在于内部段与段之间，用例之间只靠布局的 gap 分隔。
+标题、描述与操作区三段各自按有无内容决定是否占位，空段自动折叠。
 
 ```tsx
 export default function Demo() {
@@ -84,7 +84,7 @@ export default function Demo() {
 
 ### 操作区
 
-`action` 插槽用于放恢复入口。它没有对应的属性可写，只接受插槽内容。一段空态通常只需要一个主操作。
+通过 `action` 插槽放置恢复操作的按钮入口。
 
 ```tsx
 export default function Demo() {
@@ -108,7 +108,7 @@ export default function Demo() {
 
 ### Slot 内容
 
-四个插槽可以替换整组内容：`icon` 替换图形，默认插槽替换标题，`description` 替换描述，`action` 替换操作区。插槽内容会覆盖同名属性，所以写了插槽就不必再写 `title` / `description`。多个操作请自己套一层容器，操作区只负责它上方的那段间距。
+使用 `icon`、默认插槽、`description` 与 `action` 插槽自定义整组空态内容。
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -148,7 +148,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### 尺寸和颜色
 
-没有 `size` 属性：图形边长、两行字号、颜色和留白是四组独立变量。要整体放大就一起写，只放大图形会留下与字号不匹配的空白。
+组合设置图形尺寸、字号、颜色与留白等 `--wui-empty-*` 变量，以缩放或突出空态。
 
 ```tsx
 export default function Demo() {
@@ -188,7 +188,7 @@ export default function Demo() {
 
 ### 长文本
 
-标题和描述都按内容宽度换行，长词用 `overflow-wrap: anywhere` 断开。因此粘贴的链接或长标识符不会把盒子撑宽，也不会溢出到相邻段落之外。
+长标题、长描述与不可断 URL 会在 `--wui-empty-content-width` 内按 `overflow-wrap: anywhere` 自动折行。
 
 ```tsx
 export default function Demo() {
@@ -212,7 +212,7 @@ export default function Demo() {
 
 ### 逐个覆盖变量
 
-单枚变量也能单独修改：`--wui-empty-icon-size` 是盒与图形共用的边长，`--wui-empty-content-width` 和两个段间距只能通过变量调整。
+也可单独覆盖某几个 `--wui-empty-*` 变量，分别调整高度、图形、内容宽度或文字颜色。
 
 ```tsx
 export default function Demo() {
@@ -300,40 +300,6 @@ export default function Demo() {
 | `description` | 描述内容，覆盖 `description` 属性。 |
 | `action`      | 操作区内容，例如主按钮。            |
 
-### 行为说明
-
-图形盒与图形同尺寸，图形与首段文案之间的距离就是 `--wui-empty-title-margin-top`（默认 16px）。首段文案有标题时是标题，没有标题时是描述：只有描述的空态与图形保持同一段间距，不再贴着图形。
-
-图形边长、两行字号、颜色和留白各是一组变量，互不联动。要把空态整体放大，就得同时写几枚变量；只写 `--wui-empty-icon-size` 会得到一个图形很大、标题很小的空态。
-
-默认图形是 `andrsrxn:inbox`，颜色只由 `--wui-empty-icon-color` 决定，不会被图形资产里的固定颜色覆盖。
-
-颜色和深浅是两枚变量：`--wui-empty-icon-color` 设置的是实色，更淡的效果由 `--wui-empty-icon-opacity`（默认 `0.72`）负责。要让图形回到完整颜色，写 `--wui-empty-icon-opacity: 1`。
-
-`--wui-empty-icon-opacity` 只作用于默认图形，`icon` 插槽里的内容不会跟着变淡。
-
-三段文案位各自判定：标题段先看默认插槽有没有内容，再看 `title`；描述段先看 `description` 插槽，再看 `description` 属性；操作区段只接受 `action` 插槽。
-
-判断的是「有没有内容」，而不是「内容画不画得出来」，所以只放一个 `.sr-only` 的 span 也会让那一段照常占位。图形区不参与这套判定，永远占位；三段文案都空着时就只剩图形。
-
-`action` 插槽里的多个元素不会自己排成一排，操作区只负责它上方那段间距。
-
-组件对外不带任何 margin：间距只存在于内部段与段之间，且全是 `margin-top`。一页排多个空态时，分隔由外围布局负责（flex/grid 的 gap），不是组件的 margin。
-
-`icon` 插槽的图形要自己带尺寸：组件只把插槽内容摆进 `--wui-empty-icon-size` 那个盒里居中，不去测量它，也不缩放它。默认边长 `40px`，换 `web-ui-icon` 时按同一数值写它的 `size`，或者把 `--wui-empty-icon-size` 一起调整。
-
-`title` 会同时作为原生 tooltip 在悬停时显示。不想要这层提示就用默认插槽放标题，效果等价，只是不会被当成 tooltip 文本。
-
-### 尺寸预设
-
-`size` 不是受支持的属性。图形、`min-height`、内边距和两行字号各由一枚变量控制。下面的预设把成组的值一起写出来。
-
-每行依次是尺寸、图形、`min-height`、内边距、标题字号、描述字号。
-
-- `40` / `29px` / `171px` / `23px 17px` / `14px` / `13px`
-- `56`（默认）/ `40px` / `240px` / `32px 24px` / `16px` / `14px`
-- `72` / `51px` / `309px` / `41px 31px` / `16px` / `14px`
-
 ### CSS 自定义属性
 
 | 名称                                | 说明                       | 默认值                       |
@@ -350,3 +316,25 @@ export default function Demo() {
 | `--wui-empty-description-font-size` | 描述字号                   | `14px`                       |
 | `--wui-empty-description-color`     | 描述颜色                   | `--wui-color-text-secondary` |
 | `--wui-empty-action-margin-top`     | 操作区上方的间距           | `20px`                       |
+
+## FAQ
+
+### 为什么没有 size 属性，有哪些推荐的尺寸变量组合？
+
+图形边长、最小高度、内边距与标题/描述字号是独立的 `--wui-empty-*` 变量，方便分别微调。需要整体缩放时可成组设置以下推荐组合（档位 / `--wui-empty-icon-size` / `--wui-empty-min-height` / `--wui-empty-padding` / `--wui-empty-title-font-size` / `--wui-empty-description-font-size`）：
+
+- `40`：`29px` / `171px` / `23px 17px` / `14px` / `13px`
+- `56`（默认）：`40px` / `240px` / `32px 24px` / `16px` / `14px`
+- `72`：`51px` / `309px` / `41px 31px` / `16px` / `14px`
+
+### 如何调整默认图形或自定义 icon 插槽的尺寸与颜色？
+
+默认图形（`andrsrxn:inbox`）由 `--wui-empty-icon-color` 指定实色、由 `--wui-empty-icon-opacity`（默认 `0.72`）控制浅一档的透明感；需要完整原色时设置 `--wui-empty-icon-opacity: 1`。`--wui-empty-icon-opacity` 仅作用于默认图形，不影响 `icon` 插槽内容。放入 `icon` 插槽的自定义图形只会在 `--wui-empty-icon-size` 盒内居中而不会被缩放，传入 `<web-ui-icon>` 时请把它的 `size` 与 `--wui-empty-icon-size` 保持一致。
+
+### 插槽如何覆盖属性，间距与布局有哪些注意点？
+
+默认插槽会覆盖 `title`，`description` 插槽会覆盖 `description`。只要插槽内有指派节点（即使只是 `.sr-only` span），该段就会占位，图形区则始终占位。`action` 插槽仅提供上方 `--wui-empty-action-margin-top` 间距，放多个按钮时请自行包裹容器。组件本身不带外边距，多个空态并排时请用外层布局的 gap 分隔。
+
+### 如何避免 title 属性触发浏览器原生 tooltip？
+
+由于 `title` 同时是标准 HTML 属性，鼠标悬停时会触发浏览器原生 tooltip。改用默认插槽传入标题即可得到相同渲染效果，且不会出现原生提示。

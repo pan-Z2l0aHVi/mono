@@ -145,6 +145,7 @@ import materialSymbolsMotionPhotosAutoOutlineRounded from './material-symbols-mo
 import materialSymbolsMotionPhotosOnOutlineRounded from './material-symbols-motion-photos-on-outline-rounded'
 import materialSymbolsMotionSensorActiveRounded from './material-symbols-motion-sensor-active-rounded'
 import mdiTagSearchOutline from './mdi-tag-search-outline'
+import octiconMarkGithub24 from './octicon-mark-github-24'
 import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
@@ -315,6 +316,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   materialSymbolsMotionPhotosOnOutlineRounded,
   materialSymbolsMotionSensorActiveRounded,
   mdiTagSearchOutline,
+  octiconMarkGithub24,
   octiconTrash16,
   oouiClose,
   radixIconsPanelLeftMinimized,

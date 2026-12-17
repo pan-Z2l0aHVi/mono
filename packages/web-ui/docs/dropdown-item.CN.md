@@ -2,15 +2,13 @@
 
 [English](./dropdown-item.md) | 简体中文
 
-`<web-ui-dropdown>` 与 `<web-ui-context-menu>` 的菜单项。`disabled` 让它留在菜单里但不能选中，键盘导航与悬停都会跳过它。`prefix` / `suffix` 插槽放两端的图标与快捷键提示。`submenu` 把嵌套的子菜单挂到下一级。
-
-它自己不派发对外事件。菜单不读取 `value`；它留给调用方在原生 `click` 里读取。
+用于 `<web-ui-dropdown>` 与 `<web-ui-context-menu>` 的菜单项，支持禁用状态、`prefix`/`suffix` 插槽与嵌套 submenu。
 
 ## 示例
 
 ### 基础菜单
 
-菜单项是宿主的子元素，渲染进 overlay 面板。`disabled` 的项仍在列表里，只是无法选中。
+菜单项作为宿主子元素渲染进 overlay panel，`disabled` 项留在列表中但无法选中。
 
 ```tsx
 export default function Demo() {
@@ -42,7 +40,7 @@ export default function Demo() {
 
 ### 图标和快捷键
 
-`prefix` / `suffix` 是两个装饰插槽。`pl` 设置项的左内边距，用来让纯文本项与带图标的项左对齐。
+通过 `prefix` / `suffix` 插槽放置图标和快捷键文本，并用 `pl` 让纯文本项与带图标项左对齐。
 
 ```tsx
 import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
@@ -90,7 +88,7 @@ import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 ### 含子菜单的选项
 
-`submenu` 把项变成下一级菜单的入口。嵌套在它里面的菜单项成为下一级，右侧显示展开箭头，鼠标悬停或方向键都可以进入。
+在菜单项上设置 `submenu` 并嵌套子项，即可展开下一级 submenu。
 
 ```tsx
 export default function Demo() {
@@ -126,7 +124,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-dropdown-item-height` 设置菜单项高度，未设置时依次回退到 `--wui-menu-item-height`、`--wui-control-size`（默认 36px）。变量可设置在 dropdown 或单个菜单项上。
+在 dropdown 或单个菜单项上设置 `--wui-dropdown-item-height`，即可自定义菜单项高度。
 
 ```tsx
 export default function Demo() {
@@ -173,6 +171,16 @@ export default function Demo() {
 | ------------- | -------------------------------------- |
 | `focusItem()` | 聚焦菜单项；跨组件边界时焦点不会丢失。 |
 
-### 行为说明
+## FAQ
 
-角色：`menuitem`。键盘焦点与悬停使用同一档背景加深，文字颜色保持不变。
+### 如何处理点击并读取 value？
+
+`<web-ui-dropdown-item>` 不派发自定义选中事件，菜单本身也不会读取 `value`。直接在菜单项上监听原生 `click` 事件并读取元素上的 `value`（或文本内容）。
+
+### 菜单项高度的 CSS 变量回退顺序是什么？
+
+`--wui-dropdown-item-height` 未设置时依次回退到 `--wui-menu-item-height` 和 `--wui-control-size`（默认 `36px`）。设在 dropdown 宿主上会作用于全部菜单项，也可设在单个菜单项上单独覆盖。
+
+### 启用 submenu 时 suffix 插槽会怎样？
+
+设置 `submenu` 后，菜单项右侧位置会被展开箭头占用，替代原本 `suffix` 插槽的位置。

@@ -2,13 +2,13 @@
 
 English | [简体中文](./checkbox-group.CN.md)
 
-A container for a group of `<web-ui-checkbox>`: it collapses the members' selected state into a `string[]`, dispatches `input` / `change` uniformly when it changes, and handles group-level disabling and required validation. As an attribute the value is a comma-separated string (`value="apple,cherry"`), while the JS side always reads an array.
+Manages a group of `<web-ui-checkbox>` elements as a single `string[]` value with unified events, layout direction, and group-level form controls.
 
 ## Samples
 
 ### Checkbox group
 
-The group's `value` is the set of items that are selected; each member decides its own selected state by whether it is in the array.
+Bind `value` as a `string[]` and listen to `input` (or `change`) to keep child `<web-ui-checkbox>` selections in sync.
 
 ```tsx
 import { useState } from 'react'
@@ -49,7 +49,7 @@ function onInput(event: WebUiEvent<WebUiCheckboxGroup, 'input'>) {
 
 ### Direction
 
-`direction` decides whether members are laid out horizontally or vertically, default `vertical`; invalid values also fall back to `vertical`.
+Use `direction` to arrange checkboxes vertically (default) or horizontally.
 
 ```tsx
 export default function Demo() {
@@ -99,7 +99,7 @@ export default function Demo() {
 
 ### Member gap
 
-The gap between members comes from `--wui-checkbox-group-gap`, which by default resolves through `--wui-space-2` to 8px; overriding it changes only the gap, not the layout direction.
+Override `--wui-checkbox-group-gap` (default `var(--wui-space-2)`, `8px`) to adjust spacing between member checkboxes.
 
 ```tsx
 export default function Demo() {
@@ -141,7 +141,7 @@ export default function Demo() {
 
 ### Group-level disabled and required
 
-`disabled` turns off interaction for the whole group, and that disabled state is pushed down to the members; `required` makes native form validation block submission while the group is empty.
+Set `disabled` to disable all members together and `required` to block native form submission when no items are selected.
 
 ```tsx
 export default function Demo() {
@@ -190,20 +190,28 @@ export default function Demo() {
 | --------- | ------------------------------------------------- |
 | `default` | The `<web-ui-checkbox>` members inside the group. |
 
-### Behavior
+### CSS Custom Properties
 
-Synchronizes the `checked` state of child checkboxes. `disabled` provides an inherited effective disabled state without rewriting each child's own `disabled` attribute. An invalid `direction` value falls back to `vertical`.
+| Name                       | Description                   | Default              |
+| -------------------------- | ----------------------------- | -------------------- |
+| `--wui-checkbox-group-gap` | Gap between member checkboxes | `var(--wui-space-2)` |
 
-Set `--wui-checkbox-group-gap` on the group element itself, or on an ancestor within the same `<web-ui-theme>` scope; an override written outside the theme host does not reach the group. Its default resolves through `--wui-space-2`, so an explicit assignment of this token overrides `--wui-space-2`.
+## FAQ
+
+### How does the value attribute differ from the value property?
+
+In HTML markup, the `value` attribute accepts a comma-separated string such as `value="apple,cherry"`. In JavaScript, reading `element.value` (including `event.currentTarget.value` inside `input` / `change` handlers) always returns a `string[]`.
+
+### How do group-level disabled and invalid direction values behave?
+
+Setting `disabled` on `<web-ui-checkbox-group>` disables all child checkboxes through an inherited effective state without mutating each child's own `disabled` attribute. Any `direction` value other than `horizontal` or `vertical` falls back to `vertical`.
+
+### Where should I set --wui-checkbox-group-gap so it takes effect?
+
+Define `--wui-checkbox-group-gap` on `<web-ui-checkbox-group>` itself or on an ancestor inside the same `<web-ui-theme>` scope; overrides placed outside `<web-ui-theme>` do not reach the group:
 
 ```css
 web-ui-checkbox-group {
   --wui-checkbox-group-gap: 16px;
 }
 ```
-
-### CSS Custom Properties
-
-| Name                       | Description                   | Default              |
-| -------------------------- | ----------------------------- | -------------------- |
-| `--wui-checkbox-group-gap` | Gap between member checkboxes | `var(--wui-space-2)` |

@@ -2,15 +2,13 @@
 
 [English](./radio-group.md) | 简体中文
 
-一组 `<web-ui-radio>` 的容器。它把成员的选中状态收敛成单个 `value`，选中变化时统一派发 `input` / `change`，并负责组级禁用与必填校验。容器提供 `radiogroup` 语义，`direction` 同步为 `aria-orientation`，组级禁用与必填状态分别暴露为 `aria-disabled` 和 `aria-required`。用 `aria-label` 或 `aria-labelledby` 设置组的无障碍名称。四个方向键都能在启用成员间循环移动焦点并选中，`direction` 只决定阅读顺序（RTL 下左右翻转）。成员自己声明的 `name` 在组内不参与提交，表单字段名取组上的 `name`。
+一组 `<web-ui-radio>` 的容器，统一管理单选状态、键盘导航以及组级表单提交与校验。
 
 ## 示例
 
 ### 单个 radio group
 
-组持有唯一的值：`value` 决定谁被选中，成员的选中态由组下发，页面只读组的值。
-
-Tab 进入组时，焦点落在已选中的成员；若尚无选中项，则落在第一个启用成员。组内只有这个成员能通过 Tab 键到达。方向键在启用成员间循环移动焦点并立即选中；`Home` 和 `End` 分别选中第一个和最后一个启用成员。
+通过 `value` 控制整组选中项，并在 `input` 事件中更新。
 
 ```tsx
 import { useState } from 'react'
@@ -51,7 +49,7 @@ function onInput(event: WebUiEvent<WebUiRadioGroup, 'input'>) {
 
 ### 方向
 
-`direction` 决定成员横排还是竖排，默认 `vertical`；非法值也回退到 `vertical`。
+通过 `direction` 切换成员的垂直（默认）或水平排列方向。
 
 ```tsx
 export default function Demo() {
@@ -101,7 +99,7 @@ export default function Demo() {
 
 ### 成员间距
 
-成员之间的间距取 `--wui-radio-group-gap`，默认经 `--wui-space-2` 解析成 8px。覆盖它只换间距，不改排列方向。
+通过 `--wui-radio-group-gap` 调整成员之间的间距。
 
 ```tsx
 export default function Demo() {
@@ -143,7 +141,7 @@ export default function Demo() {
 
 ### group 的禁用与必填状态
 
-`disabled` 关掉整组的交互，这个禁用态会下发给成员；`required` 让原生表单校验在组没有值时拦截提交。
+在 group 上设置 `disabled` 与 `required`，统一控制整组交互与表单必填校验。
 
 ```tsx
 export default function Demo() {
@@ -192,20 +190,32 @@ export default function Demo() {
 | --------- | ------------------------------ |
 | `default` | 组内的 `<web-ui-radio>` 成员。 |
 
-### 行为说明
+### CSS 自定义属性
 
-`disabled` 提供可继承的有效禁用状态，不改写子项自身的 `disabled` 属性。`direction` 传入非法值时回退为 `vertical`。
+| 名称                    | 说明                   | 默认值               |
+| ----------------------- | ---------------------- | -------------------- |
+| `--wui-radio-group-gap` | 成员单选按钮之间的间距 | `var(--wui-space-2)` |
 
-`--wui-radio-group-gap` 写在 group 元素本身，或同一个 `<web-ui-theme>` 作用域内的祖先元素上；写在 theme 宿主之外的覆盖到不了 group。它的默认值经 `--wui-space-2` 解析，因此显式设置这个 token 会覆盖 `--wui-space-2` 的值。
+## FAQ
+
+### radio-group 内的键盘导航规则是什么？
+
+Tab 进入组时焦点落在已选中的成员（若尚无选中项则落在第一个启用成员），组内只有该成员参与 Tab 顺序。四个方向键均可在启用成员间循环移动焦点并立即选中（RTL 下左右翻转），`Home` 和 `End` 分别选中第一个和最后一个启用成员。
+
+### 组内成员的 name、disabled 和 required 如何生效？
+
+成员自己声明的 `name` 不参与表单提交，表单字段名取 group 上的 `name`。组级 `disabled` 提供可继承的有效禁用状态，不改写子项自身的 `disabled` 属性；`required` 在组无值时拦截原生表单提交。
+
+### radio-group 暴露了哪些无障碍属性？
+
+容器提供 `radiogroup` 语义，将 `direction` 同步为 `aria-orientation`（非法值回退为 `vertical`），并暴露 `aria-disabled` 与 `aria-required`。可通过 `aria-label` 或 `aria-labelledby` 设置组的无障碍名称。
+
+### --wui-radio-group-gap 应该写在哪里？
+
+写在 `web-ui-radio-group` 元素本身或同一 `<web-ui-theme>` 作用域内的祖先元素上；写在 theme 宿主之外的覆盖无法生效。其默认值经 `--wui-space-2`（`8px`）解析。
 
 ```css
 web-ui-radio-group {
   --wui-radio-group-gap: 16px;
 }
 ```
-
-### CSS 自定义属性
-
-| 名称                    | 说明                   | 默认值               |
-| ----------------------- | ---------------------- | -------------------- |
-| `--wui-radio-group-gap` | 成员单选按钮之间的间距 | `var(--wui-space-2)` |

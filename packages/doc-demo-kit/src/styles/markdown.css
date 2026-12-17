@@ -90,3 +90,55 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
 [data-codeblock-surface].wui-glass {
   backdrop-filter: none;
 }
+
+/*
+ * 横向溢出表格的左右边缘晕染：复用 `@greypan/web-ui` 的共享 `.wui-glow` 双段渐进羽化
+ * （参考 collapse peek：`.wui-glow-right` 贴左缘向右羽化，`.wui-glow-left` 贴右缘向左羽化），
+ * 由外层 `.mdm-table-shell` 的 `data-overflow-left` / `data-overflow-right` 随滚动位置动态显隐。
+ */
+.mdm-markdown .mdm-table-shell {
+  position: relative;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
+.mdm-markdown .mdm-table-shell > .mdm-table-wrap {
+  margin: 0;
+}
+
+.mdm-markdown .mdm-table-glow {
+  --wui-glow-color: var(--wui-color-page, #fff);
+  --wui-glow-blur: 6px;
+  --wui-glow-fade: 32px;
+  --wui-glow-inset: 0;
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+
+  width: 32px;
+
+  opacity: 0;
+
+  transition: opacity 150ms ease;
+}
+
+.mdm-markdown .mdm-table-glow::before,
+.mdm-markdown .mdm-table-glow::after {
+  z-index: 1;
+}
+
+.mdm-markdown .mdm-table-glow-left {
+  left: 0;
+}
+
+.mdm-markdown .mdm-table-glow-right {
+  right: 0;
+}
+
+.mdm-markdown .mdm-table-shell[data-overflow-left] > .mdm-table-glow-left,
+.mdm-markdown .mdm-table-shell[data-overflow-right] > .mdm-table-glow-right {
+  opacity: 1;
+}

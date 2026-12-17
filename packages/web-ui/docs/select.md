@@ -2,15 +2,13 @@
 
 English | [简体中文](./select.CN.md)
 
-Select dropdown. The default slot holds `<web-ui-option>` candidates, and the `trigger` slot can replace the default trigger area. The component supports keyboard navigation and Portal.
+A dropdown select control supporting custom triggers, keyboard navigation, form integration, and Portal rendering.
 
 ## Samples
 
 ### Basic
 
-`value` is owned by the page. After the user selects an item, `change` hands `event.currentTarget.value` back; write it to `value` and the trigger text updates. When `value` is not set, the trigger shows `placeholder`. Writing `value` programmatically dispatches no event, so "Clear" only changes page state.
-
-`disabled` takes the whole control out of interaction.
+Controls the selected value with `value` and `change`, displays `placeholder` when empty, and supports `disabled`.
 
 ```tsx
 import { useState } from 'react'
@@ -74,7 +72,7 @@ const framework = ref('vue')
 
 ### Option decoration
 
-The `prefix` / `suffix` slots put icons and notes on either side of the label. A `disabled` item stays in the list but cannot be selected, and keyboard navigation skips it.
+Adds icons or annotations via `<web-ui-option>`'s `prefix` / `suffix` slots and disables individual options with `disabled`.
 
 ```tsx
 import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
@@ -130,7 +128,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 
 ### Custom trigger slot
 
-The `trigger` slot replaces the default label text; the arrow and the open/close behavior still come from the component. The component does not rewrite the font, color, or size of slot content. Driving the slot content from page state makes it follow the selection.
+Replaces the default trigger label using the `trigger` slot while keeping the built-in arrow and open/close behavior.
 
 ```tsx
 import { lucideGlobe } from '@greypan/web-ui/icons'
@@ -179,11 +177,7 @@ const lang = ref('en')
 
 ### Trigger modes
 
-`trigger` is a gesture set separated by spaces or commas: `click`, `hover`, `focus`, `none`. It defaults to `click`. `hover` opens and closes with pointer entry and exit, and `focus` opens on keyboard focus (`:focus-visible`); gestures can be written side by side.
-
-`none` accepts no gesture and takes no part in outside-click closing or Escape; in the closed state, arrow keys, Space, Enter and typeahead no longer auto-open either. Only the `open` property or `show()` / `hide()` moves it. `none` and gestures are mutually exclusive: when both appear, `none` wins and a development warning is printed.
-
-`show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, focus and programmatic calls act immediately.
+Configures `trigger` with `click`, `hover`, `focus`, or `none`, and tunes hover timing with `show-delay` and `hide-delay`.
 
 ```tsx
 import type { WebUiSelect } from '@greypan/web-ui'
@@ -251,7 +245,7 @@ const last = ref('—')
 
 ### Open-change notification
 
-`open-change` is notification only, with `detail.open` as the current state. Gestures and `show()` / `hide()` dispatch it; writing `open` directly is silent and lets the page drive the panel one-way.
+Listens to `open-change` for panel state updates and drives visibility declaratively with `open` or `show()` / `hide()`.
 
 ```tsx
 import { useState } from 'react'
@@ -314,7 +308,7 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 
 ### Icon trigger
 
-The `icon` boolean attribute keeps the arrow on the right and turns the left side into an icon area; the icon can follow the selected value. The trigger itself has no text, so give the select an `aria-label`.
+Uses the `icon` attribute to render an icon-only trigger paired with the dropdown arrow.
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -372,7 +366,7 @@ function pick(value: string) {
 
 ### Form value
 
-`name` makes the selected value enter `FormData` under that field name. When the value is empty, `required` reports `valueMissing` and native submission is blocked. `form.reset()` returns the value to the initial value at mount, and the trigger goes back to `placeholder` with it.
+Submits the selected value to `FormData` via `name`, validates with `required`, and restores the initial value on `form.reset()`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -454,7 +448,7 @@ function reset() {
 
 ### Portal rendering
 
-By default an ancestor's `overflow` clips the panel. `portal` renders the panel into the theme overlay container, where no container can clip it.
+Adds `portal` to render the dropdown panel in the theme overlay container so ancestor `overflow` cannot clip it.
 
 ```tsx
 export default function Demo() {
@@ -504,7 +498,7 @@ export default function Demo() {
 
 ### Variants
 
-`variant` controls the trigger surface: `glass` (default), `secondary` (soft gray fill with hover/active deepening), or `ghost` (transparent with hover/active state layers). The dropdown panel always keeps its glass surface.
+Switches the trigger surface between `glass`, `secondary`, and `ghost` via `variant` while the dropdown panel stays glass.
 
 ```tsx
 export default function Demo() {
@@ -548,7 +542,7 @@ export default function Demo() {
 
 ### Trigger alignment
 
-`align` controls the horizontal alignment of the trigger content: `left` (default, label on the left with the arrow on the right), `center` (content and arrow centered together), or `right` (right-aligned so the label sits right next to the arrow). Paired with `variant="ghost"`, it fits compact toolbars or header controls.
+Aligns trigger content horizontally with `align` (`left`, `center`, or `right`).
 
 ```tsx
 export default function Demo() {
@@ -592,7 +586,7 @@ export default function Demo() {
 
 ### Scrollable long list
 
-The dropdown scroll area defaults to a maximum height of `280px`. Short option lists size to fit with no scrollbar, while longer lists scroll vertically inside the panel.
+Scrolls vertically inside the panel once options exceed the default `280px` max height.
 
 ```tsx
 const cities = [
@@ -736,3 +730,21 @@ A Portal panel reads these variables as resolved on the host when it is created;
 | `--wui-select-bg`         | Trigger background color                      | Depends on variant |
 | `--wui-select-bg-hover`   | Trigger hover background                      | Depends on variant |
 | `--wui-select-bg-active`  | Trigger pressed/open background               | Depends on variant |
+
+## FAQ
+
+### Does setting value or open programmatically dispatch events?
+
+No. Writing `value` programmatically updates the selection silently without dispatching `input` or `change`. Similarly, writing `open` directly opens or closes the panel silently without dispatching `open-change`, whereas user gestures and `show()` / `hide()` do dispatch `open-change`.
+
+### How do trigger="none" and hover delays interact with other gestures?
+
+`none` disables all gestures, outside-click closing, Escape, and closed-state keyboard auto-opening (arrow keys, Space, Enter, typeahead), leaving only `open` and `show()` / `hide()` to control the panel. Combining `none` with other gestures resolves to `none` and logs a development warning. `show-delay` and `hide-delay` only affect hover-originated opens and closes; clicks, focus, and programmatic calls act immediately.
+
+### What should I keep in mind when using the trigger slot or icon mode?
+
+The `trigger` slot replaces only the label area and keeps the built-in arrow and open/close behavior; the component does not override your slot's font, color, or size, so drive its content from page state if it should reflect the selection. In `icon` mode there is no visible text in the trigger, so always provide an `aria-label` on `<web-ui-select>`.
+
+### How does form.reset() behave with Select?
+
+Calling `form.reset()` restores the select's value to its initial value at mount time, returning the trigger to `placeholder` if it started empty.

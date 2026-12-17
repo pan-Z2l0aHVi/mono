@@ -2,13 +2,13 @@
 
 [English](./textarea.md) | 简体中文
 
-多行文本输入框，支持清除按钮、自动高度与前后缀插槽。焦点落在原生 textarea 上，`focus()` / `blur()` / `select()` 都作用于它。
+多行 textarea 输入组件，支持自动高度、清除按钮、prefix / suffix slot、外观变体与表单校验。
 
 ## 示例
 
 ### 基础用法
 
-`rows` 决定初始显示行数（默认 3 行），`placeholder` 在空值时显示。不接 `input` 时，组件自己持有内容。要由页面同步，就写 `value` 并接住 `input`，见下面的受控值与事件。
+通过 `rows`（默认 3 行）设置初始可见行数，并用 `placeholder` 显示空值占位提示。
 
 ```tsx
 export default function Demo() {
@@ -34,9 +34,7 @@ export default function Demo() {
 
 ### 自动调整尺寸
 
-`autosize` 让高度随内容变化，同时关掉原生 resize handle。
-
-`max-height`（px，`0` 表示不限）与 `autosize` 无关：开着时是自动高度的上限，到顶后框内滚动；没开时钳住拖拽拉出来的高度。
+通过 `autosize` 让高度随内容自动伸展，并用 `max-height` 限制最大高度。
 
 ```tsx
 export default function Demo() {
@@ -60,7 +58,7 @@ export default function Demo() {
 
 ### 前缀和后缀
 
-`prefix` / `suffix` 插槽放图标或文字，它们与首行文字顶对齐；没有可见标签时用 `aria-label` 给出无障碍名称（`aria-labelledby` 的限制见下面的行为说明）。
+通过 `prefix` 与 `suffix` slot 在首行左右两侧放置图标或文本。
 
 ```tsx
 import { lucideFileText } from '@greypan/web-ui/icons'
@@ -100,7 +98,7 @@ import { lucideFileText } from '@greypan/web-ui/icons'
 
 ### 受控值与字符计数
 
-`value` 是输入值也是表单提交值。`input` 每敲一个字（含换行）派发一次；`change` 与内部原生控件对齐，值改动后失焦时转发一次。`maxlength` 限制可输入长度，计数器由页面按 `value` 自己算。
+通过 `value` 与 `input` 受控同步输入内容，配合 `maxlength` 在页面中计算字符计数。
 
 ```tsx
 import { useState } from 'react'
@@ -160,7 +158,7 @@ const committed = ref('')
 
 ### 清除按钮
 
-`clearable` 只在有值且未设置 `disabled` 或 `readonly` 时画出清除按钮；空值、禁用或只读时不画。清除按钮对齐首行而不是整框垂直居中；点它清空值并派发 `input`。`full` 让控件占满父容器宽度，`--wui-textarea-width` 只在非 `full` 时生效。
+通过 `clearable` 显示与首行对齐的清除按钮，并用 `full` 撑满父容器宽度。
 
 ```tsx
 export default function Demo() {
@@ -184,7 +182,7 @@ export default function Demo() {
 
 ### 禁用和只读
 
-`disabled` 关掉输入、校验与清除操作，宿主整体降到四成不透明度。`readonly` 保留可读、可全选与可复制，仍可拖拽右下角改高度，但不接受输入，并收起清除按钮。
+对比 `disabled`（完全不可交互）与 `readonly`（可读、可复制、可拖拽高度但不可编辑）。
 
 ```tsx
 export default function Demo() {
@@ -214,7 +212,7 @@ export default function Demo() {
 
 ### 外观变体
 
-`variant` 支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充）与 `ghost`（移除边框、背景、模糊与阴影，只留内边距与焦点环），圆角仍取 `calc(var(--wui-control-size) / 2)`（`18px`）。
+通过 `variant` 在 `glass`、`secondary` 与 `ghost` 间切换表面样式。
 
 ```tsx
 export default function Demo() {
@@ -252,7 +250,7 @@ export default function Demo() {
 
 ### 表单值
 
-`name` 是字段名，提交值就是当前内容。`required` 在未填时拦下提交（`valueMissing`），`minlength` 在字数不够时拦下（`tooShort`）；两条判定都交给宿主 `<form>`。
+通过 `name` 提交输入内容，并由宿主 `<form>` 执行 `required` 与 `minlength` 校验。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -342,7 +340,7 @@ function reset() {
 
 ### 聚焦与全选
 
-`focus()` / `blur()` / `select()` 都作用于原生 textarea，三条在 `disabled` 下都不产生效果。宿主自身没有 Tab 位，按 Tab 进来的始终是原生 textarea。
+通过 `focus()`、`blur()` 与 `select()` 直接操作内部原生 textarea。
 
 ```tsx
 import type { WebUiTextarea } from '@greypan/web-ui'
@@ -396,7 +394,7 @@ const field = useTemplateRef<WebUiTextarea>('field')
 
 ### CSS 变量
 
-`--wui-textarea-width` 决定输入区宽度（`full` 时被 `100%` 接管），`--wui-textarea-clear-color` 决定清除按钮的颜色。
+通过 `--wui-textarea-width` 与 `--wui-textarea-clear-color` 自定义输入区宽度与清除按钮颜色。
 
 ```tsx
 export default function Demo() {
@@ -440,7 +438,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-textarea-clear-size` 设置清除按钮尺寸（默认 20px），图标随之缩放。
+通过 `--wui-textarea-clear-size`（默认 20px）缩放清除按钮及其图标尺寸。
 
 ```tsx
 export default function Demo() {
@@ -549,3 +547,21 @@ export default function Demo() {
 | ---------------------------- | ------------------------------------- | -------------------------------- |
 | `--wui-textarea-width`       | 输入区宽度；`full` 时被 `100%` 接管。 | `200px`                          |
 | `--wui-textarea-clear-color` | 清除按钮的颜色。                      | `var(--wui-color-text-tertiary)` |
+
+## FAQ
+
+### 为什么点击清除按钮没有触发 change 事件？
+
+点击清除按钮清空内容时只派发 `input`，不派发 `change`。如果业务逻辑需要响应清空操作，请监听 `input` 事件。
+
+### max-height 与 autosize 如何配合？
+
+`autosize` 会让高度随内容自适应并关闭原生 resize handle。`max-height`（单位 px，`0` 表示不限）可独立生效：开启 `autosize` 时作为自动增高的上限并在超出后内部滚动；关闭 `autosize` 时则限制手动拖拽的最大高度。
+
+### 如何为 Textarea 设置无障碍名称？
+
+请在 `<web-ui-textarea>` 上直接设置 `aria-label`。外部 `<label for>` 无法与宿主关联，`aria-labelledby` 无法跨 shadow root 解析外部元素 ID，`prefix` slot 中的文本也不会成为控件的无障碍名称。
+
+### readonly 对表单校验和清除按钮有什么影响？
+
+设置 `readonly` 后，清除按钮会隐藏且表单校验失效（空的 `required readonly` 不会拦截提交），但文本仍可读、可全选复制，且在非 `autosize` 模式下仍可拖拽调整高度。

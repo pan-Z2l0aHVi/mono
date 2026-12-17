@@ -506,11 +506,14 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const tables = Array.from(doc.querySelectorAll('table'))
       expect(tables.length).toBeGreaterThan(0)
       for (const table of tables) {
-        expect(table.parentElement?.classList.contains(MDM_TABLE_WRAP_CLASS)).toBe(true)
+        expect(table.closest(`.${MDM_TABLE_WRAP_CLASS}`)).not.toBeNull()
       }
       const codeCell = doc.querySelector('td > code')
       expect(codeCell).not.toBeNull()
-      expect(getComputedStyle(codeCell!).whiteSpace).toBe('nowrap')
+      expect(getComputedStyle(codeCell!).whiteSpace).toBe('normal')
+      const td = doc.querySelector('td')
+      expect(td).not.toBeNull()
+      expect(getComputedStyle(td!).verticalAlign).toBe('top')
       expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
     } finally {
       cleanup()
@@ -928,7 +931,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('320px 移动端顶栏 5 个控件不溢出且不与侧栏按钮重叠，展开搜索时隐藏内层控件组', async () => {
+  it('320px 移动端顶栏 6 个控件不溢出且不与侧栏按钮重叠，展开搜索时隐藏内层控件组', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
       await setViewport(320, 640)
@@ -939,12 +942,13 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
 
       const headerSlot = await waitFor(() => host.querySelector<HTMLElement>('[slot="header"]'))
       const mobileToggle = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('.mobile-toggle'))
+      const githubButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="GitHub"]')!
       const selects = [...headerSlot.querySelectorAll<HTMLElement>('web-ui-select')]
       const accentButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="全局强调色"]')!
       const searchButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
       expect(selects).toHaveLength(3)
 
-      const controls = [...selects, accentButton, searchButton]
+      const controls = [githubButton, ...selects, accentButton, searchButton]
       const toggleRect = mobileToggle.getBoundingClientRect()
       const rects = controls.map(el => el.getBoundingClientRect())
 
@@ -958,7 +962,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       }
 
       searchButton.click()
-      const innerControls = [...selects, accentButton]
+      const innerControls = [githubButton, ...selects, accentButton]
       await waitFor(() => (innerControls.every(control => control.getBoundingClientRect().width === 0) ? true : null))
       for (const control of innerControls) {
         expect(control.getBoundingClientRect().width).toBe(0)

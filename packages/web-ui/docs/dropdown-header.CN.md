@@ -2,13 +2,13 @@
 
 [English](./dropdown-header.md) | 简体中文
 
-菜单里的分组标题。它是一段不参与交互的小字，给紧随其后的几个菜单项起名。它没有属性与事件，也不参与键盘导航。菜单只把焦点停在 `<web-ui-dropdown-item>` 上。分组标题常与 `<web-ui-dropdown-divider>` 一起用。
+用于 `<web-ui-dropdown>` 或 `<web-ui-context-menu>` 内的非交互分组标题，用来标注一组 menu item。
 
 ## 示例
 
 ### Group 标题
 
-标题给一组菜单项起名。它不可聚焦，也不可点击，键盘上下键会直接跳过。
+配合 divider 为菜单分组添加标题，键盘上下键会自动跳过标题。
 
 ```tsx
 export default function Demo() {

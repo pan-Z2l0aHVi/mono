@@ -2,13 +2,13 @@
 
 [English](./drawer.md) | 简体中文
 
-侧边抽屉，基于原生 `<dialog>`，打开和关闭都有滑动动画，也可以从四周内缘拖拽关闭。用于展示与当前页面相关、又不需要离开当前页面的次级内容。
+基于原生 `<dialog>` 的侧边抽屉，支持四方向滑入、嵌套或同级叠放、拖拽关闭、拖拽全屏与页面位移。
 
 ## 示例
 
 ### 基础用法
 
-`placement` 决定滑入方向，`heading` 在没有 `header` 插槽时作为标题显示。点击遮罩或按 Escape 关闭。
+通过 `placement` 指定滑入方向，在未提供 `header` 插槽时用 `heading` 显示标题。
 
 ```tsx
 import { useState } from 'react'
@@ -105,7 +105,7 @@ function openFrom(next: Placement) {
 
 ### 命令式调用
 
-不绑定 `open`，通过元素实例的 `show()` / `close()` 控制。适合由命令式流程触发的场景；程序式开合不派发 `open-change`。
+不绑定 `open` 时，可通过元素实例的 `show()` / `close()` 命令式控制开合。
 
 ```tsx
 import type { WebUiDrawer } from '@greypan/web-ui'
@@ -149,7 +149,7 @@ const drawer = useTemplateRef<WebUiDrawer>('drawer')
 
 ### 自定义尺寸
 
-左右方向的尺寸由 `--wui-drawer-width` 控制，上下方向由 `--wui-drawer-height` 控制。
+左右方向通过 `--wui-drawer-width`、上下方向通过 `--wui-drawer-height` 自定义尺寸。
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -252,7 +252,7 @@ function openWith(item: (typeof sizes)[number]) {
 
 ### Header
 
-`header` 插槽完全替换内置标题区；既没有 `heading` 也没有 `header` 时，标题区整体不渲染。`closable` 的关闭按钮独立于头部内容，固定在右上角。
+使用 `header` 插槽替换内置标题区，同时省略 `heading` 与 `header` 时不渲染标题区。
 
 ```tsx
 import { useState } from 'react'
@@ -314,7 +314,7 @@ const noHeader = ref(false)
 
 ### 关闭按钮
 
-`closable` 显示内置关闭按钮。按钮固定在头部右上角，不随正文滚动。
+开启 `closable` 在头部右上角显示固定不随正文滚动的关闭按钮。
 
 ```tsx
 import { useState } from 'react'
@@ -367,7 +367,7 @@ const closable = ref(true)
 
 ### Footer 操作
 
-`footer` 插槽固定在抽屉底部，正文滚动时保持可见。
+通过 `footer` 插槽在抽屉底部固定操作区，正文滚动时保持可见。
 
 ```tsx
 import { useState } from 'react'
@@ -427,7 +427,7 @@ const open = ref(false)
 
 ### 滚动锁定
 
-抽屉默认在打开期间锁定页面滚动；`no-scroll-lock` 保留背景滚动。
+设置 `no-scroll-lock` 在抽屉打开期间保留背景页面滚动。
 
 ```tsx
 import { useState } from 'react'
@@ -470,11 +470,7 @@ const open = ref(false)
 
 ### 页面位移
 
-`page-shift` 在抽屉打开时把背景页面朝抽屉的进场方向移动一段距离。右侧抽屉从右侧滑入，页面整体左移，右侧空出抽屉的位置；左侧抽屉让页面右移；上下方向分别让出顶部或底部。偏移距离按视口尺寸计算，没有 CSS 变量可以调整。
-
-多层同时打开时，偏移量按打开顺序决定。先打开的最多，之后每层递减，嵌套层和同级层规则相同。关闭任意一层后，其余层重新计算，页面回到新的总距离。页面只在 `open` 变化时移动，拖拽面板时保持不动。视口尺寸变化时偏移距离自动更新，不需要重新打开抽屉。
-
-`prefers-reduced-motion`（或所在 `web-ui-theme` 的 `motion="reduced"`）下整套不生效。
+开启 `page-shift` 在抽屉打开时将背景页面朝进场方向平稳推移。
 
 ```tsx
 import { useState } from 'react'
@@ -517,7 +513,7 @@ const open = ref(false)
 
 ### 嵌套页面位移
 
-四层嵌套都开启 `page-shift` 时，每打开一层，页面就在当前偏移的基础上继续移动；关闭中间某一层，它后面的层重新计算，页面回到新的总距离。
+多层嵌套开启 `page-shift` 时，每层按打开顺序递减叠加偏移，关闭任意层后其余层重新计算。
 
 ```tsx
 import { useState } from 'react'
@@ -644,7 +640,7 @@ const setLayer = (index: number, open: boolean) => {
 
 ### 同级页面位移
 
-两个抽屉在 DOM 中是兄弟节点，没有嵌套关系，但组件仍按打开顺序管理层级：后打开的叠在前一个之上，前一个缩小并后退，看起来仍是一层套一层。`page-shift` 使用同一份打开顺序：先打开的最多，后打开的较少；关闭后页面回到前一层的偏移。
+同级 DOM 节点的 drawer 开启 `page-shift` 时，同样按打开顺序自动叠放并累加页面偏移。
 
 ```tsx
 import { useState } from 'react'
@@ -696,7 +692,7 @@ const second = ref(false)
 
 ### 点击遮罩
 
-默认点击遮罩关闭；`no-backdrop-close` 后只能通过关闭按钮、页脚操作或 Escape 退出。
+设置 `no-backdrop-close` 禁止点击遮罩关闭，保留关闭按钮、页脚操作与 Escape 退出。
 
 ```tsx
 import { useState } from 'react'
@@ -743,7 +739,7 @@ const open = ref(false)
 
 ### 受控关闭
 
-`controlled` 下，Escape、遮罩与关闭按钮只派发 `open-change(false)`。调用方回写 `open` 后才真正关闭。
+开启 `controlled` 后，关闭手势只派发 `open-change(false)`，由调用方回写 `open` 决定是否真正关闭。
 
 ```tsx
 import { useState } from 'react'
@@ -825,9 +821,7 @@ function close() {
 
 ### 无界面模式
 
-`headless` 只保留原生 dialog、遮罩、动画、滚动锁定与 Escape / 遮罩关闭，不渲染内置头部、关闭按钮或页脚。调用方负责默认插槽内容的完整样式，并必须提供 `aria-dialog-label`。
-
-React 示例通过 ref 设置 `ariaDialogLabel` property，避免 React 把组件专用名称当作标准 ARIA 属性校验。
+使用 `headless` 仅保留 overlay 行为并自行绘制内容样式，同时需提供 `aria-dialog-label`。
 
 ```tsx
 import { useState } from 'react'
@@ -889,11 +883,7 @@ const open = ref(false)
 
 ### 拖拽关闭
 
-开启 `draggable` 后，抽屉内缘显示灰色胶囊拖拽条。朝关闭方向拖动超过自身尺寸的 35%，或快速拖动后松开，抽屉就会关闭；没到阈值则回到打开位置。拖动方向随 `placement` 改变。
-
-同时开启 `drag-handle-only` 后，拖拽热区（以及悬停抓手光标与胶囊高亮）仅收敛在拖拽条胶囊附近，不再覆盖整条内缘或头部 / 页脚，避免遮挡贴边交互控件。示例中的第四个抽屉开启了 `drag-handle-only`。
-
-再开启 `fullable` 后，向外（背离关闭方向）拖拽越过行程阈值，抽屉就地吸附为占满视口的形态（减去四周留边，默认 8px；把 `--wui-drawer-inset` 设为 0 即铺满视口），不要求松手；快速向外甩动后松手同样触发。从 full 形态朝关闭方向回拉越过恢复阈值后，本次手势锁定为“取消全屏”：抽屉恢复原尺寸，继续内拉只按阻尼跟手，不会关闭，也不会在同一段手势里重新吸附全屏；松手停在原尺寸。要关闭或再次全屏，请松开后重新起手。也可以双击拖拽条在 full 形态与默认尺寸之间切换。full 形态下关闭按钮、Escape、点遮罩仍直接关闭；上层新开一层嵌套抽屉时，下层保持 full 形态并随层级深度向后退缩缩放，关闭上层后恢复完整 full 形态。示例中的第三个抽屉开启了 `fullable`。
+组合使用 `draggable`、`drag-handle-only` 与 `fullable`，支持拖拽关闭、仅限拖拽条触发与拖拽全屏。
 
 ```tsx
 import { useState } from 'react'
@@ -1016,7 +1006,7 @@ const handleOnlyOpen = ref(false)
 
 ### 嵌套叠放
 
-声明式嵌套的抽屉会自动堆叠：后打开的位于顶层并保持全尺寸，下层缩小并向内偏移，每层左侧露出可见的边缘。层宽不同或打开顺序变化时也会自动调整。Escape 和遮罩点击只作用于最顶层。本例四层同时开启 `draggable` 与 `fullable`，可测试全屏态下打开下一层时的退缩层叠，以及关闭上层后恢复完整全屏。
+声明式嵌套的 drawer 会自动退缩叠放，不同宽度或同时开启 `draggable` / `fullable` 时也能自动补偿位置。
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -1185,7 +1175,7 @@ function closeLevel(index: number) {
 
 ### 同级叠放
 
-三个抽屉作为同级节点挂载。先从页面按钮打开抽屉 1，再从它的页脚打开下一层。组件自动管理层级：先打开的缩小并偏移，后打开的位于顶层；按任意顺序关闭后，其余层重新排列。
+同级挂载的 drawer 会按打开顺序自动叠放，按任意顺序关闭后其余层自动重排。
 
 ```tsx
 import { useState } from 'react'
@@ -1263,7 +1253,7 @@ const open = ref([false, false, false])
 
 ### CSS 变量
 
-背景、圆角与视口留边分别由 `--wui-drawer-bg`、`--wui-drawer-radius`、`--wui-drawer-inset` 控制；把 `--wui-drawer-inset` 设为 `0` 可以让抽屉贴住视口边缘。把背景改成白色时，一并覆盖 `--wui-color-text` 与 `--wui-color-surface-control`，标题和关闭按钮在深浅主题下才清晰可读。
+通过 `--wui-drawer-bg`、`--wui-drawer-radius` 与 `--wui-drawer-inset`（设为 `0` 即贴边）自定义抽屉外观。
 
 ```tsx
 import { useState } from 'react'
@@ -1313,7 +1303,7 @@ const open = ref(false)
 
 ### 自定义关闭按钮尺寸
 
-使用 `--wui-drawer-close-size` 设置关闭按钮尺寸（默认 26px）；图标按比例缩放。
+通过 `--wui-drawer-close-size`（默认 `26px`）按比例调整内置关闭按钮及其图标尺寸。
 
 ```tsx
 import { useState } from 'react'
@@ -1400,50 +1390,6 @@ const open = ref(false)
 | `show()`  | 打开抽屉；已打开时不产生效果。 |
 | `close()` | 关闭抽屉；已关闭时不产生效果。 |
 
-### 行为说明
-
-`headless` 保留原生 dialog、遮罩、placement 动画、Escape/遮罩关闭行为和滚动锁定，但不渲染内置 glass 主体、头部、关闭按钮或页脚。调用方负责完整定义默认插槽内容的样式，并且必须提供 `aria-dialog-label`，确保原生 dialog 有可访问名称。
-
-关闭时等待退场过渡播放完。未设置 `no-escape-close` 时 Escape 会关闭抽屉；`no-backdrop-close` 仅控制遮罩点击。设置 `no-escape-close` 后抽屉仍占有这次按键，Escape 不会落到下层浮层。进行中的操作禁用了取消按钮时，可同步开启它，避免键盘绕过该状态。
-
-> Vue 动态绑定注意：在 Vue 模板中不要直接写 `:no-escape-close="cond"`、`:no-backdrop-close="cond"`、`:drag-handle-only="cond"`，也不要写 `:draggable="cond"`（`draggable` 与 HTML 原生枚举属性重名，被 Vue `shouldSetAsProp` 硬编码跳过）。这些绑定在 `false` 时都会被序列化成 `="false"` 字符串，而 Lit 遵循 HTML 布尔属性契约——只要 attribute 存在即视为 `true`。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`、`.dragHandleOnly="cond"`、`.draggable="cond"`），或 `:attr="cond || undefined"`。
-
-启用 `closable` 时，内置关闭按钮固定在头部右上角，默认距顶部和右侧各 `16px`，不会随内容拉伸。
-
-顶部偏移使用 `--wui-space-4`，默认 `16px`，与头部的内边距一致；右侧偏移固定 `16px`，表示按钮到面板右边缘的距离，和头部的水平内边距（`20px`）不同。
-
-`--wui-drawer-nested-peek-base` 是嵌套堆叠时每层露出的基准距离：桌面端默认 `43.2px`，窄视口默认 `28.8px`。在宿主或任意祖先上覆盖它即可同时改变两者，在任何视口宽度下都生效。
-
-`page-shift` 会移动整个页面。页面里 `position: fixed` 的内容一起移动；已经打开的其他 dialog 或抽屉不受影响。
-
-为页面设置与内容一致的背景色，避免偏移后露出的区域颜色不一致。使用 `web-ui-theme` 时，可在全局样式中设置：
-
-```css
-html {
-  background: var(--wui-color-page, #fff);
-}
-```
-
-多层同时打开时按打开顺序叠加，嵌套层和同级层规则相同；关闭任意一层后，其余层重新计算。
-
-页面偏移不会覆盖调用方写在页面上的 `transform`，也可以和 `shake()` 同时使用。
-
-### 拖拽关闭
-
-启用 `draggable` 后，打开的抽屉在内缘显示灰色胶囊拖拽条；按住拖拽条或直接拖动面板都可以，松开时位移超过阈值或快速拖动就会关闭，否则回到打开位置。拖拽不会移动页面，`page-shift` 开启时页面保持不动。
-
-左右 placement 只有拖拽区；上下 placement 还可以从端头拖拽边缘或整个头部 / 页脚开始拖动。按下位置只要遇到可交互控件，这次按下就交给控件，不启动拖拽；自绘控件需要带 `role` 或 `tabindex` 才会被识别。与拖拽条区域重叠的控件，上半部分会被拖拽区域覆盖，可以调整 `--wui-drawer-drag-bar-length` 和 `--wui-drawer-drag-edge-size`。
-
-开启 `drag-handle-only` 后，拖拽区沿抽屉边缘的长度收敛为 `--wui-drawer-drag-bar-length` 加上两端各 `--wui-drawer-drag-handle-pad`，悬停抓手光标与胶囊高亮同步收敛到胶囊附近；上下 placement 也不再响应头部 / 页脚拖拽且不渲染端头拖拽边缘，避免遮挡贴边控件。
-
-点击遮罩关闭只响应轻点：从面板或遮罩按下、在别处松开的手势不会关闭。
-
-`fullable` 开启时还有向外方向的第二段手势：向外拖过行程阈值就地吸附全屏，不要求松手；快速向外甩动松手同样触发。吸附后往回拉越过恢复阈值，本次手势进入“取消全屏”阶段：抽屉尺寸回到原尺寸，继续朝关闭方向拉只按阻尼跟手，不再累计关闭距离，也不会重新吸附；松手停在原尺寸。要关闭或再次全屏，请松开后重新起手。先朝关闭方向拖动又反悔的快速回扫，甩动分支同样不吸附。吸附瞬间拖拽条随抽屉边缘一起移动，会离开手指。
-
-`controlled` 模式下，超过阈值后松开只派发 `open-change(false)`；抽屉会在闭合位置等待 120ms，调用方拒绝回写或超时后回到打开位置。
-
-不支持拖拽打开，关闭状态的抽屉没有可拖拽的内容。`prefers-reduced-motion` 下松开后立即到位，不播放收尾动画。
-
 ### CSS 自定义属性
 
 | 名称                              | 说明                                                                                                                                                                | 默认值                                         |
@@ -1469,3 +1415,35 @@ html {
 | `--wui-drawer-close-right`        | 内置关闭按钮相对抽屉右缘的偏移                                                                                                                                      | `16px`                                         |
 | `--wui-drawer-content-padding`    | 内容区内边距；拖拽条的位置与内容内边距无关                                                                                                                          | `20px`                                         |
 | `--wui-drawer-footer-padding`     | 页脚区域内边距                                                                                                                                                      | `16px 20px`                                    |
+
+## FAQ
+
+### 在 Vue 中如何动态绑定布尔属性？
+
+在 Vue 模板中不要直接写 `:no-escape-close="cond"`、`:no-backdrop-close="cond"`、`:drag-handle-only="cond"` 或 `:draggable="cond"`（`false` 会被序列化为 `="false"`，按 HTML 布尔属性规则仍被视为 `true`）。请改用 DOM property 绑定（`.noEscapeClose="cond"`、`.noBackdropClose="cond"`、`.dragHandleOnly="cond"`、`.draggable="cond"`），或写成 `:attr="cond || undefined"`。
+
+### no-escape-close、controlled 与命令式调用有哪些注意点？
+
+程序式调用 `show()` / `close()` 不派发 `open-change`。开启 `no-escape-close` 后，抽屉仍会拦截 Escape 按键以免穿透到下层浮层，适合进行中操作禁用取消时同步开启。`controlled` 模式下拖拽超过关闭阈值后只派发 `open-change(false)`，若 `120ms` 内未回写 `open` 则自动弹回打开位。点击遮罩关闭仅响应轻点，从面板或遮罩按下后在别处松开不会触发关闭。
+
+### 使用 page-shift 时需要注意哪些配置？
+
+`page-shift` 会整体移动页面（包含其中的 `position: fixed` 内容，不影响其他已打开的 dialog 或抽屉），且不会覆盖页面上已有的 `transform`（也可与 `shake()` 同时使用）。偏移距离随视口缩放自动更新，拖拽面板时保持不动，在 `prefers-reduced-motion`（或 `<web-ui-theme motion="reduced">`）下不生效。建议为 `html` 设置与内容一致的背景色，避免偏移露出的边缘色差：
+
+```css
+html {
+  background: var(--wui-color-page, #fff);
+}
+```
+
+### draggable、drag-handle-only 与 fullable 的拖拽手势如何运作？
+
+开启 `draggable` 后，朝关闭方向拖过自身尺寸 35% 或快速甩动即可关闭（不支持拖拽打开）。拖拽区内的交互控件可正常点击（自绘控件需带 `role` 或 `tabindex`），开启 `drag-handle-only` 可将热区、抓手光标与胶囊高亮收敛到拖拽条附近，避免遮挡贴边控件。开启 `fullable` 后，向外拖过阈值（或双击拖拽条）会吸附为占满视口（减去 `--wui-drawer-inset`）的全屏形态；回拉越过恢复阈值后会恢复原尺寸并锁定本次手势停在原尺寸，需重新起手才能关闭或再次全屏。
+
+### 在 React 中使用 headless 时如何设置 aria-dialog-label？
+
+`headless` 模式下必须提供 `aria-dialog-label`（或 `dialog-label`）作为原生 `<dialog>` 的可访问名称。在 React 中建议通过 ref 回调设置 `element.ariaDialogLabel` property，避免 React 将组件专用名称当作标准 `aria-*` 属性校验。
+
+### 如何调整嵌套叠放露边距离或切换浅色背景？
+
+在宿主或祖先上覆盖 `--wui-drawer-nested-peek-base`（桌面端默认 `43.2px`、窄视口默认 `28.8px`）即可统一调整堆叠露边距离，设为 `0` 可关闭露边。将 `--wui-drawer-bg` 设为固定浅色（如 `#fff`）时，建议同时覆盖 `--wui-color-text` 与 `--wui-color-surface-control`，保证标题和关闭按钮在深浅主题下都清晰可读。

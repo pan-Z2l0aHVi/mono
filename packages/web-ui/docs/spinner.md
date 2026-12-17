@@ -2,13 +2,13 @@
 
 English | [简体中文](./spinner.CN.md)
 
-A loading spinner. Use it declaratively in the page, or mount a full-screen instance with the static `WebUiSpinner.show()` / `hide()`.
+A loading spinner that can be rendered declaratively in-page or mounted as a full-screen overlay via `WebUiSpinner.show()` / `hide()`.
 
 ## Samples
 
 ### Basic
 
-`size` is a pixel dimension and only changes the width and height of the spinner itself. The host carries `role="status"` and `aria-label`; values you set are not overwritten, so write a context-specific name on the element directly.
+Renders inline spinners with custom pixel dimensions via `size` and custom colors via `color`.
 
 ```tsx
 export default function Demo() {
@@ -52,7 +52,7 @@ export default function Demo() {
 
 ### Description text
 
-The description has two channels: the `description` attribute renders a styled line of text, while the `description` slot leaves the layout to you. Supplying both renders two lines; the component does not treat them as mutually exclusive. A declarative instance places the description to the right of the spinner; a full-screen instance places it below.
+Adds loading text through either the `description` attribute or the `description` slot.
 
 ```tsx
 export default function Demo() {
@@ -82,11 +82,7 @@ export default function Demo() {
 
 ### Full-screen instance
 
-`show()` mounts a full-screen instance in the overlay container of the current theme (falling back to the body's default overlay container when there is no theme scope); `size` / `description` / `color` override the appearance, and when `duration` is greater than 0 the instance calls `hide()` automatically on expiry.
-
-The overlay of a full-screen instance is pointer-transparent. It reports loading without taking over clicks, focus, or page scrolling. `hide()` closes it and clears the `duration` timer.
-
-Repeated clicks do not stack: mounting a new instance removes the previous imperative one.
+Mounts a non-blocking full-screen spinner with `WebUiSpinner.show()` and closes it via `duration` or `WebUiSpinner.hide()`.
 
 ```tsx
 import { WebUiSpinner } from '@greypan/web-ui'
@@ -146,7 +142,7 @@ function showWithDescription() {
 
 ### Speed
 
-The rotation cycle is controlled by `--wui-duration-spinner` (`800ms`); overriding it on the host changes the speed. Under the theme's `motion="reduced"` or a system reduced-motion preference, the token slows to `1600ms` and does not stop.
+Adjusts rotation speed by overriding `--wui-duration-spinner` on the host.
 
 ```tsx
 export default function Demo() {
@@ -243,3 +239,17 @@ The description text uses `--wui-color-text-secondary`.
 | `--wui-spinner-size`     | Spinner width and height; overriding it has no effect, use `size`.      | `24px`  |
 | `--wui-duration-spinner` | Rotation cycle; slowed to `1600ms` under reduced motion, never stopped. | `800ms` |
 | `--wui-layer-loading`    | `z-index` of the imperative overlay, a layer token of the theme.        | `3000`  |
+
+## FAQ
+
+### What is the difference between the description attribute and the description slot?
+
+The `description` attribute renders a component-styled text line, while the `description` slot lets you control the layout yourself. They are not mutually exclusive—providing both renders two lines. Declarative spinners place the description to the right of the spinner, whereas full-screen instances place it below.
+
+### Does WebUiSpinner.show() block clicks or stack multiple overlays?
+
+No. The full-screen overlay is pointer-transparent and does not block clicks, focus, or scrolling. Calling `show()` again replaces the previous imperative instance instead of stacking, and `hide()` closes it while clearing any pending `duration` timer.
+
+### Why does overriding --wui-spinner-size not resize the spinner?
+
+Use the `size` attribute/option (in pixels) to resize the spinner; overriding `--wui-spinner-size` on the host has no effect. Note that in `show()`, `size: 0` is ignored and keeps the default `24`.

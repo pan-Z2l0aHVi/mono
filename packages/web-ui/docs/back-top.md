@@ -2,21 +2,13 @@
 
 English | [简体中文](./back-top.CN.md)
 
-A back-to-top button (`web-ui-back-top`) appears in the corner once the scroll position reaches `threshold`. Click it, or press Enter / Space, to return to the top.
-
-By default it scrolls smoothly to the top. When the theme is set to `motion="reduced"`, or to `motion="system"` with a system preference for reduced motion, clicking or pressing Enter jumps to the top immediately.
-
-By default it follows page scrolling. After pointing `scrollTarget` at a scroll container, it appears only with that container's scrolling and rests in the container's bottom corner.
+A floating button (`web-ui-back-top`) that appears once scroll distance reaches `threshold` and returns the page or a target container to the top.
 
 ## Samples
 
 ### Custom scroll container
 
-`scrollTarget` is an element property rather than an attribute, so it can only be assigned after mount: take a `ref` to the container and to `<web-ui-back-top>`, then hand the container over inside `useEffect` / `onMounted`.
-
-After the assignment the button floats at the container's bottom via `position: sticky`, appears only once the container scrolls past `threshold`, and a click returns the container to its top.
-
-The element must therefore live inside the scroll container, and the container itself needs overflowing content to scroll.
+Assign `scrollTarget` after mount to bind the button to a scrollable container instead of `window`.
 
 ```tsx
 import type { WebUiBackTop } from '@greypan/web-ui'
@@ -68,11 +60,7 @@ onMounted(() => {
 
 ### Custom content
 
-The default slot replaces the whole visual content of the button; clicks, Enter, and Space all call `toTop()`, and the role stays `button`.
-
-The default content is an up-arrow icon inside a `web-ui-button`.
-
-The button's accessible name comes from the slot content by default; the default icon content falls back to the built-in English copy (`Back to top`), independent of the document `lang`. Set `aria-label` on the host to specify a name; when set, it should include the visible label text. When the custom content itself has no accessible name, the host `aria-label` should be set as well.
+Place custom content in the `default` slot to replace the built-in up-arrow button.
 
 ```tsx
 import type { WebUiBackTop } from '@greypan/web-ui'
@@ -128,9 +116,7 @@ onMounted(() => {
 
 ### Jump to top immediately
 
-`scroll-behavior="auto"` does not request smooth scrolling, so a click jumps straight to the top.
-
-When the theme requires reduced motion, a click or Enter arrives instantly even if the attribute is the default `smooth` or the scroll container's CSS specifies `scroll-behavior: smooth`.
+Set `scroll-behavior="auto"` to jump straight to the top without smooth scrolling.
 
 ```tsx
 import type { WebUiBackTop } from '@greypan/web-ui'
@@ -204,12 +190,6 @@ onMounted(() => {
 | --------- | ------------------------------------------------------------------------------------ |
 | `toTop()` | Scrolls back to the top; scrolls immediately when the theme requires reduced motion. |
 
-### Positioning
-
-When `scrollTarget` is `window` the button is fixed in a viewport corner, with the offsets in the four directions controlled by `--wui-back-top-top/right/bottom/left`. When it is an `HTMLElement` the element must be placed inside the container, and the button floats in the container's bottom corner via `position: sticky`. The horizontal offsets use `--wui-back-top-left/right`, the vertical offset uses `--wui-back-top-bottom`, and `--wui-back-top-top` takes no part in container positioning.
-
-The role is `button`. The accessible name of the default content falls back to the built-in English `Back to top`. With custom content the name comes from the slot, and the host `aria-label` can specify it explicitly. Both keyboard Enter and Space trigger back top.
-
 ### CSS Custom Properties
 
 | Name                      | Description                   | Default                           |
@@ -220,3 +200,17 @@ The role is `button`. The accessible name of the default content falls back to t
 | `--wui-back-top-right`    | Right offset                  | `20px`                            |
 | `--wui-back-top-bottom`   | Bottom offset                 | `20px`                            |
 | `--wui-back-top-left`     | Left offset                   | `auto`                            |
+
+## FAQ
+
+### How do I bind web-ui-back-top to a custom scroll container?
+
+`scrollTarget` is a DOM property rather than an attribute, so assign it after mount via a ref (`useEffect` / `onMounted`). Place `<web-ui-back-top>` inside the scrollable container: it switches to `position: sticky` in the container's bottom corner, using `--wui-back-top-left`, `--wui-back-top-right`, and `--wui-back-top-bottom` (`--wui-back-top-top` only applies in `window` mode).
+
+### How does reduced motion affect scrolling?
+
+When the theme is set to `motion="reduced"`, or `motion="system"` with a system preference for reduced motion, clicking, pressing Enter / Space, or calling `toTop()` jumps to the top immediately—even if `scroll-behavior` is `smooth` or the container CSS sets `scroll-behavior: smooth`.
+
+### How should I set aria-label with custom slot content?
+
+The host keeps `role="button"` and triggers `toTop()` on click, Enter, and Space. Its accessible name comes from the host `aria-label` first, then the slot content, falling back to the built-in English `Back to top` for the default icon regardless of document `lang`. Set `aria-label` on the host when custom content has no visible text, or when you need a localized label for the default icon.

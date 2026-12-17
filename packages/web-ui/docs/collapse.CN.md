@@ -2,17 +2,13 @@
 
 [English](./collapse.md) | 简体中文
 
-collapse 面板把触发器与内容放在同一个元素里：触发器放在默认插槽，要收起的内容放在 `content` 插槽。
-
-用户点击触发器时，组件先更新 `open`，再派发一次 `open-change`。调用方把 `detail.open` 写回页面状态后，页面状态才与面板一致。
+将默认插槽中的触发器与 `content` 插槽中的可折叠内容组合在同一个带过渡动画的面板中。
 
 ## 示例
 
 ### 基础用法
 
-`open` 是唯一状态源，`content` 插槽放要收起的内容，默认插槽放触发器。
-
-点击触发器时，组件先更新 `open` 再派发 `open-change`，所以处理函数只需要把 `detail.open` 写回页面状态。
+绑定 `open` 并在 `open-change` 中回写 `detail.open`，使页面状态与面板展开状态保持同步。
 
 ```tsx
 import { useState } from 'react'
@@ -70,7 +66,7 @@ const open = ref(false)
 
 ### 不绑定 open
 
-组件自己会切换 `open`，所以完全不绑定也能用，只要提供默认插槽与 `content` 插槽。静态写 `open` 表示初始就展开。挂载时已经是 `open` 的面板直接显示展开状态，不播放进入动画。静态值只在挂载时生效一次，之后组件继续自己切换这个属性，页面不参与。
+不监听 `open-change` 时面板会自动切换状态，静态设置 `open` 可让面板初始即展开且不播放进场动画。
 
 ```tsx
 export default function Demo() {
@@ -144,13 +140,7 @@ export default function Demo() {
 
 ### 触发类型
 
-交互语义来自默认插槽中的元素：原生 `<button>` 与 `<web-ui-button>` 自带 Enter / Space 激活和焦点。组件把 `aria-expanded` 写回默认插槽中的第一个元素，并在 `disabled` 时给该元素加上 `disabled`。
-
-不回写 `aria-controls`：展开关系由 `aria-expanded` 表达，`<web-ui-button>` 会把它同步到实际的按钮元素。
-
-整个默认插槽都是可点击区域，点击任意位置都算一次开合，所以不要把说明文字放进来。
-
-纯文本触发器可点击，但不能聚焦、没有键盘激活。
+在默认插槽中放置 `<button>` 或 `<web-ui-button>` 等可交互元素，以获得键盘激活与 `aria-expanded` 同步。
 
 ```tsx
 import { lucideChevronDown } from '@greypan/web-ui/icons'
@@ -247,7 +237,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 
 ### 禁用
 
-`disabled` 让点击被忽略，并给触发器元素加上 `disabled`；取消禁用时移除该 attribute，回到触发器原本的禁用状态。它不改变已经展开的面板。`open` 与 `disabled` 同时存在时内容仍然可见，因为 `disabled` 只影响触发，不影响当前状态。
+设置 `disabled` 会拦截触发点击并向触发元素同步 `disabled`，同时不影响已展开的内容。
 
 ```tsx
 import { useState } from 'react'
@@ -331,9 +321,7 @@ const disabled = ref(true)
 
 ### 事件和方法
 
-`open-change` 只在用户手势后派发，`detail.open` 是组件已经进入的状态。
-
-右边的三个按钮调用元素实例的 `show()` / `close()` / `toggle()`，它们修改同一个 `open`，动画仍然播放，但不派发事件。
+调用 `show()`、`close()` 或 `toggle()` 可程序式播放开合动画，且不会派发 `open-change` 事件。
 
 ```tsx
 import type { WebUiCollapse } from '@greypan/web-ui'
@@ -428,11 +416,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 
 ### 关闭状态与滚动位置
 
-两个示例都停在关闭状态，可见高度都是 0，区别在于内容如何退出。
-
-默认行为下，关闭后内容不渲染，滚动位置随之丢失。`keep-mounted` 时内容保持挂载但不可交互，滚动位置和尺寸都保留；代价是关闭状态的内容仍留在页面中。
-
-`keep-mounted` 不会让关闭状态占用高度。滚动位置在收起后保留；默认行为下再次展开则回到顶部。
+添加 `keep-mounted` 可在关闭时保留内容挂载（不可交互），从而保持其内部滚动位置与尺寸。
 
 ```tsx
 export default function Demo() {
@@ -520,11 +504,7 @@ const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 
 ### peek 预览
 
-`peek` 让关闭状态保留固定长度而不是 0，露出的部分用来提示下面还有内容。它的关闭状态行为与 `keep-mounted` 相同：露出的部分同样不可点击，Tab 也进不去，要交互必须先展开。
-
-内容比 `peek` 短时，收起高度就等于内容高度，不留空白。
-
-`peek` 取任何 CSS 长度，写 `rem` 时跟随根字号缩放。
+将 `peek` 设为任意 CSS 长度，使面板关闭时露出一段不可交互的预览区域而不是完全收起。
 
 ```tsx
 export default function Demo() {
@@ -605,9 +585,7 @@ const longRows = Array.from(
 
 ### 边缘渐隐
 
-露出区域的裁剪边缘有一段透明度渐隐，同一区域还叠加背景模糊，长度根据 `peek` 计算：默认比例为 0.4，上限为 `--wui-collapse-peek-edge-max`（`112px`）。
-
-`--wui-collapse-peek-edge-ratio` 调整渐隐区相对 `peek` 的比例，结果不会超过 `--wui-collapse-peek-edge-max`。
+通过 `--wui-collapse-peek-edge-ratio` 调整 `peek` 露出区域边缘的渐隐与模糊占比。
 
 ```tsx
 export default function Demo() {
@@ -700,9 +678,7 @@ const cappedRows = Array.from(
 
 ### CSS 变量
 
-`--wui-collapse-peek-edge` 显式指定渐变长度，覆盖默认值；`--wui-collapse-peek-edge-blur` 是同一区域背景模糊的半径；`--wui-collapse-peek-edge-color` 是裁剪边缘处的渐变起点色（默认页面底色），向内容方向淡到全透明。
-
-`peek` 写成百分比时不产生渐隐；这种写法需要显式设置 `--wui-collapse-peek-edge` 才会出现渐隐区。
+通过 `--wui-collapse-peek-edge`、`--wui-collapse-peek-edge-color` 和 `--wui-collapse-peek-edge-blur` 自定义渐隐长度、起色与模糊半径。
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -814,11 +790,7 @@ const edgeColorRows = Array.from(
 
 ### 水平
 
-`horizontal` 把动画轴从高度换成宽度，内容沿宽度展开，触发器与内容排在同一行。宿主是块级盒子，需要一行排列时在宿主上添加 flex，例如 `flex items-center gap-2`。
-
-换了动画轴之后 `peek` 也变成宽度，换成 `horizontal` 后渐隐区域落在右边缘。
-
-代价是动画期间内容随宽度变化重排。
+添加 `horizontal` 可将动画轴切换为宽度方向（在宿主上加 `flex` 即可单行排布触发器与内容）。
 
 ```tsx
 import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
@@ -886,11 +858,7 @@ import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
 
 ### 嵌套
 
-内层 collapse 放在外层的 `content` 插槽里。展开内层时，外层高度随内容增加。
-
-两条折叠互不干扰，点击内层触发器不会同时开合外层。
-
-但 `open-change` 带有 `bubbles` 和 `composed`，内层的通知会经过外层宿主，所以外层绑定处理函数时要按 `event.target === event.currentTarget` 过滤，否则内层开合会被当成外层开合。
+在 `slot="content"` 中嵌套子级 `<web-ui-collapse>` 时，外层 `open-change` 监听需通过 `event.target === event.currentTarget` 过滤。
 
 ```tsx
 import { useState } from 'react'
@@ -988,9 +956,7 @@ function onOuterChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 
 ### 多个实例
 
-三条面板各自持有 `open`，页面用一个数组作为状态源：每条的 `open` 写成「它是否在数组里」，写回使用 `open-change` 的 `detail.open`。勾选「同时只留一条」后，由页面保证互斥。collapse 不负责分组，互斥由调用方管理状态，不是组件属性。
-
-同页多实例各自持有 `open` 与各自的 ARIA 回写，互不干扰。
+需要手风琴式互斥展开时，可在页面状态中统一协调多个独立的 `<web-ui-collapse>` 实例。
 
 ```tsx
 import { useState } from 'react'
@@ -1092,7 +1058,7 @@ function setAt(title: string, value: boolean) {
 
 ### 内容高度变化
 
-展开高度由内容决定：内容变高或变矮时，面板随之伸缩，加一行、删一行都立即生效。
+面板展开后，内部插槽内容增删或高度变化时面板会自动跟随伸缩。
 
 ```tsx
 import { useState } from 'react'
@@ -1216,71 +1182,6 @@ function removeRow() {
 | `close()`  | 收起：把 `open` 置为 `false`；程序式变更不派发 `open-change`。 |
 | `toggle()` | 按当前 `open` 切换展开 / 收起。                                |
 
-### 行为说明
-
-挂载时已经带 `open` attribute 的面板直接显示展开状态，不播放进入动画；之后的变化才有过渡。展开高度始终由内容决定，内容变高或变矮时，面板随之伸缩。
-
-完全展开且动画结束后，内容区不再裁剪（`overflow: visible`）：此时折叠区就是个普通容器，内容的焦点环、投影与必要的横向溢出都会照常显示。动画进行中与收起态仍然裁剪——否则内容会从还没长开的窗口里溢出去。
-
-时长取 `--wui-duration-collapse-enter` / `--wui-duration-collapse-exit`（200ms / 160ms，由 `<web-ui-theme>` 定义）；主题 `motion="reduced"` 或系统 `prefers-reduced-motion` 下不播放动画，直接进入最终状态。
-
-`open-change` 只在用户手势后派发（带有 `bubbles` 和 `composed`）；`show()` / `close()` / `toggle()` 与直接写 `open` 都不派发事件。
-
-不回写不会被回退，但页面状态会与面板不一致。
-
-嵌套时点击互不干扰：内层触发器的点击不会同时开合外层。内层的 `open-change` 会经过外层宿主，所以外层绑定监听时要按 `event.target === event.currentTarget` 过滤。
-
-### 触发器语义
-
-交互语义来自默认插槽中的元素：原生 `<button>`、`<web-ui-button>` 或其他可交互元素自带 Enter / Space 激活与焦点。
-
-collapse 把 `aria-expanded` 写回默认插槽中的第一个元素，`disabled` 时给该元素加上 `disabled`；`<web-ui-button>` 会把两者同步到实际的按钮元素。
-
-不回写 `aria-controls`：展开关系由 `aria-expanded` 表达。
-
-触发器请使用可交互元素：纯 `<span>` 可点击但没有键盘 / 焦点语义。
-
-默认插槽的全部内容都是点击区域：放进默认插槽的说明文字被点击时同样算一次开合。组件只写回插槽中的第一个元素，所以可交互元素要放在最前面。
-
-### 关闭状态语义
-
-关闭后内容默认不渲染，不可见也不可交互，内容自身的滚动位置随之丢失。
-
-`keep-mounted` 让内容保持挂载但不可交互，滚动位置与尺寸都保留；关闭状态的内容仍留在页面中，但不占可见高度。
-
-`peek` 的行为与 `keep-mounted` 相同。开合动画进行中，内容同样不可交互。
-
-### peek 预览
-
-设置 `peek` 后，关闭状态下沿动画轴露出内容的头部 `peek` 长度（`horizontal` 时为宽度），而不是收拢到 0。
-
-它的行为与 `keep-mounted` 相同：内容保持挂载，但全部不可聚焦、不可点击，露出的部分也一样。
-
-内容本身不足 `peek` 时按内容实际尺寸收起，不留空白。
-
-```html
-<web-ui-collapse peek="120px">
-  <button type="button">点击切换</button>
-  <div slot="content">很长的内容：关闭时只露出前 120px</div>
-</web-ui-collapse>
-```
-
-### 边缘渐隐
-
-露出区域的裁剪边缘有一段透明度渐隐（`horizontal` 时改为右边），同一区域还叠加背景模糊，让被裁掉的部分柔和过渡到背景，而不是直接切断。渐变长度根据 `peek` 计算，没有额外属性可以调整；需要修改时使用 CSS 变量。
-
-比例设为 `0` 即关闭渐隐。`peek` 用 `rem` 时渐变长度跟随根字号缩放。
-
-已知限制：`peek` 取百分比时不会出现渐隐，此时请用 `--wui-collapse-peek-edge` 显式指定长度。
-
-```html
-<!-- 调强渐隐：比例 0.5 → 120px peek 配 60px 渐隐 -->
-<web-ui-collapse peek="120px" style="--wui-collapse-peek-edge-ratio: 0.5">
-  <button type="button">点击切换</button>
-  <div slot="content">很长的内容：120px 露出区域的底部渐隐更强</div>
-</web-ui-collapse>
-```
-
 ### CSS 自定义属性
 
 | 名称                             | 说明                                       | 默认值                        |
@@ -1291,6 +1192,43 @@ collapse 把 `aria-expanded` 写回默认插槽中的第一个元素，`disabled
 | `--wui-collapse-peek-edge-color` | 裁剪边缘处的渐变起点色                     | `var(--wui-color-page, #fff)` |
 | `--wui-collapse-peek-edge-blur`  | 同一渐变区域的背景模糊半径                 | `8px`                         |
 
-### 已知限制
+## FAQ
 
-`horizontal` 动画期间内容随宽度变化重排。
+### 为什么 show()、close() 和 toggle() 不触发 open-change？
+
+`open-change` 仅在用户点击触发器时派发，且发生在组件已将 `open` 更新为新值之后。通过 `show()`、`close()`、`toggle()` 或直接修改 `open` 进行的程序式变更保持静默，避免回调回写与事件通知形成死循环。不回写 `detail.open` 不会回退面板状态，但会导致页面状态与面板不一致。
+
+### 默认触发器插槽应该怎么写才能保证无障碍体验？
+
+请在 `default` slot 首位放置 `<button>` 或 `<web-ui-button>` 等可交互元素，以获得键盘焦点和 Enter / Space 激活能力；纯文本或 `<span>` 虽然可点击，但缺少键盘与焦点语义。组件只会将 `aria-expanded`（以及禁用时的 `disabled`）回写到插槽中的第一个元素，且不回写 `aria-controls`。整个 `default` slot 都是可点击触发区，不要在其中放置说明文字。
+
+### 为什么嵌套场景下内层折叠会触发外层的 open-change 监听？
+
+点击内层触发器不会开合外层 `<web-ui-collapse>`，但 `open-change` 带有 `bubbles` 和 `composed`，内层事件会冒泡经过外层宿主。在外层监听器中请通过 `if (event.target !== event.currentTarget) return` 过滤。
+
+### 默认关闭模式、keep-mounted 和 peek 有什么区别？
+
+默认关闭状态下内容不渲染，再次展开时内部滚动位置会重置。开启 `keep-mounted` 后内容保持挂载（高度为 0 且不可交互），从而保留滚动位置与尺寸。设置 `peek` 的关闭行为与 `keep-mounted` 一致，同时沿动画轴露出一段不可交互的头部预览（内容不足 `peek` 时按实际尺寸收起，不留空白）：
+
+```html
+<web-ui-collapse peek="120px">
+  <button type="button">点击切换</button>
+  <div slot="content">很长的内容：关闭时只露出前 120px</div>
+</web-ui-collapse>
+```
+
+### 为什么 peek 设为百分比时没有边缘渐隐，如何自定义渐隐效果？
+
+露出区域边缘的透明度渐隐与背景模糊长度默认按 `peek` × `--wui-collapse-peek-edge-ratio` 计算（默认 `0.4`，上限由 `--wui-collapse-peek-edge-max` 限制为 `112px`；比例设为 `0` 可关闭渐隐）。当 `peek` 使用百分比时无法自动计算渐隐区长度，此时需要显式设置 `--wui-collapse-peek-edge`：
+
+```html
+<!-- 调强渐隐：比例 0.5 → 120px peek 配 60px 渐隐 -->
+<web-ui-collapse peek="120px" style="--wui-collapse-peek-edge-ratio: 0.5">
+  <button type="button">点击切换</button>
+  <div slot="content">很长的内容：120px 露出区域的底部渐隐更强</div>
+</web-ui-collapse>
+```
+
+### horizontal 布局、溢出裁剪和减少动效有什么注意事项？
+
+开启 `horizontal` 后宿主仍是块级盒子，如需触发器与内容单行排布请在宿主上添加 `flex`，且宽度动画期间内容会随宽度变化重排。完全展开且过渡结束后，内容容器会切换为 `overflow: visible` 以免裁掉焦点环与阴影（仅在收起和动画过程中裁剪）。动画时长取 `--wui-duration-collapse-enter`（`200ms`）与 `--wui-duration-collapse-exit`（`160ms`），在主题 `motion="reduced"` 或系统 `prefers-reduced-motion` 下直接跳过动画。

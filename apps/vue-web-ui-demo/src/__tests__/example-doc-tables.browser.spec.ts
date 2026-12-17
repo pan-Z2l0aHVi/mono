@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import 'virtual:mdm-theme.css'
 
+import { MDM_TABLE_SHELL_CLASS } from '@greypan/doc-demo-kit'
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -17,11 +18,14 @@ afterEach(async () => {
   await setViewport(1280, 900)
 })
 
+function viewportOf(wrap: HTMLElement): HTMLElement {
+  return wrap.querySelector<HTMLElement>('[data-overlayscrollbars-viewport]') ?? wrap
+}
+
 describe('示例文档表格（浏览器）', () => {
-  it('窄视口下表格按结构渲染，在自身列宽内换行而不撑宽页面', async () => {
+  it('窄视口下表格按结构渲染，由 app-scrollbars 滚动容器包裹且不撑宽页面', async () => {
     await setViewport(320, 700)
     await loadDemoLocale('en', false)
-    // 示例文档按组件异步装载；先等到本次所需文档落定，避免用固定超时赌并行测试下的加载耗时。
     await ensureExampleDoc('progress')
     wrapper = mount(ExampleDoc, { props: { component: 'progress' }, attachTo: document.body })
 
@@ -36,36 +40,45 @@ describe('示例文档表格（浏览器）', () => {
     expect([...header].map(cell => cell.textContent?.trim())).toEqual(['Name', 'Description', 'Type', 'Default'])
     expect(rows[1].querySelectorAll('td').length).toBe(4)
 
-    // 表格外层由滚动容器包裹，容器不超正文宽度且窄屏可横向滚动，保留原生表格语义。
-    const tableWrap = tableElement.parentElement as HTMLElement
-    expect(tableWrap.classList.contains(MDM_TABLE_WRAP_CLASS)).toBe(true)
-    const section = tableWrap.parentElement as HTMLElement
-    expect(tableWrap.getBoundingClientRect().width).toBeLessThanOrEqual(section.clientWidth + 0.5)
-    expect(tableElement.scrollWidth).toBeGreaterThanOrEqual(tableWrap.clientWidth)
+    const tableWrap = tableElement.closest<HTMLElement>(`.${MDM_TABLE_WRAP_CLASS}`)
+    expect(tableWrap).not.toBeNull()
+    const tableShell = tableWrap!.closest<HTMLElement>(`.${MDM_TABLE_SHELL_CLASS}`)
+    expect(tableShell).not.toBeNull()
+    const section = tableShell!.parentElement as HTMLElement
+    expect(tableShell!.getBoundingClientRect().width).toBeLessThanOrEqual(section.clientWidth + 0.5)
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
   })
 
-  it('320px 英文 Theme 颜色与阴影 token 表通过滚动容器完整可读且无右侧裁切或页面溢出', async () => {
+  it('320px 英文 Theme 颜色与阴影 token 表溢出时显示右缘 wui-glow 晕染并随滚动动态切换', async () => {
     await setViewport(320, 700)
     await loadDemoLocale('en', false)
     await ensureExampleDoc('theme')
     wrapper = mount(ExampleDoc, { props: { component: 'theme' }, attachTo: document.body })
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
-    const wraps = wrapper.findAll(`.${MDM_TABLE_WRAP_CLASS}`)
-    expect(wraps.length).toBeGreaterThan(0)
-    for (const wrap of wraps) {
-      const wrapEl = wrap.element as HTMLElement
-      const parentEl = wrapEl.parentElement as HTMLElement
-      expect(getComputedStyle(wrapEl).overflowX).toBe('auto')
-      expect(wrapEl.getBoundingClientRect().width).toBeLessThanOrEqual(parentEl.clientWidth + 0.5)
-      expect(wrapEl.querySelector('table')).not.toBeNull()
-    }
-    expect(wraps.some(wrap => wrap.element.scrollWidth > wrap.element.clientWidth)).toBe(true)
+    const shells = wrapper.findAll(`.${MDM_TABLE_SHELL_CLASS}`)
+    expect(shells.length).toBeGreaterThan(0)
+    const overflowingShell = shells.find(s => {
+      const wrap = s.element.querySelector<HTMLElement>(`.${MDM_TABLE_WRAP_CLASS}`)!
+      const vp = viewportOf(wrap)
+      return vp.scrollWidth > vp.clientWidth + 1
+    })
+    expect(overflowingShell).toBeDefined()
+
+    const shellEl = overflowingShell!.element as HTMLElement
+    const vp = viewportOf(shellEl.querySelector<HTMLElement>(`.${MDM_TABLE_WRAP_CLASS}`)!)
+
+    await expect.poll(() => shellEl.hasAttribute('data-overflow-right')).toBe(true)
+    expect(shellEl.hasAttribute('data-overflow-left')).toBe(false)
+
+    vp.scrollLeft = vp.scrollWidth
+    vp.dispatchEvent(new Event('scroll'))
+    await expect.poll(() => shellEl.hasAttribute('data-overflow-left')).toBe(true)
+    expect(shellEl.hasAttribute('data-overflow-right')).toBe(false)
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
   })
 
-  it('390px 英文 Theme API 表中 td > code 禁止词中断行且说明列使用 break-word', async () => {
+  it('390px 英文 Theme API 表单元格顶部对齐，td > code 自然折行且不撑宽页面', async () => {
     await setViewport(390, 844)
     await loadDemoLocale('en', false)
     await ensureExampleDoc('theme')
@@ -73,38 +86,36 @@ describe('示例文档表格（浏览器）', () => {
 
     const codeCell = wrapper.find('td > code')
     expect(codeCell.exists()).toBe(true)
-    expect(getComputedStyle(codeCell.element).whiteSpace).toBe('nowrap')
+    expect(getComputedStyle(codeCell.element).whiteSpace).toBe('normal')
 
     const td = wrapper.find('td')
     expect(td.exists()).toBe(true)
+    expect(getComputedStyle(td.element).verticalAlign).toBe('top')
     expect(getComputedStyle(td.element).overflowWrap).toBe('break-word')
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
   })
 
-  it('横向溢出时滚动容器 tabIndex === 0，无溢出时不引入多余 tab 停靠点', async () => {
+  it('横向溢出时滚动视口 tabIndex === 0，无溢出时不引入多余 tab 停靠点', async () => {
     await setViewport(320, 700)
     await loadDemoLocale('en', false)
     await ensureExampleDoc('theme')
     wrapper = mount(ExampleDoc, { props: { component: 'theme' }, attachTo: document.body })
 
     const wraps = wrapper.findAll(`.${MDM_TABLE_WRAP_CLASS}`)
-    const overflowing = wraps.filter(w => w.element.scrollWidth > w.element.clientWidth + 1)
+    const viewports = wraps.map(w => viewportOf(w.element as HTMLElement))
+    const overflowing = viewports.filter(vp => vp.scrollWidth > vp.clientWidth + 1)
     expect(overflowing.length).toBeGreaterThan(0)
     await expect
-      .poll(() =>
-        overflowing.every(w => (w.element as HTMLElement).tabIndex === 0 && w.element.getAttribute('role') === 'region')
-      )
+      .poll(() => overflowing.every(vp => vp.tabIndex === 0 && vp.getAttribute('role') === 'region'))
       .toBe(true)
 
     await setViewport(1280, 900)
     await expect
       .poll(() => {
-        const nonOverflowing = wraps.filter(w => w.element.scrollWidth <= w.element.clientWidth + 1)
+        const nonOverflowing = viewports.filter(vp => vp.scrollWidth <= vp.clientWidth + 1)
         return (
           nonOverflowing.length > 0 &&
-          nonOverflowing.every(
-            w => !(w.element as HTMLElement).hasAttribute('tabindex') && !w.element.hasAttribute('role')
-          )
+          nonOverflowing.every(vp => !vp.hasAttribute('tabindex') && !vp.hasAttribute('role'))
         )
       })
       .toBe(true)

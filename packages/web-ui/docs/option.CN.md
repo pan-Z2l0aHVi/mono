@@ -2,15 +2,13 @@
 
 [English](./option.md) | 简体中文
 
-`<web-ui-select>` 与 `<web-ui-autocomplete>` 里的选项元素。`value` 是选中时提交的值，`label` 是显示文本（缺省时取自身的文本内容），`prefix` / `suffix` 插槽放两端的图标。
-
-它不派发面向使用方的事件。挂载、更新与卸载时发出的注册握手只由父级容器消费。选中态由容器通过 `selected` 回写。
+用于 `<web-ui-select>` 与 `<web-ui-autocomplete>` 的选项组件，支持 `prefix` 与 `suffix` 插槽。
 
 ## 示例
 
 ### 基础选项
 
-`label` 是显示文本，`value` 是选中后容器交回的值。
+通过 `value` 指定选中值、`label` 指定显示文本。
 
 ```tsx
 export default function Demo() {
@@ -36,7 +34,7 @@ export default function Demo() {
 
 ### 前缀和后缀图标
 
-不写 `label` 时，显示文本取默认插槽的文本；`prefix` 与 `suffix` 的内容不计入这段文本。
+省略 `label` 时默认插槽作为显示文本，并可通过 `prefix` 或 `suffix` 放置图标。
 
 ```tsx
 import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
@@ -78,7 +76,7 @@ import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
 
 ### 禁用选项
 
-`disabled` 的项留在列表里，但不能选中，键盘导航也会跳过它。
+通过 `disabled` 禁用选项，使其不可选中并在键盘导航时被跳过。
 
 ```tsx
 export default function Demo() {
@@ -102,7 +100,7 @@ export default function Demo() {
 
 ### 自定义尺寸
 
-用 `--wui-option-height` 设置选项高度，未设置时依次回退到 `--wui-menu-item-height`、`--wui-control-size`（默认 36px）。变量可设置在 select、autocomplete 或单个 option 上。
+通过 `--wui-option-height` 自定义选项高度。
 
 ```tsx
 export default function Demo() {
@@ -142,14 +140,18 @@ export default function Demo() {
 | `default` | 选项文本；`label` 为空时这段文本就是标签。 |
 | `suffix`  | 文本右侧的图标或标识。                     |
 
-### 行为说明
-
-键盘导航的活动项与悬停使用同一档背景加深，文字颜色保持不变。
-
-非表单关联组件（父级 select 统一提交）。
-
 ### CSS 自定义属性
 
 | 名称                         | 说明                        | 默认值  |
 | ---------------------------- | --------------------------- | ------- |
 | `--wui-option-check-display` | 选中勾选图标的 `display` 值 | `block` |
+
+## FAQ
+
+### web-ui-option 会直接派发事件或参与表单提交吗？
+
+不会。选中事件与表单提交均由父级 `<web-ui-select>` 或 `<web-ui-autocomplete>` 统一处理，选中态也由父容器通过 `selected` 回写；直接在 option 上设置 `selected` 不会通知父容器。
+
+### 选项高度的 CSS 变量回退顺序是什么？
+
+`--wui-option-height` 未设置时依次回退到 `--wui-menu-item-height`、`--wui-control-size`（默认 `36px`），可设置在父容器或单个 option 上。

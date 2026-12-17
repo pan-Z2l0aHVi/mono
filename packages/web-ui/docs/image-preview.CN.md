@@ -2,17 +2,13 @@
 
 [English](./image-preview.md) | 简体中文
 
-命令式图片预览。用 `imagePreview()` 打开，再用返回的句柄控制。不传 `container` 时，预览挂到根主题（`web-ui-theme`）的 overlay 容器；页面里没有主题作用域时，回退到全局默认容器。传 `target` 时，按它解析最近的主题作用域。
-
-下面的表分别列出 `imagePreview()` 的选项与返回句柄的成员。
+命令式全视口图片预览，通过 `imagePreview()` 打开并返回句柄以控制翻页、缩放、平移与关闭。
 
 ## 示例
 
 ### 单张图片
 
-只传一张图时，预览里没有上一张 / 下一张的切换。其他操作照常可用：方向键、滚轮与 `+` / `-` 缩放、`0` 重置，以及双击在 1x 与 2x 之间切换。
-
-点击图片以外的空白处或按 Escape 关闭。关闭请求会先播放退场过渡，过渡结束、预览从页面移除后，句柄的 `closed` 才兑现。
+传入单张图片时支持缩放、重置、双击切换倍率，以及点击空白或按 Escape 关闭。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -52,9 +48,7 @@ function open() {
 
 ### 多张图片
 
-`images` 传入多张图时，方向键可以直接切换；`loop` 默认为 `true`，首尾环绕。
-
-只传 `images` 时，四个展示类选项保持默认关闭，画面上只有图片本身。上一张 / 下一张按钮、缩放工具条、关闭按钮与 indicator 都需要显式开启。
+传入多张图片时默认支持方向键循环切换，且导航、工具条等控件默认隐藏。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -104,9 +98,7 @@ function open() {
 
 ### 显示选项
 
-`nav`、`toolbar`、`closable`、`indicator` 彼此独立，默认全部关闭。四个都传 `true` 时，上一张 / 下一张按钮、缩放工具条、关闭按钮与「当前 / 总数」indicator 才会一起出现。
-
-`nav` 只在图片多于一张时渲染。`loop` 默认为 `true`，首尾环绕，所以这里可以一直朝同一个方向翻。
+按需分别开启 `nav`、`toolbar`、`closable` 与 `indicator` 以显示对应界面控件。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -162,7 +154,7 @@ function open() {
 
 ### 滑动
 
-`swipe: true` 且图片多于一张时，1x 下可以左右拖动切图；纵向位移被忽略，放大后拖动改为平移。
+设置 `swipe: true` 后在 1x 下左右拖动即可切换多张图片，放大后拖动则自动改为平移。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -216,7 +208,7 @@ function open() {
 
 ### 禁止点击遮罩关闭
 
-`noBackdropClose: true` 时，点击图片以外的空白区域不会关闭；仍可按 Escape 退出，或点右上角的关闭按钮（`closable: true`）。
+设置 `noBackdropClose: true` 禁止点击空白区域关闭，保留 Escape 与关闭按钮退出。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -270,11 +262,7 @@ function open() {
 
 ### Handle
 
-这里的句柄是这次预览实例的控制器：`imagePreview()` 打开后返回它，翻页、缩放与关闭都通过它发起。
-
-句柄的 `index`、`scale`、`images`、`closed` 都是只读成员，方法调用后可以同步读到新值。预览内的手势与键盘操作不会回调外部，需要时请自己读取。
-
-顺序不能反：先 `goTo(1)` 再 `zoomIn()`。切图会把缩放复位到 1x，先放大再切图就丢了。
+通过返回的句柄调用 `goTo`、`zoomIn` 等方法，读取 `index` / `scale` 状态并等待 `closed` 兑现。
 
 ```tsx
 import { imagePreview } from '@greypan/web-ui'
@@ -384,9 +372,33 @@ function open() {
 | `resetZoom()` | 缩放与平移复位：回到 1x 并居中。                                                |
 | `close()`     | 关闭预览；句柄的 `closed` 在退场结束后兑现。                                    |
 
-### 行为说明
+### 返回句柄
 
-预览是铺满视口的模态层，不复用 `<web-ui-dialog>`，并自带指针手势。`noScrollLock` / `noBackdropClose` 的含义见上面的选项表。
+| 名称     | 说明                             | 类型                          |
+| -------- | -------------------------------- | ----------------------------- |
+| `index`  | 当前索引，关闭后保留最后一次的值 | `number`                      |
+| `scale`  | 当前缩放倍率，区间 `[1, 4]`      | `number`                      |
+| `images` | 归一化后的图片列表               | `readonly ImagePreviewItem[]` |
+| `closed` | 退场结束且宿主移除后兑现         | `Promise<void>`               |
+
+### CSS 自定义属性
+
+| 名称                             | 说明                     | 默认值                           |
+| -------------------------------- | ------------------------ | -------------------------------- |
+| `--wui-image-preview-overlay-bg` | 全视口遮罩背景色         | `rgb(0 0 0 / 0.72)`              |
+| `--wui-image-preview-edge-gap`   | 控件到视口边缘的可见距离 | `20px`                           |
+| `--wui-duration-swipe-settle`    | 轮播滑入/回位的过渡时长  | `220ms`                          |
+| `--wui-ease-swipe`               | 轮播滑入/回位的缓动曲线  | `cubic-bezier(0.32, 0.72, 0, 1)` |
+
+## FAQ
+
+### 如何指定预览挂载的主题作用域或容器？
+
+不传 `container` 时，`imagePreview()` 默认挂载到根 `<web-ui-theme>` 的 overlay 容器（无主题时回退到全局默认容器）。传入 `target` 可按触发元素解析最近的主题作用域，传入 `container` 则优先挂载到指定的 `HTMLElement`。
+
+### 如何通过返回句柄命令式控制已打开的预览？
+
+`imagePreview()` 返回的句柄包含只读的 `index`、`scale`、`images` 与 `closed`（退场过渡结束后兑现），调用方法后可同步读到最新状态。由于切图会将缩放复位到 `1x`，请先调用 `goTo()` / `next()` / `prev()` 再调用 `zoomIn()`：
 
 ```ts
 import { imagePreview } from '@greypan/web-ui'
@@ -405,40 +417,10 @@ function openPreview() {
 }
 ```
 
-`ImagePreviewItem` 为 `{ src: string; alt?: string }`；`alt` 缺省为空字符串。
+### 内置支持哪些键盘快捷键和指针手势？
 
-展示类选项默认全关：不传任何选项时只渲染图片本身。导航、工具条、关闭按钮与 indicator 都需要显式开启。
+方向键始终可切换图片（与 `nav` 无关），`+` / `-` 与鼠标滚轮缩放（`1x`–`4x`），`0` 重置缩放和平移，双击在 `1x` 与 `2x` 间切换，Escape 关闭。滚轮缩放锚定光标位置，双指捏合（始终开启）锚定两指中点，工具条、快捷键与双击锚定视口中心。单指或鼠标拖拽在任意倍率下均可平移图片（钳制在视口边界内），仅在 `swipe: true` 且 `1x` 时横向拖动用于切图。
 
-### 返回句柄
+### 为什么开启 noScrollLock 后滚轮仍不能滚动背景页面？
 
-| 名称     | 说明                             | 类型                          |
-| -------- | -------------------------------- | ----------------------------- |
-| `index`  | 当前索引，关闭后保留最后一次的值 | `number`                      |
-| `scale`  | 当前缩放倍率，区间 `[1, 4]`      | `number`                      |
-| `images` | 归一化后的图片列表               | `readonly ImagePreviewItem[]` |
-| `closed` | 退场结束且宿主移除后兑现         | `Promise<void>`               |
-
-### 交互
-
-方向键始终可以切换图片，与 `nav` 无关。`+` / `-` 键和滚轮用于缩放，`0` 用于重置。
-
-缩放带锚点：滚轮固定光标下的那一点，双指捏合固定两指中点，工具条按钮、键盘快捷键与双击则以视口中心为中心放大。双击在 1x 与 2x 之间切换。
-
-按住鼠标或单指拖拽都能平移图片，方向不限且与倍率无关；图片不会被拖出视口，拖到边界后继续拖是钳制而非回弹。`resetZoom()` 对已平移的 1x 图片同样可用。
-
-双指缩放始终开启且不提供选项：第一根手指照常负责平移 / 滑动，第二根手指落下才进入捏合，并中止进行中的手势。捏合不会关闭 overlay。
-
-点击图片以外的空白区域或按 Escape 关闭。预览默认暴露 `Image preview` 这一可访问名称，可通过 `ariaLabels.imagePreview` 覆盖。
-
-`swipe` 开启且图片多于一张时，1x 下横向拖拽用于切图，纵向位移被忽略；放大后拖动一律平移，不切换图片。
-
-关闭请求不会立刻销毁预览：退场过渡结束后 `closed` 才兑现。打开期间默认锁定页面滚动。预览是全视口模态层，滚轮与触摸手势都用于缩放 / 平移，所以 `noScrollLock` 主要影响页面级的其他滚动方式（例如 PageDown、程序化滚动或外部容器），不会让滚轮穿透去滚页面。
-
-### CSS 自定义属性
-
-| 名称                             | 说明                     | 默认值                           |
-| -------------------------------- | ------------------------ | -------------------------------- |
-| `--wui-image-preview-overlay-bg` | 全视口遮罩背景色         | `rgb(0 0 0 / 0.72)`              |
-| `--wui-image-preview-edge-gap`   | 控件到视口边缘的可见距离 | `20px`                           |
-| `--wui-duration-swipe-settle`    | 轮播滑入/回位的过渡时长  | `220ms`                          |
-| `--wui-ease-swipe`               | 轮播滑入/回位的缓动曲线  | `cubic-bezier(0.32, 0.72, 0, 1)` |
+预览是铺满视口的模态层，滚轮与触摸手势会用于缩放和平移，因此 `noScrollLock` 仅取消页面级滚动锁定（如 PageDown、程序化滚动或外部滚动容器），不会让滚轮事件穿透到背景页面。

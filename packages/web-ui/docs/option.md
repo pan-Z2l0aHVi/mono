@@ -2,15 +2,13 @@
 
 English | [简体中文](./option.CN.md)
 
-An option inside `<web-ui-select>` or `<web-ui-autocomplete>`. `value` is the value submitted when the item is selected, `label` is the displayed text (defaults to the element's own text content), and the `prefix` / `suffix` slots hold icons at either end.
-
-It dispatches no events aimed at consumers. The registration handshake emitted on mount, update, and unmount is consumed only by the parent container. The parent writes the selected state back through `selected`.
+An option item used inside `<web-ui-select>` and `<web-ui-autocomplete>`, with optional `prefix` and `suffix` slots.
 
 ## Samples
 
 ### Basic option
 
-`label` is the displayed text, and `value` is what the container hands back when the item is selected.
+Define options with `value` for the submitted value and `label` for the displayed text.
 
 ```tsx
 export default function Demo() {
@@ -36,7 +34,7 @@ export default function Demo() {
 
 ### Prefix and suffix icons
 
-When `label` is omitted, the displayed text comes from the default slot; content in `prefix` and `suffix` is not part of that text.
+Use the default slot for text when `label` is omitted, and place icons in `prefix` or `suffix`.
 
 ```tsx
 import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
@@ -78,7 +76,7 @@ import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
 
 ### Disabled items
 
-A `disabled` item stays in the list but cannot be selected, and keyboard navigation skips it.
+Mark unavailable items with `disabled` so they cannot be selected and are skipped by keyboard navigation.
 
 ```tsx
 export default function Demo() {
@@ -102,7 +100,7 @@ export default function Demo() {
 
 ### Custom size
 
-Set `--wui-option-height` for option height; it falls back to `--wui-menu-item-height`, then `--wui-control-size` (default 36px). Set any of them on the select, autocomplete, or individual option.
+Override option height using `--wui-option-height`.
 
 ```tsx
 export default function Demo() {
@@ -142,14 +140,18 @@ export default function Demo() {
 | `default` | Option text; when `label` is empty this text is the label. |
 | `suffix`  | Icon or marker to the right of the text.                   |
 
-### Behavior
-
-The active item under keyboard navigation uses the same background shade as hover; the text color stays unchanged.
-
-Not a form-associated component (the parent select submits uniformly).
-
 ### CSS Custom Properties
 
 | Name                         | Description                              | Default |
 | ---------------------------- | ---------------------------------------- | ------- |
 | `--wui-option-check-display` | Display value of the selected check icon | `block` |
+
+## FAQ
+
+### Does web-ui-option emit events or submit form values directly?
+
+No. Selection events and form submission are handled by the parent `<web-ui-select>` or `<web-ui-autocomplete>`, which writes `selected` back to each option; setting `selected` directly on an option does not notify the parent.
+
+### How does option height customization fall back?
+
+`--wui-option-height` falls back to `--wui-menu-item-height`, then `--wui-control-size` (default `36px`). You can set any of these tokens on the parent container or an individual option.

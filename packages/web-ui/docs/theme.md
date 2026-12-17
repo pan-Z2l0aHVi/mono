@@ -2,15 +2,13 @@
 
 English | [简体中文](./theme.CN.md)
 
-The theme provider defines foundation, color, layer, shadow, and motion tokens inside its own subtree, and it is that subtree's theme overlay container.
+A theme provider that defines scoped foundation, color, layer, shadow, and motion tokens for its subtree and acts as that subtree's overlay container.
 
 ## Samples
 
 ### Light and dark
 
-`appearance` decides which set of color and shadow tokens this scope resolves. `light` and `dark` can coexist on the same page.
-
-The theme host generates no box and draws nothing. A child element must apply `--wui-color-page` and `--wui-color-text` itself to show the scope's colors.
+Renders independent `light` and `dark` theme scopes side by side on the same page via `appearance`.
 
 ```tsx
 const appearances = ['light', 'dark'] as const
@@ -74,9 +72,7 @@ const labels: Record<(typeof appearances)[number], string> = {
 
 ### Switching appearance
 
-Binding `appearance` to page state is theme switching. `system` is resolved from `prefers-color-scheme`.
-
-The switcher sits inside the same scope and changes only that layer. A color change in the inner layer affects its own scope only, and the outer appearance and the page color stay unchanged. Whether this layer plays a reveal is decided by its own `motion`.
+Binds `appearance` to state to switch between `light`, `dark`, and `system` within a scope.
 
 ```tsx
 import type { ThemeAppearance } from '@greypan/web-ui'
@@ -182,11 +178,7 @@ function pick(value: string) {
 
 ### Derived output
 
-`resolved-appearance` (also exposed as the `resolvedAppearance` property) is always `light` or `dark`. An explicit `appearance` is passed through as-is. `system` is resolved from `prefers-color-scheme` and updates live when the OS switches between light and dark. When `appearance` is not set, the output defaults to `light`.
-
-Observe this attribute with a CSS selector or MutationObserver to track the resolved appearance.
-
-Only the component writes this attribute. External changes are reverted.
+Reads the live resolved `light` / `dark` scheme from the read-only `resolved-appearance` attribute or `resolvedAppearance` property.
 
 ```tsx
 import type { WebUiTheme } from '@greypan/web-ui'
@@ -248,11 +240,7 @@ function inspect() {
 
 ### Nested scopes
 
-Themes can be nested layer by layer, and each layer resolves its own tokens. Inner values override the outer ones, and leaving an inner layer returns to the outer values. Each layer outputs its own `resolved-appearance`.
-
-`appearance` is per layer as well. Changing the middle layer repaints only the middle and inner regions, and changing the inner layer leaves the two outer regions untouched. `motion` is per layer too and does not inherit from ancestors; when omitted it defaults to `system`.
-
-The host generates no box, so write layout (the border, padding, and spacing here) on an element inside the scope. Writing it on the `<web-ui-theme>` host has no effect.
+Nests multiple `<web-ui-theme>` layers where each scope resolves its own `appearance` and `motion` independently.
 
 ```tsx
 import type { ThemeAppearance } from '@greypan/web-ui'
@@ -419,11 +407,7 @@ function pick(value: string): ThemeAppearance {
 
 ### Motion presets
 
-`motion` sets the motion preset for this layer. `reduced` sets all transition durations to zero, but the two infinite loading loops do not stop; they only slow down to `1600ms`. `full` always plays motion. `system` follows `prefers-reduced-motion`.
-
-`motion` does not take part in resolving `appearance`. `isReducedMotion()` returns this layer's result.
-
-Opening the panel of the portal select lets you compare the enter and exit durations directly. The panel mounts into this layer's overlay container and uses this layer's duration tokens.
+Controls scoped animation behavior with `motion` (`full`, `reduced`, `system`) and checks it via `isReducedMotion()`.
 
 ```tsx
 import type { ThemeMotion, WebUiTheme } from '@greypan/web-ui'
@@ -546,11 +530,7 @@ function inspect() {
 
 ### Overlay root and portal
 
-Every enabled theme is also its own overlay container, and `getOverlayRoot()` returns it. A theme with no `appearance` set creates no root and returns `undefined`.
-
-Portal-style components with no explicit container mount into the overlay container of the nearest enabled theme, so the panel uses this layer's tokens. `toast()` without a `target` prefers the root theme.
-
-`<web-ui-dialog>` renders in the native top layer and still gets this layer's color and motion tokens.
+Demonstrates how portal overlays, `toast()`, and `<web-ui-dialog>` inherit tokens from their resolved theme scope and `getOverlayRoot()`.
 
 ```tsx
 import { toast, type WebUiButton, type WebUiTheme } from '@greypan/web-ui'
@@ -675,11 +655,7 @@ function inspect() {
 
 ### Overriding tokens within a scope
 
-`<web-ui-theme>` declares the token defaults for its own subtree, so overrides must be written on elements inside the scope. Raising `--wui-control-size` and `--wui-input-width` changes the height and width of controls.
-
-Raising `--wui-space-4` changes the overall spacing. Component-specific override tokens (such as `--wui-button-px` and `--wui-dialog-padding`) use these steps only as fallback defaults.
-
-`--wui-color-focus-ring` is derived from `--wui-color-accent`. An accent override written on a child element does not change it.
+Overrides `--wui-*` sizing and spacing tokens on elements inside a `<web-ui-theme>` scope.
 
 ```tsx
 export default function Demo() {
@@ -1006,3 +982,25 @@ Pill controls are the exception: the light and shade gradient needs physical dim
 Variables prefixed with `--wui-internal-*` are not part of the public token API, and callers should not override them.
 
 A few are theme-scoped so handles and indicators can use a lighter lift in light mode without per-component hardcoding: `--wui-internal-switch-thumb-shadow`, `--wui-internal-switch-thumb-shadow-pressed`, `--wui-internal-segmented-indicator-shadow` and `--wui-internal-segmented-indicator-shadow-pressed`.
+
+## FAQ
+
+### Why do layout styles or backgrounds on web-ui-theme have no effect?
+
+`<web-ui-theme>` generates no layout box and paints no background. Apply layout properties (border, padding, gap) and surface colors (`--wui-color-page`, `--wui-color-text`) on a child element inside the scope instead.
+
+### Where should CSS token overrides be written, and why does overriding --wui-color-accent on a child not update the focus ring?
+
+Write token overrides on elements inside the `<web-ui-theme>` scope so they take precedence over the theme's own declarations. Because `--wui-color-focus-ring` is derived at the theme level from `--wui-color-accent`, overriding `--wui-color-accent` on a child element does not automatically recalculate `--wui-color-focus-ring`; override `--wui-color-focus-ring` directly if needed.
+
+### Does motion inherit into nested themes, and how does no-reveal work with dynamic bindings?
+
+`motion` is per scope and does not inherit from ancestor themes—omitting it defaults to `system`. `no-reveal` is a presence-only boolean attribute for skipping the View Transition on non-user-initiated boot updates: toggle the attribute's presence (`:no-reveal="cond ? '' : null"` in Vue) rather than binding `false`, which serializes to `no-reveal="false"` and keeps reveals disabled.
+
+### How can I observe the resolved light or dark appearance?
+
+Read `resolvedAppearance` or observe the `resolved-appearance` attribute via CSS selectors or `MutationObserver`. It is always `'light'` or `'dark'` (defaulting to `'light'` when `appearance` is unset), updates live when OS color scheme changes under `appearance="system"`, and reverts any external attribute writes.
+
+### How do nested themes and root page color syncing behave?
+
+Only the outermost enabled `<web-ui-theme>` syncs `--wui-color-page` onto `document.documentElement` (on connect or `appearance` change, not on live inline style edits). Nested themes keep their own scope without modifying the root. If your page background must vary independently of the theme, define `--wui-color-page` on `:root` or `body` with `!important`.

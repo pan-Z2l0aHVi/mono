@@ -2,17 +2,13 @@
 
 English | [简体中文](./dropdown-divider.CN.md)
 
-A divider inside a menu that separates groups of menu items.
-
-It has no props, events, or slots, and keyboard navigation does not stop on it. The menu only moves focus to `<web-ui-dropdown-item>`; the divider itself declares `role="separator"`.
-
-Place it among the children of `<web-ui-dropdown>` / `<web-ui-context-menu>`.
+A non-interactive separator line (`role="separator"`) that divides groups of menu items inside `<web-ui-dropdown>` or `<web-ui-context-menu>`.
 
 ## Samples
 
 ### Group divider
 
-The divider sits between two groups of menu items and spans the full width of the menu panel.
+The divider sits between two groups of menu items and spans the full width of the menu panel; it exposes no props, events, or slots, and keyboard navigation skips it.
 
 ```tsx
 export default function Demo() {

@@ -2,13 +2,13 @@
 
 [English](./dropdown.md) | 简体中文
 
-dropdown 菜单。`trigger` 插槽放触发器，其余子元素作为菜单项渲染进 overlay 面板；支持分隔线、分组标题与多级子菜单。
+dropdown 菜单，将 `trigger` 插槽与 overlay panel 内的菜单项、分隔线、分组标题及多级 submenu 组合在一起。
 
 ## 示例
 
 ### 基础用法
 
-`trigger` 里放可交互元素，其余子元素作为菜单项渲染进 overlay 面板。`divider` 用来分组；`disabled` 的项留在列表里，但无法选中。
+在 `trigger` 插槽中放入可交互元素，其余 `<web-ui-dropdown-item>` 与 `<web-ui-dropdown-divider>` 子元素作为菜单项渲染进 overlay panel。
 
 ```tsx
 export default function Demo() {
@@ -44,7 +44,7 @@ export default function Demo() {
 
 ### 图标和快捷键
 
-`prefix` / `suffix` 插槽装饰菜单项两侧，`dropdown-header` 给一组项加标题。快捷键只是文本，组件不会解析按键。
+使用 `prefix` / `suffix` 插槽添加图标与快捷键文本，用 `<web-ui-dropdown-header>` 为分组加标题。
 
 ```tsx
 import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
@@ -96,7 +96,7 @@ import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 ### 多级子菜单
 
-在菜单项上写 `submenu`，嵌套在它里面的项就成为下一级。悬停或方向键可以进入下一级。
+在菜单项上设置 `submenu` 并嵌套子项，悬停或按方向键即可展开多级 submenu。
 
 ```tsx
 export default function Demo() {
@@ -148,11 +148,7 @@ export default function Demo() {
 
 ### 触发方式
 
-`trigger` 是手势集合，用空格或逗号分隔，可写 `click`、`hover`、`focus`、`none`，默认 `click`。`hover` 由指针进出开合，指针从触发器移进面板不会收起；`focus` 在键盘聚焦（`:focus-visible`）时展开；手势可以并排写。
-
-`none` 不接受任何手势，也不参与点外面关闭、焦点离开和 Escape；只能由 `open` 属性或 `show()` / `hide()` 控制。`none` 与手势互斥：同时写时按 `none` 处理，并在开发期打印 warning。
-
-`show-delay` / `hide-delay` 只作用于 hover 来源的开合；点击、焦点与程序式调用都立即生效。
+通过空格或逗号分隔的 `trigger` 值（`click`、`hover`、`focus`、`none`）控制菜单的触发手势。
 
 ```tsx
 import { useState } from 'react'
@@ -212,7 +208,7 @@ const last = ref('—')
 
 ### 受控开启状态
 
-`open` 由页面持有。外部按钮直接改它（直接写 `open` 是静默的）；触发器、Escape 与点外面通过 `open-change` 回写。点菜单项不会自动关闭，需要在项的原生 `click` 里回写。
+绑定 `open` 并监听 `open-change` 回写状态，由外部完全控制菜单的展开与收起。
 
 ```tsx
 import type { WebUiDropdownItem } from '@greypan/web-ui'
@@ -300,7 +296,7 @@ function select(label: string) {
 
 ### 位置
 
-`placement` 默认 `bottom-start`；空间不够时面板会自动翻转或平移。
+设置 `placement`（默认 `bottom-start`）指定 panel 位置，视口空间不足时会自动翻转或平移。
 
 ```tsx
 export default function Demo() {
@@ -374,7 +370,7 @@ export default function Demo() {
 
 ### 命令式调用
 
-`show()` 打开菜单，`hide()` 关闭全部层级。两者都派发 `open-change`。`disabled` 会同时阻止触发器点击与 `show()`。
+调用元素实例的 `show()` / `hide()` 程序化开合菜单，或设置 `disabled` 阻止触发与打开。
 
 ```tsx
 import type { WebUiDropdown } from '@greypan/web-ui'
@@ -454,7 +450,7 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 
 ### 长列表滚动
 
-下拉菜单默认最大高度为 `280px`，选项较少时无滚动条，超出最大高度后内部垂直滚动。
+panel 高度超过默认 `280px` 上限时自动在内部垂直滚动，选项较少时则自适应高度。
 
 ```tsx
 const timezones = [
@@ -583,16 +579,20 @@ const timezones = [
 | `--wui-dropdown-max-height` | 下拉菜单滚动区域最大高度（覆盖 `--wui-menu-max-height`）       | `var(--wui-menu-max-height, 280px)` |
 | `--wui-overlay-min-width`   | 面板最小宽度（设在宿主上时会级联作用于嵌套子菜单）             | `200px`                             |
 
-### 行为说明
+## FAQ
 
-菜单项：`web-ui-dropdown-item`、`web-ui-dropdown-divider`、`web-ui-dropdown-header`。子菜单在 `web-ui-dropdown-item` 上通过 `submenu` 属性启用。完整键盘导航支持。
+### trigger 手势、延迟与 none 模式如何配合？
 
-菜单能否打开看的是根层还有没有内容可展示：没有菜单项、分隔线或标题（含框架 wrapper 里的）时，点击、键盘手势与悬停都不展开；`hidden` 子树不算内容。`show()` 与写 `open` 仍可空开；关闭态新增内容不会打开菜单。菜单打开期间最后一段内容消失时，立即收起，不播退场过渡。
+`trigger` 默认为 `click`，支持用空格或逗号组合 `click`、`hover`、`focus`、`none`。指针从 trigger 移入 panel 时 `hover` 菜单保持展开，`show-delay` / `hide-delay` 仅作用于 hover 来源的开合（点击、焦点与程序式调用立即生效）。点击外部关闭含 `click` 的菜单，失焦关闭含 `focus` 的菜单，Escape 关闭非 `none` 的菜单。`none` 不响应任何手势、外部点击、失焦或 Escape，仅受 `open` 与 `show()` / `hide()` 控制；与其他手势同时传入时按 `none` 处理。
 
-`hover` 由指针进出开合；指针从触发器移进面板不会收起，离开触发器与面板、启用 `focus` 时还需焦点离开，随后按 `hide-delay` 收起。`show-delay` / `hide-delay` 只作用于 hover 来源；点击、焦点与程序式调用都立即生效。外点仅关闭包含 `click` 的菜单，失焦仅关闭包含 `focus` 的菜单；Escape 关闭非 `none` 的菜单。
+### 为什么受控模式下点击菜单项不会自动关闭，或 React 的 onClick 不触发？
 
-`open` 可以直接赋值；该写入是静默的，不派发 `open-change`。
+点击 `<web-ui-dropdown-item>` 不会自动关闭菜单，且直接写 `open` 是静默的（不会派发 `open-change`）。由于菜单打开时菜单项会被迁移进 portal panel，React 根容器的 `onClick` 事件委托无法收到点击，需通过 ref 挂原生 `click` 监听并在回调里更新 `open`。
 
-### trigger 的 ARIA 属性
+### 菜单没有可见内容时会怎样？
 
-`aria-haspopup="menu"`、`aria-expanded` 与 `aria-controls`（指向根菜单面板）回写到 `trigger` 插槽的第一个元素。`trigger` 插槽请放可交互元素。
+根层没有任何可见的菜单项、divider 或 header（`hidden` 子树不计入）时，点击、键盘与悬停都不会展开菜单。`show()` 或直接写 `open` 仍可空开；若菜单打开期间最后一段可见内容消失，panel 会立即收起且不播放退场过渡。
+
+### trigger 插槽在无障碍方面有什么要求？
+
+请在 `trigger` 插槽的第一个元素位置放入可交互元素（如 `<web-ui-button>`）。组件会自动把 `aria-haspopup="menu"`、`aria-expanded` 与指向根 menu panel 的 `aria-controls` 回写到该元素上。

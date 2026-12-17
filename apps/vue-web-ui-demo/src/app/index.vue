@@ -4,10 +4,12 @@ import {
   contentEndGutter,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
+  GITHUB_LABEL,
   isComponentGroupActive,
   isNavActive,
   NAV_ITEM_CLASS,
   NAV_SECTION_TITLE_CLASS,
+  openGithubRepo,
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
@@ -21,7 +23,8 @@ import {
   lucideSun,
   lucideX,
   materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
+  materialSymbolsMotionPhotosOnOutlineRounded,
+  octiconMarkGithub24
 } from '@greypan/web-ui/icons'
 import { useHead } from '@unhead/vue'
 import {
@@ -269,14 +272,38 @@ onUnmounted(() => {
           class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
         >
           <!-- 搜索框与同级控件同属一个搜索上下文容器：按在簇里时不收起搜索框。 -->
-          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-1">
+          <div
+            ref="controlsRef"
+            class="flex min-w-0 items-center gap-2 mobile:gap-0.5 mobile:[--wui-control-size:32px]"
+          >
             <div
               :class="
                 searchOpen
                   ? 'flex items-center gap-2 mobile:hidden'
-                  : 'flex items-center gap-2 mobile:gap-1 mobile:[--wui-space-3:5px] mobile:[--wui-space-2:2px]'
+                  : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
               "
             >
+              <web-ui-button
+                icon
+                variant="ghost"
+                class="cursor-pointer"
+                :aria-label="GITHUB_LABEL"
+                @click="openGithubRepo"
+              >
+                <web-ui-icon :icon="octiconMarkGithub24" :size="18" aria-hidden="true"></web-ui-icon>
+              </web-ui-button>
+              <web-ui-select
+                icon
+                :value="currentLocale"
+                :disabled="localePending"
+                :aria-busy="localePending"
+                aria-label="全局语言"
+                @change="updateLocale"
+              >
+                <web-ui-icon slot="trigger" :icon="lucideLanguages" :size="18"></web-ui-icon>
+                <web-ui-option value="zh-CN" :label="ZH_LABEL">{{ ZH_LABEL }}</web-ui-option>
+                <web-ui-option value="en" :label="EN_LABEL">{{ EN_LABEL }}</web-ui-option>
+              </web-ui-select>
               <web-ui-select icon :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
                 <web-ui-icon
                   slot="trigger"
@@ -311,18 +338,6 @@ onUnmounted(() => {
                 <web-ui-option value="light" label="浅色模式">浅色模式</web-ui-option>
                 <web-ui-option value="dark" label="深色模式">深色模式</web-ui-option>
                 <web-ui-option value="system" label="跟随系统">跟随系统</web-ui-option>
-              </web-ui-select>
-              <web-ui-select
-                icon
-                :value="currentLocale"
-                :disabled="localePending"
-                :aria-busy="localePending"
-                aria-label="全局语言"
-                @change="updateLocale"
-              >
-                <web-ui-icon slot="trigger" :icon="lucideLanguages" :size="18"></web-ui-icon>
-                <web-ui-option value="zh-CN" :label="ZH_LABEL">{{ ZH_LABEL }}</web-ui-option>
-                <web-ui-option value="en" :label="EN_LABEL">{{ EN_LABEL }}</web-ui-option>
               </web-ui-select>
               <AccentPicker :value="themeAccent" @change="ui.setAccent" />
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>

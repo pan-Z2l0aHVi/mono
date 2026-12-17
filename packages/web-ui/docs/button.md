@@ -2,21 +2,13 @@
 
 English | [简体中文](./button.CN.md)
 
-Button triggers an immediate action: submitting a form, opening a dialog, or toggling state.
-
-It does not contribute a value to `FormData`. `type="submit"` and `type="reset"` forward those two native actions to the surrounding `<form>`. The only outward event is the native button's `click`; the component dispatches no custom events.
+Triggers an immediate action such as submitting a form, opening a dialog, or toggling state.
 
 ## Samples
 
 ### Variants
 
-`variant` determines the visual hierarchy. The only valid values are `primary` / `secondary` / `ghost` / `danger` / `glass`; any value outside the set falls back to `glass`. `glass` blends into the page background and suits toolbars; a page should have only one `primary`.
-
-`primary` and `danger` follow the macOS button palette: `primary` takes the system blue as a solid fill, `danger` is the tinted destructive button — a light red surface with a red label one step brighter than the solid danger red.
-
-`danger` takes its label from `--wui-color-danger-tint` and its surface from 28% of that label over `--wui-color-surface` — `#f8c9c9` in light, `#673331` in dark, matching the macOS reference. The tint is deliberately not mixed out of `--wui-color-danger`: that token is red-600, darker and more saturated than Apple's tint red, so no single mix ratio satisfies both channels of the target — it lands one step darker at `#f6c9c9`, and pushing the red up overshoots green. Tinting is a hue difference, not an intensity one. Replacing `--wui-color-danger-tint` moves the label, the surface and both states together, while `--wui-color-danger` keeps serving the solid fill (`badge` counts, `--wui-color-on-danger`).
-
-The label lands at roughly 2.8:1 against its own surface, under WCAG AA's 4.5:1 for normal text. That is the explicit cost of matching Apple's destructive button, not an oversight: the tinted surface already carries the danger semantics, so the label is not a dark-on-light text that has to earn readability from contrast alone. Grouped buttons are the exception: the tinted surface is transparent there, so a plain `#e63e3e` label would drop to 4.1:1. Inside a group the label is mixed toward `--wui-color-text` instead, which keeps AA at 9.06:1 (light) and 6.44:1 (dark). Solid danger chips (`badge` counts) still run `--wui-color-danger` with white text at 4.5:1. When a build must restore AA on the standalone button, override `--wui-button-color` together with the two state colors.
+Use `variant` to choose the visual hierarchy (`primary`, `secondary`, `ghost`, `danger`, or `glass` by default).
 
 ```tsx
 export default function Demo() {
@@ -48,11 +40,7 @@ export default function Demo() {
 
 ### Sizes
 
-`size` accepts a bare number or a CSS length. A bare number is interpreted as px, so `size="28"` means 28px; values with units (`32px`, `1.5rem`) are used as-is. It only controls the height; when omitted, the height comes from the theme's `--wui-control-size` (36px).
-
-In `icon` mode the host is a square that grows with `size`.
-
-Inside a group, `<web-ui-button-group>` sets every member height to 30px, so a `size` written on a member does not take effect.
+Set `size` with a bare pixel number or CSS length to adjust the button height (default `36px` via `--wui-control-size`).
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -94,11 +82,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Width
 
-Two settings control the width: `full` makes the control fill the parent, and `--wui-button-width` gives the button a fixed width (default `max-content`).
-
-When both are set, `full` takes precedence and `--wui-button-width` is ignored.
-
-The label does not wrap, so an overly narrow container overflows.
+Use `full` to span the parent width or `--wui-button-width` to assign a fixed width (`full` takes precedence when both are set).
 
 ```tsx
 export default function Demo() {
@@ -148,9 +132,7 @@ export default function Demo() {
 
 ### Prefix and suffix
 
-The default slot is the label text, and the named `prefix` / `suffix` slots sit on either side of it. The gap between the three parts comes from `--wui-button-gap`.
-
-An empty side takes no `gap`. Prefix and suffix accept anything; both `<web-ui-icon>` and `<span>` can be projected.
+Place icons or labels in the `prefix` and `suffix` slots on either side of the default label slot.
 
 ```tsx
 import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
@@ -214,11 +196,7 @@ import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/we
 
 ### Icon mode
 
-`icon` makes the host a square. The whole default slot becomes icon content, and `prefix` / `suffix` are not rendered in this mode.
-
-An icon button with no visible text must have an `aria-label`, otherwise a screen reader announces an empty button.
-
-`loading` takes precedence over icon content: the spinner replaces the default slot and the icon inside it is not rendered.
+Set `icon` to render a square icon-only button with the icon in the default slot and a descriptive `aria-label`.
 
 ```tsx
 import { lucideSearch } from '@greypan/web-ui/icons'
@@ -290,11 +268,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 
 ### Disabled and loading
 
-Both `disabled` and `loading` disable the control: it dispatches no `click` and leaves the tab order. The disabled state drops the whole control to 40% opacity and has no hover or pressed state.
-
-Outside icon mode, `loading` renders a spinner before the label and replaces the `prefix` slot, while the label and `suffix` still show. Without a prefix the width changes; use icon mode when the width must stay stable.
-
-The page holds `loading` itself: click "Save" to enter the loading state and "Stop waiting" to leave it.
+Both `disabled` and `loading` prevent interaction and remove the button from tab order, while `loading` displays a spinner.
 
 ```tsx
 import { useState } from 'react'
@@ -360,13 +334,7 @@ const pending = ref(false)
 
 ### Click and pressed state
 
-button has no custom events, so listen to the native `click`. It bubbles out composed and `event.target` is retargeted to the host, so both React and Vue can put a handler directly on `<web-ui-button>`.
-
-Enter and Space produce the same `click`.
-
-Hover is only drawn on devices matching `(hover: hover) and (pointer: fine)`, while the pressed state applies to every device.
-
-The disabled and loading buttons produce no click.
+Listen to the native `click` event directly on `<web-ui-button>` for pointer, Enter, and Space activations.
 
 ```tsx
 import { useState } from 'react'
@@ -410,15 +378,7 @@ const clicks = ref(0)
 
 ### Form submit and reset
 
-`type` has only three valid values, `button` / `submit` / `reset`; invalid values normalize to `button`.
-
-`submit` / `reset` are forwarded to the host `<form>` after the synchronous listeners of this `click` have run, so calling `preventDefault()` on this click cancels the action.
-
-`SubmitEvent.submitter` is `null`.
-
-"Reset" forwards `form.reset()`, so `<web-ui-input>` returns to its value at mount time.
-
-Only `nickname` is submitted by this form: button contributes no value, and the outer `<fieldset disabled>` disables these buttons too.
+Set `type="submit"` or `type="reset"` to forward native submission and reset actions to the enclosing `<form>`.
 
 ```tsx
 import { useState } from 'react'
@@ -501,11 +461,7 @@ function onCancelledClick(event: MouseEvent) {
 
 ### CSS variables
 
-All seven variables in the table are declared on the `<web-ui-button>` host. `--wui-button-width` / `--wui-button-px` / `--wui-button-gap` work from a class on the host.
-
-`--wui-button-color` / `--wui-button-bg` / `--wui-button-bg-hover` / `--wui-button-bg-active` are declared on the host by the variant, so an inherited value cannot override them. Write them on this host or in an inline `style`.
-
-The hover / active colors of `primary` and `secondary` are derived from `--wui-button-bg`, so changing only the background deepens those two states along with it. `danger` takes its label from `--wui-color-danger-tint` and derives its surface from that label, so retuning the tint moves the fill and both states too. `glass` follows neither, so changing its background means supplying those two states yourself. When customizing `--wui-button-bg`, always verify the contrast of `--wui-button-color`—white text only meets AA on sufficiently dark backgrounds.
+Override spacing and color tokens directly on `<web-ui-button>` to customize padding, slot gaps, and state colors.
 
 ```tsx
 import { lucideUpload } from '@greypan/web-ui/icons'
@@ -595,44 +551,6 @@ const fourStates = {
 | `prefix`  | Icon or marker to the left of the label; not rendered in `icon` mode.                          |
 | `suffix`  | Icon or marker to the right of the label; an empty side produces no box, so it takes no `gap`. |
 
-### Behavior
-
-`click` is dispatched by the native button, bubbles out composed to the host, and `event.target` is retargeted to the host. Enter and Space go through the same native activation, so pointer and keyboard share this one event.
-
-`disabled`, `loading`, and form-level disabling (an ancestor `<fieldset disabled>`) all disable the control: no click is produced and the tab order does not reach it.
-
-`aria-label` and `aria-expanded` are delegated to the native button inside; `aria-controls` and other attributes stay on the host and are not copied automatically.
-
-When `<web-ui-button>` is used as a collapse trigger, assistive technology can read `aria-expanded`.
-
-`submit` and `reset` are forwarded to the native `<form>` after all synchronous listeners of the composed `click` have run; calling `preventDefault()` on this click cancels the action.
-
-`SubmitEvent.submitter` is `null`.
-
-button does not contribute a value to `FormData` (form state is always `null`).
-
-`disabled` is the only path to a disabled state: neither `click` nor form actions happen. `aria-disabled` is neither read nor forwarded, and a hand-written `aria-disabled` stays on the host with no effect on behavior.
-
-When `icon` and `loading` are both on, only the spinner is rendered and the default slot is not projected; outside icon mode the spinner comes before the label and coexists with prefix/suffix.
-
-Invalid values of `variant` and `type` fall back to `glass` and `button` respectively.
-
-The default shape is a square, decided by `icon`, except when `full` or an explicit `--wui-button-width` is set.
-
-### Layout
-
-The host is an inline-flex box; the height is decided by the inner button and does not inherit the page line height. With `full` it stretches the width to 100%.
-
-The height comes from `--wui-control-size` (`36px`, overridden by `size`), the radius is a pill, and the horizontal padding comes from `--wui-button-px`.
-
-The label does not wrap, so an insufficient width overflows. The font size comes from `--wui-font-size`.
-
-The cursor is fixed to `default`, and `not-allowed` when disabled; the disabled opacity is 0.4.
-
-The focus ring uses `--wui-focus-ring-width` / `--wui-color-focus-ring`; it is hidden during a pointer click and restored when keyboard Tab returns.
-
-The inner button is exposed as `::part(button)`.
-
 ### CSS Custom Properties
 
 | Name                     | Description                                                                                                                                                                                              | Default              |
@@ -644,3 +562,25 @@ The inner button is exposed as `::part(button)`.
 | `--wui-button-bg`        | Button background color, following the variant.                                                                                                                                                          | Depends on variant   |
 | `--wui-button-bg-hover`  | Hover background color, effective only under `(hover: hover) and (pointer: fine)`; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`.                   | Depends on variant   |
 | `--wui-button-bg-active` | Pressed background color, effective on `:active` when not disabled and regardless of pointer device; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`. | Depends on variant   |
+
+## FAQ
+
+### How do disabled, loading, and aria-disabled affect interaction?
+
+`disabled`, `loading`, and an enclosing `<fieldset disabled>` all disable the underlying native button: clicks and form actions are blocked and the control leaves tab order. `aria-disabled` is neither read nor forwarded, so setting it manually on the host does not block clicks.
+
+### How does icon mode interact with loading, prefix/suffix, and accessibility?
+
+In `icon` mode, the host renders as a square (unless overridden by `full` or `--wui-button-width`), `prefix` and `suffix` are not rendered, and you should provide an `aria-label` so screen readers do not announce an empty button. When `loading` is also set, the spinner replaces the default slot completely; outside `icon` mode, `loading` renders the spinner before the label in place of `prefix` while keeping the label and `suffix`.
+
+### How do submit and reset buttons work inside a form?
+
+`type="submit"` and `type="reset"` forward the action to the enclosing `<form>` after all synchronous `click` listeners have run, so calling `event.preventDefault()` on the button's `click` cancels the submission or reset. `<web-ui-button>` never contributes a value to `FormData`, and `SubmitEvent.submitter` is always `null`.
+
+### Why do inherited CSS color variables not override button colors?
+
+Because each variant declares `--wui-button-color`, `--wui-button-bg`, `--wui-button-bg-hover`, and `--wui-button-bg-active` directly on the host, inherited values from ancestors do not override them—set these variables on the `<web-ui-button>` host itself (or via inline `style`). For `primary` and `secondary`, hover and active backgrounds derive automatically from `--wui-button-bg`, and for `danger` the tinted surface and states derive from `--wui-color-danger-tint`; for `glass`, supply `--wui-button-bg-hover` and `--wui-button-bg-active` manually when changing `--wui-button-bg`, and target `::part(button)` when you need direct access to the inner native button.
+
+### How are invalid variant/type values and ARIA attributes handled?
+
+Unsupported `variant` values fall back to `glass`, and unsupported `type` values normalize to `button`. `aria-label` and `aria-expanded` are delegated to the internal native button, while other ARIA attributes such as `aria-controls` remain on the host element; labels do not wrap, so narrow containers will overflow.

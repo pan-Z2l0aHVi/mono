@@ -1,14 +1,18 @@
 <script lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
+  createTableScrollBinder,
   fenceGroupVariants,
   groupedMetaNodes,
   headingMarkLevel,
   isHeadingLabel,
+  MDM_TABLE_GLOW_LEFT_CLASSES,
+  MDM_TABLE_GLOW_RIGHT_CLASSES,
+  MDM_TABLE_SHELL_CLASS,
   tsJsFlavorOf
 } from '@greypan/doc-demo-kit'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
-import { bindScrollableWrap } from '@greypan/md-to-meta/scrollable-table'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -31,6 +35,7 @@ const HEADING_MARK_ICONS = {
 } as const
 
 const GROUP_OPTIONS = { flavorOf: tsJsFlavorOf, primaryFlavor: 'ts' } as const
+const bindTableScroll = createTableScrollBinder(appScrollbarsOptions)
 
 function renderNodes(nodes: readonly MetaNode[], preview: boolean, docKey?: string, variantLabel?: string): VNode[] {
   return groupedMetaNodes(nodes, GROUP_OPTIONS).map(group =>
@@ -69,8 +74,10 @@ function renderNode(node: MetaNode, preview: boolean, docKey?: string, variantLa
 
   const children = node.children ? renderNodes(node.children, preview, docKey, variantLabel) : undefined
   if (node.label === 'table') {
-    return h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindScrollableWrap }, [
-      h('table', properties, [h('tbody', children)])
+    return h('div', { class: MDM_TABLE_SHELL_CLASS }, [
+      h('div', { class: MDM_TABLE_GLOW_LEFT_CLASSES, 'aria-hidden': 'true' }),
+      h('div', { class: MDM_TABLE_GLOW_RIGHT_CLASSES, 'aria-hidden': 'true' }),
+      h('div', { class: MDM_TABLE_WRAP_CLASS, ref: bindTableScroll }, [h('table', properties, [h('tbody', children)])])
     ])
   }
   return h(node.label, properties, children)

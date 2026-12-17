@@ -2,15 +2,13 @@
 
 [English](./select.md) | 简体中文
 
-选择器下拉框。默认插槽放 `<web-ui-option>` 候选，`trigger` 插槽可以替换默认的触发区域。组件支持键盘导航与 Portal。
+下拉选择控件，支持自定义 trigger、键盘导航、表单集成与 Portal 渲染。
 
 ## 示例
 
 ### 基础用法
 
-`value` 由页面持有。用户选中某项后，`change` 会把 `event.currentTarget.value` 交回来；把它写回 `value`，触发器的文本就会更新。不写 `value` 时，触发器显示 `placeholder`。程序写入 `value` 不派发事件，因此「清除」只是改变页面状态。
-
-`disabled` 让整个控件不再响应交互。
+通过 `value` 与 `change` 同步选中值，空值时显示 `placeholder`，并支持 `disabled` 禁用整个控件。
 
 ```tsx
 import { useState } from 'react'
@@ -74,7 +72,7 @@ const framework = ref('vue')
 
 ### Option 装饰
 
-`prefix` / `suffix` 插槽在标签两侧放图标与说明。`disabled` 的项留在列表里，但无法选中，键盘导航也会跳过它。
+通过 `<web-ui-option>` 的 `prefix` / `suffix` slot 添加图标与说明，并用 `disabled` 禁用单个选项。
 
 ```tsx
 import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
@@ -130,7 +128,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 
 ### 自定义 trigger slot
 
-`trigger` 插槽替换默认的标签文本；箭头与开合行为仍由组件提供。组件不会改写插槽内容的字体、颜色或尺寸。插槽内容由页面状态驱动，所以会跟着选择变化。
+使用 `trigger` slot 替换默认 trigger 文本，同时保留内置箭头与开合行为。
 
 ```tsx
 import { lucideGlobe } from '@greypan/web-ui/icons'
@@ -179,11 +177,7 @@ const lang = ref('en')
 
 ### 触发方式
 
-`trigger` 是手势集合，用空格或逗号分隔，可写 `click`、`hover`、`focus`、`none`，默认 `click`。`hover` 由指针进出开合，`focus` 在键盘聚焦（`:focus-visible`）时展开；手势可以并排写。
-
-`none` 不接受任何手势，也不参与点外面关闭和 Escape；关闭态下的方向键、Space、Enter 与 typeahead 也不再自动展开，只能由 `open` 属性或 `show()` / `hide()` 控制。`none` 与手势互斥：同时写时按 `none` 处理，并在开发期打印 warning。
-
-`show-delay` / `hide-delay` 只作用于 hover 来源的开合；点击、焦点与程序式调用都立即生效。
+通过 `trigger` 组合 `click`、`hover`、`focus` 或 `none` 触发方式，并用 `show-delay` / `hide-delay` 控制悬停延迟。
 
 ```tsx
 import type { WebUiSelect } from '@greypan/web-ui'
@@ -251,7 +245,7 @@ const last = ref('—')
 
 ### open-change 通知
 
-`open-change` 只做通知，`detail.open` 是当前状态。手势和 `show()` / `hide()` 会派发它；直接写 `open` 是静默的，适合页面单方面控制面板。
+通过 `open-change` 监听面板开合变化，并使用 `open` 或 `show()` / `hide()` 控制显示状态。
 
 ```tsx
 import { useState } from 'react'
@@ -310,7 +304,7 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 
 ### 图标触发器
 
-`icon` 布尔属性保留右侧箭头，只把左侧内容换成图标，图标可以跟随选中值变化。触发器本身没有文本，所以需要给 select 写 `aria-label`。
+通过 `icon` 属性渲染仅含图标与右侧箭头的紧凑 trigger。
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -368,7 +362,7 @@ function pick(value: string) {
 
 ### 表单值
 
-`name` 让选中值以该字段名进入 `FormData`。值为空时，`required` 上报 `valueMissing`，原生提交会被拦下。`form.reset()` 把值退回挂载时的初值，触发器也随之回到 `placeholder`。
+通过 `name` 将选中值提交到 `FormData`，支持 `required` 校验与 `form.reset()` 重置。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -450,7 +444,7 @@ function reset() {
 
 ### Portal 渲染
 
-默认情况下，祖先元素的 `overflow` 会裁掉面板。`portal` 把面板渲染到主题的 overlay 容器，容器就裁不到它。
+添加 `portal` 将下拉面板渲染到主题 overlay 容器中，避免被祖先元素的 `overflow` 裁切。
 
 ```tsx
 export default function Demo() {
@@ -498,7 +492,7 @@ export default function Demo() {
 
 ### 外观变体
 
-`variant` 控制触发器表面样式，支持 `glass`（默认玻璃态）、`secondary`（浅灰实体填充，悬停与按下逐级压深）与 `ghost`（透明无框，悬停与按下叠加状态层），下拉面板始终保持玻璃态。
+通过 `variant` 在 `glass`、`secondary` 与 `ghost` 间切换 trigger 外观，下拉面板始终保持玻璃态。
 
 ```tsx
 export default function Demo() {
@@ -542,7 +536,7 @@ export default function Demo() {
 
 ### 触发器对齐
 
-`align` 控制触发器内容的水平对齐方式，支持 `left`（默认，内容靠左、箭头在右）、`center`（内容与箭头整体居中）与 `right`（内容靠右紧邻箭头）。搭配 `variant="ghost"` 使用时，适合在工具栏或标题旁紧凑排列。
+通过 `align` 设置 trigger 内容的水平对齐方式（`left`、`center` 或 `right`）。
 
 ```tsx
 export default function Demo() {
@@ -586,7 +580,7 @@ export default function Demo() {
 
 ### 长列表滚动
 
-默认下拉面板最大高度为 `280px`，选项较少时自适应高度不出现滚动条，超出最大高度后内部垂直滚动。
+选项超出默认 `280px` 最大高度后，下拉面板内部自动垂直滚动。
 
 ```tsx
 const cities = [
@@ -730,3 +724,21 @@ const cities = [
 | `--wui-select-bg`         | 触发器背景色         | 随变体  |
 | `--wui-select-bg-hover`   | 触发器悬停背景       | 随变体  |
 | `--wui-select-bg-active`  | 触发器按下/打开背景  | 随变体  |
+
+## FAQ
+
+### 程序写入 value 或 open 会派发事件吗？
+
+不会。程序直接写入 `value` 只更新选中态，不派发 `input` 或 `change`。同样，直接写入 `open` 是静默的，不派发 `open-change`；只有用户手势与 `show()` / `hide()` 会派发 `open-change`。
+
+### trigger="none" 与悬停延迟如何与其他手势配合？
+
+`none` 会禁用全部手势、点外关闭、Escape 以及关闭态下的键盘自动展开（方向键、Space、Enter、typeahead），仅能通过 `open` 或 `show()` / `hide()` 控制。`none` 与其他手势同时写时以 `none` 为准，并在开发期打印 warning。`show-delay` / `hide-delay` 仅作用于 hover 来源的开合，点击、焦点与程序式调用均立即生效。
+
+### 使用 trigger slot 或 icon 模式时需要注意什么？
+
+`trigger` slot 只替换标签区域，保留内置箭头与开合行为，且组件不会改写 slot 内容的字体、颜色或尺寸；若需跟随选中项变化，请由页面状态驱动 slot 内容。`icon` 模式下 trigger 不含文本，务必为 `<web-ui-select>` 设置 `aria-label`。
+
+### form.reset() 会如何重置 Select？
+
+调用 `form.reset()` 会将值恢复到挂载时的初始值；若初始为空，trigger 会随之回到 `placeholder`。

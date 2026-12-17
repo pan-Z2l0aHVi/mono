@@ -2,15 +2,13 @@
 
 [English](./icon.md) | 简体中文
 
-icon 用来渲染图标，渲染结果是一个 `aria-hidden="true"` 的 `<svg>`，图标本身不提供可访问名称。输入是 Iconify 数据对象，不是图标名字：组件接受任意合法的 `IconifyIcon`，`body` 必填，是一段 SVG 内部标记；`width` / `height` / `left` / `top` 描述画布。手写的对象与包内资产渲染方式相同，不必先登记进 `@greypan/web-ui/icons`。
-
-`@greypan/web-ui/icons` 按图标集命名导出这些对象，常用图标可以直接按名导入；`iconGallery` 聚合了这批导出，便于浏览和挑选。清单之外的图标不必等待扩充：把任意合法的 `IconifyIcon` 数据传给 `icon` 即可，数据可以自己手写，也可以安装对应图标集的数据包（如 `@iconify-json/lucide`）后从其中取出图标对象。
+将 Iconify 数据对象渲染为带 `aria-hidden="true"` 的 `<svg>` 图标，支持尺寸、颜色与旋转动画。
 
 ## 示例
 
 ### 基础用法
 
-`icon` 只能通过 property 传入，不接受 attribute，值是 Iconify 数据对象，不是图标名字。不传 `icon` 时组件不绘制任何内容，连 `<svg>` 也不生成。
+从 `@greypan/web-ui/icons` 导入图标对象，并通过 `icon` property 传入。
 
 ```tsx
 import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
@@ -60,7 +58,7 @@ import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/
 
 ### 自定义图标数据
 
-手写对象同样能渲染：`clock` 没有经过 `@greypan/web-ui/icons`，直接传给 `icon` 即可。
+直接向 `icon` 传入任意合法的 `IconifyIcon` 对象（手写或来自 `@iconify-json/*` 数据包）。
 
 ```tsx
 const clock = {
@@ -110,7 +108,7 @@ const clock = {
 
 ### 尺寸
 
-`size` 是像素尺寸，图形按资产自己的 viewBox 等比缩放，不会被拉伸。默认 `16`。
+通过 `size`（像素，默认 `16`）按资产自身 viewBox 等比缩放图标。
 
 ```tsx
 import { lucideStar } from '@greypan/web-ui/icons'
@@ -150,7 +148,7 @@ const sizes = [14, 18, 24, 32]
 
 ### 颜色
 
-颜色按优先级取：`color` 属性最高；其次是宿主上的 `--wui-icon-color`；两者都没有时跟随文字颜色，因为资产用 `currentColor` 绘制。
+通过 `color` 属性、`--wui-icon-color` 变量或继承文字颜色来设置图标配色。
 
 ```tsx
 import { lucideHeart } from '@greypan/web-ui/icons'
@@ -190,7 +188,7 @@ import { lucideHeart } from '@greypan/web-ui/icons'
 
 ### 旋转
 
-`spin` 给 `<svg>` 加一条无限循环的旋转，周期取自 `--wui-duration-spin`（`600ms`）。在 `motion="reduced"` 主题或系统减少动态偏好下，该 token 放慢到 `1600ms`，不会停止：加载指示停住会被理解为界面卡死。
+开启 `spin` 为图标添加无限循环旋转动画，常用于加载指示。
 
 ```tsx
 import { lucideLoaderCircle } from '@greypan/web-ui/icons'
@@ -228,7 +226,7 @@ const spinning = ref(true)
 
 ### 与 button 组合
 
-按钮的 `prefix` / `suffix` 插槽用来放图标。图标与标签文字排在同一条 flex 线上，共用标签的文字颜色。纯图标按钮设置 `icon` 并写 `aria-label`：图标自身是 `aria-hidden`，按钮里没有其他可见内容时，可访问名称只能来自 `aria-label`。
+在 `<web-ui-button>` 的 `prefix` / `suffix` 插槽中使用图标，或搭配 `aria-label` 构成纯图标按钮。
 
 ```tsx
 import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
@@ -276,7 +274,7 @@ import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui
 
 ### 图标列表
 
-`iconGallery` 是 `Record<string, IconifyIcon>`，key 与命名导出同名（camelCase），收录 `@greypan/web-ui/icons` 当前导出的全部图标。遍历它就是浏览当前可用图标的完整清单；找到后按同名命名导入，拿到的就是同一个数据对象。
+遍历 `@greypan/web-ui/icons` 导出的 `iconGallery` 即可浏览全部内置图标及其 camelCase 导出名。
 
 ```tsx
 import { iconGallery } from '@greypan/web-ui/icons'
@@ -325,21 +323,31 @@ import { iconGallery } from '@greypan/web-ui/icons'
 | `size`  | 像素尺寸，同时写进 `<svg>` 的 `width` 与 `height`。        | `number`      | `16`    |
 | `color` | 图标颜色；留空时先读 `--wui-icon-color`，再读文字颜色。    | `string`      | -       |
 
-### 行为说明
-
-图标本身是 `aria-hidden="true"`，不带任何语义，因此名称一律由外部提供：旁边的文字，或者宿主控件的 `aria-label`。宿主设置了 `user-select: none`，图标与文字混排时不会被整段选中并拖走。
-
-`spin`、`size`、`color` 三个属性都会同步为 attribute，可以直接从 DOM 读回当前值。`icon` 不会同步，因为它是一个对象。
-
-### 画布
-
-画布取自数据对象的 `left` / `top` / `width` / `height`，缺省为 `0 0 16 16`。`@greypan/web-ui/icons` 的资产都自带画布，缺省值只用于直接传入的原始对象。
-
-画布给错不会报错，只会按错误的比例缩放图形，并把它挤到一角。自己拼对象时，要按 SVG 的真实坐标系写 `width` / `height`。
-
 ### CSS 自定义属性
 
 | 名称                  | 说明                                                     | 默认值    |
 | --------------------- | -------------------------------------------------------- | --------- |
 | `--wui-icon-color`    | 图标颜色；被 `color` 属性覆盖                            | `inherit` |
 | `--wui-duration-spin` | `spin` 的旋转周期；减少动态效果时放慢到 `1600ms`，不停止 | `600ms`   |
+
+## FAQ
+
+### 为什么 icon 只能传对象 property，不能传图标名称字符串？
+
+`icon` 通过 property 接收 `IconifyIcon` 数据对象（`{ body, width?, height?, left?, top? }`），既支持按需打包，也允许直接传入任意手写或外部图标集数据而无需先注册。不传 `icon` 时不会渲染 `<svg>`。与 `spin`、`size`、`color` 不同，`icon` 不会同步反射为 HTML attribute。
+
+### 图标颜色的优先级顺序是什么？
+
+颜色按优先级依次取值：`color` 属性最高，其次是 `--wui-icon-color`，最后继承所在上下文的文字颜色（`currentColor`）。
+
+### 如何为图标提供无障碍名称？
+
+`<web-ui-icon>` 渲染为 `aria-hidden="true"` 且带 `user-select: none`，自身不提供无障碍名称。请依靠相邻可见文字，或在纯图标控件（如按钮）上设置 `aria-label`。
+
+### 减少动态效果偏好下 spin 会停止吗？
+
+在系统 `prefers-reduced-motion` 或 `<web-ui-theme motion="reduced">` 下，`--wui-duration-spin` 会从 `600ms` 放慢到 `1600ms` 而不会完全停止，避免加载指示看起来像界面卡死。
+
+### 自定义图标被裁切或偏移怎么排查？
+
+SVG 的 `viewBox` 取自 `IconifyIcon` 对象的 `left` / `top` / `width` / `height`，缺省为 `0 0 16 16`。手写图标对象时，请确保 `width` 与 `height` 与 SVG 路径的真实坐标系一致。

@@ -2,17 +2,13 @@
 
 English | [简体中文](./segmented.CN.md)
 
-segmented is a single-select button group whose children are `<web-ui-segmented-trigger>` elements. `value` synchronizes the selected item, and the group integrates with a native `<form>`.
+Single-select segmented button group with `<web-ui-segmented-trigger>` children, supporting click, keyboard, drag selection, and native `<form>` integration.
 
 ## Samples
 
 ### Basic controlled
 
-The default slot projects segmented-trigger, and `value` decides which item is selected. After a click (or Enter / Space), `input` carries the new value back, and the page writes it into `value` to stay controlled.
-
-Holding the current item and dragging horizontally also switches continuously. On release the indicator snaps to the nearest trigger; a fast flick switches by velocity.
-
-`aria-label` is forwarded to the group's listbox and names the set of options. `aria-labelledby` IDREFs cannot resolve across the component boundary, so when you need a visible text label, use `aria-label`.
+Bind `value` and listen to `input` to control the selected `<web-ui-segmented-trigger>`.
 
 ```tsx
 import { useState } from 'react'
@@ -58,7 +54,7 @@ const day = ref('wed')
 
 ### Variant comparison
 
-`variant` decides the material of the track and the indicator. `inset` (default) embeds the indicator in a track with a permanent stroke ring and a shadow; in `raised` the indicator floats above the track. Both variants share the same interaction, pressed state, and text color; only the idle look differs.
+Compare the `inset` (default) and `raised` track-and-indicator surface variants.
 
 ```tsx
 import { useState } from 'react'
@@ -146,7 +142,7 @@ const raisedView = ref('week')
 
 ### Item and group disabled
 
-`disabled` on a trigger disables only that item, and the rest keep switching. `disabled` on `<web-ui-segmented>` disables the whole group: the triggers' own `disabled` attributes stay unchanged, but they all leave the tab order and stop responding to clicks.
+Disable a single trigger with `disabled` on the item, or lock the whole group with `disabled` on `<web-ui-segmented>`.
 
 ```tsx
 import { useState } from 'react'
@@ -222,7 +218,7 @@ const lockedView = ref('list')
 
 ### Icon-only
 
-An icon-only trigger still needs its own accessible name, so write `aria-label` on each `<web-ui-segmented-trigger>`. The group keeps the same single-select, drag, and keyboard behavior.
+Provide an `aria-label` on each icon-only `<web-ui-segmented-trigger>` so every option remains accessible.
 
 ```tsx
 import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
@@ -272,7 +268,7 @@ const view = ref('grid')
 
 ### Form field
 
-`name` makes the selected value enter `FormData` under that field name; when nothing is selected, the field is not submitted. `form.reset()` returns `value` to the value it had at mount.
+Submit the selected value under `name` in `FormData` and restore the initial value with `form.reset()`.
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -373,7 +369,7 @@ function reset() {
 
 ### input and change
 
-Every user switch (click, Enter / Space, or drag) dispatches `input` and then `change`, once each; clicking a trigger that is already current dispatches neither. Setting `value` directly is a programmatic update: the indicator moves, and neither counter changes.
+User switches dispatch `input` followed by `change`, while programmatic `value` updates fire neither.
 
 ```tsx
 import { useState } from 'react'
@@ -471,32 +467,24 @@ function onChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 | --------- | ----------------------------------------------- |
 | `default` | Projects `<web-ui-segmented-trigger>` children. |
 
-### Variants
+## FAQ
 
-`inset` (default) embeds the indicator in an opaque track with a permanent 1px stroke ring and shadow; `raised` has a track with no ring or shadow, and the indicator floats above it with a soft shadow. Both variants share the same interaction and text color.
+### How do keyboard navigation and dragging work?
 
-Invalid values fall back to `inset`.
+Tab focuses the selected trigger (or the first enabled trigger when unselected), and only that item participates in the tab order. `ArrowLeft` / `ArrowRight` cycle focus and selection across enabled triggers, `Home` / `End` jump to the first / last enabled trigger (skipping disabled items), and `ArrowUp` / `ArrowDown` do not move focus. Holding the current item and dragging horizontally slides the indicator (matching the width of the nearest option on variable-width triggers) and snaps on release or fast flick, with `touch-action: none` preventing scroll interruption on touch devices.
 
-Integration with the native `<form>`: `name` submits the current value and `form.reset()` restores the initial value.
+### Why should I use aria-label instead of aria-labelledby?
 
-The component syncs the child triggers' `checked` state from `value`. `disabled` gives the whole group an inherited effective disabled state without rewriting the triggers' own `disabled` attribute. Setting `value` directly dispatches no events.
+`aria-label` is forwarded to the internal `role="listbox"` element inside the shadow DOM. `aria-labelledby` IDREFs cannot resolve across the shadow DOM boundary, so use `aria-label` to name the group.
 
-Keyboard users press Tab into the currently selected item; with no selection, the first enabled item receives focus. Only that one item in the group participates in the tab order.
+### How do inset, raised, pressed states, and label colors differ?
 
-In a horizontal group, ArrowLeft / ArrowRight move focus cyclically among enabled items and update the selection; Home / End move to the first / last enabled item; disabled items are skipped.
+`inset` (default; invalid values fall back to `inset`) embeds the indicator in a bordered track, while `raised` floats the indicator above a borderless track. Both share the same translucent glass pressed/drag indicator state and use `--wui-color-text` for all labels (selection is indicated by the indicator rather than accent-colored text).
 
-ArrowUp / ArrowDown do not move focus.
+### How do group disabled and programmatic value updates behave?
 
-Holding the current item and dragging horizontally slides the indicator, and releasing snaps to the nearest option; a fast flick switches by velocity.
+Setting `disabled` on `<web-ui-segmented>` applies an inherited disabled state to all triggers without rewriting each trigger's own `disabled` attribute, removing them from the tab order and blocking interaction. Updating `value` programmatically syncs trigger `checked` states and moves the indicator without dispatching `input` or `change`.
 
-When trigger widths differ, the dragging indicator takes the width of the item closest to its own center, which is the item the release would land on. It does not keep the width of the pressed item.
+### How does form integration work?
 
-The touch surface declares `touch-action: none` and blocks the default `touchmove` scroll while a drag is active, so iOS Safari does not interrupt the gesture.
-
-### Pressed state
-
-Both variants share the same pressed / drag state: the indicator turns into a transparent glass surface (blur, stroke ring, and 1.5x scale) that settles on the first frame of the press and fades back to its own idle surface on release.
-
-### Label color
-
-All labels use `--wui-color-text`; selected and unselected items keep the same color, the selection is still carried by the indicator, and no label uses `--wui-color-accent`. Under the built-in light/dark themes, 14px text meets 4.5:1.
+When `name` is set, the selected value enters `FormData` under that field name (nothing is submitted when unselected), and `form.reset()` restores the initial mount value. `required` reflects the attribute only and does not participate in native validation.

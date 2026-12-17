@@ -2,13 +2,13 @@
 
 English | [简体中文](./drawer.CN.md)
 
-A side drawer built on the native `<dialog>`, with slide-in and slide-out animations and drag-to-close from the inner edge on any side. Use it for secondary content that relates to the current page but does not require leaving the page.
+A native `<dialog>`-based side drawer supporting four slide-in placements, nested or sibling stacking, drag-to-close, full-screen snapping, and page shift.
 
 ## Samples
 
 ### Basic
 
-`placement` decides the slide-in direction, and `heading` is the title fallback when there is no `header` slot. Click the backdrop or press Escape to close.
+Set `placement` for the slide-in direction and `heading` for a fallback title when no `header` slot is provided.
 
 ```tsx
 import { useState } from 'react'
@@ -105,7 +105,7 @@ function openFrom(next: Placement) {
 
 ### Imperative
 
-Without binding `open`, control it through the element instance's `show()` / `close()`. This suits scenes triggered by imperative flows; programmatic opening and closing dispatches no `open-change`.
+Control an unbound drawer imperatively with `show()` and `close()` on the element ref.
 
 ```tsx
 import type { WebUiDrawer } from '@greypan/web-ui'
@@ -149,7 +149,7 @@ const drawer = useTemplateRef<WebUiDrawer>('drawer')
 
 ### Custom size
 
-The size along the left / right directions is controlled by `--wui-drawer-width`, and along the top / bottom directions by `--wui-drawer-height`.
+Adjust drawer width for left/right placements with `--wui-drawer-width` and height for top/bottom placements with `--wui-drawer-height`.
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -252,7 +252,7 @@ function openWith(item: (typeof sizes)[number]) {
 
 ### Header
 
-The `header` slot completely replaces the built-in title area; when there is neither `heading` nor `header`, the title area is not rendered at all. The `closable` close button is independent of the header content and is fixed in the top-right corner.
+Replace the built-in title bar with the `header` slot, or omit both `heading` and `header` to render no title area.
 
 ```tsx
 import { useState } from 'react'
@@ -319,7 +319,7 @@ const noHeader = ref(false)
 
 ### Close button
 
-`closable` shows the built-in close button. The button is fixed in the top-right corner of the header and does not scroll with the body.
+Enable `closable` to show a fixed close button in the top-right corner of the header.
 
 ```tsx
 import { useState } from 'react'
@@ -374,7 +374,7 @@ const closable = ref(true)
 
 ### Footer actions
 
-The `footer` slot is fixed to the bottom of the drawer and stays visible while the body scrolls.
+Use the `footer` slot for bottom action buttons that stay pinned while the body scrolls.
 
 ```tsx
 import { useState } from 'react'
@@ -434,7 +434,7 @@ const open = ref(false)
 
 ### Scroll lock
 
-By default the drawer locks page scrolling while open; `no-scroll-lock` keeps the background scrollable.
+Add `no-scroll-lock` to keep the background page scrollable while the drawer is open.
 
 ```tsx
 import { useState } from 'react'
@@ -482,11 +482,7 @@ const open = ref(false)
 
 ### Page shift
 
-`page-shift` moves the background page toward the drawer's entering direction while the drawer is open. A right drawer enters from the right, so the page moves left and the right side of the viewport makes room for it. A left drawer moves the page right, and top or bottom drawers make room at the top or bottom edge. The offset follows the viewport size, and there is no CSS variable to adjust it.
-
-When several layers are open, the opening order decides the offset: the first layer moves the most, and each later layer moves less. Nested and sibling layers follow the same rule. Closing any layer recalculates the rest, and the page returns to the new total. The page moves only when `open` changes. Dragging the panel leaves the page in place. When the viewport changes size, the offset updates without reopening the drawer.
-
-The whole feature is disabled under `prefers-reduced-motion` (or `motion="reduced"` on the enclosing `web-ui-theme`).
+Enable `page-shift` to push the background page away from the drawer's entering edge while it is open.
 
 ```tsx
 import { useState } from 'react'
@@ -540,7 +536,7 @@ const open = ref(false)
 
 ### Nested page shift
 
-With four nested layers enabling `page-shift`, each layer moves the page further from its current offset; closing a middle layer recalculates the layers behind it, and the page returns to the new total.
+When nested drawers enable `page-shift`, each open layer adds a diminishing offset and recalculates when any layer closes.
 
 ```tsx
 import { useState } from 'react'
@@ -667,7 +663,7 @@ const setLayer = (index: number, open: boolean) => {
 
 ### Sibling page shift
 
-Two drawers that are DOM siblings have no parent-child relation, but the component still manages layer order by opening time: the drawer opened later stacks on top of the earlier one, which shrinks and moves back, so it still looks like one layer inside another. `page-shift` uses the same opening order: the first layer moves the most and a later sibling moves less; closing returns the page to the previous layer's offset.
+DOM-sibling drawers with `page-shift` automatically stack and shift by opening order just like nested drawers.
 
 ```tsx
 import { useState } from 'react'
@@ -725,7 +721,7 @@ const second = ref(false)
 
 ### Backdrop click
 
-A backdrop click closes the drawer by default; with `no-backdrop-close`, exit only through the close button, footer actions, or Escape.
+Set `no-backdrop-close` to prevent backdrop clicks from closing the drawer while keeping Escape and explicit buttons active.
 
 ```tsx
 import { useState } from 'react'
@@ -777,7 +773,7 @@ const open = ref(false)
 
 ### Controlled closing
 
-With `controlled`, Escape, the backdrop, and the close button only dispatch `open-change(false)`; the drawer really closes only after your app writes `open` back.
+Enable `controlled` so close gestures only emit `open-change(false)` and the drawer closes only when your app updates `open`.
 
 ```tsx
 import { useState } from 'react'
@@ -859,9 +855,7 @@ function close() {
 
 ### Headless
 
-`headless` keeps only the native dialog, backdrop, animations, scroll lock, and Escape / backdrop closing, rendering no built-in header, close button, or footer. Your app is responsible for the full styling of the default slot content and must provide `aria-dialog-label`.
-
-The React example sets the `ariaDialogLabel` property through a ref so React does not validate the component-specific name as a standard ARIA attribute.
+Use `headless` to keep overlay behavior without built-in surface chrome, supplying your own styling and `aria-dialog-label`.
 
 ```tsx
 import { useState } from 'react'
@@ -925,11 +919,7 @@ const open = ref(false)
 
 ### Drag to close
 
-With `draggable` enabled, a gray pill-shaped drag bar appears on the inner edge of the drawer. Drag past 35% of its own size toward the closing direction, or drag quickly and release, to close; below the threshold the drawer returns to its open position. The direction follows `placement`.
-
-With `drag-handle-only` also enabled, the drag hit area (along with the grab cursor and pill highlight) is restricted to the area around the handle pill instead of spanning the entire inner edge or header / footer, so controls placed near the edge remain directly interactive. The fourth drawer in the example below enables `drag-handle-only`.
-
-With `fullable` also enabled, dragging outward (away from the closing direction) past a travel threshold snaps the drawer to a viewport-filling form (minus the surrounding insets, 8px by default; set `--wui-drawer-inset` to 0 for edge-to-edge) without requiring a release; a quick outward flick on release triggers the same. Once a return drag crosses the restore threshold from the full form, that gesture is committed to cancelling full: the drawer returns to its original size, further dragging only follows with damping, and it cannot close or snap full again during the same gesture; releasing leaves it at the original size. To close or go full again, start a new gesture. You can also double-click the drag handle to toggle between the full form and the default size. In the full form the close button, Escape, and backdrop click all close directly; opening a nested drawer on top keeps the lower drawer in its full form while scaling and shifting it back by depth, and restores the full form when the upper drawer closes. The third drawer in the example below enables `fullable`.
+Combine `draggable`, `drag-handle-only`, and `fullable` to support drag-to-close, handle-restricted dragging, and drag-to-full expansion.
 
 ```tsx
 import { useState } from 'react'
@@ -1067,7 +1057,7 @@ const handleOnlyOpen = ref(false)
 
 ### Nested stacking
 
-Declaratively nesting the same component stacks it automatically: the later-opened drawer sits on top at full size, lower layers shrink and shift inward, and every layer shows a visible left edge. When layer widths differ or the opening order changes, the component adjusts automatically. Escape and backdrop clicks act only on the topmost layer. All four layers below enable `draggable` and `fullable` so you can test stacking together with drag-to-close and full-screen snapping.
+Nesting drawers stacks them automatically with receding lower layers, even when widths differ or `draggable`/`fullable` are enabled.
 
 ```tsx
 import type { CSSProperties } from 'react'
@@ -1246,7 +1236,7 @@ function closeLevel(index: number) {
 
 ### Sibling stacking
 
-Three drawers are mounted as sibling nodes. Open drawer 1 with the page button, then open the next layer from its footer. The component manages layer order automatically: earlier drawers shrink and shift, later ones sit on top; close them in any order and the remaining layers rearrange.
+Sibling drawers stack by opening order and rearrange automatically when closed in any sequence.
 
 ```tsx
 import { useState } from 'react'
@@ -1329,7 +1319,7 @@ const open = ref([false, false, false])
 
 ### CSS variables
 
-The background, radius, and viewport inset are controlled by `--wui-drawer-bg`, `--wui-drawer-radius`, and `--wui-drawer-inset` respectively; setting `--wui-drawer-inset: 0` gives edge-to-edge geometry. When switching the background to white, also override `--wui-color-text` and `--wui-color-surface-control` so the heading and close button stay readable in both themes.
+Override `--wui-drawer-bg`, `--wui-drawer-radius`, and `--wui-drawer-inset` (set to `0` for edge-to-edge) to customize the surface.
 
 ```tsx
 import { useState } from 'react'
@@ -1381,7 +1371,7 @@ const open = ref(false)
 
 ### Custom close button size
 
-Set the close button size with `--wui-drawer-close-size` (default 26px); its icon scales proportionally.
+Use `--wui-drawer-close-size` (default `26px`) to scale the built-in close button and its icon proportionally.
 
 ```tsx
 import { useState } from 'react'
@@ -1468,50 +1458,6 @@ const open = ref(false)
 | `show()`  | Opens the drawer; a no-op when already open.    |
 | `close()` | Closes the drawer; a no-op when already closed. |
 
-### Behavior
-
-`headless` keeps the native dialog, backdrop, placement animation, Escape / backdrop closing behavior, and scroll lock, but renders no built-in glass surface, header, close button, or footer. Your app is responsible for fully defining the styles of the default slot content and must provide `aria-dialog-label` so that the native dialog has an accessible name.
-
-Closing waits for the exit transition to finish. Unless `no-escape-close` is set, Escape closes the drawer; `no-backdrop-close` only controls backdrop clicks. With `no-escape-close`, the drawer still owns the key press, so Escape does not fall through to an overlay underneath. Toggle it while a pending action has disabled the cancel button, so the keyboard cannot bypass that state.
-
-> Vue dynamic binding gotcha: In Vue templates, do not bind multi-word boolean attributes (`:no-escape-close="cond"`, `:no-backdrop-close="cond"`, `:drag-handle-only="cond"`) or native-colliding boolean attributes (`:draggable="cond"`) directly. Vue skips `shouldSetAsProp` for custom kebab-case attributes and hardcodes `draggable` to `false` there, so `patchAttr` serializes `false` into `="false"`, which Lit parses as `true`. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`, `.dragHandleOnly="cond"`, `.draggable="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
-
-With `closable` enabled, the built-in close button sits in the top-right corner of the header, `16px` from the top and `16px` from the right by default, and does not stretch with the content.
-
-The top offset uses `--wui-space-4` and defaults to `16px`, matching the header padding. The right offset is fixed at `16px` and measures the distance from the button to the panel's right edge, which differs from the header's horizontal padding (`20px`).
-
-`--wui-drawer-nested-peek-base` is the base distance each layer exposes when stacked: `43.2px` on desktop and `28.8px` on narrow viewports by default. Setting it on the host or any ancestor changes both at once and applies at any viewport width.
-
-`page-shift` moves the whole page. `position: fixed` content in the page moves with it. Other open dialogs or drawers are not affected.
-
-Set a page background that matches your content so the area exposed by the shift has the same color. With `web-ui-theme`, add this to your global styles:
-
-```css
-html {
-  background: var(--wui-color-page, #fff);
-}
-```
-
-With several layers open, the offsets stack by opening order, and nested and sibling layers follow the same rule; closing any layer recalculates the rest.
-
-The page offset does not overwrite a `transform` your app sets on the page, and it can run at the same time as `shake()`.
-
-### Drag to close
-
-With `draggable` enabled, an open drawer shows a gray pill-shaped drag bar on its inner edge. Hold the drag bar or drag the panel directly, then release. Past the distance threshold or after a quick drag the drawer closes; otherwise it returns to the open position. Dragging does not move the page, and with `page-shift` the page stays in place.
-
-Left and right placements have only the drag zone; top and bottom placements can also start from an end drag edge or the whole header / footer. If a press lands on an interactive control, that control receives the press and no drag starts; custom controls need `role` or `tabindex` to be recognized. The upper part of a control that overlaps the drag bar area is covered by the drag area; adjust `--wui-drawer-drag-bar-length` and `--wui-drawer-drag-edge-size` to change it.
-
-With `drag-handle-only` enabled, the drag zone shrinks along the drawer edge to `--wui-drawer-drag-bar-length` plus `--wui-drawer-drag-handle-pad` on each end, narrowing the hover grab cursor and pill highlight to the handle area. On top and bottom placements it also disables dragging from the header / footer and omits the extra end drag edge, leaving controls along the inner edge directly clickable.
-
-A backdrop click closes only on a tap: a gesture that starts on the panel or the backdrop and releases elsewhere does not close.
-
-With `fullable` enabled there is a second gesture in the outward direction: dragging outward past the travel threshold snaps the drawer to full viewport size without requiring a release, and a quick outward flick on release triggers the same. Once a return drag crosses the restore threshold, that gesture enters the cancel-full phase: the drawer size returns to the original size, further dragging toward the closing direction follows with damping only, and the same gesture cannot close or snap full again; releasing leaves it at the original size. To close or go full again, start a new gesture. A fast outward sweep after an inward pull that reversed direction is treated as a change of mind and does not snap. At the snap moment the drag bar moves with the drawer edge and leaves the finger.
-
-With `controlled` enabled, releasing past the threshold only dispatches `open-change(false)`; the drawer waits 120ms at the closed position and returns to the open position if your app rejects it or does not write back in time.
-
-Drag-to-open is not supported; a closed drawer has no draggable content. Under `prefers-reduced-motion`, release snaps into place immediately without the closing animation.
-
 ### CSS Custom Properties
 
 | Name                              | Description                                                                                                                                                                                                                                                                      | Default                                             |
@@ -1537,3 +1483,35 @@ Drag-to-open is not supported; a closed drawer has no draggable content. Under `
 | `--wui-drawer-close-right`        | Offset of the built-in close button from the right edge of the drawer                                                                                                                                                                                                            | `16px`                                              |
 | `--wui-drawer-content-padding`    | Content area padding; the drag bar position is independent of content padding                                                                                                                                                                                                    | `20px`                                              |
 | `--wui-drawer-footer-padding`     | Footer area padding                                                                                                                                                                                                                                                              | `16px 20px`                                         |
+
+## FAQ
+
+### How do I bind boolean attributes dynamically in Vue?
+
+In Vue templates, do not bind multi-word boolean attributes (`:no-escape-close="cond"`, `:no-backdrop-close="cond"`, `:drag-handle-only="cond"`) or native-colliding boolean attributes (`:draggable="cond"`) directly—Vue serializes `false` to `="false"`, which HTML boolean attributes treat as `true`. Use DOM property binding (`.noEscapeClose="cond"`, `.noBackdropClose="cond"`, `.dragHandleOnly="cond"`, `.draggable="cond"`) or omit on false (`:no-escape-close="cond || undefined"`).
+
+### How do no-escape-close, controlled, and imperative calls behave?
+
+Programmatic `show()` and `close()` do not dispatch `open-change`. With `no-escape-close`, the drawer still captures the Escape key so it does not fall through to an underlying overlay—useful when a pending action disables cancelling. Under `controlled`, dragging past the close threshold emits `open-change(false)` and waits `120ms` before springing back if `open` is not updated. Backdrop closing responds only to a tap: pressing on the panel or backdrop and releasing elsewhere does not close.
+
+### What should I configure when using page-shift?
+
+`page-shift` moves the whole page (including `position: fixed` elements inside it, without affecting other open dialogs or drawers) and does not overwrite your app's own page `transform` (it can also run alongside `shake()`). The offset updates on viewport resize, stays fixed while dragging the panel, and is disabled under `prefers-reduced-motion` (or `motion="reduced"` on `<web-ui-theme>`). Set a matching background color on `html` so the exposed edge blends in:
+
+```css
+html {
+  background: var(--wui-color-page, #fff);
+}
+```
+
+### How do draggable, drag-handle-only, and fullable gestures work?
+
+With `draggable`, dragging past 35% of the drawer size toward the closing edge (or a quick flick) closes it; drag-to-open is not supported. Interactive controls inside the drag zone receive presses normally (custom controls need `role` or `tabindex`), and `drag-handle-only` restricts the drag hit area, grab cursor, and pill highlight to the handle pill so edge-aligned controls stay unobstructed. With `fullable`, dragging outward past the threshold (or double-clicking the handle) snaps the drawer to full viewport size minus `--wui-drawer-inset`; pulling back past the restore threshold returns to the original size and commits that gesture to leaving full (start a new gesture to close or snap full again).
+
+### How do I pass aria-dialog-label in React when using headless?
+
+`headless` requires `aria-dialog-label` (or `dialog-label`) so the native `<dialog>` has an accessible name. In React, assign `element.ariaDialogLabel` via a ref callback so React does not validate the component-specific name as a standard `aria-*` attribute.
+
+### How can I customize nested stacking peek distance or light backgrounds?
+
+Override `--wui-drawer-nested-peek-base` (defaults to `43.2px` on desktop and `28.8px` on narrow viewports) on the host or an ancestor to change the exposed edge of stacked drawers, or set it to `0` to disable peeking. When setting `--wui-drawer-bg` to a fixed light color like `#fff`, also override `--wui-color-text` and `--wui-color-surface-control` so the heading and close button stay readable across themes.

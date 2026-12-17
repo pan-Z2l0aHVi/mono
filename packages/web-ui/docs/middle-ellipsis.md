@@ -2,13 +2,13 @@
 
 English | [简体中文](./middle-ellipsis.CN.md)
 
-Single-line middle ellipsis: keep both ends, drop the middle, for example `very-long-file-…-abcdefghij.txt`. Cuts always land on grapheme cluster boundaries and never split surrogate pairs, combining sequences, or ZWJ emoji.
+Single-line middle-ellipsis component that preserves both ends of long text while cutting strictly on grapheme cluster boundaries.
 
 ## Samples
 
 ### Keep both ends
 
-`text-overflow: ellipsis` can only preserve the head, so a long filename loses the extension that actually distinguishes it. Middle ellipsis keeps both head and tail. Both approaches require a single line with a definite inline size.
+Compares CSS `text-overflow: ellipsis` against `web-ui-middle-ellipsis` on a long filename.
 
 ```tsx
 const FILENAME = 'very-long-file-name-abcdefghij.txt'
@@ -50,7 +50,7 @@ const FILENAME = 'very-long-file-name-abcdefghij.txt'
 
 ### Mixed CJK and ASCII
 
-With CJK and ASCII mixed, cuts still land on grapheme cluster boundaries and never slice a character in half. The second line uses `marker-position: 80` to leave more room for the tail.
+Truncates mixed CJK and ASCII text cleanly and shifts room toward the tail with `marker-position`.
 
 ```tsx
 const CJK_TITLE = '海外增长与留存复盘报告-2026年第二季度终稿-v3-final.docx'
@@ -92,7 +92,7 @@ const CJK_TITLE = '海外增长与留存复盘报告-2026年第二季度终稿-v
 
 ### Long strings without spaces and grapheme clusters
 
-Long strings without spaces are cut by width in the same way; ZWJ sequences (👩‍💻) and "base character + variation selector" pairs (⚠️) are kept whole, with no half emoji or stray joiner. Both strings are written as escapes because `U+200D` and `U+FE0F` are zero-width, so a literal copy would be unreadable.
+Handles spaceless strings, ZWJ emoji sequences, and variation selectors without splitting grapheme clusters.
 
 ```tsx
 const NO_SPACE = 'a'.repeat(120)
@@ -136,7 +136,7 @@ const CLUSTERS = `${'\u{1F469}\u200D\u{1F4BB}'.repeat(16)}${'\u{26A0}\uFE0F}'.re
 
 ### Marker
 
-`marker` replaces the ellipsis in the middle. An empty string means the text really is truncated but gives no visible signal, and the full original sits in `title`.
+Customize the middle truncation indicator with `marker`, including an empty string.
 
 ```tsx
 const FILENAME = 'very-long-file-name-abcdefghij.txt'
@@ -186,7 +186,7 @@ const FILENAME = 'very-long-file-name-abcdefghij.txt'
 
 ### Marker position
 
-`marker-position` is the horizontal ratio, from 0 to 100, at which the marker sits, default `50`. `0` keeps only the head, which is the same as end ellipsis; `100` keeps only the tail. When the head is path noise and the tail is the extension, use a value above 50.
+Adjust the head-to-tail balance from `0` (end ellipsis) to `100` (start ellipsis) using `marker-position`.
 
 ```tsx
 const FILENAME = 'very-long-file-name-abcdefghij.txt'
@@ -224,7 +224,7 @@ const POSITIONS = [0, 50, 80, 100]
 
 ### Container width
 
-The width comes from the container and is recomputed when the container changes: narrower cuts harder, wider takes truncation back. Both boxes carry a width cap so they still overflow on a wide screen, and the truncation stays visible.
+Recomputes truncation automatically as the container width changes.
 
 ```tsx
 const LONG_PATH = 'assets/images/screenshots/2026/06/very-long-file-name-abcdefghij.png'
@@ -274,26 +274,24 @@ const LONG_PATH = 'assets/images/screenshots/2026/06/very-long-file-name-abcdefg
 | `marker`          | Marker inserted between the two ends; an empty string truncates without a visible signal.                | `string` | `'…'`   |
 | `marker-position` | Horizontal ratio from 0 to 100 where the marker sits; out-of-range values clamp, `NaN` falls back to 50. | `number` | `50`    |
 
-### Behavior
+## FAQ
 
-`marker` and `marker-position` both are written back to attributes, so the current values can be read back from the DOM. The string on screen is the sliced combination, and `text` is not written back into the rendered result. `marker` treats `null` / `undefined` as `…` (an empty string stays empty), while `marker-position` clamps out-of-range values and falls back to 50 for `NaN`.
+### How do marker and marker-position handle edge values?
 
-A container width or font metric change (a root font size change, a font finishing loading) re-cuts the ellipsis automatically.
+Both reflect to attributes. `marker` treats `null` / `undefined` as `…` while keeping `''` empty. `marker-position` clamps out-of-range numbers to `0..100` and falls back to `50` for `NaN`; larger values allocate more space to the tail (`0` keeps only the head, `100` keeps only the marker and tail).
 
-`title` is attached to the text element only when the text is actually truncated, and removed once it fits. That is the only visible evidence that an empty marker still counts as truncation.
+### When does truncation recompute, and what happens in narrow or fit-content containers?
 
-### Marker position values
+Truncation recomputes automatically when the container width or font metrics change (such as root font size updates or web fonts finishing loading). If even the marker does not fit, it overflows and is clipped by the container rather than falling back to the full text. In content-driven containers (`width: fit-content` or flex `auto`), truncation stops as soon as the current output fits.
 
-The larger `marker-position`, the more room goes to the tail: `0` is equivalent to end ellipsis, and `100` leaves only the marker and the tail. The exact cut depends on the font and the container width.
+### How does the title tooltip behave?
 
-### Joined-string recheck and convergence
+The component sets `title` to the full `text` only while truncation is active and removes it once the text fits—even when `marker` is an empty string.
 
-When even the marker does not fit, the component lets it overflow and the container clips it, instead of falling back to the full text. Falling back would push the marker outside the box and the user would lose even the "this is truncated" signal.
+### What are the limitations for copying, screen readers, and RTL?
 
-When the host width is content-driven (flex main axis `auto`, or `width: fit-content`), truncation does not keep narrowing itself: it stops as soon as the current output fits.
+Selecting, copying, screen readers, and in-page find operate on the truncated on-screen string, while the full original is exposed via `title`. The host must use `direction: ltr`, as `direction: rtl` causes the bidi algorithm to reorder the joined string.
 
-### Known limitations: copy and assistive technology
+### How do I style the text?
 
-The element contains the on-screen string, so selecting and copying, screen readers, and in-page find all hit the truncated text; the full original is provided through `title`.
-
-The host must be `direction: ltr`; under `direction: rtl` the joined string is reordered by the bidi algorithm. The component has no events, no slots, and reads no `--wui-*` token: font, font size, color, and line height are all inherited from the host, so appearance is decided entirely by the surrounding container.
+The component has no slots, events, or `--wui-*` tokens; font family, size, color, and line height are inherited directly from the host or surrounding container.

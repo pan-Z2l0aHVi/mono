@@ -2,15 +2,13 @@
 
 English | [简体中文](./radio-group.CN.md)
 
-A container for a group of `<web-ui-radio>`: it collapses the members' selected state into a single `value`, dispatches `input` / `change` uniformly when the selection changes, and handles group-level disabling and required validation. The container provides `radiogroup` semantics, `direction` is mirrored as `aria-orientation`, and the group-level disabled and required states are exposed as `aria-disabled` and `aria-required` respectively. Set the group's accessible name with `aria-label` or `aria-labelledby`. All four arrow keys cycle focus and selection across enabled members; `direction` only sets the reading order (left and right swap under RTL). A member's own `name` does not take part in submission inside the group; the form field name comes from the group's `name`.
+Container for a group of `<web-ui-radio>` controls that manages single selection, keyboard navigation, and group-level form submission and validation.
 
 ## Samples
 
 ### Single radio group
 
-The group holds the only value: `value` decides which member is selected, the selected state of members is pushed down by the group, and the page only reads the group's value.
-
-When Tab enters the group, focus lands on the selected member; if nothing is selected yet, it lands on the first enabled member. Only that member is a tab stop inside the group. The arrow keys move focus cyclically between enabled members and select immediately; `Home` and `End` select the first and last enabled member respectively.
+Control the group's selected `value` and update it on `input`.
 
 ```tsx
 import { useState } from 'react'
@@ -51,7 +49,7 @@ function onInput(event: WebUiEvent<WebUiRadioGroup, 'input'>) {
 
 ### Direction
 
-`direction` decides whether members are laid out horizontally or vertically, default `vertical`; invalid values also fall back to `vertical`.
+Arrange radio members vertically (default) or horizontally with `direction`.
 
 ```tsx
 export default function Demo() {
@@ -101,7 +99,7 @@ export default function Demo() {
 
 ### Member gap
 
-The gap between members comes from `--wui-radio-group-gap`, which by default resolves through `--wui-space-2` to 8px; overriding it changes only the gap, not the layout direction.
+Adjust spacing between radio members with `--wui-radio-group-gap`.
 
 ```tsx
 export default function Demo() {
@@ -143,7 +141,7 @@ export default function Demo() {
 
 ### Group-level disabled and required
 
-`disabled` turns off interaction for the whole group, and that disabled state is pushed down to the members; `required` makes native form validation block submission while the group has no value.
+Apply `disabled` and `required` on the group to control all members and form validation together.
 
 ```tsx
 export default function Demo() {
@@ -192,20 +190,32 @@ export default function Demo() {
 | --------- | ---------------------------------------------- |
 | `default` | The `<web-ui-radio>` members inside the group. |
 
-### Behavior
+### CSS Custom Properties
 
-`disabled` provides an inherited effective disabled state without rewriting each child's own `disabled` attribute. An invalid `direction` value falls back to `vertical`.
+| Name                    | Description               | Default              |
+| ----------------------- | ------------------------- | -------------------- |
+| `--wui-radio-group-gap` | Gap between member radios | `var(--wui-space-2)` |
 
-Set `--wui-radio-group-gap` on the group element itself, or on an ancestor within the same `<web-ui-theme>` scope; an override written outside the theme host does not reach the group. Its default resolves through `--wui-space-2`, so an explicit assignment of this token overrides `--wui-space-2`.
+## FAQ
+
+### How does keyboard navigation work inside a radio group?
+
+Tab lands on the selected member (or the first enabled member if nothing is selected), and only that member is a tab stop in the group. All four arrow keys cycle focus and selection immediately across enabled members (left and right swap under RTL), while `Home` and `End` select the first and last enabled member.
+
+### How do name, disabled, and required behave on group members?
+
+A member's own `name` does not take part in form submission; the submitted field name comes from the group's `name`. Setting `disabled` on the group applies an inherited disabled state without rewriting each child's own `disabled` attribute, and `required` blocks native form submission while the group has no value.
+
+### What ARIA attributes does radio-group expose?
+
+The container provides `radiogroup` semantics, mirrors `direction` to `aria-orientation` (invalid values fall back to `vertical`), and exposes `aria-disabled` and `aria-required`. Provide an accessible name with `aria-label` or `aria-labelledby`.
+
+### Where should I set --wui-radio-group-gap?
+
+Set `--wui-radio-group-gap` on the `web-ui-radio-group` element itself or an ancestor within the same `<web-ui-theme>` scope; overrides written outside the theme host do not reach the group. Its default resolves through `--wui-space-2` (`8px`).
 
 ```css
 web-ui-radio-group {
   --wui-radio-group-gap: 16px;
 }
 ```
-
-### CSS Custom Properties
-
-| Name                    | Description               | Default              |
-| ----------------------- | ------------------------- | -------------------- |
-| `--wui-radio-group-gap` | Gap between member radios | `var(--wui-space-2)` |

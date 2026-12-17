@@ -2,13 +2,13 @@
 
 [English](./editable-text.md) | 简体中文
 
-行内纯文本编辑器。点击文字就地编辑，Enter 与失焦提交，只有 Escape 取消。进入编辑态不会移动布局。
+行内纯文本编辑器，点击即可就地编辑且不移动布局，Enter 或失焦提交，Escape 取消。
 
 ## 示例
 
 ### 基础用法
 
-点击文字进入编辑态，光标落在点击处；按 Tab 聚焦时，光标落在文本末尾。字体、颜色与对齐全部继承外部上下文，所以编辑前它就是一段普通文字。
+点击文字在点击处落光标进入编辑（按 Tab 则落在末尾），字体、颜色与对齐均继承外部上下文。
 
 ```tsx
 export default function Demo() {
@@ -32,7 +32,7 @@ export default function Demo() {
 
 ### 受控值与提交
 
-`value` 是当前值，也是表单提交值。`input` 随每次输入触发；`change` 只在提交点派发一次，即 Enter 或失焦。要让页面持有这个值，就接住 `change` 再写回。
+监听 `input` 获取实时草稿，监听 `change` 在 Enter 或失焦提交时同步最终值。
 
 ```tsx
 import { useState } from 'react'
@@ -100,7 +100,7 @@ function onChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### 按 Escape 取消
 
-只有 Escape 触发取消：值回到进入编辑时的状态，派发 `cancel` 而不派发 `change`，焦点交还宿主。这次按键由组件接管，外层 overlay（抽屉、菜单）不会因为同一次按键关闭。`cancel` 不冒泡也不组合，所以监听一律挂在组件本身。React 没有对应的合成事件，只能挂原生监听。
+按 Escape 恢复进入编辑前的值、将焦点交还宿主，并派发不冒泡的 `cancel` 事件。
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -148,7 +148,7 @@ function onCancel() {
 
 ### 空值与占位文本
 
-`placeholder` 只在值为空时显示。提交空值也算一次提交，值变空之后会改显示占位文本。值为空又没有写 `placeholder` 时，仍保留一行可点击进入编辑的位置。
+值为空时显示 `placeholder`，即使 `value` 与 `placeholder` 均为空也保留一行可点击区域。
 
 ```tsx
 export default function Demo() {
@@ -174,7 +174,7 @@ export default function Demo() {
 
 ### 多行
 
-值里已有的换行照常成行（`white-space` 默认 `pre-wrap`），第二行文字在盒宽处自然断行。Enter 属于提交，不插入换行，所以多行文案靠值本身带 `\n`。进入编辑不会让内容偏移一个像素。
+按 `pre-wrap` 渲染值中已有的 `\n` 换行与自然折行，进入编辑态时内容不发生位移。
 
 ```tsx
 export default function Demo() {
@@ -206,7 +206,7 @@ const multiline = '第一行按值里的换行成行\n第二行的长文案会�
 
 ### 禁用和只读
 
-`disabled` 把宿主移出 Tab 序列，指针与键盘都进不了编辑；它只把光标换成 `not-allowed`，不做视觉置灰。`readonly` 仍可聚焦与全选，输入会被拒绝，退出编辑态也不派发 `change`。
+`disabled` 阻止编辑并移出 Tab 序列（不置灰），`readonly` 仍允许聚焦与复制但拒绝输入。
 
 ```tsx
 export default function Demo() {
@@ -232,7 +232,7 @@ export default function Demo() {
 
 ### 表单值
 
-`name` 是字段名，提交值就是当前值，空值也照常以空字符串进入 `FormData`。组件没有 `required`，也不转发校验判定，必填请由外层承担。`form.reset()` 回填挂载时的初值。
+通过 `name` 参与原生 `<form>` 提交，并在 `form.reset()` 时恢复挂载初值。
 
 ```tsx
 import { useRef, useState } from 'react'
@@ -334,9 +334,7 @@ function reset() {
 
 ### 卸载时保留草稿
 
-编辑到一半的元素被从 DOM 移除时，Chromium 会派发 `blur` 并按提交语义收尾；WebKit 什么都不派发，草稿随组件丢弃。`commit-on-unmount` 就是为后一种情况准备的。
-
-开启之后，卸载也按提交语义收尾：草稿成为新值，恰好派发一次 `change`，并且只在草稿确实与进入编辑时的值不同时才提交。卸载由框架自身的渲染驱动时，`change` 到不了框架的事件委托根，需要挂原生监听并从元素上读值。
+开启 `commit-on-unmount` 后，编辑中途被从 DOM 移除时也会按提交语义保存草稿并派发 `change`。
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -417,7 +415,7 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### 聚焦与全选
 
-宿主本身可聚焦（非禁用态带 `tabindex="0"`）。`focus()` 聚焦宿主并进入编辑态；`select()` 进入编辑态并全选内容，已在编辑态时只重新全选。两者在 `disabled` 下都不产生效果。
+调用 `focus()` 或 `select()` 程序化进入编辑态，其中 `select()` 会同时全选内容。
 
 ```tsx
 import type { WebUiEditableText } from '@greypan/web-ui'
@@ -459,7 +457,7 @@ const field = useTemplateRef<WebUiEditableText>('field')
 
 ### CSS 变量
 
-空白与断词变量同时作用于文字态与编辑态，覆盖时两者保持一致。光标颜色跟随共享的 `--wui-color-accent`，在宿主或任意祖先上设置都有效。
+通过 `--wui-editable-text-white-space`、`--wui-editable-text-overflow-wrap` 与 `--wui-color-accent` 自定义空白、断词与光标色。
 
 ```tsx
 export default function Demo() {
@@ -528,45 +526,27 @@ const spacing = '空白按原样保留\n默认就是 pre-wrap'
 | `blur()`   | 编辑态下等同失焦提交：草稿成为新值并恰好派发一次 `change`（`readonly` 时只退出编辑、不派发）。不在编辑态时是空操作；把焦点移往组件之外也是同一条提交路径。 |
 | `select()` | 进入编辑态并全选内容；已在编辑态时只重新全选。`disabled` 时不进入编辑。                                                                                    |
 
-### 行为说明
-
-点击时光标落在点击处；键盘聚焦时落在文本末尾。
-
-`Enter` 与 `blur` 均提交草稿并恰好派发一次 `change`：`Enter` 不插入换行，并把焦点交还宿主；`blur` 不干预焦点，焦点留在用户移往的位置。编辑态保持原生无框体验（仅展示强调色光标）；退出编辑把焦点交还宿主后，非编辑态宿主会显示统一的键盘焦点环。
-
-只有 `Escape` 取消：值回到进入编辑时的状态，派发 `cancel` 而不派发 `change`，焦点交还宿主。这次按键由组件接管，外层 overlay（抽屉、菜单）不会因同一次按键关闭。
-
-`cancel` 不冒泡也不组合，只在组件本身派发，所以监听一律挂在组件本身。
-
-值里已有的换行仍按多行渲染，只是不能再靠输入 `Enter` 增加换行。空值继续显示 placeholder。空草稿或纯空格草稿在宿主自身宽度会收缩的场合（flex 项 `min-width: 0`、表格单元格）也仍有承接光标的位置。
-
-编辑态由宿主上的 `editing` 属性表达，`disabled` 时属性不会挂上。
-
-`select()` 进入编辑态并全选内容；已在编辑态时只重新全选。`disabled` 时与 `focus()` 一样不产生效果。
-
-`readonly` 时仍可聚焦和全选，但输入被拒绝，退出编辑态也不派发 `change`。
-
-还有两个排版约束。`line-height` 需要不小于 `1`，更紧凑时文字会偏移。`nowrap` 加固定宽度时，超出盒宽的文案在文字态溢出，在编辑态于盒内滚动。
-
-### 编辑到一半被卸载
-
-正在编辑的元素被从 DOM 移除时，各引擎行为不同：Chromium 会派发 `blur` 并按提交语义收尾，WebKit 完全不派发、草稿随元素丢弃，Gecko 未验证、按未知处理。
-
-要让「行被回收时草稿不丢」，请开启 `commit-on-unmount`。在 Safari 与 iOS 上，它是唯一能保住草稿的手段；在 Chromium 上，它把提交提前到移除自带的 `blur` 之前。
-
-开启后卸载按提交语义收尾：草稿成为新值，退出编辑，恰好派发一次 `change`，并且只在草稿与进入编辑时的值确实不同时才提交。不在编辑态、`disabled` 与 `readonly` 下都不派发提交事件，但 `disabled` 下草稿留在组件上，`readonly` 下草稿真的丢掉。这不算取消，用户既收不到 `change` 也收不到 `cancel`。
-
-`change` 仍沿组合路径向上派发，包括自身也正在被卸载的祖先都会收到，因此监听器不能假定组件仍在文档中。结果需要活过这次移除时，用 `queueMicrotask` 之类的方式显式交给宿主树之外的状态。由框架自身渲染驱动的卸载到不了框架的事件委托根，只能从元素上读值。
-
-在祖先上设 `display: none` 不算移除。组件仍在文档中，不派发任何事件，那种场合需要调用方主动结束编辑。
-
-宿主是行内级盒子：未设宽度时随内容伸缩，折行后高度按行数增长。字体、颜色、文本对齐与空白处理全部继承外部上下文，因此编辑前它就是一段普通文字。
-
-光标颜色默认跟随共享语义 token `--wui-color-accent`；在宿主或任意祖先上设置该 token 即可整体改色。长无空格串（连续字母数字）超出盒宽时在盒内断开，文字态不溢出宿主盒。
-
 ### CSS 自定义属性
 
 | 名称                                | 说明                                                               | 默认值     |
 | ----------------------------------- | ------------------------------------------------------------------ | ---------- |
 | `--wui-editable-text-white-space`   | 文字态与编辑态共用的空白处理方式                                   | `pre-wrap` |
 | `--wui-editable-text-overflow-wrap` | 共用的断词处理方式；默认让长无空格串在盒内断开，与原生编辑行为一致 | `anywhere` |
+
+## FAQ
+
+### 编辑期间 Enter、blur 和 Escape 分别如何表现？
+
+`Enter` 与 `blur` 都会提交草稿并派发一次 `change`：`Enter` 不插入换行并把焦点交还宿主（显示键盘焦点环），`blur` 则保留用户移走后的焦点。只有 `Escape` 触发取消——恢复进入编辑前的值、交还焦点、派发 `cancel` 而不派发 `change`，并接管该按键避免同时关闭外层 drawer 或菜单。
+
+### 为什么在 React 里监听不到 cancel 事件？
+
+`cancel` 不冒泡也不跨 shadow 边界（`composed: false`），React 没有对应的合成事件。请直接通过 ref 在 `<web-ui-editable-text>` 元素上挂载原生 `addEventListener('cancel', ...)`。
+
+### 什么时候需要开启 commit-on-unmount，卸载时如何读取值？
+
+当编辑中的行可能中途被卸载（如虚拟列表或标签页切换）时，请开启 `commit-on-unmount`，因为 WebKit 移除节点时不会触发 `blur` 而会丢弃草稿。开启后，若草稿有改动会在卸载时提交并派发一次 `change`（`disabled` 与 `readonly` 下不派发）。由于框架渲染驱动的卸载会让 `change` 无法到达事件委托根，请挂载原生 `change` 监听并取出 `element.value` 写入外部状态（例如通过 `queueMicrotask`）。注意祖先设为 `display: none` 不算卸载，这类场景需主动调用 `blur()` 结束编辑。
+
+### 支持表单必填校验或自定义排版吗？
+
+`<web-ui-editable-text>` 会通过 `name` 提交当前值（空值以空字符串进入 `FormData`），但没有 `required` 与内置校验，必填校验需由外层处理。排版上需保证 `line-height` 不小于 `1` 以免进入编辑时文字位移；编辑态会通过宿主上的 `editing` 属性反映。

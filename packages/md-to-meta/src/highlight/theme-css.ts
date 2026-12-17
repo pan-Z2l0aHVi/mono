@@ -268,7 +268,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 
   text-align: left;
   overflow-wrap: break-word;
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .${MDM_MARKDOWN_CLASS} th {
@@ -278,7 +278,8 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 }
 
 .${MDM_MARKDOWN_CLASS} td > code {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .${MDM_MARKDOWN_SECONDARY_CLASS} {

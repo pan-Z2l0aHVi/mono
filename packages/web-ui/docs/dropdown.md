@@ -2,13 +2,13 @@
 
 English | [简体中文](./dropdown.CN.md)
 
-A dropdown menu. The `trigger` slot holds the trigger, and the remaining children render as menu items inside the overlay panel. Dividers, group headers, and multi-level submenus are supported.
+A dropdown menu that pairs a `trigger` slot with menu items, dividers, group headers, and multi-level submenus inside an overlay panel.
 
 ## Samples
 
 ### Basic
 
-Put an interactive element in `trigger`; the remaining children render as menu items inside the overlay panel. `divider` separates groups; `disabled` items stay in the list but cannot be selected.
+Place an interactive element in the `trigger` slot and render `<web-ui-dropdown-item>` and `<web-ui-dropdown-divider>` children as the menu.
 
 ```tsx
 export default function Demo() {
@@ -44,7 +44,7 @@ export default function Demo() {
 
 ### Icons and shortcuts
 
-The `prefix` / `suffix` slots decorate both sides of a menu item, and `dropdown-header` adds a title to a group of items. Shortcuts are just text; the component does not parse keys.
+Use `prefix` and `suffix` slots for icons and shortcut labels, and `<web-ui-dropdown-header>` to title a group.
 
 ```tsx
 import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
@@ -96,7 +96,7 @@ import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
 
 ### Multi-level submenu
 
-Writing `submenu` on a menu item makes the items nested inside it the next level. Hovering or the arrow keys enter that level.
+Add `submenu` to a menu item and nest child items inside it to open cascading submenus on hover or with arrow keys.
 
 ```tsx
 export default function Demo() {
@@ -148,11 +148,7 @@ export default function Demo() {
 
 ### Trigger modes
 
-`trigger` is a gesture set separated by spaces or commas: `click`, `hover`, `focus`, `none`. It defaults to `click`. `hover` opens and closes with pointer entry and exit, and moving the pointer from the trigger into the panel does not collapse it; `focus` opens on keyboard focus (`:focus-visible`); gestures can be written side by side.
-
-`none` accepts no gesture and takes no part in outside-click closing, focus loss or Escape; only the `open` property or `show()` / `hide()` moves it. `none` and gestures are mutually exclusive: when both appear, `none` wins and a development warning is printed.
-
-`show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, focus and programmatic calls act immediately.
+Configure `trigger` with `click`, `hover`, `focus`, or `none` (space- or comma-separated) to control how gestures open the menu.
 
 ```tsx
 import { useState } from 'react'
@@ -212,7 +208,7 @@ const last = ref('—')
 
 ### Controlled open state
 
-`open` is held by the page. An external button changes it directly (writing `open` is silent); the trigger, Escape, and outside clicks write back through `open-change`. Clicking a menu item does not close the menu automatically, so write back in the item's native click.
+Bind `open` and sync it from `open-change` to control menu visibility from application state.
 
 ```tsx
 import type { WebUiDropdownItem } from '@greypan/web-ui'
@@ -300,7 +296,7 @@ function select(label: string) {
 
 ### Placement
 
-`placement` defaults to `bottom-start`; when there is not enough space, the panel flips or shifts automatically.
+Set `placement` (default `bottom-start`) to position the panel, with automatic flipping and shifting when viewport space is tight.
 
 ```tsx
 export default function Demo() {
@@ -374,7 +370,7 @@ export default function Demo() {
 
 ### Imperative
 
-`show()` opens the menu and `hide()` closes all levels. Both dispatch `open-change`. `disabled` blocks both trigger clicks and `show()`.
+Call `show()` and `hide()` on the element to open or close all menu levels programmatically, or set `disabled` to block opening.
 
 ```tsx
 import type { WebUiDropdown } from '@greypan/web-ui'
@@ -454,7 +450,7 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 
 ### Scrollable long list
 
-The dropdown panel defaults to a maximum height of `280px`. Short menus size to fit with no scrollbar, while longer menus scroll vertically inside the panel.
+Menus taller than the default `280px` maximum height scroll vertically inside the panel, while shorter menus size to fit.
 
 ```tsx
 const timezones = [
@@ -583,16 +579,20 @@ const timezones = [
 | `--wui-dropdown-max-height` | Maximum height of the dropdown scroll area (overrides `--wui-menu-max-height`) | `var(--wui-menu-max-height, 280px)` |
 | `--wui-overlay-min-width`   | Minimum panel width (cascades to nested submenus when set on the host)         | `200px`                             |
 
-### Behavior
+## FAQ
 
-Menu items: `web-ui-dropdown-item`, `web-ui-dropdown-divider`, `web-ui-dropdown-header`. A submenu is enabled on `web-ui-dropdown-item` through the `submenu` attribute. Full keyboard navigation is supported.
+### How do trigger gestures, delays, and none mode interact?
 
-Opening requires content: with no root-level menu item, divider or header (including ones inside framework wrappers), click, keyboard gestures and hover do nothing; `hidden` subtrees do not count. `show()` and writing `open` still open an empty menu, and content added while closed does not open it. If the last content disappears while the menu is open, it collapses immediately without an exit transition.
+`trigger` defaults to `click` and accepts space- or comma-separated combinations of `click`, `hover`, `focus`, and `none`. Moving the pointer from the trigger into the panel keeps a `hover` menu open, and `show-delay` / `hide-delay` apply only to hover-originated opens and closes (clicks, focus, and programmatic calls act immediately). Outside clicks close menus with `click`, focus loss closes menus with `focus`, and Escape closes any menu except `none`. `none` ignores all gestures, outside clicks, focus loss, and Escape, responding only to `open`, `show()`, or `hide()`; if combined with other gestures, `none` takes precedence.
 
-`hover` opens and closes with pointer entry and exit; moving the pointer from the trigger into the panel does not collapse it, and once the pointer leaves both the trigger and the panel it closes after `hide-delay` when focus is outside them if `focus` is enabled. `show-delay` / `hide-delay` only apply to hover-originated opens and closes; clicks, focus and programmatic calls act immediately. Outside clicks close menus with `click`, focus loss closes menus with `focus`, and Escape closes menus except those in `none`.
+### Why does clicking a menu item not close a controlled dropdown or fire React onClick?
 
-`open` can be assigned directly; that write is silent and does not dispatch `open-change`.
+Clicking a `<web-ui-dropdown-item>` does not close the menu automatically, and assigning `open` directly is silent (does not dispatch `open-change`). Because menu items move into the portal panel when opened, React's root-level `onClick` delegation does not receive clicks on them—attach a native `click` listener via ref and update `open` there.
 
-### Trigger ARIA
+### What happens when the menu has no visible items?
 
-`aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` (pointing at the root menu panel) are written back to the first element in the `trigger` slot. Put an interactive element in the trigger slot.
+User gestures (click, keyboard, hover) do nothing when there are no visible root-level menu items, dividers, or headers (`hidden` subtrees do not count). Programmatic `show()` or setting `open` can still open an empty menu, and if the last visible item disappears while open, the menu collapses immediately without an exit transition.
+
+### What should go in the trigger slot for accessibility?
+
+Place an interactive element (such as `<web-ui-button>`) as the first element in the `trigger` slot. The component automatically writes `aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` (pointing to the root menu panel) onto that element.
