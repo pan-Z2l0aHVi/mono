@@ -179,6 +179,14 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>--wui-input-number-width</code>" },
+      { label: 'td', content: "<code>&lt;web-ui-input-number></code> 默认宽度" },
+      { label: 'td', content: "<code>160px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>--wui-control-size</code>" },
       { label: 'td', content: "控件默认高度和方形最小宽" },
       { label: 'td', content: "<code>36px</code>" }

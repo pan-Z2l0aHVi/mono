@@ -201,7 +201,7 @@ onBeforeUnmount(() => toast.clear())
 
 ### 完整选项
 
-在单次 `toast()` 调用中组合 `heading`、`message`、`position`、`duration` 与 `closable`。
+在单次 `toast()` 调用中组合 `heading`、`message`、`position`、`duration`、`closable` 与 `showTimestamp`。
 
 ```tsx
 import { toast } from '@greypan/web-ui'
@@ -220,7 +220,8 @@ export default function Demo() {
             type: 'info',
             position: 'top-center',
             duration: 4000,
-            closable: true
+            closable: true,
+            showTimestamp: true
           })
         }}
       >
@@ -265,7 +266,8 @@ function notify() {
     type: 'info',
     position: 'top-center',
     duration: 4000,
-    closable: true
+    closable: true,
+    showTimestamp: true
   })
 }
 
@@ -439,17 +441,18 @@ onBeforeUnmount(() => toast.clear())
 
 ### 选项
 
-| 名称        | 说明                                                        | 类型            | 默认值        |
-| ----------- | ----------------------------------------------------------- | --------------- | ------------- |
-| `message`   | 正文；可省略。                                              | `string`        | `''`          |
-| `type`      | 类型：`success`、`info`、`warning`、`error`。               | `ToastType`     | `'info'`      |
-| `duration`  | 自动关闭时间（ms），0 表示不自动关闭；`error` 默认 `5000`。 | `number`        | `3000`        |
-| `closable`  | 展示关闭按钮。                                              | `boolean`       | `true`        |
-| `id`        | 合并键：同一个 `id` 再次调用是更新那一条。                  | `string`        | 自动生成      |
-| `heading`   | 粗体标题；直接传字符串时文本写在这里。                      | `string`        | `''`          |
-| `position`  | 屏幕位置。                                                  | `ToastPosition` | `'top-right'` |
-| `target`    | 用于查找最近主题的 overlay 容器。                           | `Element`       | -             |
-| `container` | 显式挂载容器（最高优先级）。                                | `HTMLElement`   | -             |
+| 名称            | 说明                                                        | 类型            | 默认值        |
+| --------------- | ----------------------------------------------------------- | --------------- | ------------- |
+| `message`       | 正文；可省略。                                              | `string`        | `''`          |
+| `type`          | 类型：`success`、`info`、`warning`、`error`。               | `ToastType`     | `'info'`      |
+| `duration`      | 自动关闭时间（ms），0 表示不自动关闭；`error` 默认 `5000`。 | `number`        | `3000`        |
+| `closable`      | 展示关闭按钮。                                              | `boolean`       | `true`        |
+| `showTimestamp` | 展示创建时间戳。                                            | `boolean`       | `false`       |
+| `id`            | 合并键：同一个 `id` 再次调用是更新那一条。                  | `string`        | 自动生成      |
+| `heading`       | 粗体标题；直接传字符串时文本写在这里。                      | `string`        | `''`          |
+| `position`      | 屏幕位置。                                                  | `ToastPosition` | `'top-right'` |
+| `target`        | 用于查找最近主题的 overlay 容器。                           | `Element`       | -             |
+| `container`     | 显式挂载容器（最高优先级）。                                | `HTMLElement`   | -             |
 
 ### 方法
 
@@ -542,6 +545,7 @@ toast.success('上传完成', { id: 'upload', duration: 3000 }) // 换 type，�
 | `message`         | 正文。                                                        | `string`        | `''`          |
 | `duration`        | 自动关闭时间（ms），0 表示不自动关闭；`error` 回退为 `5000`。 | `number`        | `3000`        |
 | `no-close-button` | 隐藏关闭按钮。                                                | `boolean`       | `false`       |
+| `show-timestamp`  | 展示创建时间戳。                                              | `boolean`       | `false`       |
 | `visible`         | 是否可见。                                                    | `boolean`       | `false`       |
 | `toastId`         | 合并键；只能通过 property 设置，由 `toast()` 写入。           | `string`        | `''`          |
 

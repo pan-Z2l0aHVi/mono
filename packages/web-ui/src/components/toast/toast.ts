@@ -44,8 +44,10 @@ export class WebUiToast extends LitElement {
   @property({ type: String }) message = ''
   @property({ type: Number }) duration = 3000
   @property({ type: Boolean, reflect: true, attribute: 'no-close-button' }) noCloseButton = false
+  @property({ type: Boolean, reflect: true, attribute: 'show-timestamp' }) showTimestamp = false
   @property({ type: Boolean, reflect: true }) visible = false
 
+  private readonly _createdTime = _formatTime()
   private _closeTimer?: ReturnType<typeof setTimeout>
   private _cancelDismiss?: () => void
   private _deadline = 0
@@ -328,7 +330,7 @@ export class WebUiToast extends LitElement {
           ${this.heading ? html`<div class="toast-heading">${this.heading}</div>` : nothing}
           <div class="toast-message">${this.message}</div>
         </div>
-        <span class="toast-time">${_formatTime()}</span>
+        ${this.showTimestamp ? html`<span class="toast-time">${this._createdTime}</span>` : nothing}
         ${
           !this.noCloseButton
             ? html`
@@ -336,7 +338,7 @@ export class WebUiToast extends LitElement {
                   class="toast-close-btn"
                   icon
                   variant="secondary"
-                  size="24"
+                  size="20"
                   aria-label="Close"
                   @click=${this._onCloseClick}
                 >

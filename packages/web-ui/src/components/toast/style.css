@@ -69,8 +69,8 @@ web-ui-button.toast-close-btn {
   cursor: default;
 
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -6px;
+  right: -6px;
 
   opacity: 0;
 

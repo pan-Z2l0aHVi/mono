@@ -1,4 +1,5 @@
 .wui-radio-circle {
+  --wui-glass-corner-radius: calc(var(--wui-selection-control-size, 18px) / 2);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 }
 

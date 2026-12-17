@@ -47,7 +47,7 @@
    * --wui-popover-max-height 后超高内容滚动，滚动条走 .wui-scroll 的主题。
    */
   max-height: var(--wui-popover-max-height, none);
-  padding: var(--wui-popover-padding, var(--wui-space-2, 8px) var(--wui-space-3, 12px));
+  padding: var(--wui-popover-padding, var(--wui-space-3, 12px) var(--wui-space-4, 16px));
   border-radius: var(--wui-radius-menu, 22px);
 
   font-size: var(--wui-font-size, 14px);

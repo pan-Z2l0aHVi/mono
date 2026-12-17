@@ -13,7 +13,7 @@ Renders inline spinners with custom pixel dimensions via `size` and custom color
 ```tsx
 export default function Demo() {
   return (
-    <div className="flex flex-wrap items-center gap-6">
+    <div className="flex flex-wrap items-end gap-6">
       <span className="flex flex-col items-center gap-2">
         <web-ui-spinner size={16}></web-ui-spinner>
         <span className="text-xs text-(--wui-color-text-secondary)">16</span>
@@ -33,7 +33,7 @@ export default function Demo() {
 
 ```vue
 <template>
-  <div class="flex flex-wrap items-center gap-6">
+  <div class="flex flex-wrap items-end gap-6">
     <span class="flex flex-col items-center gap-2">
       <web-ui-spinner :size="16"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">16</span>

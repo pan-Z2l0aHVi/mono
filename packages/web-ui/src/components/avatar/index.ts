@@ -15,6 +15,17 @@ import { normalizeLiteral } from '@/shared/normalize'
 import style from './style.css?inline'
 
 const ALLOWED_SHAPES = ['circle', 'square'] as const
+const INITIALS_TONES = ['blue', 'violet', 'rose', 'amber', 'emerald', 'cyan'] as const
+
+type InitialsTone = (typeof INITIALS_TONES)[number]
+
+function resolveInitialsTone(name: string): InitialsTone {
+  let hash = 0
+  for (const char of name) {
+    hash = ((hash << 5) - hash + (char.codePointAt(0) ?? 0)) | 0
+  }
+  return INITIALS_TONES[Math.abs(hash) % INITIALS_TONES.length]!
+}
 
 @customElement('web-ui-avatar')
 export class WebUiAvatar extends LitElement {
@@ -104,10 +115,13 @@ export class WebUiAvatar extends LitElement {
 
   override render() {
     const isDecorative = !this._ariaLabel
+    const initials = this._initials
+    const tone = this._showFallback && initials ? resolveInitialsTone(this.name.trim()) : undefined
 
     return html`
       <div
         class=${classMap({ 'avatar-inner': true, 'wui-glass': this._showFallback })}
+        data-tone=${ifDefined(tone)}
         role=${isDecorative ? 'presentation' : 'img'}
         aria-label=${ifDefined(this._ariaLabel)}
         aria-hidden=${ifDefined(isDecorative ? 'true' : undefined)}
@@ -127,15 +141,12 @@ export class WebUiAvatar extends LitElement {
         }
         <slot @slotchange=${this._checkSlot}></slot>
         ${
-          this._showFallback && this._initials
-            ? html`<span class="avatar-fallback avatar-initials">${this._initials}</span>`
-            : ''
-        }
-        ${
-          this._showFallback && !this._initials
-            ? html`<span class="avatar-fallback"
-                ><web-ui-icon .icon=${lucideUser} .size=${this._iconSize}></web-ui-icon
-              ></span>`
+          this._showFallback
+            ? initials
+              ? html`<span class="avatar-fallback avatar-initials">${initials}</span>`
+              : html`<span class="avatar-fallback"
+                  ><web-ui-icon .icon=${lucideUser} .size=${this._iconSize}></web-ui-icon
+                ></span>`
             : ''
         }
       </div>
