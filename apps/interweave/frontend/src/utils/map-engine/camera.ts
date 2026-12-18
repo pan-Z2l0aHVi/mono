@@ -183,7 +183,12 @@ export function computeContextualFitCamera(
         48,
         inset
       )
-      return { ...fit, zoom: Math.max(0.45, Math.min(fit.zoom, 0.88)) }
+      const zoom = Math.max(0.45, Math.min(fit.zoom, 0.88))
+      return {
+        x: zoom === fit.zoom ? fit.x : applyLeftInsetToCameraX(starPos.x, zoom, inset),
+        y: fit.y,
+        zoom
+      }
     }
   }
 
@@ -199,7 +204,12 @@ export function computeContextualFitCamera(
         DEFAULT_FIT_PADDING,
         inset
       )
-      return { ...fit, zoom: Math.min(fit.zoom, 0.72) }
+      const zoom = Math.min(fit.zoom, 0.72)
+      return {
+        x: zoom === fit.zoom ? fit.x : applyLeftInsetToCameraX(sysPos.x, zoom, inset),
+        y: fit.y,
+        zoom
+      }
     }
   }
 

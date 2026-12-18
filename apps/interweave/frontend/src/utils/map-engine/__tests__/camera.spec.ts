@@ -249,6 +249,44 @@ describe('map/engine/camera', () => {
       expect(normalSysCam.zoom).toBeLessThan(0.72)
     })
 
+    it('聚焦恒星或引力线在 leftInset > 0 且 zoom 被钳制时仍将目标对齐到未遮挡区域水平中心', () => {
+      const leftInset = 240
+      const expectedScreenX = leftInset + (vp.width - leftInset) * 0.5
+
+      const smallStarCam = computeContextualFitCamera(
+        universe,
+        { kind: 'star', id: 'star-small' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        leftInset
+      )
+      expect(smallStarCam.zoom).toBe(0.88)
+      expect(worldToScreen({ x: 100, y: 50 }, smallStarCam, vp).x).toBeCloseTo(expectedScreenX, 5)
+
+      const hugeStarCam = computeContextualFitCamera(
+        universe,
+        { kind: 'star', id: 'star-huge' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        leftInset
+      )
+      expect(hugeStarCam.zoom).toBe(0.45)
+      expect(worldToScreen({ x: -500, y: 200 }, hugeStarCam, vp).x).toBeCloseTo(expectedScreenX, 5)
+
+      const smallSysCam = computeContextualFitCamera(
+        universe,
+        { kind: 'gravityLink', id: 'link-small', sourceId: 'star-small', targetId: 'star-huge' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        leftInset
+      )
+      expect(smallSysCam.zoom).toBe(0.72)
+      expect(worldToScreen({ x: -300, y: 150 }, smallSysCam, vp).x).toBeCloseTo(expectedScreenX, 5)
+    })
+
     it('聚焦行星或彗星时走分级飞镜并尊重 leftInset', () => {
       const planetCam = computeContextualFitCamera(
         universe,
