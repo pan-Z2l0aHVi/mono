@@ -1,5 +1,13 @@
 # @greypan/browser-kit
 
+## 4.1.1
+
+### Patch Changes
+
+- f87abec: Disable JavaScript and declaration sourcemaps during CI publish builds to reduce published package size and avoid dangling source map references.
+- Updated dependencies [f87abec]
+  - @greypan/js-kit@5.1.1
+
 ## 4.1.0
 
 ### Minor Changes
