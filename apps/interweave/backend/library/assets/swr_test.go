@@ -97,8 +97,8 @@ func TestSWROptimisticUpdate304AndContentChangeAcrossSharedSources(t *testing.T)
 	nowUnix.Store(baseNow.Unix())
 	thumbs.cacheIdx.nowFn = func() time.Time { return time.Unix(nowUnix.Load(), 0).UTC() }
 
-	v1 := mustJPEGBytes(t, 800, 600)
-	v2 := mustJPEGBytes(t, 600, 800) // 不同宽高，方便断言内容已切换
+	v1 := mustJPEGBytes(t, 400, 300)
+	v2 := mustJPEGBytes(t, 300, 400) // 不同宽高，方便断言内容已切换；缩放至 320 档位后仍为 320x240 / 240x320
 	fetcher := &condFakeFetcher{
 		mode:         "v1",
 		v1Bytes:      v1,
@@ -151,18 +151,10 @@ func TestSWROptimisticUpdate304AndContentChangeAcrossSharedSources(t *testing.T)
 		t.Fatalf("GET after 8d status=%d", recHit.Code)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		st, ok := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-		if ok && st.UpstreamETag == `"v1-rotated"` {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
-	}
-	st304, _ := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-	if st304.UpstreamETag != `"v1-rotated"` {
-		t.Fatalf("expected 304 to rotate upstream_etag to v1-rotated, got %+v", st304)
-	}
+	locHash := locationHash(imgURL)
+	waitForSWRState(t, thumbs, locHash, "304-rotate-etag", func(st urlRemoteStateRow, ok bool) bool {
+		return ok && st.UpstreamETag == `"v1-rotated"`
+	})
 	fetcher.mu.Lock()
 	if fetcher.calls <= callsBefore304 || fetcher.lastINM != `"v1"` {
 		t.Fatalf("expected conditional request with If-None-Match=\"v1\", calls=%d INM=%q", fetcher.calls, fetcher.lastINM)
@@ -182,14 +174,9 @@ func TestSWROptimisticUpdate304AndContentChangeAcrossSharedSources(t *testing.T)
 	fetcher.mu.Unlock()
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-a", nil))
 
-	deadline = time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		st, _ := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-		if st.BackoffSec >= int64(swrUnchangedBackoffFirst/time.Second) {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
-	}
+	waitForSWRState(t, thumbs, locHash, "200-same-backoff", func(st urlRemoteStateRow, ok bool) bool {
+		return ok && st.BackoffSec >= int64(swrUnchangedBackoffFirst/time.Second)
+	})
 	getAAfterSame := httptest.NewRecorder()
 	h.ServeHTTP(getAAfterSame, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-a", nil))
 	if getAAfterSame.Header().Get("ETag") != etagA1 {
@@ -203,14 +190,9 @@ func TestSWROptimisticUpdate304AndContentChangeAcrossSharedSources(t *testing.T)
 	fetcher.mu.Unlock()
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-a", nil))
 
-	deadline = time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		st, _ := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-		if st.UpstreamETag == `"v2"` {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
-	}
+	waitForSWRState(t, thumbs, locHash, "v2-content-change", func(st urlRemoteStateRow, ok bool) bool {
+		return ok && st.UpstreamETag == `"v2"`
+	})
 
 	getA2 := httptest.NewRecorder()
 	h.ServeHTTP(getA2, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-a", nil))
@@ -238,18 +220,9 @@ func TestSWROptimisticUpdate304AndContentChangeAcrossSharedSources(t *testing.T)
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"src-a", nil))
 
 	expectedMinNext := baseNow.Add(40*24*time.Hour + swrErrorBackoffFirst).UnixMilli()
-	deadline = time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		st, _ := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-		if st.NextCheckAt >= expectedMinNext {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
-	}
-	st403, _ := thumbs.cacheIdx.GetURLRemoteState(locationHash(imgURL))
-	if st403.NextCheckAt < expectedMinNext {
-		t.Fatalf("expected 403 SWR error backoff persisted, got NextCheckAt=%d", st403.NextCheckAt)
-	}
+	st403 := waitForSWRState(t, thumbs, locHash, "403-error-backoff", func(st urlRemoteStateRow, ok bool) bool {
+		return ok && st.NextCheckAt >= expectedMinNext
+	})
 	if st403.NegUntil != 0 {
 		t.Fatalf("SWR 403 must not write neg_until, got %d", st403.NegUntil)
 	}
@@ -296,6 +269,30 @@ func TestPersistentDeterministicNegCacheVsTransientMemoryNegCache(t *testing.T) 
 	if s2.isRemoteNegCached(locationHash(url404)) {
 		t.Fatal("expected InvalidateURLNegCache to clear persistent neg cache")
 	}
+}
+
+func waitForSWRState(
+	t *testing.T,
+	thumbs *ThumbnailStore,
+	locHash string,
+	stage string,
+	cond func(urlRemoteStateRow, bool) bool,
+) urlRemoteStateRow {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		st, ok := thumbs.cacheIdx.GetURLRemoteState(locHash)
+		if cond(st, ok) && !thumbs.swr.isInflight(locHash) {
+			return st
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	st, ok := thumbs.cacheIdx.GetURLRemoteState(locHash)
+	t.Fatalf(
+		"timed out waiting for SWR stage %q (found=%v inflight=%v state=%+v)",
+		stage, ok, thumbs.swr.isInflight(locHash), st,
+	)
+	return urlRemoteStateRow{}
 }
 
 func insertURLSource(t *testing.T, db *storage.DB, id, location string) {

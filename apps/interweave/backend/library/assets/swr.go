@@ -110,6 +110,16 @@ func (s *swrScheduler) TryEnqueue(location, locHash string, tier int) bool {
 	}
 }
 
+func (s *swrScheduler) isInflight(locHash string) bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	_, busy := s.inflight[locHash]
+	s.mu.Unlock()
+	return busy
+}
+
 func (s *swrScheduler) runJob(job swrJob) {
 	defer func() {
 		s.mu.Lock()

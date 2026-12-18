@@ -3,6 +3,7 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -20,6 +21,12 @@ import (
 	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
+
+type offlineRoundTripper struct{}
+
+func (offlineRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("offline test transport")
+}
 
 func reserveFreePort(t *testing.T) int {
 	t.Helper()
@@ -54,8 +61,13 @@ func setupTestLibrary(t *testing.T) (*core.Library, func()) {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	lib := core.NewLibrary(db, remote.NewFetcher())
-	return lib, func() { _ = db.Close() }
+	offlineFetcher := remote.NewFetcher(remote.WithTransport(offlineRoundTripper{}))
+	lib := core.NewLibrary(db, offlineFetcher)
+	lib.SetSafeFetcher(offlineFetcher)
+	return lib, func() {
+		lib.StopHashBackfill()
+		_ = db.Close()
+	}
 }
 
 func TestEndToEndMCPToolsAndSecurityMiddleware(t *testing.T) {

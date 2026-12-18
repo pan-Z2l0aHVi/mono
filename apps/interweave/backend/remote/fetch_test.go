@@ -145,3 +145,27 @@ func TestGetDownloadStreamRejectsUnhandled3xx(t *testing.T) {
 		t.Fatalf("expected HTTPStatusError(302), got body=%v err=%v", body, err)
 	}
 }
+
+type stubRoundTripper struct {
+	err error
+}
+
+func (s stubRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, s.err
+}
+
+func TestWithTransport(t *testing.T) {
+	// nil 忽略：保留默认 pooled *http.Transport
+	defaultFetcher := NewFetcher(WithTransport(nil))
+	if _, ok := defaultFetcher.client.Transport.(*http.Transport); !ok {
+		t.Fatalf("WithTransport(nil) should preserve default *http.Transport, got %T", defaultFetcher.client.Transport)
+	}
+
+	// 非 nil 注入：拦截请求而不触发真实网络
+	sentinel := errors.New("offline transport")
+	offlineFetcher := NewFetcher(WithTransport(stubRoundTripper{err: sentinel}))
+	_, err := offlineFetcher.GetStreamWithMeta(context.Background(), "https://example.com/test")
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("expected injected transport error %v, got %v", sentinel, err)
+	}
+}
