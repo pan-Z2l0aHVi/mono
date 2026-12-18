@@ -18,20 +18,18 @@ export interface KindColorSpec {
 
 export interface CanvasThemePalette {
   background: string
-  dotColor: string
-  orbitLine: string
-  pOrbitLine: string
   orbitHighlight: string
   swirlBand: string
-  swirlLine: string
   gravityMacro: string
   gravityMeso: string
   gravityDim: string
+  cometBody: string
+  cometBodyFg: string
   cometTail: string
   cometTailSub: string
   cometRim: string
   rimCutout: string
-  labelBg: string
+  labelHover: string
   planetLabel: string
   cometLabel: string
   searchRing: string
@@ -311,20 +309,18 @@ const DARK_KINDS: Record<string, KindColorSpec> = {
 export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   light: {
     background: '#f7f7fa',
-    dotColor: 'rgba(30, 32, 48, 0.055)',
-    orbitLine: 'rgba(104, 114, 142, 0.14)',
-    pOrbitLine: 'rgba(92, 108, 152, 0.2)',
     orbitHighlight: 'rgba(59, 113, 232, 0.56)',
-    swirlBand: 'rgba(112, 126, 168, 0.042)',
-    swirlLine: 'rgba(102, 116, 158, 0.16)',
-    gravityMacro: 'rgba(98, 108, 140, 0.42)',
-    gravityMeso: 'rgba(116, 126, 156, 0.24)',
-    gravityDim: 'rgba(120, 126, 148, 0.09)',
-    cometTail: 'rgba(110, 134, 178, 0.5)',
-    cometTailSub: 'rgba(110, 134, 178, 0.3)',
-    cometRim: '#7689ad',
+    swirlBand: 'rgba(112, 126, 168, 0.013)',
+    gravityMacro: 'rgba(98, 108, 140, 0.16)',
+    gravityMeso: 'rgba(116, 126, 156, 0.11)',
+    gravityDim: 'rgba(120, 126, 148, 0.05)',
+    cometBody: '#84c6fa',
+    cometBodyFg: '#ffffff',
+    cometTail: 'rgba(128, 198, 252, 0.56)',
+    cometTailSub: 'rgba(170, 218, 255, 0.30)',
+    cometRim: '#bce2ff',
     rimCutout: '#ffffff',
-    labelBg: 'rgba(255, 255, 255, 0.88)',
+    labelHover: '#111827',
     planetLabel: '#45495c',
     cometLabel: '#676e85',
     searchRing: '#2c5fd4',
@@ -333,20 +329,18 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   },
   dark: {
     background: '#13141a',
-    dotColor: 'rgba(255, 255, 255, 0.05)',
-    orbitLine: 'rgba(182, 194, 226, 0.115)',
-    pOrbitLine: 'rgba(176, 196, 244, 0.17)',
     orbitHighlight: 'rgba(130, 177, 255, 0.62)',
-    swirlBand: 'rgba(148, 168, 232, 0.045)',
-    swirlLine: 'rgba(164, 182, 238, 0.17)',
-    gravityMacro: 'rgba(176, 188, 226, 0.4)',
-    gravityMeso: 'rgba(176, 188, 226, 0.22)',
-    gravityDim: 'rgba(176, 184, 212, 0.08)',
-    cometTail: 'rgba(156, 186, 238, 0.54)',
-    cometTailSub: 'rgba(156, 186, 238, 0.3)',
-    cometRim: '#9fb4dc',
+    swirlBand: 'rgba(148, 168, 232, 0.015)',
+    gravityMacro: 'rgba(192, 206, 245, 0.30)',
+    gravityMeso: 'rgba(192, 206, 245, 0.22)',
+    gravityDim: 'rgba(176, 188, 226, 0.08)',
+    cometBody: '#9ad2ff',
+    cometBodyFg: '#0f172a',
+    cometTail: 'rgba(154, 212, 255, 0.58)',
+    cometTailSub: 'rgba(200, 232, 255, 0.32)',
+    cometRim: '#d6ecff',
     rimCutout: '#1c1e29',
-    labelBg: 'rgba(24, 26, 36, 0.88)',
+    labelHover: '#ffffff',
     planetLabel: '#ccd1e4',
     cometLabel: '#969db5',
     searchRing: '#82b1ff',

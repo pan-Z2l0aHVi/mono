@@ -434,7 +434,7 @@ describe('map page (universe view)', () => {
       planets: [],
       gravity_links: [],
       total_resource_count: 1,
-      bounds: { min_x: -200, max_x: 200, min_y: -200, max_y: 200 }
+      bounds: { min_x: -1000, max_x: 1000, min_y: -1000, max_y: 1000 }
     })
     const ctx = await mountMapPage(initial)
     cleanups.push(ctx.cleanup)

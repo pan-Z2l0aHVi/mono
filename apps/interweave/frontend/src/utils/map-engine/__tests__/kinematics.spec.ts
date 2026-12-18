@@ -276,6 +276,47 @@ describe('map/engine/kinematics', () => {
     expect(pT.y - sys1T.y).toBeCloseTo(Math.sin(pTheta) * pPlanet.orbit.semiMinor, 9)
   })
 
+  it('三星及以上多星星团具有独立有界多体微扰，恒星相对间距随时间自然变化', () => {
+    const base = makeCosmologyUniverse()
+    const uni: RenderUniverse = {
+      ...base,
+      systems: [
+        {
+          ...base.systems[0],
+          starIds: ['star-a', 'star-b', 'star-c']
+        }
+      ],
+      stars: [
+        base.stars[0],
+        base.stars[1],
+        {
+          ...base.stars[0],
+          id: 'star-c',
+          name: 'Gamma',
+          x: 200,
+          y: 160,
+          localX: 0,
+          localY: 160
+        }
+      ],
+      planets: [],
+      comets: [],
+      gravityLinks: []
+    }
+    const p0 = evaluateUniversePositions(uni, 0)
+    const pT = evaluateUniversePositions(uni, 3.2)
+    const d0 = Math.hypot(
+      p0.stars.get('star-a')!.x - p0.stars.get('star-b')!.x,
+      p0.stars.get('star-a')!.y - p0.stars.get('star-b')!.y
+    )
+    const dT = Math.hypot(
+      pT.stars.get('star-a')!.x - pT.stars.get('star-b')!.x,
+      pT.stars.get('star-a')!.y - pT.stars.get('star-b')!.y
+    )
+    expect(Math.abs(dT - d0)).toBeGreaterThan(0.5)
+    expect(Math.abs(dT - d0)).toBeLessThan(60)
+  })
+
   it('高偏心跨星系彗星满足开普勒椭圆贴合、近银心加速、反切线彗尾与退化防 NaN', () => {
     const a = 900
     const ecc = 0.68
@@ -323,15 +364,10 @@ describe('map/engine/kinematics', () => {
       expect(ellipseVal).toBeCloseTo(1, 9)
     }
 
-    // 彗尾严格指向瞬时速度反切线方向
+    // 彗尾始终背向中心光源（银心 (0,0) 辐射压方向）
     const tSample = 14.2
-    const eps = 1e-4
-    const pBefore = evaluateCometPosition(comet, tSample - eps)
     const pMid = evaluateCometPosition(comet, tSample)
-    const pAfter = evaluateCometPosition(comet, tSample + eps)
-    const vx = (pAfter.x - pBefore.x) / (2 * eps)
-    const vy = (pAfter.y - pBefore.y) / (2 * eps)
-    const expectedTail = Math.atan2(-vy, -vx)
+    const expectedTail = Math.atan2(pMid.y, pMid.x)
     const angleDiff = Math.abs(
       Math.atan2(Math.sin(pMid.tailAngle - expectedTail), Math.cos(pMid.tailAngle - expectedTail))
     )

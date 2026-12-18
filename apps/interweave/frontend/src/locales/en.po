@@ -1956,14 +1956,6 @@ msgid "关键词: {0}"
 msgstr "Query: {0}"
 
 #: src/pages/map/-components/map-header/index.vue
-msgid "暂停公转"
-msgstr "Pause orbit"
-
-#: src/pages/map/-components/map-header/index.vue
-msgid "恢复公转"
-msgstr "Resume orbit"
-
-#: src/pages/map/-components/map-header/index.vue
 msgid "公转动画"
 msgstr "Orbit animation"
 
@@ -2478,3 +2470,11 @@ msgstr "Keyword"
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "包含 {0}"
 msgstr "Include {0}"
+
+#: src/pages/map/-components/map-header/index.vue
+msgid "静止"
+msgstr "Still"
+
+#: src/pages/map/-components/map-header/index.vue
+msgid "运动"
+msgstr "Motion"

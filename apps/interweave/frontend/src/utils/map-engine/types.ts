@@ -132,6 +132,7 @@ export interface UniverseVisualState {
   universe: RenderUniverse
   focusedTarget: UniverseFocusTarget | null
   hoveredTarget: UniverseHitTarget | null
+  hoveredOrbitPlanetId?: string | null
   searchPreviewIds: ReadonlySet<string>
   motionEnabled: boolean
   pausedByOverlay: boolean

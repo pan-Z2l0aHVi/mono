@@ -148,6 +148,9 @@ const {
   handleRowsFocusin,
   batchContextCount,
   handleSweepStart,
+  handlePointerMove,
+  handlePointerUp,
+  handlePointerCancel,
   handleBlankContextMenu,
   onRowSelect,
   handleOpenDefault,
@@ -210,6 +213,9 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       @keydown="handleRowsKeydown"
       @focusin="handleRowsFocusin"
       @pointerdown="handleSweepStart"
+      @pointermove.capture="handlePointerMove"
+      @pointerup.capture="handlePointerUp"
+      @pointercancel.capture="handlePointerCancel"
       @contextmenu="handleBlankContextMenu"
     >
       <div v-if="loading" class="grid min-h-64 place-items-center" aria-live="polite">

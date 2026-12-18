@@ -2,6 +2,7 @@ import type { WebUiContextMenu } from '@greypan/web-ui'
 import { computed, type ComputedRef, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 import { SweepScrollController } from '@/composables/sweep-scroll'
+import { useLongPressClickGuard } from '@/composables/use-long-press-click-guard'
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { hasActiveTextSelection, wallpaperCapableResource } from '@/utils/library/presentation'
@@ -103,6 +104,8 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     resources: options.resources
   })
 
+  const clickGuard = useLongPressClickGuard()
+
   let stopWindowSpaceMachine: (() => void) | null = null
   onMounted(() => {
     window.addEventListener('contextmenu', preventScrimContextMenu, true)
@@ -124,6 +127,25 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     // 长按 menu 要用的 contextResource 在这里落定，早于 web-ui-context-menu 宿主监听器。
     contextMenu.onTouchPointerDown(event)
     sweep.handlePointerDown(event)
+    if (!options.selectionMode()) {
+      clickGuard.onPointerDown(event)
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    if (!options.selectionMode()) {
+      clickGuard.onPointerMove(event)
+    }
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    if (!options.selectionMode()) {
+      clickGuard.onPointerUp(event)
+    }
+  }
+
+  function handlePointerCancel() {
+    clickGuard.onPointerCancel()
   }
 
   function handleBlankContextMenu(event: MouseEvent) {
@@ -135,7 +157,7 @@ export function useResourceListInteractions(options: UseResourceListInteractions
 
   function onRowSelect(resource: ResourceView, event?: MouseEvent) {
     if (sweep.consumeRowClick()) return
-    if (!options.selectionMode() && hasActiveTextSelection()) return
+    if (!options.selectionMode() && (clickGuard.consumeSuppressedClick() || hasActiveTextSelection())) return
     if (event && isPrimaryModifier(event)) {
       event.preventDefault()
       options.onModifierSelect(resource)
@@ -187,6 +209,9 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     handleRowsFocusin: (event: FocusEvent) => contextMenu.onRowsFocusin(event),
     batchContextCount,
     handleSweepStart,
+    handlePointerMove,
+    handlePointerUp,
+    handlePointerCancel,
     handleBlankContextMenu,
     onRowSelect,
     handleOpenDefault,

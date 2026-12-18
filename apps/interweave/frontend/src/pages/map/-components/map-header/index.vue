@@ -22,6 +22,11 @@ const props = defineProps<{
   canGoBack: boolean
   canGoForward: boolean
   motionEnabled: boolean
+  canToggleMotion?: boolean
+  canZoomOut?: boolean
+  canZoomIn?: boolean
+  canFitView?: boolean
+  canSearch?: boolean
   mobile: boolean
 }>()
 
@@ -196,30 +201,50 @@ defineExpose({
       />
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
+        <web-ui-tooltip v-if="!(searchOpen && mobile)" :content="motionEnabled ? '静止' : '运动'" portal>
+          <web-ui-button
+            icon
+            aria-label="公转动画"
+            :aria-pressed="motionEnabled"
+            :disabled="canToggleMotion === false"
+            data-testid="map-motion-toggle-btn"
+            @click="emit('toggleMotion')"
+          >
+            <web-ui-icon :icon="motionEnabled ? akarIconsPause : akarIconsPlay" />
+          </web-ui-button>
+        </web-ui-tooltip>
+
         <web-ui-button-group v-if="!(searchOpen && mobile)" aria-label="画布视图控制" data-testid="map-view-controls">
-          <web-ui-tooltip :content="motionEnabled ? '暂停公转' : '恢复公转'" portal>
+          <web-ui-tooltip content="缩小" portal>
             <web-ui-button
               icon
-              aria-label="公转动画"
-              :aria-pressed="motionEnabled"
-              data-testid="map-motion-toggle-btn"
-              @click="emit('toggleMotion')"
+              aria-label="缩小"
+              :disabled="canZoomOut === false"
+              data-testid="map-zoom-out-btn"
+              @click="emit('zoomOut')"
             >
-              <web-ui-icon :icon="motionEnabled ? akarIconsPause : akarIconsPlay" />
-            </web-ui-button>
-          </web-ui-tooltip>
-          <web-ui-tooltip content="缩小" portal>
-            <web-ui-button icon aria-label="缩小" data-testid="map-zoom-out-btn" @click="emit('zoomOut')">
               <web-ui-icon :icon="lucideZoomOut" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="放大" portal>
-            <web-ui-button icon aria-label="放大" data-testid="map-zoom-in-btn" @click="emit('zoomIn')">
+            <web-ui-button
+              icon
+              aria-label="放大"
+              :disabled="canZoomIn === false"
+              data-testid="map-zoom-in-btn"
+              @click="emit('zoomIn')"
+            >
               <web-ui-icon :icon="lucideZoomIn" />
             </web-ui-button>
           </web-ui-tooltip>
           <web-ui-tooltip content="适应画布" portal>
-            <web-ui-button icon aria-label="适应画布" data-testid="map-fit-view-btn" @click="emit('fitView')">
+            <web-ui-button
+              icon
+              aria-label="适应画布"
+              :disabled="canFitView === false"
+              data-testid="map-fit-view-btn"
+              @click="emit('fitView')"
+            >
               <web-ui-icon :icon="materialSymbolsMotionSensorActiveRounded" />
             </web-ui-button>
           </web-ui-tooltip>
@@ -230,6 +255,7 @@ defineExpose({
             ref="searchButtonRef"
             icon
             aria-label="搜索标签或资源"
+            :disabled="canSearch === false"
             data-testid="map-search-trigger"
             @click="openSearch"
           >

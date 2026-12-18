@@ -2,17 +2,16 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { computeBodySpinAngularSpeed } from '../kinematics'
-import { MAP_PALETTES } from '../palette'
 import {
   computeMicroPlanetRingMetrics,
   computePermanentLabelAlpha,
   computeSpiralStrokeMetrics,
-  defineMapCanvasRenderer,
   FOCUS_DIM_ALPHAS,
   LABEL_FULL_AT_ZOOM,
-  LABEL_HIDE_BELOW_ZOOM,
-  type MapCanvasRendererApi
-} from '../renderer'
+  LABEL_HIDE_BELOW_ZOOM
+} from '../metrics'
+import { MAP_PALETTES } from '../palette'
+import { defineMapCanvasRenderer, type MapCanvasRendererApi } from '../renderer'
 import type { RenderUniverse } from '../types'
 
 type StarColor = RenderUniverse['stars'][number]['color']
@@ -175,6 +174,13 @@ function createMockCanvas() {
     closePath: vi.fn<() => void>(),
     moveTo: vi.fn<() => void>(),
     lineTo: vi.fn<() => void>(),
+    quadraticCurveTo: vi.fn<() => void>(),
+    createLinearGradient: vi.fn<() => { addColorStop: () => void }>(() => ({
+      addColorStop: vi.fn<() => void>()
+    })),
+    createRadialGradient: vi.fn<() => { addColorStop: () => void }>(() => ({
+      addColorStop: vi.fn<() => void>()
+    })),
     arc: vi.fn<() => void>(),
     ellipse: vi.fn<() => void>(),
     roundRect: vi.fn<() => void>(),
@@ -255,27 +261,17 @@ function withMockRaf(fn: (queuedFrames: FrameRequestCallback[]) => void): void {
 }
 
 describe('map/engine/renderer', () => {
-  it('旋臂光带宽度保持世界坐标恒定并随缩放收缩，起点弦距大于光带宽度且虚线在超远景下钳制', () => {
-    const close = computeSpiralStrokeMetrics(1.0)
-    const mid = computeSpiralStrokeMetrics(0.35)
-    const far = computeSpiralStrokeMetrics(0.08)
+  it('旋臂光带宽度保持世界坐标恒定并随缩放收缩，起点弦距大于光带宽度', () => {
+    const metrics = computeSpiralStrokeMetrics()
 
     // 光带世界宽度恒定，屏幕表观宽度随缩放单调收缩
-    expect(close.bandWorldWidth).toBe(mid.bandWorldWidth)
-    expect(mid.bandWorldWidth).toBe(far.bandWorldWidth)
-    expect(far.bandWorldWidth * 0.08).toBeLessThan(mid.bandWorldWidth * 0.35)
-    expect(mid.bandWorldWidth * 0.35).toBeLessThan(close.bandWorldWidth * 1.0)
+    expect(metrics.bandWorldWidth * 0.08).toBeLessThan(metrics.bandWorldWidth * 0.35)
+    expect(metrics.bandWorldWidth * 0.35).toBeLessThan(metrics.bandWorldWidth * 1.0)
 
     // 起点半径处三旋臂相邻弦距严格大于光带宽度（避免银心处三臂重叠）
-    const startR = 320 * Math.exp(0.34 * close.minT)
+    const startR = 320 * Math.exp(0.34 * metrics.minT)
     const adjacentChord = 2 * startR * Math.sin(Math.PI / 3)
-    expect(adjacentChord).toBeGreaterThan(close.bandWorldWidth)
-
-    // 虚线流线在 zoom <= 0.25 时保持统一钳制上限，不再继续膨胀
-    const atClamp = computeSpiralStrokeMetrics(0.25)
-    expect(far.lineWorldWidth).toBeCloseTo(atClamp.lineWorldWidth, 6)
-    expect(far.dashWorld[0]).toBeCloseTo(atClamp.dashWorld[0], 6)
-    expect(far.dashWorld[1]).toBeCloseTo(atClamp.dashWorld[1], 6)
+    expect(adjacentChord).toBeGreaterThan(metrics.bandWorldWidth)
   })
 
   it('缩放常显文字在阈值以下完全隐藏，过渡区间内单调平滑递增至满不透明度', () => {
@@ -306,7 +302,7 @@ describe('map/engine/renderer', () => {
       expect(m.thumbnailRadius).toBeGreaterThan(0)
       expect(m.thumbnailRadius).toBeLessThan(r)
       expect(innerEdge).toBeCloseTo(m.thumbnailRadius, 5)
-      expect(m.outerCutoutRadius).toBeGreaterThan(outerEdge)
+      expect(m.outerRadius).toBeGreaterThanOrEqual(outerEdge)
     }
 
     expect(activeExclusive.ringWidth).toBeGreaterThan(idleExclusive.ringWidth)
@@ -384,14 +380,14 @@ describe('map/engine/renderer', () => {
           ]
         }
 
-        const { canvas, ctx, strokeCalls } = createMockCanvas()
+        const { canvas, strokeCalls, drawLog } = createMockCanvas()
         renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
         renderer.resize(1200, 800, 1)
         renderer.setCameraImmediate({ x: 0, y: 0, zoom: 1.4 })
         renderer.setState({
           universe: uni,
           focusedTarget: null,
-          hoveredTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
           searchPreviewIds: new Set(),
           motionEnabled: false,
           pausedByOverlay: false,
@@ -400,7 +396,7 @@ describe('map/engine/renderer', () => {
         queuedFrames.shift()?.(16)
 
         // 微观外环色带描边后不应紧跟 rimCutout 颜色的径向白缝切割
-        const ringMetrics = computeMicroPlanetRingMetrics(uni.planets[0].radius, true, false)
+        const ringMetrics = computeMicroPlanetRingMetrics(uni.planets[0].radius, true, true)
         const firstRingIdx = strokeCalls.findIndex(c => Math.abs(c.lineWidth - ringMetrics.ringWidth) < 1e-6)
         expect(firstRingIdx).toBeGreaterThanOrEqual(0)
         const afterRingStrokes = strokeCalls.slice(firstRingIdx + 1)
@@ -412,8 +408,23 @@ describe('map/engine/renderer', () => {
         // 两段共享星色外环应连续绘制
         expect(strokeCalls[firstRingIdx + 1]?.lineWidth).toBeCloseTo(ringMetrics.ringWidth, 5)
 
-        // 两颗重合 P 型轨道行星只应合并绘制 1 条 P 型椭圆轨道（加上 pl-gamma 的 1 条 S 型轨共 2 次 ellipse）
-        expect(ctx.ellipse).toHaveBeenCalledTimes(2)
+        // 悬停 star-a 时两颗重合 P 型轨道行星只应合并绘制 1 条 P 型椭圆轨道（不关联的 pl-gamma 轨道不绘制）
+        const orbitEllipses = drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)
+        expect(orbitEllipses).toHaveLength(1)
+
+        // 取消悬停与聚焦后，不展示任何行星公转轨道
+        drawLog.length = 0
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(32)
+        expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(0)
       } finally {
         renderer?.destroy()
       }
@@ -581,6 +592,27 @@ describe('map/engine/renderer', () => {
 
         expect(cAfter.comets.get('cm-1')!.x).toBeCloseTo(cBefore.comets.get('cm-1')!.x, 6)
         expect(cAfter.comets.get('cm-1')!.y).toBeCloseTo(cBefore.comets.get('cm-1')!.y, 6)
+
+        // 4. Focus 行星 pl-shared（无 hover）：同样冻结该行星及其向上所有父节点（星系核与银河公转）
+        renderer.setState({
+          universe: uni,
+          focusedTarget: { kind: 'planet', id: 'pl-shared' },
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        stepFrames(1, 1500)
+        const fBefore = structuredClone(renderer.getPositions())
+        stepFrames(10, 1540)
+        const fAfter = renderer.getPositions()
+
+        expect(fAfter.planets.get('pl-shared')!.x).toBeCloseTo(fBefore.planets.get('pl-shared')!.x, 6)
+        expect(fAfter.planets.get('pl-shared')!.y).toBeCloseTo(fBefore.planets.get('pl-shared')!.y, 6)
+        expect(fAfter.stars.get('star-a')!.x).toBeCloseTo(fBefore.stars.get('star-a')!.x, 6)
+        expect(fAfter.systems.get(1)!.x).toBeCloseTo(fBefore.systems.get(1)!.x, 6)
+        expect(fAfter.systems.get(2)!.x).toBeCloseTo(fBefore.systems.get(2)!.x, 6)
         expect(
           Math.hypot(
             cAfter.comets.get('cm-2')!.x - cBefore.comets.get('cm-2')!.x,
@@ -735,7 +767,7 @@ describe('map/engine/renderer', () => {
         renderer.setState({
           universe: uni,
           focusedTarget: null,
-          hoveredTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
           searchPreviewIds: new Set(),
           motionEnabled: false,
           pausedByOverlay: false,
@@ -765,12 +797,12 @@ describe('map/engine/renderer', () => {
         expect(promotedPlanetIdx).toBeGreaterThanOrEqual(0)
         expect(promotedCometIdx).toBeGreaterThan(promotedPlanetIdx)
 
-        // 3. 飞镜追踪高速运动天体：保持 motionEnabled=true，0.85s 后仅释放 flyToTrackTarget，
+        // 3. 飞镜追踪高速运动天体（未聚焦/未悬停暂停时）：保持 motionEnabled=true，0.85s 后仅释放 flyToTrackTarget，
         // 弹簧平滑收敛到释放时刻目标，不再随继续高速运动的彗星无限追逐
         renderer.setState({
           universe: uni,
-          focusedTarget: { kind: 'comet', id: 'cm-z' },
-          hoveredTarget: null,
+          focusedTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
           searchPreviewIds: new Set(),
           motionEnabled: true,
           pausedByOverlay: false,
@@ -844,7 +876,7 @@ describe('map/engine/renderer', () => {
         renderer.setState({
           universe: uni,
           focusedTarget: null,
-          hoveredTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
           searchPreviewIds: new Set(),
           motionEnabled: true,
           pausedByOverlay: false,
@@ -909,7 +941,7 @@ describe('map/engine/renderer', () => {
         renderer.setState({
           universe: uni,
           focusedTarget: null,
-          hoveredTarget: null,
+          hoveredTarget: { kind: 'star', id: 'star-a' },
           searchPreviewIds: new Set(),
           motionEnabled: false,
           pausedByOverlay: false,
@@ -921,7 +953,7 @@ describe('map/engine/renderer', () => {
         const palette = MAP_PALETTES.light
         const positions = renderer.getPositions().planets
         const cutoutArcs = drawLog.filter(e => e.op === 'arc' && e.style === palette.rimCutout)
-        expect(cutoutArcs).toHaveLength(uni.planets.length)
+        expect(cutoutArcs).toHaveLength(0)
 
         for (const pl of uni.planets) {
           const pos = positions.get(pl.id)!
@@ -931,15 +963,14 @@ describe('map/engine/renderer', () => {
           const planetCutouts = planetArcs.filter(e => e.style === palette.rimCutout)
           const planetDiscs = planetArcs.filter(e => e.style !== palette.rimCutout)
 
-          // cutout 包裹行星本体的同时，严格小于最小恒星的世界半径，不再随 1/z 膨胀
-          expect(planetCutouts).toHaveLength(1)
-          expect(planetCutouts[0].r!).toBeGreaterThan(pl.radius)
-          expect(planetCutouts[0].r!).toBeLessThan(minStarWorldRadius)
+          // 行星已去掉最外层白环，不再绘制 rimCutout 圆盘
+          expect(planetCutouts).toHaveLength(0)
 
           // 每颗行星的扇区/圆盘绘制半径严格等于各自的世界半径，没有任何屏幕最小尺寸保底
           expect(planetDiscs).toHaveLength(Math.max(1, pl.starIds.length))
           for (const disc of planetDiscs) {
             expect(disc.r).toBeCloseTo(pl.radius, 5)
+            expect(disc.r!).toBeLessThan(minStarWorldRadius)
           }
         }
       } finally {

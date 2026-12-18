@@ -1,7 +1,8 @@
 import { resolveLodTier } from './camera'
-import { computeMicroPlanetRingMetrics } from './renderer'
+import { computeMicroPlanetRingMetrics } from './metrics'
 import type {
   EvaluatedUniversePositions,
+  LodTier,
   RenderComet,
   RenderPlanet,
   RenderUniverse,
@@ -22,17 +23,27 @@ function pointToSegmentDistance(p: WorldPoint, a: WorldPoint, b: WorldPoint): nu
   return Math.hypot(p.x - cx, p.y - cy)
 }
 
-function planetHitRadius(planet: RenderPlanet, safeZoom: number, isMicro: boolean): number {
-  const visualRadius = isMicro
-    ? (() => {
-        const ring = computeMicroPlanetRingMetrics(planet.radius, planet.shared && planet.starIds.length >= 2, false)
-        return ring.thumbnailRadius + ring.ringWidth
-      })()
-    : planet.radius
+function planetHitRadius(planet: RenderPlanet, safeZoom: number, lod: LodTier): number {
+  const visualRadius =
+    lod === 'micro'
+      ? computeMicroPlanetRingMetrics(planet.radius, planet.shared && planet.starIds.length >= 2, false).outerRadius
+      : planet.radius
+  if (lod === 'macro') {
+    return Math.max(visualRadius + 10 / safeZoom, 22 / safeZoom)
+  }
+  if (lod === 'meso') {
+    return Math.max(visualRadius + 6 / safeZoom, 14 / safeZoom)
+  }
   return Math.max(visualRadius + 3 / safeZoom, 8 / safeZoom)
 }
 
-function cometHitRadius(comet: RenderComet, safeZoom: number): number {
+function cometHitRadius(comet: RenderComet, safeZoom: number, lod: LodTier): number {
+  if (lod === 'macro') {
+    return Math.max(comet.radius + 10 / safeZoom, 22 / safeZoom)
+  }
+  if (lod === 'meso') {
+    return Math.max(comet.radius + 6 / safeZoom, 14 / safeZoom)
+  }
   return Math.max(comet.radius + 3 / safeZoom, 8 / safeZoom)
 }
 
@@ -52,14 +63,17 @@ export function hitTestUniverse(
   preferredTarget?: UniverseHitTarget | null
 ): UniverseHitTarget | null {
   const safeZoom = Math.max(0.025, zoom)
-  const isMicro = resolveLodTier(safeZoom, null) === 'micro'
+  const lod = resolveLodTier(safeZoom, null)
 
   // 1. 恒星（最高视觉层，含超远景最小点击热区保底）
   let bestStar: { id: string; dist: number } | null = null
   for (const star of universe.stars) {
     const pos = positions.stars.get(star.id)
     if (!pos) continue
-    const hitRadius = Math.max(star.radius + 4 / safeZoom, 12 / safeZoom)
+    const hitRadius =
+      lod === 'macro'
+        ? Math.max(star.radius + 6 / safeZoom, 14 / safeZoom)
+        : Math.max(star.radius + 4 / safeZoom, 12 / safeZoom)
     const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
     if (dist <= hitRadius && (!bestStar || dist < bestStar.dist)) {
       bestStar = { id: star.id, dist }
@@ -73,17 +87,21 @@ export function hitTestUniverse(
   if (preferredTarget?.kind === 'comet') {
     const comet = universe.comets.find(c => c.id === preferredTarget.id)
     const pos = positions.comets.get(preferredTarget.id)
-    if (comet && pos && Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y) <= cometHitRadius(comet, safeZoom)) {
+    if (
+      comet &&
+      pos &&
+      Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y) <= cometHitRadius(comet, safeZoom, lod)
+    ) {
       return preferredTarget
     }
   }
 
-  // 2. 行星（专属与共享；微观缩放下复用渲染外环度量，将加粗外环色带纳入命中热区）
+  // 2. 行星（专属与共享；微观缩放下复用渲染外环度量，宏观/中观扩大区域热区）
   let bestPlanet: { id: string; dist: number } | null = null
   for (const planet of universe.planets) {
     const pos = positions.planets.get(planet.id)
     if (!pos) continue
-    const hitRadius = planetHitRadius(planet, safeZoom, isMicro)
+    const hitRadius = planetHitRadius(planet, safeZoom, lod)
     const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
     if (dist <= hitRadius && (!bestPlanet || dist < bestPlanet.dist)) {
       bestPlanet = { id: planet.id, dist }
@@ -98,7 +116,7 @@ export function hitTestUniverse(
   for (const comet of universe.comets) {
     const pos = positions.comets.get(comet.id)
     if (!pos) continue
-    const hitRadius = cometHitRadius(comet, safeZoom)
+    const hitRadius = cometHitRadius(comet, safeZoom, lod)
     const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
     if (dist <= hitRadius && (!bestComet || dist < bestComet.dist)) {
       bestComet = { id: comet.id, dist }
@@ -129,5 +147,78 @@ export function hitTestUniverse(
     }
   }
 
+  // 5. 缩小 LOD 区域兜底：鼠标落入恒星系包络区域内即可选中对应恒星
+  if (lod === 'macro') {
+    let regionStar: { id: string; dist: number } | null = null
+    for (const star of universe.stars) {
+      const pos = positions.stars.get(star.id)
+      if (!pos) continue
+      const regionRadius = Math.max(star.radius + 10 / safeZoom, Math.min(star.envelopeRadius * 0.85, 34 / safeZoom))
+      const dist = Math.hypot(worldPoint.x - pos.x, worldPoint.y - pos.y)
+      if (dist <= regionRadius && (!regionStar || dist < regionStar.dist)) {
+        regionStar = { id: star.id, dist }
+      }
+    }
+    if (regionStar) {
+      return { kind: 'star', id: regionStar.id }
+    }
+  }
+
   return null
+}
+
+/**
+ * 行星公转轨道悬停检测（仅在非 macro LOD 下生效，用于鼠标悬停在轨道线附近时点亮对应轨道）。
+ */
+export function hitTestPlanetOrbit(
+  worldPoint: WorldPoint,
+  universe: RenderUniverse,
+  positions: EvaluatedUniversePositions,
+  zoom: number
+): string | null {
+  const safeZoom = Math.max(0.025, zoom)
+  const lod = resolveLodTier(safeZoom, null)
+  if (lod === 'macro') return null
+
+  const tolerance = Math.max(8 / safeZoom, 6)
+  let best: { id: string; dist: number } | null = null
+
+  for (const pl of universe.planets) {
+    const a = pl.orbit.semiMajor
+    const b = pl.orbit.semiMinor
+    if (a <= 0 || b <= 0) continue
+
+    const cosR = Math.cos(pl.orbit.rotation)
+    const sinR = Math.sin(pl.orbit.rotation)
+    let cx = 0
+    let cy = 0
+    if (pl.shared) {
+      const sp = positions.systems.get(pl.systemId)
+      if (!sp) continue
+      cx = sp.x
+      cy = sp.y
+    } else {
+      const starId = pl.starIds[0]
+      const sp = starId ? positions.stars.get(starId) : undefined
+      if (!sp) continue
+      cx = sp.x + pl.orbit.focusShift * cosR
+      cy = sp.y + pl.orbit.focusShift * sinR
+    }
+
+    const dx = worldPoint.x - cx
+    const dy = worldPoint.y - cy
+    const lx = dx * cosR + dy * sinR
+    const ly = -dx * sinR + dy * cosR
+
+    const nx = lx / (a * a)
+    const ny = ly / (b * b)
+    const grad = Math.hypot(nx, ny)
+    if (grad <= 1e-12) continue
+    const dist = Math.abs(lx * nx + ly * ny - 1) / (2 * grad)
+    if (dist <= tolerance && (!best || dist < best.dist)) {
+      best = { id: pl.id, dist }
+    }
+  }
+
+  return best?.id ?? null
 }

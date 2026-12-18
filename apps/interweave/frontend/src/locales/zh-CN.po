@@ -1956,14 +1956,6 @@ msgid "关键词: {0}"
 msgstr "关键词: {0}"
 
 #: src/pages/map/-components/map-header/index.vue
-msgid "暂停公转"
-msgstr "暂停公转"
-
-#: src/pages/map/-components/map-header/index.vue
-msgid "恢复公转"
-msgstr "恢复公转"
-
-#: src/pages/map/-components/map-header/index.vue
 msgid "公转动画"
 msgstr "公转动画"
 
@@ -2478,3 +2470,11 @@ msgstr "关键词"
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "包含 {0}"
 msgstr "包含 {0}"
+
+#: src/pages/map/-components/map-header/index.vue
+msgid "静止"
+msgstr "静止"
+
+#: src/pages/map/-components/map-header/index.vue
+msgid "运动"
+msgstr "运动"

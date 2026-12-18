@@ -74,6 +74,7 @@ watch(reducedMotion, reduced => {
   motionEnabled.value = !reduced
 })
 const thumbVersion = ref(0)
+const canvasViewState = ref({ canZoomOut: true, canZoomIn: true, canFitView: false })
 
 // ==================== 资源叠层与交互状态 ====================
 const replaceHost = useReplaceResourceHost()
@@ -161,6 +162,7 @@ const {
 } = session
 
 const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
+const hasCanvas = computed(() => hasLoadedOnce.value && totalResourceCount.value > 0)
 
 const allTagNames = computed(() => {
   const names = new Set<string>(store.allTagNames)
@@ -493,6 +495,11 @@ const noopEditorRef = () => {}
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
       :motion-enabled="motionEnabled"
+      :can-toggle-motion="hasCanvas"
+      :can-zoom-out="hasCanvas && canvasViewState.canZoomOut"
+      :can-zoom-in="hasCanvas && canvasViewState.canZoomIn"
+      :can-fit-view="hasCanvas && canvasViewState.canFitView"
+      :can-search="hasCanvas && searchCandidates.length > 0"
       :mobile="mobile"
       @go-back="router.back()"
       @go-forward="router.forward()"
@@ -556,6 +563,7 @@ const noopEditorRef = () => {}
         @open-gravity-link-drawer="openGravityLinkDrawer"
         @preview-resource="handlePreviewResourceById"
         @contextmenu-resource="handleCanvasContextMenuResource"
+        @view-state-change="canvasViewState = $event"
       />
 
       <!-- 双层同心椭圆渐进景深（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
