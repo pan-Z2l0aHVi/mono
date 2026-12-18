@@ -95,7 +95,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
       const heroActions = await waitFor(() => host.querySelector<HTMLElement>('[data-testid="home-hero-actions"]'))
-      expect(heroActions.querySelectorAll('a')).toHaveLength(2)
+      expect(heroActions.querySelectorAll('web-ui-button')).toHaveLength(2)
 
       const entrySection = await waitFor(() => host.querySelector<HTMLElement>('section[aria-label="工具包入口"]'))
       expect(entrySection.textContent).toContain('工具库')

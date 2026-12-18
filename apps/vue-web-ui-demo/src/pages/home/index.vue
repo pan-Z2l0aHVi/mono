@@ -36,7 +36,7 @@ import {
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import { useUiStore } from '@/stores/ui'
@@ -85,12 +85,8 @@ const FEATURED_COMPONENT_PATHS = new Set([
   '/components/toast'
 ])
 
+const router = useRouter()
 const ui = useUiStore()
-
-const baseActionLinkClass =
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium leading-none whitespace-nowrap no-underline transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
-const heroPrimaryLinkClass = `${baseActionLinkClass} h-9 px-3.5 text-sm text-(--wui-color-on-accent) bg-(--wui-color-accent) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_86%,black)] active:bg-[color-mix(in_srgb,var(--wui-color-accent)_74%,black)]`
-const heroGlassLinkClass = `${baseActionLinkClass} wui-glass h-9 px-3.5 text-sm text-(--wui-color-text) hover:bg-(--wui-color-surface-glass-hover) active:bg-(--wui-color-surface-glass-active) [--wui-glass-corner-radius:18px]`
 
 // 16 张活体预览卡片的本地交互状态
 const buttonLoading = ref(false)
@@ -301,8 +297,10 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </p>
 
     <div data-testid="home-hero-actions" class="mb-8 flex flex-wrap items-center justify-center gap-3">
-      <RouterLink to="/getting-started" :class="heroPrimaryLinkClass">快速开始</RouterLink>
-      <RouterLink to="/components" :class="heroGlassLinkClass">浏览组件</RouterLink>
+      <web-ui-button variant="primary" class="[--wui-button-cursor:pointer]" @click="router.push('/getting-started')">
+        快速开始
+      </web-ui-button>
+      <web-ui-button class="[--wui-button-cursor:pointer]" @click="router.push('/components')">浏览组件</web-ui-button>
     </div>
 
     <section class="mb-12 w-full text-left" aria-label="安装">
@@ -632,10 +630,10 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
       </div>
 
       <div class="mt-10 flex justify-center">
-        <RouterLink to="/components" :class="heroGlassLinkClass">
-          <span>查看全部组件</span>
-          <web-ui-icon :icon="lucideArrowRight" :size="15"></web-ui-icon>
-        </RouterLink>
+        <web-ui-button class="[--wui-button-cursor:pointer]" @click="router.push('/components')">
+          查看全部组件
+          <web-ui-icon slot="suffix" :icon="lucideArrowRight" :size="15"></web-ui-icon>
+        </web-ui-button>
       </div>
     </div>
 

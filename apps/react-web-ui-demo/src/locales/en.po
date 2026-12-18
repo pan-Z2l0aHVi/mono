@@ -1024,5 +1024,5 @@ msgid "打开抽屉预览"
 msgstr "Open drawer preview"
 
 #: src/pages/home/-components/home/index.tsx
-msgid "查看全部组件"
-msgstr "View all components"
+msgid "查看全部组件 <0/>"
+msgstr "View all components <0/>"

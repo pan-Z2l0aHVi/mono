@@ -24,7 +24,7 @@ import {
   lucideThumbsUp,
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
-import { Link } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import Codeblock from '@/components/codeblock'
@@ -75,13 +75,9 @@ const FEATURED_COMPONENT_PATHS = new Set([
 ])
 
 function Home() {
+  const navigate = useNavigate()
   const mobile = useUiStore(state => state.mobile)
   const appearance = useUiStore(state => state.appearance)
-
-  const baseActionLinkClass =
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium leading-none whitespace-nowrap no-underline transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
-  const heroPrimaryLinkClass = `${baseActionLinkClass} h-9 px-3.5 text-sm text-(--wui-color-on-accent) bg-(--wui-color-accent) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_86%,black)] active:bg-[color-mix(in_srgb,var(--wui-color-accent)_74%,black)]`
-  const heroGlassLinkClass = `${baseActionLinkClass} wui-glass h-9 px-3.5 text-sm text-(--wui-color-text) hover:bg-(--wui-color-surface-glass-hover) active:bg-(--wui-color-surface-glass-active) [--wui-glass-corner-radius:18px]`
 
   const [buttonLoading, setButtonLoading] = useState(false)
   const buttonLoadingTimerRef = useRef<number | null>(null)
@@ -560,12 +556,16 @@ function Home() {
       </p>
 
       <div data-testid="home-hero-actions" className="mb-8 flex flex-wrap items-center justify-center gap-3">
-        <Link to="/getting-started" className={heroPrimaryLinkClass}>
+        <web-ui-button
+          variant="primary"
+          className="[--wui-button-cursor:pointer]"
+          onClick={() => void navigate({ to: '/getting-started' })}
+        >
           快速开始
-        </Link>
-        <Link to="/components" className={heroGlassLinkClass}>
+        </web-ui-button>
+        <web-ui-button className="[--wui-button-cursor:pointer]" onClick={() => void navigate({ to: '/components' })}>
           浏览组件
-        </Link>
+        </web-ui-button>
       </div>
 
       <section className="mb-12 w-full text-left" aria-label="安装">
@@ -610,10 +610,10 @@ function Home() {
         </div>
 
         <div className="mt-10 flex justify-center">
-          <Link to="/components" className={heroGlassLinkClass}>
-            <span>查看全部组件</span>
-            <web-ui-icon icon={lucideArrowRight} size={15}></web-ui-icon>
-          </Link>
+          <web-ui-button className="[--wui-button-cursor:pointer]" onClick={() => void navigate({ to: '/components' })}>
+            查看全部组件
+            <web-ui-icon slot="suffix" icon={lucideArrowRight} size={15}></web-ui-icon>
+          </web-ui-button>
         </div>
       </div>
 
