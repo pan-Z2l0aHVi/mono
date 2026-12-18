@@ -1,8 +1,8 @@
 export const SPIRAL_ARMS = 3
 export const SPIRAL_R0 = 320
 export const SPIRAL_K = 0.34
-export const SPIRAL_BAND_WORLD_WIDTH = 150
-export const SPIRAL_MIN_T = -1.4
+const SPIRAL_BAND_WORLD_WIDTH = 150
+const SPIRAL_MIN_T = -1.4
 
 export interface SpiralStrokeMetrics {
   bandWorldWidth: number

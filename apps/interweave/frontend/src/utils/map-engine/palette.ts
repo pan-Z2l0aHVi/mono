@@ -18,7 +18,6 @@ export interface KindColorSpec {
 
 export interface CanvasThemePalette {
   background: string
-  dotColor: string
   orbitHighlight: string
   swirlBand: string
   gravityMacro: string
@@ -310,7 +309,6 @@ const DARK_KINDS: Record<string, KindColorSpec> = {
 export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   light: {
     background: '#f7f7fa',
-    dotColor: 'rgba(30, 32, 48, 0.055)',
     orbitHighlight: 'rgba(59, 113, 232, 0.56)',
     swirlBand: 'rgba(112, 126, 168, 0.013)',
     gravityMacro: 'rgba(98, 108, 140, 0.16)',
@@ -331,7 +329,6 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   },
   dark: {
     background: '#13141a',
-    dotColor: 'rgba(255, 255, 255, 0.05)',
     orbitHighlight: 'rgba(130, 177, 255, 0.62)',
     swirlBand: 'rgba(148, 168, 232, 0.015)',
     gravityMacro: 'rgba(192, 206, 245, 0.30)',
