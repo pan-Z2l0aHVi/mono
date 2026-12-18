@@ -22,7 +22,7 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `P
 
 - **三档定义**：`Block`（阻断合并：运行失败、回归、契约破坏、安全/权限漏洞、竞态/泄漏、假绿）、`Should fix`（偏离明确需求/规范、边界遗漏、测试或文档失步）、`Nit`（非阻断微调）。每条须带文件行、影响与证据。
 - **提 PR 后自动跟进与处置闭环**：
-  1. 创建 PR 后自动跟进 CI workflow 与 `PR review gate` 状态，直至检查与审查结论产出。
+  1. 创建 PR 后自动跟进 CI workflow 与 `PR review gate`，直至读到**绑定当前 `head` SHA 的审查结论正文**：等待 `PR Review Report`（`pr-review-report.yml`，异步 `workflow_run`）写回含 `sha=<current_head_sha>` 的持久评论，或直接下载该 CI run 的 `pr-review-findings` artifact 读取完整发现。`PR review gate` 绿仅代表 `Block == 0`，评论为空或 `sha=` 滞后时说明写回尚未完成，须继续等待或读 artifact。
   2. CI workflow 失败，或审查结果中出现 `Block` / `Should fix` 问题（`Nit` 与 `advisory` 不单独触发重推，仅可随同轮修复顺手处理）时，逐条回到当前代码、测试与规范进行**独立核实与分析**（不盲从也不忽略）：
      - **核实属实**：在当前 PR 分支根因修复、跑通受影响验证与推送前检查后再次常规推送（非 force-push），继续跟进新一轮 workflow 与审查；若修复触及 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进) 中的需逐次授权高风险边界，先暂停请示用户；
      - **误判或无需修改**：在 PR 中补充 comment，写明对应 finding、核实依据（源码/配置/规范路径）与不修改理由；若被判定为误判的属于 `Block` 级发现（导致 required gate 保持红灯），补充 comment 后停止自动循环并上报证据交用户决断。
@@ -33,6 +33,6 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `P
 
 ## 合并前核对
 
-- **合并前快照核对**：重读 PR 的 `draft`、base/head、该 head 的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）与 `PR review gate`（以快照全绿且早于合并时刻为准；auto-merge 路径上持久评论允许落后一个 head）。
+- **合并前快照核对**：重读 PR 的 `draft`、base/head、该 head 的 PR 触发 workflow run 快照、required `check`、前端冒烟结论（前端改动）、`PR review gate` 及**当前 `head` 的审查结论正文**（确认无未处置的 `Block` / `Should fix` 与未复核的 `coverage.uncovered`；仅 `pr-auto-update-queue` 的 `0/0/0/0` 自动合并路径允许持久评论落后一个 head）。
 - **自动合并与严格撤销**：同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 且该 head 上所有 PR 触发 workflow 与 required `check` 全绿时，由队列自动开启 `auto-merge` 或原子 squash 合并；若开启后追加提交引入 `Should fix` / `Nit` / `uncovered`，`PR review gate` 会升级为严格门禁判红，并由 `pr-auto-update-queue` 撤销 `auto-merge`（需重跑门禁后方可人工合并）。队列异常重入排查见 [`.github/pr-review/README.md`](../../.github/pr-review/README.md#单仓-pr-自动推进队列pr-auto-update-queue)。
 - **人工合并与安全不变量**：其余人工合并须经用户授权后以 squash 锁定已审 head 合并，不用 `--admin` 或无条件 `--auto`；涉及审查/队列/Wails 验证 workflow 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。

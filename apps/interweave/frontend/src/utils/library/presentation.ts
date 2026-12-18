@@ -252,18 +252,7 @@ export function resourceKindClass(kind: ResourceKind) {
   return KIND_CONTAINERS[kind] ?? 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
 }
 
-/**
- * 颜色 key → chip 样式。缺色（""）与闭集之外的意外值都退到中性档。
- *
- * 兜底不是多余的：穷尽类型只在编译期成立，而 key 来自持久化数据，
- * 越界的线上值或尚未归一的历史记录只能在这里挡住。
- *
- * 判空用 Object.hasOwn 而不是「取到 falsy 就兜底」：TAG_COLOR_CLASSES 是对象
- * 字面量，继承着 Object.prototype，所以 'constructor'、'toString'、'valueOf'
- * 这些键取出来是真值（函数或对象），|| 兜底对它们根本不生效，函数会把
- * "function Object() { [native code] }" 当作 class 返回并写进 :class 绑定。
- * 只有「是自有键」才等价于「这个 key 真的登记过 chip 样式」。
- */
+/** 颜色 key → 标签胶囊前缀圆点样式；空字符串表示不渲染圆点。 */
 const TAG_DOT_CLASSES = {
   '': '',
   blue: 'bg-blue-500',
@@ -282,6 +271,18 @@ const TAG_DOT_CLASSES = {
   gray: 'bg-gray-400'
 } satisfies Record<TagColor, string>
 
+/**
+ * 颜色 key → chip 样式。缺色（""）与闭集之外的意外值都退到中性档。
+ *
+ * 兜底不是多余的：穷尽类型只在编译期成立，而 key 来自持久化数据，
+ * 越界的线上值或尚未归一的历史记录只能在这里挡住。
+ *
+ * 判空用 Object.hasOwn 而不是「取到 falsy 就兜底」：TAG_COLOR_CLASSES 是对象
+ * 字面量，继承着 Object.prototype，所以 'constructor'、'toString'、'valueOf'
+ * 这些键取出来是真值（函数或对象），|| 兜底对它们根本不生效，函数会把
+ * "function Object() { [native code] }" 当作 class 返回并写进 :class 绑定。
+ * 只有「是自有键」才等价于「这个 key 真的登记过 chip 样式」。
+ */
 export function tagClass(color: TagColor | string | null | undefined) {
   if (!color || !Object.hasOwn(TAG_COLOR_CLASSES, color)) return DEFAULT_TAG_CLASS
   return TAG_COLOR_CLASSES[color as TagColor]
