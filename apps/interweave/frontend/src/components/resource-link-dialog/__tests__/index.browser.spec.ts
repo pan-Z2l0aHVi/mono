@@ -26,6 +26,7 @@ async function settleFrame() {
 
 function createThemedHost() {
   const host = document.createElement('web-ui-theme')
+  host.setAttribute('appearance', 'light')
   document.body.append(host)
   hosts.push(host)
   return host
@@ -63,19 +64,22 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
     await userEvent.click(openLinkBtn)
     await settleFrame()
 
+    const linkDialog = [...host.querySelectorAll<HTMLElement>('web-ui-dialog')].find(dialog =>
+      dialog.textContent?.includes('导入链接')
+    )
+    if (!linkDialog) throw new Error('Expected link import dialog containing "导入链接"')
+    const nativeLinkDialog = mustQuery<HTMLDialogElement>(linkDialog.shadowRoot, 'dialog')
+    await vi.waitFor(() => expect(nativeLinkDialog.open).toBe(true), { timeout: 2000 })
+
     const textareaHost = mustQuery<HTMLElement & { value: string; shadowRoot: ShadowRoot | null }>(
       host,
       'web-ui-textarea[aria-label="新链接"]'
     )
     const nativeTextarea = mustQuery<HTMLTextAreaElement>(textareaHost.shadowRoot, 'textarea')
     await userEvent.click(nativeTextarea)
-    await userEvent.type(nativeTextarea, 'https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions')
+    await userEvent.fill(nativeTextarea, 'https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions')
     await settleFrame()
 
-    const linkDialog = [...host.querySelectorAll<HTMLElement>('web-ui-dialog')].find(dialog =>
-      dialog.textContent?.includes('导入链接')
-    )
-    if (!linkDialog) throw new Error('Expected link import dialog containing "导入链接"')
     const submitBtn = [...linkDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(b =>
       b.textContent?.includes('添加')
     )
@@ -86,12 +90,15 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
     expect(onAddUrl).toHaveBeenLastCalledWith([
       'https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions'
     ])
+    // 等待导入链接弹窗完成退场过渡并退出 top layer，避免下层 AddDialog 仍处于原生 modal inert 时点丢重开按钮。
+    await vi.waitFor(() => expect(nativeLinkDialog.open).toBe(false), { timeout: 2000 })
 
     // 第二次打开：Enter 仅换行不误提交，Ctrl+Enter 提交全部链接
     await userEvent.click(openLinkBtn)
+    await vi.waitFor(() => expect(nativeLinkDialog.open).toBe(true), { timeout: 2000 })
     await settleFrame()
     await userEvent.click(nativeTextarea)
-    await userEvent.type(nativeTextarea, 'https://github.com/pan-Z2l0aHVi/mono/pulls')
+    await userEvent.fill(nativeTextarea, 'https://github.com/pan-Z2l0aHVi/mono/pulls')
     await userEvent.keyboard('{Enter}')
     await settleFrame()
     expect(onAddUrl).toHaveBeenCalledTimes(1)

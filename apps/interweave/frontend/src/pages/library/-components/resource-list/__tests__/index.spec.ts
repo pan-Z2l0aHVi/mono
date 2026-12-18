@@ -429,16 +429,22 @@ describe('ResourceList：按住拖动批量勾选', () => {
    *
    * 顶部带不能直接比：scrollY=0 时向上滚不动（已经在顶）。所以先滚到中段再测。
    */
-  it('边缘带内速度贴边最快、离边越远越慢', { timeout: SWEEP_TIMEOUT }, async ({ onTestFailed }) => {
+  it('边缘带内速度贴边最快、离边越远越慢', { timeout: SWEEP_TIMEOUT }, async ({ onTestFailed, onTestFinished }) => {
     const started = performance.now()
     const stages: string[] = []
     const mark = (stage: string) => stages.push(`${stage}: ${Math.round(performance.now() - started)}ms`)
     onTestFailed(() => console.error('扫选梯度测试阶段', stages.join(', ')))
     mark('mount:start')
-    const resources = Array.from({ length: 400 }, (_, i) => resource({ id: `r${i}` }))
+    // 80 条（总高 ~3200px >> 600px 视口）已足够测底部与顶部两帧滚动梯度，避免 400 条 + 5000px 大跨度跳转在 jsdom 中反复重建整批虚拟行。
+    const resources = Array.from({ length: 80 }, (_, i) => resource({ id: `r${i}` }))
     const mounted = await mountList(resources, [], { selectionMode: true })
     mark('mount:end')
     const hit = stubHitTest()
+    onTestFinished(() => {
+      window.dispatchEvent(pointer('pointerup'))
+      hit.restore()
+      mounted.unmount()
+    })
     const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve(null)))
     // 同样的两帧，贴边应该比带内靠里滚得更多
     const measure = async (clientY: number, fromTop = false) => {
@@ -452,11 +458,11 @@ describe('ResourceList：按住拖动批量勾选', () => {
       if (fromTop) {
         // 滚离顶部必须在 pointerdown 之后做：mountList 里的 stubLayout 每次都把 scrollY
         // 归零，放在它之前滚会被抹掉；而 scrollY 为 0 时向上滚被 maxScrollY 夹住、
-        // 根本退不动，梯度差异就测不出来。
-        window.scrollTo({ top: 5000 })
+        // 根本退不动，梯度差异就测不出来。400px 远大于两帧向上滚位移，不会被 0 夹住。
+        window.scrollTo({ top: 400 })
         await flushRenders()
       }
-      // 基线在 pointerdown 之后取：按下这一刻页面可能被夹一下（实测 5000 → 4856），
+      // 基线在 pointerdown 之后取：按下这一刻页面可能被夹一下，
       // 拿按下前的值当基线会把那一下算进梯度里。
       const before = currentScrollY()
       window.dispatchEvent(pointer('pointermove', { clientX: 2, clientY }))
@@ -470,24 +476,18 @@ describe('ResourceList：按住拖动批量勾选', () => {
       return { before, after: currentScrollY() }
     }
 
-    try {
-      // 底部带：贴底边 clientY=底-1 比带内靠里 clientY=底-16 滚得更多
-      const bottomEdge = await measure(VIEWPORT_HEIGHT - 1)
-      const bottomInner = await measure(VIEWPORT_HEIGHT - 16)
-      expect(bottomEdge.after).toBeGreaterThan(bottomEdge.before)
-      expect(bottomEdge.after).toBeGreaterThan(bottomInner.after)
-      expect(bottomInner.after).toBeGreaterThan(bottomInner.before)
+    // 底部带：贴底边 clientY=底-1 比带内靠里 clientY=底-16 滚得更多
+    const bottomEdge = await measure(VIEWPORT_HEIGHT - 1)
+    const bottomInner = await measure(VIEWPORT_HEIGHT - 16)
+    expect(bottomEdge.after).toBeGreaterThan(bottomEdge.before)
+    expect(bottomEdge.after).toBeGreaterThan(bottomInner.after)
+    expect(bottomInner.after).toBeGreaterThan(bottomInner.before)
 
-      // 顶部带：贴顶边 clientY=1 比带内靠里 clientY=16 退得更多（向上滚，after < before）
-      const topEdge = await measure(1, true)
-      const topInner = await measure(16, true)
-      expect(topEdge.before - topEdge.after).toBeGreaterThan(topInner.before - topInner.after)
-      expect(topInner.before - topInner.after).toBeGreaterThan(0)
-    } finally {
-      window.dispatchEvent(pointer('pointerup'))
-      hit.restore()
-      mounted.unmount()
-    }
+    // 顶部带：贴顶边 clientY=1 比带内靠里 clientY=16 退得更多（向上滚，after < before）
+    const topEdge = await measure(1, true)
+    const topInner = await measure(16, true)
+    expect(topEdge.before - topEdge.after).toBeGreaterThan(topInner.before - topInner.after)
+    expect(topInner.before - topInner.after).toBeGreaterThan(0)
   })
 
   /*

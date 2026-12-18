@@ -105,6 +105,16 @@ func WithProxy(proxy ProxyFunc) FetcherOption {
 	}
 }
 
+// WithTransport 注入自定义 http.RoundTripper（用于离线单测隔离外部网络）。
+// 传 nil 时保留默认 pooled transport；与 WithProxy 同时使用时按 option 传入顺序后者覆盖前者。
+func WithTransport(rt http.RoundTripper) FetcherOption {
+	return func(f *Fetcher) {
+		if rt != nil {
+			f.client.Transport = rt
+		}
+	}
+}
+
 // NewFetcher 建立Fetcher：默认 10 秒总时限（纳入预算的产品规则），可经 FetcherOption 定制。
 func NewFetcher(options ...FetcherOption) *Fetcher {
 	f := &Fetcher{client: &http.Client{

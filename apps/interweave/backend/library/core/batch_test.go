@@ -15,6 +15,7 @@ func TestCreateResourceBatchConcurrent(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	lib := core.NewLibrary(db, remote.NewFetcher())
+	defer lib.StopHashBackfill()
 
 	const total = 12
 	inputs := make([]core.CreateResourceInput, 0, total)
@@ -64,6 +65,7 @@ func TestCreateResourceBatchCancelSkipsPending(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	lib := core.NewLibrary(db, remote.NewFetcher())
+	defer lib.StopHashBackfill()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -88,6 +90,7 @@ func TestCreateResourceBatchCancelAfterPartialCompletion(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	lib := core.NewLibrary(db, remote.NewFetcher())
+	defer lib.StopHashBackfill()
 
 	const total = 4
 	inputs := make([]core.CreateResourceInput, 0, total)
