@@ -129,8 +129,17 @@ export function ComponentsOverview() {
         </web-ui-button>
       </web-ui-button-group>
 
-      <web-ui-icon data-overview-component="icon" icon={lucideThumbsUp} size={20}></web-ui-icon>
-      <web-ui-icon icon={lucideHeart} size={20} className="text-pink-500"></web-ui-icon>
+      <web-ui-button icon variant="ghost" data-overview-component="icon" aria-label="点赞">
+        <web-ui-icon icon={lucideThumbsUp} size={20}></web-ui-icon>
+      </web-ui-button>
+      <web-ui-button
+        icon
+        variant="ghost"
+        aria-label="喜欢"
+        className="[--wui-button-color:var(--color-pink-500,#ec4899)]"
+      >
+        <web-ui-icon icon={lucideHeart} size={20}></web-ui-icon>
+      </web-ui-button>
       <web-ui-button
         icon
         variant="ghost"
