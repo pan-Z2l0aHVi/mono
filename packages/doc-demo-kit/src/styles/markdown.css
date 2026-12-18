@@ -72,6 +72,11 @@ web-ui-theme[resolved-appearance='dark'] .mdm-markdown .mdm-heading-mark {
   font-size: 12px;
 }
 
+/* 行内代码块深色模式背景色统一为 #2b2b2b，以高于 md-to-meta 默认规则的特异性覆盖。 */
+web-ui-theme[resolved-appearance='dark'] .mdm-markdown.mdm-markdown :not(pre) > code {
+  background-color: #2b2b2b;
+}
+
 .mdm-markdown h2.mdm-heading {
   font-size: 20px;
 }

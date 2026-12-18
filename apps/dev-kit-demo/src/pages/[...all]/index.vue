@@ -22,7 +22,7 @@ function goHome() {
       你要找的页面不存在，可能已被移动或链接有误。
     </p>
     <div class="flex flex-wrap items-center justify-center gap-3">
-      <web-ui-button variant="primary" @click="goHome">返回总览</web-ui-button>
+      <web-ui-button variant="primary" class="[--wui-button-cursor:pointer]" @click="goHome">返回总览</web-ui-button>
       <web-ui-button variant="secondary" @click="ui.openSearch">搜索文档</web-ui-button>
     </div>
   </div>
