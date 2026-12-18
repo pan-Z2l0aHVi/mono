@@ -1,3 +1,4 @@
+import { hashString32, hashUnit16 } from './hash'
 import type {
   EvaluatedCometPos,
   EvaluatedPlanetPos,
@@ -28,20 +29,7 @@ const COMET_SPIN_SPEED_MAX = 1.05
  * - 正负号对应顺时针 / 逆时针两个自转方向。
  */
 export function computeBodySpinAngularSpeed(id: string, kind: 'planet' | 'comet'): number {
-  let h = 0x811c9dc5
-  const key = `${kind}:${id}`
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  // Murmur3 最终混合，保证相近 ID（如 res-1 / res-2）在方向与速率上充分分散
-  h ^= h >>> 16
-  h = Math.imul(h, 0x85ebca6b)
-  h ^= h >>> 13
-  h = Math.imul(h, 0xc2b2ae35)
-  h ^= h >>> 16
-
-  const unsigned = h >>> 0
+  const unsigned = hashString32(`${kind}:${id}`)
   const dir = (unsigned & 1) === 0 ? 1 : -1
   const ratio = ((unsigned >>> 1) & 0xffff) / 0xffff
   const min = kind === 'comet' ? COMET_SPIN_SPEED_MIN : PLANET_SPIN_SPEED_MIN
@@ -128,32 +116,18 @@ export function evaluateSystemPosition(
 
 const STAR_WOBBLE_MAX_AMP = 26
 
-function hashStarUnit(id: string, salt: number): number {
-  let h = 0x811c9dc5 ^ salt
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  h ^= h >>> 16
-  h = Math.imul(h, 0x85ebca6b)
-  h ^= h >>> 13
-  h = Math.imul(h, 0xc2b2ae35)
-  h ^= h >>> 16
-  return ((h >>> 0) & 0xffff) / 0xffff
-}
-
 /**
  * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界微扰位移，
  * 打破“焊在刚体木板上整体旋转”的僵硬感；t=0 时恒为 (0,0) 且最大偏移严格受限于 STAR_WOBBLE_MAX_AMP。
  */
 function evaluateStarNBodyWobble(starId: string, coreTime: number): WorldPoint {
   if (coreTime === 0) return { x: 0, y: 0 }
-  const amp = 16 + hashStarUnit(starId, 11) * (STAR_WOBBLE_MAX_AMP - 16)
-  const fx = 0.24 + hashStarUnit(starId, 23) * 0.24
-  const fy = 0.2 + hashStarUnit(starId, 37) * 0.24
-  const dirX = hashStarUnit(starId, 53) >= 0.5 ? 1 : -1
-  const dirY = hashStarUnit(starId, 71) >= 0.5 ? 1 : -1
-  const tilt = hashStarUnit(starId, 89) * Math.PI
+  const amp = 16 + hashUnit16(starId, 11) * (STAR_WOBBLE_MAX_AMP - 16)
+  const fx = 0.24 + hashUnit16(starId, 23) * 0.24
+  const fy = 0.2 + hashUnit16(starId, 37) * 0.24
+  const dirX = hashUnit16(starId, 53) >= 0.5 ? 1 : -1
+  const dirY = hashUnit16(starId, 71) >= 0.5 ? 1 : -1
+  const tilt = hashUnit16(starId, 89) * Math.PI
   const lx = amp * Math.sin(dirX * fx * coreTime)
   const ly = amp * 0.72 * Math.sin(dirY * fy * coreTime)
   const cosT = Math.cos(tilt)

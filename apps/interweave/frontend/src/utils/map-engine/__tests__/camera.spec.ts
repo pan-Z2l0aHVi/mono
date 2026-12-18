@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -5,6 +6,7 @@ import {
   applyLeftInsetToCameraX,
   BASE_MIN_ZOOM,
   clampZoom,
+  computeContextualFitCamera,
   computeFitViewCamera,
   computeMinZoom,
   computeTieredFlyToCamera,
@@ -16,6 +18,7 @@ import {
   worldToScreen,
   zoomAtScreenPoint
 } from '../camera'
+import type { EvaluatedUniversePositions, RenderUniverse } from '../types'
 
 describe('map/engine/camera', () => {
   it('worldToScreen 与 screenToWorld 互逆', () => {
@@ -146,5 +149,138 @@ describe('map/engine/camera', () => {
     const planetCam = computeTieredFlyToCamera(target, 'planet', 0.3, ABSOLUTE_MIN_ZOOM, leftInset)
     const planetScreen = worldToScreen(target, planetCam, vp)
     expect(planetScreen.x).toBeCloseTo(leftInset + (vp.width - leftInset) * 0.5, 5)
+  })
+
+  describe('computeContextualFitCamera', () => {
+    const vp = { width: 1200, height: 800 }
+    const bounds = { minX: -1200, maxX: 1200, minY: -900, maxY: 900 }
+
+    const universe = fromPartial<RenderUniverse>({
+      bounds,
+      systems: [
+        { id: 1, boundingRadius: 320 },
+        { id: 2, boundingRadius: 120 }
+      ],
+      stars: [
+        { id: 'star-small', envelopeRadius: 80 },
+        { id: 'star-huge', envelopeRadius: 1400 }
+      ],
+      gravityLinks: [
+        { id: 'link-1', systemId: 1, sourceId: 'star-small', targetId: 'star-huge' },
+        { id: 'link-small', systemId: 2, sourceId: 'star-small', targetId: 'star-huge' }
+      ],
+      planets: [{ id: 'planet-1' }],
+      comets: [{ id: 'comet-1' }]
+    })
+
+    const positions: EvaluatedUniversePositions = {
+      systems: new Map([
+        [1, { x: 400, y: -200, coreAngle: 0 }],
+        [2, { x: -300, y: 150, coreAngle: 0 }]
+      ]),
+      stars: new Map([
+        ['star-small', { x: 100, y: 50 }],
+        ['star-huge', { x: -500, y: 200 }]
+      ]),
+      planets: new Map([['planet-1', { x: 220, y: -90, angle: 0, radius: 14, spinAngle: 0 }]]),
+      comets: new Map([['comet-1', { x: 900, y: 400, angle: 0, radius: 12, spinAngle: 0, tailAngle: 0 }]])
+    }
+
+    it('无聚焦目标时退回全宇宙 fitView（含 leftInset）', () => {
+      expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 0)).toEqual(
+        computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 0)
+      )
+      expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 240)).toEqual(
+        computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 240)
+      )
+    })
+
+    it('聚焦恒星时按包络半径（下限 190）框选并将 zoom 钳制在 [0.45, 0.88]', () => {
+      // 小包络恒星触发 190 半径下限与 0.88 缩放上限
+      const smallCam = computeContextualFitCamera(
+        universe,
+        { kind: 'star', id: 'star-small' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        0
+      )
+      expect(smallCam.x).toBeCloseTo(100, 5)
+      expect(smallCam.y).toBeCloseTo(50, 5)
+      expect(smallCam.zoom).toBe(0.88)
+
+      // 极大包络恒星触发 0.45 缩放下限
+      const hugeCam = computeContextualFitCamera(
+        universe,
+        { kind: 'star', id: 'star-huge' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        0
+      )
+      expect(hugeCam.x).toBeCloseTo(-500, 5)
+      expect(hugeCam.y).toBeCloseTo(200, 5)
+      expect(hugeCam.zoom).toBe(0.45)
+    })
+
+    it('聚焦引力线时框选所属星系包围圆并将 zoom 上限钳制在 0.72', () => {
+      const smallSysCam = computeContextualFitCamera(
+        universe,
+        { kind: 'gravityLink', id: 'link-small', sourceId: 'star-small', targetId: 'star-huge' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        0
+      )
+      expect(smallSysCam.x).toBeCloseTo(-300, 5)
+      expect(smallSysCam.y).toBeCloseTo(150, 5)
+      expect(smallSysCam.zoom).toBe(0.72)
+
+      const normalSysCam = computeContextualFitCamera(
+        universe,
+        { kind: 'gravityLink', id: 'link-1', sourceId: 'star-small', targetId: 'star-huge' },
+        positions,
+        { width: 600, height: 500 },
+        ABSOLUTE_MIN_ZOOM,
+        0
+      )
+      expect(normalSysCam.x).toBeCloseTo(400, 5)
+      expect(normalSysCam.y).toBeCloseTo(-200, 5)
+      expect(normalSysCam.zoom).toBeLessThan(0.72)
+    })
+
+    it('聚焦行星或彗星时走分级飞镜并尊重 leftInset', () => {
+      const planetCam = computeContextualFitCamera(
+        universe,
+        { kind: 'planet', id: 'planet-1' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        240
+      )
+      expect(planetCam).toEqual(computeTieredFlyToCamera({ x: 220, y: -90 }, 'planet', 0.96, ABSOLUTE_MIN_ZOOM, 240))
+
+      const cometCam = computeContextualFitCamera(
+        universe,
+        { kind: 'comet', id: 'comet-1' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        0
+      )
+      expect(cometCam).toEqual(computeTieredFlyToCamera({ x: 900, y: 400 }, 'comet', 0.96, ABSOLUTE_MIN_ZOOM, 0))
+    })
+
+    it('聚焦目标在当前宇宙或坐标中缺失时兜底回到全宇宙视野', () => {
+      const fallbackCam = computeContextualFitCamera(
+        universe,
+        { kind: 'planet', id: 'missing-planet' },
+        positions,
+        vp,
+        ABSOLUTE_MIN_ZOOM,
+        120
+      )
+      expect(fallbackCam).toEqual(computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 120))
+    })
   })
 })

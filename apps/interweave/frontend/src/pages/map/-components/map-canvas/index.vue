@@ -3,8 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
 import {
-  computeFitViewCamera,
-  DEFAULT_FIT_PADDING,
+  computeContextualFitCamera,
   computeTieredFlyToCamera,
   hitTestPlanetOrbit,
   hitTestUniverse,
@@ -134,56 +133,6 @@ function resolveBodyRadius(target: UniverseFocusTarget): number {
   return 0
 }
 
-function computeContextualFitCamera(
-  viewport: ViewportSize,
-  positions: EvaluatedUniversePositions,
-  minZoom: number
-): CameraState {
-  const inset = props.leftInset ?? 0
-  const target = props.focusedTarget
-  if (!target) {
-    return computeFitViewCamera(props.universe.bounds, viewport, DEFAULT_FIT_PADDING, inset)
-  }
-
-  if (target.kind === 'star') {
-    const star = props.universe.stars.find(s => s.id === target.id)
-    const starPos = positions.stars.get(target.id)
-    if (star && starPos) {
-      const r = Math.max(star.envelopeRadius * 1.18, 190)
-      const fit = computeFitViewCamera(
-        { minX: starPos.x - r, maxX: starPos.x + r, minY: starPos.y - r, maxY: starPos.y + r },
-        viewport,
-        48,
-        inset
-      )
-      return { ...fit, zoom: Math.max(0.45, Math.min(fit.zoom, 0.88)) }
-    }
-  }
-
-  if (target.kind === 'gravityLink') {
-    const link = props.universe.gravityLinks.find(l => l.id === target.id)
-    const sys = link ? props.universe.systems.find(s => s.id === link.systemId) : undefined
-    const sysPos = sys ? positions.systems.get(sys.id) : undefined
-    if (sys && sysPos && sys.boundingRadius > 0) {
-      const r = sys.boundingRadius
-      const fit = computeFitViewCamera(
-        { minX: sysPos.x - r, maxX: sysPos.x + r, minY: sysPos.y - r, maxY: sysPos.y + r },
-        viewport,
-        DEFAULT_FIT_PADDING,
-        inset
-      )
-      return { ...fit, zoom: Math.min(fit.zoom, 0.72) }
-    }
-  }
-
-  const worldPos = resolveTargetWorldPosition(target, positions)
-  if (worldPos) {
-    return computeTieredFlyToCamera(worldPos, target.kind, 0.96, minZoom, inset)
-  }
-
-  return computeFitViewCamera(props.universe.bounds, viewport, DEFAULT_FIT_PADDING, inset)
-}
-
 function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: EvaluatedUniversePositions) {
   if (viewport.width <= 0 || viewport.height <= 0) return
   const nextLod = resolveLodTier(camera.zoom, currentLodTier.value)
@@ -192,7 +141,14 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
   }
   if (renderer) {
     const minZoom = renderer.getMinZoom()
-    const fitCam = computeContextualFitCamera(viewport, positions, minZoom)
+    const fitCam = computeContextualFitCamera(
+      props.universe,
+      props.focusedTarget,
+      positions,
+      viewport,
+      minZoom,
+      props.leftInset ?? 0
+    )
     const canZoomOut = camera.zoom > minZoom + 1e-4
     const canZoomIn = camera.zoom < MAX_ZOOM - 1e-4
     const isAtFit =
@@ -319,7 +275,14 @@ watch(
 
 function fitView(animate = true) {
   if (!renderer) return
-  const target = computeContextualFitCamera(renderer.getViewport(), renderer.getPositions(), renderer.getMinZoom())
+  const target = computeContextualFitCamera(
+    props.universe,
+    props.focusedTarget,
+    renderer.getPositions(),
+    renderer.getViewport(),
+    renderer.getMinZoom(),
+    props.leftInset ?? 0
+  )
   if (animate) renderer.animateCameraTo(target, props.focusedTarget)
   else renderer.setCameraImmediate(target)
 }

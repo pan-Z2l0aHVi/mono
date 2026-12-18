@@ -19,11 +19,8 @@ export interface KindColorSpec {
 export interface CanvasThemePalette {
   background: string
   dotColor: string
-  orbitLine: string
-  pOrbitLine: string
   orbitHighlight: string
   swirlBand: string
-  swirlLine: string
   gravityMacro: string
   gravityMeso: string
   gravityDim: string
@@ -33,7 +30,6 @@ export interface CanvasThemePalette {
   cometTailSub: string
   cometRim: string
   rimCutout: string
-  labelBg: string
   labelHover: string
   planetLabel: string
   cometLabel: string
@@ -315,11 +311,8 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   light: {
     background: '#f7f7fa',
     dotColor: 'rgba(30, 32, 48, 0.055)',
-    orbitLine: 'rgba(104, 114, 142, 0.14)',
-    pOrbitLine: 'rgba(92, 108, 152, 0.2)',
     orbitHighlight: 'rgba(59, 113, 232, 0.56)',
     swirlBand: 'rgba(112, 126, 168, 0.013)',
-    swirlLine: 'rgba(102, 116, 158, 0.16)',
     gravityMacro: 'rgba(98, 108, 140, 0.16)',
     gravityMeso: 'rgba(116, 126, 156, 0.11)',
     gravityDim: 'rgba(120, 126, 148, 0.05)',
@@ -329,7 +322,6 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     cometTailSub: 'rgba(170, 218, 255, 0.30)',
     cometRim: '#bce2ff',
     rimCutout: '#ffffff',
-    labelBg: 'rgba(255, 255, 255, 0.88)',
     labelHover: '#111827',
     planetLabel: '#45495c',
     cometLabel: '#676e85',
@@ -340,11 +332,8 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   dark: {
     background: '#13141a',
     dotColor: 'rgba(255, 255, 255, 0.05)',
-    orbitLine: 'rgba(182, 194, 226, 0.115)',
-    pOrbitLine: 'rgba(176, 196, 244, 0.17)',
     orbitHighlight: 'rgba(130, 177, 255, 0.62)',
     swirlBand: 'rgba(148, 168, 232, 0.015)',
-    swirlLine: 'rgba(164, 182, 238, 0.17)',
     gravityMacro: 'rgba(192, 206, 245, 0.30)',
     gravityMeso: 'rgba(192, 206, 245, 0.22)',
     gravityDim: 'rgba(176, 188, 226, 0.08)',
@@ -354,7 +343,6 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     cometTailSub: 'rgba(200, 232, 255, 0.32)',
     cometRim: '#d6ecff',
     rimCutout: '#1c1e29',
-    labelBg: 'rgba(24, 26, 36, 0.88)',
     labelHover: '#ffffff',
     planetLabel: '#ccd1e4',
     cometLabel: '#969db5',

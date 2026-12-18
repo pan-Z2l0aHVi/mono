@@ -1,5 +1,5 @@
 import { resolveLodTier } from './camera'
-import { computeMicroPlanetRingMetrics } from './renderer'
+import { computeMicroPlanetRingMetrics } from './metrics'
 import type {
   EvaluatedUniversePositions,
   LodTier,
@@ -26,10 +26,7 @@ function pointToSegmentDistance(p: WorldPoint, a: WorldPoint, b: WorldPoint): nu
 function planetHitRadius(planet: RenderPlanet, safeZoom: number, lod: LodTier): number {
   const visualRadius =
     lod === 'micro'
-      ? (() => {
-          const ring = computeMicroPlanetRingMetrics(planet.radius, planet.shared && planet.starIds.length >= 2, false)
-          return ring.thumbnailRadius + ring.ringWidth
-        })()
+      ? computeMicroPlanetRingMetrics(planet.radius, planet.shared && planet.starIds.length >= 2, false).outerRadius
       : planet.radius
   if (lod === 'macro') {
     return Math.max(visualRadius + 10 / safeZoom, 22 / safeZoom)
