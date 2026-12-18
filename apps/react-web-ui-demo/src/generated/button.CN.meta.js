@@ -241,6 +241,14 @@ const meta = [
       { label: 'td', content: "按下背景颜色，<code>:active</code> 且非禁用时生效，不挑指针设备；primary / secondary 由 <code>--wui-button-bg</code> 派生，danger 由 <code>--wui-button-color</code> 派生。" },
       { label: 'td', content: "随变体" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-button-cursor</code>" },
+      { label: 'td', content: "按钮光标样式（例如导航类动作可设为 <code>pointer</code>）；禁用态仍由 <code>:disabled</code> 规则固定为 <code>not-allowed</code>。" },
+      { label: 'td', content: "<code>default</code>" }
+      ]
     }
     ]
   },

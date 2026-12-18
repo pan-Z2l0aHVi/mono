@@ -1,5 +1,5 @@
 ---
-'@greypan/web-ui': patch
+'@greypan/web-ui': minor
 ---
 
 Restore the translucent glass surface on unselected checkbox and radio indicators, and support `--wui-button-cursor` on button elements.

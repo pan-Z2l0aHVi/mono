@@ -123,10 +123,16 @@ describe('网格列数基线（浏览器）', () => {
     await setViewport(BREAKPOINTS[0]!, VIEWPORT_HEIGHT)
   })
 
-  it('home 页快速预览网格在九档视口下保持 1/2/2/2/2/2/2/2/2 列', async () => {
+  it(`home 页快速预览网格在九档视口下保持 ${HOME_QUICK_LINKS_COLUMNS.join('/')} 列`, async () => {
     await mountPage('/home', 'home-quick-links-grid')
 
     expect(await columnsAcrossBreakpoints('home-quick-links-grid')).toEqual(HOME_QUICK_LINKS_COLUMNS)
+    await act(async () => {
+      await setViewport(1024, VIEWPORT_HEIGHT)
+    })
+    const grid = document.querySelector('[data-testid="home-quick-links-grid"]')
+    expect(grid).not.toBeNull()
+    expect(grid!.clientWidth).toBeLessThan(624)
   })
 
   it('变体排序探针在九档视口下保持 2/3/3/4/5/5/5/5/5 列', async () => {
