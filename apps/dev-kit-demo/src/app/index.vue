@@ -220,7 +220,7 @@ onUnmounted(() => {
           class="grid grid-cols-[24px_minmax(0,1fr)_24px] items-center gap-2 bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-page))] px-3 py-1.5 text-xs text-(--wui-color-accent) sm:px-4 sm:py-2 sm:text-sm"
         >
           <web-ui-button
-            class="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
+            class="col-start-2 row-start-1 justify-self-center [--wui-button-color:var(--wui-color-accent)] [--wui-button-cursor:pointer] [--wui-font-size:12px] sm:[--wui-font-size:14px]"
             size="24"
             variant="ghost"
             @click="router.push('/codeblock-sandbox/getting-started')"
@@ -254,7 +254,13 @@ onUnmounted(() => {
                   : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
               "
             >
-              <web-ui-button icon variant="ghost" :aria-label="GITHUB_LABEL" @click="openGithubRepo">
+              <web-ui-button
+                icon
+                variant="ghost"
+                class="[--wui-button-cursor:pointer]"
+                :aria-label="GITHUB_LABEL"
+                @click="openGithubRepo"
+              >
                 <web-ui-icon :icon="octiconMarkGithub24" :size="18" aria-hidden="true"></web-ui-icon>
               </web-ui-button>
               <web-ui-select

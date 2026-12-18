@@ -592,10 +592,6 @@ msgstr "Dialog"
 msgid "抽屉"
 msgstr "Drawer"
 
-#: src/pages/home/-components/home/index.tsx
-msgid "查看全部组件"
-msgstr "View all components"
-
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "提示"
 msgstr "Tooltip"
@@ -1000,16 +996,8 @@ msgid "确认保存"
 msgstr "Confirm"
 
 #: src/pages/home/-components/home/index.tsx
-msgid "打开抽屉"
-msgstr "Open drawer"
-
-#: src/pages/home/-components/home/index.tsx
 msgid "悬停提示"
 msgstr "Hover me"
-
-#: src/pages/home/-components/home/index.tsx
-msgid "触发通知"
-msgstr "Show toast"
 
 #: src/pages/home/-components/home/index.tsx
 msgid "浏览组件"
@@ -1026,3 +1014,15 @@ msgstr "Close"
 #: src/pages/home/-components/home/index.tsx
 msgid "侧边抽屉预览"
 msgstr "Drawer preview"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "打开弹窗预览"
+msgstr "Open dialog preview"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "打开抽屉预览"
+msgstr "Open drawer preview"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "查看全部组件 <0/>"
+msgstr "View all components <0/>"

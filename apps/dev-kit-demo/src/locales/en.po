@@ -82,6 +82,7 @@ msgstr "Overview"
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
+#: src/pages/home/index.vue
 #: src/pages/js-kit/getting-started/index.vue
 #: src/pages/unplugin-web-components/getting-started/index.vue
 msgid "快速开始"
@@ -161,10 +162,6 @@ msgstr "Search results"
 #: src/app/components/search/index.vue
 msgid "没有匹配结果"
 msgstr "No matching results"
-
-#: src/pages/home/-components/quick-link-card/index.vue
-msgid "查看演示 →"
-msgstr "View demo →"
 
 #: src/pages/home/index.vue
 msgid "工具包入口"
@@ -272,10 +269,6 @@ msgstr "Text and Blob clipboard writes with fallback"
 #: src/pages/home/index.vue
 msgid "同文档导航拦截与前进后退状态管理"
 msgstr "Same-document navigation guards and history state"
-
-#: src/pages/home/index.vue
-msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集"
-msgstr "Framework-free toolkits for modern TypeScript and browsers"
 
 #: src/app/index.vue
 #: src/pages/home/index.vue
@@ -481,3 +474,35 @@ msgstr "Gray"
 #: src/app/components/accent-picker/index.vue
 msgid "全局强调色"
 msgstr "Global accent"
+
+#: src/pages/home/index.vue
+msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集 · 通用核心库与构建插件生态"
+msgstr "Zero-framework-dependency toolkit for modern TypeScript and browsers · Core libraries & build plugins"
+
+#: src/pages/home/index.vue
+msgid "浏览器工具"
+msgstr "Browser Kit"
+
+#: src/pages/home/index.vue
+msgid "安装"
+msgstr "Installation"
+
+#: src/pages/home/index.vue
+msgid "包管理器"
+msgstr "Package manager"
+
+#: src/pages/home/index.vue
+msgid "纯 TypeScript 编写，开箱即用的运行时与通用基础设施"
+msgstr "Written in pure TypeScript — ready-to-use runtime and core utilities"
+
+#: src/pages/home/index.vue
+msgid "面向 Vite、Webpack 与同源沙箱的工程化插件"
+msgstr "Build-time plugins for Vite, Webpack, and same-origin sandboxes"
+
+#: src/pages/home/-components/quick-link-card/index.vue
+msgid "查看演示"
+msgstr "View demo"
+
+#: src/pages/home/index.vue
+msgid "隔离视口"
+msgstr "Isolated"

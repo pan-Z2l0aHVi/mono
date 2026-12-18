@@ -1,5 +1,28 @@
 # @greypan/interweave
 
+## 0.1.5
+
+### Patch Changes
+
+- 21724cb: Fix untranslated recovery scan status labels in `RestoreDialog` when using the English locale.
+- 511d2a9: Improve accessibility semantics and design token consistency across the desktop UI:
+  
+  - Remove nested `<main>` landmarks inside the library and gallery pages so only the root layout exposes a `<main>` landmark.
+  - Decouple gallery card click triggers from nested interactive media controls, upgrade the audio progress scrub bar to a keyboard-accessible `role="slider"` supporting arrow keys and `Home`/`End`, and bind dialog accessible labels on the settings dialog as DOM properties.
+  - Replace hardcoded grays, overlay surfaces, divider variables, and warning colors across navigation, library dialogs, drawers, rows, and map overlays with semantic `--wui-*` theme tokens.
+- b7db111: Fix cold-start manual file reconciliation, file-watcher move-queue backpressure, Windows backup cleanup fallback, media preview keyboard shortcut guards, accessibility property bindings and forced-colors focus rings, and frontend build/icon task routing.
+- a2bb4a4: Split desktop frontend bundles with Rolldown code splitting and load library/settings dialogs asynchronously to reduce initial bundle size.
+- eeed6c6: Soften dark mode active sidebar navigation item fill to subtle translucent white (`white/8`, hover `11%`, active `15%`) for cleaner contrast against the dark sidebar surface.
+- 67445ec: Update the gallery view-size selector trigger icon to `lucide:gallery-horizontal-end` and align the global route progress bar track color with `--wui-color-page` across light and dark modes.
+- 4ea7eb5: Upgrade vulnerable Go dependency (`golang.org/x/net` to `v0.64.0`) to remediate known CVEs (`GO-2026-7051`, `GO-2026-7052`).
+- 3ca7ca1: Align Go module toolchain to 1.26.4 and resolve static analysis findings across SQLite row/statement closing and error checks, sync.Pool pointer boxing, log formatting, and unhandled close errors.
+- c7fd174: Preserve the 136px width on the MCP port number input in Settings.
+- e88dc91: Use pointer cursor on navigation links and navigation action buttons.
+- 9cbf9aa: Align the bottom padding of the filter rules dialog ("排除列表" / "已移除") with its horizontal padding, add per-body rotation with varying speeds and directions for planets and comets in the universe map, and silently follow local file moves/renames while running without prompting while directly marking offline or missing files unavailable.
+- dbb9838: Refine video and audio preview focus states with unified inset halo styling, add keyboard playback/seek/volume/mute shortcuts for audio and capture-phase handling for media previews, and remove the macro-zoom minimum screen radius floor on Universe map planets so planets stay proportional to stars at extreme zoom-out.
+- d071011: Standardize frontend Rolldown vendor code splitting into `vue-vendor` and `vue-third-party-vendor` using default recursive dependency grouping, and move the WKWebView `ScrollTimeline` guard into a synchronous `<head>` script in `index.html` so it always runs before static vendor chunks evaluate.
+- 3e7e1b5: Hide and reuse the native web preview window instead of destroying it immediately on close, clearing active pages to `about:blank` and destroying the hidden window after 15 minutes of idle time.
+
 ## 0.1.4
 
 ### Patch Changes

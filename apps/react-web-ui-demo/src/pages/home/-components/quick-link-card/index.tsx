@@ -99,7 +99,7 @@ export default function QuickLinkCard({
 
   return (
     <article
-      className="relative block h-full rounded-3xl text-left"
+      className="demo-quick-link-card group relative block h-full rounded-3xl text-left"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}

@@ -1,5 +1,58 @@
 # @greypan/web-ui
 
+## 17.0.0
+
+### Major Changes
+
+- b0142f4: Make `header-glow` on `<web-ui-layout>` transparent at rest (`opacity: 0`) by default and fade in smoothly as content scrolls underneath `<header>` (over the first `16px` of overlap), preventing top-row content washout while staying reactive to dynamic `slot="banner"` and header height changes.
+  
+  Migration: if you rely on `header-glow` staying visible at rest at the top of the page, set `--wui-glow-opacity: 1` on `<web-ui-layout>` or an ancestor.
+- c7fd174: Polish component visual craft and defaults:
+  
+  - Apply `.wui-glass` styling to unchecked `<web-ui-checkbox>` and `<web-ui-radio>` indicators while keeping checked states solid accent.
+  - Add `show-timestamp` / `showTimestamp` option on `<web-ui-toast>` and `toast()` (hidden by default) and reduce the close button size to `20px`.
+  - Add inline spacing between `<web-ui-spinner>` and its description text.
+  - Increase default `--wui-popover-padding` to `12px 16px`.
+  - Add deterministic soft pastel tints and refined typography to `<web-ui-avatar>` initials fallbacks with WCAG AA contrast across light and dark appearances.
+  - Introduce `--wui-input-number-width` (`160px`) for `<web-ui-input-number>` instead of sharing `--wui-input-width` (`200px`).
+  
+  Migration: Replace `--wui-input-width` overrides targeting `<web-ui-input-number>` with `--wui-input-number-width`.
+
+### Minor Changes
+
+- a86bd3a: feat(glow): add `--wui-glow-opacity` CSS custom property to control `.wui-glow` opacity
+- 3d1c70a: Replace the native `<textarea>` resize grip in `web-ui-textarea` with a custom bottom-right `pajamas:resize` handle driven by Pointer Events, anchored to the container corner regardless of `suffix`/`clearable`, rendered in a lighter color across states, and usable in `disabled` and `readonly` modes. Add the `no-resizable` boolean property to hide the handle and disable manual vertical resizing, and scope `max-height` to `autosize` mode while clamping manual shrinking to the current `rows` natural height.
+- 61217be: Polish visual details across Badge, ButtonGroup, Checkbox, Empty, ImagePreview, and ProgressCircle:
+  
+  - **ImagePreview**: Switch the full-viewport backdrop to a theme-following translucent surface with frosted blur (`--wui-image-preview-backdrop-blur`, default `18px`), align the counter height with the close button, and add a subtle vertical divider before the zoom reset control in the toolbar.
+  - **Badge**: Replace the 1px border with a 2px `box-shadow` cutout ring and tuck default corner offsets inward for count and dot badges.
+  - **ButtonGroup**: Shorten the default divider length (`--wui-button-group-divider-length`) from `20px` to `14px`.
+  - **Checkbox**: Enlarge the default check icon canvas by `2px` (`--wui-selection-control-size + 2px`) while keeping the checkmark centered and stroke-drawing animation intact.
+  - **Empty**: Increase the default icon size (`--wui-empty-icon-size`) from `40px` to `48px`.
+  - **ProgressCircle**: Refine the `pie` variant to an outer thin ring with an inset filled sector and clear breathing gap.
+- 511d2a9: Improve accessibility and forced-colors support across `web-ui-checkbox-group`, `web-ui-image-preview`, `web-ui-layout`, `web-ui-switch`, and `web-ui-slider`:
+  
+  - Sync `role="group"` and `aria-disabled` on `<web-ui-checkbox-group>` (including form-associated disabled state) and add reflected `aria-label` and `aria-labelledby` attributes.
+  - Add `imagePreview` to `ImagePreviewAriaLabels` for the modal dialog accessible name and trap Tab focus within the open `imagePreview()` dialog.
+  - Add `@media (forced-colors: active)` keyboard focus indicators using system `Highlight` outlines for `<web-ui-layout>` sidebar resize handles, `<web-ui-switch>`, and `<web-ui-slider>`.
+- e88dc91: Restore the translucent glass surface on unselected checkbox and radio indicators, and support `--wui-button-cursor` on button elements.
+- bcf0006: Add the `--wui-progress-circle-font-size` CSS custom property for `<web-ui-progress-circle>` value and default slot typography, and increase the default ring stroke width from `8` to `12`.
+- e32bf46: feat(web-ui): add `<web-ui-progress-circle>` component supporting `ring` and `pie` variants and extract shared internal progress controller
+
+### Patch Changes
+
+- dcd1f8e: Suppress pointer-triggered focus rings across nested Shadow DOM boundaries when opening modal `dialog` and `drawer` components via pointer input, while preserving `:focus-visible` indicators for keyboard open and navigation.
+- 200661b: Refine dark mode text tokens (`#dcdce0` / `#98989f`), align `segmented` `inset` track glass surface, and adjust `image-preview` toolbar button variants.
+- 67445ec: Export `lucideGalleryHorizontalEnd` (`lucide:gallery-horizontal-end`) and `lucidePalette` (`lucide:palette`) icons from `@greypan/web-ui/icons`.
+- f87abec: Disable JavaScript and declaration sourcemaps during CI publish builds to reduce published package size and avoid dangling source map references.
+- eeed6c6: Refine dark mode surface elevation tokens across page, sidebar, overlay, card, and menu layers, align `segmented` `inset` track fill with `--wui-color-surface-glass`, preserve `--wui-color-surface-control` contrast on unchecked `checkbox` and `radio` indicators without double-dimming disabled labels, and remove redundant glass ring borders on `toast`.
+- af1ab02: Add the `octiconMarkGithub24` icon export and restructure component documentation to put interactive samples first with caller-facing FAQ sections.
+- b7db111: Add a readable contrast backing for centered values in pie `web-ui-progress-circle` (including `forced-colors` mode) and refresh the built-in `aria-label` when document language changes at runtime.
+- Updated dependencies [f87abec]
+- Updated dependencies [f87abec]
+  - @greypan/browser-kit@4.1.1
+  - @greypan/js-kit@5.1.1
+
 ## 16.6.0
 
 ### Minor Changes

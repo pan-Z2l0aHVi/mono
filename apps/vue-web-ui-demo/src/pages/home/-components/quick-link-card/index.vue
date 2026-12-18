@@ -103,7 +103,7 @@ function handlePointerLeave() {
 
 <template>
   <article
-    class="relative block h-full rounded-3xl text-left"
+    class="demo-quick-link-card group relative block h-full rounded-3xl text-left"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"

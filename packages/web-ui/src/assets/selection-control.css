@@ -62,8 +62,8 @@
 }
 
 /*
- * 未选中态 indicator 挂载 .wui-glass 呈现组件库一致的玻璃轮廓与高光，同时显式覆写底色到
- * surface-control 档以保证在深浅页面与卡片底上均可辨；选中态卸载 .wui-glass 并切回实心 accent。
+ * 未选中态 indicator 挂载 .wui-glass 呈现组件库一致的玻璃轮廓、高光与透明玻璃底色；
+ * 选中态卸载 .wui-glass 并切回实心 accent。
  */
 :where(.wui-radio-circle, .wui-checkbox-box) {
   isolation: isolate;
@@ -77,13 +77,9 @@
   width: var(--wui-selection-control-size, 18px);
   height: var(--wui-selection-control-size, 18px);
 
-  background-color: var(--wui-color-surface-control, #eeeef3);
+  background-color: var(--wui-color-surface-glass, rgb(250 250 253 / 0.34));
 
   transition: background-color var(--wui-duration-trigger, 160ms) ease;
-}
-
-:where(.wui-radio-circle, .wui-checkbox-box).wui-glass {
-  background-color: var(--wui-color-surface-control, #eeeef3);
 }
 
 /*

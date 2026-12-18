@@ -991,16 +991,8 @@ msgid "确认保存"
 msgstr "确认保存"
 
 #: src/pages/home/index.vue
-msgid "打开抽屉"
-msgstr "打开抽屉"
-
-#: src/pages/home/index.vue
 msgid "悬停提示"
 msgstr "悬停提示"
-
-#: src/pages/home/index.vue
-msgid "触发通知"
-msgstr "触发通知"
 
 #: src/pages/home/index.vue
 msgid "侧边抽屉预览"
@@ -1013,3 +1005,11 @@ msgstr "关闭"
 #: src/pages/home/index.vue
 msgid "支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。"
 msgstr "支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。"
+
+#: src/pages/home/index.vue
+msgid "打开弹窗预览"
+msgstr "打开弹窗预览"
+
+#: src/pages/home/index.vue
+msgid "打开抽屉预览"
+msgstr "打开抽屉预览"

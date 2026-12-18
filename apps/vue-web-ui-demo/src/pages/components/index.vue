@@ -228,8 +228,12 @@ function replaySvgLines() {
       </web-ui-button>
     </web-ui-button-group>
 
-    <web-ui-icon data-overview-component="icon" :icon="lucideThumbsUp" :size="20"></web-ui-icon>
-    <web-ui-icon :icon="lucideHeart" :size="20" class="text-pink-500"></web-ui-icon>
+    <web-ui-button icon variant="ghost" data-overview-component="icon" aria-label="点赞">
+      <web-ui-icon :icon="lucideThumbsUp" :size="20"></web-ui-icon>
+    </web-ui-button>
+    <web-ui-button icon variant="ghost" aria-label="喜欢" class="[--wui-button-color:var(--color-pink-500,#ec4899)]">
+      <web-ui-icon :icon="lucideHeart" :size="20"></web-ui-icon>
+    </web-ui-button>
     <web-ui-button
       icon
       variant="ghost"
@@ -531,7 +535,7 @@ function replaySvgLines() {
 
     <web-ui-empty
       data-overview-component="empty"
-      class="[--wui-empty-icon-size:36px] [--wui-empty-min-height:auto] [--wui-empty-padding:12px_16px]"
+      class="[--wui-empty-min-height:auto] [--wui-empty-padding:12px_16px]"
       title="暂无内容"
       description="尝试调整筛选条件，或稍后再试。"
     ></web-ui-empty>

@@ -558,6 +558,7 @@ const fourStates = {
 | `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                                                         | 随变体               |
 | `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。 | 随变体               |
 | `--wui-button-bg-active` | 按下背景颜色，`:active` 且非禁用时生效，不挑指针设备；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。         | 随变体               |
+| `--wui-button-cursor`    | 按钮光标样式（例如导航类动作可设为 `pointer`）；禁用态仍由 `:disabled` 规则固定为 `not-allowed`。                                                  | `default`            |
 
 ## FAQ
 

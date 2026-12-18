@@ -6,7 +6,7 @@
 
 这是 [`@greypan/js-kit`](../../packages/js-kit/README.CN.md)、[`@greypan/browser-kit`](../../packages/browser-kit/README.CN.md)、[`@greypan/codeblock-sandbox`](../../packages/codeblock-sandbox/README.CN.md)、[`@greypan/deps-reload`](../../packages/deps-reload/README.CN.md) 与 [`@greypan/unplugin-web-components`](../../packages/unplugin-web-components/README.CN.md) 的文档与交互示例站。
 
-[![Dev Kit Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/Screenshot_JPG_localhost_2026-12-03_10-07-14.jpg)](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
+[![Dev Kit Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/dev-kit-family-zh.webp)](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 
 **在线演示：** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
 
