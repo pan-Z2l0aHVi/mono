@@ -61,7 +61,9 @@ func setupTestLibrary(t *testing.T) (*core.Library, func()) {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	lib := core.NewLibrary(db, remote.NewFetcher(remote.WithTransport(offlineRoundTripper{})))
+	offlineFetcher := remote.NewFetcher(remote.WithTransport(offlineRoundTripper{}))
+	lib := core.NewLibrary(db, offlineFetcher)
+	lib.SetSafeFetcher(offlineFetcher)
 	return lib, func() {
 		lib.StopHashBackfill()
 		_ = db.Close()
