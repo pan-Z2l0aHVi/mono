@@ -1,0 +1,607 @@
+<script setup lang="ts">
+import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
+import { lucideInfo } from '@greypan/web-ui/icons'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { useDefaultOpenWith } from '@/utils/library/open-with'
+import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
+import { createPreviewSession } from '@/utils/library/preview-session'
+
+import ResourceThumbnail from '../resource-thumbnail/index.vue'
+
+import PreviewCode from './components/preview-code/index.vue'
+import PreviewEmptyState from './components/preview-empty-state/index.vue'
+import PreviewImageControls from './components/preview-image-controls/index.vue'
+import PreviewImage from './components/preview-image/index.vue'
+import PreviewMarkdown from './components/preview-markdown/index.vue'
+import PreviewMoreMenu from './components/preview-more-menu/index.vue'
+import { MEDIA_KEY_SHORTCUTS, useMediaPreviewShortcuts } from './utils/use-media-preview-shortcuts'
+import { useVideoThumbnailBackfill } from './utils/use-video-thumbnail-backfill'
+
+const previewLoadingScrimClass =
+  'absolute inset-0 z-[5] grid place-items-center bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)] backdrop-blur-[4px]'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    resource: ResourceView | null
+    mobile: boolean
+    /** markdown 链接点击的出口：交系统浏览器打开（WebView 不自行导航）。 */
+    openExternal: (target: string) => Promise<void>
+    /** 视频播放首帧机会性回填出口；缺省时回退直接 POST。 */
+    saveThumbnail?: ((thumbnailUrl: string, jpeg: Blob) => Promise<boolean | void>) | null
+    /** 解析「打开方式」默认应用显示名；缺省时回落通用文案。 */
+    resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
+    /** 「打开方式」默认应用的真实图标（PNG data URL）；null 时回落抽象图标。 */
+    resolveDefaultOpenWithIcon?: (resource: ResourceView) => Promise<string | null>
+    /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
+    fileManagerIconUrl?: string | null
+    /** 是否展示「找回资源」入口（图谱页未挂载找回弹窗时传 false）。 */
+    showRecover?: boolean
+  }>(),
+  {
+    showRecover: true
+  }
+)
+
+const recoverResourceLabel = computed(() => '找回资源')
+const replaceResourceLabel = computed(() => '更换资源')
+
+const emit = defineEmits<{
+  'update:open': [value: boolean]
+  recover: [source: ResourceSourceView]
+  replaceSource: [source: ResourceSourceView]
+  detail: [resource: ResourceView]
+  showInFileManager: [source: ResourceSourceView]
+  copy: [resource: ResourceView]
+  download: [resource: ResourceView]
+  copyLocation: [source: ResourceSourceView]
+}>()
+
+const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
+  () => props.open,
+  () => props.resource,
+  res => props.resolveDefaultOpenWith?.(res) ?? Promise.resolve(''),
+  res => props.resolveDefaultOpenWithIcon?.(res) ?? Promise.resolve(null)
+)
+
+const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
+const drawerRef = ref<WebUiDrawer | null>(null)
+const videoRef = ref<HTMLVideoElement | null>(null)
+const audioRef = ref<HTMLAudioElement | null>(null)
+const videoFocusRef = ref<HTMLElement | null>(null)
+const audioFocusRef = ref<HTMLElement | null>(null)
+const mediaStopped = ref(false)
+const mediaActivationEpoch = ref(0)
+const videoAspectRatio = ref<number | null>(null)
+
+function stopMediaElement(element: HTMLMediaElement | null | undefined) {
+  if (!element || !element.hasAttribute('src')) return
+  try {
+    element.pause()
+  } catch {
+    // 忽略部分 WebView/jsdom 媒体暂停异常
+  }
+  element.removeAttribute('src')
+  try {
+    element.load()
+  } catch {
+    // 忽略部分 WebView/jsdom 媒体重置异常
+  }
+}
+
+function stopActiveMedia() {
+  mediaStopped.value = true
+  stopMediaElement(videoRef.value)
+  stopMediaElement(audioRef.value)
+}
+const session = createPreviewSession(
+  {
+    open: () => props.open,
+    resource: () => props.resource
+  },
+  {
+    openExternal: target => props.openExternal(target)
+  }
+)
+const state = session.state
+const isDocumentMode = computed(
+  () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
+)
+const openInDefaultAppLabel = computed(() =>
+  defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
+)
+const moreMenuSource = computed(() => {
+  if (!props.resource || state.value.kind === 'closed') return null
+  if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
+  return copyableSource(props.resource)
+})
+const emptyStateAction = computed(() => {
+  if (state.value.kind !== 'empty') return null
+  const current = state.value
+  if (current.canReplace && current.source) {
+    const source = current.source
+    return {
+      label: replaceResourceLabel.value,
+      run: () => emit('replaceSource', source)
+    }
+  }
+  if (current.canRecover && current.source && props.showRecover !== false) {
+    const source = current.source
+    return {
+      label: recoverResourceLabel.value,
+      run: () => emit('recover', source)
+    }
+  }
+  if (current.canOpenExternal && current.externalTarget) {
+    const target = current.externalTarget
+    return {
+      label: openInDefaultAppLabel.value,
+      run: () => props.openExternal(target)
+    }
+  }
+  return null
+})
+const failedPreviewAction = computed(() => {
+  const resource = props.resource
+  const source = session.source.value
+  if (!resource || !source) return null
+  if (!resource.available && source.type === 'file' && props.showRecover !== false) {
+    return {
+      label: recoverResourceLabel.value,
+      run: () => emit('recover', source)
+    }
+  }
+  if (!source.location) return null
+  return {
+    label: openInDefaultAppLabel.value,
+    run: () => props.openExternal(source.location)
+  }
+})
+
+/*
+ * 图像预览的玻璃控制组（缩小/放大、逆/顺时针旋转、复原）。控制状态读 PreviewImage
+ * 暴露的响应式布尔：mediaKey 换图时组件重建，变换与禁用态随之自然归零。
+ */
+const previewImageRef = ref<InstanceType<typeof PreviewImage> | null>(null)
+const imageCanZoomOut = computed(() => previewImageRef.value?.canZoomOut ?? false)
+const imageCanZoomIn = computed(() => previewImageRef.value?.canZoomIn ?? false)
+const imagePristine = computed(() => previewImageRef.value?.pristine ?? true)
+
+const videoBackfill = useVideoThumbnailBackfill({
+  state,
+  source: session.source,
+  saveThumbnail: () => props.saveThumbnail
+})
+
+useMediaPreviewShortcuts({
+  open: () => props.open,
+  state,
+  drawerRef,
+  videoRef,
+  videoFocusRef,
+  audioRef,
+  audioFocusRef
+})
+
+watch(
+  () => props.open,
+  open => {
+    if (!open) {
+      stopActiveMedia()
+    } else {
+      mediaStopped.value = false
+    }
+  },
+  { flush: 'sync' }
+)
+
+watch(
+  () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null),
+  (nextKey, prevKey) => {
+    if (nextKey !== prevKey) {
+      videoAspectRatio.value = null
+      stopActiveMedia()
+      if (nextKey && props.open) {
+        mediaStopped.value = false
+      }
+    }
+  },
+  { flush: 'sync' }
+)
+
+onDeactivated(() => {
+  stopActiveMedia()
+})
+
+onActivated(() => {
+  if (props.open && mediaStopped.value) {
+    mediaStopped.value = false
+    mediaActivationEpoch.value += 1
+  }
+})
+
+onBeforeUnmount(() => {
+  stopActiveMedia()
+  videoBackfill.dispose()
+  session.dispose()
+})
+
+/*
+ * web-ui 的 `open-change` 是 bubbles + composed 契约：抽屉内部的 tooltip / popover / dropdown
+ * 收起时也会派发同名事件并冒泡经过宿主。只认抽屉自己派发的那一份，否则鼠标悬停控制组按钮后
+ * 移开（tooltip 收起）会被当成「关闭抽屉」的请求——表现为点一下按钮抽屉就关。
+ */
+function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+  if (event.target !== event.currentTarget) return
+  emit('update:open', event.detail.open)
+}
+
+function handleMediaLoaded(mediaKey: string, event: Event) {
+  const element = event.target
+  if (!props.open || mediaStopped.value) return
+  session.onMediaLoaded(mediaKey)
+  if (element instanceof HTMLMediaElement && element.paused) {
+    void Promise.resolve(element.play?.()).catch(() => {})
+  }
+  if (element instanceof HTMLVideoElement) {
+    videoBackfill.onVideoLoaded(mediaKey, element)
+  }
+}
+
+function handleVideoTimeUpdate(mediaKey: string, event: Event) {
+  const video = event.target
+  if (video instanceof HTMLVideoElement) {
+    videoBackfill.onVideoTimeUpdate(mediaKey, video)
+  }
+}
+
+function handleVideoMetadata(mediaKey: string, event: Event) {
+  const video = event.target as HTMLVideoElement
+  session.onVideoMetadata(mediaKey, video.videoWidth, video.videoHeight)
+  if (
+    state.value.kind === 'video' &&
+    state.value.mediaKey === mediaKey &&
+    video.videoWidth > 0 &&
+    video.videoHeight > 0
+  ) {
+    videoAspectRatio.value = video.videoWidth / video.videoHeight
+  }
+}
+</script>
+
+<template>
+  <!--
+    drag zone 取 32px（drawer 自己的默认值是 20px，见 CHANGELOG：曾从 32px 收窄并留了
+    「consumer 可覆回 32px+」的口子）。20px 在 720px 宽的 panel 边缘上太窄，拖拽命中率低。
+  -->
+  <web-ui-drawer
+    ref="drawerRef"
+    page-shift
+    :open="open"
+    :placement="placement"
+    .ariaDialogLabel="'资源预览'"
+    draggable
+    .dragHandleOnly="!mobile"
+    fullable
+    controlled
+    class="mobile:[--wui-drawer-height:80vh] mobile:[--wui-drawer-inset:0px] mobile:[--wui-drawer-radius:28px_28px_0_0] [--wui-drawer-width:max(60vw,320px)] [--wui-drawer-content-padding:0px] [--wui-empty-padding:0px] [--wui-drawer-drag-zone-size:32px]"
+    @open-change="handleOpenChange"
+  >
+    <!--
+      open && resource 双重守卫：selectedResource 由行点击即赋值，而 previewOpen 仍是 false，
+      此时 dialog 是 display:none。加上 state.kind !== 'closed' && resource 让媒体元素随关闭一并卸载。
+    -->
+    <div
+      v-if="state.kind !== 'closed' && resource"
+      class="min-h-0 rounded-[var(--wui-drawer-radius,28px)]"
+      :class="
+        isDocumentMode
+          ? 'min-h-full w-full'
+          : 'grid h-full w-full grid-rows-[minmax(0,1fr)] overflow-hidden mobile:h-(--wui-drawer-height)'
+      "
+    >
+      <div v-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
+        <PreviewEmptyState
+          fill="min-full"
+          :title="state.title"
+          :description="state.description"
+          :icon="
+            !resource.available || state.reason === 'source-unavailable'
+              ? unavailableResourceIcon(resource.kind, state.source)
+              : resourceIcon(resource.kind)
+          "
+          :action-label="emptyStateAction?.label"
+          @action="emptyStateAction?.run()"
+        />
+      </div>
+
+      <div v-else-if="state.kind === 'image'" class="relative min-h-0 overflow-hidden">
+        <PreviewEmptyState
+          v-if="state.status === 'failed'"
+          title="无法显示这张图像"
+          description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <PreviewImage
+          v-else
+          ref="previewImageRef"
+          :key="state.mediaKey"
+          :src="state.src"
+          :alt="resource.title"
+          :class="{ invisible: state.status === 'loading' }"
+          @load="session.onMediaLoaded(state.mediaKey)"
+          @error="session.onMediaError(state.mediaKey)"
+        />
+        <PreviewImageControls
+          v-if="state.status === 'ready'"
+          :mobile="mobile"
+          :can-zoom-out="imageCanZoomOut"
+          :can-zoom-in="imageCanZoomIn"
+          :pristine="imagePristine"
+          @zoom-out="previewImageRef?.zoomOut()"
+          @zoom-in="previewImageRef?.zoomIn()"
+          @rotate="previewImageRef?.rotateBy($event)"
+          @reset="previewImageRef?.reset()"
+        />
+        <div
+          v-if="state.status === 'loading'"
+          :class="previewLoadingScrimClass"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner :size="40" />
+        </div>
+      </div>
+
+      <div
+        v-else-if="state.kind === 'video'"
+        data-media-focus-stage="video"
+        class="relative flex min-h-0 items-center justify-center overflow-hidden rounded-[inherit] [container-type:size]"
+      >
+        <PreviewEmptyState
+          v-if="state.status === 'failed'"
+          title="无法播放这个视频"
+          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <!--
+          收缩包裹容器：保持视频零留白全宽/全高铺排，同时让内发光 focus 覆盖层严格贴合
+          <video> 自身四边内缘（横屏/竖屏一致，不裁切且不拦截控件点击）。
+        -->
+        <div
+          v-else
+          ref="videoFocusRef"
+          data-video-focus-box
+          data-media-focus-surface
+          role="region"
+          tabindex="0"
+          :aria-label="resource.title"
+          :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
+          class="video-box media-focus-surface relative flex max-h-full max-w-full bg-black"
+          :class="[
+            videoAspectRatio
+              ? 'h-[min(100cqh,calc(100cqw/var(--video-ar)))] w-[min(100cqw,calc(100cqh*var(--video-ar)))]'
+              : '',
+            { invisible: state.status === 'loading' }
+          ]"
+          :style="videoAspectRatio ? { '--video-ar': String(videoAspectRatio) } : undefined"
+        >
+          <video
+            ref="videoRef"
+            :key="`${state.mediaKey}:${mediaActivationEpoch}`"
+            :src="mediaStopped ? undefined : state.src || undefined"
+            :aria-label="resource.title"
+            :class="videoAspectRatio ? 'size-full' : 'h-auto w-auto max-h-[100cqh] max-w-[100cqw]'"
+            class="block bg-black"
+            controls
+            controlslist="nodownload nofullscreen"
+            autoplay
+            playsinline
+            preload="auto"
+            @loadedmetadata="handleVideoMetadata(state.mediaKey, $event)"
+            @loadeddata="handleMediaLoaded(state.mediaKey, $event)"
+            @timeupdate="handleVideoTimeUpdate(state.mediaKey, $event)"
+            @error="session.onMediaError(state.mediaKey)"
+          ></video>
+          <div
+            v-if="state.status === 'ready'"
+            aria-hidden="true"
+            data-video-focus-ring
+            class="video-focus-inset-halo pointer-events-none absolute inset-0 z-[3]"
+          />
+        </div>
+        <div
+          v-if="state.status === 'loading'"
+          :class="previewLoadingScrimClass"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner :size="40" />
+        </div>
+      </div>
+
+      <div v-else-if="state.kind === 'audio'" class="relative grid min-h-0 place-items-center overflow-hidden p-4">
+        <PreviewEmptyState
+          v-if="state.status === 'failed'"
+          title="无法播放这段音频"
+          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <div
+          v-else
+          ref="audioFocusRef"
+          data-media-focus-stage="audio"
+          data-media-focus-surface
+          data-audio-focus-card
+          tabindex="0"
+          role="region"
+          :aria-label="resource.title"
+          :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
+          class="audio-focus-card media-focus-surface relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl p-6"
+        >
+          <ResourceThumbnail
+            class="!size-24 !rounded-3xl"
+            :kind="resource.kind"
+            detail
+            :unavailable="!resource.available"
+            :source="session.source.value"
+            :media-url="session.source.value?.mediaUrl ?? null"
+            :thumbnail-url="session.source.value?.thumbnailUrl ?? null"
+          />
+          <web-ui-middle-ellipsis
+            class="w-full max-w-full text-center text-base font-medium text-(--wui-color-text)"
+            :text="resource.title"
+            :aria-label="resource.title"
+            role="text"
+          />
+          <audio
+            ref="audioRef"
+            :key="`${state.mediaKey}:${mediaActivationEpoch}`"
+            :src="mediaStopped ? undefined : state.src || undefined"
+            class="audio-native-control w-full"
+            :class="{ invisible: state.status === 'loading' }"
+            controls
+            controlslist="nodownload"
+            autoplay
+            preload="auto"
+            @loadeddata="handleMediaLoaded(state.mediaKey, $event)"
+            @error="session.onMediaError(state.mediaKey)"
+          ></audio>
+        </div>
+        <div
+          v-if="state.status === 'loading'"
+          :class="previewLoadingScrimClass"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner :size="40" />
+        </div>
+      </div>
+
+      <div v-else-if="state.kind === 'text' || state.kind === 'markdown' || state.kind === 'code'" class="min-h-full">
+        <div
+          v-if="state.status === 'loading'"
+          class="grid min-h-[calc(100vh-40px)] place-items-center mobile:min-h-(--wui-drawer-height)"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner :size="40" />
+        </div>
+        <div
+          v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined"
+          class="min-w-0 p-4 text-sm wrap-anywhere text-(--wui-color-text-secondary)"
+        >
+          {{ state.error }}
+        </div>
+        <PreviewEmptyState
+          v-else-if="state.status === 'failed'"
+          fill="document"
+          title="无法读取这个文件"
+          :description="state.error"
+          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :action-label="failedPreviewAction?.label"
+          @action="failedPreviewAction?.run()"
+        />
+        <template v-else>
+          <div
+            v-if="state.notice"
+            role="status"
+            class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
+          >
+            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
+            <span class="min-w-0 wrap-anywhere">{{ state.notice }}</span>
+          </div>
+          <pre
+            v-if="state.kind === 'text'"
+            class="m-0 p-4 font-mono text-xs leading-5 whitespace-pre-wrap wrap-break-word"
+            >{{ state.text }}</pre>
+          <PreviewMarkdown
+            v-else-if="state.kind === 'markdown'"
+            :nodes="state.nodes"
+            :open-link="session.openMarkdownLink"
+          />
+          <PreviewCode
+            v-else
+            :code="state.code"
+            :highlighted-html="state.highlightedHtml"
+            :over-highlight-limit="state.overHighlightLimit"
+          />
+        </template>
+      </div>
+
+      <PreviewMoreMenu
+        v-if="moreMenuSource"
+        :resource="resource"
+        :source="moreMenuSource"
+        :default-open-with-name="defaultOpenWithName"
+        :default-open-with-icon-url="defaultOpenWithIconUrl"
+        :file-manager-icon-url="fileManagerIconUrl"
+        @detail="emit('detail', $event)"
+        @open-external="openExternal($event)"
+        @show-in-file-manager="emit('showInFileManager', $event)"
+        @copy="emit('copy', $event)"
+        @download="emit('download', $event)"
+        @copy-location="emit('copyLocation', $event)"
+      />
+    </div>
+  </web-ui-drawer>
+</template>
+
+<style scoped>
+/* 覆写 global.css 未分层的 3px outline，视频与音频统一采用内发光微框语言 */
+.media-focus-surface:focus-visible,
+.audio-native-control:focus-visible {
+  outline: none;
+}
+
+.video-focus-inset-halo {
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--wui-color-accent) 78%, #fff 16%),
+    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 30%, transparent);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audio-focus-card {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--wui-color-text) 2.5%, transparent);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audio-focus-card:focus-visible,
+.audio-focus-card:has(:focus-visible) {
+  border-color: color-mix(in srgb, var(--wui-color-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--wui-color-accent) 4%, var(--wui-color-page));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--wui-color-accent) 45%, transparent),
+    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
+}
+
+:global(web-ui-theme[motion='reduced']) .video-focus-inset-halo,
+:global(web-ui-theme[motion='reduced']) .audio-focus-card {
+  transition: none;
+}
+
+.video-box:focus-visible .video-focus-inset-halo,
+.video-box:has(:focus-visible) .video-focus-inset-halo {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-focus-inset-halo,
+  .audio-focus-card {
+    transition: none;
+  }
+}
+</style>

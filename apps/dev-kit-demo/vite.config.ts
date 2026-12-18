@@ -153,6 +153,7 @@ export default defineConfig({
     codeblockSandbox({ clientEntry: '/src/sandbox-client.ts' }),
     vueRouter({
       caseSensitive: false,
+      exclude: ['**/-*/**', '**/__tests__/**'],
       importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
     }),
     vue({

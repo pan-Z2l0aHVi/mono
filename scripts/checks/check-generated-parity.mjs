@@ -12,7 +12,7 @@ import process from 'node:process'
 const root = path.resolve(import.meta.dirname, '../..')
 const reactGenerated = path.join(root, 'apps', 'react-web-ui-demo', 'src', 'generated')
 const vueGenerated = path.join(root, 'apps', 'vue-web-ui-demo', 'src', 'generated')
-const reactRoutes = path.join(root, 'apps', 'react-web-ui-demo', 'src', 'routes', 'components')
+const reactRoutes = path.join(root, 'apps', 'react-web-ui-demo', 'src', 'pages', 'components')
 const vuePages = path.join(root, 'apps', 'vue-web-ui-demo', 'src', 'pages', 'components')
 
 // 判据结构的固定计数：两端各一条 load 判据，其余手写单例。meta 的用例数按目录实时推导，
@@ -22,6 +22,7 @@ const SINGLETON_CASES = 6
 
 const only = (a, b) => a.filter(value => !b.includes(value))
 const filesIn = dir => fs.readdirSync(dir).sort()
+const routeEntriesIn = dir => filesIn(dir).filter(name => !name.startsWith('-') && name !== '__tests__')
 const metaFilesIn = dir => filesIn(dir).filter(name => name.endsWith('.meta.js'))
 const read = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8')
 
@@ -124,14 +125,14 @@ test('中英文档集合对齐（CHANGELOG 只存在于英文）', () => {
 // findComponentRoute / findComponentSubdoc 作为唯一真相源驱动。
 test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由', () => {
   assert.deepEqual(
-    filesIn(reactRoutes),
+    routeEntriesIn(reactRoutes),
     ['$component', 'index.tsx'],
     'React 组件路由目录只能包含 $component 目录与 index.tsx（不得有同级 $component.tsx layout）'
   )
   assert.deepEqual(
-    filesIn(path.join(reactRoutes, '$component')),
-    ['$subdoc.tsx', 'index.tsx'],
-    'React $component 子目录只能包含 $subdoc.tsx 与 index.tsx'
+    routeEntriesIn(path.join(reactRoutes, '$component')),
+    ['$subdoc', 'index.tsx'],
+    'React $component 子目录只能包含 $subdoc 目录与 index.tsx'
   )
   assert.deepEqual(
     filesIn(vuePages),
@@ -140,8 +141,8 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
   )
   assert.deepEqual(
     filesIn(path.join(vuePages, '[component]')),
-    ['[subdoc].vue', 'index.vue'],
-    'Vue [component] 子目录只能包含 [subdoc].vue 与 index.vue'
+    ['[subdoc]', 'index.vue'],
+    'Vue [component] 子目录只能包含 [subdoc] 目录与 index.vue'
   )
   assert.match(
     read(path.join(reactRoutes, '$component'), 'index.tsx'),
@@ -149,7 +150,7 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
     'React 父组件动态路由必须调用 findComponentRoute'
   )
   assert.match(
-    read(path.join(reactRoutes, '$component'), '$subdoc.tsx'),
+    read(path.join(reactRoutes, '$component', '$subdoc'), 'index.tsx'),
     /\bfindComponentSubdoc\b/,
     'React 子组件动态路由必须调用 findComponentSubdoc'
   )
@@ -159,7 +160,7 @@ test('React 与 Vue 组件页均收敛为无同级 layout 的嵌套动态路由'
     'Vue 父组件动态页面必须调用 findComponentRoute'
   )
   assert.match(
-    read(path.join(vuePages, '[component]'), '[subdoc].vue'),
+    read(path.join(vuePages, '[component]', '[subdoc]'), 'index.vue'),
     /\bfindComponentSubdoc\b/,
     'Vue 子组件动态页面必须调用 findComponentSubdoc'
   )

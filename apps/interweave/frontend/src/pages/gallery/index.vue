@@ -5,39 +5,39 @@ import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
-import GalleryAdvancedFilterDrawer from '@/components/gallery/GalleryAdvancedFilterDrawer.vue'
-import GalleryMasonry from '@/components/gallery/GalleryMasonry.vue'
-import GalleryToolbar from '@/components/gallery/GalleryToolbar.vue'
-import DetailDrawer from '@/components/library/DetailDrawer.vue'
-import { resolveWebPreviewTarget } from '@/components/library/preview'
-import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
+import DetailDrawer from '@/components/detail-drawer/index.vue'
+import PreviewDrawer from '@/components/preview-drawer/index.vue'
+import { createLibraryEventSync } from '@/composables/library-event-sync'
+import { useConfirmQueue } from '@/composables/use-confirm-queue'
+import { selectLitEditor } from '@/composables/use-editor-focus-restore'
+import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
+import { canGoBack, canGoForward } from '@/composables/use-history-nav'
+import { useLibrarySelection } from '@/composables/use-library-selection'
+import { useResourceActions } from '@/composables/use-resource-actions'
+import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
+import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
+import GalleryAdvancedFilterDrawer from '@/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue'
+import GalleryMasonry from '@/pages/gallery/-components/gallery-masonry/index.vue'
+import GalleryToolbar from '@/pages/gallery/-components/gallery-toolbar/index.vue'
+import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
+import { useGalleryStore } from '@/stores/gallery'
+import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+import { useUiStore } from '@/stores/ui'
+import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import {
   createOptimisticRename,
   DRAWER_TITLE_EDITOR_KEY,
   normalizeRenameTitle,
   type NameEditorRef
-} from '@/components/library/rename'
-import { createLibraryEventSync } from '@/composables/libraryEventSync'
-import { useConfirmQueue } from '@/composables/useConfirmQueue'
-import { selectLitEditor } from '@/composables/useEditorFocusRestore'
-import { useGalleryAudioController, useVideoHoverController } from '@/composables/useGalleryMediaControllers'
-import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLibrarySelection } from '@/composables/useLibrarySelection'
-import { useResourceActions } from '@/composables/useResourceActions'
-import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
-import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
-import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
-import { useGalleryStore } from '@/stores/gallery'
-import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
-import { useUiStore } from '@/stores/ui'
+} from '@/utils/library/rename'
 
 const props = defineProps<{
   runtime?: LibraryRuntime
 }>()
 
-const ConfirmDialog = defineAsyncComponent(() => import('@/components/library/ConfirmDialog.vue'))
-const EditTagsDialog = defineAsyncComponent(() => import('@/components/library/EditTagsDialog.vue'))
-const RestoreDialog = defineAsyncComponent(() => import('@/components/library/RestoreDialog.vue'))
+const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-dialog/index.vue'))
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
+const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
 const router = useRouter()
 const { mobile } = storeToRefs(useUiStore())

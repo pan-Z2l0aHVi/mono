@@ -4,7 +4,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { loadShellLocale } from '@/i18n/locale'
-import Home from '@/routes/home/-component'
+import Home from '@/pages/home/-components/home'
 
 function renderHome() {
   const rootRoute = createRootRoute()

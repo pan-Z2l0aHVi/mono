@@ -2,7 +2,6 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { formatDate, formatListJoin } from '@/components/library/presentation'
 import {
   applyLocale,
   currentLocale,
@@ -12,6 +11,7 @@ import {
   webUiCloseLabel,
   webUiLayoutAriaLabels
 } from '@/i18n'
+import { formatDate, formatListJoin } from '@/utils/library/presentation'
 
 describe('i18n runtime', () => {
   afterEach(async () => {

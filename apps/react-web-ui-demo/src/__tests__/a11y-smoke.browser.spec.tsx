@@ -7,7 +7,7 @@ import { cleanup, render, waitFor } from '@testing-library/react'
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { Root } from '@/components/root'
+import { Root } from '@/app/components/root'
 import { loadShellLocale, LocaleProvider } from '@/i18n/locale'
 import { resetUiStore } from '@/stores/ui'
 

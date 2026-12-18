@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderToString } from 'vue/server-renderer'
 import { loadLocale } from 'wuchale/load-utils'
 
-import Changelog from '../pages/changelog.vue'
+import Changelog from '../pages/changelog/index.vue'
 
 // 壳文案（含静态「更新日志」H1）经 wuchale 改写：先提交语种 catalog，断言里才有文本。
 await loadLocale('zh-CN')

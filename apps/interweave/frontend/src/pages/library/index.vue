@@ -18,41 +18,41 @@ import {
 } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
-import type AddDialogComponent from '@/components/library/AddDialog.vue'
-import DetailDrawer from '@/components/library/DetailDrawer.vue'
-import { createImportSession } from '@/components/library/importSession'
-import { resolveWebPreviewTarget } from '@/components/library/preview'
-import PreviewDrawer from '@/components/library/PreviewDrawer.vue'
-import { createPreviewLease } from '@/components/library/previewLease'
-import {
-  createOptimisticRename,
-  DRAWER_TITLE_EDITOR_KEY,
-  normalizeRenameTitle,
-  type NameEditorRef
-} from '@/components/library/rename'
-import ResourceList from '@/components/library/ResourceList.vue'
-import Toolbar from '@/components/library/Toolbar.vue'
-import { createLibraryEventSync } from '@/composables/libraryEventSync'
+import DetailDrawer from '@/components/detail-drawer/index.vue'
+import PreviewDrawer from '@/components/preview-drawer/index.vue'
+import { createLibraryEventSync } from '@/composables/library-event-sync'
 import {
   MENU_ADD_RESOURCE_EVENT,
   MENU_FOCUS_SEARCH_EVENT,
   MENU_IMPORT_FROM_CLIPBOARD_EVENT,
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
-} from '@/composables/menuActions'
-import { useAsyncRef } from '@/composables/useAsyncRef'
-import { useConfirmQueue } from '@/composables/useConfirmQueue'
-import { selectLitEditor } from '@/composables/useEditorFocusRestore'
-import { canGoBack, canGoForward } from '@/composables/useHistoryNav'
-import { useLibrarySelection } from '@/composables/useLibrarySelection'
-import { useResourceActions } from '@/composables/useResourceActions'
-import { useRestoreDialogHost } from '@/composables/useRestoreDialogHost'
-import { useWebPreviewSync } from '@/composables/useWebPreviewSync'
-import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/windowFileDrop'
+} from '@/composables/menu-actions'
+import { useConfirmQueue } from '@/composables/use-confirm-queue'
+import { selectLitEditor } from '@/composables/use-editor-focus-restore'
+import { canGoBack, canGoForward } from '@/composables/use-history-nav'
+import { useLibrarySelection } from '@/composables/use-library-selection'
+import { useResourceActions } from '@/composables/use-resource-actions'
+import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
+import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
+import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/window-file-drop'
+import type AddDialogComponent from '@/pages/library/-components/add-dialog/index.vue'
+import ResourceList from '@/pages/library/-components/resource-list/index.vue'
+import Toolbar from '@/pages/library/-components/toolbar/index.vue'
+import { createImportSession } from '@/pages/library/-utils/import-session'
+import { useAsyncRef } from '@/pages/library/-utils/use-async-ref'
 import type { LibraryQueueItem } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
+import { resolveWebPreviewTarget } from '@/utils/library/preview'
+import { createPreviewLease } from '@/utils/library/preview-lease'
+import {
+  createOptimisticRename,
+  DRAWER_TITLE_EDITOR_KEY,
+  normalizeRenameTitle,
+  type NameEditorRef
+} from '@/utils/library/rename'
 
 definePage({
   meta: { keepAlive: true }
@@ -199,11 +199,13 @@ const {
 
 const resourceListRef = ref<InstanceType<typeof ResourceList>>()
 let pendingDeleteFocus: number | null = null
-const AddDialog = defineAsyncComponent(() => import('@/components/library/AddDialog.vue'))
-const ConfirmDialog = defineAsyncComponent(() => import('@/components/library/ConfirmDialog.vue'))
-const DuplicateConfirmDialog = defineAsyncComponent(() => import('@/components/library/DuplicateConfirmDialog.vue'))
-const EditTagsDialog = defineAsyncComponent(() => import('@/components/library/EditTagsDialog.vue'))
-const RestoreDialog = defineAsyncComponent(() => import('@/components/library/RestoreDialog.vue'))
+const AddDialog = defineAsyncComponent(() => import('@/pages/library/-components/add-dialog/index.vue'))
+const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-dialog/index.vue'))
+const DuplicateConfirmDialog = defineAsyncComponent(
+  () => import('@/pages/library/-components/duplicate-confirm-dialog/index.vue')
+)
+const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
+const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
 /** 菜单「导入来自 › 链接」要把 AddDialog 直接翻到链接输入，通过 useAsyncRef 兼容异步挂载时序。 */
 const { target: addDialogRef, invoke: callAddDialog } = useAsyncRef<InstanceType<typeof AddDialogComponent>>()

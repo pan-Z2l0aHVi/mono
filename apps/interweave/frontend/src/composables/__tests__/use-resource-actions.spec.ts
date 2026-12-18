@@ -1,0 +1,526 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { getResourceDownloadProgress, resetAllResourceDownloadProgress } from '@/composables/download-progress'
+import type { LibraryRuntime } from '@/services/library'
+import { toResourceView, type ResourceSourceView } from '@/stores/library'
+import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
+
+import {
+  FilePreviewDTO,
+  ResourceDTO,
+  SourceDTO,
+  SourceProbeOutcome,
+  SourceProbeResultDTO
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import {
+  ResourceKind,
+  SourceType
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { useResourceActions, type ResourceActionsNotifier } from '../use-resource-actions'
+
+vi.mock('@/utils/library/thumbnail-state', () => ({
+  clearThumbnailStateForSource: vi.fn<(sourceId: string) => void>()
+}))
+
+function createResource(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
+  return ResourceDTO.createFrom({
+    id: 'resource-inline',
+    title: 'Inline resource',
+    note: '',
+    kind: ResourceKind.ResourceKindDocument,
+    created_at: 1712000000,
+    updated_at: 1712000000,
+    available: true,
+    sources: [
+      SourceDTO.createFrom({
+        id: 'source-inline',
+        resource_id: 'resource-inline',
+        type: SourceType.SourceTypeFile,
+        location: '/Users/demo/notes.md',
+        display_name: 'notes.md',
+        available: true,
+        is_preferred: true,
+        order_index: 0,
+        created_at: 1712000000,
+        updated_at: 1712000000
+      })
+    ],
+    tags: [],
+    ...overrides
+  })
+}
+
+function createRuntime(
+  overrides: {
+    isAvailable?: boolean
+    resources?: Partial<LibraryRuntime['resources']>
+    sources?: Partial<LibraryRuntime['sources']>
+    media?: Partial<LibraryRuntime['media']>
+    events?: Partial<LibraryRuntime['events']>
+    system?: Partial<LibraryRuntime['system']>
+  } = {}
+): LibraryRuntime {
+  return {
+    isAvailable: overrides.isAvailable ?? true,
+    resources: {
+      list: async () => [],
+      get: async () => createResource(),
+      getByIds: async () => [],
+      create: async () => createResource(),
+      createMany: async () => [],
+      cancelBatch: async () => {},
+      updateTitle: async () => createResource(),
+      updateNote: async () => createResource(),
+      remove: async () => {},
+      setTags: async () => createResource(),
+      findLocationMatches: async () => [],
+      expandImportEntries: async () => ({ files: [], folders: 0 }),
+      prepareFilePreview: async () => FilePreviewDTO.createFrom({}),
+      releaseFilePreview: async () => {},
+      ...overrides.resources
+    },
+    sources: fromPartial<LibraryRuntime['sources']>({
+      refreshSource: async () => createResource(),
+      replaceResourceSource: async () => ({ resource: createResource(), conflicts: [], displaced_resources: [] }),
+      replaceScannedFile: async () => createResource(),
+      startRecoveryScan: async () => 'scan-1',
+      pollRecoveryScan: async () => ({
+        status: 'done',
+        scanned_files: 0,
+        matched_count: 0,
+        matches: [],
+        error: ''
+      }),
+      cancelRecoveryScan: async () => {},
+      discardRecoveryScan: async () => {},
+      probeOnOpen: async () =>
+        SourceProbeResultDTO.createFrom({ outcome: SourceProbeOutcome.SourceProbeOutcomeAvailable, message: '' }),
+      ...overrides.sources
+    }),
+    sync: fromPartial<LibraryRuntime['sync']>({}),
+    media: {
+      saveThumbnail: async () => {},
+      ...overrides.media
+    },
+    events: {
+      onFilesDropped: () => () => {},
+      onURLsDropped: () => () => {},
+      onSourceAvailability: () => () => {},
+      onPreviewRevoked: () => () => {},
+      onResourceBatchProgress: () => () => {},
+      onSyncBatchApplied: () => () => {},
+      onLibraryChanged: () => () => {},
+      onSyncFolderChanged: () => () => {},
+      onDownloadProgress: () => () => {},
+      ...overrides.events
+    },
+    system: {
+      chooseFilePaths: async () => [],
+      chooseFilesOnly: async () => [],
+      chooseDirectories: async () => [],
+      chooseFilePath: async () => null,
+      chooseDirectory: async () => null,
+      getClipboardFilePaths: async () => [],
+      writeClipboardFilePath: async () => {},
+      readClipboardText: async () => '',
+      readClipboardContent: async () => ({ text: '', html: '' }),
+      writeClipboardText: async () => {},
+      defaultOpenWith: async () => '',
+      defaultOpenWithIcon: async () => null,
+      fileManagerIcon: async () => null,
+      openExternal: async () => {},
+      showInFileManager: async () => {},
+      setWallpaper: async () => {},
+      chooseSavePath: async () => null,
+      downloadURLToPath: async () => {},
+      ...overrides.system
+    }
+  }
+}
+
+function createNotifier(): ResourceActionsNotifier & {
+  error: ReturnType<typeof vi.fn<(message: string) => void>>
+  success: ReturnType<typeof vi.fn<(message: string) => void>>
+  warning: ReturnType<typeof vi.fn<(message: string, detail?: string) => void>>
+} {
+  return {
+    error: vi.fn<(message: string) => void>(),
+    success: vi.fn<(message: string) => void>(),
+    warning: vi.fn<(message: string, detail?: string) => void>()
+  }
+}
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('useResourceActions', () => {
+  const THUMBNAIL_URL = '/resource-thumbnail/source-inline'
+
+  it('缩略图回填：同一地址的并发捕获只在第一个在途请求里上传，结束后释放去重槽', async () => {
+    let release!: () => void
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const saveThumbnail = vi.fn<LibraryRuntime['media']['saveThumbnail']>(async () => {
+      await gate
+    })
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ media: { saveThumbnail } }), { notifier })
+
+    const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })
+    const first = actions.saveSourceThumbnail(THUMBNAIL_URL, blob)
+    const second = actions.saveSourceThumbnail(THUMBNAIL_URL, blob)
+    expect(second).toBe(first)
+
+    release()
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true])
+    expect(saveThumbnail).toHaveBeenCalledExactlyOnceWith(THUMBNAIL_URL, blob)
+
+    await expect(actions.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(true)
+    expect(saveThumbnail).toHaveBeenCalledTimes(2)
+  })
+
+  it('缩略图回填失败返回 false 并释放去重槽，不触发错误上报', async () => {
+    const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })
+    const saveThumbnail = vi.fn<LibraryRuntime['media']['saveThumbnail']>(async () => {
+      throw new Error('disk full')
+    })
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ media: { saveThumbnail } }), { notifier })
+
+    await expect(actions.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(false)
+    expect(notifier.error).not.toHaveBeenCalled()
+    await expect(actions.saveSourceThumbnail(THUMBNAIL_URL, blob)).resolves.toBe(false)
+    expect(saveThumbnail).toHaveBeenCalledTimes(2)
+  })
+
+  it('probeURLSourceOnOpen：仅对不可用 URL 发起探测，available 返回最新 DTO，inconclusive 上报提示并返回 null', async () => {
+    const recovered = createResource({ id: 'res-url' })
+    const probeOnOpen = vi.fn<LibraryRuntime['sources']['probeOnOpen']>()
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ sources: { probeOnOpen } }), { notifier })
+
+    const baseSrc = toResourceView(createResource()).preferred!
+    const fileSrc: ResourceSourceView = {
+      ...baseSrc,
+      id: 's-file',
+      type: 'file',
+      location: '/a.md',
+      available: false
+    }
+    const okUrlSrc: ResourceSourceView = {
+      ...fileSrc,
+      id: 's-url-ok',
+      type: 'url',
+      location: 'https://example.com',
+      available: true
+    }
+    const deadUrlSrc: ResourceSourceView = { ...okUrlSrc, id: 's-url-dead', available: false }
+
+    expect(await actions.probeURLSourceOnOpen(null)).toBeNull()
+    expect(await actions.probeURLSourceOnOpen(fileSrc)).toBeNull()
+    expect(await actions.probeURLSourceOnOpen(okUrlSrc)).toBeNull()
+    expect(probeOnOpen).not.toHaveBeenCalled()
+
+    probeOnOpen.mockResolvedValueOnce(
+      SourceProbeResultDTO.createFrom({
+        outcome: SourceProbeOutcome.SourceProbeOutcomeAvailable,
+        message: '',
+        resource: recovered
+      })
+    )
+    expect(await actions.probeURLSourceOnOpen(deadUrlSrc)).toEqual(recovered)
+    expect(probeOnOpen).toHaveBeenCalledWith('s-url-dead')
+    expect(notifier.error).not.toHaveBeenCalled()
+
+    probeOnOpen.mockResolvedValueOnce(
+      SourceProbeResultDTO.createFrom({
+        outcome: SourceProbeOutcome.SourceProbeOutcomeInconclusive,
+        message: 'DNS 超时'
+      })
+    )
+    expect(await actions.probeURLSourceOnOpen(deadUrlSrc)).toBeNull()
+    expect(notifier.error).toHaveBeenCalledWith('DNS 超时')
+
+    // 已可用来源只为补齐媒体字段探测时，inconclusive 是 best-effort，不再重复弹告警。
+    probeOnOpen.mockResolvedValueOnce(
+      SourceProbeResultDTO.createFrom({
+        outcome: SourceProbeOutcome.SourceProbeOutcomeInconclusive,
+        message: ''
+      })
+    )
+    const incompleteAudio: ResourceSourceView = { ...okUrlSrc, id: 's-url-audio', durationMs: 0 }
+    expect(await actions.probeURLSourceOnOpen(incompleteAudio, ResourceKind.ResourceKindAudio)).toBeNull()
+    expect(probeOnOpen).toHaveBeenLastCalledWith('s-url-audio')
+    expect(notifier.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('renameResource / updateResourceNote / saveTags：维护在途簿记并返回最新 ResourceDTO', async () => {
+    let pendingDuringCall: string[] = []
+    const renamed = createResource({ id: 'resource-inline', title: 'Renamed' })
+    const noted = createResource({ id: 'resource-inline', note: '新备注' })
+    const tagged = createResource({ id: 'resource-inline' })
+    const notifier = createNotifier()
+    const actions = useResourceActions(
+      createRuntime({
+        resources: {
+          updateTitle: async () => {
+            pendingDuringCall = [...actions.pendingResourceIds.value]
+            return renamed
+          },
+          updateNote: async () => noted,
+          setTags: async () => tagged
+        }
+      }),
+      { notifier }
+    )
+
+    expect((await actions.renameResource('resource-inline', 'Renamed')).title).toBe('Renamed')
+    expect(pendingDuringCall).toEqual(['resource-inline'])
+    expect(actions.pendingResourceIds.value).toEqual([])
+
+    expect((await actions.updateResourceNote('resource-inline', '新备注')).note).toBe('新备注')
+    expect(await actions.saveTags('resource-inline', ['Go'])).toEqual(tagged)
+    expect(notifier.error).not.toHaveBeenCalled()
+  })
+
+  it('deleteResources 部分失败：返回已删除 deletedIds 与 error，上报一次错误并清空簿记', async () => {
+    const remove = vi.fn<LibraryRuntime['resources']['remove']>()
+    remove.mockImplementationOnce(async () => {})
+    remove.mockImplementationOnce(async () => {
+      throw new Error('第二条删除失败')
+    })
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ resources: { remove } }), { notifier })
+
+    const result = await actions.deleteResources(['r-1', 'r-2', 'r-3'])
+
+    expect(result.deletedIds).toEqual(['r-1'])
+    expect(result.error).toBeInstanceOf(Error)
+    expect((result.error as Error).message).toBe('第二条删除失败')
+    expect(notifier.error).toHaveBeenCalledTimes(1)
+    expect(actions.pendingResourceIds.value).toEqual([])
+
+    // 同一 error 对象经外层重复调用 reportError 时去重不二次弹窗。
+    actions.reportError(result.error)
+    expect(notifier.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshSource / replaceResourceSource / replaceScannedFileSource：维护在途簿记并在替换成功后清理缩略图缓存', async () => {
+    const replaceResourceSource = vi.fn<LibraryRuntime['sources']['replaceResourceSource']>(async () => ({
+      resource: createResource(),
+      conflicts: [],
+      displaced_resources: []
+    }))
+    const replaceScannedFile = vi.fn<LibraryRuntime['sources']['replaceScannedFile']>(async () => createResource())
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ sources: { replaceResourceSource, replaceScannedFile } }), {
+      notifier
+    })
+
+    await actions.replaceResourceSource('source-1', SourceType.SourceTypeFile, '/new/a.png', false)
+    expect(clearThumbnailStateForSource).toHaveBeenCalledWith('source-1')
+    expect(actions.replacingSourceIds.value).toEqual([])
+
+    await actions.replaceScannedFileSource('source-2', '/new/b.png', 'snap-1')
+    expect(clearThumbnailStateForSource).toHaveBeenCalledWith('source-2')
+    expect(actions.replacingSourceIds.value).toEqual([])
+  })
+
+  it('copyResource：本地文件走 writeClipboardFilePath，首选失效时回退可用来源，URL 走 writeClipboardText', async () => {
+    const writeClipboardFilePath = vi.fn<LibraryRuntime['system']['writeClipboardFilePath']>(async () => {})
+    const writeClipboardText = vi.fn<LibraryRuntime['system']['writeClipboardText']>(async () => {})
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ system: { writeClipboardFilePath, writeClipboardText } }), {
+      notifier
+    })
+
+    const fileResource = toResourceView(createResource())
+    await actions.copyResource(fileResource)
+    expect(writeClipboardFilePath).toHaveBeenCalledWith('/Users/demo/notes.md')
+    expect(notifier.success).toHaveBeenCalledWith('已复制到剪贴板')
+
+    const fallbackResource = toResourceView(
+      createResource({
+        sources: [
+          SourceDTO.createFrom({
+            id: 's-1',
+            resource_id: 'resource-inline',
+            type: SourceType.SourceTypeFile,
+            location: '/missing.md',
+            display_name: 'missing.md',
+            available: false,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 1712000000,
+            updated_at: 1712000000
+          }),
+          SourceDTO.createFrom({
+            id: 's-2',
+            resource_id: 'resource-inline',
+            type: SourceType.SourceTypeURL,
+            location: 'https://example.com/doc',
+            display_name: 'doc',
+            available: true,
+            is_preferred: false,
+            order_index: 1,
+            created_at: 1712000000,
+            updated_at: 1712000000
+          })
+        ]
+      })
+    )
+    await actions.copyResource(fallbackResource)
+    expect(writeClipboardText).toHaveBeenCalledWith('https://example.com/doc')
+  })
+
+  it('openExternal 失败：错误上报且继续抛出', async () => {
+    const notifier = createNotifier()
+    const actions = useResourceActions(
+      createRuntime({
+        system: {
+          openExternal: async () => {
+            throw new Error('无法打开外部链接')
+          }
+        }
+      }),
+      { notifier }
+    )
+
+    await expect(actions.openExternal('https://example.com')).rejects.toThrow('无法打开外部链接')
+    expect(notifier.error).toHaveBeenCalledWith('无法打开外部链接')
+  })
+
+  it('downloadResource：选择保存路径后下载远端链接并提示成功；取消保存时静默返回；失败时提示警告', async () => {
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>()
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ system: { chooseSavePath, downloadURLToPath } }), { notifier })
+
+    const urlRes = toResourceView(
+      createResource({
+        id: 'res-dl-url',
+        title: '壁纸原图',
+        kind: ResourceKind.ResourceKindImage,
+        sources: [
+          {
+            id: 'src-dl-url',
+            resource_id: 'res-dl-url',
+            type: SourceType.SourceTypeURL,
+            location: 'https://cdn.example.com/images/hero.webp?size=full',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+
+    // 取消保存对话框：不触发下载也不提示
+    chooseSavePath.mockResolvedValueOnce(null)
+    await actions.downloadResource(urlRes)
+    expect(chooseSavePath).toHaveBeenCalledWith({ filename: '壁纸原图.webp' })
+    expect(downloadURLToPath).not.toHaveBeenCalled()
+    expect(notifier.success).not.toHaveBeenCalled()
+
+    // 正常下载完成
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    await actions.downloadResource(urlRes)
+    expect(downloadURLToPath).toHaveBeenCalledExactlyOnceWith(
+      'https://cdn.example.com/images/hero.webp?size=full',
+      '/tmp/壁纸原图.webp',
+      'res-dl-url'
+    )
+    expect(notifier.success).toHaveBeenCalledExactlyOnceWith('下载完成')
+
+    // 下载异常时提示警告
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    downloadURLToPath.mockRejectedValueOnce(new Error('network down'))
+    await actions.downloadResource(urlRes)
+    expect(notifier.warning).toHaveBeenCalledExactlyOnceWith('下载失败，请稍后重试')
+    consoleError.mockRestore()
+  })
+
+  it('downloadResource：下载期间实时同步下载进度并在完成后清理状态', async () => {
+    resetAllResourceDownloadProgress()
+    const listenerHolder: { fn: Parameters<NonNullable<LibraryRuntime['events']['onDownloadProgress']>>[0] | null } = {
+      fn: null
+    }
+    let resolveDownload!: () => void
+    const downloadPromise = new Promise<void>(resolve => {
+      resolveDownload = resolve
+    })
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>(async () => '/tmp/video.mp4')
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(() => downloadPromise)
+    const notifier = createNotifier()
+    const actions = useResourceActions(
+      createRuntime({
+        events: {
+          onDownloadProgress: listener => {
+            listenerHolder.fn = listener
+            return () => {
+              listenerHolder.fn = null
+            }
+          }
+        },
+        system: { chooseSavePath, downloadURLToPath }
+      }),
+      { notifier }
+    )
+
+    const urlRes = toResourceView(
+      createResource({
+        id: 'res-dl-progress',
+        title: '演示视频',
+        kind: ResourceKind.ResourceKindVideo,
+        sources: [
+          {
+            id: 'src-dl-progress',
+            resource_id: 'res-dl-progress',
+            type: SourceType.SourceTypeURL,
+            location: 'https://cdn.example.com/video.mp4',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+
+    const pending = actions.downloadResource(urlRes)
+    await vi.waitFor(() => {
+      expect(getResourceDownloadProgress('res-dl-progress')).toEqual({
+        bytesWritten: 0,
+        totalBytes: -1,
+        percent: null
+      })
+    })
+
+    listenerHolder.fn?.({
+      resource_id: 'res-dl-progress',
+      bytes_written: 512,
+      total_bytes: 1024,
+      percent: 50,
+      status: 'downloading'
+    })
+    expect(getResourceDownloadProgress('res-dl-progress')).toEqual({
+      bytesWritten: 512,
+      totalBytes: 1024,
+      percent: 50
+    })
+
+    resolveDownload()
+    await pending
+    expect(getResourceDownloadProgress('res-dl-progress')).toBeNull()
+    expect(listenerHolder.fn).toBeNull()
+  })
+})

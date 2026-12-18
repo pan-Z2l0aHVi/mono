@@ -1,0 +1,172 @@
+import '@/assets/global.css'
+import '@greypan/web-ui'
+
+import type { WebUiButton } from '@greypan/web-ui'
+import { describe, expect, it } from 'vite-plus/test'
+import { createApp, h, nextTick } from 'vue'
+
+import { query } from '@/__tests__/test-utils'
+
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import DetailDrawer from '../index.vue'
+
+interface MountOptions {
+  sourceType: 'file' | 'url'
+  location: string
+  available: boolean
+  kind: ResourceKind
+  title: string
+  sizeBytes: number | null
+}
+
+async function mountDetailDrawer(options: MountOptions) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const source = {
+    id: `s-${options.sourceType}-${options.available ? 'ok' : 'missing'}`,
+    type: options.sourceType,
+    location: options.location,
+    available: options.available,
+    isPreferred: true,
+    orderIndex: 0,
+    mediaUrl: null,
+    thumbnailUrl: null,
+    metadata: null
+  }
+  const app = createApp({
+    render: () =>
+      h(DetailDrawer, {
+        open: true,
+        mobile: false,
+        editingNameKey: null,
+        editorRef: () => () => {},
+        replacingSourceIds: [],
+        resolveDefaultOpenWith: async () => '',
+        resolveDefaultOpenWithIcon: () => Promise.resolve(null),
+        fileManagerIconUrl: null,
+        resource: {
+          id: `r-${options.sourceType}-${options.available ? 'ok' : 'missing'}`,
+          title: options.title,
+          note: '',
+          createdAt: 0,
+          updatedAt: 0,
+          sources: [source],
+          preferred: source,
+          tags: [],
+          tagNames: [],
+          available: options.available,
+          kind: options.kind,
+          sizeBytes: options.sizeBytes
+        }
+      })
+  })
+  app.mount(host)
+  await nextTick()
+  const drawer = host.querySelector('web-ui-drawer')!
+  const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+  for (let frame = 0; !panel.open && frame < 300; frame++)
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  expect(panel.open).toBe(true)
+
+  return {
+    host,
+    cleanup: () => {
+      app.unmount()
+      host.remove()
+    }
+  }
+}
+
+describe('资源详情抽屉', () => {
+  it('无标签时提示和编辑按钮同处标签区域，主要操作并列显示', async () => {
+    const { host, cleanup } = await mountDetailDrawer({
+      sourceType: 'file',
+      location: '/tmp/example.png',
+      available: true,
+      kind: ResourceKind.ResourceKindImage,
+      title: '图片',
+      sizeBytes: 1024
+    })
+    try {
+      const empty = [...host.querySelectorAll('span')].find(element => element.textContent === '暂未添加标签')!
+      const edit = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
+      const a = empty.getBoundingClientRect()
+      const b = edit.getBoundingClientRect()
+      expect(a.width).toBeGreaterThan(0)
+      expect(b.left).toBeGreaterThan(a.right)
+      expect(Math.abs((a.top + a.bottom - b.top - b.bottom) / 2)).toBeLessThan(3)
+      const preview = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('预览'))!
+      const open = host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
+      expect(open.getBoundingClientRect().left).toBeGreaterThan(preview.getBoundingClientRect().right)
+      const quickBar = host.querySelector<HTMLElement>('.detail-quick')!
+      expect(getComputedStyle(quickBar).display).toBe('flex')
+      const copy = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('拷贝'))!
+      const previewRect = preview.getBoundingClientRect()
+      const openRect = open.getBoundingClientRect()
+      const copyRect = copy.getBoundingClientRect()
+      expect(Math.abs(openRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(copyRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      const gap1 = openRect.left - previewRect.right
+      const gap2 = copyRect.left - openRect.right
+      expect(Math.abs(gap1 - gap2)).toBeLessThanOrEqual(1)
+      const deleteGroup = host.querySelector<HTMLElement>('.detail-delete')!
+      expect(getComputedStyle(deleteGroup).overflow).not.toBe('hidden')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('网络链接三按钮（预览/打开/下载）与不可用单按钮均通过 flex 均匀占满整行', async () => {
+    const webCase = await mountDetailDrawer({
+      sourceType: 'url',
+      location: 'https://example.com',
+      available: true,
+      kind: ResourceKind.ResourceKindWeb,
+      title: '网页',
+      sizeBytes: null
+    })
+    try {
+      const quickBar = webCase.host.querySelector<HTMLElement>('.detail-quick')!
+      const preview = [...webCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('预览')
+      )!
+      const open = webCase.host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
+      const download = [...webCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('下载')
+      )!
+
+      const barRect = quickBar.getBoundingClientRect()
+      const previewRect = preview.getBoundingClientRect()
+      const openRect = open.getBoundingClientRect()
+      const downloadRect = download.getBoundingClientRect()
+
+      expect(Math.abs(openRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(previewRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.right - barRect.right)).toBeLessThanOrEqual(1)
+    } finally {
+      webCase.cleanup()
+    }
+
+    const unavailableCase = await mountDetailDrawer({
+      sourceType: 'file',
+      location: '/tmp/missing.png',
+      available: false,
+      kind: ResourceKind.ResourceKindImage,
+      title: '失效图片',
+      sizeBytes: null
+    })
+    try {
+      const quickBar = unavailableCase.host.querySelector<HTMLElement>('.detail-quick')!
+      const actionButton = quickBar.querySelector<HTMLButtonElement>('.detail-quick-button')!
+      const barRect = quickBar.getBoundingClientRect()
+      const btnRect = actionButton.getBoundingClientRect()
+
+      expect(Math.abs(btnRect.width - barRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnRect.right - barRect.right)).toBeLessThanOrEqual(1)
+    } finally {
+      unavailableCase.cleanup()
+    }
+  })
+})

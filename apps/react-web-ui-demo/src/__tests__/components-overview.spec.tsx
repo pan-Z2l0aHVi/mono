@@ -6,7 +6,7 @@ import {
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { ComponentsOverview } from '@/components/components-overview'
+import { ComponentsOverview } from '@/pages/components/-components/components-overview'
 
 const WRAPPER_SUBDOC_SLUGS = new Set(['button-group', 'checkbox-group', 'radio-group'])
 

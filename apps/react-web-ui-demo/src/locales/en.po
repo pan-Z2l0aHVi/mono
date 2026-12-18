@@ -30,52 +30,52 @@ msgstr "Collapse code"
 msgid "展开代码"
 msgstr "Expand code"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "完整动效"
 msgstr "Full motion"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "减弱动效"
 msgstr "Reduced motion"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "跟随系统"
 msgstr "Follow system"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "全局动效"
 msgstr "Global motion"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "全局主题"
 msgstr "Global theme"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "全局语言"
 msgstr "Global language"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "主导航"
 msgstr "Main navigation"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "应用导航"
 msgstr "App navigation"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "轻量、响应式的全局通知"
 msgstr "Lightweight, responsive global notifications"
 
-#: src/components/root/root-error-fallback/index.tsx
+#: src/app/components/root/components/root-error-fallback/index.tsx
 msgid "出了点问题"
 msgstr "Something went wrong"
 
-#: src/components/root/root-error-fallback/index.tsx
+#: src/app/components/root/components/root-error-fallback/index.tsx
 msgid "重试"
 msgstr "Retry"
 
@@ -83,139 +83,139 @@ msgstr "Retry"
 msgid "示例文档"
 msgstr "Example documentation"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "关闭横幅"
 msgstr "Close banner"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "正在切换语言"
 msgstr "Switching language"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "浅色模式"
 msgstr "Light"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "深色模式"
 msgstr "Dark"
 
-#: src/components/quick-link-card/index.tsx
+#: src/pages/home/-components/quick-link-card/index.tsx
 msgid "查看演示 →"
 msgstr "View demo →"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "丝滑动效"
 msgstr "Silky motion"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "加载中的等待提示"
 msgstr "Loading feedback while content loads"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "响应式布局"
 msgstr "Responsive layout"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "无障碍"
 msgstr "Accessibility"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "跨框架一致"
 msgstr "Cross-framework"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "键盘友好"
 msgstr "Keyboard-friendly"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "变体、尺寸、图标、加载状态"
 msgstr "Variants, sizes, icons, loading states"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "输入、清除、前后缀"
 msgstr "Input, clear, affixes"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "开关状态、拖拽切换"
 msgstr "Toggle state, drag switching"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "分段选择、拖拽切换"
 msgstr "Segmented selection, drag switching"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "弹窗、确认、信息展示"
 msgstr "Modals, confirmations, information"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "侧滑面板、拖拽关闭"
 msgstr "Side panel, drag to close"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "下拉选择、键盘导航"
 msgstr "Dropdown selection, keyboard navigation"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "悬停提示、焦点说明"
 msgstr "Hover hints, focus labels"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "多图预览、滑动切换、手势缩放"
 msgstr "Multi-image preview, swipe switching, gesture zoom"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "深浅外观、动效偏好"
 msgstr "Light/dark appearance & motion"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "TypeScript 类型安全"
 msgstr "TypeScript type safety"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "原子组件"
 msgstr "Atomic components"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "响应式设计"
 msgstr "Responsive design"
 
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "通用"
 msgstr "General"
 
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "布局"
 msgstr "Layout"
 
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "表单"
 msgstr "Forms"
 
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "展示"
 msgstr "Display"
 
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "反馈"
 msgstr "Feedback"
 
-#: src/components/components-overview/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "组件总览"
 msgstr "Components"
 
-#: src/components/changelog/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/changelog/-components/changelog/index.tsx
 msgid "更新日志"
 msgstr "Changelog"
 
@@ -223,806 +223,806 @@ msgstr "Changelog"
 msgid "示例代码框架"
 msgstr "Example code framework"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "快速开始"
 msgstr "Getting Started"
 
-#: src/components/search/index.tsx
-#: src/components/search/index.tsx
-#: src/routes/home/-component.tsx
+#: src/app/components/root/components/search/index.tsx
+#: src/app/components/root/components/search/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "搜索"
 msgstr "Search"
 
-#: src/components/search/index.tsx
-#: src/components/search/index.tsx
+#: src/app/components/root/components/search/index.tsx
+#: src/app/components/root/components/search/index.tsx
 msgid "搜索页面和组件"
 msgstr "Search pages and components"
 
-#: src/components/search/index.tsx
+#: src/app/components/root/components/search/index.tsx
 msgid "没有匹配结果"
 msgstr "No results found"
 
-#: src/components/search/index.tsx
+#: src/app/components/root/components/search/index.tsx
 msgid "搜索结果"
 msgstr "Search results"
 
-#: src/routes/getting-started.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/getting-started/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "包管理器"
 msgstr "Package manager"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "安装"
 msgstr "Install"
 
-#: src/components/root/route-progress-bar.tsx
+#: src/app/components/root/components/route-progress-bar/index.tsx
 msgid "页面加载失败，请重试"
 msgstr "Failed to load the page. Please try again."
 
-#: src/components/root/route-progress-bar.tsx
+#: src/app/components/root/components/route-progress-bar/index.tsx
 msgid "页面加载进度"
 msgstr "Page loading progress"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "语言切换失败"
 msgstr "Language switch failed."
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "请刷新页面后重试"
 msgstr "Refresh the page and try again."
 
-#: src/components/not-found/index.tsx
+#: src/pages/-components/not-found/index.tsx
 msgid "返回总览"
 msgstr "Back to Overview"
 
-#: src/components/not-found/index.tsx
+#: src/pages/-components/not-found/index.tsx
 msgid "搜索文档"
 msgstr "Search Docs"
 
-#: src/components/not-found/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/pages/-components/not-found/index.tsx
 msgid "页面未找到"
 msgstr "Page Not Found"
 
-#: src/components/not-found/index.tsx
+#: src/pages/-components/not-found/index.tsx
 msgid "你要找的页面不存在，可能已被移动或链接有误。"
 msgstr "The page you are looking for does not exist. It may have been moved or the link may be incorrect."
 
 #. 0: item.label
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "收起 {0} 子菜单"
 msgstr "Collapse {0} submenu"
 
 #. 0: item.label
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "展开 {0} 子菜单"
 msgstr "Expand {0} submenu"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "基础交互与图标"
 msgstr "Core interactions & icons"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "页面骨架与主题"
 msgstr "Page structure & theme"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "输入、选择与开关"
 msgstr "Inputs, selection & toggles"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "信息呈现与排版"
 msgstr "Information display & typography"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "浮层、菜单与状态"
 msgstr "Overlays, menus & feedback"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "图标集与尺寸着色的统一载体"
 msgstr "Unified icon container for sizing and color"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "回到页面或容器顶部"
 msgstr "Scroll back to top of page or container"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "多行文本输入与自适应高度"
 msgstr "Multiline text input with auto-resizing"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "步进按钮与数值范围控制"
 msgstr "Step buttons and numeric range control"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "输入联想与候选过滤"
 msgstr "Typeahead suggestions and option filtering"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "连续或步进数值滑动调节"
 msgstr "Continuous or stepped range slider"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "互斥单选与分组联动"
 msgstr "Mutually exclusive selection and groups"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "多项勾选与全选状态"
 msgstr "Multi-selection and indeterminate state"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "手风琴与可折叠内容面板"
 msgstr "Accordion and collapsible content panels"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "点击即改的行内编辑文本"
 msgstr "Click-to-edit inline text"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "无数据时的占位与引导"
 msgstr "Empty state placeholder and guidance"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "按字符类别分组排版展示"
 msgstr "Grouped typography by character type"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "保留首尾的中间文本省略"
 msgstr "Middle truncation preserving start and end"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "路径描边动画效果"
 msgstr "Animated SVG stroke drawing"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "图片、首字母与回退头像"
 msgstr "Image, initials, and fallback avatar"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "角标数字、状态点与计数"
 msgstr "Status dots, counts, and corner badges"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "点击或悬停触发的富内容浮层"
 msgstr "Rich overlay triggered by click or hover"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "触发式下拉操作菜单"
 msgstr "Triggered dropdown action menu"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "右键触发的上下文菜单"
 msgstr "Right-click context menu"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "校验失败或提示时的抖动反馈"
 msgstr "Shake feedback for validation or alerts"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "线性任务完成度指示"
 msgstr "Linear task completion indicator"
 
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "Web UI React 19 · 查看更新日志 →"
 msgstr "Web UI for React 19 · View changelog →"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "核心基础"
 msgstr "Core foundations"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "基础交互、布局与主题"
 msgstr "Core interactions, layout & theming"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "基于 Web Components 的跨框架 UI 组件库 · React 19 交互示例与文档"
 msgstr "Cross-framework UI library built on Web Components · React 19 demos & docs"
 
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
-#: src/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
+#: src/app/components/root/index.tsx
 msgid "首页"
 msgstr "Home"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "点击就地编辑"
 msgstr "Click to edit inline"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "新增"
 msgstr "Add"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "输入文本"
 msgstr "Enter text"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用输入"
 msgstr "Disabled input"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "多行输入"
 msgstr "Multiline text"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用多行"
 msgstr "Disabled textarea"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "选择框架"
 msgstr "Select framework"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用选择"
 msgstr "Disabled select"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "自动补全"
 msgstr "Autocomplete"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "启用开关"
 msgstr "Enabled switch"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "关闭开关"
 msgstr "Unchecked switch"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用开关"
 msgstr "Disabled switch"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "数值滑块"
 msgstr "Value slider"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用滑块"
 msgstr "Disabled slider"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "选项 A"
 msgstr "Option A"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "选项 B"
 msgstr "Option B"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "禁用"
 msgstr "Disabled"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "已选"
 msgstr "Checked"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "未选"
 msgstr "Unchecked"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "日"
 msgstr "Day"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "周"
 msgstr "Week"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "月"
 msgstr "Month"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "周期切换"
 msgstr "Switch period"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "可编辑文本"
 msgstr "Editable text"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "重播线条动画"
 msgstr "Replay line animation"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "消息"
 msgstr "Messages"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "取消"
 msgstr "Cancel"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "弹出层"
 msgstr "Popover"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "下拉菜单"
 msgstr "Dropdown"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "进度 35%"
 msgstr "Progress 35%"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "主要按钮"
 msgstr "Primary"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "次要按钮"
 msgstr "Secondary"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵按钮"
 msgstr "Ghost"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "危险按钮"
 msgstr "Danger"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "加载中"
 msgstr "Loading"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "对话框"
 msgstr "Dialog"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "抽屉"
 msgstr "Drawer"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "查看全部组件"
 msgstr "View all components"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "提示"
 msgstr "Tooltip"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "复制"
 msgstr "Copy"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "通知"
 msgstr "Toast"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "图片预览"
 msgstr "Image Preview"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "次要输入"
 msgstr "Secondary input"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵输入"
 msgstr "Ghost input"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "次要多行"
 msgstr "Secondary textarea"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵多行"
 msgstr "Ghost textarea"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "次要选择"
 msgstr "Secondary select"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵选择"
 msgstr "Ghost select"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "次要自动补全"
 msgstr "Secondary autocomplete"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵自动补全"
 msgstr "Ghost autocomplete"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "列表"
 msgstr "List"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "网格"
 msgstr "Grid"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "画廊"
 msgstr "Gallery"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "视图切换"
 msgstr "View switcher"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "进度 68%"
 msgstr "Progress 68%"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "运动进度 82%"
 msgstr "Sport progress 82%"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "默认按钮"
 msgstr "Default"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "水平折叠"
 msgstr "Horizontal Collapse"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "纵向滑块"
 msgstr "Vertical slider"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "Peek 折叠"
 msgstr "Peek Collapse"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "蓝色（当前已选）"
 msgstr "Blue (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "蓝色"
 msgstr "Blue"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "紫色（当前已选）"
 msgstr "Purple (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "紫色"
 msgstr "Purple"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "粉色（当前已选）"
 msgstr "Pink (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "粉色"
 msgstr "Pink"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "红色（当前已选）"
 msgstr "Red (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "红色"
 msgstr "Red"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "橙色（当前已选）"
 msgstr "Orange (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "橙色"
 msgstr "Orange"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "黄色（当前已选）"
 msgstr "Yellow (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "黄色"
 msgstr "Yellow"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "绿色（当前已选）"
 msgstr "Green (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "绿色"
 msgstr "Green"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "灰色（当前已选）"
 msgstr "Gray (selected)"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "灰色"
 msgstr "Gray"
 
-#: src/components/root/accent-picker.tsx
+#: src/app/components/root/components/accent-picker/index.tsx
 msgid "全局强调色"
 msgstr "Global accent"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "放大"
 msgstr "Zoom in"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "缩小"
 msgstr "Zoom out"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "重置"
 msgstr "Reset"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "刻度滑块"
 msgstr "Marked slider"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "垂直折叠"
 msgstr "Vertical collapse"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "点击按钮平滑展开或收起内容区域。"
 msgstr "Click to smoothly expand or collapse this content."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "沿水平方向展开，收起时在右边缘渐隐提示。"
 msgstr "Expands horizontally with a subtle right-edge fade when collapsed."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "方案 A"
 msgstr "Option A"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "方案 B"
 msgstr "Option B"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "项目 A"
 msgstr "Item A"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "项目 B"
 msgstr "Item B"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "收起时保留预览高度并叠加底部羽化，"
 msgstr "Keeps a preview height with a bottom fade when collapsed;"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "点击即可平滑展开全部内容。"
 msgstr "click to expand smoothly."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "暂无内容"
 msgstr "Nothing here yet"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "尝试调整筛选条件，或稍后再试。"
 msgstr "Try adjusting your filters or check back later."
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "确认后将立即应用本次修改，之后仍可随时调整。"
 msgstr "Changes take effect immediately and can be adjusted anytime."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "保存更改"
 msgstr "Save changes"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "确认保存更改？"
 msgstr "Save these changes?"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "悬停查看补充说明"
 msgstr "Hover for quick context"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "可承载说明或快捷操作的轻量浮层。"
 msgstr "Lightweight floating panel for details or quick actions."
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "打开"
 msgstr "Open"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "粘贴"
 msgstr "Paste"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "拷贝链接"
 msgstr "Copy Link"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "邮件发送"
 msgstr "Mail"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "下载副本"
 msgstr "Download Copy"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "共享"
 msgstr "Share"
 
-#: src/components/components-overview/index.tsx
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "移到废纸篓"
 msgstr "Move to Trash"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "文档操作"
 msgstr "Document"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "重命名"
 msgstr "Rename"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "拷贝"
 msgstr "Copy"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "设为星标"
 msgstr "Star"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "下载"
 msgstr "Download"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "更多操作"
 msgstr "More Actions"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "在此右键打开菜单"
 msgstr "Right-click here"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "已保存更改"
 msgstr "Changes saved"
 
-#: src/components/components-overview/index.tsx
-#: src/routes/home/-component.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/home/-components/home/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "最新设置已同步生效"
 msgstr "Your latest settings are now active."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "支持拖拽调整尺寸或滑动关闭，双击边缘可切换全屏；继续点击下方按钮可预览多层叠放效果。"
 msgstr "Drag to resize or swipe to dismiss, double-click the edge for fullscreen, or use the button below to stack another layer."
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "已达最大叠放层数（第 8 层），可拖拽或点击遮罩逐层关闭。"
 msgstr "Maximum stack depth reached (layer 8). Drag or click the backdrop to dismiss layer by layer."
 
 #. 0: layer + 1
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "打开第 {0} 层"
 msgstr "Open layer {0}"
 
 #. 0: layer
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "详情面板 · 第 {0} 层"
 msgstr "Detail panel · Layer {0}"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "后退"
 msgstr "Back"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "前进"
 msgstr "Forward"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "抖动按钮"
 msgstr "Shake button"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "抖动页面"
 msgstr "Shake page"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "环形进度 68%"
 msgstr "Ring progress 68%"
 
-#: src/components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
 msgid "饼状进度 42%"
 msgstr "Pie progress 42%"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "环状与饼状圆形进度指示"
 msgstr "Ring and pie circular progress indicator"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "支持触摸与手势"
 msgstr "Touch & gestures"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "喜欢"
 msgstr "Favorite"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "点赞"
 msgstr "Like"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "切换侧栏"
 msgstr "Toggle sidebar"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "切换明暗模式"
 msgstr "Toggle appearance"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "已开启"
 msgstr "On"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "已关闭"
 msgstr "Off"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "展开内容"
 msgstr "Toggle panel"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "消息通知"
 msgstr "Notifications"
 
-#: src/routes/home/-component.tsx
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "确认保存"
 msgstr "Confirm"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "打开抽屉"
 msgstr "Open drawer"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "悬停提示"
 msgstr "Hover me"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "触发通知"
 msgstr "Show toast"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "浏览组件"
 msgstr "Components"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "支持拖拽关闭与移动端底部弹出，可在组件详情页体验更多配置。"
 msgstr "Supports drag-to-close and mobile bottom sheet. Explore full options on the component page."
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "关闭"
 msgstr "Close"
 
-#: src/routes/home/-component.tsx
+#: src/pages/home/-components/home/index.tsx
 msgid "侧边抽屉预览"
 msgstr "Drawer preview"

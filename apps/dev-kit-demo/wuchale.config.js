@@ -7,7 +7,7 @@ export default defineConfig({
     main: adapter({
       files: {
         include: 'src/**/*.vue',
-        ignore: ['src/generated/**', 'sandbox/**', '**/__tests__/**', 'src/app/boot-error.vue']
+        ignore: ['src/generated/**', 'sandbox/**', '**/__tests__/**', 'src/app/components/boot-error/index.vue']
       },
       heuristic: (text, file) => (/\p{Script=Han}/u.test(text.body) ? defaultHeuristic(text, file) : false)
     })

@@ -149,6 +149,9 @@ export default defineConfig({
     mdToMeta(mdToMetaOptions),
     tanstackRouter({
       target: 'react',
+      routesDirectory: './src/pages',
+      routeFileIgnorePrefix: '-',
+      routeFileIgnorePattern: '__tests__',
       autoCodeSplitting: true,
       codeSplittingOptions: {
         // 首屏实际路由为 /home（由 / 重定向而来）：返回空分组保持同步不拆 chunk，其余路由自动拆分。

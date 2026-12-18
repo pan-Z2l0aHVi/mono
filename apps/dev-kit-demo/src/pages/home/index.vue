@@ -3,7 +3,7 @@ import { lucideBoxes, lucideCode, lucideLayoutGrid, lucidePackage, tablerBrandTy
 import { useHead } from '@unhead/vue'
 import { RouterLink } from 'vue-router'
 
-import QuickLinkCard from '@/components/quick-link-card/index.vue'
+import QuickLinkCard from './-components/quick-link-card/index.vue'
 
 definePage({
   meta: {

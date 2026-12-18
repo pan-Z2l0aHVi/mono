@@ -1,0 +1,692 @@
+// @vitest-environment jsdom
+
+import type { WebUiButton, WebUiDrawer, WebUiDropdown } from '@greypan/web-ui'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
+
+import { query } from '@/__tests__/test-utils'
+import type { ResourceSourceView, ResourceView } from '@/stores/library'
+
+import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import PreviewDrawer from '../index.vue'
+
+interface MountOptions {
+  open?: boolean
+  mobile?: boolean
+  openExternal?: (target: string) => Promise<void>
+  resolveDefaultOpenWith?: (resource: ResourceView) => Promise<string>
+  onRecover?: (source: ResourceSourceView) => void
+  onDetail?: (resource: ResourceView) => void
+  onShowInFileManager?: (source: ResourceSourceView) => void
+  onCopy?: (resource: ResourceView) => void
+  onCopyLocation?: (source: ResourceSourceView) => void
+}
+
+interface Mounted {
+  host: HTMLElement
+  app: App
+  setResource: (value: ResourceView | null) => Promise<void>
+  setOpen: (value: boolean) => Promise<void>
+}
+
+const mounted: Mounted[] = []
+
+function fileSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
+  return {
+    id: 'source-1',
+    type: 'file',
+    location: '/tmp/a.png',
+    available: true,
+    isPreferred: true,
+    orderIndex: 0,
+    mediaUrl: '/resource-media/source-1',
+    thumbnailUrl: null,
+    metadata: null,
+    ...overrides
+  }
+}
+
+function resourceOf(preferred: ResourceSourceView, kind: ResourceKind): ResourceView {
+  return {
+    id: 'resource-1',
+    title: '预览目标',
+    note: '',
+    createdAt: 0,
+    updatedAt: 0,
+    sources: [preferred],
+    preferred,
+    tags: [],
+    tagNames: [],
+    available: preferred.available,
+    kind,
+    sizeBytes: 2048
+  }
+}
+
+interface MediaStubOptions {
+  paused?: boolean
+  ended?: boolean
+  duration?: number
+  currentTime?: number
+  volume?: number
+  muted?: boolean
+}
+
+function stubMediaElement(element: HTMLMediaElement, initial: MediaStubOptions = {}) {
+  const state = {
+    paused: initial.paused ?? false,
+    ended: initial.ended ?? false,
+    duration: initial.duration ?? 100,
+    currentTime: initial.currentTime ?? 0,
+    volume: initial.volume ?? 1,
+    muted: initial.muted ?? false
+  }
+  const play = vi.fn<() => Promise<void>>(() => {
+    state.paused = false
+    return Promise.resolve()
+  })
+  const pause = vi.fn<() => void>(() => {
+    state.paused = true
+  })
+  const load = vi.fn<() => void>()
+  Object.defineProperties(element, {
+    paused: { get: () => state.paused, configurable: true },
+    ended: { get: () => state.ended, configurable: true },
+    duration: { get: () => state.duration, configurable: true },
+    currentTime: {
+      get: () => state.currentTime,
+      set: (value: number) => {
+        state.currentTime = value
+      },
+      configurable: true
+    },
+    volume: {
+      get: () => state.volume,
+      set: (value: number) => {
+        state.volume = value
+      },
+      configurable: true
+    },
+    muted: {
+      get: () => state.muted,
+      set: (value: boolean) => {
+        state.muted = value
+      },
+      configurable: true
+    },
+    play: { value: play, configurable: true },
+    pause: { value: pause, configurable: true },
+    load: { value: load, configurable: true }
+  })
+  return { state, play, pause, load }
+}
+
+async function mountDrawer(initial: ResourceView | null, options: MountOptions = {}): Promise<Mounted> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const current = ref<ResourceView | null>(initial)
+  const open = ref(options.open ?? true)
+  const app = createApp({
+    setup() {
+      return () =>
+        h(PreviewDrawer, {
+          open: open.value,
+          resource: current.value,
+          mobile: options.mobile ?? false,
+          openExternal: options.openExternal ?? (async () => {}),
+          resolveDefaultOpenWith: options.resolveDefaultOpenWith,
+          onRecover: options.onRecover,
+          onDetail: options.onDetail,
+          onShowInFileManager: options.onShowInFileManager,
+          onCopy: options.onCopy,
+          onCopyLocation: options.onCopyLocation
+        })
+    }
+  })
+  app.mount(host)
+  await nextTick()
+  const entry: Mounted = {
+    host,
+    app,
+    setResource: async value => {
+      current.value = value
+      await nextTick()
+      await nextTick()
+    },
+    setOpen: async value => {
+      open.value = value
+      await nextTick()
+      await nextTick()
+    }
+  }
+  mounted.push(entry)
+  return entry
+}
+
+async function flush(): Promise<void> {
+  await new Promise<void>(resolve => setImmediate(resolve))
+  await nextTick()
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<() => Promise<Response>>(async () => new Response('内容', { status: 200 }))
+  )
+})
+
+afterEach(() => {
+  for (const entry of mounted.splice(0)) {
+    entry.app.unmount()
+    entry.host.remove()
+  }
+  vi.unstubAllGlobals()
+})
+
+describe('PreviewDrawer', () => {
+  it('失效文件可从预览进入当前来源的找回流程', async () => {
+    const source = fileSource({ available: false })
+    const onRecover = vi.fn<(source: ResourceSourceView) => void>()
+    const { host, setResource } = await mountDrawer(resourceOf(source, ResourceKind.ResourceKindImage), { onRecover })
+    const button = host.querySelector<WebUiButton>('web-ui-button[slot="action"]')
+    expect(button?.textContent).toContain('找回资源')
+    expect(button).toBeTruthy()
+    button!.click()
+    expect(onRecover).toHaveBeenCalledWith(source)
+    await setResource(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    expect(host.querySelector('web-ui-button[slot="action"]')).toBeNull()
+  })
+
+  it('图片支持滚轮缩放，关闭再打开后恢复初始缩放', async () => {
+    const { host, setOpen } = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    const image = host.querySelector('img')!
+    const stage = image.parentElement!
+    stage.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(image.style.transform).not.toContain('scale(1)')
+    await setOpen(false)
+    await setOpen(true)
+    expect(host.querySelector('img')?.style.transform).toContain('scale(1)')
+  })
+
+  it('双指张开时放大图片，松开一指后仍可拖动', async () => {
+    const { host } = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    const image = host.querySelector('img')!
+    const stage = image.parentElement!
+    stage.setPointerCapture = () => {}
+    Object.defineProperties(stage, { clientWidth: { value: 100 }, clientHeight: { value: 100 } })
+    Object.defineProperties(image, { offsetWidth: { value: 100 }, offsetHeight: { value: 100 } })
+    const pointer = (type: string, id: number, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX })
+      Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: 'touch' } })
+      stage.dispatchEvent(event)
+    }
+    pointer('pointerdown', 1, 25)
+    pointer('pointerdown', 2, 75)
+    pointer('pointermove', 2, 125)
+    await nextTick()
+    expect(image.style.transform).toContain('scale(2)')
+    pointer('pointerup', 2, 125)
+    pointer('pointermove', 1, 35)
+    await nextTick()
+    expect(image.style.transform).not.toMatch(/translate\(0px(?:, 0px)?\)/)
+  })
+
+  it('放大图片后拖动受图片边界限制', async () => {
+    const { host } = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    const image = host.querySelector('img')!
+    const stage = image.parentElement!
+    stage.setPointerCapture = () => {}
+    Object.defineProperties(stage, { clientWidth: { value: 100 }, clientHeight: { value: 100 } })
+    Object.defineProperties(image, { offsetWidth: { value: 100 }, offsetHeight: { value: 100 } })
+    stage.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await nextTick()
+    const pointer = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX })
+      Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' } })
+      stage.dispatchEvent(event)
+    }
+    pointer('pointerdown', 0)
+    pointer('pointermove', 1000)
+    await nextTick()
+    expect(image.style.transform).toMatch(/translate\(75px(?:, 0px)?\)/)
+  })
+
+  it('图片、视频、音频、文本与 URL 预览正确接线并响应失败空态', async () => {
+    const img = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    expect(img.host.querySelector('img')?.getAttribute('src')).toBe('/resource-media/source-1')
+    query(img.host, 'img').dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(img.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法显示这张图像')
+
+    const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
+    expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
+    expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload nofullscreen')
+
+    const audioWithCover = await mountDrawer(
+      resourceOf(
+        fileSource({ location: '/tmp/a.mp3', thumbnailUrl: '/resource-thumbnail/audio-cover' }),
+        ResourceKind.ResourceKindAudio
+      )
+    )
+    expect(audioWithCover.host.querySelector('img[src="/resource-thumbnail/audio-cover?size=160"]')).not.toBeNull()
+
+    const audio = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp3' }), ResourceKind.ResourceKindAudio))
+    query(audio.host, 'audio').dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(audio.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法播放这段音频')
+
+    const text = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument)
+    )
+    await flush()
+    expect(text.host.querySelector('pre')?.textContent).toBe('内容')
+
+    // 网页 iframe 已退役，抽屉不再挂载 iframe。
+    const url = await mountDrawer(
+      resourceOf(
+        fileSource({ id: 'source-url', type: 'url', location: 'https://example.com/x', mediaUrl: null }),
+        ResourceKind.ResourceKindWeb
+      )
+    )
+    expect(url.host.querySelector('iframe')).toBeNull()
+  })
+
+  it('预览未打开时不挂载媒体节点', async () => {
+    const video = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo),
+      { open: false }
+    )
+    expect(video.host.querySelector('video')).toBeNull()
+  })
+
+  it('视频预览打开后聚焦视频，并支持快捷键控制播放暂停与进度跳转', async () => {
+    const { host, setOpen } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
+    )
+    const videoBox = host.querySelector<HTMLElement>('[data-video-focus-box]')!
+    const video = host.querySelector('video')!
+    expect(videoBox.getAttribute('tabindex')).toBe('0')
+    expect(videoBox.getAttribute('aria-label')).toBe('预览目标')
+    expect(videoBox.getAttribute('aria-keyshortcuts')).toContain('Space')
+    expect(video.getAttribute('aria-label')).toBe('预览目标')
+
+    const { state: videoState, play, pause } = stubMediaElement(video, { duration: 100, currentTime: 20 })
+
+    const focusSpy = vi.spyOn(videoBox, 'focus')
+    video.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    await nextTick()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    // Space 暂停，长按 repeat 不反复切换，k 恢复播放
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true, cancelable: true })
+    )
+    expect(play).not.toHaveBeenCalled()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 左右方向键 ±5s，j/l ±10s，Home/End 跳到首尾且自动钳位
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(25)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(30)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(100)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(videoState.currentTime).toBe(100)
+
+    // 组合键不拦截
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true, cancelable: true })
+    )
+    expect(videoState.currentTime).toBe(100)
+
+    // 焦点在按钮上时不拦截 Space
+    const btn = document.createElement('button')
+    host.append(btn)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    btn.remove()
+
+    // 关闭 drawer 时主动停止播放，且之后不再响应快捷键
+    await setOpen(false)
+    const pauseCallsAfterClose = pause.mock.calls.length
+    expect(pauseCallsAfterClose).toBeGreaterThanOrEqual(2)
+    const playCallsAfterClose = play.mock.calls.length
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
+    expect(play).toHaveBeenCalledTimes(playCallsAfterClose)
+  })
+
+  it('音频预览打开后自动聚焦外层容器，并支持播放暂停、进度跳转、音量调节与静音快捷键', async () => {
+    const { host, setOpen } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
+    )
+    const card = host.querySelector<HTMLElement>('[data-audio-focus-card]')!
+    const audio = host.querySelector('audio')!
+    expect(card).toBeTruthy()
+    expect(card.getAttribute('tabindex')).toBe('0')
+    expect(card.getAttribute('aria-label')).toBe('预览目标')
+    expect(card.getAttribute('aria-keyshortcuts')).toContain('ArrowUp')
+    expect(card.getAttribute('aria-keyshortcuts')).toContain('m')
+
+    const {
+      state: audioState,
+      play,
+      pause
+    } = stubMediaElement(audio, {
+      duration: 90,
+      currentTime: 15,
+      volume: 0.5,
+      muted: false
+    })
+
+    const focusSpy = vi.spyOn(card, 'focus')
+    audio.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    await nextTick()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    // Space / k 播放暂停
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    // 进度跳转 ±5s / ±10s / Home / End
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(20)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(15)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(25)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(15)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(audioState.currentTime).toBe(90)
+
+    // m 静音切换，ArrowUp 增音量并自动解除静音，ArrowDown 降音量
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }))
+    expect(audioState.muted).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', repeat: true, bubbles: true, cancelable: true }))
+    expect(audioState.muted).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+    expect(audioState.volume).toBeCloseTo(0.55, 5)
+    expect(audioState.muted).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(audioState.volume).toBeCloseTo(0.5, 5)
+
+    // 关闭 drawer 后不再响应快捷键
+    await setOpen(false)
+    const pauseCallsAfterClose = pause.mock.calls.length
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    expect(pause).toHaveBeenCalledTimes(pauseCallsAfterClose)
+  })
+
+  it('暂不支持应用内预览的空态展示默认应用打开按钮，并按需渲染右下角 more 菜单', async () => {
+    const openExternal = vi.fn<(target: string) => Promise<void>>(async () => {})
+    const onDetail = vi.fn<(resource: ResourceView) => void>()
+    const onShowInFileManager = vi.fn<(source: ResourceSourceView) => void>()
+    const onCopy = vi.fn<(resource: ResourceView) => void>()
+    const onCopyLocation = vi.fn<(source: ResourceSourceView) => void>()
+
+    const archive = resourceOf(
+      fileSource({ id: 'src-zip', location: '/tmp/skills.zip', available: true, mediaUrl: null }),
+      ResourceKind.ResourceKindArchive
+    )
+    const { host, setResource } = await mountDrawer(archive, {
+      openExternal,
+      resolveDefaultOpenWith: async () => '归档实用工具',
+      onDetail,
+      onShowInFileManager,
+      onCopy,
+      onCopyLocation
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    const emptyAction = host.querySelector<HTMLElement>('web-ui-empty converge-button, web-ui-empty web-ui-button')
+    expect(emptyAction?.textContent).toContain('归档实用工具')
+    expect(emptyAction).toBeTruthy()
+    emptyAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
+
+    const more = host.querySelector<HTMLElement>('[data-preview-more]')
+    expect(more).not.toBeNull()
+    expect(more?.className).toContain('fixed')
+    expect(more?.className).toContain('right-4')
+    expect(more?.className).toContain('bottom-4')
+
+    const dropdown = more?.querySelector<WebUiDropdown>('web-ui-dropdown') ?? null
+    const hideSpy = vi.fn<(opts?: unknown) => void>()
+    if (dropdown) dropdown.hide = hideSpy
+
+    const items = [...(more?.querySelectorAll('web-ui-dropdown-item') ?? [])]
+    const findItem = (label: string) =>
+      items.find(node =>
+        [...node.childNodes]
+          .filter(child => child.nodeType === Node.TEXT_NODE)
+          .some(child => child.textContent?.includes(label))
+      )
+
+    expect(findItem('详情')).toBeTruthy()
+    findItem('详情')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onDetail).toHaveBeenCalledTimes(1)
+    expect(hideSpy).toHaveBeenCalledWith({ instant: true })
+
+    expect(findItem('归档实用工具')).toBeTruthy()
+    findItem('归档实用工具')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/skills.zip')
+    expect(hideSpy).toHaveBeenCalledTimes(2)
+
+    expect(findItem('拷贝文件路径')).toBeTruthy()
+    findItem('拷贝文件路径')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onCopyLocation).toHaveBeenCalledWith(expect.objectContaining({ id: 'src-zip', location: '/tmp/skills.zip' }))
+    expect(hideSpy).toHaveBeenCalledTimes(3)
+
+    expect(findItem('拷贝')).toBeTruthy()
+    findItem('拷贝')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    expect(hideSpy).toHaveBeenCalledTimes(4)
+
+    const unavailable = resourceOf(
+      fileSource({ id: 'src-missing', location: '/tmp/gone.zip', available: false, mediaUrl: null }),
+      ResourceKind.ResourceKindArchive
+    )
+    await setResource(unavailable)
+    expect(host.querySelector('[data-preview-more]')).toBeNull()
+  })
+
+  it('媒体加载失败空态也渲染引导主按钮并在可用时打开默认应用', async () => {
+    const openExternal = vi.fn<(target: string) => Promise<void>>(async () => {})
+    const video = resourceOf(
+      fileSource({ id: 'src-vid', location: '/tmp/bad.mp4', available: true, mediaUrl: '/resource-media/src-vid' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host } = await mountDrawer(video, {
+      openExternal,
+      resolveDefaultOpenWith: async () => 'IINA'
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    const videoEl = host.querySelector('video')
+    expect(videoEl).toBeTruthy()
+    videoEl!.dispatchEvent(new Event('error'))
+    await nextTick()
+
+    const failAction = host.querySelector<WebUiButton>('web-ui-empty web-ui-button')
+    expect(failAction?.textContent).toContain('IINA')
+    expect(failAction).toBeTruthy()
+    failAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
+  })
+
+  it('图片加载中显示 40px spinner 与主题自适应遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
+    const image = resourceOf(
+      fileSource({
+        id: 'src-img-load',
+        location: '/tmp/photo.png',
+        available: true,
+        mediaUrl: '/resource-media/src-img-load'
+      }),
+      ResourceKind.ResourceKindImage
+    )
+    const { host } = await mountDrawer(image)
+    await nextTick()
+
+    const spinner = host.querySelector('web-ui-spinner')
+    expect(spinner).not.toBeNull()
+    expect(spinner?.getAttribute('size')).toBe('40')
+    expect(spinner?.parentElement?.className).toContain('z-[5]')
+    expect(spinner?.parentElement?.className).toContain('bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)]')
+    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[4px]')
+    expect(host.querySelector('[data-preview-controls]')).toBeNull()
+
+    const img = host.querySelector('img')
+    expect(img).not.toBeNull()
+    img!.dispatchEvent(new Event('load'))
+    await nextTick()
+
+    expect(host.querySelector('web-ui-spinner')).toBeNull()
+    expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+  })
+
+  it('关闭抽屉、切换媒体或卸载时立即停止 video 与 audio 播放并清空 src', async () => {
+    const firstVideo = resourceOf(
+      fileSource({ id: 'src-v1', location: '/tmp/v1.mp4', mediaUrl: '/resource-media/src-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host, setResource, setOpen } = await mountDrawer(firstVideo)
+    const videoEl = host.querySelector('video')!
+    const { pause: videoPause, load: videoLoad } = stubMediaElement(videoEl)
+
+    // 切换资源到音频时立即停止旧视频
+    const audioRes = resourceOf(
+      fileSource({ id: 'src-a1', location: '/tmp/a1.mp3', mediaUrl: '/resource-media/src-a1' }),
+      ResourceKind.ResourceKindAudio
+    )
+    await setResource(audioRes)
+    expect(videoPause).toHaveBeenCalledTimes(1)
+    expect(videoLoad).toHaveBeenCalledTimes(1)
+    expect(videoEl.getAttribute('src')).toBeNull()
+
+    // 关闭抽屉时立即停止音频
+    const audioEl = host.querySelector('audio')!
+    const { pause: audioPause, load: audioLoad } = stubMediaElement(audioEl)
+    await setOpen(false)
+    expect(audioPause).toHaveBeenCalledTimes(1)
+    expect(audioLoad).toHaveBeenCalledTimes(1)
+    expect(audioEl.getAttribute('src')).toBeNull()
+  })
+
+  it('KeepAlive 失活时停播媒体，重新激活后恢复 src 并响应 loadeddata', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const active = ref(true)
+    const videoRes = resourceOf(
+      fileSource({ id: 'src-ka-v1', location: '/tmp/ka.mp4', mediaUrl: '/resource-media/src-ka-v1' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const app = createApp({
+      setup() {
+        return () =>
+          h(KeepAlive, null, {
+            default: () =>
+              active.value
+                ? h(PreviewDrawer, {
+                    open: true,
+                    resource: videoRes,
+                    mobile: false,
+                    openExternal: async () => {}
+                  })
+                : null
+          })
+      }
+    })
+    app.mount(host)
+    mounted.push({
+      host,
+      app,
+      setResource: async () => {},
+      setOpen: async () => {}
+    })
+    await nextTick()
+
+    const firstVideo = host.querySelector('video')!
+    expect(firstVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const { pause: pauseSpy, load: loadSpy } = stubMediaElement(firstVideo)
+
+    // KeepAlive 失活时立即停播并清空 src
+    active.value = false
+    await nextTick()
+    await nextTick()
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+    expect(loadSpy).toHaveBeenCalledTimes(1)
+    expect(firstVideo.getAttribute('src')).toBeNull()
+
+    // 重新激活后恢复 src，且 loadeddata 正常触发自动播放
+    active.value = true
+    await nextTick()
+    await nextTick()
+    const reactivatedVideo = host.querySelector('video')!
+    expect(reactivatedVideo.getAttribute('src')).toBe('/resource-media/src-ka-v1')
+    const { play: playSpy } = stubMediaElement(reactivatedVideo, { paused: true })
+    reactivatedVideo.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    expect(playSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('存在打开的顶层对话框或焦点位于交互控件时不劫持媒体快捷键', async () => {
+    const { host } = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/guard.mp3' }), ResourceKind.ResourceKindAudio)
+    )
+    const audio = host.querySelector('audio')!
+    const { pause } = stubMediaElement(audio, { duration: 60, currentTime: 10, paused: false })
+    audio.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+
+    // 1. 外部顶层 web-ui-dialog 打开时，即使 activeElement 退回 body 也不触发媒体快捷键
+    const externalDialog = document.createElement('web-ui-dialog')
+    externalDialog.setAttribute('open', '')
+    document.body.append(externalDialog)
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+      expect(pause).not.toHaveBeenCalled()
+    } finally {
+      externalDialog.remove()
+    }
+
+    // 2. 焦点在 role="slider" 交互控件上时不触发媒体快捷键
+    const slider = document.createElement('div')
+    slider.setAttribute('role', 'slider')
+    slider.tabIndex = 0
+    host.append(slider)
+    slider.focus()
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(audio.currentTime).toBe(10)
+    slider.remove()
+  })
+
+  it('桌面端启用 dragHandleOnly，移动端关闭以允许整条边缘拖拽', async () => {
+    const desktop = await mountDrawer(null, { mobile: false })
+    const mobile = await mountDrawer(null, { mobile: true })
+    expect(desktop.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(true)
+    expect(mobile.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(false)
+  })
+})

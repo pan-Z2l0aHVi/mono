@@ -672,7 +672,7 @@ const hasBrowserRuntimeChange = normalizedPaths.some(
     file.startsWith('apps/vue-web-ui-demo/src/')
 )
 const hasReactRouteSourceChange = normalizedPaths.some(
-  file => file.startsWith('apps/react-web-ui-demo/src/routes/') && !file.endsWith('/routeTree.gen.ts')
+  file => file.startsWith('apps/react-web-ui-demo/src/pages/') && !file.endsWith('/routeTree.gen.ts')
 )
 // 公开面是 main.go 的 Service 注册与 library/native 的 service 包；core/storage 等内部实现
 // 不直接出现在 bindings 里，测试文件也不改变公开 API。
@@ -790,7 +790,7 @@ if (hasReactRouteSourceChange)
   addEvidence(
     'generator',
     'apps/react-web-ui-demo/vite.config.ts -> src/routeTree.gen.ts',
-    '文件路由以 src/routes/** 为 source of truth；路由树必须由 TanStack Router generator 更新。'
+    '文件路由以 src/pages/** 为 source of truth；路由树必须由 TanStack Router generator 更新。'
   )
 if (hasWailsPublicApiChange)
   addEvidence(

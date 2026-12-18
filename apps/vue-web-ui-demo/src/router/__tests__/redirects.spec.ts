@@ -16,7 +16,7 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue
-        if (entry.name.startsWith('[...')) continue
+        if (entry.name.startsWith('[...') || entry.name.startsWith('-') || entry.name === '__tests__') continue
         const full = path.join(dir, entry.name)
         if (!fs.existsSync(path.join(full, 'index.vue'))) {
           missing.push(path.relative(pagesDir, full))

@@ -5,11 +5,11 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ensureExampleDoc } from '@/i18n/locale'
 
-import BrowserKitChangelog from '../pages/browser-kit/changelog.vue'
-import CodeblockSandboxChangelog from '../pages/codeblock-sandbox/changelog.vue'
-import DepsReloadChangelog from '../pages/deps-reload/changelog.vue'
-import JsKitChangelog from '../pages/js-kit/changelog.vue'
-import UnpluginWebComponentsChangelog from '../pages/unplugin-web-components/changelog.vue'
+import BrowserKitChangelog from '../pages/browser-kit/changelog/index.vue'
+import CodeblockSandboxChangelog from '../pages/codeblock-sandbox/changelog/index.vue'
+import DepsReloadChangelog from '../pages/deps-reload/changelog/index.vue'
+import JsKitChangelog from '../pages/js-kit/changelog/index.vue'
+import UnpluginWebComponentsChangelog from '../pages/unplugin-web-components/changelog/index.vue'
 
 enableAutoUnmount(afterEach)
 

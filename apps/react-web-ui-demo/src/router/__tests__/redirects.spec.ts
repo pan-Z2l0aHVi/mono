@@ -10,14 +10,14 @@ import { LocaleProvider } from '@/i18n/locale'
 import { routeTree } from '@/routeTree.gen.ts'
 
 describe('file-based 路由非叶子目录契约与重定向', () => {
-  it('src/routes 下每个路由目录都提供 index.tsx，避免访问非叶子路径落入 404', () => {
-    const routesDir = path.resolve(import.meta.dirname, '../../routes')
+  it('src/pages 下每个路由目录都提供 index.tsx，避免访问非叶子路径落入 404', () => {
+    const routesDir = path.resolve(import.meta.dirname, '../../pages')
     const missing: string[] = []
 
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue
-        if (entry.name.startsWith('-')) continue
+        if (entry.name.startsWith('-') || entry.name === '__tests__') continue
         const full = path.join(dir, entry.name)
         if (!fs.existsSync(path.join(full, 'index.tsx'))) {
           missing.push(path.relative(routesDir, full))
@@ -26,7 +26,7 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
       }
     }
 
-    expect(fs.existsSync(path.join(routesDir, 'index.tsx')), '缺少根路由 routes/index.tsx').toBe(true)
+    expect(fs.existsSync(path.join(routesDir, 'index.tsx')), '缺少根路由 pages/index.tsx').toBe(true)
     walk(routesDir)
     expect(missing).toEqual([])
   })
@@ -61,7 +61,7 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
       history: createMemoryHistory({ initialEntries: ['/components/autocomplete/option'] })
     })
     await validRouter.load()
-    const subMatch = validRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc')
+    const subMatch = validRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc/')
     expect(subMatch?.context).toMatchObject({ subdoc: { slug: 'option', parentSlug: 'autocomplete' } })
 
     const invalidRouter = createRouter({
@@ -69,7 +69,7 @@ describe('file-based 路由非叶子目录契约与重定向', () => {
       history: createMemoryHistory({ initialEntries: ['/components/button/option'] })
     })
     await invalidRouter.load()
-    const invalidSubMatch = invalidRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc')
+    const invalidSubMatch = invalidRouter.state.matches.find(m => m.routeId === '/components/$component/$subdoc/')
     expect(invalidSubMatch?.context).not.toHaveProperty('subdoc')
     render(createElement(LocaleProvider, null, createElement(RouterProvider, { router: invalidRouter })))
     expect(await screen.findByText('404')).toBeTruthy()

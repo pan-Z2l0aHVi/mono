@@ -1,0 +1,269 @@
+import { describe, expect, it } from 'vite-plus/test'
+
+import type { ResourceKind, TagColor } from '@/stores/library'
+
+import { hitTestUniverse } from '../hit-test'
+import { evaluateUniversePositions, resolveTargetWorldPosition } from '../kinematics'
+import type { RenderUniverse } from '../types'
+
+function makeUniverse(): RenderUniverse {
+  return {
+    systems: [
+      {
+        id: 1,
+        multiStar: true,
+        armIndex: 0,
+        spiralT: 1,
+        centerX: 100,
+        centerY: 0,
+        orbitRadius: 100,
+        initialAngle: 0,
+        angularSpeed: 0.01,
+        coreAngularSpeed: 0.02,
+        boundingRadius: 240,
+        starIds: ['star-a', 'star-b']
+      }
+    ],
+    stars: [
+      {
+        id: 'star-a',
+        name: 'Alpha',
+        color: 'blue' as TagColor,
+        systemId: 1,
+        x: 0,
+        y: 0,
+        localX: -100,
+        localY: 0,
+        radius: 26,
+        envelopeRadius: 90,
+        tiltAngle: 0,
+        degree: 1,
+        resourceCount: 3,
+        topPriority: true
+      },
+      {
+        id: 'star-b',
+        name: 'Beta',
+        color: 'pink' as TagColor,
+        systemId: 1,
+        x: 200,
+        y: 0,
+        localX: 100,
+        localY: 0,
+        radius: 24,
+        envelopeRadius: 80,
+        tiltAngle: 0,
+        degree: 1,
+        resourceCount: 2,
+        topPriority: false
+      }
+    ],
+    planets: [
+      {
+        id: 'res-1',
+        title: 'Exclusive Doc',
+        kind: 'document' as ResourceKind,
+        thumbnailUrl: '',
+        available: true,
+        systemId: 1,
+        starIds: ['star-a'],
+        shared: false,
+        x: 60,
+        y: 0,
+        radius: 13,
+        orbit: {
+          kind: 'exclusive',
+          semiMajor: 60,
+          semiMinor: 44,
+          focusShift: 0,
+          rotation: 0,
+          initialPhase: 0,
+          angularSpeed: 0.1
+        }
+      }
+    ],
+    comets: [
+      {
+        id: 'res-comet',
+        title: 'Loose File',
+        kind: 'file' as ResourceKind,
+        thumbnailUrl: '',
+        available: true,
+        x: 600,
+        y: 0,
+        radius: 12,
+        orbit: {
+          kind: 'comet',
+          semiMajor: 400,
+          semiMinor: 280,
+          focusShift: 200,
+          rotation: 0,
+          initialPhase: 0,
+          angularSpeed: -0.02
+        },
+        tailAngle: Math.PI * 0.5
+      }
+    ],
+    gravityLinks: [
+      {
+        id: 'star-a::star-b',
+        sourceId: 'star-a',
+        targetId: 'star-b',
+        systemId: 1,
+        weight: 2
+      }
+    ],
+    systemsEnvelopeRadius: 340,
+    maxSpiralT: 4.2,
+    galacticAngularSpeed: -0.008,
+    totalResourceCount: 2,
+    bounds: { minX: -700, maxX: 700, minY: -700, maxY: 700 },
+    topologyHash: 'hash-1'
+  }
+}
+
+describe('map/engine/hitTest', () => {
+  it('天体（恒星/行星/彗星）命中优先级严格高于引力线，轨道不可点击', () => {
+    const uni = makeUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // 命中恒星
+    expect(hitTestUniverse({ x: 5, y: 0 }, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-a' })
+
+    // 行星正好压在 star-a 到 star-b 引力线 (60, 0) 上：行星必须优先于引力线
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
+
+    // 命中彗星
+    expect(hitTestUniverse({ x: 600, y: 0 }, uni, pos, 1)).toEqual({ kind: 'comet', id: 'res-comet' })
+
+    // 引力线中段（避开天体）可命中引力线
+    expect(hitTestUniverse({ x: 125, y: 2 }, uni, pos, 1)).toEqual({
+      kind: 'gravityLink',
+      id: 'star-a::star-b',
+      sourceId: 'star-a',
+      targetId: 'star-b'
+    })
+
+    // 纯轨道点（(0, 44) 在椭圆轨上但无天体）必须返回 null
+    expect(hitTestUniverse({ x: 0, y: 44 }, uni, pos, 1)).toBeNull()
+  })
+
+  it('宏观超远景下为恒星保留最小屏幕热区保底', () => {
+    const uni = makeUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    // zoom = 0.1 时 12 / 0.1 = 120 世界单位热区，点击距离恒星 80 世界单位仍可命中
+    expect(hitTestUniverse({ x: -80, y: 0 }, uni, pos, 0.1)).toEqual({ kind: 'star', id: 'star-a' })
+  })
+
+  it('公转时钟推进后轨道坐标实时平滑演进', () => {
+    const uni = makeUniverse()
+    const pos0 = evaluateUniversePositions(uni, 0)
+    const pos1 = evaluateUniversePositions(uni, 10)
+
+    const p0 = pos0.planets.get('res-1')!
+    const p1 = pos1.planets.get('res-1')!
+    expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(1)
+
+    const c0 = pos0.comets.get('res-comet')!
+    const c1 = pos1.comets.get('res-comet')!
+    expect(c1.y).toBeLessThan(c0.y)
+  })
+
+  it('多星核绕质心互绕后，恒星、S 型行星、引力线命中与焦点追踪坐标保持一致', () => {
+    const uni = makeUniverse()
+    const t = Math.PI / (2 * 0.02) // 星核旋转 90°
+    const pos = evaluateUniversePositions(uni, t)
+
+    const starAPos = resolveTargetWorldPosition({ kind: 'star', id: 'star-a' }, pos)!
+    const starBPos = resolveTargetWorldPosition({ kind: 'star', id: 'star-b' }, pos)!
+    const planetPos = resolveTargetWorldPosition({ kind: 'planet', id: 'res-1' }, pos)!
+    const linkMid = resolveTargetWorldPosition(
+      { kind: 'gravityLink', id: 'star-a::star-b', sourceId: 'star-a', targetId: 'star-b' },
+      pos
+    )!
+
+    expect(hitTestUniverse(starAPos, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-a' })
+    expect(hitTestUniverse(starBPos, uni, pos, 1)).toEqual({ kind: 'star', id: 'star-b' })
+    expect(hitTestUniverse(planetPos, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
+    expect(hitTestUniverse(linkMid, uni, pos, 1)).toEqual({
+      kind: 'gravityLink',
+      id: 'star-a::star-b',
+      sourceId: 'star-a',
+      targetId: 'star-b'
+    })
+  })
+
+  it('微观缩放下点击行星加粗外环色带边缘仍可准确命中行星', () => {
+    const uni = makeUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    // 行星位于 (60, 0)，标称半径 13，微观外环外缘约 19.52；点击 (60, 18) 应命中行星
+    expect(hitTestUniverse({ x: 60, y: 18 }, uni, pos, 1.4)).toEqual({ kind: 'planet', id: 'res-1' })
+  })
+
+  it('preferredTarget 悬停彗星抗掠过行星抢占，但恒星仍可抢占', () => {
+    const uni = makeUniverse()
+    // 将彗星放到与行星 (60, 0) 完全重合的位置
+    uni.comets[0].x = 60
+    uni.comets[0].y = 0
+    uni.comets[0].orbit = {
+      kind: 'comet',
+      semiMajor: 40,
+      semiMinor: 30,
+      focusShift: 20,
+      rotation: 0,
+      initialPhase: 0,
+      angularSpeed: -0.02
+    }
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // 无 preferredTarget 时行星优先于彗星
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
+    // 悬停彗星作为 preferredTarget 且指针仍在彗星热区内时，掠过行星不得抢占
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+      kind: 'comet',
+      id: 'res-comet'
+    })
+
+    // 若彗星与恒星 (0, 0) 重合，恒星仍优先于 preferredTarget 彗星
+    uni.comets[0].x = 0
+    uni.comets[0].orbit.semiMajor = 0
+    const posAtStar = evaluateUniversePositions(uni, 0)
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posAtStar, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+      kind: 'star',
+      id: 'star-a'
+    })
+  })
+
+  it('宏观低缩放下相邻恒星/行星热区重叠时仍按最近距离切换，不发生粘滞锁死', () => {
+    const base = makeUniverse()
+    const uni: RenderUniverse = {
+      ...base,
+      planets: [
+        ...base.planets,
+        {
+          ...base.planets[0],
+          id: 'res-2',
+          title: 'Adjacent Planet',
+          x: 110,
+          y: 0,
+          orbit: { ...base.planets[0].orbit, semiMajor: 110 }
+        }
+      ]
+    }
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // zoom=0.05 时恒星最小热区 12/0.05=240，star-a(0,0) 与 star-b(200,0) 热区重叠；
+    // 即使 preferredTarget 为 star-a，指针移到 star-b 中心仍应切到 star-b
+    expect(hitTestUniverse({ x: 200, y: 0 }, uni, pos, 0.05, { kind: 'star', id: 'star-a' })).toEqual({
+      kind: 'star',
+      id: 'star-b'
+    })
+
+    // zoom=0.15 时行星最小热区 8/0.15≈53.3，res-1(60,0) 与 res-2(110,0) 热区重叠（距恒星均在热区外）；
+    // 指针移到 res-2 中心时应切到 res-2
+    expect(hitTestUniverse({ x: 110, y: 0 }, uni, pos, 0.25, { kind: 'planet', id: 'res-1' })).toEqual({
+      kind: 'planet',
+      id: 'res-2'
+    })
+  })
+})

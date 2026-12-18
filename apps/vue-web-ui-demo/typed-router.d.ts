@@ -45,8 +45,8 @@ declare module 'vue-router/auto-routes' {
       { all: ParamValue<false> },
       | never
     >,
-    '/changelog': RouteRecordInfo<
-      '/changelog',
+    '/changelog/': RouteRecordInfo<
+      '/changelog/',
       '/changelog',
       Record<never, never>,
       Record<never, never>,
@@ -66,15 +66,15 @@ declare module 'vue-router/auto-routes' {
       { component: ParamValue<false> },
       | never
     >,
-    '/components/[component]/[subdoc]': RouteRecordInfo<
-      '/components/[component]/[subdoc]',
+    '/components/[component]/[subdoc]/': RouteRecordInfo<
+      '/components/[component]/[subdoc]/',
       '/components/:component/:subdoc',
       { component: ParamValue<true>, subdoc: ParamValue<true> },
       { component: ParamValue<false>, subdoc: ParamValue<false> },
       | never
     >,
-    '/getting-started': RouteRecordInfo<
-      '/getting-started',
+    '/getting-started/': RouteRecordInfo<
+      '/getting-started/',
       '/getting-started',
       Record<never, never>,
       Record<never, never>,
@@ -116,9 +116,9 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/changelog.vue': {
+    'src/pages/changelog/index.vue': {
       routes:
-        | '/changelog'
+        | '/changelog/'
       views:
         | never
       pathParamNames:
@@ -140,17 +140,17 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/components/[component]/[subdoc].vue': {
+    'src/pages/components/[component]/[subdoc]/index.vue': {
       routes:
-        | '/components/[component]/[subdoc]'
+        | '/components/[component]/[subdoc]/'
       views:
         | never
       pathParamNames:
-        | 'subdoc'
+        | never
     }
-    'src/pages/getting-started.vue': {
+    'src/pages/getting-started/index.vue': {
       routes:
-        | '/getting-started'
+        | '/getting-started/'
       views:
         | never
       pathParamNames:
