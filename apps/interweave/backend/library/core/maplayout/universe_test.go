@@ -230,7 +230,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 	}
 
-	// 3. 验证轨道重合特性：S 型与 P 型均存在多行星共享同一椭圆轨道，且同轨行星共享相同角速度。
+	// 3. 验证独立轨道特性：每颗行星（S 型与 P 型）均独占一条独立椭圆轨道，不与其他行星共用轨道。
 	type orbitGroupKey struct {
 		kind     OrbitKind
 		owner    string
@@ -255,24 +255,11 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 		orbitGroups[key] = append(orbitGroups[key], p)
 	}
-	hasCoOrbitalS, hasCoOrbitalP := false, false
-	for key, group := range orbitGroups {
-		if len(group) >= 2 {
-			if key.kind == OrbitKindExclusive {
-				hasCoOrbitalS = true
-			} else {
-				hasCoOrbitalP = true
-			}
-			for _, p := range group[1:] {
-				if p.Orbit.AngularSpeed != group[0].Orbit.AngularSpeed {
-					t.Fatalf("co-orbital planets %s and %s must share angular speed: %f != %f",
-						group[0].ResourceID, p.ResourceID, group[0].Orbit.AngularSpeed, p.Orbit.AngularSpeed)
-				}
-			}
+	for _, group := range orbitGroups {
+		if len(group) != 1 {
+			t.Fatalf("expected each planet to have its own exclusive orbit, got %d planets sharing orbit (%s)",
+				len(group), group[0].ResourceID)
 		}
-	}
-	if !hasCoOrbitalS || !hasCoOrbitalP {
-		t.Fatalf("expected coinciding orbits for both S-type and P-type planets, got S=%v P=%v", hasCoOrbitalS, hasCoOrbitalP)
 	}
 
 	// 4. 在 t=0 及未来任意公转时刻，全宇宙所有天体按可视外缘半径（含微观加粗外环色带与恒星柔晕）保持至少 minBodyClearance 净空且落入 Bounds 内。
@@ -606,9 +593,9 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	if !hasPos || !hasNeg {
 		t.Fatalf("expected both prograde/retrograde (positive and negative) orbital directions, hasPos=%v hasNeg=%v", hasPos, hasNeg)
 	}
-	// 允许同轨多行星共享角速度，但所有独立轨道环仍需保持丰富的三档速度差异
-	if len(distinctOrbits) >= len(res.Planets) {
-		t.Fatalf("expected co-orbital packing to reduce distinct orbits below planet count (%d vs %d)", len(distinctOrbits), len(res.Planets))
+	// 每颗行星独占一条独立轨道，所有轨道环保持丰富的速度差异
+	if len(distinctOrbits) != len(res.Planets) {
+		t.Fatalf("expected each planet to have a distinct orbit (%d vs %d)", len(distinctOrbits), len(res.Planets))
 	}
 	if len(uniqueAbsSpeeds) < len(distinctOrbits)-2 {
 		t.Fatalf("expected diverse angular speeds across distinct orbits, got %d unique out of %d orbits", len(uniqueAbsSpeeds), len(distinctOrbits))

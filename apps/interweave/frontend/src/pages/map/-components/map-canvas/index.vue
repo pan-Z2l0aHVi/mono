@@ -6,9 +6,12 @@ import {
   computeFitViewCamera,
   DEFAULT_FIT_PADDING,
   computeTieredFlyToCamera,
+  hitTestPlanetOrbit,
   hitTestUniverse,
   defineMapCanvasRenderer,
+  MAX_ZOOM,
   normalizeLeftInset,
+  resolveLodTier,
   resolveTargetWorldPosition,
   screenToWorld,
   worldToScreen,
@@ -45,6 +48,7 @@ const emit = defineEmits<{
   openGravityLinkDrawer: [sourceId: string, targetId: string]
   previewResource: [resourceId: string]
   contextmenuResource: [resourceId: string, event: MouseEvent]
+  viewStateChange: [state: { canZoomOut: boolean; canZoomIn: boolean; canFitView: boolean }]
 }>()
 
 const containerRef = ref<HTMLDivElement | null>(null)
@@ -53,6 +57,8 @@ const pillRef = ref<HTMLButtonElement | null>(null)
 const tooltipRef = ref<HTMLDivElement | null>(null)
 
 const hoveredTarget = ref<UniverseHitTarget | null>(null)
+const hoveredOrbitPlanetId = ref<string | null>(null)
+const currentLodTier = ref<'macro' | 'meso' | 'micro'>('meso')
 const cursorStyle = ref<'grab' | 'grabbing' | 'default'>('grab')
 
 let renderer: MapCanvasRendererApi | null = null
@@ -70,6 +76,7 @@ let downTarget: UniverseHitTarget | null = null
 let didMoveBeyondThreshold = false
 let isPanning = false
 let lastClickMeta: { targetKey: string; time: number; x: number; y: number } | null = null
+let lastViewState = { canZoomOut: true, canZoomIn: true, canFitView: false }
 
 const focusedStar = computed(() =>
   props.focusedTarget?.kind === 'star'
@@ -101,6 +108,7 @@ const pillLabel = computed(() => {
 const showFocusPill = computed(() => Boolean(pillLabel.value))
 
 const hoveredResourceTitle = computed(() => {
+  if (currentLodTier.value !== 'meso') return ''
   const h = hoveredTarget.value
   if (!h || (h.kind !== 'planet' && h.kind !== 'comet')) return ''
   if (props.focusedTarget && props.focusedTarget.kind === h.kind && props.focusedTarget.id === h.id) return ''
@@ -128,6 +136,29 @@ function resolveBodyRadius(target: UniverseFocusTarget): number {
 
 function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: EvaluatedUniversePositions) {
   if (viewport.width <= 0 || viewport.height <= 0) return
+  const nextLod = resolveLodTier(camera.zoom, currentLodTier.value)
+  if (nextLod !== currentLodTier.value) {
+    currentLodTier.value = nextLod
+  }
+  if (renderer) {
+    const minZoom = renderer.getMinZoom()
+    const fitCam = computeFitViewCamera(props.universe.bounds, viewport, DEFAULT_FIT_PADDING, props.leftInset ?? 0)
+    const canZoomOut = camera.zoom > minZoom + 1e-4
+    const canZoomIn = camera.zoom < MAX_ZOOM - 1e-4
+    const isAtFit =
+      Math.abs(camera.x - fitCam.x) < 1.5 &&
+      Math.abs(camera.y - fitCam.y) < 1.5 &&
+      Math.abs(camera.zoom - fitCam.zoom) < 0.005
+    const canFitView = !isAtFit
+    if (
+      canZoomOut !== lastViewState.canZoomOut ||
+      canZoomIn !== lastViewState.canZoomIn ||
+      canFitView !== lastViewState.canFitView
+    ) {
+      lastViewState = { canZoomOut, canZoomIn, canFitView }
+      emit('viewStateChange', lastViewState)
+    }
+  }
   const minY = Math.max(28, (props.topInset ?? 0) + 16)
   const inset = normalizeLeftInset(props.leftInset)
 
@@ -154,8 +185,9 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
       const screen = worldToScreen(anchor, camera, viewport)
       const bodyR = resolveBodyRadius(h)
       const offsetY = -(Math.max(bodyR * camera.zoom, 8) + 24)
-      const minTipX = inset + 80
-      const maxTipX = Math.max(minTipX, viewport.width - 80)
+      const halfTipW = Math.max(40, (tip.offsetWidth || 80) * 0.5 + 12)
+      const minTipX = inset + halfTipW
+      const maxTipX = Math.max(minTipX, viewport.width - halfTipW)
       const clampedX = Math.max(minTipX, Math.min(maxTipX, screen.x))
       const clampedY = Math.max(minY, Math.min(viewport.height - 40, screen.y + offsetY))
       tip.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(clampedY)}px, 0) translate(-50%, -50%)`
@@ -181,6 +213,7 @@ function syncRendererState() {
     universe: props.universe,
     focusedTarget: props.focusedTarget,
     hoveredTarget: hoveredTarget.value,
+    hoveredOrbitPlanetId: hoveredOrbitPlanetId.value,
     searchPreviewIds: props.searchPreviewIds,
     motionEnabled: props.motionEnabled,
     pausedByOverlay: props.pausedByOverlay,
@@ -196,7 +229,8 @@ watch(
     () => props.motionEnabled,
     () => props.pausedByOverlay,
     () => props.thumbVersion,
-    hoveredTarget
+    hoveredTarget,
+    hoveredOrbitPlanetId
   ],
   () => {
     if (hoveredTarget.value && !isTargetAliveInUniverse(hoveredTarget.value, props.universe)) {
@@ -319,6 +353,7 @@ function handlePointerMove(event: PointerEvent) {
       didMoveBeyondThreshold = true
       isPanning = true
       hoveredTarget.value = null
+      hoveredOrbitPlanetId.value = null
       cursorStyle.value = 'grabbing'
     }
 
@@ -339,6 +374,17 @@ function handlePointerMove(event: PointerEvent) {
   const hit = hitTestAt(pt, hoveredTarget.value)
   if (targetKeyOf(hit) !== targetKeyOf(hoveredTarget.value)) {
     hoveredTarget.value = hit
+  }
+  const nextOrbitId = hit
+    ? null
+    : hitTestPlanetOrbit(
+        screenToWorld(pt, cam, renderer.getViewport()),
+        props.universe,
+        renderer.getPositions(),
+        cam.zoom
+      )
+  if (nextOrbitId !== hoveredOrbitPlanetId.value) {
+    hoveredOrbitPlanetId.value = nextOrbitId
   }
   cursorStyle.value = hit ? 'default' : 'grab'
 }
@@ -403,6 +449,7 @@ function handlePointerCancel(event: PointerEvent) {
 function handlePointerLeave() {
   if (activePointerId !== null) return
   hoveredTarget.value = null
+  hoveredOrbitPlanetId.value = null
   cursorStyle.value = 'grab'
 }
 
@@ -534,13 +581,13 @@ defineExpose({
       @wheel="handleWheel"
     />
 
-    <!-- 聚焦胶囊：rAF 逐帧追踪运动坐标，零 Vue 响应式重算 -->
+    <!-- 聚焦胶囊：rAF 逐帧追踪运动坐标，零 Vue 响应式重算；样式与 web-ui-tooltip 对齐 -->
     <button
       v-show="showFocusPill"
       ref="pillRef"
       type="button"
       data-testid="map-focus-pill"
-      class="absolute left-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-(--wui-color-border) bg-(--wui-color-surface-overlay) px-3.5 py-1.5 text-xs font-medium text-(--wui-color-text) shadow-md backdrop-blur-md transition-colors hover:bg-[color-mix(in_srgb,var(--wui-color-text)_6%,var(--wui-color-surface-overlay))]"
+      class="absolute left-0 top-0 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--wui-radius-menu,22px)] bg-[var(--wui-color-surface-menu,rgb(250_250_253/0.76))] px-3 py-1.5 text-[13px] font-medium text-(--wui-color-text-secondary) shadow-[var(--wui-shadow-panel,0_0_0_0.5px_rgb(0_0_0/0.08),0_4px_12px_rgb(0_0_0/0.08),0_12px_28px_rgb(0_0_0/0.14))] backdrop-blur-md transition-colors hover:text-(--wui-color-text)"
       @click="handlePillClick"
     >
       <MonoDigits :text="pillLabel" />
@@ -552,7 +599,7 @@ defineExpose({
       ref="tooltipRef"
       role="tooltip"
       data-testid="map-hover-tooltip"
-      class="pointer-events-none absolute left-0 top-0 z-10 max-w-56 truncate rounded-lg border border-(--wui-color-border) bg-(--wui-color-surface-overlay) px-2.5 py-1 text-xs font-medium text-(--wui-color-text) shadow-sm backdrop-blur-md"
+      class="pointer-events-none absolute left-0 top-0 z-10 whitespace-nowrap text-xs font-medium text-(--wui-color-text)"
     >
       {{ hoveredResourceTitle }}
     </div>

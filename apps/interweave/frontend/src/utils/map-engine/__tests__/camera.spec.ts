@@ -41,9 +41,9 @@ describe('map/engine/camera', () => {
   })
 
   it('clampZoom 遵守动态下界与安全底线', () => {
-    expect(clampZoom(0.001, 0.08)).toBe(0.08)
+    expect(clampZoom(0.001, 0.15)).toBe(0.15)
     expect(clampZoom(0.001, 0.005)).toBe(ABSOLUTE_MIN_ZOOM)
-    expect(clampZoom(100, 0.08)).toBe(MAX_ZOOM)
+    expect(clampZoom(100, 0.15)).toBe(MAX_ZOOM)
   })
 
   it('computeMinZoom 随全宇宙包围盒动态下降并保持安全底线', () => {

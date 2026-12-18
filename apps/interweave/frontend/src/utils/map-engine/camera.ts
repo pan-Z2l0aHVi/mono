@@ -1,7 +1,7 @@
 import type { CelestialBodyKind, CameraState, LodTier, UniverseBounds, ViewportSize } from './types'
 
 export const BASE_MIN_ZOOM = 0.22
-export const ABSOLUTE_MIN_ZOOM = 0.025
+export const ABSOLUTE_MIN_ZOOM = 0.1
 export const MAX_ZOOM = 2.8
 export const DEFAULT_FIT_PADDING = 72
 

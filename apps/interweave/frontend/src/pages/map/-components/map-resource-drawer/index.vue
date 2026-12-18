@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import { MonoDigits } from '@/components/mono-digits'
 import ResourceRow from '@/components/resource-row/index.vue'
 import ResourceTag from '@/components/resource-tag/index.vue'
+import { useLongPressClickGuard } from '@/composables/use-long-press-click-guard'
 import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import type { MapDrawerMode } from '@/pages/map/-utils/map-session'
 import type { CooccurringTagDTO } from '@/services/library'
@@ -46,9 +47,16 @@ const {
 } = useOverlayScrollbarsViewport()
 const resourceSectionTitle = computed(() => (props.mode?.kind === 'bridge' ? '共同资源' : '关联资源'))
 const noopEditorRef = () => {}
+const {
+  onPointerDown: handleListPointerDown,
+  onPointerMove: handleListPointerMove,
+  onPointerUp: handleListPointerUp,
+  onPointerCancel: handleListPointerCancel,
+  consumeSuppressedClick
+} = useLongPressClickGuard()
 
 function handleRowSelect(resource: ResourceView) {
-  if (hasActiveTextSelection()) return
+  if (consumeSuppressedClick() || hasActiveTextSelection()) return
   emit('selectResource', resource)
 }
 
@@ -151,6 +159,10 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         ]"
         @os-initialized="handleListScrollbarsInitialized"
         @os-destroyed="handleListScrollbarsDestroyed"
+        @pointerdown.capture="handleListPointerDown"
+        @pointermove.capture="handleListPointerMove"
+        @pointerup.capture="handleListPointerUp"
+        @pointercancel.capture="handleListPointerCancel"
       >
         <Virtualizer
           :key="listScrollRef ? 'os-viewport' : 'fallback'"

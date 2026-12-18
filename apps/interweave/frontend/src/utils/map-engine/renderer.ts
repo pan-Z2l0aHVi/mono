@@ -88,10 +88,10 @@ export function computeMicroPlanetRingMetrics(
   shared: boolean,
   emphasized: boolean
 ): MicroPlanetRingMetrics {
-  const thumbnailRadius = radius * 0.84
-  const ringWidth = shared ? (emphasized ? 9.6 : 8.4) : emphasized ? 8.4 : 7.2
+  const thumbnailRadius = radius * 0.88
+  const ringWidth = shared ? (emphasized ? 6.4 : 5.4) : emphasized ? 5.6 : 4.6
   const ringRadius = thumbnailRadius + ringWidth * 0.5
-  const outerCutoutRadius = thumbnailRadius + ringWidth + 2.0
+  const outerCutoutRadius = thumbnailRadius + ringWidth
   return { thumbnailRadius, ringWidth, ringRadius, outerCutoutRadius }
 }
 
@@ -145,7 +145,7 @@ function emptyUniverse(): RenderUniverse {
     gravityLinks: [],
     systemsEnvelopeRadius: 0,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: -0.008,
+    galacticAngularSpeed: -0.011,
     totalResourceCount: 0,
     bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     topologyHash: ''
@@ -157,9 +157,25 @@ function focusTargetKey(target: UniverseFocusTarget | null): string {
   return `${target.kind}:${target.id}`
 }
 
-function truncateLabel(text: string, maxChars = 10): string {
-  if (text.length <= maxChars) return text
-  return `${text.slice(0, maxChars - 1)}…`
+/**
+ * 基于天体 ID 派生确定性 32 位哈希，用于稳定的行星环、卫星与表面细节随机分布。
+ */
+function hashBodyFeature(id: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  return h >>> 0
+}
+
+function hashUnit(h: number, shift: number): number {
+  return ((h >>> shift) & 0xff) / 255
 }
 
 function boxesOverlap(a: Box2D, b: Box2D, pad: number): boolean {
@@ -249,11 +265,11 @@ export const defineMapCanvasRenderer = () =>
       thumbVersion: 0
     }
 
-    interface HoverPauseScope {
+    interface MotionPauseScope {
       pauseGalactic: boolean
-      pausedSystemCoreKey: string | null
-      pausedPlanetOrbitKey: string | null
-      pausedCometId: string | null
+      pausedSystemCoreKeys: Set<string>
+      pausedPlanetOrbitKeys: Set<string>
+      pausedCometIds: Set<string>
     }
 
     let masterTime = 0
@@ -262,11 +278,11 @@ export const defineMapCanvasRenderer = () =>
     const planetOrbitPauseOffsets = new Map<string, number>()
     const cometPauseOffsets = new Map<string, number>()
     let sysClockKeyById = new Map<number, string>()
-    let hoverPauseScope: HoverPauseScope = {
+    let motionPauseScope: MotionPauseScope = {
       pauseGalactic: false,
-      pausedSystemCoreKey: null,
-      pausedPlanetOrbitKey: null,
-      pausedCometId: null
+      pausedSystemCoreKeys: new Set(),
+      pausedPlanetOrbitKeys: new Set(),
+      pausedCometIds: new Set()
     }
     let hasUnpausedMotion = false
 
@@ -338,71 +354,65 @@ export const defineMapCanvasRenderer = () =>
       return map
     }
 
-    function resolveHoverPauseScope(uni: RenderUniverse, hovered: UniverseHitTarget | null): HoverPauseScope {
-      if (!hovered) {
-        return {
-          pauseGalactic: false,
-          pausedSystemCoreKey: null,
-          pausedPlanetOrbitKey: null,
-          pausedCometId: null
-        }
+    function collectTargetPauseScope(
+      uni: RenderUniverse,
+      target: UniverseHitTarget | null,
+      scope: MotionPauseScope
+    ): void {
+      if (!target) return
+      if (target.kind === 'star') {
+        const star = uni.stars.find(s => s.id === target.id)
+        if (!star) return
+        scope.pauseGalactic = true
+        const sysKey = sysClockKeyById.get(star.systemId)
+        if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+        return
       }
-      if (hovered.kind === 'star') {
-        const star = uni.stars.find(s => s.id === hovered.id)
-        if (!star) {
-          return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
-        }
-        return {
-          pauseGalactic: true,
-          pausedSystemCoreKey: sysClockKeyById.get(star.systemId) ?? null,
-          pausedPlanetOrbitKey: null,
-          pausedCometId: null
-        }
-      }
-      if (hovered.kind === 'gravityLink') {
-        const link = uni.gravityLinks.find(l => l.id === hovered.id)
+      if (target.kind === 'gravityLink') {
+        const link = uni.gravityLinks.find(l => l.id === target.id)
         let sysKey: string | null = null
         if (link) {
           sysKey = sysClockKeyById.get(link.systemId) ?? null
         } else {
-          const endpoint = uni.stars.find(s => s.id === hovered.sourceId || s.id === hovered.targetId)
-          if (!endpoint) {
-            return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
-          }
+          const endpoint = uni.stars.find(s => s.id === target.sourceId || s.id === target.targetId)
+          if (!endpoint) return
           sysKey = sysClockKeyById.get(endpoint.systemId) ?? null
         }
-        return {
-          pauseGalactic: true,
-          pausedSystemCoreKey: sysKey,
-          pausedPlanetOrbitKey: null,
-          pausedCometId: null
-        }
+        scope.pauseGalactic = true
+        if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+        return
       }
-      if (hovered.kind === 'planet') {
-        const pl = uni.planets.find(p => p.id === hovered.id)
-        if (!pl) {
-          return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
-        }
+      if (target.kind === 'planet') {
+        const pl = uni.planets.find(p => p.id === target.id)
+        if (!pl) return
         const sysKey = sysClockKeyById.get(pl.systemId) ?? null
-        return {
-          pauseGalactic: true,
-          pausedSystemCoreKey: sysKey,
-          pausedPlanetOrbitKey: planetOrbitKey(pl, sysKey ?? undefined),
-          pausedCometId: null
-        }
+        scope.pauseGalactic = true
+        if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+        scope.pausedPlanetOrbitKeys.add(planetOrbitKey(pl, sysKey ?? undefined))
+        return
       }
-      if (!uni.comets.some(c => c.id === hovered.id)) {
-        return { pauseGalactic: false, pausedSystemCoreKey: null, pausedPlanetOrbitKey: null, pausedCometId: null }
-      }
-      return {
-        pauseGalactic: false,
-        pausedSystemCoreKey: null,
-        pausedPlanetOrbitKey: null,
-        pausedCometId: hovered.id
+      if (uni.comets.some(c => c.id === target.id)) {
+        scope.pausedCometIds.add(target.id)
       }
     }
 
-    function computeHasUnpausedMotion(uni: RenderUniverse, scope: HoverPauseScope): boolean {
+    function resolveMotionPauseScope(
+      uni: RenderUniverse,
+      hovered: UniverseHitTarget | null,
+      focused: UniverseFocusTarget | null
+    ): MotionPauseScope {
+      const scope: MotionPauseScope = {
+        pauseGalactic: false,
+        pausedSystemCoreKeys: new Set(),
+        pausedPlanetOrbitKeys: new Set(),
+        pausedCometIds: new Set()
+      }
+      collectTargetPauseScope(uni, hovered, scope)
+      collectTargetPauseScope(uni, focused, scope)
+      return scope
+    }
+
+    function computeHasUnpausedMotion(uni: RenderUniverse, scope: MotionPauseScope): boolean {
       if (
         !scope.pauseGalactic &&
         uni.systems.length > 0 &&
@@ -412,17 +422,17 @@ export const defineMapCanvasRenderer = () =>
       }
       for (const s of uni.systems) {
         const key = sysClockKeyById.get(s.id) ?? systemClockKey(s)
-        if (s.coreAngularSpeed !== 0 && key !== scope.pausedSystemCoreKey) {
+        if (s.coreAngularSpeed !== 0 && !scope.pausedSystemCoreKeys.has(key)) {
           return true
         }
       }
       for (const pl of uni.planets) {
-        if (planetOrbitKey(pl, sysClockKeyById.get(pl.systemId)) !== scope.pausedPlanetOrbitKey) {
+        if (!scope.pausedPlanetOrbitKeys.has(planetOrbitKey(pl, sysClockKeyById.get(pl.systemId)))) {
           return true
         }
       }
       for (const cm of uni.comets) {
-        if (cm.id !== scope.pausedCometId) {
+        if (!scope.pausedCometIds.has(cm.id)) {
           return true
         }
       }
@@ -513,8 +523,8 @@ export const defineMapCanvasRenderer = () =>
 
       sysClockKeyById = nextSysKeyById
       state = next
-      hoverPauseScope = resolveHoverPauseScope(state.universe, state.hoveredTarget)
-      hasUnpausedMotion = computeHasUnpausedMotion(state.universe, hoverPauseScope)
+      motionPauseScope = resolveMotionPauseScope(state.universe, state.hoveredTarget, state.focusedTarget)
+      hasUnpausedMotion = computeHasUnpausedMotion(state.universe, motionPauseScope)
       recomputePositions()
       requestFrame()
     }
@@ -659,29 +669,20 @@ export const defineMapCanvasRenderer = () =>
 
       let needsAnotherFrame = false
 
-      // 1. 连续公转主时钟 + 局部悬停稀疏 pauseOffsets 推进
+      // 1. 连续公转主时钟 + 局部悬停/聚焦稀疏 pauseOffsets 推进
       if (isOrbitalClockActive()) {
         masterTime += dtSec
-        if (hoverPauseScope.pauseGalactic) {
+        if (motionPauseScope.pauseGalactic) {
           galacticPauseOffset += dtSec
         }
-        if (hoverPauseScope.pausedSystemCoreKey) {
-          systemCorePauseOffsets.set(
-            hoverPauseScope.pausedSystemCoreKey,
-            (systemCorePauseOffsets.get(hoverPauseScope.pausedSystemCoreKey) ?? 0) + dtSec
-          )
+        for (const key of motionPauseScope.pausedSystemCoreKeys) {
+          systemCorePauseOffsets.set(key, (systemCorePauseOffsets.get(key) ?? 0) + dtSec)
         }
-        if (hoverPauseScope.pausedPlanetOrbitKey) {
-          planetOrbitPauseOffsets.set(
-            hoverPauseScope.pausedPlanetOrbitKey,
-            (planetOrbitPauseOffsets.get(hoverPauseScope.pausedPlanetOrbitKey) ?? 0) + dtSec
-          )
+        for (const key of motionPauseScope.pausedPlanetOrbitKeys) {
+          planetOrbitPauseOffsets.set(key, (planetOrbitPauseOffsets.get(key) ?? 0) + dtSec)
         }
-        if (hoverPauseScope.pausedCometId) {
-          cometPauseOffsets.set(
-            hoverPauseScope.pausedCometId,
-            (cometPauseOffsets.get(hoverPauseScope.pausedCometId) ?? 0) + dtSec
-          )
+        for (const id of motionPauseScope.pausedCometIds) {
+          cometPauseOffsets.set(id, (cometPauseOffsets.get(id) ?? 0) + dtSec)
         }
         dirty = true
         needsAnotherFrame = true
@@ -790,7 +791,7 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function buildHighlightSets() {
-      const { universe, focusedTarget, hoveredTarget, searchPreviewIds } = state
+      const { universe, focusedTarget, hoveredTarget, hoveredOrbitPlanetId, searchPreviewIds } = state
       const active = hoveredTarget ?? focusedTarget
 
       const highlightedStars = new Set<string>()
@@ -801,8 +802,12 @@ export const defineMapCanvasRenderer = () =>
       const highlightedCometOrbits = new Set<string>()
       const forcedLabelIds = new Set<string>(searchPreviewIds)
 
+      if (hoveredOrbitPlanetId) {
+        highlightedOrbits.add(hoveredOrbitPlanetId)
+      }
+
       if (focusedTarget) forcedLabelIds.add(focusedTarget.id)
-      if (hoveredTarget) forcedLabelIds.add(hoveredTarget.id)
+      if (hoveredTarget && currentLod !== 'macro') forcedLabelIds.add(hoveredTarget.id)
 
       if (!active) {
         return {
@@ -931,7 +936,7 @@ export const defineMapCanvasRenderer = () =>
       for (const cm of uni.comets) {
         const p = pos.comets.get(cm.id)
         if (!p) continue
-        const pad = cm.radius * 4.5 + 24 / z
+        const pad = cm.radius * 11.5 + 24 / z
         if (p.x + pad >= viewMinX && p.x - pad <= viewMaxX && p.y + pad >= viewMinY && p.y - pad <= viewMaxY) {
           visibleComets.push(cm)
         }
@@ -946,7 +951,7 @@ export const defineMapCanvasRenderer = () =>
       ctx.translate(width * 0.5 - cam.x * z, height * 0.5 - cam.y * z)
       ctx.scale(z, z)
 
-      // 1. 银河三旋臂光带与虚线流线（世界坐标等比随缩放收缩，起点收束于银心空腔外避免中心重叠）
+      // 1. 银心微光核与三旋臂双层渐隐星云光带
       if (uni.systems.length > 0) {
         const rot = (masterTime - galacticPauseOffset) * uni.galacticAngularSpeed
         const maxT = Math.min(uni.maxSpiralT, Math.log((uni.systemsEnvelopeRadius + 180) / SPIRAL_R0) / SPIRAL_K)
@@ -954,29 +959,81 @@ export const defineMapCanvasRenderer = () =>
         const tSpan = maxT - spiralMetrics.minT
         ctx.save()
         if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.spiral
+
+        // 银心柔和微光核（扩大核球范围，自然汇拢三条旋臂）
+        if (typeof ctx.createRadialGradient === 'function') {
+          const coreGlowR = SPIRAL_R0 * 1.45
+          const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, coreGlowR)
+          coreGlow.addColorStop(0, palette.swirlBand)
+          coreGlow.addColorStop(0.45, palette.swirlBand)
+          coreGlow.addColorStop(1, 'rgba(255, 255, 255, 0)')
+          ctx.fillStyle = coreGlow
+          ctx.beginPath()
+          ctx.arc(0, 0, coreGlowR, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
         ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        const startR = SPIRAL_R0 * Math.exp(SPIRAL_K * spiralMetrics.minT)
+        const endR = SPIRAL_R0 * Math.exp(SPIRAL_K * maxT)
+        const swirlFade = theme === 'dark' ? 'rgba(148, 168, 232, 0)' : 'rgba(112, 126, 168, 0)'
+        let armStroke: string | CanvasGradient = palette.swirlBand
+        if (typeof ctx.createRadialGradient === 'function' && endR > startR) {
+          const grad = ctx.createRadialGradient(0, 0, startR, 0, 0, endR)
+          grad.addColorStop(0, swirlFade)
+          grad.addColorStop(0.16, palette.swirlBand)
+          grad.addColorStop(0.72, palette.swirlBand)
+          grad.addColorStop(1, swirlFade)
+          armStroke = grad
+        }
+
+        const steps = 96
         for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
           const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
           ctx.beginPath()
-          for (let i = 0; i <= 72; i++) {
-            const t = spiralMetrics.minT + (i / 72) * tSpan
+          for (let i = 0; i <= steps; i++) {
+            const t = spiralMetrics.minT + (i / steps) * tSpan
             const r = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
             const x = Math.cos(baseAng + t) * r
             const y = Math.sin(baseAng + t) * r
             if (i === 0) ctx.moveTo(x, y)
             else ctx.lineTo(x, y)
           }
-
-          ctx.strokeStyle = palette.swirlBand
-          ctx.lineWidth = spiralMetrics.bandWorldWidth
+          // 外层宽弥散星云晕 + 内层核心星云脊
+          ctx.strokeStyle = armStroke
+          ctx.lineWidth = spiralMetrics.bandWorldWidth * 2.2
           ctx.stroke()
 
-          ctx.strokeStyle = palette.swirlLine
-          ctx.lineWidth = spiralMetrics.lineWorldWidth
-          ctx.setLineDash(spiralMetrics.dashWorld)
+          ctx.lineWidth = spiralMetrics.bandWorldWidth * 0.9
           ctx.stroke()
-          ctx.setLineDash([])
         }
+
+        // 沿旋臂散布的确定性微尘星点（合批绘制，随银河同步逆时针旋转，增强真实银河系纵深感）
+        const dustAlpha = hl.hasActive ? 0.04 : 0.14
+        ctx.fillStyle = theme === 'dark' ? `rgba(210, 224, 255, ${dustAlpha})` : `rgba(112, 126, 168, ${dustAlpha})`
+        ctx.beginPath()
+        const dustPerArm = 28
+        for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
+          const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
+          for (let k = 0; k < dustPerArm; k++) {
+            const hDust = hashBodyFeature(`dust:${arm}:${k}`)
+            const u = 0.06 + (k / dustPerArm) * 0.88 + (hashUnit(hDust, 0) - 0.5) * 0.03
+            const t = spiralMetrics.minT + u * tSpan
+            const rBase = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
+            const spread = spiralMetrics.bandWorldWidth * 0.85 * (hashUnit(hDust, 8) - 0.5)
+            const angJitter = (hashUnit(hDust, 16) - 0.5) * 0.34
+            const r = Math.max(40, rBase + spread)
+            const ang = baseAng + t + angJitter
+            const dx = Math.cos(ang) * r
+            const dy = Math.sin(ang) * r
+            if (dx < viewMinX || dx > viewMaxX || dy < viewMinY || dy > viewMaxY) continue
+            const dotR = Math.max(1.2, (1.4 + hashUnit(hDust, 24) * 1.8) / Math.max(0.35, Math.sqrt(z)))
+            ctx.moveTo(dx + dotR, dy)
+            ctx.arc(dx, dy, dotR, 0, Math.PI * 2)
+          }
+        }
+        ctx.fill()
         ctx.restore()
       }
 
@@ -1003,109 +1060,53 @@ export const defineMapCanvasRenderer = () =>
         ctx.restore()
       }
 
-      // 2. S 型专属椭圆轨道（中观/微观可见，同样式合批并对重合轨道去重避免叠色发黑）
-      if (lod !== 'macro') {
+      // 2. 行星公转轨道（仅在 hover 对应节点或轨道自身时于中观/微观下展示，重合轨道去重）
+      if (lod !== 'macro' && hl.highlightedOrbits.size > 0) {
         const orbitGeomKey = (pl: RenderPlanet): string => planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))
 
-        const highlightedOrbitKeys = new Set<string>()
-        if (hl.highlightedOrbits.size > 0) {
-          for (const pl of uni.planets) {
-            if (hl.highlightedOrbits.has(pl.id)) {
-              highlightedOrbitKeys.add(orbitGeomKey(pl))
-            }
-          }
-        }
-
         ctx.save()
-        if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.orbit
-        ctx.strokeStyle = palette.orbitLine
-        ctx.lineWidth = 1.0 / Math.max(0.45, Math.sqrt(z))
-        ctx.beginPath()
-        const drawnSOrbits = new Set<string>()
+        ctx.strokeStyle = palette.orbitHighlight
+        ctx.globalAlpha = state.hoveredOrbitPlanetId && !hl.hasActive ? 0.72 : 0.55 + 0.45 * focusAlpha
+        ctx.lineWidth = 1.7 / Math.max(0.45, Math.sqrt(z))
+        const drawnHlOrbits = new Set<string>()
         for (const pl of uni.planets) {
-          if (pl.shared || !visibleSystemIds.has(pl.systemId)) continue
+          if (!hl.highlightedOrbits.has(pl.id)) continue
           const key = orbitGeomKey(pl)
-          if (highlightedOrbitKeys.has(key) || drawnSOrbits.has(key)) continue
-          drawnSOrbits.add(key)
-          const starId = pl.starIds[0]
-          const sp = starId ? pos.stars.get(starId) : undefined
-          if (!sp) continue
+          if (drawnHlOrbits.has(key)) continue
+          drawnHlOrbits.add(key)
           const cosR = Math.cos(pl.orbit.rotation)
           const sinR = Math.sin(pl.orbit.rotation)
-          const cx = sp.x + pl.orbit.focusShift * cosR
-          const cy = sp.y + pl.orbit.focusShift * sinR
-          ctx.moveTo(cx + pl.orbit.semiMajor * cosR, cy + pl.orbit.semiMajor * sinR)
-          ctx.ellipse(cx, cy, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
-        }
-        ctx.stroke()
-
-        // 3. P 型环多星虚线大椭圆轨道（同样式合批并去重）
-        ctx.strokeStyle = palette.pOrbitLine
-        ctx.lineWidth = 1.15 / Math.max(0.45, Math.sqrt(z))
-        ctx.setLineDash([6, 5])
-        ctx.beginPath()
-        const drawnPOrbits = new Set<string>()
-        for (const pl of uni.planets) {
-          if (!pl.shared || !visibleSystemIds.has(pl.systemId)) continue
-          const key = orbitGeomKey(pl)
-          if (highlightedOrbitKeys.has(key) || drawnPOrbits.has(key)) continue
-          drawnPOrbits.add(key)
-          const sp = pos.systems.get(pl.systemId)
-          if (!sp) continue
-          const cosR = Math.cos(pl.orbit.rotation)
-          const sinR = Math.sin(pl.orbit.rotation)
-          ctx.moveTo(sp.x + pl.orbit.semiMajor * cosR, sp.y + pl.orbit.semiMajor * sinR)
-          ctx.ellipse(sp.x, sp.y, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
-        }
-        ctx.stroke()
-        ctx.setLineDash([])
-
-        // 高亮轨道单独置顶（重合轨道去重）
-        if (hl.highlightedOrbits.size > 0) {
-          ctx.strokeStyle = palette.orbitHighlight
-          ctx.globalAlpha = 0.55 + 0.45 * focusAlpha
-          ctx.lineWidth = 1.7 / Math.max(0.45, Math.sqrt(z))
-          const drawnHlOrbits = new Set<string>()
-          for (const pl of uni.planets) {
-            if (!hl.highlightedOrbits.has(pl.id)) continue
-            const key = orbitGeomKey(pl)
-            if (drawnHlOrbits.has(key)) continue
-            drawnHlOrbits.add(key)
-            const cosR = Math.cos(pl.orbit.rotation)
-            const sinR = Math.sin(pl.orbit.rotation)
-            ctx.beginPath()
-            if (pl.shared) {
-              const sp = pos.systems.get(pl.systemId)
-              if (!sp) continue
-              ctx.setLineDash([6, 5])
-              ctx.ellipse(sp.x, sp.y, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
-            } else {
-              const starId = pl.starIds[0]
-              const sp = starId ? pos.stars.get(starId) : undefined
-              if (!sp) continue
-              ctx.setLineDash([])
-              ctx.ellipse(
-                sp.x + pl.orbit.focusShift * cosR,
-                sp.y + pl.orbit.focusShift * sinR,
-                pl.orbit.semiMajor,
-                pl.orbit.semiMinor,
-                pl.orbit.rotation,
-                0,
-                Math.PI * 2
-              )
-            }
-            ctx.stroke()
+          ctx.beginPath()
+          if (pl.shared) {
+            const sp = pos.systems.get(pl.systemId)
+            if (!sp) continue
+            ctx.setLineDash([6, 5])
+            ctx.ellipse(sp.x, sp.y, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
+          } else {
+            const starId = pl.starIds[0]
+            const sp = starId ? pos.stars.get(starId) : undefined
+            if (!sp) continue
+            ctx.setLineDash([])
+            ctx.ellipse(
+              sp.x + pl.orbit.focusShift * cosR,
+              sp.y + pl.orbit.focusShift * sinR,
+              pl.orbit.semiMajor,
+              pl.orbit.semiMinor,
+              pl.orbit.rotation,
+              0,
+              Math.PI * 2
+            )
           }
-          ctx.setLineDash([])
-          ctx.globalAlpha = 1
+          ctx.stroke()
         }
+        ctx.setLineDash([])
         ctx.restore()
       }
 
       // 4. 引力线（GravityLinks）
       ctx.save()
       const idleLinkWidth =
-        (lod === 'macro' ? 2.4 : 1.8) / (lod === 'macro' ? Math.max(0.18, z) : Math.max(0.55, Math.sqrt(z)))
+        (lod === 'macro' ? 1.1 : 0.85) / (lod === 'macro' ? Math.max(0.22, z) : Math.max(0.6, Math.sqrt(z)))
       ctx.strokeStyle = hl.hasActive ? palette.gravityDim : lod === 'macro' ? palette.gravityMacro : palette.gravityMeso
       if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.gravity
       ctx.lineWidth = idleLinkWidth
@@ -1147,11 +1148,13 @@ export const defineMapCanvasRenderer = () =>
       }
 
       if (lod === 'macro') {
-        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免）
+        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免），并附带银灰拖尾线
         const drawMacroCometBatch = (comets: readonly RenderComet[]) => {
           if (comets.length === 0) return
           const activeCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
           const dimmedCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
+          const activeTails: Array<{ x1: number; y1: number; x2: number; y2: number; w: number }> = []
+          const dimmedTails: Array<{ x1: number; y1: number; x2: number; y2: number; w: number }> = []
           const pushCometDot = (
             map: Map<string, Array<{ x: number; y: number; r: number }>>,
             fill: string,
@@ -1172,10 +1175,39 @@ export const defineMapCanvasRenderer = () =>
             if (cm.radius * 2 * z < 1.5 && !isHl && !isSearch) continue
             const p = pos.comets.get(cm.id)
             if (!p) continue
-            const spec = getKindColorSpec(theme, cm.kind)
             const drawR = Math.max(cm.radius, 1.8 / z)
-            const targetMap = hl.hasActive && !isHl && !isSearch ? dimmedCometsByColor : activeCometsByColor
-            pushCometDot(targetMap, spec.fill, p.x, p.y, drawR)
+            const isDimmed = hl.hasActive && !isHl && !isSearch
+            const targetMap = isDimmed ? dimmedCometsByColor : activeCometsByColor
+            pushCometDot(targetMap, palette.cometBody, p.x, p.y, drawR)
+
+            const tailLen = Math.max(drawR * 4.2, 11 / z)
+            const tailSeg = {
+              x1: p.x,
+              y1: p.y,
+              x2: p.x + Math.cos(p.tailAngle) * tailLen,
+              y2: p.y + Math.sin(p.tailAngle) * tailLen,
+              w: Math.max(drawR * 0.72, 1.4 / z)
+            }
+            if (isDimmed) dimmedTails.push(tailSeg)
+            else activeTails.push(tailSeg)
+          }
+          const flushCometTails = (
+            tails: ReadonlyArray<{ x1: number; y1: number; x2: number; y2: number; w: number }>,
+            alpha: number
+          ) => {
+            if (tails.length === 0) return
+            ctx.save()
+            ctx.globalAlpha = alpha
+            ctx.strokeStyle = palette.cometTail
+            ctx.lineCap = 'round'
+            for (const t of tails) {
+              ctx.lineWidth = t.w
+              ctx.beginPath()
+              ctx.moveTo(t.x1, t.y1)
+              ctx.lineTo(t.x2, t.y2)
+              ctx.stroke()
+            }
+            ctx.restore()
           }
           const flushCometDots = (map: Map<string, Array<{ x: number; y: number; r: number }>>, alpha: number) => {
             if (map.size === 0) return
@@ -1192,13 +1224,15 @@ export const defineMapCanvasRenderer = () =>
             }
             ctx.restore()
           }
+          flushCometTails(dimmedTails, FOCUS_DIM_ALPHAS.body)
           flushCometDots(dimmedCometsByColor, FOCUS_DIM_ALPHAS.body)
+          flushCometTails(activeTails, 0.78)
           flushCometDots(activeCometsByColor, 0.78)
         }
 
         drawMacroCometBatch(normalComets)
 
-        // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘（含径向切缝线），保证远景归属一目了然
+        // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘（去掉中间缝隙间隔），保证远景归属一目了然
         for (const pl of visiblePlanets) {
           const p = pos.planets.get(pl.id)
           if (!p) continue
@@ -1207,7 +1241,7 @@ export const defineMapCanvasRenderer = () =>
           ctx.save()
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
           const drawR = pl.radius
-          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 2.0, p.spinAngle)
+          drawPlanetPieDisc(ctx, p.x, p.y, drawR, pl.starIds, starById, 2.0, p.spinAngle, false)
           if (isSearch) {
             ctx.strokeStyle = palette.searchRing
             ctx.lineWidth = 2.2 / Math.max(0.25, z)
@@ -1228,26 +1262,66 @@ export const defineMapCanvasRenderer = () =>
           ctx.save()
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-          // 三道极细平行速度线彗尾
+          // 真实彗星双层银白渐变拖尾（外层宽尘埃尾 + 内层高光离子脊）+ 柔光彗发
           ctx.save()
           ctx.translate(p.x, p.y)
           ctx.rotate(p.tailAngle)
-          ctx.lineCap = 'round'
-          ctx.strokeStyle = palette.cometTail
-          ctx.lineWidth = 2.0
+          const tailLen = cm.radius * 10.5
+          const headX = 0
+          const headHalfW = cm.radius * 0.98
+          const tailHalfW = cm.radius * 3.6
+          const tailFade = theme === 'dark' ? 'rgba(200, 232, 255, 0)' : 'rgba(170, 218, 255, 0)'
+
+          if (typeof ctx.createLinearGradient === 'function') {
+            const dustGrad = ctx.createLinearGradient(headX, 0, tailLen, 0)
+            dustGrad.addColorStop(0, palette.cometTail)
+            dustGrad.addColorStop(0.32, palette.cometTailSub)
+            dustGrad.addColorStop(1, tailFade)
+            ctx.fillStyle = dustGrad
+          } else {
+            ctx.fillStyle = palette.cometTail
+          }
           ctx.beginPath()
-          ctx.moveTo(cm.radius * 0.9, 0)
-          ctx.lineTo(cm.radius * 3.8, 0)
-          ctx.stroke()
-          ctx.strokeStyle = palette.cometTailSub
-          ctx.lineWidth = 1.3
+          ctx.moveTo(headX, -headHalfW)
+          ctx.quadraticCurveTo(tailLen * 0.42, -tailHalfW * 0.62, tailLen, -tailHalfW)
+          ctx.lineTo(tailLen, tailHalfW)
+          ctx.quadraticCurveTo(tailLen * 0.42, tailHalfW * 0.62, headX, headHalfW)
+          ctx.closePath()
+          ctx.fill()
+
+          // 内层较窄、更亮的核心离子尾脊
+          const coreTailLen = tailLen * 0.82
+          const coreHeadW = cm.radius * 0.52
+          const coreTailW = cm.radius * 1.45
+          if (typeof ctx.createLinearGradient === 'function') {
+            const ionGrad = ctx.createLinearGradient(headX, 0, coreTailLen, 0)
+            ionGrad.addColorStop(0, palette.cometTail)
+            ionGrad.addColorStop(0.5, palette.cometTailSub)
+            ionGrad.addColorStop(1, tailFade)
+            ctx.fillStyle = ionGrad
+          } else {
+            ctx.fillStyle = palette.cometTailSub
+          }
           ctx.beginPath()
-          ctx.moveTo(cm.radius * 0.95, -cm.radius * 0.52)
-          ctx.lineTo(cm.radius * 2.75, -cm.radius * 0.52)
-          ctx.moveTo(cm.radius * 0.95, cm.radius * 0.52)
-          ctx.lineTo(cm.radius * 2.45, cm.radius * 0.52)
-          ctx.stroke()
+          ctx.moveTo(headX, -coreHeadW)
+          ctx.quadraticCurveTo(coreTailLen * 0.4, -coreTailW * 0.55, coreTailLen, -coreTailW)
+          ctx.lineTo(coreTailLen, coreTailW)
+          ctx.quadraticCurveTo(coreTailLen * 0.4, coreTailW * 0.55, headX, coreHeadW)
+          ctx.closePath()
+          ctx.fill()
           ctx.restore()
+
+          // 柔光彗发（Coma），使彗核自然融入拖尾
+          if (typeof ctx.createRadialGradient === 'function') {
+            const comaR = cm.radius * 1.65
+            const comaGrad = ctx.createRadialGradient(p.x, p.y, cm.radius * 0.4, p.x, p.y, comaR)
+            comaGrad.addColorStop(0, palette.cometTail)
+            comaGrad.addColorStop(1, tailFade)
+            ctx.fillStyle = comaGrad
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, comaR, 0, Math.PI * 2)
+            ctx.fill()
+          }
 
           drawResourceDisc(
             ctx,
@@ -1259,7 +1333,9 @@ export const defineMapCanvasRenderer = () =>
             cm.available,
             lod,
             cm.radius + 2.0,
-            p.spinAngle
+            p.spinAngle,
+            true,
+            { fill: palette.cometBody, fg: palette.cometBodyFg }
           )
 
           ctx.strokeStyle = isSearch ? palette.searchRing : palette.cometRim
@@ -1284,8 +1360,18 @@ export const defineMapCanvasRenderer = () =>
           ctx.save()
           ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
+          const firstStar = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
+          const primarySpec = getNodeColorSpec(theme, firstStar?.color)
+          const decorVisualR =
+            lod === 'micro'
+              ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, isHl || isSearch)
+                  .outerCutoutRadius
+              : pl.radius
+
+          drawPlanetDecorBack(ctx, p.x, p.y, decorVisualR, pl.id, primarySpec.stroke, primarySpec.fillSoft, masterTime)
+
           if (lod !== 'micro') {
-            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0, p.spinAngle)
+            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0, p.spinAngle, true, pl.id)
 
             if (isSearch) {
               ctx.strokeStyle = palette.searchRing
@@ -1306,7 +1392,8 @@ export const defineMapCanvasRenderer = () =>
               pl.available,
               lod,
               ring.outerCutoutRadius,
-              p.spinAngle
+              p.spinAngle,
+              false
             )
 
             if (pl.shared && pl.starIds.length >= 2) {
@@ -1342,6 +1429,8 @@ export const defineMapCanvasRenderer = () =>
               ctx.stroke()
             }
           }
+
+          drawPlanetDecorFront(ctx, p.x, p.y, decorVisualR, pl.id, primarySpec.stroke, primarySpec.fillSoft, masterTime)
           ctx.restore()
         }
 
@@ -1351,7 +1440,7 @@ export const defineMapCanvasRenderer = () =>
         }
       }
 
-      // 6. 恒星绘制（扁平卡通太阳系绘本风：柔晕外环 + 实心星体 + 轻扁平高光月牙）
+      // 6. 恒星绘制（指数衰减多段日冕 + 炽热光球层临边昏暗 + 极细渐隐天文衍射星芒）
       for (const s of visibleStars) {
         const p = pos.stars.get(s.id)
         if (!p) continue
@@ -1359,33 +1448,101 @@ export const defineMapCanvasRenderer = () =>
         const isHl = hl.highlightedStars.has(s.id)
         const isSearch = state.searchPreviewIds.has(s.id)
         const r = s.radius
+        const h = hashBodyFeature(s.id)
 
         ctx.save()
         ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-        // 柔晕外环
-        ctx.fillStyle = spec.fillSoft
+        // 1) 多段指数衰减日冕光晕（平滑融入背景，彻底消除硬边套环）
+        const coronaR = r * (isHl ? 2.45 : 2.15)
+        if (typeof ctx.createRadialGradient === 'function') {
+          const corona = ctx.createRadialGradient(p.x, p.y, r * 0.25, p.x, p.y, coronaR)
+          corona.addColorStop(0, spec.glow)
+          corona.addColorStop(0.45, spec.glow)
+          corona.addColorStop(0.62, spec.fillSoft)
+          corona.addColorStop(1, 'rgba(255, 255, 255, 0)')
+          ctx.fillStyle = corona
+        } else {
+          ctx.fillStyle = spec.fillSoft
+        }
         ctx.beginPath()
-        ctx.arc(p.x, p.y, r * (isHl ? 1.32 : 1.24), 0, Math.PI * 2)
+        ctx.arc(p.x, p.y, coronaR, 0, Math.PI * 2)
         ctx.fill()
 
-        // 实心星体
-        ctx.fillStyle = spec.fill
+        // 2) 极细渐隐天文衍射星芒（仅作外围微光点缀，中心不堆叠刺眼白点）
+        if (r * z >= 8) {
+          const rayRot = hashUnit(h, 4) * (Math.PI * 0.25)
+          const rayLong = r * (isHl ? 2.05 : 1.72)
+          const rayShort = r * 1.25
+          const rayWidth = Math.max(0.8, 1.2 / Math.max(0.5, z))
+          const rayColor = theme === 'dark' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.34)'
+          const rayFade = 'rgba(255, 255, 255, 0)'
+
+          ctx.save()
+          ctx.translate(p.x, p.y)
+          ctx.rotate(rayRot)
+          ctx.lineCap = 'round'
+          for (let axis = 0; axis < 4; axis++) {
+            const len = axis < 2 ? rayLong : rayShort
+            const ang = axis < 2 ? (axis * Math.PI) / 2 : Math.PI / 4 + ((axis - 2) * Math.PI) / 2
+            const dx = Math.cos(ang) * len
+            const dy = Math.sin(ang) * len
+            if (typeof ctx.createLinearGradient === 'function') {
+              const g = ctx.createLinearGradient(-dx, -dy, dx, dy)
+              g.addColorStop(0, rayFade)
+              g.addColorStop(0.28, rayColor)
+              g.addColorStop(0.5, rayColor)
+              g.addColorStop(0.72, rayColor)
+              g.addColorStop(1, rayFade)
+              ctx.strokeStyle = g
+            } else {
+              ctx.strokeStyle = rayColor
+            }
+            ctx.lineWidth = axis < 2 ? rayWidth : rayWidth * 0.72
+            ctx.beginPath()
+            ctx.moveTo(-dx, -dy)
+            ctx.lineTo(dx, dy)
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+
+        // 3) 炽热光球层（色相饱满统一，无刺眼中心白点，带柔和临边昏暗）
+        if (typeof ctx.createRadialGradient === 'function' && r * z >= 4) {
+          const coreGrad = ctx.createRadialGradient(p.x - r * 0.16, p.y - r * 0.16, r * 0.08, p.x, p.y, r)
+          coreGrad.addColorStop(0, spec.fill)
+          coreGrad.addColorStop(0.72, spec.fill)
+          coreGrad.addColorStop(1, spec.stroke)
+          ctx.fillStyle = coreGrad
+        } else {
+          ctx.fillStyle = spec.fill
+        }
         ctx.beginPath()
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
         ctx.fill()
 
-        // 轻扁平高光
-        if (r * z >= 7) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.32)'
+        if (typeof ctx.createRadialGradient === 'function' && r * z >= 5) {
+          const warmCore = ctx.createRadialGradient(p.x - r * 0.18, p.y - r * 0.18, 0, p.x, p.y, r * 0.85)
+          warmCore.addColorStop(0, theme === 'dark' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.2)')
+          warmCore.addColorStop(1, 'rgba(255, 255, 255, 0)')
+          ctx.fillStyle = warmCore
           ctx.beginPath()
-          ctx.arc(p.x - r * 0.27, p.y - r * 0.27, r * 0.34, 0, Math.PI * 2)
+          ctx.arc(p.x, p.y, r * 0.85, 0, Math.PI * 2)
           ctx.fill()
+        }
+
+        // 极细日冕内缘微光（勾勒光球边界但不死板）
+        if (r * z >= 8) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+          ctx.lineWidth = 0.8
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r - 0.4, 0, Math.PI * 2)
+          ctx.stroke()
         }
 
         if (isHl || isSearch) {
           ctx.strokeStyle = isSearch ? palette.searchRing : spec.ring
-          ctx.lineWidth = 2.4 / Math.max(0.35, z)
+          ctx.lineWidth = 2.0 / Math.max(0.35, z)
           ctx.beginPath()
           ctx.arc(p.x, p.y, r + 4.5 / Math.max(0.35, z), 0, Math.PI * 2)
           ctx.stroke()
@@ -1401,15 +1558,185 @@ export const defineMapCanvasRenderer = () =>
       ctx.restore()
     }
 
+    function drawPlanetMoonsLayer(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      planetId: string,
+      ringColor: string,
+      moonColor: string,
+      t: number,
+      layer: 'back' | 'front'
+    ): void {
+      if (r * camera.zoom < 6.5) return
+      const h = hashBodyFeature(planetId)
+      // 有环带、0/1/2/3 颗卫星概率严格等分（各 0.2）：0=环带，1=0卫星，2=1卫星，3=2卫星，4=3卫星
+      const bucket = h % 5
+      const moonCount = bucket >= 2 ? bucket - 1 : 0
+      if (moonCount === 0) return
+
+      for (let m = 0; m < moonCount; m++) {
+        const rx = r * (1.48 + m * 0.28) + hashUnit(h, (m * 8) % 24) * r * 0.14
+        const ry = rx * (0.42 + hashUnit(h, (m * 7 + 3) % 24) * 0.48)
+        const orbitTilt = hashUnit(h, (m * 11 + 5) % 24) * Math.PI
+        const dir = (h & (1 << (m + 1))) === 0 ? 1 : -1
+        const moonSpeed = dir * (0.75 + hashUnit(h, (m * 6 + 4) % 24) * 0.9)
+        const moonAngle = (m * Math.PI * 2) / moonCount + hashUnit(h, 4) * Math.PI + moonSpeed * t
+        const isFront = Math.sin(moonAngle) >= 0
+
+        // 轨道按前后半弧分层绘制：背面弧 (π..2π) 在行星之后，正面弧 (0..π) 在行星之前
+        renderCtx.save()
+        renderCtx.strokeStyle = ringColor
+        renderCtx.globalAlpha *= 0.15
+        renderCtx.lineWidth = 0.6
+        renderCtx.setLineDash([2, 3])
+        renderCtx.beginPath()
+        renderCtx.ellipse(
+          x,
+          y,
+          rx,
+          ry,
+          orbitTilt,
+          layer === 'back' ? Math.PI : 0,
+          layer === 'back' ? Math.PI * 2 : Math.PI
+        )
+        renderCtx.stroke()
+        renderCtx.setLineDash([])
+        renderCtx.restore()
+
+        if ((layer === 'front') !== isFront) continue
+
+        const lx = Math.cos(moonAngle) * rx
+        const ly = Math.sin(moonAngle) * ry
+        const cosT = Math.cos(orbitTilt)
+        const sinT = Math.sin(orbitTilt)
+        const mx = x + lx * cosT - ly * sinT
+        const my = y + lx * sinT + ly * cosT
+        const moonR = Math.max(1.5, r * (0.16 - m * 0.015))
+
+        renderCtx.save()
+        renderCtx.fillStyle = moonColor
+        renderCtx.beginPath()
+        renderCtx.arc(mx, my, moonR, 0, Math.PI * 2)
+        renderCtx.fill()
+        renderCtx.strokeStyle = ringColor
+        renderCtx.lineWidth = 0.55
+        renderCtx.stroke()
+        renderCtx.restore()
+      }
+    }
+
+    function drawPlanetDecorBack(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      planetId: string,
+      ringColor: string,
+      moonColor: string,
+      t: number
+    ): void {
+      if (r * camera.zoom < 5) return
+      const h = hashBodyFeature(planetId)
+      if (h % 5 === 0) {
+        // 俯视土星环质感：径向渐变连续环带（内纱 C 环 → 主亮 B 环 → 卡西尼环缝 → 淡外 A 环）
+        const tilt = hashUnit(h, 8) * Math.PI
+        const outerR = r * (1.74 + hashUnit(h, 16) * 0.14)
+        const innerR = r * 1.16
+        const aspect = 0.88 + hashUnit(h, 24) * 0.1
+
+        renderCtx.save()
+        renderCtx.translate(x, y)
+        renderCtx.rotate(tilt)
+        renderCtx.scale(1, aspect)
+
+        if (typeof renderCtx.createRadialGradient === 'function') {
+          const grad = renderCtx.createRadialGradient(0, 0, innerR, 0, 0, outerR)
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0)')
+          grad.addColorStop(0.14, ringColor)
+          grad.addColorStop(0.44, ringColor)
+          grad.addColorStop(0.54, 'rgba(255, 255, 255, 0)')
+          grad.addColorStop(0.62, ringColor)
+          grad.addColorStop(0.84, ringColor)
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+
+          renderCtx.globalAlpha *= 0.36
+          renderCtx.fillStyle = grad
+          renderCtx.beginPath()
+          renderCtx.arc(0, 0, outerR, 0, Math.PI * 2)
+          renderCtx.arc(0, 0, innerR, 0, Math.PI * 2, true)
+          renderCtx.fill()
+
+          // 叠加一层柔和亮环脊强化 B 环与 A 环主轮廓
+          renderCtx.globalAlpha *= 0.72
+          renderCtx.strokeStyle = ringColor
+          renderCtx.lineWidth = Math.max(1.2, (outerR - innerR) * 0.24)
+          renderCtx.beginPath()
+          renderCtx.arc(0, 0, innerR + (outerR - innerR) * 0.34, 0, Math.PI * 2)
+          renderCtx.stroke()
+        } else {
+          renderCtx.strokeStyle = ringColor
+          renderCtx.globalAlpha *= 0.42
+          renderCtx.lineWidth = Math.max(1.4, r * 0.15)
+          renderCtx.beginPath()
+          renderCtx.ellipse(0, 0, outerR * 0.85, outerR * 0.85, 0, 0, Math.PI * 2)
+          renderCtx.stroke()
+        }
+        renderCtx.restore()
+        return
+      }
+
+      drawPlanetMoonsLayer(renderCtx, x, y, r, planetId, ringColor, moonColor, t, 'back')
+    }
+
+    function drawPlanetDecorFront(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      planetId: string,
+      ringColor: string,
+      moonColor: string,
+      t: number
+    ): void {
+      if (r * camera.zoom < 5) return
+      drawPlanetMoonsLayer(renderCtx, x, y, r, planetId, ringColor, moonColor, t, 'front')
+    }
+
+    function drawPlanetShadingOverlay(renderCtx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+      if (r * camera.zoom < 4.5 || typeof renderCtx.createRadialGradient !== 'function') return
+      // 球面明暗体积光影（右上受光 → 左下晨昏线暗面）+ 向光面大气边缘微光
+      const shade = renderCtx.createRadialGradient(x - r * 0.34, y - r * 0.34, r * 0.12, x, y, r)
+      shade.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
+      shade.addColorStop(0.52, 'rgba(255, 255, 255, 0)')
+      shade.addColorStop(1, 'rgba(10, 14, 28, 0.26)')
+      renderCtx.fillStyle = shade
+      renderCtx.beginPath()
+      renderCtx.arc(x, y, r, 0, Math.PI * 2)
+      renderCtx.fill()
+
+      renderCtx.save()
+      renderCtx.strokeStyle = 'rgba(255, 255, 255, 0.32)'
+      renderCtx.lineWidth = Math.max(0.7, r * 0.06)
+      renderCtx.lineCap = 'round'
+      renderCtx.beginPath()
+      renderCtx.arc(x, y, r - renderCtx.lineWidth * 0.5, -Math.PI * 0.85, -Math.PI * 0.22)
+      renderCtx.stroke()
+      renderCtx.restore()
+    }
+
     function drawSpinSurfaceDetail(
       renderCtx: CanvasRenderingContext2D,
       x: number,
       y: number,
       r: number,
-      spinAngle: number
+      spinAngle: number,
+      bodyId = ''
     ): void {
       if (r * camera.zoom < 4) return
-      // 轻扁平绘本风地表细节（高光弧斑 + 小陨石坑点），随星体自转同步旋转
+      const h = bodyId ? hashBodyFeature(bodyId) : 0
+      // 轻扁平绘本风地表细节（高光弧斑 + 陨石坑点 + 可选云带），随星体自转同步旋转
       renderCtx.save()
       renderCtx.translate(x, y)
       renderCtx.rotate(spinAngle)
@@ -1421,6 +1748,15 @@ export const defineMapCanvasRenderer = () =>
       renderCtx.beginPath()
       renderCtx.arc(-r * 0.3, r * 0.28, r * 0.15, 0, Math.PI * 2)
       renderCtx.fill()
+      if ((h & 3) === 1 && r * camera.zoom >= 7) {
+        renderCtx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+        renderCtx.lineWidth = Math.max(1, r * 0.12)
+        renderCtx.lineCap = 'round'
+        renderCtx.beginPath()
+        renderCtx.moveTo(-r * 0.55, -r * 0.06)
+        renderCtx.quadraticCurveTo(0, r * 0.08, r * 0.55, -r * 0.06)
+        renderCtx.stroke()
+      }
       renderCtx.restore()
     }
 
@@ -1431,15 +1767,11 @@ export const defineMapCanvasRenderer = () =>
       r: number,
       starIds: readonly string[],
       starById: ReadonlyMap<string, RenderStar>,
-      cutoutPad: number,
-      spinAngle = 0
+      _cutoutPad: number,
+      spinAngle = 0,
+      showShading = true,
+      planetId = ''
     ): void {
-      const palette = MAP_PALETTES[theme]
-      renderCtx.fillStyle = palette.rimCutout
-      renderCtx.beginPath()
-      renderCtx.arc(x, y, r + cutoutPad, 0, Math.PI * 2)
-      renderCtx.fill()
-
       if (starIds.length <= 1) {
         const st = starIds[0] ? starById.get(starIds[0]) : undefined
         const spec = getNodeColorSpec(theme, st?.color)
@@ -1447,16 +1779,20 @@ export const defineMapCanvasRenderer = () =>
         renderCtx.beginPath()
         renderCtx.arc(x, y, r, 0, Math.PI * 2)
         renderCtx.fill()
-        drawSpinSurfaceDetail(renderCtx, x, y, r, spinAngle)
+        if (showShading) {
+          drawSpinSurfaceDetail(renderCtx, x, y, r, spinAngle, planetId)
+          drawPlanetShadingOverlay(renderCtx, x, y, r)
+        }
         return
       }
 
       const stepA = (Math.PI * 2) / starIds.length
+      const overlap = 0.014
       for (let i = 0; i < starIds.length; i++) {
         const st = starById.get(starIds[i])
         const spec = getNodeColorSpec(theme, st?.color)
         const startA = -Math.PI * 0.5 + spinAngle + i * stepA
-        const endA = startA + stepA
+        const endA = startA + stepA + overlap
         renderCtx.fillStyle = spec.fill
         renderCtx.beginPath()
         renderCtx.moveTo(x, y)
@@ -1465,16 +1801,9 @@ export const defineMapCanvasRenderer = () =>
         renderCtx.fill()
       }
 
-      // 径向切缝线，保持多星蛋糕图扇区清晰分明
-      renderCtx.strokeStyle = palette.rimCutout
-      renderCtx.lineWidth = Math.max(1.2, r * 0.1)
-      renderCtx.beginPath()
-      for (let i = 0; i < starIds.length; i++) {
-        const ang = -Math.PI * 0.5 + spinAngle + i * stepA
-        renderCtx.moveTo(x, y)
-        renderCtx.lineTo(x + Math.cos(ang) * (r + 0.5), y + Math.sin(ang) * (r + 0.5))
+      if (showShading) {
+        drawPlanetShadingOverlay(renderCtx, x, y, r)
       }
-      renderCtx.stroke()
     }
 
     function drawResourceDisc(
@@ -1487,14 +1816,18 @@ export const defineMapCanvasRenderer = () =>
       available: boolean,
       lod: LodTier,
       cutoutRadius = r + 2.0,
-      spinAngle = 0
+      spinAngle = 0,
+      drawOuterCutout = true,
+      overrideColor?: { fill: string; fg: string }
     ): void {
       const palette = MAP_PALETTES[theme]
-      // 背景挖空外边，保持轨道线与圆盘之间的清晰呼吸感
-      renderCtx.fillStyle = palette.rimCutout
-      renderCtx.beginPath()
-      renderCtx.arc(x, y, cutoutRadius, 0, Math.PI * 2)
-      renderCtx.fill()
+      if (drawOuterCutout && cutoutRadius > r) {
+        // 背景挖空外边，保持轨道线与圆盘之间的清晰呼吸感
+        renderCtx.fillStyle = palette.rimCutout
+        renderCtx.beginPath()
+        renderCtx.arc(x, y, cutoutRadius, 0, Math.PI * 2)
+        renderCtx.fill()
+      }
 
       const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl, r * 2 * camera.zoom) : null
       if (thumb && thumb.naturalWidth > 0 && thumb.naturalHeight > 0) {
@@ -1518,7 +1851,7 @@ export const defineMapCanvasRenderer = () =>
         return
       }
 
-      const kindSpec = getKindColorSpec(theme, kind)
+      const kindSpec = overrideColor ?? getKindColorSpec(theme, kind)
       renderCtx.fillStyle = kindSpec.fill
       renderCtx.beginPath()
       renderCtx.arc(x, y, r, 0, Math.PI * 2)
@@ -1605,20 +1938,15 @@ export const defineMapCanvasRenderer = () =>
         const bh = starFs + 8
         const box: Box2D = { x: pt.x - bw * 0.5, y: pt.y + screenR + 6, w: bw, h: bh }
         if (!tryReserve(box, force)) return
-        renderCtx.fillStyle = palette.labelBg
-        renderCtx.beginPath()
-        renderCtx.roundRect(box.x, box.y, box.w, box.h, 999)
-        renderCtx.fill()
         renderCtx.fillStyle = spec.labelText
         renderCtx.fillText(text, pt.x, box.y + bh * 0.5 + 0.5)
       }
 
       const drawResourceLabel = (wx: number, wy: number, wr: number, title: string, color: string, force: boolean) => {
         const pt = worldToScreen({ x: wx, y: wy }, cam, viewport)
-        if (pt.x < -60 || pt.x > width + 60 || pt.y < -30 || pt.y > height + 30) return
+        if (pt.x < -240 || pt.x > width + 240 || pt.y < -30 || pt.y > height + 30) return
         renderCtx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
-        const short = truncateLabel(title, 10)
-        const tw = renderCtx.measureText(short).width
+        const tw = renderCtx.measureText(title).width
         const bw = tw + 8
         const bh = 18
         const screenR = wr * z
@@ -1635,14 +1963,16 @@ export const defineMapCanvasRenderer = () =>
         }
         if (!chosen) return
 
-        if (force) {
-          renderCtx.fillStyle = palette.labelBg
-          renderCtx.beginPath()
-          renderCtx.roundRect(chosen.x, chosen.y, chosen.w, chosen.h, 999)
-          renderCtx.fill()
-        }
         renderCtx.fillStyle = color
-        renderCtx.fillText(short, pt.x, chosen.y + bh * 0.5)
+        renderCtx.fillText(title, pt.x, chosen.y + bh * 0.5)
+      }
+
+      const hoveredResourceHandledByDom = (kind: 'planet' | 'comet', id: string): boolean => {
+        if (lod === 'micro') return false
+        const h = state.hoveredTarget
+        if (!h || h.kind !== kind || h.id !== id) return false
+        const f = state.focusedTarget
+        return !(f && f.kind === h.kind && f.id === h.id)
       }
 
       // 优先级 1：悬停 / 聚焦 / 搜索命中的强制标签
@@ -1650,19 +1980,22 @@ export const defineMapCanvasRenderer = () =>
         if (forcedIds.has(s.id)) drawStarLabel(s, true)
       }
       for (const pl of visiblePlanets) {
-        if (!forcedIds.has(pl.id)) continue
+        if (!forcedIds.has(pl.id) || hoveredResourceHandledByDom('planet', pl.id)) continue
         const p = pos.planets.get(pl.id)
         if (!p) continue
         const labelR =
           lod === 'micro'
-            ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, true).outerCutoutRadius
+            ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false).outerCutoutRadius
             : pl.radius
-        drawResourceLabel(p.x, p.y, labelR, pl.title, palette.planetLabel, true)
+        const isHovered = state.hoveredTarget?.kind === 'planet' && state.hoveredTarget.id === pl.id
+        drawResourceLabel(p.x, p.y, labelR, pl.title, isHovered ? palette.labelHover : palette.planetLabel, true)
       }
       for (const cm of visibleComets) {
-        if (!forcedIds.has(cm.id)) continue
+        if (!forcedIds.has(cm.id) || hoveredResourceHandledByDom('comet', cm.id)) continue
         const p = pos.comets.get(cm.id)
-        if (p) drawResourceLabel(p.x, p.y, cm.radius, cm.title, palette.cometLabel, true)
+        if (!p) continue
+        const isHovered = state.hoveredTarget?.kind === 'comet' && state.hoveredTarget.id === cm.id
+        drawResourceLabel(p.x, p.y, cm.radius, cm.title, isHovered ? palette.labelHover : palette.cometLabel, true)
       }
 
       // 常显文字随缩放平滑渐隐（zoom <= 0.28 隐藏，0.28–0.42 线性渐显）；hover/focus 时隐藏无关标签
@@ -1708,11 +2041,7 @@ export const defineMapCanvasRenderer = () =>
         for (const pl of sharedPlanets) {
           const p = pos.planets.get(pl.id)
           if (!p) continue
-          const ring = computeMicroPlanetRingMetrics(
-            pl.radius,
-            pl.starIds.length >= 2,
-            hl.highlightedPlanets.has(pl.id)
-          )
+          const ring = computeMicroPlanetRingMetrics(pl.radius, pl.starIds.length >= 2, false)
           drawResourceIfVisible(
             p.x,
             p.y,
@@ -1729,7 +2058,7 @@ export const defineMapCanvasRenderer = () =>
         for (const pl of exclusivePlanets) {
           const p = pos.planets.get(pl.id)
           if (!p) continue
-          const ring = computeMicroPlanetRingMetrics(pl.radius, false, hl.highlightedPlanets.has(pl.id))
+          const ring = computeMicroPlanetRingMetrics(pl.radius, false, false)
           drawResourceIfVisible(
             p.x,
             p.y,
