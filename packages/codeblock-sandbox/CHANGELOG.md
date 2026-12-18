@@ -1,5 +1,29 @@
 # @greypan/codeblock-sandbox
 
+## 2.1.1
+
+### Patch Changes
+
+- Updated dependencies [dcd1f8e]
+- Updated dependencies [a86bd3a]
+- Updated dependencies [f87abec]
+- Updated dependencies [b0142f4]
+- Updated dependencies [3d1c70a]
+- Updated dependencies [61217be]
+- Updated dependencies [200661b]
+- Updated dependencies [511d2a9]
+- Updated dependencies [67445ec]
+- Updated dependencies [f87abec]
+- Updated dependencies [eeed6c6]
+- Updated dependencies [af1ab02]
+- Updated dependencies [e88dc91]
+- Updated dependencies [c7fd174]
+- Updated dependencies [b7db111]
+- Updated dependencies [bcf0006]
+- Updated dependencies [e32bf46]
+  - @greypan/web-ui@17.0.0
+  - @greypan/js-kit@5.1.1
+
 ## 2.1.0
 
 ### Minor Changes

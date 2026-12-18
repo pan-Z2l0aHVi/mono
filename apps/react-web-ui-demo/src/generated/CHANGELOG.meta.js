@@ -4,8 +4,109 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/web-ui" },
-  { label: 'h2', id: 'section-2', content: "16.6.0" },
-  { label: 'h3', id: 'section-3', content: "Minor Changes" },
+  { label: 'h2', id: 'section-2', content: "17.0.0" },
+  { label: 'h3', id: 'section-3', content: "Major Changes" },
+  {
+    label: 'ul',
+    children: [
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "b0142f4: Make <code>header-glow</code> on <code>&lt;web-ui-layout></code> transparent at rest (<code>opacity: 0</code>) by default and fade in smoothly as content scrolls underneath <code>&lt;header></code> (over the first <code>16px</code> of overlap), preventing top-row content washout while staying reactive to dynamic <code>slot=\"banner\"</code> and header height changes." },
+      { label: 'p', content: "Migration: if you rely on <code>header-glow</code> staying visible at rest at the top of the page, set <code>--wui-glow-opacity: 1</code> on <code>&lt;web-ui-layout></code> or an ancestor." }
+      ]
+    },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "c7fd174: Polish component visual craft and defaults:" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "Apply <code>.wui-glass</code> styling to unchecked <code>&lt;web-ui-checkbox></code> and <code>&lt;web-ui-radio></code> indicators while keeping checked states solid accent." },
+        { label: 'li', content: "Add <code>show-timestamp</code> / <code>showTimestamp</code> option on <code>&lt;web-ui-toast></code> and <code>toast()</code> (hidden by default) and reduce the close button size to <code>20px</code>." },
+        { label: 'li', content: "Add inline spacing between <code>&lt;web-ui-spinner></code> and its description text." },
+        { label: 'li', content: "Increase default <code>--wui-popover-padding</code> to <code>12px 16px</code>." },
+        { label: 'li', content: "Add deterministic soft pastel tints and refined typography to <code>&lt;web-ui-avatar></code> initials fallbacks with WCAG AA contrast across light and dark appearances." },
+        { label: 'li', content: "Introduce <code>--wui-input-number-width</code> (<code>160px</code>) for <code>&lt;web-ui-input-number></code> instead of sharing <code>--wui-input-width</code> (<code>200px</code>)." }
+        ]
+      },
+      { label: 'p', content: "Migration: Replace <code>--wui-input-width</code> overrides targeting <code>&lt;web-ui-input-number></code> with <code>--wui-input-number-width</code>." }
+      ]
+    }
+    ]
+  },
+  { label: 'h3', id: 'section-4', content: "Minor Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "a86bd3a: feat(glow): add <code>--wui-glow-opacity</code> CSS custom property to control <code>.wui-glow</code> opacity" },
+    { label: 'li', content: "3d1c70a: Replace the native <code>&lt;textarea></code> resize grip in <code>web-ui-textarea</code> with a custom bottom-right <code>pajamas:resize</code> handle driven by Pointer Events, anchored to the container corner regardless of <code>suffix</code>/<code>clearable</code>, rendered in a lighter color across states, and usable in <code>disabled</code> and <code>readonly</code> modes. Add the <code>no-resizable</code> boolean property to hide the handle and disable manual vertical resizing, and scope <code>max-height</code> to <code>autosize</code> mode while clamping manual shrinking to the current <code>rows</code> natural height." },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "61217be: Polish visual details across Badge, ButtonGroup, Checkbox, Empty, ImagePreview, and ProgressCircle:" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "<strong>ImagePreview</strong>: Switch the full-viewport backdrop to a theme-following translucent surface with frosted blur (<code>--wui-image-preview-backdrop-blur</code>, default <code>18px</code>), align the counter height with the close button, and add a subtle vertical divider before the zoom reset control in the toolbar." },
+        { label: 'li', content: "<strong>Badge</strong>: Replace the 1px border with a 2px <code>box-shadow</code> cutout ring and tuck default corner offsets inward for count and dot badges." },
+        { label: 'li', content: "<strong>ButtonGroup</strong>: Shorten the default divider length (<code>--wui-button-group-divider-length</code>) from <code>20px</code> to <code>14px</code>." },
+        { label: 'li', content: "<strong>Checkbox</strong>: Enlarge the default check icon canvas by <code>2px</code> (<code>--wui-selection-control-size + 2px</code>) while keeping the checkmark centered and stroke-drawing animation intact." },
+        { label: 'li', content: "<strong>Empty</strong>: Increase the default icon size (<code>--wui-empty-icon-size</code>) from <code>40px</code> to <code>48px</code>." },
+        { label: 'li', content: "<strong>ProgressCircle</strong>: Refine the <code>pie</code> variant to an outer thin ring with an inset filled sector and clear breathing gap." }
+        ]
+      }
+      ]
+    },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "511d2a9: Improve accessibility and forced-colors support across <code>web-ui-checkbox-group</code>, <code>web-ui-image-preview</code>, <code>web-ui-layout</code>, <code>web-ui-switch</code>, and <code>web-ui-slider</code>:" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "Sync <code>role=\"group\"</code> and <code>aria-disabled</code> on <code>&lt;web-ui-checkbox-group></code> (including form-associated disabled state) and add reflected <code>aria-label</code> and <code>aria-labelledby</code> attributes." },
+        { label: 'li', content: "Add <code>imagePreview</code> to <code>ImagePreviewAriaLabels</code> for the modal dialog accessible name and trap Tab focus within the open <code>imagePreview()</code> dialog." },
+        { label: 'li', content: "Add <code>@media (forced-colors: active)</code> keyboard focus indicators using system <code>Highlight</code> outlines for <code>&lt;web-ui-layout></code> sidebar resize handles, <code>&lt;web-ui-switch></code>, and <code>&lt;web-ui-slider></code>." }
+        ]
+      }
+      ]
+    },
+    { label: 'li', content: "e88dc91: Restore the translucent glass surface on unselected checkbox and radio indicators, and support <code>--wui-button-cursor</code> on button elements." },
+    { label: 'li', content: "bcf0006: Add the <code>--wui-progress-circle-font-size</code> CSS custom property for <code>&lt;web-ui-progress-circle></code> value and default slot typography, and increase the default ring stroke width from <code>8</code> to <code>12</code>." },
+    { label: 'li', content: "e32bf46: feat(web-ui): add <code>&lt;web-ui-progress-circle></code> component supporting <code>ring</code> and <code>pie</code> variants and extract shared internal progress controller" }
+    ]
+  },
+  { label: 'h3', id: 'section-5', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "dcd1f8e: Suppress pointer-triggered focus rings across nested Shadow DOM boundaries when opening modal <code>dialog</code> and <code>drawer</code> components via pointer input, while preserving <code>:focus-visible</code> indicators for keyboard open and navigation." },
+    { label: 'li', content: "200661b: Refine dark mode text tokens (<code>#dcdce0</code> / <code>#98989f</code>), align <code>segmented</code> <code>inset</code> track glass surface, and adjust <code>image-preview</code> toolbar button variants." },
+    { label: 'li', content: "67445ec: Export <code>lucideGalleryHorizontalEnd</code> (<code>lucide:gallery-horizontal-end</code>) and <code>lucidePalette</code> (<code>lucide:palette</code>) icons from <code>@greypan/web-ui/icons</code>." },
+    { label: 'li', content: "f87abec: Disable JavaScript and declaration sourcemaps during CI publish builds to reduce published package size and avoid dangling source map references." },
+    { label: 'li', content: "eeed6c6: Refine dark mode surface elevation tokens across page, sidebar, overlay, card, and menu layers, align <code>segmented</code> <code>inset</code> track fill with <code>--wui-color-surface-glass</code>, preserve <code>--wui-color-surface-control</code> contrast on unchecked <code>checkbox</code> and <code>radio</code> indicators without double-dimming disabled labels, and remove redundant glass ring borders on <code>toast</code>." },
+    { label: 'li', content: "af1ab02: Add the <code>octiconMarkGithub24</code> icon export and restructure component documentation to put interactive samples first with caller-facing FAQ sections." },
+    { label: 'li', content: "b7db111: Add a readable contrast backing for centered values in pie <code>web-ui-progress-circle</code> (including <code>forced-colors</code> mode) and refresh the built-in <code>aria-label</code> when document language changes at runtime." },
+    { label: 'li', content: "Updated dependencies [f87abec]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [f87abec]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/browser-kit@4.1.1" },
+        { label: 'li', content: "@greypan/js-kit@5.1.1" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-6', content: "16.6.0" },
+  { label: 'h3', id: 'section-7', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -13,7 +114,7 @@ const meta = [
     { label: 'li', content: "a670267: Export <code>./package.json</code> subpath, declare semver <code>lit</code> peer dependency (<code>^3.0.0</code>), switch internal dependencies to caret ranges (<code>workspace:^</code>), drop <code>./src/**</code> entries from <code>sideEffects</code>, include the MIT <code>LICENSE</code> file in published tarballs, and document utility classes, <code>./icons</code>, <code>./expanding-field</code>, and <code>iOS >= 16.4</code> support in READMEs." }
     ]
   },
-  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  { label: 'h3', id: 'section-8', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -36,15 +137,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-5', content: "16.5.0" },
-  { label: 'h3', id: 'section-6', content: "Minor Changes" },
+  { label: 'h2', id: 'section-9', content: "16.5.0" },
+  { label: 'h3', id: 'section-10', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "b12ea6b: Add <code>no-escape-close</code> to <code>&lt;web-ui-drawer></code>. When set, Escape and the native <code>cancel</code> request no longer close the drawer, and the key press still stays with the drawer instead of reaching overlays underneath. Backdrop clicks, the close button, and drag-to-close keep working. Turning the attribute off at runtime brings Escape closing back right away." }
     ]
   },
-  { label: 'h3', id: 'section-7', content: "Patch Changes" },
+  { label: 'h3', id: 'section-11', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -81,8 +182,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-8', content: "16.4.1" },
-  { label: 'h3', id: 'section-9', content: "Patch Changes" },
+  { label: 'h2', id: 'section-12', content: "16.4.1" },
+  { label: 'h3', id: 'section-13', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -109,8 +210,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "16.4.0" },
-  { label: 'h3', id: 'section-11', content: "Minor Changes" },
+  { label: 'h2', id: 'section-14', content: "16.4.0" },
+  { label: 'h3', id: 'section-15', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -132,7 +233,7 @@ const meta = [
     { label: 'li', content: "a77ff08: Expose public CSS custom properties <code>--wui-glass-shadow</code>, <code>--wui-glow-inset</code>, <code>--wui-glow-direction</code>, and <code>--wui-textarea-padding</code>, replacing internal <code>--wui-internal-*</code> references for <code>.wui-glass</code> and <code>.wui-glow</code>, and ensure default <code>&lt;web-ui-button></code> without an explicit <code>variant</code> attribute receives the default <code>glass</code> button color and hover/active tokens." }
     ]
   },
-  { label: 'h3', id: 'section-12', content: "Patch Changes" },
+  { label: 'h3', id: 'section-16', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -158,8 +259,8 @@ const meta = [
     { label: 'li', content: "2e7b4ab: Align menu items (<code>option</code> and <code>dropdown-item</code>) to default to <code>--wui-control-size</code> (<code>36px</code>) with concentric overlay panel corners (<code>--wui-radius-menu: 22px</code>), forward <code>--wui-control-size</code> into menu and combobox portals, decouple <code>textarea</code> border radius from <code>--wui-radius-menu</code>, bind <code>toast</code> <code>min-height</code> to <code>--wui-control-size</code>, and align <code>segmented</code> indicator glass corner radius to its inset height." }
     ]
   },
-  { label: 'h2', id: 'section-13', content: "16.3.0" },
-  { label: 'h3', id: 'section-14', content: "Minor Changes" },
+  { label: 'h2', id: 'section-17', content: "16.3.0" },
+  { label: 'h3', id: 'section-18', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -167,39 +268,39 @@ const meta = [
     { label: 'li', content: "e2a4422: Upgrade <code>.wui-glow</code> to a general-purpose seamless edge-blending utility with center-outward radial diffusion by default and directional modifier classes (<code>.wui-glow-bottom</code>, <code>.wui-glow-top</code>, <code>.wui-glow-left</code>, <code>.wui-glow-right</code>), unify <code>web-ui-layout</code> <code>header-glow</code> onto single-layer <code>.wui-glow.wui-glow-bottom</code> without extra DOM spans, and update the default <code>.wui-glass</code> and <code>web-ui-collapse</code> peek-edge backdrop blur from <code>4px</code> to <code>8px</code>." }
     ]
   },
-  { label: 'h3', id: 'section-15', content: "Patch Changes" },
+  { label: 'h3', id: 'section-19', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "0eb595f: Refresh generated Iconify icons (<code>andrsrxn-inbox</code>, <code>lucide-circle-question-mark</code>, <code>lucide-clipboard-paste</code>, <code>lucide-link</code>) from updated <code>@iconify-json/*</code> catalogs and replace the bare <code>offsetWidth</code> layout flush in <code>commit-layout.ts</code> with <code>getBoundingClientRect()</code> for <code>oxlint@1.96</code> compliance." }
     ]
   },
-  { label: 'h2', id: 'section-16', content: "16.2.2" },
-  { label: 'h3', id: 'section-17', content: "Patch Changes" },
+  { label: 'h2', id: 'section-20', content: "16.2.2" },
+  { label: 'h3', id: 'section-21', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "7827f82: Upgrade <code>web-ui-layout</code> <code>header-glow</code> to a 3-layer progressive blur with eased gradient veil (8px default core blur) and add <code>coolicons:box</code> and <code>keyline-icons:filter</code> icons." }
     ]
   },
-  { label: 'h2', id: 'section-18', content: "16.2.1" },
-  { label: 'h3', id: 'section-19', content: "Patch Changes" },
+  { label: 'h2', id: 'section-22', content: "16.2.1" },
+  { label: 'h3', id: 'section-23', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "aa84fe0: Preserve native <code>scrollbar-width: auto</code> on Apple platforms (macOS, iOS, iPadOS) inside <code>.wui-scroll</code> containers while automatically syncing <code>--wui-scrollbar-width: thin</code> on <code>document.documentElement</code> for Windows and Linux desktops." }
     ]
   },
-  { label: 'h2', id: 'section-20', content: "16.2.0" },
-  { label: 'h3', id: 'section-21', content: "Minor Changes" },
+  { label: 'h2', id: 'section-24', content: "16.2.0" },
+  { label: 'h3', id: 'section-25', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a4322ae: Add single-axis padding CSS tokens for <code>web-ui-dialog</code> and <code>web-ui-drawer</code>, auto-select the sole matching option on Enter in <code>web-ui-autocomplete</code> when custom values are disabled, fix <code>web-ui-context-menu</code> and submenu positioning under <code>page-shift</code>, deepen secondary surface tokens, and update <code>web-ui-layout</code> sidebar toggle icon and accent styling." }
     ]
   },
-  { label: 'h2', id: 'section-22', content: "16.1.0" },
-  { label: 'h3', id: 'section-23', content: "Minor Changes" },
+  { label: 'h2', id: 'section-26', content: "16.1.0" },
+  { label: 'h3', id: 'section-27', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -207,7 +308,7 @@ const meta = [
     { label: 'li', content: "6c89185: Add the <code>align</code> property (<code>'left' | 'center' | 'right'</code>) and <code>SelectAlign</code> type to <code>&lt;web-ui-select></code> to support left, center, and right horizontal alignment of trigger content." }
     ]
   },
-  { label: 'h3', id: 'section-24', content: "Patch Changes" },
+  { label: 'h3', id: 'section-28', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -220,8 +321,8 @@ const meta = [
     { label: 'li', content: "1472ac2: Keep toast containers within the dynamic viewport on mobile browsers that support <code>dvh</code>." }
     ]
   },
-  { label: 'h2', id: 'section-25', content: "16.0.0" },
-  { label: 'h3', id: 'section-26', content: "Major Changes" },
+  { label: 'h2', id: 'section-29', content: "16.0.0" },
+  { label: 'h3', id: 'section-30', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -242,7 +343,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-27', content: "Minor Changes" },
+  { label: 'h3', id: 'section-31', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -250,7 +351,7 @@ const meta = [
     { label: 'li', content: "1031cf5: Add lucide zoom-in, zoom-out, rotate-cw, rotate-ccw and check-badge icons to the built-in icon registry." }
     ]
   },
-  { label: 'h3', id: 'section-28', content: "Patch Changes" },
+  { label: 'h3', id: 'section-32', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -262,8 +363,8 @@ const meta = [
     { label: 'li', content: "6e4b06b: Update secondary surface background, add <code>--wui-color-text-placeholder</code>, default tooltip text color via <code>--wui-tooltip-color</code>, and add new icons (<code>coolicons</code>, <code>ic:outline-content-copy</code>, <code>radix-icons:trash</code>, <code>akar-icons:more-horizontal</code>)." }
     ]
   },
-  { label: 'h2', id: 'section-29', content: "15.0.0" },
-  { label: 'h3', id: 'section-30', content: "Major Changes" },
+  { label: 'h2', id: 'section-33', content: "15.0.0" },
+  { label: 'h3', id: 'section-34', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -276,7 +377,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-31', content: "Minor Changes" },
+  { label: 'h3', id: 'section-35', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -304,7 +405,7 @@ const meta = [
     { label: 'li', content: "31ecd4e: Add <code>.wui-no-select</code> and <code>.wui-selectable</code> utilities to <code>@greypan/web-ui/classes.css</code> as the shared selection policy, and apply non-selectable chrome to the layout resize handle and drawer drag surfaces." }
     ]
   },
-  { label: 'h3', id: 'section-32', content: "Patch Changes" },
+  { label: 'h3', id: 'section-36', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -327,23 +428,23 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-33', content: "14.4.0" },
-  { label: 'h3', id: 'section-34', content: "Minor Changes" },
+  { label: 'h2', id: 'section-37', content: "14.4.0" },
+  { label: 'h3', id: 'section-38', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "b940932: Add the <code>wordpress:dashboard</code> icon to the built-in icon registry." }
     ]
   },
-  { label: 'h2', id: 'section-35', content: "14.3.0" },
-  { label: 'h3', id: 'section-36', content: "Minor Changes" },
+  { label: 'h2', id: 'section-39', content: "14.3.0" },
+  { label: 'h3', id: 'section-40', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "22821d7: Add <code>--wui-layout-sticky-top</code> to <code>&lt;web-ui-layout></code> so sticky sidebars and headers offset cleanly below custom application title bars." }
     ]
   },
-  { label: 'h3', id: 'section-37', content: "Patch Changes" },
+  { label: 'h3', id: 'section-41', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -356,8 +457,8 @@ const meta = [
     { label: 'li', content: "af56165: Migrate <code>WebUiDropdown</code> onto <code>shared/menu-session/</code> and remove the superseded <code>shared/menu-behavior/</code> and <code>shared/menu-portal/</code> modules." }
     ]
   },
-  { label: 'h2', id: 'section-38', content: "14.2.0" },
-  { label: 'h3', id: 'section-39', content: "Minor Changes" },
+  { label: 'h2', id: 'section-42', content: "14.2.0" },
+  { label: 'h3', id: 'section-43', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -365,23 +466,23 @@ const meta = [
     { label: 'li', content: "841a139: Add the boolean <code>no-reveal</code> attribute to <code>&lt;web-ui-theme></code> so appearance changes commit directly without triggering the circular View Transitions reveal." }
     ]
   },
-  { label: 'h3', id: 'section-40', content: "Patch Changes" },
+  { label: 'h3', id: 'section-44', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a0ea072: Use GPU-composited <code>translate3d</code> positioning for <code>&lt;web-ui-progress></code> indicator transitions in determinate mode to avoid layout reflows on frequent updates." }
     ]
   },
-  { label: 'h2', id: 'section-41', content: "14.1.1" },
-  { label: 'h3', id: 'section-42', content: "Patch Changes" },
+  { label: 'h2', id: 'section-45', content: "14.1.1" },
+  { label: 'h3', id: 'section-46', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "ce42869: Use native scrollbars on coarse-pointer devices (phones and tablets) so component scroll containers restore default platform scrollbar width and colors." }
     ]
   },
-  { label: 'h2', id: 'section-43', content: "14.1.0" },
-  { label: 'h3', id: 'section-44', content: "Minor Changes" },
+  { label: 'h2', id: 'section-47', content: "14.1.0" },
+  { label: 'h3', id: 'section-48', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -389,15 +490,15 @@ const meta = [
     { label: 'li', content: "f4dfec1: Add a <code>fullable</code> property to <code>&lt;web-ui-drawer></code> (requires <code>draggable</code>) so outward drags or quick flicks snap the drawer to a viewport-filling form, tune drag-to-close distance (35%) and flick velocity (350px/s) thresholds, and add <code>onDepthChange</code> to nested drawer layer stacking." }
     ]
   },
-  { label: 'h3', id: 'section-45', content: "Patch Changes" },
+  { label: 'h3', id: 'section-49', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "f4dfec1: Fix <code>imagePreview()</code> navigating an extra image during swipe settle and ending settle early on nested transform transitions." }
     ]
   },
-  { label: 'h2', id: 'section-46', content: "14.0.0" },
-  { label: 'h3', id: 'section-47', content: "Major Changes" },
+  { label: 'h2', id: 'section-50', content: "14.0.0" },
+  { label: 'h3', id: 'section-51', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -410,7 +511,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-48', content: "Minor Changes" },
+  { label: 'h3', id: 'section-52', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -418,15 +519,15 @@ const meta = [
     { label: 'li', content: "c04b96d: Make <code>&lt;web-ui-slider></code> tick marks clickable so clicking a tick selects the nearest tick value, and expand the slider thumb pill only when a press starts directly on the thumb." }
     ]
   },
-  { label: 'h3', id: 'section-49', content: "Patch Changes" },
+  { label: 'h3', id: 'section-53', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "c04b96d: Replace the browser focus outline on the <code>&lt;web-ui-layout></code> sidebar resize handle with the 3px accent bar, and draw a theme-aware hairline ring on the <code>&lt;web-ui-slider></code> thumb for legibility on light surfaces." }
     ]
   },
-  { label: 'h2', id: 'section-50', content: "13.0.0" },
-  { label: 'h3', id: 'section-51', content: "Major Changes" },
+  { label: 'h2', id: 'section-54', content: "13.0.0" },
+  { label: 'h3', id: 'section-55', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -434,14 +535,14 @@ const meta = [
     { label: 'li', content: "57f4091: Add <code>sport</code> mode to <code>&lt;web-ui-progress></code> and remove <code>indeterminate</code>, <code>--wui-progress-indeterminate-duration</code>, and the <code>wui-progress-indeterminate</code> keyframes." }
     ]
   },
-  { label: 'h3', id: 'section-52', content: "Minor Changes" },
+  { label: 'h3', id: 'section-56', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "57f4091: Add a neutral control shade token and subtly cool-gray interaction states for light navigation and secondary buttons." }
     ]
   },
-  { label: 'h3', id: 'section-53', content: "Patch Changes" },
+  { label: 'h3', id: 'section-57', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -449,15 +550,15 @@ const meta = [
     { label: 'li', content: "57f4091: Unify neutral surfaces and text around a subtly cool gray palette, restore pressed button and segmented feedback when pointers leave in WebKit, and export additional scan, stop, Finder, and navigation icons." }
     ]
   },
-  { label: 'h2', id: 'section-54', content: "12.4.0" },
-  { label: 'h3', id: 'section-55', content: "Minor Changes" },
+  { label: 'h2', id: 'section-58', content: "12.4.0" },
+  { label: 'h3', id: 'section-59', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "fe802db: Add configurable component sizing for switches, badges, menu items, step buttons, and built-in clear and close buttons, and refine mobile layout and drawer geometry." }
     ]
   },
-  { label: 'h3', id: 'section-56', content: "Patch Changes" },
+  { label: 'h3', id: 'section-60', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -477,8 +578,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-57', content: "12.3.0" },
-  { label: 'h3', id: 'section-58', content: "Minor Changes" },
+  { label: 'h2', id: 'section-61', content: "12.3.0" },
+  { label: 'h3', id: 'section-62', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -488,7 +589,7 @@ const meta = [
     { label: 'li', content: "f05a76b: Add a <code>separator</code> prop to <code>&lt;web-ui-grouped-text></code> rendered via CSS generated content so copy and find keep the continuous value, and export <code>iconGallery</code> from <code>@greypan/web-ui/icons</code>." }
     ]
   },
-  { label: 'h3', id: 'section-59', content: "Patch Changes" },
+  { label: 'h3', id: 'section-63', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -509,8 +610,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-60', content: "12.2.0" },
-  { label: 'h3', id: 'section-61', content: "Minor Changes" },
+  { label: 'h2', id: 'section-64', content: "12.2.0" },
+  { label: 'h3', id: 'section-65', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -519,15 +620,15 @@ const meta = [
     { label: 'li', content: "009b99a: Add the imperative <code>shake()</code> feedback helper and <code>page-shift</code> support on <code>&lt;web-ui-drawer></code> (also enabled on <code>&lt;web-ui-layout></code>'s mobile sidebar drawer)." }
     ]
   },
-  { label: 'h3', id: 'section-62', content: "Patch Changes" },
+  { label: 'h3', id: 'section-66', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "009b99a: Hide <code>&lt;web-ui-autocomplete></code>'s empty dropdown panel immediately instead of fading out an empty padded strip." }
     ]
   },
-  { label: 'h2', id: 'section-63', content: "12.1.0" },
-  { label: 'h3', id: 'section-64', content: "Minor Changes" },
+  { label: 'h2', id: 'section-67', content: "12.1.0" },
+  { label: 'h3', id: 'section-68', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -537,15 +638,15 @@ const meta = [
     { label: 'li', content: "0e77c22: Make imperative spinner overlays non-modal and pointer-transparent, forward <code>aria-label</code> in <code>&lt;web-ui-segmented-trigger></code>, and export additional icons (<code>ant-design:sync-outlined</code>, <code>ic:round-menu-open</code>, Lucide, and Tabler glyphs)." }
     ]
   },
-  { label: 'h3', id: 'section-65', content: "Patch Changes" },
+  { label: 'h3', id: 'section-69', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "0e77c22: Keep <code>&lt;web-ui-dialog></code> footer and <code>&lt;web-ui-select></code> trigger slots layout-only without child-specific sizing overrides." }
     ]
   },
-  { label: 'h2', id: 'section-66', content: "12.0.0" },
-  { label: 'h3', id: 'section-67', content: "Major Changes" },
+  { label: 'h2', id: 'section-70', content: "12.0.0" },
+  { label: 'h3', id: 'section-71', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -558,7 +659,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-68', content: "Minor Changes" },
+  { label: 'h3', id: 'section-72', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -567,7 +668,7 @@ const meta = [
     { label: 'li', content: "8cb3f56: Add <code>no-sidebar</code> to <code>&lt;web-ui-layout></code> to render banner, header, content, and tabbar regions without sidebar chrome." }
     ]
   },
-  { label: 'h3', id: 'section-69', content: "Patch Changes" },
+  { label: 'h3', id: 'section-73', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -588,8 +689,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-70', content: "11.2.0" },
-  { label: 'h3', id: 'section-71', content: "Minor Changes" },
+  { label: 'h2', id: 'section-74', content: "11.2.0" },
+  { label: 'h3', id: 'section-75', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -597,8 +698,8 @@ const meta = [
     { label: 'li', content: "be69536: Standardize disabled state on <code>disabled</code> alone: <code>&lt;web-ui-button></code> no longer delegates <code>aria-disabled</code> or blocks clicks via <code>aria-disabled=\"true\"</code>, and <code>&lt;web-ui-collapse></code> applies <code>disabled</code> directly to its trigger while dropping cross-shadow <code>aria-controls</code>." }
     ]
   },
-  { label: 'h2', id: 'section-72', content: "11.1.0" },
-  { label: 'h3', id: 'section-73', content: "Minor Changes" },
+  { label: 'h2', id: 'section-76', content: "11.1.0" },
+  { label: 'h3', id: 'section-77', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -608,15 +709,15 @@ const meta = [
     { label: 'li', content: "046addb: Align dark-mode raised <code>&lt;web-ui-segmented></code> contrast and introduce <code>--wui-color-surface-segmented-track</code>." }
     ]
   },
-  { label: 'h3', id: 'section-74', content: "Patch Changes" },
+  { label: 'h3', id: 'section-78', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "9eec040: Improve accessibility, keyboard navigation, focus restoration, and positioning across <code>input</code>, <code>textarea</code>, <code>input-number</code>, <code>radio-group</code>, <code>checkbox</code>, <code>switch</code>, <code>segmented</code>, <code>select</code>, <code>autocomplete</code>, <code>dropdown</code>, <code>dialog</code>, <code>collapse</code>, <code>slider</code>, <code>tooltip</code>, <code>toast</code>, <code>avatar</code>, <code>badge</code>, <code>back-top</code>, <code>button</code>, <code>button-group</code>, <code>editable-text</code>, <code>image-preview</code>, <code>middle-ellipsis</code>, <code>spinner</code>, and <code>svg-draw-lines</code>." }
     ]
   },
-  { label: 'h2', id: 'section-75', content: "11.0.0" },
-  { label: 'h3', id: 'section-76', content: "Major Changes" },
+  { label: 'h2', id: 'section-79', content: "11.0.0" },
+  { label: 'h3', id: 'section-80', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -624,31 +725,31 @@ const meta = [
     { label: 'li', content: "2d6d7e6: Redesign the <code>&lt;web-ui-slider></code> thumb as a resting circle that elongates into a capsule on press/drag; rename <code>--wui-slider-thumb-height</code> to <code>--wui-slider-thumb-thickness</code>, <code>--wui-slider-thumb-width</code> to <code>--wui-slider-thumb-length</code>, and remove <code>--wui-slider-height</code>." }
     ]
   },
-  { label: 'h2', id: 'section-77', content: "10.2.1" },
-  { label: 'h3', id: 'section-78', content: "Patch Changes" },
+  { label: 'h2', id: 'section-81', content: "10.2.1" },
+  { label: 'h3', id: 'section-82', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "ed17d76: Align value clamping, <code>change</code> event emission, <code>precision</code> formatting, element-identity group selection, and keyboard activation across <code>slider</code>, <code>input</code>, <code>input-number</code>, <code>switch</code>, <code>radio-group</code>, and <code>checkbox-group</code>." }
     ]
   },
-  { label: 'h2', id: 'section-79', content: "10.2.0" },
-  { label: 'h3', id: 'section-80', content: "Minor Changes" },
+  { label: 'h2', id: 'section-83', content: "10.2.0" },
+  { label: 'h3', id: 'section-84', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "3f185aa: Lower the default <code>--wui-scale-enter</code> for anchored floating panels, toasts, and image preview from <code>0.95</code> to <code>0.9</code>." }
     ]
   },
-  { label: 'h3', id: 'section-81', content: "Patch Changes" },
+  { label: 'h3', id: 'section-85', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "3f185aa: Measure untransformed dimensions when deciding which side <code>&lt;web-ui-context-menu></code> opens a submenu on." }
     ]
   },
-  { label: 'h2', id: 'section-82', content: "10.1.2" },
-  { label: 'h3', id: 'section-83', content: "Patch Changes" },
+  { label: 'h2', id: 'section-86', content: "10.1.2" },
+  { label: 'h3', id: 'section-87', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -656,32 +757,32 @@ const meta = [
     { label: 'li', content: "1e2a277: Anchor the long-press trailing-event absorption window to <code>pointerup</code> rather than menu open time." }
     ]
   },
-  { label: 'h2', id: 'section-84', content: "10.1.1" },
-  { label: 'h3', id: 'section-85', content: "Patch Changes" },
+  { label: 'h2', id: 'section-88', content: "10.1.1" },
+  { label: 'h3', id: 'section-89', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "f083706: Apply the blurred fade treatment to <code>&lt;web-ui-collapse></code> peek edges, style internal component scrollbars with the shared theme, remove the rounded background box behind <code>&lt;web-ui-empty></code> icons, lighten the light-mode resting scrollbar thumb, and sync <code>&lt;web-ui-segmented></code> drag indicator width with the hovered trigger." }
     ]
   },
-  { label: 'h2', id: 'section-86', content: "10.1.0" },
-  { label: 'h3', id: 'section-87', content: "Minor Changes" },
+  { label: 'h2', id: 'section-90', content: "10.1.0" },
+  { label: 'h3', id: 'section-91', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "9416d30: Add the <code>@greypan/web-ui/vite</code> entry exporting <code>webUiOptimizeDeps</code> for Vite dependency pre-bundling." }
     ]
   },
-  { label: 'h2', id: 'section-88', content: "10.0.0" },
-  { label: 'h3', id: 'section-89', content: "Major Changes" },
+  { label: 'h2', id: 'section-92', content: "10.0.0" },
+  { label: 'h3', id: 'section-93', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "3adfd77: Add a <code>header</code> chrome slot to <code>&lt;web-ui-dialog></code> aligned with <code>&lt;web-ui-drawer></code> and replace the <code>body</code> escape hatch with the <code>headless</code> boolean attribute." }
     ]
   },
-  { label: 'h2', id: 'section-90', content: "9.1.0" },
-  { label: 'h3', id: 'section-91', content: "Minor Changes" },
+  { label: 'h2', id: 'section-94', content: "9.1.0" },
+  { label: 'h3', id: 'section-95', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -689,29 +790,29 @@ const meta = [
     { label: 'li', content: "617457a: Expose mobile viewport state on <code>&lt;web-ui-layout></code> and add the <code>@greypan/web-ui/scrollbars</code> subpath." }
     ]
   },
-  { label: 'h3', id: 'section-92', content: "Patch Changes" },
+  { label: 'h3', id: 'section-96', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "617457a: Fix dark-mode <code>&lt;web-ui-context-menu></code> fallback colors, <code>&lt;web-ui-dialog></code> / <code>&lt;web-ui-drawer></code> content overflow and stray focus rings, <code>&lt;web-ui-dialog closable></code> close button offsets, Safari <code>header-glow</code> top bleed, scrollbar auto-hide delay, and input placeholder typography." }
     ]
   },
-  { label: 'h2', id: 'section-93', content: "9.0.0" },
-  { label: 'h3', id: 'section-94', content: "Major Changes" },
+  { label: 'h2', id: 'section-97', content: "9.0.0" },
+  { label: 'h3', id: 'section-98', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "3c81816: Change <code>--wui-dialog-max-height</code> to cap the dialog content area, close <code>&lt;web-ui-autocomplete></code> when filtering yields no matches, change <code>&lt;web-ui-empty></code> <code>size</code> to a pixel number (default <code>56</code>), reorganize glass custom properties by layer, and stop components from auto-registering sibling custom elements." }
     ]
   },
-  { label: 'h3', id: 'section-95', content: "Minor Changes" },
+  { label: 'h3', id: 'section-99', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "3c81816: Add <code>commit-on-unmount</code> to <code>&lt;web-ui-editable-text></code>, <code>long-press</code> to <code>&lt;web-ui-context-menu></code>, <code>closable</code> to <code>&lt;web-ui-dialog></code>, <code>select()</code> to <code>&lt;web-ui-input></code>, <code>readonly</code> to <code>&lt;web-ui-editable-text></code>, <code>resolved-appearance</code> to <code>&lt;web-ui-theme></code>, logarithmic nested drawer peek (<code>--wui-drawer-nested-peek-base</code>), <code>--wui-layout-sidebar-toggle-width</code>, <code>--wui-button-group-divider-length</code>, and typography/spacing scale tokens on <code>&lt;web-ui-theme></code>." }
     ]
   },
-  { label: 'h3', id: 'section-96', content: "Patch Changes" },
+  { label: 'h3', id: 'section-100', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -731,97 +832,97 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-97', content: "8.0.0" },
-  { label: 'h3', id: 'section-98', content: "Major Changes" },
+  { label: 'h2', id: 'section-101', content: "8.0.0" },
+  { label: 'h3', id: 'section-102', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "62bdbec: Remove the <code>transition</code> prop from <code>&lt;web-ui-theme></code> in favor of automatic View Transitions gated by reduced-motion preferences." }
     ]
   },
-  { label: 'h3', id: 'section-99', content: "Minor Changes" },
+  { label: 'h3', id: 'section-103', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "62bdbec: Add <code>&lt;web-ui-editable-text></code> (with <code>select()</code>), add a <code>trigger</code> slot to <code>&lt;web-ui-autocomplete></code>, mirror <code>&lt;web-ui-theme></code> <code>--wui-color-page</code> onto <code>document.documentElement</code>, and add <code>variant</code> (<code>inset</code> | <code>raised</code>) to <code>&lt;web-ui-segmented></code>." }
     ]
   },
-  { label: 'h3', id: 'section-100', content: "Patch Changes" },
+  { label: 'h3', id: 'section-104', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "62bdbec: Keep anchored overlay panels registered through exit transitions, restore dark-mode menu/sidebar translucency, and fix theme view-transition stylesheet capture ordering." }
     ]
   },
-  { label: 'h2', id: 'section-101', content: "7.0.0" },
-  { label: 'h3', id: 'section-102', content: "Major Changes" },
+  { label: 'h2', id: 'section-105', content: "7.0.0" },
+  { label: 'h3', id: 'section-106', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "5be1ee4: Replace toast deduplication-and-drop with upsert semantics and remove <code>toast.updateMessage()</code>." }
     ]
   },
-  { label: 'h3', id: 'section-103', content: "Minor Changes" },
+  { label: 'h3', id: 'section-107', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "5be1ee4: Align drawer drag-to-close velocity with swipe-dismiss semantics, add <code>direction</code> to <code>&lt;web-ui-radio-group></code> and <code>&lt;web-ui-checkbox-group></code>, add reverse/manual playback options to <code>&lt;web-ui-svg-draw-lines></code>, arbitrate Escape to close only the innermost overlay, and internalize theme transitions inside <code>&lt;web-ui-theme></code>." }
     ]
   },
-  { label: 'h3', id: 'section-104', content: "Patch Changes" },
+  { label: 'h3', id: 'section-108', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "5be1ee4: Consolidate open-overlay ownership, fix modal reconciliation on DOM reattachment, refine toast hover pause and timers, align selection-control shells, and tune dialog entrance scale defaults." }
     ]
   },
-  { label: 'h2', id: 'section-105', content: "6.4.0" },
-  { label: 'h3', id: 'section-106', content: "Minor Changes" },
+  { label: 'h2', id: 'section-109', content: "6.4.0" },
+  { label: 'h3', id: 'section-110', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "4151251: Align overlay motion timing and scale defaults across floating panels and expose missing motion custom properties." }
     ]
   },
-  { label: 'h3', id: 'section-107', content: "Patch Changes" },
+  { label: 'h3', id: 'section-111', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "4151251: Flatten pressed and dragging handle shadows on <code>switch</code>, <code>segmented</code>, and <code>slider</code>." }
     ]
   },
-  { label: 'h2', id: 'section-108', content: "6.3.1" },
-  { label: 'h3', id: 'section-109', content: "Patch Changes" },
+  { label: 'h2', id: 'section-112', content: "6.3.1" },
+  { label: 'h3', id: 'section-113', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "fc05655: Make <code>&lt;web-ui-svg-draw-lines></code> layout-neutral so wrapping an icon introduces no extra box height or vertical shift." }
     ]
   },
-  { label: 'h2', id: 'section-110', content: "6.3.0" },
-  { label: 'h3', id: 'section-111', content: "Minor Changes" },
+  { label: 'h2', id: 'section-114', content: "6.3.0" },
+  { label: 'h3', id: 'section-115', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a00fc1b: Add imperative <code>imagePreview()</code> with pan, pinch/wheel zoom anchored at the cursor/midpoint, and opt-in presentation controls (<code>nav</code>, <code>toolbar</code>, <code>closable</code>, <code>indicator</code>, <code>swipe</code>, <code>noScrollLock</code>, <code>noBackdropClose</code>); add <code>peek</code> to <code>&lt;web-ui-collapse></code>; retire <code>--wui-duration-menu-enter/exit</code> and <code>--wui-duration-overlay-enter/exit</code> in favor of dedicated motion tokens." }
     ]
   },
-  { label: 'h3', id: 'section-112', content: "Patch Changes" },
+  { label: 'h3', id: 'section-116', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a00fc1b: Fix iOS Safari dialog/backdrop/touch drag compatibility, prevent orphaned empty popover portals, add composition-aware overlay ownership and async positioning generation guards, add configurable dialog spacing tokens, and refine pressed glass handles." }
     ]
   },
-  { label: 'h2', id: 'section-113', content: "6.1.0" },
-  { label: 'h3', id: 'section-114', content: "Minor Changes" },
+  { label: 'h2', id: 'section-117', content: "6.1.0" },
+  { label: 'h3', id: 'section-118', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "d0a9f32: Expose drawer drag zone/bar tokens (<code>--wui-drawer-drag-zone-size</code>, <code>--wui-drawer-drag-bar-thickness</code>, <code>--wui-drawer-drag-bar-length</code>), add semantic radius tokens (<code>--wui-radius-control</code>, <code>--wui-radius-menu</code>, <code>--wui-radius-overlay</code>), align observable token fallbacks, and remove the non-existent <code>./icons/*</code> subpath export." }
     ]
   },
-  { label: 'h3', id: 'section-115', content: "Patch Changes" },
+  { label: 'h3', id: 'section-119', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -841,22 +942,22 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-116', content: "6.0.0" },
-  { label: 'h3', id: 'section-117', content: "Major Changes" },
+  { label: 'h2', id: 'section-120', content: "6.0.0" },
+  { label: 'h3', id: 'section-121', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "c310d9f: Remove <code>--wui-layout-sidebar-bg</code> in favor of <code>--wui-color-surface-overlay</code>, and rename <code>&lt;web-ui-drawer></code>'s <code>request-only</code> prop to <code>controlled</code> (no alias)." }
     ]
   },
-  { label: 'h3', id: 'section-118', content: "Minor Changes" },
+  { label: 'h3', id: 'section-122', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "c310d9f: Add desktop sidebar drag-to-resize on <code>&lt;web-ui-layout></code>, <code>draggable</code> / nested stacking / <code>--wui-drawer-inset</code> on <code>&lt;web-ui-drawer></code>, <code>controlled</code> on <code>&lt;web-ui-dialog></code>, single-element two-slot <code>&lt;web-ui-collapse></code>, <code>allow-custom-value</code> and empty slot on <code>&lt;web-ui-autocomplete></code>, ghost-form borderless inputs, and unified drag gestures on <code>switch</code>, <code>segmented</code>, and <code>slider</code>." }
     ]
   },
-  { label: 'h3', id: 'section-119', content: "Patch Changes" },
+  { label: 'h3', id: 'section-123', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -875,8 +976,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-120', content: "4.0.0" },
-  { label: 'h3', id: 'section-121', content: "Major Changes" },
+  { label: 'h2', id: 'section-124', content: "4.0.0" },
+  { label: 'h3', id: 'section-125', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -889,7 +990,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-122', content: "Patch Changes" },
+  { label: 'h3', id: 'section-126', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -909,61 +1010,61 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-123', content: "3.0.0" },
-  { label: 'h3', id: 'section-124', content: "Major Changes" },
+  { label: 'h2', id: 'section-127', content: "3.0.0" },
+  { label: 'h3', id: 'section-128', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "28a8dc5: Narrow framework type integrations (remove global Vue <code>ComponentCustomProps</code> augmentation and React lowercase <code>oninput</code>/<code>onchange</code> aliases, require <code>@types/react >= 19</code> and <code>vue >= 3.5</code>, add <code>WebUiEvent&lt;Component, EventName></code>), and stop group-managed child controls (<code>checkbox</code>, <code>radio</code>, <code>segmented-trigger</code>) from bubbling duplicate <code>input</code>/<code>change</code> events outside their parent group." }
     ]
   },
-  { label: 'h3', id: 'section-125', content: "Minor Changes" },
+  { label: 'h3', id: 'section-129', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "28a8dc5: Add <code>readonly</code> to <code>web-ui-input</code>, <code>web-ui-input-number</code>, and <code>web-ui-autocomplete</code>, and dispatch composed <code>change</code> events across shadow boundaries on form text/number controls." }
     ]
   },
-  { label: 'h3', id: 'section-126', content: "Patch Changes" },
+  { label: 'h3', id: 'section-130', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "28a8dc5: Fix overlay width calculation and theme-scoped portal mounting for <code>select</code>, <code>autocomplete</code>, and <code>dropdown</code>." }
     ]
   },
-  { label: 'h2', id: 'section-127', content: "2.1.2" },
-  { label: 'h3', id: 'section-128', content: "Patch Changes" },
+  { label: 'h2', id: 'section-131', content: "2.1.2" },
+  { label: 'h3', id: 'section-132', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "7db6d3e: Standardize custom element boolean attributes and replace default-true properties with semantic opt-out attributes." }
     ]
   },
-  { label: 'h2', id: 'section-129', content: "2.1.0" },
-  { label: 'h3', id: 'section-130', content: "Minor Changes" },
+  { label: 'h2', id: 'section-133', content: "2.1.0" },
+  { label: 'h3', id: 'section-134', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "fff1c60: Fix React custom element JSX event typings to use exact event names (<code>onopen-change</code>, <code>ontoast-close</code>)." }
     ]
   },
-  { label: 'h3', id: 'section-131', content: "Patch Changes" },
+  { label: 'h3', id: 'section-135', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "fff1c60: Propagate disabled state from <code>checkbox-group</code>, <code>radio-group</code>, and <code>segmented</code> to child controls without mutating child <code>disabled</code> properties." }
     ]
   },
-  { label: 'h2', id: 'section-132', content: "2.0.0" },
-  { label: 'h3', id: 'section-133', content: "Major Changes" },
+  { label: 'h2', id: 'section-136', content: "2.0.0" },
+  { label: 'h3', id: 'section-137', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "0a50d35: Standardize public component contracts on Pointer Events, native form association, and unified <code>input</code>/<code>change</code> events: rename <code>&lt;web-ui-switch></code> <code>open</code> to <code>checked</code>, remove <code>open-change</code> / <code>update:checked</code> / <code>value-changed</code> / <code>visible-change</code> and <code>&lt;web-ui-switch></code> <code>show()</code>/<code>close()</code>, and migrate mouse hover/down handlers to pointer events." }
     ]
   },
-  { label: 'h2', id: 'section-134', content: "1.4.0" },
-  { label: 'h3', id: 'section-135', content: "Minor Changes" },
+  { label: 'h2', id: 'section-138', content: "1.4.0" },
+  { label: 'h3', id: 'section-139', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -983,8 +1084,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-136', content: "1.0.1" },
-  { label: 'h3', id: 'section-137', content: "Patch Changes" },
+  { label: 'h2', id: 'section-140', content: "1.0.1" },
+  { label: 'h3', id: 'section-141', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
