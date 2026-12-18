@@ -473,7 +473,7 @@ const quickButtonClass =
         <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface) detail-delete">
           <button
             type="button"
-            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--wui-color-danger) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--interweave-ios-destructive) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('delete', renderedResource)"
           >
             删除资源

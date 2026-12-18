@@ -242,6 +242,9 @@ web-ui-theme[motion='reduced'] {
 web-ui-theme {
   --interweave-divider: var(--wui-color-border);
   --interweave-warning-text: color-mix(in srgb, var(--wui-color-warning) 65%, var(--wui-color-text));
+
+  /* Apple HIG systemRed（浅色 #ff3b30 / 深色 #ff453a），用于 iOS 分组卡片底部删除/重置等危险操作 */
+  --interweave-ios-destructive: #ff3b30;
   --wui-font-size-caption: 12px;
   --wui-font-size: 14px;
   --wui-font-size-title: 18px;
@@ -251,6 +254,7 @@ web-ui-theme {
 
 web-ui-theme[resolved-appearance='dark'] {
   --interweave-warning-text: var(--wui-color-warning);
+  --interweave-ios-destructive: #ff453a;
 }
 
 /*

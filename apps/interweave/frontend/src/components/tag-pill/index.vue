@@ -80,24 +80,26 @@ const labelClass = computed(() => [
   props.state === 'exclude' ? 'line-through decoration-current/45' : ''
 ])
 
+const showClose = computed(() => props.closable && !props.interactive)
+
 const containerClass = computed(() => [
   'inline-flex h-[26px] min-w-0 max-w-full items-center gap-1.5 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,transform] duration-150',
-  props.closable ? 'pl-2.5 pr-1' : 'px-2.5',
+  showClose.value ? 'pl-2.5 pr-1' : 'px-2.5',
   surfaceClass.value
 ])
 </script>
 
 <template>
-  <button
-    v-if="interactive"
-    type="button"
+  <component
+    :is="interactive ? 'button' : 'span'"
+    :type="interactive ? 'button' : undefined"
     :class="containerClass"
-    :disabled="disabled"
-    :aria-pressed="ariaPressed"
-    :aria-label="ariaLabel"
+    :disabled="interactive ? disabled : undefined"
+    :aria-pressed="interactive ? ariaPressed : undefined"
+    :aria-label="interactive ? ariaLabel : undefined"
     :title="resolvedTitle"
-    @click="emit('click', $event)"
-    @contextmenu="emit('contextmenu', $event)"
+    @click="interactive && emit('click', $event)"
+    @contextmenu="interactive && emit('contextmenu', $event)"
   >
     <span
       v-if="dotClass"
@@ -110,16 +112,8 @@ const containerClass = computed(() => [
       ><span v-if="hash" class="opacity-45">#</span>{{ label }}</span
     >
     <span v-if="count !== undefined" class="tag-pill-text shrink-0 opacity-55 tabular-nums">{{ count }}</span>
-  </button>
-  <span v-else :class="containerClass" :title="resolvedTitle">
-    <span v-if="dotClass" class="size-[7px] shrink-0 rounded-full" :class="dotClass" aria-hidden="true" />
-    <span :class="labelClass"
-      ><span v-if="prefix" class="mr-1" :class="prefixClass">{{ prefix }}</span
-      ><span v-if="hash" class="opacity-45">#</span>{{ label }}</span
-    >
-    <span v-if="count !== undefined" class="tag-pill-text shrink-0 opacity-55 tabular-nums">{{ count }}</span>
     <web-ui-button
-      v-if="closable"
+      v-if="showClose"
       class="-ml-0.5 shrink-0 opacity-65 transition-opacity hover:opacity-100 [--wui-button-color:currentColor]"
       icon
       variant="ghost"
@@ -130,7 +124,7 @@ const containerClass = computed(() => [
     >
       <web-ui-icon :icon="heroiconsXMark16Solid" :size="11" />
     </web-ui-button>
-  </span>
+  </component>
 </template>
 
 <style scoped>

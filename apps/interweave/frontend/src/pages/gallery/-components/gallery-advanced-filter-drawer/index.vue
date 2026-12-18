@@ -63,7 +63,7 @@ const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.leng
 const tagStatusSummary = computed(() => {
   if (props.untaggedOnly) return '仅未打标'
   const parts: string[] = []
-  if (props.includeTags.length > 0) parts.push(`已选 ${props.includeTags.length}`)
+  if (props.includeTags.length > 0) parts.push(`包含 ${props.includeTags.length}`)
   if (props.excludeTags.length > 0) parts.push(`排除 ${props.excludeTags.length}`)
   return parts.join(' · ')
 })
@@ -288,7 +288,7 @@ function handleTagClick(tag: string) {
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-sm font-medium text-(--wui-color-danger) [font:inherit] transition-colors hover:bg-[color-mix(in_srgb,var(--wui-color-danger)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--wui-color-danger)_10%,transparent)]"
+            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-[color-mix(in_srgb,var(--interweave-ios-destructive)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--interweave-ios-destructive)_10%,transparent)]"
             @click="emit('reset')"
           >
             <web-ui-icon :icon="lucideListRestart" :size="15" />
