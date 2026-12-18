@@ -126,23 +126,69 @@ export function evaluateSystemPosition(
   }
 }
 
+const STAR_WOBBLE_MAX_AMP = 26
+
+function hashStarUnit(id: string, salt: number): number {
+  let h = 0x811c9dc5 ^ salt
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  return ((h >>> 0) & 0xffff) / 0xffff
+}
+
 /**
- * 恒星随所属星系中心刚体平移，并在多星系统中绕星系质心按 coreAngle 刚体互绕，
- * 保持多星核零重叠几何关系与 P 型内边界不变。
+ * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界微扰位移，
+ * 打破“焊在刚体木板上整体旋转”的僵硬感；t=0 时恒为 (0,0) 且最大偏移严格受限于 STAR_WOBBLE_MAX_AMP。
  */
-export function evaluateStarPosition(star: RenderStar, systemPos: EvaluatedSystemPos | undefined): WorldPoint {
+function evaluateStarNBodyWobble(starId: string, coreTime: number): WorldPoint {
+  if (coreTime === 0) return { x: 0, y: 0 }
+  const amp = 16 + hashStarUnit(starId, 11) * (STAR_WOBBLE_MAX_AMP - 16)
+  const fx = 0.24 + hashStarUnit(starId, 23) * 0.24
+  const fy = 0.2 + hashStarUnit(starId, 37) * 0.24
+  const dirX = hashStarUnit(starId, 53) >= 0.5 ? 1 : -1
+  const dirY = hashStarUnit(starId, 71) >= 0.5 ? 1 : -1
+  const tilt = hashStarUnit(starId, 89) * Math.PI
+  const lx = amp * Math.sin(dirX * fx * coreTime)
+  const ly = amp * 0.72 * Math.sin(dirY * fy * coreTime)
+  const cosT = Math.cos(tilt)
+  const sinT = Math.sin(tilt)
+  return {
+    x: lx * cosT - ly * sinT,
+    y: lx * sinT + ly * cosT
+  }
+}
+
+/**
+ * 恒星随所属星系中心刚体平移，并在多星系统中绕星系质心按 coreAngle 互绕；
+ * 3 颗及以上恒星组成的星团叠加各自独立的有界多体微扰运动。
+ */
+export function evaluateStarPosition(
+  star: RenderStar,
+  systemPos: EvaluatedSystemPos | undefined,
+  coreTime = 0,
+  enableNBodyWobble = false
+): WorldPoint {
   if (!systemPos) return { x: star.x, y: star.y }
-  if (systemPos.coreAngle === 0 || (star.localX === 0 && star.localY === 0)) {
+  const wobble = enableNBodyWobble ? evaluateStarNBodyWobble(star.id, coreTime) : { x: 0, y: 0 }
+  const lx = star.localX + wobble.x
+  const ly = star.localY + wobble.y
+  if (systemPos.coreAngle === 0 || (lx === 0 && ly === 0)) {
     return {
-      x: systemPos.x + star.localX,
-      y: systemPos.y + star.localY
+      x: systemPos.x + lx,
+      y: systemPos.y + ly
     }
   }
   const cosC = Math.cos(systemPos.coreAngle)
   const sinC = Math.sin(systemPos.coreAngle)
   return {
-    x: systemPos.x + star.localX * cosC - star.localY * sinC,
-    y: systemPos.y + star.localX * sinC + star.localY * cosC
+    x: systemPos.x + lx * cosC - ly * sinC,
+    y: systemPos.y + lx * sinC + ly * cosC
   }
 }
 
@@ -226,6 +272,15 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
   const x = ex * cosR - ey * sinR
   const y = ex * sinR + ey * cosR
 
+  if (x !== 0 || y !== 0) {
+    return {
+      x,
+      y,
+      tailAngle: Math.atan2(y, x),
+      spinAngle
+    }
+  }
+
   if (orbit.angularSpeed === 0) {
     return { x, y, tailAngle: comet.tailAngle, spinAngle }
   }
@@ -261,6 +316,8 @@ export function evaluateUniversePositions(
   const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
 
   const systems = new Map<number, EvaluatedSystemPos>()
+  const sysCoreTimeById = new Map<number, number>()
+  const sysStarCountById = new Map<number, number>()
   const sysKeyById = hasCoreOffsets || hasPlanetOffsets ? new Map<number, string>() : null
   for (const sys of universe.systems) {
     let coreTime = masterTime
@@ -271,12 +328,19 @@ export function evaluateUniversePositions(
         coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
       }
     }
+    sysCoreTimeById.set(sys.id, coreTime)
+    sysStarCountById.set(sys.id, sys.starIds.length)
     systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
   }
 
   const stars = new Map<string, WorldPoint>()
   for (const star of universe.stars) {
-    const pos = evaluateStarPosition(star, systems.get(star.systemId))
+    const pos = evaluateStarPosition(
+      star,
+      systems.get(star.systemId),
+      sysCoreTimeById.get(star.systemId) ?? masterTime,
+      (sysStarCountById.get(star.systemId) ?? 0) >= 3
+    )
     const off = transitionOffsets?.get(`star:${star.id}`)
     stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
   }

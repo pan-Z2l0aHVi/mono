@@ -613,8 +613,8 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	if pCount < 2 {
 		t.Fatalf("expected >= 2 P-type planets in rich fixture, got %d", pCount)
 	}
-	if maxP/minP < 3.5 {
-		t.Fatalf("expected strong P-type speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxP/minP, minP, maxP)
+	if maxP/minP < 2.0 {
+		t.Fatalf("expected strong P-type speed spread >= 2.0x, got %.2fx (min=%f max=%f)", maxP/minP, minP, maxP)
 	}
 }
 
@@ -682,16 +682,9 @@ func TestComputeUniverse_CosmologyRotationAndEllipticalComets(t *testing.T) {
 		if math.Hypot(c.X-wantX, c.Y-wantY) > 1e-6 {
 			t.Fatalf("comet %s initial (%.4f,%.4f) != ellipse (%.4f,%.4f)", c.ResourceID, c.X, c.Y, wantX, wantY)
 		}
-		dir := 1.0
-		if c.Orbit.AngularSpeed < 0 {
-			dir = -1.0
-		}
-		vxLocal := -c.Orbit.SemiMajor * math.Sin(c.Orbit.InitialPhase) * dir
-		vyLocal := c.Orbit.SemiMinor * math.Cos(c.Orbit.InitialPhase) * dir
-		vxW, vyW := vxLocal*cosR-vyLocal*sinR, vxLocal*sinR+vyLocal*cosR
-		wantTail := math.Atan2(-vyW, -vxW)
+		wantTail := math.Atan2(c.Y, c.X)
 		if math.Abs(c.TailAngle-wantTail) > 1e-9 {
-			t.Fatalf("comet %s tailAngle=%.6f != tangent opposite %.6f", c.ResourceID, c.TailAngle, wantTail)
+			t.Fatalf("comet %s tailAngle=%.6f != radial anti-galactic %.6f", c.ResourceID, c.TailAngle, wantTail)
 		}
 	}
 	if !cometHasPos || !cometHasNeg {

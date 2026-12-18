@@ -145,7 +145,7 @@ function emptyUniverse(): RenderUniverse {
     gravityLinks: [],
     systemsEnvelopeRadius: 0,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: -0.011,
+    galacticAngularSpeed: -0.005,
     totalResourceCount: 0,
     bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     topologyHash: ''
@@ -1371,7 +1371,13 @@ export const defineMapCanvasRenderer = () =>
           drawPlanetDecorBack(ctx, p.x, p.y, decorVisualR, pl.id, primarySpec.stroke, primarySpec.fillSoft, masterTime)
 
           if (lod !== 'micro') {
-            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0, p.spinAngle, true, pl.id)
+            const lightOrigin = pl.shared
+              ? pos.systems.get(pl.systemId)
+              : pl.starIds[0]
+                ? pos.stars.get(pl.starIds[0])
+                : undefined
+            const lightAngle = lightOrigin ? Math.atan2(lightOrigin.y - p.y, lightOrigin.x - p.x) : -Math.PI * 0.75
+            drawPlanetPieDisc(ctx, p.x, p.y, pl.radius, pl.starIds, starById, 2.0, p.spinAngle, true, pl.id, lightAngle)
 
             if (isSearch) {
               ctx.strokeStyle = palette.searchRing
@@ -1704,24 +1710,32 @@ export const defineMapCanvasRenderer = () =>
       drawPlanetMoonsLayer(renderCtx, x, y, r, planetId, ringColor, moonColor, t, 'front')
     }
 
-    function drawPlanetShadingOverlay(renderCtx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    function drawPlanetShadingOverlay(
+      renderCtx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      lightAngle = -Math.PI * 0.75
+    ): void {
       if (r * camera.zoom < 4.5 || typeof renderCtx.createRadialGradient !== 'function') return
-      // 球面明暗体积光影（右上受光 → 左下晨昏线暗面）+ 向光面大气边缘微光
-      const shade = renderCtx.createRadialGradient(x - r * 0.34, y - r * 0.34, r * 0.12, x, y, r)
+      // 球面明暗体积光影（受光面始终朝向宿主恒星 → 背星面为晨昏线暗面）+ 向光面大气边缘微光
+      const lx = x + Math.cos(lightAngle) * r * 0.36
+      const ly = y + Math.sin(lightAngle) * r * 0.36
+      const shade = renderCtx.createRadialGradient(lx, ly, r * 0.12, x, y, r)
       shade.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
       shade.addColorStop(0.52, 'rgba(255, 255, 255, 0)')
-      shade.addColorStop(1, 'rgba(10, 14, 28, 0.26)')
+      shade.addColorStop(1, 'rgba(10, 14, 28, 0.28)')
       renderCtx.fillStyle = shade
       renderCtx.beginPath()
       renderCtx.arc(x, y, r, 0, Math.PI * 2)
       renderCtx.fill()
 
       renderCtx.save()
-      renderCtx.strokeStyle = 'rgba(255, 255, 255, 0.32)'
+      renderCtx.strokeStyle = 'rgba(255, 255, 255, 0.34)'
       renderCtx.lineWidth = Math.max(0.7, r * 0.06)
       renderCtx.lineCap = 'round'
       renderCtx.beginPath()
-      renderCtx.arc(x, y, r - renderCtx.lineWidth * 0.5, -Math.PI * 0.85, -Math.PI * 0.22)
+      renderCtx.arc(x, y, r - renderCtx.lineWidth * 0.5, lightAngle - 0.9, lightAngle + 0.9)
       renderCtx.stroke()
       renderCtx.restore()
     }
@@ -1770,7 +1784,8 @@ export const defineMapCanvasRenderer = () =>
       _cutoutPad: number,
       spinAngle = 0,
       showShading = true,
-      planetId = ''
+      planetId = '',
+      lightAngle = -Math.PI * 0.75
     ): void {
       if (starIds.length <= 1) {
         const st = starIds[0] ? starById.get(starIds[0]) : undefined
@@ -1781,7 +1796,7 @@ export const defineMapCanvasRenderer = () =>
         renderCtx.fill()
         if (showShading) {
           drawSpinSurfaceDetail(renderCtx, x, y, r, spinAngle, planetId)
-          drawPlanetShadingOverlay(renderCtx, x, y, r)
+          drawPlanetShadingOverlay(renderCtx, x, y, r, lightAngle)
         }
         return
       }
@@ -1802,7 +1817,7 @@ export const defineMapCanvasRenderer = () =>
       }
 
       if (showShading) {
-        drawPlanetShadingOverlay(renderCtx, x, y, r)
+        drawPlanetShadingOverlay(renderCtx, x, y, r, lightAngle)
       }
     }
 

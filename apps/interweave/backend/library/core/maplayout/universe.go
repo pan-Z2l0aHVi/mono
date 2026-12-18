@@ -165,9 +165,9 @@ const (
 	numSpiralArms            = 3
 	spiralR0                 = 320.0
 	spiralK                  = 0.34
-	galacticAngularSpeed     = -0.011
-	coreMinAngularSpeed      = 0.012
-	coreMaxAngularSpeed      = 0.052
+	galacticAngularSpeed     = -0.005
+	coreMinAngularSpeed      = 0.036
+	coreMaxAngularSpeed      = 0.140
 )
 
 var goldenAngle = math.Pi * (3 - math.Sqrt(5))
@@ -399,14 +399,14 @@ var (
 	sTypeOrbitSpeed = orbitSpeedProfile{
 		refA:         120.0,
 		baseSpeed:    0.35,
-		minBaseSpeed: 0.040,
+		minBaseSpeed: 0.008,
 		maxOmega:     0.75,
 		maxLinearV:   135.0,
 	}
 	pTypeOrbitSpeed = orbitSpeedProfile{
 		refA:         260.0,
-		baseSpeed:    0.20,
-		minBaseSpeed: 0.022,
+		baseSpeed:    0.24,
+		minBaseSpeed: 0.008,
 		maxOmega:     0.30,
 		maxLinearV:   115.0,
 	}
@@ -416,35 +416,27 @@ func keplerBaseSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
 	if semiMajor <= 0 {
 		return profile.minBaseSpeed
 	}
-	raw := profile.baseSpeed * math.Pow(profile.refA/semiMajor, 1.15)
+	raw := profile.baseSpeed * math.Pow(profile.refA/semiMajor, 1.5)
 	if raw < profile.minBaseSpeed {
 		return profile.minBaseSpeed
 	}
 	return raw
 }
 
-// planetSpeedJitter 基于资源 ID 生成确定性的三档非均匀公转速度差异倍率：
-// 慢档 30% [0.35, 0.60]、中档 40% [0.85, 1.35]、快档 30% [1.75, 2.40]，
-// 拉开相邻轨道转速层次并避免大量行星堆叠在均值附近。
+// planetSpeedJitter 在开普勒第三定律 (ω ∝ a^-1.5) 基础上施加极轻微的偏心/轨道微扰 [0.96, 1.04]，
+// 避免外圈行星反超内圈行星的逆开普勒现象。
 func planetSpeedJitter(resourceID string) float64 {
 	unit := float64(fnv32a(resourceID+":orbit-speed")) / float64(math.MaxUint32)
-	switch {
-	case unit < 0.30:
-		return 0.35 + (unit/0.30)*0.25
-	case unit < 0.70:
-		return 0.85 + ((unit-0.30)/0.40)*0.50
-	default:
-		return 1.75 + ((unit-0.70)/0.30)*0.65
-	}
+	return 0.96 + unit*0.08
 }
 
-// coreMutualAngularSpeed 按多星核包络半径与星系主旋向计算低速稳定的质心互绕角速度。
-// 星核半径越大角速度越慢，并钳制在 [0.005, 0.032] rad/s 内，避免小双星过快或大星团静止。
+// coreMutualAngularSpeed 按多星核包络半径与星系主旋向计算质心互绕角速度。
+// 星核半径越大角速度越慢，并钳制在 [0.036, 0.140] rad/s 内，使双星/多星互绕肉眼清晰可见且不失稳重。
 func coreMutualAngularSpeed(innerCoreR float64, systemSpin float64) float64 {
 	if innerCoreR <= 0 {
 		return coreMinAngularSpeed * systemSpin
 	}
-	speed := clampFloat(0.048*math.Pow(320.0/innerCoreR, 1.15), coreMinAngularSpeed, coreMaxAngularSpeed)
+	speed := clampFloat(0.11*math.Pow(320.0/innerCoreR, 1.15), coreMinAngularSpeed, coreMaxAngularSpeed)
 	return speed * systemSpin
 }
 
@@ -955,6 +947,10 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 				innerCoreR = ext
 			}
 		}
+		// 3 颗及以上恒星的星团在前端存在各自有界的多体微扰摆动（<= 26），预留外包络净空
+		if m >= 3 {
+			innerCoreR += 28.0
+		}
 
 		// P 型环多星大椭圆轨道（允许同轨多共享行星重合轨道，同轨同速等相位防碰撞，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
 		sort.Slice(sys.shared, func(i, j int) bool {
@@ -1313,12 +1309,15 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 			}
 		}
 
-		// 初始彗尾指向 t=0 椭圆瞬时速度的反切线方向。
-		vxLocal := -a * math.Sin(bestTheta) * dir
-		vyLocal := b * math.Cos(bestTheta) * dir
-		vxWorld := vxLocal*cosR - vyLocal*sinR
-		vyWorld := vxLocal*sinR + vyLocal*cosR
-		tailAngle := math.Atan2(-vyWorld, -vxWorld)
+		// 初始彗尾背向中心光源（银心辐射压方向）；仅在坐标退化为原点时回退反切线方向。
+		tailAngle := math.Atan2(bestY, bestX)
+		if bestX == 0 && bestY == 0 {
+			vxLocal := -a * math.Sin(bestTheta) * dir
+			vyLocal := b * math.Cos(bestTheta) * dir
+			vxWorld := vxLocal*cosR - vyLocal*sinR
+			vyWorld := vxLocal*sinR + vyLocal*cosR
+			tailAngle = math.Atan2(-vyWorld, -vxWorld)
+		}
 
 		out.Comets = append(out.Comets, CometLayout{
 			ResourceID: c.ResourceID,
