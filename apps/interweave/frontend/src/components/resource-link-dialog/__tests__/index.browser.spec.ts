@@ -78,7 +78,6 @@ describe('ResourceLinkDialog / ReplaceResourceDialog 交互与布局回归', () 
     const nativeTextarea = mustQuery<HTMLTextAreaElement>(textareaHost.shadowRoot, 'textarea')
     await userEvent.click(nativeTextarea)
     await userEvent.fill(nativeTextarea, 'https://www.npmjs.com/package/@greypan/codeblock-sandbox?activeTab=versions')
-    await settleFrame()
 
     const submitBtn = [...linkDialog.querySelectorAll<HTMLElement>('web-ui-button')].find(b =>
       b.textContent?.includes('添加')

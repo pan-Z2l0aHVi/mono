@@ -105,7 +105,7 @@ func WithProxy(proxy ProxyFunc) FetcherOption {
 	}
 }
 
-// WithTransport 注入自定义 http.RoundTripper（用于离线单测隔离外部网络）。
+// WithTransport 注入自定义 http.RoundTripper（用于离线单测隔离 Fetcher 自身出站请求，不影响 RangeProxyClient）。
 // 传 nil 时保留默认 pooled transport；与 WithProxy 同时使用时按 option 传入顺序后者覆盖前者。
 func WithTransport(rt http.RoundTripper) FetcherOption {
 	return func(f *Fetcher) {
