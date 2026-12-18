@@ -236,7 +236,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 1, '高级筛选按 #摄影 过滤出 1 张卡片')
     expect(advancedFilterBtn?.textContent).toContain('(1)')
     const clearInDrawerBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
-      b.textContent?.includes('清空筛选')
+      b.textContent?.includes('重置筛选')
     )!
     clearInDrawerBtn.click()
     await waitFor(() => host.querySelectorAll('article').length === 3, '清空高级筛选后恢复 3 张卡片')
@@ -275,7 +275,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(imageTrigger).toBeTruthy()
     await userEvent.click(imageTrigger!)
     await waitFor(() => host.querySelectorAll('article').length === 1, '筛选出 1 张图像卡片')
-    expect(host.textContent).not.toContain('清空筛选')
+    expect(host.textContent).not.toContain('重置筛选')
 
     // 切回「全部」
     const allTrigger = Array.from(host.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')).find(el =>

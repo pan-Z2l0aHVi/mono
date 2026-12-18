@@ -782,7 +782,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-text</code>" },
       { label: 'td', content: "主要文本" },
       { label: 'td', content: "<code>#1b1b20</code>" },
-      { label: 'td', content: "<code>#e9e9ed</code>" }
+      { label: 'td', content: "<code>#dcdce0</code>" }
       ]
     },
     {
@@ -791,7 +791,7 @@ const meta = [
       { label: 'td', content: "<code>--wui-color-text-secondary</code>" },
       { label: 'td', content: "次要文本" },
       { label: 'td', content: "<code>#6a6a70</code>" },
-      { label: 'td', content: "<code>#9e9ea6</code>" }
+      { label: 'td', content: "<code>#98989f</code>" }
       ]
     },
     {

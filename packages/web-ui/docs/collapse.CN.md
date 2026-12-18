@@ -28,7 +28,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -55,7 +55,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -94,7 +94,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -113,7 +113,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -139,7 +139,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -158,7 +158,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -194,7 +194,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -243,7 +243,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -308,7 +308,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -325,7 +325,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -353,7 +353,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -370,7 +370,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -431,7 +431,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -465,7 +465,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -515,7 +515,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -538,7 +538,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -568,7 +568,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -587,7 +587,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -623,7 +623,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -646,7 +646,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -670,7 +670,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -689,7 +689,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -726,7 +726,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -749,7 +749,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -779,7 +779,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -798,7 +798,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -851,7 +851,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -877,7 +877,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -913,7 +913,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -932,7 +932,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -1060,7 +1060,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -1075,7 +1075,7 @@ export default function Demo() {
                 <web-ui-icon
                   icon={lucideChevronDown}
                   size={16}
-                  className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+                  className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
                 ></web-ui-icon>
               </button>
               <div slot="content">
@@ -1106,7 +1106,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -1121,7 +1121,7 @@ export default function Demo() {
               <web-ui-icon
                 :icon="lucideChevronDown"
                 :size="16"
-                class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+                class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
               ></web-ui-icon>
             </button>
             <div slot="content">
@@ -1196,7 +1196,7 @@ export default function Demo() {
             <web-ui-icon
               icon={lucideChevronDown}
               size={16}
-              className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+              className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
             ></web-ui-icon>
           </button>
           <div slot="content">
@@ -1230,7 +1230,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">
@@ -1305,7 +1305,7 @@ export default function Demo() {
           <web-ui-icon
             icon={lucideChevronDown}
             size={16}
-            className="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+            className="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
           ></web-ui-icon>
         </button>
         <div slot="content">
@@ -1341,7 +1341,7 @@ export default function Demo() {
         <web-ui-icon
           :icon="lucideChevronDown"
           :size="16"
-          class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 group-aria-expanded:rotate-180"
+          class="shrink-0 text-(--wui-color-text-secondary) group-aria-expanded:rotate-180"
         ></web-ui-icon>
       </button>
       <div slot="content">

@@ -243,16 +243,6 @@ function setDetailOpen(open: boolean) {
   if (!open) stopResourceRename()
 }
 
-function clearTagFilters() {
-  galleryStore.untaggedOnly = false
-  galleryStore.includeTags = []
-  galleryStore.excludeTags = []
-}
-
-function clearFormatFilters() {
-  galleryStore.selectedFormats = []
-}
-
 function startResourceRename(resource: ResourceView) {
   activeResourceId.value = resource.id
   previewOpen.value = false
@@ -411,6 +401,7 @@ function goForward() {
       :mobile="mobile"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
+      :tag-colors="libraryStore.tagColors"
       @update:selected-kind="galleryStore.setKind($event)"
       @update:search-query="galleryStore.searchQuery = $event"
       @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
@@ -460,7 +451,7 @@ function goForward() {
 
       <div v-else-if="visibleResources.length === 0" class="grid flex-1 place-items-center py-12">
         <web-ui-empty title="没有符合当前筛选条件的媒体" description="试试放宽标签、格式或类型筛选条件。" :size="64">
-          <web-ui-button slot="action" @click="galleryStore.resetFilters()">清空筛选</web-ui-button>
+          <web-ui-button slot="action" @click="galleryStore.resetFilters()">重置筛选</web-ui-button>
         </web-ui-empty>
       </div>
 
@@ -518,16 +509,12 @@ function goForward() {
       :tag-colors="libraryStore.tagColors"
       :available-formats="availableFormats"
       :has-active-filter="galleryStore.hasActiveFilter"
-      :matched-count="visibleResources.length"
-      :total-count="allGalleryResources.length"
       @update:filter-source="galleryStore.filterSource = $event"
       @update:tag-match-mode="galleryStore.tagMatchMode = $event"
       @update:untagged-only="galleryStore.setUntaggedOnly($event)"
       @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
       @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
-      @clear-tags="clearTagFilters"
       @toggle-format="galleryStore.toggleFormat($event)"
-      @clear-formats="clearFormatFilters"
       @reset="galleryStore.resetFilters()"
     />
 

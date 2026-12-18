@@ -16,33 +16,41 @@ import {
 import { computed, nextTick, ref } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import ResourceTag from '@/components/resource-tag/index.vue'
+import TagPill from '@/components/tag-pill/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
-import type { SortDirection, SourceType } from '@/stores/library'
+import type { SortDirection, SourceType, TagColor } from '@/stores/library'
 
-const props = defineProps<{
-  selectedKind: GalleryKindTab
-  searchQuery: string
-  includeTags: string[]
-  excludeTags: string[]
-  untaggedOnly: boolean
-  filterSource: SourceType | 'all'
-  selectedFormats: string[]
-  sort: GallerySortOption
-  sortDirection: SortDirection
-  cardSize: GalleryCardSize
-  hasActiveFilter: boolean
-  searchOpen: boolean
-  selectionMode: boolean
-  selectedCount: number
-  visibleCount: number
-  allVisibleSelected: boolean
-  mobile: boolean
-  canGoBack: boolean
-  canGoForward: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    selectedKind: GalleryKindTab
+    searchQuery: string
+    includeTags: string[]
+    excludeTags: string[]
+    untaggedOnly: boolean
+    filterSource: SourceType | 'all'
+    selectedFormats: string[]
+    sort: GallerySortOption
+    sortDirection: SortDirection
+    cardSize: GalleryCardSize
+    hasActiveFilter: boolean
+    searchOpen: boolean
+    selectionMode: boolean
+    selectedCount: number
+    visibleCount: number
+    allVisibleSelected: boolean
+    mobile: boolean
+    canGoBack: boolean
+    canGoForward: boolean
+    tagColors?: Record<string, TagColor>
+  }>(),
+  {
+    tagColors: () => ({})
+  }
+)
 
 const emit = defineEmits<{
   'update:selectedKind': [kind: GalleryKindTab]
@@ -312,7 +320,12 @@ function formatSourceLabel(value: SourceType) {
       </web-ui-select>
 
       <!-- 高级筛选抽屉入口 -->
-      <web-ui-button :disabled="selectionMode" data-gallery-advanced-filter-trigger @click="emit('openAdvancedFilter')">
+      <web-ui-button
+        :disabled="selectionMode"
+        :class="advancedFilterCount > 0 ? '[--wui-button-color:var(--wui-color-accent)]' : ''"
+        data-gallery-advanced-filter-trigger
+        @click="emit('openAdvancedFilter')"
+      >
         <web-ui-icon
           slot="prefix"
           :icon="keylineIconsFilter"
@@ -323,81 +336,82 @@ function formatSourceLabel(value: SourceType) {
 
       <!-- 已激活非类型筛选条件 Chip -->
       <template v-if="hasActiveFilter">
-        <button
-          v-if="untaggedOnly"
-          type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('update:untaggedOnly', false)"
-        >
-          <span>仅未打标</span>
-          <span aria-hidden="true">×</span>
-        </button>
+        <span v-if="!mobile" class="mx-0.5 h-4 w-px shrink-0 bg-(--interweave-divider)" aria-hidden="true" />
 
-        <button
+        <TagPill
+          v-if="untaggedOnly"
+          label="仅未打标"
+          closable
+          close-aria-label="移除仅未打标筛选"
+          @close="emit('update:untaggedOnly', false)"
+        />
+
+        <ResourceTag
           v-for="tag in includeTags"
           :key="`inc-${tag}`"
-          type="button"
-          :title="`包含 #${tag}`"
-          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-accent)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('toggleIncludeTag', tag)"
-        >
-          <span class="min-w-0 truncate">包含 #{{ tag }}</span>
-          <span class="shrink-0" aria-hidden="true">×</span>
-        </button>
+          class="max-w-60"
+          :name="tag"
+          :color="tagColors[tag]"
+          prefix="包含"
+          prefix-tone="accent"
+          closable
+          @close="emit('toggleIncludeTag', tag)"
+        />
 
-        <button
+        <ResourceTag
           v-for="tag in excludeTags"
           :key="`exc-${tag}`"
-          type="button"
-          :title="`排除 #${tag}`"
-          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-[color-mix(in_srgb,var(--wui-color-danger)_16%,transparent)] text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('toggleExcludeTag', tag)"
-        >
-          <span class="min-w-0 truncate">排除 #{{ tag }}</span>
-          <span class="shrink-0" aria-hidden="true">×</span>
-        </button>
+          class="max-w-60"
+          :name="tag"
+          :color="tagColors[tag]"
+          prefix="排除"
+          prefix-tone="danger"
+          closable
+          @close="emit('toggleExcludeTag', tag)"
+        />
 
-        <button
+        <TagPill
           v-if="filterSource !== 'all'"
-          type="button"
-          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('update:filterSource', 'all')"
-        >
-          <span>来源: {{ formatSourceLabel(filterSource) }}</span>
-          <span aria-hidden="true">×</span>
-        </button>
+          prefix="来源"
+          prefix-tone="muted"
+          :label="formatSourceLabel(filterSource)"
+          closable
+          close-aria-label="移除来源筛选"
+          @close="emit('update:filterSource', 'all')"
+        />
 
-        <button
+        <TagPill
           v-for="fmt in selectedFormats"
           :key="`fmt-${fmt}`"
-          type="button"
+          class="max-w-40"
+          :label="`.${fmt}`"
           :title="`.${fmt}`"
-          class="inline-flex min-w-0 max-w-40 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs uppercase bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('toggleFormat', fmt)"
-        >
-          <span class="min-w-0 truncate">.{{ fmt }}</span>
-          <span class="shrink-0" aria-hidden="true">×</span>
-        </button>
+          mono
+          closable
+          :close-aria-label="`移除格式 .${fmt} 筛选`"
+          @close="emit('toggleFormat', fmt)"
+        />
 
-        <button
+        <TagPill
           v-if="searchQuery.trim()"
-          type="button"
+          class="max-w-60"
+          prefix="关键词"
+          prefix-tone="muted"
+          :label="searchQuery.trim()"
           :title="`关键词: ${searchQuery.trim()}`"
-          class="inline-flex min-w-0 max-w-60 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-(--wui-color-surface-control) text-(--wui-color-text) hover:opacity-80 cursor-pointer border-0"
-          @click="emit('update:searchQuery', '')"
-        >
-          <span class="min-w-0 truncate">关键词: {{ searchQuery.trim() }}</span>
-          <span class="shrink-0" aria-hidden="true">×</span>
-        </button>
+          closable
+          close-aria-label="移除关键词筛选"
+          @close="emit('update:searchQuery', '')"
+        />
 
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-(--wui-color-text-secondary) hover:text-(--wui-color-text) cursor-pointer bg-transparent border-0"
+        <web-ui-button
+          variant="ghost"
+          class="[--wui-button-color:var(--wui-color-text-secondary)]"
           @click="emit('reset')"
         >
-          <web-ui-icon :icon="lucideListRestart" :size="12" />
-          <span>清空筛选</span>
-        </button>
+          <web-ui-icon slot="prefix" :icon="lucideListRestart" />
+          <span>重置筛选</span>
+        </web-ui-button>
       </template>
     </div>
   </div>

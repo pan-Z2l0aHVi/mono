@@ -83,10 +83,10 @@ describe('EditTagsDialog', () => {
 
     try {
       await nextTick()
-      expect(textContent(mounted.host, '设计')).not.toBeUndefined()
+      expect(textContent(mounted.host, '#设计')).not.toBeUndefined()
 
       await selectCandidate(mounted.host, '旅行')
-      expect(textContent(mounted.host, '旅行')).toBeUndefined()
+      expect(textContent(mounted.host, '#旅行')).toBeUndefined()
       expect(save).not.toHaveBeenCalled()
     } finally {
       mounted.close()
@@ -104,7 +104,7 @@ describe('EditTagsDialog', () => {
 
       clickButtonByLabel(mounted.host, '确认添加标签')
       await nextTick()
-      expect(textContent(mounted.host, '旅行')).not.toBeUndefined()
+      expect(textContent(mounted.host, '#旅行')).not.toBeUndefined()
       expect(textContent(mounted.host, '未保存标签')).toBeDefined()
       clickButtonByLabel(mounted.host, '移除标签 设计')
       await nextTick()

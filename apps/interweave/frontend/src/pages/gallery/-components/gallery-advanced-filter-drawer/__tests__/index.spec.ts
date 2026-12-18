@@ -26,8 +26,6 @@ function mountFilterDrawer(overrides: Record<string, unknown> = {}) {
         tagColors: { 摄影: 'blue', 风景: 'emerald' } as Record<string, TagColor>,
         availableFormats: ['png', 'jpg', 'mp4'],
         hasActiveFilter: false,
-        matchedCount: 12,
-        totalCount: 12,
         ...overrides
       })
   })
@@ -75,7 +73,6 @@ describe('GalleryAdvancedFilterDrawer', () => {
 
     const mounted = mountFilterDrawer({
       hasActiveFilter: true,
-      matchedCount: 3,
       'onUpdate:filterSource': onSource,
       'onUpdate:untaggedOnly': onUntagged,
       onToggleIncludeTag: onInclude,
@@ -117,7 +114,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       landscapeBtn.click()
       expect(onExclude).toHaveBeenCalledWith('风景')
 
-      // 5. 格式按钮与底部清空筛选卡片
+      // 5. 格式按钮与底部重置筛选卡片
       const pngBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
         btn.textContent?.includes('.png')
       )!
@@ -125,7 +122,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       expect(onFormat).toHaveBeenCalledWith('png')
 
       const resetBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
-        btn.textContent?.includes('清空筛选')
+        btn.textContent?.includes('重置筛选')
       )!
       resetBtn.click()
       expect(onReset).toHaveBeenCalledTimes(1)
@@ -141,6 +138,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       await nextTick()
       const input = mounted.host.querySelector<HTMLInputElement>('web-ui-input[aria-label="筛选标签"]')
       expect(input).toBeTruthy()
+      expect(input?.getAttribute('variant')).toBe('ghost')
       input!.value = '胶片'
       input!.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
@@ -164,7 +162,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       await nextTick()
       const buttons = [...view.host.querySelectorAll('button')]
       const photoBtn = buttons.find(b => b.textContent?.trim() === '#photo')
-      const draftBtn = buttons.find(b => b.textContent?.trim() === '− draft')
+      const draftBtn = buttons.find(b => b.textContent?.trim() === '#draft')
       const archiveBtn = buttons.find(b => b.textContent?.trim() === '#archive')
 
       expect(photoBtn?.getAttribute('aria-pressed')).toBe('true')

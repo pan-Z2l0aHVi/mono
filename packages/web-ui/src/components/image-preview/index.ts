@@ -469,7 +469,7 @@ class WebUiImagePreview extends LitElement {
                 ? html`
                     <div class="wui-image-preview-toolbar wui-glass">
                       <web-ui-button
-                        variant="glass"
+                        variant="ghost"
                         icon
                         size="30"
                         aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'zoomOut')}
@@ -480,7 +480,7 @@ class WebUiImagePreview extends LitElement {
                       </web-ui-button>
                       <span class="wui-image-preview-scale">${Math.round(scale * 100)}%</span>
                       <web-ui-button
-                        variant="glass"
+                        variant="ghost"
                         icon
                         size="30"
                         aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'zoomIn')}
@@ -491,7 +491,7 @@ class WebUiImagePreview extends LitElement {
                       </web-ui-button>
                       <span class="wui-image-preview-toolbar-divider" aria-hidden="true"></span>
                       <web-ui-button
-                        variant="glass"
+                        variant="ghost"
                         icon
                         size="30"
                         aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'resetZoom')}

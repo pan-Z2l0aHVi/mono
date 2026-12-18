@@ -179,7 +179,7 @@ function SidebarComponentItem({
         </Link>
         <button
           type="button"
-          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active) cursor-pointer"
+          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)"
           aria-expanded={expanded}
           aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
           onClick={() => onToggle(item.path, !expanded)}

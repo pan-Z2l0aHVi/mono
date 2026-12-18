@@ -324,8 +324,8 @@
   --wui-color-surface-segmented: #3a3a3e;
   --wui-color-surface-segmented-track: #3a3a3e;
   --wui-color-surface-selected: #1c1c1f;
-  --wui-color-text: #e9e9ed;
-  --wui-color-text-secondary: #9e9ea6;
+  --wui-color-text: #dcdce0;
+  --wui-color-text-secondary: #98989f;
   --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
   --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
   --wui-color-text-placeholder: #84848c;
@@ -387,8 +387,8 @@
     --wui-color-surface-segmented: #3a3a3e;
     --wui-color-surface-segmented-track: #3a3a3e;
     --wui-color-surface-selected: #1c1c1f;
-    --wui-color-text: #e9e9ed;
-    --wui-color-text-secondary: #9e9ea6;
+    --wui-color-text: #dcdce0;
+    --wui-color-text-secondary: #98989f;
     --wui-color-text-tertiary: color-mix(in srgb, var(--wui-color-text) 42%, transparent);
     --wui-color-text-disabled: color-mix(in srgb, var(--wui-color-text) 38%, transparent);
     --wui-color-text-placeholder: #84848c;

@@ -53,7 +53,7 @@ const pillRef = ref<HTMLButtonElement | null>(null)
 const tooltipRef = ref<HTMLDivElement | null>(null)
 
 const hoveredTarget = ref<UniverseHitTarget | null>(null)
-const cursorStyle = ref<'grab' | 'grabbing' | 'pointer'>('grab')
+const cursorStyle = ref<'grab' | 'grabbing' | 'default'>('grab')
 
 let renderer: MapCanvasRendererApi | null = null
 let resizeObserver: ResizeObserver | null = null
@@ -340,7 +340,7 @@ function handlePointerMove(event: PointerEvent) {
   if (targetKeyOf(hit) !== targetKeyOf(hoveredTarget.value)) {
     hoveredTarget.value = hit
   }
-  cursorStyle.value = hit ? 'pointer' : 'grab'
+  cursorStyle.value = hit ? 'default' : 'grab'
 }
 
 function handlePointerUp(event: PointerEvent) {

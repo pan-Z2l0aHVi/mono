@@ -375,7 +375,7 @@ function replaySvgLines() {
         aria-label="刻度滑块"
         @input="onMarkedSliderInput"
       ></web-ui-slider>
-      <div class="flex justify-between text-[11px] tabular-nums text-(--wui-color-text-secondary)">
+      <div class="flex justify-between text-xs tabular-nums text-(--wui-color-text-secondary)">
         <span v-for="label in SLIDER_MARK_LABELS" :key="label">{{ label }}</span>
       </div>
     </div>
@@ -439,7 +439,6 @@ function replaySvgLines() {
           slot="suffix"
           :icon="lucideChevronDown"
           :size="14"
-          class="transition-transform duration-200"
           :class="{ 'rotate-180': collapseOpen }"
         ></web-ui-icon>
       </web-ui-button>
@@ -460,7 +459,6 @@ function replaySvgLines() {
           slot="suffix"
           :icon="lucideChevronRight"
           :size="14"
-          class="transition-transform duration-200"
           :class="{ 'rotate-180': collapseHorizontalOpen }"
         ></web-ui-icon>
       </web-ui-button>
@@ -477,7 +475,6 @@ function replaySvgLines() {
           slot="suffix"
           :icon="lucideChevronDown"
           :size="14"
-          class="transition-transform duration-200"
           :class="{ 'rotate-180': collapsePeekOpen }"
         ></web-ui-icon>
       </web-ui-button>

@@ -264,9 +264,32 @@ export function resourceKindClass(kind: ResourceKind) {
  * "function Object() { [native code] }" 当作 class 返回并写进 :class 绑定。
  * 只有「是自有键」才等价于「这个 key 真的登记过 chip 样式」。
  */
+const TAG_DOT_CLASSES = {
+  '': '',
+  blue: 'bg-blue-500',
+  emerald: 'bg-emerald-500',
+  teal: 'bg-teal-500',
+  cyan: 'bg-cyan-500',
+  sky: 'bg-sky-500',
+  indigo: 'bg-indigo-500',
+  violet: 'bg-violet-500',
+  purple: 'bg-purple-500',
+  pink: 'bg-pink-500',
+  red: 'bg-red-500',
+  orange: 'bg-orange-500',
+  amber: 'bg-amber-500',
+  yellow: 'bg-yellow-500',
+  gray: 'bg-gray-400'
+} satisfies Record<TagColor, string>
+
 export function tagClass(color: TagColor | string | null | undefined) {
   if (!color || !Object.hasOwn(TAG_COLOR_CLASSES, color)) return DEFAULT_TAG_CLASS
   return TAG_COLOR_CLASSES[color as TagColor]
+}
+
+export function tagDotClass(color: TagColor | string | null | undefined): string | null {
+  if (!color || !Object.hasOwn(TAG_DOT_CLASSES, color)) return null
+  return TAG_DOT_CLASSES[color as TagColor] || null
 }
 
 export function sourceTypeLabel(source: ResourceSourceView) {

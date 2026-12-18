@@ -277,16 +277,16 @@ function Home() {
         )
       case '/components/theme':
         return (
-          <web-ui-theme appearance={previewAppearance} className="block">
+          <web-ui-theme appearance={previewAppearance} className="block w-full max-w-[240px]">
             <button
               type="button"
-              className="flex w-full max-w-[240px] cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+              className="flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
               onClick={() => setPreviewThemeOverride(previewAppearance === 'light' ? 'dark' : 'light')}
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--wui-color-surface-secondary)">
                 <web-ui-icon icon={previewAppearance === 'light' ? lucideSun : lucideMoon} size={15}></web-ui-icon>
               </span>
-              <span className="text-xs font-medium">切换明暗模式</span>
+              <span className="whitespace-nowrap text-xs font-medium">切换明暗模式</span>
             </button>
           </web-ui-theme>
         )
@@ -367,7 +367,7 @@ function Home() {
                 slot="suffix"
                 icon={lucideChevronDown}
                 size={14}
-                className={`transition-transform duration-200 ${collapseOpen ? 'rotate-180' : ''}`}
+                className={collapseOpen ? 'rotate-180' : ''}
               ></web-ui-icon>
             </web-ui-button>
             <div slot="content" className="px-2.5 pt-2.5 text-xs leading-relaxed text-(--wui-color-text-secondary)">
@@ -489,7 +489,7 @@ function Home() {
               <web-ui-icon icon={lucideCheck} size={16} className="shrink-0 text-(--wui-color-success)"></web-ui-icon>
               <div className="min-w-0 text-left">
                 <div className="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
-                <div className="truncate text-[11px] text-(--wui-color-text-secondary)">最新设置已同步生效</div>
+                <div className="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
               </div>
             </div>
             <web-ui-button
@@ -622,7 +622,7 @@ function Home() {
         <web-ui-button slot="footer" full variant="primary" onClick={() => setDialogOpen(false)}>
           确认保存
         </web-ui-button>
-        <web-ui-button slot="footer" full onClick={() => setDialogOpen(false)}>
+        <web-ui-button slot="footer" full variant="secondary" onClick={() => setDialogOpen(false)}>
           取消
         </web-ui-button>
       </web-ui-dialog>

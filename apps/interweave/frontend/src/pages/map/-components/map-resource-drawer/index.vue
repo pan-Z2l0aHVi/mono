@@ -8,11 +8,12 @@ import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
 import ResourceRow from '@/components/resource-row/index.vue'
+import ResourceTag from '@/components/resource-tag/index.vue'
 import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import type { MapDrawerMode } from '@/pages/map/-utils/map-session'
 import type { CooccurringTagDTO } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
-import { hasActiveTextSelection, primarySource, tagClass } from '@/utils/library/presentation'
+import { hasActiveTextSelection, primarySource } from '@/utils/library/presentation'
 import { resourceDialogScrollbarFocusClass } from '@/utils/library/resource-dialog-styles'
 
 export type { MapDrawerMode }
@@ -105,18 +106,15 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         <p class="mx-3.5 mt-4 mb-1.5 shrink-0 text-xs text-(--wui-color-text-secondary)">关联标签</p>
         <div class="shrink-0 overflow-hidden rounded-[18px] bg-(--wui-color-surface) px-4 py-3">
           <div class="flex flex-wrap gap-2">
-            <button
+            <ResourceTag
               v-for="tag in cooccurringTags"
               :key="tag.tag_id"
-              type="button"
-              :title="tag.name"
-              class="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-85"
-              :class="tagClass(tag.color)"
+              interactive
+              :name="tag.name"
+              :color="tag.color"
+              :count="tag.resource_count"
               @click="emit('switchTag', tag.tag_id)"
-            >
-              <span class="min-w-0 truncate">{{ tag.name }}</span>
-              <span class="shrink-0 opacity-65 tabular-nums">{{ tag.resource_count }}</span>
-            </button>
+            />
           </div>
         </div>
       </template>

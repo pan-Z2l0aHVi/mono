@@ -67,7 +67,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
       </AppRouterLink>
       <button
         type="button"
-        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active) cursor-pointer"
+        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)"
         :aria-expanded="expanded"
         :aria-label="expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`"
         @click="emit('toggle', item.path, !expanded)"
