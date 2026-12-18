@@ -80,6 +80,7 @@ describe('AppNav：主导航', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     // 断言失败时用例末尾的 close() 不会执行，宿主会留在 body 里。
     document.body.replaceChildren()
   })
@@ -144,6 +145,7 @@ describe('AppNav：设置入口', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     // 断言失败时用例末尾的 close() 不会执行，宿主会留在 body 里。
     document.body.replaceChildren()
   })

@@ -59,6 +59,7 @@ afterEach(() => {
   }
   activeSessions.clear()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   document.body.replaceChildren()
 })
 

@@ -152,10 +152,12 @@ async function waitFor(predicate: () => boolean, description: string, timeoutMs 
   throw new Error(`等待超时（${elapsedMs}ms）：${description}${detail}`)
 }
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const cleanups: Array<() => void> = []
-afterEach(() => {
+afterEach(async () => {
   window.localStorage.clear()
   for (const fn of cleanups.splice(0)) fn()
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 async function mountGallery(runtime: LibraryRuntime, viewport: [number, number] = [1280, 800]) {
