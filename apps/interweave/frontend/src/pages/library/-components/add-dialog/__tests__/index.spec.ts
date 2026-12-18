@@ -562,14 +562,15 @@ describe('AddDialog', () => {
 
     try {
       await nextTick()
-      const classOf = (name: string) =>
-        [...mounted.host.querySelectorAll('li span')]
-          .find(candidate => candidate.textContent?.trim() === name)
-          ?.getAttribute('class')
+      const chipOf = (name: string) =>
+        [...mounted.host.querySelectorAll('li span')].find(candidate => candidate.textContent?.trim() === `#${name}`)
 
-      expect(classOf('设计')).toBeTruthy()
-      expect(classOf('待创建')).toBeTruthy()
-      expect(classOf('设计')).not.toBe(classOf('待创建'))
+      const registered = chipOf('设计')
+      const pending = chipOf('待创建')
+      expect(registered).toBeTruthy()
+      expect(pending).toBeTruthy()
+      expect(registered?.querySelector('[aria-hidden="true"]')?.getAttribute('class')).toBeTruthy()
+      expect(pending?.querySelector('[aria-hidden="true"]')).toBeNull()
     } finally {
       mounted.close()
     }

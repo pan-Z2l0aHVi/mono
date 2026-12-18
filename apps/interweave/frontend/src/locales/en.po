@@ -1157,7 +1157,9 @@ msgid "粘贴链接"
 msgstr "Paste Links"
 
 #. 0: item.url
+#. 0: props.label
 #: src/components/resource-link-dialog/index.vue
+#: src/components/tag-pill/index.vue
 msgid "移除 {0}"
 msgstr "Remove {0}"
 
@@ -2215,9 +2217,7 @@ msgstr "No matching tags"
 msgid "右键点击标签可快速切换排除"
 msgstr "Right-click a tag to quickly toggle exclusion"
 
-#. 0: props.includeTags.length
 #. 0: selectedFormats.length
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "已选 {0}"
 msgstr "{0} selected"
@@ -2473,3 +2473,8 @@ msgstr "Switch Include / Exclude below, then click tags"
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "关键词"
 msgstr "Keyword"
+
+#. 0: props.includeTags.length
+#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+msgid "包含 {0}"
+msgstr "Include {0}"
