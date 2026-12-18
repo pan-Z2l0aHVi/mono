@@ -14,7 +14,11 @@ export function NotFound() {
         你要找的页面不存在，可能已被移动或链接有误。
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <web-ui-button variant="primary" onClick={() => void navigate({ to: '/home' })}>
+        <web-ui-button
+          variant="primary"
+          className="[--wui-button-cursor:pointer]"
+          onClick={() => void navigate({ to: '/home' })}
+        >
           返回总览
         </web-ui-button>
         <web-ui-button variant="secondary" onClick={openSearch}>

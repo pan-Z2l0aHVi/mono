@@ -562,6 +562,7 @@ const fourStates = {
 | `--wui-button-bg`        | Button background color, following the variant.                                                                                                                                                          | Depends on variant   |
 | `--wui-button-bg-hover`  | Hover background color, effective only under `(hover: hover) and (pointer: fine)`; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`.                   | Depends on variant   |
 | `--wui-button-bg-active` | Pressed background color, effective on `:active` when not disabled and regardless of pointer device; for primary / secondary it is derived from `--wui-button-bg`, for danger from `--wui-button-color`. | Depends on variant   |
+| `--wui-button-cursor`    | Cursor style on the inner button (for example `pointer` for navigation actions); disabled state stays `not-allowed` via `:disabled`.                                                                     | `default`            |
 
 ## FAQ
 

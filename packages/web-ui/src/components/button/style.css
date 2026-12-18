@@ -37,7 +37,7 @@
 
 button {
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
-  cursor: default;
+  cursor: var(--wui-button-cursor, default);
   user-select: none;
 
   position: relative;

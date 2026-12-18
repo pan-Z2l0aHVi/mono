@@ -241,6 +241,14 @@ const meta = [
       { label: 'td', content: "Pressed background color, effective on <code>:active</code> when not disabled and regardless of pointer device; for primary / secondary it is derived from <code>--wui-button-bg</code>, for danger from <code>--wui-button-color</code>." },
       { label: 'td', content: "Depends on variant" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-button-cursor</code>" },
+      { label: 'td', content: "Cursor style on the inner button (for example <code>pointer</code> for navigation actions); disabled state stays <code>not-allowed</code> via <code>:disabled</code>." },
+      { label: 'td', content: "<code>default</code>" }
+      ]
     }
     ]
   },

@@ -5,6 +5,7 @@ import {
   codexSidebar,
   icBaselinePhonelink,
   lucideAccessibility,
+  lucideArrowRight,
   lucideBell,
   lucideBoxes,
   lucideCheck,
@@ -219,7 +220,7 @@ function Home() {
               <web-ui-icon icon={lucideThumbsUp} size={18} className="text-(--wui-color-text-secondary)"></web-ui-icon>
             </web-ui-button>
             <web-ui-button icon variant="ghost" size="32" aria-label="更多操作">
-              <web-ui-icon icon={lucideSparkles} size={18} className="text-(--wui-color-text)"></web-ui-icon>
+              <web-ui-icon icon={lucideBell} size={18} className="text-(--wui-color-text)"></web-ui-icon>
             </web-ui-button>
           </div>
         )
@@ -227,28 +228,16 @@ function Home() {
         return (
           <div className="flex h-28 w-full max-w-[280px] gap-2 overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-(--wui-color-page) p-2 shadow-xs">
             <div
-              className={`flex shrink-0 flex-col justify-between rounded-lg border border-(--wui-color-border)/70 bg-(--wui-color-surface-sidebar) p-2 shadow-xs transition-[width] duration-200 ${
-                layoutCollapsed ? 'w-10 items-center' : 'w-22'
+              className={`flex shrink-0 flex-col justify-between rounded-lg border border-(--wui-color-border)/70 bg-(--wui-color-surface-sidebar) p-2 shadow-xs transition-[width] duration-200 motion-reduce:transition-none ${
+                layoutCollapsed ? 'w-10' : 'w-22'
               }`}
             >
               <div className="flex flex-col gap-1.5 pt-0.5">
-                <div
-                  className={`h-1.5 rounded-full bg-(--wui-color-accent)/80 transition-[width] duration-200 ${
-                    layoutCollapsed ? 'w-3' : 'w-full'
-                  }`}
-                ></div>
-                <div
-                  className={`h-1.5 rounded-full bg-(--wui-color-border) transition-[width] duration-200 ${
-                    layoutCollapsed ? 'w-3' : 'w-4/5'
-                  }`}
-                ></div>
-                <div
-                  className={`h-1.5 rounded-full bg-(--wui-color-border)/70 transition-[width] duration-200 ${
-                    layoutCollapsed ? 'w-3' : 'w-3/5'
-                  }`}
-                ></div>
+                <div className="h-1.5 w-full rounded-full bg-(--wui-color-accent)/80"></div>
+                <div className="h-1.5 w-4/5 rounded-full bg-(--wui-color-border)"></div>
+                <div className="h-1.5 w-3/5 rounded-full bg-(--wui-color-border)/70"></div>
               </div>
-              <div className={`flex ${layoutCollapsed ? 'justify-center' : 'justify-start'}`}>
+              <div className="flex justify-start">
                 <web-ui-button
                   icon
                   variant="ghost"
@@ -277,10 +266,10 @@ function Home() {
         )
       case '/components/theme':
         return (
-          <web-ui-theme appearance={previewAppearance} className="block w-full max-w-[240px]">
+          <web-ui-theme appearance={previewAppearance} className="block">
             <button
               type="button"
-              className="flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+              className="flex w-auto max-w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
               onClick={() => setPreviewThemeOverride(previewAppearance === 'light' ? 'dark' : 'light')}
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--wui-color-surface-secondary)">
@@ -323,7 +312,7 @@ function Home() {
         )
       case '/components/switch':
         return (
-          <div className="flex w-full max-w-[220px] items-center justify-between gap-4">
+          <div className="inline-flex items-center justify-center gap-3.5">
             <div className="flex items-center gap-2">
               <span
                 className={`size-2 rounded-full transition-colors duration-200 ${
@@ -421,7 +410,12 @@ function Home() {
         )
       case '/components/dialog':
         return (
-          <div className="wui-glass flex w-full max-w-[260px] flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]">
+          <button
+            type="button"
+            aria-label="打开弹窗预览"
+            className="wui-glass flex w-full max-w-[260px] cursor-pointer flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+            onClick={() => setDialogOpen(true)}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="h-2.5 w-20 rounded-full bg-(--wui-color-text)/75"></div>
               <span className="size-2 rounded-full bg-(--wui-color-border)"></span>
@@ -431,24 +425,29 @@ function Home() {
               <div className="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <web-ui-button full variant="secondary" size="28" onClick={() => setDialogOpen(true)}>
+              <span className="inline-flex h-7 items-center justify-center rounded-full bg-(--wui-color-surface-secondary) text-xs font-medium text-(--wui-color-text)">
                 取消
-              </web-ui-button>
-              <web-ui-button full variant="primary" size="28" onClick={() => setDialogOpen(true)}>
+              </span>
+              <span className="inline-flex h-7 items-center justify-center rounded-full bg-(--wui-color-accent) text-xs font-medium text-(--wui-color-on-accent)">
                 确认保存
-              </web-ui-button>
+              </span>
             </div>
-          </div>
+          </button>
         )
       case '/components/drawer':
         return (
-          <div className="relative flex h-26 w-full max-w-[280px] overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 dark:bg-black/45">
+          <button
+            type="button"
+            aria-label="打开抽屉预览"
+            className="relative flex h-26 w-full max-w-[280px] cursor-pointer overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
+            onClick={() => setDrawerOpen(true)}
+          >
             <div className="flex flex-1 flex-col justify-center gap-1.5 p-3 opacity-45">
               <div className="h-2 w-12 rounded-full bg-(--wui-color-text)/40"></div>
               <div className="h-1.5 w-16 rounded-full bg-(--wui-color-text)/30"></div>
               <div className="h-1.5 w-10 rounded-full bg-(--wui-color-text)/25"></div>
             </div>
-            <div className="relative flex w-[164px] shrink-0 flex-col justify-between rounded-l-[22px] bg-(--wui-color-surface) py-2.5 pl-5 pr-3 shadow-[var(--wui-shadow-panel)]">
+            <div className="relative flex w-[164px] shrink-0 flex-col justify-between rounded-l-[22px] bg-(--wui-color-surface) py-3 pl-5 pr-3 shadow-[var(--wui-shadow-panel)]">
               <span
                 className="absolute left-2 top-1/2 h-9 w-1 -translate-y-1/2 rounded-full bg-(--wui-color-text)/25"
                 aria-hidden="true"
@@ -461,15 +460,13 @@ function Home() {
                 <div className="h-1.5 w-full rounded-full bg-(--wui-color-surface-secondary)"></div>
                 <div className="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
               </div>
-              <web-ui-button full size="24" onClick={() => setDrawerOpen(true)}>
-                打开抽屉
-              </web-ui-button>
+              <div className="h-2 w-3/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
             </div>
-          </div>
+          </button>
         )
       case '/components/tooltip':
         return (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex w-full max-w-[280px] flex-col items-center justify-center gap-2.5 rounded-2xl bg-(--wui-color-surface-secondary) px-5 py-5">
             <div
               role="tooltip"
               className="wui-glass rounded-[22px] bg-(--wui-color-surface-menu) px-2.5 py-1.5 text-[13px] text-(--wui-color-text-secondary) [--wui-color-glass-ring:transparent] [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
@@ -484,22 +481,17 @@ function Home() {
         )
       case '/components/toast':
         return (
-          <div className="wui-glass flex w-full max-w-[320px] items-center justify-between gap-3 rounded-[22px] bg-(--wui-color-surface-overlay) px-3.5 py-2.5 [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]">
-            <div className="flex min-w-0 items-center gap-2">
-              <web-ui-icon icon={lucideCheck} size={16} className="shrink-0 text-(--wui-color-success)"></web-ui-icon>
-              <div className="min-w-0 text-left">
-                <div className="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
-                <div className="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
-              </div>
+          <button
+            type="button"
+            className="wui-glass flex w-full max-w-[300px] cursor-pointer items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+            onClick={() => toast.success('已保存更改', { message: '最新设置已同步生效' })}
+          >
+            <web-ui-icon icon={lucideCheck} size={16} className="shrink-0 text-(--wui-color-success)"></web-ui-icon>
+            <div className="min-w-0 flex-1 text-left">
+              <div className="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
+              <div className="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
             </div>
-            <web-ui-button
-              size="24"
-              className="shrink-0"
-              onClick={() => toast.success('已保存更改', { message: '最新设置已同步生效' })}
-            >
-              触发通知
-            </web-ui-button>
-          </div>
+          </button>
         )
       default:
         return null
@@ -564,10 +556,16 @@ function Home() {
       </p>
 
       <div data-testid="home-hero-actions" className="mb-8 flex flex-wrap items-center justify-center gap-3">
-        <web-ui-button variant="primary" onClick={() => void navigate({ to: '/getting-started' })}>
+        <web-ui-button
+          variant="primary"
+          className="[--wui-button-cursor:pointer]"
+          onClick={() => void navigate({ to: '/getting-started' })}
+        >
           快速开始
         </web-ui-button>
-        <web-ui-button onClick={() => void navigate({ to: '/components' })}>浏览组件</web-ui-button>
+        <web-ui-button className="[--wui-button-cursor:pointer]" onClick={() => void navigate({ to: '/components' })}>
+          浏览组件
+        </web-ui-button>
       </div>
 
       <section className="mb-12 w-full text-left" aria-label="安装">
@@ -587,7 +585,10 @@ function Home() {
       </div>
 
       <div className="w-full text-left">
-        <div data-testid="home-quick-links-grid" className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div
+          data-testid="home-quick-links-grid"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6"
+        >
           {quickLinkGroups.map(group => (
             <Fragment key={group.id}>
               <div className="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">
@@ -609,7 +610,10 @@ function Home() {
         </div>
 
         <div className="mt-10 flex justify-center">
-          <web-ui-button onClick={() => void navigate({ to: '/components' })}>查看全部组件</web-ui-button>
+          <web-ui-button className="[--wui-button-cursor:pointer]" onClick={() => void navigate({ to: '/components' })}>
+            查看全部组件
+            <web-ui-icon slot="suffix" icon={lucideArrowRight} size={15}></web-ui-icon>
+          </web-ui-button>
         </div>
       </div>
 

@@ -443,7 +443,12 @@ function goForward() {
           description="暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
           :size="72"
         >
-          <web-ui-button slot="action" variant="primary" @click="router.push('/library')">
+          <web-ui-button
+            slot="action"
+            variant="primary"
+            class="[--wui-button-cursor:pointer]"
+            @click="router.push('/library')"
+          >
             前往资源库添加
           </web-ui-button>
         </web-ui-empty>
