@@ -592,10 +592,6 @@ msgstr "对话框"
 msgid "抽屉"
 msgstr "抽屉"
 
-#: src/pages/home/-components/home/index.tsx
-msgid "查看全部组件"
-msgstr "查看全部组件"
-
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "提示"
 msgstr "提示"
@@ -1000,16 +996,8 @@ msgid "确认保存"
 msgstr "确认保存"
 
 #: src/pages/home/-components/home/index.tsx
-msgid "打开抽屉"
-msgstr "打开抽屉"
-
-#: src/pages/home/-components/home/index.tsx
 msgid "悬停提示"
 msgstr "悬停提示"
-
-#: src/pages/home/-components/home/index.tsx
-msgid "触发通知"
-msgstr "触发通知"
 
 #: src/pages/home/-components/home/index.tsx
 msgid "浏览组件"
@@ -1026,3 +1014,15 @@ msgstr "关闭"
 #: src/pages/home/-components/home/index.tsx
 msgid "侧边抽屉预览"
 msgstr "侧边抽屉预览"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "打开弹窗预览"
+msgstr "打开弹窗预览"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "打开抽屉预览"
+msgstr "打开抽屉预览"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "查看全部组件"
+msgstr "查看全部组件"

@@ -16,6 +16,7 @@ import {
   codexSidebar,
   icBaselinePhonelink,
   lucideAccessibility,
+  lucideArrowRight,
   lucideBell,
   lucideBoxes,
   lucideCheck,
@@ -35,7 +36,7 @@ import {
   tablerBrandTypescript
 } from '@greypan/web-ui/icons'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
 import Codeblock from '@/components/codeblock/index.vue'
 import { useUiStore } from '@/stores/ui'
@@ -84,8 +85,12 @@ const FEATURED_COMPONENT_PATHS = new Set([
   '/components/toast'
 ])
 
-const router = useRouter()
 const ui = useUiStore()
+
+const baseActionLinkClass =
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium leading-none whitespace-nowrap no-underline transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
+const heroPrimaryLinkClass = `${baseActionLinkClass} h-9 px-3.5 text-sm text-(--wui-color-on-accent) bg-(--wui-color-accent) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_86%,black)] active:bg-[color-mix(in_srgb,var(--wui-color-accent)_74%,black)]`
+const heroGlassLinkClass = `${baseActionLinkClass} wui-glass h-9 px-3.5 text-sm text-(--wui-color-text) hover:bg-(--wui-color-surface-glass-hover) active:bg-(--wui-color-surface-glass-active) [--wui-glass-corner-radius:18px]`
 
 // 16 张活体预览卡片的本地交互状态
 const buttonLoading = ref(false)
@@ -296,8 +301,8 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </p>
 
     <div data-testid="home-hero-actions" class="mb-8 flex flex-wrap items-center justify-center gap-3">
-      <web-ui-button variant="primary" @click="router.push('/getting-started')">快速开始</web-ui-button>
-      <web-ui-button @click="router.push('/components')">浏览组件</web-ui-button>
+      <RouterLink to="/getting-started" :class="heroPrimaryLinkClass">快速开始</RouterLink>
+      <RouterLink to="/components" :class="heroGlassLinkClass">浏览组件</RouterLink>
     </div>
 
     <section class="mb-12 w-full text-left" aria-label="安装">
@@ -319,7 +324,10 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     </div>
 
     <div class="w-full text-left">
-      <div data-testid="home-quick-links-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div
+        data-testid="home-quick-links-grid"
+        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6"
+      >
         <template v-for="group in quickLinkGroups" :key="group.id">
           <div class="col-span-full flex flex-col items-start gap-y-2 pt-4 first:pt-0">
             <h2 class="text-[20px] font-semibold text-(--wui-color-text)">{{ group.title() }}</h2>
@@ -363,7 +371,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                   ></web-ui-icon>
                 </web-ui-button>
                 <web-ui-button icon variant="ghost" size="32" aria-label="更多操作">
-                  <web-ui-icon :icon="lucideSparkles" :size="18" class="text-(--wui-color-text)"></web-ui-icon>
+                  <web-ui-icon :icon="lucideBell" :size="18" class="text-(--wui-color-text)"></web-ui-icon>
                 </web-ui-button>
               </div>
 
@@ -372,24 +380,15 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 class="flex h-28 w-full max-w-[280px] gap-2 overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-(--wui-color-page) p-2 shadow-xs"
               >
                 <div
-                  class="flex shrink-0 flex-col justify-between rounded-lg border border-(--wui-color-border)/70 bg-(--wui-color-surface-sidebar) p-2 shadow-xs transition-[width] duration-200"
-                  :class="layoutCollapsed ? 'w-10 items-center' : 'w-22'"
+                  class="flex shrink-0 flex-col justify-between rounded-lg border border-(--wui-color-border)/70 bg-(--wui-color-surface-sidebar) p-2 shadow-xs transition-[width] duration-200 motion-reduce:transition-none"
+                  :class="layoutCollapsed ? 'w-10' : 'w-22'"
                 >
                   <div class="flex flex-col gap-1.5 pt-0.5">
-                    <div
-                      class="h-1.5 rounded-full bg-(--wui-color-accent)/80 transition-[width] duration-200"
-                      :class="layoutCollapsed ? 'w-3' : 'w-full'"
-                    ></div>
-                    <div
-                      class="h-1.5 rounded-full bg-(--wui-color-border) transition-[width] duration-200"
-                      :class="layoutCollapsed ? 'w-3' : 'w-4/5'"
-                    ></div>
-                    <div
-                      class="h-1.5 rounded-full bg-(--wui-color-border)/70 transition-[width] duration-200"
-                      :class="layoutCollapsed ? 'w-3' : 'w-3/5'"
-                    ></div>
+                    <div class="h-1.5 w-full rounded-full bg-(--wui-color-accent)/80"></div>
+                    <div class="h-1.5 w-4/5 rounded-full bg-(--wui-color-border)"></div>
+                    <div class="h-1.5 w-3/5 rounded-full bg-(--wui-color-border)/70"></div>
                   </div>
-                  <div class="flex" :class="layoutCollapsed ? 'justify-center' : 'justify-start'">
+                  <div class="flex justify-start">
                     <web-ui-button
                       icon
                       variant="ghost"
@@ -416,14 +415,10 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 </div>
               </div>
 
-              <web-ui-theme
-                v-else-if="link.path === '/components/theme'"
-                :appearance="previewAppearance"
-                class="block w-full max-w-[240px]"
-              >
+              <web-ui-theme v-else-if="link.path === '/components/theme'" :appearance="previewAppearance" class="block">
                 <button
                   type="button"
-                  class="flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+                  class="flex w-auto max-w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
                   @click="togglePreviewAppearance"
                 >
                   <span
@@ -463,7 +458,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
 
               <div
                 v-else-if="link.path === '/components/switch'"
-                class="flex w-full max-w-[220px] items-center justify-between gap-4"
+                class="inline-flex items-center justify-center gap-3.5"
               >
                 <div class="flex items-center gap-2">
                   <span
@@ -543,9 +538,12 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 </web-ui-badge>
               </div>
 
-              <div
+              <button
                 v-else-if="link.path === '/components/dialog'"
-                class="wui-glass flex w-full max-w-[260px] flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                type="button"
+                aria-label="打开弹窗预览"
+                class="wui-glass flex w-full max-w-[260px] cursor-pointer flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                @click="dialogOpen = true"
               >
                 <div class="flex items-center justify-between gap-2">
                   <div class="h-2.5 w-20 rounded-full bg-(--wui-color-text)/75"></div>
@@ -556,14 +554,25 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                   <div class="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <web-ui-button full variant="secondary" size="28" @click="dialogOpen = true">取消</web-ui-button>
-                  <web-ui-button full variant="primary" size="28" @click="dialogOpen = true">确认保存</web-ui-button>
+                  <span
+                    class="inline-flex h-7 items-center justify-center rounded-full bg-(--wui-color-surface-secondary) text-xs font-medium text-(--wui-color-text)"
+                  >
+                    取消
+                  </span>
+                  <span
+                    class="inline-flex h-7 items-center justify-center rounded-full bg-(--wui-color-accent) text-xs font-medium text-(--wui-color-on-accent)"
+                  >
+                    确认保存
+                  </span>
                 </div>
-              </div>
+              </button>
 
-              <div
+              <button
                 v-else-if="link.path === '/components/drawer'"
-                class="relative flex h-26 w-full max-w-[280px] overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 dark:bg-black/45"
+                type="button"
+                aria-label="打开抽屉预览"
+                class="relative flex h-26 w-full max-w-[280px] cursor-pointer overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
+                @click="drawerOpen = true"
               >
                 <div class="flex flex-1 flex-col justify-center gap-1.5 p-3 opacity-45">
                   <div class="h-2 w-12 rounded-full bg-(--wui-color-text)/40"></div>
@@ -571,7 +580,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                   <div class="h-1.5 w-10 rounded-full bg-(--wui-color-text)/25"></div>
                 </div>
                 <div
-                  class="relative flex w-[164px] shrink-0 flex-col justify-between rounded-l-[22px] bg-(--wui-color-surface) py-2.5 pl-5 pr-3 shadow-[var(--wui-shadow-panel)]"
+                  class="relative flex w-[164px] shrink-0 flex-col justify-between rounded-l-[22px] bg-(--wui-color-surface) py-3 pl-5 pr-3 shadow-[var(--wui-shadow-panel)]"
                 >
                   <span
                     class="absolute left-2 top-1/2 h-9 w-1 -translate-y-1/2 rounded-full bg-(--wui-color-text)/25"
@@ -585,11 +594,14 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                     <div class="h-1.5 w-full rounded-full bg-(--wui-color-surface-secondary)"></div>
                     <div class="h-1.5 w-4/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
                   </div>
-                  <web-ui-button full size="24" @click="drawerOpen = true">打开抽屉</web-ui-button>
+                  <div class="h-2 w-3/5 rounded-full bg-(--wui-color-surface-secondary)"></div>
                 </div>
-              </div>
+              </button>
 
-              <div v-else-if="link.path === '/components/tooltip'" class="flex flex-col items-center gap-2">
+              <div
+                v-else-if="link.path === '/components/tooltip'"
+                class="flex w-full max-w-[280px] flex-col items-center justify-center gap-2.5 rounded-2xl bg-(--wui-color-surface-secondary) px-5 py-5"
+              >
                 <div
                   role="tooltip"
                   class="wui-glass rounded-[22px] bg-(--wui-color-surface-menu) px-2.5 py-1.5 text-[13px] text-(--wui-color-text-secondary) [--wui-color-glass-ring:transparent] [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
@@ -602,26 +614,28 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 </web-ui-button>
               </div>
 
-              <div
+              <button
                 v-else-if="link.path === '/components/toast'"
-                class="wui-glass flex w-full max-w-[320px] items-center justify-between gap-3 rounded-[22px] bg-(--wui-color-surface-overlay) px-3.5 py-2.5 [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                type="button"
+                class="wui-glass flex w-full max-w-[300px] cursor-pointer items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                @click="triggerToast"
               >
-                <div class="flex min-w-0 items-center gap-2">
-                  <web-ui-icon :icon="lucideCheck" :size="16" class="shrink-0 text-(--wui-color-success)"></web-ui-icon>
-                  <div class="min-w-0 text-left">
-                    <div class="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
-                    <div class="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
-                  </div>
+                <web-ui-icon :icon="lucideCheck" :size="16" class="shrink-0 text-(--wui-color-success)"></web-ui-icon>
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
+                  <div class="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
                 </div>
-                <web-ui-button size="24" class="shrink-0" @click="triggerToast">触发通知</web-ui-button>
-              </div>
+              </button>
             </template>
           </QuickLinkCard>
         </template>
       </div>
 
       <div class="mt-10 flex justify-center">
-        <web-ui-button @click="router.push('/components')">查看全部组件</web-ui-button>
+        <RouterLink to="/components" :class="heroGlassLinkClass">
+          <span>查看全部组件</span>
+          <web-ui-icon :icon="lucideArrowRight" :size="15"></web-ui-icon>
+        </RouterLink>
       </div>
     </div>
 

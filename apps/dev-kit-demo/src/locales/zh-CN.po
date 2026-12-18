@@ -82,6 +82,7 @@ msgstr "总览"
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
 #: src/pages/home/index.vue
+#: src/pages/home/index.vue
 #: src/pages/js-kit/getting-started/index.vue
 #: src/pages/unplugin-web-components/getting-started/index.vue
 msgid "快速开始"
@@ -161,10 +162,6 @@ msgstr "搜索结果"
 #: src/app/components/search/index.vue
 msgid "没有匹配结果"
 msgstr "没有匹配结果"
-
-#: src/pages/home/-components/quick-link-card/index.vue
-msgid "查看演示 →"
-msgstr "查看演示 →"
 
 #: src/pages/home/index.vue
 msgid "工具包入口"
@@ -272,10 +269,6 @@ msgstr "文本与 Blob 剪贴板写入及降级兜底"
 #: src/pages/home/index.vue
 msgid "同文档导航拦截与前进后退状态管理"
 msgstr "同文档导航拦截与前进后退状态管理"
-
-#: src/pages/home/index.vue
-msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集"
-msgstr "面向现代 TypeScript 与浏览器的零框架依赖工具集"
 
 #: src/app/index.vue
 #: src/pages/home/index.vue
@@ -481,3 +474,35 @@ msgstr "灰色"
 #: src/app/components/accent-picker/index.vue
 msgid "全局强调色"
 msgstr "全局强调色"
+
+#: src/pages/home/index.vue
+msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集 · 通用核心库与构建插件生态"
+msgstr "面向现代 TypeScript 与浏览器的零框架依赖工具集 · 通用核心库与构建插件生态"
+
+#: src/pages/home/index.vue
+msgid "浏览器工具"
+msgstr "浏览器工具"
+
+#: src/pages/home/index.vue
+msgid "安装"
+msgstr "安装"
+
+#: src/pages/home/index.vue
+msgid "包管理器"
+msgstr "包管理器"
+
+#: src/pages/home/index.vue
+msgid "纯 TypeScript 编写，开箱即用的运行时与通用基础设施"
+msgstr "纯 TypeScript 编写，开箱即用的运行时与通用基础设施"
+
+#: src/pages/home/index.vue
+msgid "面向 Vite、Webpack 与同源沙箱的工程化插件"
+msgstr "面向 Vite、Webpack 与同源沙箱的工程化插件"
+
+#: src/pages/home/-components/quick-link-card/index.vue
+msgid "查看演示"
+msgstr "查看演示"
+
+#: src/pages/home/index.vue
+msgid "隔离视口"
+msgstr "隔离视口"

@@ -146,3 +146,11 @@ body {
 p > a > img {
   display: inline-block;
 }
+
+/* 首页卡片背景为纯色 --wui-color-page，关闭静态卡片的 backdrop-filter 可避免大量玻璃层在滚动/缩放时触发 Chromium GPU Tile 灰块伪影，同时保留玻璃描边环与光影。 */
+.demo-pkg-card,
+.demo-quick-link-card .wui-glass {
+  isolation: isolate;
+  background-color: var(--wui-color-surface);
+  backdrop-filter: none;
+}

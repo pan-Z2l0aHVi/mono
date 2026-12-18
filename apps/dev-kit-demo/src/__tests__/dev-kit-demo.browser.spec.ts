@@ -91,11 +91,11 @@ async function waitFor<T>(fn: () => T | null | undefined, timeout = 5000): Promi
 }
 
 describe('dev-kit-demo 浏览器端冒烟测试', () => {
-  it('首页展示工具库与构建插件入口卡片（无 Hero 快捷按钮）及全部 17 个模块卡片', async () => {
+  it('首页展示 Hero 快捷按钮、工具库与构建插件入口卡片及全部 16 个模块卡片', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
-      const header = await waitFor(() => host.querySelector<HTMLElement>('header'))
-      expect(header.querySelectorAll('web-ui-button')).toHaveLength(0)
+      const heroActions = await waitFor(() => host.querySelector<HTMLElement>('[data-testid="home-hero-actions"]'))
+      expect(heroActions.querySelectorAll('a')).toHaveLength(2)
 
       const entrySection = await waitFor(() => host.querySelector<HTMLElement>('section[aria-label="工具包入口"]'))
       expect(entrySection.textContent).toContain('工具库')
@@ -459,8 +459,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await loadDemoLocale('en', false)
       await nextTick()
 
-      const header = await waitFor(() => host.querySelector<HTMLElement>('header'))
-      const featureRow = header.nextElementSibling as HTMLElement
+      const featureRow = await waitFor(() => host.querySelector<HTMLElement>('[data-testid="home-features-grid"]'))
       const items = Array.from(featureRow.children) as HTMLElement[]
       expect(items).toHaveLength(4)
 

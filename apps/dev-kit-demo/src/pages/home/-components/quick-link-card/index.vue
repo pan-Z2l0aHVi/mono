@@ -27,7 +27,7 @@ let cleanupToken = 0
 
 const visualClass = computed(() =>
   [
-    'wui-glass pointer-events-none flex min-h-32 flex-col justify-between rounded-3xl p-5',
+    'wui-glass pointer-events-none flex h-full min-h-40 flex-col justify-between rounded-3xl p-6',
     'transition-[transform,box-shadow]',
     props.linear ? 'ease-linear' : 'ease-(--wui-ease-enter)',
     '[--wui-glass-corner-radius:24px]'
@@ -104,17 +104,30 @@ function handlePointerLeave() {
 <template>
   <RouterLink
     :to="path"
-    class="demo-quick-link-card relative block rounded-3xl text-left"
+    class="demo-quick-link-card group relative block h-full rounded-3xl text-left no-underline"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
   >
     <div ref="visualRef" :class="visualClass">
-      <div>
-        <div class="text-sm font-semibold text-(--wui-color-text)">{{ label }}</div>
-        <p class="mt-2 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{{ desc }}</p>
+      <div class="flex flex-col gap-2">
+        <div
+          class="text-[15px] font-semibold tracking-tight text-(--wui-color-text) transition-colors group-hover:text-(--wui-color-accent)"
+        >
+          {{ label }}
+        </div>
+        <p class="m-0 text-xs leading-relaxed text-(--wui-color-text-secondary) line-clamp-2">{{ desc }}</p>
       </div>
-      <div class="mt-4 flex items-center gap-1 text-xs font-medium text-(--wui-color-accent)">查看演示 →</div>
+
+      <div class="mt-5 flex items-center justify-between border-t border-(--wui-color-border)/40 pt-3.5">
+        <span class="text-xs font-medium text-(--wui-color-accent)">查看演示</span>
+        <span
+          aria-hidden="true"
+          class="text-xs font-medium text-(--wui-color-accent) transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+        >
+          →
+        </span>
+      </div>
     </div>
   </RouterLink>
 </template>
