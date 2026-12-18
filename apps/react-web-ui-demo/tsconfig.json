@@ -3,6 +3,7 @@
   "references": [
     { "path": "./tsconfig.node.json" },
     { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.type-fixtures.json" },
     { "path": "./tsconfig.vitest.json" }
   ]
 }

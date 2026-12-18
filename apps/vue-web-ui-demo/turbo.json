@@ -13,7 +13,7 @@
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.test.mjs",
-        "!**/__tests__/**",
+        "!**/__tests__/fixtures/**",
         "$TURBO_ROOT$/packages/web-ui/docs/**",
         "$TURBO_ROOT$/packages/web-ui/CHANGELOG.md",
         "$TURBO_ROOT$/packages/web-ui/README*.md"

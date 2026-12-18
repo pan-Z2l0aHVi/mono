@@ -30,12 +30,22 @@ if (args.includes('--skip-infer')) {
 const tasks = args.slice(1).filter(arg => !arg.startsWith('--'))
 const filter = args.find(arg => arg.startsWith('--filter='))?.slice('--filter='.length) ?? ''
 const root = process.cwd()
-if (process.env.TURBO_STUB_LOG) {
-  fs.appendFileSync(process.env.TURBO_STUB_LOG, JSON.stringify({ args, cwd: root }) + '\\n')
-}
 // pnpm-workspace.yaml 的 packages 列表指到包目录；哈希范围 = turbo.json + 包目录全部文件。
 const workspace = fs.readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
 const packageDirs = [...workspace.matchAll(/^\\s*-\\s*(\\S+)/gm)].map(match => match[1])
+let scripts = {}
+for (const dir of packageDirs) {
+  const pkgPath = path.join(root, dir, 'package.json')
+  if (!fs.existsSync(pkgPath)) continue
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+  if (pkg.name === filter) {
+    scripts = pkg.scripts ?? {}
+    break
+  }
+}
+if (process.env.TURBO_STUB_LOG) {
+  fs.appendFileSync(process.env.TURBO_STUB_LOG, JSON.stringify({ args, cwd: root, scripts }) + '\\n')
+}
 const hashOf = relative => {
   const absolute = path.join(root, relative)
   if (!fs.existsSync(absolute)) return 'missing'
@@ -50,7 +60,8 @@ const hashOf = relative => {
   return crypto.createHash('sha256').update(fs.readFileSync(absolute)).digest('hex').slice(0, 16)
 }
 const hash = JSON.stringify(['turbo.json', ...packageDirs].map(hashOf))
-console.log(JSON.stringify({ tasks: tasks.map(task => ({ taskId: filter + '#' + task, hash })) }))
+const matchedTasks = tasks.filter(task => Object.hasOwn(scripts, task))
+console.log(JSON.stringify({ tasks: matchedTasks.map(task => ({ taskId: filter + '#' + task, hash })) }))
 `
 
 const OPTIONS: TurboInputsOptions = {
@@ -83,6 +94,14 @@ function run(options: TurboInputsOptions, root: string, extraEnv?: Record<string
     .run()
 }
 
+function readJsonLines<T>(filePath: string): T[] {
+  return fs
+    .readFileSync(filePath, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line) as T)
+}
+
 const fixtureRoots: string[] = []
 
 afterEach(() => {
@@ -98,16 +117,39 @@ describe('defineTurboInputs（真实子进程）', () => {
     const result = await run(OPTIONS, root, { TURBO_STUB_LOG: logPath })
 
     expect(result).toEqual({ ok: true, value: undefined })
-    const calls = fs
-      .readFileSync(logPath, 'utf8')
-      .trim()
-      .split('\n')
-      .map(line => JSON.parse(line) as { args: string[] })
+    const calls = readJsonLines<{ args: string[]; scripts: Record<string, string> }>(logPath)
     // 1 次 baseline + 1 次 required + 1 次 ignored = 3 次合并 spawn（每次同时查 build test）
     expect(calls).toHaveLength(3)
     for (const call of calls) {
       expect(call.args).toEqual(['run', 'build', 'test', '--filter=@scope/demo', '--dry=json'])
+      expect(call.scripts).toEqual({ build: 'echo build', test: 'echo test' })
     }
+  })
+
+  it('显式指定单任务 tasks 时仅校验该任务并生成对应 script', async () => {
+    const root = makeFixtureRoot()
+    fixtureRoots.push(root)
+    const logPath = path.join(root, 'stub-single-task.log')
+
+    const result = await run({ ...OPTIONS, tasks: ['typecheck'] }, root, { TURBO_STUB_LOG: logPath })
+
+    expect(result).toEqual({ ok: true, value: undefined })
+    const calls = readJsonLines<{ args: string[]; scripts: Record<string, string> }>(logPath)
+    expect(calls).toHaveLength(3)
+    for (const call of calls) {
+      expect(call.args).toEqual(['run', 'typecheck', '--filter=@scope/demo', '--dry=json'])
+      expect(call.scripts).toEqual({ typecheck: 'echo typecheck' })
+    }
+  })
+
+  it('tasks 为空数组时直接返回 Err', async () => {
+    const root = makeFixtureRoot()
+    fixtureRoots.push(root)
+
+    const result = await run({ ...OPTIONS, tasks: [] }, root)
+
+    expect(result.ok).toBe(false)
+    assert.match(!result.ok ? result.error : '', /^turbo: tasks must not be empty/)
   })
 
   it('ignoredInputs 逐条在 try/finally 中还原，避免残留改动污染后续检查', async () => {
@@ -140,11 +182,7 @@ console.log(JSON.stringify({ tasks: tasks.map(task => ({ taskId: filter + '#' + 
     const result = await run(multiIgnored, root)
 
     expect(result).toEqual({ ok: true, value: undefined })
-    const snapshots = fs
-      .readFileSync(snapshotPath, 'utf8')
-      .trim()
-      .split('\n')
-      .map(line => JSON.parse(line) as { a: string; b: string })
+    const snapshots = readJsonLines<{ a: string; b: string }>(snapshotPath)
     expect(snapshots).toEqual([
       { a: 'a-orig', b: 'b-orig' },
       { a: 'a-changed', b: 'b-orig' },

@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.app.json",
+  "exclude": [],
+  // TypeScript 默认 `/**/*` 不匹配 `.vue`，须显式列出 `*.vue` 以保证 `vue-tsc --build` 校验 SFC 类型护栏；
+  // 独立于 `tsconfig.vitest.json` 可保持生产级 `types: []` 校验面。
+  "include": ["src/**/__tests__/type-fixtures/**/*", "src/**/__tests__/type-fixtures/**/*.vue", "env.d.ts"]
+}
