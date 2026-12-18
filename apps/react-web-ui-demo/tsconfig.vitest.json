@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.app.json",
-  "exclude": [],
+  "exclude": ["src/**/__tests__/type-fixtures/**"],
   "include": ["src/**/__tests__/**/*", "src/router/meta.ts", "env.d.ts"],
   "compilerOptions": {
     "types": ["node", "jsdom", "vite/client"]

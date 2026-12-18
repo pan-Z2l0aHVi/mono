@@ -11,7 +11,7 @@ export default defineConfig({
       loader: 'react',
       files: {
         include: 'src/**/*.{ts,tsx}',
-        ignore: ['**/*.d.ts', 'src/generated/**', '**/__tests__/**', 'src/type-fixtures/**', 'src/routeTree.gen.ts']
+        ignore: ['**/*.d.ts', 'src/generated/**', '**/__tests__/**', 'src/routeTree.gen.ts']
       },
       heuristic: (text, file) => (/\p{Script=Han}/u.test(text.body) ? jsxDefaultHeuristic(text, file) : false)
     })

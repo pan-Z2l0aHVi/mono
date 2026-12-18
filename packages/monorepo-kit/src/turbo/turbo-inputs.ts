@@ -16,7 +16,7 @@ const { andThen, err, ok } = rust
 // 既不读也不写真实应用的缓存，只看任务哈希。包名、包目录与输入清单都是消费仓库的事实，
 // 经 options 传入。
 
-const TASKS: readonly string[] = ['build', 'test']
+const DEFAULT_TASKS: readonly string[] = ['build', 'test']
 
 export interface TurboInput {
   /** 仓库相对路径 */
@@ -36,11 +36,13 @@ export interface TurboInputsOptions {
   readonly packageName: string
   /** 包目录，仓库相对 */
   readonly packageDir: string
+  /** 要校验的 Turbo 任务名列表；省略时默认同时校验 `['build', 'test']` */
+  readonly tasks?: readonly string[]
   /** 从真实仓库原样复制进 fixture 的文件（Turbo 配置、模块清单等） */
   readonly copiedFiles: readonly string[]
-  /** 改动后必须让每个任务失效的文件 */
+  /** 改动后必须让每个目标任务失效的文件 */
   readonly requiredInputs: readonly TurboInput[]
-  /** 改动后不得让任何任务失效的文件 */
+  /** 改动后不得让任何目标任务失效的文件 */
   readonly ignoredInputs: readonly TurboInput[]
 }
 
@@ -55,7 +57,7 @@ function writeFixture(root: string, relativePath: string, contents: string): voi
  * 都是判定失败而不是崩检，所以逐条转成 `Err` 返回。
  */
 export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
-  const { name, packageName, packageDir, copiedFiles, requiredInputs, ignoredInputs } = options
+  const { name, packageName, packageDir, tasks = DEFAULT_TASKS, copiedFiles, requiredInputs, ignoredInputs } = options
 
   return defineRunner()
     .use(defineExec())
@@ -64,6 +66,8 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
       definePlugin<{ run: Run }, KitCtx & { run: Run } & ExecApi & TurboApi>(ctx => ({
         run: () =>
           andThen(ctx.run(), async () => {
+            if (tasks.length === 0) return err('turbo: tasks must not be empty')
+
             const turboCli = ctx.cli()
             if (!fs.existsSync(turboCli))
               return err(`turbo: Turbo executable not found at ${turboCli}; install workspace dependencies first`)
@@ -87,13 +91,14 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
                 fs.mkdirSync(path.dirname(destination), { recursive: true })
                 fs.copyFileSync(path.join(ctx.root, file), destination)
               }
+              const scripts = Object.fromEntries(tasks.map(task => [task, `echo ${task}`]))
               writeFixture(
                 fixtureRoot,
                 `${packageDir}/package.json`,
                 JSON.stringify({
                   name: packageName,
                   private: true,
-                  scripts: { build: 'echo build', test: 'echo test' }
+                  scripts
                 })
               )
               for (const input of [...requiredInputs, ...ignoredInputs]) {
@@ -109,19 +114,19 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
               function hashes(): rust.Result<readonly string[], string> {
                 const result = ctx.exec(
                   process.execPath,
-                  [turboCli, 'run', ...TASKS, `--filter=${packageName}`, '--dry=json'],
+                  [turboCli, 'run', ...tasks, `--filter=${packageName}`, '--dry=json'],
                   { cwd: fixtureRoot, env: fixtureEnv, stdio: 'pipe' }
                 )
                 if (!result.ok)
-                  return err(`turbo: turbo ${TASKS.join(' ')} dry-run failed: ${ctx.failureEvidence(result)}`)
+                  return err(`turbo: turbo ${tasks.join(' ')} dry-run failed: ${ctx.failureEvidence(result)}`)
                 let output: { tasks?: Array<{ taskId: string; hash: string }> }
                 try {
                   output = JSON.parse(result.stdout) as { tasks?: Array<{ taskId: string; hash: string }> }
                 } catch {
-                  return err(`turbo: turbo ${TASKS.join(' ')} dry-run printed no JSON`)
+                  return err(`turbo: turbo ${tasks.join(' ')} dry-run printed no JSON`)
                 }
                 const values: string[] = []
-                for (const task of TASKS) {
+                for (const task of tasks) {
                   const target = (output.tasks ?? []).find(item => item.taskId === `${packageName}#${task}`)
                   if (!target) return err(`turbo: turbo dry-run must contain ${packageName}#${task}`)
                   values.push(target.hash)
@@ -142,7 +147,7 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
                   try {
                     const after = hashes()
                     if (!after.ok) return err(after.error)
-                    for (const [index, task] of TASKS.entries()) {
+                    for (const [index, task] of tasks.entries()) {
                       const unchanged = after.value[index] === baselineHashes[index]
                       if (expectInvalidate ? unchanged : !unchanged) {
                         return err(

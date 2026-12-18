@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.app.json",
-  "exclude": [],
+  "exclude": ["src/**/__tests__/type-fixtures/**"],
   // `src/router/meta.ts` 不是测试，但 `RouteMeta` 的模块增强声明写在它里面；测试程序导入
   // 外壳组件（`useHead({ title: () => route.meta.title })`）时需要这条增强，
   // 不带上就会把它读成 unknown。`auto-imports.d.ts` 同理：页面组件里的 `ref` / `definePage`

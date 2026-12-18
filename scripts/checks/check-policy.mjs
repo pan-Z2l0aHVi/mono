@@ -12,6 +12,7 @@ import { publicPackageLicenses } from '../policies/public-package-licenses.mjs'
 import { sharedPolicies } from '../policies/shared-policies.mjs'
 import { themeTokenParity } from '../policies/theme-token-parity.mjs'
 import { vueWebComponentBoolProps } from '../policies/vue-web-component-bool-props.mjs'
+import { vueWebUiDemoTurboInputs } from '../policies/vue-web-ui-demo-turbo-inputs.mjs'
 import { workspaceDepBoundaries } from '../policies/workspace-dep-boundaries.mjs'
 
 import { runCheck } from './run-check.mjs'
@@ -23,6 +24,7 @@ export const policyOnlyPolicies = [
   publicPackageLicenses,
   themeTokenParity,
   vueWebComponentBoolProps,
+  vueWebUiDemoTurboInputs,
   workspaceDepBoundaries
 ]
 
