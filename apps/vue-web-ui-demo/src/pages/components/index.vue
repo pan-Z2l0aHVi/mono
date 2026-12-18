@@ -531,7 +531,7 @@ function replaySvgLines() {
 
     <web-ui-empty
       data-overview-component="empty"
-      class="[--wui-empty-icon-size:36px] [--wui-empty-min-height:auto] [--wui-empty-padding:12px_16px]"
+      class="[--wui-empty-min-height:auto] [--wui-empty-padding:12px_16px]"
       title="暂无内容"
       description="尝试调整筛选条件，或稍后再试。"
     ></web-ui-empty>
