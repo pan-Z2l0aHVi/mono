@@ -69,6 +69,7 @@ export default defineConfig({
       '@greypan/md-to-meta > @shikijs/transformers',
       // 资源长按的 browser spec 经它拿 CDP 会话派发真实触控（镜像 web-ui 的 realTouchPress）。
       // 冷缓存下同样会在用例中途触发 re-optimize + reload，把 spec 的收集直接打断。
+      'vite-plus/test/browser',
       'vite-plus/test/browser-playwright/context',
       '@total-typescript/shoehorn',
       'axe-core'
@@ -104,7 +105,7 @@ export default defineConfig({
           // 不与其他文件的 CSS hover 断言抢同一页。
           exclude: BROWSER_TOUCH_SPECS,
           // setup 补的是 jsdom 特有的 localStorage 漏洞，浏览器里有真实实现，不加载。
-          setupFiles: ['./src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/browser-setup.ts', './src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -119,7 +120,7 @@ export default defineConfig({
           // 输入能力仿真用例独立成 project，见 browser project 的 exclude 说明。
           name: 'browser-touch',
           include: BROWSER_TOUCH_SPECS,
-          setupFiles: ['./src/i18n/__tests__/setup.ts'],
+          setupFiles: ['./src/__tests__/browser-setup.ts', './src/i18n/__tests__/setup.ts'],
           browser: {
             enabled: true,
             headless: true,

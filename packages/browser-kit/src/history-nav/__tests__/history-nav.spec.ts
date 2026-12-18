@@ -178,7 +178,7 @@ describe('history-nav 测试', () => {
       // 必须还原到安装前的第三方 patch，而不是 delete 回原型方法
       expect(window.history.pushState).toBe(priorPatch)
     } finally {
-      delete (window.history as unknown as Record<string, unknown>).pushState
+      Reflect.deleteProperty(window.history, 'pushState')
     }
   })
 
@@ -204,7 +204,7 @@ describe('history-nav 测试', () => {
       expect(downstreamCalls).toEqual(['#/after-dispose'])
       expect(listener).not.toHaveBeenCalled()
     } finally {
-      delete (window.history as unknown as Record<string, unknown>).pushState
+      Reflect.deleteProperty(window.history, 'pushState')
     }
   })
 

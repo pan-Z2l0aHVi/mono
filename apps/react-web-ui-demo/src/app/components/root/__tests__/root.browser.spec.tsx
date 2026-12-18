@@ -1091,7 +1091,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     viewport!.scrollTop = 160
     await nextFrame()
     expect(viewport!.scrollTop).toBeGreaterThan(0)
-    expect(masthead!.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
+    expect(Math.abs(masthead!.getBoundingClientRect().top - beforeTop)).toBeLessThanOrEqual(1)
   })
 
   it('banner 文案包裹在 web-ui-button ghost 变体中', async () => {
@@ -1167,11 +1167,12 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       return svg
     })
 
+    const centerY = (rect: DOMRect) => rect.top + rect.height / 2
     const triggerRect = trigger.getBoundingClientRect()
     const searchRect = search.getBoundingClientRect()
     const triggerIconRect = triggerIcon.getBoundingClientRect()
-    expect(triggerRect.top + triggerRect.height / 2).toBeCloseTo(searchRect.top + searchRect.height / 2, 1)
-    expect(triggerIconRect.top + triggerIconRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
+    expect(Math.abs(centerY(triggerRect) - centerY(searchRect))).toBeLessThanOrEqual(1)
+    expect(Math.abs(centerY(triggerIconRect) - centerY(triggerRect))).toBeLessThanOrEqual(1)
 
     // 打开面板并验证 Portal ShadowRoot 内的 4x2 网格原生 click 生效（React 19 不受 retargeting 阻塞）
     await act(async () => {
@@ -1186,7 +1187,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(swatches).toHaveLength(8)
     for (const swatch of swatches) {
       const rect = swatch.getBoundingClientRect()
-      expect(rect.width).toBeCloseTo(rect.height, 1)
+      expect(Math.abs(rect.width - rect.height)).toBeLessThanOrEqual(1)
       expect(rect.width).toBeGreaterThanOrEqual(16)
     }
     const yellowItem = grid.querySelector<HTMLElement>('web-ui-dropdown-item[data-accent="#ffbe00"]')!

@@ -119,6 +119,7 @@ async function mountPage(path: string, waitingForTestId: string) {
 describe('网格列数基线（浏览器）', () => {
   afterEach(async () => {
     cleanup()
+    localStorage.clear()
     await setViewport(BREAKPOINTS[0]!, VIEWPORT_HEIGHT)
   })
 

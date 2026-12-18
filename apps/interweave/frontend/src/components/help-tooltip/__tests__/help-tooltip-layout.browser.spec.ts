@@ -65,16 +65,20 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
       const btn = query<WebUiButton>(helpBox, 'web-ui-button')
       await btn.updateComplete
 
+      const anchor = query<HTMLElement>(helpBox, ':scope > span')
       const plainRect = plainBox.getBoundingClientRect()
       const helpRect = helpBox.getBoundingClientRect()
+      const anchorRect = anchor.getBoundingClientRect()
       const btnRect = btn.getBoundingClientRect()
 
       expect(Math.abs(helpRect.height - plainRect.height), `${size} 高度不应被 ? 按钮撑大`).toBeLessThanOrEqual(0.5)
       expect(Math.abs(helpRect.width - plainRect.width), `${size} 宽度不应被 ? 按钮撑大`).toBeLessThanOrEqual(0.5)
       expect(btnRect.left, `${size} ? 按钮应位于锚点容器右侧`).toBeGreaterThan(helpRect.right)
-      const helpCenterY = helpRect.top + helpRect.height / 2
+      // HelpTooltip 相对自身 inline-flex 锚点（:scope > span）垂直居中；外层 block div 的 21px 行盒基线
+      // 会随各平台系统字体度量偏移 0.5–1.5px，不能拿外层 div 中线替代锚点中线。
+      const anchorCenterY = anchorRect.top + anchorRect.height / 2
       const btnCenterY = btnRect.top + btnRect.height / 2
-      expect(Math.abs(btnCenterY - helpCenterY), `${size} ? 按钮应与锚点垂直居中对齐`).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnCenterY - anchorCenterY), `${size} ? 按钮应与锚点垂直居中对齐`).toBeLessThanOrEqual(1)
     }
   })
 

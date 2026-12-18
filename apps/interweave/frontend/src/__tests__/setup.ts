@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterAll } from 'vite-plus/test'
 
 /*
@@ -51,7 +52,16 @@ if (!Element.prototype.getAnimations) {
   Element.prototype.getAnimations = () => []
 }
 if (!Element.prototype.animate) {
-  Element.prototype.animate = () => ({ id: '', cancel() {}, finished: Promise.resolve() }) as unknown as Animation
+  Element.prototype.animate = () => fromPartial<Animation>({ id: '', cancel() {}, finished: Promise.resolve() })
+}
+
+// jsdom 不实现 HTMLMediaElement 的媒体控制方法，默认会向 stderr 输出 Not implemented 噪声。
+if (typeof HTMLMediaElement !== 'undefined') {
+  Object.defineProperties(HTMLMediaElement.prototype, {
+    play: { value: () => Promise.resolve(), configurable: true, writable: true },
+    pause: { value: () => {}, configurable: true, writable: true },
+    load: { value: () => {}, configurable: true, writable: true }
+  })
 }
 
 // jsdom 不提供文字范围的布局；列表中的 middle-ellipsis 需要可重复的宽度量具。
