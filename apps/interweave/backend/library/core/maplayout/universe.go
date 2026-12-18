@@ -453,7 +453,7 @@ func planetIsRetrograde(resourceID string) bool {
 	return float64(fnv32a(resourceID+":orbit-retrograde"))/float64(math.MaxUint32) < 0.10
 }
 
-// planetAngularSpeed 组合开普勒基速保底、三档分层倍率与角速度/线速度双上限，
+// planetAngularSpeed 组合开普勒基速保底、轻微轨道微扰与角速度/线速度双上限，
 // 并结合原行星盘主旋向与捕获逆行判定输出带符号角速度。
 func planetAngularSpeed(semiMajor float64, profile orbitSpeedProfile, resourceID string, mainSpin float64) float64 {
 	base := keplerBaseSpeed(semiMajor, profile)
@@ -627,7 +627,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 		}
 	}
 
-	// 3. 为每颗恒星排布 S 型专属椭圆轨道（允许同轨多行星重合轨道，同轨同速等平近点角防碰撞，按 CreatedAt ASC, ResourceID ASC 确定性排序）。
+	// 3. 为每颗恒星排布 S 型专属独立椭圆轨道（每颗行星独占一条轨道，按 CreatedAt ASC, ResourceID ASC 确定性排序）。
 	for _, sw := range stars {
 		sort.Slice(sw.exclusivePlanets, func(i, j int) bool {
 			return compareResourceOrder(sw.exclusivePlanets[i], sw.exclusivePlanets[j])
@@ -952,7 +952,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 			innerCoreR += 28.0
 		}
 
-		// P 型环多星大椭圆轨道（允许同轨多共享行星重合轨道，同轨同速等相位防碰撞，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
+		// P 型环多星独立椭圆轨道（每颗共享行星独占一条轨道，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
 		sort.Slice(sys.shared, func(i, j int) bool {
 			if len(sys.shared[i].TagIDs) != len(sys.shared[j].TagIDs) {
 				return len(sys.shared[i].TagIDs) < len(sys.shared[j].TagIDs)

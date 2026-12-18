@@ -1148,7 +1148,7 @@ export const defineMapCanvasRenderer = () =>
       }
 
       if (lod === 'macro') {
-        // 宏观彗星：按 ResourceKind 分组合批绘制纯色微点（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免），并附带银灰拖尾线
+        // 宏观彗星：统一浅冰蓝配色合批绘制微点与拖尾线（屏幕直径 < 1.5px 跳过，聚焦/搜索豁免）
         const drawMacroCometBatch = (comets: readonly RenderComet[]) => {
           if (comets.length === 0) return
           const activeCometsByColor = new Map<string, Array<{ x: number; y: number; r: number }>>()
@@ -1983,7 +1983,7 @@ export const defineMapCanvasRenderer = () =>
       }
 
       const hoveredResourceHandledByDom = (kind: 'planet' | 'comet', id: string): boolean => {
-        if (lod === 'micro') return false
+        if (lod !== 'meso') return false
         const h = state.hoveredTarget
         if (!h || h.kind !== kind || h.id !== id) return false
         const f = state.focusedTarget

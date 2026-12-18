@@ -16,8 +16,17 @@ export function useLongPressClickGuard(options: LongPressClickGuardOptions = {})
 
   let downPoint: { x: number; y: number; time: number } | null = null
   let suppressNextClick = false
+  let resetTimer: number | null = null
+
+  function clearResetTimer(): void {
+    if (resetTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(resetTimer)
+      resetTimer = null
+    }
+  }
 
   function onPointerDown(event: PointerEvent): void {
+    clearResetTimer()
     if (event.button !== 0) {
       downPoint = null
       suppressNextClick = false
@@ -43,18 +52,22 @@ export function useLongPressClickGuard(options: LongPressClickGuardOptions = {})
     }
     downPoint = null
     if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
+      clearResetTimer()
+      resetTimer = window.setTimeout(() => {
         suppressNextClick = false
+        resetTimer = null
       }, 0)
     }
   }
 
   function onPointerCancel(): void {
+    clearResetTimer()
     downPoint = null
     suppressNextClick = false
   }
 
   function consumeSuppressedClick(): boolean {
+    clearResetTimer()
     const suppressed = suppressNextClick
     suppressNextClick = false
     return suppressed
