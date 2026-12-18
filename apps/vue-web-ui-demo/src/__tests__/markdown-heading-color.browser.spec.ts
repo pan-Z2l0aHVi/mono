@@ -32,12 +32,7 @@ const FIXTURE_NODES: readonly MetaNode[] = [
   { label: 'p', content: '<a class="body-link" href="#other">Body link</a>' }
 ]
 
-function mountMarkdownHeading(appearance: 'light' | 'dark'): {
-  theme: HTMLElement
-  heading: HTMLElement
-  link: HTMLAnchorElement
-  bodyLink: HTMLAnchorElement
-} {
+function mountMarkdownHeading(appearance: 'light' | 'dark') {
   const theme = document.createElement('web-ui-theme')
   theme.setAttribute('appearance', appearance)
   theme.setAttribute('motion', 'none')
@@ -64,7 +59,7 @@ describe('Markdown 标题锚点配色（浏览器）', () => {
       document.body.replaceChildren()
       const { theme, heading, link, bodyLink } = mountMarkdownHeading(appearance)
       await customElements.whenDefined('web-ui-theme')
-      await (theme as unknown as { updateComplete?: Promise<unknown> }).updateComplete
+      await theme.updateComplete
 
       expect(heading.contains(link)).toBe(true)
 

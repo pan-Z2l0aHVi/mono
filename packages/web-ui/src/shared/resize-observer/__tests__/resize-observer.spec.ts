@@ -1,8 +1,9 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { observeInlineSize, observeResize } from '..'
 
-interface FakeObserverInstance {
+interface FakeObserverInstance extends ResizeObserver {
   readonly callback: ResizeObserverCallback
   readonly observed: Map<Element, ResizeObserverOptions | undefined>
   readonly unobserved: Element[]
@@ -40,14 +41,14 @@ function installFakeResizeObserver() {
   return {
     instances,
     emit(instance: FakeObserverInstance, target: Element, width: number, height = 0) {
-      const entry = {
+      const entry = fromPartial<ResizeObserverEntry>({
         target,
         contentRect: { width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) },
         borderBoxSize: [],
         contentBoxSize: [],
         devicePixelContentBoxSize: []
-      } as unknown as ResizeObserverEntry
-      instance.callback([entry], instance as unknown as ResizeObserver)
+      })
+      instance.callback([entry], instance)
     }
   }
 }
