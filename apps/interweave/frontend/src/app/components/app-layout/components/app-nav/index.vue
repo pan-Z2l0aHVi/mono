@@ -34,7 +34,7 @@ const navItems = computed(
  * 全属性过渡会把它从深色文字色补间到浅蓝，Tab 过去时边缘先黑一下再变蓝。
  */
 const navItemClass =
-  'flex items-center gap-2 w-full min-w-9 min-h-9 px-2.5 border-0 rounded-full cursor-pointer text-left text-(--wui-color-text) [--wui-icon-color:var(--wui-color-accent)] active:bg-(--wui-color-state-layer-active) data-[active=true]:bg-(--wui-color-surface-control) data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_95%,var(--wui-color-text))] data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_85%,var(--wui-color-text))] dark:data-[active=true]:bg-white/8 dark:data-[active=true]:hover:bg-white/11 dark:data-[active=true]:active:bg-white/15'
+  'flex items-center gap-2 w-full min-w-9 min-h-9 px-2.5 border-0 rounded-full text-left text-(--wui-color-text) [--wui-icon-color:var(--wui-color-accent)] active:bg-(--wui-color-state-layer-active) data-[active=true]:bg-(--wui-color-surface-control) data-[active=true]:hover:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_95%,var(--wui-color-text))] data-[active=true]:active:bg-[color-mix(in_srgb,var(--wui-color-surface-control)_85%,var(--wui-color-text))] dark:data-[active=true]:bg-white/8 dark:data-[active=true]:hover:bg-white/11 dark:data-[active=true]:active:bg-white/15'
 
 function selectNav(item: (typeof navItems.value)[number]) {
   emit('navigate', item.key)

@@ -482,7 +482,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                   <label
                     v-for="preset in presets"
                     :key="preset.value"
-                    class="relative grid size-8 shrink-0 cursor-pointer place-items-center"
+                    class="relative grid size-8 shrink-0 place-items-center"
                   >
                     <input
                       type="radio"
@@ -491,7 +491,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                       :checked="accent === preset.value"
                       :tabindex="accent === preset.value ? 0 : -1"
                       :aria-label="`强调色 ${preset.label}`"
-                      class="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                      class="peer absolute inset-0 size-full opacity-0"
                       @change="pickAccent(preset.value)"
                     />
                     <span

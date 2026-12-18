@@ -50,8 +50,8 @@ function findSelectedTriggerByValue(
 
 @customElement('web-ui-segmented')
 export class WebUiSegmented extends FormAssociated(LitElement) {
-  // track 底色与 glass 按钮同源（--wui-color-surface-glass）、无 backdrop blur，描边环与投影
-  // 仍由 .wui-glass 提供且全状态同值；indicator 恒挂同一配方，静止态由 surface-segmented 实色
+  // track 与 glass 按钮同源（.wui-glass 提供 --wui-color-surface-glass、backdrop blur、描边环与投影，
+  // 且全状态同值）；indicator 恒挂同一配方，静止态由 surface-segmented 实色
   // 盖住玻璃输出，按压与拖拽态才透出玻璃。
   // variant="raised" 切回经典形态：flat 灰 track（surface-segmented-track、无环无投影）+
   // 实体 indicator（surface-selected + 柔投影；浅色取 #fff、深色取 #1c1c1f，比 track 低一档），

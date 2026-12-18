@@ -283,13 +283,7 @@ onUnmounted(() => {
                   : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
               "
             >
-              <web-ui-button
-                icon
-                variant="ghost"
-                class="cursor-pointer"
-                :aria-label="GITHUB_LABEL"
-                @click="openGithubRepo"
-              >
+              <web-ui-button icon variant="ghost" :aria-label="GITHUB_LABEL" @click="openGithubRepo">
                 <web-ui-icon :icon="octiconMarkGithub24" :size="18" aria-hidden="true"></web-ui-icon>
               </web-ui-button>
               <web-ui-select

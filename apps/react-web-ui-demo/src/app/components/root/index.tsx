@@ -179,7 +179,7 @@ function SidebarComponentItem({
         </Link>
         <button
           type="button"
-          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active) cursor-pointer"
+          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)"
           aria-expanded={expanded}
           aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
           onClick={() => onToggle(item.path, !expanded)}
@@ -439,13 +439,7 @@ export function Root() {
                       : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
                   }
                 >
-                  <web-ui-button
-                    icon
-                    variant="ghost"
-                    className="cursor-pointer"
-                    aria-label={GITHUB_LABEL}
-                    onClick={openGithubRepo}
-                  >
+                  <web-ui-button icon variant="ghost" aria-label={GITHUB_LABEL} onClick={openGithubRepo}>
                     <web-ui-icon icon={octiconMarkGithub24} size={18} aria-hidden="true"></web-ui-icon>
                   </web-ui-button>
                   <web-ui-select

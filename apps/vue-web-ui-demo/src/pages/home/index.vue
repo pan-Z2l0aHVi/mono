@@ -416,10 +416,14 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 </div>
               </div>
 
-              <web-ui-theme v-else-if="link.path === '/components/theme'" :appearance="previewAppearance" class="block">
+              <web-ui-theme
+                v-else-if="link.path === '/components/theme'"
+                :appearance="previewAppearance"
+                class="block w-full max-w-[240px]"
+              >
                 <button
                   type="button"
-                  class="flex w-full max-w-[240px] cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+                  class="flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
                   @click="togglePreviewAppearance"
                 >
                   <span
@@ -430,7 +434,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                       :size="15"
                     ></web-ui-icon>
                   </span>
-                  <span class="text-xs font-medium">切换明暗模式</span>
+                  <span class="whitespace-nowrap text-xs font-medium">切换明暗模式</span>
                 </button>
               </web-ui-theme>
 
@@ -497,7 +501,6 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                     slot="suffix"
                     :icon="lucideChevronDown"
                     :size="14"
-                    class="transition-transform duration-200"
                     :class="{ 'rotate-180': collapseOpen }"
                   ></web-ui-icon>
                 </web-ui-button>
@@ -607,7 +610,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                   <web-ui-icon :icon="lucideCheck" :size="16" class="shrink-0 text-(--wui-color-success)"></web-ui-icon>
                   <div class="min-w-0 text-left">
                     <div class="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
-                    <div class="truncate text-[11px] text-(--wui-color-text-secondary)">最新设置已同步生效</div>
+                    <div class="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
                   </div>
                 </div>
                 <web-ui-button size="24" class="shrink-0" @click="triggerToast">触发通知</web-ui-button>
@@ -625,7 +628,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
     <web-ui-dialog :open="dialogOpen" heading="确认保存更改？" @open-change="onDialogOpenChange">
       <p class="m-0 text-left text-sm">确认后将立即应用本次修改，之后仍可随时调整。</p>
       <web-ui-button slot="footer" full variant="primary" @click="dialogOpen = false">确认保存</web-ui-button>
-      <web-ui-button slot="footer" full @click="dialogOpen = false">取消</web-ui-button>
+      <web-ui-button slot="footer" full variant="secondary" @click="dialogOpen = false">取消</web-ui-button>
     </web-ui-dialog>
 
     <web-ui-drawer

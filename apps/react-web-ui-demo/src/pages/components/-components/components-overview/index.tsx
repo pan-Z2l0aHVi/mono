@@ -310,7 +310,7 @@ export function ComponentsOverview() {
           aria-label="刻度滑块"
           onInput={(event: React.FormEvent<WebUiSlider>) => setMarkedSliderValue(event.currentTarget.value)}
         ></web-ui-slider>
-        <div className="flex justify-between text-[11px] tabular-nums text-(--wui-color-text-secondary)">
+        <div className="flex justify-between text-xs tabular-nums text-(--wui-color-text-secondary)">
           {SLIDER_MARK_LABELS.map(label => (
             <span key={label}>{label}</span>
           ))}
@@ -380,7 +380,7 @@ export function ComponentsOverview() {
             slot="suffix"
             icon={lucideChevronDown}
             size={14}
-            className={`transition-transform duration-200 ${collapseOpen ? 'rotate-180' : ''}`}
+            className={collapseOpen ? 'rotate-180' : ''}
           ></web-ui-icon>
         </web-ui-button>
         <div slot="content" className="px-3 py-2 text-sm text-(--wui-color-text-secondary)">
@@ -400,7 +400,7 @@ export function ComponentsOverview() {
             slot="suffix"
             icon={lucideChevronRight}
             size={14}
-            className={`transition-transform duration-200 ${collapseHorizontalOpen ? 'rotate-180' : ''}`}
+            className={collapseHorizontalOpen ? 'rotate-180' : ''}
           ></web-ui-icon>
         </web-ui-button>
         <div slot="content" className="min-w-0">
@@ -421,7 +421,7 @@ export function ComponentsOverview() {
             slot="suffix"
             icon={lucideChevronDown}
             size={14}
-            className={`transition-transform duration-200 ${collapsePeekOpen ? 'rotate-180' : ''}`}
+            className={collapsePeekOpen ? 'rotate-180' : ''}
           ></web-ui-icon>
         </web-ui-button>
         <div slot="content" className="space-y-1 px-3 py-2 text-xs leading-relaxed text-(--wui-color-text-secondary)">

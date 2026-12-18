@@ -460,7 +460,7 @@ describe('map page (universe view)', () => {
     const tooltip = document.querySelector<HTMLElement>('[data-testid="map-hover-tooltip"]')
     expect(tooltip).toBeTruthy()
     expect(tooltip!.textContent?.trim()).toBe('未整理草图')
-    expect(canvas!.style.cursor).toBe('pointer')
+    expect(canvas!.style.cursor).toBe('default')
 
     // 刷新数据移除该彗星（保留另一颗行星使画布维持非空）
     const nextUni = makeUniverse({ comets: [], total_resource_count: 1, topology_hash: 'topology-2' })

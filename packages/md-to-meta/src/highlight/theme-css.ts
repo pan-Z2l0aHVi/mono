@@ -39,15 +39,16 @@ ${darkSelector} .${MDM_CODE_CLASS} .${LINE_NUMBER_CLASS} {
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS},
 ${darkSelector} .${MDM_HEADING_CLASS} {
-  color: rgb(255 255 255 / 0.81);
+  color: var(--wui-color-text, #dcdce0);
 }
 
 ${darkSelector} .${MDM_MARKDOWN_SECONDARY_CLASS} {
-  color: rgb(255 255 255 / 0.46);
+  color: var(--wui-color-text-secondary, #98989f);
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} :not(pre) > code {
-  color: var(--mdm-code-color, #ff857a);
+  color: var(--mdm-code-color, #ff7369);
+  background-color: var(--wui-color-surface-control, #3a3a3e);
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} a {
@@ -56,20 +57,20 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} a {
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} hr {
-  border-top-color: rgb(255 255 255 / 0.094);
+  border-top-color: var(--wui-color-border, rgb(255 255 255 / 0.11));
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} pre:not(.${MDM_CODE_CLASS}) {
-  background-color: rgb(255 255 255 / 0.055);
+  background-color: var(--wui-color-surface-raised, #303034);
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} th,
 ${darkSelector} .${MDM_MARKDOWN_CLASS} td {
-  border-color: rgb(255 255 255 / 0.094);
+  border-color: var(--wui-color-border, rgb(255 255 255 / 0.11));
 }
 
 ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
-  background-color: rgb(255 255 255 / 0.055);
+  background-color: var(--wui-color-surface-raised, #303034);
 }
 `
     : ''
@@ -129,7 +130,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
     'Segoe UI Emoji', 'Segoe UI Symbol';
   font-size: var(--mdm-font-size, 14px);
   line-height: 1.5;
-  color: #37352f;
+  color: var(--wui-color-text, #1b1b20);
   overflow-wrap: break-word;
 }
 
@@ -183,9 +184,9 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 
   font-family: SFMono-Regular, menlo, consolas, 'Liberation Mono', courier, monospace;
   font-size: 85%;
-  color: var(--mdm-code-color, #b91c1c);
+  color: var(--mdm-code-color, #eb5757);
 
-  background-color: rgb(135 131 120 / 0.15);
+  background-color: var(--wui-color-surface-control, #eeeef3);
 }
 
 .${MDM_MARKDOWN_CLASS} a {
@@ -205,7 +206,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 .${MDM_MARKDOWN_CLASS} hr {
   margin: 16px 0;
   border: 0;
-  border-top: 1px solid rgb(55 53 47 / 0.16);
+  border-top: 1px solid var(--wui-color-border, rgb(27 27 48 / 0.1));
 }
 
 .${MDM_MARKDOWN_CLASS} img {
@@ -229,7 +230,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
   font-size: 85%;
   line-height: 1.5;
 
-  background-color: rgb(247 246 243);
+  background-color: var(--wui-color-surface-raised, #f2f2f7);
 }
 
 .${MDM_MARKDOWN_CLASS} pre code {
@@ -264,7 +265,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 .${MDM_MARKDOWN_CLASS} th,
 .${MDM_MARKDOWN_CLASS} td {
   padding: 7px 9px;
-  border: 1px solid #e9e9e7;
+  border: 1px solid var(--wui-color-border, rgb(27 27 48 / 0.1));
 
   text-align: left;
   overflow-wrap: break-word;
@@ -274,7 +275,7 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 .${MDM_MARKDOWN_CLASS} th {
   font-weight: 500;
   white-space: nowrap;
-  background-color: rgb(242 241 238 / 0.5);
+  background-color: var(--wui-color-surface-raised, #f2f2f7);
 }
 
 .${MDM_MARKDOWN_CLASS} td > code {
@@ -283,13 +284,13 @@ ${darkSelector} .${MDM_MARKDOWN_CLASS} th {
 }
 
 .${MDM_MARKDOWN_SECONDARY_CLASS} {
-  color: rgb(55 53 47 / 0.65);
+  color: var(--wui-color-text-secondary, #6a6a70);
 }
 
 .${MDM_HEADING_CLASS} {
   margin: 0;
   font-weight: 600;
-  color: #37352f;
+  color: var(--wui-color-text, #1b1b20);
   text-wrap: balance;
 }
 

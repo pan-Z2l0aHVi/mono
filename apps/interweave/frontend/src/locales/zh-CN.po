@@ -670,11 +670,9 @@ msgid "移除"
 msgstr "移除"
 
 #. 0: count
-#. 0: props.totalCount
 #. 0: props.queue.length
 #. 0: total
 #: src/components/restore-dialog/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 #: src/pages/library/-components/add-dialog/index.vue
 #: src/pages/map/-components/map-resource-drawer/index.vue
 msgid "{0} 项"
@@ -912,6 +910,7 @@ msgstr "找回资源"
 
 #: src/components/detail-drawer/index.vue
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "来源"
 msgstr "来源"
 
@@ -1158,7 +1157,9 @@ msgid "粘贴链接"
 msgstr "粘贴链接"
 
 #. 0: item.url
+#. 0: props.label
 #: src/components/resource-link-dialog/index.vue
+#: src/components/tag-pill/index.vue
 msgid "移除 {0}"
 msgstr "移除 {0}"
 
@@ -1481,6 +1482,9 @@ msgstr "降序"
 msgid "升序"
 msgstr "升序"
 
+#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/gallery/index.vue
 #: src/pages/library/-components/toolbar/index.vue
 msgid "重置筛选"
 msgstr "重置筛选"
@@ -1946,37 +1950,10 @@ msgstr "高级筛选{0}"
 msgid "仅未打标"
 msgstr "仅未打标"
 
-#. 0: tag
-#. 0: tag
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-msgid "包含 #{0}"
-msgstr "包含 #{0}"
-
-#. 0: tag
-#. 0: tag
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-msgid "排除 #{0}"
-msgstr "排除 #{0}"
-
-#. 0: formatSourceLabel(filterSource)
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-msgid "来源: {0}"
-msgstr "来源: {0}"
-
 #. 0: searchQuery.trim()
-#. 0: searchQuery.trim()
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "关键词: {0}"
 msgstr "关键词: {0}"
-
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/index.vue
-msgid "清空筛选"
-msgstr "清空筛选"
 
 #: src/pages/map/-components/map-header/index.vue
 msgid "暂停公转"
@@ -2164,20 +2141,10 @@ msgstr "当前来源地址为空，请先更换资源"
 msgid "该位置已被资源库中的其他资源占用"
 msgstr "该位置已被资源库中的其他资源占用"
 
-#. 0: props.includeTags.length
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-msgid "包含 {0}"
-msgstr "包含 {0}"
-
 #. 0: props.excludeTags.length
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "排除 {0}"
 msgstr "排除 {0}"
-
-#. 0: props.matchedCount; 1: props.totalCount
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-msgid "{0} / {1} 项"
-msgstr "{0} / {1} 项"
 
 #. 0: tag
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
@@ -2193,10 +2160,6 @@ msgstr "标签 {0}（已排除）"
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "标签 {0}（未选中）"
 msgstr "标签 {0}（未选中）"
-
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-msgid "资源来源"
-msgstr "资源来源"
 
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "来源筛选"
@@ -2216,11 +2179,6 @@ msgid "链接"
 msgstr "链接"
 
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-msgid "清除"
-msgstr "清除"
-
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "仅看未打标"
 msgstr "仅看未打标"
 
@@ -2237,10 +2195,12 @@ msgid "标签点选操作"
 msgstr "标签点选操作"
 
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "包含"
 msgstr "包含"
 
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "排除"
 msgstr "排除"
 
@@ -2252,10 +2212,6 @@ msgstr "筛选标签"
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "没有匹配的标签"
 msgstr "没有匹配的标签"
-
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-msgid "切换上方「包含 / 排除」后点选标签"
-msgstr "切换上方「包含 / 排除」后点选标签"
 
 #: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
 msgid "右键点击标签可快速切换排除"
@@ -2488,3 +2444,37 @@ msgstr "已跳过"
 #: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-audio-scrub-bar/index.vue
 msgid "音频播放进度"
 msgstr "音频播放进度"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "移除仅未打标筛选"
+msgstr "移除仅未打标筛选"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "移除来源筛选"
+msgstr "移除来源筛选"
+
+#. 0: fmt
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "移除格式 .{0} 筛选"
+msgstr "移除格式 .{0} 筛选"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "移除关键词筛选"
+msgstr "移除关键词筛选"
+
+#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+msgid "资源来源"
+msgstr "资源来源"
+
+#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+msgid "切换下方「包含 / 排除」后点选标签"
+msgstr "切换下方「包含 / 排除」后点选标签"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "关键词"
+msgstr "关键词"
+
+#. 0: props.includeTags.length
+#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+msgid "包含 {0}"
+msgstr "包含 {0}"

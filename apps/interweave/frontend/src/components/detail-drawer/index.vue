@@ -184,7 +184,7 @@ function copyLocation(location: string) {
 }
 
 const quickButtonClass =
-  'detail-quick-button grid h-16 min-w-0 w-full flex-1 cursor-pointer box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
+  'detail-quick-button grid h-16 min-w-0 w-full flex-1 box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
 </script>
 
 <template>
@@ -473,7 +473,7 @@ const quickButtonClass =
         <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface) detail-delete">
           <button
             type="button"
-            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--wui-color-danger) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+            class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--interweave-ios-destructive) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('delete', renderedResource)"
           >
             删除资源

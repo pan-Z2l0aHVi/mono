@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
     :aria-valuenow="progressPercent"
     :aria-valuetext="`${progressPercent}%`"
     class="absolute inset-x-0 bottom-0 z-[6] flex items-end h-8 px-5 pb-2.5 touch-none"
-    :class="selectionMode ? 'pointer-events-none' : audioDragging ? 'cursor-grabbing' : 'cursor-pointer'"
+    :class="selectionMode ? 'pointer-events-none' : audioDragging ? 'cursor-grabbing' : 'cursor-grab'"
     @click.stop
     @keydown="handleAudioScrubKeydown"
     @focus="audioScrubFocused = true"
