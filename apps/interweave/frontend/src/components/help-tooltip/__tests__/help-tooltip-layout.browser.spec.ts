@@ -12,12 +12,14 @@ import SettingsDialog from '@/app/components/app-layout/components/settings-dial
 
 import HelpTooltip from '../index.vue'
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
 
-afterEach(() => {
+afterEach(async () => {
   for (const app of apps.splice(0)) app.unmount()
   for (const host of hosts.splice(0)) host.remove()
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏览器）', () => {

@@ -56,10 +56,12 @@ async function mountApp(options: { mobile?: boolean; collapsed?: boolean } = {})
   }
 }
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const hosts: HTMLElement[] = []
-afterEach(() => {
+afterEach(async () => {
   for (const h of hosts.splice(0)) h.remove()
   localStorage.clear()
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {

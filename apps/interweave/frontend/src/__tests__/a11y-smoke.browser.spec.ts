@@ -15,12 +15,14 @@ import type { ResourceView } from '@/stores/library'
 
 import type { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const mountedCleanup: Array<() => void> = []
 
-afterEach(() => {
+afterEach(async () => {
   while (mountedCleanup.length > 0) {
     mountedCleanup.pop()?.()
   }
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 const DummyContentPage = defineComponent({

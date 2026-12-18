@@ -314,11 +314,13 @@ async function mountMapPage(initialUniverse?: UniverseDTO) {
   }
 }
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const cleanups: Array<() => void> = []
-afterEach(() => {
+afterEach(async () => {
   while (cleanups.length > 0) {
     cleanups.pop()?.()
   }
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 describe('map page (universe view)', () => {

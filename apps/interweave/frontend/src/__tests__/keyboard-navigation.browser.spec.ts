@@ -109,9 +109,11 @@ async function holdSpaceUntilMenu(expectedLabel: string, reason: string) {
   }
 }
 
+const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const cleanups: (() => void)[] = []
-afterEach(() => {
+afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) cleanup()
+  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {

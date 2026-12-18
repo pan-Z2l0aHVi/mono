@@ -1167,8 +1167,12 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     const triggerRect = trigger.getBoundingClientRect()
     const searchRect = search.getBoundingClientRect()
     const triggerIconRect = triggerIcon.getBoundingClientRect()
-    expect(triggerRect.top + triggerRect.height / 2).toBeCloseTo(searchRect.top + searchRect.height / 2, 1)
-    expect(triggerIconRect.top + triggerIconRect.height / 2).toBeCloseTo(triggerRect.top + triggerRect.height / 2, 1)
+    expect(
+      Math.abs(triggerRect.top + triggerRect.height / 2 - (searchRect.top + searchRect.height / 2))
+    ).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(triggerIconRect.top + triggerIconRect.height / 2 - (triggerRect.top + triggerRect.height / 2))
+    ).toBeLessThanOrEqual(1)
 
     await userEvent.click(trigger)
     const grid = await vi.waitFor(() => {

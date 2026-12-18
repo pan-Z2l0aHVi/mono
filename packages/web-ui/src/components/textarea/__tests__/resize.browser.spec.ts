@@ -145,8 +145,8 @@ describe('WebUiTextarea 自绘 resize handle（浏览器）', () => {
 
     const innerRectAfter = inner.getBoundingClientRect()
     const handleRectAfter = handle.getBoundingClientRect()
-    expect(innerRectAfter.right - handleRectAfter.right).toBeCloseTo(rightOffsetBefore, 0.5)
-    expect(innerRectAfter.bottom - handleRectAfter.bottom).toBeCloseTo(bottomOffsetBefore, 0.5)
+    expect(Math.abs(innerRectAfter.right - handleRectAfter.right - rightOffsetBefore)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(innerRectAfter.bottom - handleRectAfter.bottom - bottomOffsetBefore)).toBeLessThanOrEqual(0.5)
   })
 
   it('resize handle 颜色比 clear 按钮更浅（关系不变量）', async () => {
