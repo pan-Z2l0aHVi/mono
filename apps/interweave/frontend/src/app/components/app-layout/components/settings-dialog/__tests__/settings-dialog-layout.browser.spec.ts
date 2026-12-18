@@ -11,14 +11,12 @@ import { query } from '@/__tests__/test-utils'
 
 import SettingsDialog from '../index.vue'
 
-const defaultViewport = { width: window.innerWidth, height: window.innerHeight }
 const hosts: HTMLElement[] = []
 const apps: { unmount: () => void }[] = []
 
-afterEach(async () => {
+afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
   for (const host of hosts.splice(0)) host.remove()
-  await page.viewport(defaultViewport.width, defaultViewport.height)
 })
 
 async function mountSettingsDialog() {

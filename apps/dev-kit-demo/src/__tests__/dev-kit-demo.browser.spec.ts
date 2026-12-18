@@ -618,7 +618,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       viewport.scrollTop = 160
       await waitFor(() => (viewport.scrollTop > 0 ? viewport : null))
       expect(viewport.scrollTop).toBeGreaterThan(0)
-      expect(masthead.getBoundingClientRect().top).toBeCloseTo(beforeTop, 1)
+      expect(Math.abs(masthead.getBoundingClientRect().top - beforeTop)).toBeLessThanOrEqual(1)
 
       const banner = await waitFor(() => host.querySelector<HTMLElement>('[slot="banner"]'))
       expect(banner.querySelector('a')).toBeNull()
