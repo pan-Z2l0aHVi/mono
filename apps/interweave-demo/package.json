@@ -8,7 +8,7 @@
     "build": "node scripts/sync-locales.mjs && vue-tsc --noEmit && vp build --mode build",
     "preview": "vp preview",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vp test run"
+    "test": "node scripts/sync-locales.mjs && vp test run"
   },
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",
