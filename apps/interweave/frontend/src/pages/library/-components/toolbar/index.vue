@@ -147,7 +147,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
 </script>
 
 <template>
-  <div class="w-full">
+  <div class="wui-no-select w-full">
     <!--
       窗口拖动区是行内一层透明底：它只铺这一行自己的盒子，控件压在它上面，所以按下永远落不到
       拖动区——空白与内边距能拖窗口，按钮与输入框不会。不再需要给控件逐个标退出（见 global.css）。

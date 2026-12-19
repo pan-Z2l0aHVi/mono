@@ -124,7 +124,7 @@ const containerClass = computed(() => {
   const leadingPad = isFramelessTag.value ? 'pl-0.5' : props.hash && !props.prefix ? 'pl-2' : 'pl-2.5'
   const trailingPad = isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
   return [
-    'inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
+    'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
     leadingPad,
     trailingPad,
     surfaceClass.value

@@ -69,6 +69,8 @@
 }
 
 input {
+  user-select: text;
+
   flex: 1;
 
   min-width: 48px;
@@ -86,6 +88,8 @@ input {
 
   background: transparent;
   outline: none;
+
+  -webkit-touch-callout: default;
 
   &::-webkit-inner-spin-button,
   &::-webkit-outer-spin-button {
@@ -151,6 +155,7 @@ input {
 
 .num-btn {
   cursor: default;
+  user-select: none;
 
   display: flex;
   flex-shrink: 0;
@@ -166,6 +171,8 @@ input {
   color: var(--wui-color-text-secondary, #6a6a70);
 
   background: var(--wui-internal-num-btn-bg);
+
+  -webkit-touch-callout: none;
 
   &:disabled {
     cursor: not-allowed;

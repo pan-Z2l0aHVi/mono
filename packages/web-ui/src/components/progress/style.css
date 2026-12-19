@@ -5,9 +5,14 @@
 }
 
 :host {
+  user-select: none;
+
   display: block;
+
   width: 100%;
   min-width: 0;
+
+  -webkit-touch-callout: none;
 }
 
 .wui-progress {
