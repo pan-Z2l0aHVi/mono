@@ -929,6 +929,9 @@ importers:
       '@greypan/web-ui':
         specifier: workspace:*
         version: link:../../packages/web-ui
+      '@tanstack/react-router':
+        specifier: 'catalog:'
+        version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -960,6 +963,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))
+      '@tanstack/router-plugin':
+        specifier: 'catalog:'
+        version: 1.170.1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(rollup@4.65.1)(supports-color@10.2.2)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.34))
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6541,7 +6547,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.29.7
       '@babel/helper-validator-option': 7.29.7
-      browserslist: 4.29.5
+      browserslist: 4.29.6
       lru-cache: 5.1.1
       semver: 6.3.1
 
@@ -7978,6 +7984,31 @@ snapshots:
       - supports-color
       - unloader
 
+  '@tanstack/router-plugin@1.170.1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(rollup@4.65.1)(supports-color@10.2.2)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.34))':
+    dependencies:
+      '@babel/core': 7.29.7(supports-color@10.2.2)
+      '@babel/template': 7.29.7
+      '@babel/types': 7.29.11
+      '@tanstack/router-core': 1.172.0
+      '@tanstack/router-generator': 1.169.1(supports-color@10.2.2)
+      '@tanstack/router-utils': 1.163.0(supports-color@10.2.2)
+      chokidar: 5.0.0
+      unplugin: 3.7.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1))(rollup@4.65.1)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.34))
+      zod: 4.6.7
+    optionalDependencies:
+      '@tanstack/react-router': 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(vue-tsc@3.3.13(typescript@6.0.3))(yaml@2.9.1)'
+      webpack: 5.113.0(lightningcss@1.33.0)(postcss@8.5.34)
+    transitivePeerDependencies:
+      - '@farmfe/core'
+      - '@rspack/core'
+      - bun-types-no-globals
+      - esbuild
+      - rolldown
+      - rollup
+      - supports-color
+      - unloader
+
   '@tanstack/router-utils@1.163.0(supports-color@10.2.2)':
     dependencies:
       '@babel/generator': 7.29.8
@@ -8995,8 +9026,7 @@ snapshots:
 
   baseline-browser-mapping@2.11.33: {}
 
-  baseline-browser-mapping@2.11.42:
-    optional: true
+  baseline-browser-mapping@2.11.42: {}
 
   bcp-47-match@2.0.3: {}
 
@@ -9042,7 +9072,6 @@ snapshots:
       electron-to-chromium: 1.5.501
       node-releases: 2.0.67
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
-    optional: true
 
   buffer-from@1.1.2: {}
 
@@ -9059,8 +9088,7 @@ snapshots:
 
   caniuse-lite@1.0.30001819: {}
 
-  caniuse-lite@1.0.30001830:
-    optional: true
+  caniuse-lite@1.0.30001830: {}
 
   ccount@2.0.1: {}
 
@@ -9413,8 +9441,7 @@ snapshots:
 
   electron-to-chromium@1.5.465: {}
 
-  electron-to-chromium@1.5.501:
-    optional: true
+  electron-to-chromium@1.5.501: {}
 
   emoji-regex@10.6.0: {}
 
@@ -10272,8 +10299,7 @@ snapshots:
 
   node-releases@2.0.60: {}
 
-  node-releases@2.0.67:
-    optional: true
+  node-releases@2.0.67: {}
 
   nopt@10.0.1:
     dependencies:
@@ -11337,7 +11363,6 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
-    optional: true
 
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:

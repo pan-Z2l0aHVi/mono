@@ -1,13 +1,14 @@
 import { useSiteLocale } from '@/i18n/locale'
-import { buildInterweaveDemoUrl } from '@/utils/demo-url'
-import { RELEASES_FALLBACK_URL, REPO_URL } from '@/utils/releases'
 import { useSiteTheme } from '@/utils/theme'
+
+import { buildInterweaveDemoUrl } from '../-utils/demo-url'
+import { RELEASES_FALLBACK_URL, REPO_URL } from '../-utils/releases'
 
 export function SiteFooter() {
   const { theme } = useSiteTheme()
   const { locale } = useSiteLocale()
   const demoUrl = buildInterweaveDemoUrl(theme, locale)
-  const logoSrc = `${import.meta.env.BASE_URL}interweave-logo.png`
+  const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
 
   return (
     <footer className="border-t border-[var(--site-border)] py-12">

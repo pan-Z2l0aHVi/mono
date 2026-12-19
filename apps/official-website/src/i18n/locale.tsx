@@ -3,11 +3,13 @@ import { loadLocale } from 'wuchale/load-utils'
 
 export type SiteLocale = 'zh-CN' | 'en'
 
-const LOCALE_STORAGE_KEY = 'interweave-official:locale'
+const LOCALE_STORAGE_KEY = 'official-website:locale'
+const LEGACY_LOCALE_STORAGE_KEY = 'interweave-official:locale'
 
 function readStoredLocale(): SiteLocale | null {
   try {
-    const raw = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+    const raw =
+      window.localStorage.getItem(LOCALE_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_LOCALE_STORAGE_KEY)
     if (raw === 'zh-CN' || raw === 'en') return raw
   } catch {
     // Ignore storage unavailability in private browsing or restricted contexts.
@@ -43,12 +45,9 @@ const LocaleContext = createContext<LocaleContextValue | null>(null)
 export function LocaleProvider({ initialLocale, children }: { initialLocale: SiteLocale; children: ReactNode }) {
   const [locale, setLocaleState] = useState<SiteLocale>(initialLocale)
 
-  const pageTitle = 'Interweave · 本地优先的数字资源星图'
-
   useEffect(() => {
     document.documentElement.lang = locale
-    document.title = pageTitle
-  }, [locale, pageTitle])
+  }, [locale])
 
   const setLocale = useCallback((next: SiteLocale) => {
     try {

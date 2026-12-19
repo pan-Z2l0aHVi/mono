@@ -2,7 +2,7 @@ export function FeaturesSection() {
   return (
     <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
       <div className="max-w-[60ch]">
-        <h2 className="site-section-heading text-[var(--site-ink)]">克制的边界，长久的秩序</h2>
+        <h2 className="iw-section-heading text-[var(--site-ink)]">克制的边界，长久的秩序</h2>
         <p className="mt-3 text-base text-[var(--site-ink-secondary)]">好工具不该绑架你的文件，也不该打断你的节奏。</p>
       </div>
 

@@ -9,267 +9,280 @@ msgstr ""
 "X-Plurals-Order: one, other\n"
 
 #. 0: release.version
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "下载 macOS 版 ({0})"
 msgstr "Download for macOS ({0})"
 
 #. 0: release.version
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "下载 Windows 版 ({0})"
 msgstr "Download for Windows ({0})"
 
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "Interweave 在线交互演示"
 msgstr "Interweave interactive demo"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "下载"
 msgstr "Download"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "主导航"
 msgstr "Main navigation"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "中文"
 msgstr "中文"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "切换到英文"
 msgstr "Switch to English"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "切换到浅色模式"
 msgstr "Switch to light mode"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "切换到深色模式"
 msgstr "Switch to dark mode"
 
-#: src/components/SiteFooter.tsx
+#: src/pages/interweave/-components/SiteFooter.tsx
 msgid "本地优先的桌面资源库"
 msgstr "Local-first desktop resource library"
 
-#: src/components/SiteFooter.tsx
+#: src/pages/interweave/-components/SiteFooter.tsx
 msgid "在线演示"
 msgstr "Live Demo"
 
-#: src/components/SiteFooter.tsx
+#: src/pages/interweave/-components/SiteFooter.tsx
 msgid "GitHub 源码"
 msgstr "GitHub"
 
-#: src/i18n/locale.tsx
+#: src/pages/interweave/index.tsx
 msgid "Interweave · 本地优先的数字资源星图"
 msgstr "Interweave · Your local-first digital cosmos"
 
 #. 0: release.version
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "最新版本 {0}，免费开源。选择你的系统，几秒内即可开始使用。"
 msgstr "Latest release {0}, free and open source. Pick your platform and start in seconds."
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 获取全部版本。"
 msgstr "Free and open source. Native installers for macOS and Windows, or browse every release on GitHub."
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "带回你的桌面"
 msgstr "Bring it to your desktop"
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "获取 macOS 版"
 msgstr "Get for macOS"
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "获取 Windows 版"
 msgstr "Get for Windows"
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "SHA-256 校验"
 msgstr "SHA-256 Checksums"
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "全部历史版本"
 msgstr "All Releases"
 
-#: src/components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "当前版本暂未附带商业代码签名。首次打开时，macOS 可右键选择「打开」，Windows 可在 SmartScreen 中选择「仍要运行」；Linux 可由源码构建。"
 msgstr "Current builds are unsigned. On first launch, right-click and choose Open on macOS, or select Run anyway in Windows SmartScreen. Linux can be built from source."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "加入 Interweave 会移动或复制我的原文件吗？"
 msgstr "Will Interweave move or copy my original files?"
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "完全不会。Interweave 只保存指向原文件与网页的引用，从不搬运、复制或删除硬盘上的任何内容。哪怕移除一条资源，原文件依然安然留在原地。"
 msgstr "Never. Interweave only stores references to your local files and web links without copying, moving, or deleting anything on disk. Removing an item leaves the original untouched."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "在访达或资源管理器里改名、移动了文件会断链吗？"
 msgstr "What happens if I rename or move a file in Finder or Explorer?"
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "应用运行时，内置监听会自动静默跟随文件的新位置与新名称。如果在退出期间发生变动，该来源会标记为失效，随时可主动扫描并确认找回。"
 msgstr "While Interweave is running, live watch silently follows moves and renames. If a file changes while the app is closed, its source is marked unavailable so you can scan and relink it whenever you like."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "需要注册账号或开启云同步吗？"
 msgstr "Do I need an account or cloud sync?"
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "不需要，也没有云端服务器。Interweave 是一款纯粹的本地桌面软件，你的收藏、备注与路径始终只留在自己的设备里。"
 msgstr "No accounts, no cloud servers. Interweave runs purely on your machine, keeping every bookmark, note, and file path strictly local."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "宇宙星图需要自己手动连线排版吗？"
 msgstr "Do I have to arrange or connect the Map view manually?"
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "不需要。星图完全由资源之间共享的语义标签实时演化而成，缩放漫游即可发现聚类的主题、跨界桥接与久未重逢的灵感。"
 msgstr "Not at all. The Map emerges automatically from shared semantic tags. Pan and zoom to uncover topic clusters, unexpected bridges, and forgotten gems."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "网页体验版与桌面版有什么不同？"
 msgstr "How does the web demo differ from the desktop app?"
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "网页版完整呈现了桌面端的界面与交互，使用内置精选示例运行在浏览器内存中，方便零门槛上手。下载桌面版即可管理你真实的本地文件与网页收藏。"
 msgstr "The web demo runs the full interface in browser memory with curated sample data so you can try it instantly. Download the desktop app to organize your real files and web links."
 
-#: src/components/FaqSection.tsx
+#: src/pages/interweave/-components/FaqSection.tsx
 msgid "你可能想了解"
 msgstr "Questions, answered"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "克制的边界，长久的秩序"
 msgstr "Quiet boundaries, lasting order"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "好工具不该绑架你的文件，也不该打断你的节奏。"
 msgstr "Great tools never hold your files hostage or break your flow."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "只连结，不接管"
 msgstr "Link, never take over"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "你的文件始终留在原来的位置。Interweave 不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。"
 msgstr "Your files stay right where they belong. Interweave never copies, moves, or renames them, and deleting an entry leaves originals untouched. While open, live watch silently tracks moves and renames."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "一处收纳，多源归拢"
 msgstr "Every source, one home"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。"
 msgstr "Unite local files, web originals, and fallback links under a single entry with your preferred way to open. Optionally attach local sync folders for effortless incremental import."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "首选"
 msgstr "Primary"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "备用"
 msgstr "Backup"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "扁平标签，自由生长"
 msgstr "Flat tags, effortless scale"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。"
 msgstr "Leave deeply nested folder trees behind. Add flat semantic tags as you go, reuse them automatically, and find anything across projects in an instant."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "共享标签，星图自现"
 msgstr "Shared tags, living cosmos"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "无需手工摆位或连线。星图随共享标签实时演化，主题星团、跨界桥接与久未重访的灵感一览无余。"
 msgstr "Zero manual layout or wiring. Watch your Map evolve from shared tags, revealing topic clusters, cross-domain bridges, and rediscovered sparks."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "免账号"
 msgstr "No accounts"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "打开即用，不索取任何个人资料。"
 msgstr "Open and start immediately, with zero sign-up."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "纯本地"
 msgstr "Purely local"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "索引与备注只留在你的设备上，不上传云端。"
 msgstr "Your index and notes stay on your device, never in the cloud."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "不越界"
 msgstr "Zero overreach"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "绝不全盘扫描，只触碰你主动交给它的内容。"
 msgstr "No full-disk indexing. Only what you explicitly add."
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "真原生"
 msgstr "Truly native"
 
-#: src/components/FeaturesSection.tsx
+#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "Wails 3 与 Go 驱动，轻巧启动，安静常驻。"
 msgstr "Powered by Wails 3 and Go for instant startup and a light footprint."
 
-#: src/components/HeroSection.tsx
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/HeroSection.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "免费下载"
 msgstr "Download Free"
 
-#: src/components/HeroSection.tsx
+#: src/pages/interweave/-components/HeroSection.tsx
 msgid "文件留在原地，灵感织成星图"
 msgstr "Files stay put. Ideas weave a cosmos."
 
-#: src/components/HeroSection.tsx
+#: src/pages/interweave/-components/HeroSection.tsx
 msgid "本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。"
 msgstr "A local-first desktop resource library. Keep files right where they live and connect scattered documents and web links into an interactive cosmos via semantic tags."
 
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "全屏打开"
 msgstr "Full Screen"
 
-#: src/components/LiveDemoSection.tsx
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳调整窗口宽度"
 msgstr "Drag to resize width"
 
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳调整窗口高度"
 msgstr "Drag to resize height"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "体验"
 msgstr "Demo"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "特性"
 msgstr "Features"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "问答"
 msgstr "FAQ"
 
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "恢复默认"
 msgstr "Reset Size"
 
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
 msgstr "Interact live inside, or drag any edge or corner to resize."
 
-#: src/components/LiveDemoSection.tsx
-#: src/components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
 msgstr "Drag to resize width and height"
 
-#: src/components/SiteHeader.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 msgid "切换到中文"
 msgstr "Switch to Chinese"
+
+#: src/pages/-components/not-found/index.tsx
+#: src/pages/-components/not-found/index.tsx
+msgid "页面未找到"
+msgstr "Page not found"
+
+#: src/pages/-components/not-found/index.tsx
+msgid "你要找的页面不存在，可能已被移动或链接有误。"
+msgstr "The page you're looking for doesn't exist, or the link may have moved."
+
+#: src/pages/-components/not-found/index.tsx
+msgid "返回首页"
+msgstr "Back to Home"

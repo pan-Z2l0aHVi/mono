@@ -9,8 +9,9 @@ import {
 } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
-import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '@/utils/demo-url'
 import { useSiteTheme } from '@/utils/theme'
+
+import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '../-utils/demo-url'
 
 // Match Interweave desktop app's native window minimum constraints (apps/interweave/main.go).
 const MIN_WIDTH = 400
@@ -208,7 +209,7 @@ export function LiveDemoSection() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isResized && displayedWidth !== null && (
-            <span className="site-tabular hidden text-sm text-[var(--site-ink-muted)] sm:inline">
+            <span className="iw-tabular hidden text-sm text-[var(--site-ink-muted)] sm:inline">
               {`${displayedWidth} × ${customHeight}`}
             </span>
           )}
@@ -260,7 +261,7 @@ export function LiveDemoSection() {
               '--demo-h': `${customHeight}px`
             } as CSSProperties
           }
-          className={`site-demo-frame relative h-[var(--demo-h)] w-[var(--demo-w)] max-w-full rounded-[32px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)] ${
+          className={`iw-demo-frame relative h-[var(--demo-h)] w-[var(--demo-w)] max-w-full rounded-[32px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)] ${
             isDragging ? 'select-none' : 'transition-[width,height] duration-200 ease-out'
           }`}
         >

@@ -16,14 +16,14 @@
 
 ## 发布到 npm 的包
 
-| 包名                                                                                  | 提供什么                                                        | 在线文档                                                                                                                                |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@greypan/js-kit`](./packages/js-kit/README.CN.md)                                   | JavaScript 工具函数与可组合插件，不依赖 DOM。                   | [文档与示例](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/js-kit/getting-started)                                                   |
-| [`@greypan/browser-kit`](./packages/browser-kit/README.CN.md)                         | 浏览器存储、埋点、环境检测、文件、剪贴板与历史记录工具。        | [文档与示例](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/browser-kit/getting-started)                                              |
-| [`@greypan/web-ui`](./packages/web-ui/README.CN.md)                                   | 基于 Lit 的 Web Components、主题 token、图标与 React/Vue 类型。 | [Vue demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo/) · [React demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/) |
-| [`@greypan/unplugin-web-components`](./packages/unplugin-web-components/README.CN.md) | 在标签出现时自动导入 Web Components 的 Vite/Webpack 插件。      | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/unplugin-web-components/getting-started)                                    |
-| [`@greypan/deps-reload`](./packages/deps-reload/README.CN.md)                         | 依赖构建产物变化时刷新页面的 Vite/Webpack 插件。                | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/deps-reload/getting-started)                                                |
-| [`@greypan/codeblock-sandbox`](./packages/codeblock-sandbox/README.CN.md)             | 框架无关同源 iframe 代码块沙箱 SDK 与 Vite 插件。               | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)                                          |
+| 包名                                                                                  | 提供什么                                                        | 在线文档                                                                                                                                        |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@greypan/js-kit`](./packages/js-kit/README.CN.md)                                   | JavaScript 工具函数与可组合插件，不依赖 DOM。                   | [文档与示例](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/js-kit/getting-started)                                                           |
+| [`@greypan/browser-kit`](./packages/browser-kit/README.CN.md)                         | 浏览器存储、埋点、环境检测、文件、剪贴板与历史记录工具。        | [文档与示例](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/browser-kit/getting-started)                                                      |
+| [`@greypan/web-ui`](./packages/web-ui/README.CN.md)                                   | 基于 Lit 的 Web Components、主题 token、图标与 React/Vue 类型。 | [Vue demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo/home) · [React demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/home) |
+| [`@greypan/unplugin-web-components`](./packages/unplugin-web-components/README.CN.md) | 在标签出现时自动导入 Web Components 的 Vite/Webpack 插件。      | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/unplugin-web-components/getting-started)                                            |
+| [`@greypan/deps-reload`](./packages/deps-reload/README.CN.md)                         | 依赖构建产物变化时刷新页面的 Vite/Webpack 插件。                | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/deps-reload/getting-started)                                                        |
+| [`@greypan/codeblock-sandbox`](./packages/codeblock-sandbox/README.CN.md)             | 框架无关同源 iframe 代码块沙箱 SDK 与 Vite 插件。               | [在线文档](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)                                                  |
 
 ## Workspace 内部包
 
@@ -42,16 +42,18 @@
 
 ## 应用
 
-这些应用不发布到 npm。它们是集成示例和可分发的终端软件：Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包，Go 后端服务通过 GHCR 与 GitHub Releases 分发容器镜像。
+这些应用不发布到 npm。它们是集成示例和可分发的终端软件：官网与 Web demo 部署到 GitHub Pages，Interweave 通过 GitHub Releases 发布安装包，Go 后端服务通过 GHCR 与 GitHub Releases 分发容器镜像。
 
-| 应用                                                         | 技术栈                                                            |
-| ------------------------------------------------------------ | ----------------------------------------------------------------- |
-| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS           |
-| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS            |
-| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（非 UI 公开包的文档与交互示例站） |
-| [`interweave`](./apps/interweave/)                           | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                      |
-| [`user-server`](./apps/user-server/)                         | Go、Gin HTTP、gRPC、PostgreSQL 用户与认证中心服务                 |
-| [`analytics-server`](./apps/analytics-server/)               | Go、Gin HTTP、PostgreSQL 产品分析采集与聚合服务                   |
+| 应用                                                         | 技术栈                                                            | 在线访问                                                                                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`official-website`](./apps/official-website/README.md)      | React 19、TanStack Router、Tailwind CSS（多产品官网宿主）         | [Interweave 官网](https://pan-z2l0ahvi.github.io/mono/official-website/interweave)                                                         |
+| [`interweave`](./apps/interweave/README.md)                  | Wails 3 桌面应用，Go 后端与 Vue WebView 前端                      | [官网](https://pan-z2l0ahvi.github.io/mono/official-website/interweave) · [在线演示](https://pan-z2l0ahvi.github.io/mono/interweave-demo/) |
+| [`interweave-demo`](./apps/interweave-demo/README.md)        | Vue 3 独立浏览器交互演示（GitHub Pages 与 `<iframe>` 嵌入）       | [在线演示](https://pan-z2l0ahvi.github.io/mono/interweave-demo/)                                                                           |
+| [`react-web-ui-demo`](./apps/react-web-ui-demo/README.CN.md) | React 19、TanStack Router、TanStack Query、Tailwind CSS           | [在线演示](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/home)                                                                     |
+| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/README.CN.md)     | Vue 3、Vue Router、Pinia、TanStack Query、Tailwind CSS            | [在线演示](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo/home)                                                                       |
+| [`dev-kit-demo`](./apps/dev-kit-demo/README.CN.md)           | Vue 3、Vue Router、Tailwind CSS（非 UI 公开包的文档与交互示例站） | [在线演示](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/home)                                                                          |
+| [`user-server`](./apps/user-server/README.md)                | Go、Gin HTTP、gRPC、PostgreSQL 用户与认证中心服务                 | —                                                                                                                                          |
+| [`analytics-server`](./apps/analytics-server/README.md)      | Go、Gin HTTP、PostgreSQL 产品分析采集与聚合服务                   | —                                                                                                                                          |
 
 ## 开发
 

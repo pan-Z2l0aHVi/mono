@@ -1,37 +1,41 @@
-import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { useOverlayScrollbars } from 'overlayscrollbars-react'
-import { StrictMode, useEffect } from 'react'
+import { createRouter, RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
 
-import { DownloadSection } from '@/components/DownloadSection'
-import { FaqSection } from '@/components/FaqSection'
-import { FeaturesSection } from '@/components/FeaturesSection'
-import { HeroSection } from '@/components/HeroSection'
-import { LiveDemoSection } from '@/components/LiveDemoSection'
-import { SiteFooter } from '@/components/SiteFooter'
-import { SiteHeader } from '@/components/SiteHeader'
 import { LocaleProvider, type SiteLocale } from '@/i18n/locale'
+import { routeTree } from '@/routeTree.gen.ts'
 import { ThemeProvider } from '@/utils/theme'
 
-export function OfficialWebsiteContent() {
-  const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
+// GitHub Pages 子路径 SPA
+// 通过其根 404 页面在 `redirect` 中保留了未匹配的 history 路由。
+// 在 TanStack Router 读取浏览器位置之前替换。
+export function restoreGithubPagesRedirect(
+  baseUrl: string = import.meta.env.BASE_URL,
+  win: Pick<Window, 'location' | 'history'> = window
+): boolean {
+  const redirectedRoute = new URLSearchParams(win.location.search).get('redirect')
+  if (redirectedRoute?.startsWith('/') && !redirectedRoute.startsWith('//')) {
+    const basePath = baseUrl.replace(/\/$/, '')
+    win.history.replaceState(null, '', `${basePath}${redirectedRoute}`)
+    return true
+  }
+  return false
+}
 
-  useEffect(() => {
-    initPageScrollbars(document.body)
-  }, [initPageScrollbars])
+if (import.meta.env.PROD) {
+  restoreGithubPagesRedirect()
+}
 
-  return (
-    <div className="min-h-screen bg-[var(--site-bg)] text-[var(--site-ink)] transition-colors duration-200">
-      <SiteHeader />
-      <main>
-        <HeroSection />
-        <LiveDemoSection />
-        <FeaturesSection />
-        <DownloadSection />
-        <FaqSection />
-      </main>
-      <SiteFooter />
-    </div>
-  )
+const router = createRouter({
+  routeTree,
+  basepath: import.meta.env.BASE_URL,
+  defaultPreload: 'intent',
+  scrollRestoration: true
+})
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router
+  }
 }
 
 export default function App({ initialLocale }: { initialLocale: SiteLocale }) {
@@ -39,7 +43,7 @@ export default function App({ initialLocale }: { initialLocale: SiteLocale }) {
     <StrictMode>
       <LocaleProvider initialLocale={initialLocale}>
         <ThemeProvider>
-          <OfficialWebsiteContent />
+          <RouterProvider router={router} />
         </ThemeProvider>
       </LocaleProvider>
     </StrictMode>

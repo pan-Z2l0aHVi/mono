@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type SiteTheme = 'dark' | 'light'
 
-const THEME_STORAGE_KEY = 'interweave-official:theme'
+const THEME_STORAGE_KEY = 'official-website:theme'
+const LEGACY_THEME_STORAGE_KEY = 'interweave-official:theme'
 
 function readStoredTheme(): SiteTheme | null {
   if (typeof window === 'undefined') return null
   try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
+    const stored =
+      window.localStorage.getItem(THEME_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)
     if (stored === 'dark' || stored === 'light') return stored
   } catch {
     // Ignore storage unavailability.

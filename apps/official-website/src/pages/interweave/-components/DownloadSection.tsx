@@ -1,4 +1,4 @@
-import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } from '@/utils/releases'
+import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {
   const { status, release, platform } = useLatestInterweaveRelease()
@@ -30,8 +30,8 @@ export function DownloadSection() {
   return (
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
       <div className="max-w-[60ch]">
-        <h2 className="site-section-heading text-[var(--site-ink)]">带回你的桌面</h2>
-        <p className="site-tabular mt-3 text-base text-[var(--site-ink-secondary)]">
+        <h2 className="iw-section-heading text-[var(--site-ink)]">带回你的桌面</h2>
+        <p className="iw-tabular mt-3 text-base text-[var(--site-ink-secondary)]">
           {status === 'ready' && release
             ? `最新版本 ${release.version}，免费开源。选择你的系统，几秒内即可开始使用。`
             : '免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 获取全部版本。'}
@@ -50,7 +50,7 @@ export function DownloadSection() {
           >
             <div>
               <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">{item.name}</h3>
-              <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+              <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
             </div>
 
             <div className="mt-7">
