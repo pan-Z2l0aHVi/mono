@@ -772,6 +772,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
                     portal
                     .overlayContainer=${this.overlayContainer}
                     ?disabled=${this._isOpen || this._isDisabled}
+                    @click=${this._onOverflowClick}
                     @open-change=${this._onOverflowPopoverOpenChange}
                   >
                     <button
@@ -781,7 +782,6 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
                       tabindex=${this._isOpen || this._isDisabled ? '-1' : '0'}
                       aria-label=${formatTokenAriaLabel(this.ariaLabels, 'overflowTokens', { count: hiddenCount })}
                       @pointerdown=${this._onInteractivePointerDown}
-                      @click=${this._onOverflowClick}
                       @keydown=${this._onOverflowKeydown}
                     >
                       +${hiddenCount}

@@ -5,7 +5,7 @@ import '@/components/option'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { cleanupElement, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flush, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiCombobox } from '..'
 
@@ -58,8 +58,8 @@ describe('WebUiCombobox 组件', () => {
       expect(inputValueEvents).toHaveLength(1)
       expect(inputValueEvents[0].detail).toEqual({ value: 'Des' })
 
-      const juan = el.querySelector('web-ui-option[value="juan"]')!
-      const design = el.querySelector('web-ui-option[value="design"]')!
+      const juan = query(el, 'web-ui-option[value="juan"]')
+      const design = query(el, 'web-ui-option[value="design"]')
       expect(juan.hasAttribute('data-filtered')).toBe(true)
       expect(design.hasAttribute('data-filtered')).toBe(false)
 
@@ -74,11 +74,11 @@ describe('WebUiCombobox 组件', () => {
       await waitForUpdate(el)
       expect(el.isOpen).toBe(true)
 
-      el.querySelector<HTMLElement>('web-ui-option[value="a"]')!.click()
+      query<HTMLElement>(el, 'web-ui-option[value="a"]').click()
       await waitForUpdate(el)
 
       expect(el.value).toEqual(['a'])
-      expect(el.querySelector('web-ui-option[value="a"]')?.hasAttribute('data-filtered')).toBe(true)
+      expect(query(el, 'web-ui-option[value="a"]').hasAttribute('data-filtered')).toBe(true)
       expect(el.isOpen).toBe(false)
 
       cleanupElement(el)
@@ -125,7 +125,7 @@ describe('WebUiCombobox 组件', () => {
       cleanupElement(el)
     })
 
-    it('IME 组合态 Enter 不提交自定义值', async () => {
+    it('IME 组合态 Enter 不提交自定义值，非组合态 Enter 正常提交', async () => {
       const el = createCombobox(OPTIONS_HTML, { 'allow-custom-value': '' })
       await waitForUpdate(el)
       typeText(el, '中文')
@@ -133,9 +133,14 @@ describe('WebUiCombobox 组件', () => {
 
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
       await waitForUpdate(el)
-
       expect(el.value).toEqual([])
       expect(el.inputValue).toBe('中文')
+
+      // 同条件下非组合态 Enter 正常提交，证明上一断言不是因路径失效造成的假绿
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: false, bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['中文'])
+      expect(el.inputValue).toBe('')
 
       cleanupElement(el)
     })
@@ -167,7 +172,7 @@ describe('WebUiCombobox 组件', () => {
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
       expect(el.value).toEqual(['juan'])
-      expect(el.shadowRoot!.querySelector('.token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+      expect(query(el.shadowRoot, '.token-pill').hasAttribute('data-highlighted')).toBe(false)
 
       cleanupElement(el)
     })
@@ -186,8 +191,8 @@ describe('WebUiCombobox 组件', () => {
       el.value = ['juan']
       el.readonly = true
       await waitForUpdate(el)
-      expect(el.shadowRoot!.querySelector('.token-remove')).toBeNull()
-      expect(el.shadowRoot!.querySelector('.clear-button')).toBeNull()
+      expect(queryA11y(el, '.token-remove')).toBeNull()
+      expect(queryA11y(el, '.clear-button')).toBeNull()
 
       el.show({ instant: true })
       await waitForUpdate(el)
@@ -207,8 +212,7 @@ describe('WebUiCombobox 组件', () => {
       expect(el.value).toEqual([])
 
       // ARIA 1.2 结构检查
-      const combobox = queryA11y<HTMLElement>(el, 'input[role="combobox"]')!
-      expect(combobox).not.toBeNull()
+      const combobox = query<HTMLInputElement>(el.shadowRoot, 'input[role="combobox"]')
       expect(combobox.getAttribute('aria-autocomplete')).toBe('list')
 
       cleanupElement(el)
@@ -219,10 +223,11 @@ describe('WebUiCombobox 组件', () => {
       el.value = ['juan', 'design']
       await waitForUpdate(el)
 
-      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
       expect(overflowBtn.getAttribute('tabindex')).toBe('0')
 
       // 焦点在 +N 按钮上时 Backspace 不应删除 Token
+      overflowBtn.focus()
       overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, composed: true }))
       overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, composed: true }))
       await waitForUpdate(el)
@@ -240,18 +245,16 @@ describe('WebUiCombobox 组件', () => {
       el.value = ['juan', 'design', 'eng']
       await waitForUpdate(el)
 
-      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
       expect(overflowBtn.getAttribute('aria-label')).toBe('2 more selected')
 
       el.focus()
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
-      await Promise.resolve()
+      await flush()
       await waitForUpdate(el)
-      expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(
-        'Juan Chavez, press Backspace to remove'
-      )
-      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(true)
+      expect(query(el.shadowRoot, '[role="status"]').textContent).toBe('Juan Chavez, press Backspace to remove')
+      expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(true)
 
       let docEscapeCount = 0
       const docEscapeSpy = () => {
@@ -263,7 +266,7 @@ describe('WebUiCombobox 组件', () => {
           new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
         )
         await waitForUpdate(el)
-        expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+        expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(false)
         expect(el.value).toEqual(['juan', 'design', 'eng'])
         expect(docEscapeCount).toBe(0)
 

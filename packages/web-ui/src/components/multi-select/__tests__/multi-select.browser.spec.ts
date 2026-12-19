@@ -5,7 +5,7 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiPopover } from '@/components/popover'
-import { getPortalPanel, pollUntil, query, waitForFrame } from '@/shared/test-utils'
+import { getPortalPanel, pollUntil, query, queryA11y } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -22,13 +22,12 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     el.value = ['a', 'b', 'c', 'd']
     document.body.append(el)
     await el.updateComplete
-    await waitForFrame()
-    await waitForFrame()
+
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
     const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
     expect(control.offsetHeight).toBe(36)
 
-    await pollUntil(() => Boolean(el.shadowRoot?.querySelector('.token-overflow')), '+N 折叠胶囊未出现')
     const overflow = query<HTMLElement>(el.shadowRoot, '.token-overflow')
     expect(overflow.textContent?.trim()).toMatch(/^\+\d+$/)
 
@@ -61,8 +60,8 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     el.value = ['long', 'b']
     document.body.append(el)
     await el.updateComplete
-    await waitForFrame()
-    await waitForFrame()
+
+    await pollUntil(() => queryA11y(el, '.token-overflow')?.textContent?.trim() === '+1', '+1 折叠胶囊未稳定')
 
     const pills = el.shadowRoot!.querySelectorAll('.token-list .token-pill')
     expect(pills.length).toBe(1)
@@ -81,8 +80,8 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     el.value = ['a', 'b', 'c']
     document.body.append(el)
     await el.updateComplete
-    await waitForFrame()
-    await waitForFrame()
+
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 溢出按钮未出现')
 
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
     expect(overflowBtn.getAttribute('aria-label')).toBe('2 more selected')
@@ -105,19 +104,42 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
 
     // 键盘触发删除第 2 项（Beta），剩余 2 项仍折叠（+1），焦点保持在弹窗下一项（Gamma）
     buttons[1].dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }))
-    await el.updateComplete
-    await waitForFrame()
+    await pollUntil(() => list.querySelectorAll('.token-remove').length === 2, '弹窗列表未更新为 2 项')
     expect(el.value).toEqual(['a', 'c'])
     const remainingButtons = Array.from(list.querySelectorAll<HTMLButtonElement>('.token-remove'))
-    expect(remainingButtons.length).toBe(2)
     expect(portalRoot.activeElement).toBe(remainingButtons[1])
 
     // 再删 1 项（Gamma），剩余 1 项不再溢出（+N 卸载），焦点安全回到主触发区
     remainingButtons[1].dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }))
-    await el.updateComplete
-    await waitForFrame()
+    await pollUntil(() => queryA11y(el, '.token-overflow') === null, '+N 折叠胶囊未卸载')
     expect(el.value).toEqual(['a'])
-    expect(el.shadowRoot!.querySelector('.token-overflow')).toBeNull()
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('.multi-select-trigger'))
+    expect(queryA11y(el, '.token-overflow')).toBeNull()
+    expect(el.shadowRoot!.activeElement).toBe(query(el.shadowRoot, '.multi-select-trigger'))
+  })
+
+  it('原生 form 集成：支持 required 校验、FormData 同名多条提交与 form.reset()', async () => {
+    const form = document.createElement('form')
+    const el = document.createElement('web-ui-multi-select')
+    el.setAttribute('name', 'fruits')
+    el.setAttribute('required', '')
+    el.innerHTML = `
+      <web-ui-option value="apple" label="Apple"></web-ui-option>
+      <web-ui-option value="banana" label="Banana"></web-ui-option>
+    `
+    form.append(el)
+    document.body.append(form)
+    await el.updateComplete
+
+    expect(form.checkValidity()).toBe(false)
+
+    el.value = ['apple', 'banana']
+    await el.updateComplete
+    expect(form.checkValidity()).toBe(true)
+    expect(new FormData(form).getAll('fruits')).toEqual(['apple', 'banana'])
+
+    form.reset()
+    await el.updateComplete
+    expect(el.value).toEqual([])
+    expect(form.checkValidity()).toBe(false)
   })
 })

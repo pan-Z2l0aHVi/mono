@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiIcon } from '@/components/icon'
 import { lucideUser } from '@/icons'
-import { cleanupElement, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { cleanupElement, flush, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiMultiSelect } from '..'
 
@@ -32,7 +32,7 @@ describe('WebUiMultiSelect 组件', () => {
     return el
   }
 
-  describe('value 契约与防御', () => {
+  describe('value 契约、表单重置与校验', () => {
     it('value 默认为空数组，property-only 不反射 attribute，getter 返回浅拷贝', async () => {
       const el = createMultiSelect()
       await waitForUpdate(el)
@@ -65,12 +65,24 @@ describe('WebUiMultiSelect 组件', () => {
       await waitForUpdate(el)
 
       // 移除 apple option，应回退缓存的 Apple label
-      el.querySelector('web-ui-option[value="apple"]')?.remove()
+      query(el, 'web-ui-option[value="apple"]').remove()
       await waitForUpdate(el)
 
       expect(el.value).toEqual(['apple', 'unknown-id'])
       const labels = Array.from(el.shadowRoot!.querySelectorAll('.token-label')).map(n => n.textContent?.trim())
       expect(labels).toEqual(['Apple', 'unknown-id'])
+
+      cleanupElement(el)
+    })
+
+    it('formResetCallback 重置 value 为空数组', async () => {
+      const el = createMultiSelect(OPTIONS_HTML, { name: 'fruits' })
+      el.value = ['apple', 'banana']
+      await waitForUpdate(el)
+
+      el.formResetCallback()
+      await waitForUpdate(el)
+      expect(el.value).toEqual([])
 
       cleanupElement(el)
     })
@@ -87,7 +99,7 @@ describe('WebUiMultiSelect 组件', () => {
       await waitForUpdate(el)
       expect(el.isOpen).toBe(true)
 
-      const apple = el.querySelector<HTMLElement>('web-ui-option[value="apple"]')!
+      const apple = query<HTMLElement>(el, 'web-ui-option[value="apple"]')
       apple.click()
       await waitForUpdate(el)
 
@@ -141,19 +153,17 @@ describe('WebUiMultiSelect 组件', () => {
           <svg slot="prefix" id="dup-id" viewBox="0 0 16 16"><circle id="inner-id" cx="8" cy="8" r="6"></circle></svg>
         </web-ui-option>
       `)
-      const iconEl = el.querySelector('web-ui-icon')!
+      const iconEl = query<WebUiIcon>(el, 'web-ui-icon')
       iconEl.icon = lucideUser
       el.value = ['u1', 'u2']
       await waitForUpdate(el)
 
-      const tokenIcon = el.shadowRoot!.querySelector<WebUiIcon>('web-ui-icon.token-prefix-icon')
-      expect(tokenIcon).not.toBeNull()
-      expect(tokenIcon?.icon).toBe(lucideUser)
+      const tokenIcon = query<WebUiIcon>(el.shadowRoot, 'web-ui-icon.token-prefix-icon')
+      expect(tokenIcon.icon).toBe(lucideUser)
 
-      const customSvg = el.shadowRoot!.querySelector('.token-prefix-custom svg')
-      expect(customSvg).not.toBeNull()
-      expect(customSvg?.hasAttribute('id')).toBe(false)
-      expect(customSvg?.querySelector('[id]')).toBeNull()
+      const customSvg = query<SVGSVGElement>(el.shadowRoot, '.token-prefix-custom svg')
+      expect(customSvg.hasAttribute('id')).toBe(false)
+      expect(customSvg.querySelector('[id]')).toBeNull()
       expect(el.value).toEqual(['u1', 'u2'])
 
       cleanupElement(el)
@@ -189,7 +199,7 @@ describe('WebUiMultiSelect 组件', () => {
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
       expect(el.value).toEqual(['apple'])
-      expect(el.shadowRoot!.querySelector('.token-pill')?.hasAttribute('data-highlighted')).toBe(true)
+      expect(query(el.shadowRoot, '.token-pill').hasAttribute('data-highlighted')).toBe(true)
 
       cleanupElement(el)
     })
@@ -202,17 +212,15 @@ describe('WebUiMultiSelect 组件', () => {
       el.ariaLabels = { removeToken: '删除' }
       await waitForUpdate(el)
 
-      const combobox = queryA11y<HTMLElement>(el, '[role="combobox"]')!
-      const group = queryA11y<HTMLElement>(el, '[role="group"]')!
-      expect(combobox).not.toBeNull()
-      expect(group).not.toBeNull()
+      const combobox = query<HTMLElement>(el.shadowRoot, '[role="combobox"]')
+      const group = query<HTMLElement>(el.shadowRoot, '[role="group"]')
       expect(combobox.contains(group)).toBe(false)
 
-      const listbox = queryA11y<HTMLElement>(el, '[role="listbox"]')!
+      const listbox = query<HTMLElement>(el.shadowRoot, '[role="listbox"]')
       expect(listbox.getAttribute('aria-multiselectable')).toBe('true')
 
       // removeToken 模板不含 {label} 时自动追加空格与 label
-      const removeBtn = el.shadowRoot!.querySelector('.token-remove')!
+      const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
       expect(removeBtn.getAttribute('aria-label')).toBe('删除 Apple')
 
       cleanupElement(el)
@@ -223,7 +231,7 @@ describe('WebUiMultiSelect 组件', () => {
       el.value = ['apple', 'banana']
       await waitForUpdate(el)
 
-      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
       expect(overflowBtn.getAttribute('tabindex')).toBe('0')
 
       el.show({ instant: true })
@@ -244,20 +252,20 @@ describe('WebUiMultiSelect 组件', () => {
       el.value = ['apple', 'banana', 'cherry']
       await waitForUpdate(el)
 
-      const group = queryA11y<HTMLElement>(el, '[role="group"]')!
+      const group = query<HTMLElement>(el.shadowRoot, '[role="group"]')
       expect(group.getAttribute('aria-label')).toBe('Selected items')
 
-      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
       expect(overflowBtn.getAttribute('aria-label')).toBe('2 more selected')
 
       // 首按 Backspace 高亮首个可见胶囊并播报 tokenFocused
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
-      await Promise.resolve()
+      await flush()
       await waitForUpdate(el)
-      const status = el.shadowRoot!.querySelector('[role="status"]')!
+      const status = query<HTMLElement>(el.shadowRoot, '[role="status"]')
       expect(status.textContent).toBe('Apple, press Backspace to remove')
-      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(true)
+      expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(true)
 
       // Escape 取消高亮态且不向 document 捕获阶段（外层 Dialog/Drawer）泄漏，再次 Escape 才放行
       let docEscapeCount = 0
@@ -270,7 +278,7 @@ describe('WebUiMultiSelect 组件', () => {
           new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
         )
         await waitForUpdate(el)
-        expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+        expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(false)
         expect(el.value).toEqual(['apple', 'banana', 'cherry'])
         expect(docEscapeCount).toBe(0)
 
