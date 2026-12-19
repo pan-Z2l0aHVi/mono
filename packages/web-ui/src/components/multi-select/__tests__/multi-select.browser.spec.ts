@@ -5,12 +5,12 @@ import '@/components/option'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiPopover } from '@/components/popover'
-import { getPortalPanel, pollUntil, query, queryA11y } from '@/shared/test-utils'
+import { getPortalPanel, getThemedPortalPanel, pollUntil, query, queryA11y } from '@/shared/test-utils'
 
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiMultiSelect 组件（浏览器）', () => {
-  it('保持 36px 严格单行并在宽度不足时自动折叠为 +N，打开下拉时禁用 popover', async () => {
+  it('保持 36px 严格单行并在宽度不足时自动折叠为 +N，下拉打开后仍可操作 +N popover 且双浮层互不冲突', async () => {
     const el = document.createElement('web-ui-multi-select')
     el.style.setProperty('--wui-input-width', '220px')
     el.innerHTML = `
@@ -27,26 +27,90 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
 
     const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
     expect(control.offsetHeight).toBe(36)
+    expect(getComputedStyle(control).overflow).not.toBe('clip')
 
-    const overflow = query<HTMLElement>(el.shadowRoot, '.token-overflow')
+    const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
     expect(overflow.textContent?.trim()).toMatch(/^\+\d+$/)
 
     const visiblePills = el.shadowRoot!.querySelectorAll('.token-list .token-pill')
     expect(visiblePills.length).toBeGreaterThanOrEqual(1)
     expect(visiblePills.length).toBeLessThan(4)
 
-    // 打开下拉时禁用 +N popover，关闭后恢复
     const popover = query<WebUiPopover>(el.shadowRoot, '.token-overflow-popover')
     expect(popover.disabled).toBe(false)
 
+    // 打开下拉后 +N popover 保持可用，且可与下拉共存
     el.show({ instant: true })
     await el.updateComplete
     expect(el.isOpen).toBe(true)
-    expect(popover.disabled).toBe(true)
-
-    el.hide({ instant: true })
-    await el.updateComplete
     expect(popover.disabled).toBe(false)
+
+    overflow.click()
+    await pollUntil(() => popover.isOpen && getPortalPanel('dialog') !== null, '下拉打开时点击 +N 未弹出 popover')
+    expect(el.isOpen).toBe(true)
+
+    // 点击 Portal popover 外围 padding 区不触发下拉 outside-click 关闭
+    const dialogPanel = getPortalPanel('dialog')!
+    dialogPanel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await el.updateComplete
+    expect(el.isOpen).toBe(true)
+
+    // Escape 分层关闭：第一次只关 +N popover，第二次再关下拉
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    await pollUntil(() => !popover.isOpen, '第一次 Escape 未关闭 +N popover')
+    expect(el.isOpen).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    await pollUntil(() => !el.isOpen, '第二次 Escape 未关闭下拉面板')
+  })
+
+  it('焦点环与 select 统一：键盘聚焦显示 3px outline 且不裁剪，焦点离开 +N 按钮时自动收起 popover', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    const el = document.createElement('web-ui-multi-select')
+    el.style.setProperty('--wui-input-width', '220px')
+    el.maxTags = 1
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha"></web-ui-option>
+      <web-ui-option value="b" label="Beta"></web-ui-option>
+      <web-ui-option value="c" label="Gamma"></web-ui-option>
+    `
+    el.value = ['a', 'b', 'c']
+    const outsideBtn = document.createElement('button')
+    outsideBtn.textContent = 'Outside'
+    theme.append(el, outsideBtn)
+    document.body.append(theme)
+    await el.updateComplete
+
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
+
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+    const tokenArea = query<HTMLElement>(el.shadowRoot, '.token-area')
+    expect(getComputedStyle(control).overflow).not.toBe('clip')
+    expect(getComputedStyle(tokenArea).paddingLeft).toBe('4px')
+    expect(getComputedStyle(tokenArea).paddingRight).toBe('4px')
+
+    // 键盘聚焦 trigger 触发 :focus-visible（outline 3px / offset 2px）
+    el.focus()
+    await el.updateComplete
+    const cs = getComputedStyle(control)
+    expect(cs.outlineWidth).toBe('3px')
+    expect(cs.outlineOffset).toBe('2px')
+
+    // 聚焦 +N 不自动弹出（trigger="hover,click"），按 Enter 打开后移焦到外部按钮自动收起
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const popover = query<WebUiPopover>(el.shadowRoot, '.token-overflow-popover')
+    overflowBtn.focus()
+    await el.updateComplete
+    expect(popover.isOpen).toBe(false)
+
+    overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+    await pollUntil(() => popover.isOpen && getThemedPortalPanel(theme, 'dialog') !== null, 'Enter 未打开 +N popover')
+
+    // 先回到 +N 再离开到外部按钮，应通过 +N 上的 @focusout 自动收起 popover
+    overflowBtn.focus()
+    outsideBtn.focus()
+    await pollUntil(() => !popover.isOpen, '焦点离开 +N 后 popover 未自动收起')
   })
 
   it('max-tags 硬上限生效，且极窄容器下仍保留至少 1 个截断 Token', async () => {

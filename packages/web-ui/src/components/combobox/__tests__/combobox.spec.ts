@@ -218,8 +218,8 @@ describe('WebUiCombobox 组件', () => {
       cleanupElement(el)
     })
 
-    it('+N 溢出按钮闭合态可键盘聚焦、展开态退出 Tab 序且不拦截按钮自身键位', async () => {
-      const el = createCombobox(OPTIONS_HTML, { 'max-tags': '1' })
+    it('+N 溢出按钮展开态仍可键盘聚焦、不拦截按钮自身键位，且 Tab 关闭下拉；未聚焦指针删除不强弹输入焦点', async () => {
+      const el = createCombobox(OPTIONS_HTML, { 'max-tags': '1', clearable: '' })
       el.value = ['juan', 'design']
       await waitForUpdate(el)
 
@@ -235,7 +235,32 @@ describe('WebUiCombobox 组件', () => {
 
       el.show({ instant: true })
       await waitForUpdate(el)
-      expect(overflowBtn.getAttribute('tabindex')).toBe('-1')
+      expect(overflowBtn.getAttribute('tabindex')).toBe('0')
+
+      // 展开态按 Tab 关闭下拉且不阻止默认焦点流
+      const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
+      input.focus()
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      el.dispatchEvent(tabEvent)
+      await waitForUpdate(el)
+      expect(el.isOpen).toBe(false)
+      expect(tabEvent.defaultPrevented).toBe(false)
+
+      // 未聚焦态指针点击行内 ×（detail=1）不强制聚焦输入框（避免移动端弹软键盘）
+      input.blur()
+      await waitForUpdate(el)
+      const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
+      removeBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['design'])
+      expect(el.shadowRoot!.activeElement).not.toBe(input)
+
+      // 未聚焦态指针点击清空按钮（detail=1）同样不强制聚焦输入框
+      const clearBtn = query<HTMLElement>(el.shadowRoot, '.clear-button')
+      clearBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual([])
+      expect(el.shadowRoot!.activeElement).not.toBe(input)
 
       cleanupElement(el)
     })

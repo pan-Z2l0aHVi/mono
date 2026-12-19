@@ -16,6 +16,7 @@ import type { WebUiPopover } from '@/components/popover'
 import { heroiconsXMark16Solid, jamCloseCircleF } from '@/icons'
 import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
+import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { getLayoutScale } from '@/shared/gesture/physics'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
@@ -35,12 +36,14 @@ import {
   focusOverflowRemoveButton,
   formatTokenAriaLabel,
   handleOverflowListKeydown,
+  isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
   moveTokenCursorLeft,
   moveTokenCursorRight,
   normalizeStringArray,
   parseRestoredStringArray,
   renderTokenPrefix,
+  scheduleOverflowPopoverBlurHide,
   TOKEN_OVERLAY_VARIABLES,
   type TokenSelectionAriaLabels,
   tokenStyle,
@@ -66,6 +69,8 @@ const OVERLAY_VARIABLES = [
 function isAdornmentSlotNode(node: Node): node is Element {
   return node instanceof Element && (node.slot === 'prefix' || node.slot === 'suffix')
 }
+
+installPointerFocusSuppression()
 
 @customElement('web-ui-combobox')
 export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitElement)) {
@@ -219,6 +224,8 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
   private readonly _tokenCache = defineTokenCache().make({})
   private readonly _overflowListRef = createRef<HTMLElement>()
   private _pendingFocusOverflowPopover = false
+  private _managingOverflowFocus = false
+  private _cancelOverflowFocusout: (() => void) | null = null
   private _pendingDeleteEscapeClaimed = false
 
   private readonly _layoutMeasure = defineTokenLayoutMeasure().make({
@@ -244,6 +251,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     isPortal: () => this.portal,
     isNoScrollLock: () => this.noScrollLock,
     isDisabled: () => this._isDisabled,
+    isEventInsideExtra: event => isEventInsideOverflowPopover(this._overflowListRef.value, event),
     canOpen: () => !this._isDisabled && !this.readonly,
     canClose: () => !this._isDisabled,
     isInert: () => this.readonly,
@@ -372,6 +380,8 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._cancelOverflowFocusout?.()
+    this._cancelOverflowFocusout = null
     this._releasePendingDeleteEscape()
     this.removeEventListener('keydown', this._onKeydown)
     this._layoutMeasure.disconnect()
@@ -592,7 +602,11 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     }
   }
 
-  private _clearAll() {
+  private _focusIfNeeded(isKeyboard: boolean) {
+    if (this._focused || isKeyboard) this.focus()
+  }
+
+  private _clearAll(isKeyboard = false) {
     if (this._isDisabled || this.readonly) return
     const hadValue = this._value.length > 0
     const hadInput = this._inputValue.length > 0
@@ -608,7 +622,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
       this.inputValue = ''
       this._notifyInputValueChange('')
     }
-    this.focus()
+    this._focusIfNeeded(isKeyboard)
   }
 
   private _findExactOption(query: string): WebUiOption | undefined {
@@ -683,12 +697,12 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
   private _onTokenRemoveClick = (value: string, e: MouseEvent) => {
     e.stopPropagation()
     this._removeToken(value)
-    this.focus()
+    this._focusIfNeeded(e.detail === 0)
   }
 
   private _onClearClick = (e: MouseEvent) => {
     e.stopPropagation()
-    this._clearAll()
+    this._clearAll(e.detail === 0)
   }
 
   private _onOverflowClick = (e: MouseEvent) => {
@@ -719,8 +733,17 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     }
   }
 
+  private _onOverflowFocusout = () => {
+    this._cancelOverflowFocusout?.()
+    this._cancelOverflowFocusout = scheduleOverflowPopoverBlurHide({
+      host: this,
+      getList: () => this._overflowListRef.value,
+      shouldSkip: () => this._managingOverflowFocus
+    })
+  }
+
   private _onOverflowKeydown = (e: KeyboardEvent) => {
-    if (this._isDisabled || this._isOpen) return
+    if (this._isDisabled) return
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar') {
       e.preventDefault()
       e.stopPropagation()
@@ -738,6 +761,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
   private _onOverflowTokenRemoveClick = (value: string, index: number, e: MouseEvent) => {
     e.stopPropagation()
     const isKeyboard = e.detail === 0
+    this._managingOverflowFocus = true
     this._removeToken(value)
     void this.updateComplete
       .then(() => {
@@ -749,8 +773,11 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
         if (remainingHidden > 0) {
           if (isKeyboard) focusOverflowRemoveButton(this._overflowListRef.value, index)
         } else {
-          this.focus()
+          this._focusIfNeeded(isKeyboard)
         }
+      })
+      .finally(() => {
+        this._managingOverflowFocus = false
       })
   }
 
@@ -879,6 +906,10 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
           this._highlightedTokenIndex = -1
           this._releasePendingDeleteEscape()
         }
+        break
+      }
+      case 'Tab': {
+        if (this._isOpen && !isTriggerNone(this.trigger)) this._session.close()
         break
       }
       case 'Enter': {
@@ -1022,11 +1053,11 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
               hiddenCount > 0
                 ? html`<web-ui-popover
                     class="token-overflow-popover"
-                    trigger="hover,click,focus"
+                    trigger="hover,click"
                     placement="top"
                     portal
                     .overlayContainer=${this.overlayContainer}
-                    ?disabled=${this._isOpen || this._isDisabled}
+                    ?disabled=${this._isDisabled}
                     @click=${this._onOverflowClick}
                     @open-change=${this._onOverflowPopoverOpenChange}
                   >
@@ -1034,10 +1065,11 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
                       slot="trigger"
                       type="button"
                       class="token-overflow"
-                      tabindex=${this._isOpen || this._isDisabled ? '-1' : '0'}
+                      tabindex=${this._isDisabled ? '-1' : '0'}
                       aria-label=${formatTokenAriaLabel(this.ariaLabels, 'overflowTokens', { count: hiddenCount })}
                       @pointerdown=${this._onInteractivePointerDown}
                       @keydown=${this._onOverflowKeydown}
+                      @focusout=${this._onOverflowFocusout}
                     >
                       +${hiddenCount}
                     </button>
@@ -1050,6 +1082,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
                       @pointerdown=${this._onInteractivePointerDown}
                       @click=${this._onOverflowClick}
                       @keydown=${this._onOverflowListKeydown}
+                      @focusout=${this._onOverflowFocusout}
                     >
                       <style>
                         ${tokenStyle}

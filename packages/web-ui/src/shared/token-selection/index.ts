@@ -3,9 +3,11 @@ export {
   clampTokenCursor,
   focusOverflowRemoveButton,
   handleOverflowListKeydown,
+  isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
   moveTokenCursorLeft,
-  moveTokenCursorRight
+  moveTokenCursorRight,
+  scheduleOverflowPopoverBlurHide
 } from './cursor'
 export { defineTokenLayoutMeasure, type TokenLayoutMeasureApi, type TokenLayoutMeasureHost } from './measure'
 export { extractOptionPrefix, renderTokenPrefix } from './prefix-icon'
