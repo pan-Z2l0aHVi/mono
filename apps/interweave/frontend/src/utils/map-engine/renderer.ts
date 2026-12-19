@@ -724,9 +724,11 @@ export const defineMapCanvasRenderer = () =>
       drawHighlightedCometOrbits(ctx, palette, uni, z, focusAlpha, hl.highlightedCometOrbits)
       drawHighlightedPlanetOrbits(
         ctx,
+        theme,
         palette,
         uni,
         pos,
+        starById,
         z,
         lod,
         focusAlpha,
@@ -734,7 +736,7 @@ export const defineMapCanvasRenderer = () =>
         state.hoveredOrbitPlanetId,
         sysClockKeyById
       )
-      drawGravityLinks(ctx, palette, uni, pos, z, lod, focusAlpha, hl, visibleSystemIds)
+      drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl, visibleSystemIds)
       drawCometsAndPlanets(
         ctx,
         theme,

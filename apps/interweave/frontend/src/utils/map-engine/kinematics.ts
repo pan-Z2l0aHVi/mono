@@ -114,33 +114,56 @@ export function evaluateSystemPosition(
   }
 }
 
-const STAR_WOBBLE_MAX_AMP = 26
+const STAR_WOBBLE_MIN_AMP = 34
+const STAR_WOBBLE_MAX_AMP = 60
 
 /**
- * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界微扰位移，
- * 打破“焊在刚体木板上整体旋转”的僵硬感；t=0 时恒为 (0,0) 且最大偏移严格受限于 STAR_WOBBLE_MAX_AMP。
+ * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界多体扰动：
+ * 叠加径向呼吸（相对质心收缩/扩张）、切向角相位差速漂移与双谐波利萨如位移，
+ * 打破“铁板一块整体旋转”的刚体感；t=0 时恒与静态布局严格一致。
  */
-function evaluateStarNBodyWobble(starId: string, coreTime: number): WorldPoint {
-  if (coreTime === 0) return { x: 0, y: 0 }
-  const amp = 16 + hashUnit16(starId, 11) * (STAR_WOBBLE_MAX_AMP - 16)
-  const fx = 0.24 + hashUnit16(starId, 23) * 0.24
-  const fy = 0.2 + hashUnit16(starId, 37) * 0.24
-  const dirX = hashUnit16(starId, 53) >= 0.5 ? 1 : -1
-  const dirY = hashUnit16(starId, 71) >= 0.5 ? 1 : -1
-  const tilt = hashUnit16(starId, 89) * Math.PI
-  const lx = amp * Math.sin(dirX * fx * coreTime)
-  const ly = amp * 0.72 * Math.sin(dirY * fy * coreTime)
+function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint {
+  if (coreTime === 0) return { x: star.localX, y: star.localY }
+  const baseR = Math.hypot(star.localX, star.localY)
+  const scale = Math.min(1.4, Math.max(0.75, baseR / 220))
+
+  // 1) 相对星系质心的径向呼吸（±14%~24%）与独立角相位差速摆动（±0.16~0.28 rad）
+  const radialAmp = 0.14 + hashUnit16(star.id, 7) * 0.1
+  const radialFreq = 0.26 + hashUnit16(star.id, 13) * 0.24
+  const radialDir = hashUnit16(star.id, 17) >= 0.5 ? 1 : -1
+  const radialScale = 1 + radialAmp * Math.sin(radialDir * radialFreq * coreTime)
+
+  const driftAmp = 0.16 + hashUnit16(star.id, 19) * 0.12
+  const driftFreq = 0.2 + hashUnit16(star.id, 29) * 0.22
+  const driftDir = hashUnit16(star.id, 31) >= 0.5 ? 1 : -1
+  const deltaAngle = driftAmp * Math.sin(driftDir * driftFreq * coreTime)
+
+  const cosD = Math.cos(deltaAngle)
+  const sinD = Math.sin(deltaAngle)
+  const rx = (star.localX * cosD - star.localY * sinD) * radialScale
+  const ry = (star.localX * sinD + star.localY * cosD) * radialScale
+
+  // 2) 独立双谐波利萨如引力微扰位移，使相邻恒星轨迹呈现自然交错与相对错位
+  const amp = (STAR_WOBBLE_MIN_AMP + hashUnit16(star.id, 11) * (STAR_WOBBLE_MAX_AMP - STAR_WOBBLE_MIN_AMP)) * scale
+  const fx = 0.28 + hashUnit16(star.id, 23) * 0.26
+  const fy = 0.23 + hashUnit16(star.id, 37) * 0.26
+  const dirX = hashUnit16(star.id, 53) >= 0.5 ? 1 : -1
+  const dirY = hashUnit16(star.id, 71) >= 0.5 ? 1 : -1
+  const tilt = hashUnit16(star.id, 89) * Math.PI
+  const lx = amp * (0.76 * Math.sin(dirX * fx * coreTime) + 0.24 * Math.sin(dirY * (fx * 1.63) * coreTime))
+  const ly = amp * 0.78 * (0.74 * Math.sin(dirY * fy * coreTime) + 0.26 * Math.sin(dirX * (fy * 1.47) * coreTime))
   const cosT = Math.cos(tilt)
   const sinT = Math.sin(tilt)
+
   return {
-    x: lx * cosT - ly * sinT,
-    y: lx * sinT + ly * cosT
+    x: rx + lx * cosT - ly * sinT,
+    y: ry + lx * sinT + ly * cosT
   }
 }
 
 /**
  * 恒星随所属星系中心刚体平移，并在多星系统中绕星系质心按 coreAngle 互绕；
- * 3 颗及以上恒星组成的星团叠加各自独立的有界多体微扰运动。
+ * 3 颗及以上恒星组成的星团叠加各自独立的有界多体引力扰动运动。
  */
 export function evaluateStarPosition(
   star: RenderStar,
@@ -149,9 +172,9 @@ export function evaluateStarPosition(
   enableNBodyWobble = false
 ): WorldPoint {
   if (!systemPos) return { x: star.x, y: star.y }
-  const wobble = enableNBodyWobble ? evaluateStarNBodyWobble(star.id, coreTime) : { x: 0, y: 0 }
-  const lx = star.localX + wobble.x
-  const ly = star.localY + wobble.y
+  const local = enableNBodyWobble ? evaluateStarNBodyOffset(star, coreTime) : { x: star.localX, y: star.localY }
+  const lx = local.x
+  const ly = local.y
   if (systemPos.coreAngle === 0 || (lx === 0 && ly === 0)) {
     return {
       x: systemPos.x + lx,
