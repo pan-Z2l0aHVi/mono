@@ -958,10 +958,12 @@ msgstr "环状与饼状圆形进度指示"
 msgid "支持触摸与手势"
 msgstr "支持触摸与手势"
 
+#: src/pages/components/-components/components-overview/index.tsx
 #: src/pages/home/-components/home/index.tsx
 msgid "喜欢"
 msgstr "喜欢"
 
+#: src/pages/components/-components/components-overview/index.tsx
 #: src/pages/home/-components/home/index.tsx
 msgid "点赞"
 msgstr "点赞"
@@ -1026,3 +1028,36 @@ msgstr "打开抽屉预览"
 #: src/pages/home/-components/home/index.tsx
 msgid "查看全部组件 <0/>"
 msgstr "查看全部组件 <0/>"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "多选下拉、胶囊标签、+N 折叠"
+msgstr "多选下拉、胶囊标签、+N 折叠"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "可输入多选补全、自定义标签"
+msgstr "可输入多选补全、自定义标签"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "多选框架"
+msgstr "多选框架"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "次要多选"
+msgstr "次要多选"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "幽灵多选"
+msgstr "幽灵多选"
+
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "多选组合框"
+msgstr "多选组合框"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "次要多选组合框"
+msgstr "次要多选组合框"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "幽灵多选组合框"
+msgstr "幽灵多选组合框"

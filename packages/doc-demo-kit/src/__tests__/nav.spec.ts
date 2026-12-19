@@ -20,7 +20,9 @@ const COMPONENT_PATHS = [
   '/components/textarea',
   '/components/input-number',
   '/components/select',
+  '/components/multi-select',
   '/components/autocomplete',
+  '/components/combobox',
   '/components/switch',
   '/components/slider',
   '/components/radio',
@@ -81,7 +83,9 @@ describe('导航数据', () => {
     expect(routeExampleDocs('/components/dropdown/dropdown-item')).toEqual(['dropdown-item'])
     expect(routeExampleDocs('/components/context-menu/dropdown-item')).toEqual(['dropdown-item'])
     expect(routeExampleDocs('/components/select/option')).toEqual(['option'])
+    expect(routeExampleDocs('/components/multi-select/option')).toEqual(['option'])
     expect(routeExampleDocs('/components/autocomplete/option')).toEqual(['option'])
+    expect(routeExampleDocs('/components/combobox/option')).toEqual(['option'])
     expect(routeExampleDocs('/components/button/option')).toEqual([])
     expect(routeExampleDocs('/components/option')).toEqual([])
     expect(routeExampleDocs('/components/input')).toEqual(['input'])
@@ -122,7 +126,9 @@ describe('导航数据', () => {
     expect(findComponentRoute('non-existent')).toBeUndefined()
 
     expect(findComponentSubdoc('select', 'option')?.title).toBe('Option')
+    expect(findComponentSubdoc('/components/multi-select/option')?.parentSlug).toBe('multi-select')
     expect(findComponentSubdoc('/components/autocomplete/option')?.parentSlug).toBe('autocomplete')
+    expect(findComponentSubdoc('/components/combobox/option')?.parentSlug).toBe('combobox')
     expect(findComponentSubdoc('button', 'option')).toBeUndefined()
     expect(findComponentSubdoc('button', 'button')).toBeUndefined()
 

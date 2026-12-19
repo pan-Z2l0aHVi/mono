@@ -3,12 +3,14 @@ import type {
   WebUiButton,
   WebUiCheckboxGroup,
   WebUiCollapse,
+  WebUiCombobox,
   WebUiDialog,
   WebUiDrawer,
   WebUiEditableText,
   WebUiEvent,
   WebUiInput,
   WebUiInputNumber,
+  WebUiMultiSelect,
   WebUiRadioGroup,
   WebUiSegmented,
   WebUiSelect,
@@ -77,6 +79,8 @@ const ui = useUiStore()
 const inputValue = ref('')
 const numberValue = ref(5)
 const selectValue = ref('vue')
+const multiSelectValue = ref<string[]>(['vue', 'react'])
+const comboboxValue = ref<string[]>(['TypeScript'])
 const switchChecked = ref(true)
 const sliderValue = ref(40)
 const markedSliderValue = ref(50)
@@ -111,6 +115,14 @@ function onNumberChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
 
 function onSelectChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   selectValue.value = event.currentTarget.value
+}
+
+function onMultiSelectChange(event: WebUiEvent<WebUiMultiSelect, 'change'>) {
+  multiSelectValue.value = event.currentTarget.value
+}
+
+function onComboboxChange(event: WebUiEvent<WebUiCombobox, 'change'>) {
+  comboboxValue.value = event.currentTarget.value
 }
 
 function onSwitchChange(event: WebUiEvent<WebUiSwitch, 'change'>) {
@@ -320,6 +332,27 @@ function replaySvgLines() {
       <web-ui-option value="lit" label="Lit">Lit</web-ui-option>
     </web-ui-select>
 
+    <web-ui-multi-select
+      data-overview-component="multi-select"
+      class="[--wui-input-width:220px]"
+      :value="multiSelectValue"
+      :max-tags="1"
+      clearable
+      aria-label="多选框架"
+      @change="onMultiSelectChange"
+    >
+      <web-ui-option value="react" label="React">React</web-ui-option>
+      <web-ui-option value="vue" label="Vue">Vue</web-ui-option>
+      <web-ui-option value="lit" label="Lit">Lit</web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select class="[--wui-input-width:184px]" variant="secondary" :value="['vue']" aria-label="次要多选">
+      <web-ui-option value="react" label="React">React</web-ui-option>
+      <web-ui-option value="vue" label="Vue">Vue</web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select class="[--wui-input-width:176px]" variant="ghost" :value="['lit']" aria-label="幽灵多选">
+      <web-ui-option value="lit" label="Lit">Lit</web-ui-option>
+    </web-ui-multi-select>
+
     <web-ui-autocomplete
       data-overview-component="autocomplete"
       class="[--wui-input-width:184px]"
@@ -348,6 +381,38 @@ function replaySvgLines() {
       <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
       <web-ui-option value="Turborepo" label="Turborepo">Turborepo</web-ui-option>
     </web-ui-autocomplete>
+
+    <web-ui-combobox
+      data-overview-component="combobox"
+      class="[--wui-input-width:236px]"
+      :value="comboboxValue"
+      placeholder="多选组合框"
+      clearable
+      allow-custom-value
+      aria-label="多选组合框"
+      @change="onComboboxChange"
+    >
+      <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
+      <web-ui-option value="Tailwind CSS" label="Tailwind CSS">Tailwind CSS</web-ui-option>
+      <web-ui-option value="Turborepo" label="Turborepo">Turborepo</web-ui-option>
+    </web-ui-combobox>
+    <web-ui-combobox
+      class="[--wui-input-width:200px]"
+      variant="secondary"
+      :value="['Tailwind CSS']"
+      aria-label="次要多选组合框"
+    >
+      <web-ui-option value="TypeScript" label="TypeScript">TypeScript</web-ui-option>
+      <web-ui-option value="Tailwind CSS" label="Tailwind CSS">Tailwind CSS</web-ui-option>
+    </web-ui-combobox>
+    <web-ui-combobox
+      class="[--wui-input-width:192px]"
+      variant="ghost"
+      :value="['Turborepo']"
+      aria-label="幽灵多选组合框"
+    >
+      <web-ui-option value="Turborepo" label="Turborepo">Turborepo</web-ui-option>
+    </web-ui-combobox>
 
     <!-- 3. Toggles, Sliders & Choice Controls: Switch, Slider, Radio, Checkbox, Segmented -->
     <web-ui-switch

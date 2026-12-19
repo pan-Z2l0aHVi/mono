@@ -953,10 +953,12 @@ msgstr "点击就地编辑"
 msgid "浏览组件"
 msgstr "浏览组件"
 
+#: src/pages/components/index.vue
 #: src/pages/home/index.vue
 msgid "喜欢"
 msgstr "喜欢"
 
+#: src/pages/components/index.vue
 #: src/pages/home/index.vue
 msgid "点赞"
 msgstr "点赞"
@@ -1013,3 +1015,36 @@ msgstr "打开弹窗预览"
 #: src/pages/home/index.vue
 msgid "打开抽屉预览"
 msgstr "打开抽屉预览"
+
+#: src/pages/components/index.vue
+msgid "多选框架"
+msgstr "多选框架"
+
+#: src/pages/components/index.vue
+msgid "次要多选"
+msgstr "次要多选"
+
+#: src/pages/components/index.vue
+msgid "幽灵多选"
+msgstr "幽灵多选"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "多选组合框"
+msgstr "多选组合框"
+
+#: src/pages/components/index.vue
+msgid "次要多选组合框"
+msgstr "次要多选组合框"
+
+#: src/pages/components/index.vue
+msgid "幽灵多选组合框"
+msgstr "幽灵多选组合框"
+
+#: src/pages/home/index.vue
+msgid "多选下拉、胶囊标签、+N 折叠"
+msgstr "多选下拉、胶囊标签、+N 折叠"
+
+#: src/pages/home/index.vue
+msgid "可输入多选补全、自定义标签"
+msgstr "可输入多选补全、自定义标签"

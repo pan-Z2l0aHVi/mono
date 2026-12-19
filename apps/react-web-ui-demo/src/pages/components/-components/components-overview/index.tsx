@@ -1,9 +1,11 @@
 import type {
   WebUiButton,
   WebUiCheckboxGroup,
+  WebUiCombobox,
   WebUiEditableText,
   WebUiInput,
   WebUiInputNumber,
+  WebUiMultiSelect,
   WebUiRadioGroup,
   WebUiSegmented,
   WebUiSelect,
@@ -69,6 +71,8 @@ export function ComponentsOverview() {
   const [inputValue, setInputValue] = useState('')
   const [numberValue, setNumberValue] = useState(5)
   const [selectValue, setSelectValue] = useState('react')
+  const [multiSelectValue, setMultiSelectValue] = useState<string[]>(['react', 'vue'])
+  const [comboboxValue, setComboboxValue] = useState<string[]>(['TypeScript'])
   const [switchChecked, setSwitchChecked] = useState(true)
   const [sliderValue, setSliderValue] = useState(40)
   const [markedSliderValue, setMarkedSliderValue] = useState(50)
@@ -246,6 +250,44 @@ export function ComponentsOverview() {
         </web-ui-option>
       </web-ui-select>
 
+      <web-ui-multi-select
+        data-overview-component="multi-select"
+        className="[--wui-input-width:220px]"
+        value={multiSelectValue}
+        max-tags={1}
+        clearable
+        aria-label="多选框架"
+        onChange={(event: React.ChangeEvent<WebUiMultiSelect>) => setMultiSelectValue(event.currentTarget.value)}
+      >
+        <web-ui-option value="react" label="React">
+          React
+        </web-ui-option>
+        <web-ui-option value="vue" label="Vue">
+          Vue
+        </web-ui-option>
+        <web-ui-option value="lit" label="Lit">
+          Lit
+        </web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select
+        className="[--wui-input-width:184px]"
+        variant="secondary"
+        value={['vue']}
+        aria-label="次要多选"
+      >
+        <web-ui-option value="react" label="React">
+          React
+        </web-ui-option>
+        <web-ui-option value="vue" label="Vue">
+          Vue
+        </web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select className="[--wui-input-width:176px]" variant="ghost" value={['lit']} aria-label="幽灵多选">
+        <web-ui-option value="lit" label="Lit">
+          Lit
+        </web-ui-option>
+      </web-ui-multi-select>
+
       <web-ui-autocomplete
         data-overview-component="autocomplete"
         className="[--wui-input-width:184px]"
@@ -288,6 +330,50 @@ export function ComponentsOverview() {
           Turborepo
         </web-ui-option>
       </web-ui-autocomplete>
+
+      <web-ui-combobox
+        data-overview-component="combobox"
+        className="[--wui-input-width:236px]"
+        value={comboboxValue}
+        placeholder="多选组合框"
+        clearable
+        allow-custom-value
+        aria-label="多选组合框"
+        onChange={(event: React.ChangeEvent<WebUiCombobox>) => setComboboxValue(event.currentTarget.value)}
+      >
+        <web-ui-option value="TypeScript" label="TypeScript">
+          TypeScript
+        </web-ui-option>
+        <web-ui-option value="Tailwind CSS" label="Tailwind CSS">
+          Tailwind CSS
+        </web-ui-option>
+        <web-ui-option value="Turborepo" label="Turborepo">
+          Turborepo
+        </web-ui-option>
+      </web-ui-combobox>
+      <web-ui-combobox
+        className="[--wui-input-width:200px]"
+        variant="secondary"
+        value={['Tailwind CSS']}
+        aria-label="次要多选组合框"
+      >
+        <web-ui-option value="TypeScript" label="TypeScript">
+          TypeScript
+        </web-ui-option>
+        <web-ui-option value="Tailwind CSS" label="Tailwind CSS">
+          Tailwind CSS
+        </web-ui-option>
+      </web-ui-combobox>
+      <web-ui-combobox
+        className="[--wui-input-width:192px]"
+        variant="ghost"
+        value={['Turborepo']}
+        aria-label="幽灵多选组合框"
+      >
+        <web-ui-option value="Turborepo" label="Turborepo">
+          Turborepo
+        </web-ui-option>
+      </web-ui-combobox>
 
       {/* 3. Toggles, Sliders & Choice Controls: Switch, Slider, Radio, Checkbox, Segmented */}
       <web-ui-switch

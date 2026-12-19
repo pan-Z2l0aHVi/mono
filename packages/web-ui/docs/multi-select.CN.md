@@ -33,6 +33,9 @@ export default function Demo() {
       <output className="text-sm text-(--wui-color-text-secondary)">
         已选：{frameworks.length ? frameworks.join(', ') : '（空）'}
       </output>
+      <web-ui-multi-select aria-label="禁用示例" placeholder="禁用状态" disabled>
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+      </web-ui-multi-select>
     </div>
   )
 }
@@ -56,6 +59,9 @@ export default function Demo() {
     <output class="text-sm text-(--wui-color-text-secondary)">
       已选：{{ frameworks.length ? frameworks.join(', ') : '（空）' }}
     </output>
+    <web-ui-multi-select aria-label="禁用示例" placeholder="禁用状态" disabled>
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+    </web-ui-multi-select>
   </div>
 </template>
 
@@ -71,7 +77,7 @@ const frameworks = ref<string[]>(['vue', 'react'])
 自动复用 `<web-ui-option>` 的 `slot="prefix"` 图标渲染在已选 Token 左侧（保证 `<web-ui-icon>` 与继承 `currentColor` 的内联 `<svg>` 跨 Shadow 正常渲染；外部 scoped/Tailwind class 不跨 Shadow 穿透，且原地改写已有 `<web-ui-icon>` 的 `.icon` property 不会自动触发 `slotchange`）。超出单行宽度的 Token 自动折叠为 `+N` 胶囊，悬停/点击/聚焦会弹出内置 Popover，以胶囊标签展示全部已选并支持直接点击 `×` 移除。
 
 ```tsx
-import { lucideUser, lucidePalette, lucideCode } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -80,6 +86,7 @@ export default function Demo() {
   return (
     <web-ui-multi-select
       aria-label="负责人"
+      className="[--wui-input-width:260px]"
       value={selected}
       max-tags={2}
       clearable
@@ -97,6 +104,174 @@ export default function Demo() {
     </web-ui-multi-select>
   )
 }
+```
+
+```vue
+<template>
+  <web-ui-multi-select
+    aria-label="负责人"
+    class="[--wui-input-width:260px]"
+    :value="selected"
+    :max-tags="2"
+    clearable
+    @change="selected = $event.currentTarget.value"
+  >
+    <web-ui-option value="juan" label="Juan Chavez">
+      <web-ui-icon slot="prefix" :icon="lucideUser"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="design" label="Design">
+      <web-ui-icon slot="prefix" :icon="lucidePalette"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="eng" label="Engineering">
+      <web-ui-icon slot="prefix" :icon="lucideCode"></web-ui-icon>
+    </web-ui-option>
+  </web-ui-multi-select>
+</template>
+
+<script setup lang="ts">
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const selected = ref<string[]>(['juan', 'design', 'eng'])
+</script>
+```
+
+### 表面变体
+
+提供 `glass`（默认）、`secondary` 与 `ghost` 三种表面变体，与其余表单控件保持一致。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [glassVal, setGlassVal] = useState<string[]>(['vue'])
+  const [secondaryVal, setSecondaryVal] = useState<string[]>(['react'])
+  const [ghostVal, setGhostVal] = useState<string[]>(['lit'])
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-multi-select
+        aria-label="玻璃变体"
+        value={glassVal}
+        onChange={event => setGlassVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select
+        aria-label="次要变体"
+        variant="secondary"
+        value={secondaryVal}
+        onChange={event => setSecondaryVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select
+        aria-label="幽灵变体"
+        variant="ghost"
+        value={ghostVal}
+        onChange={event => setGhostVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-multi-select aria-label="玻璃变体" :value="glassVal" @change="glassVal = $event.currentTarget.value">
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select
+      aria-label="次要变体"
+      variant="secondary"
+      :value="secondaryVal"
+      @change="secondaryVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select
+      aria-label="幽灵变体"
+      variant="ghost"
+      :value="ghostVal"
+      @change="ghostVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const glassVal = ref<string[]>(['vue'])
+const secondaryVal = ref<string[]>(['react'])
+const ghostVal = ref<string[]>(['lit'])
+</script>
+```
+
+### 自定义胶囊样式
+
+在宿主上覆写 `--wui-token-*` CSS 自定义属性即可按需调整胶囊视觉，并会自动透传至 Portal 渲染的 `+N` 弹出层。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [tags, setTags] = useState<string[]>(['design', 'frontend', 'a11y'])
+
+  return (
+    <web-ui-multi-select
+      aria-label="自定义胶囊样式"
+      className="[--wui-input-width:260px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+      value={tags}
+      max-tags={2}
+      clearable
+      onChange={event => setTags(event.currentTarget.value)}
+    >
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+    </web-ui-multi-select>
+  )
+}
+```
+
+```vue
+<template>
+  <web-ui-multi-select
+    aria-label="自定义胶囊样式"
+    class="[--wui-input-width:260px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+    :value="tags"
+    :max-tags="2"
+    clearable
+    @change="tags = $event.currentTarget.value"
+  >
+    <web-ui-option value="design" label="Design"></web-ui-option>
+    <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+  </web-ui-multi-select>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const tags = ref<string[]>(['design', 'frontend', 'a11y'])
+</script>
 ```
 
 ## API
@@ -144,7 +319,7 @@ export default function Demo() {
 
 | 名称                            | 说明                                   | 默认值                            |
 | ------------------------------- | -------------------------------------- | --------------------------------- |
-| `--wui-input-width`             | 控件宽度（`full` 属性生效时为 `100%`） | `240px`                           |
+| `--wui-input-width`             | 控件宽度（`full` 属性生效时为 `100%`） | `200px`                           |
 | `--wui-multi-select-max-width`  | 下拉框最大宽度                         | `500px`                           |
 | `--wui-multi-select-max-height` | 下拉滚动区域最大高度                   | `280px`                           |
 | `--wui-overlay-min-width`       | 下拉框最小宽度                         | `200px`                           |

@@ -22,6 +22,7 @@ export default function Demo() {
     <div className="flex flex-col items-start gap-3">
       <web-ui-combobox
         aria-label="搜索成员或标签"
+        className="[--wui-input-width:280px]"
         value={selected}
         input-value={query}
         placeholder="搜索或输入新标签..."
@@ -50,6 +51,7 @@ export default function Demo() {
   <div class="flex flex-col items-start gap-3">
     <web-ui-combobox
       aria-label="搜索成员或标签"
+      class="[--wui-input-width:280px]"
       :value="selected"
       :input-value="query"
       placeholder="搜索或输入新标签..."
@@ -93,6 +95,7 @@ export default function Demo() {
   return (
     <web-ui-combobox
       aria-label="标签"
+      className="[--wui-input-width:260px]"
       value={tags}
       filter-selected
       clearable
@@ -104,6 +107,175 @@ export default function Demo() {
     </web-ui-combobox>
   )
 }
+```
+
+```vue
+<template>
+  <web-ui-combobox
+    aria-label="标签"
+    class="[--wui-input-width:260px]"
+    :value="tags"
+    filter-selected
+    clearable
+    @change="tags = $event.currentTarget.value"
+  >
+    <web-ui-option value="design" label="Design"></web-ui-option>
+    <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+  </web-ui-combobox>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const tags = ref<string[]>(['design'])
+</script>
+```
+
+### 表面变体、只读与禁用
+
+支持 `glass`（默认）、`secondary`、`ghost` 表面变体，以及 `readonly`（隐藏清除与 `×` 按钮且禁止增删）和 `disabled` 状态。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [secondaryVal, setSecondaryVal] = useState<string[]>(['design'])
+  const [ghostVal, setGhostVal] = useState<string[]>(['frontend'])
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-combobox
+        aria-label="次要变体"
+        variant="secondary"
+        value={secondaryVal}
+        onChange={event => setSecondaryVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="design" label="Design"></web-ui-option>
+        <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      </web-ui-combobox>
+      <web-ui-combobox
+        aria-label="幽灵变体"
+        variant="ghost"
+        value={ghostVal}
+        onChange={event => setGhostVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="design" label="Design"></web-ui-option>
+        <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      </web-ui-combobox>
+      <web-ui-combobox aria-label="只读示例" value={['design', 'frontend']} readonly>
+        <web-ui-option value="design" label="Design"></web-ui-option>
+        <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      </web-ui-combobox>
+      <web-ui-combobox aria-label="禁用示例" value={['design']} disabled>
+        <web-ui-option value="design" label="Design"></web-ui-option>
+      </web-ui-combobox>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-combobox
+      aria-label="次要变体"
+      variant="secondary"
+      :value="secondaryVal"
+      @change="secondaryVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    </web-ui-combobox>
+    <web-ui-combobox
+      aria-label="幽灵变体"
+      variant="ghost"
+      :value="ghostVal"
+      @change="ghostVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    </web-ui-combobox>
+    <web-ui-combobox aria-label="只读示例" :value="['design', 'frontend']" readonly>
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    </web-ui-combobox>
+    <web-ui-combobox aria-label="禁用示例" :value="['design']" disabled>
+      <web-ui-option value="design" label="Design"></web-ui-option>
+    </web-ui-combobox>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const secondaryVal = ref<string[]>(['design'])
+const ghostVal = ref<string[]>(['frontend'])
+</script>
+```
+
+### +N 折叠与自定义胶囊样式
+
+通过 `max-tags` 控制可见胶囊上限，并在宿主上覆写 `--wui-token-*` 自定义胶囊视觉；变量会自动透传至 Portal 渲染的 `+N` 胶囊弹出层。
+
+```tsx
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { useState } from 'react'
+
+export default function Demo() {
+  const [members, setMembers] = useState<string[]>(['juan', 'design', 'eng'])
+
+  return (
+    <web-ui-combobox
+      aria-label="项目成员"
+      className="[--wui-input-width:280px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+      value={members}
+      max-tags={1}
+      clearable
+      onChange={event => setMembers(event.currentTarget.value)}
+    >
+      <web-ui-option value="juan" label="Juan Chavez">
+        <web-ui-icon slot="prefix" icon={lucideUser}></web-ui-icon>
+      </web-ui-option>
+      <web-ui-option value="design" label="Design">
+        <web-ui-icon slot="prefix" icon={lucidePalette}></web-ui-icon>
+      </web-ui-option>
+      <web-ui-option value="eng" label="Engineering">
+        <web-ui-icon slot="prefix" icon={lucideCode}></web-ui-icon>
+      </web-ui-option>
+    </web-ui-combobox>
+  )
+}
+```
+
+```vue
+<template>
+  <web-ui-combobox
+    aria-label="项目成员"
+    class="[--wui-input-width:280px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+    :value="members"
+    :max-tags="1"
+    clearable
+    @change="members = $event.currentTarget.value"
+  >
+    <web-ui-option value="juan" label="Juan Chavez">
+      <web-ui-icon slot="prefix" :icon="lucideUser"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="design" label="Design">
+      <web-ui-icon slot="prefix" :icon="lucidePalette"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="eng" label="Engineering">
+      <web-ui-icon slot="prefix" :icon="lucideCode"></web-ui-icon>
+    </web-ui-option>
+  </web-ui-combobox>
+</template>
+
+<script setup lang="ts">
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const members = ref<string[]>(['juan', 'design', 'eng'])
+</script>
 ```
 
 ## API
@@ -157,7 +329,7 @@ export default function Demo() {
 
 | 名称                            | 说明                                   | 默认值                            |
 | ------------------------------- | -------------------------------------- | --------------------------------- |
-| `--wui-input-width`             | 控件宽度（`full` 属性生效时为 `100%`） | `280px`                           |
+| `--wui-input-width`             | 控件宽度（`full` 属性生效时为 `100%`） | `200px`                           |
 | `--wui-combobox-max-width`      | 下拉框最大宽度                         | `500px`                           |
 | `--wui-combobox-max-height`     | 下拉滚动区域最大高度                   | `280px`                           |
 | `--wui-overlay-min-width`       | 下拉框最小宽度                         | `200px`                           |

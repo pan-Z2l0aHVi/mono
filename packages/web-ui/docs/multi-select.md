@@ -33,6 +33,9 @@ export default function Demo() {
       <output className="text-sm text-(--wui-color-text-secondary)">
         Selected: {frameworks.length ? frameworks.join(', ') : '(empty)'}
       </output>
+      <web-ui-multi-select aria-label="Disabled example" placeholder="Disabled" disabled>
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+      </web-ui-multi-select>
     </div>
   )
 }
@@ -56,6 +59,9 @@ export default function Demo() {
     <output class="text-sm text-(--wui-color-text-secondary)">
       Selected: {{ frameworks.length ? frameworks.join(', ') : '(empty)' }}
     </output>
+    <web-ui-multi-select aria-label="Disabled example" placeholder="Disabled" disabled>
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+    </web-ui-multi-select>
   </div>
 </template>
 
@@ -71,7 +77,7 @@ const frameworks = ref<string[]>(['vue', 'react'])
 Automatically reuses `<web-ui-option>`'s `slot="prefix"` icon inside selected tokens (supports `<web-ui-icon>` and inline `<svg>` inheriting `currentColor`; external scoped/Tailwind classes do not pierce Shadow DOM, and mutating `.icon` in-place on an existing `<web-ui-icon>` does not trigger `slotchange`). Overflow tokens collapse into a `+N` badge with a built-in popover (`trigger="hover,click,focus"`) rendering all selected items as interactive capsule tokens.
 
 ```tsx
-import { lucideUser, lucidePalette, lucideCode } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -80,6 +86,7 @@ export default function Demo() {
   return (
     <web-ui-multi-select
       aria-label="Assignees"
+      className="[--wui-input-width:260px]"
       value={selected}
       max-tags={2}
       clearable
@@ -99,64 +106,232 @@ export default function Demo() {
 }
 ```
 
+```vue
+<template>
+  <web-ui-multi-select
+    aria-label="Assignees"
+    class="[--wui-input-width:260px]"
+    :value="selected"
+    :max-tags="2"
+    clearable
+    @change="selected = $event.currentTarget.value"
+  >
+    <web-ui-option value="juan" label="Juan Chavez">
+      <web-ui-icon slot="prefix" :icon="lucideUser"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="design" label="Design">
+      <web-ui-icon slot="prefix" :icon="lucidePalette"></web-ui-icon>
+    </web-ui-option>
+    <web-ui-option value="eng" label="Engineering">
+      <web-ui-icon slot="prefix" :icon="lucideCode"></web-ui-icon>
+    </web-ui-option>
+  </web-ui-multi-select>
+</template>
+
+<script setup lang="ts">
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const selected = ref<string[]>(['juan', 'design', 'eng'])
+</script>
+```
+
+### Surface Variants
+
+Supports `glass` (default), `secondary`, and `ghost` surface variants to match other form controls.
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [glassVal, setGlassVal] = useState<string[]>(['vue'])
+  const [secondaryVal, setSecondaryVal] = useState<string[]>(['react'])
+  const [ghostVal, setGhostVal] = useState<string[]>(['lit'])
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <web-ui-multi-select
+        aria-label="Glass variant"
+        value={glassVal}
+        onChange={event => setGlassVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select
+        aria-label="Secondary variant"
+        variant="secondary"
+        value={secondaryVal}
+        onChange={event => setSecondaryVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+      <web-ui-multi-select
+        aria-label="Ghost variant"
+        variant="ghost"
+        value={ghostVal}
+        onChange={event => setGhostVal(event.currentTarget.value)}
+      >
+        <web-ui-option value="vue" label="Vue"></web-ui-option>
+        <web-ui-option value="react" label="React"></web-ui-option>
+        <web-ui-option value="lit" label="Lit"></web-ui-option>
+      </web-ui-multi-select>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-3">
+    <web-ui-multi-select aria-label="Glass variant" :value="glassVal" @change="glassVal = $event.currentTarget.value">
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select
+      aria-label="Secondary variant"
+      variant="secondary"
+      :value="secondaryVal"
+      @change="secondaryVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+    <web-ui-multi-select
+      aria-label="Ghost variant"
+      variant="ghost"
+      :value="ghostVal"
+      @change="ghostVal = $event.currentTarget.value"
+    >
+      <web-ui-option value="vue" label="Vue"></web-ui-option>
+      <web-ui-option value="react" label="React"></web-ui-option>
+      <web-ui-option value="lit" label="Lit"></web-ui-option>
+    </web-ui-multi-select>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const glassVal = ref<string[]>(['vue'])
+const secondaryVal = ref<string[]>(['react'])
+const ghostVal = ref<string[]>(['lit'])
+</script>
+```
+
+### Custom Token Styles
+
+Override `--wui-token-*` CSS custom properties on the host; the values are automatically forwarded into the portaled `+N` overflow popover.
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [tags, setTags] = useState<string[]>(['design', 'frontend', 'a11y'])
+
+  return (
+    <web-ui-multi-select
+      aria-label="Custom styled tags"
+      className="[--wui-input-width:260px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+      value={tags}
+      max-tags={2}
+      clearable
+      onChange={event => setTags(event.currentTarget.value)}
+    >
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+    </web-ui-multi-select>
+  )
+}
+```
+
+```vue
+<template>
+  <web-ui-multi-select
+    aria-label="Custom styled tags"
+    class="[--wui-input-width:260px] [--wui-token-bg:color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] [--wui-token-color:var(--wui-color-accent)]"
+    :value="tags"
+    :max-tags="2"
+    clearable
+    @change="tags = $event.currentTarget.value"
+  >
+    <web-ui-option value="design" label="Design"></web-ui-option>
+    <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+    <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+  </web-ui-multi-select>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const tags = ref<string[]>(['design', 'frontend', 'a11y'])
+</script>
+```
+
 ## API
 
 ### Properties / Attributes
 
-| Property           | Attribute         | Type                                | Default          | Description                                                                                                                                                       |
-| ------------------ | ----------------- | ----------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `value`            | — (property only) | `string[]`                          | `[]`             | Selected option values in insertion order. Getter returns a shallow copy; setter deduplicates and ignores non-arrays.                                             |
-| `placeholder`      | `placeholder`     | `string`                            | `''`             | Placeholder text when no option is selected.                                                                                                                      |
-| `disabled`         | `disabled`        | `boolean`                           | `false`          | Disables the control.                                                                                                                                             |
-| `required`         | `required`        | `boolean`                           | `false`          | Requires at least one selected value for form validation.                                                                                                         |
-| `clearable`        | `clearable`       | `boolean`                           | `false`          | Shows a clear button to empty `value`.                                                                                                                            |
-| `full`             | `full`            | `boolean`                           | `false`          | Expands control width to `100%`.                                                                                                                                  |
-| `variant`          | `variant`         | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        | Visual surface variant.                                                                                                                                           |
-| `maxTags`          | `max-tags`        | `number \| undefined`               | `undefined`      | Optional hard cap on visible tokens before folding into `+N`.                                                                                                     |
-| `portal`           | `portal`          | `boolean`                           | `false`          | Renders the dropdown overlay in a portal (`+N` popover always uses portal to avoid single-line clipping).                                                         |
-| `placement`        | `placement`       | `Placement`                         | `'bottom-start'` | Floating panel placement.                                                                                                                                         |
-| `noScrollLock`     | `no-scroll-lock`  | `boolean`                           | `false`          | Disables page scroll locking while open.                                                                                                                          |
-| `overlayContainer` | —                 | `OverlayContainer`                  | `undefined`      | Custom portal mount container (element or resolver function).                                                                                                     |
-| `trigger`          | `trigger`         | `string`                            | `'click'`        | Overlay trigger gestures (`click`, `hover`, `focus`, `none`).                                                                                                     |
-| `name`             | `name`            | `string`                            | `''`             | Form field name; appends one `FormData` entry per selected value.                                                                                                 |
-| `open`             | `open`            | `boolean`                           | `false`          | Declarative open state (does not emit `open-change`).                                                                                                             |
-| `ariaLabel`        | `aria-label`      | `string \| null`                    | `null`           | Accessible name forwarded to the `role="combobox"` trigger.                                                                                                       |
-| `ariaLabelledby`   | `aria-labelledby` | `string \| undefined`               | `undefined`      | Accessible labelledby ID reference(s).                                                                                                                            |
-| `ariaLabels`       | —                 | `TokenSelectionAriaLabels`          | `undefined`      | Overrides built-in accessible labels (`clear`, `removeToken`, `tokenFocused`, `tokenAdded`, `tokenRemoved`, `tokensCleared`, `overflowTokens`, `selectedTokens`). |
+| Property           | Attribute         | Type                                | Default          | Description                                                                                                                                                    |
+| ------------------ | ----------------- | ----------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | — (property only) | `string[]`                          | `[]`             | Selected option values in insertion order. Getter returns a shallow copy; setter deduplicates and ignores non-arrays.                                          |
+| `placeholder`      | `placeholder`     | `string`                            | `''`             | Placeholder text when no option is selected.                                                                                                                   |
+| `disabled`         | `disabled`        | `boolean`                           | `false`          | Disables the control.                                                                                                                                          |
+| `required`         | `required`        | `boolean`                           | `false`          | Requires at least one selected value for form validation.                                                                                                      |
+| `clearable`        | `clearable`       | `boolean`                           | `false`          | Shows a clear button to empty `value`.                                                                                                                         |
+| `full`             | `full`            | `boolean`                           | `false`          | Expands control width to `100%`.                                                                                                                               |
+| `variant`          | `variant`         | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        | Visual surface variant.                                                                                                                                        |
+| `maxTags`          | `max-tags`        | `number \| undefined`               | `undefined`      | Optional hard cap on visible tokens before folding into `+N`.                                                                                                  |
+| `portal`           | `portal`          | `boolean`                           | `false`          | Renders the dropdown overlay in a portal (`+N` popover always uses portal to avoid single-line clipping).                                                      |
+| `placement`        | `placement`       | `Placement`                         | `'bottom-start'` | Floating panel placement.                                                                                                                                      |
+| `noScrollLock`     | `no-scroll-lock`  | `boolean`                           | `false`          | Disables page scroll locking while open.                                                                                                                       |
+| `overlayContainer` | —                 | `OverlayContainer`                  | `undefined`      | Custom portal mount container (element or resolver function).                                                                                                  |
+| `trigger`          | `trigger`         | `string`                            | `'click'`        | Overlay trigger gestures (`click`, `hover`, `focus`, `none`).                                                                                                  |
+| `name`             | `name`            | `string`                            | `''`             | Form field name; submits one `FormData` entry per selected value.                                                                                              |
+| `open`             | `open`            | `boolean`                           | `false`          | Declarative open state (does not emit `open-change`).                                                                                                          |
+| `ariaLabel`        | `aria-label`      | `string \| null`                    | `null`           | Accessible label forwarded to the `role="combobox"` trigger.                                                                                                   |
+| `ariaLabelledby`   | `aria-labelledby` | `string \| undefined`               | `undefined`      | Accessible `aria-labelledby` reference.                                                                                                                        |
+| `ariaLabels`       | —                 | `TokenSelectionAriaLabels`          | `undefined`      | Overrides built-in English labels (`clear`, `removeToken`, `tokenFocused`, `tokenAdded`, `tokenRemoved`, `tokensCleared`, `overflowTokens`, `selectedTokens`). |
 
 ### Events
 
-| Event         | Detail              | Description                                                                                             |
-| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `input`       | —                   | Fired when `value` changes via user interaction.                                                        |
-| `change`      | —                   | Fired when `value` changes via user interaction.                                                        |
-| `open-change` | `{ open: boolean }` | Fired when dropdown open state changes via user interaction or imperative `show()`/`hide()`/`toggle()`. |
+| Event         | Detail              | Description                                                                   |
+| ------------- | ------------------- | ----------------------------------------------------------------------------- |
+| `input`       | —                   | Fired when user interaction changes `value`.                                  |
+| `change`      | —                   | Fired when user interaction changes `value`.                                  |
+| `open-change` | `{ open: boolean }` | Fired when user interaction or `show()`/`hide()`/`toggle()` changes openness. |
 
 ### Methods
 
-| Method   | Signature                                   | Description                       |
-| -------- | ------------------------------------------- | --------------------------------- |
-| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens the dropdown.  |
-| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes the dropdown. |
-| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles the dropdown open state.  |
+| Method   | Signature                                   | Description                  |
+| -------- | ------------------------------------------- | ---------------------------- |
+| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens dropdown. |
+| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes menu.    |
+| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles dropdown visibility. |
 
 ### CSS Custom Properties
 
-| Name                            | Description                                          | Default                           |
-| ------------------------------- | ---------------------------------------------------- | --------------------------------- |
-| `--wui-input-width`             | Control width (overridden by `full`)                 | `240px`                           |
-| `--wui-multi-select-max-width`  | Maximum dropdown width                               | `500px`                           |
-| `--wui-multi-select-max-height` | Maximum height of the scrolling dropdown area        | `280px`                           |
-| `--wui-overlay-min-width`       | Minimum dropdown width                               | `200px`                           |
-| `--wui-multi-select-bg`         | Control background color                             | Depends on variant                |
-| `--wui-multi-select-bg-hover`   | Control hover background                             | Depends on variant                |
-| `--wui-multi-select-bg-active`  | Control pressed/open background                      | Depends on variant                |
-| `--wui-token-height`            | Selected token and `+N` capsule height               | `24px`                            |
-| `--wui-token-font-size`         | Selected token and `+N` font size                    | `12px`                            |
-| `--wui-token-gap`               | Gap between selected tokens                          | `var(--wui-space-1, 4px)`         |
-| `--wui-token-bg`                | Resting token and `+N` capsule background            | `7%` of `--wui-color-text`        |
-| `--wui-token-color`             | Resting token text color                             | `var(--wui-color-text)`           |
-| `--wui-token-highlight-bg`      | Pending-delete / highlighted token background        | `16%` of `--wui-color-accent`     |
-| `--wui-token-highlight-color`   | Pending-delete / highlighted token text & icon color | `var(--wui-color-accent)`         |
-| `--wui-token-overflow-color`    | `+N` overflow badge text color                       | `var(--wui-color-text-secondary)` |
-| `--wui-token-popover-max-width` | Maximum width of the `+N` capsule popover list       | `min(85vw, 320px)`                |
+| Name                            | Description                                        | Default                           |
+| ------------------------------- | -------------------------------------------------- | --------------------------------- |
+| `--wui-input-width`             | Control width (`100%` when `full` is set)          | `200px`                           |
+| `--wui-multi-select-max-width`  | Dropdown maximum width                             | `500px`                           |
+| `--wui-multi-select-max-height` | Dropdown scroll area maximum height                | `280px`                           |
+| `--wui-overlay-min-width`       | Dropdown minimum width                             | `200px`                           |
+| `--wui-multi-select-bg`         | Trigger background override                        | Variant default                   |
+| `--wui-multi-select-bg-hover`   | Trigger hover background override                  | Variant default                   |
+| `--wui-multi-select-bg-active`  | Trigger active/open background override            | Variant default                   |
+| `--wui-token-height`            | Selected token and `+N` capsule height             | `24px`                            |
+| `--wui-token-font-size`         | Selected token and `+N` font size                  | `12px`                            |
+| `--wui-token-gap`               | Gap between inline tokens                          | `var(--wui-space-1, 4px)`         |
+| `--wui-token-bg`                | Resting token and `+N` background                  | `7%` text tint                    |
+| `--wui-token-color`             | Resting token text color                           | `var(--wui-color-text)`           |
+| `--wui-token-highlight-bg`      | Pending-delete highlighted token background        | `16%` accent tint                 |
+| `--wui-token-highlight-color`   | Pending-delete highlighted token text & icon color | `var(--wui-color-accent)`         |
+| `--wui-token-overflow-color`    | `+N` overflow badge text color                     | `var(--wui-color-text-secondary)` |
+| `--wui-token-popover-max-width` | Max width of the `+N` popover capsule list         | `min(85vw, 320px)`                |
