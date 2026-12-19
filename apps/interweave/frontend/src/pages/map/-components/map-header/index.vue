@@ -295,7 +295,7 @@ defineExpose({
             aria-label="星系搜索结果"
             aria-live="polite"
             data-testid="map-search-dropdown"
-            class="map-search-results"
+            class="map-search-results wui-no-select"
             @mousedown.prevent
           >
             <template v-if="flatCandidates.length > 0">

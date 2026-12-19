@@ -156,7 +156,7 @@ function formatSourceLabel(value: SourceType) {
 </script>
 
 <template>
-  <div class="w-full @container/gallery-toolbar">
+  <div class="wui-no-select w-full @container/gallery-toolbar">
     <!-- 主 Header 网格：通过 CSS 容器查询在单行三列与两行居中之间切换，零 ResizeObserver 与零重复 DOM -->
     <div
       class="gallery-toolbar-grid relative isolate grid items-center gap-x-4 gap-y-2 px-8 py-3 mobile:px-3"

@@ -6,7 +6,10 @@ import { createApp, h, nextTick, type VNode } from 'vue'
 
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  TagColor
+} from '../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ResourceList from '../index.vue'
 
 const hosts: HTMLElement[] = []
@@ -36,8 +39,8 @@ function resource(): ResourceView {
       }
     ],
     preferred: null,
-    tags: [],
-    tagNames: [],
+    tags: [{ id: 't1', name: '设计', color: TagColor.TagColorBlue }],
+    tagNames: ['设计'],
     available: true,
     kind: ResourceKind.ResourceKindWeb,
     sizeBytes: null
@@ -107,6 +110,20 @@ describe('资源列表：选中策略（真实读数，浏览器）', () => {
       expect(getComputedStyle(mounted.container!).userSelect).not.toBe('none')
       expect(getComputedStyle(mounted.container!).webkitUserSelect).not.toBe('none')
       expect(getComputedStyle(mounted.title!).userSelect).not.toBe('none')
+      const tagPill = mounted.host.querySelector<HTMLElement>('[data-tag-pill="tag"]')
+      expect(tagPill).toBeTruthy()
+      expect(getComputedStyle(tagPill!).userSelect).toBe('none')
+
+      // .wui-no-select 祖先内的 web-ui-input 内部 <input> 仍须可拖选
+      const noSelectWrap = document.createElement('div')
+      noSelectWrap.className = 'wui-no-select'
+      const searchInput = document.createElement('web-ui-input')
+      noSelectWrap.appendChild(searchInput)
+      mounted.host.appendChild(noSelectWrap)
+      await nextTick()
+      const innerInput = searchInput.shadowRoot?.querySelector('input')
+      expect(innerInput).toBeTruthy()
+      expect(getComputedStyle(innerInput!).userSelect).toBe('text')
     } finally {
       mounted.unmount()
     }

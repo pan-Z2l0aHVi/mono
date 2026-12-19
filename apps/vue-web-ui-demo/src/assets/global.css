@@ -173,3 +173,12 @@ p > a > img {
   background-color: var(--wui-color-surface);
   backdrop-filter: none;
 }
+
+/* 原生按钮统一遵循「交互 chrome 不可选」策略；位于 @layer base，消费方可随时用工具类或 .wui-selectable 覆盖 */
+@layer base {
+  button {
+    user-select: none;
+
+    -webkit-touch-callout: none;
+  }
+}

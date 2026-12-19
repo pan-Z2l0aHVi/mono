@@ -36,6 +36,8 @@
   line-height: 1;
   color: var(--wui-color-text, #1b1b20);
 
+  -webkit-touch-callout: none;
+
   &:focus-visible {
     border-radius: var(--wui-radius-control, calc(infinity * 1px));
     outline: var(--wui-focus-ring-width, 3px) solid

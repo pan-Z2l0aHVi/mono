@@ -5,9 +5,15 @@
 }
 
 :host {
+  user-select: none;
+
   display: inline-block;
+
   width: fit-content;
+
   vertical-align: middle;
+
+  -webkit-touch-callout: none;
 }
 
 .wui-progress-circle {

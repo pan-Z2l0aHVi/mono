@@ -75,6 +75,9 @@
 }
 
 input {
+  /* 输入框位于 .wui-no-select 工具栏等容器内时仍须可拖选（尤其 WebKit/WKWebView） */
+  user-select: text;
+
   flex: 1;
 
   min-width: 0;
@@ -90,6 +93,8 @@ input {
 
   background: transparent;
   outline: none;
+
+  -webkit-touch-callout: default;
 
   &::placeholder {
     overflow: hidden;

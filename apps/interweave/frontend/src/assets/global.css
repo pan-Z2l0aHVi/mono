@@ -170,6 +170,9 @@ body {
   --wails-draggable: drag;
 
   cursor: default;
+  user-select: none;
+
+  -webkit-touch-callout: none;
 }
 
 /*
@@ -266,6 +269,13 @@ web-ui-theme[resolved-appearance='dark'] {
  * Tailwind @layer utilities 的 [--wui-dialog-padding-*] 局部覆盖而不被非分层规则压死。
  */
 @layer base {
+  /* 原生按钮统一遵循「交互 chrome 不可选」策略；位于 @layer base，消费方可随时用工具类或 .wui-selectable 覆盖 */
+  button {
+    user-select: none;
+
+    -webkit-touch-callout: none;
+  }
+
   web-ui-dialog {
     --wui-dialog-inline-padding: 20px;
     --wui-dialog-padding-top: 16px;
