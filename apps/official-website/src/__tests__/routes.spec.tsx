@@ -3,10 +3,11 @@ import path from 'node:path'
 
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { restoreGithubPagesRedirect } from '@/app'
-import { LocaleProvider } from '@/i18n/locale'
+import { DEFAULT_SITE_DESCRIPTION } from '@/app/page-head'
+import { LocaleProvider, loadSiteLocale } from '@/i18n/locale'
 import { routeTree } from '@/routeTree.gen.ts'
 import { ThemeProvider } from '@/utils/theme'
 
@@ -28,6 +29,10 @@ function renderWithRouter(router: ReturnType<typeof createTestRouter>) {
 }
 
 describe('official-website file-based sub-routes', () => {
+  beforeAll(async () => {
+    await loadSiteLocale('zh-CN')
+  })
+
   afterEach(() => {
     cleanup()
   })
@@ -70,16 +75,37 @@ describe('official-website file-based sub-routes', () => {
 
     renderWithRouter(router)
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+    expect(document.title).toContain('Interweave')
+    expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toContain('Interweave')
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href')).toMatch(
+      /interweave\/logo\.png$/
+    )
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.getAttribute('href')).toMatch(
+      /interweave\/logo\.png$/
+    )
   })
 
-  it('renders 404 NotFound page with link back to / on unknown paths', async () => {
-    const router = createTestRouter('/unknown-product')
+  it('renders 404 NotFound page with link back to / and resets site default head metadata', async () => {
+    const interweaveRouter = createTestRouter('/interweave')
+    await interweaveRouter.load()
+    const { unmount } = renderWithRouter(interweaveRouter)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+    unmount()
 
+    const router = createTestRouter('/unknown-product')
     await router.load()
     renderWithRouter(router)
     expect(await screen.findByText('404')).toBeTruthy()
     const backLink = screen.getByRole('link')
     expect(backLink.getAttribute('href')).toBe('/')
+    expect(document.title).toContain('404')
+    expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toBe(
+      DEFAULT_SITE_DESCRIPTION
+    )
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href')).toMatch(
+      /favicon\.svg$/
+    )
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')).toBeNull()
   })
 
   it('restores GitHub Pages 404 redirect query while rejecting protocol-relative paths', () => {
