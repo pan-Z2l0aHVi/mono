@@ -212,6 +212,8 @@ const allChainedSites = componentCssFiles.flatMap(file =>
 const surfaceOwnership = new Map<string, string>([
   // menu 族：下拉、overlay 气泡与 tooltip，同一档半透明玻璃底，浮在内容之上。
   ['autocomplete', '--wui-color-surface-menu'],
+  ['combobox', '--wui-color-surface-menu'],
+  ['multi-select', '--wui-color-surface-menu'],
   ['popover', '--wui-color-surface-menu'],
   ['select', '--wui-color-surface-menu'],
   ['tooltip', '--wui-color-surface-menu'],
