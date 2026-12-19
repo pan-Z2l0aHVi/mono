@@ -158,7 +158,7 @@ export function ComponentsOverview() {
         </web-ui-svg-draw-lines>
       </web-ui-button>
 
-      {/* 2. Text, Numeric & Selection Inputs: Input, Textarea, InputNumber, Select, Autocomplete */}
+      {/* 2. Text, Numeric & Selection Inputs: Input, Textarea, InputNumber, Select, MultiSelect, Autocomplete, Combobox */}
       <web-ui-input
         data-overview-component="input"
         className="[--wui-input-width:192px]"

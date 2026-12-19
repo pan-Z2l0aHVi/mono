@@ -1039,7 +1039,7 @@ msgstr "Searchable multi-select token field, custom tags"
 
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "多选框架"
-msgstr "Select frameworks"
+msgstr "Multi-select frameworks"
 
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "次要多选"

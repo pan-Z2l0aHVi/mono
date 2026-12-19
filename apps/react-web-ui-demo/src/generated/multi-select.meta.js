@@ -181,11 +181,41 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>showDelay</code>" },
+      { label: 'td', content: "<code>show-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>200</code>" },
+      { label: 'td', content: "Hover/focus open delay in milliseconds (<code>0</code>–<code>5000</code>)." }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>hideDelay</code>" },
+      { label: 'td', content: "<code>hide-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>100</code>" },
+      { label: 'td', content: "Hover/focus close delay in milliseconds (<code>0</code>–<code>5000</code>)." }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>boolean</code>" },
       { label: 'td', content: "<code>false</code>" },
       { label: 'td', content: "Declarative open state (does not emit <code>open-change</code>)." }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>isOpen</code>" },
+      { label: 'td', content: "— (read-only)" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" },
+      { label: 'td', content: "Current open state of the dropdown overlay." }
       ]
     },
     {
@@ -228,6 +258,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'th', content: "Event" },
+      { label: 'th', content: "React 19 prop" },
       { label: 'th', content: "Detail" },
       { label: 'th', content: "Description" }
       ]
@@ -236,6 +267,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>input</code>" },
+      { label: 'td', content: "<code>onInput</code>" },
       { label: 'td', content: "—" },
       { label: 'td', content: "Fired when user interaction changes <code>value</code>." }
       ]
@@ -244,6 +276,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>change</code>" },
+      { label: 'td', content: "<code>onChange</code>" },
       { label: 'td', content: "—" },
       { label: 'td', content: "Fired when user interaction changes <code>value</code>." }
       ]
@@ -252,6 +285,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>open-change</code>" },
+      { label: 'td', content: "<code>onopen-change</code>" },
       { label: 'td', content: "<code>{ open: boolean }</code>" },
       { label: 'td', content: "Fired when user interaction or <code>show()</code>/<code>hide()</code>/<code>toggle()</code> changes openness." }
       ]
@@ -275,7 +309,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>show</code>" },
       { label: 'td', content: "<code>(options?: { instant?: boolean }) => void</code>" },
-      { label: 'td', content: "Imperatively opens dropdown." }
+      { label: 'td', content: "Imperatively opens the dropdown." }
       ]
     },
     {
@@ -283,7 +317,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>hide</code>" },
       { label: 'td', content: "<code>(options?: { instant?: boolean }) => void</code>" },
-      { label: 'td', content: "Imperatively closes menu." }
+      { label: 'td', content: "Imperatively closes the dropdown." }
       ]
     },
     {
@@ -293,10 +327,46 @@ const meta = [
       { label: 'td', content: "<code>(options?: { instant?: boolean }) => void</code>" },
       { label: 'td', content: "Toggles dropdown visibility." }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>focus</code>" },
+      { label: 'td', content: "<code>(options?: FocusOptions) => void</code>" },
+      { label: 'td', content: "Moves focus to the internal <code>role=\"combobox\"</code> trigger." }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>blur</code>" },
+      { label: 'td', content: "<code>() => void</code>" },
+      { label: 'td', content: "Blurs the internal trigger." }
+      ]
     }
     ]
   },
-  { label: 'h3', id: 'section-11', content: "CSS Custom Properties" },
+  { label: 'h3', id: 'section-11', content: "Slots" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Name" },
+      { label: 'th', content: "Description" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>default</code>" },
+      { label: 'td', content: "Option items (<code>&lt;web-ui-option></code>), optionally with <code>prefix</code> icons mirrored on tokens." }
+      ]
+    }
+    ]
+  },
+  { label: 'h3', id: 'section-12', content: "CSS Custom Properties" },
   {
     label: 'table',
     children: [
@@ -435,9 +505,40 @@ const meta = [
       { label: 'td', content: "Max width of the <code>+N</code> popover capsule list" },
       { label: 'td', content: "<code>min(85vw, 320px)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-color</code>" },
+      { label: 'td', content: "Clear button icon color" },
+      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-size</code>" },
+      { label: 'td', content: "Clear button icon size" },
+      { label: 'td', content: "<code>16px</code>" }
+      ]
     }
     ]
-  }
+  },
+  { label: 'h3', id: 'section-13', content: "Behavior" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>Keyboard navigation</strong>: Use <code>ArrowDown</code> / <code>ArrowUp</code> (and <code>Home</code> / <code>End</code> or typeahead) to move across options and <code>Enter</code> / <code>Space</code> to toggle selection while keeping the dropdown open. Use <code>ArrowLeft</code> / <code>ArrowRight</code> to move the token cursor across inline tokens and the <code>+N</code> overflow capsule." },
+    { label: 'li', content: "<strong>Two-step deletion &amp; Escape</strong>: Pressing <code>Backspace</code> once highlights the last inline token as pending-delete; pressing <code>Backspace</code> again (or <code>Delete</code> on a highlighted token) removes it. Pressing <code>Escape</code> while a token is highlighted clears only the pending-delete highlight and stops propagation so outer dialogs or drawers stay open." },
+    { label: 'li', content: "<strong><code>+N</code> overflow popover</strong>: Pressing <code>Enter</code>, <code>Space</code>, or <code>ArrowDown</code> on the <code>+N</code> capsule opens a portal popover listing all selected tokens with roving keyboard navigation and removal." },
+    { label: 'li', content: "<strong>Form reset</strong>: <code>form.reset()</code> clears <code>value</code> back to <code>[]</code> and resets internal validity." }
+    ]
+  },
+  { label: 'h2', id: 'section-14', content: "FAQ" },
+  { label: 'h3', id: 'section-15', content: "Why is <code>value</code> property-only instead of an HTML attribute?" },
+  { label: 'p', content: "<code>value</code> is a <code>string[]</code> array. Passing arrays through HTML attributes requires ad-hoc serialization, so set <code>el.value = [...]</code> in JS/TS, <code>value={...}</code> in React 19, or <code>:value=\"...\"</code> in Vue." },
+  { label: 'h3', id: 'section-16', content: "Why didn't changing a CSS variable update an already-open portal dropdown?" },
+  { label: 'p', content: "When <code>portal</code> is enabled, the overlay panel copies relevant CSS custom properties from the host element when opened. Re-open the dropdown after changing host variables to pick up new values." }
 ]
 
 export default meta

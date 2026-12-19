@@ -181,11 +181,41 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>showDelay</code>" },
+      { label: 'td', content: "<code>show-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>200</code>" },
+      { label: 'td', content: "悬停/聚焦展开延时（毫秒，范围 <code>0</code>–<code>5000</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>hideDelay</code>" },
+      { label: 'td', content: "<code>hide-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>100</code>" },
+      { label: 'td', content: "悬停/聚焦收起延时（毫秒，范围 <code>0</code>–<code>5000</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>boolean</code>" },
       { label: 'td', content: "<code>false</code>" },
       { label: 'td', content: "声明式展开状态（不派发 <code>open-change</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>isOpen</code>" },
+      { label: 'td', content: "—（只读）" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" },
+      { label: 'td', content: "当前下拉浮层是否处于打开状态。" }
       ]
     },
     {
@@ -228,6 +258,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'th', content: "事件名" },
+      { label: 'th', content: "React 19 绑定名" },
       { label: 'th', content: "Detail" },
       { label: 'th', content: "说明" }
       ]
@@ -236,6 +267,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>input</code>" },
+      { label: 'td', content: "<code>onInput</code>" },
       { label: 'td', content: "—" },
       { label: 'td', content: "用户交互导致 <code>value</code> 变更时派发。" }
       ]
@@ -244,6 +276,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>change</code>" },
+      { label: 'td', content: "<code>onChange</code>" },
       { label: 'td', content: "—" },
       { label: 'td', content: "用户交互导致 <code>value</code> 变更时派发。" }
       ]
@@ -252,6 +285,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>open-change</code>" },
+      { label: 'td', content: "<code>onopen-change</code>" },
       { label: 'td', content: "<code>{ open: boolean }</code>" },
       { label: 'td', content: "用户交互或调用 <code>show()</code>/<code>hide()</code>/<code>toggle()</code> 导致面板开合变化时派发。" }
       ]
@@ -293,10 +327,46 @@ const meta = [
       { label: 'td', content: "<code>(options?: { instant?: boolean }) => void</code>" },
       { label: 'td', content: "切换下拉面板开合状态。" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>focus</code>" },
+      { label: 'td', content: "<code>(options?: FocusOptions) => void</code>" },
+      { label: 'td', content: "将焦点移至内部 <code>role=\"combobox\"</code> 触发器。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>blur</code>" },
+      { label: 'td', content: "<code>() => void</code>" },
+      { label: 'td', content: "使内部触发器失焦。" }
+      ]
     }
     ]
   },
-  { label: 'h3', id: 'section-11', content: "CSS 自定义属性" },
+  { label: 'h3', id: 'section-11', content: "Slot" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "名称" },
+      { label: 'th', content: "说明" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>default</code>" },
+      { label: 'td', content: "选项列表（<code>&lt;web-ui-option></code>），其 <code>prefix</code> 图标会自动同步展示在已选胶囊中。" }
+      ]
+    }
+    ]
+  },
+  { label: 'h3', id: 'section-12', content: "CSS 自定义属性" },
   {
     label: 'table',
     children: [
@@ -435,9 +505,40 @@ const meta = [
       { label: 'td', content: "<code>+N</code> 胶囊弹窗列表最大宽度" },
       { label: 'td', content: "<code>min(85vw, 320px)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-color</code>" },
+      { label: 'td', content: "清空按钮图标颜色" },
+      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-size</code>" },
+      { label: 'td', content: "清空按钮图标尺寸" },
+      { label: 'td', content: "<code>16px</code>" }
+      ]
     }
     ]
-  }
+  },
+  { label: 'h3', id: 'section-13', content: "行为说明" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>键盘导航</strong>：使用 <code>ArrowDown</code> / <code>ArrowUp</code>（以及 <code>Home</code> / <code>End</code> 与字符前缀检索）在选项间移动，按 <code>Enter</code> / <code>Space</code> 切换选中并保持下拉面板打开；使用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在行内胶囊与 <code>+N</code> 溢出胶囊间移动游标。" },
+    { label: 'li', content: "<strong>两段式删除与 Escape 拦截</strong>：按一次 <code>Backspace</code> 会先将末尾胶囊标为待删高亮，再按一次 <code>Backspace</code>（或在高亮态按 <code>Delete</code>）才执行删除；在待删高亮态按 <code>Escape</code> 仅取消高亮并拦截事件传播，不会误关外层 Dialog / Drawer。" },
+    { label: 'li', content: "<strong><code>+N</code> 溢出弹窗</strong>：游标落到 <code>+N</code> 胶囊时按 <code>Enter</code>、<code>Space</code> 或 <code>ArrowDown</code> 可打开 Portal 弹窗浏览全部已选项，支持方向键漫游与键盘删除。" },
+    { label: 'li', content: "<strong>表单重置</strong>：调用 <code>form.reset()</code> 会将 <code>value</code> 清空为 <code>[]</code> 并重置校验状态。" }
+    ]
+  },
+  { label: 'h2', id: 'section-14', content: "FAQ" },
+  { label: 'h3', id: 'section-15', content: "为什么 <code>value</code> 只支持 property 而没有对应的 HTML attribute？" },
+  { label: 'p', content: "<code>value</code> 为 <code>string[]</code> 数组，通过 HTML attribute 传数组需要额外序列化约定；请在 JS/TS 中设置 <code>el.value = [...]</code>，或在 React 19 中写 <code>value={...}</code>、Vue 中写 <code>:value=\"...\"</code>。" },
+  { label: 'h3', id: 'section-16', content: "开启 <code>portal</code> 后动态修改宿主 CSS 变量为什么没有立刻生效？" },
+  { label: 'p', content: "开启 <code>portal</code> 时，浮层在创建或打开阶段会从宿主读取相关 CSS 自定义属性；动态修改宿主变量后重新打开下拉面板即可生效。" }
 ]
 
 export default meta

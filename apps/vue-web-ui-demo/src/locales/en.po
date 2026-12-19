@@ -1018,7 +1018,7 @@ msgstr "Open drawer preview"
 
 #: src/pages/components/index.vue
 msgid "多选框架"
-msgstr "Select frameworks"
+msgstr "Multi-select frameworks"
 
 #: src/pages/components/index.vue
 msgid "次要多选"

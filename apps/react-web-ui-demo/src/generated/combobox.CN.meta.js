@@ -231,11 +231,41 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>showDelay</code>" },
+      { label: 'td', content: "<code>show-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>200</code>" },
+      { label: 'td', content: "悬停/聚焦展开延时（毫秒，范围 <code>0</code>–<code>5000</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>hideDelay</code>" },
+      { label: 'td', content: "<code>hide-delay</code>" },
+      { label: 'td', content: "<code>number</code>" },
+      { label: 'td', content: "<code>100</code>" },
+      { label: 'td', content: "悬停/聚焦收起延时（毫秒，范围 <code>0</code>–<code>5000</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>open</code>" },
       { label: 'td', content: "<code>boolean</code>" },
       { label: 'td', content: "<code>false</code>" },
       { label: 'td', content: "声明式展开状态（不派发 <code>open-change</code>）。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>isOpen</code>" },
+      { label: 'td', content: "—（只读）" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" },
+      { label: 'td', content: "当前下拉浮层是否处于打开状态。" }
       ]
     },
     {
@@ -356,10 +386,60 @@ const meta = [
       { label: 'td', content: "<code>(options?: { instant?: boolean }) => void</code>" },
       { label: 'td', content: "切换下拉面板开合状态。" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>focus</code>" },
+      { label: 'td', content: "<code>(options?: FocusOptions) => void</code>" },
+      { label: 'td', content: "将焦点移至内部 <code>&lt;input role=\"combobox\"></code>。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>blur</code>" },
+      { label: 'td', content: "<code>() => void</code>" },
+      { label: 'td', content: "使内部输入框失焦。" }
+      ]
     }
     ]
   },
-  { label: 'h3', id: 'section-11', content: "CSS 自定义属性" },
+  { label: 'h3', id: 'section-11', content: "Slot" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "名称" },
+      { label: 'th', content: "说明" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>default</code>" },
+      { label: 'td', content: "选项列表（<code>&lt;web-ui-option></code>），其 <code>prefix</code> 图标会自动同步展示在已选胶囊中。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>prefix</code>" },
+      { label: 'td', content: "胶囊与输入框左侧的前置图标或内容。" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>suffix</code>" },
+      { label: 'td', content: "清空按钮右侧的后置图标或内容。" }
+      ]
+    }
+    ]
+  },
+  { label: 'h3', id: 'section-12', content: "CSS 自定义属性" },
   {
     label: 'table',
     children: [
@@ -482,9 +562,40 @@ const meta = [
       { label: 'td', content: "<code>+N</code> 胶囊弹窗列表最大宽度" },
       { label: 'td', content: "<code>min(85vw, 320px)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-color</code>" },
+      { label: 'td', content: "清空按钮图标颜色" },
+      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-input-clear-size</code>" },
+      { label: 'td', content: "清空按钮图标尺寸" },
+      { label: 'td', content: "<code>16px</code>" }
+      ]
     }
     ]
-  }
+  },
+  { label: 'h3', id: 'section-13', content: "行为说明" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong><code>Enter</code> 判定优先级与输入法</strong>：IME 组合态（<code>isComposing</code> / <code>keyCode === 229</code>）下按 <code>Enter</code> 会被忽略；非组合态按以下顺序判定：（1）当前高亮候选选项 →（2）与可用选项 <code>label</code> 精确匹配 →（3）开启 <code>allow-custom-value</code> 且去空格后非空时新建自定义 Token →（4）过滤后仅剩唯一可用候选。" },
+    { label: 'li', content: "<strong>胶囊游标、两段式删除与 Escape 拦截</strong>：输入框为空或光标在首位时，可用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在行内胶囊与 <code>+N</code> 间移动，两段式 <code>Backspace</code>（或高亮态 <code>Delete</code>）删除胶囊；待删高亮态按 <code>Escape</code> 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。" },
+    { label: 'li', content: "<strong><code>readonly</code> 下的 <code>+N</code> 预览</strong>：只读态禁止展开下拉、增删或清空并隐藏 <code>×</code> 按钮，但仍可点击 <code>+N</code> 胶囊打开只读弹窗查看全部已选 Token。" },
+    { label: 'li', content: "<strong>表单重置</strong>：调用 <code>form.reset()</code> 会同时清空 <code>value</code>（<code>[]</code>）与 <code>inputValue</code>（<code>''</code>），并重置高亮索引。" }
+    ]
+  },
+  { label: 'h2', id: 'section-14', content: "FAQ" },
+  { label: 'h3', id: 'section-15', content: "为什么键入搜索词不会触发 <code>input</code> 或 <code>change</code>？" },
+  { label: 'p', content: "<code>input</code> 与 <code>change</code> 严格用于通知 <code>value: string[]</code> 变更；如需监听或受控管理过滤文本，请监听 <code>input-value-change</code>（React 19 写 <code>oninput-value-change</code>，Vue 写 <code>@input-value-change</code>）。" },
+  { label: 'h3', id: 'section-16', content: "开启 <code>portal</code> 后动态修改宿主 CSS 变量为什么没有立刻生效？" },
+  { label: 'p', content: "开启 <code>portal</code> 时，浮层在创建或打开阶段会从宿主读取相关 CSS 自定义属性；动态修改宿主变量后重新打开下拉面板即可生效。" }
 ]
 
 export default meta

@@ -294,26 +294,37 @@ const tags = ref<string[]>(['design', 'frontend', 'a11y'])
 | `overlayContainer` | —                 | `OverlayContainer`                  | `undefined`      | 自定义 Portal 挂载容器（元素或解析函数）。                                                                                                            |
 | `trigger`          | `trigger`         | `string`                            | `'click'`        | 浮层触发手势（`click`、`hover`、`focus`、`none`）。                                                                                                   |
 | `name`             | `name`            | `string`                            | `''`             | 表单字段名；每个已选值向 `FormData` 追加一条同名记录。                                                                                                |
+| `showDelay`        | `show-delay`      | `number`                            | `200`            | 悬停/聚焦展开延时（毫秒，范围 `0`–`5000`）。                                                                                                          |
+| `hideDelay`        | `hide-delay`      | `number`                            | `100`            | 悬停/聚焦收起延时（毫秒，范围 `0`–`5000`）。                                                                                                          |
 | `open`             | `open`            | `boolean`                           | `false`          | 声明式展开状态（不派发 `open-change`）。                                                                                                              |
+| `isOpen`           | —（只读）         | `boolean`                           | `false`          | 当前下拉浮层是否处于打开状态。                                                                                                                        |
 | `ariaLabel`        | `aria-label`      | `string \| null`                    | `null`           | 转发给 `role="combobox"` 触发器的无障碍名称。                                                                                                         |
 | `ariaLabelledby`   | `aria-labelledby` | `string \| undefined`               | `undefined`      | 无障碍 `aria-labelledby` 引用 ID。                                                                                                                    |
 | `ariaLabels`       | —                 | `TokenSelectionAriaLabels`          | `undefined`      | 覆盖内置英文无障碍文案（`clear`、`removeToken`、`tokenFocused`、`tokenAdded`、`tokenRemoved`、`tokensCleared`、`overflowTokens`、`selectedTokens`）。 |
 
 ### 事件（Events）
 
-| 事件名        | Detail              | 说明                                                                 |
-| ------------- | ------------------- | -------------------------------------------------------------------- |
-| `input`       | —                   | 用户交互导致 `value` 变更时派发。                                    |
-| `change`      | —                   | 用户交互导致 `value` 变更时派发。                                    |
-| `open-change` | `{ open: boolean }` | 用户交互或调用 `show()`/`hide()`/`toggle()` 导致面板开合变化时派发。 |
+| 事件名        | React 19 绑定名 | Detail              | 说明                                                                 |
+| ------------- | --------------- | ------------------- | -------------------------------------------------------------------- |
+| `input`       | `onInput`       | —                   | 用户交互导致 `value` 变更时派发。                                    |
+| `change`      | `onChange`      | —                   | 用户交互导致 `value` 变更时派发。                                    |
+| `open-change` | `onopen-change` | `{ open: boolean }` | 用户交互或调用 `show()`/`hide()`/`toggle()` 导致面板开合变化时派发。 |
 
 ### 方法（Methods）
 
-| 方法     | 签名                                        | 说明                   |
-| -------- | ------------------------------------------- | ---------------------- |
-| `show`   | `(options?: { instant?: boolean }) => void` | 命令式打开下拉面板。   |
-| `hide`   | `(options?: { instant?: boolean }) => void` | 命令式关闭下拉面板。   |
-| `toggle` | `(options?: { instant?: boolean }) => void` | 切换下拉面板开合状态。 |
+| 方法     | 签名                                        | 说明                                      |
+| -------- | ------------------------------------------- | ----------------------------------------- |
+| `show`   | `(options?: { instant?: boolean }) => void` | 命令式打开下拉面板。                      |
+| `hide`   | `(options?: { instant?: boolean }) => void` | 命令式关闭下拉面板。                      |
+| `toggle` | `(options?: { instant?: boolean }) => void` | 切换下拉面板开合状态。                    |
+| `focus`  | `(options?: FocusOptions) => void`          | 将焦点移至内部 `role="combobox"` 触发器。 |
+| `blur`   | `() => void`                                | 使内部触发器失焦。                        |
+
+### Slot
+
+| 名称      | 说明                                                                        |
+| --------- | --------------------------------------------------------------------------- |
+| `default` | 选项列表（`<web-ui-option>`），其 `prefix` 图标会自动同步展示在已选胶囊中。 |
 
 ### CSS 自定义属性
 
@@ -335,3 +346,22 @@ const tags = ref<string[]>(['design', 'frontend', 'a11y'])
 | `--wui-token-highlight-color`   | 待删高亮态胶囊文字与图标颜色           | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` 溢出徽章文字颜色                  | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | `+N` 胶囊弹窗列表最大宽度              | `min(85vw, 320px)`                |
+| `--wui-input-clear-color`       | 清空按钮图标颜色                       | `var(--wui-color-text-secondary)` |
+| `--wui-input-clear-size`        | 清空按钮图标尺寸                       | `16px`                            |
+
+### 行为说明
+
+- **键盘导航**：使用 `ArrowDown` / `ArrowUp`（以及 `Home` / `End` 与字符前缀检索）在选项间移动，按 `Enter` / `Space` 切换选中并保持下拉面板打开；使用 `ArrowLeft` / `ArrowRight` 在行内胶囊与 `+N` 溢出胶囊间移动游标。
+- **两段式删除与 Escape 拦截**：按一次 `Backspace` 会先将末尾胶囊标为待删高亮，再按一次 `Backspace`（或在高亮态按 `Delete`）才执行删除；在待删高亮态按 `Escape` 仅取消高亮并拦截事件传播，不会误关外层 Dialog / Drawer。
+- **`+N` 溢出弹窗**：游标落到 `+N` 胶囊时按 `Enter`、`Space` 或 `ArrowDown` 可打开 Portal 弹窗浏览全部已选项，支持方向键漫游与键盘删除。
+- **表单重置**：调用 `form.reset()` 会将 `value` 清空为 `[]` 并重置校验状态。
+
+## FAQ
+
+### 为什么 `value` 只支持 property 而没有对应的 HTML attribute？
+
+`value` 为 `string[]` 数组，通过 HTML attribute 传数组需要额外序列化约定；请在 JS/TS 中设置 `el.value = [...]`，或在 React 19 中写 `value={...}`、Vue 中写 `:value="..."`。
+
+### 开启 `portal` 后动态修改宿主 CSS 变量为什么没有立刻生效？
+
+开启 `portal` 时，浮层在创建或打开阶段会从宿主读取相关 CSS 自定义属性；动态修改宿主变量后重新打开下拉面板即可生效。

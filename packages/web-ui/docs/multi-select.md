@@ -294,26 +294,37 @@ const tags = ref<string[]>(['design', 'frontend', 'a11y'])
 | `overlayContainer` | —                 | `OverlayContainer`                  | `undefined`      | Custom portal mount container (element or resolver function).                                                                                                  |
 | `trigger`          | `trigger`         | `string`                            | `'click'`        | Overlay trigger gestures (`click`, `hover`, `focus`, `none`).                                                                                                  |
 | `name`             | `name`            | `string`                            | `''`             | Form field name; submits one `FormData` entry per selected value.                                                                                              |
+| `showDelay`        | `show-delay`      | `number`                            | `200`            | Hover/focus open delay in milliseconds (`0`–`5000`).                                                                                                           |
+| `hideDelay`        | `hide-delay`      | `number`                            | `100`            | Hover/focus close delay in milliseconds (`0`–`5000`).                                                                                                          |
 | `open`             | `open`            | `boolean`                           | `false`          | Declarative open state (does not emit `open-change`).                                                                                                          |
+| `isOpen`           | — (read-only)     | `boolean`                           | `false`          | Current open state of the dropdown overlay.                                                                                                                    |
 | `ariaLabel`        | `aria-label`      | `string \| null`                    | `null`           | Accessible label forwarded to the `role="combobox"` trigger.                                                                                                   |
 | `ariaLabelledby`   | `aria-labelledby` | `string \| undefined`               | `undefined`      | Accessible `aria-labelledby` reference.                                                                                                                        |
 | `ariaLabels`       | —                 | `TokenSelectionAriaLabels`          | `undefined`      | Overrides built-in English labels (`clear`, `removeToken`, `tokenFocused`, `tokenAdded`, `tokenRemoved`, `tokensCleared`, `overflowTokens`, `selectedTokens`). |
 
 ### Events
 
-| Event         | Detail              | Description                                                                   |
-| ------------- | ------------------- | ----------------------------------------------------------------------------- |
-| `input`       | —                   | Fired when user interaction changes `value`.                                  |
-| `change`      | —                   | Fired when user interaction changes `value`.                                  |
-| `open-change` | `{ open: boolean }` | Fired when user interaction or `show()`/`hide()`/`toggle()` changes openness. |
+| Event         | React 19 prop   | Detail              | Description                                                                   |
+| ------------- | --------------- | ------------------- | ----------------------------------------------------------------------------- |
+| `input`       | `onInput`       | —                   | Fired when user interaction changes `value`.                                  |
+| `change`      | `onChange`      | —                   | Fired when user interaction changes `value`.                                  |
+| `open-change` | `onopen-change` | `{ open: boolean }` | Fired when user interaction or `show()`/`hide()`/`toggle()` changes openness. |
 
 ### Methods
 
-| Method   | Signature                                   | Description                  |
-| -------- | ------------------------------------------- | ---------------------------- |
-| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens dropdown. |
-| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes menu.    |
-| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles dropdown visibility. |
+| Method   | Signature                                   | Description                                            |
+| -------- | ------------------------------------------- | ------------------------------------------------------ |
+| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens the dropdown.                       |
+| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes the dropdown.                      |
+| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles dropdown visibility.                           |
+| `focus`  | `(options?: FocusOptions) => void`          | Moves focus to the internal `role="combobox"` trigger. |
+| `blur`   | `() => void`                                | Blurs the internal trigger.                            |
+
+### Slots
+
+| Name      | Description                                                                          |
+| --------- | ------------------------------------------------------------------------------------ |
+| `default` | Option items (`<web-ui-option>`), optionally with `prefix` icons mirrored on tokens. |
 
 ### CSS Custom Properties
 
@@ -335,3 +346,22 @@ const tags = ref<string[]>(['design', 'frontend', 'a11y'])
 | `--wui-token-highlight-color`   | Pending-delete highlighted token text & icon color | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` overflow badge text color                     | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | Max width of the `+N` popover capsule list         | `min(85vw, 320px)`                |
+| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-secondary)` |
+| `--wui-input-clear-size`        | Clear button icon size                             | `16px`                            |
+
+### Behavior
+
+- **Keyboard navigation**: Use `ArrowDown` / `ArrowUp` (and `Home` / `End` or typeahead) to move across options and `Enter` / `Space` to toggle selection while keeping the dropdown open. Use `ArrowLeft` / `ArrowRight` to move the token cursor across inline tokens and the `+N` overflow capsule.
+- **Two-step deletion & Escape**: Pressing `Backspace` once highlights the last inline token as pending-delete; pressing `Backspace` again (or `Delete` on a highlighted token) removes it. Pressing `Escape` while a token is highlighted clears only the pending-delete highlight and stops propagation so outer dialogs or drawers stay open.
+- **`+N` overflow popover**: Pressing `Enter`, `Space`, or `ArrowDown` on the `+N` capsule opens a portal popover listing all selected tokens with roving keyboard navigation and removal.
+- **Form reset**: `form.reset()` clears `value` back to `[]` and resets internal validity.
+
+## FAQ
+
+### Why is `value` property-only instead of an HTML attribute?
+
+`value` is a `string[]` array. Passing arrays through HTML attributes requires ad-hoc serialization, so set `el.value = [...]` in JS/TS, `value={...}` in React 19, or `:value="..."` in Vue.
+
+### Why didn't changing a CSS variable update an already-open portal dropdown?
+
+When `portal` is enabled, the overlay panel copies relevant CSS custom properties from the host element when opened. Re-open the dropdown after changing host variables to pick up new values.

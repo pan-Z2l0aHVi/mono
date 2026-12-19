@@ -5,7 +5,7 @@
 const meta = [
   { label: 'h1', id: 'section-1', content: "Option" },
   { label: 'p', content: "<a href=\"./option.md\">English</a> | 简体中文" },
-  { label: 'p', content: "用于 <code>&lt;web-ui-select></code> 与 <code>&lt;web-ui-autocomplete></code> 的选项组件，支持 <code>prefix</code> 与 <code>suffix</code> 插槽。" },
+  { label: 'p', content: "用于 <code>&lt;web-ui-select></code>、<code>&lt;web-ui-multi-select></code>、<code>&lt;web-ui-autocomplete></code> 与 <code>&lt;web-ui-combobox></code> 的选项组件，支持 <code>prefix</code> 与 <code>suffix</code> 插槽。" },
   { label: 'h2', id: 'section-2', content: "示例" },
   { label: 'h3', id: 'section-3', content: "基础选项" },
   { label: 'p', content: "通过 <code>value</code> 指定选中值、<code>label</code> 指定显示文本。" },
@@ -133,7 +133,7 @@ const meta = [
   },
   { label: 'h2', id: 'section-11', content: "FAQ" },
   { label: 'h3', id: 'section-12', content: "web-ui-option 会直接派发事件或参与表单提交吗？" },
-  { label: 'p', content: "不会。选中事件与表单提交均由父级 <code>&lt;web-ui-select></code> 或 <code>&lt;web-ui-autocomplete></code> 统一处理，选中态也由父容器通过 <code>selected</code> 回写；直接在 option 上设置 <code>selected</code> 不会通知父容器。" },
+  { label: 'p', content: "不会。选中事件与表单提交均由父级 <code>&lt;web-ui-select></code>、<code>&lt;web-ui-multi-select></code>、<code>&lt;web-ui-autocomplete></code> 或 <code>&lt;web-ui-combobox></code> 统一处理，选中态也由父容器通过 <code>selected</code> 回写；直接在 option 上设置 <code>selected</code> 不会通知父容器。" },
   { label: 'h3', id: 'section-13', content: "选项高度的 CSS 变量回退顺序是什么？" },
   { label: 'p', content: "<code>--wui-option-height</code> 未设置时依次回退到 <code>--wui-menu-item-height</code>、<code>--wui-control-size</code>（默认 <code>36px</code>），可设置在父容器或单个 option 上。" }
 ]

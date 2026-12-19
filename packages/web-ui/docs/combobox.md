@@ -303,7 +303,10 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `overlayContainer` | —                    | `OverlayContainer`                  | `undefined`      | Custom portal mount container (element or resolver function).                                                                                                  |
 | `trigger`          | `trigger`            | `string`                            | `'click'`        | Overlay trigger gestures (`click`, `hover`, `focus`, `none`).                                                                                                  |
 | `name`             | `name`               | `string`                            | `''`             | Form field name; submits one `FormData` entry per selected value.                                                                                              |
+| `showDelay`        | `show-delay`         | `number`                            | `200`            | Hover/focus open delay in milliseconds (`0`–`5000`).                                                                                                           |
+| `hideDelay`        | `hide-delay`         | `number`                            | `100`            | Hover/focus close delay in milliseconds (`0`–`5000`).                                                                                                          |
 | `open`             | `open`               | `boolean`                           | `false`          | Declarative open state (does not emit `open-change`).                                                                                                          |
+| `isOpen`           | — (read-only)        | `boolean`                           | `false`          | Current open state of the dropdown overlay.                                                                                                                    |
 | `ariaLabel`        | `aria-label`         | `string \| null`                    | `null`           | Accessible label forwarded to the `<input role="combobox">`.                                                                                                   |
 | `ariaLabelledby`   | `aria-labelledby`    | `string \| undefined`               | `undefined`      | Accessible `aria-labelledby` reference.                                                                                                                        |
 | `ariaLabels`       | —                    | `TokenSelectionAriaLabels`          | `undefined`      | Overrides built-in English labels (`clear`, `removeToken`, `tokenFocused`, `tokenAdded`, `tokenRemoved`, `tokensCleared`, `overflowTokens`, `selectedTokens`). |
@@ -319,11 +322,21 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 
 ### Methods
 
-| Method   | Signature                                   | Description                  |
-| -------- | ------------------------------------------- | ---------------------------- |
-| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens dropdown. |
-| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes menu.    |
-| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles dropdown visibility. |
+| Method   | Signature                                   | Description                                            |
+| -------- | ------------------------------------------- | ------------------------------------------------------ |
+| `show`   | `(options?: { instant?: boolean }) => void` | Imperatively opens the dropdown.                       |
+| `hide`   | `(options?: { instant?: boolean }) => void` | Imperatively closes the dropdown.                      |
+| `toggle` | `(options?: { instant?: boolean }) => void` | Toggles dropdown visibility.                           |
+| `focus`  | `(options?: FocusOptions) => void`          | Moves focus to the internal `<input role="combobox">`. |
+| `blur`   | `() => void`                                | Blurs the internal input.                              |
+
+### Slots
+
+| Name      | Description                                                                          |
+| --------- | ------------------------------------------------------------------------------------ |
+| `default` | Option items (`<web-ui-option>`), optionally with `prefix` icons mirrored on tokens. |
+| `prefix`  | Leading icon or element placed before the tokens and input.                          |
+| `suffix`  | Trailing icon or element placed after the clear button.                              |
 
 ### CSS Custom Properties
 
@@ -343,3 +356,22 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `--wui-token-highlight-color`   | Pending-delete highlighted token text & icon color | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` overflow badge text color                     | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | Max width of the `+N` popover capsule list         | `min(85vw, 320px)`                |
+| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-secondary)` |
+| `--wui-input-clear-size`        | Clear button icon size                             | `16px`                            |
+
+### Behavior
+
+- **`Enter` resolution & IME**: Pressing `Enter` is ignored during IME composition (`isComposing` / `keyCode === 229`). Otherwise it resolves in order: (1) active highlighted candidate option, (2) exact label match among enabled options, (3) custom token creation when `allow-custom-value` is set and trimmed input is non-empty, (4) single remaining filtered candidate.
+- **Token cursor, two-step Backspace & Escape**: When the inline input is empty (or caret is at index `0`), `ArrowLeft` / `ArrowRight` navigates across inline tokens and the `+N` capsule, and two-step `Backspace` (or `Delete` on a highlighted token) removes tokens. Pressing `Escape` in the pending-delete state clears only the highlight and stops propagation so outer dialogs or drawers remain open.
+- **Readonly `+N` preview**: In `readonly` mode, the dropdown cannot open and clear/`×` buttons are hidden, while clicking the `+N` overflow capsule still opens a read-only popover to inspect all selected tokens.
+- **Form reset**: `form.reset()` clears both `value` (`[]`) and `inputValue` (`''`) and resets the active option index.
+
+## FAQ
+
+### Why does typing not fire `input` or `change`?
+
+`input` and `change` are strictly reserved for changes to `value: string[]`. Subscribe to `input-value-change` (`oninput-value-change` in React 19 / `@input-value-change` in Vue) to track or control the filter query.
+
+### Why didn't changing a CSS variable update an already-open portal dropdown?
+
+When `portal` is enabled, the overlay panel copies relevant CSS custom properties from the host element when opened. Re-open the dropdown after changing host variables to pick up new values.

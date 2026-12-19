@@ -303,7 +303,10 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `overlayContainer` | —                    | `OverlayContainer`                  | `undefined`      | 自定义 Portal 挂载容器（元素或解析函数）。                                                                                                            |
 | `trigger`          | `trigger`            | `string`                            | `'click'`        | 浮层触发手势（`click`、`hover`、`focus`、`none`）。                                                                                                   |
 | `name`             | `name`               | `string`                            | `''`             | 表单字段名；每个已选值向 `FormData` 追加一条同名记录。                                                                                                |
+| `showDelay`        | `show-delay`         | `number`                            | `200`            | 悬停/聚焦展开延时（毫秒，范围 `0`–`5000`）。                                                                                                          |
+| `hideDelay`        | `hide-delay`         | `number`                            | `100`            | 悬停/聚焦收起延时（毫秒，范围 `0`–`5000`）。                                                                                                          |
 | `open`             | `open`               | `boolean`                           | `false`          | 声明式展开状态（不派发 `open-change`）。                                                                                                              |
+| `isOpen`           | —（只读）            | `boolean`                           | `false`          | 当前下拉浮层是否处于打开状态。                                                                                                                        |
 | `ariaLabel`        | `aria-label`         | `string \| null`                    | `null`           | 转发给 `<input role="combobox">` 的无障碍名称。                                                                                                       |
 | `ariaLabelledby`   | `aria-labelledby`    | `string \| undefined`               | `undefined`      | 无障碍 `aria-labelledby` 引用 ID。                                                                                                                    |
 | `ariaLabels`       | —                    | `TokenSelectionAriaLabels`          | `undefined`      | 覆盖内置英文无障碍文案（`clear`、`removeToken`、`tokenFocused`、`tokenAdded`、`tokenRemoved`、`tokensCleared`、`overflowTokens`、`selectedTokens`）。 |
@@ -319,11 +322,21 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 
 ### 方法（Methods）
 
-| 方法     | 签名                                        | 说明                   |
-| -------- | ------------------------------------------- | ---------------------- |
-| `show`   | `(options?: { instant?: boolean }) => void` | 命令式打开下拉面板。   |
-| `hide`   | `(options?: { instant?: boolean }) => void` | 命令式关闭下拉面板。   |
-| `toggle` | `(options?: { instant?: boolean }) => void` | 切换下拉面板开合状态。 |
+| 方法     | 签名                                        | 说明                                       |
+| -------- | ------------------------------------------- | ------------------------------------------ |
+| `show`   | `(options?: { instant?: boolean }) => void` | 命令式打开下拉面板。                       |
+| `hide`   | `(options?: { instant?: boolean }) => void` | 命令式关闭下拉面板。                       |
+| `toggle` | `(options?: { instant?: boolean }) => void` | 切换下拉面板开合状态。                     |
+| `focus`  | `(options?: FocusOptions) => void`          | 将焦点移至内部 `<input role="combobox">`。 |
+| `blur`   | `() => void`                                | 使内部输入框失焦。                         |
+
+### Slot
+
+| 名称      | 说明                                                                        |
+| --------- | --------------------------------------------------------------------------- |
+| `default` | 选项列表（`<web-ui-option>`），其 `prefix` 图标会自动同步展示在已选胶囊中。 |
+| `prefix`  | 胶囊与输入框左侧的前置图标或内容。                                          |
+| `suffix`  | 清空按钮右侧的后置图标或内容。                                              |
 
 ### CSS 自定义属性
 
@@ -343,3 +356,22 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `--wui-token-highlight-color`   | 待删高亮态胶囊文字与图标颜色           | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` 溢出徽章文字颜色                  | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | `+N` 胶囊弹窗列表最大宽度              | `min(85vw, 320px)`                |
+| `--wui-input-clear-color`       | 清空按钮图标颜色                       | `var(--wui-color-text-secondary)` |
+| `--wui-input-clear-size`        | 清空按钮图标尺寸                       | `16px`                            |
+
+### 行为说明
+
+- **`Enter` 判定优先级与输入法**：IME 组合态（`isComposing` / `keyCode === 229`）下按 `Enter` 会被忽略；非组合态按以下顺序判定：（1）当前高亮候选选项 →（2）与可用选项 `label` 精确匹配 →（3）开启 `allow-custom-value` 且去空格后非空时新建自定义 Token →（4）过滤后仅剩唯一可用候选。
+- **胶囊游标、两段式删除与 Escape 拦截**：输入框为空或光标在首位时，可用 `ArrowLeft` / `ArrowRight` 在行内胶囊与 `+N` 间移动，两段式 `Backspace`（或高亮态 `Delete`）删除胶囊；待删高亮态按 `Escape` 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。
+- **`readonly` 下的 `+N` 预览**：只读态禁止展开下拉、增删或清空并隐藏 `×` 按钮，但仍可点击 `+N` 胶囊打开只读弹窗查看全部已选 Token。
+- **表单重置**：调用 `form.reset()` 会同时清空 `value`（`[]`）与 `inputValue`（`''`），并重置高亮索引。
+
+## FAQ
+
+### 为什么键入搜索词不会触发 `input` 或 `change`？
+
+`input` 与 `change` 严格用于通知 `value: string[]` 变更；如需监听或受控管理过滤文本，请监听 `input-value-change`（React 19 写 `oninput-value-change`，Vue 写 `@input-value-change`）。
+
+### 开启 `portal` 后动态修改宿主 CSS 变量为什么没有立刻生效？
+
+开启 `portal` 时，浮层在创建或打开阶段会从宿主读取相关 CSS 自定义属性；动态修改宿主变量后重新打开下拉面板即可生效。
