@@ -11,17 +11,21 @@ import { formatFileSize, selectLatestInterweaveRelease } from '@/lib/releases'
 describe('interweave-demo embed url and sync', () => {
   it('derives sibling interweave-demo path from /mono/official-website/ base', () => {
     expect(resolveInterweaveDemoBaseUrl('/mono/official-website/', '')).toBe('/mono/interweave-demo/')
-    expect(buildInterweaveDemoUrl('dark', 'zh-CN', '/mono/official-website/', '')).toBe(
+    expect(buildInterweaveDemoUrl('dark', 'zh-CN', { baseUrl: '/mono/official-website/', envOverride: '' })).toBe(
       '/mono/interweave-demo/?theme=dark&lang=zh-CN'
     )
-    expect(buildInterweaveDemoUrl('light', 'en', '/mono/official-website/', '')).toBe(
-      '/mono/interweave-demo/?theme=light&lang=en'
-    )
+    expect(
+      buildInterweaveDemoUrl('light', 'en', {
+        chrome: 'macos',
+        baseUrl: '/mono/official-website/',
+        envOverride: ''
+      })
+    ).toBe('/mono/interweave-demo/?theme=light&lang=en&chrome=macos')
   })
 
   it('respects explicit env override with normalized trailing slash', () => {
     expect(resolveInterweaveDemoBaseUrl('/', 'http://127.0.0.1:4173/demo')).toBe('http://127.0.0.1:4173/demo/')
-    expect(buildInterweaveDemoUrl('dark', 'en', '/', 'http://127.0.0.1:4173/demo/')).toBe(
+    expect(buildInterweaveDemoUrl('dark', 'en', { baseUrl: '/', envOverride: 'http://127.0.0.1:4173/demo/' })).toBe(
       'http://127.0.0.1:4173/demo/?theme=dark&lang=en'
     )
   })

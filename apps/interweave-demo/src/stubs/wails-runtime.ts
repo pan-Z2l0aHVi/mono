@@ -1,7 +1,13 @@
 // cspell:ignore maximised
 
+function isMacChromeQuery(): boolean {
+  if (typeof window === 'undefined') return false
+  const value = new URLSearchParams(window.location.search).get('chrome')?.trim().toLowerCase()
+  return value === 'macos' || value === 'mac'
+}
+
 export const System = {
-  IsMac: () => false,
+  IsMac: () => isMacChromeQuery(),
   IsWindows: () => false,
   IsLinux: () => false,
   ClipboardText: async () => '',

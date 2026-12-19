@@ -10,8 +10,9 @@ export function LiveDemoSection() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   // Freeze initial src so subsequent theme/language toggles sync live via postMessage without reloading the iframe.
-  const [initialSrc] = useState(() => buildInterweaveDemoUrl(theme, locale))
+  const [initialSrc] = useState(() => buildInterweaveDemoUrl(theme, locale, { chrome: 'macos' }))
 
+  // Fullscreen standalone tab omits macOS window chrome inset.
   const fullscreenUrl = buildInterweaveDemoUrl(theme, locale)
 
   useEffect(() => {
@@ -57,15 +58,15 @@ export function LiveDemoSection() {
         </a>
       </div>
 
-      <div className="site-demo-frame overflow-hidden rounded-[22px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)]">
-        <div className="flex h-11 items-center justify-between border-b border-[var(--site-border)] bg-[var(--site-window-chrome)] px-4">
-          <div className="flex items-center gap-2" aria-hidden="true">
-            <span className="h-3 w-3 rounded-full bg-[#ff5f57]/85" />
-            <span className="h-3 w-3 rounded-full bg-[#febc2e]/85" />
-            <span className="h-3 w-3 rounded-full bg-[#28c840]/85" />
-          </div>
-          <span className="text-sm font-medium text-[var(--site-ink-muted)]">Interweave</span>
-          <div className="w-14" aria-hidden="true" />
+      {/* True macOS hidden-titlebar window frame: no separate top bar; traffic lights sit directly inside the sidebar top inset */}
+      <div className="site-demo-frame relative overflow-hidden rounded-[20px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)]">
+        <div
+          className="pointer-events-none absolute top-[20px] left-[22px] z-10 flex items-center gap-2"
+          aria-hidden="true"
+        >
+          <span className="h-3 w-3 rounded-full bg-[#ff5f57] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)]" />
+          <span className="h-3 w-3 rounded-full bg-[#febc2e] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)]" />
+          <span className="h-3 w-3 rounded-full bg-[#28c840] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)]" />
         </div>
 
         <iframe
