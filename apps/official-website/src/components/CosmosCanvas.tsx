@@ -167,14 +167,21 @@ export function CosmosCanvas({ theme }: { theme: SiteTheme }) {
       }
     }
 
+    const handleResize = () => {
+      resize()
+      if (reducedMotion) {
+        renderFrame(0)
+      }
+    }
+
     resize()
-    window.addEventListener('resize', resize)
+    window.addEventListener('resize', handleResize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     renderFrame(0)
 
     return () => {
       window.cancelAnimationFrame(animationId)
-      window.removeEventListener('resize', resize)
+      window.removeEventListener('resize', handleResize)
       window.removeEventListener('pointermove', onPointerMove)
     }
   }, [theme])
