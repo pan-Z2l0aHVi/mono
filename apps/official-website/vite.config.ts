@@ -15,8 +15,22 @@ import { wuchale } from 'wuchale/vite'
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 const appDir = path.dirname(fileURLToPath(import.meta.url))
-const interweaveDemoDistDir = path.resolve(appDir, '../interweave-demo/dist')
-const DEMO_MOUNT_PREFIX = '/mono/interweave-demo'
+
+interface SiblingDemoMount {
+  mountPrefix: string
+  distDir: string
+  packageName: string
+  label: string
+}
+
+const SIBLING_DEMO_MOUNTS: SiblingDemoMount[] = [
+  {
+    mountPrefix: '/mono/interweave-demo',
+    distDir: path.resolve(appDir, '../interweave-demo/dist'),
+    packageName: '@greypan/interweave-demo',
+    label: 'Interweave demo'
+  }
+]
 
 const MIME_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -38,64 +52,68 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2'
 }
 
-function createInterweaveDemoMiddleware() {
+function createSiblingDemoMiddleware(mounts: SiblingDemoMount[]) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const rawUrl = req.url ?? '/'
     const [pathname, search = ''] = rawUrl.split('?')
 
-    if (pathname === DEMO_MOUNT_PREFIX) {
-      res.statusCode = 302
-      res.setHeader('Location', `${DEMO_MOUNT_PREFIX}/${search ? `?${search}` : ''}`)
-      res.end()
-      return
-    }
-
-    if (!pathname.startsWith(`${DEMO_MOUNT_PREFIX}/`)) {
-      next()
-      return
-    }
-
-    const indexPath = path.join(interweaveDemoDistDir, 'index.html')
-    if (!fs.existsSync(indexPath)) {
-      res.statusCode = 503
-      res.setHeader('Content-Type', 'text/html; charset=utf-8')
-      res.end(
-        '<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:24px;background:#0b1020;color:#e2e8f0">Interweave demo build not found. Run <code>pnpm dev:official-website</code> or <code>pnpm exec turbo build --filter=@greypan/interweave-demo</code>.</body>'
-      )
-      return
-    }
-
-    const relativeSubpath = decodeURIComponent(pathname.slice(`${DEMO_MOUNT_PREFIX}/`.length))
-    const resolvedTarget = path.resolve(interweaveDemoDistDir, relativeSubpath || 'index.html')
-    const relCheck = path.relative(interweaveDemoDistDir, resolvedTarget)
-    if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
-      res.statusCode = 403
-      res.end('Forbidden')
-      return
-    }
-
-    let filePath = resolvedTarget
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      if (path.extname(relativeSubpath)) {
-        res.statusCode = 404
-        res.end('Not Found')
+    for (const mount of mounts) {
+      if (pathname === mount.mountPrefix) {
+        res.statusCode = 302
+        res.setHeader('Location', `${mount.mountPrefix}/${search ? `?${search}` : ''}`)
+        res.end()
         return
       }
-      filePath = indexPath
+
+      if (!pathname.startsWith(`${mount.mountPrefix}/`)) {
+        continue
+      }
+
+      const indexPath = path.join(mount.distDir, 'index.html')
+      if (!fs.existsSync(indexPath)) {
+        res.statusCode = 503
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(
+          `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:24px;background:#0b1020;color:#e2e8f0">${mount.label} build not found. Run <code>pnpm dev:official-website</code> or <code>pnpm exec turbo build --filter=${mount.packageName}</code>.</body>`
+        )
+        return
+      }
+
+      const relativeSubpath = decodeURIComponent(pathname.slice(`${mount.mountPrefix}/`.length))
+      const resolvedTarget = path.resolve(mount.distDir, relativeSubpath || 'index.html')
+      const relCheck = path.relative(mount.distDir, resolvedTarget)
+      if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+        res.statusCode = 403
+        res.end('Forbidden')
+        return
+      }
+
+      let filePath = resolvedTarget
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        if (path.extname(relativeSubpath)) {
+          res.statusCode = 404
+          res.end('Not Found')
+          return
+        }
+        filePath = indexPath
+      }
+
+      const ext = path.extname(filePath).toLowerCase()
+      res.statusCode = 200
+      res.setHeader('Content-Type', MIME_TYPES[ext] ?? 'application/octet-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      fs.createReadStream(filePath).pipe(res)
+      return
     }
 
-    const ext = path.extname(filePath).toLowerCase()
-    res.statusCode = 200
-    res.setHeader('Content-Type', MIME_TYPES[ext] ?? 'application/octet-stream')
-    res.setHeader('Cache-Control', 'no-cache')
-    fs.createReadStream(filePath).pipe(res)
+    next()
   }
 }
 
-function interweaveDemoStaticMountPlugin(): Plugin {
-  const middleware = createInterweaveDemoMiddleware()
+function siblingDemoStaticMountPlugin(mounts: SiblingDemoMount[]): Plugin {
+  const middleware = createSiblingDemoMiddleware(mounts)
   return {
-    name: 'interweave-demo-static-mount',
+    name: 'sibling-demo-static-mount',
     configureServer(server) {
       server.middlewares.use(middleware)
     },
@@ -147,7 +165,7 @@ export default defineConfig({
     include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx']
   },
   plugins: [
-    interweaveDemoStaticMountPlugin(),
+    siblingDemoStaticMountPlugin(SIBLING_DEMO_MOUNTS),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     tanstackRouter({
       target: 'react',

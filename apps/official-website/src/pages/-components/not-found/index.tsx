@@ -1,12 +1,13 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect } from 'react'
+
+import { usePageHead } from '@/app/page-head'
 
 export function NotFound() {
   const notFoundTitle = '页面未找到'
 
-  useEffect(() => {
-    document.title = `404 · ${notFoundTitle}`
-  }, [notFoundTitle])
+  usePageHead({
+    title: `404 · ${notFoundTitle}`
+  })
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-5 py-16 text-center">

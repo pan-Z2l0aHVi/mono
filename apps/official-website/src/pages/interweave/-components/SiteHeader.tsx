@@ -18,7 +18,7 @@ export function SiteHeader() {
   }, [])
 
   const nextLocale = locale === 'zh-CN' ? 'en' : 'zh-CN'
-  const logoSrc = `${import.meta.env.BASE_URL}interweave-logo.png`
+  const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
 
   return (
     <header

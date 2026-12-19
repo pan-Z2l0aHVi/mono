@@ -9,8 +9,9 @@ import {
 } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
-import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '@/utils/demo-url'
 import { useSiteTheme } from '@/utils/theme'
+
+import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '../-utils/demo-url'
 
 // Match Interweave desktop app's native window minimum constraints (apps/interweave/main.go).
 const MIN_WIDTH = 400

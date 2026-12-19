@@ -3,11 +3,13 @@ import { loadLocale } from 'wuchale/load-utils'
 
 export type SiteLocale = 'zh-CN' | 'en'
 
-const LOCALE_STORAGE_KEY = 'interweave-official:locale'
+const LOCALE_STORAGE_KEY = 'official-website:locale'
+const LEGACY_LOCALE_STORAGE_KEY = 'interweave-official:locale'
 
 function readStoredLocale(): SiteLocale | null {
   try {
-    const raw = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+    const raw =
+      window.localStorage.getItem(LOCALE_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_LOCALE_STORAGE_KEY)
     if (raw === 'zh-CN' || raw === 'en') return raw
   } catch {
     // Ignore storage unavailability in private browsing or restricted contexts.

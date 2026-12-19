@@ -5,8 +5,8 @@ import {
   buildInterweaveDemoUrl,
   postInterweaveDemoSettings,
   resolveInterweaveDemoBaseUrl
-} from '@/utils/demo-url'
-import { formatFileSize, selectLatestInterweaveRelease } from '@/utils/releases'
+} from '../-utils/demo-url'
+import { formatFileSize, selectLatestInterweaveRelease } from '../-utils/releases'
 
 describe('interweave-demo embed url and sync', () => {
   it('derives sibling interweave-demo path from /mono/official-website/ base', () => {
