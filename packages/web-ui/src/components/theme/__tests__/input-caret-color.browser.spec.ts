@@ -3,6 +3,7 @@ import '@/components/autocomplete'
 import '@/components/combobox'
 import '@/components/editable-text'
 import '@/components/input'
+import '@/components/input-number'
 import '@/components/textarea'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -23,6 +24,15 @@ const cases: Array<{
     name: 'web-ui-input',
     mount: async () => {
       const el = document.createElement('web-ui-input')
+      document.body.append(el)
+      await el.updateComplete
+      return { host: el, target: query<HTMLInputElement>(el.shadowRoot, 'input') }
+    }
+  },
+  {
+    name: 'web-ui-input-number',
+    mount: async () => {
+      const el = document.createElement('web-ui-input-number')
       document.body.append(el)
       await el.updateComplete
       return { host: el, target: query<HTMLInputElement>(el.shadowRoot, 'input') }

@@ -240,6 +240,14 @@ const meta = [
       { label: 'td', content: "Input area width; there is no <code>full</code> variant." },
       { label: 'td', content: "<code>160px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "Text caret color." },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

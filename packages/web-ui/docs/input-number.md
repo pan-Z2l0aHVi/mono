@@ -400,9 +400,10 @@ export default function Demo() {
 
 ### CSS Custom Properties
 
-| Name                       | Description                                   | Default |
-| -------------------------- | --------------------------------------------- | ------- |
-| `--wui-input-number-width` | Input area width; there is no `full` variant. | `160px` |
+| Name                       | Description                                   | Default                   |
+| -------------------------- | --------------------------------------------- | ------------------------- |
+| `--wui-input-number-width` | Input area width; there is no `full` variant. | `160px`                   |
+| `--wui-color-caret`        | Text caret color.                             | `var(--wui-color-accent)` |
 
 ## FAQ
 

@@ -240,6 +240,14 @@ const meta = [
       { label: 'td', content: "输入区宽度；没有 <code>full</code> 变体。" },
       { label: 'td', content: "<code>160px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "文本输入光标颜色。" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },
