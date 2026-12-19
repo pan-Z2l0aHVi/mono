@@ -207,7 +207,6 @@ msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
 msgstr "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
-#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
 msgstr "拖曳同时调整窗口宽高"
 
@@ -269,14 +268,6 @@ msgstr "轻量"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。"
 msgstr "安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "最低支持 macOS 12.0 及以上"
-msgstr "最低支持 macOS 12.0 及以上"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "最低支持 Windows 10 (64 位) 及以上"
-msgstr "最低支持 Windows 10 (64 位) 及以上"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
@@ -371,10 +362,6 @@ msgstr "或手动配置端点"
 msgid "复制本机端点地址{0} <0/>{1} 填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。"
 msgstr "复制本机端点地址{0} <0/>{1} 填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。"
 
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 http://127.0.0.1:38415/mcp，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
-msgstr "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 http://127.0.0.1:38415/mcp，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "任意 MCP Agent"
 msgstr "任意 MCP Agent"
@@ -382,3 +369,12 @@ msgstr "任意 MCP Agent"
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "公开预览版 · 功能持续演进中，欢迎体验与反馈"
 msgstr "公开预览版 · 功能持续演进中，欢迎体验与反馈"
+
+#. 0: MCP_ENDPOINT
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 {0}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
+msgstr "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 {0}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Windows 10 及以上"
+msgstr "Windows 10 及以上"

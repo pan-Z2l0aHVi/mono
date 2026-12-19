@@ -207,7 +207,6 @@ msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
 msgstr "Interact live inside, or drag any edge or corner to resize."
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
-#: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
 msgstr "Drag to resize width and height"
 
@@ -269,14 +268,6 @@ msgstr "Lightweight"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。"
 msgstr "Compact installer with minimal system footprint—launches in an instant, effortlessly."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "最低支持 macOS 12.0 及以上"
-msgstr "Requires macOS 12.0 or later"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "最低支持 Windows 10 (64 位) 及以上"
-msgstr "Requires Windows 10 (64-bit) or later"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
@@ -371,10 +362,6 @@ msgstr "Or configure the endpoint manually"
 msgid "复制本机端点地址{0} <0/>{1} 填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。"
 msgstr "Copy the local endpoint{0} <0/>{1} into any client's MCP config (default port 38415, customizable)."
 
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 http://127.0.0.1:38415/mcp，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
-msgstr "Yes. Open Settings → General in the app and toggle on \"Enable MCP Service\" to start a local Streamable HTTP server (default: http://127.0.0.1:38415/mcp, customizable port). The easiest way is simply telling ChatGPT, Claude Desktop, Cursor, OpenCode, or any MCP-compatible agent \"Connect to Interweave MCP\", or pasting the endpoint into your client's MCP config."
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "任意 MCP Agent"
 msgstr "Any MCP Agent"
@@ -382,3 +369,12 @@ msgstr "Any MCP Agent"
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "公开预览版 · 功能持续演进中，欢迎体验与反馈"
 msgstr "Public Preview · Actively evolving — try it out and share feedback"
+
+#. 0: MCP_ENDPOINT
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 {0}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
+msgstr "Yes. Go to Settings → General in the app and turn on \"Enable MCP Service\" to start the local Streamable HTTP server (default endpoint {0}, custom port supported). The easiest way is to tell any MCP-compatible agent such as ChatGPT, Claude Desktop, Cursor, or OpenCode to \"connect to interweave mcp\", or paste the endpoint into your client's MCP configuration manually."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Windows 10 及以上"
+msgstr "Windows 10 or later"

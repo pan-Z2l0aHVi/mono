@@ -399,127 +399,113 @@ export function LiveDemoSection() {
             />
           </div>
 
-          {/* Left full-column resize bar (8px outside frame edge) */}
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label="拖曳调整窗口宽度"
-            aria-valuemin={MIN_WIDTH}
-            aria-valuemax={ariaWidthMax}
-            aria-valuenow={ariaWidthValue}
-            onPointerDown={event => startResize('left', event)}
-            onLostPointerCapture={endResize}
-            onKeyDown={event => handleResizeKeyDown('left', event)}
-            className={`site-focus-ring group absolute inset-y-0 right-[calc(100%+8px)] z-20 hidden w-5 touch-none cursor-ew-resize items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass('left')}`}
-          >
-            <span className="flex items-center gap-[3px]" aria-hidden="true">
-              <span
-                className={`w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('left')}`}
-              />
-              <span
-                className={`w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('left')}`}
-              />
-            </span>
-          </div>
-
-          {/* Right full-column resize bar (8px outside frame edge) */}
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label="拖曳调整窗口宽度"
-            aria-valuemin={MIN_WIDTH}
-            aria-valuemax={ariaWidthMax}
-            aria-valuenow={ariaWidthValue}
-            onPointerDown={event => startResize('right', event)}
-            onLostPointerCapture={endResize}
-            onKeyDown={event => handleResizeKeyDown('right', event)}
-            className={`site-focus-ring group absolute inset-y-0 left-[calc(100%+8px)] z-20 hidden w-5 touch-none cursor-ew-resize items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass('right')}`}
-          >
-            <span className="flex items-center gap-[3px]" aria-hidden="true">
-              <span
-                className={`w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('right')}`}
-              />
-              <span
-                className={`w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('right')}`}
-              />
-            </span>
-          </div>
-
-          {/* Bottom full-row resize bar (8px outside frame edge) */}
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-orientation="horizontal"
-            aria-label="拖曳调整窗口高度"
-            aria-valuemin={MIN_HEIGHT}
-            aria-valuemax={MAX_HEIGHT}
-            aria-valuenow={customHeight}
-            onPointerDown={event => startResize('bottom', event)}
-            onLostPointerCapture={endResize}
-            onKeyDown={event => handleResizeKeyDown('bottom', event)}
-            className={`site-focus-ring group absolute inset-x-0 top-[calc(100%+8px)] z-20 hidden h-5 touch-none cursor-ns-resize items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass('bottom')}`}
-          >
-            <span className="flex flex-col items-center gap-[3px]" aria-hidden="true">
-              <span
-                className={`h-[3px] rounded-full transition-[background-color,width] duration-150 ${horizontalGripClass('bottom')}`}
-              />
-              <span
-                className={`h-[3px] rounded-full transition-[background-color,width] duration-150 ${horizontalGripClass('bottom')}`}
-              />
-            </span>
-          </div>
+          {/* Left, right & bottom full-length resize bars (8px outside frame edge) */}
+          {(
+            [
+              {
+                edge: 'left' as const,
+                orientation: 'vertical' as const,
+                label: '拖曳调整窗口宽度',
+                min: MIN_WIDTH,
+                max: ariaWidthMax,
+                now: ariaWidthValue,
+                trackPos: 'inset-y-0 right-[calc(100%+8px)] w-5 cursor-ew-resize',
+                gripWrap: 'flex items-center gap-[3px]',
+                gripLine: `w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('left')}`
+              },
+              {
+                edge: 'right' as const,
+                orientation: 'vertical' as const,
+                label: '拖曳调整窗口宽度',
+                min: MIN_WIDTH,
+                max: ariaWidthMax,
+                now: ariaWidthValue,
+                trackPos: 'inset-y-0 left-[calc(100%+8px)] w-5 cursor-ew-resize',
+                gripWrap: 'flex items-center gap-[3px]',
+                gripLine: `w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('right')}`
+              },
+              {
+                edge: 'bottom' as const,
+                orientation: 'horizontal' as const,
+                label: '拖曳调整窗口高度',
+                min: MIN_HEIGHT,
+                max: MAX_HEIGHT,
+                now: customHeight,
+                trackPos: 'inset-x-0 top-[calc(100%+8px)] h-5 cursor-ns-resize',
+                gripWrap: 'flex flex-col items-center gap-[3px]',
+                gripLine: `h-[3px] rounded-full transition-[background-color,width] duration-150 ${horizontalGripClass('bottom')}`
+              }
+            ] as const
+          ).map(bar => (
+            <div
+              key={bar.edge}
+              role="separator"
+              tabIndex={0}
+              aria-orientation={bar.orientation}
+              aria-label={bar.label}
+              aria-valuemin={bar.min}
+              aria-valuemax={bar.max}
+              aria-valuenow={bar.now}
+              onPointerDown={event => startResize(bar.edge, event)}
+              onLostPointerCapture={endResize}
+              onKeyDown={event => handleResizeKeyDown(bar.edge, event)}
+              className={`site-focus-ring group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(bar.edge)}`}
+            >
+              <span className={bar.gripWrap} aria-hidden="true">
+                <span className={bar.gripLine} />
+                <span className={bar.gripLine} />
+              </span>
+            </div>
+          ))}
 
           {/* Bottom-left & bottom-right corner resize handles (8px outside both edges) */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="拖曳同时调整窗口宽高"
-            onPointerDown={event => startResize('bottom-left', event)}
-            onLostPointerCapture={endResize}
-            onKeyDown={event => handleResizeKeyDown('bottom-left', event)}
-            className={`site-focus-ring group absolute top-[calc(100%+8px)] right-[calc(100%+8px)] z-30 hidden h-5 w-5 touch-none cursor-nesw-resize items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass('bottom-left')}`}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              aria-hidden="true"
-              className={`transition-colors duration-150 ${cornerGripClass('bottom-left')}`}
+          {(
+            [
+              {
+                edge: 'bottom-left' as const,
+                pos: 'right-[calc(100%+8px)] cursor-nesw-resize',
+                lines: [
+                  [2.5, 2.5, 9.5, 9.5],
+                  [2.5, 7, 5, 9.5]
+                ]
+              },
+              {
+                edge: 'bottom-right' as const,
+                pos: 'left-[calc(100%+8px)] cursor-nwse-resize',
+                lines: [
+                  [9.5, 2.5, 2.5, 9.5],
+                  [9.5, 7, 7, 9.5]
+                ]
+              }
+            ] as const
+          ).map(corner => (
+            <div
+              key={corner.edge}
+              role="button"
+              tabIndex={0}
+              aria-label="拖曳同时调整窗口宽高"
+              onPointerDown={event => startResize(corner.edge, event)}
+              onLostPointerCapture={endResize}
+              onKeyDown={event => handleResizeKeyDown(corner.edge, event)}
+              className={`site-focus-ring group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
             >
-              <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-              <line x1="2.5" y1="7" x2="5" y2="9.5" />
-            </svg>
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="拖曳同时调整窗口宽高"
-            onPointerDown={event => startResize('bottom-right', event)}
-            onLostPointerCapture={endResize}
-            onKeyDown={event => handleResizeKeyDown('bottom-right', event)}
-            className={`site-focus-ring group absolute top-[calc(100%+8px)] left-[calc(100%+8px)] z-30 hidden h-5 w-5 touch-none cursor-nwse-resize items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass('bottom-right')}`}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              aria-hidden="true"
-              className={`transition-colors duration-150 ${cornerGripClass('bottom-right')}`}
-            >
-              <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-              <line x1="9.5" y1="7" x2="7" y2="9.5" />
-            </svg>
-          </div>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+                className={`transition-colors duration-150 ${cornerGripClass(corner.edge)}`}
+              >
+                {corner.lines.map(([x1, y1, x2, y2], idx) => (
+                  <line key={idx} x1={x1} y1={y1} x2={x2} y2={y2} />
+                ))}
+              </svg>
+            </div>
+          ))}
         </div>
       </div>
     </section>

@@ -23,10 +23,6 @@ export function SiteHeader() {
     }
   }
 
-  const openGithubRepo = () => {
-    window.open(REPO_URL, '_blank', 'noopener,noreferrer')
-  }
-
   return (
     <div slot="header" className="w-full">
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
@@ -69,15 +65,23 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <web-ui-button
-            icon
-            variant="ghost"
-            className="[--wui-button-cursor:pointer]"
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             aria-label="GitHub"
-            onClick={openGithubRepo}
+            className="site-focus-ring inline-flex rounded-full no-underline"
           >
-            <web-ui-icon icon={octiconMarkGithub24} size={18} aria-hidden="true"></web-ui-icon>
-          </web-ui-button>
+            <web-ui-button
+              icon
+              variant="ghost"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="[--wui-button-cursor:pointer]"
+            >
+              <web-ui-icon icon={octiconMarkGithub24} size={18} aria-hidden="true"></web-ui-icon>
+            </web-ui-button>
+          </a>
 
           <web-ui-button
             icon

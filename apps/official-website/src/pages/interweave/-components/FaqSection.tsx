@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { MCP_ENDPOINT } from './FeaturesSection'
+
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0)
 
@@ -26,8 +28,7 @@ export function FaqSection() {
     },
     {
       question: '支持接入 AI Agent 吗？如何开启 MCP 服务？',
-      answer:
-        '支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 http://127.0.0.1:38415/mcp，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。'
+      answer: `支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 ${MCP_ENDPOINT}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。`
     },
     {
       question: '网页体验版与桌面版有什么不同？',

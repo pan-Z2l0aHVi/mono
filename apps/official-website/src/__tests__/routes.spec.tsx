@@ -101,17 +101,18 @@ describe('official-website file-based sub-routes', () => {
 
   it('renders GitHub ghost icon link and web-ui-select language switcher in header', async () => {
     const router = createTestRouter('/interweave/')
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
-
     await router.load()
     const { container } = renderWithRouter(router)
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
 
-    const githubBtn = container.querySelector('web-ui-button[variant="ghost"][aria-label="GitHub"]')
+    const githubLink = container.querySelector('a[aria-label="GitHub"]')
+    expect(githubLink).toBeTruthy()
+    expect(githubLink?.getAttribute('href')).toBe(REPO_URL)
+    expect(githubLink?.getAttribute('target')).toBe('_blank')
+    expect(githubLink?.getAttribute('rel')).toBe('noopener noreferrer')
+    const githubBtn = githubLink?.querySelector('web-ui-button[variant="ghost"]')
     expect(githubBtn).toBeTruthy()
     expect(githubBtn?.hasAttribute('icon')).toBe(true)
-    fireEvent.click(githubBtn!)
-    expect(openSpy).toHaveBeenCalledWith(REPO_URL, '_blank', 'noopener,noreferrer')
 
     const themeBtn = container.querySelector('web-ui-button[icon]:not([variant="ghost"])')
     expect(themeBtn).toBeTruthy()
@@ -122,7 +123,7 @@ describe('official-website file-based sub-routes', () => {
     expect(options).toEqual(['zh-CN', 'en'])
 
     // Verify order: GitHub -> theme toggle -> language select
-    expect(githubBtn!.compareDocumentPosition(themeBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(githubLink!.compareDocumentPosition(themeBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(themeBtn!.compareDocumentPosition(langSelect!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

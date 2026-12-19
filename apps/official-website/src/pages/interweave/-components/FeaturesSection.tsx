@@ -1,10 +1,10 @@
 import { useElementParallax } from '../-utils/use-scroll-motion'
 
-const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
+export const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
 const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
   "mcpServers": {
     "interweave": {
-      "url": "http://127.0.0.1:38415/mcp"
+      "url": "${MCP_ENDPOINT}"
     }
   }
 }`
@@ -121,7 +121,7 @@ export function FeaturesSection() {
 
       <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Spotlight 1: Reference, Never Take Over */}
-        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
+        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[28px]">
               只连结，不接管
@@ -207,9 +207,9 @@ export function FeaturesSection() {
           </div>
         </article>
 
-        {/* Asymmetric Pair Left: Multiple Sources */}
-        <article className="flex flex-col justify-between rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-10 lg:col-span-7">
-          <div>
+        {/* Asymmetric Pair Left: Multiple Sources (concentric: 32px = 12px + 20px) */}
+        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5 lg:col-span-7">
+          <div className="px-2 pt-2 sm:px-4 sm:pt-4">
             <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
               一处收纳，多源归拢
             </h3>
@@ -219,11 +219,11 @@ export function FeaturesSection() {
           </div>
 
           <div className="mt-9 space-y-2.5" aria-hidden="true">
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
               <span className="truncate font-medium text-[var(--site-ink)]">~/Archive/Design-Systems.pdf</span>
               <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">首选</span>
             </div>
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--site-bg-subtle)]/75 px-4 py-3.5 text-sm">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/75 px-4 py-3.5 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">https://design.example.org/handbook</span>
               <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">备用</span>
             </div>
@@ -231,7 +231,7 @@ export function FeaturesSection() {
         </article>
 
         {/* Asymmetric Pair Right: Flat Semantic Tags */}
-        <article className="flex flex-col justify-between rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-10 lg:col-span-5">
+        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-5">
           <div>
             <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
               扁平标签，自由生长
@@ -253,7 +253,7 @@ export function FeaturesSection() {
         </article>
 
         {/* Spotlight 2: Cosmic Map View */}
-        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
+        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
           <div
             ref={mapDiagramRef}
             className="order-2 will-change-transform lg:order-1 lg:col-span-6"
@@ -321,9 +321,9 @@ export function FeaturesSection() {
           </div>
         </article>
 
-        {/* Spotlight 3: Built-in Local MCP Service */}
-        <article className="grid grid-cols-1 items-center gap-10 rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
-          <div className="lg:col-span-6">
+        {/* Spotlight 3: Built-in Local MCP Service (concentric: 40px = 24px + 16px; 24px = 8px + 16px) */}
+        <article className="grid grid-cols-1 items-center gap-6 rounded-[40px] bg-[var(--site-bg-elevated)] p-4 lg:col-span-12 lg:grid-cols-12 lg:gap-8">
+          <div className="p-4 sm:p-6 lg:col-span-6">
             <span className="inline-flex items-center rounded-full bg-[var(--site-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--site-accent)]">
               MCP · Streamable HTTP
             </span>
@@ -335,23 +335,23 @@ export function FeaturesSection() {
               都可直接检索本地与网页资源、读取标签星图、整理分类并触发目录同步。
             </p>
 
-            {/* Compatible Agent ecosystem official color icon badges */}
-            <div className="mt-6 flex flex-wrap items-center gap-2" aria-label="支持接入的常见 AI Agent">
+            {/* Compatible Agent ecosystem non-interactive color icon badges */}
+            <ul className="mt-6 flex list-none flex-wrap items-center gap-2 p-0" aria-label="支持接入的常见 AI Agent">
               {AGENT_BADGES.map(agent => (
-                <web-ui-button key={agent.id} size="32">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium">
+                <li key={agent.id}>
+                  <span className="inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] dark:shadow-none">
                     <span className="flex shrink-0 items-center">{agent.icon}</span>
                     <span>{agent.name}</span>
                   </span>
-                </web-ui-button>
+                </li>
               ))}
-              <web-ui-button variant="secondary" size="32">
-                <span className="inline-flex items-center gap-1 text-xs font-medium">
+              <li>
+                <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--site-accent-soft)] px-3 text-xs font-medium text-[var(--site-accent)]">
                   <span aria-hidden="true">+</span>
                   <span>任意 MCP Agent</span>
                 </span>
-              </web-ui-button>
-            </div>
+              </li>
+            </ul>
 
             <p className="mt-4 text-sm leading-[1.6] text-[var(--site-ink-muted)]">
               服务默认关闭，开启后仅监听本机回环地址（127.0.0.1），不向局域网或公网暴露，安全可控。
@@ -359,20 +359,22 @@ export function FeaturesSection() {
           </div>
 
           <div className="space-y-4 lg:col-span-6">
-            {/* Method 1 (Recommended): One-sentence natural language setup */}
-            <div className="rounded-[22px] bg-[var(--site-bg-subtle)] p-6 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">最简单的方式 · 一句话接入</h4>
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--site-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--site-accent)]">
-                  推荐
-                </span>
+            {/* Method 1 (Recommended): One-sentence natural language setup (24px = 8px + 16px) */}
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">最简单的方式 · 一句话接入</h4>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--site-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--site-accent)]">
+                    推荐
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+                  在应用内<strong className="font-medium text-[var(--site-ink)]">设置 → 通用</strong>打开
+                  <strong className="font-medium text-[var(--site-ink)]">「启用 MCP 服务」</strong>
+                  后，直接对任意 Agent 说一句：
+                </p>
               </div>
-              <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-                在应用内<strong className="font-medium text-[var(--site-ink)]">设置 → 通用</strong>打开
-                <strong className="font-medium text-[var(--site-ink)]">「启用 MCP 服务」</strong>
-                后，直接对任意 Agent 说一句：
-              </p>
-              <div className="mt-3.5 flex items-center gap-3 rounded-2xl bg-[var(--site-bg-elevated)] px-4 py-3.5 text-[15px] font-medium text-[var(--site-ink)]">
+              <div className="mt-3.5 flex items-center gap-3 rounded-lg bg-[var(--site-bg-elevated)] px-4 py-3 text-[15px] font-medium text-[var(--site-ink)]">
                 <span
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--site-accent)] text-white"
                   aria-hidden="true"
@@ -394,18 +396,20 @@ export function FeaturesSection() {
               </div>
             </div>
 
-            {/* Method 2: Manual endpoint config */}
-            <div className="rounded-[22px] bg-[var(--site-bg-subtle)] p-6 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
-              <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">或手动配置端点</h4>
-              <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-                复制本机端点地址{' '}
-                <code className="rounded-md bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--site-ink)]">
-                  {MCP_ENDPOINT}
-                </code>{' '}
-                填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。
-              </p>
+            {/* Method 2: Manual endpoint config (24px = 8px + 16px) */}
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-2 pt-1">
+                <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">或手动配置端点</h4>
+                <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+                  复制本机端点地址{' '}
+                  <code className="rounded-md bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--site-ink)]">
+                    {MCP_ENDPOINT}
+                  </code>{' '}
+                  填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。
+                </p>
+              </div>
 
-              <pre className="mt-3.5 overflow-x-auto rounded-2xl bg-[var(--site-bg-elevated)] p-4 font-mono text-xs leading-[1.6] text-[var(--site-ink-secondary)]">
+              <pre className="mt-3.5 overflow-x-auto rounded-lg bg-[var(--site-bg-elevated)] p-4 font-mono text-xs leading-[1.6] text-[var(--site-ink-secondary)]">
                 <code>{MCP_CONFIG_SNIPPET}</code>
               </pre>
             </div>

@@ -14,7 +14,7 @@ export function DownloadSection() {
       id: 'macos',
       name: 'macOS',
       detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
-      minOs: '最低支持 macOS 12.0 及以上',
+      minOs: 'macOS 13.0 及以上',
       href: release?.macosAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
       cta: release?.macosAsset ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
       highlighted: highlightMacos
@@ -23,7 +23,7 @@ export function DownloadSection() {
       id: 'windows',
       name: 'Windows',
       detail: windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE',
-      minOs: '最低支持 Windows 10 (64 位) 及以上',
+      minOs: 'Windows 10 及以上',
       href: release?.windowsAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
       cta: release?.windowsAsset ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
       highlighted: !highlightMacos
@@ -39,7 +39,7 @@ export function DownloadSection() {
         {platforms.map(item => (
           <div
             key={item.id}
-            className={`flex flex-col justify-between rounded-[28px] bg-[var(--site-bg-elevated)] p-8 sm:p-10 ${
+            className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 ${
               item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
             }`}
           >
@@ -75,13 +75,13 @@ export function DownloadSection() {
         ))}
       </div>
 
-      {/* Prominent unsigned-preview installation guidance for macOS & Windows */}
+      {/* Prominent unsigned-preview installation guidance for macOS & Windows (concentric: 32px = 12px + 20px) */}
       <div
         role="note"
         aria-label="首次安装系统拦截指引"
-        className="mt-5 rounded-[28px] bg-[#f59e0b]/[0.07] p-7 sm:p-9 dark:bg-[#f59e0b]/[0.09]"
+        className="mt-5 rounded-[32px] bg-[#f59e0b]/[0.07] p-5 dark:bg-[#f59e0b]/[0.09]"
       >
-        <div className="flex items-start gap-3.5">
+        <div className="flex items-start gap-3.5 px-2 pt-2 sm:px-3 sm:pt-3">
           <div
             className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f59e0b]/15 text-[#b45309] dark:text-[#fbbf24]"
             aria-hidden="true"
@@ -112,8 +112,8 @@ export function DownloadSection() {
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[20px] bg-[var(--site-bg-subtle)] p-6">
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-xl bg-[var(--site-bg-subtle)] p-5">
             <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">macOS 放行步骤</h4>
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
               <li>首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。</li>
@@ -129,7 +129,7 @@ export function DownloadSection() {
             </ol>
           </div>
 
-          <div className="rounded-[20px] bg-[var(--site-bg-subtle)] p-6">
+          <div className="rounded-xl bg-[var(--site-bg-subtle)] p-5">
             <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">Windows 放行步骤</h4>
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
               <li>运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。</li>
@@ -144,7 +144,7 @@ export function DownloadSection() {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-[var(--site-border)] pt-5 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-5 flex flex-col gap-3 border-t border-[var(--site-border)] px-2 pt-4 pb-1 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-3">
           <p>源码完全公开透明，支持自行核验构建；Linux 用户可由源码构建运行。</p>
 
           <div className="flex shrink-0 flex-wrap items-center gap-5">
