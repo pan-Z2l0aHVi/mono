@@ -1,5 +1,12 @@
 # @greypan/interweave
 
+## 0.1.7
+
+### Patch Changes
+
+- 955736c: Complete non-selectable chrome rules (`wui-no-select` / `user-select: none`) across Interweave tags, toolbars, map search results, window drag regions, and native buttons.
+- a882436: Redesign Interweave tag pills with frameless colored `coolicons:hash` icons, ultra-light borderless filter chips, tighter `#`-to-label spacing (`gap-0.5`), and non-scaling press feedback (`active:opacity-70`).
+
 ## 0.1.6
 
 ### Patch Changes

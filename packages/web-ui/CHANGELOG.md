@@ -1,5 +1,17 @@
 # @greypan/web-ui
 
+## 17.1.0
+
+### Minor Changes
+
+- 4596b43: Add `<web-ui-multi-select>` and `<web-ui-combobox>` multi-select token components with single-line `+N` overflow popovers, keyboard token navigation and two-step Backspace deletion, ARIA 1.2 live announcements, customizable `--wui-token-*` CSS custom properties, and exported `TokenSelectionAriaLabelKey` / `TokenSelectionAriaLabels` types. Also set accent `caret-color` by default with customizable `--wui-color-caret` CSS token across `input`, `autocomplete`, `textarea`, `combobox`, and `editable-text`.
+
+### Patch Changes
+
+- 955736c: Complete chrome `user-select: none` / `-webkit-touch-callout: none` rules on `back-top`, `button-group`, `input-number` steppers, `progress`, `progress-circle`, `spinner`, and `checkbox`/`radio`, and explicitly preserve `user-select: text` on `input` and `input-number` fields inside `.wui-no-select` containers.
+- a882436: Export `cooliconsHash` (`coolicons:hash`) icon from `@greypan/web-ui/icons`.
+- 8ad9abf: Set accent `caret-color` by default with customizable `--wui-color-caret` CSS token on `<web-ui-input-number>`.
+
 ## 17.0.0
 
 ### Major Changes
