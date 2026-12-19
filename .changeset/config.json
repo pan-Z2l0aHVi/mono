@@ -19,6 +19,7 @@
     "@greypan/interweave-frontend",
     "@greypan/md-to-meta",
     "@greypan/monorepo-kit",
+    "@greypan/official-website",
     "@greypan/pi-rex-orchestrator",
     "@greypan/react-web-ui-demo",
     "@greypan/route-progress",

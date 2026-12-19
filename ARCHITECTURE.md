@@ -26,6 +26,7 @@
 | [`apps/interweave`](apps/interweave)                                   | `@greypan/interweave`              | 私有应用 | Wails 3 桌面应用 Go host                                                 |
 | [`apps/interweave/frontend`](apps/interweave/frontend)                 | `@greypan/interweave-frontend`     | 私有应用 | Interweave Vue WebView 前端                                              |
 | [`apps/interweave-demo`](apps/interweave-demo)                         | `@greypan/interweave-demo`         | 私有应用 | Interweave 纯浏览器交互演示站（GitHub Pages / iframe 嵌入）              |
+| [`apps/official-website`](apps/official-website)                       | `@greypan/official-website`        | 私有应用 | Interweave 产品官网（GitHub Pages 部署，内嵌 `interweave-demo` 体验）    |
 | [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 生态级用户与认证中心（Gin HTTP、gRPC、PostgreSQL）                       |
 | [`apps/analytics-server`](apps/analytics-server)                       | `@greypan/analytics-server`        | 私有后端 | 产品分析采集、清洗、聚合与查询服务（Gin HTTP、PostgreSQL）               |
 

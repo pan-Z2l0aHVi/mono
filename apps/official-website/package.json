@@ -1,0 +1,46 @@
+{
+  "name": "@greypan/official-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vp build",
+    "dev": "vp dev",
+    "preview": "vp preview",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@greypan/app-scrollbars": "workspace:*",
+    "@greypan/web-ui": "workspace:*",
+    "lit": "catalog:",
+    "overlayscrollbars": "catalog:",
+    "overlayscrollbars-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "wuchale": "catalog:"
+  },
+  "devDependencies": {
+    "@greypan/monorepo-kit": "workspace:*",
+    "@greypan/tsconfig": "workspace:*",
+    "@greypan/unplugin-web-components": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@wuchale/jsx": "catalog:",
+    "oxc-transform-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "browserslist": [
+    "Chrome >=111",
+    "Edge >=111",
+    "Safari >=16.4",
+    "iOS >=16.4",
+    "Firefox >=128",
+    "not dead"
+  ]
+}

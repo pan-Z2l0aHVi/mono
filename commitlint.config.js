@@ -81,6 +81,7 @@ export default {
       'root',
       'interweave',
       'interweave-demo',
+      'official-website',
       'react-web-ui-demo',
       'vue-web-ui-demo',
       'dev-kit-demo',

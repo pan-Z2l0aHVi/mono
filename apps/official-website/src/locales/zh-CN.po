@@ -1,0 +1,272 @@
+msgid ""
+msgstr ""
+"Source-Language: zh-CN\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1\n"
+"X-Plurals-Order: other\n"
+
+#: src/components/FaqSection.tsx
+msgid "把文件加入 Interweave 后，会复制或移动我的原文件吗？"
+msgstr "把文件加入 Interweave 后，会复制或移动我的原文件吗？"
+
+#: src/components/FaqSection.tsx
+msgid "不会。Interweave 只保存指向原文件或网页的引用记录，从不复制、移动、重命名或删除你的原始文件。即使你在 Interweave 中删除某条资源，硬盘上的文件也丝毫不受影响。"
+msgstr "不会。Interweave 只保存指向原文件或网页的引用记录，从不复制、移动、重命名或删除你的原始文件。即使你在 Interweave 中删除某条资源，硬盘上的文件也丝毫不受影响。"
+
+#: src/components/FaqSection.tsx
+msgid "如果我在系统访达或资源管理器里改名、移动了文件怎么办？"
+msgstr "如果我在系统访达或资源管理器里改名、移动了文件怎么办？"
+
+#: src/components/FaqSection.tsx
+msgid "当 Interweave 处于运行状态时，内置的文件监听会自动静默跟随该文件的移动或重命名。如果文件是在应用退出期间被移动或删除的，该来源会标记为已失效，你可以在需要时主动扫描并确认找回。"
+msgstr "当 Interweave 处于运行状态时，内置的文件监听会自动静默跟随该文件的移动或重命名。如果文件是在应用退出期间被移动或删除的，该来源会标记为已失效，你可以在需要时主动扫描并确认找回。"
+
+#: src/components/FaqSection.tsx
+msgid "Interweave 支持云同步或账号登录吗？"
+msgstr "Interweave 支持云同步或账号登录吗？"
+
+#: src/components/FaqSection.tsx
+msgid "不支持，这是刻意保持的产品边界。Interweave 定位为本地优先的个人桌面工具，无需注册账号，也没有后台云同步或数据上报，你的所有索引数据都由你自己掌控。"
+msgstr "不支持，这是刻意保持的产品边界。Interweave 定位为本地优先的个人桌面工具，无需注册账号，也没有后台云同步或数据上报，你的所有索引数据都由你自己掌控。"
+
+#: src/components/FaqSection.tsx
+msgid "宇宙星图（Map）需要手动连线或排版吗？"
+msgstr "宇宙星图（Map）需要手动连线或排版吗？"
+
+#: src/components/FaqSection.tsx
+msgid "不需要。星图视图完全根据资源之间的共享语义标签自动计算生成，你可以直接缩放、平移、按主题聚类探索，快速发现跨主题的桥接资源与长期孤立的收藏。"
+msgstr "不需要。星图视图完全根据资源之间的共享语义标签自动计算生成，你可以直接缩放、平移、按主题聚类探索，快速发现跨主题的桥接资源与长期孤立的收藏。"
+
+#: src/components/FaqSection.tsx
+msgid "网页上的在线演示和桌面版有什么区别？"
+msgstr "网页上的在线演示和桌面版有什么区别？"
+
+#: src/components/FaqSection.tsx
+msgid "在线演示保留了完整的界面与交互体验，使用内置精选示例数据在浏览器内存中运行，方便零安装体验。下载桌面版后，即可管理你真实的本地文件、网页来源与本地同步文件夹。"
+msgstr "在线演示保留了完整的界面与交互体验，使用内置精选示例数据在浏览器内存中运行，方便零安装体验。下载桌面版后，即可管理你真实的本地文件、网页来源与本地同步文件夹。"
+
+#: src/components/FaqSection.tsx
+#: src/components/SiteHeader.tsx
+msgid "常见问题"
+msgstr "常见问题"
+
+#. 0: release.version
+#: src/components/DownloadSection.tsx
+msgid "当前最新版本 {0}，免费开源。选择你的操作系统直接获取安装包。"
+msgstr "当前最新版本 {0}，免费开源。选择你的操作系统直接获取安装包。"
+
+#: src/components/DownloadSection.tsx
+msgid "免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 查看全部版本。"
+msgstr "免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 查看全部版本。"
+
+#: src/components/DownloadSection.tsx
+#: src/components/HeroSection.tsx
+msgid "下载 Interweave 桌面版"
+msgstr "下载 Interweave 桌面版"
+
+#. 0: macosSize
+#: src/components/DownloadSection.tsx
+msgid "Apple Silicon (arm64) · DMG 安装包 · {0}"
+msgstr "Apple Silicon (arm64) · DMG 安装包 · {0}"
+
+#: src/components/DownloadSection.tsx
+msgid "Apple Silicon (arm64) · DMG 安装包"
+msgstr "Apple Silicon (arm64) · DMG 安装包"
+
+#. 0: release.version
+#: src/components/DownloadSection.tsx
+msgid "下载 macOS 版 ({0})"
+msgstr "下载 macOS 版 ({0})"
+
+#: src/components/DownloadSection.tsx
+msgid "前往 GitHub 下载 macOS 版"
+msgstr "前往 GitHub 下载 macOS 版"
+
+#. 0: windowsSize
+#: src/components/DownloadSection.tsx
+msgid "Windows x64 · EXE 可执行程序 · {0}"
+msgstr "Windows x64 · EXE 可执行程序 · {0}"
+
+#: src/components/DownloadSection.tsx
+msgid "Windows x64 · EXE 可执行程序"
+msgstr "Windows x64 · EXE 可执行程序"
+
+#. 0: release.version
+#: src/components/DownloadSection.tsx
+msgid "下载 Windows 版 ({0})"
+msgstr "下载 Windows 版 ({0})"
+
+#: src/components/DownloadSection.tsx
+msgid "前往 GitHub 下载 Windows 版"
+msgstr "前往 GitHub 下载 Windows 版"
+
+#: src/components/DownloadSection.tsx
+msgid "SHA-256 校验文件"
+msgstr "SHA-256 校验文件"
+
+#: src/components/DownloadSection.tsx
+msgid "当前发布版尚未经过商业代码签名。首次打开时，macOS 可通过右键选择「打开」或在系统隐私设置中放行，Windows 可在 SmartScreen 提示中选择「仍要运行」。Linux 用户可从源码构建原生包。"
+msgstr "当前发布版尚未经过商业代码签名。首次打开时，macOS 可通过右键选择「打开」或在系统隐私设置中放行，Windows 可在 SmartScreen 提示中选择「仍要运行」。Linux 用户可从源码构建原生包。"
+
+#: src/components/FeaturesSection.tsx
+msgid "为长久收藏而设计，克制而可靠"
+msgstr "为长久收藏而设计，克制而可靠"
+
+#: src/components/FeaturesSection.tsx
+msgid "从文件安全到知识发现，每一条边界都围绕「少打扰、好找回」展开。"
+msgstr "从文件安全到知识发现，每一条边界都围绕「少打扰、好找回」展开。"
+
+#: src/components/FeaturesSection.tsx
+msgid "只引用外部内容，绝不接管你的文件"
+msgstr "只引用外部内容，绝不接管你的文件"
+
+#: src/components/FeaturesSection.tsx
+msgid "Interweave 不会复制、移动、重命名或删除磁盘上的任何原文件与网页。在库中移除一条资源，仅会移除索引记录本身；运行期间本地文件移动或改名时，监听机制会自动静默跟随。"
+msgstr "Interweave 不会复制、移动、重命名或删除磁盘上的任何原文件与网页。在库中移除一条资源，仅会移除索引记录本身；运行期间本地文件移动或改名时，监听机制会自动静默跟随。"
+
+#: src/components/FeaturesSection.tsx
+msgid "一条资源，统一管理多个来源"
+msgstr "一条资源，统一管理多个来源"
+
+#: src/components/FeaturesSection.tsx
+msgid "把同一份资料的本地文件、网页链接与备用入口收拢在一条资源之下，并指定首选打开方式。支持按需配置本地同步文件夹进行单向增量同步，减少手工录入。"
+msgstr "把同一份资料的本地文件、网页链接与备用入口收拢在一条资源之下，并指定首选打开方式。支持按需配置本地同步文件夹进行单向增量同步，减少手工录入。"
+
+#: src/components/FeaturesSection.tsx
+msgid "首选来源"
+msgstr "首选来源"
+
+#: src/components/FeaturesSection.tsx
+msgid "备用入口"
+msgstr "备用入口"
+
+#: src/components/FeaturesSection.tsx
+msgid "扁平语义标签，告别目录焦虑"
+msgstr "扁平语义标签，告别目录焦虑"
+
+#: src/components/FeaturesSection.tsx
+msgid "无需维护复杂的嵌套文件夹或标签层级。随时为资源添上直觉的语义标签，相同名称自动复用，跨项目检索一目了然。"
+msgstr "无需维护复杂的嵌套文件夹或标签层级。随时为资源添上直觉的语义标签，相同名称自动复用，跨项目检索一目了然。"
+
+#: src/components/FeaturesSection.tsx
+msgid "由共享标签自然浮现的宇宙星图"
+msgstr "由共享标签自然浮现的宇宙星图"
+
+#: src/components/FeaturesSection.tsx
+msgid "无需手工拖拽节点或绘制连线。星图视图根据资源之间共享的语义标签实时生成，帮你一眼发现聚合的主题星团、连接不同领域的桥接资源，以及久未重访的孤立灵感。"
+msgstr "无需手工拖拽节点或绘制连线。星图视图根据资源之间共享的语义标签实时生成，帮你一眼发现聚合的主题星团、连接不同领域的桥接资源，以及久未重访的孤立灵感。"
+
+#: src/components/FeaturesSection.tsx
+msgid "无需注册账号"
+msgstr "无需注册账号"
+
+#: src/components/FeaturesSection.tsx
+msgid "打开即用，所有资源索引与配置完全保存在本地设备中。"
+msgstr "打开即用，所有资源索引与配置完全保存在本地设备中。"
+
+#: src/components/FeaturesSection.tsx
+msgid "不做云端同步"
+msgstr "不做云端同步"
+
+#: src/components/FeaturesSection.tsx
+msgid "你的收藏记录、备注与本地路径不会上传到任何远程服务器。"
+msgstr "你的收藏记录、备注与本地路径不会上传到任何远程服务器。"
+
+#: src/components/FeaturesSection.tsx
+msgid "不做全盘扫描"
+msgstr "不做全盘扫描"
+
+#: src/components/FeaturesSection.tsx
+msgid "仅处理你主动添加的资源或显式配置的同步目录，不窥探磁盘。"
+msgstr "仅处理你主动添加的资源或显式配置的同步目录，不窥探磁盘。"
+
+#: src/components/FeaturesSection.tsx
+msgid "原生轻量体验"
+msgstr "原生轻量体验"
+
+#: src/components/FeaturesSection.tsx
+msgid "基于 Wails 3 与 Go 后端构建，启动迅速、资源占用克制。"
+msgstr "基于 Wails 3 与 Go 后端构建，启动迅速、资源占用克制。"
+
+#: src/components/HeroSection.tsx
+msgid "把散落的数字资源，织成可重逢的星图"
+msgstr "把散落的数字资源，织成可重逢的星图"
+
+#: src/components/HeroSection.tsx
+msgid "Interweave 是本地优先的桌面资源库。它只引用你的本地文件与网页，绝不复制或接管原文件，让灵感通过语义标签自然相连。"
+msgstr "Interweave 是本地优先的桌面资源库。它只引用你的本地文件与网页，绝不复制或接管原文件，让灵感通过语义标签自然相连。"
+
+#: src/components/LiveDemoSection.tsx
+msgid "现在就在浏览器里真实体验"
+msgstr "现在就在浏览器里真实体验"
+
+#: src/components/LiveDemoSection.tsx
+msgid "直接切换资料库、画廊与宇宙星图视图，实时感受零干扰的检索与探索流程。切换官网主题或语言时，演示窗口也会同步响应。"
+msgstr "直接切换资料库、画廊与宇宙星图视图，实时感受零干扰的检索与探索流程。切换官网主题或语言时，演示窗口也会同步响应。"
+
+#: src/components/LiveDemoSection.tsx
+msgid "全屏打开体验"
+msgstr "全屏打开体验"
+
+#: src/components/LiveDemoSection.tsx
+msgid "Interweave 在线交互演示"
+msgstr "Interweave 在线交互演示"
+
+#: src/components/SiteHeader.tsx
+msgid "在线体验"
+msgstr "在线体验"
+
+#: src/components/SiteHeader.tsx
+msgid "核心特性"
+msgstr "核心特性"
+
+#: src/components/SiteHeader.tsx
+msgid "下载"
+msgstr "下载"
+
+#: src/components/SiteHeader.tsx
+msgid "主导航"
+msgstr "主导航"
+
+#: src/components/SiteHeader.tsx
+msgid "中文"
+msgstr "中文"
+
+#: src/components/SiteHeader.tsx
+msgid "切换到英文"
+msgstr "切换到英文"
+
+#: src/components/SiteHeader.tsx
+msgid "切换到浅色模式"
+msgstr "切换到浅色模式"
+
+#: src/components/SiteHeader.tsx
+msgid "切换到深色模式"
+msgstr "切换到深色模式"
+
+#: src/components/SiteHeader.tsx
+msgid "立即下载"
+msgstr "立即下载"
+
+#: src/components/SiteFooter.tsx
+msgid "本地优先的桌面资源库"
+msgstr "本地优先的桌面资源库"
+
+#: src/components/SiteFooter.tsx
+msgid "在线演示"
+msgstr "在线演示"
+
+#: src/components/SiteFooter.tsx
+msgid "GitHub 源码"
+msgstr "GitHub 源码"
+
+#: src/i18n/locale.tsx
+msgid "Interweave · 本地优先的数字资源星图"
+msgstr "Interweave · 本地优先的数字资源星图"
+
+#: src/components/DownloadSection.tsx
+msgid "查看全部历史版本"
+msgstr "查看全部历史版本"

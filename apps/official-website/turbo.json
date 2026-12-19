@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["GITHUB_BASE_PATH", "VITE_INTERWEAVE_DEMO_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/*.spec.mjs",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.test.mjs",
+        "!**/__tests__/**"
+      ]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
+    }
+  }
+}

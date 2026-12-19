@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DEMO_APPS: react-web-ui-demo vue-web-ui-demo dev-kit-demo interweave-demo
+      DEMO_APPS: react-web-ui-demo vue-web-ui-demo dev-kit-demo interweave-demo official-website
 
     steps:
       - uses: actions/checkout@v7
