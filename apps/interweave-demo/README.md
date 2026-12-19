@@ -2,6 +2,8 @@
 
 Standalone interactive web demo for [`apps/interweave`](../interweave), built for static deployment on GitHub Pages and `<iframe>` embedding.
 
+**Live Demo:** [Interweave Demo](https://pan-z2l0ahvi.github.io/mono/interweave-demo/) · **Official Website:** [Interweave](https://pan-z2l0ahvi.github.io/mono/official-website/interweave)
+
 ## Overview
 
 - Reuses `apps/interweave/frontend/src` directly at build time with zero writes to `apps/interweave/frontend/`.

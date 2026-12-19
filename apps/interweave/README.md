@@ -2,6 +2,8 @@
 
 A desktop app for collecting and revisiting resources you want to find again. It is built with Wails 3: a Go backend and a Vue WebView frontend.
 
+**Official Website:** [Interweave](https://pan-z2l0ahvi.github.io/mono/official-website/interweave) · **Live Web Demo:** [Interweave Demo](https://pan-z2l0ahvi.github.io/mono/interweave-demo/)
+
 Interweave references external content without taking it over. It does not copy, move, rename, or delete your files or web pages, and removing a resource only removes the library record. It has no accounts, cloud sync, automatic full-disk indexing, or background availability polling.
 
 ## What it does

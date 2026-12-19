@@ -42,16 +42,18 @@ These packages stay inside the repository. Add them to a workspace app with the 
 
 ## Apps
 
-These apps are not published to npm. They are integration surfaces and shippable end-user software: the web demos deploy to GitHub Pages, Interweave ships installers through GitHub Releases, and the Go backend services publish container images via GHCR and GitHub Releases.
+These apps are not published to npm. They are integration surfaces and shippable end-user software: the official website and web demos deploy to GitHub Pages, Interweave ships installers through GitHub Releases, and the Go backend services publish container images via GHCR and GitHub Releases.
 
-| App                                              | Stack                                                                               |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| [`react-web-ui-demo`](./apps/react-web-ui-demo/) | React 19, TanStack Router, TanStack Query, Tailwind CSS                             |
-| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/)     | Vue 3, Vue Router, Pinia, TanStack Query, Tailwind CSS                              |
-| [`dev-kit-demo`](./apps/dev-kit-demo/)           | Vue 3, Vue Router, Tailwind CSS (docs and playground for non-UI published packages) |
-| [`interweave`](./apps/interweave/)               | Wails 3 desktop app with a Go backend and a Vue WebView frontend                    |
-| [`user-server`](./apps/user-server/)             | Go, Gin HTTP, gRPC, PostgreSQL user and authentication service                      |
-| [`analytics-server`](./apps/analytics-server/)   | Go, Gin HTTP, PostgreSQL product analytics ingest and rollup service                |
+| App                                              | Stack                                                                               | Online                                                                                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`official-website`](./apps/official-website/)   | React 19, TanStack Router, Tailwind CSS (multi-product official website hub)        | [Interweave](https://pan-z2l0ahvi.github.io/mono/official-website/interweave)                                                                 |
+| [`interweave`](./apps/interweave/)               | Wails 3 desktop app with a Go backend and a Vue WebView frontend                    | [Website](https://pan-z2l0ahvi.github.io/mono/official-website/interweave) · [Web demo](https://pan-z2l0ahvi.github.io/mono/interweave-demo/) |
+| [`interweave-demo`](./apps/interweave-demo/)     | Vue 3 standalone browser demo for Interweave (GitHub Pages & `<iframe>` embed)      | [Live demo](https://pan-z2l0ahvi.github.io/mono/interweave-demo/)                                                                             |
+| [`react-web-ui-demo`](./apps/react-web-ui-demo/) | React 19, TanStack Router, TanStack Query, Tailwind CSS                             | [Live demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/home)                                                                       |
+| [`vue-web-ui-demo`](./apps/vue-web-ui-demo/)     | Vue 3, Vue Router, Pinia, TanStack Query, Tailwind CSS                              | [Live demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo/home)                                                                         |
+| [`dev-kit-demo`](./apps/dev-kit-demo/)           | Vue 3, Vue Router, Tailwind CSS (docs and playground for non-UI published packages) | [Live demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/home)                                                                            |
+| [`user-server`](./apps/user-server/)             | Go, Gin HTTP, gRPC, PostgreSQL user and authentication service                      | —                                                                                                                                             |
+| [`analytics-server`](./apps/analytics-server/)   | Go, Gin HTTP, PostgreSQL product analytics ingest and rollup service                | —                                                                                                                                             |
 
 ## Development
 
