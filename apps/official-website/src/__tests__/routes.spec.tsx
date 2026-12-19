@@ -127,7 +127,7 @@ describe('official-website file-based sub-routes', () => {
     expect(themeBtn!.compareDocumentPosition(langSelect!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows SVG skeleton and web-ui-spinner until demo iframe finishes loading, with 8px-offset resize bars', async () => {
+  it('shows SVG skeleton and web-ui-spinner until demo iframe finishes loading, with accessible resize bars', async () => {
     const router = createTestRouter('/interweave/')
 
     await router.load()
@@ -146,9 +146,12 @@ describe('official-website file-based sub-routes', () => {
 
     const separators = container.querySelectorAll('#demo [role="separator"]')
     expect(separators).toHaveLength(3)
-    expect(separators[0]?.className).toContain('right-[calc(100%+8px)]')
-    expect(separators[1]?.className).toContain('left-[calc(100%+8px)]')
-    expect(separators[2]?.className).toContain('top-[calc(100%+8px)]')
+    expect(separators[0]?.getAttribute('aria-orientation')).toBe('vertical')
+    expect(separators[0]?.getAttribute('aria-label')).toBe('拖曳调整窗口宽度')
+    expect(separators[1]?.getAttribute('aria-orientation')).toBe('vertical')
+    expect(separators[1]?.getAttribute('aria-label')).toBe('拖曳调整窗口宽度')
+    expect(separators[2]?.getAttribute('aria-orientation')).toBe('horizontal')
+    expect(separators[2]?.getAttribute('aria-label')).toBe('拖曳调整窗口高度')
   })
 
   it('renders 404 NotFound page with link back to / and resets site default head metadata', async () => {

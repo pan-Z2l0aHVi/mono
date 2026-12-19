@@ -1,6 +1,5 @@
+import { MCP_ENDPOINT } from '../-utils/constants'
 import { useElementParallax } from '../-utils/use-scroll-motion'
-
-export const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
 const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
   "mcpServers": {
     "interweave": {

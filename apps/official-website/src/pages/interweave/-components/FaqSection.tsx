@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { MCP_ENDPOINT } from './FeaturesSection'
+import { MCP_ENDPOINT } from '../-utils/constants'
 
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0)
