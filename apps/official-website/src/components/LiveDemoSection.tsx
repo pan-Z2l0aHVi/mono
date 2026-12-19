@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
 import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '@/utils/demo-url'
 import { useSiteTheme } from '@/utils/theme'
 
-const MIN_WIDTH = 360
-const DEFAULT_HEIGHT = 700
-const MIN_HEIGHT = 480
-const MAX_HEIGHT = 860
+// Match Interweave desktop app's native window minimum constraints (apps/interweave/main.go).
+const MIN_WIDTH = 400
+const MIN_HEIGHT = 600
+const DEFAULT_HEIGHT = 720
+const MAX_HEIGHT = 900
 
 type ResizeEdge = 'left' | 'right' | 'bottom' | 'bottom-left' | 'bottom-right'
 
@@ -32,6 +40,7 @@ export function LiveDemoSection() {
   const [initialSrc] = useState(() => buildInterweaveDemoUrl(theme, locale, { chrome: 'macos' }))
   const [customWidth, setCustomWidth] = useState<number | null>(null)
   const [customHeight, setCustomHeight] = useState<number>(DEFAULT_HEIGHT)
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null)
   const [isDragging, setIsDragging] = useState(false)
 
   // Fullscreen standalone tab omits macOS window chrome inset.
@@ -62,6 +71,7 @@ export function LiveDemoSection() {
       startHeight: frameRect.height,
       maxWidth: stageWidth
     }
+    setMeasuredWidth(Math.round(frameRect.width))
     setIsDragging(true)
   }, [])
 
@@ -77,9 +87,11 @@ export function LiveDemoSection() {
 
       if (drag.edge === 'right' || drag.edge === 'bottom-right') {
         const nextWidth = Math.round(Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth + dx * 2)))
+        setMeasuredWidth(nextWidth)
         setCustomWidth(nextWidth >= drag.maxWidth - 4 ? null : nextWidth)
       } else if (drag.edge === 'left' || drag.edge === 'bottom-left') {
         const nextWidth = Math.round(Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth - dx * 2)))
+        setMeasuredWidth(nextWidth)
         setCustomWidth(nextWidth >= drag.maxWidth - 4 ? null : nextWidth)
       }
 
@@ -105,75 +117,37 @@ export function LiveDemoSection() {
     }
   }, [isDragging])
 
-  const activePreset =
-    customWidth === null ? 'desktop' : customWidth <= 430 ? 'mobile' : customWidth <= 820 ? 'tablet' : 'custom'
+  const isResized = customWidth !== null || customHeight !== DEFAULT_HEIGHT
 
-  const applyPreset = (preset: 'desktop' | 'tablet' | 'mobile') => {
-    if (preset === 'desktop') {
-      setCustomWidth(null)
-      setCustomHeight(DEFAULT_HEIGHT)
-      return
-    }
-    if (preset === 'tablet') {
-      setCustomWidth(768)
-      setCustomHeight(680)
-      return
-    }
-    setCustomWidth(390)
-    setCustomHeight(680)
+  const resetSize = () => {
+    setCustomWidth(null)
+    setCustomHeight(DEFAULT_HEIGHT)
+    setMeasuredWidth(null)
   }
+
+  const displayedWidth = customWidth ?? measuredWidth
 
   return (
     <section id="demo" className="scroll-mt-20 relative z-10 mx-auto max-w-[1280px] px-4 pb-24 sm:px-8 sm:pb-32">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--site-ink-secondary)]">直接操作体验，或拖曳窗口边缘实时缩放尺寸。</p>
+        <p className="text-sm text-[var(--site-ink-secondary)]">直接操作体验，拖曳窗口边缘或底角自由调整宽高。</p>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {customWidth !== null && (
+          {isResized && displayedWidth !== null && (
             <span className="site-tabular hidden text-sm text-[var(--site-ink-muted)] sm:inline">
-              {`${customWidth} × ${customHeight}`}
+              {`${displayedWidth} × ${customHeight}`}
             </span>
           )}
 
-          <div
-            role="group"
-            aria-label="窗口尺寸预设"
-            className="hidden items-center rounded-full border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-0.5 sm:inline-flex"
-          >
+          {isResized && (
             <button
               type="button"
-              onClick={() => applyPreset('desktop')}
-              className={`site-focus-ring rounded-full px-3 py-1 text-sm font-medium transition-colors duration-150 ${
-                activePreset === 'desktop'
-                  ? 'bg-[var(--site-accent-soft)] text-[var(--site-accent)]'
-                  : 'text-[var(--site-ink-secondary)] hover:text-[var(--site-ink)]'
-              }`}
+              onClick={resetSize}
+              className="site-focus-ring hidden h-9 items-center rounded-full border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-3.5 text-sm font-medium text-[var(--site-ink-secondary)] transition-[border-color,color] duration-150 hover:border-[var(--site-border-strong)] hover:text-[var(--site-ink)] sm:inline-flex"
             >
-              桌面
+              恢复默认
             </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('tablet')}
-              className={`site-focus-ring rounded-full px-3 py-1 text-sm font-medium transition-colors duration-150 ${
-                activePreset === 'tablet'
-                  ? 'bg-[var(--site-accent-soft)] text-[var(--site-accent)]'
-                  : 'text-[var(--site-ink-secondary)] hover:text-[var(--site-ink)]'
-              }`}
-            >
-              平板
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('mobile')}
-              className={`site-focus-ring rounded-full px-3 py-1 text-sm font-medium transition-colors duration-150 ${
-                activePreset === 'mobile'
-                  ? 'bg-[var(--site-accent-soft)] text-[var(--site-accent)]'
-                  : 'text-[var(--site-ink-secondary)] hover:text-[var(--site-ink)]'
-              }`}
-            >
-              手机
-            </button>
-          </div>
+          )}
 
           <a
             href={fullscreenUrl}
@@ -210,7 +184,7 @@ export function LiveDemoSection() {
             {
               '--demo-w': customWidth !== null ? `${customWidth}px` : '100%',
               '--demo-h': `${customHeight}px`
-            } as React.CSSProperties
+            } as CSSProperties
           }
           className={`site-demo-frame relative h-[var(--demo-h)] w-[var(--demo-w)] max-w-full rounded-[32px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)] ${
             isDragging ? 'select-none' : 'transition-[width,height] duration-200 ease-out'
@@ -232,7 +206,7 @@ export function LiveDemoSection() {
               src={initialSrc}
               title="Interweave 在线交互演示"
               onLoad={handleIframeLoad}
-              className={`block h-full w-full border-0 bg-[var(--site-bg)] ${isDragging ? 'pointer-events-none' : ''}`}
+              className={`block h-full w-full border-0 bg-transparent ${isDragging ? 'pointer-events-none' : ''}`}
             />
           </div>
 
@@ -242,7 +216,7 @@ export function LiveDemoSection() {
             aria-orientation="vertical"
             aria-label="拖曳调整窗口宽度"
             onPointerDown={event => startResize('left', event)}
-            className="group absolute inset-y-10 -left-3 z-20 hidden w-6 cursor-ew-resize items-center justify-center sm:flex"
+            className="group absolute inset-y-10 -left-3 z-20 hidden w-6 touch-none cursor-ew-resize items-center justify-center sm:flex"
           >
             <span
               className={`h-14 w-1 rounded-full transition-[background-color,height] duration-150 ${
@@ -259,7 +233,7 @@ export function LiveDemoSection() {
             aria-orientation="vertical"
             aria-label="拖曳调整窗口宽度"
             onPointerDown={event => startResize('right', event)}
-            className="group absolute inset-y-10 -right-3 z-20 hidden w-6 cursor-ew-resize items-center justify-center sm:flex"
+            className="group absolute inset-y-10 -right-3 z-20 hidden w-6 touch-none cursor-ew-resize items-center justify-center sm:flex"
           >
             <span
               className={`h-14 w-1 rounded-full transition-[background-color,height] duration-150 ${
@@ -276,7 +250,7 @@ export function LiveDemoSection() {
             aria-orientation="horizontal"
             aria-label="拖曳调整窗口高度"
             onPointerDown={event => startResize('bottom', event)}
-            className="group absolute inset-x-12 -bottom-3 z-20 hidden h-6 cursor-ns-resize items-center justify-center sm:flex"
+            className="group absolute inset-x-12 -bottom-3 z-20 hidden h-6 touch-none cursor-ns-resize items-center justify-center sm:flex"
           >
             <span
               className={`h-1 w-16 rounded-full transition-[background-color,width] duration-150 ${
@@ -289,14 +263,14 @@ export function LiveDemoSection() {
 
           {/* Bottom-left & bottom-right corner resize handles */}
           <div
-            aria-hidden="true"
+            aria-label="拖曳同时调整窗口宽高"
             onPointerDown={event => startResize('bottom-left', event)}
-            className="absolute -bottom-2 -left-2 z-30 hidden h-7 w-7 cursor-nesw-resize sm:block"
+            className="absolute -bottom-2.5 -left-2.5 z-30 hidden h-8 w-8 touch-none cursor-nesw-resize sm:block"
           />
           <div
-            aria-hidden="true"
+            aria-label="拖曳同时调整窗口宽高"
             onPointerDown={event => startResize('bottom-right', event)}
-            className="absolute -right-2 -bottom-2 z-30 hidden h-7 w-7 cursor-nwse-resize sm:block"
+            className="absolute -right-2.5 -bottom-2.5 z-30 hidden h-8 w-8 touch-none cursor-nwse-resize sm:block"
           />
         </div>
       </div>

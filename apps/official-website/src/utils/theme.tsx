@@ -4,15 +4,24 @@ export type SiteTheme = 'dark' | 'light'
 
 const THEME_STORAGE_KEY = 'interweave-official:theme'
 
-export function detectInitialTheme(): SiteTheme {
-  if (typeof window === 'undefined') return 'dark'
+function readStoredTheme(): SiteTheme | null {
+  if (typeof window === 'undefined') return null
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
     if (stored === 'dark' || stored === 'light') return stored
   } catch {
     // Ignore storage unavailability.
   }
-  return 'dark'
+  return null
+}
+
+function detectSystemTheme(): SiteTheme {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+export function detectInitialTheme(): SiteTheme {
+  return readStoredTheme() ?? detectSystemTheme()
 }
 
 interface ThemeContextValue {
@@ -24,13 +33,27 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [hasStoredTheme, setHasStoredTheme] = useState<boolean>(() => readStoredTheme() !== null)
   const [theme, setThemeState] = useState<SiteTheme>(detectInitialTheme)
 
   useEffect(() => {
     document.documentElement.style.colorScheme = theme
   }, [theme])
 
+  useEffect(() => {
+    if (hasStoredTheme || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    const handleChange = (event: MediaQueryListEvent) => {
+      setThemeState(event.matches ? 'dark' : 'light')
+    }
+    mediaQuery.addEventListener('change', handleChange)
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange)
+    }
+  }, [hasStoredTheme])
+
   const setTheme = useCallback((next: SiteTheme) => {
+    setHasStoredTheme(true)
     setThemeState(next)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next)

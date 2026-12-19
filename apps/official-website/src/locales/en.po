@@ -233,28 +233,8 @@ msgid "本地优先的桌面资源库。不搬运、不接管原文件，用语�
 msgstr "A local-first desktop resource library. Keep files right where they live and connect scattered documents and web links into an interactive cosmos via semantic tags."
 
 #: src/components/LiveDemoSection.tsx
-msgid "桌面"
-msgstr "Desktop"
-
-#: src/components/LiveDemoSection.tsx
-msgid "平板"
-msgstr "Tablet"
-
-#: src/components/LiveDemoSection.tsx
-msgid "手机"
-msgstr "Mobile"
-
-#: src/components/LiveDemoSection.tsx
-msgid "窗口尺寸预设"
-msgstr "Window size presets"
-
-#: src/components/LiveDemoSection.tsx
 msgid "全屏打开"
 msgstr "Full Screen"
-
-#: src/components/LiveDemoSection.tsx
-msgid "直接操作体验，或拖曳窗口边缘实时缩放尺寸。"
-msgstr "Explore live inside, or drag any edge to resize the window in real time."
 
 #: src/components/LiveDemoSection.tsx
 #: src/components/LiveDemoSection.tsx
@@ -276,3 +256,16 @@ msgstr "Features"
 #: src/components/SiteHeader.tsx
 msgid "问答"
 msgstr "FAQ"
+
+#: src/components/LiveDemoSection.tsx
+msgid "恢复默认"
+msgstr "Reset Size"
+
+#: src/components/LiveDemoSection.tsx
+msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
+msgstr "Interact live inside, or drag any edge or corner to resize."
+
+#: src/components/LiveDemoSection.tsx
+#: src/components/LiveDemoSection.tsx
+msgid "拖曳同时调整窗口宽高"
+msgstr "Drag to resize width and height"

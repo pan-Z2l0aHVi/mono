@@ -8,68 +8,19 @@ msgstr ""
 "Plural-Forms: nplurals=1\n"
 "X-Plurals-Order: other\n"
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #. 0: release.version
 #: src/components/DownloadSection.tsx
 msgid "下载 macOS 版 ({0})"
 msgstr "下载 macOS 版 ({0})"
-
-
-
 
 #. 0: release.version
 #: src/components/DownloadSection.tsx
 msgid "下载 Windows 版 ({0})"
 msgstr "下载 Windows 版 ({0})"
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #: src/components/LiveDemoSection.tsx
 msgid "Interweave 在线交互演示"
 msgstr "Interweave 在线交互演示"
-
-
 
 #: src/components/SiteHeader.tsx
 msgid "下载"
@@ -95,7 +46,6 @@ msgstr "切换到浅色模式"
 msgid "切换到深色模式"
 msgstr "切换到深色模式"
 
-
 #: src/components/SiteFooter.tsx
 msgid "本地优先的桌面资源库"
 msgstr "本地优先的桌面资源库"
@@ -111,7 +61,6 @@ msgstr "GitHub 源码"
 #: src/i18n/locale.tsx
 msgid "Interweave · 本地优先的数字资源星图"
 msgstr "Interweave · 本地优先的数字资源星图"
-
 
 #. 0: release.version
 #: src/components/DownloadSection.tsx
@@ -284,28 +233,8 @@ msgid "本地优先的桌面资源库。不搬运、不接管原文件，用语�
 msgstr "本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。"
 
 #: src/components/LiveDemoSection.tsx
-msgid "桌面"
-msgstr "桌面"
-
-#: src/components/LiveDemoSection.tsx
-msgid "平板"
-msgstr "平板"
-
-#: src/components/LiveDemoSection.tsx
-msgid "手机"
-msgstr "手机"
-
-#: src/components/LiveDemoSection.tsx
-msgid "窗口尺寸预设"
-msgstr "窗口尺寸预设"
-
-#: src/components/LiveDemoSection.tsx
 msgid "全屏打开"
 msgstr "全屏打开"
-
-#: src/components/LiveDemoSection.tsx
-msgid "直接操作体验，或拖曳窗口边缘实时缩放尺寸。"
-msgstr "直接操作体验，或拖曳窗口边缘实时缩放尺寸。"
 
 #: src/components/LiveDemoSection.tsx
 #: src/components/LiveDemoSection.tsx
@@ -327,3 +256,16 @@ msgstr "特性"
 #: src/components/SiteHeader.tsx
 msgid "问答"
 msgstr "问答"
+
+#: src/components/LiveDemoSection.tsx
+msgid "恢复默认"
+msgstr "恢复默认"
+
+#: src/components/LiveDemoSection.tsx
+msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
+msgstr "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
+
+#: src/components/LiveDemoSection.tsx
+#: src/components/LiveDemoSection.tsx
+msgid "拖曳同时调整窗口宽高"
+msgstr "拖曳同时调整窗口宽高"
