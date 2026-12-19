@@ -1,0 +1,173 @@
+# Combobox 多选组合框
+
+[English](./combobox.md) | 简体中文
+
+参考 Apple HIG Token Fields 设计的单行可输入多选补全组件，支持无边框极浅内联 Token、浅强调色待删高亮、`Backspace` 两段式删除、自动 `+N` 胶囊 Popover、`filter-selected` 与 `allow-custom-value`。
+
+## 示例
+
+### 基础用法（Token Field）
+
+已选值（`value: string[]`）与过滤输入文本（`inputValue: string`）完全解耦：`input`/`change` 仅在 `value` 实质变化时派发；键入过滤文本统一派发 `input-value-change`（React 19 绑定名为 `oninput-value-change`）。
+
+```tsx
+import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { useState } from 'react'
+
+export default function Demo() {
+  const [selected, setSelected] = useState<string[]>(['juan'])
+  const [query, setQuery] = useState('')
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <web-ui-combobox
+        aria-label="搜索成员或标签"
+        value={selected}
+        input-value={query}
+        placeholder="搜索或输入新标签..."
+        clearable
+        allow-custom-value
+        onChange={event => setSelected(event.currentTarget.value)}
+        oninput-value-change={event => setQuery(event.detail.value)}
+      >
+        <web-ui-icon slot="prefix" icon={lucideSearch}></web-ui-icon>
+        <web-ui-option value="juan" label="Juan Chavez">
+          <web-ui-icon slot="prefix" icon={lucideUser}></web-ui-icon>
+        </web-ui-option>
+        <web-ui-option value="design" label="Design"></web-ui-option>
+        <web-ui-option value="eng" label="Engineering"></web-ui-option>
+      </web-ui-combobox>
+      <output className="text-sm text-(--wui-color-text-secondary)">
+        已选：{selected.join(', ') || '（空）'} · 输入：{query || '（空）'}
+      </output>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-col items-start gap-3">
+    <web-ui-combobox
+      aria-label="搜索成员或标签"
+      :value="selected"
+      :input-value="query"
+      placeholder="搜索或输入新标签..."
+      clearable
+      allow-custom-value
+      @change="selected = $event.currentTarget.value"
+      @input-value-change="query = $event.detail.value"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideSearch"></web-ui-icon>
+      <web-ui-option value="juan" label="Juan Chavez">
+        <web-ui-icon slot="prefix" :icon="lucideUser"></web-ui-icon>
+      </web-ui-option>
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="eng" label="Engineering"></web-ui-option>
+    </web-ui-combobox>
+    <output class="text-sm text-(--wui-color-text-secondary)">
+      已选：{{ selected.join(', ') || '（空）' }} · 输入：{{ query || '（空）' }}
+    </output>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { ref } from 'vue'
+
+const selected = ref<string[]>(['juan'])
+const query = ref('')
+</script>
+```
+
+### 隐藏已选项
+
+开启 `filter-selected` 后，下拉列表仅展示尚未选中的候选项。当所有匹配候选项均已选中且无可见内容时，下拉面板会自动收起（属预期行为）。
+
+```tsx
+import { useState } from 'react'
+
+export default function Demo() {
+  const [tags, setTags] = useState<string[]>(['design'])
+
+  return (
+    <web-ui-combobox
+      aria-label="标签"
+      value={tags}
+      filter-selected
+      clearable
+      onChange={event => setTags(event.currentTarget.value)}
+    >
+      <web-ui-option value="design" label="Design"></web-ui-option>
+      <web-ui-option value="frontend" label="Frontend"></web-ui-option>
+      <web-ui-option value="a11y" label="Accessibility"></web-ui-option>
+    </web-ui-combobox>
+  )
+}
+```
+
+## API
+
+### 属性（Properties / Attributes）
+
+| Property           | Attribute            | 类型                                | 默认值           | 说明                                                                                                                                                  |
+| ------------------ | -------------------- | ----------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | —（仅 property）     | `string[]`                          | `[]`             | 按选中顺序排列的已选值数组。getter 返回浅拷贝；setter 自动保序去重并对非数组防御为空数组。                                                            |
+| `inputValue`       | `input-value`        | `string`                            | `''`             | 内联 `<input>` 的当前过滤/搜索文本。                                                                                                                  |
+| `placeholder`      | `placeholder`        | `string`                            | `''`             | 未选中时的占位文本。                                                                                                                                  |
+| `filter`           | `filter`             | `'none' \| 'prefix' \| 'contains'`  | `'contains'`     | 前端过滤模式。                                                                                                                                        |
+| `filterSelected`   | `filter-selected`    | `boolean`                           | `false`          | 隐藏下拉列表中的已选项（无可见候选时面板自动收起）。                                                                                                  |
+| `allowCustomValue` | `allow-custom-value` | `boolean`                           | `false`          | 允许按 `Enter` 将非空 `trim()` 输入转为自定义 Token（IME 组合态自动忽略）。                                                                           |
+| `disabled`         | `disabled`           | `boolean`                           | `false`          | 禁用控件。                                                                                                                                            |
+| `readonly`         | `readonly`           | `boolean`                           | `false`          | 阻止展开与任何增删/清空操作，隐藏 `clearable` 与 Token `×`。                                                                                          |
+| `required`         | `required`           | `boolean`                           | `false`          | 表单必填校验（`readonly` / `disabled` 视为通过）。                                                                                                    |
+| `clearable`        | `clearable`          | `boolean`                           | `false`          | 点击同时清空 `value` 与 `inputValue`。                                                                                                                |
+| `full`             | `full`               | `boolean`                           | `false`          | 宽度占满容器 `100%`。                                                                                                                                 |
+| `variant`          | `variant`            | `'glass' \| 'secondary' \| 'ghost'` | `'glass'`        | 表面样式变体。                                                                                                                                        |
+| `maxTags`          | `max-tags`           | `number \| undefined`               | `undefined`      | 可见 Token 数量硬上限，超出自动折叠为 `+N`。                                                                                                          |
+| `portal`           | `portal`             | `boolean`                           | `false`          | 将下拉面板挂载到 Portal（`+N` Popover 默认启用 Portal 以避免单行裁切）。                                                                              |
+| `placement`        | `placement`          | `Placement`                         | `'bottom-start'` | 下拉浮层方位。                                                                                                                                        |
+| `noScrollLock`     | `no-scroll-lock`     | `boolean`                           | `false`          | 打开时禁用页面滚动锁。                                                                                                                                |
+| `overlayContainer` | —                    | `OverlayContainer`                  | `undefined`      | 自定义 Portal 挂载容器（元素或解析函数）。                                                                                                            |
+| `trigger`          | `trigger`            | `string`                            | `'click'`        | 浮层触发手势（`click`、`hover`、`focus`、`none`）。                                                                                                   |
+| `name`             | `name`               | `string`                            | `''`             | 表单字段名；每个已选值向 `FormData` 追加一条同名记录。                                                                                                |
+| `open`             | `open`               | `boolean`                           | `false`          | 声明式展开状态（不派发 `open-change`）。                                                                                                              |
+| `ariaLabel`        | `aria-label`         | `string \| null`                    | `null`           | 转发给 `<input role="combobox">` 的无障碍名称。                                                                                                       |
+| `ariaLabelledby`   | `aria-labelledby`    | `string \| undefined`               | `undefined`      | 无障碍 `aria-labelledby` 引用 ID。                                                                                                                    |
+| `ariaLabels`       | —                    | `TokenSelectionAriaLabels`          | `undefined`      | 覆盖内置英文无障碍文案（`clear`、`removeToken`、`tokenFocused`、`tokenAdded`、`tokenRemoved`、`tokensCleared`、`overflowTokens`、`selectedTokens`）。 |
+
+### 事件（Events）
+
+| 事件名               | React 19 绑定名        | Detail              | 说明                                                       |
+| -------------------- | ---------------------- | ------------------- | ---------------------------------------------------------- |
+| `input`              | `onInput`              | —                   | 仅在用户交互导致 `value: string[]` 变更时派发。            |
+| `change`             | `onChange`             | —                   | 仅在用户交互导致 `value: string[]` 变更时派发。            |
+| `input-value-change` | `oninput-value-change` | `{ value: string }` | 键入过滤文本变化，或选中/创建/清空导致非空输入变空时派发。 |
+| `open-change`        | `onopen-change`        | `{ open: boolean }` | 下拉面板开合状态变化时派发。                               |
+
+### 方法（Methods）
+
+| 方法     | 签名                                        | 说明                   |
+| -------- | ------------------------------------------- | ---------------------- |
+| `show`   | `(options?: { instant?: boolean }) => void` | 命令式打开下拉面板。   |
+| `hide`   | `(options?: { instant?: boolean }) => void` | 命令式关闭下拉面板。   |
+| `toggle` | `(options?: { instant?: boolean }) => void` | 切换下拉面板开合状态。 |
+
+### CSS 自定义属性
+
+| 名称                            | 说明                                   | 默认值                            |
+| ------------------------------- | -------------------------------------- | --------------------------------- |
+| `--wui-input-width`             | 控件宽度（`full` 属性生效时为 `100%`） | `280px`                           |
+| `--wui-combobox-max-width`      | 下拉框最大宽度                         | `500px`                           |
+| `--wui-combobox-max-height`     | 下拉滚动区域最大高度                   | `280px`                           |
+| `--wui-overlay-min-width`       | 下拉框最小宽度                         | `200px`                           |
+| `--wui-combobox-bg`             | 输入框背景色                           | 随变体                            |
+| `--wui-token-height`            | 已选胶囊与 `+N` 胶囊高度               | `24px`                            |
+| `--wui-token-font-size`         | 已选胶囊与 `+N` 字号                   | `12px`                            |
+| `--wui-token-gap`               | 胶囊间距                               | `var(--wui-space-1, 4px)`         |
+| `--wui-token-bg`                | 常态胶囊与 `+N` 背景色                 | `7%` 文本色混色                   |
+| `--wui-token-color`             | 常态胶囊文字颜色                       | `var(--wui-color-text)`           |
+| `--wui-token-highlight-bg`      | 待删高亮态胶囊背景色                   | `16%` 强调色混色                  |
+| `--wui-token-highlight-color`   | 待删高亮态胶囊文字与图标颜色           | `var(--wui-color-accent)`         |
+| `--wui-token-overflow-color`    | `+N` 溢出徽章文字颜色                  | `var(--wui-color-text-secondary)` |
+| `--wui-token-popover-max-width` | `+N` 胶囊弹窗列表最大宽度              | `min(85vw, 320px)`                |

@@ -1,0 +1,264 @@
+import '..'
+import '@/components/icon'
+import '@/components/option'
+
+import { fromAny } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+
+import { cleanupElement, query, queryA11y, spyEvents, waitForUpdate } from '@/shared/test-utils'
+
+import type { WebUiCombobox } from '..'
+
+afterEach(() => document.body.replaceChildren())
+
+describe('WebUiCombobox 组件', () => {
+  const OPTIONS_HTML = `
+    <web-ui-option value="juan" label="Juan Chavez"></web-ui-option>
+    <web-ui-option value="design" label="Design"></web-ui-option>
+    <web-ui-option value="eng" label="Engineering"></web-ui-option>
+  `
+
+  function createCombobox(optionsHtml = OPTIONS_HTML, attrs?: Record<string, string>): WebUiCombobox {
+    const el = document.createElement('web-ui-combobox')
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v)
+      }
+    }
+    el.innerHTML = optionsHtml
+    document.body.append(el)
+    return el
+  }
+
+  function typeText(el: WebUiCombobox, text: string) {
+    const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
+    input.value = text
+    input.selectionStart = text.length
+    input.selectionEnd = text.length
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    return input
+  }
+
+  describe('事件解耦与过滤', () => {
+    it('键入过滤文本仅派发 input-value-change，不泄漏原生 input 到宿主', async () => {
+      const el = createCombobox()
+      await waitForUpdate(el)
+
+      const [inputEvents] = spyEvents(el, 'input')
+      const [changeEvents] = spyEvents(el, 'change')
+      const [inputValueEvents] = spyEvents<CustomEvent<{ value: string }>>(el, 'input-value-change')
+
+      typeText(el, 'Des')
+      await waitForUpdate(el)
+
+      expect(el.inputValue).toBe('Des')
+      expect(el.value).toEqual([])
+      expect(inputEvents).toHaveLength(0)
+      expect(changeEvents).toHaveLength(0)
+      expect(inputValueEvents).toHaveLength(1)
+      expect(inputValueEvents[0].detail).toEqual({ value: 'Des' })
+
+      const juan = el.querySelector('web-ui-option[value="juan"]')!
+      const design = el.querySelector('web-ui-option[value="design"]')!
+      expect(juan.hasAttribute('data-filtered')).toBe(true)
+      expect(design.hasAttribute('data-filtered')).toBe(false)
+
+      cleanupElement(el)
+    })
+
+    it('filter-selected 隐藏已选项，且全选后自动收起面板', async () => {
+      const el = createCombobox(`<web-ui-option value="a" label="Alpha"></web-ui-option>`, { 'filter-selected': '' })
+      await waitForUpdate(el)
+
+      el.show({ instant: true })
+      await waitForUpdate(el)
+      expect(el.isOpen).toBe(true)
+
+      el.querySelector<HTMLElement>('web-ui-option[value="a"]')!.click()
+      await waitForUpdate(el)
+
+      expect(el.value).toEqual(['a'])
+      expect(el.querySelector('web-ui-option[value="a"]')?.hasAttribute('data-filtered')).toBe(true)
+      expect(el.isOpen).toBe(false)
+
+      cleanupElement(el)
+    })
+  })
+
+  describe('allow-custom-value 与 Enter 提交', () => {
+    it('Enter 优先忽略大小写匹配已有 option，未命中则创建自定义 Token；已存在时不重复且清空输入', async () => {
+      const el = createCombobox(OPTIONS_HTML, { 'allow-custom-value': '' })
+      await waitForUpdate(el)
+      const [inputEvents] = spyEvents(el, 'input')
+
+      // 忽略大小写命中 Design -> 添加 option.value = 'design'
+      typeText(el, 'design')
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toEqual(['design'])
+      expect(el.inputValue).toBe('')
+      expect(inputEvents).toHaveLength(1)
+
+      // 关闭态再次输入已选值按 Enter -> 不重复添加，仅清空 inputValue
+      el.hide({ instant: true })
+      typeText(el, 'Design')
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toEqual(['design'])
+      expect(el.inputValue).toBe('')
+      expect(inputEvents).toHaveLength(1)
+
+      // 自定义值创建
+      typeText(el, '  Custom Tag  ')
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toEqual(['design', 'Custom Tag'])
+      expect(el.inputValue).toBe('')
+      expect(inputEvents).toHaveLength(2)
+
+      cleanupElement(el)
+    })
+
+    it('IME 组合态 Enter 不提交自定义值', async () => {
+      const el = createCombobox(OPTIONS_HTML, { 'allow-custom-value': '' })
+      await waitForUpdate(el)
+      typeText(el, '中文')
+      await waitForUpdate(el)
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+      await waitForUpdate(el)
+
+      expect(el.value).toEqual([])
+      expect(el.inputValue).toBe('中文')
+
+      cleanupElement(el)
+    })
+  })
+
+  describe('Backspace 两段式删除、游标导航、clearable 与 readonly', () => {
+    it('仅在空输入且光标位于 0 时响应 Backspace 与左右方向键，输入字符自动复位游标', async () => {
+      const el = createCombobox()
+      el.value = ['juan', 'design']
+      await waitForUpdate(el)
+
+      const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
+      input.selectionStart = 0
+      input.selectionEnd = 0
+
+      // 左方向键选中最后一个 Token
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.shadowRoot!.querySelectorAll('.token-pill')[1].hasAttribute('data-highlighted')).toBe(true)
+
+      // 键入可打印字符自动复位游标
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.shadowRoot!.querySelectorAll('.token-pill')[1].hasAttribute('data-highlighted')).toBe(false)
+
+      // Backspace 两次删除最后一个 Token 后游标归零
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['juan'])
+      expect(el.shadowRoot!.querySelector('.token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+
+      cleanupElement(el)
+    })
+
+    it('clearable 同时清空 value 与 inputValue；readonly 隐藏删除与清除按钮并阻止修改', async () => {
+      const el = createCombobox(OPTIONS_HTML, { clearable: '' })
+      el.value = ['juan']
+      el.inputValue = 'Des'
+      await waitForUpdate(el)
+
+      query<HTMLElement>(el.shadowRoot, '.clear-button').click()
+      await waitForUpdate(el)
+      expect(el.value).toEqual([])
+      expect(el.inputValue).toBe('')
+
+      el.value = ['juan']
+      el.readonly = true
+      await waitForUpdate(el)
+      expect(el.shadowRoot!.querySelector('.token-remove')).toBeNull()
+      expect(el.shadowRoot!.querySelector('.clear-button')).toBeNull()
+
+      el.show({ instant: true })
+      await waitForUpdate(el)
+      expect(el.isOpen).toBe(false)
+
+      // formResetCallback 恢复初始值并清空 inputValue
+      el.readonly = false
+      el.inputValue = 'abc'
+      el.formResetCallback()
+      await waitForUpdate(el)
+      expect(el.inputValue).toBe('')
+      expect(el.value).toEqual([])
+
+      // 非数组防御
+      el.value = fromAny(123)
+      await waitForUpdate(el)
+      expect(el.value).toEqual([])
+
+      // ARIA 1.2 结构检查
+      const combobox = queryA11y<HTMLElement>(el, 'input[role="combobox"]')!
+      expect(combobox).not.toBeNull()
+      expect(combobox.getAttribute('aria-autocomplete')).toBe('list')
+
+      cleanupElement(el)
+    })
+
+    it('+N 溢出按钮闭合态可键盘聚焦、展开态退出 Tab 序且不拦截按钮自身键位', async () => {
+      const el = createCombobox(OPTIONS_HTML, { 'max-tags': '1' })
+      el.value = ['juan', 'design']
+      await waitForUpdate(el)
+
+      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      expect(overflowBtn.getAttribute('tabindex')).toBe('0')
+
+      // 焦点在 +N 按钮上时 Backspace 不应删除 Token
+      overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, composed: true }))
+      overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, composed: true }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['juan', 'design'])
+
+      el.show({ instant: true })
+      await waitForUpdate(el)
+      expect(overflowBtn.getAttribute('tabindex')).toBe('-1')
+
+      cleanupElement(el)
+    })
+
+    it('首按 Backspace 播报聚焦提示，Escape 取消高亮态，+N 按钮具名无障碍标签完整', async () => {
+      const el = createCombobox(OPTIONS_HTML, { 'max-tags': '1' })
+      el.value = ['juan', 'design', 'eng']
+      await waitForUpdate(el)
+
+      const overflowBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.token-overflow')!
+      expect(overflowBtn.getAttribute('aria-label')).toBe('2 more selected')
+
+      el.focus()
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      await Promise.resolve()
+      await waitForUpdate(el)
+      expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(
+        'Juan Chavez, press Backspace to remove'
+      )
+      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(true)
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+      expect(el.value).toEqual(['juan', 'design', 'eng'])
+
+      cleanupElement(el)
+    })
+  })
+})
