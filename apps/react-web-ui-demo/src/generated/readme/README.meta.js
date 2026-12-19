@@ -256,7 +256,8 @@ const meta = [
     label: 'ul',
     children: [
     { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>: Named built-in icon definitions and <code>iconGallery</code> metadata for use with <code>&lt;web-ui-icon></code>." },
-    { label: 'li', content: "<strong><code>@greypan/web-ui/expanding-field</code></strong>: Exports <code>bindExpandingField</code> for coordinating expand/collapse and focus teardown on toolbar search or filter fields." }
+    { label: 'li', content: "<strong><code>@greypan/web-ui/expanding-field</code></strong>: Exports <code>bindExpandingField</code> for coordinating expand/collapse and focus teardown on toolbar search or filter fields." },
+    { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>: Exports <code>webUiOptimizeDeps</code> for Vite <code>optimizeDeps.include</code> and <code>webUiCodeSplittingGroups()</code> for Rolldown <code>output.codeSplitting.groups</code> on Vite 8+." }
     ]
   },
   { label: 'h2', id: 'section-17', content: "License" },
