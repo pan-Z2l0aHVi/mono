@@ -1,0 +1,54 @@
+{
+  "name": "@greypan/interweave-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/sync-locales.mjs && vp dev",
+    "build": "node scripts/sync-locales.mjs && vue-tsc --noEmit && vp build --mode build",
+    "preview": "vp preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@greypan/app-scrollbars": "workspace:*",
+    "@greypan/browser-kit": "workspace:*",
+    "@greypan/js-kit": "workspace:*",
+    "@greypan/md-to-meta": "workspace:*",
+    "@greypan/route-progress": "workspace:*",
+    "@greypan/web-ui": "workspace:*",
+    "@tanstack/vue-form": "catalog:",
+    "@tanstack/vue-query": "catalog:",
+    "@vueuse/core": "catalog:",
+    "lit": "catalog:",
+    "overlayscrollbars": "catalog:",
+    "overlayscrollbars-vue": "catalog:",
+    "pinia": "catalog:",
+    "virtua": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:",
+    "wuchale": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@greypan/monorepo-kit": "workspace:*",
+    "@greypan/tsconfig": "workspace:*",
+    "@greypan/unplugin-web-components": "workspace:*",
+    "@greypan/wuchale-vue": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "tailwindcss": "catalog:",
+    "unplugin-auto-import": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vue-tsc": "catalog:"
+  },
+  "browserslist": [
+    "Chrome >=111",
+    "Edge >=111",
+    "Safari >=16.4",
+    "iOS >=16.4",
+    "Firefox >=128",
+    "not dead"
+  ]
+}

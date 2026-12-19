@@ -1,0 +1,19 @@
+{
+  "name": "interweave-tokens",
+  "version": "1.0.0",
+  "appearance": {
+    "accent": "#0088fe",
+    "surface": {
+      "light": "#ffffff",
+      "dark": "#14161a"
+    }
+  },
+  "typography": {
+    "sans": "Inter, system-ui, sans-serif",
+    "mono": "JetBrains Mono, ui-monospace, monospace"
+  },
+  "motion": {
+    "spring": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "durationMs": 220
+  }
+}

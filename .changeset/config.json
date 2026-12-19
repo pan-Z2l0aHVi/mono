@@ -15,6 +15,7 @@
     "@greypan/app-scrollbars",
     "@greypan/dev-kit-demo",
     "@greypan/doc-demo-kit",
+    "@greypan/interweave-demo",
     "@greypan/interweave-frontend",
     "@greypan/md-to-meta",
     "@greypan/monorepo-kit",

@@ -133,6 +133,7 @@ apps/interweave/frontend/src/locales/main.loader.js
 apps/interweave/frontend/src/locales/ts.loader.server.js
 apps/interweave/frontend/src/locales/data.js
 apps/interweave/frontend/src/locales/plural.js
+apps/interweave-demo/.wuchale-locales/
 # Wails 更新资源时写入的临时 bindings
 .bindings-tmp-*/
 # 仓库根不应存在 src/，偶被外部工具误建

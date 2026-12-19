@@ -80,6 +80,7 @@ export default {
     scopes: [
       'root',
       'interweave',
+      'interweave-demo',
       'react-web-ui-demo',
       'vue-web-ui-demo',
       'dev-kit-demo',
