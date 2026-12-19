@@ -700,11 +700,12 @@ const languages = [
 
 ### CSS 自定义属性
 
-| 名称                            | 说明                 | 默认值  |
-| ------------------------------- | -------------------- | ------- |
-| `--wui-autocomplete-max-width`  | 下拉框最大宽度       | `500px` |
-| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `280px` |
-| `--wui-overlay-min-width`       | 下拉框最小宽度       | `200px` |
+| 名称                            | 说明                 | 默认值                    |
+| ------------------------------- | -------------------- | ------------------------- |
+| `--wui-autocomplete-max-width`  | 下拉框最大宽度       | `500px`                   |
+| `--wui-autocomplete-max-height` | 下拉滚动区域最大高度 | `280px`                   |
+| `--wui-overlay-min-width`       | 下拉框最小宽度       | `200px`                   |
+| `--wui-color-caret`             | 输入框文本光标颜色   | `var(--wui-color-accent)` |
 
 ## FAQ
 

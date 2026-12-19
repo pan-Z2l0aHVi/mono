@@ -358,7 +358,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
           'Textarea',
           'InputNumber',
           'Select',
+          'MultiSelect',
           'Autocomplete',
+          'Combobox',
           'Switch',
           'Slider',
           'Radio',
@@ -423,7 +425,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       ...navRoot().querySelectorAll<HTMLAnchorElement>('a:not([data-brand-masthead]):not(web-ui-collapse a)')
     ]
     const fullLabels = links.map(link => link.getAttribute('aria-label'))
-    expect(links).toHaveLength(39)
+    expect(links).toHaveLength(41)
     expect(links.map(link => link.querySelector('span')?.textContent?.trim())).toEqual(fullLabels)
     expect(links.slice(4).every(link => link.title === '')).toBe(true)
     expect(links.slice(0, 4).map(link => link.title)).toEqual(['首页', '组件总览', '快速开始', '更新日志'])

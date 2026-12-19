@@ -221,6 +221,14 @@ const meta = [
       { label: 'td', content: "Word-break handling shared by both; by default long runs without spaces break inside the box, matching native editing" },
       { label: 'td', content: "<code>anywhere</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "Text caret color in edit mode" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

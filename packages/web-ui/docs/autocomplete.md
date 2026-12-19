@@ -711,11 +711,12 @@ const languages = [
 
 ### CSS Custom Properties
 
-| Name                            | Description                                | Default |
-| ------------------------------- | ------------------------------------------ | ------- |
-| `--wui-autocomplete-max-width`  | Dropdown maximum width                     | `500px` |
-| `--wui-autocomplete-max-height` | Maximum height of the dropdown scroll area | `280px` |
-| `--wui-overlay-min-width`       | Dropdown minimum width                     | `200px` |
+| Name                            | Description                                | Default                   |
+| ------------------------------- | ------------------------------------------ | ------------------------- |
+| `--wui-autocomplete-max-width`  | Dropdown maximum width                     | `500px`                   |
+| `--wui-autocomplete-max-height` | Maximum height of the dropdown scroll area | `280px`                   |
+| `--wui-overlay-min-width`       | Dropdown minimum width                     | `200px`                   |
+| `--wui-color-caret`             | Input text caret color                     | `var(--wui-color-accent)` |
 
 ## FAQ
 

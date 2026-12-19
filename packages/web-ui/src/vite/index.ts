@@ -32,6 +32,7 @@ export const webUiOptimizeDeps: string[] = [
   '@greypan/web-ui > lit/decorators.js',
   '@greypan/web-ui > lit/directives/class-map.js',
   '@greypan/web-ui > lit/directives/if-defined.js',
+  '@greypan/web-ui > lit/directives/ref.js',
   '@greypan/web-ui > lit/directives/repeat.js',
   '@greypan/web-ui > lit/directives/style-map.js',
   '@greypan/web-ui > lit/directives/unsafe-svg.js'

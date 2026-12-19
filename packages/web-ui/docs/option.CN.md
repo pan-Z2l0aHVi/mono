@@ -2,7 +2,7 @@
 
 [English](./option.md) | 简体中文
 
-用于 `<web-ui-select>` 与 `<web-ui-autocomplete>` 的选项组件，支持 `prefix` 与 `suffix` 插槽。
+用于 `<web-ui-select>`、`<web-ui-multi-select>`、`<web-ui-autocomplete>` 与 `<web-ui-combobox>` 的选项组件，支持 `prefix` 与 `suffix` 插槽。
 
 ## 示例
 
@@ -150,7 +150,7 @@ export default function Demo() {
 
 ### web-ui-option 会直接派发事件或参与表单提交吗？
 
-不会。选中事件与表单提交均由父级 `<web-ui-select>` 或 `<web-ui-autocomplete>` 统一处理，选中态也由父容器通过 `selected` 回写；直接在 option 上设置 `selected` 不会通知父容器。
+不会。选中事件与表单提交均由父级 `<web-ui-select>`、`<web-ui-multi-select>`、`<web-ui-autocomplete>` 或 `<web-ui-combobox>` 统一处理，选中态也由父容器通过 `selected` 回写；直接在 option 上设置 `selected` 不会通知父容器。
 
 ### 选项高度的 CSS 变量回退顺序是什么？
 

@@ -57,13 +57,19 @@ describe('导航搜索', () => {
     const overviewSlugs = COMPONENTS_OVERVIEW_ITEMS.map(item => item.slug)
     expect(COMPONENTS_OVERVIEW_EXCLUDED_SLUGS).toEqual(['layout', 'theme', 'back-top'])
     expect(overviewSlugs).toEqual(allSlugs.filter(slug => !COMPONENTS_OVERVIEW_EXCLUDED_SLUGS.includes(slug)))
-    expect(overviewSlugs.length).toBe(32)
+    expect(overviewSlugs.length).toBe(34)
   })
 
   it('仅收录 8 个唯一子组件规范路径，搜索 Option 不重复且包含另一父组件关键词', () => {
     const optionResults = searchNavigation('Option', WEB_UI_SEARCH_ITEMS).filter(item => item.zh === 'Option')
     expect(optionResults.map(item => item.path)).toEqual(['/components/select/option'])
     expect(searchNavigation('Autocomplete', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(
+      '/components/select/option'
+    )
+    expect(searchNavigation('MultiSelect', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(
+      '/components/select/option'
+    )
+    expect(searchNavigation('Combobox', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(
       '/components/select/option'
     )
     expect(searchNavigation('ContextMenu', WEB_UI_SEARCH_ITEMS).map(item => item.path)).toContain(

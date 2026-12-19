@@ -221,6 +221,14 @@ const meta = [
       { label: 'td', content: "共用的断词处理方式；默认让长无空格串在盒内断开，与原生编辑行为一致" },
       { label: 'td', content: "<code>anywhere</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "编辑态文本光标颜色" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

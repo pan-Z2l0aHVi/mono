@@ -871,6 +871,7 @@ The clear button aligns with the first line, staying against it even in a multil
 | ---------------------------- | ---------------------------------------------------------- | -------------------------------- |
 | `--wui-textarea-width`       | Input area width; taken over by `100%` when `full` is set. | `200px`                          |
 | `--wui-textarea-clear-color` | Clear button color.                                        | `var(--wui-color-text-tertiary)` |
+| `--wui-color-caret`          | Text caret color.                                          | `var(--wui-color-accent)`        |
 
 ## FAQ
 

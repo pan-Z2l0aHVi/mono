@@ -958,10 +958,12 @@ msgstr "Ring and pie circular progress indicator"
 msgid "支持触摸与手势"
 msgstr "Touch & gestures"
 
+#: src/pages/components/-components/components-overview/index.tsx
 #: src/pages/home/-components/home/index.tsx
 msgid "喜欢"
 msgstr "Favorite"
 
+#: src/pages/components/-components/components-overview/index.tsx
 #: src/pages/home/-components/home/index.tsx
 msgid "点赞"
 msgstr "Like"
@@ -1026,3 +1028,36 @@ msgstr "Open drawer preview"
 #: src/pages/home/-components/home/index.tsx
 msgid "查看全部组件 <0/>"
 msgstr "View all components <0/>"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "多选下拉、胶囊标签、+N 折叠"
+msgstr "Multi-select dropdown, token pills, +N folding"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "可输入多选补全、自定义标签"
+msgstr "Searchable multi-select token field, custom tags"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "多选框架"
+msgstr "Multi-select frameworks"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "次要多选"
+msgstr "Secondary multi-select"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "幽灵多选"
+msgstr "Ghost multi-select"
+
+#: src/pages/components/-components/components-overview/index.tsx
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "多选组合框"
+msgstr "Combobox"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "次要多选组合框"
+msgstr "Secondary combobox"
+
+#: src/pages/components/-components/components-overview/index.tsx
+msgid "幽灵多选组合框"
+msgstr "Ghost combobox"

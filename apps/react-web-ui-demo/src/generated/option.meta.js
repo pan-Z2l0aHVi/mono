@@ -5,7 +5,7 @@
 const meta = [
   { label: 'h1', id: 'section-1', content: "Option" },
   { label: 'p', content: "English | <a href=\"./option.CN.md\">简体中文</a>" },
-  { label: 'p', content: "An option item used inside <code>&lt;web-ui-select></code> and <code>&lt;web-ui-autocomplete></code>, with optional <code>prefix</code> and <code>suffix</code> slots." },
+  { label: 'p', content: "An option item used inside <code>&lt;web-ui-select></code>, <code>&lt;web-ui-multi-select></code>, <code>&lt;web-ui-autocomplete></code>, and <code>&lt;web-ui-combobox></code>, with optional <code>prefix</code> and <code>suffix</code> slots." },
   { label: 'h2', id: 'section-2', content: "Samples" },
   { label: 'h3', id: 'section-3', content: "Basic option" },
   { label: 'p', content: "Define options with <code>value</code> for the submitted value and <code>label</code> for the displayed text." },
@@ -133,7 +133,7 @@ const meta = [
   },
   { label: 'h2', id: 'section-11', content: "FAQ" },
   { label: 'h3', id: 'section-12', content: "Does web-ui-option emit events or submit form values directly?" },
-  { label: 'p', content: "No. Selection events and form submission are handled by the parent <code>&lt;web-ui-select></code> or <code>&lt;web-ui-autocomplete></code>, which writes <code>selected</code> back to each option; setting <code>selected</code> directly on an option does not notify the parent." },
+  { label: 'p', content: "No. Selection events and form submission are handled by the parent <code>&lt;web-ui-select></code>, <code>&lt;web-ui-multi-select></code>, <code>&lt;web-ui-autocomplete></code>, or <code>&lt;web-ui-combobox></code>, which writes <code>selected</code> back to each option; setting <code>selected</code> directly on an option does not notify the parent." },
   { label: 'h3', id: 'section-13', content: "How does option height customization fall back?" },
   { label: 'p', content: "<code>--wui-option-height</code> falls back to <code>--wui-menu-item-height</code>, then <code>--wui-control-size</code> (default <code>36px</code>). You can set any of these tokens on the parent container or an individual option." }
 ]

@@ -606,10 +606,11 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### CSS Custom Properties
 
-| Name                                | Description                                                                                                           | Default    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `--wui-editable-text-white-space`   | Whitespace handling shared by the display state and the edit state                                                    | `pre-wrap` |
-| `--wui-editable-text-overflow-wrap` | Word-break handling shared by both; by default long runs without spaces break inside the box, matching native editing | `anywhere` |
+| Name                                | Description                                                                                                           | Default                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `--wui-editable-text-white-space`   | Whitespace handling shared by the display state and the edit state                                                    | `pre-wrap`                |
+| `--wui-editable-text-overflow-wrap` | Word-break handling shared by both; by default long runs without spaces break inside the box, matching native editing | `anywhere`                |
+| `--wui-color-caret`                 | Text caret color in edit mode                                                                                         | `var(--wui-color-accent)` |
 
 ## FAQ
 

@@ -1,0 +1,327 @@
+/* 共享单行 Token 胶囊样式（无边框极浅填充 + 浅强调色待删高亮） */
+
+.token-list {
+  display: flex;
+  flex-shrink: 1;
+  gap: var(--wui-token-gap, var(--wui-space-1, 4px));
+  align-items: center;
+  order: 1;
+
+  min-width: 0;
+  max-width: 100%;
+}
+
+.token-pill {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--wui-space-1, 4px);
+  align-items: center;
+
+  min-width: 0;
+  max-width: 100%;
+  height: var(--wui-token-height, 24px);
+  padding: 0 var(--wui-space-1, 4px) 0 var(--wui-space-2, 8px);
+  border: none;
+  border-radius: var(--wui-radius-control, calc(infinity * 1px));
+
+  font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
+  font-weight: var(--wui-font-weight-medium, 500);
+  line-height: 1;
+  color: var(--wui-token-color, var(--wui-color-text, #1b1b20));
+
+  background-color: var(--wui-token-bg, color-mix(in srgb, var(--wui-color-text, #1b1b20) 7%, transparent));
+
+  transition:
+    background-color var(--wui-duration-feedback, 100ms),
+    color var(--wui-duration-feedback, 100ms);
+}
+
+.token-pill[data-has-prefix] {
+  padding-left: 6px;
+}
+
+.token-pill[data-readonly] {
+  padding-right: var(--wui-space-2, 8px);
+}
+
+.token-pill[data-highlighted] {
+  color: var(--wui-token-highlight-color, var(--wui-color-accent, #0088fe));
+  background-color: var(
+    --wui-token-highlight-bg,
+    color-mix(in srgb, var(--wui-color-accent, #0088fe) 16%, transparent)
+  );
+}
+
+.token-prefix-icon {
+  --wui-internal-icon-render-size: 12px;
+  flex-shrink: 0;
+  color: var(--wui-color-text-secondary, #6a6a70);
+}
+
+.token-prefix-custom {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  width: 12px;
+  height: 12px;
+
+  color: var(--wui-color-text-secondary, #6a6a70);
+}
+
+.token-prefix-custom > * {
+  width: 100%;
+  height: 100%;
+}
+
+.token-label {
+  overflow: hidden;
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token-remove {
+  cursor: pointer;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--wui-radius-control, calc(infinity * 1px));
+
+  color: var(--wui-color-text-secondary, #6a6a70);
+
+  appearance: none;
+  background: transparent;
+
+  transition:
+    background-color var(--wui-duration-feedback, 100ms),
+    color var(--wui-duration-feedback, 100ms);
+}
+
+.token-remove web-ui-icon {
+  --wui-internal-icon-render-size: 11px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .token-remove:hover {
+    color: var(--wui-color-text, #1b1b20);
+    background-color: var(
+      --wui-color-state-layer-active,
+      color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
+    );
+  }
+}
+
+.token-remove:active {
+  color: var(--wui-color-text, #1b1b20);
+  background-color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 16%, transparent);
+}
+
+.token-remove:focus-visible {
+  color: var(--wui-color-text, #1b1b20);
+  background-color: var(
+    --wui-color-state-layer-active,
+    color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
+  );
+  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline-offset: 1px;
+}
+
+.token-pill[data-highlighted] .token-prefix-icon,
+.token-pill[data-highlighted] .token-prefix-custom,
+.token-pill[data-highlighted] .token-remove {
+  color: currentcolor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .token-pill[data-highlighted] .token-remove:hover {
+    color: currentcolor;
+    background-color: color-mix(in srgb, var(--wui-color-accent, #0088fe) 18%, transparent);
+  }
+}
+
+.token-overflow-popover {
+  --wui-popover-padding: var(--wui-space-2, 8px);
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  order: 2;
+}
+
+.token-overflow {
+  cursor: pointer;
+  user-select: none;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  height: var(--wui-token-height, 24px);
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--wui-radius-control, calc(infinity * 1px));
+
+  font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
+  font-weight: var(--wui-font-weight-medium, 500);
+  line-height: 1;
+  color: var(--wui-token-overflow-color, var(--wui-color-text-secondary, #6a6a70));
+
+  appearance: none;
+  background-color: var(--wui-token-bg, color-mix(in srgb, var(--wui-color-text, #1b1b20) 7%, transparent));
+
+  transition:
+    background-color var(--wui-duration-feedback, 100ms),
+    color var(--wui-duration-feedback, 100ms);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .token-overflow:hover {
+    color: var(--wui-color-text, #1b1b20);
+    background-color: var(
+      --wui-color-state-layer-active,
+      color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
+    );
+  }
+}
+
+.token-overflow:focus-visible {
+  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline-offset: 1px;
+}
+
+.token-overflow-list {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  gap: 6px;
+  align-items: center;
+  justify-items: start;
+
+  width: max-content;
+  max-width: var(--wui-token-popover-max-width, min(85vw, 320px));
+}
+
+.token-overflow-list[data-columns='row'] {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.token-overflow-list[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, max-content));
+}
+
+/* 轻量隐藏测量轨道：只测文本与固定图标宽占位，不实例化图标 */
+.token-measure-track {
+  pointer-events: none;
+
+  position: absolute;
+  inset: 0 auto auto 0;
+
+  contain: layout style;
+  display: flex;
+  gap: var(--wui-token-gap, var(--wui-space-1, 4px));
+  align-items: center;
+
+  white-space: nowrap;
+
+  visibility: hidden;
+}
+
+.token-measure-item {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--wui-space-1, 4px);
+  align-items: center;
+
+  height: var(--wui-token-height, 24px);
+  padding: 0 var(--wui-space-1, 4px) 0 var(--wui-space-2, 8px);
+
+  font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
+  font-weight: var(--wui-font-weight-medium, 500);
+  line-height: 1;
+}
+
+.token-measure-item[data-has-prefix] {
+  padding-left: 6px;
+}
+
+.token-measure-item[data-readonly] {
+  padding-right: var(--wui-space-2, 8px);
+}
+
+.token-measure-icon-slot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.token-measure-remove-slot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.token-measure-overflow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+
+  height: var(--wui-token-height, 24px);
+  padding: 0 7px;
+
+  font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
+  font-weight: var(--wui-font-weight-medium, 500);
+  line-height: 1;
+}
+
+.token-a11y-only {
+  position: absolute;
+
+  overflow: hidden;
+
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+
+  white-space: nowrap;
+
+  clip-path: inset(50%);
+}
+
+@media (forced-colors: active) {
+  .token-pill {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+    background-color: Canvas;
+  }
+
+  .token-pill[data-highlighted] {
+    border-color: Highlight;
+    color: HighlightText;
+    background-color: Highlight;
+  }
+
+  .token-overflow {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+    background-color: Canvas;
+  }
+}

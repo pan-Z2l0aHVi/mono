@@ -546,10 +546,11 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### CSS 自定义属性
 
-| 名称                                | 说明                                                               | 默认值     |
-| ----------------------------------- | ------------------------------------------------------------------ | ---------- |
-| `--wui-editable-text-white-space`   | 文字态与编辑态共用的空白处理方式                                   | `pre-wrap` |
-| `--wui-editable-text-overflow-wrap` | 共用的断词处理方式；默认让长无空格串在盒内断开，与原生编辑行为一致 | `anywhere` |
+| 名称                                | 说明                                                               | 默认值                    |
+| ----------------------------------- | ------------------------------------------------------------------ | ------------------------- |
+| `--wui-editable-text-white-space`   | 文字态与编辑态共用的空白处理方式                                   | `pre-wrap`                |
+| `--wui-editable-text-overflow-wrap` | 共用的断词处理方式；默认让长无空格串在盒内断开，与原生编辑行为一致 | `anywhere`                |
+| `--wui-color-caret`                 | 编辑态文本光标颜色                                                 | `var(--wui-color-accent)` |
 
 ## FAQ
 

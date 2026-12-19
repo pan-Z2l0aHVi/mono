@@ -54,6 +54,7 @@
 
 ::slotted([slot='trigger']) {
   min-width: 0;
+  caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
 }
 
 /* 自定义 trigger 场景下包装 div 可能成为 tab 位，补 focus ring（默认 trigger 自带） */

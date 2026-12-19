@@ -953,10 +953,12 @@ msgstr "Click to edit inline"
 msgid "浏览组件"
 msgstr "Components"
 
+#: src/pages/components/index.vue
 #: src/pages/home/index.vue
 msgid "喜欢"
 msgstr "Favorite"
 
+#: src/pages/components/index.vue
 #: src/pages/home/index.vue
 msgid "点赞"
 msgstr "Like"
@@ -1013,3 +1015,36 @@ msgstr "Open dialog preview"
 #: src/pages/home/index.vue
 msgid "打开抽屉预览"
 msgstr "Open drawer preview"
+
+#: src/pages/components/index.vue
+msgid "多选框架"
+msgstr "Multi-select frameworks"
+
+#: src/pages/components/index.vue
+msgid "次要多选"
+msgstr "Secondary multi-select"
+
+#: src/pages/components/index.vue
+msgid "幽灵多选"
+msgstr "Ghost multi-select"
+
+#: src/pages/components/index.vue
+#: src/pages/components/index.vue
+msgid "多选组合框"
+msgstr "Combobox"
+
+#: src/pages/components/index.vue
+msgid "次要多选组合框"
+msgstr "Secondary combobox"
+
+#: src/pages/components/index.vue
+msgid "幽灵多选组合框"
+msgstr "Ghost combobox"
+
+#: src/pages/home/index.vue
+msgid "多选下拉、胶囊标签、+N 折叠"
+msgstr "Multi-select dropdown, token pills, +N folding"
+
+#: src/pages/home/index.vue
+msgid "可输入多选补全、自定义标签"
+msgstr "Searchable multi-select token field, custom tags"

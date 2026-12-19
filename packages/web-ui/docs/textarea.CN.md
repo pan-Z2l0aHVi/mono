@@ -820,6 +820,7 @@ export default function Demo() {
 | ---------------------------- | ------------------------------------- | -------------------------------- |
 | `--wui-textarea-width`       | 输入区宽度；`full` 时被 `100%` 接管。 | `200px`                          |
 | `--wui-textarea-clear-color` | 清除按钮的颜色。                      | `var(--wui-color-text-tertiary)` |
+| `--wui-color-caret`          | 文本输入光标颜色。                    | `var(--wui-color-accent)`        |
 
 ## FAQ
 

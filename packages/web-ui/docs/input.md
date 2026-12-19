@@ -490,6 +490,7 @@ export default function Demo() {
 | ------------------------- | ---------------------------------------------------------- | -------------------------------- |
 | `--wui-input-width`       | Input area width; taken over by `100%` when `full` is set. | `200px`                          |
 | `--wui-input-clear-color` | Clear button color.                                        | `var(--wui-color-text-tertiary)` |
+| `--wui-color-caret`       | Text caret color.                                          | `var(--wui-color-accent)`        |
 
 ## FAQ
 

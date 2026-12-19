@@ -32,7 +32,9 @@ export const NAV_SECTIONS: readonly NavSection<NavSectionId>[] = Object.freeze([
     { path: '/components/textarea', label: 'Textarea', zhName: '多行输入框' },
     { path: '/components/input-number', label: 'InputNumber', zhName: '数字输入框' },
     { path: '/components/select', label: 'Select', zhName: '选择器', docs: ['select', 'option'] },
+    { path: '/components/multi-select', label: 'MultiSelect', zhName: '多选下拉', docs: ['multi-select', 'option'] },
     { path: '/components/autocomplete', label: 'Autocomplete', zhName: '自动补全', docs: ['autocomplete', 'option'] },
+    { path: '/components/combobox', label: 'Combobox', zhName: '多选组合框', docs: ['combobox', 'option'] },
     { path: '/components/switch', label: 'Switch', zhName: '开关' },
     { path: '/components/slider', label: 'Slider', zhName: '滑块' },
     { path: '/components/radio', label: 'Radio', zhName: '单选', docs: ['radio', 'radio-group'] },
@@ -99,7 +101,7 @@ export const COMPONENT_SUBDOC_CATALOG: readonly ComponentSubdocMeta[] = Object.f
     title: 'Option',
     zhName: '选项',
     canonicalParent: 'select',
-    extraKeywords: 'Autocomplete 自动补全'
+    extraKeywords: 'MultiSelect 多选下拉 Autocomplete 自动补全 Combobox 多选组合框'
   }),
   Object.freeze({
     slug: 'dropdown-item',

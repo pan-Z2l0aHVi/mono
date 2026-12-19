@@ -29,7 +29,7 @@ function hasAccessibleName(el: Element): boolean {
 
 describe('示例文档控件可访问名称（浏览器）', () => {
   for (const locale of ['zh-CN', 'en'] as const) {
-    for (const component of ['select', 'autocomplete'] as const) {
+    for (const component of ['select', 'multi-select', 'autocomplete', 'combobox'] as const) {
       it(`${locale} / ${component} 示例中的每个控件都有可访问名称`, async () => {
         await loadDemoLocale(locale, false)
         await ensureExampleDoc(component)
@@ -37,10 +37,19 @@ describe('示例文档控件可访问名称（浏览器）', () => {
         await nextTick()
 
         await expect
-          .poll(() => wrapper!.element.querySelectorAll('web-ui-select, web-ui-autocomplete').length)
+          .poll(
+            () =>
+              wrapper!.element.querySelectorAll(
+                'web-ui-select, web-ui-multi-select, web-ui-autocomplete, web-ui-combobox'
+              ).length
+          )
           .toBeGreaterThan(0)
 
-        const controls = [...wrapper.element.querySelectorAll('web-ui-select, web-ui-autocomplete')]
+        const controls = [
+          ...wrapper.element.querySelectorAll(
+            'web-ui-select, web-ui-multi-select, web-ui-autocomplete, web-ui-combobox'
+          )
+        ]
         const unnamed = controls
           .filter(el => !hasAccessibleName(el))
           .map(el => el.outerHTML.split('\n')[0]?.slice(0, 120))

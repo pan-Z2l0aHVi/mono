@@ -2,7 +2,7 @@
 
 English | [简体中文](./option.CN.md)
 
-An option item used inside `<web-ui-select>` and `<web-ui-autocomplete>`, with optional `prefix` and `suffix` slots.
+An option item used inside `<web-ui-select>`, `<web-ui-multi-select>`, `<web-ui-autocomplete>`, and `<web-ui-combobox>`, with optional `prefix` and `suffix` slots.
 
 ## Samples
 
@@ -150,7 +150,7 @@ export default function Demo() {
 
 ### Does web-ui-option emit events or submit form values directly?
 
-No. Selection events and form submission are handled by the parent `<web-ui-select>` or `<web-ui-autocomplete>`, which writes `selected` back to each option; setting `selected` directly on an option does not notify the parent.
+No. Selection events and form submission are handled by the parent `<web-ui-select>`, `<web-ui-multi-select>`, `<web-ui-autocomplete>`, or `<web-ui-combobox>`, which writes `selected` back to each option; setting `selected` directly on an option does not notify the parent.
 
 ### How does option height customization fall back?
 

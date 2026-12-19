@@ -38,13 +38,16 @@ function findImagePreview(): PreviewHost | null {
 let activeWrapper: VueWrapper | null = null
 
 function assertNoControlShadowOverflow(container: HTMLElement) {
-  const controls = container.querySelectorAll('web-ui-input, web-ui-textarea, web-ui-select, web-ui-autocomplete')
+  const controls = container.querySelectorAll(
+    'web-ui-input, web-ui-textarea, web-ui-select, web-ui-multi-select, web-ui-autocomplete, web-ui-combobox'
+  )
   for (const el of controls) {
     const hostRect = el.getBoundingClientRect()
     const shadow = el.shadowRoot
     if (!shadow) continue
     let maxRight = hostRect.right
     for (const node of shadow.querySelectorAll('*')) {
+      if (getComputedStyle(node).visibility === 'hidden') continue
       const r = node.getBoundingClientRect()
       if (r.width > 0 && r.height > 0) {
         maxRight = Math.max(maxRight, r.right)
