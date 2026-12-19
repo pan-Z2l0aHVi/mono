@@ -1,33 +1,145 @@
+import { MCP_ENDPOINT } from '../-utils/constants'
+import { useElementParallax } from '../-utils/use-scroll-motion'
+const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
+  "mcpServers": {
+    "interweave": {
+      "url": "${MCP_ENDPOINT}"
+    }
+  }
+}`
+
+const AGENT_BADGES = [
+  {
+    id: 'chatgpt',
+    name: /* @wc-ignore */ 'ChatGPT',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="#FFFFFF" stroke="rgba(0,0,0,0.08)" />
+        <g transform="translate(3.6 3.6) scale(0.7)">
+          <path
+            fill="#000000"
+            fillRule="evenodd"
+            d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"
+          />
+        </g>
+      </svg>
+    )
+  },
+  {
+    id: 'claude',
+    name: /* @wc-ignore */ 'Claude Desktop',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"
+          fill="#D97757"
+          fillRule="nonzero"
+        />
+      </svg>
+    )
+  },
+  {
+    id: 'cursor',
+    name: /* @wc-ignore */ 'Cursor',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="iw-cursor-bg" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1E293B" />
+            <stop offset="100%" stopColor="#0F172A" />
+          </linearGradient>
+          <linearGradient id="iw-cursor-cube" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="65%" stopColor="#CBD5E1" />
+            <stop offset="100%" stopColor="#60A5FA" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="0.5"
+          y="0.5"
+          width="23"
+          height="23"
+          rx="5.5"
+          fill="url(#iw-cursor-bg)"
+          stroke="rgba(148,163,184,0.28)"
+        />
+        <g transform="translate(3.6 3.6) scale(0.7)">
+          <path
+            fill="url(#iw-cursor-cube)"
+            fillRule="evenodd"
+            d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"
+          />
+        </g>
+      </svg>
+    )
+  },
+  {
+    id: 'opencode',
+    name: /* @wc-ignore */ 'OpenCode',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="dark:invert">
+        <rect x="4" y="2" width="16" height="20" rx="2.5" fill="#211E1E" />
+        <rect x="8" y="6" width="8" height="12" fill="#F1ECEC" />
+        <rect x="8" y="12" width="8" height="6" fill="#CFCECD" />
+      </svg>
+    )
+  },
+  {
+    id: 'codex',
+    name: /* @wc-ignore */ 'Codex',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="iw-codex-grad" x1="12" x2="12" y1="3" y2="21" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#B1A7FF" />
+            <stop offset="0.5" stopColor="#7A9DFF" />
+            <stop offset="1" stopColor="#3941FF" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z"
+          fill="url(#iw-codex-grad)"
+        />
+      </svg>
+    )
+  }
+]
+
 export function FeaturesSection() {
+  const linkDiagramRef = useElementParallax<HTMLDivElement>(14)
+  const mapDiagramRef = useElementParallax<HTMLDivElement>(14)
+
   return (
-    <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
+    <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
       <div className="max-w-[60ch]">
         <h2 className="iw-section-heading text-[var(--site-ink)]">克制的边界，长久的秩序</h2>
-        <p className="mt-3 text-base text-[var(--site-ink-secondary)]">好工具不该绑架你的文件，也不该打断你的节奏。</p>
+        <p className="mt-4 text-[18px] leading-[1.5] text-[var(--site-ink-secondary)] sm:text-[21px] sm:leading-[1.45]">
+          好工具不该绑架你的文件，也不该打断你的节奏。
+        </p>
       </div>
 
-      <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Spotlight 1: Reference, Never Take Over */}
-        <article className="grid grid-cols-1 items-center gap-8 rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-10 lg:col-span-12 lg:grid-cols-12">
+        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
+            <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[28px]">
               只连结，不接管
             </h3>
-            <p className="mt-3.5 text-base text-[var(--site-ink-secondary)]">
+            <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
               你的文件始终留在原来的位置。Interweave
               不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。
             </p>
           </div>
 
-          <div className="lg:col-span-6" aria-hidden="true">
+          <div ref={linkDiagramRef} className="will-change-transform lg:col-span-6" aria-hidden="true">
             <svg viewBox="0 0 460 190" className="h-auto w-full" fill="none">
               <rect
                 x="8"
                 y="18"
                 width="146"
                 height="58"
-                rx="14"
-                stroke="var(--site-border-strong)"
+                rx="16"
+                stroke="var(--site-border)"
                 fill="var(--site-bg-subtle)"
               />
               <circle
@@ -46,8 +158,8 @@ export function FeaturesSection() {
                 y="114"
                 width="146"
                 height="58"
-                rx="14"
-                stroke="var(--site-border-strong)"
+                rx="16"
+                stroke="var(--site-border)"
                 fill="var(--site-bg-subtle)"
               />
               <circle
@@ -80,9 +192,9 @@ export function FeaturesSection() {
                 y="42"
                 width="174"
                 height="106"
-                rx="18"
+                rx="20"
                 stroke="var(--site-accent)"
-                strokeOpacity="0.55"
+                strokeOpacity="0.45"
                 fill="var(--site-bg-subtle)"
               />
               <rect x="300" y="68" width="96" height="8" rx="4" fill="var(--site-ink)" fillOpacity="0.88" />
@@ -94,23 +206,23 @@ export function FeaturesSection() {
           </div>
         </article>
 
-        {/* Asymmetric Pair Left: Multiple Sources */}
-        <article className="flex flex-col justify-between rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-7">
-          <div>
-            <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
+        {/* Asymmetric Pair Left: Multiple Sources (concentric: 32px = 12px + 20px) */}
+        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5 lg:col-span-7">
+          <div className="px-2 pt-2 sm:px-4 sm:pt-4">
+            <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
               一处收纳，多源归拢
             </h3>
-            <p className="mt-3 text-base text-[var(--site-ink-secondary)]">
+            <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
               把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。
             </p>
           </div>
 
-          <div className="mt-8 space-y-2.5" aria-hidden="true">
-            <div className="flex items-center justify-between rounded-xl border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] px-4 py-3 text-sm">
+          <div className="mt-9 space-y-2.5" aria-hidden="true">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
               <span className="truncate font-medium text-[var(--site-ink)]">~/Archive/Design-Systems.pdf</span>
               <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">首选</span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-[var(--site-border)] bg-[var(--site-bg-subtle)]/60 px-4 py-3 text-sm">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/75 px-4 py-3.5 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">https://design.example.org/handbook</span>
               <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">备用</span>
             </div>
@@ -118,30 +230,34 @@ export function FeaturesSection() {
         </article>
 
         {/* Asymmetric Pair Right: Flat Semantic Tags */}
-        <article className="flex flex-col justify-between rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-5">
+        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-5">
           <div>
-            <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
+            <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
               扁平标签，自由生长
             </h3>
-            <p className="mt-3 text-base text-[var(--site-ink-secondary)]">
+            <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
               告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。
             </p>
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-2 text-sm text-[var(--site-ink-secondary)]" aria-hidden="true">
-            <span className="rounded-lg bg-[var(--site-bg-subtle)] px-3 py-1.5"># architecture</span>
-            <span className="rounded-lg bg-[var(--site-bg-subtle)] px-3 py-1.5"># typography</span>
-            <span className="rounded-lg bg-[var(--site-accent-soft)] px-3 py-1.5 font-medium text-[var(--site-accent)]">
+          <div className="mt-9 flex flex-wrap gap-2 text-sm text-[var(--site-ink-secondary)]" aria-hidden="true">
+            <span className="rounded-full bg-[var(--site-bg-subtle)] px-3.5 py-1.5"># architecture</span>
+            <span className="rounded-full bg-[var(--site-bg-subtle)] px-3.5 py-1.5"># typography</span>
+            <span className="rounded-full bg-[var(--site-accent-soft)] px-3.5 py-1.5 font-medium text-[var(--site-accent)]">
               # reference
             </span>
-            <span className="rounded-lg bg-[var(--site-bg-subtle)] px-3 py-1.5"># shaders</span>
-            <span className="rounded-lg bg-[var(--site-bg-subtle)] px-3 py-1.5"># reading</span>
+            <span className="rounded-full bg-[var(--site-bg-subtle)] px-3.5 py-1.5"># shaders</span>
+            <span className="rounded-full bg-[var(--site-bg-subtle)] px-3.5 py-1.5"># reading</span>
           </div>
         </article>
 
         {/* Spotlight 2: Cosmic Map View */}
-        <article className="grid grid-cols-1 items-center gap-8 rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-10 lg:col-span-12 lg:grid-cols-12">
-          <div className="order-2 lg:order-1 lg:col-span-6" aria-hidden="true">
+        <article className="grid grid-cols-1 items-center gap-10 overflow-hidden rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-12 lg:col-span-12 lg:grid-cols-12">
+          <div
+            ref={mapDiagramRef}
+            className="order-2 will-change-transform lg:order-1 lg:col-span-6"
+            aria-hidden="true"
+          >
             <svg viewBox="0 0 460 210" className="h-auto w-full" fill="none">
               <ellipse cx="230" cy="105" rx="188" ry="76" stroke="var(--site-border-strong)" strokeWidth="1" />
               <ellipse cx="230" cy="105" rx="124" ry="48" stroke="var(--site-border-strong)" strokeWidth="1" />
@@ -187,41 +303,142 @@ export function FeaturesSection() {
               <circle cx="210" cy="96" r="10" fill="var(--site-accent)" />
               <circle cx="210" cy="96" r="20" fill="var(--site-accent)" fillOpacity="0.16" />
               <circle cx="126" cy="68" r="7" fill="var(--site-accent)" fillOpacity="0.82" />
-              <circle cx="318" cy="74" r="8" fill="#818cf8" />
-              <circle cx="278" cy="148" r="6.5" fill="#2dd4bf" />
+              <circle cx="318" cy="74" r="8" fill="#5e5ce6" />
+              <circle cx="278" cy="148" r="6.5" fill="#30d158" />
               <circle cx="152" cy="144" r="6" fill="var(--site-accent)" fillOpacity="0.72" />
               <circle cx="378" cy="130" r="5" fill="var(--site-ink-muted)" fillOpacity="0.7" />
             </svg>
           </div>
 
           <div className="order-1 lg:order-2 lg:col-span-6">
-            <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
+            <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[28px]">
               共享标签，星图自现
             </h3>
-            <p className="mt-3.5 text-base text-[var(--site-ink-secondary)]">
+            <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
               无需手工摆位或连线。星图随共享标签实时演化，主题星团、跨界桥接与久未重访的灵感一览无余。
             </p>
+          </div>
+        </article>
+
+        {/* Spotlight 3: Built-in Local MCP Service (concentric: 40px = 24px + 16px; 24px = 8px + 16px) */}
+        <article className="grid grid-cols-1 items-center gap-6 rounded-[40px] bg-[var(--site-bg-elevated)] p-4 lg:col-span-12 lg:grid-cols-12 lg:gap-8">
+          <div className="p-4 sm:p-6 lg:col-span-6">
+            <span className="inline-flex items-center rounded-full bg-[var(--site-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--site-accent)]">
+              MCP · Streamable HTTP
+            </span>
+            <h3 className="mt-4 text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[28px]">
+              内置 MCP 服务，让任意 Agent 操控你的资源库
+            </h3>
+            <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
+              开启本机 MCP 服务后，任意支持 MCP 协议的 AI Agent
+              都可直接检索本地与网页资源、读取标签星图、整理分类并触发目录同步。
+            </p>
+
+            {/* Compatible Agent ecosystem non-interactive color icon badges */}
+            <ul className="mt-6 flex list-none flex-wrap items-center gap-2 p-0" aria-label="支持接入的常见 AI Agent">
+              {AGENT_BADGES.map(agent => (
+                <li key={agent.id}>
+                  <span className="inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] dark:shadow-none">
+                    <span className="flex shrink-0 items-center">{agent.icon}</span>
+                    <span>{agent.name}</span>
+                  </span>
+                </li>
+              ))}
+              <li>
+                <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--site-accent-soft)] px-3 text-xs font-medium text-[var(--site-accent)]">
+                  <span aria-hidden="true">+</span>
+                  <span>任意 MCP Agent</span>
+                </span>
+              </li>
+            </ul>
+
+            <p className="mt-4 text-sm leading-[1.6] text-[var(--site-ink-muted)]">
+              服务默认关闭，开启后仅监听本机回环地址（127.0.0.1），不向局域网或公网暴露，安全可控。
+            </p>
+          </div>
+
+          <div className="space-y-4 lg:col-span-6">
+            {/* Method 1 (Recommended): One-sentence natural language setup (24px = 8px + 16px) */}
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">最简单的方式 · 一句话接入</h4>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--site-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--site-accent)]">
+                    推荐
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+                  在应用内<strong className="font-medium text-[var(--site-ink)]">设置 → 通用</strong>打开
+                  <strong className="font-medium text-[var(--site-ink)]">「启用 MCP 服务」</strong>
+                  后，直接对任意 Agent 说一句：
+                </p>
+              </div>
+              <div className="mt-3.5 flex items-center gap-3 rounded-lg bg-[var(--site-bg-elevated)] px-4 py-3 text-[15px] font-medium text-[var(--site-ink)]">
+                <span
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--site-accent)] text-white"
+                  aria-hidden="true"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                </span>
+                <span>“接入 interweave mcp”</span>
+              </div>
+            </div>
+
+            {/* Method 2: Manual endpoint config (24px = 8px + 16px) */}
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-2 pt-1">
+                <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">或手动配置端点</h4>
+                <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+                  复制本机端点地址{' '}
+                  <code className="rounded-md bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--site-ink)]">
+                    {MCP_ENDPOINT}
+                  </code>{' '}
+                  填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。
+                </p>
+              </div>
+
+              <pre className="mt-3.5 overflow-x-auto rounded-lg bg-[var(--site-bg-elevated)] p-4 font-mono text-xs leading-[1.6] text-[var(--site-ink-secondary)]">
+                <code>{MCP_CONFIG_SNIPPET}</code>
+              </pre>
+            </div>
           </div>
         </article>
       </div>
 
       {/* Quiet Local-First Commitment Band */}
-      <div className="mt-16 grid grid-cols-1 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <div className="py-6 sm:pr-6">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">免账号</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">打开即用，不索取任何个人资料。</p>
+      <div className="mt-20 grid grid-cols-1 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+        <div className="py-7 sm:pr-7">
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">免账号</h3>
+          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">打开即用，不索取任何个人资料。</p>
         </div>
-        <div className="py-6 sm:px-6 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">纯本地</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">索引与备注只留在你的设备上，不上传云端。</p>
+        <div className="py-7 sm:px-7 lg:border-l lg:border-[var(--site-border)]">
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">纯本地</h3>
+          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+            索引与备注只留在你的设备上，不上传云端。
+          </p>
         </div>
-        <div className="py-6 sm:pr-6 lg:border-l lg:border-[var(--site-border)] lg:px-6">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">不越界</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">绝不全盘扫描，只触碰你主动交给它的内容。</p>
+        <div className="py-7 sm:pr-7 lg:border-l lg:border-[var(--site-border)] lg:px-7">
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">不越界</h3>
+          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+            绝不全盘扫描，只触碰你主动交给它的内容。
+          </p>
         </div>
-        <div className="py-6 sm:pl-6 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">真原生</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">Wails 3 与 Go 驱动，轻巧启动，安静常驻。</p>
+        <div className="py-7 sm:pl-7 lg:border-l lg:border-[var(--site-border)]">
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">轻量</h3>
+          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+            安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。
+          </p>
         </div>
       </div>
     </section>

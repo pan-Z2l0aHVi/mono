@@ -32,8 +32,8 @@
   --spacing: 4px;
 
   --font-sans:
-    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', sans-serif;
+    -apple-system, blinkmacsystemfont, 'SF Pro Display', 'SF Pro Text', 'Inter Variable', 'Inter', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
 
   /* 3-size body scale below hero: heading (32px), body (16px), sm (14px) */
   --text-sm: 14px;
@@ -49,36 +49,36 @@
   --breakpoint-xl: 1280px;
 }
 
-/* Shared official-website shell semantic tokens (product sub-routes may extend or override inside -styles/) */
+/* Shared official-website shell semantic tokens (Apple-inspired neutral architectural surfaces) */
 :root,
 web-ui-theme[resolved-appearance='light'] {
-  --site-bg: #f6f8fc;
-  --site-bg-elevated: #fff;
-  --site-bg-subtle: #edf1f8;
-  --site-bg-header: rgb(246 248 252 / 0.82);
-  --site-border: rgb(15 23 42 / 0.09);
-  --site-border-strong: rgb(15 23 42 / 0.16);
-  --site-ink: #0c1220;
-  --site-ink-secondary: #475569;
-  --site-ink-muted: #5c6b82;
-  --site-accent: #0070e0;
-  --site-accent-hover: #005ec2;
-  --site-accent-soft: rgb(0 112 224 / 0.1);
+  --site-bg: #fbfbfd;
+  --site-bg-elevated: #f5f5f7;
+  --site-bg-subtle: #fff;
+  --site-bg-header: rgb(251 251 253 / 0.8);
+  --site-border: rgb(0 0 0 / 0.08);
+  --site-border-strong: rgb(0 0 0 / 0.14);
+  --site-ink: #1d1d1f;
+  --site-ink-secondary: #6e6e73;
+  --site-ink-muted: #86868b;
+  --site-accent: #0071e3;
+  --site-accent-hover: #0077ed;
+  --site-accent-soft: rgb(0 113 227 / 0.09);
 }
 
 web-ui-theme[resolved-appearance='dark'] {
-  --site-bg: #060913;
-  --site-bg-elevated: #0d1323;
-  --site-bg-subtle: #111a2e;
-  --site-bg-header: rgb(6 9 19 / 0.78);
-  --site-border: rgb(255 255 255 / 0.09);
-  --site-border-strong: rgb(255 255 255 / 0.17);
-  --site-ink: #f3f6fc;
-  --site-ink-secondary: #a1aec5;
-  --site-ink-muted: #8b99b3;
-  --site-accent: #2c8fff;
-  --site-accent-hover: #4ba1ff;
-  --site-accent-soft: rgb(44 143 255 / 0.16);
+  --site-bg: #000;
+  --site-bg-elevated: #161617;
+  --site-bg-subtle: #1d1d1f;
+  --site-bg-header: rgb(0 0 0 / 0.78);
+  --site-border: rgb(255 255 255 / 0.11);
+  --site-border-strong: rgb(255 255 255 / 0.18);
+  --site-ink: #f5f5f7;
+  --site-ink-secondary: #a1a1a6;
+  --site-ink-muted: #86868b;
+  --site-accent: #2997ff;
+  --site-accent-hover: #47a6ff;
+  --site-accent-soft: rgb(41 151 255 / 0.15);
 }
 
 html {
