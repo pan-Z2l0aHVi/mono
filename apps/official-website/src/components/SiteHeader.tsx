@@ -68,7 +68,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => setLocale(nextLocale)}
-            aria-label={locale === 'zh-CN' ? '切换到英文' : 'Switch to Chinese'}
+            aria-label={locale === 'zh-CN' ? '切换到英文' : '切换到中文'}
             className="site-focus-ring inline-flex h-9 items-center justify-center rounded-full border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-3 text-sm font-medium text-[var(--site-ink)] transition-[border-color,background-color] duration-150 hover:border-[var(--site-border-strong)]"
           >
             {locale === 'zh-CN' ? 'EN' : '中文'}

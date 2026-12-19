@@ -269,3 +269,7 @@ msgstr "Interact live inside, or drag any edge or corner to resize."
 #: src/components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
 msgstr "Drag to resize width and height"
+
+#: src/components/SiteHeader.tsx
+msgid "切换到中文"
+msgstr "Switch to Chinese"

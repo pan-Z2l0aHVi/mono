@@ -269,3 +269,7 @@ msgstr "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
 #: src/components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
 msgstr "拖曳同时调整窗口宽高"
+
+#: src/components/SiteHeader.tsx
+msgid "切换到中文"
+msgstr "切换到中文"
