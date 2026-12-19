@@ -9,7 +9,7 @@ Interweave references external content without taking it over. It does not copy,
 ## What it does
 
 - **Resources**: each resource is one thing you want to keep, with its own title, short note, and semantic tags.
-- **Sources**: a resource points at one or more external entries, such as a local file or a URL. One source is marked as preferred.
+- **Sources**: in the desktop UI, each resource links to a local file or a URL and supports in-place replacement or recovery without losing its title, notes, or tags (the underlying storage model and MCP tools also support multiple sources with one preferred entry).
 - **Tags**: flat content labels you add per resource. Tags have no hierarchy, aliases, or global management panel.
 - **Map**: a browsing view derived from resources and their shared tags, for finding themes, bridges, and isolated items.
 

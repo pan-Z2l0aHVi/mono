@@ -160,6 +160,26 @@ describe('WebUiButton 组件', () => {
       wrapper.remove()
     })
 
+    it('将宿主 tabindex 同步到内部 button，移除属性后恢复原生默认', async () => {
+      const el = createButton('OK')
+      await waitForUpdate(el)
+      const inner = el.shadowRoot?.querySelector('button')
+      expect(inner?.hasAttribute('tabindex')).toBe(false)
+
+      el.setAttribute('tabindex', '-1')
+      await waitForUpdate(el)
+      expect(inner?.getAttribute('tabindex')).toBe('-1')
+
+      el.tabIndex = 0
+      await waitForUpdate(el)
+      expect(inner?.getAttribute('tabindex')).toBe('0')
+
+      el.removeAttribute('tabindex')
+      await waitForUpdate(el)
+      expect(inner?.hasAttribute('tabindex')).toBe(false)
+      cleanupElement(el)
+    })
+
     it('将 data-* 保留在组件宿主而不复制到内部 button', async () => {
       const el = createButton()
       el.setAttribute('data-testid', 'save')

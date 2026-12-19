@@ -16,11 +16,16 @@ export function NotFound() {
       <p className="mb-8 text-sm leading-relaxed text-[var(--site-ink-secondary)]">
         你要找的页面不存在，可能已被移动或链接有误。
       </p>
-      <Link
-        to="/"
-        className="site-focus-ring inline-flex h-10 items-center justify-center rounded-full bg-[var(--site-accent)] px-6 text-sm font-medium text-white no-underline transition-colors duration-150 hover:bg-[var(--site-accent-hover)]"
-      >
-        返回首页
+      <Link to="/" aria-label="返回首页" className="site-focus-ring inline-flex rounded-full no-underline">
+        <web-ui-button
+          variant="primary"
+          size="40"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="[--wui-button-cursor:pointer] [--wui-button-px:24px] [--wui-font-size:15px] font-medium"
+        >
+          返回首页
+        </web-ui-button>
       </Link>
     </main>
   )

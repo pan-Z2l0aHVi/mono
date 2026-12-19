@@ -3,6 +3,8 @@
 Production Docker Compose stack in `deploy/` for `apps/user-server` and `apps/analytics-server` on a Linux VPS.
 For full architectural rationale, security boundaries, and the new-service onboarding checklist, see `docs/adr/0019-backend-services-deployment.md`.
 
+> **Current storage mode**: In `deploy/compose.yaml` and `deploy/.env.example`, `analytics-server` is still configured in memory sink mode (`MEMORY_SINK_CAPACITY=1000`) and is not yet attached to `db_net` / PostgreSQL.
+
 ## Prerequisites
 
 - Linux VPS with **rootful** Docker Engine + Docker Compose v2 (`docker compose version`)

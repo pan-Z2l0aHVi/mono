@@ -584,4 +584,4 @@ Because each variant declares `--wui-button-color`, `--wui-button-bg`, `--wui-bu
 
 ### How are invalid variant/type values and ARIA attributes handled?
 
-Unsupported `variant` values fall back to `glass`, and unsupported `type` values normalize to `button`. `aria-label` and `aria-expanded` are delegated to the internal native button, while other ARIA attributes such as `aria-controls` remain on the host element; labels do not wrap, so narrow containers will overflow.
+Unsupported `variant` values fall back to `glass`, and unsupported `type` values normalize to `button`. `aria-label`, `aria-expanded`, and `tabindex` are delegated to the internal native button, while other ARIA attributes such as `aria-controls` remain on the host element; labels do not wrap, so narrow containers will overflow.

@@ -5,7 +5,7 @@ ADR 持续维护以记录架构设计、技术选型与关键取舍，帮助理�
 | ADR                                                      | 状态   | 决策                                                     | 何时读取                                                                             |
 | -------------------------------------------------------- | ------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [0001](./0001-build-toolchain.md)                        | 已接受 | 统一构建工具链与本地 POSIX 边界                          | 修改 Vite Plus、构建、测试工具链或 `mise` 环境                                       |
-| [0002](./0002-release-planes.md)                         | 已接受 | npm 与 Wails 双发布平面隔离                              | 修改 npm / Wails 发布流程或 Version PR 权限                                          |
+| [0002](./0002-release-planes.md)                         | 已接受 | npm、Wails 与后端容器镜像三发布平面隔离                  | 修改 npm / Wails / 后端容器发布流程或 Version PR 权限                                |
 | [0003](./0003-web-ui-components.md)                      | 已接受 | Web UI 组件架构与内置无障碍回退                          | 修改 `web-ui` 公共契约、事件模型、框架类型、icon 或 `aria*` 文案                     |
 | [0004](./0004-web-ui-composition.md)                     | 已接受 | Web UI 组合、渲染与受控 Layout 架构                      | 修改 overlay 定位、portal、token、`@lit/context`、toast 或 `layout[mobile]`          |
 | [0005](./0005-monorepo-tooling-and-scripts.md)           | 已接受 | 脚本执行面、依赖拓扑门禁与 `monorepo-kit` 链协议         | 修改 `scripts/` 边界、依赖门禁、`monorepo-kit` 插件链或 `testPorts`                  |
