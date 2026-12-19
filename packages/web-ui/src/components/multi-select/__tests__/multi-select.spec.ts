@@ -259,11 +259,28 @@ describe('WebUiMultiSelect 组件', () => {
       expect(status.textContent).toBe('Apple, press Backspace to remove')
       expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(true)
 
-      // Escape 取消高亮态且不删除值
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      await waitForUpdate(el)
-      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
-      expect(el.value).toEqual(['apple', 'banana', 'cherry'])
+      // Escape 取消高亮态且不向 document 捕获阶段（外层 Dialog/Drawer）泄漏，再次 Escape 才放行
+      let docEscapeCount = 0
+      const docEscapeSpy = () => {
+        docEscapeCount += 1
+      }
+      document.addEventListener('keydown', docEscapeSpy, true)
+      try {
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+        )
+        await waitForUpdate(el)
+        expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+        expect(el.value).toEqual(['apple', 'banana', 'cherry'])
+        expect(docEscapeCount).toBe(0)
+
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+        )
+        expect(docEscapeCount).toBe(1)
+      } finally {
+        document.removeEventListener('keydown', docEscapeSpy, true)
+      }
 
       cleanupElement(el)
     })

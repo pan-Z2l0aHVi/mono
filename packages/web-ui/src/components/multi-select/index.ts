@@ -182,6 +182,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
   private readonly _tokenCache = defineTokenCache().make({})
   private readonly _overflowListRef = createRef<HTMLElement>()
   private _pendingFocusOverflowPopover = false
+  private _pendingDeleteEscapeClaimed = false
 
   private readonly _layoutMeasure = defineTokenLayoutMeasure().make({
     getContainer: () => this.shadowRoot?.querySelector<HTMLElement>('.token-area') ?? null,
@@ -310,6 +311,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._releasePendingDeleteEscape()
     this.removeEventListener('keydown', this._onKeydown)
     this._layoutMeasure.disconnect()
     this._session.disconnect()
@@ -338,6 +340,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     this._session.syncInert()
     this._syncValidity()
     this._session.syncOpenWithContent()
+    if (this._highlightedTokenIndex < 0) this._releasePendingDeleteEscape()
   }
 
   private _syncValidity() {
@@ -416,15 +419,45 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     this._announce(formatTokenAriaLabel(this.ariaLabels, 'tokenRemoved', label))
   }
 
+  private _claimPendingDeleteEscape() {
+    if (this._pendingDeleteEscapeClaimed) return
+    this._pendingDeleteEscapeClaimed = true
+    window.addEventListener('keydown', this._onWindowEscapeCapture, true)
+  }
+
+  private _releasePendingDeleteEscape() {
+    if (!this._pendingDeleteEscapeClaimed) return
+    this._pendingDeleteEscapeClaimed = false
+    window.removeEventListener('keydown', this._onWindowEscapeCapture, true)
+  }
+
+  /**
+   * 挂在 window 捕获阶段（位于 open-overlay 的 document 捕获监听上游）：
+   * 待删高亮态按 Escape 仅清除高亮，不向 Dialog/Drawer 等外层 overlay 泄漏。
+   */
+  private _onWindowEscapeCapture = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+    if (this._isOpen || this._highlightedTokenIndex < 0) return
+    if (this.shadowRoot?.querySelector<WebUiPopover>('.token-overflow-popover')?.isOpen) return
+    if (!e.composedPath().includes(this)) return
+    e.preventDefault()
+    e.stopPropagation()
+    this._highlightedTokenIndex = -1
+    this._releasePendingDeleteEscape()
+  }
+
   private _highlightToken(index: number) {
     if (index === this._highlightedTokenIndex) return
     this._highlightedTokenIndex = index
     if (index >= 0) {
+      this._claimPendingDeleteEscape()
       const value = this._value[index]
       if (value !== undefined) {
         const label = this._tokenCache.resolveLabel(value, this._session.getOptions())
         this._announce(formatTokenAriaLabel(this.ariaLabels, 'tokenFocused', label))
       }
+    } else {
+      this._releasePendingDeleteEscape()
     }
   }
 
@@ -551,14 +584,19 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     e.stopPropagation()
     const isKeyboard = e.detail === 0
     this._removeToken(value)
-    void this.updateComplete.then(() => {
-      const remainingHidden = this._value.length - this._getEffectiveVisibleCount()
-      if (remainingHidden > 0) {
-        if (isKeyboard) focusOverflowRemoveButton(this._overflowListRef.value, index)
-      } else {
-        this.focus()
-      }
-    })
+    void this.updateComplete
+      .then(() => {
+        this._layoutMeasure.measureNow()
+        return this.updateComplete
+      })
+      .then(() => {
+        const remainingHidden = this._value.length - this._getEffectiveVisibleCount()
+        if (remainingHidden > 0) {
+          if (isKeyboard) focusOverflowRemoveButton(this._overflowListRef.value, index)
+        } else {
+          this.focus()
+        }
+      })
   }
 
   private _onKeydown = (e: KeyboardEvent) => {
@@ -569,18 +607,12 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
 
     switch (e.key) {
       case 'ArrowDown':
-        this._highlightedTokenIndex = -1
-        if (!this._isOpen && !canOpen) return
-        e.preventDefault()
-        if (!this._isOpen) this._session.open({ isKeyboardNavigation: true })
-        else this._session.nav.navigate(1)
-        break
       case 'ArrowUp':
         this._highlightedTokenIndex = -1
         if (!this._isOpen && !canOpen) return
         e.preventDefault()
         if (!this._isOpen) this._session.open({ isKeyboardNavigation: true })
-        else this._session.nav.navigate(-1)
+        else this._session.nav.navigate(e.key === 'ArrowDown' ? 1 : -1)
         break
       case 'ArrowLeft': {
         if (this._isOpen || visibleCount <= 0) break
@@ -616,7 +648,9 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
       case 'Escape': {
         if (!this._isOpen && this._highlightedTokenIndex >= 0) {
           e.preventDefault()
+          e.stopPropagation()
           this._highlightedTokenIndex = -1
+          this._releasePendingDeleteEscape()
         }
         break
       }

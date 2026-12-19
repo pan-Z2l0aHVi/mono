@@ -14,7 +14,6 @@ export interface TokenCacheApi {
   syncFromOptions(options: readonly WebUiOption[]): void
   resolveItems(values: readonly string[], options: readonly WebUiOption[]): ResolvedTokenItem[]
   resolveLabel(value: string, options: readonly WebUiOption[]): string
-  clear(): void
 }
 
 /**
@@ -67,15 +66,10 @@ export function defineTokenCache() {
       })
     }
 
-    const clear = () => {
-      cache.clear()
-    }
-
     return {
       syncFromOptions,
       resolveItems,
-      resolveLabel,
-      clear
+      resolveLabel
     }
   })
 }

@@ -253,10 +253,27 @@ describe('WebUiCombobox 组件', () => {
       )
       expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(true)
 
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      await waitForUpdate(el)
-      expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
-      expect(el.value).toEqual(['juan', 'design', 'eng'])
+      let docEscapeCount = 0
+      const docEscapeSpy = () => {
+        docEscapeCount += 1
+      }
+      document.addEventListener('keydown', docEscapeSpy, true)
+      try {
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+        )
+        await waitForUpdate(el)
+        expect(el.shadowRoot!.querySelector('.token-list .token-pill')?.hasAttribute('data-highlighted')).toBe(false)
+        expect(el.value).toEqual(['juan', 'design', 'eng'])
+        expect(docEscapeCount).toBe(0)
+
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+        )
+        expect(docEscapeCount).toBe(1)
+      } finally {
+        document.removeEventListener('keydown', docEscapeSpy, true)
+      }
 
       cleanupElement(el)
     })

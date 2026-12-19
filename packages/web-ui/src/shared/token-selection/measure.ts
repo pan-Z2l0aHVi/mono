@@ -58,6 +58,7 @@ export function defineTokenLayoutMeasure() {
     }
 
     const measureNow = () => {
+      cancelRaf()
       const total = host.getTotalCount()
       if (total <= 0) {
         applyVisibleCount(0)
