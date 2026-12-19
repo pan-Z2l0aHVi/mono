@@ -3,13 +3,29 @@ import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } fro
 export function DownloadSection() {
   const { status, release, platform } = useLatestInterweaveRelease()
 
-  const macosHref = release?.macosAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL
-  const windowsHref = release?.windowsAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
-
   const macosSize = release?.macosAsset ? formatFileSize(release.macosAsset.sizeBytes) : ''
   const windowsSize = release?.windowsAsset ? formatFileSize(release.windowsAsset.sizeBytes) : ''
   const highlightMacos = platform !== 'windows'
+
+  const platforms = [
+    {
+      id: 'macos',
+      name: 'macOS',
+      detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
+      href: release?.macosAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
+      cta: release?.macosAsset ? `下载 macOS 版 (${release.version})` : '获取 macOS 版',
+      highlighted: highlightMacos
+    },
+    {
+      id: 'windows',
+      name: 'Windows',
+      detail: windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE',
+      href: release?.windowsAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
+      cta: release?.windowsAsset ? `下载 Windows 版 (${release.version})` : '获取 Windows 版',
+      highlighted: !highlightMacos
+    }
+  ]
 
   return (
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
@@ -23,65 +39,36 @@ export function DownloadSection() {
       </div>
 
       <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div
-          className={`flex flex-col justify-between rounded-[22px] border p-7 sm:p-8 ${
-            highlightMacos
-              ? 'border-[var(--site-accent)] bg-[var(--site-bg-elevated)]'
-              : 'border-[var(--site-border)] bg-[var(--site-bg-elevated)]'
-          }`}
-        >
-          <div>
-            <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">macOS</h3>
-            <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">
-              {macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG'}
-            </p>
-          </div>
+        {platforms.map(item => (
+          <div
+            key={item.id}
+            className={`flex flex-col justify-between rounded-[22px] border p-7 sm:p-8 ${
+              item.highlighted
+                ? 'border-[var(--site-accent)] bg-[var(--site-bg-elevated)]'
+                : 'border-[var(--site-border)] bg-[var(--site-bg-elevated)]'
+            }`}
+          >
+            <div>
+              <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">{item.name}</h3>
+              <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+            </div>
 
-          <div className="mt-7">
-            <a
-              href={macosHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-medium no-underline transition-colors duration-150 ${
-                highlightMacos
-                  ? 'bg-[var(--site-accent)] text-white hover:bg-[var(--site-accent-hover)]'
-                  : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
-              }`}
-            >
-              {release?.macosAsset ? `下载 macOS 版 (${release.version})` : '获取 macOS 版'}
-            </a>
+            <div className="mt-7">
+              <a
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-medium no-underline transition-colors duration-150 ${
+                  item.highlighted
+                    ? 'bg-[var(--site-accent)] text-white hover:bg-[var(--site-accent-hover)]'
+                    : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
+                }`}
+              >
+                {item.cta}
+              </a>
+            </div>
           </div>
-        </div>
-
-        <div
-          className={`flex flex-col justify-between rounded-[22px] border p-7 sm:p-8 ${
-            !highlightMacos
-              ? 'border-[var(--site-accent)] bg-[var(--site-bg-elevated)]'
-              : 'border-[var(--site-border)] bg-[var(--site-bg-elevated)]'
-          }`}
-        >
-          <div>
-            <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">Windows</h3>
-            <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">
-              {windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE'}
-            </p>
-          </div>
-
-          <div className="mt-7">
-            <a
-              href={windowsHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-medium no-underline transition-colors duration-150 ${
-                !highlightMacos
-                  ? 'bg-[var(--site-accent)] text-white hover:bg-[var(--site-accent-hover)]'
-                  : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
-              }`}
-            >
-              {release?.windowsAsset ? `下载 Windows 版 (${release.version})` : '获取 Windows 版'}
-            </a>
-          </div>
-        </div>
+        ))}
       </div>
 
       <div className="mt-8 flex flex-col gap-3 border-t border-[var(--site-border)] pt-6 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between">

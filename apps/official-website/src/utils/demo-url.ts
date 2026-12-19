@@ -48,6 +48,21 @@ export function buildInterweaveDemoUrl(
   return `${demoBase}?${params.toString()}`
 }
 
+export function resolveDemoTargetOrigin(
+  iframeSrc: string | undefined,
+  currentHref: string | undefined = typeof window !== 'undefined' ? window.location.href : undefined
+): string {
+  try {
+    const resolved = iframeSrc ? new URL(iframeSrc, currentHref) : currentHref ? new URL(currentHref) : null
+    if (resolved && resolved.origin !== 'null') {
+      return resolved.origin
+    }
+  } catch {
+    // Fall back when URL cannot be parsed.
+  }
+  return '*'
+}
+
 export function postInterweaveDemoSettings(
   iframe: HTMLIFrameElement | null,
   theme: SiteTheme,
@@ -55,6 +70,7 @@ export function postInterweaveDemoSettings(
 ): void {
   const targetWindow = iframe?.contentWindow
   if (!targetWindow) return
+  const targetOrigin = resolveDemoTargetOrigin(iframe.src)
   try {
     targetWindow.postMessage(
       {
@@ -62,7 +78,7 @@ export function postInterweaveDemoSettings(
         theme,
         lang: locale
       },
-      '*'
+      targetOrigin
     )
   } catch {
     // Ignore cross-origin postMessage edge cases while iframe is navigating.

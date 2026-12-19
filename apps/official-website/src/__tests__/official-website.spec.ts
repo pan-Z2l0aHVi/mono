@@ -30,9 +30,12 @@ describe('interweave-demo embed url and sync', () => {
     )
   })
 
-  it('posts interweave-demo:settings payload to iframe contentWindow', () => {
+  it('posts interweave-demo:settings payload to explicit iframe origin', () => {
     const postMessage = vi.fn<(message: unknown, targetOrigin: string) => void>()
-    const fakeIframe = { contentWindow: { postMessage } } as unknown as HTMLIFrameElement
+    const fakeIframe = {
+      src: 'https://pan-z2l0ahvi.github.io/mono/interweave-demo/?theme=dark&lang=zh-CN',
+      contentWindow: { postMessage }
+    } as unknown as HTMLIFrameElement
     postInterweaveDemoSettings(fakeIframe, 'light', 'en')
     expect(postMessage).toHaveBeenCalledWith(
       {
@@ -40,7 +43,7 @@ describe('interweave-demo embed url and sync', () => {
         theme: 'light',
         lang: 'en'
       },
-      '*'
+      'https://pan-z2l0ahvi.github.io'
     )
   })
 })

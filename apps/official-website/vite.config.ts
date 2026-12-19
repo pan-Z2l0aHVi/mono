@@ -32,6 +32,7 @@ const MIME_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
   '.wasm': 'application/wasm',
+  '.wav': 'audio/wav',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2'
 }
@@ -58,7 +59,7 @@ function createInterweaveDemoMiddleware() {
       res.statusCode = 503
       res.setHeader('Content-Type', 'text/html; charset=utf-8')
       res.end(
-        '<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:24px;background:#0b1020;color:#e2e8f0">Interweave demo build not found. Run <code>pnpm dev:official-website</code> or <code>pnpm --filter @greypan/interweave-demo build</code>.</body>'
+        '<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:24px;background:#0b1020;color:#e2e8f0">Interweave demo build not found. Run <code>pnpm dev:official-website</code> or <code>pnpm exec turbo build --filter=@greypan/interweave-demo</code>.</body>'
       )
       return
     }

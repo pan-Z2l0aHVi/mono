@@ -1,4 +1,6 @@
-import { StrictMode } from 'react'
+import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { useOverlayScrollbars } from 'overlayscrollbars-react'
+import { StrictMode, useEffect } from 'react'
 
 import { DownloadSection } from '@/components/DownloadSection'
 import { FaqSection } from '@/components/FaqSection'
@@ -11,6 +13,12 @@ import { LocaleProvider, type SiteLocale } from '@/i18n/locale'
 import { ThemeProvider } from '@/utils/theme'
 
 export function OfficialWebsiteContent() {
+  const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
+
+  useEffect(() => {
+    initPageScrollbars(document.body)
+  }, [initPageScrollbars])
+
   return (
     <div className="min-h-screen bg-[var(--site-bg)] text-[var(--site-ink)] transition-colors duration-200">
       <SiteHeader />

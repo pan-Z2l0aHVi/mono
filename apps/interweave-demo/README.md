@@ -1,4 +1,4 @@
-# Interweave Demo (`@greypan/interweave-demo`)
+# Interweave Demo (@greypan/interweave-demo)
 
 Standalone interactive web demo for [`apps/interweave`](../interweave), built for static deployment on GitHub Pages and `<iframe>` embedding.
 
@@ -12,7 +12,7 @@ Standalone interactive web demo for [`apps/interweave`](../interweave), built fo
 ## Scripts
 
 ```bash
-pnpm --filter @greypan/interweave-demo dev
+pnpm dev:interweave-demo
 pnpm exec turbo build --filter=@greypan/interweave-demo
 pnpm exec turbo test --filter=@greypan/interweave-demo
 ```

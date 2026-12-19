@@ -85,12 +85,16 @@ export function LiveDemoSection() {
       const dx = event.clientX - drag.startX
       const dy = event.clientY - drag.startY
 
-      if (drag.edge === 'right' || drag.edge === 'bottom-right') {
-        const nextWidth = Math.round(Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth + dx * 2)))
-        setMeasuredWidth(nextWidth)
-        setCustomWidth(nextWidth >= drag.maxWidth - 4 ? null : nextWidth)
-      } else if (drag.edge === 'left' || drag.edge === 'bottom-left') {
-        const nextWidth = Math.round(Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth - dx * 2)))
+      const horizontalSign =
+        drag.edge === 'right' || drag.edge === 'bottom-right'
+          ? 1
+          : drag.edge === 'left' || drag.edge === 'bottom-left'
+            ? -1
+            : 0
+      if (horizontalSign !== 0) {
+        const nextWidth = Math.round(
+          Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth + horizontalSign * dx * 2))
+        )
         setMeasuredWidth(nextWidth)
         setCustomWidth(nextWidth >= drag.maxWidth - 4 ? null : nextWidth)
       }

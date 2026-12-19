@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export const REPO_URL = 'https://github.com/pan-Z2l0aHVi/mono'
 export const RELEASES_FALLBACK_URL = `${REPO_URL}/releases`
-export const RELEASES_API_URL = 'https://api.github.com/repos/pan-Z2l0aHVi/mono/releases?per_page=20'
+export const RELEASES_API_URL = 'https://api.github.com/repos/pan-Z2l0aHVi/mono/releases?per_page=100'
 
 export type DetectedPlatform = 'macos' | 'windows' | 'linux' | 'other'
 
