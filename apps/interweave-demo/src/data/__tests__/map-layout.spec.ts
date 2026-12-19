@@ -11,13 +11,22 @@ describe('map-layout', () => {
     const resources = createInitialDemoResources()
     const dto = buildUniverseDTO(resources)
 
-    expect(dto.total_resource_count).toBe(resources.length)
     expect(dto.systems.length).toBeGreaterThan(0)
     expect(dto.stars.length).toBeGreaterThan(0)
     expect(dto.planets.length).toBeGreaterThan(0)
     expect(dto.comets.length).toBeGreaterThan(0)
-    expect(dto.systems_envelope_radius + 180).toBeGreaterThan(320)
-    expect(dto.topology_hash.length).toBeGreaterThan(0)
+    expect(dto.planets.length + dto.comets.length).toBe(resources.length)
+
+    // Envelope radius must encompass every star system's outer orbital reach.
+    const maxSystemReach = Math.max(...dto.systems.map(sys => sys.orbit_radius + sys.bounding_radius))
+    expect(dto.systems_envelope_radius).toBeGreaterThanOrEqual(maxSystemReach)
+
+    // Topology hash must be deterministic for identical input and change when tag topology changes.
+    const repeatedDto = buildUniverseDTO(createInitialDemoResources())
+    expect(dto.topology_hash).toBe(repeatedDto.topology_hash)
+    const mutatedResources = createInitialDemoResources().map((res, idx) => (idx === 0 ? { ...res, tags: [] } : res))
+    const mutatedDto = buildUniverseDTO(mutatedResources)
+    expect(mutatedDto.topology_hash).not.toBe(dto.topology_hash)
 
     const starMap = new Map(dto.stars.map(s => [s.tag_id, s]))
     for (const sys of dto.systems) {
