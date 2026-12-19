@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { MCP_ENDPOINT } from '../-utils/constants'
+
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0)
 
@@ -25,6 +27,10 @@ export function FaqSection() {
         '不需要。星图完全由资源之间共享的语义标签实时演化而成，缩放漫游即可发现聚类的主题、跨界桥接与久未重逢的灵感。'
     },
     {
+      question: '支持接入 AI Agent 吗？如何开启 MCP 服务？',
+      answer: `支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 ${MCP_ENDPOINT}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。`
+    },
+    {
       question: '网页体验版与桌面版有什么不同？',
       answer:
         '网页版完整呈现了桌面端的界面与交互，使用内置精选示例运行在浏览器内存中，方便零门槛上手。下载桌面版即可管理你真实的本地文件与网页收藏。'
@@ -32,21 +38,21 @@ export function FaqSection() {
   ]
 
   return (
-    <section id="faq" className="scroll-mt-20 mx-auto max-w-[920px] px-5 py-20 sm:px-8 sm:py-28">
+    <section id="faq" className="scroll-mt-20 mx-auto max-w-[920px] px-5 py-24 sm:px-8 sm:py-32">
       <h2 className="iw-section-heading text-[var(--site-ink)]">你可能想了解</h2>
 
-      <div className="mt-8 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
+      <div className="mt-10 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
         {items.map((item, index) => {
           const isOpen = openIndex === index
           const panelId = `faq-panel-${index}`
           return (
-            <div key={panelId} className="py-5">
+            <div key={panelId} className="py-6">
               <button
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpenIndex(isOpen ? null : index)}
-                className="site-focus-ring flex w-full items-center justify-between gap-4 rounded-lg py-1 text-left text-base font-semibold text-[var(--site-ink)] transition-colors duration-150 hover:text-[var(--site-accent)]"
+                className="site-focus-ring flex w-full items-center justify-between gap-4 rounded-lg py-0.5 text-left text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)] transition-colors duration-150 hover:text-[var(--site-accent)]"
               >
                 <span>{item.question}</span>
                 <svg
@@ -55,7 +61,7 @@ export function FaqSection() {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -68,7 +74,7 @@ export function FaqSection() {
               </button>
 
               {isOpen && (
-                <div id={panelId} className="mt-3 pr-8 text-base text-[var(--site-ink-secondary)]">
+                <div id={panelId} className="mt-3.5 pr-8 text-[15px] leading-[1.65] text-[var(--site-ink-secondary)]">
                   {item.answer}
                 </div>
               )}
