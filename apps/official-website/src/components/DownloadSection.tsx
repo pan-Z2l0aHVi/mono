@@ -13,12 +13,12 @@ export function DownloadSection() {
 
   return (
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
-      <div className="max-w-[62ch]">
-        <h2 className="site-section-heading text-[var(--site-ink)]">下载 Interweave 桌面版</h2>
+      <div className="max-w-[60ch]">
+        <h2 className="site-section-heading text-[var(--site-ink)]">带回你的桌面</h2>
         <p className="site-tabular mt-3 text-base text-[var(--site-ink-secondary)]">
           {status === 'ready' && release
-            ? `当前最新版本 ${release.version}，免费开源。选择你的操作系统直接获取安装包。`
-            : '免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 查看全部版本。'}
+            ? `最新版本 ${release.version}，免费开源。选择你的系统，几秒内即可开始使用。`
+            : '免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 获取全部版本。'}
         </p>
       </div>
 
@@ -33,7 +33,7 @@ export function DownloadSection() {
           <div>
             <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">macOS</h3>
             <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">
-              {macosSize ? `Apple Silicon (arm64) · DMG 安装包 · ${macosSize}` : 'Apple Silicon (arm64) · DMG 安装包'}
+              {macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG'}
             </p>
           </div>
 
@@ -48,7 +48,7 @@ export function DownloadSection() {
                   : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
               }`}
             >
-              {release?.macosAsset ? `下载 macOS 版 (${release.version})` : '前往 GitHub 下载 macOS 版'}
+              {release?.macosAsset ? `下载 macOS 版 (${release.version})` : '获取 macOS 版'}
             </a>
           </div>
         </div>
@@ -63,7 +63,7 @@ export function DownloadSection() {
           <div>
             <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">Windows</h3>
             <p className="site-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">
-              {windowsSize ? `Windows x64 · EXE 可执行程序 · ${windowsSize}` : 'Windows x64 · EXE 可执行程序'}
+              {windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE'}
             </p>
           </div>
 
@@ -78,7 +78,7 @@ export function DownloadSection() {
                   : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
               }`}
             >
-              {release?.windowsAsset ? `下载 Windows 版 (${release.version})` : '前往 GitHub 下载 Windows 版'}
+              {release?.windowsAsset ? `下载 Windows 版 (${release.version})` : '获取 Windows 版'}
             </a>
           </div>
         </div>
@@ -86,8 +86,8 @@ export function DownloadSection() {
 
       <div className="mt-8 flex flex-col gap-3 border-t border-[var(--site-border)] pt-6 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-[65ch]">
-          当前发布版尚未经过商业代码签名。首次打开时，macOS 可通过右键选择「打开」或在系统隐私设置中放行，Windows 可在
-          SmartScreen 提示中选择「仍要运行」。Linux 用户可从源码构建原生包。
+          当前版本暂未附带商业代码签名。首次打开时，macOS 可右键选择「打开」，Windows 可在 SmartScreen
+          中选择「仍要运行」；Linux 可由源码构建。
         </p>
 
         <div className="flex shrink-0 flex-wrap items-center gap-5">
@@ -98,7 +98,7 @@ export function DownloadSection() {
               rel="noopener noreferrer"
               className="site-focus-ring rounded-md font-medium text-[var(--site-ink)] underline decoration-[var(--site-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--site-accent)]"
             >
-              SHA-256 校验文件
+              SHA-256 校验
             </a>
           )}
           <a
@@ -107,7 +107,7 @@ export function DownloadSection() {
             rel="noopener noreferrer"
             className="site-focus-ring rounded-md font-medium text-[var(--site-ink)] underline decoration-[var(--site-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--site-accent)]"
           >
-            {'查看全部历史版本'}
+            {'全部历史版本'}
           </a>
         </div>
       </div>

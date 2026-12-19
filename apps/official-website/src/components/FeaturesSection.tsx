@@ -1,11 +1,9 @@
 export function FeaturesSection() {
   return (
     <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
-      <div className="max-w-[62ch]">
-        <h2 className="site-section-heading text-[var(--site-ink)]">为长久收藏而设计，克制而可靠</h2>
-        <p className="mt-3 text-base text-[var(--site-ink-secondary)]">
-          从文件安全到知识发现，每一条边界都围绕「少打扰、好找回」展开。
-        </p>
+      <div className="max-w-[60ch]">
+        <h2 className="site-section-heading text-[var(--site-ink)]">克制的边界，长久的秩序</h2>
+        <p className="mt-3 text-base text-[var(--site-ink-secondary)]">好工具不该绑架你的文件，也不该打断你的节奏。</p>
       </div>
 
       <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -13,11 +11,11 @@ export function FeaturesSection() {
         <article className="grid grid-cols-1 items-center gap-8 rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-10 lg:col-span-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
-              只引用外部内容，绝不接管你的文件
+              只连结，不接管
             </h3>
             <p className="mt-3.5 text-base text-[var(--site-ink-secondary)]">
-              Interweave
-              不会复制、移动、重命名或删除磁盘上的任何原文件与网页。在库中移除一条资源，仅会移除索引记录本身；运行期间本地文件移动或改名时，监听机制会自动静默跟随。
+              你的文件始终留在原来的位置。Interweave
+              不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。
             </p>
           </div>
 
@@ -100,21 +98,21 @@ export function FeaturesSection() {
         <article className="flex flex-col justify-between rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-7">
           <div>
             <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
-              一条资源，统一管理多个来源
+              一处收纳，多源归拢
             </h3>
             <p className="mt-3 text-base text-[var(--site-ink-secondary)]">
-              把同一份资料的本地文件、网页链接与备用入口收拢在一条资源之下，并指定首选打开方式。支持按需配置本地同步文件夹进行单向增量同步，减少手工录入。
+              把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。
             </p>
           </div>
 
           <div className="mt-8 space-y-2.5" aria-hidden="true">
             <div className="flex items-center justify-between rounded-xl border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] px-4 py-3 text-sm">
               <span className="truncate font-medium text-[var(--site-ink)]">~/Archive/Design-Systems.pdf</span>
-              <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">首选来源</span>
+              <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">首选</span>
             </div>
             <div className="flex items-center justify-between rounded-xl border border-[var(--site-border)] bg-[var(--site-bg-subtle)]/60 px-4 py-3 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">https://design.example.org/handbook</span>
-              <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">备用入口</span>
+              <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">备用</span>
             </div>
           </div>
         </article>
@@ -123,10 +121,10 @@ export function FeaturesSection() {
         <article className="flex flex-col justify-between rounded-[24px] border border-[var(--site-border)] bg-[var(--site-bg-elevated)] p-7 sm:p-9 lg:col-span-5">
           <div>
             <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
-              扁平语义标签，告别目录焦虑
+              扁平标签，自由生长
             </h3>
             <p className="mt-3 text-base text-[var(--site-ink-secondary)]">
-              无需维护复杂的嵌套文件夹或标签层级。随时为资源添上直觉的语义标签，相同名称自动复用，跨项目检索一目了然。
+              告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。
             </p>
           </div>
 
@@ -198,10 +196,10 @@ export function FeaturesSection() {
 
           <div className="order-1 lg:order-2 lg:col-span-6">
             <h3 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.015em] text-[var(--site-ink)]">
-              由共享标签自然浮现的宇宙星图
+              共享标签，星图自现
             </h3>
             <p className="mt-3.5 text-base text-[var(--site-ink-secondary)]">
-              无需手工拖拽节点或绘制连线。星图视图根据资源之间共享的语义标签实时生成，帮你一眼发现聚合的主题星团、连接不同领域的桥接资源，以及久未重访的孤立灵感。
+              无需手工摆位或连线。星图随共享标签实时演化，主题星团、跨界桥接与久未重访的灵感一览无余。
             </p>
           </div>
         </article>
@@ -210,28 +208,20 @@ export function FeaturesSection() {
       {/* Quiet Local-First Commitment Band */}
       <div className="mt-16 grid grid-cols-1 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
         <div className="py-6 sm:pr-6">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">无需注册账号</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">
-            打开即用，所有资源索引与配置完全保存在本地设备中。
-          </p>
+          <h3 className="text-base font-semibold text-[var(--site-ink)]">免账号</h3>
+          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">打开即用，不索取任何个人资料。</p>
         </div>
         <div className="py-6 sm:px-6 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">不做云端同步</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">
-            你的收藏记录、备注与本地路径不会上传到任何远程服务器。
-          </p>
+          <h3 className="text-base font-semibold text-[var(--site-ink)]">纯本地</h3>
+          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">索引与备注只留在你的设备上，不上传云端。</p>
         </div>
         <div className="py-6 sm:pr-6 lg:border-l lg:border-[var(--site-border)] lg:px-6">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">不做全盘扫描</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">
-            仅处理你主动添加的资源或显式配置的同步目录，不窥探磁盘。
-          </p>
+          <h3 className="text-base font-semibold text-[var(--site-ink)]">不越界</h3>
+          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">绝不全盘扫描，只触碰你主动交给它的内容。</p>
         </div>
         <div className="py-6 sm:pl-6 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-base font-semibold text-[var(--site-ink)]">原生轻量体验</h3>
-          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">
-            基于 Wails 3 与 Go 后端构建，启动迅速、资源占用克制。
-          </p>
+          <h3 className="text-base font-semibold text-[var(--site-ink)]">真原生</h3>
+          <p className="mt-1.5 text-sm text-[var(--site-ink-secondary)]">Wails 3 与 Go 驱动，轻巧启动，安静常驻。</p>
         </div>
       </div>
     </section>

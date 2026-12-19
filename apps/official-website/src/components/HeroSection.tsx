@@ -5,23 +5,22 @@ export function HeroSection() {
   const { theme } = useSiteTheme()
 
   return (
-    <section id="top" className="site-hero-backdrop relative overflow-hidden pt-32 pb-20 sm:pt-40 sm:pb-28">
+    <section id="top" className="site-hero-backdrop relative overflow-hidden pt-28 pb-12 sm:pt-36 sm:pb-16">
       <CosmosCanvas theme={theme} />
 
       <div className="relative z-10 mx-auto flex max-w-[920px] flex-col items-center px-5 text-center sm:px-8">
-        <h1 className="site-hero-title site-reveal text-[var(--site-ink)]">把散落的数字资源，织成可重逢的星图</h1>
+        <h1 className="site-hero-title site-reveal text-[var(--site-ink)]">文件留在原地，灵感织成星图</h1>
 
-        <p className="site-reveal site-reveal-delay-1 mt-6 max-w-[60ch] text-base text-[var(--site-ink-secondary)]">
-          Interweave
-          是本地优先的桌面资源库。它只引用你的本地文件与网页，绝不复制或接管原文件，让灵感通过语义标签自然相连。
+        <p className="site-reveal site-reveal-delay-1 mt-5 max-w-[54ch] text-base text-[var(--site-ink-secondary)]">
+          本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。
         </p>
 
-        <div className="site-reveal site-reveal-delay-2 mt-9 flex flex-wrap items-center justify-center gap-4">
+        <div className="site-reveal site-reveal-delay-2 mt-8 flex flex-wrap items-center justify-center gap-4">
           <a
             href="#download"
             className="site-focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--site-accent)] px-7 text-base font-medium text-white no-underline transition-[background-color,transform] duration-150 hover:bg-[var(--site-accent-hover)] active:scale-[0.98]"
           >
-            <span>下载 Interweave 桌面版</span>
+            <span>免费下载</span>
             <svg
               width="16"
               height="16"

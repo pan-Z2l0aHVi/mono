@@ -28,7 +28,7 @@ export function SiteHeader() {
           : 'border-transparent bg-transparent'
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-8">
         <a
           href="#top"
           className="site-focus-ring flex shrink-0 items-center gap-2.5 rounded-lg text-[18px] font-semibold tracking-[-0.02em] text-[var(--site-ink)] no-underline"
@@ -42,13 +42,13 @@ export function SiteHeader() {
             href="#demo"
             className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
-            在线体验
+            体验
           </a>
           <a
             href="#highlights"
             className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
-            核心特性
+            特性
           </a>
           <a
             href="#download"
@@ -60,7 +60,7 @@ export function SiteHeader() {
             href="#faq"
             className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
-            常见问题
+            问答
           </a>
         </nav>
 
@@ -116,7 +116,7 @@ export function SiteHeader() {
             href="#download"
             className="site-focus-ring hidden h-9 items-center justify-center rounded-full bg-[var(--site-accent)] px-4 text-sm font-medium text-white no-underline transition-colors duration-150 hover:bg-[var(--site-accent-hover)] sm:inline-flex"
           >
-            立即下载
+            免费下载
           </a>
         </div>
       </div>
