@@ -125,6 +125,8 @@ const ASSIGNABLE_TAG_COLORS: readonly TagColor[] = [
   TagColor.TagColorGray
 ]
 
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif']
+
 function colorForTagName(name: string): TagColor {
   let hash = 0
   for (let i = 0; i < name.length; i += 1) {
@@ -148,16 +150,50 @@ function normalizeLocation(raw: string): string {
   return raw.trim()
 }
 
+function extractExtension(location: string, isUrl: boolean): string {
+  let path = location
+  if (isUrl) {
+    try {
+      path = new URL(location).pathname
+    } catch {
+      path = location.split(/[?#]/)[0]
+    }
+  }
+  const base = path.split(/[/\\]/).pop() ?? ''
+  const dotIdx = base.lastIndexOf('.')
+  return dotIdx > 0 ? base.slice(dotIdx + 1).toLowerCase() : ''
+}
+
 function inferKindFromInput(input: CreateResourceInputDTO): ResourceKind {
-  if (input.kind === SourceType.SourceTypeURL) return ResourceKind.ResourceKindWeb
-  const ext = input.location.split('.').pop()?.toLowerCase() ?? ''
-  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext)) return ResourceKind.ResourceKindImage
+  const isUrl = input.kind === SourceType.SourceTypeURL
+  const ext = extractExtension(input.location, isUrl)
+  if (isUrl) {
+    return IMAGE_EXTENSIONS.includes(ext) ? ResourceKind.ResourceKindImage : ResourceKind.ResourceKindWeb
+  }
+  if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
   if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return ResourceKind.ResourceKindVideo
   if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return ResourceKind.ResourceKindAudio
   if (['md', 'markdown', 'pdf', 'txt', 'csv', 'docx'].includes(ext)) return ResourceKind.ResourceKindDocument
   if (['zip', 'tar', 'gz', '7z', 'rar'].includes(ext)) return ResourceKind.ResourceKindArchive
   if (['json', 'ts', 'tsx', 'js', 'vue', 'go', 'py', 'rs'].includes(ext)) return ResourceKind.ResourceKindJSON
   return ResourceKind.ResourceKindFile
+}
+
+function emptySyncFolder(overrides: Partial<SyncFolderDTO> = {}): SyncFolderDTO {
+  return {
+    id: '',
+    root_path: '',
+    enabled: false,
+    status: SyncFolderStatus.SyncFolderStatusActive,
+    last_error: '',
+    last_synced_at: 0,
+    created_at: 0,
+    synced_count: 0,
+    exclusions: [],
+    breaker_missing_count: 0,
+    breaker_generation: 0,
+    ...overrides
+  }
 }
 
 function deriveDefaultTitle(location: string, kind: SourceType): string {
@@ -220,6 +256,10 @@ function createDemoLibraryRuntime(): LibraryRuntime {
       origin: 'demo'
     }
     for (const listener of libraryChangedListeners) listener(event)
+  }
+
+  const emitBatchProgress = (event: ResourceBatchProgressDTO) => {
+    for (const listener of batchProgressListeners) listener(event)
   }
 
   const resolveTags = (tagNames: string[]): TagDTO[] => {
@@ -325,31 +365,27 @@ function createDemoLibraryRuntime(): LibraryRuntime {
           const item = inputs[index]
           if (cancelledBatches.has(batchId)) {
             results.push({ index, cancelled: true })
-            for (const listener of batchProgressListeners) {
-              listener({
-                batch_id: batchId,
-                index,
-                status: ResourceBatchStatus.ResourceBatchStatusCancelled,
-                done: index + 1,
-                total
-              })
-            }
+            emitBatchProgress({
+              batch_id: batchId,
+              index,
+              status: ResourceBatchStatus.ResourceBatchStatusCancelled,
+              done: index + 1,
+              total
+            })
             continue
           }
 
           const loc = normalizeLocation(item.location)
-          const duplicate = resources.some(r => r.sources.some(s => s.location === loc))
+          const duplicate = resources.some(r => r.sources.some(s => s.type === item.kind && s.location === loc))
           if (duplicate) {
             results.push({ index, skipped: true })
-            for (const listener of batchProgressListeners) {
-              listener({
-                batch_id: batchId,
-                index,
-                status: ResourceBatchStatus.ResourceBatchStatusSkipped,
-                done: index + 1,
-                total
-              })
-            }
+            emitBatchProgress({
+              batch_id: batchId,
+              index,
+              status: ResourceBatchStatus.ResourceBatchStatusSkipped,
+              done: index + 1,
+              total
+            })
             continue
           }
 
@@ -357,16 +393,14 @@ function createDemoLibraryRuntime(): LibraryRuntime {
           createdIds.push(created.id)
           const cloned = cloneResource(created)
           results.push({ index, resource: cloned })
-          for (const listener of batchProgressListeners) {
-            listener({
-              batch_id: batchId,
-              index,
-              status: ResourceBatchStatus.ResourceBatchStatusCreated,
-              done: index + 1,
-              total,
-              resource: cloned
-            })
-          }
+          emitBatchProgress({
+            batch_id: batchId,
+            index,
+            status: ResourceBatchStatus.ResourceBatchStatusCreated,
+            done: index + 1,
+            total,
+            resource: cloned
+          })
         }
 
         if (createdIds.length > 0) emitLibraryChanged('resource', createdIds)
@@ -420,11 +454,11 @@ function createDemoLibraryRuntime(): LibraryRuntime {
         return cloneResource(resources[idx])
       },
 
-      async findLocationMatches(input, _sourceType) {
+      async findLocationMatches(input, sourceType) {
         const loc = normalizeLocation(input)
         const matches: ResourceLocationMatchDTO[] = []
         for (const res of resources) {
-          const hit = res.sources.find(s => s.location === loc)
+          const hit = res.sources.find(s => (!sourceType || s.type === sourceType) && s.location === loc)
           if (hit) {
             matches.push({ resource_id: res.id, title: res.title, location: hit.location })
           }
@@ -512,105 +546,37 @@ function createDemoLibraryRuntime(): LibraryRuntime {
         return { root_path: rawPath, total_files: 0, subdirs: [] }
       },
       async addFolder(input) {
-        return {
+        return emptySyncFolder({
           id: 'demo-sync-folder',
           root_path: input.root_path,
-          enabled: false,
-          status: SyncFolderStatus.SyncFolderStatusActive,
-          last_error: '',
-          last_synced_at: 0,
-          created_at: Math.floor(Date.now() / 1000),
-          synced_count: 0,
-          exclusions: [],
-          breaker_missing_count: 0,
-          breaker_generation: 0
-        }
+          created_at: Math.floor(Date.now() / 1000)
+        })
       },
       async removeFolder() {
         return []
       },
       async setFolderEnabled(folderId, enabled) {
-        return {
-          id: folderId,
-          root_path: '',
-          enabled,
-          status: SyncFolderStatus.SyncFolderStatusActive,
-          last_error: '',
-          last_synced_at: 0,
-          created_at: 0,
-          synced_count: 0,
-          exclusions: [],
-          breaker_missing_count: 0,
-          breaker_generation: 0
-        }
+        return emptySyncFolder({ id: folderId, enabled })
       },
       async addExclusion(folderId) {
-        return {
-          id: folderId,
-          root_path: '',
-          enabled: false,
-          status: SyncFolderStatus.SyncFolderStatusActive,
-          last_error: '',
-          last_synced_at: 0,
-          created_at: 0,
-          synced_count: 0,
-          exclusions: [],
-          breaker_missing_count: 0,
-          breaker_generation: 0
-        }
+        return emptySyncFolder({ id: folderId })
       },
       async chooseExclusionPaths() {
         return []
       },
       async addExclusionPaths(folderId) {
         return {
-          folder: {
-            id: folderId,
-            root_path: '',
-            enabled: false,
-            status: SyncFolderStatus.SyncFolderStatusActive,
-            last_error: '',
-            last_synced_at: 0,
-            created_at: 0,
-            synced_count: 0,
-            exclusions: [],
-            breaker_missing_count: 0,
-            breaker_generation: 0
-          },
+          folder: emptySyncFolder({ id: folderId }),
           added_count: 0,
           skipped_outside_count: 0,
           skipped_missing_count: 0
         }
       },
       async removeExclusion() {
-        return {
-          id: '',
-          root_path: '',
-          enabled: false,
-          status: SyncFolderStatus.SyncFolderStatusActive,
-          last_error: '',
-          last_synced_at: 0,
-          created_at: 0,
-          synced_count: 0,
-          exclusions: [],
-          breaker_missing_count: 0,
-          breaker_generation: 0
-        }
+        return emptySyncFolder()
       },
       async clearDeletedFileExclusions(folderId) {
-        return {
-          id: folderId,
-          root_path: '',
-          enabled: false,
-          status: SyncFolderStatus.SyncFolderStatusActive,
-          last_error: '',
-          last_synced_at: 0,
-          created_at: 0,
-          synced_count: 0,
-          exclusions: [],
-          breaker_missing_count: 0,
-          breaker_generation: 0
-        }
+        return emptySyncFolder({ id: folderId })
       },
       async retryFolder() {
         return { added_ids: [], updated_ids: [], removed_ids: [] }

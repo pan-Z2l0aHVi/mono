@@ -13,6 +13,6 @@ Standalone interactive web demo for [`apps/interweave`](../interweave), built fo
 
 ```bash
 pnpm --filter @greypan/interweave-demo dev
-pnpm --filter @greypan/interweave-demo build
-pnpm --filter @greypan/interweave-demo test
+pnpm exec turbo build --filter=@greypan/interweave-demo
+pnpm exec turbo test --filter=@greypan/interweave-demo
 ```

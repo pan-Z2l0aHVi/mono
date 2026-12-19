@@ -31,6 +31,25 @@ function deterministicUnit(seed: string): number {
   return (hashString(seed) % 10000) / 10000
 }
 
+function projectOrbitPoint(
+  semiMajor: number,
+  semiMinor: number,
+  focusShift: number,
+  rotation: number,
+  phase: number,
+  cx = 0,
+  cy = 0
+): { x: number; y: number } {
+  const lx = semiMajor * Math.cos(phase) - focusShift
+  const ly = semiMinor * Math.sin(phase)
+  const cosR = Math.cos(rotation)
+  const sinR = Math.sin(rotation)
+  return {
+    x: cx + lx * cosR - ly * sinR,
+    y: cy + lx * sinR + ly * cosR
+  }
+}
+
 function primaryThumbnailUrl(resource: ResourceDTO): string | undefined {
   const preferred = resource.sources.find(s => s.is_preferred) ?? resource.sources[0]
   return preferred?.thumbnail_url || undefined
@@ -255,14 +274,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const initialPhase = deterministicUnit(`comet-phase:${res.id}`) * Math.PI * 2
       const angularSpeed = 0.035 + (cometIdx % 3) * 0.008
 
-      const cosP = Math.cos(initialPhase)
-      const sinP = Math.sin(initialPhase)
-      const lx = semiMajor * cosP - focusShift
-      const ly = semiMinor * sinP
-      const cosR = Math.cos(rotation)
-      const sinR = Math.sin(rotation)
-      const x = lx * cosR - ly * sinR
-      const y = lx * sinR + ly * cosR
+      const { x, y } = projectOrbitPoint(semiMajor, semiMinor, focusShift, rotation, initialPhase)
       const tailAngle = Math.atan2(y, x)
 
       expandBounds(0, 0, semiMajor + focusShift + 60)
@@ -306,12 +318,15 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const initialPhase = deterministicUnit(`planet:${res.id}`) * Math.PI * 2
       const angularSpeed = 0.16 / (1 + slot * 0.25)
 
-      const lx = semiMajor * Math.cos(initialPhase) - focusShift
-      const ly = semiMinor * Math.sin(initialPhase)
-      const cosR = Math.cos(rotation)
-      const sinR = Math.sin(rotation)
-      const x = anchorStar.x + lx * cosR - ly * sinR
-      const y = anchorStar.y + lx * sinR + ly * cosR
+      const { x, y } = projectOrbitPoint(
+        semiMajor,
+        semiMinor,
+        focusShift,
+        rotation,
+        initialPhase,
+        anchorStar.x,
+        anchorStar.y
+      )
 
       expandBounds(anchorStar.x, anchorStar.y, semiMajor + focusShift + 24)
 
@@ -348,12 +363,15 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const initialPhase = deterministicUnit(`shared-phase:${res.id}`) * Math.PI * 2
       const angularSpeed = 0.09 / (1 + slot * 0.2)
 
-      const lx = semiMajor * Math.cos(initialPhase) - focusShift
-      const ly = semiMinor * Math.sin(initialPhase)
-      const cosR = Math.cos(rotation)
-      const sinR = Math.sin(rotation)
-      const x = sys.center_x + lx * cosR - ly * sinR
-      const y = sys.center_y + lx * sinR + ly * cosR
+      const { x, y } = projectOrbitPoint(
+        semiMajor,
+        semiMinor,
+        focusShift,
+        rotation,
+        initialPhase,
+        sys.center_x,
+        sys.center_y
+      )
 
       expandBounds(sys.center_x, sys.center_y, semiMajor + focusShift + 32)
 

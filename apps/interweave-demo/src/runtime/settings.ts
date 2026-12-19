@@ -50,6 +50,17 @@ export interface SettingsRuntime {
   onMCPStatusChanged(listener: (status: MCPStatus) => void): () => void
 }
 
+function parseAppearance(raw: unknown): Appearance | undefined {
+  if (raw === 'light' || raw === 'dark' || raw === 'system') return raw
+  return undefined
+}
+
+function parseLocale(raw: unknown): LocalePreference | undefined {
+  if (raw === 'zh-CN' || raw === 'en' || raw === 'system') return raw
+  if (raw === 'zh') return 'zh-CN'
+  return undefined
+}
+
 function resolveBrowserLocale(pref: LocalePreference): ResolvedLocale {
   if (pref === 'zh-CN' || pref === 'en') return pref
   const lang = typeof navigator !== 'undefined' ? navigator.language || '' : 'zh-CN'
@@ -59,13 +70,10 @@ function resolveBrowserLocale(pref: LocalePreference): ResolvedLocale {
 function parseQueryParams(): { appearance?: Appearance; locale?: LocalePreference } {
   if (typeof window === 'undefined') return {}
   const params = new URLSearchParams(window.location.search)
-  const rawTheme = params.get('theme') ?? params.get('appearance')
-  const appearance: Appearance | undefined =
-    rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system' ? rawTheme : undefined
-  const rawLang = params.get('lang') ?? params.get('locale')
-  const locale: LocalePreference | undefined =
-    rawLang === 'zh-CN' || rawLang === 'en' || rawLang === 'system' ? rawLang : rawLang === 'zh' ? 'zh-CN' : undefined
-  return { appearance, locale }
+  return {
+    appearance: parseAppearance(params.get('theme') ?? params.get('appearance')),
+    locale: parseLocale(params.get('lang') ?? params.get('locale'))
+  }
 }
 
 export const PLACEHOLDER_SNAPSHOT: Snapshot = {
@@ -138,18 +146,10 @@ class DemoSettingsRuntime implements SettingsRuntime {
         const data = event.data
         if (!data || typeof data !== 'object' || data.type !== 'interweave-demo:settings') return
         const patch: SettingsPatchInput = {}
-        if (data.theme === 'light' || data.theme === 'dark' || data.theme === 'system') {
-          patch.appearance = data.theme
-        }
-        if (data.appearance === 'light' || data.appearance === 'dark' || data.appearance === 'system') {
-          patch.appearance = data.appearance
-        }
-        if (data.lang === 'zh-CN' || data.lang === 'en' || data.lang === 'system') {
-          patch.locale = data.lang
-        }
-        if (data.locale === 'zh-CN' || data.locale === 'en' || data.locale === 'system') {
-          patch.locale = data.locale
-        }
+        const appearance = parseAppearance(data.appearance) ?? parseAppearance(data.theme)
+        if (appearance) patch.appearance = appearance
+        const locale = parseLocale(data.locale) ?? parseLocale(data.lang)
+        if (locale) patch.locale = locale
         if (Object.keys(patch).length > 0) {
           void this.update(patch)
         }
