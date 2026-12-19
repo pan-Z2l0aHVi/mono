@@ -8,16 +8,6 @@ msgstr ""
 "Plural-Forms: nplurals=2\n"
 "X-Plurals-Order: one, other\n"
 
-#. 0: release.version
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "下载 macOS 版 ({0})"
-msgstr "Download for macOS ({0})"
-
-#. 0: release.version
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "下载 Windows 版 ({0})"
-msgstr "Download for Windows ({0})"
-
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "Interweave 在线交互演示"
 msgstr "Interweave interactive demo"
@@ -29,14 +19,6 @@ msgstr "Download"
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "主导航"
 msgstr "Main navigation"
-
-#: src/pages/interweave/-components/SiteHeader.tsx
-msgid "中文"
-msgstr "中文"
-
-#: src/pages/interweave/-components/SiteHeader.tsx
-msgid "切换到英文"
-msgstr "Switch to English"
 
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "切换到浅色模式"
@@ -62,38 +44,9 @@ msgstr "GitHub"
 msgid "Interweave · 本地优先的数字资源星图"
 msgstr "Interweave · Your local-first digital cosmos"
 
-#. 0: release.version
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "最新版本 {0}，免费开源。选择你的系统，几秒内即可开始使用。"
-msgstr "Latest release {0}, free and open source. Pick your platform and start in seconds."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 获取全部版本。"
-msgstr "Free and open source. Native installers for macOS and Windows, or browse every release on GitHub."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "带回你的桌面"
-msgstr "Bring it to your desktop"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "获取 macOS 版"
-msgstr "Get for macOS"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "获取 Windows 版"
-msgstr "Get for Windows"
-
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "SHA-256 校验"
 msgstr "SHA-256 Checksums"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "全部历史版本"
-msgstr "All Releases"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "当前版本暂未附带商业代码签名。首次打开时，macOS 可右键选择「打开」，Windows 可在 SmartScreen 中选择「仍要运行」；Linux 可由源码构建。"
-msgstr "Current builds are unsigned. On first launch, right-click and choose Open on macOS, or select Run anyway in Windows SmartScreen. Linux can be built from source."
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "加入 Interweave 会移动或复制我的原文件吗？"
@@ -211,14 +164,6 @@ msgstr "Zero overreach"
 msgid "绝不全盘扫描，只触碰你主动交给它的内容。"
 msgstr "No full-disk indexing. Only what you explicitly add."
 
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "真原生"
-msgstr "Truly native"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "Wails 3 与 Go 驱动，轻巧启动，安静常驻。"
-msgstr "Powered by Wails 3 and Go for instant startup and a light footprint."
-
 #: src/pages/interweave/-components/HeroSection.tsx
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "免费下载"
@@ -231,10 +176,6 @@ msgstr "Files stay put. Ideas weave a cosmos."
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。"
 msgstr "A local-first desktop resource library. Keep files right where they live and connect scattered documents and web links into an interactive cosmos via semantic tags."
-
-#: src/pages/interweave/-components/LiveDemoSection.tsx
-msgid "全屏打开"
-msgstr "Full Screen"
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 #: src/pages/interweave/-components/LiveDemoSection.tsx
@@ -270,10 +211,6 @@ msgstr "Interact live inside, or drag any edge or corner to resize."
 msgid "拖曳同时调整窗口宽高"
 msgstr "Drag to resize width and height"
 
-#: src/pages/interweave/-components/SiteHeader.tsx
-msgid "切换到中文"
-msgstr "Switch to Chinese"
-
 #: src/pages/-components/not-found/index.tsx
 #: src/pages/-components/not-found/index.tsx
 msgid "页面未找到"
@@ -286,3 +223,162 @@ msgstr "The page you're looking for doesn't exist, or the link may have moved."
 #: src/pages/-components/not-found/index.tsx
 msgid "返回首页"
 msgstr "Back to Home"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "正在加载交互演示…"
+msgstr "Loading interactive demo…"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "正在加载交互演示"
+msgstr "Loading interactive demo"
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "全局语言"
+msgstr "Global language"
+
+#. 0: release.version
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "下载 macOS 预览版 ({0})"
+msgstr "Download macOS Preview ({0})"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "获取 macOS 预览版"
+msgstr "Get macOS Preview"
+
+#. 0: release.version
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "下载 Windows 预览版 ({0})"
+msgstr "Download Windows Preview ({0})"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "获取 Windows 预览版"
+msgstr "Get Windows Preview"
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "预览版"
+msgstr "Preview"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "下载 Interweave"
+msgstr "Download Interweave"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "轻量"
+msgstr "Lightweight"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。"
+msgstr "Compact installer with minimal system footprint—launches in an instant, effortlessly."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "最低支持 macOS 12.0 及以上"
+msgstr "Requires macOS 12.0 or later"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "最低支持 Windows 10 (64 位) 及以上"
+msgstr "Requires Windows 10 (64-bit) or later"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
+msgstr "First-launch notice: preview builds are currently unsigned and may trigger OS security prompts"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows 首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可："
+msgstr "Because Interweave is an open-source preview without a commercial code-signing certificate yet, macOS and Windows may warn you on first launch. This is expected—follow the steps below to allow it:"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。"
+msgstr "If macOS says the developer cannot be verified or blocks the app, click \"Done\" or \"OK\"."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "打开<0>系统设置 → 隐私与安全性</0> ，向下滚动到安全性区域。"
+msgstr "Open <0>System Settings → Privacy & Security</0> and scroll down to the Security section."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "找到 Interweave 拦截记录，点击 <0>「仍要打开」</0> 并确认即可正常运行。"
+msgstr "Find the Interweave notice, click <0>\"Open Anyway\"</0>, and confirm to launch normally."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "macOS 放行步骤"
+msgstr "Allow on macOS"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。"
+msgstr "If SmartScreen shows \"Windows protected your PC\", do not close the dialog."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "点击弹窗文字下方的<0>「更多信息」</0>。"
+msgstr "Click <0>\"More info\"</0> below the warning text."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "点击底部出现的<0>「仍要运行」</0> 按钮即可通过并完成安装。"
+msgstr "Click <0>\"Run anyway\"</0> at the bottom to proceed with installation."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Windows 放行步骤"
+msgstr "Allow on Windows"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "源码完全公开透明，支持自行核验构建；Linux 用户可由源码构建运行。"
+msgstr "Fully open-source and verifiable; Linux users can build and run directly from source."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次安装系统拦截指引"
+msgstr "Unsigned preview installation guide"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持接入 AI Agent 吗？如何开启 MCP 服务？"
+msgstr "Does it support AI agents? How do I enable the MCP service?"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "内置 MCP 服务，让任意 Agent 操控你的资源库"
+msgstr "Built-in MCP service—let any AI agent control your library"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "服务默认关闭，开启后仅监听本机回环地址（127.0.0.1），不向局域网或公网暴露，安全可控。"
+msgstr "Off by default. When enabled, it binds strictly to localhost (127.0.0.1) and is never exposed to your LAN or the internet."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "支持接入的常见 AI Agent"
+msgstr "Compatible AI agents"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "开启本机 MCP 服务后，任意支持 MCP 协议的 AI Agent 都可直接检索本地与网页资源、读取标签星图、整理分类并触发目录同步。"
+msgstr "Once enabled, any MCP-compatible AI agent can search your local files and web links, inspect your tag cosmos, organize resources, and trigger folder syncs."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "最简单的方式 · 一句话接入"
+msgstr "Easiest way · Connect with one sentence"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "推荐"
+msgstr "Recommended"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "“接入 interweave mcp”"
+msgstr "\"Connect to Interweave MCP\""
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "在应用内<0>设置 → 通用</0>打开 <1>「启用 MCP 服务」</1> 后，直接对任意 Agent 说一句："
+msgstr "Turn on <1>\"Enable MCP Service\"</1> in <0>Settings → General</0>, then simply tell any agent:"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "或手动配置端点"
+msgstr "Or configure the endpoint manually"
+
+#. 0: ' '; 1: ' '
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "复制本机端点地址{0} <0/>{1} 填入任意客户端的 MCP 配置即可（默认端口 38415，支持自定义）。"
+msgstr "Copy the local endpoint{0} <0/>{1} into any client's MCP config (default port 38415, customizable)."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 http://127.0.0.1:38415/mcp，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
+msgstr "Yes. Open Settings → General in the app and toggle on \"Enable MCP Service\" to start a local Streamable HTTP server (default: http://127.0.0.1:38415/mcp, customizable port). The easiest way is simply telling ChatGPT, Claude Desktop, Cursor, OpenCode, or any MCP-compatible agent \"Connect to Interweave MCP\", or pasting the endpoint into your client's MCP config."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "任意 MCP Agent"
+msgstr "Any MCP Agent"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "公开预览版 · 功能持续演进中，欢迎体验与反馈"
+msgstr "Public Preview · Actively evolving — try it out and share feedback"

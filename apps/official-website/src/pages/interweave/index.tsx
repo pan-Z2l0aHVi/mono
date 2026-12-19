@@ -20,15 +20,16 @@ export function InterweavePage() {
 
   return (
     <div data-product="interweave">
-      <SiteHeader />
-      <main>
+      <web-ui-layout no-sidebar header-glow>
+        <SiteHeader />
         <HeroSection />
         <LiveDemoSection />
         <FeaturesSection />
         <DownloadSection />
         <FaqSection />
-      </main>
-      <SiteFooter />
+        <SiteFooter />
+      </web-ui-layout>
+      <web-ui-back-top></web-ui-back-top>
     </div>
   )
 }
