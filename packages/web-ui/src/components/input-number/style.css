@@ -88,6 +88,7 @@ input {
 
   background: transparent;
   outline: none;
+  caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
 
   -webkit-touch-callout: default;
 
