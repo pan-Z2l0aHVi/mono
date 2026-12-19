@@ -206,25 +206,29 @@ export function FeaturesSection() {
           </div>
         </article>
 
-        {/* Asymmetric Pair Left: Multiple Sources (concentric: 32px = 12px + 20px) */}
+        {/* Asymmetric Pair Left: Multi-Format & Multi-Source (concentric: 32px = 12px + 20px) */}
         <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5 lg:col-span-7">
           <div className="px-2 pt-2 sm:px-4 sm:pt-4">
             <h3 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
-              一处收纳，多源归拢
+              多种类型，统一收纳
             </h3>
             <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
-              把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。
+              图像、视频、音频、文档与网页链接同库管理，无论来自本地文件还是网络地址。也可按需绑定同步目录，增量收录更省心。
             </p>
           </div>
 
-          <div className="mt-9 space-y-2.5" aria-hidden="true">
-            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
-              <span className="truncate font-medium text-[var(--site-ink)]">~/Archive/Design-Systems.pdf</span>
-              <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">首选</span>
+          <div className="mt-9 space-y-2" aria-hidden="true">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)] px-4 py-3 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <span className="truncate font-medium text-[var(--site-ink)]">~/Photos/Arch-Study.png</span>
+              <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">本地图像</span>
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/75 px-4 py-3.5 text-sm">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/85 px-4 py-3 text-sm">
+              <span className="truncate text-[var(--site-ink-secondary)]">~/Studio/Ambient-Loop.mp3</span>
+              <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">本地音频</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/70 px-4 py-3 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">https://design.example.org/handbook</span>
-              <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">备用</span>
+              <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">网页链接</span>
             </div>
           </div>
         </article>
@@ -236,7 +240,7 @@ export function FeaturesSection() {
               扁平标签，自由生长
             </h3>
             <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
-              告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。
+              打破文件夹的单一归属限制，无需关心原文件藏在哪个目录。随手贴上多个语义标签，同名自动复用，跨主题关联一触即达。
             </p>
           </div>
 
@@ -302,10 +306,10 @@ export function FeaturesSection() {
 
               <circle cx="210" cy="96" r="10" fill="var(--site-accent)" />
               <circle cx="210" cy="96" r="20" fill="var(--site-accent)" fillOpacity="0.16" />
-              <circle cx="126" cy="68" r="7" fill="var(--site-accent)" fillOpacity="0.82" />
+              <circle cx="126" cy="68" r="7" fill="#ff9f0a" />
               <circle cx="318" cy="74" r="8" fill="#5e5ce6" />
               <circle cx="278" cy="148" r="6.5" fill="#30d158" />
-              <circle cx="152" cy="144" r="6" fill="var(--site-accent)" fillOpacity="0.72" />
+              <circle cx="152" cy="144" r="6" fill="#ff375f" />
               <circle cx="378" cy="130" r="5" fill="var(--site-ink-muted)" fillOpacity="0.7" />
             </svg>
           </div>
@@ -391,7 +395,7 @@ export function FeaturesSection() {
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                   </svg>
                 </span>
-                <span>“接入 interweave mcp”</span>
+                <span>“帮我接入 Interweave MCP，地址是 {MCP_ENDPOINT}”</span>
               </div>
             </div>
 

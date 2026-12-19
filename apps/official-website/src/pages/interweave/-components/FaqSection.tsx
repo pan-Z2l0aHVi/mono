@@ -1,3 +1,4 @@
+import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useState } from 'react'
 
 import { MCP_ENDPOINT } from '../-utils/constants'
@@ -28,12 +29,17 @@ export function FaqSection() {
     },
     {
       question: '支持接入 AI Agent 吗？如何开启 MCP 服务？',
-      answer: `支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 ${MCP_ENDPOINT}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。`
+      answer: `支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认端口 38415，支持自定义）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「帮我接入 Interweave MCP，地址是 ${MCP_ENDPOINT}」，也可手动将该地址填入客户端的 MCP 配置中。`
     },
     {
-      question: '网页体验版与桌面版有什么不同？',
+      question: '接入 MCP 后，可以让 AI Agent 帮我做什么？',
       answer:
-        '网页版完整呈现了桌面端的界面与交互，使用内置精选示例运行在浏览器内存中，方便零门槛上手。下载桌面版即可管理你真实的本地文件与网页收藏。'
+        '你可以直接用自然语言指挥 Agent 管理整个资源库。常见场景包括：一句话批量为未整理的资源补充语义标签；随时重命名、合并重复标签或清理废弃标签；按主题、类型或模糊记忆自然语言筛选出目标资源，并顺着标签星图挖出相关收藏；甚至把整批网页链接与本地目录交给它导入归类，找到后直接打开、在文件管理器中定位，或设为桌面壁纸。从日常整理、目录同步到应用偏好，全套能力均已向 MCP 开放——你大可以把整个 Interweave 交给 Agent 全权打理，用对话替代层层点选。'
+    },
+    {
+      question: '硬盘里已有大量文件，需要一个个手动拖进来吗？',
+      answer:
+        '不需要。除了支持批量拖入文件，你还可以按需绑定本地同步目录：Interweave 会在启动、唤醒与运行期间自动单向增量收录新文件，并支持配置排除规则。原文件仍留在原位，绝不私自修改或删除。'
     }
   ]
 
@@ -44,41 +50,41 @@ export function FaqSection() {
       <div className="mt-10 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
         {items.map((item, index) => {
           const isOpen = openIndex === index
-          const panelId = `faq-panel-${index}`
           return (
-            <div key={panelId} className="py-6">
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setOpenIndex(isOpen ? null : index)}
-                className="site-focus-ring flex w-full items-center justify-between gap-4 rounded-lg py-0.5 text-left text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)] transition-colors duration-150 hover:text-[var(--site-accent)]"
+            <web-ui-collapse
+              key={item.question}
+              className="block py-4"
+              open={isOpen}
+              onopen-change={event => {
+                if (event.target !== event.currentTarget) return
+                setOpenIndex(event.detail.open ? index : null)
+              }}
+            >
+              <web-ui-button
+                full
+                variant="ghost"
+                className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
               >
-                <span>{item.question}</span>
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                <span className="text-[17px] font-semibold leading-[1.45] tracking-[-0.015em] text-[var(--site-ink)]">
+                  {item.question}
+                </span>
+                <web-ui-icon
+                  slot="suffix"
+                  icon={lucideChevronDown}
+                  size={18}
                   aria-hidden="true"
-                  className={`shrink-0 text-[var(--site-ink-muted)] transition-transform duration-200 ${
-                    isOpen ? 'rotate-180' : 'rotate-0'
+                  className={`shrink-0 text-[var(--site-ink-muted)] transition-transform duration-150 ${
+                    isOpen ? 'rotate-180' : ''
                   }`}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
+                ></web-ui-icon>
+              </web-ui-button>
 
-              {isOpen && (
-                <div id={panelId} className="mt-3.5 pr-8 text-[15px] leading-[1.65] text-[var(--site-ink-secondary)]">
+              <div slot="content">
+                <div className="py-2 pr-8 pl-2 text-[15px] leading-[1.65] text-[var(--site-ink-secondary)]">
                   {item.answer}
                 </div>
-              )}
-            </div>
+              </div>
+            </web-ui-collapse>
           )
         })}
       </div>

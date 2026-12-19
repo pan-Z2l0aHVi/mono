@@ -104,9 +104,18 @@ export function SiteHeader() {
 
           <a
             href="#download"
-            className="site-focus-ring hidden h-9 items-center justify-center rounded-full bg-[var(--site-accent)] px-4 text-sm font-medium text-white no-underline transition-colors duration-150 hover:bg-[var(--site-accent-hover)] sm:inline-flex"
+            aria-label="免费下载"
+            className="site-focus-ring hidden rounded-full no-underline sm:inline-flex"
           >
-            免费下载
+            <web-ui-button
+              variant="primary"
+              size="36"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="[--wui-button-cursor:pointer] [--wui-button-px:16px] font-medium"
+            >
+              免费下载
+            </web-ui-button>
           </a>
         </div>
       </div>

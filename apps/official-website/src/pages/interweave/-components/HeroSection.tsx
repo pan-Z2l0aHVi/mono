@@ -37,24 +37,30 @@ export function HeroSection() {
         </p>
 
         <div className="iw-reveal iw-reveal-delay-2 mt-9 flex flex-wrap items-center justify-center gap-4">
-          <a
-            href="#download"
-            className="site-focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--site-accent)] px-7 text-[15px] font-medium text-white no-underline transition-[background-color,transform] duration-150 hover:bg-[var(--site-accent-hover)] active:scale-[0.98]"
-          >
-            <span>免费下载</span>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <a href="#download" aria-label="免费下载" className="site-focus-ring inline-flex rounded-full no-underline">
+            <web-ui-button
+              variant="primary"
+              size="48"
+              tabIndex={-1}
               aria-hidden="true"
+              className="[--wui-button-cursor:pointer] [--wui-button-px:28px] [--wui-font-size:16px] font-medium"
             >
-              <path d="M12 5v14M5 12l7 7 7-7" />
-            </svg>
+              <span>免费下载</span>
+              <svg
+                slot="suffix"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12l7 7 7-7" />
+              </svg>
+            </web-ui-button>
           </a>
         </div>
       </div>
