@@ -23,6 +23,7 @@ export * from '@/components/input'
 export * from '@/components/input-number'
 export * from '@/components/layout'
 export * from '@/components/middle-ellipsis'
+export * from '@/components/multi-select'
 export * from '@/components/option'
 export * from '@/components/popover'
 export * from '@/components/progress'
@@ -45,6 +46,7 @@ export * from '@/components/tooltip'
 // 共享行为原语与公共事件类型：供宿主工具条与 Vue 命名 handler 等位置显式消费。
 export * from '@/shared/expanding-field'
 export type { FieldVariant } from '@/shared/field-variant'
+export type { TokenSelectionAriaLabelKey, TokenSelectionAriaLabels } from '@/shared/token-selection'
 export type { WebUiEvent, WebUiEventName } from '@/types/utils'
 
 // 从各组件模块的 HTMLElementTagNameMap 全局声明派生全部 web-ui tag 映射。

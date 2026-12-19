@@ -27,6 +27,13 @@ export type BuiltinLabelKey =
   | 'zoomOut'
   | 'resetZoom'
   | 'progress'
+  | 'removeToken'
+  | 'tokenFocused'
+  | 'tokenAdded'
+  | 'tokenRemoved'
+  | 'tokensCleared'
+  | 'overflowTokens'
+  | 'selectedTokens'
 
 const LABELS: Record<BuiltinLabelKey, string> = {
   clear: 'Clear',
@@ -48,7 +55,14 @@ const LABELS: Record<BuiltinLabelKey, string> = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   resetZoom: 'Reset zoom',
-  progress: 'Progress'
+  progress: 'Progress',
+  removeToken: 'Remove {label}',
+  tokenFocused: '{label}, press Backspace to remove',
+  tokenAdded: '{label} selected',
+  tokenRemoved: '{label} removed',
+  tokensCleared: 'All selections cleared',
+  overflowTokens: '{count} more selected',
+  selectedTokens: 'Selected items'
 }
 
 /** 显式覆盖优先（trim 后非空才生效）；否则回退内置英文文案。 */

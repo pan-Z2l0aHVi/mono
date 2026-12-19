@@ -51,13 +51,21 @@ export class WebUiOption extends LitElement {
 
   override updated(changed: PropertyValues) {
     if (changed.has('value') || changed.has('label') || changed.has('disabled')) {
-      this.dispatchEvent(
-        new CustomEvent('option-update', {
-          bubbles: true,
-          composed: true
-        })
-      )
+      this._emitOptionUpdate()
     }
+  }
+
+  private _emitOptionUpdate() {
+    this.dispatchEvent(
+      new CustomEvent('option-update', {
+        bubbles: true,
+        composed: true
+      })
+    )
+  }
+
+  private _onPrefixSlotChange = () => {
+    this._emitOptionUpdate()
   }
 
   private _onLabelSlotChange = () => {
@@ -81,7 +89,7 @@ export class WebUiOption extends LitElement {
     return html`
       <div class="option-label">
         <web-ui-icon class="check" .icon=${heroiconsCheck16Solid}></web-ui-icon>
-        <slot name="prefix"></slot>
+        <slot name="prefix" @slotchange=${this._onPrefixSlotChange}></slot>
         <span class="content-wrap">${this._label || html`<slot @slotchange=${this._onLabelSlotChange}></slot>`}</span>
         <slot name="suffix"></slot>
       </div>
