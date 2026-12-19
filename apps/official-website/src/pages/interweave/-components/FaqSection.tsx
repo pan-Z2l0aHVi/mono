@@ -33,7 +33,7 @@ export function FaqSection() {
 
   return (
     <section id="faq" className="scroll-mt-20 mx-auto max-w-[920px] px-5 py-20 sm:px-8 sm:py-28">
-      <h2 className="site-section-heading text-[var(--site-ink)]">你可能想了解</h2>
+      <h2 className="iw-section-heading text-[var(--site-ink)]">你可能想了解</h2>
 
       <div className="mt-8 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
         {items.map((item, index) => {

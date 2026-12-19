@@ -17,10 +17,10 @@ export function NotFound() {
         你要找的页面不存在，可能已被移动或链接有误。
       </p>
       <Link
-        to="/interweave"
+        to="/"
         className="site-focus-ring inline-flex h-10 items-center justify-center rounded-full bg-[var(--site-accent)] px-6 text-sm font-medium text-white no-underline transition-colors duration-150 hover:bg-[var(--site-accent-hover)]"
       >
-        返回 Interweave
+        返回首页
       </Link>
     </main>
   )

@@ -284,5 +284,5 @@ msgid "你要找的页面不存在，可能已被移动或链接有误。"
 msgstr "The page you're looking for doesn't exist, or the link may have moved."
 
 #: src/pages/-components/not-found/index.tsx
-msgid "返回 Interweave"
-msgstr "Back to Interweave"
+msgid "返回首页"
+msgstr "Back to Home"

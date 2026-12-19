@@ -19,7 +19,7 @@ export function InterweavePage() {
   })
 
   return (
-    <>
+    <div data-product="interweave">
       <SiteHeader />
       <main>
         <HeroSection />
@@ -29,7 +29,7 @@ export function InterweavePage() {
         <FaqSection />
       </main>
       <SiteFooter />
-    </>
+    </div>
   )
 }
 

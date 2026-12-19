@@ -72,14 +72,14 @@ describe('official-website file-based sub-routes', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
   })
 
-  it('renders 404 NotFound page with link back to /interweave on unknown paths', async () => {
+  it('renders 404 NotFound page with link back to / on unknown paths', async () => {
     const router = createTestRouter('/unknown-product')
 
     await router.load()
     renderWithRouter(router)
     expect(await screen.findByText('404')).toBeTruthy()
     const backLink = screen.getByRole('link')
-    expect(backLink.getAttribute('href')).toBe('/interweave')
+    expect(backLink.getAttribute('href')).toBe('/')
   })
 
   it('restores GitHub Pages 404 redirect query while rejecting protocol-relative paths', () => {
