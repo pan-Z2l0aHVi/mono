@@ -60,5 +60,5 @@ export function renderTokenPrefix(prefix?: TokenPrefixIconDescriptor): TemplateR
       aria-hidden="true"
     ></web-ui-icon>`
   }
-  return html`<span class="token-prefix-custom" aria-hidden="true">${prefix.node}</span>`
+  return html`<span class="token-prefix-custom" aria-hidden="true">${prefix.node.cloneNode(true)}</span>`
 }

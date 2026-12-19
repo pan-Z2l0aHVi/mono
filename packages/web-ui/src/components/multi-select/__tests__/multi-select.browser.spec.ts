@@ -142,4 +142,39 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     expect(el.value).toEqual([])
     expect(form.checkValidity()).toBe(false)
   })
+
+  it('内联 <svg slot="prefix"> 在 +N 折叠时行内胶囊与溢出弹窗各自持有独立 DOM 节点', async () => {
+    const el = document.createElement('web-ui-multi-select')
+    el.style.setProperty('--wui-input-width', '220px')
+    el.maxTags = 1
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha">
+        <svg slot="prefix" data-test-svg="alpha" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"></circle></svg>
+      </web-ui-option>
+      <web-ui-option value="b" label="Beta">
+        <svg slot="prefix" data-test-svg="beta" viewBox="0 0 16 16"><rect width="12" height="12"></rect></svg>
+      </web-ui-option>
+    `
+    el.value = ['a', 'b']
+    document.body.append(el)
+    await el.updateComplete
+
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
+
+    const inlineSvg = query<SVGElement>(el.shadowRoot, '.token-list .token-pill .token-prefix-custom svg')
+    expect(inlineSvg.getAttribute('data-test-svg')).toBe('alpha')
+
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    overflowBtn.click()
+    const popover = query<WebUiPopover>(el.shadowRoot, '.token-overflow-popover')
+    await pollUntil(() => popover.isOpen && getPortalPanel('dialog') !== null, '+N 弹窗未打开')
+
+    const panel = getPortalPanel('dialog')!
+    const portalSvgs = Array.from(panel.querySelectorAll<SVGElement>('.token-prefix-custom svg'))
+    expect(portalSvgs.map(svg => svg.getAttribute('data-test-svg'))).toEqual(['alpha', 'beta'])
+    // 行内胶囊的前缀 SVG 未被 Lit 搬走，且与弹窗内节点为独立实例
+    const inlineSvgAfter = query<SVGElement>(el.shadowRoot, '.token-list .token-pill .token-prefix-custom svg')
+    expect(inlineSvgAfter.getAttribute('data-test-svg')).toBe('alpha')
+    expect(inlineSvgAfter).not.toBe(portalSvgs[0])
+  })
 })
