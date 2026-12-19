@@ -43,12 +43,9 @@ const LocaleContext = createContext<LocaleContextValue | null>(null)
 export function LocaleProvider({ initialLocale, children }: { initialLocale: SiteLocale; children: ReactNode }) {
   const [locale, setLocaleState] = useState<SiteLocale>(initialLocale)
 
-  const pageTitle = 'Interweave · 本地优先的数字资源星图'
-
   useEffect(() => {
     document.documentElement.lang = locale
-    document.title = pageTitle
-  }, [locale, pageTitle])
+  }, [locale])
 
   const setLocale = useCallback((next: SiteLocale) => {
     try {

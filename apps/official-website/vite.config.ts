@@ -7,6 +7,7 @@ import { vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite-plus'
 import { wuchale } from 'wuchale/vite'
@@ -118,7 +119,7 @@ export default defineConfig({
             ...webUiCodeSplittingGroups(),
             ...vendorCodeSplittingGroups({
               framework: 'react',
-              thirdParty: ['overlayscrollbars', 'overlayscrollbars-react']
+              thirdParty: ['@tanstack/react-router', 'overlayscrollbars', 'overlayscrollbars-react']
             })
           ]
         }
@@ -129,6 +130,7 @@ export default defineConfig({
     include: [
       'react',
       'react-dom/client',
+      '@tanstack/react-router',
       'overlayscrollbars',
       'overlayscrollbars-react',
       'wuchale',
@@ -147,6 +149,17 @@ export default defineConfig({
   plugins: [
     interweaveDemoStaticMountPlugin(),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
+    tanstackRouter({
+      target: 'react',
+      routesDirectory: './src/pages',
+      routeFileIgnorePrefix: '-',
+      routeFileIgnorePattern: '__tests__',
+      autoCodeSplitting: true,
+      codeSplittingOptions: {
+        // 首屏实际路由为 /interweave（由 / 重定向而来）：保持同步不拆 chunk，其余产品子路由自动拆分。
+        splitBehavior: ({ routeId }) => (routeId === '/interweave/' ? [] : undefined)
+      }
+    }),
     unpluginWebComponents({
       tagPrefix: 'web-ui',
       packageName: '@greypan/web-ui',
