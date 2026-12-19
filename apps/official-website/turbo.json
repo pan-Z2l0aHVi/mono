@@ -16,6 +16,12 @@
         "!**/__tests__/**"
       ]
     },
+    "dev": {
+      "dependsOn": ["^build", "@greypan/interweave-demo#build"],
+      "passThroughEnv": ["GREYPAN_DEV_CERT_DIR", "VITE_INTERWEAVE_DEMO_URL"],
+      "cache": false,
+      "persistent": true
+    },
     "test": {
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     }
