@@ -460,6 +460,14 @@ const meta = [
       { label: 'td', content: "Dropdown minimum width" },
       { label: 'td', content: "<code>200px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "Input text caret color" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

@@ -511,7 +511,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-color</code>" },
       { label: 'td', content: "Clear button icon color" },
-      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      { label: 'td', content: "<code>var(--wui-color-text-tertiary)</code>" }
       ]
     },
     {
@@ -519,7 +519,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-size</code>" },
       { label: 'td', content: "Clear button icon size" },
-      { label: 'td', content: "<code>16px</code>" }
+      { label: 'td', content: "<code>20px</code>" }
       ]
     }
     ]
@@ -528,9 +528,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Keyboard navigation</strong>: Use <code>ArrowDown</code> / <code>ArrowUp</code> (and <code>Home</code> / <code>End</code> or typeahead) to move across options and <code>Enter</code> / <code>Space</code> to toggle selection while keeping the dropdown open. Use <code>ArrowLeft</code> / <code>ArrowRight</code> to move the token cursor across inline tokens and the <code>+N</code> overflow capsule." },
+    { label: 'li', content: "<strong>Keyboard navigation</strong>: Use <code>ArrowDown</code> / <code>ArrowUp</code> (and <code>Home</code> / <code>End</code> or typeahead) to move across options and <code>Enter</code> / <code>Space</code> to toggle selection while keeping the dropdown open. Use <code>ArrowLeft</code> / <code>ArrowRight</code> to move the token cursor across visible inline tokens." },
     { label: 'li', content: "<strong>Two-step deletion &amp; Escape</strong>: Pressing <code>Backspace</code> once highlights the last inline token as pending-delete; pressing <code>Backspace</code> again (or <code>Delete</code> on a highlighted token) removes it. Pressing <code>Escape</code> while a token is highlighted clears only the pending-delete highlight and stops propagation so outer dialogs or drawers stay open." },
-    { label: 'li', content: "<strong><code>+N</code> overflow popover</strong>: Pressing <code>Enter</code>, <code>Space</code>, or <code>ArrowDown</code> on the <code>+N</code> capsule opens a portal popover listing all selected tokens with roving keyboard navigation and removal." },
+    { label: 'li', content: "<strong><code>+N</code> overflow popover</strong>: Focus the <code>+N</code> button with <code>Tab</code> (or click/hover it) and press <code>Enter</code>, <code>Space</code>, or <code>ArrowDown</code> to open a portal popover listing all selected tokens with roving keyboard navigation and removal." },
     { label: 'li', content: "<strong>Form reset</strong>: <code>form.reset()</code> clears <code>value</code> back to <code>[]</code> and resets internal validity." }
     ]
   },

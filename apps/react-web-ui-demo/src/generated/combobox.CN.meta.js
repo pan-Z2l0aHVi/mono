@@ -568,7 +568,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-color</code>" },
       { label: 'td', content: "清空按钮图标颜色" },
-      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      { label: 'td', content: "<code>var(--wui-color-text-tertiary)</code>" }
       ]
     },
     {
@@ -576,7 +576,15 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-size</code>" },
       { label: 'td', content: "清空按钮图标尺寸" },
-      { label: 'td', content: "<code>16px</code>" }
+      { label: 'td', content: "<code>20px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "内联输入框文本光标颜色" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
       ]
     }
     ]
@@ -586,7 +594,7 @@ const meta = [
     label: 'ul',
     children: [
     { label: 'li', content: "<strong><code>Enter</code> 判定优先级与输入法</strong>：IME 组合态（<code>isComposing</code> / <code>keyCode === 229</code>）下按 <code>Enter</code> 会被忽略；非组合态按以下顺序判定：（1）当前高亮候选选项 →（2）与可用选项 <code>label</code> 精确匹配 →（3）开启 <code>allow-custom-value</code> 且去空格后非空时新建自定义 Token →（4）过滤后仅剩唯一可用候选。" },
-    { label: 'li', content: "<strong>胶囊游标、两段式删除与 Escape 拦截</strong>：输入框为空或光标在首位时，可用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在行内胶囊与 <code>+N</code> 间移动，两段式 <code>Backspace</code>（或高亮态 <code>Delete</code>）删除胶囊；待删高亮态按 <code>Escape</code> 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。" },
+    { label: 'li', content: "<strong>胶囊游标、两段式删除与 Escape 拦截</strong>：输入框为空或光标在首位时，可用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在可见行内胶囊间移动，两段式 <code>Backspace</code>（或高亮态 <code>Delete</code>）删除胶囊；<code>+N</code> 溢出弹窗可通过 <code>Tab</code> 聚焦 <code>+N</code> 按钮（或点击/悬停）后按 <code>Enter</code> / <code>Space</code> / <code>ArrowDown</code> 打开。待删高亮态按 <code>Escape</code> 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。" },
     { label: 'li', content: "<strong><code>readonly</code> 下的 <code>+N</code> 预览</strong>：只读态禁止展开下拉、增删或清空并隐藏 <code>×</code> 按钮，但仍可点击 <code>+N</code> 胶囊打开只读弹窗查看全部已选 Token。" },
     { label: 'li', content: "<strong>表单重置</strong>：调用 <code>form.reset()</code> 会同时清空 <code>value</code>（<code>[]</code>）与 <code>inputValue</code>（<code>''</code>），并重置高亮索引。" }
     ]

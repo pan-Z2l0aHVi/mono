@@ -313,6 +313,14 @@ const meta = [
       { label: 'td', content: "清除按钮的颜色。" },
       { label: 'td', content: "<code>var(--wui-color-text-tertiary)</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "文本输入光标颜色。" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

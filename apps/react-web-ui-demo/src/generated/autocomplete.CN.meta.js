@@ -460,6 +460,14 @@ const meta = [
       { label: 'td', content: "下拉框最小宽度" },
       { label: 'td', content: "<code>200px</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "输入框文本光标颜色" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
+      ]
     }
     ]
   },

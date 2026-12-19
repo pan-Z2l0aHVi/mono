@@ -346,14 +346,14 @@ const tags = ref<string[]>(['design', 'frontend', 'a11y'])
 | `--wui-token-highlight-color`   | Pending-delete highlighted token text & icon color | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` overflow badge text color                     | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | Max width of the `+N` popover capsule list         | `min(85vw, 320px)`                |
-| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-secondary)` |
-| `--wui-input-clear-size`        | Clear button icon size                             | `16px`                            |
+| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-tertiary)`  |
+| `--wui-input-clear-size`        | Clear button icon size                             | `20px`                            |
 
 ### Behavior
 
-- **Keyboard navigation**: Use `ArrowDown` / `ArrowUp` (and `Home` / `End` or typeahead) to move across options and `Enter` / `Space` to toggle selection while keeping the dropdown open. Use `ArrowLeft` / `ArrowRight` to move the token cursor across inline tokens and the `+N` overflow capsule.
+- **Keyboard navigation**: Use `ArrowDown` / `ArrowUp` (and `Home` / `End` or typeahead) to move across options and `Enter` / `Space` to toggle selection while keeping the dropdown open. Use `ArrowLeft` / `ArrowRight` to move the token cursor across visible inline tokens.
 - **Two-step deletion & Escape**: Pressing `Backspace` once highlights the last inline token as pending-delete; pressing `Backspace` again (or `Delete` on a highlighted token) removes it. Pressing `Escape` while a token is highlighted clears only the pending-delete highlight and stops propagation so outer dialogs or drawers stay open.
-- **`+N` overflow popover**: Pressing `Enter`, `Space`, or `ArrowDown` on the `+N` capsule opens a portal popover listing all selected tokens with roving keyboard navigation and removal.
+- **`+N` overflow popover**: Focus the `+N` button with `Tab` (or click/hover it) and press `Enter`, `Space`, or `ArrowDown` to open a portal popover listing all selected tokens with roving keyboard navigation and removal.
 - **Form reset**: `form.reset()` clears `value` back to `[]` and resets internal validity.
 
 ## FAQ

@@ -511,7 +511,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-color</code>" },
       { label: 'td', content: "清空按钮图标颜色" },
-      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      { label: 'td', content: "<code>var(--wui-color-text-tertiary)</code>" }
       ]
     },
     {
@@ -519,7 +519,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-size</code>" },
       { label: 'td', content: "清空按钮图标尺寸" },
-      { label: 'td', content: "<code>16px</code>" }
+      { label: 'td', content: "<code>20px</code>" }
       ]
     }
     ]
@@ -528,9 +528,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>键盘导航</strong>：使用 <code>ArrowDown</code> / <code>ArrowUp</code>（以及 <code>Home</code> / <code>End</code> 与字符前缀检索）在选项间移动，按 <code>Enter</code> / <code>Space</code> 切换选中并保持下拉面板打开；使用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在行内胶囊与 <code>+N</code> 溢出胶囊间移动游标。" },
+    { label: 'li', content: "<strong>键盘导航</strong>：使用 <code>ArrowDown</code> / <code>ArrowUp</code>（以及 <code>Home</code> / <code>End</code> 与字符前缀检索）在选项间移动，按 <code>Enter</code> / <code>Space</code> 切换选中并保持下拉面板打开；使用 <code>ArrowLeft</code> / <code>ArrowRight</code> 在可见行内胶囊间移动游标。" },
     { label: 'li', content: "<strong>两段式删除与 Escape 拦截</strong>：按一次 <code>Backspace</code> 会先将末尾胶囊标为待删高亮，再按一次 <code>Backspace</code>（或在高亮态按 <code>Delete</code>）才执行删除；在待删高亮态按 <code>Escape</code> 仅取消高亮并拦截事件传播，不会误关外层 Dialog / Drawer。" },
-    { label: 'li', content: "<strong><code>+N</code> 溢出弹窗</strong>：游标落到 <code>+N</code> 胶囊时按 <code>Enter</code>、<code>Space</code> 或 <code>ArrowDown</code> 可打开 Portal 弹窗浏览全部已选项，支持方向键漫游与键盘删除。" },
+    { label: 'li', content: "<strong><code>+N</code> 溢出弹窗</strong>：通过 <code>Tab</code> 聚焦 <code>+N</code> 按钮（或点击/悬停）后按 <code>Enter</code>、<code>Space</code> 或 <code>ArrowDown</code> 可打开 Portal 弹窗浏览全部已选项，支持方向键漫游与键盘删除。" },
     { label: 'li', content: "<strong>表单重置</strong>：调用 <code>form.reset()</code> 会将 <code>value</code> 清空为 <code>[]</code> 并重置校验状态。" }
     ]
   },

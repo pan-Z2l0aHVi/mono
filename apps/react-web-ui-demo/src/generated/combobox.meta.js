@@ -568,7 +568,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-color</code>" },
       { label: 'td', content: "Clear button icon color" },
-      { label: 'td', content: "<code>var(--wui-color-text-secondary)</code>" }
+      { label: 'td', content: "<code>var(--wui-color-text-tertiary)</code>" }
       ]
     },
     {
@@ -576,7 +576,15 @@ const meta = [
       children: [
       { label: 'td', content: "<code>--wui-input-clear-size</code>" },
       { label: 'td', content: "Clear button icon size" },
-      { label: 'td', content: "<code>16px</code>" }
+      { label: 'td', content: "<code>20px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-color-caret</code>" },
+      { label: 'td', content: "Inline input text caret color" },
+      { label: 'td', content: "<code>var(--wui-color-accent)</code>" }
       ]
     }
     ]
@@ -586,7 +594,7 @@ const meta = [
     label: 'ul',
     children: [
     { label: 'li', content: "<strong><code>Enter</code> resolution &amp; IME</strong>: Pressing <code>Enter</code> is ignored during IME composition (<code>isComposing</code> / <code>keyCode === 229</code>). Otherwise it resolves in order: (1) active highlighted candidate option, (2) exact label match among enabled options, (3) custom token creation when <code>allow-custom-value</code> is set and trimmed input is non-empty, (4) single remaining filtered candidate." },
-    { label: 'li', content: "<strong>Token cursor, two-step Backspace &amp; Escape</strong>: When the inline input is empty (or caret is at index <code>0</code>), <code>ArrowLeft</code> / <code>ArrowRight</code> navigates across inline tokens and the <code>+N</code> capsule, and two-step <code>Backspace</code> (or <code>Delete</code> on a highlighted token) removes tokens. Pressing <code>Escape</code> in the pending-delete state clears only the highlight and stops propagation so outer dialogs or drawers remain open." },
+    { label: 'li', content: "<strong>Token cursor, two-step Backspace &amp; Escape</strong>: When the inline input is empty (or caret is at index <code>0</code>), <code>ArrowLeft</code> / <code>ArrowRight</code> navigates across visible inline tokens, and two-step <code>Backspace</code> (or <code>Delete</code> on a highlighted token) removes tokens; focus the <code>+N</code> button with <code>Tab</code> (or click/hover it) and press <code>Enter</code>, <code>Space</code>, or <code>ArrowDown</code> to open the overflow popover. Pressing <code>Escape</code> in the pending-delete state clears only the highlight and stops propagation so outer dialogs or drawers remain open." },
     { label: 'li', content: "<strong>Readonly <code>+N</code> preview</strong>: In <code>readonly</code> mode, the dropdown cannot open and clear/<code>×</code> buttons are hidden, while clicking the <code>+N</code> overflow capsule still opens a read-only popover to inspect all selected tokens." },
     { label: 'li', content: "<strong>Form reset</strong>: <code>form.reset()</code> clears both <code>value</code> (<code>[]</code>) and <code>inputValue</code> (<code>''</code>) and resets the active option index." }
     ]

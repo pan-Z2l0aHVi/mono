@@ -356,13 +356,14 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `--wui-token-highlight-color`   | Pending-delete highlighted token text & icon color | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` overflow badge text color                     | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | Max width of the `+N` popover capsule list         | `min(85vw, 320px)`                |
-| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-secondary)` |
-| `--wui-input-clear-size`        | Clear button icon size                             | `16px`                            |
+| `--wui-input-clear-color`       | Clear button icon color                            | `var(--wui-color-text-tertiary)`  |
+| `--wui-input-clear-size`        | Clear button icon size                             | `20px`                            |
+| `--wui-color-caret`             | Inline input text caret color                      | `var(--wui-color-accent)`         |
 
 ### Behavior
 
 - **`Enter` resolution & IME**: Pressing `Enter` is ignored during IME composition (`isComposing` / `keyCode === 229`). Otherwise it resolves in order: (1) active highlighted candidate option, (2) exact label match among enabled options, (3) custom token creation when `allow-custom-value` is set and trimmed input is non-empty, (4) single remaining filtered candidate.
-- **Token cursor, two-step Backspace & Escape**: When the inline input is empty (or caret is at index `0`), `ArrowLeft` / `ArrowRight` navigates across inline tokens and the `+N` capsule, and two-step `Backspace` (or `Delete` on a highlighted token) removes tokens. Pressing `Escape` in the pending-delete state clears only the highlight and stops propagation so outer dialogs or drawers remain open.
+- **Token cursor, two-step Backspace & Escape**: When the inline input is empty (or caret is at index `0`), `ArrowLeft` / `ArrowRight` navigates across visible inline tokens, and two-step `Backspace` (or `Delete` on a highlighted token) removes tokens; focus the `+N` button with `Tab` (or click/hover it) and press `Enter`, `Space`, or `ArrowDown` to open the overflow popover. Pressing `Escape` in the pending-delete state clears only the highlight and stops propagation so outer dialogs or drawers remain open.
 - **Readonly `+N` preview**: In `readonly` mode, the dropdown cannot open and clear/`×` buttons are hidden, while clicking the `+N` overflow capsule still opens a read-only popover to inspect all selected tokens.
 - **Form reset**: `form.reset()` clears both `value` (`[]`) and `inputValue` (`''`) and resets the active option index.
 

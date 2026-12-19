@@ -356,13 +356,14 @@ const members = ref<string[]>(['juan', 'design', 'eng'])
 | `--wui-token-highlight-color`   | 待删高亮态胶囊文字与图标颜色           | `var(--wui-color-accent)`         |
 | `--wui-token-overflow-color`    | `+N` 溢出徽章文字颜色                  | `var(--wui-color-text-secondary)` |
 | `--wui-token-popover-max-width` | `+N` 胶囊弹窗列表最大宽度              | `min(85vw, 320px)`                |
-| `--wui-input-clear-color`       | 清空按钮图标颜色                       | `var(--wui-color-text-secondary)` |
-| `--wui-input-clear-size`        | 清空按钮图标尺寸                       | `16px`                            |
+| `--wui-input-clear-color`       | 清空按钮图标颜色                       | `var(--wui-color-text-tertiary)`  |
+| `--wui-input-clear-size`        | 清空按钮图标尺寸                       | `20px`                            |
+| `--wui-color-caret`             | 内联输入框文本光标颜色                 | `var(--wui-color-accent)`         |
 
 ### 行为说明
 
 - **`Enter` 判定优先级与输入法**：IME 组合态（`isComposing` / `keyCode === 229`）下按 `Enter` 会被忽略；非组合态按以下顺序判定：（1）当前高亮候选选项 →（2）与可用选项 `label` 精确匹配 →（3）开启 `allow-custom-value` 且去空格后非空时新建自定义 Token →（4）过滤后仅剩唯一可用候选。
-- **胶囊游标、两段式删除与 Escape 拦截**：输入框为空或光标在首位时，可用 `ArrowLeft` / `ArrowRight` 在行内胶囊与 `+N` 间移动，两段式 `Backspace`（或高亮态 `Delete`）删除胶囊；待删高亮态按 `Escape` 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。
+- **胶囊游标、两段式删除与 Escape 拦截**：输入框为空或光标在首位时，可用 `ArrowLeft` / `ArrowRight` 在可见行内胶囊间移动，两段式 `Backspace`（或高亮态 `Delete`）删除胶囊；`+N` 溢出弹窗可通过 `Tab` 聚焦 `+N` 按钮（或点击/悬停）后按 `Enter` / `Space` / `ArrowDown` 打开。待删高亮态按 `Escape` 仅取消高亮并拦截传播，不会误关外层 Dialog / Drawer。
 - **`readonly` 下的 `+N` 预览**：只读态禁止展开下拉、增删或清空并隐藏 `×` 按钮，但仍可点击 `+N` 胶囊打开只读弹窗查看全部已选 Token。
 - **表单重置**：调用 `form.reset()` 会同时清空 `value`（`[]`）与 `inputValue`（`''`），并重置高亮索引。
 
