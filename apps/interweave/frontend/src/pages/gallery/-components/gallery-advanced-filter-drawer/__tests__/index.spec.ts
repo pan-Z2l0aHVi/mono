@@ -96,8 +96,8 @@ describe('GalleryAdvancedFilterDrawer', () => {
       expect(onUntagged).toHaveBeenCalledWith(true)
 
       // 3. 默认点选为「包含」，点击 #摄影 触发 toggleIncludeTag
-      const photoBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
-        btn.textContent?.includes('#摄影')
+      const photoBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(
+        btn => btn.textContent?.trim() === '摄影'
       )!
       photoBtn.click()
       expect(onInclude).toHaveBeenCalledWith('摄影')
@@ -108,8 +108,8 @@ describe('GalleryAdvancedFilterDrawer', () => {
       actionSeg.dispatchEvent(new Event('change', { bubbles: true }))
       await nextTick()
 
-      const landscapeBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
-        btn.textContent?.includes('#风景')
+      const landscapeBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(
+        btn => btn.textContent?.trim() === '风景'
       )!
       landscapeBtn.click()
       expect(onExclude).toHaveBeenCalledWith('风景')
@@ -143,10 +143,10 @@ describe('GalleryAdvancedFilterDrawer', () => {
       input!.dispatchEvent(new Event('input', { bubbles: true }))
       await nextTick()
 
-      const tagButtons = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].filter(btn =>
-        btn.textContent?.includes('#')
+      const tagButtons = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].filter(
+        btn => btn.getAttribute('data-tag-pill') === 'tag'
       )
-      expect(tagButtons.map(btn => btn.textContent?.trim())).toEqual(['#胶片'])
+      expect(tagButtons.map(btn => btn.textContent?.trim())).toEqual(['胶片'])
     } finally {
       mounted.close()
     }
@@ -161,9 +161,9 @@ describe('GalleryAdvancedFilterDrawer', () => {
     try {
       await nextTick()
       const buttons = [...view.host.querySelectorAll('button')]
-      const photoBtn = buttons.find(b => b.textContent?.trim() === '#photo')
-      const draftBtn = buttons.find(b => b.textContent?.trim() === '#draft')
-      const archiveBtn = buttons.find(b => b.textContent?.trim() === '#archive')
+      const photoBtn = buttons.find(b => b.textContent?.trim() === 'photo')
+      const draftBtn = buttons.find(b => b.textContent?.trim() === 'draft')
+      const archiveBtn = buttons.find(b => b.textContent?.trim() === 'archive')
 
       expect(photoBtn?.getAttribute('aria-pressed')).toBe('true')
       expect(photoBtn?.getAttribute('aria-label')).toContain('已包含')

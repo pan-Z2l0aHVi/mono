@@ -226,11 +226,11 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     )
     const advDrawer = host.querySelector<HTMLElement>('web-ui-drawer[data-gallery-advanced-filter-drawer]')!
     expect(advDrawer.textContent).toContain('高级筛选')
-    expect(advDrawer.textContent).toContain('#摄影')
+    expect(advDrawer.textContent).toContain('摄影')
     expect(advDrawer.textContent).toContain('.png')
     // 在抽屉内勾选标签与格式可实际过滤相册，清空后恢复
-    const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
-      b.textContent?.includes('#摄影')
+    const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button[data-tag-pill="tag"]')).find(
+      b => b.textContent?.trim() === '摄影'
     )!
     photoTagBtn.click()
     await waitFor(() => host.querySelectorAll('article').length === 1, '高级筛选按 #摄影 过滤出 1 张卡片')

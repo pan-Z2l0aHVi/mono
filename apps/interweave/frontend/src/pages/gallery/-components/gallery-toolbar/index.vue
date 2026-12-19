@@ -353,7 +353,7 @@ function formatSourceLabel(value: SourceType) {
           :name="tag"
           :color="tagColors[tag]"
           prefix="包含"
-          prefix-tone="accent"
+          prefix-tone="muted"
           closable
           @close="emit('toggleIncludeTag', tag)"
         />
@@ -365,7 +365,7 @@ function formatSourceLabel(value: SourceType) {
           :name="tag"
           :color="tagColors[tag]"
           prefix="排除"
-          prefix-tone="danger"
+          prefix-tone="muted"
           closable
           @close="emit('toggleExcludeTag', tag)"
         />

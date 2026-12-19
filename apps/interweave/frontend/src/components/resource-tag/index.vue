@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import TagPill, { type TagPillPrefixTone, type TagPillState } from '@/components/tag-pill/index.vue'
 import type { TagColor } from '@/stores/library'
-import { tagDotClass } from '@/utils/library/presentation'
+import { tagIconClass } from '@/utils/library/presentation'
 
 export type ResourceTagState = TagPillState
 export type ResourceTagPrefixTone = TagPillPrefixTone
@@ -42,15 +42,15 @@ const emit = defineEmits<{
   contextmenu: [event: MouseEvent]
 }>()
 
-const dotClass = computed(() => tagDotClass(props.color))
+const hashClass = computed(() => tagIconClass(props.color))
 const removeAriaLabel = computed(() => `移除标签 ${props.name}`)
 </script>
 
 <template>
   <TagPill
     :label="name"
-    :dot-class="dotClass"
     hash
+    :hash-class="hashClass"
     :prefix="prefix"
     :prefix-tone="prefixTone"
     :count="count"

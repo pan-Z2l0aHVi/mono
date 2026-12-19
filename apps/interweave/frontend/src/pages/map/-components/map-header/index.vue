@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
+  cooliconsHash,
   akarIconsPause,
   akarIconsPlay,
   lucideSearch,
@@ -15,7 +16,7 @@ import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import type { MapSearchCandidate } from '@/pages/map/-utils/map-session'
-import { resourceIcon, tagClass } from '@/utils/library/presentation'
+import { resourceIcon, tagIconClass } from '@/utils/library/presentation'
 
 const props = defineProps<{
   candidates: readonly MapSearchCandidate[]
@@ -322,12 +323,13 @@ defineExpose({
                   @click="selectCandidate(item)"
                 >
                   <span class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs font-medium"
-                      :class="tagClass(item.color)"
-                    >
-                      #
-                    </span>
+                    <web-ui-icon
+                      :icon="cooliconsHash"
+                      :size="14"
+                      class="shrink-0"
+                      :class="tagIconClass(item.color)"
+                      aria-hidden="true"
+                    />
                     <span class="truncate font-medium">{{ item.name }}</span>
                   </span>
                   <span class="flex shrink-0 items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">

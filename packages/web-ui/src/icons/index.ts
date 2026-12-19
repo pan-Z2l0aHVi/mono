@@ -22,6 +22,7 @@ export { default as cooliconsBoxOffRound } from './generated/coolicons-box-off-r
 export { default as cooliconsBoxTaped } from './generated/coolicons-box-taped'
 export { default as cooliconsCirclePause } from './generated/coolicons-circle-pause'
 export { default as cooliconsCirclePlaySharp } from './generated/coolicons-circle-play-sharp'
+export { default as cooliconsHash } from './generated/coolicons-hash'
 export { default as cooliconsHeading1Bulk } from './generated/coolicons-heading-1-bulk'
 export { default as cooliconsHeading2Bulk } from './generated/coolicons-heading-2-bulk'
 export { default as cooliconsHeading3Bulk } from './generated/coolicons-heading-3-bulk'
