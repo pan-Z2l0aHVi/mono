@@ -252,23 +252,25 @@ export function resourceKindClass(kind: ResourceKind) {
   return KIND_CONTAINERS[kind] ?? 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
 }
 
-/** 颜色 key → 标签胶囊前缀圆点样式；空字符串表示不渲染圆点。 */
-const TAG_DOT_CLASSES = {
-  '': '',
-  blue: 'bg-blue-500',
-  emerald: 'bg-emerald-500',
-  teal: 'bg-teal-500',
-  cyan: 'bg-cyan-500',
-  sky: 'bg-sky-500',
-  indigo: 'bg-indigo-500',
-  violet: 'bg-violet-500',
-  purple: 'bg-purple-500',
-  pink: 'bg-pink-500',
-  red: 'bg-red-500',
-  orange: 'bg-orange-500',
-  amber: 'bg-amber-500',
-  yellow: 'bg-yellow-500',
-  gray: 'bg-gray-400'
+export const DEFAULT_TAG_ICON_CLASS = 'text-(--wui-color-text-secondary) opacity-65'
+
+/** 颜色 key → 标签 # 图标色阶（浅色 -600 保证细笔画清晰，深色 -400 保持通透；未着色退到中性灰）。 */
+const TAG_ICON_CLASSES = {
+  '': DEFAULT_TAG_ICON_CLASS,
+  blue: 'text-blue-600 dark:text-blue-400',
+  emerald: 'text-emerald-600 dark:text-emerald-400',
+  teal: 'text-teal-600 dark:text-teal-400',
+  cyan: 'text-cyan-600 dark:text-cyan-400',
+  sky: 'text-sky-600 dark:text-sky-400',
+  indigo: 'text-indigo-600 dark:text-indigo-400',
+  violet: 'text-violet-600 dark:text-violet-400',
+  purple: 'text-purple-600 dark:text-purple-400',
+  pink: 'text-pink-600 dark:text-pink-400',
+  red: 'text-red-600 dark:text-red-400',
+  orange: 'text-orange-600 dark:text-orange-400',
+  amber: 'text-amber-600 dark:text-amber-400',
+  yellow: 'text-yellow-600 dark:text-yellow-400',
+  gray: 'text-gray-500 dark:text-gray-400'
 } satisfies Record<TagColor, string>
 
 /**
@@ -288,9 +290,9 @@ export function tagClass(color: TagColor | string | null | undefined) {
   return TAG_COLOR_CLASSES[color as TagColor]
 }
 
-export function tagDotClass(color: TagColor | string | null | undefined): string | null {
-  if (!color || !Object.hasOwn(TAG_DOT_CLASSES, color)) return null
-  return TAG_DOT_CLASSES[color as TagColor] || null
+export function tagIconClass(color: TagColor | string | null | undefined): string {
+  if (!color || !Object.hasOwn(TAG_ICON_CLASSES, color)) return DEFAULT_TAG_ICON_CLASS
+  return TAG_ICON_CLASSES[color as TagColor] || DEFAULT_TAG_ICON_CLASS
 }
 
 export function sourceTypeLabel(source: ResourceSourceView) {

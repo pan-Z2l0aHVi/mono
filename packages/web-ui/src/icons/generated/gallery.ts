@@ -24,6 +24,7 @@ import cooliconsBoxOffRound from './coolicons-box-off-round'
 import cooliconsBoxTaped from './coolicons-box-taped'
 import cooliconsCirclePause from './coolicons-circle-pause'
 import cooliconsCirclePlaySharp from './coolicons-circle-play-sharp'
+import cooliconsHash from './coolicons-hash'
 import cooliconsHeading1Bulk from './coolicons-heading-1-bulk'
 import cooliconsHeading2Bulk from './coolicons-heading-2-bulk'
 import cooliconsHeading3Bulk from './coolicons-heading-3-bulk'
@@ -196,6 +197,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   cooliconsBoxTaped,
   cooliconsCirclePause,
   cooliconsCirclePlaySharp,
+  cooliconsHash,
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
   cooliconsHeading3Bulk,

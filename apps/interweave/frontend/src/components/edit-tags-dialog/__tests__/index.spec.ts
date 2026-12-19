@@ -83,10 +83,13 @@ describe('EditTagsDialog', () => {
 
     try {
       await nextTick()
-      expect(textContent(mounted.host, '#设计')).not.toBeUndefined()
+      const hasTagChip = (name: string) =>
+        [...mounted.host.querySelectorAll('[data-tag-pill="tag"]')].some(el => el.textContent?.trim() === name)
+
+      expect(hasTagChip('设计')).toBe(true)
 
       await selectCandidate(mounted.host, '旅行')
-      expect(textContent(mounted.host, '#旅行')).toBeUndefined()
+      expect(hasTagChip('旅行')).toBe(false)
       expect(save).not.toHaveBeenCalled()
     } finally {
       mounted.close()
@@ -104,7 +107,9 @@ describe('EditTagsDialog', () => {
 
       clickButtonByLabel(mounted.host, '确认添加标签')
       await nextTick()
-      expect(textContent(mounted.host, '#旅行')).not.toBeUndefined()
+      expect(
+        [...mounted.host.querySelectorAll('[data-tag-pill="tag"]')].some(el => el.textContent?.trim() === '旅行')
+      ).toBe(true)
       expect(textContent(mounted.host, '未保存标签')).toBeDefined()
       clickButtonByLabel(mounted.host, '移除标签 设计')
       await nextTick()

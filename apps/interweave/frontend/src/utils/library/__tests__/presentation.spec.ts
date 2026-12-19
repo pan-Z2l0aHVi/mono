@@ -19,6 +19,7 @@ import {
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import {
   DEFAULT_TAG_CLASS,
+  DEFAULT_TAG_ICON_CLASS,
   fileExtension,
   fileManagerIcon,
   fileManagerLabel,
@@ -29,6 +30,7 @@ import {
   resourceKindLabel,
   unavailableResourceIcon,
   tagClass,
+  tagIconClass,
   formatBatchTimeEstimate,
   suggestedDownloadFilename
 } from '../presentation'
@@ -150,6 +152,25 @@ describe('library presentation', () => {
     const real = Object.values(TagColor).filter(color => color !== TagColor.$zero)
     const classes = real.map(color => tagClass(color))
     expect(new Set(classes).size).toBe(real.length)
+  })
+
+  it('tagIconClass 为闭集内每个颜色返回独立的前景色类，缺色/非法值/原型键回退中性档', () => {
+    const real = Object.values(TagColor).filter(color => color !== TagColor.$zero)
+    expect(real.length).toBeGreaterThan(0)
+    const iconClasses = real.map(color => tagIconClass(color))
+    for (const color of real) {
+      expect(tagIconClass(color), `${color} 应有独立的图标色，且不退到中性档`).not.toBe(DEFAULT_TAG_ICON_CLASS)
+    }
+    expect(new Set(iconClasses).size).toBe(real.length)
+
+    expect(tagIconClass(TagColor.$zero)).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass('')).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass(null)).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass(undefined)).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass('chartreuse')).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass('constructor')).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass('toString')).toBe(DEFAULT_TAG_ICON_CLASS)
+    expect(tagIconClass('__proto__')).toBe(DEFAULT_TAG_ICON_CLASS)
   })
   it('suggestedDownloadFilename 能从 URL 查询参数 fm/format/ext 补齐无扩展名远端资源后缀', () => {
     const mkSource = (location: string) => ({
