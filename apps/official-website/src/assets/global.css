@@ -1,0 +1,183 @@
+/* stylelint-disable custom-property-pattern */
+@import 'tailwindcss';
+@import '@greypan/web-ui/classes.css';
+
+@custom-variant dark (&:where(web-ui-theme[resolved-appearance='dark'] *));
+
+@custom-variant motion-reduce {
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind v4 @custom-variant 块语法 */
+  &:where(web-ui-theme[motion='reduced'], web-ui-theme[motion='reduced'] *) {
+    @slot;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  font-style: normal;
+
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --spacing: 4px;
+
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+
+  /* 3-size body scale below hero: heading (32px), body (16px), sm (14px) */
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 16px;
+  --text-base--line-height: 26px;
+  --text-heading: 32px;
+  --text-heading--line-height: 40px;
+
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+}
+
+/* Official website semantic design tokens (light default variables, overridden in dark appearance) */
+:root,
+web-ui-theme[resolved-appearance='light'] {
+  --site-bg: #f6f8fc;
+  --site-bg-elevated: #fff;
+  --site-bg-subtle: #edf1f8;
+  --site-bg-header: rgb(246 248 252 / 0.82);
+  --site-border: rgb(15 23 42 / 0.09);
+  --site-border-strong: rgb(15 23 42 / 0.16);
+  --site-ink: #0c1220;
+  --site-ink-secondary: #475569;
+  --site-ink-muted: #5c6b82;
+  --site-accent: #0070e0;
+  --site-accent-hover: #005ec2;
+  --site-accent-soft: rgb(0 112 224 / 0.1);
+  --site-orbit-glow: rgb(59 130 246 / 0.16);
+  --site-orbit-secondary: rgb(99 102 241 / 0.12);
+  --site-window-shadow: 0 28px 80px rgb(15 23 42 / 0.12), 0 4px 20px rgb(15 23 42 / 0.06);
+}
+
+web-ui-theme[resolved-appearance='dark'] {
+  --site-bg: #060913;
+  --site-bg-elevated: #0d1323;
+  --site-bg-subtle: #111a2e;
+  --site-bg-header: rgb(6 9 19 / 0.78);
+  --site-border: rgb(255 255 255 / 0.09);
+  --site-border-strong: rgb(255 255 255 / 0.17);
+  --site-ink: #f3f6fc;
+  --site-ink-secondary: #a1aec5;
+  --site-ink-muted: #8b99b3;
+  --site-accent: #2c8fff;
+  --site-accent-hover: #4ba1ff;
+  --site-accent-soft: rgb(44 143 255 / 0.16);
+  --site-orbit-glow: rgb(56 152 255 / 0.24);
+  --site-orbit-secondary: rgb(120 119 255 / 0.18);
+  --site-window-shadow: 0 36px 100px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+html {
+  touch-action: manipulation;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  touch-action: manipulation;
+
+  margin: 0;
+
+  font-family: var(--font-sans);
+  color: var(--site-ink);
+
+  background-color: var(--site-bg);
+
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:not(:defined) {
+  display: none;
+}
+
+.site-hero-title {
+  font-size: clamp(38px, 6.2vw, 74px);
+  font-weight: 700;
+  line-height: 1.06;
+  text-wrap: balance;
+  letter-spacing: -0.035em;
+}
+
+.site-section-heading {
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 650;
+  line-height: 1.2;
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+
+.site-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.site-hero-backdrop {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 18%, var(--site-orbit-glow), transparent 72%),
+    radial-gradient(ellipse 55% 45% at 78% 36%, var(--site-orbit-secondary), transparent 70%);
+}
+
+.site-demo-frame {
+  box-shadow: var(--site-window-shadow);
+}
+
+.site-focus-ring:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+@keyframes site-fade-up {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.site-reveal {
+  animation: site-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.site-reveal-delay-1 {
+  animation-delay: 80ms;
+}
+
+.site-reveal-delay-2 {
+  animation-delay: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-reveal,
+  .site-reveal-delay-1,
+  .site-reveal-delay-2 {
+    animation: none;
+  }
+}

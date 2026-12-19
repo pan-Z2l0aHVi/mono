@@ -1,0 +1,11 @@
+export declare const LibraryChanged: string
+export declare const LibraryFilesDropped: string
+export declare const LibraryPreviewsRevoked: string
+export declare const LibraryResourceBatchProgress: string
+export declare const LibrarySourceAvailabilityChanged: string
+export declare const LibrarySyncBatchApplied: string
+export declare const LibrarySyncFolderChanged: string
+export declare const LibraryUrlsDropped: string
+export declare const MenuCommand: string
+export declare const MenuTreeChanged: string
+export declare const SettingsChanged: string

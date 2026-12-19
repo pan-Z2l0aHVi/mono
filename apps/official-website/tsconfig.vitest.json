@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.app.json",
+  "exclude": [],
+  "include": ["src/**/__tests__/**/*", "env.d.ts"],
+  "compilerOptions": {
+    "types": ["node", "jsdom", "vite/client"]
+  }
+}

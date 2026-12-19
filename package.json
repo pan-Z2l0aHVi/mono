@@ -32,6 +32,8 @@
     "dev:vue-web-ui-demo": "turbo run dev --filter=@greypan/vue-web-ui-demo... --concurrency=20",
     "dev:dev-kit-demo": "turbo run dev --filter=@greypan/dev-kit-demo... --concurrency=20",
     "dev:interweave": "turbo run dev --filter=@greypan/interweave --filter=\"@greypan/interweave-frontend^...\" --concurrency=20",
+    "dev:interweave-demo": "turbo run dev --filter=@greypan/interweave-demo... --concurrency=20",
+    "dev:official-website": "turbo run dev --filter=@greypan/official-website... --concurrency=20",
     "dev:user-server": "pnpm --filter @greypan/user-server dev",
     "dev:analytics-server": "pnpm --filter @greypan/analytics-server dev"
   },

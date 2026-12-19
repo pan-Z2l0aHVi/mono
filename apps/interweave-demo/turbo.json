@@ -1,0 +1,33 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["GITHUB_BASE_PATH"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/*.spec.mjs",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.test.mjs",
+        "!**/__tests__/fixtures/**",
+        "$TURBO_ROOT$/apps/interweave/frontend/index.html",
+        "$TURBO_ROOT$/apps/interweave/frontend/auto-imports.d.ts",
+        "$TURBO_ROOT$/apps/interweave/frontend/typed-router.d.ts",
+        "$TURBO_ROOT$/apps/interweave/frontend/src/**",
+        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "$TURBO_ROOT$/apps/interweave/frontend/src/**",
+        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
+      ]
+    }
+  }
+}
