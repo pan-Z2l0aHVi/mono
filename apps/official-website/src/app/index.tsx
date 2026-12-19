@@ -8,7 +8,7 @@ import { LiveDemoSection } from '@/components/LiveDemoSection'
 import { SiteFooter } from '@/components/SiteFooter'
 import { SiteHeader } from '@/components/SiteHeader'
 import { LocaleProvider, type SiteLocale } from '@/i18n/locale'
-import { ThemeProvider } from '@/lib/theme'
+import { ThemeProvider } from '@/utils/theme'
 
 export function OfficialWebsiteContent() {
   return (

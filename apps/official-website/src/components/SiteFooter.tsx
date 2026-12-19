@@ -1,7 +1,7 @@
 import { useSiteLocale } from '@/i18n/locale'
-import { buildInterweaveDemoUrl } from '@/lib/demo-url'
-import { RELEASES_FALLBACK_URL, REPO_URL } from '@/lib/releases'
-import { useSiteTheme } from '@/lib/theme'
+import { buildInterweaveDemoUrl } from '@/utils/demo-url'
+import { RELEASES_FALLBACK_URL, REPO_URL } from '@/utils/releases'
+import { useSiteTheme } from '@/utils/theme'
 
 export function SiteFooter() {
   const { theme } = useSiteTheme()

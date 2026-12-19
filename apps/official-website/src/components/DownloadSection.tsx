@@ -1,4 +1,4 @@
-import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } from '@/lib/releases'
+import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } from '@/utils/releases'
 
 export function DownloadSection() {
   const { status, release, platform } = useLatestInterweaveRelease()

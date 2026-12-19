@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
-import { useSiteTheme } from '@/lib/theme'
+import { useSiteTheme } from '@/utils/theme'
 
 export function SiteHeader() {
   const { locale, setLocale } = useSiteLocale()

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
-import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '@/lib/demo-url'
-import { useSiteTheme } from '@/lib/theme'
+import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '@/utils/demo-url'
+import { useSiteTheme } from '@/utils/theme'
 
 export function LiveDemoSection() {
   const { theme } = useSiteTheme()

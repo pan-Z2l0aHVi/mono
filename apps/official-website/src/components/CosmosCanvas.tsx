@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import type { SiteTheme } from '@/lib/theme'
+import type { SiteTheme } from '@/utils/theme'
 
 interface StarNode {
   orbitRadius: number

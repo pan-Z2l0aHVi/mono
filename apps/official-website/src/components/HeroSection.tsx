@@ -1,5 +1,5 @@
 import { CosmosCanvas } from '@/components/CosmosCanvas'
-import { useSiteTheme } from '@/lib/theme'
+import { useSiteTheme } from '@/utils/theme'
 
 export function HeroSection() {
   const { theme } = useSiteTheme()
