@@ -2,12 +2,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { restoreGithubPagesRedirect } from '@/app'
 import { DEFAULT_SITE_DESCRIPTION } from '@/app/page-head'
 import { LocaleProvider, loadSiteLocale } from '@/i18n/locale'
+import { REPO_URL } from '@/pages/interweave/-utils/releases'
 import { routeTree } from '@/routeTree.gen.ts'
 import { ThemeProvider } from '@/utils/theme'
 
@@ -35,6 +36,7 @@ describe('official-website file-based sub-routes', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
   })
 
   it('provides index.tsx in every route directory under src/pages', () => {
@@ -73,7 +75,7 @@ describe('official-website file-based sub-routes', () => {
     expect(router.state.location.pathname).toBe(from)
     expect(router.state.matches.some(m => m.routeId === '/interweave/')).toBe(true)
 
-    renderWithRouter(router)
+    const { container } = renderWithRouter(router)
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
     expect(document.title).toContain('Interweave')
     expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toContain('Interweave')
@@ -83,6 +85,73 @@ describe('official-website file-based sub-routes', () => {
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.getAttribute('href')).toMatch(
       /interweave\/logo\.png$/
     )
+
+    const layout = container.querySelector('web-ui-layout')
+    expect(layout).toBeTruthy()
+    expect(layout?.hasAttribute('no-sidebar')).toBe(true)
+    expect(layout?.hasAttribute('header-glow')).toBe(true)
+    expect(container.querySelector('[slot="sidebar"]')).toBeNull()
+    expect(container.querySelector('[slot="banner"]')).toBeNull()
+    expect(container.querySelector('[slot="tabbar"]')).toBeNull()
+    expect(container.querySelector('[slot="header"]')).toBeTruthy()
+    expect(container.querySelector('web-ui-back-top')).toBeTruthy()
+    expect(container.textContent).not.toContain('真原生')
+    expect(container.querySelector('#download [role="note"]')).toBeTruthy()
+  })
+
+  it('renders GitHub ghost icon link and web-ui-select language switcher in header', async () => {
+    const router = createTestRouter('/interweave/')
+    await router.load()
+    const { container } = renderWithRouter(router)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+
+    const githubLink = container.querySelector('a[aria-label="GitHub"]')
+    expect(githubLink).toBeTruthy()
+    expect(githubLink?.getAttribute('href')).toBe(REPO_URL)
+    expect(githubLink?.getAttribute('target')).toBe('_blank')
+    expect(githubLink?.getAttribute('rel')).toBe('noopener noreferrer')
+    const githubBtn = githubLink?.querySelector('web-ui-button[variant="ghost"]')
+    expect(githubBtn).toBeTruthy()
+    expect(githubBtn?.hasAttribute('icon')).toBe(true)
+
+    const themeBtn = container.querySelector('web-ui-button[icon]:not([variant="ghost"])')
+    expect(themeBtn).toBeTruthy()
+
+    const langSelect = container.querySelector('web-ui-select[icon]')
+    expect(langSelect).toBeTruthy()
+    const options = Array.from(langSelect!.querySelectorAll('web-ui-option')).map(el => el.getAttribute('value'))
+    expect(options).toEqual(['zh-CN', 'en'])
+
+    // Verify order: GitHub -> theme toggle -> language select
+    expect(githubLink!.compareDocumentPosition(themeBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(themeBtn!.compareDocumentPosition(langSelect!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows SVG skeleton and web-ui-spinner until demo iframe finishes loading, with accessible resize bars', async () => {
+    const router = createTestRouter('/interweave/')
+
+    await router.load()
+    const { container } = renderWithRouter(router)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+
+    const spinner = container.querySelector('#demo web-ui-spinner')
+    expect(spinner).toBeTruthy()
+    const overlay = spinner?.closest('[aria-hidden]')
+    expect(overlay?.getAttribute('aria-hidden')).toBe('false')
+
+    const iframe = container.querySelector('#demo iframe')
+    expect(iframe).toBeTruthy()
+    fireEvent.load(iframe!)
+    expect(overlay?.getAttribute('aria-hidden')).toBe('true')
+
+    const separators = container.querySelectorAll('#demo [role="separator"]')
+    expect(separators).toHaveLength(3)
+    expect(separators[0]?.getAttribute('aria-orientation')).toBe('vertical')
+    expect(separators[0]?.getAttribute('aria-label')).toBe('拖曳调整窗口宽度')
+    expect(separators[1]?.getAttribute('aria-orientation')).toBe('vertical')
+    expect(separators[1]?.getAttribute('aria-label')).toBe('拖曳调整窗口宽度')
+    expect(separators[2]?.getAttribute('aria-orientation')).toBe('horizontal')
+    expect(separators[2]?.getAttribute('aria-label')).toBe('拖曳调整窗口高度')
   })
 
   it('renders 404 NotFound page with link back to / and resets site default head metadata', async () => {

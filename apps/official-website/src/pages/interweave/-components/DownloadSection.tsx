@@ -1,8 +1,9 @@
-import { RELEASES_FALLBACK_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
+import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {
-  const { status, release, platform } = useLatestInterweaveRelease()
+  const { release, platform } = useLatestInterweaveRelease()
 
+  const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
   const macosSize = release?.macosAsset ? formatFileSize(release.macosAsset.sizeBytes) : ''
   const windowsSize = release?.windowsAsset ? formatFileSize(release.windowsAsset.sizeBytes) : ''
@@ -13,89 +14,167 @@ export function DownloadSection() {
       id: 'macos',
       name: 'macOS',
       detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
+      minOs: 'macOS 13.0 及以上',
       href: release?.macosAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
-      cta: release?.macosAsset ? `下载 macOS 版 (${release.version})` : '获取 macOS 版',
+      cta: release?.macosAsset ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
       highlighted: highlightMacos
     },
     {
       id: 'windows',
       name: 'Windows',
       detail: windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE',
+      minOs: 'Windows 10 及以上',
       href: release?.windowsAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
-      cta: release?.windowsAsset ? `下载 Windows 版 (${release.version})` : '获取 Windows 版',
+      cta: release?.windowsAsset ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
       highlighted: !highlightMacos
     }
   ]
 
   return (
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
-      <div className="max-w-[60ch]">
-        <h2 className="iw-section-heading text-[var(--site-ink)]">带回你的桌面</h2>
-        <p className="iw-tabular mt-3 text-base text-[var(--site-ink-secondary)]">
-          {status === 'ready' && release
-            ? `最新版本 ${release.version}，免费开源。选择你的系统，几秒内即可开始使用。`
-            : '免费开源，提供 macOS 与 Windows 原生安装包，也可前往 GitHub Releases 获取全部版本。'}
-        </p>
-      </div>
+      <h2 className="sr-only">下载 Interweave</h2>
 
-      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {/* Platform download cards */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {platforms.map(item => (
           <div
             key={item.id}
-            className={`flex flex-col justify-between rounded-[22px] border p-7 sm:p-8 ${
-              item.highlighted
-                ? 'border-[var(--site-accent)] bg-[var(--site-bg-elevated)]'
-                : 'border-[var(--site-border)] bg-[var(--site-bg-elevated)]'
+            className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 ${
+              item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
             }`}
           >
-            <div>
-              <h3 className="text-[22px] font-semibold text-[var(--site-ink)]">{item.name}</h3>
-              <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--site-ink)]">{item.name}</h3>
+                <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+              </div>
+              <div
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08]"
+                aria-hidden="true"
+              >
+                <img src={logoSrc} alt="" width={30} height={30} className="h-[30px] w-[30px] object-contain" />
+              </div>
             </div>
 
-            <div className="mt-7">
+            <div className="mt-8">
               <a
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-medium no-underline transition-colors duration-150 ${
+                className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-[15px] font-medium no-underline transition-[background-color,color,transform] duration-150 active:scale-[0.99] ${
                   item.highlighted
                     ? 'bg-[var(--site-accent)] text-white hover:bg-[var(--site-accent-hover)]'
-                    : 'border border-[var(--site-border-strong)] bg-[var(--site-bg-subtle)] text-[var(--site-ink)] hover:border-[var(--site-accent)]'
+                    : 'bg-[var(--site-bg-subtle)] text-[var(--site-ink)] ring-1 ring-[var(--site-border)] hover:ring-[var(--site-border-strong)]'
                 }`}
               >
                 {item.cta}
               </a>
+              <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--site-border)] pt-6 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-[65ch]">
-          当前版本暂未附带商业代码签名。首次打开时，macOS 可右键选择「打开」，Windows 可在 SmartScreen
-          中选择「仍要运行」；Linux 可由源码构建。
-        </p>
+      {/* Prominent unsigned-preview installation guidance for macOS & Windows (concentric: 32px = 12px + 20px) */}
+      <div
+        role="note"
+        aria-label="首次安装系统拦截指引"
+        className="mt-5 rounded-[32px] bg-[#f59e0b]/[0.07] p-5 dark:bg-[#f59e0b]/[0.09]"
+      >
+        <div className="flex items-start gap-3.5 px-2 pt-2 sm:px-3 sm:pt-3">
+          <div
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f59e0b]/15 text-[#b45309] dark:text-[#fbbf24]"
+            aria-hidden="true"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">
+              首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截
+            </h3>
+            <p className="mt-1.5 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+              因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows
+              首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可：
+            </p>
+          </div>
+        </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-5">
-          {release?.checksumsAsset && (
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-xl bg-[var(--site-bg-subtle)] p-5">
+            <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">macOS 放行步骤</h4>
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+              <li>首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。</li>
+              <li>
+                打开<strong className="font-medium text-[var(--site-ink)]">系统设置 → 隐私与安全性</strong>
+                ，向下滚动到安全性区域。
+              </li>
+              <li>
+                找到 Interweave 拦截记录，点击
+                <strong className="font-medium text-[var(--site-ink)]">「仍要打开」</strong>
+                并确认即可正常运行。
+              </li>
+            </ol>
+          </div>
+
+          <div className="rounded-xl bg-[var(--site-bg-subtle)] p-5">
+            <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">Windows 放行步骤</h4>
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+              <li>运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。</li>
+              <li>
+                点击弹窗文字下方的<strong className="font-medium text-[var(--site-ink)]">「更多信息」</strong>。
+              </li>
+              <li>
+                点击底部出现的<strong className="font-medium text-[var(--site-ink)]">「仍要运行」</strong>
+                按钮即可通过并完成安装。
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-3 border-t border-[var(--site-border)] px-2 pt-4 pb-1 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-3">
+          <p>源码完全公开透明，支持自行核验构建；Linux 用户可由源码构建运行。</p>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-5">
+            {release?.checksumsAsset && (
+              <a
+                href={release.checksumsAsset.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
+              >
+                SHA-256 校验
+              </a>
+            )}
             <a
-              href={release.checksumsAsset.downloadUrl}
+              href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="site-focus-ring rounded-md font-medium text-[var(--site-ink)] underline decoration-[var(--site-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--site-accent)]"
+              className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
             >
-              SHA-256 校验
+              查看源码
             </a>
-          )}
-          <a
-            href={releasePageHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="site-focus-ring rounded-md font-medium text-[var(--site-ink)] underline decoration-[var(--site-border-strong)] underline-offset-4 transition-colors duration-150 hover:text-[var(--site-accent)]"
-          >
-            {'全部历史版本'}
-          </a>
+            <a
+              href={releasePageHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
+            >
+              全部历史版本
+            </a>
+          </div>
         </div>
       </div>
     </section>
