@@ -12,9 +12,12 @@
 - `settings/`：Go 拥有的应用设置契约与 Service（见 [ADR-0008](./0008-interweave-menu-and-settings.md)）。
 - `menu/`：顶部菜单命令契约与薄 Wails RPC 门面。
 - `remote/`：Go 侧出站 HTTP 能力（URL 元数据读取、SSRF 安全抓取）。
+- `i18n/`：Go 侧语言解析与基于 `go-i18n/v2` 的嵌入式国际化文案系统（`locales/active.<locale>.toml`）。
+- `mcp/`：内嵌本机只读 MCP Streamable HTTP 服务端（见 [ADR-0009](./0009-interweave-mcp-backend.md)），零 Wails 依赖，不注册 Wails Service。
+- `updater/`：应用内检查更新与一键更新内核（状态机、GitHub Releases 分页与 ETag 缓存、SHA-256 校验、CLI 分流及各平台安装/弹窗薄层）。
 - `internal/`：仅在后端多模块间复用的无领域 Go 工具。
 
-`native/` 内部按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker` 与 `opener` 子包；`native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Service，也不被前端直接调用。
+`native/` 内部按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker`、`opener`、`download`、`menu` 与私有辅助子包 `internal/`（`urlkind`、`xdg`）；`native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Service，也不被前端直接调用。
 
 ## 2. Wails 暴露面
 
@@ -27,6 +30,7 @@
 `backend/library/` 内部保持单向依赖 `service → assets / core`、`assets → core / storage / formatprobe`、`core → storage / remote / formatprobe`、`remote → formatprobe`：
 
 - **watch**：文件系统监听（`fsnotify`）把变更翻译为「重判定 Source 可用性」请求，抖动合并后交回 `core` 写入口，不注册 Wails Service 也不直接写库。
+- **syncwatch**：同步目录跨平台监听（`watcher_darwin.go`、`watcher_linux.go`、`watcher_windows.go`、`watcher_other.go`），经防抖与唤醒心跳检测触发同步，调用 `core` 与 `storage`，不注册 Wails Service。
 - **core**：承载全部产品规则、事务边界、可用性判定、输入规范化与哨兵错误；`core` 不感知 Wails 或前端。
 - **assets**：展示资产层，拥有缩略图生成、内嵌封面提取后的转码、缓存键与原生回退策略；只经 `core` 暴露的产品判定决定哪些 Source 可进入缩略图链路。
 - **service**：纯 Wails 外观，只做参数直传、core → DTO 映射（`types.go`）与错误透传；不承载规则、不直接触碰 `storage` / `remote`。

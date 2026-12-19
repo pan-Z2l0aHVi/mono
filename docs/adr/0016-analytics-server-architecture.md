@@ -39,7 +39,7 @@
 
 - **拒绝按信号类型分端点（`/events` + `/errors`）**：`browser-kit/tracker` 默认将行为埋点与页面错误混在同一批量队列发往单一 URL；统一信封 + `payload` 既匹配单队列传输，又允许不同 `event` 自由扩展字段而无需频繁变更顶层 Schema。
 - **拒绝整批原子拒绝（400）与强制客户端 `event_id`**：`sendBeacon` / `no-cors` 无法消费响应体，整批拒绝会放大单条脏数据的丢数面；`tracker` 入队时已冻结含毫秒 `timestamp` 的数据快照，内容哈希足以覆盖重发去重并减少前端接入负担。
-- **Phase 2 选用 PostgreSQL 16 原生月分区 + 单连接 Advisory Lock Worker**：复用仓库已有后端生态与单二进制运维模型，以 `BYTEA` 原始日志、`xid8` 游标与同事务增量 Rollup 满足中小规模产品分析需求，避免过早引入独立消息队列或 ClickHouse 运维复杂度。
+- **Phase 2 选用 PostgreSQL 17 原生月分区 + 单连接 Advisory Lock Worker**：复用仓库已有后端生态与单二进制运维模型，以 `BYTEA` 原始日志、`xid8` 游标与同事务增量 Rollup 满足中小规模产品分析需求，避免过早引入独立消息队列或 ClickHouse 运维复杂度。
 
 ## 后果
 

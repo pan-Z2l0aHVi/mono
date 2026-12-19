@@ -32,13 +32,13 @@
 - HTTP 与 gRPC 共用启动/关停协调。收到终止信号后停止接收新请求、优雅排空在途请求，并受配置的关停期限约束。
 - gRPC 支持本地明文和 TLS 配置入口；证书签发、分发和轮换由部署层负责。
 - 模板产出单个 Go 可执行文件。容器镜像和部署平台配置由部署层决定。
-- 提供一个轻量资源 CRUD 示例演示 HTTP handler、service 与 repository 边界。示例存储仅用于演示且不承诺持久化；业务 RPC 按服务契约添加。数据库、迁移、缓存、消息队列不属于模板默认内容。
+- 模板基线提供轻量示例演示 HTTP handler、service 与 repository 边界，数据库、迁移、缓存、消息队列不属于模板默认内容；具体服务按需接入持久化与业务 RPC（如 `apps/user-server/` 已演进为含 PostgreSQL 持久化与 gRPC 业务 RPC 的用户中心，见 [ADR-0017](./0017-user-server-architecture.md)）。
 - 提供启动、健康检查和示例接口的最小自动化测试。首版统一日志和 request ID；metrics/tracing 按服务需求后续接入。
 
 ### Monorepo 集成
 
 - 服务包名为 `@greypan/<name>-server`，`private: true`。`build` 生成 `bin/<name>-server`，`dev` 启动服务，`test` 运行 Go 测试。
-- 同步在 `.changeset/config.json` 列入 ignore、在 `commitlint.config.js` 登记 scope、在根 `package.json` 提供开发命令。
+- 通过 Changesets 纯 SemVer 版本化（`privatePackages: { version: true, tag: false }`）：不列入 `.changeset/config.json` 的 `ignore`，而在 `scripts/policies/changeset-ignore-coverage.mjs` 的 `allowedPrivateVersioned` 显式放行（详见 [ADR-0019](./0019-backend-services-deployment.md)）；同步在 `commitlint.config.js` 登记 scope、在根 `package.json` 提供开发命令。
 - Go 格式与静态检查由全仓 `check-go` 覆盖；CI 缓存和触发路径覆盖 `apps/*/go.mod`、`apps/*/go.sum`。
 
 ## 取舍
@@ -51,6 +51,6 @@
 
 ## 后果
 
-- `apps/user-server/` 是最小启动模板的参考实现。新增服务可复制其骨架，并按需启用 HTTP/gRPC listener 与基础设施。
+- `apps/user-server/` 源自本模板，现已演进为带 PostgreSQL 持久化、goose 迁移与 gRPC 鉴权接口的用户中心（详见 [ADR-0017](./0017-user-server-architecture.md)）；新增服务可参考其分层骨架与 Monorepo 集成方式，按需启用 HTTP/gRPC listener 与基础设施。
 - 改动 Proto 契约时必须运行代码生成并审查源 `.proto` 与生成结果；业务服务不得直接读取其他服务的数据库。
 - 模板及脚本的具体行为以源码和 `package.json` 为准；本 ADR 记录稳定边界与设计理由。

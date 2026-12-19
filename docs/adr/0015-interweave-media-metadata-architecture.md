@@ -67,7 +67,7 @@
 - **入库期元数据探测**：先读有界头部（图片/音频 2 MiB、视频 512 KiB）调用 `formatprobe.Probe`；期望字段缺失且 `Content-Length` 大于头部长度时经 `remoteRangeReader` 按需 Range 读取尾部 `moov` 或音频封面，预算独立且失败不影响元数据。
 - **视图按需缩略图独立预算**：`GET /resource-thumbnail/<id>?size=<tier>` 对 `SourceTypeURL` 在缓存未命中时按需构建并持久化：
   - 远程图片：`remoteSem(4)`、单图 ≤20 MiB、全局共享在途缓冲 ≤96 MiB、8s 超时；
-  - 远程视频：`remoteVideoSem(2)`、单会话硬预算 **12 MiB / 32 次请求 / 10s**、1280px 主帧落盘；
+  - 远程视频：`remoteVideoSem(3)`、单会话硬预算 **24 MiB / 64 次请求 / 20s**、1280px 主帧落盘；
   - 远程 PDF：`remoteDocSem(2)`、单文件 ≤16 MiB（纳入 96 MiB 共享在途缓冲）、10s 超时、强制 `%PDF-` 魔数与 `{application/pdf, application/octet-stream, ""}` 双条件校验、1280px 主帧落盘。
 - **硬性安全不变量**：**任何平台原生媒体/文档框架或外部子进程严禁直接访问外部不可信 HTTP(S) URL**。远程视频一律经由独立监听器 `RemoteRangeProxy`（`127.0.0.1:0` + 32 字节一次性 Token + `RemoteAddr`/`Host` 强校验 + 禁 `Origin` + MIME/偏移 0 容器魔数白名单 + Session `ETag`/`Last-Modified` 锁定 + 禁 `3xx` 透传）转发给 `remote.NewSSRFSafeRangeClient`：直连与代理回退路径在 `DialContext` 强校验全部解析 IP 消除 DNS Rebinding，系统代理路径在初始请求与每跳重定向（≤3 跳）前执行目标 URL 与 DNS 预解析公网 IP 校验（用户显式配置的系统代理侧 DNS Rebinding 记为残余信任边界）。
 - **负缓存与取消边界**：单会话确定性失败（不支持格式、平台缺少原生远程抽帧能力 `ErrPlatformUnsupported`、403/404/410、不支持 Range、单会话预算耗尽）受 `urlGen` 门控写入后端 5 分钟 `remoteNegCache`；其中 `ErrPlatformUnsupported` 因平台不发起回环请求、零命中属预期，在回环零命中启发式之前短路写负缓存并快速降级为 `ErrUnsupportedThumbnail`，与「具备原生能力但本机回环零命中（疑似系统 PAC/代理劫持）」明确区分；`context.Canceled`、全局 96 MiB 缓冲满（`errRemoteBufferFull`）及 PAC 劫持零命中绝不写负缓存；前端 `thumbnailState.ts` 仅保留 20s 短 TTL 失败记忆抑制虚拟滚动高频重试。

@@ -29,7 +29,7 @@ Interweave 的 `/map` 视图面向中大规模本地资源库，需要在一个�
 
 限界上下文隔离遵循三层规则：
 
-- **保留外壳**：前端路由 `/map`、组件目录 `apps/interweave/frontend/src/components/map/`（含 `MapCanvas.vue`、`MapHeader.vue`、`MapResourceDrawer.vue`、`mapSession.ts`）、Go 布局包 `apps/interweave/backend/library/core/maplayout` 与 Wails 服务外观 `MapService` 保持既有壳层命名。
+- **保留外壳**：前端路由 `/map`、页面目录 `apps/interweave/frontend/src/pages/map/`（含 `-components/map-canvas/index.vue`、`-components/map-header/index.vue`、`-components/map-resource-drawer/index.vue` 与 `-utils/map-session.ts`）、Go 布局包 `apps/interweave/backend/library/core/maplayout` 与 Wails 服务外观 `MapService` 保持既有壳层命名。
 - **统一内核**：`MapService` 的星系 UI DTO、`core/maplayout` 的输入/输出结构、前端 Canvas 引擎类型与视图事件统一采用上述星系英文词表。
 - **底层隔离**：`storage`、纯语义 `core` 与 MCP 工具层严格保持 `Tag` / `Resource` 语义，不引入天文隐喻或 2D 几何字段。
 
