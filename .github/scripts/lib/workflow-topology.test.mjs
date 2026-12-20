@@ -800,13 +800,23 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
 
     assert.deepEqual(report.permissions, { contents: 'read' })
-    assert.deepEqual(Object.keys(report.jobs), ['report-conclusion'])
+    assert.deepEqual(Object.keys(report.jobs), ['report-conclusion', 'report-not-applicable'])
     assert.deepEqual(report.jobs['report-conclusion'].permissions, {
       contents: 'read',
       issues: 'write',
       'pull-requests': 'write',
-      actions: 'write'
+      actions: 'write',
+      statuses: 'write'
     })
+    assert.deepEqual(report.jobs['report-not-applicable'].permissions, {
+      contents: 'read',
+      statuses: 'write'
+    })
+    assert.match(
+      report.jobs['report-not-applicable'].if,
+      /head_branch == 'changeset-release\/main'/,
+      'report-not-applicable must stay strictly scoped to the release branch'
+    )
 
     // 空壳结论自动恢复：写回 job 唯一的动作类写权限只用于触发一次 --failed 重跑，模型仍不在这条 job 里。
     const retryName = 'Auto-rerun empty review output'
@@ -814,7 +824,13 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const autoRetryStep = namedStep(reportText, retryName)
     const commentStep = namedStep(reportText, commentName)
     assert.equal(report.stepJobs[retryName], 'report-conclusion')
-    assert.deepEqual(report.stepIdsByJob['report-conclusion'], ['pull', 'findings', 'auto_retry', 'gate_decision'])
+    assert.deepEqual(report.stepIdsByJob['report-conclusion'], [
+      'pull',
+      'findings',
+      'auto_retry',
+      'gate_decision',
+      'post_comment'
+    ])
     assert.match(report.steps[retryName], /^success\(\)/, 'an earlier failure must not trigger a rerun')
     assert.match(
       report.steps[retryName],

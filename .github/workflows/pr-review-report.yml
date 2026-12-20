@@ -30,6 +30,8 @@ jobs:
       pull-requests: write
       # 只对第一次 attempt 的空壳结论触发一次 --failed 重跑；模型仍不在这条 job 里运行。
       actions: write
+      # 评论落盘后向对应 head_sha 上报独立 commit status，消除 gate 绿与评论落盘之间的竞态窗口。
+      statuses: write
 
     steps:
       - uses: actions/checkout@v7
@@ -165,6 +167,7 @@ jobs:
           path: ${{ runner.temp }}/pr-review-gate-decision
 
       - name: Post conclusion comment
+        id: post_comment
         if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
         env:
           PR_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
@@ -179,3 +182,34 @@ jobs:
           PR_REVIEW_DECISION_DIR: ${{ runner.temp }}/pr-review-gate-decision
           GH_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report
+
+      - name: Report review status
+        # 仅在评论步骤执行后上报：成功报 success，失败报 failure（fail-closed）。
+        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
+          PR_REVIEW_COMMENT_OUTCOME: ${{ steps.post_comment.outcome }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report-status
+
+  report-not-applicable:
+    name: Report review status (exempt branch)
+    # 仅针对发版分支 changeset-release/main 上报豁免 status，避免纳入 ruleset required check 后发版 PR 死锁。
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch == 'changeset-release/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+
+    steps:
+      - name: Report exempt status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$PR_REVIEW_HEAD_SHA"             -f state=success             -f context='PR review reported'             -f description='Release branch PR exempt from review report'             -f target_url="$TARGET_URL" >/dev/null

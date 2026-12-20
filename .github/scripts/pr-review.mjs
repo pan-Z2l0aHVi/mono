@@ -24,6 +24,7 @@ import {
   PR_REVIEW_CONFIG_ENV,
   PR_REVIEW_GATE_JOB_NAME,
   PR_REVIEW_JOB_NAME,
+  PR_REVIEW_REPORTED_STATUS_CONTEXT,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT
 } from './lib/workflow-topology.mjs'
@@ -1203,6 +1204,14 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     createComment: (number, body) => client.apiJson(`issues/${number}/comments`, { method: 'POST', fields: { body } }),
     updateComment: (commentId, body) =>
       client.apiJson(`issues/comments/${commentId}`, { method: 'PATCH', fields: { body } }),
+    createCommitStatus: (
+      sha,
+      { state, context = PR_REVIEW_REPORTED_STATUS_CONTEXT, description = '', targetUrl = '' }
+    ) => {
+      const fields = { state, context, description: String(description).slice(0, 140) }
+      if (targetUrl) fields.target_url = targetUrl
+      return client.apiJson(`statuses/${sha}`, { method: 'POST', fields })
+    },
     runs: headSha =>
       client.apiJson(`actions/runs?head_sha=${headSha}&event=pull_request&status=completed&per_page=20`)
         ?.workflow_runs ?? [],
@@ -3677,6 +3686,32 @@ export function commandReport({ runtime, env, adapter } = {}) {
   appendReportSummary({ number, status, meta, outcome: `已创建结论评论 #${created.id}`, runtime: rt })
 }
 
+export function commandReportStatus({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'PR_REVIEW_HEAD_SHA'])
+  const headSha = requireSha(required.PR_REVIEW_HEAD_SHA, 'PR_REVIEW_HEAD_SHA')
+  const number = pullNumber({ allowRefFallback: false, env: rt.env })
+  const commentOutcome = String(rt.env.PR_REVIEW_COMMENT_OUTCOME ?? '').trim()
+  const runId = String(rt.env.WORKFLOW_RUN_ID ?? rt.env.GITHUB_RUN_ID ?? '').trim()
+  const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
+  const targetUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const ok = commentOutcome === 'success'
+  const state = ok ? 'success' : 'failure'
+  const label = number ? `PR #${number}` : headSha.slice(0, 7)
+  const description = ok
+    ? `Review conclusion comment posted for ${label}`
+    : `Failed to post review conclusion comment for ${label} (outcome=${commentOutcome || 'unknown'})`
+  gh.createCommitStatus(headSha, {
+    state,
+    context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+    description,
+    targetUrl
+  })
+  rt.log(`reported commit status '${PR_REVIEW_REPORTED_STATUS_CONTEXT}': ${state} (${description})`)
+  return { state, context: PR_REVIEW_REPORTED_STATUS_CONTEXT, description, headSha }
+}
+
 const commands = {
   preflight: commandPreflight,
   prepare: commandPrepare,
@@ -3690,7 +3725,8 @@ const commands = {
   'verify-no-automerge': commandVerifyNoAutomerge,
   'resolve-gate-decision': commandResolveGateDecision,
   'auto-retry': commandAutoRetry,
-  report: commandReport
+  report: commandReport,
+  'report-status': commandReportStatus
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
