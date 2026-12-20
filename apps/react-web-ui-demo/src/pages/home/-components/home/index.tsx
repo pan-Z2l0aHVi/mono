@@ -542,7 +542,7 @@ function Home() {
   ]
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12 flex flex-col items-center text-center">
+    <div className="max-w-4xl mx-auto py-8 sm:py-12 flex flex-col items-center text-center">
       <div className="group relative mb-7">
         <div className="absolute -inset-1.5 rounded-[34px] bg-linear-to-tr from-[#d96bd9] via-[#9076f5] to-[#4e7ef5] opacity-35 blur-xl transition-opacity duration-[calc(var(--wui-duration-focus,200ms)*2.5)] group-hover:opacity-65 motion-reduce:transition-none sm:rounded-[38px]"></div>
         <img
