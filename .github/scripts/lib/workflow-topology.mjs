@@ -5,6 +5,9 @@ export const FAST_CHECK_JOB_NAME = 'fast-check'
 // gate 升 required 后 review/gate 在途同样代表审查证据未落定。
 export const PR_REVIEW_JOB_NAME = 'PR review'
 export const PR_REVIEW_GATE_JOB_NAME = 'PR review gate'
+// 异步写回 workflow (pr-review-report.yml) 落盘结论评论后上报的独立 commit status 名；
+// 纳入 main protection ruleset 后可彻底消除「PR review gate 绿 -> 评论落盘」10–30s 竞态窗口。
+export const PR_REVIEW_REPORTED_STATUS_CONTEXT = 'PR review reported'
 
 // 允许触发 pr-auto-update-queue.yml 自动合并状态收敛的 PR workflow 路径白名单（唯一权威定义，见 ADR-0011）。
 // 使用仓库内路径而非 display name，防止 PR 分支新增同名 workflow 冒充触发源。
@@ -403,7 +406,7 @@ export function localActionBootstrapViolations(text) {
 
 // 需要向 GitHub 开口才要凭据，所以表里记的是命令而不是脚本：prepare 只读本地文件，run 需只读抓取同仓关联 Issue。
 const ghCommands = {
-  'pr-review.mjs': ['prior-run', 'run', 'gate', 'resolve-pull', 'report']
+  'pr-review.mjs': ['prior-run', 'run', 'gate', 'resolve-pull', 'report', 'report-status']
 }
 
 // gh 只认 GH_TOKEN，runner 不会替普通步骤注入 GITHUB_TOKEN：缺凭据不是「跳过这一步」，

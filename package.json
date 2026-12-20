@@ -10,6 +10,7 @@
     "test": "turbo test --concurrency=50%",
     "commit": "git-cz",
     "publish-new-pack": "bash scripts/workflow/publish-new-pack.sh",
+    "agent:merge-pr": "node scripts/workflow/merge-pr.mjs",
     "check-pre-commit": "turbo run build --filter=@greypan/monorepo-kit && node scripts/checks/check-pre-commit.mjs",
     "check-pre-push": "node scripts/checks/check-pre-push.mjs",
     "check-policy": "node scripts/checks/check-policy.mjs",
