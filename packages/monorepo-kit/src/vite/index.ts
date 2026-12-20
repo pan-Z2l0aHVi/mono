@@ -4,6 +4,7 @@
 
 export { devHttpsPlugin, type DevHttpsOptions } from './dev-https'
 export { testPorts, type TestPortsPluginOptions } from './ports'
+export { preloadChunksPlugin, type PreloadChunksOptions } from './preload-chunks'
 export {
   vendorCodeSplittingGroups,
   type VendorCodeSplittingFramework,
