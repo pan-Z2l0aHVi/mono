@@ -56,12 +56,12 @@ function demoVirtualInterceptPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   root: upstreamFrontendDir,
   base: process.env.GITHUB_BASE_PATH ?? './',
   cacheDir: path.resolve(demoDir, 'node_modules/.vite'),
   publicDir: path.resolve(demoDir, 'public'),
-  logLevel: isVerbose ? 'info' : 'warn',
+  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
   build: {
     outDir: path.resolve(demoDir, 'dist'),
     emptyOutDir: true,
@@ -159,4 +159,4 @@ export default defineConfig({
   css: {
     transformer: 'lightningcss'
   }
-})
+}))
