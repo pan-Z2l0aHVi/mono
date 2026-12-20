@@ -1935,8 +1935,6 @@ function workspaceDependencies(manifest) {
     'apps/user-server/go.mod',
     'deploy/compose.yaml',
     'deploy/.env.example',
-    'deploy/Caddyfile',
-    'deploy/caddy/Dockerfile',
     '.mise.toml'
   ]) {
     assert.equal(
@@ -1961,10 +1959,10 @@ function workspaceDependencies(manifest) {
     /lookup_service_meta/,
     'backend-verify.yml resolve job must verify service registration in deploy/scripts/deploy-remote.sh'
   )
-  assert.match(
-    workflowJob(workflowText['backend-verify.yml'], 'verify-caddy'),
-    /caddy validate --config \/etc\/caddy\/Caddyfile --adapter caddyfile/,
-    'backend-verify.yml verify-caddy job must validate deploy/Caddyfile inside the built Caddy image'
+  assert.doesNotMatch(
+    workflowText['backend-verify.yml'],
+    /^ {2}verify-caddy:/m,
+    'backend-verify.yml must not define retired verify-caddy job'
   )
   for (const serviceDir of fs
     .readdirSync(path.join(repoRoot, 'apps'), { withFileTypes: true })
