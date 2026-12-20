@@ -150,7 +150,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       await nextTick()
       const combobox = mounted.host.querySelector<WebUiCombobox>('web-ui-combobox[aria-label="筛选标签"]')
       expect(combobox).toBeTruthy()
-      expect(combobox?.getAttribute('variant')).toBe('ghost')
+      expect(combobox?.getAttribute('variant')).toBe('secondary')
       expect(combobox?.value).toEqual(['摄影'])
 
       // 输入文本实时过滤下方标签云
