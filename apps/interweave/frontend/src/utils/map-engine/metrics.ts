@@ -1,17 +1,42 @@
 export const SPIRAL_ARMS = 3
-export const SPIRAL_R0 = 320
-export const SPIRAL_K = 0.34
-const SPIRAL_BAND_WORLD_WIDTH = 150
-const SPIRAL_MIN_T = -1.4
+export const SPIRAL_R0 = 620
+export const SPIRAL_K = 0.52
+export const SPIRAL_KNEE_T = 4.2
+export const SPIRAL_KNEE_R = SPIRAL_R0 * Math.exp(SPIRAL_K * SPIRAL_KNEE_T)
+export const SPIRAL_KNEE_SLOPE = SPIRAL_K * SPIRAL_KNEE_R
+
+const SPIRAL_MIN_T = -0.9
 
 export interface SpiralStrokeMetrics {
   bandWorldWidth: number
   minT: number
 }
 
-export function computeSpiralStrokeMetrics(): SpiralStrokeMetrics {
+/**
+ * C¹ 连续混合对数-阿基米德螺线半径（与 Go 后端 maplayout/orbit_math.go 完全一致）：
+ * t <= SPIRAL_KNEE_T 保持对数螺线旋涡感，t > SPIRAL_KNEE_T 转为等臂距线性扩展。
+ */
+export function spiralRadius(t: number): number {
+  if (t <= SPIRAL_KNEE_T) {
+    return SPIRAL_R0 * Math.exp(SPIRAL_K * t)
+  }
+  return SPIRAL_KNEE_R + SPIRAL_KNEE_SLOPE * (t - SPIRAL_KNEE_T)
+}
+
+/**
+ * spiralRadius 的精确闭式逆函数（对所有 r >= 1.0 成立）。
+ */
+export function spiralTForRadius(r: number): number {
+  if (r <= SPIRAL_KNEE_R) {
+    return Math.log(Math.max(r, 1) / SPIRAL_R0) / SPIRAL_K
+  }
+  return SPIRAL_KNEE_T + (r - SPIRAL_KNEE_R) / SPIRAL_KNEE_SLOPE
+}
+
+export function computeSpiralStrokeMetrics(targetOuterR = 1000): SpiralStrokeMetrics {
+  const bandWorldWidth = Math.max(360, Math.min(targetOuterR * 0.13, 680))
   return {
-    bandWorldWidth: SPIRAL_BAND_WORLD_WIDTH,
+    bandWorldWidth,
     minT: SPIRAL_MIN_T
   }
 }

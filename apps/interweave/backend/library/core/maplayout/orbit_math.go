@@ -5,14 +5,37 @@ import (
 	"math"
 )
 
+var (
+	spiralKneeR     = spiralR0 * math.Exp(spiralK*spiralKneeT)
+	spiralKneeSlope = spiralK * spiralKneeR
+)
+
 func fnv32a(s string) uint32 {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(s))
 	return h.Sum32()
 }
 
+// spiralRadius 计算 C¹ 连续的混合对数-阿基米德螺线半径：
+// t <= spiralKneeT 时按对数螺线增长保留银河中心旋涡感；
+// t > spiralKneeT 时按切线斜率线性增长，确保任意大规模星系外圈等臂距无限扩展。
+func spiralRadius(t float64) float64 {
+	if t <= spiralKneeT {
+		return spiralR0 * math.Exp(spiralK*t)
+	}
+	return spiralKneeR + spiralKneeSlope*(t-spiralKneeT)
+}
+
+// spiralTForRadius 是 spiralRadius 的精确闭式逆函数（对所有 r >= 1.0 成立）。
+func spiralTForRadius(r float64) float64 {
+	if r <= spiralKneeR {
+		return math.Log(math.Max(r, 1.0)/spiralR0) / spiralK
+	}
+	return spiralKneeT + (r-spiralKneeR)/spiralKneeSlope
+}
+
 func spiralPoint(armIdx int, t float64) (x, y, r, ang float64) {
-	r = spiralR0 * math.Exp(spiralK*t)
+	r = spiralRadius(t)
 	ang = (float64(armIdx)*2*math.Pi)/float64(numSpiralArms) + t
 	x = math.Cos(ang) * r
 	y = math.Sin(ang) * r
@@ -39,14 +62,14 @@ type orbitSpeedProfile struct {
 
 var (
 	sTypeOrbitSpeed = orbitSpeedProfile{
-		refA:         120.0,
+		refA:         180.0,
 		baseSpeed:    0.35,
 		minBaseSpeed: 0.008,
 		maxOmega:     0.75,
 		maxLinearV:   135.0,
 	}
 	pTypeOrbitSpeed = orbitSpeedProfile{
-		refA:         260.0,
+		refA:         460.0,
 		baseSpeed:    0.24,
 		minBaseSpeed: 0.008,
 		maxOmega:     0.30,
@@ -131,31 +154,169 @@ func solveKeplerEccentricAnomaly(meanAnomaly, ecc float64) float64 {
 	return E
 }
 
-func minEllipsePairDistance(a1, b1, f1, rot1, a2, b2, f2, rot2 float64) float64 {
-	const samples = 36
-	cos1, sin1 := math.Cos(rot1), math.Sin(rot1)
-	cos2, sin2 := math.Cos(rot2), math.Sin(rot2)
-	var pts1 [samples][2]float64
-	for i := 0; i < samples; i++ {
-		th := (float64(i) * 2 * math.Pi) / float64(samples)
-		ex := f1 + math.Cos(th)*a1
-		ey := math.Sin(th) * b1
-		pts1[i] = [2]float64{ex*cos1 - ey*sin1, ex*sin1 + ey*cos1}
-	}
-	minDist := math.Inf(1)
-	for j := 0; j < samples; j++ {
-		th := (float64(j) * 2 * math.Pi) / float64(samples)
-		ex := f2 + math.Cos(th)*a2
-		ey := math.Sin(th) * b2
-		x2, y2 := ex*cos2-ey*sin2, ex*sin2+ey*cos2
-		for i := 0; i < samples; i++ {
-			d := math.Hypot(x2-pts1[i][0], y2-pts1[i][1])
-			if d < minDist {
-				minDist = d
+// ellipseFocusMinFactor 计算焦心位于原点、中心在 (a*ecc, 0)、短半轴为 a*aspect 的椭圆上
+// 任意一点到原点的最小距离与半长轴 a 的精确闭式比值。
+// 当 aspect < 1 且 ecc < 1 - aspect^2 时，最小距离取在 cos(theta) = -ecc/(1 - aspect^2) 处，
+// 严格闭合 aspect < sqrt(1 - ecc^2) 情形下的安全下界。
+func ellipseFocusMinFactor(ecc, aspect float64) float64 {
+	e := math.Abs(ecc)
+	if aspect < 1.0 {
+		denom := 1.0 - aspect*aspect
+		if e < denom {
+			radicand := 1.0 - (e*e)/denom
+			if radicand > 0 {
+				return aspect * math.Sqrt(radicand)
 			}
 		}
 	}
-	return minDist
+	return math.Max(1e-6, 1.0-e)
+}
+
+func pointToSegDistSq(px, py, ax, ay, bx, by float64) float64 {
+	abx := bx - ax
+	aby := by - ay
+	lenSq := abx*abx + aby*aby
+	if lenSq <= 1e-18 {
+		dx := px - ax
+		dy := py - ay
+		return dx*dx + dy*dy
+	}
+	t := ((px-ax)*abx + (py-ay)*aby) / lenSq
+	if t < 0 {
+		t = 0
+	} else if t > 1 {
+		t = 1
+	}
+	cx := ax + t*abx
+	cy := ay + t*aby
+	dx := px - cx
+	dy := py - cy
+	return dx*dx + dy*dy
+}
+
+func orient2D(ax, ay, bx, by, cx, cy float64) float64 {
+	return (bx-ax)*(cy-ay) - (by-ay)*(cx-ax)
+}
+
+func segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy float64) bool {
+	o1 := orient2D(ax, ay, bx, by, cx, cy)
+	o2 := orient2D(ax, ay, bx, by, dx, dy)
+	o3 := orient2D(cx, cy, dx, dy, ax, ay)
+	o4 := orient2D(cx, cy, dx, dy, bx, by)
+	return ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))
+}
+
+func segToSegDistSq(ax, ay, bx, by, cx, cy, dx, dy float64) float64 {
+	if segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+		return 0
+	}
+	d1 := pointToSegDistSq(ax, ay, cx, cy, dx, dy)
+	d2 := pointToSegDistSq(bx, by, cx, cy, dx, dy)
+	d3 := pointToSegDistSq(cx, cy, ax, ay, bx, by)
+	d4 := pointToSegDistSq(dx, dy, ax, ay, bx, by)
+	m := d1
+	if d2 < m {
+		m = d2
+	}
+	if d3 < m {
+		m = d3
+	}
+	if d4 < m {
+		m = d4
+	}
+	return m
+}
+
+// ellipseOrbit 描述单条旋转椭圆轨道的几何参数（值传递，零堆分配）。
+type ellipseOrbit struct {
+	a, b, f, rot float64
+}
+
+// minEllipsePairDistance 使用零堆分配两阶段局部细化算法计算两条椭圆曲线之间的最小欧氏距离：
+// 阶段 1：48 点粗扫定位最近 Top-2 参数邻域；
+// 阶段 2：在 Top-2 邻域各做 12 段细分并求精确线段-线段距离，消除大半径轨道上的弦切漏检。
+func minEllipsePairDistance(e1, e2 ellipseOrbit) float64 {
+	const (
+		coarseN = 48
+		refineN = 12
+		twoPi   = 2 * math.Pi
+		step    = twoPi / float64(coarseN)
+	)
+	cos1, sin1 := math.Cos(e1.rot), math.Sin(e1.rot)
+	cos2, sin2 := math.Cos(e2.rot), math.Sin(e2.rot)
+
+	var pts1 [coarseN][2]float64
+	var pts2 [coarseN][2]float64
+	for i := 0; i < coarseN; i++ {
+		th := float64(i) * step
+		ct, st := math.Cos(th), math.Sin(th)
+		ex1 := e1.f + ct*e1.a
+		ey1 := st * e1.b
+		pts1[i] = [2]float64{ex1*cos1 - ey1*sin1, ex1*sin1 + ey1*cos1}
+
+		ex2 := e2.f + ct*e2.a
+		ey2 := st * e2.b
+		pts2[i] = [2]float64{ex2*cos2 - ey2*sin2, ex2*sin2 + ey2*cos2}
+	}
+
+	best1DistSq, best2DistSq := math.Inf(1), math.Inf(1)
+	best1I, best1J := 0, 0
+	best2I, best2J := 0, 0
+
+	for i := 0; i < coarseN; i++ {
+		x1, y1 := pts1[i][0], pts1[i][1]
+		for j := 0; j < coarseN; j++ {
+			dx := x1 - pts2[j][0]
+			dy := y1 - pts2[j][1]
+			dSq := dx*dx + dy*dy
+			if dSq < best1DistSq {
+				best2DistSq, best2I, best2J = best1DistSq, best1I, best1J
+				best1DistSq, best1I, best1J = dSq, i, j
+			} else if dSq < best2DistSq && (i != best1I || j != best1J) {
+				best2DistSq, best2I, best2J = dSq, i, j
+			}
+		}
+	}
+
+	minDistSq := best1DistSq
+	candidates := [2][2]int{{best1I, best1J}, {best2I, best2J}}
+	var seg1 [refineN + 1][2]float64
+	var seg2 [refineN + 1][2]float64
+
+	for c := 0; c < 2; c++ {
+		ci, cj := candidates[c][0], candidates[c][1]
+		t1Start := float64(ci-1) * step
+		t2Start := float64(cj-1) * step
+		subStep := (2.0 * step) / float64(refineN)
+
+		for k := 0; k <= refineN; k++ {
+			th1 := t1Start + float64(k)*subStep
+			ex1 := e1.f + math.Cos(th1)*e1.a
+			ey1 := math.Sin(th1) * e1.b
+			seg1[k] = [2]float64{ex1*cos1 - ey1*sin1, ex1*sin1 + ey1*cos1}
+
+			th2 := t2Start + float64(k)*subStep
+			ex2 := e2.f + math.Cos(th2)*e2.a
+			ey2 := math.Sin(th2) * e2.b
+			seg2[k] = [2]float64{ex2*cos2 - ey2*sin2, ex2*sin2 + ey2*cos2}
+		}
+
+		for k := 0; k < refineN; k++ {
+			ax, ay := seg1[k][0], seg1[k][1]
+			bx, by := seg1[k+1][0], seg1[k+1][1]
+			for m := 0; m < refineN; m++ {
+				dSq := segToSegDistSq(ax, ay, bx, by, seg2[m][0], seg2[m][1], seg2[m+1][0], seg2[m+1][1])
+				if dSq < minDistSq {
+					minDistSq = dSq
+					if minDistSq == 0 {
+						return 0
+					}
+				}
+			}
+		}
+	}
+
+	return math.Sqrt(minDistSq)
 }
 
 func compareResourceOrder(a, b ResourceInput) bool {

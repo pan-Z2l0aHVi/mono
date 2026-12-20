@@ -61,3 +61,47 @@ export function formatTokenAriaLabel(
   }
   return formatBuiltinLabel(template, labelOrParams)
 }
+
+/**
+ * 解析当前生效的可见胶囊数量（受 `maxTags` 硬上限与测量值约束）。
+ */
+export function resolveEffectiveVisibleCount(
+  total: number,
+  measuredVisibleCount: number,
+  maxTags: number | undefined
+): number {
+  if (total <= 0 || maxTags === 0) return 0
+  if (measuredVisibleCount > 0) return Math.min(measuredVisibleCount, total)
+  const cap = typeof maxTags === 'number' && Number.isFinite(maxTags) ? Math.max(0, Math.floor(maxTags)) : total
+  return Math.min(total, cap)
+}
+
+/**
+ * 截取末尾（最新选中）的可见胶囊切片并返回左侧折叠数量。
+ */
+export function sliceVisibleTail<T>(
+  items: readonly T[],
+  visibleCount: number
+): {
+  visibleItems: T[]
+  hiddenCount: number
+} {
+  const hiddenCount = Math.max(0, items.length - visibleCount)
+  return {
+    visibleItems: items.slice(hiddenCount),
+    hiddenCount
+  }
+}
+
+/**
+ * 将可见区索引映射到尾部切片对应的原始值。
+ */
+export function resolveVisibleTokenValue(
+  values: readonly string[],
+  visibleIndex: number,
+  visibleCount: number
+): string | undefined {
+  if (visibleIndex < 0 || visibleIndex >= visibleCount) return undefined
+  const hiddenCount = Math.max(0, values.length - visibleCount)
+  return values[hiddenCount + visibleIndex]
+}

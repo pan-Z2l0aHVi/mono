@@ -298,21 +298,22 @@ export const defineOverlayPortal = () =>
   })
 
 /**
- * 判断 node 是否是 slot 已分配节点（或其 light DOM 后代），即 node 实际渲染在 shadowRoot 内。
- * slotted 内容的 parentNode 仍停留在 light DOM，因此不能用普通祖先遍历跨过 shadow 边界，
- * 只能通过 slot.assignedNodes() 判断内容被渲染到哪个 slot。
+ * 判断 node 是否是 slot 已分配节点（或其 light DOM / 嵌套 shadow 子树后代），即 node 实际渲染在 shadowRoot 内。
+ * slotted 内容的 parentNode 仍停留在 light DOM，而组件内部（如 combobox / multi-select 的 +N popover）
+ * 又位于嵌套 shadowRoot 内，因此需结合 slot.assignedNodes({ flatten: true }) 与跨 shadow 边界上行判定。
  */
 function isAssignedIntoTarget(node: Node, assignedNode: Node, boundary: Node): boolean {
   let current: Node | null = node
   while (current && current !== boundary) {
     if (current === assignedNode) return true
-    current = current.parentNode
+    current = getParentAcrossShadow(current)
   }
   return false
 }
 
-/** parentNode 为 null 时跨过 shadow 边界上行到 host（portal panel 等 shadow 子树的 parentNode 链会断裂）。 */
+/** 沿组合树（flattened tree）上行：优先走 assignedSlot（覆盖多级 slot-in-slot 转发），再走 parentNode，最后跨 shadow 边界到 host。 */
 function getParentAcrossShadow(node: Node): Node | null {
+  if ('assignedSlot' in node && node.assignedSlot) return node.assignedSlot as Node
   if (node.parentNode) return node.parentNode
   const root = node.getRootNode()
   return root instanceof ShadowRoot ? root.host : null
@@ -339,7 +340,7 @@ function findEnclosingOpenDialog(target: Element): HTMLDialogElement | null {
         if (!(dialog instanceof HTMLDialogElement) || !dialog.open) continue
         const slots = dialog.querySelectorAll('slot')
         for (const slot of slots) {
-          for (const assigned of slot.assignedNodes()) {
+          for (const assigned of slot.assignedNodes({ flatten: true })) {
             if (!(assigned instanceof Node)) continue
             if (isAssignedIntoTarget(target, assigned, current)) return dialog
           }

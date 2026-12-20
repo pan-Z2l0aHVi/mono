@@ -265,13 +265,13 @@ describe('WebUiMultiSelect 组件', () => {
       const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
       expect(overflowBtn.getAttribute('aria-label')).toBe('2 more selected')
 
-      // 首按 Backspace 高亮首个可见胶囊并播报 tokenFocused
+      // 首按 Backspace 高亮末尾可见（最新选中）胶囊并播报 tokenFocused
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
       await flush()
       await waitForUpdate(el)
       const status = query<HTMLElement>(el.shadowRoot, '[role="status"]')
-      expect(status.textContent).toBe('Apple, press Backspace to remove')
+      expect(status.textContent).toBe('Cherry, press Backspace to remove')
       expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(true)
 
       // Escape 取消高亮态且不向 document 捕获阶段（外层 Dialog/Drawer）泄漏，再次 Escape 才放行
@@ -296,6 +296,15 @@ describe('WebUiMultiSelect 组件', () => {
       } finally {
         document.removeEventListener('keydown', docEscapeSpy, true)
       }
+
+      // 折叠态二次 Backspace 删除右侧最新可见项，并把前一项从 +N 补回可见区
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['apple', 'banana'])
+      expect(query(el.shadowRoot, '.token-list .token-label').textContent?.trim()).toBe('Banana')
+      expect(query(el.shadowRoot, '.token-overflow').textContent?.trim()).toBe('+1')
 
       cleanupElement(el)
     })

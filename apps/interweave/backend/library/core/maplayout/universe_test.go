@@ -846,3 +846,152 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 		t.Fatalf("expected larger innerCoreR to rotate slower than smaller innerCoreR")
 	}
 }
+
+func TestHybridSpiral_C1ContinuityAndExactInverse(t *testing.T) {
+	// 1) 验证拐点处 C¹ 连续（左右极限与左右一阶导数相等）
+	const eps = 1e-6
+	rLeft := spiralRadius(spiralKneeT - eps)
+	rMid := spiralRadius(spiralKneeT)
+	rRight := spiralRadius(spiralKneeT + eps)
+	dLeft := (rMid - rLeft) / eps
+	dRight := (rRight - rMid) / eps
+	if math.Abs(dLeft-dRight) > 1e-2 {
+		t.Fatalf("expected C1 continuity at spiralKneeT, dLeft=%f dRight=%f", dLeft, dRight)
+	}
+
+	// 2) 验证全定义域（含负 t、拐点、大 t）精确互逆
+	for _, tv := range []float64{-1.4, -0.5, 0.0, 1.5, spiralKneeT, 5.0, 12.0, 30.0} {
+		r := spiralRadius(tv)
+		tBack := spiralTForRadius(r)
+		if math.Abs(tBack-tv) > 1e-6 {
+			t.Fatalf("spiralTForRadius(spiralRadius(%f)) = %f (r=%f)", tv, tBack, r)
+		}
+	}
+
+	// 3) 验证外圈相邻旋臂径向间距恒定为 2π/3 * spiralKneeSlope ≈ 887.77
+	expectedArmGap := (2.0 * math.Pi / float64(numSpiralArms)) * spiralKneeSlope
+	actualGap := spiralRadius(15.0+2.0*math.Pi/float64(numSpiralArms)) - spiralRadius(15.0)
+	if math.Abs(actualGap-expectedArmGap) > 1e-6 {
+		t.Fatalf("outer arm gap mismatch: got %f want %f", actualGap, expectedArmGap)
+	}
+}
+
+func TestEllipseFocusMinFactor_ExactClosedFormBound(t *testing.T) {
+	cases := [][2]float64{
+		{0.0, 0.84},
+		{0.04, 0.84},
+		{0.10, 0.86},
+		{0.15, 0.90},
+		{0.35, 0.85},
+		{0.16, 0.96},
+	}
+	for _, tc := range cases {
+		ecc, aspect := tc[0], tc[1]
+		got := ellipseFocusMinFactor(ecc, aspect)
+		brute := math.Inf(1)
+		const n = 4000
+		for i := 0; i < n; i++ {
+			th := float64(i) * 2 * math.Pi / float64(n)
+			dx := ecc + math.Cos(th)
+			dy := aspect * math.Sin(th)
+			d := math.Hypot(dx, dy)
+			if d < brute {
+				brute = d
+			}
+		}
+		if math.Abs(got-brute) > 1e-5 {
+			t.Fatalf("ellipseFocusMinFactor(%f, %f) = %f, brute=%f", ecc, aspect, got, brute)
+		}
+	}
+}
+
+func TestComputeUniverse_LargeScale100Systems1000Planets(t *testing.T) {
+	var stars []StarInput
+	var resources []ResourceInput
+	resIdx := 0
+
+	// 构造 20 个双星/三星多星系 + 80 个单星系 = 100 个星系，共 1000+ 行星
+	for s := 0; s < 20; s++ {
+		tA := fmt.Sprintf("ms-%02d-a", s)
+		tB := fmt.Sprintf("ms-%02d-b", s)
+		stars = append(stars, StarInput{TagID: tA}, StarInput{TagID: tB})
+		for p := 0; p < 5; p++ {
+			resIdx++
+			resources = append(resources, ResourceInput{
+				ResourceID: fmt.Sprintf("res-%04d", resIdx),
+				CreatedAt:  int64(resIdx * 10),
+				TagIDs:     []string{tA, tB},
+			})
+		}
+		for p := 0; p < 5; p++ {
+			resIdx++
+			resources = append(resources, ResourceInput{
+				ResourceID: fmt.Sprintf("res-%04d", resIdx),
+				CreatedAt:  int64(resIdx * 10),
+				TagIDs:     []string{tA},
+			})
+		}
+		for p := 0; p < 5; p++ {
+			resIdx++
+			resources = append(resources, ResourceInput{
+				ResourceID: fmt.Sprintf("res-%04d", resIdx),
+				CreatedAt:  int64(resIdx * 10),
+				TagIDs:     []string{tB},
+			})
+		}
+	}
+	for s := 0; s < 80; s++ {
+		tid := fmt.Sprintf("ss-%03d", s)
+		stars = append(stars, StarInput{TagID: tid})
+		for p := 0; p < 9; p++ {
+			resIdx++
+			resources = append(resources, ResourceInput{
+				ResourceID: fmt.Sprintf("res-%04d", resIdx),
+				CreatedAt:  int64(resIdx * 10),
+				TagIDs:     []string{tid},
+			})
+		}
+	}
+
+	out, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse(100 systems) failed: %v", err)
+	}
+	if len(out.Systems) != 100 {
+		t.Fatalf("expected 100 systems, got %d", len(out.Systems))
+	}
+	if len(out.Planets) < 1000 {
+		t.Fatalf("expected >= 1000 planets, got %d", len(out.Planets))
+	}
+
+	// 验证星系两两无重叠
+	for i := 0; i < len(out.Systems); i++ {
+		for j := i + 1; j < len(out.Systems); j++ {
+			a, b := out.Systems[i], out.Systems[j]
+			d := math.Hypot(a.CenterX-b.CenterX, a.CenterY-b.CenterY)
+			if d < a.BoundingRadius+b.BoundingRadius {
+				t.Fatalf("systems %d and %d overlap: dist=%f < sumR=%f", a.ID, b.ID, d, a.BoundingRadius+b.BoundingRadius)
+			}
+		}
+	}
+
+	// 验证同星系内同类型相邻行星轨道严格满足安全间隙
+	sMinGap := 2*planetVisualRadius + minBodyClearance
+	byStar := make(map[string][]PlanetLayout)
+	for _, pl := range out.Planets {
+		if !pl.Shared && len(pl.StarIDs) == 1 {
+			byStar[pl.StarIDs[0]] = append(byStar[pl.StarIDs[0]], pl)
+		}
+	}
+	for sid, pls := range byStar {
+		for i := 0; i < len(pls); i++ {
+			for j := i + 1; j < len(pls); j++ {
+				o1, o2 := pls[i].Orbit, pls[j].Orbit
+				d := minEllipsePairDistance(ellipseOrbit{a: o1.SemiMajor, b: o1.SemiMinor, f: o1.FocusShift, rot: o1.Rotation}, ellipseOrbit{a: o2.SemiMajor, b: o2.SemiMinor, f: o2.FocusShift, rot: o2.Rotation})
+				if d < sMinGap-1.0 {
+					t.Fatalf("star %s orbits %d & %d too close: dist=%f < %f", sid, i, j, d, sMinGap)
+				}
+			}
+		}
+	}
+}

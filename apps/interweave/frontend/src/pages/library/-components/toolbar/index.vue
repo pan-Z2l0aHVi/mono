@@ -332,7 +332,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           </web-ui-select>
         </label>
 
-        <label :class="filterLabelClass">
+        <label :class="[filterLabelClass, 'min-w-0 max-w-full']">
           <web-ui-combobox
             portal
             clearable
@@ -342,7 +342,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
             .ariaLabels="{ clear: webUiClearLabel() }"
             placeholder="按标签筛选"
             aria-label="按标签筛选"
-            class="min-w-[200px] max-w-[420px] [--wui-input-width:auto]"
+            class="min-w-[200px] max-w-[280px] [--wui-input-width:auto] [--wui-combobox-max-width:280px]"
             @change="handleTagsChange"
           >
             <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />

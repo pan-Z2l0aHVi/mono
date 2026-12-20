@@ -1,5 +1,7 @@
 export {
+  ABSOLUTE_MIN_ZOOM,
   computeContextualFitCamera,
+  computeSystemsFocusBounds,
   computeTieredFlyToCamera,
   MAX_ZOOM,
   normalizeLeftInset,
@@ -8,7 +10,8 @@ export {
   worldToScreen,
   zoomAtScreenPoint
 } from './camera'
-export { hitTestPlanetOrbit, hitTestUniverse } from './hit-test'
+export { hitTestPlanetOrbit, hitTestUniverse, type HitTestOptions } from './hit-test'
+export { SPIRAL_ARMS, SPIRAL_K, SPIRAL_KNEE_T, SPIRAL_R0, spiralRadius, spiralTForRadius } from './metrics'
 export { resolveTargetWorldPosition } from './kinematics'
 export { defineMapCanvasRenderer, type MapCanvasRendererApi, type MapRendererOptions } from './renderer'
 export type {

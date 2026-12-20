@@ -45,12 +45,12 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			sw.envRadius = minEnv
 			continue
 		}
-		baseA := (starVisR + labelSafeBand + planetVisualRadius + minBodyClearance) / (1.0 - focusEcc)
+		baseClearR := starVisR + labelSafeBand + planetVisualRadius + minBodyClearance
 		maxExtent := minEnv
 		starSpin := spinDirection(sw.tagID + ":star-spin")
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
 		sMinGap := 2*planetVisualRadius + minBodyClearance
-		var prevA, prevB, prevF, prevRot float64
+		var packer orbitRingPacker
 
 		for idx, res := range sw.exclusivePlanets {
 			hTilt := float64(fnv32a(res.ResourceID+":orbit-tilt")) / float64(math.MaxUint32)
@@ -60,28 +60,12 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			// 宇宙学自然轨道：内圈近圆，外圈偏心率略增；每条轨道带有轻微进动倾角与非等距间距
 			ecc := 0.04 + math.Min(0.11, float64(idx)*0.008+hEcc*0.05)
 			aspect := math.Max(0.84, math.Sqrt(1.0-ecc*ecc)*(0.92+hEcc*0.06))
+			minFactor := ellipseFocusMinFactor(ecc, aspect)
 			orbitRot := sw.tiltAngle + (hTilt-0.5)*0.40
 			cosR := math.Cos(orbitRot)
 			sinR := math.Sin(orbitRot)
 
-			var a float64
-			if idx == 0 {
-				a = baseA
-			} else {
-				a = prevA + sMinGap/aspect + hGap*10.0
-				for pass := 0; pass < 6; pass++ {
-					bTry := a * aspect
-					fTry := a * ecc
-					d := minEllipsePairDistance(prevA, prevB, prevF, prevRot, a, bTry, fTry, orbitRot)
-					if d >= sMinGap+1.0 {
-						break
-					}
-					a += (sMinGap + 2.0 - d) / aspect
-				}
-			}
-			b := a * aspect
-			fShift := a * ecc
-			prevA, prevB, prevF, prevRot = a, b, fShift, orbitRot
+			a, b, fShift := packer.place(baseClearR, sMinGap, ecc, aspect, minFactor, orbitRot, hGap)
 
 			// 每颗行星独占一条独立轨道，按自身 ResourceID 派生独立角速度与黄金角初始相位
 			ringSpeed := planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin)
@@ -348,9 +332,9 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 				innerCoreR = ext
 			}
 		}
-		// 3 颗及以上恒星的星团在前端存在各自有界的多体微扰摆动（<= 26），预留外包络净空
+		// 3 颗及以上恒星的星团在前端存在平滑饱和的多体微扰摆动（<= 36），预留 48px 外包络净空
 		if m >= 3 {
-			innerCoreR += 28.0
+			innerCoreR += 48.0
 		}
 
 		// P 型环多星独立椭圆轨道（每颗共享行星独占一条轨道，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
@@ -372,7 +356,7 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
 		pMinGap := 2*sharedPlanetVisualRadius + minBodyClearance
-		var prevPA, prevPB, prevPRot float64
+		var packer orbitRingPacker
 
 		for idx, res := range sys.shared {
 			hTilt := float64(fnv32a(res.ResourceID+":p-tilt")) / float64(math.MaxUint32)
@@ -384,22 +368,7 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 			cosT := math.Cos(orbitRot)
 			sinT := math.Sin(orbitRot)
 
-			var a float64
-			if idx == 0 {
-				a = minB / aspect
-			} else {
-				a = prevPA + pMinGap/aspect + hGap*10.0
-				for pass := 0; pass < 6; pass++ {
-					bTry := a * aspect
-					d := minEllipsePairDistance(prevPA, prevPB, 0, prevPRot, a, bTry, 0, orbitRot)
-					if d >= pMinGap+1.0 {
-						break
-					}
-					a += (pMinGap + 2.0 - d) / aspect
-				}
-			}
-			b := a * aspect
-			prevPA, prevPB, prevPRot = a, b, orbitRot
+			a, b, _ := packer.place(minB, pMinGap, 0, aspect, aspect, orbitRot, hGap)
 
 			ringSpeed := planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin)
 			theta := -math.Pi*0.42 + float64(idx)*goldenAngle*1.18
@@ -448,7 +417,7 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 		return systems[i].minTagID < systems[j].minTagID
 	})
 
-	armCursors := [numSpiralArms]float64{0.4, 0.4, 0.4}
+	armCursors := [numSpiralArms]float64{0.45, 0.45, 0.45}
 	placed := make([]*systemWork, 0, len(systems))
 	maxSpiralT := 4.2
 
@@ -458,10 +427,10 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 		}
 		sys.id = idx + 1
 		gap := singleStarGap
-		minT := 3.2
+		minT := 1.6
 		if sys.multiStar {
 			gap = systemGap
-			minT = 0.5
+			minT = 0.45
 		}
 
 		bestArm := 0
@@ -494,7 +463,8 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 				sys.centerX = px
 				sys.centerY = py
 				placed = append(placed, sys)
-				armCursors[bestArm] = t + 0.68
+				dt := clampFloat((sys.boundingR*2.0+gap)/math.Max(pr, spiralR0), 0.35, 0.92)
+				armCursors[bestArm] = t + dt
 				if t+1.15 > maxSpiralT {
 					maxSpiralT = t + 1.15
 				}
@@ -567,4 +537,63 @@ func assembleSystemsOutput(placed []*systemWork, out *UniverseLayout) float64 {
 		})
 	}
 	return systemsEnvelopeR
+}
+
+// orbitRingPacker 封装 S 型（偏心）与 P 型（共心，ecc == 0）轨道序列的渐进避碰与 3 槽 FIFO 维护。
+type orbitRingPacker struct {
+	recent        [3]ellipseOrbit
+	recentCount   int
+	prevA         float64
+	prevMaxExtent float64
+}
+
+func (p *orbitRingPacker) place(
+	baseClearR, minGap, ecc, aspect, minFactor, orbitRot, hGap float64,
+) (a, b, fShift float64) {
+	if p.recentCount == 0 {
+		a = baseClearR / minFactor
+	} else {
+		a = p.prevA + minGap/minFactor + hGap*10.0
+		// O(1) 解析快速排除：若当前椭圆最小焦距已严格超出此前全部轨道最大远心距 + 安全间隙，无需采样
+		if a*minFactor <= p.prevMaxExtent+minGap+1.0 {
+			safe := false
+			for pass := 0; pass < 16; pass++ {
+				cand := ellipseOrbit{a: a, b: a * aspect, f: a * ecc, rot: orbitRot}
+				minD := math.Inf(1)
+				for rIdx := 0; rIdx < p.recentCount; rIdx++ {
+					if d := minEllipsePairDistance(p.recent[rIdx], cand); d < minD {
+						minD = d
+					}
+				}
+				if minD >= minGap+1.0 {
+					safe = true
+					break
+				}
+				a += (minGap + 2.0 - minD) / minFactor
+				if a*minFactor > p.prevMaxExtent+minGap+1.0 {
+					safe = true
+					break
+				}
+			}
+			if !safe {
+				a = math.Max(a, (p.prevMaxExtent+minGap+2.0)/minFactor)
+			}
+		}
+	}
+	b = a * aspect
+	fShift = a * ecc
+	p.prevA = a
+	if extA := a * (1.0 + ecc); extA > p.prevMaxExtent {
+		p.prevMaxExtent = extA
+	}
+	placed := ellipseOrbit{a: a, b: b, f: fShift, rot: orbitRot}
+	if p.recentCount < len(p.recent) {
+		p.recent[p.recentCount] = placed
+		p.recentCount++
+	} else {
+		p.recent[0] = p.recent[1]
+		p.recent[1] = p.recent[2]
+		p.recent[2] = placed
+	}
+	return a, b, fShift
 }

@@ -5,8 +5,9 @@ import {
   computeSpiralStrokeMetrics,
   FOCUS_DIM_ALPHAS,
   SPIRAL_ARMS,
-  SPIRAL_K,
   SPIRAL_R0,
+  spiralRadius,
+  spiralTForRadius,
   type HighlightSets,
   type ViewWorldBounds
 } from './metrics'
@@ -97,7 +98,7 @@ function drawPlanetMoonsLayer(
   if (moonCount === 0) return
 
   for (let m = 0; m < moonCount; m++) {
-    const rx = r * (1.48 + m * 0.28) + hashUnitByte(h, (m * 8) % 24) * r * 0.14
+    const rx = r * (1.36 + m * 0.22) + hashUnitByte(h, (m * 8) % 24) * r * 0.1
     const ry = rx * (0.42 + hashUnitByte(h, (m * 7 + 3) % 24) * 0.48)
     const orbitTilt = hashUnitByte(h, (m * 11 + 5) % 24) * Math.PI
     const dir = (h & (1 << (m + 1))) === 0 ? 1 : -1
@@ -125,7 +126,7 @@ function drawPlanetMoonsLayer(
     const sinT = Math.sin(orbitTilt)
     const mx = x + lx * cosT - ly * sinT
     const my = y + lx * sinT + ly * cosT
-    const moonR = Math.max(1.5, r * (0.16 - m * 0.015))
+    const moonR = Math.max(1.4, r * (0.13 - m * 0.01))
 
     ctx.save()
     ctx.fillStyle = moonColor
@@ -157,7 +158,7 @@ function drawPlanetRingHalf(
 ): void {
   // 真实透视倾角土星环：背面半环 (π..2π) 落在行星背后，正面半环 (0..π) 优雅环绕行星前方
   const tilt = (hashUnitByte(h, 8) - 0.5) * Math.PI * 0.65
-  const outerR = r * (1.88 + hashUnitByte(h, 16) * 0.16)
+  const outerR = r * (1.82 + hashUnitByte(h, 16) * 0.14)
   const innerR = r * 1.24
   const aspect = 0.34 + hashUnitByte(h, 24) * 0.14
   const startA = layer === 'back' ? Math.PI : 0
@@ -440,8 +441,25 @@ function drawResourceDisc(
   }
 }
 
+function mix32(x: number): number {
+  let h = x | 0
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+function computeViewPolarRadiusRange(viewBounds: ViewWorldBounds): { minR: number; maxR: number } {
+  const { minX, maxX, minY, maxY } = viewBounds
+  const clampedX = Math.max(minX, Math.min(0, maxX))
+  const clampedY = Math.max(minY, Math.min(0, maxY))
+  const minR = Math.hypot(clampedX, clampedY)
+  const maxR = Math.max(Math.hypot(minX, minY), Math.hypot(maxX, minY), Math.hypot(minX, maxY), Math.hypot(maxX, maxY))
+  return { minR, maxR }
+}
+
 /**
- * 1. 银心微光核与三旋臂双层渐隐星云光带 + 沿旋臂散布的确定性微尘星点。
+ * 1. 扁平抽象银河系：与恒星排布共享同一混合对数-阿基米德大螺线，
+ *    保持克制扁平双层星云带（零光污染），悬臂更宽阔且所有恒星紧邻悬臂分布，支持无限扩展。
  */
 export function drawSpiralBackground(
   ctx: CanvasRenderingContext2D,
@@ -456,16 +474,24 @@ export function drawSpiralBackground(
 ): void {
   if (universe.systems.length === 0) return
 
+  const safeZoom = Math.max(0.02, zoom)
   const rot = (masterTime - galacticPauseOffset) * universe.galacticAngularSpeed
-  const maxT = Math.min(universe.maxSpiralT, Math.log((universe.systemsEnvelopeRadius + 180) / SPIRAL_R0) / SPIRAL_K)
-  const spiralMetrics = computeSpiralStrokeMetrics()
-  const tSpan = maxT - spiralMetrics.minT
+  const targetOuterR = Math.max(
+    universe.systemsEnvelopeRadius * 1.18,
+    universe.systemsEnvelopeRadius + 380,
+    SPIRAL_R0 * 2.2
+  )
+  const maxRenderT = spiralTForRadius(targetOuterR)
+  const spiralMetrics = computeSpiralStrokeMetrics(targetOuterR)
+  const { minR: viewMinR, maxR: viewMaxR } = computeViewPolarRadiusRange(viewBounds)
+  const bandPad = spiralMetrics.bandWorldWidth * 1.35
+
   ctx.save()
   if (hasActiveHighlight) ctx.globalAlpha = FOCUS_DIM_ALPHAS.spiral
 
-  // 银心柔和微光核（扩大核球范围，自然汇拢三条旋臂）
-  if (typeof ctx.createRadialGradient === 'function') {
-    const coreGlowR = SPIRAL_R0 * 1.45
+  // 银心克制扁平微光核（沿用 palette.swirlBand 极低透明度，无光污染）
+  const coreGlowR = SPIRAL_R0 * 1.35
+  if (typeof ctx.createRadialGradient === 'function' && viewMinR <= coreGlowR + 40) {
     const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, coreGlowR)
     coreGlow.addColorStop(0, palette.swirlBand)
     coreGlow.addColorStop(0.45, palette.swirlBand)
@@ -478,62 +504,98 @@ export function drawSpiralBackground(
 
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  const startR = SPIRAL_R0 * Math.exp(SPIRAL_K * spiralMetrics.minT)
-  const endR = SPIRAL_R0 * Math.exp(SPIRAL_K * maxT)
+  const startR = spiralRadius(spiralMetrics.minT)
+  const endR = spiralRadius(maxRenderT)
   const swirlFade = theme === 'dark' ? 'rgba(148, 168, 232, 0)' : 'rgba(112, 126, 168, 0)'
   let armStroke: string | CanvasGradient = palette.swirlBand
   if (typeof ctx.createRadialGradient === 'function' && endR > startR) {
     const grad = ctx.createRadialGradient(0, 0, startR, 0, 0, endR)
     grad.addColorStop(0, swirlFade)
-    grad.addColorStop(0.16, palette.swirlBand)
-    grad.addColorStop(0.72, palette.swirlBand)
+    grad.addColorStop(0.14, palette.swirlBand)
+    grad.addColorStop(0.74, palette.swirlBand)
     grad.addColorStop(1, swirlFade)
     armStroke = grad
   }
 
-  const steps = 96
-  for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
-    const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
-    ctx.beginPath()
-    for (let i = 0; i <= steps; i++) {
-      const t = spiralMetrics.minT + (i / steps) * tSpan
-      const r = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
-      const x = Math.cos(baseAng + t) * r
-      const y = Math.sin(baseAng + t) * r
-      if (i === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    }
-    // 外层宽弥散星云晕 + 内层核心星云脊
-    ctx.strokeStyle = armStroke
-    ctx.lineWidth = spiralMetrics.bandWorldWidth * 2.2
-    ctx.stroke()
+  // 极半径裁剪 + 自适应步长，无限星系规模下保持 O(1) 绘制
+  const tStart = Math.max(
+    spiralMetrics.minT,
+    viewMinR > bandPad ? spiralTForRadius(viewMinR - bandPad) : spiralMetrics.minT
+  )
+  const tEnd = Math.min(maxRenderT, spiralTForRadius(viewMaxR + bandPad))
+  const visibleTSpan = tEnd - tStart
 
-    ctx.lineWidth = spiralMetrics.bandWorldWidth * 0.9
-    ctx.stroke()
+  if (visibleTSpan > 1e-4) {
+    const minStep = visibleTSpan / 360
+    for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
+      const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
+      ctx.beginPath()
+      let t = tStart
+      let first = true
+      while (t <= tEnd) {
+        const r = spiralRadius(t)
+        const ang = baseAng + t
+        const x = Math.cos(ang) * r
+        const y = Math.sin(ang) * r
+        if (first) {
+          ctx.moveTo(x, y)
+          first = false
+        } else {
+          ctx.lineTo(x, y)
+        }
+        if (t >= tEnd) break
+        const adaptiveDt = Math.max(0.002, Math.min(0.05, 18 / (Math.max(r, 1) * safeZoom)))
+        const step = Math.max(minStep, adaptiveDt)
+        t = Math.min(tEnd, t + step)
+      }
+      // 保持原有扁平抽象双层星云带，但悬臂明显更宽阔、与恒星星系紧密呼应
+      ctx.strokeStyle = armStroke
+      ctx.lineWidth = spiralMetrics.bandWorldWidth * 2.2
+      ctx.stroke()
+
+      ctx.lineWidth = spiralMetrics.bandWorldWidth * 0.9
+      ctx.stroke()
+    }
   }
 
-  // 沿旋臂散布的确定性微尘星点（合批绘制，随银河同步逆时针旋转，增强真实银河系纵深感）
+  // 沿宽阔旋臂散布的克制微尘星点（纯整数 mix32 零 GC，径向 + 切向双缩放抽稀）
   const dustAlpha = hasActiveHighlight ? 0.04 : 0.14
   ctx.fillStyle = theme === 'dark' ? `rgba(210, 224, 255, ${dustAlpha})` : `rgba(112, 126, 168, ${dustAlpha})`
   ctx.beginPath()
-  const dustPerArm = 28
-  for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
-    const baseAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot
-    for (let k = 0; k < dustPerArm; k++) {
-      const hDust = hashString32(`dust:${arm}:${k}`)
-      const u = 0.06 + (k / dustPerArm) * 0.88 + (hashUnitByte(hDust, 0) - 0.5) * 0.03
-      const t = spiralMetrics.minT + u * tSpan
-      const rBase = SPIRAL_R0 * Math.exp(SPIRAL_K * t)
-      const spread = spiralMetrics.bandWorldWidth * 0.85 * (hashUnitByte(hDust, 8) - 0.5)
-      const angJitter = (hashUnitByte(hDust, 16) - 0.5) * 0.34
-      const r = Math.max(40, rBase + spread)
-      const ang = baseAng + t + angJitter
-      const dx = Math.cos(ang) * r
-      const dy = Math.sin(ang) * r
-      if (dx < viewBounds.minX || dx > viewBounds.maxX || dy < viewBounds.minY || dy > viewBounds.maxY) continue
-      const dotR = Math.max(1.2, (1.4 + hashUnitByte(hDust, 24) * 1.8) / Math.max(0.35, Math.sqrt(zoom)))
-      ctx.moveTo(dx + dotR, dy)
-      ctx.arc(dx, dy, dotR, 0, Math.PI * 2)
+
+  const RING_STEP = 220
+  const ringStride = Math.max(1, Math.ceil(16 / (RING_STEP * safeZoom)))
+  const arcStep = Math.max(200, 16 / safeZoom)
+  const dustMinR = Math.max(120, viewMinR - bandPad)
+  const dustMaxR = Math.min(targetOuterR * 1.02, viewMaxR + bandPad)
+  const startRing = Math.max(1, Math.floor(dustMinR / (RING_STEP * ringStride)) * ringStride)
+  const endRing = Math.floor(dustMaxR / RING_STEP)
+  const screenDotBase = 1 / safeZoom
+
+  for (let ringIdx = startRing; ringIdx <= endRing; ringIdx += ringStride) {
+    const ringR = ringIdx * RING_STEP
+    const tAtR = spiralTForRadius(ringR)
+    const corridorArc = spiralMetrics.bandWorldWidth * 1.6
+    const dotsPerArm = Math.max(1, Math.floor(corridorArc / arcStep))
+    const halfAngSpan = Math.min(Math.PI * 0.42, (spiralMetrics.bandWorldWidth * 0.95) / Math.max(ringR, 180))
+
+    for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
+      const armCenterAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot + tAtR
+      for (let k = 0; k < dotsPerArm; k++) {
+        const seed = ((ringIdx * 73856093) ^ (arm * 19349663) ^ (k * 83492791)) | 0
+        const h = mix32(seed)
+        const uRad = ((h & 0xff) / 255 - 0.5) * RING_STEP * 0.85
+        const uAng = (((h >>> 8) & 0xff) / 255 - 0.5) * 2 * halfAngSpan
+        const r = Math.max(80, ringR + uRad)
+        const ang = armCenterAng + uAng
+        const dx = Math.cos(ang) * r
+        const dy = Math.sin(ang) * r
+        if (dx < viewBounds.minX || dx > viewBounds.maxX || dy < viewBounds.minY || dy > viewBounds.maxY) continue
+        const screenDotR = Math.max(0.85, Math.min(2.1, 0.95 + (((h >>> 24) & 0xff) / 255) * 1.05))
+        const dotR = screenDotR * screenDotBase
+        ctx.moveTo(dx + dotR, dy)
+        ctx.arc(dx, dy, dotR, 0, Math.PI * 2)
+      }
     }
   }
   ctx.fill()

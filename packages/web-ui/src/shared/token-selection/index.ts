@@ -18,7 +18,15 @@ export type {
   TokenSelectionAriaLabelKey,
   TokenSelectionAriaLabels
 } from './types'
-export { formatTokenAriaLabel, normalizeStringArray, parseRestoredStringArray, valuesEqual } from './value-utils'
+export {
+  formatTokenAriaLabel,
+  normalizeStringArray,
+  parseRestoredStringArray,
+  resolveEffectiveVisibleCount,
+  resolveVisibleTokenValue,
+  sliceVisibleTail,
+  valuesEqual
+} from './value-utils'
 
 export const TOKEN_OVERLAY_VARIABLES = [
   '--wui-token-height',

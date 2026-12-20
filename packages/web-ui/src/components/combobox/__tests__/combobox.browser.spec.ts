@@ -156,7 +156,7 @@ describe('WebUiCombobox 组件（浏览器）', () => {
     await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
     const inlineSvg = query<SVGElement>(el.shadowRoot, '.token-list .token-pill .token-prefix-custom svg')
-    expect(inlineSvg.getAttribute('data-test-svg')).toBe('alpha')
+    expect(inlineSvg.getAttribute('data-test-svg')).toBe('beta')
 
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
     overflowBtn.click()
@@ -167,7 +167,101 @@ describe('WebUiCombobox 组件（浏览器）', () => {
     const portalSvgs = Array.from(panel.querySelectorAll<SVGElement>('.token-prefix-custom svg'))
     expect(portalSvgs.map(svg => svg.getAttribute('data-test-svg'))).toEqual(['alpha', 'beta'])
     const inlineSvgAfter = query<SVGElement>(el.shadowRoot, '.token-list .token-pill .token-prefix-custom svg')
-    expect(inlineSvgAfter.getAttribute('data-test-svg')).toBe('alpha')
-    expect(inlineSvgAfter).not.toBe(portalSvgs[0])
+    expect(inlineSvgAfter.getAttribute('data-test-svg')).toBe('beta')
+    expect(inlineSvgAfter).not.toBe(portalSvgs[1])
+  })
+
+  it('胶囊与 +N 按钮使用 default 光标、禁用态保持 not-allowed，且西文下伸部不被截断', async () => {
+    const el = document.createElement('web-ui-combobox')
+    el.style.setProperty('--wui-input-width', '240px')
+    el.maxTags = 2
+    el.innerHTML = `
+      <web-ui-option value="jpeg" label="jpeg">jpeg</web-ui-option>
+      <web-ui-option value="jpg" label="jpg">jpg</web-ui-option>
+      <web-ui-option value="webp" label="webp">webp</web-ui-option>
+    `
+    el.value = ['jpeg', 'jpg', 'webp']
+    document.body.append(el)
+    await el.updateComplete
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
+
+    const control = query<HTMLElement>(el.shadowRoot, '.combobox-control')
+    const pill = query<HTMLElement>(el.shadowRoot, '.token-pill')
+    const label = query<HTMLElement>(el.shadowRoot, '.token-label')
+    const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+
+    // 高度与下伸部不裁切契约
+    expect(Math.round(control.getBoundingClientRect().height)).toBe(36)
+    expect(Math.round(pill.getBoundingClientRect().height)).toBe(24)
+    expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight)
+
+    // 正常态光标：胶囊 / 删除 / +N 为 default，空白输入区保持 text
+    expect(getComputedStyle(control).cursor).toBe('text')
+    expect(getComputedStyle(pill).cursor).toBe('default')
+    expect(getComputedStyle(removeBtn).cursor).toBe('default')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('default')
+
+    // disabled 态光标保持 not-allowed
+    el.disabled = true
+    await el.updateComplete
+    expect(getComputedStyle(pill).cursor).toBe('not-allowed')
+    expect(getComputedStyle(removeBtn).cursor).toBe('not-allowed')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('not-allowed')
+
+    // data-form-disabled 态光标保持 not-allowed
+    el.disabled = false
+    el.setAttribute('data-form-disabled', '')
+    await el.updateComplete
+    expect(getComputedStyle(pill).cursor).toBe('not-allowed')
+    expect(getComputedStyle(removeBtn).cursor).toBe('not-allowed')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('not-allowed')
+  })
+
+  it('溢出时 +N 位于左侧、最新选中项紧邻输入光标，新增推旧进 +N，删新补旧', async () => {
+    const el = document.createElement('web-ui-combobox')
+    el.style.setProperty('--wui-input-width', '260px')
+    el.maxTags = 2
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+      <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+      <web-ui-option value="c" label="Gamma">Gamma</web-ui-option>
+      <web-ui-option value="d" label="Delta">Delta</web-ui-option>
+    `
+    el.value = ['a', 'b', 'c']
+    document.body.append(el)
+    await el.updateComplete
+    await pollUntil(() => queryA11y(el, '.token-overflow')?.textContent?.trim() === '+1', '+1 折叠胶囊未出现')
+
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const tokenList = query<HTMLElement>(el.shadowRoot, '.token-list')
+    const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
+
+    // 视觉顺序：[+N] -> [.token-list] -> [.combobox-input]
+    expect(overflowBtn.getBoundingClientRect().right).toBeLessThanOrEqual(tokenList.getBoundingClientRect().left + 0.5)
+    expect(tokenList.getBoundingClientRect().right).toBeLessThanOrEqual(input.getBoundingClientRect().left + 0.5)
+
+    const getVisibleLabels = () =>
+      Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('.token-list .token-label')).map(n =>
+        n.textContent?.trim()
+      )
+
+    expect(getVisibleLabels()).toEqual(['Beta', 'Gamma'])
+
+    // 新增 Delta：最旧项 Beta 推入 +N，最新项 Delta 立刻可见
+    el.value = ['a', 'b', 'c', 'd']
+    await el.updateComplete
+    await pollUntil(() => queryA11y(el, '.token-overflow')?.textContent?.trim() === '+2', '+2 未更新')
+    expect(getVisibleLabels()).toEqual(['Gamma', 'Delta'])
+
+    // 聚焦输入框并连按两次 Backspace：删除最新项 Delta，Beta 从 +N 补回
+    el.focus()
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+    await el.updateComplete
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+    await el.updateComplete
+    await pollUntil(() => queryA11y(el, '.token-overflow')?.textContent?.trim() === '+1', '删除后 +1 未回落')
+    expect(el.value).toEqual(['a', 'b', 'c'])
+    expect(getVisibleLabels()).toEqual(['Beta', 'Gamma'])
   })
 })

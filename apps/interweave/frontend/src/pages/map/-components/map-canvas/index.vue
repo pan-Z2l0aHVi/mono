@@ -334,7 +334,12 @@ function hitTestAt(
   const cam = renderer.getCamera()
   const vp = renderer.getViewport()
   const world = screenToWorld(pt, cam, vp)
-  return hitTestUniverse(world, props.universe, renderer.getPositions(), cam.zoom, preferredTarget)
+  const active = hoveredTarget.value ?? props.focusedTarget
+  const promotedCometIds = active?.kind === 'comet' ? new Set([active.id]) : undefined
+  return hitTestUniverse(world, props.universe, renderer.getPositions(), cam.zoom, preferredTarget, {
+    lod: renderer.getLod(),
+    promotedCometIds
+  })
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -389,7 +394,8 @@ function handlePointerMove(event: PointerEvent) {
         screenToWorld(pt, cam, renderer.getViewport()),
         props.universe,
         renderer.getPositions(),
-        cam.zoom
+        cam.zoom,
+        renderer.getLod()
       )
   if (nextOrbitId !== hoveredOrbitPlanetId.value) {
     hoveredOrbitPlanetId.value = nextOrbitId

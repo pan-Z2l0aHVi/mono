@@ -85,7 +85,7 @@ describe('EditTagsDialog', () => {
       const combobox = getCombobox(mounted.host)
       expect(combobox.value).toEqual(['设计'])
       expect(combobox.hasAttribute('allow-custom-value')).toBe(true)
-      expect(combobox.hasAttribute('filter-selected')).toBe(true)
+      expect(combobox.hasAttribute('filter-selected')).toBe(false)
       expect(combobox.hasAttribute('clearable')).toBe(true)
       expect(mounted.host.querySelector('[data-tag-pill="tag"]')).toBeNull()
     } finally {

@@ -43,6 +43,9 @@ import {
   normalizeStringArray,
   parseRestoredStringArray,
   renderTokenPrefix,
+  resolveEffectiveVisibleCount,
+  resolveVisibleTokenValue,
+  sliceVisibleTail,
   scheduleOverflowPopoverBlurHide,
   TOKEN_OVERLAY_VARIABLES,
   type TokenSelectionAriaLabels,
@@ -595,12 +598,16 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     this._releasePendingDeleteEscape()
   }
 
+  private _getVisibleValueAt(visibleIndex: number): string | undefined {
+    return resolveVisibleTokenValue(this._value, visibleIndex, this._getEffectiveVisibleCount())
+  }
+
   private _highlightToken(index: number) {
     if (index === this._highlightedTokenIndex) return
     this._highlightedTokenIndex = index
     if (index >= 0) {
       this._claimPendingDeleteEscape()
-      const value = this._value[index]
+      const value = this._getVisibleValueAt(index)
       if (value !== undefined) {
         const label = this._tokenCache.resolveLabel(value, this._session.getOptions())
         this._announce(formatTokenAriaLabel(this.ariaLabels, 'tokenFocused', label))
@@ -649,12 +656,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
   }
 
   private _getEffectiveVisibleCount(): number {
-    const total = this._value.length
-    if (total === 0 || this.maxTags === 0) return 0
-    if (this._visibleCount > 0) return Math.min(this._visibleCount, total)
-    const cap =
-      typeof this.maxTags === 'number' && Number.isFinite(this.maxTags) ? Math.max(0, Math.floor(this.maxTags)) : total
-    return Math.min(total, cap)
+    return resolveEffectiveVisibleCount(this._value.length, this._visibleCount, this.maxTags)
   }
 
   private _handlePanelPointerDown = (e: PointerEvent) => {
@@ -892,7 +894,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
         if (!atEmptyStart || visibleCount <= 0) break
         e.preventDefault()
         if (this._highlightedTokenIndex >= 0 && this._highlightedTokenIndex < visibleCount) {
-          const target = this._value[this._highlightedTokenIndex]
+          const target = this._getVisibleValueAt(this._highlightedTokenIndex)
           // 二次 Backspace 删除后强制归零为 -1，防止连按误删原折叠项
           if (target !== undefined) this._removeToken(target)
         } else {
@@ -903,7 +905,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
       case 'Delete': {
         if (!atEmptyStart || this._highlightedTokenIndex < 0 || this._highlightedTokenIndex >= visibleCount) break
         e.preventDefault()
-        const target = this._value[this._highlightedTokenIndex]
+        const target = this._getVisibleValueAt(this._highlightedTokenIndex)
         if (target !== undefined) this._removeToken(target)
         break
       }
@@ -980,8 +982,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     const resolvedItems = this._tokenCache.resolveItems(this._value, options)
     const total = resolvedItems.length
     const effectiveVisibleCount = this._getEffectiveVisibleCount()
-    const visibleItems = resolvedItems.slice(0, effectiveVisibleCount)
-    const hiddenCount = total - visibleItems.length
+    const { visibleItems, hiddenCount } = sliceVisibleTail(resolvedItems, effectiveVisibleCount)
     const showClear =
       this.clearable && (total > 0 || this._inputValue.length > 0) && !this._isDisabled && !this.readonly
 
