@@ -97,6 +97,7 @@ describe('official-website file-based sub-routes', () => {
     expect(container.querySelector('[slot="header"]')).toBeTruthy()
     expect(container.querySelector('web-ui-back-top')).toBeTruthy()
     expect(container.textContent).not.toContain('真原生')
+    expect(container.querySelector('#why')).toBeTruthy()
     expect(container.querySelector('#download [role="note"]')).toBeTruthy()
   })
 
@@ -143,7 +144,7 @@ describe('official-website file-based sub-routes', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
 
     const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
-    expect(collapses).toHaveLength(7)
+    expect(collapses).toHaveLength(9)
 
     await Promise.all(collapses.map(el => el.updateComplete))
     expect(collapses[0]!.open).toBe(true)
