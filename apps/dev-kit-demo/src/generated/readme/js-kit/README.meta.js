@@ -12,7 +12,7 @@ const meta = [
     ]
   },
   { label: 'p', content: "English | <a href=\"./README.CN.md\">简体中文</a>" },
-  { label: 'p', content: "<strong>Online Docs:</strong> <a href=\"https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/js-kit/getting-started\">Dev Kit Demo</a>" },
+  { label: 'p', content: "<strong>Online Docs:</strong> <a href=\"https://greypan.com/mono/dev-kit-demo/js-kit/getting-started\">Dev Kit Demo</a>" },
   {
     label: 'ul',
     children: [

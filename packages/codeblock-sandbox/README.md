@@ -10,7 +10,7 @@
 
 English | [简体中文](./README.CN.md)
 
-**Online Docs:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/codeblock-sandbox/getting-started)
+**Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/codeblock-sandbox/getting-started)
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 Standalone interactive web demo for [`apps/interweave`](../interweave), built for static deployment on GitHub Pages and `<iframe>` embedding.
 
-**Live Demo:** [Interweave Demo](https://pan-z2l0ahvi.github.io/mono/interweave-demo/) · **Official Website:** [Interweave](https://pan-z2l0ahvi.github.io/mono/official-website/interweave)
+**Live Demo:** [Interweave Demo](https://greypan.com/mono/interweave-demo/) · **Official Website:** [Interweave](https://greypan.com/mono/official-website/interweave)
 
 ## Overview
 

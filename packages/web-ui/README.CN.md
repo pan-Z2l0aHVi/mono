@@ -12,10 +12,10 @@
 
 ## 在线体验
 
-[![预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-zh.webp)](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+[![预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-zh.webp)](https://greypan.com/mono/react-web-ui-demo)
 
-- [React demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
-- [Vue demo](https://pan-z2l0ahvi.github.io/mono/vue-web-ui-demo)
+- [React demo](https://greypan.com/mono/react-web-ui-demo)
+- [Vue demo](https://greypan.com/mono/vue-web-ui-demo)
 
 ## 快速安装
 
