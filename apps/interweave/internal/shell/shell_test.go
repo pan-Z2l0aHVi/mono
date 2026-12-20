@@ -1127,3 +1127,24 @@ func TestDesktopShellInitOpensWindowWhenAutostartWithoutTray(t *testing.T) {
 		t.Fatalf("expected 1 created window, got %v", host.createdIDs)
 	}
 }
+
+func TestDesktopShellHandleMenuCommandOpensOfficialWebsite(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{locale: "zh-CN"}
+	const wantURL = "https://greypan.com/mono/official-website/interweave"
+	sh := NewDesktopShell(host, state, Config{
+		MinSize:      WindowSize{Width: 400, Height: 600},
+		FallbackSize: WindowSize{Width: 1280, Height: 800},
+		WebsiteURL:   wantURL,
+	})
+	sh.Init()
+
+	sh.InvokeMenuItem(menucontract.CommandOpenWebsite, "")
+
+	if len(host.openedURLs) != 1 || host.openedURLs[0] != wantURL {
+		t.Fatalf("expected OpenExternal(%q), got %v", wantURL, host.openedURLs)
+	}
+	if len(host.emittedCmds) != 0 {
+		t.Fatalf("expected CommandOpenWebsite to be handled in Go without emitting to frontend, got %v", host.emittedCmds)
+	}
+}

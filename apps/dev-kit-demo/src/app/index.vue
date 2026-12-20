@@ -241,14 +241,14 @@ onUnmounted(() => {
 
         <div
           slot="header"
-          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
+          class="@container/header flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
         >
-          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-0.5">
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0">
             <div
               :class="
                 searchOpen
                   ? 'flex items-center gap-2 mobile:hidden'
-                  : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
+                  : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
               "
             >
               <web-ui-button

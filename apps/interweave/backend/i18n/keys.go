@@ -57,6 +57,7 @@ const (
 	KeyMenuFullscreen       Key = "menu.fullscreen"
 	KeyMenuBringAllToFront  Key = "menu.bringAllToFront"
 	KeyMenuHelp             Key = "menu.help"
+	KeyMenuWebsite          Key = "menu.website"
 	KeyMenuDocumentation    Key = "menu.documentation"
 
 	// Settings presets & warnings

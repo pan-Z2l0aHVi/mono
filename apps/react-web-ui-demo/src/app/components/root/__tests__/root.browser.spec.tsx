@@ -478,22 +478,39 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     )
   })
 
-  it('320px 移动视口内搜索和全局选择器留在视口内，page 不产生横向滚动', async () => {
+  it('移动端顶栏在常规宽度保留间距，仅极窄（320px）时收敛间距且不溢出，page 不产生横向滚动', async () => {
     await mountAppShell()
-    await changeViewport({ width: 320, height: 700 })
-    await settleViewport(true)
 
-    const controls = ['全局动效', '全局主题', '全局语言', '全局强调色', '搜索'].map(label => {
-      const control = document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
-      if (!control) throw new Error(`missing global control: ${label}`)
-      return control.getBoundingClientRect()
-    })
+    const measureGaps = async (width: number) => {
+      await changeViewport({ width, height: 700 })
+      await settleViewport(true)
+      const mobileToggle = layoutRoot().shadowRoot?.querySelector<HTMLElement>('.mobile-toggle')
+      if (!mobileToggle) throw new Error('missing mobile toggle')
+      const toggleRect = mobileToggle.getBoundingClientRect()
+      const rects = ['GitHub', '全局语言', '全局动效', '全局主题', '全局强调色', '搜索'].map(label => {
+        const control = document.querySelector<HTMLElement>(`[slot="header"] [aria-label="${label}"]`)
+        if (!control) throw new Error(`missing global control: ${label}`)
+        return control.getBoundingClientRect()
+      })
+      for (const rect of rects) {
+        expect(rect.width).toBeGreaterThan(0)
+        expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
+        expect(rect.right).toBeLessThanOrEqual(window.innerWidth + 0.5)
+      }
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+      return rects.slice(1).map((rect, index) => rect.left - rects[index]!.right)
+    }
 
-    expect(controls.every(bounds => bounds.width > 0 && bounds.left >= 0 && bounds.right <= window.innerWidth)).toBe(
-      true
-    )
-    expect(controls.at(-1)!.left).toBeGreaterThanOrEqual(controls.at(-2)!.right)
-    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+    for (const gap of await measureGaps(390)) {
+      expect(gap).toBeGreaterThanOrEqual(7.5)
+    }
+    for (const gap of await measureGaps(360)) {
+      expect(gap).toBeGreaterThanOrEqual(3.5)
+    }
+    for (const gap of await measureGaps(320)) {
+      expect(gap).toBeGreaterThanOrEqual(-0.5)
+      expect(gap).toBeLessThan(2)
+    }
   })
 
   it('英文界面下全局图标触发器保留箭头，并随选中值更新图标', async () => {

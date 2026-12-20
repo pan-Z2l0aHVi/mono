@@ -105,9 +105,9 @@ func TestDescribeWindowMenu(t *testing.T) {
 }
 
 func TestDescribeHelpMenu(t *testing.T) {
-	// 「关于」两端都在首个菜单里，帮助菜单只剩文档入口一条。
-	assertOrder(t, labelsOf(Describe("darwin"), "帮助"), []string{"Interweave 文档"})
-	assertOrder(t, labelsOf(Describe("windows"), "帮助"), []string{"Interweave 文档"})
+	// 「关于」两端都在首个菜单里，帮助菜单提供产品官网与文档入口。
+	assertOrder(t, labelsOf(Describe("darwin"), "帮助"), []string{"产品官网", "Interweave 文档"})
+	assertOrder(t, labelsOf(Describe("windows"), "帮助"), []string{"产品官网", "Interweave 文档"})
 }
 
 // 「检查更新」在 App 菜单；隐藏项只在 macOS。
@@ -292,6 +292,7 @@ func TestEveryCommandIsKnownToTheContract(t *testing.T) {
 		menucontract.CommandNavigateForward,
 		menucontract.CommandOpenSettings,
 		menucontract.CommandCheckForUpdates,
+		menucontract.CommandOpenWebsite,
 		menucontract.CommandOpenDocumentation,
 		menucontract.CommandReloadWindow,
 		menucontract.CommandCopyAsPlainText,

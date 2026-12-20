@@ -116,3 +116,87 @@ func TestMacOptionsForLightModeStartup(t *testing.T) {
 		t.Fatalf("light-mode startup ActivationPolicy = %v, want Accessory", got)
 	}
 }
+
+func TestShouldOpenWebsiteAfterUpgrade(t *testing.T) {
+	cases := []struct {
+		name           string
+		isProd         bool
+		lightMode      bool
+		versionChanged bool
+		prev           string
+		cur            string
+		want           bool
+	}{
+		{
+			name:           "production upgrade opens website once",
+			isProd:         true,
+			lightMode:      false,
+			versionChanged: true,
+			prev:           "0.1.8",
+			cur:            "0.1.9",
+			want:           true,
+		},
+		{
+			name:           "fresh install without previous version does not open",
+			isProd:         true,
+			lightMode:      false,
+			versionChanged: true,
+			prev:           "",
+			cur:            "0.1.9",
+			want:           false,
+		},
+		{
+			name:           "same version restart does not open",
+			isProd:         true,
+			lightMode:      false,
+			versionChanged: false,
+			prev:           "0.1.9",
+			cur:            "0.1.9",
+			want:           false,
+		},
+		{
+			name:           "downgrade does not open",
+			isProd:         true,
+			lightMode:      false,
+			versionChanged: true,
+			prev:           "0.2.0",
+			cur:            "0.1.9",
+			want:           false,
+		},
+		{
+			name:           "dev build never opens",
+			isProd:         false,
+			lightMode:      false,
+			versionChanged: true,
+			prev:           "0.1.8",
+			cur:            "0.1.9",
+			want:           false,
+		},
+		{
+			name:           "silent autostart light mode does not open",
+			isProd:         true,
+			lightMode:      true,
+			versionChanged: true,
+			prev:           "0.1.8",
+			cur:            "0.1.9",
+			want:           false,
+		},
+		{
+			name:           "prerelease or invalid semver does not open",
+			isProd:         true,
+			lightMode:      false,
+			versionChanged: true,
+			prev:           "0.1.8-beta.1",
+			cur:            "0.1.9",
+			want:           false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldOpenWebsiteAfterUpgrade(tc.isProd, tc.lightMode, tc.versionChanged, tc.prev, tc.cur); got != tc.want {
+				t.Fatalf("shouldOpenWebsiteAfterUpgrade(%v, %v, %v, %q, %q) = %v, want %v",
+					tc.isProd, tc.lightMode, tc.versionChanged, tc.prev, tc.cur, got, tc.want)
+			}
+		})
+	}
+}

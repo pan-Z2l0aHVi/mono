@@ -930,10 +930,10 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('320px 移动端顶栏 6 个控件不溢出且不与侧栏按钮重叠，展开搜索时隐藏内层控件组', async () => {
+  it('移动端顶栏在常规宽度保留间距，仅极窄（320px）时收敛间距且不溢出，展开搜索时隐藏内层控件组', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
-      await setViewport(320, 640)
+      await setViewport(390, 640)
       await nextTick()
       const layout = await waitFor(() => host.querySelector<WebUiLayout>('web-ui-layout'))
       await waitFor(() => (layout.mobile ? true : null))
@@ -948,16 +948,33 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(selects).toHaveLength(3)
 
       const controls = [githubButton, ...selects, accentButton, searchButton]
-      const toggleRect = mobileToggle.getBoundingClientRect()
-      const rects = controls.map(el => el.getBoundingClientRect())
 
-      for (const rect of rects) {
-        expect(rect.width).toBeGreaterThan(0)
-        expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
-        expect(rect.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5)
+      const measureGaps = async (width: number) => {
+        await setViewport(width, 640)
+        await nextTick()
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const toggleRect = mobileToggle.getBoundingClientRect()
+        const rects = controls.map(el => el.getBoundingClientRect())
+        for (const rect of rects) {
+          expect(rect.width).toBeGreaterThan(0)
+          expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
+          expect(rect.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5)
+        }
+        return rects.slice(1).map((rect, index) => rect.left - rects[index].right)
       }
-      for (let index = 1; index < rects.length; index += 1) {
-        expect(rects[index].left).toBeGreaterThanOrEqual(rects[index - 1].right - 0.5)
+
+      // 常规手机宽度（390px）：恢复完整 gap-2（8px），按钮不再紧贴
+      for (const gap of await measureGaps(390)) {
+        expect(gap).toBeGreaterThanOrEqual(7.5)
+      }
+      // 较窄手机宽度（360px）：仍保持清晰间距（gap-1 / 4px 或以上）
+      for (const gap of await measureGaps(360)) {
+        expect(gap).toBeGreaterThanOrEqual(3.5)
+      }
+      // 极窄宽度（320px）：实在放不下时收敛间距，确保 6 个控件不溢出也不与侧栏按钮重叠
+      for (const gap of await measureGaps(320)) {
+        expect(gap).toBeGreaterThanOrEqual(-0.5)
+        expect(gap).toBeLessThan(2)
       }
 
       searchButton.click()

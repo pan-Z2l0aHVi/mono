@@ -1,71 +1,103 @@
 export function WhyInterweaveSection() {
-  const painPointComparisons = [
+  const pillars = [
     {
       id: 'single-folder',
-      badge: '痛点 01',
-      title: '一个文件只能放进一个文件夹',
-      painLabel: '文件管理器的局限',
-      pain: '树状目录强迫你做单选题——一份资料同时属于多个主题或项目时，要么反复复制占空间，要么埋进深层子目录再也想不起放哪。',
-      solutionLabel: 'Interweave 的解法',
-      solution:
-        '用扁平语义标签打破单一归属。一份资源可自由贴上多个标签，同名自动复用，跨项目关联实时聚合成可探索的星图。'
+      eyebrow: '多维归属',
+      title: '一份资料，多重归属。',
+      description: '不再为放进哪个文件夹纠结。贴上多个标签，同一份资料自然融入每个相关主题。',
+      icon: (
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 4 7.5 12 12l8-4.5L12 3Z" />
+          <path d="m4 12.5 8 4.5 8-4.5" />
+          <path d="m4 17 8 4.5 8-4.5" />
+        </svg>
+      )
     },
     {
       id: 'fragmented-sources',
-      badge: '痛点 02',
-      title: '本地文件与网页灵感各自为政',
-      painLabel: '文件管理器的局限',
-      pain: '硬盘里的图片、音视频和文档躺在访达或资源管理器，收藏的文章、参考网页与在线文档散落在浏览器书签，同一主题的资料被迫拆成两半。',
-      solutionLabel: 'Interweave 的解法',
-      solution: '本地文件与网页链接同库收纳、统一打标检索。无论资料在硬盘还是网页，都能沿着同一条语义线索一网打尽。'
+      eyebrow: '一处相逢',
+      title: '本地与网页，不再分隔。',
+      description: '硬盘里的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。',
+      icon: (
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="8" cy="12" r="5" />
+          <circle cx="16" cy="12" r="5" />
+        </svg>
+      )
     },
     {
       id: 'lock-in-dilemma',
-      badge: '痛点 03',
-      title: '原生目录缺上下文，封闭软件又怕锁死',
-      painLabel: '文件管理器的局限',
-      pain: '仅靠路径与文件名难以记录备注与跨界联想；而不少素材库会把文件复制进私有黑盒目录，一旦换工具迁移成本极高。',
-      solutionLabel: 'Interweave 的解法',
-      solution: '只连结、不接管。原文件始终留在原地，不复制不改名；运行期间自动跟随移动与重命名，随时离开也零锁定。'
+      eyebrow: '自由无锁',
+      title: '原件留原地，来去自由。',
+      description: '绝不复制进封闭黑盒。自由编辑、改名或移动目录，依然静默跟随；即便走散，也能一键找回。',
+      icon: (
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 13a5 5 0 0 0 7.54.54l2.92-2.92a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-2.92 2.92a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      )
     }
   ]
 
   return (
-    <section id="why" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
-      <div className="max-w-[66ch]">
-        <span className="inline-flex items-center rounded-full bg-[var(--site-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--site-accent)]">
-          Interweave 是什么
-        </span>
-        <h2 className="iw-section-heading mt-4 text-[var(--site-ink)]">不是文件管理器壳，而是统一文件与链接的抽象层</h2>
-        <p className="mt-4 text-[17px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[19px] sm:leading-[1.55]">
-          访达与文件资源管理器负责「文件存在哪里」，Interweave
-          负责「资料之间如何关联、下次怎么一秒找回」。它不是套在系统目录外的另一层壳，也不搬运原文件，而是叠在本地文件与网页链接之上的轻量语义抽象层。
+    <section id="why" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
+      <div className="max-w-[54ch]">
+        <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">
+          为什么是 Interweave
+        </p>
+        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">超越文件夹的边界。</h2>
+        <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
+          系统目录负责安放文件，Interweave 负责让灵感彼此相连。
         </p>
       </div>
 
-      <div className="mt-12 grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {painPointComparisons.map(item => (
+      <div className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {pillars.map(item => (
           <article
             key={item.id}
-            className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5"
+            className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-10"
           >
-            <div className="px-2 pt-2 sm:px-3 sm:pt-3">
-              <span className="text-xs font-medium tracking-[0.04em] text-[var(--site-ink-muted)]">{item.badge}</span>
-              <h3 className="mt-2 text-[20px] font-semibold leading-[1.3] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[22px]">
+            <div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--site-accent-soft)] text-[var(--site-accent)]">
+                {item.icon}
+              </div>
+              <p className="mt-7 text-xs font-medium tracking-[0.04em] text-[var(--site-ink-muted)]">{item.eyebrow}</p>
+              <h3 className="mt-2.5 text-[22px] font-semibold leading-[1.3] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[24px]">
                 {item.title}
               </h3>
-            </div>
-
-            <div className="mt-6 flex flex-1 flex-col gap-3">
-              <div className="rounded-xl bg-[var(--site-bg-subtle)] p-4">
-                <p className="text-xs font-medium text-[var(--site-ink-muted)]">{item.painLabel}</p>
-                <p className="mt-1.5 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">{item.pain}</p>
-              </div>
-
-              <div className="flex-1 rounded-xl bg-[var(--site-accent-soft)]/70 p-4 ring-1 ring-[var(--site-accent)]/15">
-                <p className="text-xs font-medium text-[var(--site-accent)]">{item.solutionLabel}</p>
-                <p className="mt-1.5 text-sm leading-[1.6] text-[var(--site-ink)]">{item.solution}</p>
-              </div>
+              <p className="mt-4 text-[15px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[16px]">
+                {item.description}
+              </p>
             </div>
           </article>
         ))}
