@@ -203,13 +203,13 @@ function handleTagClick(tag: string) {
             <MonoDigits :text="tagStatusSummary" />
           </span>
         </p>
-        <div :class="cardGroupClass">
+        <div :class="cardGroupClass" data-gallery-tag-filter-card>
           <web-ui-collapse :open="!untaggedOnly">
             <div slot="content">
-              <div v-if="allTagNames.length > 0" class="px-1 pt-2.5">
+              <div v-if="allTagNames.length > 0" class="px-4 pt-4">
                 <web-ui-combobox
                   ref="tagComboboxRef"
-                  variant="ghost"
+                  variant="secondary"
                   portal
                   clearable
                   .value="activeModeTags"
@@ -228,7 +228,7 @@ function handleTagClick(tag: string) {
                 </web-ui-combobox>
               </div>
 
-              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-2' : 'pt-3.5'">
+              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-3' : 'pt-3.5'">
                 <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
                   <ResourceTag
                     v-for="tag in filteredTagNames"
