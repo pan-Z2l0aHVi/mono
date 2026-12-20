@@ -89,7 +89,7 @@ describe('AppNav：主导航', () => {
     const mounted = await mountNav()
 
     expect(navItem(mounted.host, '资源库').getAttribute('aria-current')).toBe('page')
-    expect(navItem(mounted.host, '图谱').hasAttribute('aria-current')).toBe(false)
+    expect(navItem(mounted.host, '星图').hasAttribute('aria-current')).toBe(false)
 
     await mounted.close()
   })
@@ -98,7 +98,7 @@ describe('AppNav：主导航', () => {
     const onNavigate = vi.fn<(key: string) => void>()
     const mounted = await mountNav({ onNavigate })
 
-    navItem(mounted.host, '图谱').click()
+    navItem(mounted.host, '星图').click()
     await nextTick()
 
     expect(onNavigate).toHaveBeenCalledWith('map')

@@ -109,12 +109,86 @@ export function FeaturesSection() {
   const linkDiagramRef = useElementParallax<HTMLDivElement>(14)
   const mapDiagramRef = useElementParallax<HTMLDivElement>(14)
 
+  const interactionDetails = [
+    {
+      id: 'responsive',
+      tag: '响应式布局',
+      title: '宽屏窄窗，同样从容',
+      description:
+        '界面从桌面宽屏平滑自适应到 400 × 600 窄窗侧栏。无论是全屏沉浸整理，还是贴边分屏对照查阅，信息密度与控件排布始终舒展清晰。',
+      icon: (
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="4" width="18" height="16" rx="2.5" />
+          <line x1="9" y1="4" x2="9" y2="20" />
+        </svg>
+      )
+    },
+    {
+      id: 'keyboard',
+      tag: '纯键盘操作',
+      title: '双手不离键盘，全程畅通',
+      description:
+        '完整的键盘焦点导航与快捷操作覆盖浏览、搜索、筛选、切视图与编辑标签。不必频繁抬手点鼠标，日常整理一气呵成。',
+      icon: (
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2" y="5" width="20" height="14" rx="2.5" />
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6" />
+        </svg>
+      )
+    },
+    {
+      id: 'touch',
+      tag: '触摸屏友好',
+      title: '触控点按与手势漫游',
+      description:
+        '针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。',
+      icon: (
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 11V6a2 2 0 0 0-4 0v4" />
+          <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+          <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+          <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.3 16a2 2 0 0 1 2.8-2.8L8 15" />
+        </svg>
+      )
+    }
+  ]
+
   return (
-    <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
+    <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-32">
       <div className="max-w-[60ch]">
-        <h2 className="iw-section-heading text-[var(--site-ink)]">克制的边界，长久的秩序</h2>
+        <h2 className="iw-section-heading text-[var(--site-ink)]">克制的边界，顺手的细节</h2>
         <p className="mt-4 text-[18px] leading-[1.5] text-[var(--site-ink-secondary)] sm:text-[21px] sm:leading-[1.45]">
-          好工具不该绑架你的文件，也不该打断你的节奏。
+          好工具不绑架你的文件、不拖慢你的电脑，也在每一次交互里悄然省力。
         </p>
       </div>
 
@@ -127,7 +201,7 @@ export function FeaturesSection() {
             </h3>
             <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
               你的文件始终留在原来的位置。Interweave
-              不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。
+              不复制、不搬运、不改名；删去一条记录，硬盘上的原文件毫发无损。应用运行期间在系统里移动或重命名文件，内置监听会自动静默跟随。
             </p>
           </div>
 
@@ -213,7 +287,7 @@ export function FeaturesSection() {
               多种类型，统一收纳
             </h3>
             <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
-              图像、视频、音频、文档与网页链接同库管理，无论来自本地文件还是网络地址。也可按需绑定同步目录，增量收录更省心。
+              图像、视频、音频、文档与网页链接同库管理，无论来自本地硬盘还是网络地址。支持批量拖入，也可按需绑定同步目录，单向增量收录新文件并自定义排除规则。
             </p>
           </div>
 
@@ -240,7 +314,7 @@ export function FeaturesSection() {
               扁平标签，自由生长
             </h3>
             <p className="mt-3.5 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)]">
-              打破文件夹的单一归属限制，无需关心原文件藏在哪个目录。随手贴上多个语义标签，同名自动复用，跨主题关联一触即达。
+              打破文件夹的单一归属限制，无需记住原文件藏在哪个目录。随手贴上多个语义标签，输入时智能补全、同名自动复用，跨主题关联一触即达。
             </p>
           </div>
 
@@ -319,10 +393,31 @@ export function FeaturesSection() {
               共享标签，星图自现
             </h3>
             <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
-              无需手工摆位或连线。星图随共享标签实时演化，主题星团、跨界桥接与久未重访的灵感一览无余。
+              无需手工摆位或拉线。星图随资源间共享的语义标签实时演化，主题星团、跨界桥接与久未重访的灵感一目了然。
             </p>
           </div>
         </article>
+
+        {/* Interaction & Craft Row: Responsive, Keyboard-First, Touch-Friendly */}
+        {interactionDetails.map(item => (
+          <article
+            key={item.id}
+            className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-8 lg:col-span-4"
+          >
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--site-accent-soft)] text-[var(--site-accent)]">
+                  {item.icon}
+                </span>
+                <span className="text-xs font-medium text-[var(--site-accent)]">{item.tag}</span>
+              </div>
+              <h3 className="mt-4 text-[20px] font-semibold leading-[1.25] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[22px]">
+                {item.title}
+              </h3>
+              <p className="mt-3 text-[15px] leading-[1.65] text-[var(--site-ink-secondary)]">{item.description}</p>
+            </div>
+          </article>
+        ))}
 
         {/* Spotlight 3: Built-in Local MCP Service (concentric: 40px = 24px + 16px; 24px = 8px + 16px) */}
         <article className="grid grid-cols-1 items-center gap-6 rounded-[40px] bg-[var(--site-bg-elevated)] p-4 lg:col-span-12 lg:grid-cols-12 lg:gap-8">
@@ -335,7 +430,7 @@ export function FeaturesSection() {
             </h3>
             <p className="mt-4 text-[16px] leading-[1.6] text-[var(--site-ink-secondary)] sm:text-[17px]">
               开启本机 MCP 服务后，任意支持 MCP 协议的 AI Agent
-              都可直接检索本地与网页资源、读取标签星图、整理分类并触发目录同步。
+              都可直接检索本地与网页资源、读取标签星图、批量打标整理并触发目录同步，用自然语言替代层层点选。
             </p>
 
             {/* Compatible Agent ecosystem non-interactive color icon badges */}
@@ -420,28 +515,30 @@ export function FeaturesSection() {
         </article>
       </div>
 
-      {/* Quiet Local-First Commitment Band */}
+      {/* Quiet Local-First, Privacy, Performance & Offline Commitment Band */}
       <div className="mt-20 grid grid-cols-1 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
         <div className="py-7 sm:pr-7">
-          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">免账号</h3>
-          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">打开即用，不索取任何个人资料。</p>
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">轻量高性能</h3>
+          <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+            基于原生语言构建，性能强劲、瞬时启动；安装包小巧，内存与 CPU 占用极低，全天常驻也毫无负担。
+          </p>
         </div>
         <div className="py-7 sm:px-7 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">纯本地</h3>
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">隐私安全，纯本地</h3>
           <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-            索引与备注只留在你的设备上，不上传云端。
+            免账号、无云端服务器、完全离线可用；所有索引、备注与路径仅留在本地设备，绝不上传任何数据。
           </p>
         </div>
         <div className="py-7 sm:pr-7 lg:border-l lg:border-[var(--site-border)] lg:px-7">
-          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">不越界</h3>
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">守边界，不越界</h3>
           <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-            绝不全盘扫描，只触碰你主动交给它的内容。
+            绝不全盘扫描，只触碰你主动添加或绑定的目录；不改动原文件，不采集任何遥测信息。
           </p>
         </div>
         <div className="py-7 sm:pl-7 lg:border-l lg:border-[var(--site-border)]">
-          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">轻量</h3>
+          <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">开源透明，可验证</h3>
           <p className="mt-2 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-            安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。
+            源码完全公开，发布包附带 SHA-256 校验，随时可自行审计或从源码构建，拒绝黑盒锁定。
           </p>
         </div>
       </div>

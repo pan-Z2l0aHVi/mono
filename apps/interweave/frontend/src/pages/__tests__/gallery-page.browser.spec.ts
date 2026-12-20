@@ -629,7 +629,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const { host, router } = await mountGallery(runtime, [1280, 800])
 
     await waitFor(
-      () => host.querySelector('web-ui-empty')?.getAttribute('title') === '相册还是空的',
+      () => host.querySelector('web-ui-empty')?.getAttribute('title') === '画廊还是空的',
       '渲染空库引导文案'
     )
     const goLibBtn = Array.from(host.querySelectorAll<HTMLElement>('button, web-ui-button')).find(btn =>

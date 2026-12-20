@@ -320,9 +320,11 @@ export function LiveDemoSection() {
       : 'text-[var(--site-ink-muted)]/65 group-hover:text-[var(--site-ink-secondary)] group-active:text-[var(--site-ink)]'
 
   return (
-    <section id="demo" className="scroll-mt-20 relative z-10 mx-auto max-w-[1280px] px-4 pb-24 sm:px-10 sm:pb-32">
+    <section id="demo" className="scroll-mt-20 relative z-10 mx-auto max-w-[1280px] px-4 pb-20 sm:px-10 sm:pb-28">
       <div className="mb-5 flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--site-ink-secondary)]">直接操作体验，拖曳窗口边缘或底角自由调整宽高。</p>
+        <p className="text-sm text-[var(--site-ink-secondary)]">
+          在线直接体验：拖曳窗口边缘或底角，实时感受从桌面宽屏到窄窗侧栏的响应式布局；也支持纯键盘导航。
+        </p>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isResized && displayedWidth !== null && (

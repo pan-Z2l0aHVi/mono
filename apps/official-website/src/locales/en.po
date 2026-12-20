@@ -29,20 +29,12 @@ msgid "切换到深色模式"
 msgstr "Switch to dark mode"
 
 #: src/pages/interweave/-components/SiteFooter.tsx
-msgid "本地优先的桌面资源库"
-msgstr "Local-first desktop resource library"
-
-#: src/pages/interweave/-components/SiteFooter.tsx
 msgid "在线演示"
 msgstr "Live Demo"
 
 #: src/pages/interweave/-components/SiteFooter.tsx
 msgid "GitHub 源码"
 msgstr "GitHub"
-
-#: src/pages/interweave/index.tsx
-msgid "Interweave · 本地优先的数字资源星图"
-msgstr "Interweave · Your local-first digital cosmos"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "SHA-256 校验"
@@ -65,14 +57,6 @@ msgid "应用运行时，内置监听会自动静默跟随文件的新位置与�
 msgstr "While Interweave is running, live watch silently follows moves and renames. If a file changes while the app is closed, its source is marked unavailable so you can scan and relink it whenever you like."
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "需要注册账号或开启云同步吗？"
-msgstr "Do I need an account or cloud sync?"
-
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "不需要，也没有云端服务器。Interweave 是一款纯粹的本地桌面软件，你的收藏、备注与路径始终只留在自己的设备里。"
-msgstr "No accounts, no cloud servers. Interweave runs purely on your machine, keeping every bookmark, note, and file path strictly local."
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "宇宙星图需要自己手动连线排版吗？"
 msgstr "Do I have to arrange or connect the Map view manually?"
 
@@ -85,20 +69,8 @@ msgid "你可能想了解"
 msgstr "Questions, answered"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "克制的边界，长久的秩序"
-msgstr "Quiet boundaries, lasting order"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "好工具不该绑架你的文件，也不该打断你的节奏。"
-msgstr "Great tools never hold your files hostage or break your flow."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "只连结，不接管"
 msgstr "Link, never take over"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "你的文件始终留在原来的位置。Interweave 不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。"
-msgstr "Your files stay right where they belong. Interweave never copies, moves, or renames them, and deleting an entry leaves originals untouched. While open, live watch silently tracks moves and renames."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "扁平标签，自由生长"
@@ -107,34 +79,6 @@ msgstr "Flat tags, effortless scale"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "共享标签，星图自现"
 msgstr "Shared tags, living cosmos"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "无需手工摆位或连线。星图随共享标签实时演化，主题星团、跨界桥接与久未重访的灵感一览无余。"
-msgstr "Zero manual layout or wiring. Watch your Map evolve from shared tags, revealing topic clusters, cross-domain bridges, and rediscovered sparks."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "免账号"
-msgstr "No accounts"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "打开即用，不索取任何个人资料。"
-msgstr "Open and start immediately, with zero sign-up."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "纯本地"
-msgstr "Purely local"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "索引与备注只留在你的设备上，不上传云端。"
-msgstr "Your index and notes stay on your device, never in the cloud."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "不越界"
-msgstr "Zero overreach"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "绝不全盘扫描，只触碰你主动交给它的内容。"
-msgstr "No full-disk indexing. Only what you explicitly add."
 
 #: src/pages/interweave/-components/HeroSection.tsx
 #: src/pages/interweave/-components/HeroSection.tsx
@@ -146,10 +90,6 @@ msgstr "Download Free"
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "文件留在原地，灵感织成星图"
 msgstr "Files stay put. Ideas weave a cosmos."
-
-#: src/pages/interweave/-components/HeroSection.tsx
-msgid "本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。"
-msgstr "A local-first desktop resource library. Keep files right where they live and connect scattered documents and web links into an interactive cosmos via semantic tags."
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 #: src/pages/interweave/-components/LiveDemoSection.tsx
@@ -175,10 +115,6 @@ msgstr "FAQ"
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "恢复默认"
 msgstr "Reset Size"
-
-#: src/pages/interweave/-components/LiveDemoSection.tsx
-msgid "直接操作体验，拖曳窗口边缘或底角自由调整宽高。"
-msgstr "Interact live inside, or drag any edge or corner to resize."
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 msgid "拖曳同时调整窗口宽高"
@@ -235,14 +171,6 @@ msgstr "Preview"
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "下载 Interweave"
 msgstr "Download Interweave"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "轻量"
-msgstr "Lightweight"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "安装包轻巧，系统资源占用极低，瞬时启动、毫无负担。"
-msgstr "Compact installer with minimal system footprint—launches in an instant, effortlessly."
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
@@ -309,10 +237,6 @@ msgid "支持接入的常见 AI Agent"
 msgstr "Compatible AI agents"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "开启本机 MCP 服务后，任意支持 MCP 协议的 AI Agent 都可直接检索本地与网页资源、读取标签星图、整理分类并触发目录同步。"
-msgstr "Once enabled, any MCP-compatible AI agent can search your local files and web links, inspect your tag cosmos, organize resources, and trigger folder syncs."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "最简单的方式 · 一句话接入"
 msgstr "Easiest way · Connect with one sentence"
 
@@ -337,10 +261,6 @@ msgstr "Copy the local endpoint{0} <0/>{1} into any client's MCP config (default
 msgid "任意 MCP Agent"
 msgstr "Any MCP Agent"
 
-#: src/pages/interweave/-components/HeroSection.tsx
-msgid "公开预览版 · 功能持续演进中，欢迎体验与反馈"
-msgstr "Public Preview · Actively evolving — try it out and share feedback"
-
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "Windows 10 及以上"
 msgstr "Windows 10 or later"
@@ -348,10 +268,6 @@ msgstr "Windows 10 or later"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "多种类型，统一收纳"
 msgstr "Every format, one library"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "图像、视频、音频、文档与网页链接同库管理，无论来自本地文件还是网络地址。也可按需绑定同步目录，增量收录更省心。"
-msgstr "Manage images, videos, audio, documents, and web links in one place—whether local files or URLs. Optionally bind local sync folders for effortless incremental import."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "本地图像"
@@ -364,10 +280,6 @@ msgstr "Local audio"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "网页链接"
 msgstr "Web link"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "打破文件夹的单一归属限制，无需关心原文件藏在哪个目录。随手贴上多个语义标签，同名自动复用，跨主题关联一触即达。"
-msgstr "Break free from single-folder limits without worrying where files live on disk. Attach multiple semantic tags, reuse them automatically, and connect ideas across topics."
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "硬盘里已有大量文件，需要一个个手动拖进来吗？"
@@ -402,3 +314,237 @@ msgstr "View Source"
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "全部历史版本"
 msgstr "All Releases"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "Interweave 是什么？它和访达（Finder）/ 文件资源管理器有什么区别？"
+msgstr "What is Interweave, and how is it different from Finder or File Explorer?"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持纯键盘操作、触摸屏或窄窗分屏吗？"
+msgstr "Does it support keyboard-only navigation, touchscreens, or narrow split-screen windows?"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "克制的边界，顺手的细节"
+msgstr "Quiet boundaries, thoughtful details"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "好工具不绑架你的文件、不拖慢你的电脑，也在每一次交互里悄然省力。"
+msgstr "Great tools never hold your files hostage, never slow down your machine, and feel effortless in every interaction."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "你的文件始终留在原来的位置。Interweave 不复制、不搬运、不改名；删去一条记录，硬盘上的原文件毫发无损。应用运行期间在系统里移动或重命名文件，内置监听会自动静默跟随。"
+msgstr "Your files stay right where they belong. Interweave never copies, moves, or renames them, and deleting an entry leaves originals untouched on disk. While open, live watch silently tracks moves and renames."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "图像、视频、音频、文档与网页链接同库管理，无论来自本地硬盘还是网络地址。支持批量拖入，也可按需绑定同步目录，单向增量收录新文件并自定义排除规则。"
+msgstr "Manage images, videos, audio, documents, and web links in one place—whether on disk or on the web. Drag items in bulk or bind local sync folders for one-way incremental import with custom exclusion rules."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "打破文件夹的单一归属限制，无需记住原文件藏在哪个目录。随手贴上多个语义标签，输入时智能补全、同名自动复用，跨主题关联一触即达。"
+msgstr "Break free from single-folder limits without remembering which directory holds what. Attach multiple semantic tags with smart autocomplete and automatic reuse to connect ideas across topics."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "无需手工摆位或拉线。星图随资源间共享的语义标签实时演化，主题星团、跨界桥接与久未重访的灵感一目了然。"
+msgstr "Zero manual layout or wiring. Watch your Map evolve in real time from shared semantic tags, revealing topic clusters, cross-domain bridges, and rediscovered sparks."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "开启本机 MCP 服务后，任意支持 MCP 协议的 AI Agent 都可直接检索本地与网页资源、读取标签星图、批量打标整理并触发目录同步，用自然语言替代层层点选。"
+msgstr "Once enabled, any MCP-compatible AI agent can search your local files and web links, inspect your tag cosmos, batch-tag and organize items, and trigger folder syncs—trading menu-clicking for natural language."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "守边界，不越界"
+msgstr "Strict boundaries"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "在线直接体验：拖曳窗口边缘或底角，实时感受从桌面宽屏到窄窗侧栏的响应式布局；也支持纯键盘导航。"
+msgstr "Try it live: drag any edge or corner to test the responsive layout from desktop widescreen down to a narrow side pane—full keyboard navigation included."
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "对比"
+msgstr "Why"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "Interweave 是什么"
+msgstr "What is Interweave"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "响应式布局"
+msgstr "Responsive design"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "宽屏窄窗，同样从容"
+msgstr "Fluid from widescreen to side pane"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "界面从桌面宽屏平滑自适应到 400 × 600 窄窗侧栏。无论是全屏沉浸整理，还是贴边分屏对照查阅，信息密度与控件排布始终舒展清晰。"
+msgstr "Adapts smoothly from a full desktop window down to a 400 × 600 side pane, keeping density and controls clear whether you're organizing full-screen or referencing side by side."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "纯键盘操作"
+msgstr "Keyboard-first"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "双手不离键盘，全程畅通"
+msgstr "Full workflow without lifting your hands"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "完整的键盘焦点导航与快捷操作覆盖浏览、搜索、筛选、切视图与编辑标签。不必频繁抬手点鼠标，日常整理一气呵成。"
+msgstr "Complete keyboard focus navigation and shortcuts cover browsing, searching, filtering, switching views, and editing tags—stay in flow without reaching for the mouse."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "触摸屏友好"
+msgstr "Touch-friendly"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "触控点按与手势漫游"
+msgstr "Natural tap and gesture control"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "痛点 01"
+msgstr "PAIN POINT 01"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "一个文件只能放进一个文件夹"
+msgstr "One file can only live in one folder"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "文件管理器的局限"
+msgstr "File manager limitation"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "树状目录强迫你做单选题——一份资料同时属于多个主题或项目时，要么反复复制占空间，要么埋进深层子目录再也想不起放哪。"
+msgstr "Folder trees force a single choice. When one asset belongs to multiple topics or projects, you either duplicate it across folders or bury it deep and forget where it went."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "Interweave 的解法"
+msgstr "How Interweave solves it"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "用扁平语义标签打破单一归属。一份资源可自由贴上多个标签，同名自动复用，跨项目关联实时聚合成可探索的星图。"
+msgstr "Flat semantic tags remove single-folder limits. Attach as many tags as you need, reuse them automatically, and watch cross-project links form an explorable cosmos."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "痛点 02"
+msgstr "PAIN POINT 02"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地文件与网页灵感各自为政"
+msgstr "Local files and web links live worlds apart"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "硬盘里的图片、音视频和文档躺在访达或资源管理器，收藏的文章、参考网页与在线文档散落在浏览器书签，同一主题的资料被迫拆成两半。"
+msgstr "Images, audio, video, and docs sit in Finder or Explorer, while reference articles and web docs scatter across browser bookmarks—splitting every project in two."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地文件与网页链接同库收纳、统一打标检索。无论资料在硬盘还是网页，都能沿着同一条语义线索一网打尽。"
+msgstr "Bring local files and web links into one unified library with shared tags and search, so every reference for a topic stays together."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "痛点 03"
+msgstr "PAIN POINT 03"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "原生目录缺上下文，封闭软件又怕锁死"
+msgstr "Plain folders lack context; closed vaults lock you in"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "仅靠路径与文件名难以记录备注与跨界联想；而不少素材库会把文件复制进私有黑盒目录，一旦换工具迁移成本极高。"
+msgstr "Paths and filenames leave little room for notes or visual discovery, yet many asset managers copy your files into proprietary vaults that are painful to leave."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "只连结、不接管。原文件始终留在原地，不复制不改名；运行期间自动跟随移动与重命名，随时离开也零锁定。"
+msgstr "Link, never take over. Originals remain untouched in place, live watch tracks moves and renames while open, and you can walk away anytime with zero lock-in."
+
+#: src/pages/interweave/index.tsx
+msgid "Interweave · 把散落的文件与灵感织成星图"
+msgstr "Interweave · Weave scattered files and ideas into a cosmos"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "访达与文件资源管理器管理的是「物理存储位置」，每个文件只能待在一个文件夹里，也无法收纳网页链接；Interweave 则是叠在本地文件与网页链接之上的「语义抽象层」。它不是文件管理器壳，也不搬运原文件，而是用扁平多维标签与自动演化的星图，把分散各处的资料按主题关联起来，帮你更快找回与发现灵感。"
+msgstr "Finder and File Explorer manage physical storage—each file can live in only one folder, and web links don't belong there. Interweave is a semantic abstraction layer over your local files and web links. It isn't a file manager wrapper and never moves your files; instead, it connects scattered resources through flat tags and an emergent cosmic map so you can find and rediscover ideas in seconds."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "完全离线可以用吗？隐私安全与资源占用怎么样？"
+msgstr "Does it work fully offline? What about privacy, security, and performance?"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "完全支持离线使用，也无需注册账号或连接任何云端服务器。所有索引、备注与路径都只保存在你的设备本地，不采集、不上传任何数据，隐私安全完全由你自己掌控。同时软件基于原生语言构建，性能强劲、安装包轻巧，内存与 CPU 占用极低，日常常驻或断网环境都能瞬时启动、毫无负担。"
+msgstr "It works 100% offline with no accounts and no cloud servers. Every index, note, and file path stays strictly on your device—nothing is collected or uploaded, so your privacy stays completely in your hands. Built in a native language for high performance, it ships as a compact installer with minimal memory and CPU footprint, launching instantaneously even offline."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "轻量高性能"
+msgstr "Lightweight & fast"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "基于原生语言构建，性能强劲、瞬时启动；安装包小巧，内存与 CPU 占用极低，全天常驻也毫无负担。"
+msgstr "Built in a native language for high performance and instant launch—compact installer with minimal memory and CPU footprint, effortless to keep running all day."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "隐私安全，纯本地"
+msgstr "Private & purely local"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "免账号、无云端服务器、完全离线可用；所有索引、备注与路径仅留在本地设备，绝不上传任何数据。"
+msgstr "No accounts, no cloud servers, and 100% offline-ready. Your index, notes, and paths stay strictly on your machine—zero data ever leaves your device."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "绝不全盘扫描，只触碰你主动添加或绑定的目录；不改动原文件，不采集任何遥测信息。"
+msgstr "No full-disk scanning—only the files and folders you explicitly add or bind. Original files stay untouched, with zero telemetry collected."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "开源透明，可验证"
+msgstr "Open & verifiable"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "源码完全公开，发布包附带 SHA-256 校验，随时可自行审计或从源码构建，拒绝黑盒锁定。"
+msgstr "Fully open-source with SHA-256 checksums on every release. Audit or build from source anytime—transparent, secure, and free of black-box lock-in."
+
+#: src/pages/interweave/-components/SiteFooter.tsx
+msgid "轻量、离线、隐私优先的资源库"
+msgstr "Lightweight, offline, privacy-first resource library"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "公开预览版 · 开源免费"
+msgstr "Public Preview · Free & Open Source"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "轻量、离线、隐私优先的资源库。不是文件管理器壳，也不搬运原文件——作为一层语义抽象层，用标签与星图把散落的本地文件与网页链接织成秩序。"
+msgstr "A lightweight, offline, privacy-first resource library. Not a file manager wrapper, and never moves your files—a semantic abstraction layer that weaves scattered local files and web links into order with tags and a cosmos."
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "纯本地离线 · 零数据上传 · 轻量高性能 · 键盘与触控友好 · 内置 MCP"
+msgstr "Purely local & offline · Zero data uploaded · Fast & lightweight · Keyboard & touch friendly · Built-in MCP"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "不是文件管理器壳，而是统一文件与链接的抽象层"
+msgstr "Not a file manager wrapper—an abstraction layer for files and links"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "访达与文件资源管理器负责「文件存在哪里」，Interweave 负责「资料之间如何关联、下次怎么一秒找回」。它不是套在系统目录外的另一层壳，也不搬运原文件，而是叠在本地文件与网页链接之上的轻量语义抽象层。"
+msgstr "Finder and File Explorer answer where a file lives; Interweave answers how your ideas connect and how to find them again in a second. It isn't another shell over your folders and never moves your files—it's a lightweight semantic abstraction layer over both local files and web links."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览画廊、双指缩放星图同样顺手。"
+msgstr "Yes to all three. Interweave features a responsive layout that scales down cleanly to 400 × 600—equally comfortable on a widescreen monitor or snapped as a side panel. Every workflow supports full keyboard focus navigation and shortcuts, and touch targets and gestures are tuned for 2-in-1 devices and touchscreens so swiping through the gallery or pinch-zooming the star map feels natural."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
+msgstr "Touch targets and gestures tuned for 2-in-1 laptops and touchscreens—swipe the gallery, tap tags to filter, and pinch-zoom across the star map effortlessly."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "敬请期待"
+msgstr "Coming soon"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "更多平台"
+msgstr "More platforms"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Linux 与移动端版本规划中，敬请期待"
+msgstr "Linux & mobile builds are on the roadmap"

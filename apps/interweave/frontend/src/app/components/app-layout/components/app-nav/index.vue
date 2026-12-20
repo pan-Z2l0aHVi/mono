@@ -23,8 +23,8 @@ const navItems = computed(
   () =>
     [
       { key: 'library', label: '资源库', path: '/library', icon: withiconsShapes },
-      { key: 'gallery', label: '相册', path: '/gallery', icon: lucideGalleryVerticalEnd },
-      { key: 'map', label: '图谱', path: '/map', icon: lucideGraphStar }
+      { key: 'gallery', label: '画廊', path: '/gallery', icon: lucideGalleryVerticalEnd },
+      { key: 'map', label: '星图', path: '/map', icon: lucideGraphStar }
     ] as const
 )
 

@@ -524,7 +524,7 @@ const noopEditorRef = () => {}
       class="grid h-full place-items-center"
       :style="{ paddingTop: `${headerHeight}px`, paddingLeft: 'var(--wui-layout-sidebar-inset, 0px)' }"
     >
-      <span class="text-sm text-(--wui-color-text-secondary)">正在构建星系图谱…</span>
+      <span class="text-sm text-(--wui-color-text-secondary)">正在构建星图…</span>
     </div>
 
     <div
@@ -533,7 +533,7 @@ const noopEditorRef = () => {}
       :style="{ paddingTop: `${headerHeight}px` }"
     >
       <web-ui-empty
-        title="星系图谱还是空的"
+        title="星图还是空的"
         description="先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
         :size="72"
       >

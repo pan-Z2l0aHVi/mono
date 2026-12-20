@@ -166,8 +166,8 @@ const canSubmit = computed(() => {
 
 const replaceHelpContent = computed(() => {
   const title = titleDraft.value.trim() || props.resource?.title
-  if (!title) return '重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。'
-  return `为「${title}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。`
+  if (!title) return '重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。'
+  return `为「${title}」重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。`
 })
 
 const mergedTagColors = computed<Record<string, TagColor>>(() => {

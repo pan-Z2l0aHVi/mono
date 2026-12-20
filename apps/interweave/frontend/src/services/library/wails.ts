@@ -172,7 +172,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
   }
 
   readonly map = {
-    getUniverse: async () => requireMapDTO(await MapService.GetUniverse(), '加载星系图谱'),
+    getUniverse: async () => requireMapDTO(await MapService.GetUniverse(), '加载星图'),
     getLocalMapPage: async (tagId: string, limit: number, offset: number) =>
       requireMapDTO(await MapService.GetLocalMapPage(tagId, limit, offset), '加载标签资源'),
     getBridgeResources: async (tagAId: string, tagBId: string, limit: number, offset: number) =>

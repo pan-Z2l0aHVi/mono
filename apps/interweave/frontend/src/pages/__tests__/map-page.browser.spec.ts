@@ -402,7 +402,7 @@ describe('map page (universe view)', () => {
 
     expect(document.querySelector('[data-testid="map-canvas"]')).toBeNull()
     const emptyEl = document.querySelector('web-ui-empty')
-    expect(emptyEl?.getAttribute('title')).toBe('星系图谱还是空的')
+    expect(emptyEl?.getAttribute('title')).toBe('星图还是空的')
   })
 
   it('悬停彗星后若数据刷新移除该彗星，自动清理失效 hoveredTarget 与悬浮提示', async () => {

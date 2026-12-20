@@ -17,7 +17,7 @@ export function SiteFooter() {
           <img src={logoSrc} alt="" width={20} height={20} className="h-5 w-5 object-contain" />
           <span className="font-semibold text-[var(--site-ink)]">Interweave</span>
           <span className="text-[var(--site-ink-muted)]">·</span>
-          <span>本地优先的桌面资源库</span>
+          <span>轻量、离线、隐私优先的资源库</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-6 text-[13px] text-[var(--site-ink-secondary)]">

@@ -9,12 +9,13 @@ import { HeroSection } from './-components/HeroSection'
 import { LiveDemoSection } from './-components/LiveDemoSection'
 import { SiteFooter } from './-components/SiteFooter'
 import { SiteHeader } from './-components/SiteHeader'
+import { WhyInterweaveSection } from './-components/WhyInterweaveSection'
 
 export function InterweavePage() {
   usePageHead({
-    title: 'Interweave · 本地优先的数字资源星图',
+    title: 'Interweave · 把散落的文件与灵感织成星图',
     description:
-      'Interweave: Local-first desktop resource library that weaves files and web links into a cosmic map without taking over your files.',
+      'Interweave: A lightweight, offline, privacy-first desktop resource library. Not a file manager wrapper—a semantic abstraction layer over your local files and web links with flat tags, a cosmic map, and local MCP support.',
     icon: `${import.meta.env.BASE_URL}interweave/logo.png`
   })
 
@@ -24,6 +25,7 @@ export function InterweavePage() {
         <SiteHeader />
         <HeroSection />
         <LiveDemoSection />
+        <WhyInterweaveSection />
         <FeaturesSection />
         <DownloadSection />
         <FaqSection />

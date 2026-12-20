@@ -172,7 +172,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           :ssr-count="16"
           :scroll-ref="listScrollRef"
           role="listbox"
-          aria-label="图谱关联资源列表"
+          aria-label="星图关联资源列表"
           data-testid="map-drawer-resource-grid"
           @contextmenu.prevent
         >

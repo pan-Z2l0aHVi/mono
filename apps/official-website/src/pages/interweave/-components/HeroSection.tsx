@@ -27,13 +27,13 @@ export function HeroSection() {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--site-accent)] opacity-45" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--site-accent)]" />
           </span>
-          <span>公开预览版 · 功能持续演进中，欢迎体验与反馈</span>
+          <span>公开预览版 · 开源免费</span>
         </div>
 
         <h1 className="iw-hero-title iw-reveal text-[var(--site-ink)]">文件留在原地，灵感织成星图</h1>
 
-        <p className="iw-reveal iw-reveal-delay-1 mt-6 max-w-[48ch] text-[18px] leading-[1.5] text-[var(--site-ink-secondary)] sm:text-[21px] sm:leading-[1.45]">
-          本地优先的桌面资源库。不搬运、不接管原文件，用语义标签把散落的本地文档与网页连成一座可探索的星图。
+        <p className="iw-reveal iw-reveal-delay-1 mt-6 max-w-[54ch] text-[18px] leading-[1.55] text-[var(--site-ink-secondary)] sm:text-[21px] sm:leading-[1.5]">
+          轻量、离线、隐私优先的资源库。不是文件管理器壳，也不搬运原文件——作为一层语义抽象层，用标签与星图把散落的本地文件与网页链接织成秩序。
         </p>
 
         <div className="iw-reveal iw-reveal-delay-2 mt-9 flex flex-wrap items-center justify-center gap-4">
@@ -63,6 +63,10 @@ export function HeroSection() {
             </web-ui-button>
           </a>
         </div>
+
+        <p className="iw-reveal iw-reveal-delay-2 mt-5 text-xs tracking-[0.02em] text-[var(--site-ink-muted)] sm:text-[13px]">
+          纯本地离线 · 零数据上传 · 轻量高性能 · 键盘与触控友好 · 内置 MCP
+        </p>
       </div>
     </section>
   )

@@ -45,6 +45,12 @@ export function SiteHeader() {
             体验
           </a>
           <a
+            href="#why"
+            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+          >
+            对比
+          </a>
+          <a
             href="#highlights"
             className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >

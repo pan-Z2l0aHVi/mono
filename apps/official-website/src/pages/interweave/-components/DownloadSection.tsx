@@ -30,6 +30,12 @@ export function DownloadSection() {
     }
   ]
 
+  const upcomingPlatforms = [
+    { id: 'linux', name: 'Linux', status: '敬请期待' },
+    { id: 'ios', name: 'iOS', status: '敬请期待' },
+    { id: 'android', name: 'Android', status: '敬请期待' }
+  ]
+
   return (
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
       <h2 className="sr-only">下载 Interweave</h2>
@@ -83,6 +89,31 @@ export function DownloadSection() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Upcoming platforms (disabled / coming soon) */}
+      <div className="mt-5 rounded-[32px] bg-[var(--site-bg-elevated)] p-6 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--site-ink-secondary)]">更多平台</h3>
+          <span className="text-xs text-[var(--site-ink-muted)]">Linux 与移动端版本规划中，敬请期待</span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {upcomingPlatforms.map(item => (
+            <web-ui-button
+              key={item.id}
+              full
+              disabled
+              variant="secondary"
+              size="44"
+              className="[--wui-button-px:20px] [--wui-font-size:15px] font-medium"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span>{item.name}</span>
+                <span className="text-xs font-normal">· {item.status}</span>
+              </span>
+            </web-ui-button>
+          ))}
+        </div>
       </div>
 
       {/* Prominent unsigned-preview installation guidance for macOS & Windows (concentric: 32px = 12px + 20px) */}

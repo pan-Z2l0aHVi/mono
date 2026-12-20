@@ -421,10 +421,10 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
 
     await nextTick()
     await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
-    await waitFor(() => host.querySelector('button[aria-label="图谱"]') !== null, '导航渲染完成')
+    await waitFor(() => host.querySelector('button[aria-label="星图"]') !== null, '导航渲染完成')
     await waitFor(() => host.querySelector('web-ui-dialog[data-settings-dialog]') !== null, '设置弹窗挂载完成')
-    const galleryBtn = host.querySelector<HTMLButtonElement>('button[aria-label="相册"]')!
-    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
+    const galleryBtn = host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
+    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
     const settingsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
     await userEvent.tab() // 资源库
@@ -492,7 +492,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => layout.sidebarOpen, 'Enter 打开移动端导航抽屉')
 
-    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="图谱"]')!
+    const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
     for (let i = 0; i < 6 && document.activeElement !== mapBtn; i++) {
       await userEvent.tab()
     }
