@@ -705,6 +705,9 @@ func TestWebPreviewWindowClosingDefensiveHideAndFullscreenDestroyWhileHidden(t *
 		win.resetCalls()
 		focusBefore := h.focusMainCt
 		timersBefore := len(h.timers)
+		h.mgr.mu.Lock()
+		idleTokenBefore := h.mgr.idleToken
+		h.mgr.mu.Unlock()
 
 		// 软隐藏态下若窗口再次触发用户关闭（如被系统或运行时重新显示），必须兜底 Hide 并聚焦主窗，
 		// 且不重复导航 about:blank、不重置 15 分钟空闲计时器。
@@ -721,6 +724,15 @@ func TestWebPreviewWindowClosingDefensiveHideAndFullscreenDestroyWhileHidden(t *
 		}
 		if len(h.timers) != timersBefore {
 			t.Fatalf("defensive hide must not reset idle timer: got %d, want %d", len(h.timers), timersBefore)
+		}
+		if len(h.timers) == 0 || h.timers[0].isStopped() {
+			t.Fatal("defensive hide must keep existing idle timer active")
+		}
+		h.mgr.mu.Lock()
+		idleTokenAfter := h.mgr.idleToken
+		h.mgr.mu.Unlock()
+		if idleTokenAfter != idleTokenBefore {
+			t.Fatalf("defensive hide must not advance idleToken: got %d, want %d", idleTokenAfter, idleTokenBefore)
 		}
 
 		// 程序侧 Close() 在隐藏态下仍保持幂等无副作用。
