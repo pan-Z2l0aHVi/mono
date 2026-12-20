@@ -147,7 +147,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 5 * HOUR - 40 * MIN
         }
       ],
-      tags: [TAGS.coast, TAGS.footage, TAGS.nature]
+      tags: [TAGS.coast, TAGS.footage]
     },
     {
       id: 'res-misty-forest',
@@ -175,7 +175,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 11 * HOUR
         }
       ],
-      tags: [TAGS.nature, TAGS.botany]
+      tags: [TAGS.botany]
     },
     {
       id: 'res-forest-birds-audio',
@@ -201,7 +201,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 1 * DAY - 3 * HOUR
         }
       ],
-      tags: [TAGS.soundscape, TAGS.nature]
+      tags: [TAGS.soundscape]
     },
     {
       id: 'res-mcp-guide',
@@ -254,7 +254,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 2 * DAY - 4 * HOUR
         }
       ],
-      tags: [TAGS.coast, TAGS.visual, TAGS.design]
+      tags: [TAGS.coast]
     },
     {
       id: 'res-owl-portrait',
@@ -311,7 +311,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 3 * DAY - 6 * HOUR
         }
       ],
-      tags: [TAGS.footage, TAGS.nature]
+      tags: [TAGS.footage]
     },
     {
       id: 'res-tokens-json',
@@ -336,7 +336,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 4 * DAY - 2 * HOUR
         }
       ],
-      tags: [TAGS.design, TAGS.engineering]
+      tags: [TAGS.design, TAGS.visual]
     },
     {
       id: 'res-autumn-deer',
@@ -418,7 +418,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 7 * DAY - 5 * HOUR
         }
       ],
-      tags: [TAGS.nature, TAGS.botany, TAGS.visual]
+      tags: [TAGS.botany]
     },
     {
       id: 'res-snow-peak',
@@ -475,7 +475,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 9 * DAY - 9 * HOUR
         }
       ],
-      tags: [TAGS.botany, TAGS.footage]
+      tags: [TAGS.botany]
     },
     {
       id: 'res-orbit-solver',
@@ -528,7 +528,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 12 * DAY - 4 * HOUR
         }
       ],
-      tags: [TAGS.wildlife, TAGS.soundscape]
+      tags: [TAGS.wildlife]
     },
     {
       id: 'res-golden-dunes',
@@ -582,7 +582,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 15 * DAY - 3 * HOUR
         }
       ],
-      tags: [TAGS.soundscape, TAGS.reading]
+      tags: [TAGS.soundscape]
     },
     {
       id: 'res-mcp-config',
@@ -635,7 +635,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 18 * DAY - 7 * HOUR
         }
       ],
-      tags: [TAGS.coast, TAGS.design]
+      tags: [TAGS.coast]
     },
     {
       id: 'res-wild-video',
@@ -664,7 +664,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 20 * DAY - 12 * HOUR
         }
       ],
-      tags: [TAGS.wildlife, TAGS.footage]
+      tags: [TAGS.footage]
     },
     {
       id: 'res-arch-notes',
@@ -700,7 +700,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 22 * DAY - 5 * HOUR
         }
       ],
-      tags: [TAGS.engineering, TAGS.reading]
+      tags: [TAGS.engineering]
     },
     {
       id: 'res-fern-dewdrops',
@@ -756,7 +756,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 26 * DAY - 9 * HOUR
         }
       ],
-      tags: [TAGS.nature, TAGS.coast]
+      tags: [TAGS.nature]
     },
     {
       id: 'res-ocean-cliffs',
@@ -784,7 +784,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 28 * DAY - 4 * HOUR
         }
       ],
-      tags: [TAGS.coast, TAGS.visual]
+      tags: [TAGS.coast]
     },
     {
       id: 'res-editorial-manifesto',
@@ -809,7 +809,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
           updated_at: NOW - 30 * DAY - 11 * HOUR
         }
       ],
-      tags: [TAGS.reading, TAGS.design]
+      tags: [TAGS.reading]
     },
 
     // =========================================================================
