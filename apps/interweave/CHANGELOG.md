@@ -1,5 +1,14 @@
 # @greypan/interweave
 
+## 0.1.8
+
+### Patch Changes
+
+- d216fa5: Refine the map view celestial rendering, orbit styling, and multi-star kinematics: replace soft star coronas with layered geometric halos and clean focus rings, add directional gradient highlights to orbits and gravity links, scale star diameters to 2x–4x planet diameter by associated resource count, and amplify N-body relative motion for 3+ star systems.
+- 8c88ca6: Append a non-breaking right-side external arrow (`↗`) to non-image `http(s)` links in Markdown preview.
+- 3005aad: Move the automatic startup update check toggle into the main General settings group and add a "Skip This Version" action alongside "Remind Me Later" and "Install Update" in the native updater dialog across macOS, Windows, and Linux. Upgrade tag filtering in the library toolbar, tag editing dialog, and gallery advanced filter drawer to multi-select comboboxes, refresh tag action icons, and refine tag pill hover feedback, segmented control sizing, and reset button hover styling in the gallery filter drawer.
+- f8cedfd: Unify Interweave navigation and UI terminology to `资源库 · 画廊 · 星图` (`Library · Gallery · Map`).
+
 ## 0.1.7
 
 ### Patch Changes

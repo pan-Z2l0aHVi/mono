@@ -1,5 +1,15 @@
 # @greypan/web-ui
 
+## 17.1.1
+
+### Patch Changes
+
+- ff7a0cc: Delegate host `tabindex` attribute to the internal native `<button>` in `<web-ui-button>`.
+- 1198c8c: Stop dropdown root and submenu overlay positioning updates when closing begins so panels stay anchored during exit transitions instead of jumping when the trigger shifts or hides.
+- 8c88ca6: Move coarse-pointer `--wui-control-size: 40px` into `@greypan/web-ui` theme, align `image-preview` and `layout` with `--wui-control-size`, and fix `web-ui-combobox` Lit `change-in-update` warning on initial mount.
+- 3005aad: Add the `uixHashtagPlus`, `uixHashtagSearch`, and `uixSharpTrendingHashtag` icon exports backed by `@iconify-json/uix` and `@iconify-json/uix-sharp`.
+- 1f03fac: Unify focus rings for `web-ui-multi-select` and `web-ui-combobox`, allow `+N` overflow popover while dropdown is open with dual-overlay harmony, improve keyboard and mobile touch interactions, and align Chinese demo H1 headings.
+
 ## 17.1.0
 
 ### Minor Changes
