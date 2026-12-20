@@ -72,7 +72,11 @@ export function DownloadSection() {
                   aria-hidden="true"
                   className="[--wui-button-cursor:pointer] [--wui-button-px:20px] [--wui-font-size:15px] font-medium"
                 >
-                  {item.cta}
+                  <span>
+                    {item.cta}
+                    {'\u00a0'}
+                    <span aria-hidden="true">↗</span>
+                  </span>
                 </web-ui-button>
               </a>
               <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
@@ -161,7 +165,9 @@ export function DownloadSection() {
                 rel="noopener noreferrer"
                 className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
               >
-                SHA-256 校验
+                <span>SHA-256 校验</span>
+                {'\u00a0'}
+                <span aria-hidden="true">↗</span>
               </a>
             )}
             <a
@@ -170,7 +176,9 @@ export function DownloadSection() {
               rel="noopener noreferrer"
               className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
             >
-              查看源码
+              <span>查看源码</span>
+              {'\u00a0'}
+              <span aria-hidden="true">↗</span>
             </a>
             <a
               href={releasePageHref}
@@ -178,7 +186,9 @@ export function DownloadSection() {
               rel="noopener noreferrer"
               className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
             >
-              全部历史版本
+              <span>全部历史版本</span>
+              {'\u00a0'}
+              <span aria-hidden="true">↗</span>
             </a>
           </div>
         </div>

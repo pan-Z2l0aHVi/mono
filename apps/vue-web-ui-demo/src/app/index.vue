@@ -264,18 +264,15 @@ onUnmounted(() => {
           </web-ui-button>
         </div>
         <!--
-          移动端为前置导航区预留 60px，与 collapsed sidebar 使用同一基准。
-          移动端纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件才与左上角切换按钮同高对齐。
+          移动端靠 flex-1 + min-w-0 在 layout header 内自适应剩余宽度，避免 100vw 遇滚动条裁切；
+          纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件与切换按钮同高对齐。
         -->
         <div
           slot="header"
-          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
+          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
         >
           <!-- 搜索框与同级控件同属一个搜索上下文容器：按在簇里时不收起搜索框。 -->
-          <div
-            ref="controlsRef"
-            class="flex min-w-0 items-center gap-2 mobile:gap-0.5 mobile:[--wui-control-size:32px]"
-          >
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-0.5">
             <div
               :class="
                 searchOpen

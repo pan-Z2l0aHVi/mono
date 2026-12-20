@@ -218,8 +218,8 @@ dialog::backdrop {
 }
 
 .wui-image-preview-counter {
-  /* 与右上 36px 关闭按钮等高居中对齐，光影取短边一半 */
-  --wui-glass-corner-radius: 18px;
+  /* 与右上关闭按钮等高居中对齐（跟随 --wui-control-size），光影取短边一半 */
+  --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
 
   position: absolute;
   top: var(--wui-image-preview-edge-gap, 20px);
@@ -228,7 +228,7 @@ dialog::backdrop {
   display: inline-flex;
   align-items: center;
 
-  height: 36px;
+  height: var(--wui-control-size, 36px);
   padding: 0 var(--wui-space-3, 12px);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 

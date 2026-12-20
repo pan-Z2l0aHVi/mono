@@ -27,7 +27,9 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
           >
-            在线演示
+            <span>在线演示</span>
+            {'\u00a0'}
+            <span aria-hidden="true">↗</span>
           </a>
           <a
             href={RELEASES_FALLBACK_URL}
@@ -35,7 +37,9 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
           >
-            GitHub Releases
+            <span>GitHub Releases</span>
+            {'\u00a0'}
+            <span aria-hidden="true">↗</span>
           </a>
           <a
             href={REPO_URL}
@@ -43,7 +47,9 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
           >
-            GitHub 源码
+            <span>GitHub 源码</span>
+            {'\u00a0'}
+            <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>

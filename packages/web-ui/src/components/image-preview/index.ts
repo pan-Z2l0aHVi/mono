@@ -427,7 +427,6 @@ class WebUiImagePreview extends LitElement {
                       class="wui-image-preview-close"
                       variant="glass"
                       icon
-                      size="36"
                       aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'close')}
                       @click=${this.close}
                     >
