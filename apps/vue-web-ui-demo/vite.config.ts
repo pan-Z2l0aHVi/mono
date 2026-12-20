@@ -43,8 +43,8 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
-export default defineConfig({
-  logLevel: isVerbose ? 'info' : 'warn',
+export default defineConfig(({ command, mode }) => ({
+  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
   resolve: {
     tsconfigPaths: true
   },
@@ -222,4 +222,4 @@ export default defineConfig({
       allow: [searchForWorkspaceRoot(process.cwd())]
     }
   }
-})
+}))

@@ -123,8 +123,8 @@ function siblingDemoStaticMountPlugin(mounts: SiblingDemoMount[]): Plugin {
   }
 }
 
-export default defineConfig({
-  logLevel: isVerbose ? 'info' : 'warn',
+export default defineConfig(({ command, mode }) => ({
+  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
   resolve: {
     tsconfigPaths: true
   },
@@ -199,4 +199,4 @@ export default defineConfig({
       allow: [searchForWorkspaceRoot(process.cwd())]
     }
   }
-})
+}))

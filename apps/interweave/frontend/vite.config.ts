@@ -34,8 +34,8 @@ const BROWSER_TOUCH_SPECS = [
   'src/__tests__/resource-long-press.browser.spec.ts'
 ]
 
-export default defineConfig({
-  logLevel: isVerbose ? 'info' : 'warn',
+export default defineConfig(({ command, mode }) => ({
+  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
   build: {
     reportCompressedSize: isVerbose,
     rolldownOptions: {
@@ -187,4 +187,4 @@ export default defineConfig({
   css: {
     transformer: 'lightningcss'
   }
-})
+}))
