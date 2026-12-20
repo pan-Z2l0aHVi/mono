@@ -1617,3 +1617,83 @@ describe('WebUiDropdown trigger 宽度跟随 host 拉伸', () => {
     expect(Math.abs(triggerRect.width - siblingRect.width)).toBeLessThanOrEqual(1)
   })
 })
+
+describe('WebUiDropdown 退场定位冻结', () => {
+  it('退场过渡期间 trigger 隐藏时 panel 保持原位，不跳到左上角', async () => {
+    const wrapper = document.createElement('div')
+    wrapper.style.cssText = 'position:fixed;top:40px;left:220px;'
+
+    const menu = createDropdown(SIMPLE)
+    menu.setAttribute('placement', 'bottom-end')
+    wrapper.append(menu)
+    document.body.append(wrapper)
+    await menu.updateComplete
+
+    menu.show({ instant: true })
+    await menu.updateComplete
+    const [panel] = await waitForMenuPanels(1)
+    expect(panel).toBeDefined()
+
+    await waitFor(
+      () => {
+        const rect = panel!.getBoundingClientRect()
+        return Boolean(panel!.style.left && panel!.style.top && rect.left > 80 && rect.top > 50)
+      },
+      () =>
+        `panel 未按 trigger 定位完成（left=${panel?.style.left ?? ''}, top=${panel?.style.top ?? ''}, rect=${JSON.stringify(panel?.getBoundingClientRect().toJSON())}）`
+    )
+
+    const initialLeft = Number.parseFloat(panel!.style.left)
+    const initialTop = Number.parseFloat(panel!.style.top)
+    let maxShiftX = 0
+    let maxShiftY = 0
+    let lastLeft = initialLeft
+    let lastTop = initialTop
+
+    const record = () => {
+      if (!panel!.isConnected || panel!.hidden) return
+      const left = Number.parseFloat(panel!.style.left)
+      const top = Number.parseFloat(panel!.style.top)
+      if (!Number.isFinite(left) || !Number.isFinite(top)) return
+      lastLeft = left
+      lastTop = top
+      maxShiftX = Math.max(maxShiftX, Math.abs(left - initialLeft))
+      maxShiftY = Math.max(maxShiftY, Math.abs(top - initialTop))
+    }
+
+    const observer = new MutationObserver(record)
+    let tracking = true
+    let rafId = 0
+    const track = () => {
+      record()
+      if (tracking) rafId = requestAnimationFrame(track)
+    }
+
+    try {
+      observer.observe(panel!, { attributes: true, attributeFilter: ['style'] })
+      rafId = requestAnimationFrame(track)
+
+      wrapper.style.display = 'none'
+      menu.hide()
+      await menu.updateComplete
+
+      await waitFor(
+        () => !panel!.isConnected || Boolean(panel!.hidden),
+        () => `panel 未完成退场（presence=${panel?.dataset.wuiPresence ?? ''}, left=${lastLeft}, top=${lastTop}）`
+      )
+    } finally {
+      tracking = false
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+
+    expect(
+      maxShiftX,
+      `退场期间 panel 水平跳变了 ${maxShiftX}px（${initialLeft}px -> ${lastLeft}px）`
+    ).toBeLessThanOrEqual(1)
+    expect(
+      maxShiftY,
+      `退场期间 panel 垂直跳变了 ${maxShiftY}px（${initialTop}px -> ${lastTop}px）`
+    ).toBeLessThanOrEqual(1)
+  })
+})
