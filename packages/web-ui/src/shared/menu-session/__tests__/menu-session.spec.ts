@@ -779,4 +779,81 @@ describe('MenuSession', () => {
 
     session.disconnect()
   })
+
+  it('close() 在退场开始前对 root 与打开中的 submenu 调用 stopPositioning，退场窗口内重开时恢复 submenu 定位', async () => {
+    const host = document.createElement('div')
+    const subItem = createMenuItem('Export', { submenu: true })
+    subItem.append(createMenuItem('PDF'))
+    host.append(subItem)
+    document.body.append(host)
+
+    const stopped: Array<{ label: string; level: number }> = []
+    const submenuPositioned: number[] = []
+    const rootPositioned: number[] = []
+    let rootSurface: MenuSurface | undefined
+    let subSurface: MenuSurface | undefined
+
+    const session = trackSession<MenuSurface>({
+      host,
+      markerText: 'test-marker',
+      hiddenSlot: 'test-hidden',
+      createRootTiming: 'sync',
+      isScrollLockDisabled: () => true,
+      onRequestClose: () => {},
+      closeOnLeafClick: false,
+      surface: {
+        createRoot: () => {
+          rootSurface = createFakeSurface('root')
+          rootSurface.panel.style.transitionDuration = '120ms'
+          return rootSurface
+        },
+        createSubmenu: ({ level }) => {
+          subSurface = createFakeSurface(`sub-${level}`)
+          subSurface.panel.style.transitionDuration = '120ms'
+          return subSurface
+        },
+        positionRoot: () => {
+          rootPositioned.push(Date.now())
+        },
+        positionSubmenu: (_surface, _item, level) => {
+          submenuPositioned.push(level)
+        },
+        stopPositioning: (surface, level) => {
+          stopped.push({ label: surface.panel.dataset.testPanel ?? '', level })
+        },
+        disposeSurface: surface => surface.panel.remove()
+      }
+    })
+
+    session.connect()
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    await flushFrames(2)
+    expect(rootSurface).toBeDefined()
+    expect(rootPositioned.length).toBeGreaterThanOrEqual(1)
+
+    // 打开 submenu
+    subItem.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    await flushFrames(1)
+    expect(subSurface).toBeDefined()
+    expect(submenuPositioned).toEqual([1])
+
+    const rootPositionedBeforeClose = rootPositioned.length
+    const submenuPositionedBeforeClose = submenuPositioned.length
+
+    // 关闭时应立即在退场完成前停止 root 与 submenu 的定位跟踪
+    session.close({ isInstant: false })
+    expect(stopped).toEqual([
+      { label: 'root', level: 0 },
+      { label: 'sub-1', level: 1 }
+    ])
+
+    // 退场窗口内重开时，仍存活的 submenu 应随 root 一起恢复定位跟踪
+    session.open({ isInstant: true, takeFocus: false, suppressFocusVisible: true })
+    await flushFrames(2)
+    expect(rootPositioned.length).toBeGreaterThan(rootPositionedBeforeClose)
+    expect(submenuPositioned.length).toBeGreaterThan(submenuPositionedBeforeClose)
+
+    session.close({ isInstant: true })
+    session.disconnect()
+  })
 })

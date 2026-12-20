@@ -232,6 +232,9 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
       positionSubmenu: surface => {
         surface.api.open()
       },
+      stopPositioning: surface => {
+        surface.api.close()
+      },
       disposeSurface: surface => {
         this._surfaces.delete(surface)
         surface.unbindKeepAlive()

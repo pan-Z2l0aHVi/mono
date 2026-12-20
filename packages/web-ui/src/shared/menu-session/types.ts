@@ -10,6 +10,8 @@ export interface MenuSurfaceAdapter<TSurface extends MenuSurface> {
   createSubmenu(ctx: { level: number; parentItem: HTMLElement }): TSurface | undefined
   positionRoot(surface: TSurface, options: { isInstant: boolean }): void
   positionSubmenu(surface: TSurface, parentItem: HTMLElement, level: number, options: { isInstant: boolean }): void
+  /** 可选：面板进入退场过渡时立即停止定位跟踪（如关闭 autoUpdate、失效在途定位），避免锚点隐藏或位移导致退场期间跳位。 */
+  stopPositioning?(surface: TSurface, level: number): void
   disposeSurface(surface: TSurface, level: number): void
 }
 
