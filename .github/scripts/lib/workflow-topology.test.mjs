@@ -1260,6 +1260,21 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       'the explanation must be written to the step summary, not only to the log'
     )
     assert.match(skippedReport, /::notice /, 'the skipped run must also carry a notice annotation')
+    assert.match(
+      skippedReport,
+      /SHOULD_DOWNLOAD:-.*== "false"/,
+      'Explain the skipped report must exit cleanly for any resolve-ci-run skip reason, not only head_moved'
+    )
+    assert.match(
+      skippedReport,
+      /context='PR review reported'/,
+      'unreadable artifact branch must fail-close PR review reported'
+    )
+    assert.match(
+      skippedReport,
+      /context='PR review clearance'/,
+      'unreadable artifact branch must also fail-close PR review clearance'
+    )
 
     for (const [, reference] of `${ci}\n${reportText}`.matchAll(/\/trusted\/([^\s"']+)/g)) {
       assert.ok(/^(?:pr-review|scripts|\.claude)\//.test(reference), `unexpected trusted path ${reference}`)

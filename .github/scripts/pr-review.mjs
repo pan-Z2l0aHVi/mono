@@ -1141,15 +1141,22 @@ export function evaluateOverrideComments({
     const cmd = parseOverrideCommand(comment?.body)
     if (!cmd || cmd.sha !== liveHeadSha) continue
     const authorType = comment?.author?.__typename ?? comment?.user?.type ?? ''
-    if (authorType !== 'User') continue
     const authorId = comment?.author?.databaseId ?? comment?.user?.id
     const authorLogin = comment?.author?.login ?? comment?.user?.login ?? ''
-    if (!isPositiveSafeInt(authorId) || !authorLogin) continue
-    const assoc = String(comment?.authorAssociation ?? comment?.author_association ?? '').toUpperCase()
-    const isPersonalOwner =
-      ownerType === 'User' && isPositiveSafeInt(ownerId) && assoc === 'OWNER' && authorId === ownerId
-    const isWhitelisted = Boolean(maintainersConfig?.ids?.has(authorId))
-    if (!isPersonalOwner && !isWhitelisted) continue
+    const assoc = comment?.authorAssociation ?? comment?.author_association ?? ''
+    if (
+      !isAuthorizedMaintainer({
+        authorType,
+        authorId,
+        authorLogin,
+        authorAssociation: assoc,
+        ownerType,
+        ownerId,
+        maintainersConfig
+      })
+    ) {
+      continue
+    }
     const commentId = comment?.databaseId ?? comment?.id
     if (!isPositiveSafeInt(commentId)) continue
     const createdAtStr = String(comment?.createdAt ?? comment?.created_at ?? '')
@@ -1176,8 +1183,6 @@ export function evaluateOverrideComments({
   })
   return valid.at(-1)
 }
-
-/** 写回侧强校验门禁豁免决策 artifact，防止伪造或错配评论。 */
 
 export const ACK_COMMAND_PATTERN = /^\/pr-review-ack\s+([0-9a-f]{40})\s+(.+)$/iu
 export const ACK_PREFIX_PATTERN = /^\/pr-review-ack(?:\s|$)/iu
@@ -1228,7 +1233,7 @@ export function isAuthorizedMaintainer({
  * - 40 位 SHA 精确匹配 livePull.head.sha；
  * - 严格只采信 `createdAt > reviewGeneratedAt`，禁止使用 `updatedAt`，彻底杜绝编辑旧评论刷新时间戳续期。
  */
-export function evaluateAckComments({
+export function listValidAckComments({
   comments = [],
   livePull,
   repoOwner,
@@ -1236,7 +1241,7 @@ export function evaluateAckComments({
   reviewGeneratedAt = ''
 }) {
   const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
-  if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return null
+  if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return []
   const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
   const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
   if (ownerType === 'Organization' && !maintainersConfig) {
@@ -1247,10 +1252,10 @@ export function evaluateAckComments({
     if (hasCandidate) {
       throw new Error(`organization repository requires ${OVERRIDE_MAINTAINERS_FILE} in PR base for /pr-review-ack`)
     }
-    return null
+    return []
   }
   const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
-  if (!Number.isFinite(reviewTimestamp)) return null
+  if (!Number.isFinite(reviewTimestamp)) return []
   const valid = []
   for (const comment of comments) {
     const cmd = parseAckCommand(comment?.body)
@@ -1288,13 +1293,16 @@ export function evaluateAckComments({
       head_sha: liveHeadSha
     })
   }
-  if (valid.length === 0) return null
   valid.sort((left, right) => {
     const tDiff = Date.parse(left.created_at || 0) - Date.parse(right.created_at || 0)
     if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff
     return left.comment_id - right.comment_id
   })
-  return valid.at(-1)
+  return valid
+}
+
+export function evaluateAckComments(params) {
+  return listValidAckComments(params).at(-1) ?? null
 }
 
 /** 判定当前 head 的 `PR review clearance` 状态（独立于 Block 门禁，仅管控 Should fix / uncovered 与非 reviewed 故障态）。 */
@@ -1308,7 +1316,8 @@ export function evaluateClearance({ conclusion, meta, ack = null }) {
     }
   }
   const shouldFixes = conclusion.counts?.['Should fix'] ?? 0
-  const uncoveredList = meta?.coverage?.uncovered ?? conclusion.coverage?.uncovered
+  const uncoveredList =
+    meta?.coverage?.uncovered ?? conclusion.coverage?.uncovered ?? (meta?.empty_diff === true ? [] : undefined)
   if (!Array.isArray(uncoveredList)) {
     return {
       state: 'failure',
@@ -1378,11 +1387,15 @@ function diagnoseAckRejection({ body, createdAt, liveHeadSha, reviewGeneratedAt,
     if ((conclusion?.counts?.Block ?? 0) > 0) {
       return '当前 PR 仅存在 `Block` 发现（无 `Should fix` / `uncovered`）；`Block` 误判豁免请使用 `/pr-review-override` 并重跑失败 job。'
     }
+    if (clearance?.state === 'failure') {
+      return `当前无法通过 \`/pr-review-ack\` 放行（${clearance.reason || '缺少覆盖率等审查元数据'}）；请重跑 CI 审查。`
+    }
     return '当前 PR 无需 `/pr-review-ack` 放行。'
   }
   return '未能满足 `/pr-review-ack` 校验条件，请核对评论权限与当前 head。'
 }
 
+/** 写回侧强校验门禁豁免决策 artifact，防止伪造或错配评论。 */
 export function validateGateOverrideDecision({ decision, expectedHeadSha, repository, status, meta }) {
   if (!decision || typeof decision !== 'object') return null
   if (decision.status !== 'overridden') return null
@@ -1429,7 +1442,8 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     pull: number => client.getPull(number),
     // workflow_run 里没有 PR 上下文，只能用 head SHA 反查它属于哪个 PR。
     pulls: sha => client.apiJson(`commits/${sha}/pulls`),
-    listComments: number => client.apiJson(`issues/${number}/comments?per_page=100`),
+    listComments: number =>
+      client.paginateJson(`issues/${number}/comments`, { perPage: 100, maxPages: OVERRIDE_MAX_COMMENT_PAGES }),
     createComment: (number, body) => client.apiJson(`issues/${number}/comments`, { method: 'POST', fields: { body } }),
     updateComment: (commentId, body) =>
       client.apiJson(`issues/comments/${commentId}`, { method: 'PATCH', fields: { body } }),
@@ -3395,15 +3409,20 @@ export function commandValidate({ runtime, env } = {}) {
       return
     }
   }
-  const finalUncoveredCount = Array.isArray(parsed?.coverage?.uncovered) ? parsed.coverage.uncovered.length : 0
+  const normalizedFindings =
+    scope.empty_diff && !parsed.coverage ? { ...parsed, coverage: { inspected: [], uncovered: [] } } : parsed
+  const finalUncoveredCount = Array.isArray(normalizedFindings?.coverage?.uncovered)
+    ? normalizedFindings.coverage.uncovered.length
+    : 0
   const finalDirectExtra = directMetrics.engine ? { ...directMetrics, uncovered_count: finalUncoveredCount } : {}
   writeConclusion(directory, {
-    findings: parsed,
+    findings: normalizedFindings,
     meta: {
       ...identity,
       status: 'reviewed',
       reused_from: '',
-      ...sanitizedMeta(parsed, directOutputSanitized),
+      ...(scope.empty_diff ? { empty_diff: true } : {}),
+      ...sanitizedMeta(normalizedFindings, directOutputSanitized),
       ...finalDirectExtra,
       ...(lineage ? { review_lineage: lineage } : {})
     }
@@ -4277,6 +4296,7 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
   const maintainersConfig = loadOverrideMaintainers(trustedRoot)
 
   let clearanceAck = null
+  let validAckIds = new Set()
   let clearance = { state: 'success', requiresAck: false, cleared: true, reason: '' }
   if (pull.state === 'open') {
     const commentPage =
@@ -4284,13 +4304,15 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
         ? call(() => gh.listPrCommentsReverse(number))
         : { comments: call(() => gh.listComments(number)), repoOwner: pull?.base?.repo?.owner ?? null }
     try {
-      clearanceAck = evaluateAckComments({
+      const validAcks = listValidAckComments({
         comments: commentPage.comments,
         livePull: pull,
         repoOwner: commentPage.repoOwner,
         maintainersConfig,
         reviewGeneratedAt: meta?.generated_at ?? ''
       })
+      validAckIds = new Set(validAcks.map(item => String(item.comment_id)))
+      clearanceAck = validAcks.at(-1) ?? null
       clearance = evaluateClearance({ conclusion: status, meta, ack: clearanceAck })
     } catch (error) {
       // 重算异常：先强制 fail-closed 上报 clearance = failure。
@@ -4429,7 +4451,7 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
   if (triggerMode === 'issue_comment' && (commentAction === 'created' || commentAction === 'edited')) {
     if (isRevocation) {
       syncCommandReaction(gh, commentId, null)
-    } else if (clearanceAck && String(clearanceAck.comment_id) === String(commentId) && clearance.requiresAck) {
+    } else if (clearance.requiresAck && validAckIds.has(String(commentId))) {
       syncCommandReaction(gh, commentId, 'rocket')
     } else {
       syncCommandReaction(gh, commentId, 'confused')

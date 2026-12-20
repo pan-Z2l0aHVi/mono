@@ -164,13 +164,15 @@ jobs:
           path: ${{ runner.temp }}/pr-review
 
       - name: Explain the skipped report
-        # workflow_run 路径的诊断步骤：无产物是合法跳过；有产物却下载失败则判红并 fail-closed 上报 reported = failure。
+        # workflow_run 路径的诊断步骤：主动跳过或无产物均以 notice 退出；需下载且有产物却下载失败时判红并 fail-closed 上报双 status = failure。
         if: always() && github.event_name == 'workflow_run' && steps.ci_run.outcome == 'success' && steps.findings.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
+          PULL_STATE: ${{ needs.resolve-target.outputs.pull_state }}
+          SHOULD_DOWNLOAD: ${{ steps.ci_run.outputs.should_download }}
           SKIP_REASON: ${{ steps.ci_run.outputs.skip_reason }}
         run: |
           set -euo pipefail
@@ -183,6 +185,15 @@ jobs:
             echo "::notice title=PR review report skipped::PR #$PULL_NUMBER head moved past run $WORKFLOW_RUN_ID"
             exit 0
           fi
+          if [[ "${SHOULD_DOWNLOAD:-}" == "false" || -n "${SKIP_REASON:-}" ]]; then
+            {
+              echo '## 审查写回已跳过'
+              echo ''
+              echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 无需写回（原因：\`${SKIP_REASON:-skipped}\`）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=PR review report skipped::PR #$PULL_NUMBER run $WORKFLOW_RUN_ID skipped (${SKIP_REASON:-skipped})"
+            exit 0
+          fi
           artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID/artifacts?per_page=100" \
             --jq '[.artifacts[].name] | join(" ")')
           if [[ " $artifacts " == *" pr-review-findings "* ]]; then
@@ -193,11 +204,18 @@ jobs:
               echo ''
               echo '- 这不是「没有结论」，是写回 job 自己的故障：先看 `Download review findings` 的 error 注释。'
             } >> "$GITHUB_STEP_SUMMARY"
-            gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
-              -f state=failure \
-              -f context='PR review reported' \
-              -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
-              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+            if [[ "${PULL_STATE:-}" == "open" ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+                -f state=failure \
+                -f context='PR review reported' \
+                -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+                -f state=failure \
+                -f context='PR review clearance' \
+                -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+            fi
             echo "::error title=PR review artifacts unreadable::run $WORKFLOW_RUN_ID has review findings artifact but this run could not download it"
             exit 1
           fi
