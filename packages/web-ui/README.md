@@ -1,6 +1,6 @@
 # @greypan/web-ui
 
-<img src="https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/markdown/bo-transparent.png" alt="web-ui-logo" width="160" />
+<img src="https://cdn.greypan.com/markdown/bo-transparent.png" alt="web-ui-logo" width="160" />
 
 [![npm version](https://img.shields.io/npm/v/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
@@ -12,7 +12,7 @@ English | [简体中文](./README.CN.md)
 
 ## Live demos
 
-[![overview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-en.webp)](https://greypan.com/mono/react-web-ui-demo)
+[![overview](https://cdn.greypan.com/components-family-en.webp)](https://greypan.com/mono/react-web-ui-demo)
 
 - [React demo](https://greypan.com/mono/react-web-ui-demo)
 - [Vue demo](https://greypan.com/mono/vue-web-ui-demo)

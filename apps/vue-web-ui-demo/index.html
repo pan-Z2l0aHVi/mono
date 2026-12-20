@@ -2,14 +2,195 @@
 <html lang="zh-CN" data-overlayscrollbars-initialize>
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/bo-transparent.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
     <link rel="apple-touch-icon" href="/bo-transparent.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="基于 Web Components 的跨框架 UI 组件库 @greypan/web-ui 的 Vue 3 交互示例与文档。"
+    />
     <title>Web UI (Vue)</title>
+    <style>
+      .app-skel {
+        --sk-bg: #fff;
+        --sk-surface: #f8f9fb;
+        --sk-block: #ebedf2;
+        --sk-border: #eceef2;
+        position: fixed;
+        inset: 0;
+
+        overflow: hidden;
+        display: flex;
+
+        background: var(--sk-bg);
+      }
+
+      .app-skel-side {
+        display: none;
+        flex: 0 0 240px;
+        flex-direction: column;
+        gap: 12px;
+
+        width: 240px;
+        padding: 16px;
+        border-right: 1px solid var(--sk-border);
+
+        background: var(--sk-surface);
+      }
+
+      .app-skel-main {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .app-skel-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        height: 52px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--sk-border);
+      }
+
+      .app-skel-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 20px;
+        align-items: center;
+
+        padding: 48px 24px 24px;
+      }
+
+      .app-skel-block {
+        border-radius: 8px;
+        background: var(--sk-block);
+        animation: app-skel-pulse 1.5s ease-in-out infinite;
+      }
+
+      .app-skel-logo {
+        width: 112px;
+        height: 112px;
+        border-radius: 28px;
+      }
+
+      .app-skel-actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 4px;
+      }
+
+      .app-skel-cards {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+
+        width: 100%;
+        max-width: 760px;
+        margin-top: 16px;
+      }
+
+      .app-skel-card {
+        height: 96px;
+        border-radius: 16px;
+      }
+
+      @media (width >= 768px) {
+        .app-skel-side {
+          display: flex;
+        }
+
+        .app-skel-logo {
+          width: 144px;
+          height: 144px;
+          border-radius: 32px;
+        }
+
+        .app-skel-cards {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+
+      @keyframes app-skel-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+
+        50% {
+          opacity: 0.45;
+        }
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html:not([data-skel-theme='light']) .app-skel {
+          --sk-bg: #14161a;
+          --sk-surface: #1a1d23;
+          --sk-block: #262a33;
+          --sk-border: #252932;
+        }
+      }
+
+      html[data-skel-theme='dark'] .app-skel {
+        --sk-bg: #14161a;
+        --sk-surface: #1a1d23;
+        --sk-block: #262a33;
+        --sk-border: #252932;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-skel-block {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      try {
+        var raw = localStorage.getItem('theme-appearance')
+        var mode = raw ? JSON.parse(raw) : null
+        if (mode === 'dark' || mode === 'light') document.documentElement.dataset.skelTheme = mode
+      } catch (e) {}
+    </script>
   </head>
 
   <body data-overlayscrollbars-initialize>
-    <div id="app"></div>
+    <div id="app">
+      <div class="app-skel" aria-hidden="true">
+        <div class="app-skel-side">
+          <div class="app-skel-block" style="width: 124px; height: 24px; margin-bottom: 12px"></div>
+          <div class="app-skel-block" style="width: 82%; height: 18px"></div>
+          <div class="app-skel-block" style="width: 68%; height: 18px"></div>
+          <div class="app-skel-block" style="width: 74%; height: 18px; margin-top: 12px"></div>
+          <div class="app-skel-block" style="width: 60%; height: 18px"></div>
+          <div class="app-skel-block" style="width: 86%; height: 18px"></div>
+          <div class="app-skel-block" style="width: 64%; height: 18px"></div>
+          <div class="app-skel-block" style="width: 78%; height: 18px"></div>
+        </div>
+        <div class="app-skel-main">
+          <div class="app-skel-bar">
+            <div class="app-skel-block" style="width: 160px; height: 20px"></div>
+            <div class="app-skel-block" style="width: 108px; height: 28px; border-radius: 999px"></div>
+          </div>
+          <div class="app-skel-body">
+            <div class="app-skel-block app-skel-logo"></div>
+            <div class="app-skel-block" style="width: 180px; height: 32px; margin-top: 8px"></div>
+            <div class="app-skel-block" style="width: min(420px, 82%); height: 16px"></div>
+            <div class="app-skel-actions">
+              <div class="app-skel-block" style="width: 112px; height: 36px; border-radius: 999px"></div>
+              <div class="app-skel-block" style="width: 112px; height: 36px; border-radius: 999px"></div>
+            </div>
+            <div class="app-skel-cards">
+              <div class="app-skel-block app-skel-card"></div>
+              <div class="app-skel-block app-skel-card"></div>
+              <div class="app-skel-block app-skel-card"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -59,8 +59,8 @@ function createVendorModuleMatcher(packages: readonly string[]): RegExp {
  * 且故意省略 `includeDependenciesRecursively` 以使用 Rolldown 默认的 `true`，自动收纳
  * 底层三方包的内部传递依赖（如 `scheduler`、`nostics`、`@tanstack/query-core`）。
  *
- * 优先级设计位于 `@greypan/web-ui/vite` 的 `webUiCodeSplittingGroups()`（`30 / 25 / 20`）上下两侧：
- * `35 (framework) > 30 (lit) > 28 (third-party) > 25 (web-ui-icons) > 20 (web-ui-shared)`。
+ * 优先级设计位于 `@greypan/web-ui/vite` 的 `webUiCodeSplittingGroups()`（`30 / 25 / 20 / 15`）上下两侧：
+ * `35 (framework) > 30 (lit) > 28 (third-party) > 25 (web-ui-icons) > 20 (web-ui-shared) > 15 (web-ui-components)`。
  */
 export function vendorCodeSplittingGroups(options: VendorCodeSplittingOptions): VendorCodeSplittingGroup[] {
   const corePackages = FRAMEWORK_CORE_PACKAGES[options.framework]
