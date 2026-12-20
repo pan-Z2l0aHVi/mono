@@ -227,30 +227,35 @@ func segToSegDistSq(ax, ay, bx, by, cx, cy, dx, dy float64) float64 {
 	return m
 }
 
+// ellipseOrbit 描述单条旋转椭圆轨道的几何参数（值传递，零堆分配）。
+type ellipseOrbit struct {
+	a, b, f, rot float64
+}
+
 // minEllipsePairDistance 使用零堆分配两阶段局部细化算法计算两条椭圆曲线之间的最小欧氏距离：
 // 阶段 1：48 点粗扫定位最近 Top-2 参数邻域；
 // 阶段 2：在 Top-2 邻域各做 12 段细分并求精确线段-线段距离，消除大半径轨道上的弦切漏检。
-func minEllipsePairDistance(a1, b1, f1, rot1, a2, b2, f2, rot2 float64) float64 {
+func minEllipsePairDistance(e1, e2 ellipseOrbit) float64 {
 	const (
 		coarseN = 48
 		refineN = 12
 		twoPi   = 2 * math.Pi
 		step    = twoPi / float64(coarseN)
 	)
-	cos1, sin1 := math.Cos(rot1), math.Sin(rot1)
-	cos2, sin2 := math.Cos(rot2), math.Sin(rot2)
+	cos1, sin1 := math.Cos(e1.rot), math.Sin(e1.rot)
+	cos2, sin2 := math.Cos(e2.rot), math.Sin(e2.rot)
 
 	var pts1 [coarseN][2]float64
 	var pts2 [coarseN][2]float64
 	for i := 0; i < coarseN; i++ {
 		th := float64(i) * step
 		ct, st := math.Cos(th), math.Sin(th)
-		ex1 := f1 + ct*a1
-		ey1 := st * b1
+		ex1 := e1.f + ct*e1.a
+		ey1 := st * e1.b
 		pts1[i] = [2]float64{ex1*cos1 - ey1*sin1, ex1*sin1 + ey1*cos1}
 
-		ex2 := f2 + ct*a2
-		ey2 := st * b2
+		ex2 := e2.f + ct*e2.a
+		ey2 := st * e2.b
 		pts2[i] = [2]float64{ex2*cos2 - ey2*sin2, ex2*sin2 + ey2*cos2}
 	}
 
@@ -286,13 +291,13 @@ func minEllipsePairDistance(a1, b1, f1, rot1, a2, b2, f2, rot2 float64) float64 
 
 		for k := 0; k <= refineN; k++ {
 			th1 := t1Start + float64(k)*subStep
-			ex1 := f1 + math.Cos(th1)*a1
-			ey1 := math.Sin(th1) * b1
+			ex1 := e1.f + math.Cos(th1)*e1.a
+			ey1 := math.Sin(th1) * e1.b
 			seg1[k] = [2]float64{ex1*cos1 - ey1*sin1, ex1*sin1 + ey1*cos1}
 
 			th2 := t2Start + float64(k)*subStep
-			ex2 := f2 + math.Cos(th2)*a2
-			ey2 := math.Sin(th2) * b2
+			ex2 := e2.f + math.Cos(th2)*e2.a
+			ey2 := math.Sin(th2) * e2.b
 			seg2[k] = [2]float64{ex2*cos2 - ey2*sin2, ex2*sin2 + ey2*cos2}
 		}
 

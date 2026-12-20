@@ -42,6 +42,9 @@ import {
   normalizeStringArray,
   parseRestoredStringArray,
   renderTokenPrefix,
+  resolveEffectiveVisibleCount,
+  resolveVisibleTokenValue,
+  sliceVisibleTail,
   scheduleOverflowPopoverBlurHide,
   TOKEN_OVERLAY_VARIABLES,
   type TokenSelectionAriaLabels,
@@ -454,10 +457,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
   }
 
   private _getVisibleValueAt(visibleIndex: number): string | undefined {
-    const visibleCount = this._getEffectiveVisibleCount()
-    if (visibleIndex < 0 || visibleIndex >= visibleCount) return undefined
-    const hiddenCount = this._value.length - visibleCount
-    return this._value[hiddenCount + visibleIndex]
+    return resolveVisibleTokenValue(this._value, visibleIndex, this._getEffectiveVisibleCount())
   }
 
   private _highlightToken(index: number) {
@@ -485,12 +485,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
   }
 
   private _getEffectiveVisibleCount(): number {
-    const total = this._value.length
-    if (total === 0 || this.maxTags === 0) return 0
-    if (this._visibleCount > 0) return Math.min(this._visibleCount, total)
-    const cap =
-      typeof this.maxTags === 'number' && Number.isFinite(this.maxTags) ? Math.max(0, Math.floor(this.maxTags)) : total
-    return Math.min(total, cap)
+    return resolveEffectiveVisibleCount(this._value.length, this._visibleCount, this.maxTags)
   }
 
   private _handlePanelPointerDown = (e: PointerEvent) => {
@@ -735,8 +730,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     const resolvedItems = this._tokenCache.resolveItems(this._value, options)
     const total = resolvedItems.length
     const effectiveVisibleCount = this._getEffectiveVisibleCount()
-    const hiddenCount = Math.max(0, total - effectiveVisibleCount)
-    const visibleItems = resolvedItems.slice(hiddenCount)
+    const { visibleItems, hiddenCount } = sliceVisibleTail(resolvedItems, effectiveVisibleCount)
     const showClear = this.clearable && total > 0 && !this._isDisabled
 
     return html`

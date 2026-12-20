@@ -987,7 +987,7 @@ func TestComputeUniverse_LargeScale100Systems1000Planets(t *testing.T) {
 		for i := 0; i < len(pls); i++ {
 			for j := i + 1; j < len(pls); j++ {
 				o1, o2 := pls[i].Orbit, pls[j].Orbit
-				d := minEllipsePairDistance(o1.SemiMajor, o1.SemiMinor, o1.FocusShift, o1.Rotation, o2.SemiMajor, o2.SemiMinor, o2.FocusShift, o2.Rotation)
+				d := minEllipsePairDistance(ellipseOrbit{a: o1.SemiMajor, b: o1.SemiMinor, f: o1.FocusShift, rot: o1.Rotation}, ellipseOrbit{a: o2.SemiMajor, b: o2.SemiMinor, f: o2.FocusShift, rot: o2.Rotation})
 				if d < sMinGap-1.0 {
 					t.Fatalf("star %s orbits %d & %d too close: dist=%f < %f", sid, i, j, d, sMinGap)
 				}

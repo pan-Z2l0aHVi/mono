@@ -50,13 +50,7 @@ func layoutExclusiveOrbits(stars []*starWork) {
 		starSpin := spinDirection(sw.tagID + ":star-spin")
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
 		sMinGap := 2*planetVisualRadius + minBodyClearance
-		type placedOrbit struct {
-			a, b, f, rot float64
-		}
-		var recent [3]placedOrbit
-		recentCount := 0
-		prevA := 0.0
-		prevMaxExtent := 0.0
+		var packer orbitRingPacker
 
 		for idx, res := range sw.exclusivePlanets {
 			hTilt := float64(fnv32a(res.ResourceID+":orbit-tilt")) / float64(math.MaxUint32)
@@ -71,54 +65,7 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			cosR := math.Cos(orbitRot)
 			sinR := math.Sin(orbitRot)
 
-			var a float64
-			if idx == 0 {
-				a = baseClearR / minFactor
-			} else {
-				a = prevA + sMinGap/minFactor + hGap*10.0
-				// O(1) 解析快速排除：若当前椭圆最小焦距已严格超出此前全部轨道最大远心距 + 安全间隙，无需采样
-				if a*minFactor <= prevMaxExtent+sMinGap+1.0 {
-					safe := false
-					for pass := 0; pass < 16; pass++ {
-						bTry := a * aspect
-						fTry := a * ecc
-						minD := math.Inf(1)
-						for rIdx := 0; rIdx < recentCount; rIdx++ {
-							prev := recent[rIdx]
-							d := minEllipsePairDistance(prev.a, prev.b, prev.f, prev.rot, a, bTry, fTry, orbitRot)
-							if d < minD {
-								minD = d
-							}
-						}
-						if minD >= sMinGap+1.0 {
-							safe = true
-							break
-						}
-						a += (sMinGap + 2.0 - minD) / minFactor
-						if a*minFactor > prevMaxExtent+sMinGap+1.0 {
-							safe = true
-							break
-						}
-					}
-					if !safe {
-						a = math.Max(a, (prevMaxExtent+sMinGap+2.0)/minFactor)
-					}
-				}
-			}
-			b := a * aspect
-			fShift := a * ecc
-			prevA = a
-			if extA := a * (1.0 + ecc); extA > prevMaxExtent {
-				prevMaxExtent = extA
-			}
-			if recentCount < len(recent) {
-				recent[recentCount] = placedOrbit{a: a, b: b, f: fShift, rot: orbitRot}
-				recentCount++
-			} else {
-				recent[0] = recent[1]
-				recent[1] = recent[2]
-				recent[2] = placedOrbit{a: a, b: b, f: fShift, rot: orbitRot}
-			}
+			a, b, fShift := packer.place(baseClearR, sMinGap, ecc, aspect, minFactor, orbitRot, hGap)
 
 			// 每颗行星独占一条独立轨道，按自身 ResourceID 派生独立角速度与黄金角初始相位
 			ringSpeed := planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin)
@@ -409,13 +356,7 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
 		pMinGap := 2*sharedPlanetVisualRadius + minBodyClearance
-		type placedPOrbit struct {
-			a, b, rot float64
-		}
-		var recentP [3]placedPOrbit
-		recentPCount := 0
-		prevPA := 0.0
-		prevPMaxExtent := 0.0
+		var packer orbitRingPacker
 
 		for idx, res := range sys.shared {
 			hTilt := float64(fnv32a(res.ResourceID+":p-tilt")) / float64(math.MaxUint32)
@@ -427,51 +368,7 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 			cosT := math.Cos(orbitRot)
 			sinT := math.Sin(orbitRot)
 
-			var a float64
-			if idx == 0 {
-				a = minB / aspect
-			} else {
-				a = prevPA + pMinGap/aspect + hGap*10.0
-				if a*aspect <= prevPMaxExtent+pMinGap+1.0 {
-					safe := false
-					for pass := 0; pass < 16; pass++ {
-						bTry := a * aspect
-						minD := math.Inf(1)
-						for rIdx := 0; rIdx < recentPCount; rIdx++ {
-							prev := recentP[rIdx]
-							d := minEllipsePairDistance(prev.a, prev.b, 0, prev.rot, a, bTry, 0, orbitRot)
-							if d < minD {
-								minD = d
-							}
-						}
-						if minD >= pMinGap+1.0 {
-							safe = true
-							break
-						}
-						a += (pMinGap + 2.0 - minD) / aspect
-						if a*aspect > prevPMaxExtent+pMinGap+1.0 {
-							safe = true
-							break
-						}
-					}
-					if !safe {
-						a = math.Max(a, (prevPMaxExtent+pMinGap+2.0)/aspect)
-					}
-				}
-			}
-			b := a * aspect
-			prevPA = a
-			if a > prevPMaxExtent {
-				prevPMaxExtent = a
-			}
-			if recentPCount < len(recentP) {
-				recentP[recentPCount] = placedPOrbit{a: a, b: b, rot: orbitRot}
-				recentPCount++
-			} else {
-				recentP[0] = recentP[1]
-				recentP[1] = recentP[2]
-				recentP[2] = placedPOrbit{a: a, b: b, rot: orbitRot}
-			}
+			a, b, _ := packer.place(minB, pMinGap, 0, aspect, aspect, orbitRot, hGap)
 
 			ringSpeed := planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin)
 			theta := -math.Pi*0.42 + float64(idx)*goldenAngle*1.18
@@ -640,4 +537,63 @@ func assembleSystemsOutput(placed []*systemWork, out *UniverseLayout) float64 {
 		})
 	}
 	return systemsEnvelopeR
+}
+
+// orbitRingPacker 封装 S 型（偏心）与 P 型（共心，ecc == 0）轨道序列的渐进避碰与 3 槽 FIFO 维护。
+type orbitRingPacker struct {
+	recent        [3]ellipseOrbit
+	recentCount   int
+	prevA         float64
+	prevMaxExtent float64
+}
+
+func (p *orbitRingPacker) place(
+	baseClearR, minGap, ecc, aspect, minFactor, orbitRot, hGap float64,
+) (a, b, fShift float64) {
+	if p.recentCount == 0 {
+		a = baseClearR / minFactor
+	} else {
+		a = p.prevA + minGap/minFactor + hGap*10.0
+		// O(1) 解析快速排除：若当前椭圆最小焦距已严格超出此前全部轨道最大远心距 + 安全间隙，无需采样
+		if a*minFactor <= p.prevMaxExtent+minGap+1.0 {
+			safe := false
+			for pass := 0; pass < 16; pass++ {
+				cand := ellipseOrbit{a: a, b: a * aspect, f: a * ecc, rot: orbitRot}
+				minD := math.Inf(1)
+				for rIdx := 0; rIdx < p.recentCount; rIdx++ {
+					if d := minEllipsePairDistance(p.recent[rIdx], cand); d < minD {
+						minD = d
+					}
+				}
+				if minD >= minGap+1.0 {
+					safe = true
+					break
+				}
+				a += (minGap + 2.0 - minD) / minFactor
+				if a*minFactor > p.prevMaxExtent+minGap+1.0 {
+					safe = true
+					break
+				}
+			}
+			if !safe {
+				a = math.Max(a, (p.prevMaxExtent+minGap+2.0)/minFactor)
+			}
+		}
+	}
+	b = a * aspect
+	fShift = a * ecc
+	p.prevA = a
+	if extA := a * (1.0 + ecc); extA > p.prevMaxExtent {
+		p.prevMaxExtent = extA
+	}
+	placed := ellipseOrbit{a: a, b: b, f: fShift, rot: orbitRot}
+	if p.recentCount < len(p.recent) {
+		p.recent[p.recentCount] = placed
+		p.recentCount++
+	} else {
+		p.recent[0] = p.recent[1]
+		p.recent[1] = p.recent[2]
+		p.recent[2] = placed
+	}
+	return a, b, fShift
 }
