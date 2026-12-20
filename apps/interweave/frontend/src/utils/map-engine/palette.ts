@@ -19,6 +19,8 @@ export interface KindColorSpec {
 export interface CanvasThemePalette {
   background: string
   orbitHighlight: string
+  orbitGlow: string
+  cometOrbitGlow: string
   swirlBand: string
   gravityMacro: string
   gravityMeso: string
@@ -27,6 +29,7 @@ export interface CanvasThemePalette {
   cometBodyFg: string
   cometTail: string
   cometTailSub: string
+  cometIon: string
   cometRim: string
   rimCutout: string
   labelHover: string
@@ -35,6 +38,48 @@ export interface CanvasThemePalette {
   searchRing: string
   nodes: Record<TagColor, NodeColorSpec>
   kinds: Record<string, KindColorSpec>
+}
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.startsWith('#') ? hex.slice(1) : hex
+  if (clean.length === 3) {
+    const r = Number.parseInt(clean[0] + clean[0], 16)
+    const g = Number.parseInt(clean[1] + clean[1], 16)
+    const b = Number.parseInt(clean[2] + clean[2], 16)
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b]
+    return null
+  }
+  if (clean.length === 6) {
+    const r = Number.parseInt(clean.slice(0, 2), 16)
+    const g = Number.parseInt(clean.slice(2, 4), 16)
+    const b = Number.parseInt(clean.slice(4, 6), 16)
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b]
+  }
+  return null
+}
+
+const rgbaCache = new Map<string, string>()
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const a = Math.max(0, Math.min(1, Math.round(alpha * 1000) / 1000))
+  const key = `${hex}|${a}`
+  const cached = rgbaCache.get(key)
+  if (cached) return cached
+  const rgb = parseHexRgb(hex)
+  const result = rgb ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})` : hex
+  rgbaCache.set(key, result)
+  return result
+}
+
+export function mixHex(hexA: string, hexB: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t))
+  const a = parseHexRgb(hexA)
+  const b = parseHexRgb(hexB)
+  if (!a || !b) return hexA
+  const r = Math.round(a[0] + (b[0] - a[0]) * clamped)
+  const g = Math.round(a[1] + (b[1] - a[1]) * clamped)
+  const bl = Math.round(a[2] + (b[2] - a[2]) * clamped)
+  return `rgb(${r}, ${g}, ${bl})`
 }
 
 const LIGHT_NODES: Record<TagColor, NodeColorSpec> = {
@@ -309,7 +354,9 @@ const DARK_KINDS: Record<string, KindColorSpec> = {
 export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   light: {
     background: '#f7f7fa',
-    orbitHighlight: 'rgba(59, 113, 232, 0.56)',
+    orbitHighlight: 'rgba(59, 113, 232, 0.62)',
+    orbitGlow: 'rgba(91, 143, 249, 0.12)',
+    cometOrbitGlow: 'rgba(56, 182, 230, 0.14)',
     swirlBand: 'rgba(112, 126, 168, 0.013)',
     gravityMacro: 'rgba(98, 108, 140, 0.16)',
     gravityMeso: 'rgba(116, 126, 156, 0.11)',
@@ -317,7 +364,8 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     cometBody: '#84c6fa',
     cometBodyFg: '#ffffff',
     cometTail: 'rgba(128, 198, 252, 0.56)',
-    cometTailSub: 'rgba(170, 218, 255, 0.30)',
+    cometTailSub: 'rgba(164, 214, 255, 0.22)',
+    cometIon: 'rgba(196, 234, 255, 0.64)',
     cometRim: '#bce2ff',
     rimCutout: '#ffffff',
     labelHover: '#111827',
@@ -329,7 +377,9 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
   },
   dark: {
     background: '#13141a',
-    orbitHighlight: 'rgba(130, 177, 255, 0.62)',
+    orbitHighlight: 'rgba(138, 186, 255, 0.68)',
+    orbitGlow: 'rgba(130, 177, 255, 0.14)',
+    cometOrbitGlow: 'rgba(148, 214, 255, 0.15)',
     swirlBand: 'rgba(148, 168, 232, 0.015)',
     gravityMacro: 'rgba(192, 206, 245, 0.30)',
     gravityMeso: 'rgba(192, 206, 245, 0.22)',
@@ -337,7 +387,8 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     cometBody: '#9ad2ff',
     cometBodyFg: '#0f172a',
     cometTail: 'rgba(154, 212, 255, 0.58)',
-    cometTailSub: 'rgba(200, 232, 255, 0.32)',
+    cometTailSub: 'rgba(204, 232, 255, 0.22)',
+    cometIon: 'rgba(230, 246, 255, 0.72)',
     cometRim: '#d6ecff',
     rimCutout: '#1c1e29',
     labelHover: '#ffffff',

@@ -17,6 +17,10 @@ const SPIRAL_R0 = 320
 const SPIRAL_K = 0.34
 const ARM_COUNT = 3
 const GALACTIC_ANGULAR_SPEED = -0.008
+const DEMO_PLANET_RADIUS = 6.5
+const DEMO_SHARED_PLANET_RADIUS = 7.0
+const DEMO_STAR_MIN_RADIUS = DEMO_PLANET_RADIUS * 2
+const DEMO_STAR_MAX_RADIUS = DEMO_PLANET_RADIUS * 4
 
 function hashString(input: string): number {
   let h = 2166136261
@@ -160,6 +164,15 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
     if (y + r > maxY) maxY = y + r
   }
 
+  let minStarLog = Number.POSITIVE_INFINITY
+  let maxStarLog = Number.NEGATIVE_INFINITY
+  for (const tagId of tagMap.keys()) {
+    const logValue = Math.log1p(tagResourceCounts.get(tagId) ?? 1)
+    if (logValue < minStarLog) minStarLog = logValue
+    if (logValue > maxStarLog) maxStarLog = logValue
+  }
+  const starLogSpan = maxStarLog - minStarLog
+
   components.forEach((comp, idx) => {
     const systemId = idx + 1
     const multiStar = comp.length > 1
@@ -179,7 +192,11 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const tag = tagMap.get(tagId)!
       const count = tagResourceCounts.get(tagId) ?? 1
       const degree = adjacency.get(tagId)?.size ?? 0
-      const radius = Math.min(34, 15 + Math.sqrt(count) * 4.5)
+      const radius =
+        starLogSpan <= 1e-9
+          ? DEMO_STAR_MIN_RADIUS
+          : DEMO_STAR_MIN_RADIUS +
+            ((Math.log1p(count) - minStarLog) / starLogSpan) * (DEMO_STAR_MAX_RADIUS - DEMO_STAR_MIN_RADIUS)
       const envelopeRadius = radius + 48 + Math.min(48, count * 10)
       const angle = multiStar ? (starIdx * 2 * Math.PI) / comp.length : 0
       const localX = multiStar ? Math.cos(angle) * starRingRadius : 0
@@ -341,7 +358,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
         shared: false,
         x,
         y,
-        radius: 6.5,
+        radius: DEMO_PLANET_RADIUS,
         orbit: {
           kind: 'exclusive',
           semi_major: semiMajor,
@@ -386,7 +403,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
         shared: true,
         x,
         y,
-        radius: 7.5,
+        radius: DEMO_SHARED_PLANET_RADIUS,
         orbit: {
           kind: 'shared',
           semi_major: semiMajor,

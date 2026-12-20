@@ -134,15 +134,15 @@ type UniverseLayout struct {
 }
 
 const (
-	starMinRadius            = 22.0
-	starMaxRadius            = 32.0
-	starVisualHaloFactor     = 1.28
-	planetRadius             = 13.0
-	sharedPlanetRadius       = 14.0
-	planetVisualRadius       = 16.5 // 含微观略微缩窄后的外环色带
-	sharedPlanetVisualRadius = 18.0 // 含微观共享行星外环色带
-	cometRadius              = 12.0
-	cometVisualRadius        = 15.0
+	planetRadius             = 7.5
+	sharedPlanetRadius       = 8.0
+	starMinRadius            = planetRadius * 2.0 // 15.0：恒星直径最小为行星 2 倍
+	starMaxRadius            = planetRadius * 4.0 // 30.0：恒星直径最大为行星 4 倍
+	starVisualHaloFactor     = 1.58
+	planetVisualRadius       = 10.5 // 含微观略微缩窄后的外环色带
+	sharedPlanetVisualRadius = 11.5 // 含微观共享行星外环色带
+	cometRadius              = 7.5
+	cometVisualRadius        = 10.5
 	minBodyClearance         = 10.0 // 任意两天体可视外缘间保底净空距离
 	labelSafeBand            = 22.0
 	focusEcc                 = 0.16

@@ -10,7 +10,7 @@ import {
   type HighlightSets,
   type ViewWorldBounds
 } from './metrics'
-import { getKindColorSpec, getNodeColorSpec, type CanvasThemePalette } from './palette'
+import { getKindColorSpec, getNodeColorSpec, hexToRgba, mixHex, type CanvasThemePalette } from './palette'
 import type {
   EvaluatedUniversePositions,
   LodTier,
@@ -108,9 +108,9 @@ function drawPlanetMoonsLayer(
     // 轨道按前后半弧分层绘制：背面弧 (π..2π) 在行星之后，正面弧 (0..π) 在行星之前
     ctx.save()
     ctx.strokeStyle = ringColor
-    ctx.globalAlpha *= 0.15
+    ctx.globalAlpha *= layer === 'front' ? 0.22 : 0.11
     ctx.lineWidth = 0.6
-    ctx.setLineDash([2, 3])
+    ctx.setLineDash([2.2, 3.2])
     ctx.beginPath()
     ctx.ellipse(x, y, rx, ry, orbitTilt, layer === 'back' ? Math.PI : 0, layer === 'back' ? Math.PI * 2 : Math.PI)
     ctx.stroke()
@@ -132,11 +132,79 @@ function drawPlanetMoonsLayer(
     ctx.beginPath()
     ctx.arc(mx, my, moonR, 0, Math.PI * 2)
     ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)'
+    ctx.beginPath()
+    ctx.arc(mx - moonR * 0.26, my - moonR * 0.26, moonR * 0.4, 0, Math.PI * 2)
+    ctx.fill()
     ctx.strokeStyle = ringColor
+    ctx.globalAlpha *= 0.68
     ctx.lineWidth = 0.55
+    ctx.beginPath()
+    ctx.arc(mx, my, moonR, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
   }
+}
+
+function drawPlanetRingHalf(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  h: number,
+  ringColor: string,
+  layer: 'back' | 'front'
+): void {
+  // 真实透视倾角土星环：背面半环 (π..2π) 落在行星背后，正面半环 (0..π) 优雅环绕行星前方
+  const tilt = (hashUnitByte(h, 8) - 0.5) * Math.PI * 0.65
+  const outerR = r * (1.88 + hashUnitByte(h, 16) * 0.16)
+  const innerR = r * 1.24
+  const aspect = 0.34 + hashUnitByte(h, 24) * 0.14
+  const startA = layer === 'back' ? Math.PI : 0
+  const endA = layer === 'back' ? Math.PI * 2 : Math.PI
+
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(tilt)
+  ctx.scale(1, aspect)
+
+  if (typeof ctx.createRadialGradient === 'function') {
+    const grad = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR)
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0)')
+    grad.addColorStop(0.1, hexToRgba(ringColor, 0.25))
+    grad.addColorStop(0.28, hexToRgba(ringColor, 0.72))
+    grad.addColorStop(0.48, hexToRgba(ringColor, 0.6))
+    // 卡西尼环缝
+    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0)')
+    grad.addColorStop(0.61, 'rgba(255, 255, 255, 0)')
+    // 外 A 环
+    grad.addColorStop(0.68, hexToRgba(ringColor, 0.48))
+    grad.addColorStop(0.86, hexToRgba(ringColor, 0.3))
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+
+    ctx.globalAlpha *= layer === 'front' ? 0.68 : 0.4
+    ctx.fillStyle = grad
+    ctx.beginPath()
+    ctx.arc(0, 0, outerR, startA, endA)
+    ctx.arc(0, 0, innerR, endA, startA, true)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.globalAlpha *= 0.75
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)'
+    ctx.lineWidth = Math.max(0.8, (outerR - innerR) * 0.09)
+    ctx.beginPath()
+    ctx.arc(0, 0, innerR + (outerR - innerR) * 0.32, startA, endA)
+    ctx.stroke()
+  } else {
+    ctx.strokeStyle = ringColor
+    ctx.globalAlpha *= layer === 'front' ? 0.5 : 0.3
+    ctx.lineWidth = Math.max(1.4, r * 0.15)
+    ctx.beginPath()
+    ctx.arc(0, 0, (innerR + outerR) * 0.5, startA, endA)
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 function drawPlanetDecorBack(
@@ -153,50 +221,7 @@ function drawPlanetDecorBack(
   if (r * zoom < 5) return
   const h = hashString32(planetId)
   if (h % 5 === 0) {
-    // 俯视土星环质感：径向渐变连续环带（内纱 C 环 → 主亮 B 环 → 卡西尼环缝 → 淡外 A 环）
-    const tilt = hashUnitByte(h, 8) * Math.PI
-    const outerR = r * (1.74 + hashUnitByte(h, 16) * 0.14)
-    const innerR = r * 1.16
-    const aspect = 0.88 + hashUnitByte(h, 24) * 0.1
-
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(tilt)
-    ctx.scale(1, aspect)
-
-    if (typeof ctx.createRadialGradient === 'function') {
-      const grad = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR)
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0)')
-      grad.addColorStop(0.14, ringColor)
-      grad.addColorStop(0.44, ringColor)
-      grad.addColorStop(0.54, 'rgba(255, 255, 255, 0)')
-      grad.addColorStop(0.62, ringColor)
-      grad.addColorStop(0.84, ringColor)
-      grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
-
-      ctx.globalAlpha *= 0.36
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.arc(0, 0, outerR, 0, Math.PI * 2)
-      ctx.arc(0, 0, innerR, 0, Math.PI * 2, true)
-      ctx.fill()
-
-      // 叠加一层柔和亮环脊强化 B 环与 A 环主轮廓
-      ctx.globalAlpha *= 0.72
-      ctx.strokeStyle = ringColor
-      ctx.lineWidth = Math.max(1.2, (outerR - innerR) * 0.24)
-      ctx.beginPath()
-      ctx.arc(0, 0, innerR + (outerR - innerR) * 0.34, 0, Math.PI * 2)
-      ctx.stroke()
-    } else {
-      ctx.strokeStyle = ringColor
-      ctx.globalAlpha *= 0.42
-      ctx.lineWidth = Math.max(1.4, r * 0.15)
-      ctx.beginPath()
-      ctx.ellipse(0, 0, outerR * 0.85, outerR * 0.85, 0, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.restore()
+    drawPlanetRingHalf(ctx, x, y, r, h, ringColor, 'back')
     return
   }
 
@@ -215,6 +240,11 @@ function drawPlanetDecorFront(
   zoom: number
 ): void {
   if (r * zoom < 5) return
+  const h = hashString32(planetId)
+  if (h % 5 === 0) {
+    drawPlanetRingHalf(ctx, x, y, r, h, ringColor, 'front')
+    return
+  }
   drawPlanetMoonsLayer(ctx, x, y, r, planetId, ringColor, moonColor, t, zoom, 'front')
 }
 
@@ -224,27 +254,29 @@ function drawPlanetShadingOverlay(
   y: number,
   r: number,
   zoom: number,
-  lightAngle = -Math.PI * 0.75
+  lightAngle = -Math.PI * 0.75,
+  atmosphereColor?: string
 ): void {
   if (r * zoom < 4.5 || typeof ctx.createRadialGradient !== 'function') return
-  // 球面明暗体积光影（受光面始终朝向宿主恒星 → 背星面为晨昏线暗面）+ 向光面大气边缘微光
-  const lx = x + Math.cos(lightAngle) * r * 0.36
-  const ly = y + Math.sin(lightAngle) * r * 0.36
-  const shade = ctx.createRadialGradient(lx, ly, r * 0.12, x, y, r)
-  shade.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
-  shade.addColorStop(0.52, 'rgba(255, 255, 255, 0)')
-  shade.addColorStop(1, 'rgba(10, 14, 28, 0.28)')
+  // 球面立体明暗（受光面朝向宿主恒星 → 晨昏线深影）+ 克制向光面大气亮弧
+  const lx = x + Math.cos(lightAngle) * r * 0.42
+  const ly = y + Math.sin(lightAngle) * r * 0.42
+  const shade = ctx.createRadialGradient(lx, ly, r * 0.08, x, y, r * 1.04)
+  shade.addColorStop(0, 'rgba(255, 255, 255, 0.30)')
+  shade.addColorStop(0.44, 'rgba(255, 255, 255, 0.03)')
+  shade.addColorStop(0.76, 'rgba(0, 0, 0, 0.18)')
+  shade.addColorStop(1, 'rgba(0, 0, 0, 0.46)')
   ctx.fillStyle = shade
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.save()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)'
-  ctx.lineWidth = Math.max(0.7, r * 0.06)
+  ctx.strokeStyle = atmosphereColor ? hexToRgba(atmosphereColor, 0.55) : 'rgba(255, 255, 255, 0.42)'
+  ctx.lineWidth = Math.max(0.75, r * 0.07)
   ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.arc(x, y, r - ctx.lineWidth * 0.5, lightAngle - 0.9, lightAngle + 0.9)
+  ctx.arc(x, y, r - ctx.lineWidth * 0.5, lightAngle - 0.95, lightAngle + 0.95)
   ctx.stroke()
   ctx.restore()
 }
@@ -260,25 +292,37 @@ function drawSpinSurfaceDetail(
 ): void {
   if (r * zoom < 4) return
   const h = bodyId ? hashString32(bodyId) : 0
-  // 轻扁平绘本风地表细节（高光弧斑 + 陨石坑点 + 可选云带），随星体自转同步旋转
   ctx.save()
   ctx.translate(x, y)
+  ctx.beginPath()
+  ctx.arc(0, 0, r, 0, Math.PI * 2)
+  ctx.clip()
   ctx.rotate(spinAngle)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
   ctx.beginPath()
-  ctx.arc(r * 0.34, -r * 0.22, r * 0.22, 0, Math.PI * 2)
+  ctx.arc(r * 0.32, -r * 0.24, r * 0.2, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)'
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'
   ctx.beginPath()
-  ctx.arc(-r * 0.3, r * 0.28, r * 0.15, 0, Math.PI * 2)
+  ctx.arc(-r * 0.28, r * 0.26, r * 0.16, 0, Math.PI * 2)
   ctx.fill()
-  if ((h & 3) === 1 && r * zoom >= 7) {
+
+  if ((h & 3) === 1 && r * zoom >= 6.5) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
-    ctx.lineWidth = Math.max(1, r * 0.12)
+    ctx.lineWidth = Math.max(0.9, r * 0.12)
     ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(-r * 0.55, -r * 0.06)
-    ctx.quadraticCurveTo(0, r * 0.08, r * 0.55, -r * 0.06)
+    ctx.moveTo(-r * 0.76, -r * 0.14)
+    ctx.quadraticCurveTo(0, r * 0.05, r * 0.76, -r * 0.14)
+    ctx.stroke()
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
+    ctx.lineWidth = Math.max(0.7, r * 0.08)
+    ctx.beginPath()
+    ctx.moveTo(-r * 0.7, r * 0.22)
+    ctx.quadraticCurveTo(0, r * 0.32, r * 0.7, r * 0.22)
     ctx.stroke()
   }
   ctx.restore()
@@ -307,7 +351,7 @@ function drawPlanetPieDisc(
     ctx.fill()
     if (showShading) {
       drawSpinSurfaceDetail(ctx, x, y, r, spinAngle, zoom, planetId)
-      drawPlanetShadingOverlay(ctx, x, y, r, zoom, lightAngle)
+      drawPlanetShadingOverlay(ctx, x, y, r, zoom, lightAngle, spec.ring)
     }
     return
   }
@@ -351,7 +395,6 @@ function drawResourceDisc(
   overrideColor?: { fill: string; fg: string }
 ): void {
   if (drawOuterCutout && cutoutRadius > r) {
-    // 背景挖空外边，保持轨道线与圆盘之间的清晰呼吸感
     ctx.fillStyle = palette.rimCutout
     ctx.beginPath()
     ctx.arc(x, y, cutoutRadius, 0, Math.PI * 2)
@@ -498,7 +541,7 @@ export function drawSpiralBackground(
 }
 
 /**
- * 1.5 高亮彗星大椭圆轨道（仅 hover/focus 彗星时在全 LOD 显现）。
+ * 1.5 高亮彗星大椭圆轨道（仅 hover/focus 彗星时在全 LOD 显现；单路径精密微辉+锐利虚线）。
  */
 export function drawHighlightedCometOrbits(
   ctx: CanvasRenderingContext2D,
@@ -512,10 +555,10 @@ export function drawHighlightedCometOrbits(
 
   ctx.save()
   const zoomScale = Math.max(0.25, zoom)
-  ctx.strokeStyle = palette.orbitHighlight
-  ctx.globalAlpha = 0.55 + 0.45 * focusAlpha
-  ctx.lineWidth = 1.6 / zoomScale
-  ctx.setLineDash([8 / zoomScale, 6 / zoomScale])
+  const baseAlpha = 0.55 + 0.45 * focusAlpha
+  const coreWidth = 1.35 / zoomScale
+  ctx.lineCap = 'round'
+
   for (const cm of universe.comets) {
     if (!highlightedCometOrbits.has(cm.id)) continue
     if (cm.orbit.semiMajor <= 0 || cm.orbit.semiMinor <= 0) continue
@@ -523,8 +566,24 @@ export function drawHighlightedCometOrbits(
     const sinR = Math.sin(cm.orbit.rotation)
     const cx = cm.orbit.focusShift * cosR
     const cy = cm.orbit.focusShift * sinR
+
+    // 保持每个高亮彗星轨道仅调用 1 次 ctx.ellipse（以 orbitHighlight 记录路径）
+    ctx.strokeStyle = palette.orbitHighlight
     ctx.beginPath()
     ctx.ellipse(cx, cy, cm.orbit.semiMajor, cm.orbit.semiMinor, cm.orbit.rotation, 0, Math.PI * 2)
+
+    // Pass 1: 极克制紧贴外辉光
+    ctx.setLineDash([])
+    ctx.strokeStyle = palette.cometOrbitGlow
+    ctx.globalAlpha = baseAlpha * 0.35
+    ctx.lineWidth = coreWidth * 2.2
+    ctx.stroke()
+
+    // Pass 2: 精密天文虚线主轨
+    ctx.setLineDash([6.5 / zoomScale, 5.5 / zoomScale])
+    ctx.strokeStyle = palette.orbitHighlight
+    ctx.globalAlpha = baseAlpha
+    ctx.lineWidth = coreWidth
     ctx.stroke()
   }
   ctx.setLineDash([])
@@ -532,13 +591,16 @@ export function drawHighlightedCometOrbits(
 }
 
 /**
- * 2. 行星公转轨道（仅在 hover 对应节点或轨道自身时于中观/微观下展示，重合轨道去重）。
+ * 2. 行星公转轨道（仅在 hover 对应节点或轨道自身时于中观/微观下展示，重合轨道去重；
+ *    精密单路径微辉 + 随宿主恒星调和的方向渐隐细轨）。
  */
 export function drawHighlightedPlanetOrbits(
   ctx: CanvasRenderingContext2D,
+  theme: MapTheme,
   palette: CanvasThemePalette,
   universe: RenderUniverse,
   positions: EvaluatedUniversePositions,
+  starById: ReadonlyMap<string, RenderStar>,
   zoom: number,
   lod: LodTier,
   focusAlpha: number,
@@ -551,38 +613,76 @@ export function drawHighlightedPlanetOrbits(
   const orbitGeomKey = (pl: RenderPlanet): string => planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))
 
   ctx.save()
-  ctx.strokeStyle = palette.orbitHighlight
-  ctx.globalAlpha = hoveredOrbitPlanetId && !hl.hasActive ? 0.72 : 0.55 + 0.45 * focusAlpha
-  ctx.lineWidth = 1.7 / Math.max(0.45, Math.sqrt(zoom))
+  const baseAlpha = hoveredOrbitPlanetId && !hl.hasActive ? 0.78 : 0.58 + 0.42 * focusAlpha
+  const coreWidth = 1.35 / Math.max(0.45, Math.sqrt(zoom))
+  ctx.lineCap = 'round'
+
   const drawnHlOrbits = new Set<string>()
   for (const pl of universe.planets) {
     if (!hl.highlightedOrbits.has(pl.id)) continue
     const key = orbitGeomKey(pl)
     if (drawnHlOrbits.has(key)) continue
     drawnHlOrbits.add(key)
+
     const cosR = Math.cos(pl.orbit.rotation)
     const sinR = Math.sin(pl.orbit.rotation)
-    ctx.beginPath()
+    let cx = 0
+    let cy = 0
     if (pl.shared) {
       const sp = positions.systems.get(pl.systemId)
       if (!sp) continue
-      ctx.setLineDash([6, 5])
-      ctx.ellipse(sp.x, sp.y, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
+      cx = sp.x
+      cy = sp.y
     } else {
       const starId = pl.starIds[0]
       const sp = starId ? positions.stars.get(starId) : undefined
       if (!sp) continue
-      ctx.setLineDash([])
-      ctx.ellipse(
-        sp.x + pl.orbit.focusShift * cosR,
-        sp.y + pl.orbit.focusShift * sinR,
-        pl.orbit.semiMajor,
-        pl.orbit.semiMinor,
-        pl.orbit.rotation,
-        0,
-        Math.PI * 2
-      )
+      cx = sp.x + pl.orbit.focusShift * cosR
+      cy = sp.y + pl.orbit.focusShift * sinR
     }
+
+    const hostStar = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
+    const hostSpec = hostStar ? getNodeColorSpec(theme, hostStar.color) : null
+    const glowStroke = hostSpec ? hexToRgba(hostSpec.fill, theme === 'dark' ? 0.14 : 0.11) : palette.orbitGlow
+
+    const plPos = positions.planets.get(pl.id)
+    let coreStroke: string | CanvasGradient = hostSpec
+      ? hexToRgba(theme === 'dark' ? hostSpec.ring : hostSpec.stroke, theme === 'dark' ? 0.78 : 0.68)
+      : palette.orbitHighlight
+    if (plPos && typeof ctx.createLinearGradient === 'function') {
+      const oppositeX = cx * 2 - plPos.x
+      const oppositeY = cy * 2 - plPos.y
+      const grad = ctx.createLinearGradient(plPos.x, plPos.y, oppositeX, oppositeY)
+      const brightColor = hostSpec
+        ? hexToRgba(theme === 'dark' ? hostSpec.ring : hostSpec.stroke, theme === 'dark' ? 0.9 : 0.8)
+        : palette.orbitHighlight
+      const midColor = hostSpec ? hexToRgba(hostSpec.fill, theme === 'dark' ? 0.5 : 0.42) : palette.orbitHighlight
+      const farColor = hostSpec
+        ? hexToRgba(hostSpec.fill, theme === 'dark' ? 0.18 : 0.15)
+        : hexToRgba(theme === 'dark' ? '#8abaff' : '#3b71e8', 0.18)
+      grad.addColorStop(0, brightColor)
+      grad.addColorStop(0.42, midColor)
+      grad.addColorStop(1, farColor)
+      coreStroke = grad
+    }
+
+    // 保持每条去重轨道仅调用 1 次 ctx.ellipse（以 orbitHighlight 记录路径）
+    ctx.strokeStyle = palette.orbitHighlight
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, pl.orbit.semiMajor, pl.orbit.semiMinor, pl.orbit.rotation, 0, Math.PI * 2)
+
+    // Pass 1: 紧贴克制的微辉光
+    ctx.setLineDash([])
+    ctx.strokeStyle = glowStroke
+    ctx.globalAlpha = baseAlpha * 0.42
+    ctx.lineWidth = coreWidth * 2.2
+    ctx.stroke()
+
+    // Pass 2: 锐利核心轨道线
+    ctx.setLineDash(pl.shared ? [5, 5] : [])
+    ctx.strokeStyle = coreStroke
+    ctx.globalAlpha = baseAlpha
+    ctx.lineWidth = coreWidth
     ctx.stroke()
   }
   ctx.setLineDash([])
@@ -590,13 +690,15 @@ export function drawHighlightedPlanetOrbits(
 }
 
 /**
- * 4. 引力线（GravityLinks）。
+ * 4. 引力线（GravityLinks）：克制精密的星宿连线，常态低饱和双端星色细丝，高亮态锐利清晰连桥。
  */
 export function drawGravityLinks(
   ctx: CanvasRenderingContext2D,
+  theme: MapTheme,
   palette: CanvasThemePalette,
   universe: RenderUniverse,
   positions: EvaluatedUniversePositions,
+  starById: ReadonlyMap<string, RenderStar>,
   zoom: number,
   lod: LodTier,
   focusAlpha: number,
@@ -604,36 +706,100 @@ export function drawGravityLinks(
   visibleSystemIds: ReadonlySet<number>
 ): void {
   ctx.save()
+  ctx.lineCap = 'round'
   const idleLinkWidth =
-    (lod === 'macro' ? 1.1 : 0.85) / (lod === 'macro' ? Math.max(0.22, zoom) : Math.max(0.6, Math.sqrt(zoom)))
-  ctx.strokeStyle = hl.hasActive ? palette.gravityDim : lod === 'macro' ? palette.gravityMacro : palette.gravityMeso
-  if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.gravity
-  ctx.lineWidth = idleLinkWidth
-  ctx.beginPath()
-  for (const link of universe.gravityLinks) {
-    if (!visibleSystemIds.has(link.systemId) || hl.highlightedLinks.has(link.id)) continue
-    const a = positions.stars.get(link.sourceId)
-    const b = positions.stars.get(link.targetId)
-    if (!a || !b) continue
-    ctx.moveTo(a.x, a.y)
-    ctx.lineTo(b.x, b.y)
+    (lod === 'macro' ? 1.0 : 0.8) / (lod === 'macro' ? Math.max(0.22, zoom) : Math.max(0.6, Math.sqrt(zoom)))
+
+  const idleLinks = universe.gravityLinks.filter(
+    link => visibleSystemIds.has(link.systemId) && !hl.highlightedLinks.has(link.id)
+  )
+
+  if (idleLinks.length > 0) {
+    if (!hl.hasActive && idleLinks.length <= 96 && typeof ctx.createLinearGradient === 'function') {
+      const endAlpha = lod === 'macro' ? (theme === 'dark' ? 0.24 : 0.22) : theme === 'dark' ? 0.19 : 0.18
+      const midAlpha = lod === 'macro' ? (theme === 'dark' ? 0.11 : 0.1) : theme === 'dark' ? 0.08 : 0.08
+      const midColor = theme === 'dark' ? `rgba(216, 218, 226, ${midAlpha})` : `rgba(116, 120, 134, ${midAlpha})`
+      for (const link of idleLinks) {
+        const a = positions.stars.get(link.sourceId)
+        const b = positions.stars.get(link.targetId)
+        if (!a || !b) continue
+        const starA = starById.get(link.sourceId)
+        const starB = starById.get(link.targetId)
+        const specA = getNodeColorSpec(theme, starA?.color)
+        const specB = getNodeColorSpec(theme, starB?.color)
+        const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
+        grad.addColorStop(0, hexToRgba(specA.fill, endAlpha))
+        grad.addColorStop(0.5, midColor)
+        grad.addColorStop(1, hexToRgba(specB.fill, endAlpha))
+        ctx.strokeStyle = grad
+        ctx.lineWidth = idleLinkWidth * Math.min(1.35, 0.9 + Math.log1p(link.weight) * 0.18)
+        ctx.beginPath()
+        ctx.moveTo(a.x, a.y)
+        ctx.lineTo(b.x, b.y)
+        ctx.stroke()
+      }
+    } else {
+      ctx.strokeStyle = hl.hasActive ? palette.gravityDim : lod === 'macro' ? palette.gravityMacro : palette.gravityMeso
+      if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.gravity
+      ctx.lineWidth = idleLinkWidth
+      ctx.beginPath()
+      for (const link of idleLinks) {
+        const a = positions.stars.get(link.sourceId)
+        const b = positions.stars.get(link.targetId)
+        if (!a || !b) continue
+        ctx.moveTo(a.x, a.y)
+        ctx.lineTo(b.x, b.y)
+      }
+      ctx.stroke()
+    }
   }
-  ctx.stroke()
 
   if (hl.highlightedLinks.size > 0) {
-    ctx.strokeStyle = palette.orbitHighlight
-    ctx.lineWidth = idleLinkWidth * 1.5
-    ctx.globalAlpha = 0.65 + 0.35 * focusAlpha
-    ctx.beginPath()
+    const hlAlpha = 0.65 + 0.35 * focusAlpha
+    const coreW = idleLinkWidth * 1.45
     for (const link of universe.gravityLinks) {
       if (!hl.highlightedLinks.has(link.id)) continue
       const a = positions.stars.get(link.sourceId)
       const b = positions.stars.get(link.targetId)
       if (!a || !b) continue
+
+      const starA = starById.get(link.sourceId)
+      const starB = starById.get(link.targetId)
+      const specA = getNodeColorSpec(theme, starA?.color)
+      const specB = getNodeColorSpec(theme, starB?.color)
+
+      ctx.beginPath()
       ctx.moveTo(a.x, a.y)
       ctx.lineTo(b.x, b.y)
+
+      // Pass 1: 极克制微光晕
+      if (typeof ctx.createLinearGradient === 'function') {
+        const glowGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
+        glowGrad.addColorStop(0, hexToRgba(specA.fill, theme === 'dark' ? 0.18 : 0.14))
+        glowGrad.addColorStop(0.5, palette.orbitGlow)
+        glowGrad.addColorStop(1, hexToRgba(specB.fill, theme === 'dark' ? 0.18 : 0.14))
+        ctx.strokeStyle = glowGrad
+      } else {
+        ctx.strokeStyle = palette.orbitGlow
+      }
+      ctx.lineWidth = coreW * 2.2
+      ctx.globalAlpha = hlAlpha * 0.45
+      ctx.stroke()
+
+      // Pass 2: 锐利清晰星色细桥
+      if (typeof ctx.createLinearGradient === 'function') {
+        const coreGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
+        coreGrad.addColorStop(0, theme === 'dark' ? specA.ring : specA.stroke)
+        coreGrad.addColorStop(0.5, theme === 'dark' ? '#e8ebf4' : palette.orbitHighlight)
+        coreGrad.addColorStop(1, theme === 'dark' ? specB.ring : specB.stroke)
+        ctx.strokeStyle = coreGrad
+      } else {
+        ctx.strokeStyle = palette.orbitHighlight
+      }
+      ctx.lineWidth = coreW
+      ctx.globalAlpha = hlAlpha
+      ctx.stroke()
     }
-    ctx.stroke()
     ctx.globalAlpha = 1
   }
   ctx.restore()
@@ -696,13 +862,13 @@ export function drawCometsAndPlanets(
         const targetMap = isDimmed ? dimmedCometsByColor : activeCometsByColor
         pushCometDot(targetMap, palette.cometBody, p.x, p.y, drawR)
 
-        const tailLen = Math.max(drawR * 4.2, 11 / zoom)
+        const tailLen = Math.max(drawR * 5.2, 14 / zoom)
         const tailSeg = {
           x1: p.x,
           y1: p.y,
           x2: p.x + Math.cos(p.tailAngle) * tailLen,
           y2: p.y + Math.sin(p.tailAngle) * tailLen,
-          w: Math.max(drawR * 0.72, 1.4 / zoom)
+          w: Math.max(drawR * 0.85, 1.6 / zoom)
         }
         if (isDimmed) dimmedTails.push(tailSeg)
         else activeTails.push(tailSeg)
@@ -714,14 +880,29 @@ export function drawCometsAndPlanets(
         if (tails.length === 0) return
         ctx.save()
         ctx.globalAlpha = alpha
-        ctx.strokeStyle = palette.cometTail
-        ctx.lineCap = 'round'
+        const fadeEnd = theme === 'dark' ? 'rgba(180, 224, 255, 0)' : 'rgba(140, 200, 252, 0)'
         for (const t of tails) {
-          ctx.lineWidth = t.w
+          const dx = t.x2 - t.x1
+          const dy = t.y2 - t.y1
+          const len = Math.hypot(dx, dy)
+          if (len <= 1e-4) continue
+          const nx = (-dy / len) * t.w * 0.68
+          const ny = (dx / len) * t.w * 0.68
+          if (typeof ctx.createLinearGradient === 'function') {
+            const g = ctx.createLinearGradient(t.x1, t.y1, t.x2, t.y2)
+            g.addColorStop(0, palette.cometIon)
+            g.addColorStop(0.35, palette.cometTail)
+            g.addColorStop(1, fadeEnd)
+            ctx.fillStyle = g
+          } else {
+            ctx.fillStyle = palette.cometTail
+          }
           ctx.beginPath()
-          ctx.moveTo(t.x1, t.y1)
+          ctx.moveTo(t.x1 + nx, t.y1 + ny)
           ctx.lineTo(t.x2, t.y2)
-          ctx.stroke()
+          ctx.lineTo(t.x1 - nx, t.y1 - ny)
+          ctx.closePath()
+          ctx.fill()
         }
         ctx.restore()
       }
@@ -742,8 +923,8 @@ export function drawCometsAndPlanets(
       }
       flushCometTails(dimmedTails, FOCUS_DIM_ALPHAS.body)
       flushCometDots(dimmedCometsByColor, FOCUS_DIM_ALPHAS.body)
-      flushCometTails(activeTails, 0.78)
-      flushCometDots(activeCometsByColor, 0.78)
+      flushCometTails(activeTails, 0.85)
+      flushCometDots(activeCometsByColor, 0.92)
     }
 
     drawMacroCometBatch(normalComets)
@@ -777,63 +958,82 @@ export function drawCometsAndPlanets(
     if (!p) return
     const isHl = hl.highlightedComets.has(cm.id)
     const isSearch = searchPreviewIds.has(cm.id)
+    const h = hashString32(cm.id)
     ctx.save()
     ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-    // 真实彗星双层银白渐变拖尾（外层宽尘埃尾 + 内层高光离子脊）+ 柔光彗发
+    // 双尾流光彗尾（柔和微弧尘埃羽尾 + 笔直细锐离子脊）
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(p.tailAngle)
-    const tailLen = cm.radius * 10.5
-    const headX = 0
-    const headHalfW = cm.radius * 0.98
-    const tailHalfW = cm.radius * 3.6
-    const tailFade = theme === 'dark' ? 'rgba(200, 232, 255, 0)' : 'rgba(170, 218, 255, 0)'
+    const tailLen = cm.radius * 10.6
+    const headHalfW = cm.radius * 0.92
+    const midHalfW = cm.radius * 1.75
+    const curveSign = (h & 1) === 0 ? 1 : -1
+    const tailFade = theme === 'dark' ? 'rgba(186, 226, 255, 0)' : 'rgba(154, 210, 255, 0)'
 
     if (typeof ctx.createLinearGradient === 'function') {
-      const dustGrad = ctx.createLinearGradient(headX, 0, tailLen, 0)
+      const dustGrad = ctx.createLinearGradient(0, 0, tailLen, 0)
       dustGrad.addColorStop(0, palette.cometTail)
-      dustGrad.addColorStop(0.32, palette.cometTailSub)
+      dustGrad.addColorStop(0.28, palette.cometTailSub)
+      dustGrad.addColorStop(0.7, hexToRgba(palette.cometBody, 0.08))
       dustGrad.addColorStop(1, tailFade)
       ctx.fillStyle = dustGrad
     } else {
       ctx.fillStyle = palette.cometTail
     }
     ctx.beginPath()
-    ctx.moveTo(headX, -headHalfW)
-    ctx.quadraticCurveTo(tailLen * 0.42, -tailHalfW * 0.62, tailLen, -tailHalfW)
-    ctx.lineTo(tailLen, tailHalfW)
-    ctx.quadraticCurveTo(tailLen * 0.42, tailHalfW * 0.62, headX, headHalfW)
+    ctx.moveTo(0, -headHalfW)
+    ctx.quadraticCurveTo(
+      tailLen * 0.36,
+      -midHalfW + curveSign * cm.radius * 0.25,
+      tailLen,
+      curveSign * cm.radius * 0.55
+    )
+    ctx.quadraticCurveTo(tailLen * 0.36, midHalfW + curveSign * cm.radius * 0.25, 0, headHalfW)
     ctx.closePath()
     ctx.fill()
 
-    // 内层较窄、更亮的核心离子尾脊
-    const coreTailLen = tailLen * 0.82
-    const coreHeadW = cm.radius * 0.52
-    const coreTailW = cm.radius * 1.45
+    const ionLen = tailLen * 0.88
+    const ionHeadW = cm.radius * 0.36
+    const ionOffsetY = -curveSign * cm.radius * 0.3
     if (typeof ctx.createLinearGradient === 'function') {
-      const ionGrad = ctx.createLinearGradient(headX, 0, coreTailLen, 0)
-      ionGrad.addColorStop(0, palette.cometTail)
-      ionGrad.addColorStop(0.5, palette.cometTailSub)
+      const ionGrad = ctx.createLinearGradient(0, 0, ionLen, ionOffsetY)
+      ionGrad.addColorStop(0, palette.cometIon)
+      ionGrad.addColorStop(0.38, palette.cometTail)
       ionGrad.addColorStop(1, tailFade)
       ctx.fillStyle = ionGrad
     } else {
-      ctx.fillStyle = palette.cometTailSub
+      ctx.fillStyle = palette.cometIon
     }
     ctx.beginPath()
-    ctx.moveTo(headX, -coreHeadW)
-    ctx.quadraticCurveTo(coreTailLen * 0.4, -coreTailW * 0.55, coreTailLen, -coreTailW)
-    ctx.lineTo(coreTailLen, coreTailW)
-    ctx.quadraticCurveTo(coreTailLen * 0.4, coreTailW * 0.55, headX, coreHeadW)
+    ctx.moveTo(0, -ionHeadW)
+    ctx.quadraticCurveTo(ionLen * 0.35, -ionHeadW * 0.7 + ionOffsetY * 0.35, ionLen, ionOffsetY)
+    ctx.quadraticCurveTo(ionLen * 0.35, ionHeadW * 0.7 + ionOffsetY * 0.35, 0, ionHeadW)
     ctx.closePath()
     ctx.fill()
+
+    if (cm.radius * zoom >= 5) {
+      ctx.fillStyle = palette.cometIon
+      for (let d = 0; d < 4; d++) {
+        const frac = 0.2 + (d / 4) * 0.55 + hashUnitByte(h, (d * 5) % 24) * 0.08
+        const sx = tailLen * frac
+        const sy =
+          (hashUnitByte(h, (d * 7 + 3) % 24) - 0.5) * cm.radius * (1.0 + frac * 1.2) +
+          curveSign * frac * cm.radius * 0.35
+        const sr = Math.max(0.65, cm.radius * (0.095 - frac * 0.05))
+        ctx.globalAlpha = (1 - frac) * 0.5
+        ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2)
+      }
+    }
     ctx.restore()
 
-    // 柔光彗发（Coma），使彗核自然融入拖尾
+    // 紧致克制的彗发
     if (typeof ctx.createRadialGradient === 'function') {
-      const comaR = cm.radius * 1.65
+      const comaR = cm.radius * 1.55
       const comaGrad = ctx.createRadialGradient(p.x, p.y, cm.radius * 0.4, p.x, p.y, comaR)
       comaGrad.addColorStop(0, palette.cometTail)
+      comaGrad.addColorStop(0.5, palette.cometTailSub)
       comaGrad.addColorStop(1, tailFade)
       ctx.fillStyle = comaGrad
       ctx.beginPath()
@@ -861,7 +1061,7 @@ export function drawCometsAndPlanets(
     )
 
     ctx.strokeStyle = isSearch ? palette.searchRing : palette.cometRim
-    ctx.lineWidth = isHl || isSearch ? 2.6 : 1.9
+    ctx.lineWidth = isHl || isSearch ? 2.2 : 1.6
     ctx.beginPath()
     ctx.arc(p.x, p.y, cm.radius + 0.5, 0, Math.PI * 2)
     ctx.stroke()
@@ -983,7 +1183,7 @@ export function drawCometsAndPlanets(
 }
 
 /**
- * 6. 恒星绘制（指数衰减多段日冕 + 炽热光球层临边昏暗 + 极细渐隐天文衍射星芒）。
+ * 6. 恒星绘制（抽象双层同心几何光晕 + 立体自发光光球层 + 内缘细轮廓 + 干净单细环聚焦态）。
  */
 export function drawStars(
   ctx: CanvasRenderingContext2D,
@@ -995,6 +1195,8 @@ export function drawStars(
   hl: HighlightSets,
   searchPreviewIds: ReadonlySet<string>
 ): void {
+  const isDark = theme === 'dark'
+
   for (const s of visibleStars) {
     const p = positions.stars.get(s.id)
     if (!p) continue
@@ -1002,71 +1204,42 @@ export function drawStars(
     const isHl = hl.highlightedStars.has(s.id)
     const isSearch = searchPreviewIds.has(s.id)
     const r = s.radius
-    const h = hashString32(s.id)
 
     ctx.save()
     ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-    // 1) 多段指数衰减日冕光晕（平滑融入背景，彻底消除硬边套环）
-    const coronaR = r * (isHl ? 2.45 : 2.15)
-    if (typeof ctx.createRadialGradient === 'function') {
-      const corona = ctx.createRadialGradient(p.x, p.y, r * 0.25, p.x, p.y, coronaR)
-      corona.addColorStop(0, spec.glow)
-      corona.addColorStop(0.45, spec.glow)
-      corona.addColorStop(0.62, spec.fillSoft)
-      corona.addColorStop(1, 'rgba(255, 255, 255, 0)')
-      ctx.fillStyle = corona
-    } else {
-      ctx.fillStyle = spec.fillSoft
-    }
+    // 1) 抽象几何阶梯光晕：两层清晰利落的同心半透明晕环 + 外缘极细轮廓线（无模糊羽化）
+    const outerHaloR = r * (isHl ? 1.72 : 1.58)
+    const innerHaloR = r * (isHl ? 1.34 : 1.26)
+
+    ctx.fillStyle = hexToRgba(spec.fill, isDark ? (isHl ? 0.15 : 0.1) : isHl ? 0.12 : 0.08)
     ctx.beginPath()
-    ctx.arc(p.x, p.y, coronaR, 0, Math.PI * 2)
+    ctx.arc(p.x, p.y, outerHaloR, 0, Math.PI * 2)
     ctx.fill()
 
-    // 2) 极细渐隐天文衍射星芒（仅作外围微光点缀，中心不堆叠刺眼白点）
-    if (r * zoom >= 8) {
-      const rayRot = hashUnitByte(h, 4) * (Math.PI * 0.25)
-      const rayLong = r * (isHl ? 2.05 : 1.72)
-      const rayShort = r * 1.25
-      const rayWidth = Math.max(0.8, 1.2 / Math.max(0.5, zoom))
-      const rayColor = theme === 'dark' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.34)'
-      const rayFade = 'rgba(255, 255, 255, 0)'
+    ctx.fillStyle = hexToRgba(isDark ? spec.ring : spec.fill, isDark ? (isHl ? 0.28 : 0.2) : isHl ? 0.22 : 0.16)
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, innerHaloR, 0, Math.PI * 2)
+    ctx.fill()
 
-      ctx.save()
-      ctx.translate(p.x, p.y)
-      ctx.rotate(rayRot)
-      ctx.lineCap = 'round'
-      for (let axis = 0; axis < 4; axis++) {
-        const len = axis < 2 ? rayLong : rayShort
-        const ang = axis < 2 ? (axis * Math.PI) / 2 : Math.PI / 4 + ((axis - 2) * Math.PI) / 2
-        const dx = Math.cos(ang) * len
-        const dy = Math.sin(ang) * len
-        if (typeof ctx.createLinearGradient === 'function') {
-          const g = ctx.createLinearGradient(-dx, -dy, dx, dy)
-          g.addColorStop(0, rayFade)
-          g.addColorStop(0.28, rayColor)
-          g.addColorStop(0.5, rayColor)
-          g.addColorStop(0.72, rayColor)
-          g.addColorStop(1, rayFade)
-          ctx.strokeStyle = g
-        } else {
-          ctx.strokeStyle = rayColor
-        }
-        ctx.lineWidth = axis < 2 ? rayWidth : rayWidth * 0.72
-        ctx.beginPath()
-        ctx.moveTo(-dx, -dy)
-        ctx.lineTo(dx, dy)
-        ctx.stroke()
-      }
-      ctx.restore()
+    if (r * zoom >= 6) {
+      ctx.strokeStyle = hexToRgba(isDark ? spec.ring : spec.stroke, isDark ? (isHl ? 0.38 : 0.24) : isHl ? 0.3 : 0.2)
+      ctx.lineWidth = 0.85 / Math.max(0.45, Math.sqrt(zoom))
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, outerHaloR, 0, Math.PI * 2)
+      ctx.stroke()
     }
 
-    // 3) 炽热光球层（色相饱满统一，无刺眼中心白点，带柔和临边昏暗）
-    if (typeof ctx.createRadialGradient === 'function' && r * zoom >= 4) {
-      const coreGrad = ctx.createRadialGradient(p.x - r * 0.16, p.y - r * 0.16, r * 0.08, p.x, p.y, r)
-      coreGrad.addColorStop(0, spec.fill)
-      coreGrad.addColorStop(0.72, spec.fill)
-      coreGrad.addColorStop(1, spec.stroke)
+    // 2) 立体自发光光球层（温润微亮核心 → 饱满色相 → 柔和临边昏暗，无过曝白斑与十字星芒）
+    if (typeof ctx.createRadialGradient === 'function' && r * zoom >= 3.5) {
+      const hotCenter = mixHex(spec.fill, '#ffffff', isDark ? 0.44 : 0.42)
+      const midGlow = mixHex(spec.fill, '#ffffff', isDark ? 0.12 : 0.1)
+      const limbEdge = isDark ? mixHex(spec.fill, '#09090d', 0.3) : spec.stroke
+      const coreGrad = ctx.createRadialGradient(p.x - r * 0.18, p.y - r * 0.18, r * 0.05, p.x, p.y, r)
+      coreGrad.addColorStop(0, hotCenter)
+      coreGrad.addColorStop(0.34, midGlow)
+      coreGrad.addColorStop(0.76, spec.fill)
+      coreGrad.addColorStop(1, limbEdge)
       ctx.fillStyle = coreGrad
     } else {
       ctx.fillStyle = spec.fill
@@ -1075,30 +1248,23 @@ export function drawStars(
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
     ctx.fill()
 
-    if (typeof ctx.createRadialGradient === 'function' && r * zoom >= 5) {
-      const warmCore = ctx.createRadialGradient(p.x - r * 0.18, p.y - r * 0.18, 0, p.x, p.y, r * 0.85)
-      warmCore.addColorStop(0, theme === 'dark' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.2)')
-      warmCore.addColorStop(1, 'rgba(255, 255, 255, 0)')
-      ctx.fillStyle = warmCore
+    // 3) 极细光球内缘轮廓
+    if (r * zoom >= 7) {
+      ctx.strokeStyle = isDark ? hexToRgba(spec.ring, 0.32) : 'rgba(255, 255, 255, 0.38)'
+      ctx.lineWidth = Math.max(0.65, r * 0.04)
       ctx.beginPath()
-      ctx.arc(p.x, p.y, r * 0.85, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
-    // 极细日冕内缘微光（勾勒光球边界但不死板）
-    if (r * zoom >= 8) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
-      ctx.lineWidth = 0.8
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, r - 0.4, 0, Math.PI * 2)
+      ctx.arc(p.x, p.y, r - ctx.lineWidth * 0.5, 0, Math.PI * 2)
       ctx.stroke()
     }
 
+    // 4) 聚焦 / 搜索命中：外扩单层锐利细环（包裹抽象光晕，无十字准星）
     if (isHl || isSearch) {
+      const invZ = 1 / Math.max(0.35, zoom)
+      const ringR = Math.max(outerHaloR + 3.2 * invZ, r + 5.5 * invZ)
       ctx.strokeStyle = isSearch ? palette.searchRing : spec.ring
-      ctx.lineWidth = 2.0 / Math.max(0.35, zoom)
+      ctx.lineWidth = 1.5 * invZ
       ctx.beginPath()
-      ctx.arc(p.x, p.y, r + 4.5 / Math.max(0.35, zoom), 0, Math.PI * 2)
+      ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.restore()

@@ -313,8 +313,8 @@ describe('map/engine/kinematics', () => {
       pT.stars.get('star-a')!.x - pT.stars.get('star-b')!.x,
       pT.stars.get('star-a')!.y - pT.stars.get('star-b')!.y
     )
-    expect(Math.abs(dT - d0)).toBeGreaterThan(0.5)
-    expect(Math.abs(dT - d0)).toBeLessThan(60)
+    expect(Math.abs(dT - d0)).toBeGreaterThan(5)
+    expect(Math.abs(dT - d0)).toBeLessThan(180)
   })
 
   it('高偏心跨星系彗星满足开普勒椭圆贴合、近银心加速、反切线彗尾与退化防 NaN', () => {
