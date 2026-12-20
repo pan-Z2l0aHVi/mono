@@ -269,15 +269,15 @@ onUnmounted(() => {
         -->
         <div
           slot="header"
-          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
+          class="@container flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
         >
           <!-- 搜索框与同级控件同属一个搜索上下文容器：按在簇里时不收起搜索框。 -->
-          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-0.5">
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 @max-[308px]:gap-1 @max-[284px]:gap-0">
             <div
               :class="
                 searchOpen
                   ? 'flex items-center gap-2 mobile:hidden'
-                  : 'flex items-center gap-2 mobile:gap-0.5 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
+                  : 'flex items-center gap-2 @max-[308px]:gap-1 @max-[284px]:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
               "
             >
               <web-ui-button
