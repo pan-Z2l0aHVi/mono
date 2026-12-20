@@ -228,6 +228,25 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(advDrawer.textContent).toContain('高级筛选')
     expect(advDrawer.textContent).toContain('摄影')
     expect(advDrawer.textContent).toContain('.png')
+    // 筛选标签 combobox 使用 secondary 变体，且外边缘对齐卡片内容边（顶/左/右等宽 16px）
+    const tagFilterCard = query<HTMLElement>(advDrawer, '[data-gallery-tag-filter-card]')
+    const tagCombobox = query<HTMLElement>(advDrawer, 'web-ui-combobox[aria-label="筛选标签"]')
+    const tagCollapse = query<HTMLElement>(tagFilterCard, 'web-ui-collapse')
+    expect(tagCombobox.getAttribute('variant')).toBe('secondary')
+    await waitFor(
+      () => Boolean(tagCollapse.shadowRoot?.querySelector('.wui-collapse-track[data-wui-settled]')),
+      '等待标签筛选折叠区展开进入稳态'
+    )
+    const cardRect = tagFilterCard.getBoundingClientRect()
+    const comboboxRect = tagCombobox.getBoundingClientRect()
+    const topGap = comboboxRect.top - cardRect.top
+    const leftGap = comboboxRect.left - cardRect.left
+    const rightGap = cardRect.right - comboboxRect.right
+    expect(Math.abs(topGap - 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(leftGap - 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(rightGap - 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(topGap - leftGap)).toBeLessThanOrEqual(1)
+    expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1)
     // 在抽屉内勾选标签与格式可实际过滤相册，清空后恢复
     const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button[data-tag-pill="tag"]')).find(
       b => b.textContent?.trim() === '摄影'
