@@ -800,16 +800,50 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
 
     assert.deepEqual(report.permissions, { contents: 'read' })
-    assert.deepEqual(Object.keys(report.jobs), ['report-conclusion', 'report-not-applicable'])
-    assert.deepEqual(report.jobs['report-conclusion'].permissions, {
+    assert.deepEqual(
+      report.triggers.map(item => item.on),
+      ['workflow_run', 'issue_comment'],
+      'pr-review-report.yml must handle both workflow_run and issue_comment in a single-writer workflow'
+    )
+    assert.deepEqual(
+      report.triggers.find(item => item.on === 'issue_comment')?.types,
+      ['created', 'edited', 'deleted'],
+      'issue_comment must cover created, edited, and deleted for revocation closure'
+    )
+    assert.deepEqual(Object.keys(report.jobs), [
+      'resolve-target',
+      'auto-retry-empty-review',
+      'reconcile-report-and-status',
+      'report-not-applicable'
+    ])
+    assert.deepEqual(report.jobs['resolve-target'].permissions, {
+      contents: 'read',
+      'pull-requests': 'read'
+    })
+    assert.deepEqual(report.jobs['auto-retry-empty-review'].permissions, {
+      contents: 'read',
+      actions: 'write'
+    })
+    assert.match(
+      report.jobs['auto-retry-empty-review'].if,
+      /github\.event_name == 'workflow_run'/,
+      'auto-retry-empty-review must stay strictly workflow_run-only so issue_comment never holds actions: write'
+    )
+    assert.deepEqual(report.jobs['reconcile-report-and-status'].permissions, {
       contents: 'read',
       issues: 'write',
       'pull-requests': 'write',
-      actions: 'write',
+      actions: 'read',
       statuses: 'write'
     })
+    assert.match(
+      workflowJob(reportText, 'reconcile-report-and-status'),
+      /group: pr-review-state-pr-\$\{\{ needs\.resolve-target\.outputs\.pull_number \}\}/,
+      'reconcile-report-and-status must serialize per-PR across workflow_run and issue_comment'
+    )
     assert.deepEqual(report.jobs['report-not-applicable'].permissions, {
       contents: 'read',
+      'pull-requests': 'read',
       statuses: 'write'
     })
     assert.match(
@@ -817,19 +851,25 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       /head_branch == 'changeset-release\/main'/,
       'report-not-applicable must stay strictly scoped to the release branch'
     )
+    assert.match(
+      workflowJob(reportText, 'report-not-applicable'),
+      /pr-review\.mjs" report-exempt/,
+      'report-not-applicable must verify release PR author via trusted report-exempt command'
+    )
 
-    // 空壳结论自动恢复：写回 job 唯一的动作类写权限只用于触发一次 --failed 重跑，模型仍不在这条 job 里。
+    // 空壳结论自动恢复：仅隔离在 workflow_run-only 的 auto-retry-empty-review job 内持有 actions: write。
     const retryName = 'Auto-rerun empty review output'
-    const commentName = 'Post conclusion comment'
-    const autoRetryStep = namedStep(reportText, retryName)
-    const commentStep = namedStep(reportText, commentName)
-    assert.equal(report.stepJobs[retryName], 'report-conclusion')
-    assert.deepEqual(report.stepIdsByJob['report-conclusion'], [
-      'pull',
+    const commentName = 'Reconcile conclusion comment and statuses'
+    const autoRetryStep = namedStep(workflowJob(reportText, 'auto-retry-empty-review'), retryName)
+    const commentStep = namedStep(workflowJob(reportText, 'reconcile-report-and-status'), commentName)
+    assert.equal(report.stepJobs[retryName], 'auto-retry-empty-review')
+    assert.deepEqual(report.stepIdsByJob['resolve-target'], ['target'])
+    assert.deepEqual(report.stepIdsByJob['auto-retry-empty-review'], ['findings', 'auto_retry'])
+    assert.deepEqual(report.stepIdsByJob['reconcile-report-and-status'], [
+      'ci_run',
       'findings',
-      'auto_retry',
       'gate_decision',
-      'post_comment'
+      'reconcile'
     ])
     assert.match(report.steps[retryName], /^success\(\)/, 'an earlier failure must not trigger a rerun')
     assert.match(
@@ -837,14 +877,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       /steps\.findings\.outcome == 'success'/,
       'a missing artifact is not an empty conclusion'
     )
-    assert.match(report.steps[commentName], /^always\(\)/, 'the comment must still post when the retry step fails')
+    assert.match(report.steps[commentName], /^always\(\)/, 'the reconcile step must still run after best-effort probe')
     assert.equal(report.stepContinueOnError[retryName], 'true', 'a process-level crash must not drop the step output')
-    assert.ok(
-      reportText.indexOf(`- name: ${retryName}`) > reportText.indexOf('- name: Download review findings') &&
-        reportText.indexOf(`- name: ${commentName}`) > reportText.indexOf(`- name: ${retryName}`),
-      'the retry must run after the artifact download and before the comment'
-    )
-    assert.match(autoRetryStep, /id: auto_retry/, 'the conclusion comment must read the retry state from this step')
+    assert.deepEqual(report.jobs['reconcile-report-and-status'].needs, ['resolve-target', 'auto-retry-empty-review'])
+    assert.match(autoRetryStep, /id: auto_retry/, 'the reconcile job must read the retry state from this step')
     assert.match(autoRetryStep, /WORKFLOW_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/)
     assert.match(autoRetryStep, /WORKFLOW_RUN_ATTEMPT: \$\{\{ github\.event\.workflow_run\.run_attempt \}\}/)
     assert.match(
@@ -852,19 +888,15 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       /WORKFLOW_REPORT_ATTEMPT: \$\{\{ github\.run_attempt \}\}/,
       'the report leg re-run must be visible to the trusted script'
     )
-    // 门槛放在可信脚本里，不能挂到步骤 if 上：if 被跳过会让 state 落 none，
-    // 结论评论又退回「人工再重跑一次」的旧指引，等于绕过已用掉的上限。
-    // 用白名单等值断言，黑名单子串断言抓不到等价改写（job 级 if、run 命令里判、env 比较等）。
     assert.equal(
       report.steps[retryName],
-      "success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'",
+      "success() && steps.findings.outcome == 'success'",
       'the retry step must stay unconditional on attempts; the ceiling lives in the trusted script'
     )
     assert.match(autoRetryStep, /PR_REVIEW_RUN_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/)
     assert.match(autoRetryStep, /GH_TOKEN: \$\{\{ github\.token \}\}/)
     assert.match(autoRetryStep, /node "\$RUNNER_TEMP\/trusted\/scripts\/pr-review\.mjs" auto-retry/)
     assert.ok(!autoRetryStep.includes('openai/codex-action'), 'the auto retry must not run the model')
-    // 结论目录是同一份 meta：下载、判码与写评论三处必须指向同一个 runner.temp 路径。
     const conclusionEnv = /PR_REVIEW_CONCLUSION_DIR: \$\{\{ runner\.temp \}\}\/pr-review/
     assert.match(autoRetryStep, conclusionEnv)
     assert.match(commentStep, conclusionEnv)
@@ -873,19 +905,18 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       !reportText.includes('codex-review-findings'),
       'pr-review-report.yml must not retain legacy findings download'
     )
-    assert.match(commentStep, /PR_REVIEW_AUTO_RETRY_STATE: \$\{\{ steps\.auto_retry\.outputs\.state \}\}/)
+    assert.match(commentStep, /PR_REVIEW_AUTO_RETRY_STATE: \$\{\{ needs\.auto-retry-empty-review\.outputs\.state \}\}/)
     assert.match(
       commentStep,
-      /PR_REVIEW_AUTO_RETRY_OUTCOME: \$\{\{ steps\.auto_retry\.outcome \}\}/,
-      'a crashed step without an output must still be reported'
+      /PR_REVIEW_AUTO_RETRY_OUTCOME: \$\{\{ needs\.auto-retry-empty-review\.outputs\.outcome \}\}/,
+      'a crashed retry job without an output must still be reported'
     )
     const stateLine = commentStep.split('\n').find(line => line.includes('PR_REVIEW_AUTO_RETRY_STATE:'))
     assert.ok(
       stateLine && !stateLine.includes('&&'),
       'the recovery state must not depend on expression operand semantics'
     )
-    // 模型 job 故障时结论评论要按需读那条 CI run 的 job 日志，把原始错误抄进评论；缺这个注入就只能退回通用指引。
-    assert.match(commentStep, /WORKFLOW_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/)
+    assert.match(commentStep, /WORKFLOW_RUN_ID: \$\{\{ steps\.ci_run\.outputs\.run_id \}\}/)
     // 上限、分流与恢复状态解析由可信脚本导出的行为断言钉住，不再靠源码字符串匹配。
     assert.equal(AUTO_RETRY_LIMIT, 1, 'the single-retry ceiling must not drift')
     assert.deepEqual(AUTO_RETRY_STATES, ['none', 'triggered', 'exhausted', 'failed'])
@@ -1184,32 +1215,36 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     )
     const assertReportIsUnconditional = text =>
       assert.match(
-        namedStep(text, 'Post conclusion comment'),
-        /if: always\(\) && steps\.pull\.outputs\.pull_number != '' && steps\.findings\.outcome == 'success'/,
-        'the conclusion step must not depend on the probe succeeding'
+        namedStep(text, 'Reconcile conclusion comment and statuses'),
+        /if: always\(\) && \(steps\.findings\.outcome == 'success' \|\| needs\.resolve-target\.outputs\.trigger_mode == 'issue_comment'\)/,
+        'the reconcile step must not depend on the probe succeeding'
       )
     assertReportIsUnconditional(reportText)
     assert.equal(
-      namedStep(reportText, 'Post conclusion comment').split('if: always() && ').length - 1,
+      namedStep(reportText, 'Reconcile conclusion comment and statuses').split('if: always() && ').length - 1,
       1,
-      'the conclusion step must carry exactly one unconditional guard'
+      'the reconcile step must carry exactly one unconditional guard'
     )
     assert.throws(
       () =>
         assertReportIsUnconditional(
-          // 变异必须落在结论评论步骤自己的守卫上：文件里现在还有别的 `if: always()` 步骤。
           reportText.replace(
-            namedStep(reportText, 'Post conclusion comment'),
-            namedStep(reportText, 'Post conclusion comment').replace('if: always() && ', 'if: success() && ')
+            namedStep(reportText, 'Reconcile conclusion comment and statuses'),
+            namedStep(reportText, 'Reconcile conclusion comment and statuses').replace(
+              'if: always() && ',
+              'if: success() && '
+            )
           )
         ),
-      /the conclusion step must not depend/,
-      'a probe-gated conclusion step must be rejected by the assertion itself'
+      /the reconcile step must not depend/,
+      'a probe-gated reconcile step must be rejected by the assertion itself'
     )
     {
-      const guard = parsed['pr-review-report.yml'].jobs['report-conclusion'].if
+      const guard = parsed['pr-review-report.yml'].jobs['resolve-target'].if
       assert.match(guard, /workflow_run\.conclusion != 'cancelled'/)
       assert.match(guard, /head_branch != 'changeset-release\/main'/)
+      assert.match(guard, /startsWith\(github\.event\.comment\.body, '\/pr-review-ack'\)/)
+      assert.match(guard, /startsWith\(github\.event\.changes\.body\.from, '\/pr-review-ack'\)/)
     }
 
     // 没有产物时不能只是安静地绿着：用户在运行页上必须能读到「为什么没有评论」。
@@ -1225,32 +1260,6 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       'the explanation must be written to the step summary, not only to the log'
     )
     assert.match(skippedReport, /::notice /, 'the skipped run must also carry a notice annotation')
-
-    // 解析不到 PR 也是一种跳过：守卫必须按 resolve-pull 的成功取，
-    // 挂在 pull_number 上会让「没解析到 PR」这条路径一步都不跑，整条 job 静默变绿。
-    const assertResolveMissIsExplained = text => {
-      const step = namedStep(text, 'Explain the skipped report')
-      assert.match(step, /steps\.pull\.outcome == 'success'/, 'the skip explanation must run whenever resolve-pull ran')
-      assert.ok(!/pull_number != ''/.test(step), 'the skip explanation must not be gated on a resolved pull request')
-      assert.match(
-        step,
-        /PULL_NUMBER: \$\{\{ steps\.pull\.outputs\.pull_number \}\}/,
-        'the step must read the resolved number to tell the two skip reasons apart'
-      )
-      assert.match(step, /## 未解析到 PR/, 'an unresolved head needs its own summary section')
-    }
-    assertResolveMissIsExplained(reportText)
-    assert.throws(
-      () =>
-        assertResolveMissIsExplained(
-          reportText.replace(
-            "if: always() && steps.pull.outcome == 'success' && ",
-            "if: always() && steps.pull.outputs.pull_number != '' && "
-          )
-        ),
-      /must not be gated on a resolved pull request|must run whenever resolve-pull ran/,
-      'the old pull-number guard must be rejected by the assertion itself'
-    )
 
     for (const [, reference] of `${ci}\n${reportText}`.matchAll(/\/trusted\/([^\s"']+)/g)) {
       assert.ok(/^(?:pr-review|scripts|\.claude)\//.test(reference), `unexpected trusted path ${reference}`)
