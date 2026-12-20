@@ -18,12 +18,12 @@ function collectMismatches(
 }
 
 describe('webUiCodeSplittingGroups', () => {
-  it('返回 3 个固定顺序与配置契约的分组且每次返回新数组', () => {
+  it('返回 4 个固定顺序与配置契约的分组且每次返回新数组', () => {
     const first = webUiCodeSplittingGroups()
     const second = webUiCodeSplittingGroups()
 
     expect(first).not.toBe(second)
-    expect(first.map(group => group.name)).toEqual(['lit', 'web-ui-icons', 'web-ui-shared'])
+    expect(first.map(group => group.name)).toEqual(['lit', 'web-ui-icons', 'web-ui-shared', 'web-ui-components'])
 
     for (const group of first) {
       expect(group.tags).toEqual(['$initial'])
@@ -38,6 +38,10 @@ describe('webUiCodeSplittingGroups', () => {
     })
     expect(first[2]).toMatchObject({
       priority: 20,
+      minShareCount: 2
+    })
+    expect(first[3]).toMatchObject({
+      priority: 15,
       minShareCount: 2
     })
   })
@@ -122,6 +126,31 @@ describe('webUiCodeSplittingGroups', () => {
       })
     ).toEqual([])
   })
+
+  it('web-ui-components 分组匹配组件子目录 JS 模块并排除根 barrel、CSS、图标、共享模块与虚拟模块', () => {
+    const componentsGroup = webUiCodeSplittingGroups().find(group => group.name === 'web-ui-components')!
+
+    expect(
+      collectMismatches(componentsGroup, {
+        shouldMatch: [
+          '/repo/packages/web-ui/dist/components/button/index.js',
+          '/repo/packages/web-ui/dist/components/drawer/drawer.js',
+          '/repo/node_modules/.pnpm/@greypan+web-ui@17.1.1/node_modules/@greypan/web-ui/dist/components/select/index.mjs',
+          'C:\\repo\\packages\\web-ui\\dist\\components\\tooltip\\index.js',
+          '/repo/packages/web-ui/dist/components/dialog/index.js?v=1'
+        ],
+        shouldNotMatch: [
+          '/repo/packages/web-ui/dist/components/index.js',
+          '/repo/packages/web-ui/dist/components/button/index.d.ts',
+          '/repo/packages/web-ui/dist/components/button/style.css',
+          '/repo/packages/web-ui/dist/shared/floating.js',
+          '/repo/packages/web-ui/dist/icons/generated/lucide/check.js',
+          '\0@greypan/web-ui/dist/components/button/index.js',
+          '\0/repo/packages/web-ui/dist/components/button/index.js'
+        ]
+      })
+    ).toEqual([])
+  })
 })
 
 function priorityOf(groups: readonly { name: string; priority?: number }[], name: string): number {
@@ -132,11 +161,12 @@ function priorityOf(groups: readonly { name: string; priority?: number }[], name
 }
 
 describe('webUiCodeSplittingGroups 与 vendorCodeSplittingGroups 优先级偏序', () => {
-  it('严格满足 framework-vendor > lit > third-party-vendor > web-ui-icons > web-ui-shared', () => {
+  it('严格满足 framework-vendor > lit > third-party-vendor > web-ui-icons > web-ui-shared > web-ui-components', () => {
     const webUi = webUiCodeSplittingGroups()
     const litPriority = priorityOf(webUi, 'lit')
     const iconsPriority = priorityOf(webUi, 'web-ui-icons')
     const sharedPriority = priorityOf(webUi, 'web-ui-shared')
+    const componentsPriority = priorityOf(webUi, 'web-ui-components')
 
     for (const framework of ['vue', 'react'] as const) {
       const vendors = vendorCodeSplittingGroups({
@@ -150,6 +180,7 @@ describe('webUiCodeSplittingGroups 与 vendorCodeSplittingGroups 优先级偏序
       expect(litPriority).toBeGreaterThan(thirdPartyPriority)
       expect(thirdPartyPriority).toBeGreaterThan(iconsPriority)
       expect(iconsPriority).toBeGreaterThan(sharedPriority)
+      expect(sharedPriority).toBeGreaterThan(componentsPriority)
     }
   })
 })

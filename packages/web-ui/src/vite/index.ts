@@ -60,11 +60,11 @@ function createWebUiDistMatcher(subpathPattern: string): RegExp {
 
 /**
  * 适用于 Vite 8+（Rolldown）消费方的推荐分包分组，用于合并多路由按需引入 `@greypan/web-ui` 时
- * 首屏产生的细碎 Lit 运行时、图标与内部共享模块 chunk。
+ * 首屏产生的细碎 Lit 运行时、图标、内部共享模块与首屏共享组件 chunk。
  *
  * 所有分组均限定 `tags: ['$initial']` 与 `includeDependenciesRecursively: false`，仅合并首屏入口
- * 静态依赖链中已引用的模块，绝不把懒加载路由的图标或重型共享模块拉进首屏，也不吞并业务组件与
- * `dist/icons/generated/gallery.js` 等大目录模块。
+ * 静态依赖链中已引用的模块，绝不把懒加载路由的组件、图标或重型共享模块拉进首屏，也不吞并
+ * `dist/icons/generated/gallery.js` 等大目录模块与 `dist/components/index.js` 根 barrel。
  *
  * ```ts
  * import { webUiCodeSplittingGroups } from '@greypan/web-ui/vite'
@@ -105,6 +105,14 @@ export function webUiCodeSplittingGroups(): WebUiCodeSplittingGroup[] {
       name: 'web-ui-shared',
       test: createWebUiDistMatcher(String.raw`(?:shared|classes|assets)[\\/].*`),
       priority: 20,
+      tags: ['$initial'],
+      includeDependenciesRecursively: false,
+      minShareCount: 2
+    },
+    {
+      name: 'web-ui-components',
+      test: createWebUiDistMatcher(String.raw`components[\\/][^\\/]+[\\/].*`),
+      priority: 15,
       tags: ['$initial'],
       includeDependenciesRecursively: false,
       minShareCount: 2
