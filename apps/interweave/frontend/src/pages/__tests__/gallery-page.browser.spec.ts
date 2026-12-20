@@ -229,9 +229,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(advDrawer.textContent).toContain('摄影')
     expect(advDrawer.textContent).toContain('.png')
     // 筛选标签 combobox 使用 secondary 变体，且外边缘对齐卡片内容边（顶/左/右等宽 16px）
-    const tagFilterCard = advDrawer.querySelector<HTMLElement>('[data-gallery-tag-filter-card]')!
-    const tagCombobox = advDrawer.querySelector<HTMLElement>('web-ui-combobox[aria-label="筛选标签"]')!
-    const tagCollapse = tagFilterCard.querySelector<HTMLElement>('web-ui-collapse')!
+    const tagFilterCard = query<HTMLElement>(advDrawer, '[data-gallery-tag-filter-card]')
+    const tagCombobox = query<HTMLElement>(advDrawer, 'web-ui-combobox[aria-label="筛选标签"]')
+    const tagCollapse = query<HTMLElement>(tagFilterCard, 'web-ui-collapse')
     expect(tagCombobox.getAttribute('variant')).toBe('secondary')
     await waitFor(
       () => Boolean(tagCollapse.shadowRoot?.querySelector('.wui-collapse-track[data-wui-settled]')),
