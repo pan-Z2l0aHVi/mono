@@ -2,8 +2,9 @@
 <html lang="zh-CN" data-overlayscrollbars-initialize data-file-drop-target="window">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/interweave-transparent.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Interweave — 轻量、离线、隐私优先的资源库。" />
     <!-- 全应用外链统一去 Referer，避免图片/视频/favicon/网页被目标 CDN 防盗链 403 拦截 -->
     <meta name="referrer" content="no-referrer" />
     <title>Interweave</title>
@@ -85,7 +86,15 @@
       aria-hidden：它只是遮住首帧的过渡物，对读屏用户没有意义，读屏器应直接进入应用。
     -->
     <div id="startup-layer" aria-hidden="true">
-      <img src="/interweave-transparent.png" alt="" draggable="false" class="[-webkit-user-drag:none]" />
+      <img
+        src="/interweave-transparent.png"
+        alt=""
+        width="120"
+        height="120"
+        fetchpriority="high"
+        draggable="false"
+        class="[-webkit-user-drag:none]"
+      />
     </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
