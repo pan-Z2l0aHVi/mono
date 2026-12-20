@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
 
 import { evaluateMergeDecision, parseArgs, parseConclusionComment, runMergePr } from './merge-pr.mjs'
 
@@ -24,12 +23,14 @@ function makePr(overrides = {}) {
 }
 
 function makeComment({
+  author = 'github-actions[bot]',
   sha = HEAD_SHA,
   status = 'reviewed',
   blocks = 0,
   shouldFix = 0,
   nits = 0,
   uncovered = 0,
+  includeCoverageLine = true,
   extra = ''
 } = {}) {
   const coverageLine =
@@ -42,7 +43,7 @@ function makeComment({
     `- 结论：**已审查**`,
     `- 审查快照：\`${sha}\``,
     `- 档位统计：Block ${blocks} · Should fix ${shouldFix} · Nit ${nits}`,
-    coverageLine
+    ...(includeCoverageLine ? [coverageLine] : [])
   ]
   if (uncovered > 0) {
     lines.push('', '**未覆盖**', '', '- `apps/interweave/frontend/src/foo.ts`')
@@ -54,12 +55,20 @@ function makeComment({
     lines.push('', '- **Nit** `foo.ts:20` — simplify branch')
   }
   if (extra) lines.push('', extra)
-  return { id: 1, url: 'https://github.com/org/repo/pull/1027#issuecomment-1', body: lines.join('\n') }
+  return {
+    id: 1,
+    author: { login: author },
+    url: 'https://github.com/org/repo/pull/1027#issuecomment-1',
+    body: lines.join('\n')
+  }
 }
 
-test('parseArgs handles flags and positional PR number', () => {
+// 1. parseArgs
+{
   const parsed = parseArgs([
     '1027',
+    '--repo',
+    'pan-Z2l0aHVi/mono',
     '--no-wait',
     '--ack-should-fix',
     'verified safe in follow-up issue',
@@ -69,14 +78,16 @@ test('parseArgs handles flags and positional PR number', () => {
     '--dry-run'
   ])
   assert.equal(parsed.prNumber, 1027)
+  assert.equal(parsed.repo, 'pan-Z2l0aHVi/mono')
   assert.equal(parsed.wait, false)
   assert.equal(parsed.manual, true)
   assert.equal(parsed.dryRun, true)
   assert.equal(parsed.ackShouldFix, 'verified safe in follow-up issue')
   assert.equal(parsed.ackNit, 'minor wording deferred intentionally')
-})
+}
 
-test('parseConclusionComment extracts counts, uncovered, findings, and override', () => {
+// 2. parseConclusionComment extracts counts, uncovered, findings, and anchored override
+{
   const comment = makeComment({
     status: 'blocked',
     blocks: 1,
@@ -88,30 +99,72 @@ test('parseConclusionComment extracts counts, uncovered, findings, and override'
   const parsed = parseConclusionComment([comment], HEAD_SHA)
   assert.equal(parsed.headMatches, true)
   assert.equal(parsed.status, 'blocked')
+  assert.equal(parsed.author, 'github-actions[bot]')
   assert.deepEqual(parsed.counts, { Block: 1, 'Should fix': 1, Nit: 2 })
   assert.equal(parsed.uncoveredCount, 1)
   assert.equal(parsed.uncoveredItems.length, 1)
   assert.equal(parsed.findings.length, 2)
   assert.equal(parsed.hasValidOverride, true)
-})
+}
 
-test('rejects when comment SHA lags behind live headRefOid', () => {
+// 3. Rejects spoofed comment from untrusted author
+{
+  const real = makeComment({ status: 'blocked', blocks: 1, author: 'github-actions[bot]' })
+  const spoofed = makeComment({ status: 'reviewed', blocks: 0, author: 'random-user' })
+  const parsed = parseConclusionComment([real, spoofed], HEAD_SHA)
+  assert.equal(parsed.author, 'github-actions[bot]')
+  assert.equal(parsed.status, 'blocked')
+  assert.equal(parsed.counts.Block, 1)
+}
+
+// 4. Rejects override line whose head SHA does not match live headRefOid (even though marker has HEAD_SHA)
+{
+  const comment = makeComment({
+    status: 'blocked',
+    blocks: 1,
+    extra: `- 人工误判豁免：**已放行 \`PR review gate\`**（维护者 \`@alice\` · head \`${OLD_SHA}\`）`
+  })
+  const parsed = parseConclusionComment([comment], HEAD_SHA)
+  assert.equal(parsed.hasValidOverride, false)
+  const decision = evaluateMergeDecision({
+    pr: makePr({ comments: [comment] }),
+    conclusion: parsed,
+    args: parseArgs(['1027'])
+  })
+  assert.equal(decision.action, 'reject')
+  assert.match(decision.reason, /Block finding/)
+}
+
+// 5. Rejects overridden blocked conclusion missing coverage line
+{
+  const comment = makeComment({
+    status: 'blocked',
+    blocks: 1,
+    includeCoverageLine: false,
+    extra: `- 人工误判豁免：**已放行 \`PR review gate\`**（维护者 \`@alice\` · head \`${HEAD_SHA}\`）`
+  })
+  const parsed = parseConclusionComment([comment], HEAD_SHA)
+  assert.equal(parsed.hasCoverageLine, false)
+  const decision = evaluateMergeDecision({
+    pr: makePr({ comments: [comment] }),
+    conclusion: parsed,
+    args: parseArgs(['1027'])
+  })
+  assert.equal(decision.action, 'reject')
+  assert.match(decision.reason, /coverage/)
+}
+
+// 6. Rejects lagging SHA
+{
   const pr = makePr({ comments: [makeComment({ sha: OLD_SHA })] })
   const conclusion = parseConclusionComment(pr.comments, HEAD_SHA)
   const decision = evaluateMergeDecision({ pr, conclusion, args: parseArgs(['1027']) })
   assert.equal(decision.action, 'reject')
   assert.match(decision.reason, /matches current head/)
-})
+}
 
-test('rejects Block findings without valid maintainer override', () => {
-  const pr = makePr({ comments: [makeComment({ status: 'blocked', blocks: 1 })] })
-  const conclusion = parseConclusionComment(pr.comments, HEAD_SHA)
-  const decision = evaluateMergeDecision({ pr, conclusion, args: parseArgs(['1027']) })
-  assert.equal(decision.action, 'reject')
-  assert.match(decision.reason, /Block finding/)
-})
-
-test('rejects Should fix, Nit, and uncovered unless explicitly acknowledged with >=10 chars', () => {
+// 7. Rejects Should fix, Nit, and uncovered unless explicitly acknowledged with >=10 chars
+{
   const pr = makePr({ comments: [makeComment({ shouldFix: 1, nits: 1, uncovered: 1 })] })
   const conclusion = parseConclusionComment(pr.comments, HEAD_SHA)
 
@@ -136,9 +189,10 @@ test('rejects Should fix, Nit, and uncovered unless explicitly acknowledged with
   })
   assert.equal(allowed.action, 'merge')
   assert.equal(allowed.acks.length, 3)
-})
+}
 
-test('defers clean 0/0/0/0 PR to greypan-merge-bot unless --manual or workflow touched', () => {
+// 8. Defers clean 0/0/0/0 PR to greypan-merge-bot unless --manual or workflow touched
+{
   const pr = makePr({ mergeStateStatus: 'BEHIND', comments: [makeComment()] })
   const conclusion = parseConclusionComment(pr.comments, HEAD_SHA)
 
@@ -159,9 +213,10 @@ test('defers clean 0/0/0/0 PR to greypan-merge-bot unless --manual or workflow t
     args: parseArgs(['1027'])
   })
   assert.equal(workflowDecision.action, 'merge')
-})
+}
 
-test('runMergePr posts audit comment and merges with --match-head-commit', async () => {
+// 9. runMergePr posts audit comment and merges with --match-head-commit and --repo
+{
   const calls = []
   const pr = makePr({ comments: [makeComment({ nits: 1 })] })
   const execGh = args => {
@@ -170,13 +225,24 @@ test('runMergePr posts audit comment and merges with --match-head-commit', async
     return ''
   }
   const result = await runMergePr({
-    argv: ['1027', '--no-wait', '--ack-nit', 'non-blocking naming nit accepted'],
+    argv: ['1027', '--repo', 'pan-Z2l0aHVi/mono', '--no-wait', '--ack-nit', 'non-blocking naming nit accepted'],
     execGh,
     log: () => {}
   })
   assert.equal(result.exitCode, 0)
   assert.equal(calls.length, 3)
-  assert.equal(calls[1][0], 'pr')
-  assert.equal(calls[1][1], 'comment')
-  assert.deepEqual(calls[2], ['pr', 'merge', '1027', '--squash', '--match-head-commit', HEAD_SHA])
-})
+  assert.deepEqual(calls[0].slice(0, 5), ['pr', 'view', '1027', '--repo', 'pan-Z2l0aHVi/mono'])
+  assert.deepEqual(calls[1].slice(0, 5), ['pr', 'comment', '1027', '--repo', 'pan-Z2l0aHVi/mono'])
+  assert.deepEqual(calls[2], [
+    'pr',
+    'merge',
+    '1027',
+    '--repo',
+    'pan-Z2l0aHVi/mono',
+    '--squash',
+    '--match-head-commit',
+    HEAD_SHA
+  ])
+}
+
+console.log('scripts/workflow/merge-pr.test.mjs: all assertions passed')

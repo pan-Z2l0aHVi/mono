@@ -101,6 +101,11 @@ jobs:
               echo ''
               echo '- 这不是「没有结论」，是写回 job 自己的故障：先看 `Download review findings` 的 error 注释。'
             } >> "$GITHUB_STEP_SUMMARY"
+            gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+              -f state=failure \
+              -f context='PR review reported' \
+              -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
             echo "::error title=PR review artifacts unreadable::run $WORKFLOW_RUN_ID has review findings artifact but this run could not download it"
             exit 1
           fi

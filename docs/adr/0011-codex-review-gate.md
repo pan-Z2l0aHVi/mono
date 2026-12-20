@@ -17,7 +17,7 @@
 
 ### 2. 权限拆分与可信基线隔离
 
-- **只读/写回拆分**：模型仅在 PR 验证的只读 job（sandbox `read-only`）内运行；PR 持久评论写回与自动重试由 `workflow_run` 触发的独立写回 workflow `PR Review Report` 完成（不调用模型，且严格校验同源仓库、非版本分支、非取消 run）。
+- **只读/写回拆分**：模型仅在 PR 验证的只读 job（sandbox `read-only`）内运行；PR 持久评论写回与自动重试由 `workflow_run` 触发的独立写回 workflow `PR Review Report` 完成（不调用模型，且严格校验同源仓库、非版本分支、非取消 run；版本分支仅由独立极简 job 上报豁免 status `PR review reported`）。
 - **可信输入取自 PR base**：prompt、schema、判定脚本、生成物排除清单、影响面查询与自撰审校 skill 一律从 PR base 提取至临时目录执行，禁止读取 PR head 工作区的 `.agents/skills/`，防止 PR 作者通过自改脚本或排除清单绕过审查。
 - **密钥与运行环境**：API 密钥仅注入预检与模型调用步骤，不下放 job 级且不设默认值；模型 job 固定运行在 `ubuntu-24.04`（规避 `ubuntu-26.04` 下 `sudo-rs` / `uutils` 导致 `drop-sudo` socket ACL 校验失败的上游问题）。
 
