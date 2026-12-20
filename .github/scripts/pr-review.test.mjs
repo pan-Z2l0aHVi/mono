@@ -31,7 +31,16 @@ import {
   commandPrepareIncremental,
   commandPriorRun,
   commandReport,
+  commandReconcileReport,
+  commandReportExempt,
   commandReportStatus,
+  commandResolveCiRun,
+  commandResolveTarget,
+  evaluateAckComments,
+  evaluateClearance,
+  listValidAckComments,
+  matchesAckPrefix,
+  parseAckCommand,
   commandResolvePull,
   commandRun,
   conclusionRenderExtras,
@@ -2147,7 +2156,7 @@ case "$*" in
   *"/pulls/54")
     printf '%s\\n' '{"number":54,"state":"open","base":{"ref":"main"},"head":{"ref":"feature","sha":"${headSha}","repo":{"full_name":"owner/repo"}}}'
     ;;
-  *"/comments?per_page=100")
+  *"/comments?per_page=100&page=1")
     if [ "$FAKE_GH_FAIL_AT" = "read" ]; then
       echo "gh: $FAKE_GH_ERROR" >&2
       exit 1
@@ -2211,7 +2220,7 @@ if [ "$#" -eq 2 ] && [ "$1" = "api" ] && [ "$2" = "repos/owner/repo/pulls/$FAKE_
   printf '%s\\n' '{"number":'"$FAKE_EXPECTED_PR"',"state":"open","base":{"ref":"main"},"head":{"ref":"feature","sha":"${headSha}","repo":{"full_name":"owner/repo"}}}'
   exit 0
 fi
-if [ "$#" -eq 2 ] && [ "$1" = "api" ] && [ "$2" = "repos/owner/repo/issues/$FAKE_EXPECTED_PR/comments?per_page=100" ]; then
+if [ "$#" -eq 2 ] && [ "$1" = "api" ] && [ "$2" = "repos/owner/repo/issues/$FAKE_EXPECTED_PR/comments?per_page=100&page=1" ]; then
   printf '%s\\n' '[]'
   exit 0
 fi
@@ -2314,7 +2323,7 @@ exit 2
   const reportCalls = fs.readFileSync(callsPath, 'utf8').trim().split('\n').filter(Boolean)
   assert.equal(reportCalls.length, 3)
   assert.equal(reportCalls[0], 'api repos/owner/repo/pulls/77')
-  assert.equal(reportCalls[1], 'api repos/owner/repo/issues/77/comments?per_page=100')
+  assert.equal(reportCalls[1], 'api repos/owner/repo/issues/77/comments?per_page=100&page=1')
   assert.match(reportCalls[2], /^api -X POST -f body=.*repos\/owner\/repo\/issues\/77\/comments$/s)
   assert.equal(
     reportCalls.some(call => call.includes('/54')),
@@ -6204,6 +6213,596 @@ exit 2
   assert.ok(spawnCalls[0].args.includes('context=PR review reported'))
   assert.ok(spawnCalls[0].args.includes(`description=${'x'.repeat(140)}`))
   assert.ok(spawnCalls[0].args.includes('target_url=https://github.com/pan-Z2l0aHVi/mono/actions/runs/1'))
+}
+
+// /pr-review-ack 解析、权限、防时间戳续期、clearance 判定、单写者 fail-closed 顺序与发版豁免校验
+{
+  const makeRuntime = env => createMemoryActionsRuntime({ env })
+  const sha = 'a'.repeat(40)
+  const sha2 = 'b'.repeat(40)
+
+  // 1. parseAckCommand & matchesAckPrefix (含 CRLF 规范化)
+  assert.equal(matchesAckPrefix(`/pr-review-ack ${sha} 确认接受`), true)
+  assert.equal(matchesAckPrefix('/pr-review-ack\r\nsecond line'), true)
+  assert.equal(matchesAckPrefix('/pr-review-acknowledge something'), false)
+  assert.deepEqual(parseAckCommand(`/pr-review-ack ${sha.toUpperCase()} 确认本次Should fix可暂缓处理\r\n附注`), {
+    sha,
+    reason: '确认本次Should fix可暂缓处理'
+  })
+  assert.equal(parseAckCommand(`/pr-review-ack ${sha} 太短`), null)
+  assert.equal(parseAckCommand(`/pr-review-ack ${sha.slice(0, 20)} 长度足够但sha不是40位`), null)
+
+  // 2. evaluateAckComments: 严格只认 createdAt，拒绝 updatedAt 刷新续期
+  const livePull = {
+    number: 1034,
+    state: 'open',
+    head: { sha, ref: 'feat/test', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+    base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { type: 'User', id: 42 } } }
+  }
+  const repoOwner = { __typename: 'User', databaseId: 42 }
+  const reviewAt = '2026-12-20T12:00:00Z'
+
+  const staleEdited = evaluateAckComments({
+    comments: [
+      {
+        databaseId: 101,
+        url: 'https://github.com/pan-Z2l0aHVi/mono/pull/1034#issuecomment-101',
+        body: `/pr-review-ack ${sha} 通过编辑旧评论试图刷新时间戳`,
+        createdAt: '2026-12-20T11:59:00Z',
+        updatedAt: '2026-12-20T12:05:00Z',
+        authorAssociation: 'OWNER',
+        author: { __typename: 'User', login: 'pan', databaseId: 42 }
+      }
+    ],
+    livePull,
+    repoOwner,
+    reviewGeneratedAt: reviewAt
+  })
+  assert.equal(staleEdited, null, 'edited pre-review ack must NOT be renewed via updatedAt')
+
+  const validAck = evaluateAckComments({
+    comments: [
+      {
+        databaseId: 102,
+        url: 'https://github.com/pan-Z2l0aHVi/mono/pull/1034#issuecomment-102',
+        body: `/pr-review-ack ${sha} 已核实该项为已知遗留问题后续单开PR`,
+        createdAt: '2026-12-20T12:01:00Z',
+        updatedAt: '2026-12-20T12:01:00Z',
+        authorAssociation: 'OWNER',
+        author: { __typename: 'User', login: 'pan', databaseId: 42 }
+      }
+    ],
+    livePull,
+    repoOwner,
+    reviewGeneratedAt: reviewAt
+  })
+  assert.equal(validAck?.actor, 'pan')
+  assert.equal(validAck?.comment_id, 102)
+
+  // 非授权用户拒绝
+  const unauthAck = evaluateAckComments({
+    comments: [
+      {
+        databaseId: 103,
+        body: `/pr-review-ack ${sha} 非维护者尝试放行Should fix`,
+        createdAt: '2026-12-20T12:02:00Z',
+        authorAssociation: 'NONE',
+        author: { __typename: 'User', login: 'outsider', databaseId: 999 }
+      }
+    ],
+    livePull,
+    repoOwner,
+    reviewGeneratedAt: reviewAt
+  })
+  assert.equal(unauthAck, null)
+
+  // 3. evaluateClearance 4 档矩阵 + uncovered + 非 reviewed
+  const metaClean = { head_sha: sha, coverage: { inspected: ['a.js'], uncovered: [] } }
+  const metaUncovered = { head_sha: sha, coverage: { inspected: ['a.js'], uncovered: ['b.js:10'] } }
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 0, Nit: 0 } },
+      meta: metaClean
+    }).state,
+    'success'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 0, Nit: 2 } },
+      meta: metaClean
+    }).state,
+    'success',
+    'Nit-only must be cleared for direct manual merge'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 1, Nit: 0 } },
+      meta: metaClean
+    }).state,
+    'failure',
+    'Should fix without ack must block clearance'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 1, Nit: 0 } },
+      meta: metaClean,
+      ack: validAck
+    }).state,
+    'success',
+    'Should fix with valid ack must clear'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 0, Nit: 0 } },
+      meta: metaUncovered
+    }).state,
+    'failure',
+    'uncovered without ack must block clearance'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'error', counts: { Block: 0, 'Should fix': 0, Nit: 0 } },
+      meta: metaClean
+    }).state,
+    'failure',
+    'non-reviewed status must fail clearance closed'
+  )
+  assert.equal(
+    evaluateClearance({
+      conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 0, Nit: 0 }, coverage: null },
+      meta: { head_sha: sha, coverage: null, empty_diff: true }
+    }).state,
+    'success',
+    'empty_diff PR with coverage: null must not deadlock clearance'
+  )
+  const missingCoverageRes = evaluateClearance({
+    conclusion: { status: 'reviewed', counts: { Block: 0, 'Should fix': 0, Nit: 0 }, coverage: null },
+    meta: { head_sha: sha, coverage: null }
+  })
+  assert.equal(missingCoverageRes.state, 'failure', 'non-empty_diff PR missing coverage must fail closed')
+  assert.equal(missingCoverageRes.requiresAck, false)
+
+  // 4. commandResolveTarget: 未授权评论者在 Job 1 直接拦截，不输出 pull_number
+  const unauthTarget = commandResolveTarget({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      GITHUB_EVENT_NAME: 'issue_comment',
+      PR_REVIEW_PULL_NUMBER: '1034',
+      PR_REVIEW_COMMENT_ACTION: 'created',
+      PR_REVIEW_COMMENT_BODY: `/pr-review-ack ${sha} 非维护者试图触发串行锁驱逐`,
+      PR_REVIEW_COMMENT_AUTHOR_TYPE: 'User',
+      PR_REVIEW_COMMENT_AUTHOR_ID: '999',
+      PR_REVIEW_COMMENT_AUTHOR_LOGIN: 'outsider',
+      PR_REVIEW_COMMENT_AUTHOR_ASSOC: 'NONE'
+    }),
+    adapter: {
+      repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+      pull: () => {
+        throw new Error('should not fetch pull for unauthorized author')
+      }
+    }
+  })
+  assert.equal(unauthTarget.pull_number, '')
+  assert.equal(unauthTarget.skipped, true)
+
+  // 维护者编辑撤回：is_revocation = true
+  const revokeTarget = commandResolveTarget({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      GITHUB_EVENT_NAME: 'issue_comment',
+      PR_REVIEW_PULL_NUMBER: '1034',
+      PR_REVIEW_COMMENT_ACTION: 'edited',
+      PR_REVIEW_COMMENT_BODY: '算了还是先改掉吧',
+      PR_REVIEW_COMMENT_PREV_BODY: `/pr-review-ack ${sha} 之前误发的确认理由`,
+      PR_REVIEW_COMMENT_AUTHOR_TYPE: 'User',
+      PR_REVIEW_COMMENT_AUTHOR_ID: '42',
+      PR_REVIEW_COMMENT_AUTHOR_LOGIN: 'pan',
+      PR_REVIEW_COMMENT_AUTHOR_ASSOC: 'OWNER'
+    }),
+    adapter: {
+      repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+      pull: () => livePull
+    }
+  })
+  assert.equal(revokeTarget.pull_number, '1034')
+  assert.equal(revokeTarget.is_revocation, true)
+
+  // 5. commandReconcileReport: Fail-closed 写入顺序（未放行先报 failure；放行先写评论再报 success）
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-reconcile-'))
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'review-meta.json'),
+      JSON.stringify({
+        head_sha: sha,
+        status: 'reviewed',
+        generated_at: reviewAt,
+        coverage: { inspected: ['a.js'], uncovered: [] }
+      })
+    )
+    fs.writeFileSync(
+      path.join(tmpDir, 'review-findings.json'),
+      JSON.stringify({
+        summary: 'Found one should-fix issue',
+        coverage: { inspected: ['a.js'], uncovered: [] },
+        findings: [{ severity: 'Should fix', file: 'a.js', line: 10, problem: 'need check', suggestion: 'add guard' }]
+      })
+    )
+
+    // 5a. 撤回/未放行且写评论抛 5xx：clearance = failure 必须已经先写完，且 reported = failure
+    const opsRevokeFail = []
+    assert.throws(() =>
+      commandReconcileReport({
+        runtime: makeRuntime({
+          GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+          PR_REVIEW_PULL_NUMBER: '1034',
+          PR_REVIEW_TRIGGER_MODE: 'issue_comment',
+          PR_REVIEW_IS_REVOCATION: 'true',
+          PR_REVIEW_FINDINGS_OUTCOME: 'success',
+          PR_REVIEW_CONCLUSION_DIR: tmpDir,
+          PR_REVIEW_COMMENT_ID: '102',
+          PR_REVIEW_COMMENT_ACTION: 'deleted'
+        }),
+        adapter: {
+          pull: () => livePull,
+          listPrCommentsReverse: () => ({ comments: [], repoOwner }),
+          listComments: () => [],
+          createComment: () => {
+            opsRevokeFail.push('comment:throw')
+            throw new Error('HTTP 502 Bad Gateway')
+          },
+          createCommitStatus: (_s, opts) => opsRevokeFail.push(`status:${opts.context}:${opts.state}`)
+        }
+      })
+    )
+    assert.deepEqual(opsRevokeFail, [
+      'status:PR review clearance:failure',
+      'comment:throw',
+      'status:PR review reported:failure'
+    ])
+
+    // 5b. 已放行且写评论成功：必须先写评论，再依次上报 reported=success 与 clearance=success，并清理旧 confused 加 rocket
+    const opsCleared = []
+    const resCleared = commandReconcileReport({
+      runtime: makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '1034',
+        PR_REVIEW_TRIGGER_MODE: 'issue_comment',
+        PR_REVIEW_IS_REVOCATION: 'false',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_CONCLUSION_DIR: tmpDir,
+        PR_REVIEW_COMMENT_ID: '102',
+        PR_REVIEW_COMMENT_ACTION: 'created',
+        PR_REVIEW_COMMENT_BODY: `/pr-review-ack ${sha} 已核实该项为已知遗留问题后续单开PR`,
+        PR_REVIEW_COMMENT_CREATED_AT: '2026-12-20T12:01:00Z'
+      }),
+      adapter: {
+        pull: () => livePull,
+        listPrCommentsReverse: () => ({
+          comments: [
+            {
+              databaseId: 102,
+              url: 'https://github.com/pan-Z2l0aHVi/mono/pull/1034#issuecomment-102',
+              body: `/pr-review-ack ${sha} 已核实该项为已知遗留问题后续单开PR`,
+              createdAt: '2026-12-20T12:01:00Z',
+              authorAssociation: 'OWNER',
+              author: { __typename: 'User', login: 'pan', databaseId: 42 }
+            }
+          ],
+          repoOwner
+        }),
+        listComments: () => [],
+        createComment: (_n, body) => {
+          assert.match(body, /人工确认放行：\*\*已放行 `PR review clearance`\*\*/)
+          opsCleared.push('comment:create')
+          return { id: 500 }
+        },
+        createCommitStatus: (_s, opts) => opsCleared.push(`status:${opts.context}:${opts.state}`),
+        listCommentReactions: () => [{ id: 77, content: 'confused', user: { login: 'github-actions[bot]' } }],
+        deleteCommentReaction: (_cid, rid) => opsCleared.push(`reaction:del:${rid}`),
+        createCommentReaction: (_cid, content) => opsCleared.push(`reaction:add:${content}`)
+      }
+    })
+    assert.equal(resCleared.clearance, 'success')
+    assert.deepEqual(opsCleared, [
+      'comment:create',
+      'status:PR review reported:success',
+      'status:PR review clearance:success',
+      'reaction:del:77',
+      'reaction:add:rocket'
+    ])
+
+    // 5c. 已放行但写评论抛错：绝不置绿 PR review clearance
+    const opsClearedCommentErr = []
+    assert.throws(() =>
+      commandReconcileReport({
+        runtime: makeRuntime({
+          GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+          PR_REVIEW_PULL_NUMBER: '1034',
+          PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+          PR_REVIEW_FINDINGS_OUTCOME: 'success',
+          PR_REVIEW_CONCLUSION_DIR: tmpDir
+        }),
+        adapter: {
+          pull: () => livePull,
+          listPrCommentsReverse: () => ({
+            comments: [
+              {
+                databaseId: 102,
+                body: `/pr-review-ack ${sha} 已核实该项为已知遗留问题后续单开PR`,
+                createdAt: '2026-12-20T12:01:00Z',
+                authorAssociation: 'OWNER',
+                author: { __typename: 'User', login: 'pan', databaseId: 42 }
+              }
+            ],
+            repoOwner
+          }),
+          listComments: () => [],
+          createComment: () => {
+            opsClearedCommentErr.push('comment:throw')
+            throw new Error('HTTP 500')
+          },
+          createCommitStatus: (_s, opts) => opsClearedCommentErr.push(`status:${opts.context}:${opts.state}`)
+        }
+      })
+    )
+    assert.deepEqual(opsClearedCommentErr, ['comment:throw', 'status:PR review reported:failure'])
+
+    // 5d. 已合入 PR 仅补写结论评论，不覆写 commit status
+    const opsMerged = []
+    const mergedPull = { ...livePull, state: 'closed', merged_at: '2026-12-20T12:10:00Z' }
+    const resMerged = commandReconcileReport({
+      runtime: makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '1034',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_CONCLUSION_DIR: tmpDir
+      }),
+      adapter: {
+        pull: () => mergedPull,
+        listComments: () => [],
+        createComment: () => {
+          opsMerged.push('comment:create')
+          return { id: 501 }
+        },
+        createCommitStatus: () => opsMerged.push('status:unexpected')
+      }
+    })
+    assert.equal(resMerged.mergedBackfill, true)
+    assert.deepEqual(opsMerged, ['comment:create'])
+
+    // 5e. 多条有效 ack：编辑较早且仍合法的 A1 应打 rocket 且不发拒收评论；改坏后才打 confused 并提示原因
+    const multiAckComments = [
+      {
+        databaseId: 201,
+        url: 'https://github.com/pan-Z2l0aHVi/mono/pull/1034#issuecomment-201',
+        body: `/pr-review-ack ${sha} 第一条确认理由足够长已核实`,
+        createdAt: '2026-12-20T12:01:00Z',
+        authorAssociation: 'OWNER',
+        author: { __typename: 'User', login: 'pan', databaseId: 42 }
+      },
+      {
+        databaseId: 202,
+        url: 'https://github.com/pan-Z2l0aHVi/mono/pull/1034#issuecomment-202',
+        body: `/pr-review-ack ${sha} 第二条更新后的确认理由足够长`,
+        createdAt: '2026-12-20T12:02:00Z',
+        authorAssociation: 'OWNER',
+        author: { __typename: 'User', login: 'pan', databaseId: 42 }
+      }
+    ]
+    assert.deepEqual(
+      listValidAckComments({
+        comments: multiAckComments,
+        livePull,
+        repoOwner,
+        reviewGeneratedAt: reviewAt
+      }).map(item => item.comment_id),
+      [201, 202]
+    )
+    const opsEditEarlierValid = []
+    const resEditEarlierValid = commandReconcileReport({
+      runtime: makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '1034',
+        PR_REVIEW_TRIGGER_MODE: 'issue_comment',
+        PR_REVIEW_IS_REVOCATION: 'false',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_CONCLUSION_DIR: tmpDir,
+        PR_REVIEW_COMMENT_ID: '201',
+        PR_REVIEW_COMMENT_ACTION: 'edited',
+        PR_REVIEW_COMMENT_BODY: multiAckComments[0].body,
+        PR_REVIEW_COMMENT_CREATED_AT: multiAckComments[0].createdAt
+      }),
+      adapter: {
+        pull: () => livePull,
+        listPrCommentsReverse: () => ({ comments: multiAckComments, repoOwner }),
+        listComments: () => [],
+        createComment: (_n, body) => {
+          opsEditEarlierValid.push(`comment:${body.includes('未能应用') ? 'reject' : 'conclusion'}`)
+          return { id: 502 }
+        },
+        createCommitStatus: (_s, opts) => opsEditEarlierValid.push(`status:${opts.context}:${opts.state}`),
+        listCommentReactions: () => [],
+        deleteCommentReaction: () => {},
+        createCommentReaction: (_cid, content) => opsEditEarlierValid.push(`reaction:add:${content}`)
+      }
+    })
+    assert.equal(resEditEarlierValid.clearance, 'success')
+    assert.equal(resEditEarlierValid.ackActor, 'pan')
+    assert.ok(opsEditEarlierValid.includes('reaction:add:rocket'))
+    assert.ok(!opsEditEarlierValid.includes('comment:reject'))
+
+    const opsEditEarlierInvalid = []
+    const resEditEarlierInvalid = commandReconcileReport({
+      runtime: makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '1034',
+        PR_REVIEW_TRIGGER_MODE: 'issue_comment',
+        PR_REVIEW_IS_REVOCATION: 'false',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_CONCLUSION_DIR: tmpDir,
+        PR_REVIEW_COMMENT_ID: '201',
+        PR_REVIEW_COMMENT_ACTION: 'edited',
+        PR_REVIEW_COMMENT_BODY: `/pr-review-ack ${sha} 太短`,
+        PR_REVIEW_COMMENT_CREATED_AT: multiAckComments[0].createdAt
+      }),
+      adapter: {
+        pull: () => livePull,
+        listPrCommentsReverse: () => ({
+          comments: [{ ...multiAckComments[0], body: `/pr-review-ack ${sha} 太短` }, multiAckComments[1]],
+          repoOwner
+        }),
+        listComments: () => [],
+        createComment: (_n, body) => {
+          opsEditEarlierInvalid.push(`comment:${body.includes('确认理由过短') ? 'reject-short' : 'conclusion'}`)
+          return { id: 503 }
+        },
+        createCommitStatus: (_s, opts) => opsEditEarlierInvalid.push(`status:${opts.context}:${opts.state}`),
+        listCommentReactions: () => [],
+        deleteCommentReaction: () => {},
+        createCommentReaction: (_cid, content) => opsEditEarlierInvalid.push(`reaction:add:${content}`)
+      }
+    })
+    assert.equal(resEditEarlierInvalid.clearance, 'success')
+    assert.ok(opsEditEarlierInvalid.includes('reaction:add:confused'))
+    assert.ok(opsEditEarlierInvalid.includes('comment:reject-short'))
+
+    // 5f. 缺失 coverage 元数据（非 empty_diff）时拒收文案不得误称「无需放行」
+    const missingCovDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-no-coverage-'))
+    try {
+      fs.writeFileSync(
+        path.join(missingCovDir, 'review-meta.json'),
+        JSON.stringify({ head_sha: sha, status: 'reviewed', generated_at: reviewAt, coverage: null })
+      )
+      fs.writeFileSync(
+        path.join(missingCovDir, 'review-findings.json'),
+        JSON.stringify({ summary: 'Clean', coverage: null, findings: [] })
+      )
+      const rejectMessages = []
+      const resMissingCov = commandReconcileReport({
+        runtime: makeRuntime({
+          GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+          PR_REVIEW_PULL_NUMBER: '1034',
+          PR_REVIEW_TRIGGER_MODE: 'issue_comment',
+          PR_REVIEW_IS_REVOCATION: 'false',
+          PR_REVIEW_FINDINGS_OUTCOME: 'success',
+          PR_REVIEW_CONCLUSION_DIR: missingCovDir,
+          PR_REVIEW_COMMENT_ID: '205',
+          PR_REVIEW_COMMENT_ACTION: 'created',
+          PR_REVIEW_COMMENT_BODY: `/pr-review-ack ${sha} 尝试确认放行但缺少覆盖率元数据`,
+          PR_REVIEW_COMMENT_CREATED_AT: '2026-12-20T12:03:00Z'
+        }),
+        adapter: {
+          pull: () => livePull,
+          listPrCommentsReverse: () => ({ comments: [], repoOwner }),
+          listComments: () => [],
+          createComment: (_n, body) => {
+            if (body.includes('未能应用')) rejectMessages.push(body)
+            return { id: 504 }
+          },
+          createCommitStatus: () => {},
+          listCommentReactions: () => [],
+          deleteCommentReaction: () => {},
+          createCommentReaction: () => {}
+        }
+      })
+      assert.equal(resMissingCov.clearance, 'failure')
+      assert.equal(rejectMessages.length, 1)
+      assert.doesNotMatch(rejectMessages[0], /无需/)
+      assert.match(rejectMessages[0], /Missing review coverage metadata/)
+    } finally {
+      fs.rmSync(missingCovDir, { recursive: true, force: true })
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+
+  // 6. commandResolveCiRun: issue_comment 路径按 ci.yml 精确过滤并跳过无产物/已过期 run
+  const resolvedRun = commandResolveCiRun({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_PULL_NUMBER: '1034',
+      PR_REVIEW_TRIGGER_MODE: 'issue_comment'
+    }),
+    adapter: {
+      pull: () => livePull,
+      workflowRuns: () => [
+        { id: 2002, head_sha: sha, conclusion: 'success', run_attempt: 1 },
+        { id: 2001, head_sha: sha, conclusion: 'success', run_attempt: 1 }
+      ],
+      artifacts: id =>
+        id === 2002 ? [{ name: 'pr-review-findings', expired: true }] : [{ name: 'pr-review-findings', expired: false }]
+    }
+  })
+  assert.equal(resolvedRun.should_download, true)
+  assert.equal(resolvedRun.run_id, '2001')
+
+  // 7. commandReportExempt: changeset-release/main 作者校验（放行 github-actions[bot]，拒绝未授权作者）
+  const exemptStatuses = []
+  const exemptPullBot = {
+    number: 1099,
+    state: 'open',
+    head: { sha: sha2, ref: RELEASE_BRANCH, repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+    base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { type: 'User', id: 42 } } },
+    user: { type: 'Bot', login: 'github-actions[bot]', id: 41898282 },
+    author_association: 'NONE'
+  }
+  const exemptOk = commandReportExempt({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_HEAD_SHA: sha2,
+      WORKFLOW_RUN_ID: '3001'
+    }),
+    adapter: {
+      pulls: () => [exemptPullBot],
+      repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+      createCommitStatus: (_s, opts) => exemptStatuses.push(`${opts.context}:${opts.state}`)
+    }
+  })
+  assert.equal(exemptOk.pullNumber, 1099)
+  assert.deepEqual(exemptStatuses, ['PR review reported:success', 'PR review clearance:success'])
+
+  const exemptPullSpoof = {
+    ...exemptPullBot,
+    user: { type: 'User', login: 'random-user', id: 9999 }
+  }
+  const spoofStatuses = []
+  assert.throws(
+    () =>
+      commandReportExempt({
+        runtime: makeRuntime({
+          GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+          PR_REVIEW_HEAD_SHA: sha2
+        }),
+        adapter: {
+          pulls: () => [exemptPullSpoof],
+          repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+          createCommitStatus: (_s, opts) => spoofStatuses.push(opts)
+        }
+      }),
+    /unauthorized author/
+  )
+  assert.equal(spoofStatuses.length, 0)
+
+  // 8. createGhReviewAdapter.listComments 分页拉取（>100 条评论跨页合并）
+  {
+    const seenEndpoints = []
+    const page1 = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, body: `c${index + 1}` }))
+    const page2 = [{ id: 101, body: '<!-- pr-review-conclusion -->' }]
+    const paginatedAdapter = createGhReviewAdapter({
+      repository: 'pan-Z2l0aHVi/mono',
+      spawn: (_cmd, args) => {
+        const endpoint = args[args.length - 1]
+        seenEndpoints.push(endpoint)
+        const payload = endpoint.endsWith('&page=1') ? page1 : page2
+        return { status: 0, stdout: JSON.stringify(payload), stderr: '' }
+      }
+    })
+    const allComments = paginatedAdapter.listComments(1034)
+    assert.equal(allComments.length, 101)
+    assert.equal(allComments[100].id, 101)
+    assert.equal(seenEndpoints.length, 2)
+  }
 }
 
 console.log('.github/scripts/pr-review.test.mjs: all assertions passed')

@@ -25,6 +25,7 @@ import {
   PR_REVIEW_GATE_JOB_NAME,
   PR_REVIEW_JOB_NAME,
   PR_REVIEW_REPORTED_STATUS_CONTEXT,
+  PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
   RELEASE_BRANCH,
   REQUIRED_CONTEXT
 } from './lib/workflow-topology.mjs'
@@ -839,6 +840,7 @@ export function renderConclusion({
   trajectory = [],
   autoMergeEligibility = null,
   gateOverride = null,
+  clearanceAck = null,
   runUrl = ''
 }) {
   const retryState = normalizeAutoRetryState(autoRetry)
@@ -876,6 +878,13 @@ export function renderConclusion({
           `- 人工误判豁免：**已放行 \`${GATE_JOB_NAME}\`**（维护者 \`@${gateOverride.actor}\` · head \`${gateOverride.headSha}\`${
             gateOverride.trustedBaseSha ? ` · base \`${gateOverride.trustedBaseSha.slice(0, 10)}\`` : ''
           }）${gateOverride.commentUrl ? `（[核实评论](${gateOverride.commentUrl})）` : ''}；理由：${codeSpan(gateOverride.reason)}（不触发自动合并，需人工合并）。`
+        ]
+      : []),
+    ...(clearanceAck
+      ? [
+          `- 人工确认放行：**已放行 \`${PR_REVIEW_CLEARANCE_STATUS_CONTEXT}\`**（维护者 \`@${clearanceAck.actor}\` · head \`${clearanceAck.head_sha}\`）${
+            clearanceAck.comment_url ? `（[确认评论](${clearanceAck.comment_url})）` : ''
+          }；理由：${codeSpan(clearanceAck.reason)}（仍不触发自动合并，需人工合并）。`
         ]
       : [])
   ]
@@ -1016,6 +1025,21 @@ export function renderConclusion({
       ...(runUrl ? ['', `- 当前 CI run：${runUrl}`] : [])
     )
   }
+  if (
+    conclusion.status === 'reviewed' &&
+    ((conclusion.counts?.['Should fix'] ?? 0) > 0 || (auditable?.uncovered?.length ?? 0) > 0) &&
+    !clearanceAck &&
+    meta?.head_sha
+  ) {
+    lines.push(
+      '',
+      `如需不修改上述 \`Should fix\` / \`未覆盖\` 项直接手动合并，维护者可在 PR 下发表首行指令评论放行 \`${PR_REVIEW_CLEARANCE_STATUS_CONTEXT}\`（仍不触发自动合并；全量重跑 CI 后需重新确认；\`Block\` 请使用 \`/pr-review-override\`）：`,
+      '',
+      '```text',
+      `/pr-review-ack ${meta.head_sha} <确认理由，至少10字>`,
+      '```'
+    )
+  }
   lines.push('', `PR #${pullNumber} 只保留这一条结论 comment，由 \`pr-review-report.yml\` 持续更新。`)
   return lines.join('\n')
 }
@@ -1117,15 +1141,22 @@ export function evaluateOverrideComments({
     const cmd = parseOverrideCommand(comment?.body)
     if (!cmd || cmd.sha !== liveHeadSha) continue
     const authorType = comment?.author?.__typename ?? comment?.user?.type ?? ''
-    if (authorType !== 'User') continue
     const authorId = comment?.author?.databaseId ?? comment?.user?.id
     const authorLogin = comment?.author?.login ?? comment?.user?.login ?? ''
-    if (!isPositiveSafeInt(authorId) || !authorLogin) continue
-    const assoc = String(comment?.authorAssociation ?? comment?.author_association ?? '').toUpperCase()
-    const isPersonalOwner =
-      ownerType === 'User' && isPositiveSafeInt(ownerId) && assoc === 'OWNER' && authorId === ownerId
-    const isWhitelisted = Boolean(maintainersConfig?.ids?.has(authorId))
-    if (!isPersonalOwner && !isWhitelisted) continue
+    const assoc = comment?.authorAssociation ?? comment?.author_association ?? ''
+    if (
+      !isAuthorizedMaintainer({
+        authorType,
+        authorId,
+        authorLogin,
+        authorAssociation: assoc,
+        ownerType,
+        ownerId,
+        maintainersConfig
+      })
+    ) {
+      continue
+    }
     const commentId = comment?.databaseId ?? comment?.id
     if (!isPositiveSafeInt(commentId)) continue
     const createdAtStr = String(comment?.createdAt ?? comment?.created_at ?? '')
@@ -1151,6 +1182,217 @@ export function evaluateOverrideComments({
     return left.comment_id - right.comment_id
   })
   return valid.at(-1)
+}
+
+export const ACK_COMMAND_PATTERN = /^\/pr-review-ack\s+([0-9a-f]{40})\s+(.+)$/iu
+export const ACK_PREFIX_PATTERN = /^\/pr-review-ack(?:\s|$)/iu
+export const ACK_MIN_REASON_LENGTH = 10
+
+/** 规范化换行并判定评论首行是否以 `/pr-review-ack` 开头。 */
+export function matchesAckPrefix(body) {
+  if (typeof body !== 'string' || body === '') return false
+  const firstLine = body.replace(/\r\n/gu, '\n').split('\n')[0]
+  return ACK_PREFIX_PATTERN.test(firstLine)
+}
+
+/** 解析单条评论首行的 `/pr-review-ack <40位head_sha> <理由>` 指令。 */
+export function parseAckCommand(body) {
+  if (typeof body !== 'string' || body === '') return null
+  const firstLine = body.replace(/\r\n/gu, '\n').split('\n')[0].trimEnd()
+  const match = firstLine.match(ACK_COMMAND_PATTERN)
+  if (!match) return null
+  const sha = match[1].toLowerCase()
+  const rawReason = match[2].trim()
+  const effectiveLength = rawReason.replace(/[\s\u200B-\u200D\uFEFF]/gu, '').length
+  if (effectiveLength < ACK_MIN_REASON_LENGTH) return null
+  return { sha, reason: rawReason }
+}
+
+/** 统一维护者身份鉴权：与 `/pr-review-override` 共享个人仓 OWNER 与默认分支白名单模型。 */
+export function isAuthorizedMaintainer({
+  authorType = '',
+  authorId,
+  authorLogin = '',
+  authorAssociation = '',
+  ownerType = '',
+  ownerId,
+  maintainersConfig = null
+}) {
+  if (authorType !== 'User') return false
+  if (!isPositiveSafeInt(authorId) || !authorLogin) return false
+  const assoc = String(authorAssociation ?? '').toUpperCase()
+  const isPersonalOwner =
+    ownerType === 'User' && isPositiveSafeInt(ownerId) && assoc === 'OWNER' && authorId === ownerId
+  const isWhitelisted = Boolean(maintainersConfig?.ids?.has(authorId))
+  return isPersonalOwner || isWhitelisted
+}
+
+/**
+ * 纯只读 `/pr-review-ack` 权限与时间戳校验：
+ * - 复用维护者白名单与个人仓 OWNER 权限模型（组织仓缺失白名单 fail-closed 抛错）；
+ * - 40 位 SHA 精确匹配 livePull.head.sha；
+ * - 严格只采信 `createdAt > reviewGeneratedAt`，禁止使用 `updatedAt`，彻底杜绝编辑旧评论刷新时间戳续期。
+ */
+export function listValidAckComments({
+  comments = [],
+  livePull,
+  repoOwner,
+  maintainersConfig = null,
+  reviewGeneratedAt = ''
+}) {
+  const liveHeadSha = typeof livePull?.head?.sha === 'string' ? livePull.head.sha.toLowerCase() : ''
+  if (!/^[0-9a-f]{40}$/u.test(liveHeadSha)) return []
+  const ownerType = repoOwner?.__typename ?? livePull?.base?.repo?.owner?.type ?? ''
+  const ownerId = repoOwner?.databaseId ?? livePull?.base?.repo?.owner?.id
+  if (ownerType === 'Organization' && !maintainersConfig) {
+    const hasCandidate = comments.some(comment => {
+      const cmd = parseAckCommand(comment?.body)
+      return cmd !== null && cmd.sha === liveHeadSha
+    })
+    if (hasCandidate) {
+      throw new Error(`organization repository requires ${OVERRIDE_MAINTAINERS_FILE} in PR base for /pr-review-ack`)
+    }
+    return []
+  }
+  const reviewTimestamp = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
+  if (!Number.isFinite(reviewTimestamp)) return []
+  const valid = []
+  for (const comment of comments) {
+    const cmd = parseAckCommand(comment?.body)
+    if (!cmd || cmd.sha !== liveHeadSha) continue
+    const authorType = comment?.author?.__typename ?? comment?.user?.type ?? ''
+    const authorId = comment?.author?.databaseId ?? comment?.user?.id
+    const authorLogin = comment?.author?.login ?? comment?.user?.login ?? ''
+    const assoc = comment?.authorAssociation ?? comment?.author_association ?? ''
+    if (
+      !isAuthorizedMaintainer({
+        authorType,
+        authorId,
+        authorLogin,
+        authorAssociation: assoc,
+        ownerType,
+        ownerId,
+        maintainersConfig
+      })
+    ) {
+      continue
+    }
+    const commentId = comment?.databaseId ?? comment?.id
+    if (!isPositiveSafeInt(commentId)) continue
+    const createdAtStr = String(comment?.createdAt ?? comment?.created_at ?? '')
+    // 严格只认 createdAt：绝不用 updatedAt，防止重跑 CI 后通过编辑旧评论续期。
+    const createdAt = Date.parse(createdAtStr)
+    if (!Number.isFinite(createdAt) || createdAt <= reviewTimestamp) continue
+    valid.push({
+      actor: authorLogin,
+      actor_id: authorId,
+      comment_id: commentId,
+      comment_url: String(comment?.url ?? comment?.html_url ?? ''),
+      created_at: createdAtStr,
+      reason: cmd.reason,
+      head_sha: liveHeadSha
+    })
+  }
+  valid.sort((left, right) => {
+    const tDiff = Date.parse(left.created_at || 0) - Date.parse(right.created_at || 0)
+    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff
+    return left.comment_id - right.comment_id
+  })
+  return valid
+}
+
+export function evaluateAckComments(params) {
+  return listValidAckComments(params).at(-1) ?? null
+}
+
+/** 判定当前 head 的 `PR review clearance` 状态（独立于 Block 门禁，仅管控 Should fix / uncovered 与非 reviewed 故障态）。 */
+export function evaluateClearance({ conclusion, meta, ack = null }) {
+  if (!conclusion || conclusion.status !== 'reviewed') {
+    return {
+      state: 'failure',
+      requiresAck: false,
+      cleared: false,
+      reason: `Review status is ${conclusion?.status ?? 'missing'} (not reviewed)`
+    }
+  }
+  const shouldFixes = conclusion.counts?.['Should fix'] ?? 0
+  const uncoveredList =
+    meta?.coverage?.uncovered ?? conclusion.coverage?.uncovered ?? (meta?.empty_diff === true ? [] : undefined)
+  if (!Array.isArray(uncoveredList)) {
+    return {
+      state: 'failure',
+      requiresAck: false,
+      cleared: false,
+      reason: 'Missing review coverage metadata'
+    }
+  }
+  const uncovered = uncoveredList.length
+  const requiresAck = shouldFixes > 0 || uncovered > 0
+  if (!requiresAck) {
+    return {
+      state: 'success',
+      requiresAck: false,
+      cleared: true,
+      reason:
+        (conclusion.counts?.Nit ?? 0) > 0
+          ? 'Nit-only findings cleared for manual merge'
+          : 'No Should fix or uncovered findings'
+    }
+  }
+  if (ack) {
+    return {
+      state: 'success',
+      requiresAck: true,
+      cleared: true,
+      reason: `Cleared by @${ack.actor} via /pr-review-ack`
+    }
+  }
+  const parts = []
+  if (shouldFixes > 0) parts.push(`${shouldFixes} Should fix`)
+  if (uncovered > 0) parts.push(`${uncovered} uncovered`)
+  return {
+    state: 'failure',
+    requiresAck: true,
+    cleared: false,
+    reason: `Waiting for /pr-review-ack (${parts.join(', ')})`
+  }
+}
+
+function diagnoseAckRejection({ body, createdAt, liveHeadSha, reviewGeneratedAt, conclusion, clearance }) {
+  const firstLine = String(body ?? '')
+    .replace(/\r\n/gu, '\n')
+    .split('\n')[0]
+    .trimEnd()
+  const match = firstLine.match(ACK_COMMAND_PATTERN)
+  if (!match) {
+    return `指令格式不正确：首行须为 \`/pr-review-ack ${liveHeadSha} <确认理由，至少10字>\`（\`Block\` 误判豁免请使用 \`/pr-review-override\`）。`
+  }
+  const sha = match[1].toLowerCase()
+  if (sha !== liveHeadSha.toLowerCase()) {
+    return `指令中的 SHA（\`${sha.slice(0, 10)}\`）与当前 PR head（\`${liveHeadSha.slice(0, 10)}\`）不一致，请使用当前 head 重发。`
+  }
+  const effectiveLength = match[2].trim().replace(/[\s\u200B-\u200D\uFEFF]/gu, '').length
+  if (effectiveLength < ACK_MIN_REASON_LENGTH) {
+    return `确认理由过短（去空白后需至少 ${ACK_MIN_REASON_LENGTH} 个字符）。`
+  }
+  const reviewTs = reviewGeneratedAt ? Date.parse(reviewGeneratedAt) : Number.NaN
+  const commentTs = createdAt ? Date.parse(createdAt) : Number.NaN
+  if (!Number.isFinite(reviewTs) || !Number.isFinite(commentTs) || commentTs <= reviewTs) {
+    return '该评论创建时间早于最新一次审查结论（编辑旧评论不会刷新时间戳）；全量重跑 CI 后请发表新评论重新确认。'
+  }
+  if (conclusion?.status !== 'reviewed') {
+    return `当前审查结论为 \`${conclusion?.status ?? 'missing'}\`（非 \`reviewed\`），不可使用 \`/pr-review-ack\` 放行。`
+  }
+  if (!clearance?.requiresAck) {
+    if ((conclusion?.counts?.Block ?? 0) > 0) {
+      return '当前 PR 仅存在 `Block` 发现（无 `Should fix` / `uncovered`）；`Block` 误判豁免请使用 `/pr-review-override` 并重跑失败 job。'
+    }
+    if (clearance?.state === 'failure') {
+      return `当前无法通过 \`/pr-review-ack\` 放行（${clearance.reason || '缺少覆盖率等审查元数据'}）；请重跑 CI 审查。`
+    }
+    return '当前 PR 无需 `/pr-review-ack` 放行。'
+  }
+  return '未能满足 `/pr-review-ack` 校验条件，请核对评论权限与当前 head。'
 }
 
 /** 写回侧强校验门禁豁免决策 artifact，防止伪造或错配评论。 */
@@ -1200,7 +1442,8 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
     pull: number => client.getPull(number),
     // workflow_run 里没有 PR 上下文，只能用 head SHA 反查它属于哪个 PR。
     pulls: sha => client.apiJson(`commits/${sha}/pulls`),
-    listComments: number => client.apiJson(`issues/${number}/comments?per_page=100`),
+    listComments: number =>
+      client.paginateJson(`issues/${number}/comments`, { perPage: 100, maxPages: OVERRIDE_MAX_COMMENT_PAGES }),
     createComment: (number, body) => client.apiJson(`issues/${number}/comments`, { method: 'POST', fields: { body } }),
     updateComment: (commentId, body) =>
       client.apiJson(`issues/comments/${commentId}`, { method: 'PATCH', fields: { body } }),
@@ -1212,9 +1455,32 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
       if (targetUrl) fields.target_url = targetUrl
       return client.apiJson(`statuses/${sha}`, { method: 'POST', fields })
     },
+    repoInfo: () => client.apiJson(''),
     runs: headSha =>
       client.apiJson(`actions/runs?head_sha=${headSha}&event=pull_request&status=completed&per_page=20`)
         ?.workflow_runs ?? [],
+    workflowRuns: (headSha, { workflowFile = 'ci.yml', maxPages = 5 } = {}) => {
+      const all = []
+      for (let page = 1; page <= maxPages; page += 1) {
+        const res = client.apiJson(
+          `actions/workflows/${workflowFile}/runs?head_sha=${headSha}&event=pull_request&status=completed&per_page=100&page=${page}`
+        )
+        const batch = Array.isArray(res?.workflow_runs) ? res.workflow_runs : []
+        all.push(...batch)
+        if (batch.length < 100) break
+      }
+      return all
+    },
+    listCommentReactions: commentId => client.apiJson(`issues/comments/${commentId}/reactions?per_page=100`) ?? [],
+    createCommentReaction: (commentId, content) =>
+      client.apiJson(`issues/comments/${commentId}/reactions`, { method: 'POST', fields: { content } }),
+    deleteCommentReaction: (commentId, reactionId) =>
+      client.execRaw([
+        'api',
+        '-X',
+        'DELETE',
+        `repos/${repository}/issues/comments/${commentId}/reactions/${reactionId}`
+      ]),
     // rerun-failed-jobs 返回 201 且响应体可能为空，不能走 JSON.parse。
     rerunFailed: runId =>
       client.execRaw(['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/rerun-failed-jobs`]),
@@ -3143,15 +3409,20 @@ export function commandValidate({ runtime, env } = {}) {
       return
     }
   }
-  const finalUncoveredCount = Array.isArray(parsed?.coverage?.uncovered) ? parsed.coverage.uncovered.length : 0
+  const normalizedFindings =
+    scope.empty_diff && !parsed.coverage ? { ...parsed, coverage: { inspected: [], uncovered: [] } } : parsed
+  const finalUncoveredCount = Array.isArray(normalizedFindings?.coverage?.uncovered)
+    ? normalizedFindings.coverage.uncovered.length
+    : 0
   const finalDirectExtra = directMetrics.engine ? { ...directMetrics, uncovered_count: finalUncoveredCount } : {}
   writeConclusion(directory, {
-    findings: parsed,
+    findings: normalizedFindings,
     meta: {
       ...identity,
       status: 'reviewed',
       reused_from: '',
-      ...sanitizedMeta(parsed, directOutputSanitized),
+      ...(scope.empty_diff ? { empty_diff: true } : {}),
+      ...sanitizedMeta(normalizedFindings, directOutputSanitized),
       ...finalDirectExtra,
       ...(lineage ? { review_lineage: lineage } : {})
     }
@@ -3712,6 +3983,563 @@ export function commandReportStatus({ runtime, env, adapter } = {}) {
   return { state, context: PR_REVIEW_REPORTED_STATUS_CONTEXT, description, headSha }
 }
 
+function syncCommandReaction(gh, commentId, desired) {
+  if (!isPositiveSafeInt(commentId)) return
+  if (
+    typeof gh.listCommentReactions !== 'function' ||
+    typeof gh.createCommentReaction !== 'function' ||
+    typeof gh.deleteCommentReaction !== 'function'
+  ) {
+    return
+  }
+  const managed = new Set(['rocket', 'confused'])
+  try {
+    const existing = gh.listCommentReactions(commentId) ?? []
+    let hasDesired = false
+    for (const reaction of existing) {
+      const isBot = reaction?.user?.login === 'github-actions[bot]'
+      if (!isBot || !managed.has(reaction?.content)) continue
+      if (desired && reaction.content === desired) {
+        hasDesired = true
+        continue
+      }
+      if (isPositiveSafeInt(reaction?.id)) {
+        gh.deleteCommentReaction(commentId, reaction.id)
+      }
+    }
+    if (desired && !hasDesired) {
+      gh.createCommentReaction(commentId, desired)
+    }
+  } catch {
+    // reaction 同步失败不得阻断核心状态机与 fail-closed 上报。
+  }
+}
+
+/**
+ * Job 1 (`resolve-target`)：跨 PR 无锁前置门禁。
+ * - `workflow_run`：按 head_sha 反查 PR 并校验同仓/main/非发版分支。
+ * - `issue_comment`：先完成只读维护者身份鉴权，未授权者绝不进入 Job 2 的按 PR 串行锁。
+ */
+export function commandResolveTarget({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY'])
+  const eventName = String(rt.env.GITHUB_EVENT_NAME ?? 'workflow_run').trim()
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const skip = (reason, triggerMode = eventName) => {
+    rt.writeOutputs({
+      pull_number: '',
+      pull_state: '',
+      head_sha: '',
+      trigger_mode: triggerMode,
+      is_revocation: 'false'
+    })
+    rt.log(`resolve-target skipped: ${reason}`)
+    return { pull_number: '', trigger_mode: triggerMode, skipped: true, reason }
+  }
+
+  if (eventName === 'issue_comment') {
+    const number = pullNumber({ allowRefFallback: false, env: rt.env })
+    if (!number) return skip('missing PR number in issue_comment', 'issue_comment')
+    const action = String(rt.env.PR_REVIEW_COMMENT_ACTION ?? '').trim()
+    const body = String(rt.env.PR_REVIEW_COMMENT_BODY ?? '')
+    const prevBody = String(rt.env.PR_REVIEW_COMMENT_PREV_BODY ?? '')
+    const currMatch = matchesAckPrefix(body)
+    const prevMatch = action === 'edited' && matchesAckPrefix(prevBody)
+    if (!currMatch && !prevMatch) {
+      return skip('comment does not match /pr-review-ack prefix', 'issue_comment')
+    }
+    const isRevocation = action === 'deleted' || (action === 'edited' && prevMatch && !currMatch)
+    const trustedRoot = rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : ''
+    const maintainersConfig = loadOverrideMaintainers(trustedRoot)
+    const repoInfo = typeof gh.repoInfo === 'function' ? gh.repoInfo() : null
+    const ownerType = repoInfo?.owner?.type ?? ''
+    const ownerId = repoInfo?.owner?.id
+    if (ownerType === 'Organization' && !maintainersConfig) {
+      return skip(`organization repo missing ${OVERRIDE_MAINTAINERS_FILE}`, 'issue_comment')
+    }
+    const authorType = String(rt.env.PR_REVIEW_COMMENT_AUTHOR_TYPE ?? '').trim()
+    const authorId = Number(rt.env.PR_REVIEW_COMMENT_AUTHOR_ID ?? '')
+    const authorLogin = String(rt.env.PR_REVIEW_COMMENT_AUTHOR_LOGIN ?? '').trim()
+    const authorAssociation = String(rt.env.PR_REVIEW_COMMENT_AUTHOR_ASSOC ?? '').trim()
+    if (
+      !isAuthorizedMaintainer({
+        authorType,
+        authorId,
+        authorLogin,
+        authorAssociation,
+        ownerType,
+        ownerId,
+        maintainersConfig
+      })
+    ) {
+      return skip(`unauthorized comment author @${authorLogin || 'unknown'}`, 'issue_comment')
+    }
+    const pull = gh.pull(number)
+    const target = reviewTarget({
+      pull,
+      repository: required.GITHUB_REPOSITORY,
+      releaseBranch: RELEASE_BRANCH,
+      allowMerged: false
+    })
+    if (!target.ok) return skip(target.reason, 'issue_comment')
+    rt.writeOutputs({
+      pull_number: String(number),
+      pull_state: String(pull.state ?? 'open'),
+      head_sha: target.headSha,
+      trigger_mode: 'issue_comment',
+      is_revocation: isRevocation ? 'true' : 'false'
+    })
+    rt.log(`resolve-target accepted issue_comment (${action}, revocation=${isRevocation}) for PR #${number}`)
+    return {
+      pull_number: String(number),
+      head_sha: target.headSha,
+      trigger_mode: 'issue_comment',
+      is_revocation: isRevocation
+    }
+  }
+
+  const headSha = requireSha(rt.requireEnv(['PR_REVIEW_HEAD_SHA']).PR_REVIEW_HEAD_SHA, 'PR_REVIEW_HEAD_SHA')
+  const pull = findPullForHead({ adapter: gh, headSha })
+  if (!pull) return skip('no pull request owns this head', 'workflow_run')
+  const target = reviewTarget({
+    pull,
+    repository: required.GITHUB_REPOSITORY,
+    releaseBranch: RELEASE_BRANCH,
+    allowMerged: true
+  })
+  if (!target.ok) return skip(target.reason, 'workflow_run')
+  rt.writeOutputs({
+    pull_number: String(pull.number),
+    pull_state: String(pull.state ?? ''),
+    head_sha: headSha,
+    trigger_mode: 'workflow_run',
+    is_revocation: 'false'
+  })
+  rt.log(`resolve-target accepted workflow_run for PR #${pull.number} (${pull.state})`)
+  return { pull_number: String(pull.number), head_sha: headSha, trigger_mode: 'workflow_run', is_revocation: false }
+}
+
+/**
+ * Job 2 前置定位：在串行锁内重查实时 PR 与对应的最新有效 `ci.yml` run（分页过滤）。
+ */
+export function commandResolveCiRun({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY'])
+  const number = pullNumber({ allowRefFallback: false, env: rt.env })
+  if (!number) throw new Error('PR_REVIEW_PULL_NUMBER is missing')
+  const triggerMode = String(rt.env.PR_REVIEW_TRIGGER_MODE ?? 'workflow_run').trim()
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const pull = gh.pull(number)
+  const target = reviewTarget({
+    pull,
+    repository: required.GITHUB_REPOSITORY,
+    releaseBranch: RELEASE_BRANCH,
+    allowMerged: triggerMode === 'workflow_run'
+  })
+  if (!target.ok) {
+    rt.writeOutputs({
+      run_id: '',
+      run_conclusion: '',
+      run_attempt: '',
+      head_sha: '',
+      should_download: 'false',
+      skip_reason: target.reason
+    })
+    rt.log(`resolve-ci-run skipped for #${number}: ${target.reason}`)
+    return { should_download: false, skip_reason: target.reason }
+  }
+
+  if (triggerMode === 'workflow_run') {
+    const headSha = requireSha(rt.requireEnv(['PR_REVIEW_HEAD_SHA']).PR_REVIEW_HEAD_SHA, 'PR_REVIEW_HEAD_SHA')
+    if (pull.state === 'open' && pull.head?.sha !== headSha) {
+      rt.writeOutputs({
+        run_id: '',
+        run_conclusion: '',
+        run_attempt: '',
+        head_sha: headSha,
+        should_download: 'false',
+        skip_reason: 'head_moved'
+      })
+      rt.log(`resolve-ci-run skipped for #${number}: live head moved to ${pull.head?.sha}`)
+      return { should_download: false, skip_reason: 'head_moved' }
+    }
+    const runId = String(rt.env.WORKFLOW_RUN_ID ?? '').trim()
+    const runConclusion = String(rt.env.PR_REVIEW_RUN_CONCLUSION ?? '').trim()
+    const runAttempt = String(rt.env.WORKFLOW_RUN_ATTEMPT ?? '1').trim()
+    rt.writeOutputs({
+      run_id: runId,
+      run_conclusion: runConclusion,
+      run_attempt: runAttempt,
+      head_sha: headSha,
+      should_download: runId ? 'true' : 'false',
+      skip_reason: runId ? '' : 'missing_run_id'
+    })
+    return { should_download: Boolean(runId), run_id: runId, head_sha: headSha }
+  }
+
+  // issue_comment 路径：按 ci.yml 精确分页查找最新含 pr-review-findings 产物的已完成 pull_request run。
+  const liveHeadSha = target.headSha
+  const runs = (
+    typeof gh.workflowRuns === 'function'
+      ? gh.workflowRuns(liveHeadSha, { workflowFile: 'ci.yml' })
+      : gh.runs(liveHeadSha)
+  )
+    .filter(entry => entry?.head_sha === liveHeadSha && entry?.conclusion !== 'cancelled')
+    .sort((left, right) => Number(right.id) - Number(left.id))
+
+  for (const entry of runs) {
+    const artifacts = gh.artifacts(entry.id) ?? []
+    const artifact = artifacts.find(item => item?.name === FINDINGS_ARTIFACT && !item?.expired)
+    if (!artifact) continue
+    rt.writeOutputs({
+      run_id: String(entry.id),
+      run_conclusion: String(entry.conclusion ?? ''),
+      run_attempt: String(entry.run_attempt ?? '1'),
+      head_sha: liveHeadSha,
+      should_download: 'true',
+      skip_reason: ''
+    })
+    rt.log(`resolve-ci-run matched CI run #${entry.id} for PR #${number} (${liveHeadSha.slice(0, 7)})`)
+    return { should_download: true, run_id: String(entry.id), head_sha: liveHeadSha }
+  }
+
+  rt.writeOutputs({
+    run_id: '',
+    run_conclusion: '',
+    run_attempt: '',
+    head_sha: liveHeadSha,
+    should_download: 'false',
+    skip_reason: 'no_valid_artifact'
+  })
+  rt.log(`resolve-ci-run found no non-expired ${FINDINGS_ARTIFACT} artifact for PR #${number} (${liveHeadSha})`)
+  return { should_download: false, head_sha: liveHeadSha, skip_reason: 'no_valid_artifact' }
+}
+
+/**
+ * Job 2 核心单写者：幂等写回结论评论并按 fail-closed 顺序上报双 commit status
+ * (`PR review reported` 与 `PR review clearance`)，同时同步 `/pr-review-ack` 反馈。
+ */
+export function commandReconcileReport({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY'])
+  const number = pullNumber({ allowRefFallback: false, env: rt.env })
+  if (!number) throw new Error('PR_REVIEW_PULL_NUMBER is missing')
+  const triggerMode = String(rt.env.PR_REVIEW_TRIGGER_MODE ?? 'workflow_run').trim()
+  const isRevocation = String(rt.env.PR_REVIEW_IS_REVOCATION ?? 'false').trim() === 'true'
+  const findingsOutcome = String(rt.env.PR_REVIEW_FINDINGS_OUTCOME ?? 'success').trim()
+  const skipReason = String(rt.env.PR_REVIEW_SKIP_REASON ?? '').trim()
+  const commentId = Number(rt.env.PR_REVIEW_COMMENT_ID ?? '')
+  const commentAction = String(rt.env.PR_REVIEW_COMMENT_ACTION ?? '').trim()
+  const commentBody = String(rt.env.PR_REVIEW_COMMENT_BODY ?? '')
+  const commentCreatedAt = String(rt.env.PR_REVIEW_COMMENT_CREATED_AT ?? '')
+  const runId = String(rt.env.WORKFLOW_RUN_ID ?? rt.env.GITHUB_RUN_ID ?? '').trim()
+  const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
+  const targetUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
+
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const call = withPermissionDiagnosis(number)
+  const pull = call(() => gh.pull(number))
+  const target = reviewTarget({
+    pull,
+    repository: required.GITHUB_REPOSITORY,
+    releaseBranch: RELEASE_BRANCH,
+    allowMerged: triggerMode === 'workflow_run'
+  })
+  if (!target.ok) {
+    rt.log(`reconcile-report skipped for #${number}: ${target.reason}`)
+    appendReportSummary({ number, outcome: `未写回：${target.reason}`, runtime: rt })
+    return { skipped: true, reason: target.reason }
+  }
+
+  const liveHeadSha = target.headSha
+  if (findingsOutcome !== 'success') {
+    if (triggerMode === 'issue_comment') {
+      // fail-closed：撤回路径或无产物时绝不置绿；若是撤回则显式回写 failure。
+      if (isRevocation && pull.state === 'open') {
+        gh.createCommitStatus(liveHeadSha, {
+          state: 'failure',
+          context: PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
+          description: `Ack revoked but review artifact unavailable for PR #${number}`,
+          targetUrl
+        })
+      }
+      if (commentAction === 'created' || commentAction === 'edited') {
+        if (isRevocation) {
+          syncCommandReaction(gh, commentId, null)
+        } else {
+          syncCommandReaction(gh, commentId, 'confused')
+          const msg =
+            skipReason === 'no_valid_artifact'
+              ? `未能处理 \`/pr-review-ack\`：未找到当前 head（\`${liveHeadSha.slice(0, 10)}\`）对应的有效审查产物（可能 CI 尚未完成或产物已过期），请先等待或重跑 CI。`
+              : `未能处理 \`/pr-review-ack\`：下载当前 head（\`${liveHeadSha.slice(0, 10)}\`）的审查产物失败，请稍后重试或重跑 CI。`
+          call(() => gh.createComment(number, msg))
+        }
+      }
+    }
+    return { skipped: true, reason: skipReason || `findings=${findingsOutcome}` }
+  }
+
+  const { conclusion, status } = call(() => evaluateGate(gh, pull, { pullNumber: number, env: rt.env }))
+  const meta = conclusion?.meta ?? null
+  if ((meta?.head_sha ?? '') !== liveHeadSha) {
+    const reason =
+      pull.state === 'closed'
+        ? 'the merged pull request head does not match this conclusion'
+        : `conclusion head (${meta?.head_sha ?? 'none'}) does not match live PR head (${liveHeadSha})`
+    rt.log(`reconcile-report skipped for #${number}: ${reason}`)
+    appendReportSummary({ number, status, meta, outcome: `未写回：${reason}`, runtime: rt })
+    return { skipped: true, reason }
+  }
+
+  const autoRetry = resolveAutoRetryState(rt.env)
+  const trustedRoot = rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : ''
+  const maintainersConfig = loadOverrideMaintainers(trustedRoot)
+
+  let clearanceAck = null
+  let validAckIds = new Set()
+  let clearance = { state: 'success', requiresAck: false, cleared: true, reason: '' }
+  if (pull.state === 'open') {
+    const commentPage =
+      typeof gh.listPrCommentsReverse === 'function'
+        ? call(() => gh.listPrCommentsReverse(number))
+        : { comments: call(() => gh.listComments(number)), repoOwner: pull?.base?.repo?.owner ?? null }
+    try {
+      const validAcks = listValidAckComments({
+        comments: commentPage.comments,
+        livePull: pull,
+        repoOwner: commentPage.repoOwner,
+        maintainersConfig,
+        reviewGeneratedAt: meta?.generated_at ?? ''
+      })
+      validAckIds = new Set(validAcks.map(item => String(item.comment_id)))
+      clearanceAck = validAcks.at(-1) ?? null
+      clearance = evaluateClearance({ conclusion: status, meta, ack: clearanceAck })
+    } catch (error) {
+      // 重算异常：先强制 fail-closed 上报 clearance = failure。
+      gh.createCommitStatus(liveHeadSha, {
+        state: 'failure',
+        context: PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
+        description: `Clearance evaluation failed for PR #${number}`,
+        targetUrl
+      })
+      throw error
+    }
+  }
+
+  const existing = call(() => gh.listComments(number)).find(comment =>
+    CONCLUSION_MARKERS.some(marker => (comment.body ?? '').includes(marker))
+  )
+  const extras = conclusionRenderExtras({ adapter: gh, status, meta, existing, autoRetry, env: rt.env })
+  const autoMergeEligibility =
+    pull.state === 'open'
+      ? evaluateAutoMergeEligibility({
+          conclusion: status,
+          meta,
+          pr: pull,
+          expectedHeadSha: liveHeadSha,
+          workflowConclusion: rt.env.PR_REVIEW_RUN_CONCLUSION || undefined,
+          repository: required.GITHUB_REPOSITORY
+        })
+      : null
+  let gateOverride = null
+  const decisionDir = rt.env.PR_REVIEW_DECISION_DIR || ''
+  if (decisionDir && fs.existsSync(path.join(decisionDir, OVERRIDE_DECISION_FILE))) {
+    try {
+      const rawDecision = JSON.parse(fs.readFileSync(path.join(decisionDir, OVERRIDE_DECISION_FILE), 'utf8'))
+      gateOverride = validateGateOverrideDecision({
+        decision: rawDecision,
+        expectedHeadSha: liveHeadSha,
+        repository: required.GITHUB_REPOSITORY,
+        status,
+        meta
+      })
+    } catch {
+      gateOverride = null
+    }
+  }
+  const runUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
+  const body = renderConclusion({
+    conclusion: status,
+    meta,
+    pullNumber: number,
+    autoRetry,
+    autoMergeEligibility,
+    gateOverride,
+    clearanceAck,
+    runUrl,
+    ...extras
+  })
+
+  const writeConclusionComment = () => {
+    if (existing?.body === body) {
+      rt.log(`conclusion comment ${existing.id} already current`)
+      appendReportSummary({ number, status, meta, outcome: `结论评论 #${existing.id} 已是最新，未改动`, runtime: rt })
+      return
+    }
+    if (existing) {
+      call(() => gh.updateComment(existing.id, body))
+      rt.log(`updated conclusion comment ${existing.id} (${status.status})`)
+      appendReportSummary({ number, status, meta, outcome: `已更新结论评论 #${existing.id}`, runtime: rt })
+      return
+    }
+    const created = call(() => gh.createComment(number, body))
+    rt.log(`created conclusion comment ${created.id} (${status.status})`)
+    appendReportSummary({ number, status, meta, outcome: `已创建结论评论 #${created.id}`, runtime: rt })
+  }
+
+  // 已合入 PR 仅补写结论评论，不覆写已合入提交的 commit status。
+  if (pull.state !== 'open') {
+    writeConclusionComment()
+    return { mergedBackfill: true }
+  }
+
+  const label = `PR #${number}`
+  // Fail-closed 写入顺序：
+  // - 未放行时先上报 clearance = failure（确保即使后续评论 API 失败也不残留 success），再写评论与 reported；
+  // - 放行时先写评论成功后再依次上报 reported = success 与 clearance = success。
+  if (clearance.state !== 'success') {
+    gh.createCommitStatus(liveHeadSha, {
+      state: 'failure',
+      context: PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
+      description: clearance.reason,
+      targetUrl
+    })
+    try {
+      writeConclusionComment()
+      gh.createCommitStatus(liveHeadSha, {
+        state: 'success',
+        context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+        description: `Review conclusion comment posted for ${label}`,
+        targetUrl
+      })
+    } catch (error) {
+      gh.createCommitStatus(liveHeadSha, {
+        state: 'failure',
+        context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+        description: `Failed to post review conclusion comment for ${label}`,
+        targetUrl
+      })
+      throw error
+    }
+  } else {
+    try {
+      writeConclusionComment()
+    } catch (error) {
+      gh.createCommitStatus(liveHeadSha, {
+        state: 'failure',
+        context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+        description: `Failed to post review conclusion comment for ${label}`,
+        targetUrl
+      })
+      throw error
+    }
+    gh.createCommitStatus(liveHeadSha, {
+      state: 'success',
+      context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+      description: `Review conclusion comment posted for ${label}`,
+      targetUrl
+    })
+    gh.createCommitStatus(liveHeadSha, {
+      state: 'success',
+      context: PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
+      description: clearance.reason,
+      targetUrl
+    })
+  }
+
+  // issue_comment 反馈（清理互斥 reaction；主动撤回不加 😕、不发拒收提示）。
+  if (triggerMode === 'issue_comment' && (commentAction === 'created' || commentAction === 'edited')) {
+    if (isRevocation) {
+      syncCommandReaction(gh, commentId, null)
+    } else if (clearance.requiresAck && validAckIds.has(String(commentId))) {
+      syncCommandReaction(gh, commentId, 'rocket')
+    } else {
+      syncCommandReaction(gh, commentId, 'confused')
+      const reasonText = diagnoseAckRejection({
+        body: commentBody,
+        createdAt: commentCreatedAt,
+        liveHeadSha,
+        reviewGeneratedAt: meta?.generated_at ?? '',
+        conclusion: status,
+        clearance
+      })
+      call(() => gh.createComment(number, `未能应用 \`/pr-review-ack\`：${reasonText}`))
+    }
+  }
+
+  return {
+    reported: 'success',
+    clearance: clearance.state,
+    clearanceReason: clearance.reason,
+    ackActor: clearanceAck?.actor ?? null
+  }
+}
+
+/**
+ * Job 4 (`report-not-applicable`)：校验 `changeset-release/main` 发版 PR 作者可信后，
+ * 同时上报 `PR review reported = success` 与 `PR review clearance = success`；非授权作者 fail-closed 拒绝。
+ */
+export function commandReportExempt({ runtime, env, adapter } = {}) {
+  const rt = resolveRuntime(runtime, env)
+  const required = rt.requireEnv(['GITHUB_REPOSITORY', 'PR_REVIEW_HEAD_SHA'])
+  const headSha = requireSha(required.PR_REVIEW_HEAD_SHA, 'PR_REVIEW_HEAD_SHA')
+  const runId = String(rt.env.WORKFLOW_RUN_ID ?? rt.env.GITHUB_RUN_ID ?? '').trim()
+  const serverUrl = String(rt.env.GITHUB_SERVER_URL ?? 'https://github.com').replace(/\/$/u, '')
+  const targetUrl = runId ? `${serverUrl}/${required.GITHUB_REPOSITORY}/actions/runs/${runId}` : ''
+  const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
+  const pull = findPullForHead({ adapter: gh, headSha })
+  if (!pull || pull.state !== 'open') {
+    throw new Error(`exempt status refused: no open PR found for ${headSha}`)
+  }
+  if (
+    pull.head?.ref !== RELEASE_BRANCH ||
+    pull.base?.ref !== 'main' ||
+    pull.head?.repo?.full_name !== required.GITHUB_REPOSITORY
+  ) {
+    throw new Error(`exempt status refused: PR #${pull.number} is not a same-repo ${RELEASE_BRANCH} -> main PR`)
+  }
+  const trustedRoot = rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : ''
+  const maintainersConfig = loadOverrideMaintainers(trustedRoot)
+  const repoInfo = typeof gh.repoInfo === 'function' ? gh.repoInfo() : null
+  const ownerType = repoInfo?.owner?.type ?? pull.base?.repo?.owner?.type ?? ''
+  const ownerId = repoInfo?.owner?.id ?? pull.base?.repo?.owner?.id
+  const authorType = pull.user?.type ?? ''
+  const authorLogin = pull.user?.login ?? ''
+  const authorId = pull.user?.id
+  const authorAssoc = pull.author_association ?? ''
+  const isReleaseBot = authorType === 'Bot' && authorLogin === 'github-actions[bot]'
+  const isMaintainer = isAuthorizedMaintainer({
+    authorType,
+    authorId,
+    authorLogin,
+    authorAssociation: authorAssoc,
+    ownerType,
+    ownerId,
+    maintainersConfig
+  })
+  if (!isReleaseBot && !isMaintainer) {
+    throw new Error(`exempt status refused: unauthorized author @${authorLogin || 'unknown'} on ${RELEASE_BRANCH}`)
+  }
+  gh.createCommitStatus(headSha, {
+    state: 'success',
+    context: PR_REVIEW_REPORTED_STATUS_CONTEXT,
+    description: 'Release branch PR exempt from review report',
+    targetUrl
+  })
+  gh.createCommitStatus(headSha, {
+    state: 'success',
+    context: PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
+    description: 'Release branch PR exempt from review clearance',
+    targetUrl
+  })
+  rt.log(`reported exempt statuses for ${RELEASE_BRANCH} PR #${pull.number} (author=@${authorLogin})`)
+  return {
+    pullNumber: pull.number,
+    author: authorLogin,
+    contexts: [PR_REVIEW_REPORTED_STATUS_CONTEXT, PR_REVIEW_CLEARANCE_STATUS_CONTEXT]
+  }
+}
+
 const commands = {
   preflight: commandPreflight,
   prepare: commandPrepare,
@@ -3725,8 +4553,12 @@ const commands = {
   'verify-no-automerge': commandVerifyNoAutomerge,
   'resolve-gate-decision': commandResolveGateDecision,
   'auto-retry': commandAutoRetry,
+  'resolve-target': commandResolveTarget,
+  'resolve-ci-run': commandResolveCiRun,
   report: commandReport,
-  'report-status': commandReportStatus
+  'report-status': commandReportStatus,
+  'reconcile-report': commandReconcileReport,
+  'report-exempt': commandReportExempt
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

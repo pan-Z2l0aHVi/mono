@@ -1,36 +1,130 @@
 name: PR Review Report
 
-# 写回 workflow：ci.yml 的只读不变量不允许任何写操作，所以审查结论评论与单次空壳自动重跑住在这里。
-# 模型一次都不跑在本文件里；它只在 ci.yml 的 contents: read job 里执行。
-# 本 workflow 不改判审查结论，只把 CI 已产出的结论写到 PR 上。
-# workflow_run 只在默认分支上存在的这个文件里生效，因此本段的版本由 main 决定。
+# 单写者写回与放行 workflow：
+# - ci.yml 的只读不变量不允许任何写操作，因此审查结论评论、空壳自动重跑与双 commit status
+#   （`PR review reported` 与 `PR review clearance`）统一收口在本文件。
+# - 模型一次都不跑在本文件里；所有脚本均从默认分支（main）读取，绝不检出 PR head。
+# - 双触发源（workflow_run + issue_comment）在同一 workflow 内按 PR 维度共享 concurrency 串行锁，
+#   并在 Job 1 无锁前置完成维护者权限门禁，既消除跨 workflow 覆盖竞态，又阻断未授权评论驱逐 DoS。
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  issue_comment:
+    types: [created, edited, deleted]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.id }}
-  cancel-in-progress: false
-
 jobs:
-  report-conclusion:
-    name: Report review conclusion
-    # workflow_run 的 payload 里没有 base 分支与版本分支信息，资格判定交给 trusted 脚本里的
-    # reviewTarget：它会拒绝 fork、非 main base、已关闭的 PR 与 changeset 版本分支。
-    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch != 'changeset-release/main' }}
+  resolve-target:
+    name: Resolve PR review target
+    # 无 concurrency 锁：跨 PR 零驱逐；issue_comment 在此先完成只读维护者鉴权，未授权者不进入 Job 2 串行锁。
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch != 'changeset-release/main') || (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && (startsWith(github.event.comment.body, '/pr-review-ack') || (github.event.action == 'edited' && startsWith(github.event.changes.body.from, '/pr-review-ack')))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pull_number: ${{ steps.target.outputs.pull_number }}
+      pull_state: ${{ steps.target.outputs.pull_state }}
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      trigger_mode: ${{ steps.target.outputs.trigger_mode }}
+      is_revocation: ${{ steps.target.outputs.is_revocation }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - uses: ./.github/actions/stage-pr-review-inputs
+
+      - name: Resolve target pull request
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_REVIEW_PULL_NUMBER: ${{ github.event.issue.number }}
+          PR_REVIEW_COMMENT_ACTION: ${{ github.event.action }}
+          PR_REVIEW_COMMENT_BODY: ${{ github.event.comment.body }}
+          PR_REVIEW_COMMENT_PREV_BODY: ${{ github.event.changes.body.from }}
+          PR_REVIEW_COMMENT_AUTHOR_TYPE: ${{ github.event.comment.user.type }}
+          PR_REVIEW_COMMENT_AUTHOR_ID: ${{ github.event.comment.user.id }}
+          PR_REVIEW_COMMENT_AUTHOR_LOGIN: ${{ github.event.comment.user.login }}
+          PR_REVIEW_COMMENT_AUTHOR_ASSOC: ${{ github.event.comment.author_association }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-target
+
+  auto-retry-empty-review:
+    name: Auto-rerun empty review output
+    # 独立 workflow_run-only job：隔离 actions: write，避免 issue_comment 路径触及动作写权限。
+    needs: [resolve-target]
+    if: ${{ github.event_name == 'workflow_run' && needs.resolve-target.outputs.pull_number != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      state: ${{ steps.auto_retry.outputs.state }}
+      outcome: ${{ steps.auto_retry.outcome }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - uses: ./.github/actions/stage-pr-review-inputs
+
+      - name: Download review findings
+        id: findings
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: pr-review-findings
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/pr-review
+
+      - name: Auto-rerun empty review output
+        id: auto_retry
+        if: success() && steps.findings.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_REPORT_ATTEMPT: ${{ github.run_attempt }}
+          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" auto-retry
+
+  reconcile-report-and-status:
+    name: Reconcile review report and statuses
+    needs: [resolve-target, auto-retry-empty-review]
+    if: ${{ always() && needs.resolve-target.outputs.pull_number != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: pr-review-state-pr-${{ needs.resolve-target.outputs.pull_number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
       pull-requests: write
-      # 只对第一次 attempt 的空壳结论触发一次 --failed 重跑；模型仍不在这条 job 里运行。
-      actions: write
-      # 评论落盘后向对应 head_sha 上报独立 commit status，消除 gate 绿与评论落盘之间的竞态窗口。
+      actions: read
       statuses: write
 
     steps:
@@ -45,50 +139,59 @@ jobs:
 
       - uses: ./.github/actions/stage-pr-review-inputs
 
-      - name: Resolve pull request
-        id: pull
+      - name: Resolve CI run
+        id: ci_run
         env:
-          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          # runner 不会替步骤注入 GITHUB_TOKEN，gh 只认 GH_TOKEN。
           GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-pull
+          PR_REVIEW_PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
+          PR_REVIEW_TRIGGER_MODE: ${{ needs.resolve-target.outputs.trigger_mode }}
+          PR_REVIEW_HEAD_SHA: ${{ needs.resolve-target.outputs.head_sha }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-ci-run
 
       - name: Download review findings
         id: findings
-        # head 不属于任何打开的 PR 时没有可写的对象，下载没有意义。
-        # 其余情况下的缺失说明 review job 没有产出结论：本 job 不发结论评论，也不判红。
-        if: steps.pull.outputs.pull_number != ''
+        if: steps.ci_run.outputs.should_download == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           name: pr-review-findings
-          # v7 只在显式给 token 时才用 repository/run-id 跨 run 查找；缺它只查当前 run。
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.ci_run.outputs.run_id }}
           repository: ${{ github.repository }}
           path: ${{ runner.temp }}/pr-review
 
       - name: Explain the skipped report
-        # 这一步不判审查结论的颜色，只判写回 job 自己的健康度：
-        # 「没有产物」是合法跳过，写清原因后保持绿色；「有产物却下载不下来」是本 job 故障，判红。
-        # 守卫按 resolve-pull 的成功与否取，不按 pull_number：解析不到 PR 本身也是一种要写明的跳过。
-        if: always() && steps.pull.outcome == 'success' && steps.findings.outcome != 'success'
+        # workflow_run 路径的诊断步骤：主动跳过或无产物均以 notice 退出；需下载且有产物却下载失败时判红并 fail-closed 上报双 status = failure。
+        if: always() && github.event_name == 'workflow_run' && steps.ci_run.outcome == 'success' && steps.findings.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
+          PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
+          PULL_STATE: ${{ needs.resolve-target.outputs.pull_state }}
+          SHOULD_DOWNLOAD: ${{ steps.ci_run.outputs.should_download }}
+          SKIP_REASON: ${{ steps.ci_run.outputs.skip_reason }}
         run: |
           set -euo pipefail
-          if [[ -z "${PULL_NUMBER:-}" ]]; then
+          if [[ "${SKIP_REASON:-}" == "head_moved" ]]; then
             {
-              echo '## 未解析到 PR'
+              echo '## 审查写回已跳过（head 已更新）'
               echo ''
-              echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 的 head 不属于任何打开的 PR，本次没有可写回的对象。"
-              echo ''
-              echo '- 常见原因：PR 已关闭或已合并，或 head 被后续推送覆盖。'
+              echo "PR #$PULL_NUMBER 的 head 已更新，触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 对应旧提交，已跳过写回。"
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=PR review report skipped::run $WORKFLOW_RUN_ID has no open pull request for its head"
+            echo "::notice title=PR review report skipped::PR #$PULL_NUMBER head moved past run $WORKFLOW_RUN_ID"
+            exit 0
+          fi
+          if [[ "${SHOULD_DOWNLOAD:-}" == "false" || -n "${SKIP_REASON:-}" ]]; then
+            {
+              echo '## 审查写回已跳过'
+              echo ''
+              echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 无需写回（原因：\`${SKIP_REASON:-skipped}\`）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=PR review report skipped::PR #$PULL_NUMBER run $WORKFLOW_RUN_ID skipped (${SKIP_REASON:-skipped})"
             exit 0
           fi
           artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID/artifacts?per_page=100" \
@@ -101,11 +204,18 @@ jobs:
               echo ''
               echo '- 这不是「没有结论」，是写回 job 自己的故障：先看 `Download review findings` 的 error 注释。'
             } >> "$GITHUB_STEP_SUMMARY"
-            gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
-              -f state=failure \
-              -f context='PR review reported' \
-              -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
-              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+            if [[ "${PULL_STATE:-}" == "open" ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+                -f state=failure \
+                -f context='PR review reported' \
+                -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+                -f state=failure \
+                -f context='PR review clearance' \
+                -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
+            fi
             echo "::error title=PR review artifacts unreadable::run $WORKFLOW_RUN_ID has review findings artifact but this run could not download it"
             exit 1
           fi
@@ -121,43 +231,24 @@ jobs:
           echo "::notice title=PR review report skipped::run $WORKFLOW_RUN_ID has no review findings artifact, so there is no conclusion to write back"
 
       - name: Probe comment permission
-        if: success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
-        # 探测只是诊断，失败不阻断结论评论步骤的 403 排查清单。
+        if: success() && steps.findings.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
-        # 只读探测把 token 与端点错误在写之前分开；真正的写权限由结论评论步骤的 403 诊断兜住。
+          PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/issues/$PULL_NUMBER/comments?per_page=1" >/dev/null
-          echo "comment API is reachable; the conclusion step reports any write denial with a permission checklist"
-
-      - name: Auto-rerun empty review output
-        id: auto_retry
-        # 判码、上限与「只重跑一次」都在取自默认分支的可信脚本里；两个 attempt 维度都由 payload / context 注入。
-        # CI run 的 attempt 挡住重跑后的新事件，写回 run 自身的 attempt 挡住人工 re-run 这次写回 run。
-        # 这条 job 只触发重跑，不调用模型，也不改判结论。脚本把异常收敛成 failed 档并正常退出，
-        # continue-on-error 再兜住进程级崩溃，保证下游结论评论始终能读到恢复状态。
-        if: success() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          WORKFLOW_REPORT_ATTEMPT: ${{ github.run_attempt }}
-          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
-        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" auto-retry
+          echo "comment API is reachable; the reconcile step reports any write denial with a permission checklist"
 
       - name: Resolve gate override decision
         id: gate_decision
-        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+        if: always() && steps.ci_run.outputs.run_id != '' && steps.findings.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_RUN_ID: ${{ steps.ci_run.outputs.run_id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ steps.ci_run.outputs.run_attempt }}
         run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-gate-decision
 
       - name: Download gate override decision
@@ -167,54 +258,58 @@ jobs:
         with:
           name: ${{ steps.gate_decision.outputs.decision_artifact_name }}
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.ci_run.outputs.run_id }}
           repository: ${{ github.repository }}
           path: ${{ runner.temp }}/pr-review-gate-decision
 
-      - name: Post conclusion comment
-        id: post_comment
-        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
+      - name: Reconcile conclusion comment and statuses
+        id: reconcile
+        if: always() && (steps.findings.outcome == 'success' || needs.resolve-target.outputs.trigger_mode == 'issue_comment')
         env:
-          PR_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
-          PR_REVIEW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          # 模型 job 故障时按需读取那条 CI run 的 job 日志，把原始错误抄进结论评论；读不到就退回通用指引。
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          # 恢复状态由脚本解析：步骤被跳过是 none，进程级崩溃没写出 output 时由 outcome 兜成 failed。
-          # 不用 `state || (outcome == 'failure' && 'failed') || 'none'`，避免依赖 Actions 表达式返回操作数的语义。
-          PR_REVIEW_AUTO_RETRY_STATE: ${{ steps.auto_retry.outputs.state }}
-          PR_REVIEW_AUTO_RETRY_OUTCOME: ${{ steps.auto_retry.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          PR_REVIEW_PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
+          PR_REVIEW_TRIGGER_MODE: ${{ needs.resolve-target.outputs.trigger_mode }}
+          PR_REVIEW_IS_REVOCATION: ${{ needs.resolve-target.outputs.is_revocation }}
+          PR_REVIEW_FINDINGS_OUTCOME: ${{ steps.findings.outcome }}
+          PR_REVIEW_SKIP_REASON: ${{ steps.ci_run.outputs.skip_reason }}
+          PR_REVIEW_RUN_CONCLUSION: ${{ steps.ci_run.outputs.run_conclusion }}
+          WORKFLOW_RUN_ID: ${{ steps.ci_run.outputs.run_id }}
+          PR_REVIEW_AUTO_RETRY_STATE: ${{ needs.auto-retry-empty-review.outputs.state }}
+          PR_REVIEW_AUTO_RETRY_OUTCOME: ${{ needs.auto-retry-empty-review.outputs.outcome }}
           PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
           PR_REVIEW_DECISION_DIR: ${{ runner.temp }}/pr-review-gate-decision
-          GH_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report
-
-      - name: Report review status
-        # 仅在评论步骤执行后上报：成功报 success，失败报 failure（fail-closed）。
-        if: always() && steps.pull.outputs.pull_number != '' && steps.findings.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          PR_REVIEW_PULL_NUMBER: ${{ steps.pull.outputs.pull_number }}
-          PR_REVIEW_COMMENT_OUTCOME: ${{ steps.post_comment.outcome }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report-status
+          PR_REVIEW_COMMENT_ID: ${{ github.event.comment.id }}
+          PR_REVIEW_COMMENT_ACTION: ${{ github.event.action }}
+          PR_REVIEW_COMMENT_BODY: ${{ github.event.comment.body }}
+          PR_REVIEW_COMMENT_CREATED_AT: ${{ github.event.comment.created_at }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" reconcile-report
 
   report-not-applicable:
     name: Report review status (exempt branch)
-    # 仅针对发版分支 changeset-release/main 上报豁免 status，避免纳入 ruleset required check 后发版 PR 死锁。
-    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch == 'changeset-release/main' }}
+    # 仅针对发版分支 changeset-release/main 且经作者校验的发版 PR 上报豁免双 status，避免纳入 ruleset 后发版 PR 死锁。
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch == 'changeset-release/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
       statuses: write
 
     steps:
-      - name: Report exempt status
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - uses: ./.github/actions/stage-pr-review-inputs
+
+      - name: Report exempt statuses
         env:
           GH_TOKEN: ${{ github.token }}
           PR_REVIEW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$PR_REVIEW_HEAD_SHA"             -f state=success             -f context='PR review reported'             -f description='Release branch PR exempt from review report'             -f target_url="$TARGET_URL" >/dev/null
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" report-exempt
