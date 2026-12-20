@@ -10,7 +10,7 @@
 
 English | [简体中文](./README.CN.md)
 
-**Online Docs:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/deps-reload/getting-started)
+**Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/deps-reload/getting-started)
 
 ## Install
 

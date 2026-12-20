@@ -10,7 +10,7 @@
 
 English | [简体中文](./README.CN.md)
 
-**Online Docs:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/browser-kit/getting-started)
+**Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/browser-kit/getting-started)
 
 - **Target runtime**: Modern browsers (`Chrome >= 111`, `Edge >= 111`, `Safari / iOS >= 16.4`, `Firefox >= 128`).
 - **Zero framework lock-in**: No React, Vue, or Angular runtime dependency.

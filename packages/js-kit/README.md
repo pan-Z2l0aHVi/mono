@@ -10,7 +10,7 @@
 
 English | [简体中文](./README.CN.md)
 
-**Online Docs:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/js-kit/getting-started)
+**Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/js-kit/getting-started)
 
 - **Zero framework dependencies**: Runtime-agnostic code with no DOM or UI framework bindings; works in browsers, Node.js (`>=20.11.0`), and workers.
 - **ESM-only & tree-shakable**: Published as native ES modules with `"sideEffects": false` and per-module subpath exports.

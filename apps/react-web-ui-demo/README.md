@@ -6,9 +6,9 @@ English | [简体中文](./README.CN.md)
 
 React integration and preview app for `@greypan/web-ui`. It showcases component usage in a real React application with interactive previews.
 
-[![React Web UI Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-en.webp)](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+[![React Web UI Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-en.webp)](https://greypan.com/mono/react-web-ui-demo)
 
-**Live Demo:** [React Web UI Demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+**Live Demo:** [React Web UI Demo](https://greypan.com/mono/react-web-ui-demo)
 
 </div>
 

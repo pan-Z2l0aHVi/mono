@@ -239,7 +239,7 @@ describe('library presentation', () => {
     expect(fileExtension('https://api.example.com/stream?file=video.mp4&acctoken=ZMU4YJRMOTDMOTKXN2ZIZDLJNDAZ')).toBe(
       ''
     )
-    expect(fileExtension('https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/components/dropdown')).toBe('')
+    expect(fileExtension('https://greypan.com/mono/react-web-ui-demo/components/dropdown')).toBe('')
     expect(fileExtension('https://example.com')).toBe('')
     expect(fileExtension('/Users/demo/archive/movie.mkv')).toBe('MKV')
     expect(fileExtension('C:\\Media\\photo.webp')).toBe('WEBP')

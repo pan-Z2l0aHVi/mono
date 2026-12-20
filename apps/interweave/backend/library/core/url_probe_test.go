@@ -553,7 +553,7 @@ func TestPendingURLProberResolvesSPA404Redirect(t *testing.T) {
 			return "text/html; charset=utf-8", true
 		},
 	})
-	target := "https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo/components/dropdown"
+	target := "https://greypan.com/mono/react-web-ui-demo/components/dropdown"
 	kind, ok := prober.Probe(context.Background(), target)
 	if !ok || kind != storage.ResourceKindWeb {
 		t.Fatalf("Probe(%q) = (%q, %v), want (web, true)", target, kind, ok)

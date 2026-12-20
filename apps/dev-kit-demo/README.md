@@ -6,9 +6,9 @@ English | [简体中文](./README.CN.md)
 
 Documentation and interactive playground for [`@greypan/js-kit`](../../packages/js-kit), [`@greypan/browser-kit`](../../packages/browser-kit), [`@greypan/codeblock-sandbox`](../../packages/codeblock-sandbox), [`@greypan/deps-reload`](../../packages/deps-reload), and [`@greypan/unplugin-web-components`](../../packages/unplugin-web-components).
 
-[![Dev Kit Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/dev-kit-family-en.webp)](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
+[![Dev Kit Demo Preview](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/dev-kit-family-en.webp)](https://greypan.com/mono/dev-kit-demo)
 
-**Live Demo:** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo)
+**Live Demo:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo)
 
 </div>
 

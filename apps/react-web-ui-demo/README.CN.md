@@ -6,9 +6,9 @@
 
 这是 `@greypan/web-ui` 的 React 集成和预览应用。它展示组件在真实 React 应用中的用法，并提供可交互预览。
 
-[![React Web UI Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-zh.webp)](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+[![React Web UI Demo 预览](https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/components-family-zh.webp)](https://greypan.com/mono/react-web-ui-demo)
 
-**在线演示：** [React Web UI Demo](https://pan-z2l0ahvi.github.io/mono/react-web-ui-demo)
+**在线演示：** [React Web UI Demo](https://greypan.com/mono/react-web-ui-demo)
 
 </div>
 

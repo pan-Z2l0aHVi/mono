@@ -10,7 +10,7 @@
 
 [English](./README.md) | 简体中文
 
-**在线文档：** [Dev Kit Demo](https://pan-z2l0ahvi.github.io/mono/dev-kit-demo/browser-kit/getting-started)
+**在线文档：** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/browser-kit/getting-started)
 
 - **适用运行时**：现代浏览器（`Chrome >= 111`、`Edge >= 111`、`Safari / iOS >= 16.4`、`Firefox >= 128`）。
 - **零框架依赖**：不绑定 React、Vue 或 Angular 运行时。

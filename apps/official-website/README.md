@@ -2,14 +2,14 @@
 
 Multi-product official website hub, deployed to GitHub Pages under `/mono/official-website/`.
 
-**Live Site:** [Official Website](https://pan-z2l0ahvi.github.io/mono/official-website/) · [Interweave](https://pan-z2l0ahvi.github.io/mono/official-website/interweave)
+**Live Site:** [Official Website](https://greypan.com/mono/official-website/) · [Interweave](https://greypan.com/mono/official-website/interweave)
 
 ## Routes & Directory Blueprint
 
 Routes are file-based under `src/pages/**` via `@tanstack/router-plugin` (do not hand-edit `src/routeTree.gen.ts`).
 
 - `/` → redirects to `/interweave`
-- `/interweave` → [Interweave](../interweave) product landing page ([live](https://pan-z2l0ahvi.github.io/mono/official-website/interweave), reference template for product sub-routes)
+- `/interweave` → [Interweave](../interweave) product landing page ([live](https://greypan.com/mono/official-website/interweave), reference template for product sub-routes)
 
 ```text
 apps/official-website/
