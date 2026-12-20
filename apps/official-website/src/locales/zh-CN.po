@@ -534,3 +534,17 @@ msgstr "都支持。Interweave 采用响应式页面设计，窗口最小可缩�
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
 msgstr "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "敬请期待"
+msgstr "敬请期待"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "更多平台"
+msgstr "更多平台"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Linux 与移动端版本规划中，敬请期待"
+msgstr "Linux 与移动端版本规划中，敬请期待"

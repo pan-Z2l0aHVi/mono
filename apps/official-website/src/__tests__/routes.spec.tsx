@@ -99,6 +99,15 @@ describe('official-website file-based sub-routes', () => {
     expect(container.textContent).not.toContain('真原生')
     expect(container.querySelector('#why')).toBeTruthy()
     expect(container.querySelector('#download [role="note"]')).toBeTruthy()
+    const disabledPlatformBtns = Array.from(container.querySelectorAll('#download web-ui-button[disabled]'))
+    expect(disabledPlatformBtns).toHaveLength(3)
+    expect(disabledPlatformBtns.map(btn => btn.textContent)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Linux'),
+        expect.stringContaining('iOS'),
+        expect.stringContaining('Android')
+      ])
+    )
   })
 
   it('renders GitHub ghost icon link and web-ui-select language switcher in header', async () => {

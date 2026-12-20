@@ -534,3 +534,17 @@ msgstr "Yes to all three. Interweave features a responsive layout that scales do
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
 msgstr "Touch targets and gestures tuned for 2-in-1 laptops and touchscreens—swipe the gallery, tap tags to filter, and pinch-zoom across the star map effortlessly."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "敬请期待"
+msgstr "Coming soon"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "更多平台"
+msgstr "More platforms"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "Linux 与移动端版本规划中，敬请期待"
+msgstr "Linux & mobile builds are on the roadmap"
