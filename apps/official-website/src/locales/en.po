@@ -288,10 +288,6 @@ msgid "修改内容、改名或移动文件位置，会导致丢失或断链吗�
 msgstr "What if I edit, rename, or move my files?"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "不会。原文件始终直连，任何编辑都会即时生效；应用运行时改名或移动目录，文件系统监听会静默跟随。即便离线挪动了位置，也能一键扫描、精准找回。"
-msgstr "Nothing is lost. Edits stay live automatically, and filesystem watch silently follows renames and folder moves while Interweave is open. Even if a file moves offline, one click scans and relinks it."
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持完全离线使用吗？隐私安全如何保障？"
 msgstr "Does it work completely offline? How is my privacy protected?"
 
@@ -389,10 +385,6 @@ msgid "原文件始终安然留在原地。任你在习惯的软件里自由编�
 msgstr "Your files stay right where they belong. Edit them freely in any app—and even if you remove an item from your library, the original remains untouched on disk."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "改名、整理或移动目录，文件系统监听都会静默跟随。即便离线变动，也能一键扫描找回。"
-msgstr "Rename, sort, or move folders freely. Filesystem watch silently follows every change, and offline moves relink in a single click."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "编辑同步"
 msgstr "Live Edits"
 
@@ -407,14 +399,6 @@ msgstr "Auto-Follow"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "静默更新"
 msgstr "Tracks renames & moves"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "一键找回"
-msgstr "One-Click Relink"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "断链无忧"
-msgstr "Never lose a file"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "文件安全"
@@ -584,3 +568,19 @@ msgstr "One file. Many homes."
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "原件留原地，来去自由。"
 msgstr "Your files stay yours."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "编辑原文件会即时生效，不会丢失记录。应用运行时改名或移动目录，监听会自动静默跟随；若在退出期间变动，对应条目会先标为已失效，之后随时可主动扫描并确认找回。"
+msgstr "Edits to the original file take effect right away without losing your entry. While the app is running, renames and moves are followed silently. If files move while the app is closed, they are marked unavailable—you can scan and confirm to relink them anytime."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "应用运行期间改名或移动目录，文件系统监听会静默跟随；退出期间变动的条目会标为失效，随时可主动扫描并确认找回。"
+msgstr "While the app is running, renames and moves are followed silently. Anything moved while it is closed is marked unavailable, ready for you to scan and confirm to relink."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "断链找回"
+msgstr "Relink Missing"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "扫描确认"
+msgstr "Scan & confirm"

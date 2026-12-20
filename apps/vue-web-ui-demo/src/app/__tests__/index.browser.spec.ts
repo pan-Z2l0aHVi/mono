@@ -608,25 +608,41 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
   })
 
-  it('320px 下搜索和全局选择器留在视口内，page 不产生横向滚动', async () => {
-    await setViewport(320, 700)
+  it('移动端顶栏在常规宽度保留间距，仅极窄（320px）时收敛间距且不溢出，page 不产生横向滚动', async () => {
+    await setViewport(390, 700)
     await mountAppShell()
 
-    const selects = [...document.querySelectorAll<WebUiSelect>('web-ui-select')]
-    expect(selects).toHaveLength(3)
-    const accent = document.querySelector<WebUiButton>('web-ui-button[aria-label="Global accent"]')!
-    const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!
-    expect(accent).toBeTruthy()
-    for (const control of [search, accent, ...selects]) {
-      const bounds = control.getBoundingClientRect()
-      expect(bounds.width).toBeGreaterThan(0)
-      expect(bounds.left).toBeGreaterThanOrEqual(0)
-      expect(bounds.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5)
+    const measureGaps = async (width: number) => {
+      await setViewport(width, 700)
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const mobileToggle = layoutRoot().shadowRoot?.querySelector<HTMLElement>('.mobile-toggle')
+      if (!mobileToggle) throw new Error('missing mobile toggle')
+      const toggleRect = mobileToggle.getBoundingClientRect()
+      const github = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="GitHub"]')!
+      const selects = [...document.querySelectorAll<WebUiSelect>('[slot="header"] web-ui-select')]
+      const accent = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="Global accent"]')!
+      const search = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="Search"]')!
+      expect(selects).toHaveLength(3)
+      const rects = [github, ...selects, accent, search].map(control => control.getBoundingClientRect())
+      for (const rect of rects) {
+        expect(rect.width).toBeGreaterThan(0)
+        expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
+        expect(rect.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5)
+      }
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
+      return rects.slice(1).map((rect, index) => rect.left - rects[index]!.right)
     }
-    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth)
-    expect(search.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-      Math.max(...selects.map(select => select.getBoundingClientRect().right))
-    )
+
+    for (const gap of await measureGaps(390)) {
+      expect(gap).toBeGreaterThanOrEqual(7.5)
+    }
+    for (const gap of await measureGaps(360)) {
+      expect(gap).toBeGreaterThanOrEqual(3.5)
+    }
+    for (const gap of await measureGaps(320)) {
+      expect(gap).toBeGreaterThanOrEqual(-0.5)
+      expect(gap).toBeLessThan(2)
+    }
   })
 
   it('桌面端 collapsed state 沿用完整导航名、超出部分省略，并通过 tooltip 提供完整 label', async () => {

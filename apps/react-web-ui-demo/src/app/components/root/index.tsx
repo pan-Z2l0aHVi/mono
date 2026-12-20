@@ -426,14 +426,17 @@ export function Root() {
                 纵向内边距与 layout 的 `.mobile-toggle` 上间距（8px）一致，右侧控件与切换按钮同高对齐。 */}
             <div
               slot="header"
-              className="@container flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
+              className="@container/header flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
             >
-              <div ref={controlsRef} className="flex min-w-0 items-center gap-2 @max-[308px]:gap-1 @max-[284px]:gap-0">
+              <div
+                ref={controlsRef}
+                className="flex min-w-0 items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0"
+              >
                 <div
                   className={
                     searchOpen
                       ? 'flex items-center gap-2 mobile:hidden'
-                      : 'flex items-center gap-2 @max-[308px]:gap-1 @max-[284px]:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
+                      : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
                   }
                 >
                   <web-ui-button

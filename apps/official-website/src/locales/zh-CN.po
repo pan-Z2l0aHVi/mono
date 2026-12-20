@@ -288,10 +288,6 @@ msgid "修改内容、改名或移动文件位置，会导致丢失或断链吗�
 msgstr "修改内容、改名或移动文件位置，会导致丢失或断链吗？"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "不会。原文件始终直连，任何编辑都会即时生效；应用运行时改名或移动目录，文件系统监听会静默跟随。即便离线挪动了位置，也能一键扫描、精准找回。"
-msgstr "不会。原文件始终直连，任何编辑都会即时生效；应用运行时改名或移动目录，文件系统监听会静默跟随。即便离线挪动了位置，也能一键扫描、精准找回。"
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持完全离线使用吗？隐私安全如何保障？"
 msgstr "支持完全离线使用吗？隐私安全如何保障？"
 
@@ -389,10 +385,6 @@ msgid "原文件始终安然留在原地。任你在习惯的软件里自由编�
 msgstr "原文件始终安然留在原地。任你在习惯的软件里自由编辑，从库中移除记录，硬盘上的原件依然毫发无损。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "改名、整理或移动目录，文件系统监听都会静默跟随。即便离线变动，也能一键扫描找回。"
-msgstr "改名、整理或移动目录，文件系统监听都会静默跟随。即便离线变动，也能一键扫描找回。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "编辑同步"
 msgstr "编辑同步"
 
@@ -407,14 +399,6 @@ msgstr "移动跟随"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "静默更新"
 msgstr "静默更新"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "一键找回"
-msgstr "一键找回"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "断链无忧"
-msgstr "断链无忧"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "文件安全"
@@ -584,3 +568,19 @@ msgstr "一份资料，多重归属。"
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "原件留原地，来去自由。"
 msgstr "原件留原地，来去自由。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "编辑原文件会即时生效，不会丢失记录。应用运行时改名或移动目录，监听会自动静默跟随；若在退出期间变动，对应条目会先标为已失效，之后随时可主动扫描并确认找回。"
+msgstr "编辑原文件会即时生效，不会丢失记录。应用运行时改名或移动目录，监听会自动静默跟随；若在退出期间变动，对应条目会先标为已失效，之后随时可主动扫描并确认找回。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "应用运行期间改名或移动目录，文件系统监听会静默跟随；退出期间变动的条目会标为失效，随时可主动扫描并确认找回。"
+msgstr "应用运行期间改名或移动目录，文件系统监听会静默跟随；退出期间变动的条目会标为失效，随时可主动扫描并确认找回。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "断链找回"
+msgstr "断链找回"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "扫描确认"
+msgstr "扫描确认"

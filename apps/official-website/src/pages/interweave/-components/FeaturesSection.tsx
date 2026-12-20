@@ -200,7 +200,9 @@ export function FeaturesSection() {
             </h3>
             <div className="mt-6 space-y-4 text-[16px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[17px]">
               <p>原文件始终安然留在原地。任你在习惯的软件里自由编辑，从库中移除记录，硬盘上的原件依然毫发无损。</p>
-              <p>改名、整理或移动目录，文件系统监听都会静默跟随。即便离线变动，也能一键扫描找回。</p>
+              <p>
+                应用运行期间改名或移动目录，文件系统监听会静默跟随；退出期间变动的条目会标为失效，随时可主动扫描并确认找回。
+              </p>
             </div>
             <dl
               className="mt-8 grid grid-cols-3 gap-4 border-t border-[var(--site-border)] pt-6"
@@ -215,8 +217,8 @@ export function FeaturesSection() {
                 <dd className="mt-1 text-xs leading-[1.5] text-[var(--site-ink-muted)]">静默更新</dd>
               </div>
               <div>
-                <dt className="text-[13px] font-semibold text-[var(--site-accent)]">一键找回</dt>
-                <dd className="mt-1 text-xs leading-[1.5] text-[var(--site-ink-muted)]">断链无忧</dd>
+                <dt className="text-[13px] font-semibold text-[var(--site-accent)]">断链找回</dt>
+                <dd className="mt-1 text-xs leading-[1.5] text-[var(--site-ink-muted)]">扫描确认</dd>
               </div>
             </dl>
           </div>
@@ -444,9 +446,9 @@ export function FeaturesSection() {
           </div>
         </article>
 
-        {/* Asymmetric Pair Left: Multi-Format & Multi-Source */}
-        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-8 sm:p-10 lg:col-span-7">
-          <div>
+        {/* Asymmetric Pair Left: Multi-Format & Multi-Source (concentric: 32px = 12px + 20px) */}
+        <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5 lg:col-span-7">
+          <div className="px-3 pt-3 sm:px-5 sm:pt-5">
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">全格式兼容</p>
             <h3 className="mt-2.5 text-[24px] font-semibold leading-[1.25] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
               多种类型，尽收一库。
@@ -457,15 +459,15 @@ export function FeaturesSection() {
           </div>
 
           <div className="mt-9 space-y-2.5" aria-hidden="true">
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)] px-4 py-3.5 text-sm shadow-[0_1px_3px_rgb(0_0_0/0.04)] dark:shadow-none">
               <span className="truncate font-medium text-[var(--site-ink)]">~/Photos/Arch-Study.png</span>
               <span className="ml-3 shrink-0 font-medium text-[var(--site-accent)]">本地图像</span>
             </div>
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--site-bg-subtle)]/85 px-4 py-3.5 text-sm">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/85 px-4 py-3.5 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">~/Studio/Ambient-Loop.mp3</span>
               <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">本地音频</span>
             </div>
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--site-bg-subtle)]/70 px-4 py-3.5 text-sm">
+            <div className="flex items-center justify-between rounded-xl bg-[var(--site-bg-subtle)]/70 px-4 py-3.5 text-sm">
               <span className="truncate text-[var(--site-ink-secondary)]">https://design.example.org/handbook</span>
               <span className="ml-3 shrink-0 text-[var(--site-ink-muted)]">网页链接</span>
             </div>
@@ -586,9 +588,9 @@ export function FeaturesSection() {
           </article>
         ))}
 
-        {/* Spotlight 3: Built-in Local MCP Service */}
-        <article className="grid grid-cols-1 items-center gap-8 rounded-[36px] bg-[var(--site-bg-elevated)] p-6 sm:p-10 lg:col-span-12 lg:grid-cols-12 lg:gap-12 lg:p-12">
-          <div className="lg:col-span-6">
+        {/* Spotlight 3: Built-in Local MCP Service (concentric: 40px = 24px + 16px; 24px = 8px + 16px) */}
+        <article className="grid grid-cols-1 items-center gap-6 rounded-[40px] bg-[var(--site-bg-elevated)] p-4 lg:col-span-12 lg:grid-cols-12 lg:gap-8">
+          <div className="p-2 sm:p-6 lg:col-span-6 lg:p-8">
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">内置 MCP</p>
             <h3 className="mt-3 text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--site-ink)] sm:text-[34px]">
               一句话，交给你的 AI。
@@ -622,7 +624,7 @@ export function FeaturesSection() {
 
           <div className="space-y-4 lg:col-span-6">
             {/* Method 1 (Recommended): One-sentence natural language setup */}
-            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-5 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
               <div className="px-1">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">一句话接入</h4>
@@ -634,7 +636,7 @@ export function FeaturesSection() {
                   在<strong className="font-medium text-[var(--site-ink)]">设置 → 通用</strong>开启 MCP 后，对 AI 说：
                 </p>
               </div>
-              <div className="mt-3.5 flex items-center gap-3 rounded-xl bg-[var(--site-bg-elevated)] px-4 py-3 text-[14px] font-medium text-[var(--site-ink)] sm:text-[15px]">
+              <div className="mt-3.5 flex items-center gap-3 rounded-lg bg-[var(--site-bg-elevated)] px-4 py-3 text-[14px] font-medium text-[var(--site-ink)] sm:text-[15px]">
                 <span
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--site-accent)] text-white"
                   aria-hidden="true"
@@ -657,7 +659,7 @@ export function FeaturesSection() {
             </div>
 
             {/* Method 2: Manual endpoint config */}
-            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-5 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
               <div className="px-1">
                 <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">手动配置</h4>
                 <p className="mt-2 text-sm leading-[1.7] text-[var(--site-ink-secondary)]">
@@ -669,7 +671,7 @@ export function FeaturesSection() {
                 </p>
               </div>
 
-              <pre className="mt-3.5 overflow-x-auto rounded-xl bg-[var(--site-bg-elevated)] p-4 font-mono text-xs leading-[1.65] text-[var(--site-ink-secondary)]">
+              <pre className="mt-3.5 overflow-x-auto rounded-lg bg-[var(--site-bg-elevated)] p-4 font-mono text-xs leading-[1.65] text-[var(--site-ink-secondary)]">
                 <code>{MCP_CONFIG_SNIPPET}</code>
               </pre>
             </div>
