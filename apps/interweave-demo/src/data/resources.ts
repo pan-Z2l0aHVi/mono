@@ -183,7 +183,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
       kind: ResourceKind.ResourceKindAudio,
       size_bytes: 386420,
       manual: true,
-      note: '干净清透的清晨林间鸟鸣采样，写作或整理图谱时播放很放松。',
+      note: '干净清透的清晨林间鸟鸣采样，写作或漫游星图时播放很放松。',
       created_at: NOW - 1 * DAY - 3 * HOUR,
       updated_at: NOW - 1 * DAY - 3 * HOUR,
       sources: [

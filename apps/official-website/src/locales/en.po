@@ -323,10 +323,6 @@ msgstr "What is Interweave, and how is it different from Finder or File Explorer
 msgid "支持纯键盘操作、触摸屏或窄窗分屏吗？"
 msgstr "Does it support keyboard-only navigation, touchscreens, or narrow split-screen windows?"
 
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览图库、双指缩放星图同样顺手。"
-msgstr "Yes to all three. Interweave features a responsive layout that scales smoothly down to a 400 × 600 side-pane window. Full keyboard focus navigation and shortcuts let you browse, filter, and tag without reaching for a mouse, while touch-friendly hit targets and pinch-to-zoom gestures make it natural on 2-in-1 laptops and touchscreens."
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "克制的边界，顺手的细节"
 msgstr "Quiet boundaries, thoughtful details"
@@ -402,10 +398,6 @@ msgstr "Touch-friendly"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "触控点按与手势漫游"
 msgstr "Natural tap and gesture control"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览图库、点按筛选标签、双指缩放漫游星图同样跟手自然。"
-msgstr "Tuned hit targets and smooth gestures for 2-in-1 laptops and touchscreens—swipe through the gallery, tap to filter tags, and pinch-to-zoom across the Map."
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "痛点 01"
@@ -534,3 +526,11 @@ msgstr "Not a file manager wrapper—an abstraction layer for files and links"
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "访达与文件资源管理器负责「文件存在哪里」，Interweave 负责「资料之间如何关联、下次怎么一秒找回」。它不是套在系统目录外的另一层壳，也不搬运原文件，而是叠在本地文件与网页链接之上的轻量语义抽象层。"
 msgstr "Finder and File Explorer answer where a file lives; Interweave answers how your ideas connect and how to find them again in a second. It isn't another shell over your folders and never moves your files—it's a lightweight semantic abstraction layer over both local files and web links."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览画廊、双指缩放星图同样顺手。"
+msgstr "Yes to all three. Interweave features a responsive layout that scales down cleanly to 400 × 600—equally comfortable on a widescreen monitor or snapped as a side panel. Every workflow supports full keyboard focus navigation and shortcuts, and touch targets and gestures are tuned for 2-in-1 devices and touchscreens so swiping through the gallery or pinch-zooming the star map feels natural."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
+msgstr "Touch targets and gestures tuned for 2-in-1 laptops and touchscreens—swipe the gallery, tap tags to filter, and pinch-zoom across the star map effortlessly."

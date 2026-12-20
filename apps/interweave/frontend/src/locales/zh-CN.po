@@ -1591,10 +1591,6 @@ msgstr "关联标签"
 msgid "正在加载资源…"
 msgstr "正在加载资源…"
 
-#: src/pages/map/-components/map-resource-drawer/index.vue
-msgid "图谱关联资源列表"
-msgstr "图谱关联资源列表"
-
 #: src/pages/map/-utils/map-session.ts
 msgid "加载资源列表失败"
 msgstr "加载资源列表失败"
@@ -1711,10 +1707,6 @@ msgstr "移除此文件夹"
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 msgid "资源库中已有 {0} 个重复项"
 msgstr "资源库中已有 {0} 个重复项"
-
-#: src/app/components/app-layout/components/app-nav/index.vue
-msgid "图谱"
-msgstr "图谱"
 
 #: src/components/resource-context-menu-items/index.vue
 msgid "批量删除"
@@ -1844,14 +1836,6 @@ msgstr "仅在每次启动应用后自动检查是否存在新版本"
 msgid "自动检查更新说明"
 msgstr "自动检查更新说明"
 
-#: src/pages/map/-utils/map-session.ts
-msgid "加载星系图谱失败"
-msgstr "加载星系图谱失败"
-
-#: src/app/components/app-layout/components/app-nav/index.vue
-msgid "相册"
-msgstr "相册"
-
 #. 0: title
 #: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-audio-controls/index.vue
 msgid "暂停 {0}"
@@ -1904,14 +1888,6 @@ msgstr "完成选择"
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "搜索标题、标签、备注或路径"
 msgstr "搜索标题、标签、备注或路径"
-
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-msgid "搜索相册资源"
-msgstr "搜索相册资源"
-
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-msgid "相册筛选与排序栏"
-msgstr "相册筛选与排序栏"
 
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "按来源筛选"
@@ -2037,20 +2013,8 @@ msgid "加载资源详情失败"
 msgstr "加载资源详情失败"
 
 #: src/pages/map/index.vue
-msgid "正在构建星系图谱…"
-msgstr "正在构建星系图谱…"
-
-#: src/pages/map/index.vue
-msgid "星系图谱还是空的"
-msgstr "星系图谱还是空的"
-
-#: src/pages/map/index.vue
 msgid "先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
 msgstr "先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
-
-#: src/pages/gallery/index.vue
-msgid "相册还是空的"
-msgstr "相册还是空的"
 
 #: src/pages/gallery/index.vue
 msgid "暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
@@ -2294,15 +2258,6 @@ msgid "复制文件路径"
 msgstr "复制文件路径"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-msgid "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
-msgstr "重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
-
-#. 0: title
-#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
-msgstr "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及图谱关联均会保留，可按需一并调整。"
-
-#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "请输入有效的 http:// 或 https:// 链接"
 msgstr "请输入有效的 http:// 或 https:// 链接"
 
@@ -2456,3 +2411,48 @@ msgstr "静止"
 #: src/pages/map/-components/map-header/index.vue
 msgid "运动"
 msgstr "运动"
+
+#: src/pages/map/-utils/map-session.ts
+msgid "加载星图失败"
+msgstr "加载星图失败"
+
+#: src/pages/gallery/index.vue
+msgid "画廊还是空的"
+msgstr "画廊还是空的"
+
+#: src/pages/map/index.vue
+msgid "正在构建星图…"
+msgstr "正在构建星图…"
+
+#: src/pages/map/index.vue
+msgid "星图还是空的"
+msgstr "星图还是空的"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "搜索画廊资源"
+msgstr "搜索画廊资源"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "画廊筛选与排序栏"
+msgstr "画廊筛选与排序栏"
+
+#: src/pages/map/-components/map-resource-drawer/index.vue
+msgid "星图关联资源列表"
+msgstr "星图关联资源列表"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+msgid "画廊"
+msgstr "画廊"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+msgid "星图"
+msgstr "星图"
+
+#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
+msgid "重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。"
+msgstr "重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。"
+
+#. 0: title
+#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
+msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。"
+msgstr "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。"

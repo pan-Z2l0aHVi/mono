@@ -329,7 +329,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       return true
     } catch (cause) {
       if (internal.disposed || seq !== internal.universeReqSeq) return false
-      ports.reportError(cause, '加载星系图谱失败')
+      ports.reportError(cause, '加载星图失败')
       return false
     } finally {
       if (!internal.disposed && seq === internal.universeReqSeq) loading.value = false

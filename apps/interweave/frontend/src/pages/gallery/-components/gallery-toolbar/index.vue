@@ -257,7 +257,7 @@ function formatSourceLabel(value: SourceType) {
           ref="searchInputRef"
           class="min-w-0 w-56 mobile:w-44 [--wui-input-width:100%]"
           placeholder="搜索标题、标签、备注或路径"
-          aria-label="搜索相册资源"
+          aria-label="搜索画廊资源"
           clearable
           .ariaClearLabel="webUiClearLabel()"
           :value="searchQuery"
@@ -271,7 +271,7 @@ function formatSourceLabel(value: SourceType) {
     <!-- 常驻紧凑单行筛选栏（排序交互对齐资源库 icon select） -->
     <div
       id="gallery-filter-panel"
-      aria-label="相册筛选与排序栏"
+      aria-label="画廊筛选与排序栏"
       class="relative isolate flex flex-wrap items-center gap-2.5 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
     >
       <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />

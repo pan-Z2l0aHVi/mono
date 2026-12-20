@@ -439,7 +439,7 @@ function goForward() {
 
       <div v-else-if="allGalleryResources.length === 0" class="grid flex-1 place-items-center py-12">
         <web-ui-empty
-          title="相册还是空的"
+          title="画廊还是空的"
           description="暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
           :size="72"
         >

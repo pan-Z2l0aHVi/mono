@@ -323,10 +323,6 @@ msgstr "Interweave 是什么？它和访达（Finder）/ 文件资源管理器�
 msgid "支持纯键盘操作、触摸屏或窄窗分屏吗？"
 msgstr "支持纯键盘操作、触摸屏或窄窗分屏吗？"
 
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览图库、双指缩放星图同样顺手。"
-msgstr "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览图库、双指缩放星图同样顺手。"
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "克制的边界，顺手的细节"
 msgstr "克制的边界，顺手的细节"
@@ -402,10 +398,6 @@ msgstr "触摸屏友好"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "触控点按与手势漫游"
 msgstr "触控点按与手势漫游"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览图库、点按筛选标签、双指缩放漫游星图同样跟手自然。"
-msgstr "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览图库、点按筛选标签、双指缩放漫游星图同样跟手自然。"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "痛点 01"
@@ -534,3 +526,11 @@ msgstr "不是文件管理器壳，而是统一文件与链接的抽象层"
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "访达与文件资源管理器负责「文件存在哪里」，Interweave 负责「资料之间如何关联、下次怎么一秒找回」。它不是套在系统目录外的另一层壳，也不搬运原文件，而是叠在本地文件与网页链接之上的轻量语义抽象层。"
 msgstr "访达与文件资源管理器负责「文件存在哪里」，Interweave 负责「资料之间如何关联、下次怎么一秒找回」。它不是套在系统目录外的另一层壳，也不搬运原文件，而是叠在本地文件与网页链接之上的轻量语义抽象层。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览画廊、双指缩放星图同样顺手。"
+msgstr "都支持。Interweave 采用响应式页面设计，窗口最小可缩至 400 × 600，无论是桌面宽屏还是分屏侧栏都清晰舒展；全流程支持键盘焦点导航与快捷操作，无需频繁碰鼠标；同时针对二合一设备与触控屏优化了点按热区和手势响应，滑动浏览画廊、双指缩放星图同样顺手。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
+msgstr "针对二合一笔记本与触控屏优化交互热区与手势响应。滑动浏览画廊、点按筛选标签、双指缩放漫游星图同样跟手自然。"
