@@ -15,7 +15,7 @@ function goHome() {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-16 text-center">
+  <div class="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center py-16 text-center">
     <p class="mb-2 font-mono text-6xl font-bold tracking-tight text-(--wui-color-accent)/80 sm:text-7xl">404</p>
     <h1 class="mb-3 text-2xl font-bold tracking-tight text-(--wui-color-text)">页面未找到</h1>
     <p class="mb-8 text-sm leading-relaxed text-(--wui-color-text-secondary)">

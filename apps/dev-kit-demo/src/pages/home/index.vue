@@ -99,7 +99,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-4xl flex-col items-center px-4 py-10 text-center sm:px-6 sm:py-12">
+  <div class="mx-auto flex max-w-4xl flex-col items-center py-8 text-center sm:py-12">
     <header class="mb-6 flex flex-col items-center text-center">
       <div class="group relative mb-7">
         <div
