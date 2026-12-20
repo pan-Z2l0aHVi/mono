@@ -311,23 +311,34 @@ func TestFormatWebPreviewTitle(t *testing.T) {
 
 func TestWebPreviewWindowOptionsUsesNativeTitleBar(t *testing.T) {
 	bounds := webPreviewBounds{x: 120, y: 80, width: 960, height: 680, positioned: true}
-	opts := webPreviewWindowOptions("https://example.com/", "加载中… · Example", bounds, nil)
-	if opts.Name != webPreviewWindowName {
-		t.Fatalf("unexpected name: %q", opts.Name)
+	darwinOpts := webPreviewWindowOptions("https://example.com/", "加载中… · Example", bounds, nil, "darwin")
+	if darwinOpts.Name != webPreviewWindowName {
+		t.Fatalf("unexpected name: %q", darwinOpts.Name)
 	}
-	if opts.URL != "https://example.com/" {
-		t.Fatalf("unexpected url: %q", opts.URL)
+	if darwinOpts.URL != "https://example.com/" {
+		t.Fatalf("unexpected url: %q", darwinOpts.URL)
 	}
-	if opts.Frameless {
+	if !darwinOpts.Hidden {
+		t.Fatal("expected initial Hidden=true on darwin so Wails WebViewDidFinishNavigation does not auto-show about:blank")
+	}
+	if darwinOpts.Frameless {
 		t.Fatal("expected native titlebar (Frameless=false)")
 	}
-	if opts.InitialPosition != application.WindowXY || opts.X != 120 || opts.Y != 80 {
-		t.Fatalf("unexpected initial position: %+v", opts)
+	if darwinOpts.InitialPosition != application.WindowXY || darwinOpts.X != 120 || darwinOpts.Y != 80 {
+		t.Fatalf("unexpected initial position: %+v", darwinOpts)
 	}
 
-	centered := webPreviewWindowOptions("https://example.com/", "Example", webPreviewBounds{width: 960, height: 680}, nil)
+	linuxOpts := webPreviewWindowOptions("https://example.com/", "Example", bounds, nil, "linux")
+	if linuxOpts.Hidden {
+		t.Fatal("expected Hidden=false on linux to preserve Wails applyScreenPlacement on initial show")
+	}
+
+	centered := webPreviewWindowOptions("https://example.com/", "Example", webPreviewBounds{width: 960, height: 680}, nil, "windows")
 	if centered.InitialPosition != application.WindowCentered {
 		t.Fatalf("expected WindowCentered fallback, got %v", centered.InitialPosition)
+	}
+	if centered.Hidden {
+		t.Fatal("expected Hidden=false on windows")
 	}
 }
 
@@ -675,4 +686,86 @@ func TestWebPreviewManagerConcurrentRaceSafety(t *testing.T) {
 	wg.Wait()
 	time.Sleep(15 * time.Millisecond)
 	h.mgr.runSync(h.mgr.DestroyOnUI)
+}
+
+func TestWebPreviewWindowClosingDefensiveHideAndFullscreenDestroyWhileHidden(t *testing.T) {
+	t.Run("normal hidden window hides again on user close without resetting idle timer", func(t *testing.T) {
+		h := newPreviewTestHarness("darwin")
+		if err := h.mgr.Open(context.Background(), "https://example.com/session", "Private session"); err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		win := h.created[0]
+
+		// 首次用户关闭进入软隐藏。
+		ev1 := application.NewWindowEvent()
+		win.triggerHook(events.Common.WindowClosing, ev1)
+		if !ev1.IsCancelled() {
+			t.Fatal("expected initial WindowClosing to cancel native destroy")
+		}
+		win.resetCalls()
+		focusBefore := h.focusMainCt
+		timersBefore := len(h.timers)
+		h.mgr.mu.Lock()
+		idleTokenBefore := h.mgr.idleToken
+		h.mgr.mu.Unlock()
+
+		// 软隐藏态下若窗口再次触发用户关闭（如被系统或运行时重新显示），必须兜底 Hide 并聚焦主窗，
+		// 且不重复导航 about:blank、不重置 15 分钟空闲计时器。
+		ev2 := application.NewWindowEvent()
+		win.triggerHook(events.Common.WindowClosing, ev2)
+		if !ev2.IsCancelled() {
+			t.Fatal("expected defensive WindowClosing to cancel native destroy and hide")
+		}
+		if got := win.snapshotCalls(); !slices.Equal(got, []string{"Hide"}) {
+			t.Fatalf("unexpected calls on defensive hide: got %v, want [Hide]", got)
+		}
+		if h.focusMainCt != focusBefore+1 {
+			t.Fatalf("expected main window focus on user close, got %d -> %d", focusBefore, h.focusMainCt)
+		}
+		if len(h.timers) != timersBefore {
+			t.Fatalf("defensive hide must not reset idle timer: got %d, want %d", len(h.timers), timersBefore)
+		}
+		if len(h.timers) == 0 || h.timers[0].isStopped() {
+			t.Fatal("defensive hide must keep existing idle timer active")
+		}
+		h.mgr.mu.Lock()
+		idleTokenAfter := h.mgr.idleToken
+		h.mgr.mu.Unlock()
+		if idleTokenAfter != idleTokenBefore {
+			t.Fatalf("defensive hide must not advance idleToken: got %d, want %d", idleTokenAfter, idleTokenBefore)
+		}
+
+		// 程序侧 Close() 在隐藏态下仍保持幂等无副作用。
+		win.resetCalls()
+		if err := h.mgr.Close(context.Background()); err != nil {
+			t.Fatalf("programmatic Close: %v", err)
+		}
+		if got := win.snapshotCalls(); len(got) != 0 {
+			t.Fatalf("programmatic Close while hidden must remain no-op, got %v", got)
+		}
+	})
+
+	t.Run("fullscreen hidden window downgrades to destroy on user close", func(t *testing.T) {
+		h := newPreviewTestHarness("darwin")
+		if err := h.mgr.Open(context.Background(), "https://example.com/session", "Private session"); err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		win := h.created[0]
+
+		ev1 := application.NewWindowEvent()
+		win.triggerHook(events.Common.WindowClosing, ev1)
+		if !ev1.IsCancelled() || win.closed {
+			t.Fatalf("expected soft hide on first close, closed=%v", win.closed)
+		}
+
+		win.mu.Lock()
+		win.fullscreen = true
+		win.mu.Unlock()
+
+		ev2 := application.NewWindowEvent()
+		win.triggerHook(events.Common.WindowClosing, ev2)
+		if !win.closed || h.mgr.current != nil {
+			t.Fatalf("expected fullscreen hidden window to destroy on user close (closed=%v, current=%v)", win.closed, h.mgr.current)
+		}
+	})
 }
