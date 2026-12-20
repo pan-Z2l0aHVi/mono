@@ -868,7 +868,7 @@ func TestHybridSpiral_C1ContinuityAndExactInverse(t *testing.T) {
 		}
 	}
 
-	// 3) 验证外圈相邻旋臂径向间距恒定为 2π/3 * spiralKneeSlope ≈ 887.77
+	// 3) 验证外圈相邻旋臂径向间距恒定为 (2π/numSpiralArms) * spiralKneeSlope（当前参数下约 5997）
 	expectedArmGap := (2.0 * math.Pi / float64(numSpiralArms)) * spiralKneeSlope
 	actualGap := spiralRadius(15.0+2.0*math.Pi/float64(numSpiralArms)) - spiralRadius(15.0)
 	if math.Abs(actualGap-expectedArmGap) > 1e-6 {
