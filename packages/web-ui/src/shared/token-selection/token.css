@@ -86,6 +86,7 @@
 }
 
 .token-remove {
+  touch-action: manipulation;
   cursor: pointer;
 
   display: inline-flex;
@@ -108,6 +109,8 @@
   transition:
     background-color var(--wui-duration-feedback, 100ms),
     color var(--wui-duration-feedback, 100ms);
+
+  -webkit-tap-highlight-color: transparent;
 }
 
 .token-remove web-ui-icon {
@@ -135,7 +138,8 @@
     --wui-color-state-layer-active,
     color-mix(in srgb, var(--wui-color-text, #1b1b20) 10%, transparent)
   );
-  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline: var(--wui-focus-ring-width, 3px) solid
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   outline-offset: 1px;
 }
 
@@ -152,6 +156,10 @@
   }
 }
 
+:host([data-wui-pointer-focus]) .token-remove:focus-visible {
+  outline-color: transparent;
+}
+
 .token-overflow-popover {
   --wui-popover-padding: var(--wui-space-2, 8px);
 
@@ -162,6 +170,7 @@
 }
 
 .token-overflow {
+  touch-action: manipulation;
   cursor: pointer;
   user-select: none;
 
@@ -186,6 +195,8 @@
   transition:
     background-color var(--wui-duration-feedback, 100ms),
     color var(--wui-duration-feedback, 100ms);
+
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -199,8 +210,13 @@
 }
 
 .token-overflow:focus-visible {
-  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline: var(--wui-focus-ring-width, 3px) solid
+    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   outline-offset: 1px;
+}
+
+:host([data-wui-pointer-focus]) .token-overflow:focus-visible {
+  outline-color: transparent;
 }
 
 .token-overflow-list {
@@ -222,6 +238,28 @@
 
 .token-overflow-list[data-columns='2'] {
   grid-template-columns: repeat(2, minmax(0, max-content));
+}
+
+@media (pointer: coarse) {
+  .token-remove,
+  .token-overflow {
+    position: relative;
+  }
+
+  .token-remove::before,
+  .token-overflow::before {
+    content: '';
+    position: absolute;
+    inset: -6px -2px;
+  }
+
+  .token-overflow-list {
+    gap: 8px;
+  }
+
+  .token-overflow-list .token-remove::before {
+    inset: -4px;
+  }
 }
 
 /* 轻量隐藏测量轨道：只测文本与固定图标宽占位，不实例化图标 */

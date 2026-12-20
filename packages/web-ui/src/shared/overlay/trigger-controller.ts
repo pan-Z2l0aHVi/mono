@@ -92,6 +92,11 @@ export interface TriggerControllerPolicy {
   focusOut?: boolean
   /** 缺省 false。autocomplete 的输入框点击只开不关。 */
   clickOpensOnly?: boolean
+  /**
+   * 仅用于宿主附属且已 Portal 的子浮层（如 +N 溢出胶囊 Popover）免于触发 outside-click。
+   * 必须在 document click 监听器内同步调用，因 `event.composedPath()` 在派发结束后会被清空。
+   */
+  isEventInsideExtra?(event: Event): boolean
 }
 
 export interface TriggerController {
@@ -273,6 +278,7 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
     // 在监听器内部判定：composedPath() 在派发结束后会被清空。
     if (isEventInsideHost(host, event)) return
     if (isInsidePanel(event)) return
+    if (policy.isEventInsideExtra?.(event)) return
     requestClose('outside-click')
   }
 
