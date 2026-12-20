@@ -548,6 +548,9 @@ function Home() {
         <img
           src={`${import.meta.env.BASE_URL}bo-transparent.png`}
           alt={LOGO_ALT}
+          width={144}
+          height={144}
+          fetchPriority="high"
           className="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
         />
       </div>

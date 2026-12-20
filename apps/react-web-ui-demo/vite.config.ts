@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
-import { devHttpsPlugin, testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import { devHttpsPlugin, preloadChunksPlugin, testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -211,6 +211,7 @@ export default defineConfig(({ command, mode }) => ({
       }
     ]),
     tailwindcss(),
+    preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
     // dev/preview 用本机 mkcert 证书提供 HTTPS；测试档在证书存在时沿用同一份配置，
     // CI 没有本机证书时才回退 HTTP。准备步骤见 docs/agents/environment.md。
     devHttpsPlugin({ certDir: devCertDir })
