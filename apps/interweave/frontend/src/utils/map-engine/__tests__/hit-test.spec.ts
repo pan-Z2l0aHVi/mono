@@ -258,6 +258,41 @@ describe('map/engine/hitTest', () => {
       kind: 'star',
       id: 'star-a'
     })
+
+    // 置顶彗星与恒星 (0, 0) 重合时：无论 micro 还是 macro 下均应稳定命中置顶彗星而不被恒星抢占
+    const uniCometOnStar = makeUniverse()
+    uniCometOnStar.comets[0].x = 0
+    uniCometOnStar.comets[0].y = 0
+    uniCometOnStar.comets[0].orbit = {
+      kind: 'comet',
+      semiMajor: 0,
+      semiMinor: 0,
+      focusShift: 0,
+      rotation: 0,
+      initialPhase: 0,
+      angularSpeed: -0.02
+    }
+    const posCometOnStar = evaluateUniversePositions(uniCometOnStar, 0)
+    expect(
+      hitTestUniverse(
+        { x: 0, y: 0 },
+        uniCometOnStar,
+        posCometOnStar,
+        1.0,
+        { kind: 'comet', id: 'res-comet' },
+        { lod: 'micro', promotedCometIds: new Set(['res-comet']) }
+      )
+    ).toEqual({ kind: 'comet', id: 'res-comet' })
+    expect(
+      hitTestUniverse(
+        { x: 0, y: 0 },
+        uniCometOnStar,
+        posCometOnStar,
+        0.15,
+        { kind: 'comet', id: 'res-comet' },
+        { lod: 'macro', promotedCometIds: new Set(['res-comet']) }
+      )
+    ).toEqual({ kind: 'comet', id: 'res-comet' })
   })
 
   it('宏观低缩放下相邻恒星/行星热区重叠时仍按最近距离切换，不发生粘滞锁死', () => {

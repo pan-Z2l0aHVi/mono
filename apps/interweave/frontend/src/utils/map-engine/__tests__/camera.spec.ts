@@ -188,15 +188,20 @@ describe('map/engine/camera', () => {
     }
 
     it('无聚焦目标时聚焦星系主体 AABB（不含外围彗星，含 leftInset），0 恒星库回退全宇宙包围盒', () => {
-      const systemsBounds = computeSystemsFocusBounds(universe, positions)
+      // systems[1]: (400, -200) ± 320 -> x:[80, 720], y:[-520, 120]
+      // systems[2]: (-300, 150) ± 120 -> x:[-420, -180], y:[30, 270]
+      // 合并后外扩 SYSTEMS_FOCUS_MARGIN(40) -> [-460, 760] × [-560, 310]，不含位于 (900, 400) 的外围彗星
+      const expectedSystemsBounds = { minX: -460, maxX: 760, minY: -560, maxY: 310 }
+      expect(computeSystemsFocusBounds(universe, positions)).toEqual(expectedSystemsBounds)
       expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 0)).toEqual(
-        computeFitViewCamera(systemsBounds, vp, DEFAULT_FIT_PADDING, 0)
+        computeFitViewCamera(expectedSystemsBounds, vp, DEFAULT_FIT_PADDING, 0)
       )
       expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 240)).toEqual(
-        computeFitViewCamera(systemsBounds, vp, DEFAULT_FIT_PADDING, 240)
+        computeFitViewCamera(expectedSystemsBounds, vp, DEFAULT_FIT_PADDING, 240)
       )
 
       const cometsOnlyUniverse = { ...universe, systems: [], stars: [] }
+      expect(computeSystemsFocusBounds(cometsOnlyUniverse, positions)).toEqual(bounds)
       expect(computeContextualFitCamera(cometsOnlyUniverse, null, positions, vp, ABSOLUTE_MIN_ZOOM, 0)).toEqual(
         computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 0)
       )
