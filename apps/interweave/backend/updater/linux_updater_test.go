@@ -318,3 +318,27 @@ func TestLaunchExternalOpenDetectsQuickFailure(t *testing.T) {
 		t.Fatalf("expected long-running external opener to return nil after probe window, got %v", err)
 	}
 }
+
+func TestLinuxActionsForSnapshot(t *testing.T) {
+	cases := []struct {
+		name      string
+		state     State
+		primary   int
+		secondary int
+		tertiary  int
+	}{
+		{"available", StateAvailable, iwActionInstallUpdate, iwActionLater, iwActionSkipVersion},
+		{"ready", StateReadyToInstall, iwActionRestartAndInstall, iwActionLater, 0},
+		{"downloading", StateDownloading, iwActionCancel, 0, 0},
+		{"up_to_date", StateUpToDate, iwActionClose, 0, 0},
+		{"error", StateError, iwActionClose, 0, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, s, ter := linuxActionsForSnapshot(UISnapshot{State: tc.state})
+			if p != tc.primary || s != tc.secondary || ter != tc.tertiary {
+				t.Fatalf("linuxActionsForSnapshot(%s) = (%d, %d, %d), want (%d, %d, %d)", tc.state, p, s, ter, tc.primary, tc.secondary, tc.tertiary)
+			}
+		})
+	}
+}

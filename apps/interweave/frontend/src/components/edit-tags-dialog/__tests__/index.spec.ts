@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { WebUiAutocomplete, WebUiButton, WebUiDialog } from '@greypan/web-ui'
+import type { WebUiCombobox, WebUiDialog } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 
 import type { LibraryQueueItem } from '@/services/library'
 
@@ -38,10 +38,6 @@ function mountDialog(
   }
 }
 
-function textContent(host: HTMLElement, text: string) {
-  return [...host.querySelectorAll('span')].find(element => element.textContent?.trim() === text)
-}
-
 const TARGET: LibraryQueueItem = {
   id: 'queue-item',
   kind: 'file',
@@ -53,21 +49,24 @@ const TARGET: LibraryQueueItem = {
   mediaUrl: '/pending-resource-media/opaque-token'
 }
 
-/** 在 tag autocomplete 里选中一个候选并提交 change。 */
-async function selectCandidate(host: HTMLElement, tagName: string): Promise<void> {
-  const input = host.querySelector<WebUiAutocomplete>('web-ui-autocomplete')
-  if (!input) throw new Error('tag autocomplete was not rendered')
+function getCombobox(host: HTMLElement): WebUiCombobox {
+  const combobox = host.querySelector<WebUiCombobox>('web-ui-combobox')
+  if (!combobox) throw new Error('tag combobox was not rendered')
+  return combobox
+}
 
-  input.value = tagName
-  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-  input.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+async function emitComboboxChange(host: HTMLElement, nextTags: string[]): Promise<void> {
+  const combobox = getCombobox(host)
+  combobox.value = nextTags
+  combobox.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
   await nextTick()
 }
 
-function clickButtonByLabel(host: HTMLElement, label: string): void {
-  const button = host.querySelector<WebUiButton>(`web-ui-button[aria-label="${label}"]`)
-  if (!button) throw new Error(`${label} button was not rendered`)
-  button.click()
+async function emitComboboxInput(host: HTMLElement, inputText: string): Promise<void> {
+  const combobox = getCombobox(host)
+  combobox.inputValue = inputText
+  combobox.dispatchEvent(new CustomEvent('input-value-change', { detail: { value: inputText }, bubbles: true }))
+  await nextTick()
 }
 
 function clickButtonByText(host: HTMLElement, text: string): void {
@@ -77,42 +76,34 @@ function clickButtonByText(host: HTMLElement, text: string): void {
 }
 
 describe('EditTagsDialog', () => {
-  it('选中候选只回写 input，不直接落入当前标签、不触发保存', async () => {
+  it('使用 web-ui-combobox 统一承载已选标签，不渲染下方冗余标签卡片', async () => {
     const save = vi.fn<(resourceId: string, tagNames: string[]) => void>()
     const mounted = mountDialog(TARGET, save)
 
     try {
       await nextTick()
-      const hasTagChip = (name: string) =>
-        [...mounted.host.querySelectorAll('[data-tag-pill="tag"]')].some(el => el.textContent?.trim() === name)
-
-      expect(hasTagChip('设计')).toBe(true)
-
-      await selectCandidate(mounted.host, '旅行')
-      expect(hasTagChip('旅行')).toBe(false)
-      expect(save).not.toHaveBeenCalled()
+      const combobox = getCombobox(mounted.host)
+      expect(combobox.value).toEqual(['设计'])
+      expect(combobox.hasAttribute('allow-custom-value')).toBe(true)
+      expect(combobox.hasAttribute('filter-selected')).toBe(true)
+      expect(combobox.hasAttribute('clearable')).toBe(true)
+      expect(mounted.host.querySelector('[data-tag-pill="tag"]')).toBeNull()
     } finally {
       mounted.close()
     }
   })
 
-  it('添加和移除标签只修改草稿，更新时一次保存', async () => {
+  it('通过 combobox 增删标签只更新草稿并按大小写不敏感去重，点击更新时一次保存', async () => {
     const save = vi.fn<(resourceId: string, tagNames: string[]) => void>()
     const mounted = mountDialog(TARGET, save)
 
     try {
       await nextTick()
-      expect(textContent(mounted.host, '当前标签')).toBeDefined()
-      await selectCandidate(mounted.host, '旅行')
+      await emitComboboxChange(mounted.host, ['设计', '旅行', 'DESIGN', 'design'])
+      expect(save).not.toHaveBeenCalled()
+      expect(getCombobox(mounted.host).value).toEqual(['设计', '旅行', 'DESIGN'])
 
-      clickButtonByLabel(mounted.host, '确认添加标签')
-      await nextTick()
-      expect(
-        [...mounted.host.querySelectorAll('[data-tag-pill="tag"]')].some(el => el.textContent?.trim() === '旅行')
-      ).toBe(true)
-      expect(textContent(mounted.host, '未保存标签')).toBeDefined()
-      clickButtonByLabel(mounted.host, '移除标签 设计')
-      await nextTick()
+      await emitComboboxChange(mounted.host, ['旅行'])
       expect(save).not.toHaveBeenCalled()
 
       clickButtonByText(mounted.host, '更新标签')
@@ -123,29 +114,18 @@ describe('EditTagsDialog', () => {
     }
   })
 
-  it('草稿恢复原样后显示当前标签', async () => {
-    const mounted = mountDialog(TARGET, vi.fn<(resourceId: string, tagNames: string[]) => void>())
-    try {
-      await selectCandidate(mounted.host, '旅行')
-      clickButtonByLabel(mounted.host, '确认添加标签')
-      await nextTick()
-      expect(textContent(mounted.host, '未保存标签')).toBeDefined()
-      clickButtonByLabel(mounted.host, '移除标签 旅行')
-      await nextTick()
-      expect(textContent(mounted.host, '当前标签')).toBeDefined()
-    } finally {
-      mounted.close()
-    }
-  })
-
-  it('更新时将输入框内容加入草稿，并忽略重复标签', async () => {
+  it('更新时自动合并输入框中未回车确认的文本，并忽略重复标签', async () => {
     const save = vi.fn<(resourceId: string, tagNames: string[]) => void>()
     const mounted = mountDialog(TARGET, save)
+
     try {
-      await selectCandidate(mounted.host, '  新   标签  ')
+      await nextTick()
+      await emitComboboxInput(mounted.host, '  新   标签  ')
       clickButtonByText(mounted.host, '更新标签')
       await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签']))
-      await selectCandidate(mounted.host, '设计')
+      expect(getCombobox(mounted.host).inputValue).toBe('')
+
+      await emitComboboxInput(mounted.host, '设计')
       clickButtonByText(mounted.host, '更新标签')
       await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith('queue-item', ['设计', '新 标签']))
     } finally {
@@ -160,9 +140,7 @@ describe('EditTagsDialog', () => {
 
     try {
       await nextTick()
-      await selectCandidate(mounted.host, '旅行')
-      clickButtonByLabel(mounted.host, '确认添加标签')
-      await nextTick()
+      await emitComboboxChange(mounted.host, ['设计', '旅行'])
       clickButtonByText(mounted.host, '取消')
       expect(close).toHaveBeenCalledWith(false)
       expect(save).not.toHaveBeenCalled()

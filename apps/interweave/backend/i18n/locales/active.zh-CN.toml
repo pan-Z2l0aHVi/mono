@@ -275,7 +275,10 @@ other = "好"
 other = "安装更新"
 
 ["updater.btn.later"]
-other = "稍后"
+other = "下次再说"
+
+["updater.btn.skipVersion"]
+other = "跳过此版本"
 
 ["updater.btn.restartAndInstall"]
 other = "安装并重启"

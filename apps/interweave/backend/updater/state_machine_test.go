@@ -344,8 +344,11 @@ func TestController_LocaleSnapshot(t *testing.T) {
 	if avail.PrimaryButtonLabel != "Install Update" {
 		t.Fatalf("expected English PrimaryButton, got %q", avail.PrimaryButtonLabel)
 	}
-	if avail.SecondaryButtonLabel != "Later" {
+	if avail.SecondaryButtonLabel != "Remind Me Later" {
 		t.Fatalf("expected English SecondaryButton, got %q", avail.SecondaryButtonLabel)
+	}
+	if avail.TertiaryButtonLabel != "Skip This Version" {
+		t.Fatalf("expected English TertiaryButton, got %q", avail.TertiaryButtonLabel)
 	}
 	if avail.ReleaseNotesLinkLabel != "View Full Release Notes" {
 		t.Fatalf("expected English FooterLinkLabel, got %q", avail.ReleaseNotesLinkLabel)
@@ -491,5 +494,126 @@ func TestControllerCleanupAllStaleCacheRemovesRecentSessions(t *testing.T) {
 	}
 	if _, err := os.Stat(activeSession); err != nil {
 		t.Fatalf("expected CleanupAllStaleCache to preserve active session: %v", err)
+	}
+}
+
+func TestControllerSkipVersionPersistsAndHides(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version: SemVer{1, 2, 0},
+			Body:    "New features",
+			HTMLURL: "https://example.com/releases/v1.2.0",
+		},
+	}
+	var skipped []string
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+		OnSkipVersion: func(version string) error {
+			skipped = append(skipped, version)
+			return nil
+		},
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerSilentCheck()
+	avail := ui.waitState(t, StateAvailable)
+	ui.emit(UIEvent{SessionID: avail.SessionID, Kind: EventSkipVersion})
+
+	deadline := time.Now().Add(2 * time.Second)
+	for ctrl.State() != StateIdle && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ctrl.State() != StateIdle {
+		t.Fatalf("expected StateIdle after EventSkipVersion, got %q", ctrl.State())
+	}
+	if len(skipped) != 1 || skipped[0] != "1.2.0" {
+		t.Fatalf("expected OnSkipVersion called with 1.2.0, got %v", skipped)
+	}
+	ui.mu.Lock()
+	hideCalls := ui.hideCalls
+	ui.mu.Unlock()
+	if hideCalls != 1 {
+		t.Fatalf("expected Hide() called once, got %d", hideCalls)
+	}
+}
+
+func TestControllerSilentCheckSkipsAlreadySkippedVersion(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version: SemVer{1, 2, 0},
+			Body:    "New features",
+			HTMLURL: "https://example.com/releases/v1.2.0",
+		},
+	}
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+		SkippedVersion: func() string { return "1.2.0" },
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerSilentCheck()
+	deadline := time.Now().Add(2 * time.Second)
+	for ctrl.State() != StateIdle && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ctrl.State() != StateIdle {
+		t.Fatalf("expected StateIdle when release <= skipped version, got %q", ctrl.State())
+	}
+	ui.mu.Lock()
+	renderCount := len(ui.snapshots)
+	ui.mu.Unlock()
+	if renderCount != 0 {
+		t.Fatalf("expected 0 UI renders for skipped version, got %d", renderCount)
+	}
+
+	// 新版本高于跳过版本时应正常弹窗。
+	fetcher.release = &ReleaseInfo{
+		Version: SemVer{1, 3, 0},
+		Body:    "Even newer",
+		HTMLURL: "https://example.com/releases/v1.3.0",
+	}
+	ctrl.TriggerSilentCheck()
+	snap := ui.waitState(t, StateAvailable)
+	if snap.TargetVersion != "1.3.0" {
+		t.Fatalf("expected TargetVersion 1.3.0, got %q", snap.TargetVersion)
+	}
+}
+
+func TestControllerManualCheckIgnoresSkippedVersion(t *testing.T) {
+	ui := newFakeUI()
+	fetcher := &fakeFetcher{
+		release: &ReleaseInfo{
+			Version: SemVer{1, 2, 0},
+			Body:    "New features",
+			HTMLURL: "https://example.com/releases/v1.2.0",
+		},
+	}
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		Fetcher:        fetcher,
+		UI:             ui,
+		SkippedVersion: func() string { return "1.2.0" },
+	})
+	defer ctrl.Shutdown()
+
+	ctrl.TriggerCheck()
+	snap := ui.waitState(t, StateAvailable)
+	if snap.TargetVersion != "1.2.0" {
+		t.Fatalf("expected manual check to show skipped version 1.2.0, got %q", snap.TargetVersion)
 	}
 }

@@ -25,7 +25,7 @@ interface ToolbarProps {
   filterSource: SourceType | 'all'
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
-  filterTag: string
+  filterTags: string[]
 }
 
 async function mountToolbar(props: ToolbarProps) {
@@ -43,7 +43,7 @@ async function mountToolbar(props: ToolbarProps) {
           filterSource: props.filterSource,
           filterKind: props.filterKind,
           filterAvailability: props.filterAvailability,
-          filterTag: props.filterTag,
+          filterTags: props.filterTags,
           sort: 'name' satisfies SortOption,
           sortDirection: 'asc',
           allTagNames: [],
@@ -51,7 +51,7 @@ async function mountToolbar(props: ToolbarProps) {
             props.filterSource !== 'all' ||
             props.filterKind !== 'all' ||
             props.filterAvailability !== 'all' ||
-            props.filterTag !== '',
+            props.filterTags.length > 0,
           filterOpen: false,
           searchOpen: false,
           selectionMode: false,
@@ -96,7 +96,7 @@ describe('Toolbar 筛选图标的强调色（真实浏览器）', () => {
       filterSource: 'file',
       filterKind: 'all',
       filterAvailability: 'all',
-      filterTag: ''
+      filterTags: []
     })
     expect(iconColor(active.icon), '筛选生效：强调色应取 accent token').toBe(accentColor(active.theme))
 
@@ -104,7 +104,7 @@ describe('Toolbar 筛选图标的强调色（真实浏览器）', () => {
       filterSource: 'all',
       filterKind: 'all',
       filterAvailability: 'all',
-      filterTag: ''
+      filterTags: []
     })
     expect(iconColor(inactive.icon), '无筛选：不应强调成 accent').not.toBe(accentColor(inactive.theme))
     // 继承色的后果：与旁边「选择」文字按钮的图标同色（同一条继承链），强调只在筛选时发生。

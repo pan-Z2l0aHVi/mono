@@ -30,7 +30,7 @@ async function mountToolbar() {
         filterSource: 'all',
         filterKind: 'all',
         filterAvailability: 'all',
-        filterTag: '',
+        filterTags: [],
         sort: 'createdAt',
         sortDirection: 'desc',
         allTagNames: [],

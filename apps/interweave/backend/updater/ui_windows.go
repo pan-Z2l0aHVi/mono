@@ -53,6 +53,7 @@ const (
 	btnRestartNow    int32 = 1003
 	btnOpenReleases  int32 = 1004
 	btnOK            int32 = 1005
+	btnSkipVersion   int32 = 1006
 
 	wmClose            uint32 = 0x0010
 	swRestore                 = 9
@@ -269,6 +270,9 @@ func (u *windowsTaskDialogUI) dialogCallback(hwnd uintptr, msg uint32, wParam ui
 		case btnLater:
 			u.emitEvent(EventLater)
 			return 0
+		case btnSkipVersion:
+			u.emitEvent(EventSkipVersion)
+			return 0
 		case btnOK:
 			u.emitEvent(EventClose)
 			return 0
@@ -368,14 +372,15 @@ func (u *windowsTaskDialogUI) buildPackedConfig(snap UISnapshot) ([taskDialogCon
 		defaultBtn = btnOK
 	case StateAvailable:
 		btnSpecs = []taskDialogButtonSpec{
+			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "下次再说"))},
+			{ButtonID: btnSkipVersion, ButtonText: pinStr(labelOr(snap.TertiaryButtonLabel, "跳过此版本"))},
 			{ButtonID: btnInstallUpdate, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "安装更新"))},
-			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "稍后"))},
 		}
 		defaultBtn = btnInstallUpdate
 	case StateReadyToInstall:
 		btnSpecs = []taskDialogButtonSpec{
 			{ButtonID: btnRestartNow, ButtonText: pinStr(labelOr(snap.PrimaryButtonLabel, "安装并重启"))},
-			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "稍后"))},
+			{ButtonID: btnLater, ButtonText: pinStr(labelOr(snap.SecondaryButtonLabel, "下次再说"))},
 		}
 		defaultBtn = btnRestartNow
 	case StateError:
@@ -401,7 +406,7 @@ func (u *windowsTaskDialogUI) buildPackedConfig(snap UISnapshot) ([taskDialogCon
 		Buttons:         buttonsPtr,
 		DefaultButton:   defaultBtn,
 		Callback:        u.callbackPtr,
-		Width:           240,
+		Width:           260,
 	}
 	return packTaskDialogConfigAMD64(spec), bufs, rawBytes
 }

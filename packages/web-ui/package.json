@@ -116,6 +116,8 @@
     "@iconify-json/skill-icons": "catalog:",
     "@iconify-json/tabler": "catalog:",
     "@iconify-json/thesvg-color": "catalog:",
+    "@iconify-json/uix": "catalog:",
+    "@iconify-json/uix-sharp": "catalog:",
     "@iconify-json/vadivam": "catalog:",
     "@iconify-json/vscode-icons": "catalog:",
     "@iconify-json/withicons": "catalog:",

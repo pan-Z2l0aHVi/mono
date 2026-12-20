@@ -275,7 +275,10 @@ other = "OK"
 other = "Install Update"
 
 ["updater.btn.later"]
-other = "Later"
+other = "Remind Me Later"
+
+["updater.btn.skipVersion"]
+other = "Skip This Version"
 
 ["updater.btn.restartAndInstall"]
 other = "Install & Restart"

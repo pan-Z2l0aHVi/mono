@@ -281,6 +281,12 @@ catalogs:
     '@iconify-json/thesvg-color':
       specifier: ^1.2.36
       version: 1.2.36
+    '@iconify-json/uix':
+      specifier: ^1.2.0
+      version: 1.2.0
+    '@iconify-json/uix-sharp':
+      specifier: ^1.2.0
+      version: 1.2.0
     '@iconify-json/vadivam':
       specifier: ^1.2.10
       version: 1.2.10
@@ -1593,6 +1599,12 @@ importers:
       '@iconify-json/thesvg-color':
         specifier: 'catalog:'
         version: 1.2.36
+      '@iconify-json/uix':
+        specifier: 'catalog:'
+        version: 1.2.0
+      '@iconify-json/uix-sharp':
+        specifier: 'catalog:'
+        version: 1.2.0
       '@iconify-json/vadivam':
         specifier: 'catalog:'
         version: 1.2.10
@@ -2327,6 +2339,12 @@ packages:
 
   '@iconify-json/thesvg-color@1.2.36':
     resolution: {integrity: sha512-kiXC7gilfHziCl3kMysVqjCQPmvM8lfT25ljW3nNUvD4EuLWYxQDiQTkir2I+qS7Xh+kEDnWrsX97Uuq9ohetQ==}
+
+  '@iconify-json/uix-sharp@1.2.0':
+    resolution: {integrity: sha512-Dh9Hxoekfv59qnCb5vrEGSqIw93VzcjOrNa3p3XsGOxTtYo/hNzUx+Fr9qJZZpcvSLJpfTfHTNJftmMfBHmAhw==, tarball: https://registry.npmjs.org/@iconify-json/uix-sharp/-/uix-sharp-1.2.0.tgz}
+
+  '@iconify-json/uix@1.2.0':
+    resolution: {integrity: sha512-odvQTqJd57F6RtoTCz2rTuDalwK4W7kbDnKJXjkD3tNSm3xk+Fg+LshinAy+FXe5vEYgzDcpne7BGWQIkuaHhg==, tarball: https://registry.npmjs.org/@iconify-json/uix/-/uix-1.2.0.tgz}
 
   '@iconify-json/vadivam@1.2.10':
     resolution: {integrity: sha512-emdyqgVI4d2SKqdmaluWaO6WCFUBB/hkPdismvY8LZp5ufOVJD1y9J/sQxU5TIVIeU3D/MJj1BLIR3Gjqpx7gw==}
@@ -7292,6 +7310,14 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/thesvg-color@1.2.36':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/uix-sharp@1.2.0':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/uix@1.2.0':
     dependencies:
       '@iconify/types': 2.0.0
 

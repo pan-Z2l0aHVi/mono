@@ -263,7 +263,7 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     expect(remove.shadowRoot?.activeElement?.tagName).toBe('BUTTON')
   })
 
-  it('标签输入后 Tab 能到达添加和底部按钮', async () => {
+  it('标签输入后 Tab 能到达底部更新按钮', async () => {
     const host = document.createElement('div')
     document.body.append(host)
     hosts.push(host)
@@ -273,18 +273,19 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
     apps.push(app)
     app.mount(host)
     await nextTick()
-    const input = host.querySelector('web-ui-input')!
-    await waitFor(() => !!input.shadowRoot?.querySelector('input'), '标签输入框已渲染')
-    query<HTMLInputElement>(input.shadowRoot, 'input').focus()
+    const combobox = host.querySelector('web-ui-combobox')!
+    await waitFor(() => !!combobox.shadowRoot?.querySelector('input'), '标签输入框已渲染')
+    query<HTMLInputElement>(combobox.shadowRoot, 'input').focus()
     await userEvent.keyboard('tag')
     await nextTick()
-    const add = host.querySelector<WebUiButton>('web-ui-button[aria-label="确认添加标签"]')!
-    await userEvent.tab()
-    expect(add.shadowRoot?.activeElement?.tagName).toBe('BUTTON')
-    await userEvent.tab()
     const save = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
       button => button.textContent?.trim() === '更新标签'
     )!
+    // clearable combobox 在有输入时可能包含清除按钮，最多按 2 次 Tab 到达底部更新按钮
+    await userEvent.tab()
+    if (save.shadowRoot?.activeElement?.tagName !== 'BUTTON') {
+      await userEvent.tab()
+    }
     expect(save.shadowRoot?.activeElement?.tagName).toBe('BUTTON')
   })
 

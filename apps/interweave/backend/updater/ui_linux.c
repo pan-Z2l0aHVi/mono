@@ -15,7 +15,8 @@ enum {
 	IW_ACTION_LATER = 3,
 	IW_ACTION_INSTALL_UPDATE = 4,
 	IW_ACTION_RESTART_AND_INSTALL = 5,
-	IW_ACTION_OPEN_RELEASES = 6
+	IW_ACTION_OPEN_RELEASES = 6,
+	IW_ACTION_SKIP_VERSION = 7
 };
 
 typedef struct {
@@ -27,9 +28,11 @@ typedef struct {
 	GtkWidget *notes_view;
 	GtkWidget *primary_btn;
 	GtkWidget *secondary_btn;
+	GtkWidget *tertiary_btn;
 	uint64_t session_id;
 	int primary_action;
 	int secondary_action;
+	int tertiary_action;
 	guint pulse_timer_id;
 } IWUpdaterPanel;
 
@@ -82,12 +85,20 @@ static void iw_on_secondary_clicked(GtkButton *btn, gpointer user_data) {
 	}
 }
 
+static void iw_on_tertiary_clicked(GtkButton *btn, gpointer user_data) {
+	(void)btn;
+	(void)user_data;
+	if (g_panel.tertiary_action != 0) {
+		iwLinuxUpdaterOnEvent(g_panel.session_id, g_panel.tertiary_action);
+	}
+}
+
 static void iw_ensure_panel_on_main(void) {
 	if (g_panel.window != NULL) {
 		return;
 	}
 	GtkWidget *win = gtk_window_new();
-	gtk_window_set_default_size(GTK_WINDOW(win), 460, 170);
+	gtk_window_set_default_size(GTK_WINDOW(win), 520, 170);
 	gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
 	g_signal_connect(win, "close-request", G_CALLBACK(iw_on_close_request), NULL);
 
@@ -114,7 +125,7 @@ static void iw_ensure_panel_on_main(void) {
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(notes_view), GTK_WRAP_WORD_CHAR);
 
 	GtkWidget *notes_scroll = gtk_scrolled_window_new();
-	gtk_widget_set_size_request(notes_scroll, 420, 140);
+	gtk_widget_set_size_request(notes_scroll, 480, 140);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(notes_scroll), notes_view);
 	gtk_widget_set_visible(notes_scroll, FALSE);
 
@@ -125,11 +136,16 @@ static void iw_ensure_panel_on_main(void) {
 	gtk_widget_set_visible(secondary_btn, FALSE);
 	g_signal_connect(secondary_btn, "clicked", G_CALLBACK(iw_on_secondary_clicked), NULL);
 
+	GtkWidget *tertiary_btn = gtk_button_new_with_label("");
+	gtk_widget_set_visible(tertiary_btn, FALSE);
+	g_signal_connect(tertiary_btn, "clicked", G_CALLBACK(iw_on_tertiary_clicked), NULL);
+
 	GtkWidget *primary_btn = gtk_button_new_with_label("");
 	gtk_widget_add_css_class(primary_btn, "suggested-action");
 	g_signal_connect(primary_btn, "clicked", G_CALLBACK(iw_on_primary_clicked), NULL);
 
 	gtk_box_append(GTK_BOX(btn_box), secondary_btn);
+	gtk_box_append(GTK_BOX(btn_box), tertiary_btn);
 	gtk_box_append(GTK_BOX(btn_box), primary_btn);
 
 	gtk_box_append(GTK_BOX(root), title);
@@ -148,6 +164,7 @@ static void iw_ensure_panel_on_main(void) {
 	g_panel.notes_view = notes_view;
 	g_panel.primary_btn = primary_btn;
 	g_panel.secondary_btn = secondary_btn;
+	g_panel.tertiary_btn = tertiary_btn;
 }
 
 static gboolean iw_flush_idle_cb(gpointer user_data) {
@@ -177,7 +194,9 @@ void iw_linux_updater_render_on_main(
 	const char *primary_label,
 	int primary_action,
 	const char *secondary_label,
-	int secondary_action
+	int secondary_action,
+	const char *tertiary_label,
+	int tertiary_action
 ) {
 	if (!iw_gtk_ready()) {
 		return;
@@ -186,6 +205,7 @@ void iw_linux_updater_render_on_main(
 	g_panel.session_id = session_id;
 	g_panel.primary_action = primary_action;
 	g_panel.secondary_action = secondary_action;
+	g_panel.tertiary_action = tertiary_action;
 
 	gtk_window_set_title(GTK_WINDOW(g_panel.window), window_title != NULL ? window_title : "Software Update");
 
@@ -233,6 +253,13 @@ void iw_linux_updater_render_on_main(
 		gtk_widget_set_visible(g_panel.secondary_btn, TRUE);
 	} else {
 		gtk_widget_set_visible(g_panel.secondary_btn, FALSE);
+	}
+
+	if (tertiary_label != NULL && tertiary_label[0] != '\0' && tertiary_action != 0) {
+		gtk_button_set_label(GTK_BUTTON(g_panel.tertiary_btn), tertiary_label);
+		gtk_widget_set_visible(g_panel.tertiary_btn, TRUE);
+	} else {
+		gtk_widget_set_visible(g_panel.tertiary_btn, FALSE);
 	}
 
 	gtk_window_present(GTK_WINDOW(g_panel.window));

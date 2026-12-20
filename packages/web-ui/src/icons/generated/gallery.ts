@@ -160,6 +160,9 @@ import tablerMovieOff from './tabler-movie-off'
 import tablerSortAscendingLetters from './tabler-sort-ascending-letters'
 import tablerTagPlus from './tabler-tag-plus'
 import thesvgColorVue from './thesvg-color-vue'
+import uixHashtagPlus from './uix-hashtag-plus'
+import uixHashtagSearch from './uix-hashtag-search'
+import uixSharpTrendingHashtag from './uix-sharp-trending-hashtag'
 import vadivamGalaxy from './vadivam-galaxy'
 import vadivamImage from './vadivam-image'
 import vadivamImageOff from './vadivam-image-off'
@@ -333,6 +336,9 @@ export const iconGallery: Record<string, IconifyIcon> = {
   tablerSortAscendingLetters,
   tablerTagPlus,
   thesvgColorVue,
+  uixSharpTrendingHashtag,
+  uixHashtagPlus,
+  uixHashtagSearch,
   vadivamGalaxy,
   vadivamImage,
   vadivamImageOff,

@@ -839,30 +839,12 @@ msgstr "Tags"
 
 #: src/components/edit-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
-#: src/components/edit-tags-dialog/index.vue
 msgid "添加标签"
 msgstr "Add Tag"
 
 #: src/components/edit-tags-dialog/index.vue
-#: src/components/edit-tags-dialog/index.vue
-msgid "请输入标签"
-msgstr "Enter tag name"
-
-#: src/components/edit-tags-dialog/index.vue
-msgid "确认添加标签"
-msgstr "Confirm add tag"
-
-#: src/components/edit-tags-dialog/index.vue
-msgid "未保存标签"
-msgstr "Unsaved Tags"
-
-#: src/components/edit-tags-dialog/index.vue
-msgid "当前标签"
-msgstr "Current Tags"
-
-#: src/components/edit-tags-dialog/index.vue
-msgid "暂无标签"
-msgstr "No tags"
+msgid "选择或输入标签"
+msgstr "Select or enter tags"
 
 #: src/components/edit-tags-dialog/index.vue
 msgid "更新标签"
@@ -1850,17 +1832,13 @@ msgid "开机自启说明"
 msgstr "About Launch at Startup"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "网络"
-msgstr "Network"
-
-#: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动检查更新"
 msgstr "Check for Updates Automatically"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
-msgstr "Automatically check for new versions in the background each time the app starts, and show an update prompt when a newer version is available."
+msgid "仅在每次启动应用后自动检查是否存在新版本"
+msgstr "Only automatically checks for new versions when the app starts"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动检查更新说明"

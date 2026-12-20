@@ -15,6 +15,7 @@ const props = withDefaults(
     closable?: boolean
     disabled?: boolean
     interactive?: boolean
+    ghostHover?: boolean
     state?: ResourceTagState
     prefix?: string
     prefixTone?: ResourceTagPrefixTone
@@ -27,6 +28,7 @@ const props = withDefaults(
     closable: false,
     disabled: false,
     interactive: false,
+    ghostHover: false,
     state: 'default',
     prefix: '',
     prefixTone: undefined,
@@ -57,6 +59,7 @@ const removeAriaLabel = computed(() => `移除标签 ${props.name}`)
     :closable="closable"
     :disabled="disabled"
     :interactive="interactive"
+    :ghost-hover="ghostHover"
     :state="state"
     :close-aria-label="removeAriaLabel"
     :aria-pressed="ariaPressed"
