@@ -110,19 +110,20 @@ export function defineTokenLayoutMeasure() {
       }
 
       const available = Math.max(0, measuredWidth - host.getReservedWidth())
-      const maxCandidate = Math.min(total, hardCap, itemWidths.length)
+      const measuredCount = itemWidths.length
+      const maxCandidate = Math.min(total, hardCap, measuredCount)
 
-      // 预计算前缀和：prefixSum[k] 表示前 k 个 Token 的总宽度（不含 gap）
-      const prefixSum = Array.from({ length: maxCandidate + 1 }, () => 0)
+      // 预计算后缀和：suffixSum[k] 表示末尾 k 个（最新选中）Token 的总宽度（不含 gap）
+      const suffixSum = Array.from({ length: maxCandidate + 1 }, () => 0)
       for (let i = 0; i < maxCandidate; i += 1) {
-        prefixSum[i + 1] = prefixSum[i] + itemWidths[i]
+        suffixSum[i + 1] = suffixSum[i] + itemWidths[measuredCount - 1 - i]
       }
 
-      // 从大到小迭代收敛，按实际隐藏数量 N 的真实位数宽精确扣减 +N 胶囊占用
+      // 从大到小迭代收敛，按实际隐藏数量 N 的真实位数宽精确扣减左侧 +N 胶囊占用
       let fitted = 1
       for (let candidate = maxCandidate; candidate >= 1; candidate -= 1) {
         const hidden = total - candidate
-        const tokensWidth = prefixSum[candidate] + Math.max(0, candidate - 1) * gap
+        const tokensWidth = suffixSum[candidate] + Math.max(0, candidate - 1) * gap
         const overflowWidth = hidden > 0 ? gap + resolveOverflowWidth(track, hidden) : 0
         if (tokensWidth + overflowWidth <= available + 0.5) {
           fitted = candidate

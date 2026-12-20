@@ -252,7 +252,7 @@ describe('WebUiCombobox 组件', () => {
       const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
       removeBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
       await waitForUpdate(el)
-      expect(el.value).toEqual(['design'])
+      expect(el.value).toEqual(['juan'])
       expect(el.shadowRoot!.activeElement).not.toBe(input)
 
       // 未聚焦态指针点击清空按钮（detail=1）同样不强制聚焦输入框
@@ -278,7 +278,7 @@ describe('WebUiCombobox 组件', () => {
       await waitForUpdate(el)
       await flush()
       await waitForUpdate(el)
-      expect(query(el.shadowRoot, '[role="status"]').textContent).toBe('Juan Chavez, press Backspace to remove')
+      expect(query(el.shadowRoot, '[role="status"]').textContent).toBe('Engineering, press Backspace to remove')
       expect(query(el.shadowRoot, '.token-list .token-pill').hasAttribute('data-highlighted')).toBe(true)
 
       let docEscapeCount = 0
@@ -302,6 +302,15 @@ describe('WebUiCombobox 组件', () => {
       } finally {
         document.removeEventListener('keydown', docEscapeSpy, true)
       }
+
+      // 折叠态二次 Backspace 删除右侧最新可见项，并把前一项从 +N 补回可见区
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+      await waitForUpdate(el)
+      expect(el.value).toEqual(['juan', 'design'])
+      expect(query(el.shadowRoot, '.token-list .token-label').textContent?.trim()).toBe('Design')
+      expect(query(el.shadowRoot, '.token-overflow').textContent?.trim()).toBe('+1')
 
       cleanupElement(el)
     })
