@@ -31,6 +31,7 @@ import {
   commandPrepareIncremental,
   commandPriorRun,
   commandReport,
+  commandReportStatus,
   commandResolvePull,
   commandRun,
   conclusionRenderExtras,
@@ -6110,6 +6111,99 @@ exit 2
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true })
   }
+}
+
+// commandReportStatus & createCommitStatus 回归测试：覆盖 success/failure/空 outcome、target_url、140 字截断与 API 路径。
+{
+  const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  const logs = []
+  const makeRuntime = env => ({
+    cwd: process.cwd(),
+    env,
+    requireEnv: keys => {
+      const out = {}
+      for (const k of keys) {
+        if (!env[k]) throw new Error(`missing env ${k}`)
+        out[k] = env[k]
+      }
+      return out
+    },
+    log: msg => logs.push(msg),
+    error: () => {},
+    writeOutputs: () => {},
+    appendSummary: () => {},
+    setExitCode: () => {}
+  })
+
+  const posted = []
+  const adapter = {
+    createCommitStatus: (targetSha, payload) => {
+      posted.push({ targetSha, ...payload })
+      return { id: 1 }
+    }
+  }
+
+  const resOk = commandReportStatus({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_HEAD_SHA: sha,
+      PR_REVIEW_PULL_NUMBER: '1033',
+      PR_REVIEW_COMMENT_OUTCOME: 'success',
+      WORKFLOW_RUN_ID: '987654'
+    }),
+    adapter
+  })
+  assert.equal(resOk.state, 'success')
+  assert.equal(resOk.context, 'PR review reported')
+  assert.equal(posted[0].targetSha, sha)
+  assert.equal(posted[0].state, 'success')
+  assert.equal(posted[0].context, 'PR review reported')
+  assert.match(posted[0].description, /PR #1033/)
+  assert.equal(posted[0].targetUrl, 'https://github.com/pan-Z2l0aHVi/mono/actions/runs/987654')
+
+  const resFail = commandReportStatus({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_HEAD_SHA: sha,
+      PR_REVIEW_PULL_NUMBER: '1033',
+      PR_REVIEW_COMMENT_OUTCOME: 'failure'
+    }),
+    adapter
+  })
+  assert.equal(resFail.state, 'failure')
+  assert.match(resFail.description, /outcome=failure/)
+
+  const resEmpty = commandReportStatus({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_HEAD_SHA: sha,
+      PR_REVIEW_COMMENT_OUTCOME: ''
+    }),
+    adapter
+  })
+  assert.equal(resEmpty.state, 'failure')
+  assert.match(resEmpty.description, /outcome=unknown/)
+
+  const spawnCalls = []
+  const ghAdapter = createGhReviewAdapter({
+    repository: 'pan-Z2l0aHVi/mono',
+    spawn: (cmd, args) => {
+      spawnCalls.push({ cmd, args })
+      return { status: 0, stdout: '{}', stderr: '' }
+    }
+  })
+  const longDesc = 'x'.repeat(200)
+  ghAdapter.createCommitStatus(sha, {
+    state: 'success',
+    description: longDesc,
+    targetUrl: 'https://github.com/pan-Z2l0aHVi/mono/actions/runs/1'
+  })
+  assert.equal(spawnCalls.length, 1)
+  assert.equal(spawnCalls[0].cmd, 'gh')
+  assert.ok(spawnCalls[0].args.includes(`repos/pan-Z2l0aHVi/mono/statuses/${sha}`))
+  assert.ok(spawnCalls[0].args.includes('context=PR review reported'))
+  assert.ok(spawnCalls[0].args.includes(`description=${'x'.repeat(140)}`))
+  assert.ok(spawnCalls[0].args.includes('target_url=https://github.com/pan-Z2l0aHVi/mono/actions/runs/1'))
 }
 
 console.log('.github/scripts/pr-review.test.mjs: all assertions passed')

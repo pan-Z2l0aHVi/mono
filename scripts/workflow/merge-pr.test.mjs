@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { evaluateMergeDecision, parseArgs, parseConclusionComment, runMergePr } from './merge-pr.mjs'
+import { evaluateMergeDecision, parseArgs, parseConclusionComment, runMergePr, touchesWorkflows } from './merge-pr.mjs'
 
 const HEAD_SHA = '1111111111111111111111111111111111111111'
 const OLD_SHA = '0000000000000000000000000000000000000000'
@@ -243,6 +243,15 @@ function makeComment({
     '--match-head-commit',
     HEAD_SHA
   ])
+}
+
+// 10. touchesWorkflows fails closed when files is missing or hits gh 100-file truncation limit
+{
+  assert.equal(touchesWorkflows(null), true)
+  assert.equal(touchesWorkflows(undefined), true)
+  assert.equal(touchesWorkflows(Array.from({ length: 100 }, (_, i) => ({ path: `src/file-${i}.ts` }))), true)
+  assert.equal(touchesWorkflows([{ path: 'src/app.ts' }]), false)
+  assert.equal(touchesWorkflows([{ path: '.github/workflows/ci.yml' }]), true)
 }
 
 console.log('scripts/workflow/merge-pr.test.mjs: all assertions passed')

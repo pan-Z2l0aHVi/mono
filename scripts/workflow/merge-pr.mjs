@@ -181,8 +181,11 @@ export function parseConclusionComment(comments, expectedHeadSha) {
   }
 }
 
+export const GH_PR_VIEW_FILES_LIMIT = 100
+
 export function touchesWorkflows(files) {
-  if (!Array.isArray(files)) return false
+  // gh pr view --json files 最多返回前 100 个文件；缺失/非数组或达到上限时保守按触及 workflow 处理（fail-closed）。
+  if (!Array.isArray(files) || files.length >= GH_PR_VIEW_FILES_LIMIT) return true
   return files.some(file => {
     const filePath = typeof file === 'string' ? file : String(file?.path ?? '')
     return filePath.startsWith('.github/workflows/')
