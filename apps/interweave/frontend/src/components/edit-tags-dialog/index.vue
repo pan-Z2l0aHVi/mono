@@ -143,7 +143,6 @@ function commit() {
         allow-custom-value
         portal
         clearable
-        filter-selected
         :disabled="busy"
         placeholder="选择或输入标签"
         aria-label="添加标签"

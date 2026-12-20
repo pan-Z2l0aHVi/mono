@@ -1,8 +1,10 @@
 import '@/components/autocomplete'
+import '@/components/combobox'
 import '@/components/context-menu'
 import '@/components/dialog'
 import '@/components/drawer'
 import '@/components/dropdown-item'
+import '@/components/multi-select'
 import '@/components/option'
 import '@/components/popover'
 import '@/components/select'
@@ -11,8 +13,11 @@ import '@/components/tooltip'
 import type * as floatingUi from '@floating-ui/dom'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { WebUiCombobox } from '@/components/combobox'
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
+import type { WebUiMultiSelect } from '@/components/multi-select'
 import type { WebUiOption } from '@/components/option'
+import type { WebUiPopover } from '@/components/popover'
 import type { WebUiTooltip } from '@/components/tooltip'
 import { getDialog, pollUntil, query, queryA11y, waitForFrame } from '@/shared/test-utils'
 
@@ -502,7 +507,133 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     expect(nestedDialog?.open).toBe(true)
     expect(nestedDialog?.matches(':modal')).toBe(true)
   })
+
+  it.each(['web-ui-combobox', 'web-ui-multi-select'] as const)(
+    '%s 在 modal dialog 内的 +N popover 挂入原生 dialog top layer 并可交互',
+    async tagName => {
+      const dialog = await openModalDialog()
+      const control = document.createElement(tagName) as WebUiCombobox | WebUiMultiSelect
+      control.portal = true
+      control.style.setProperty('--wui-input-width', '200px')
+      control.maxTags = 1
+      control.innerHTML = `
+        <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+        <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+        <web-ui-option value="c" label="Gamma">Gamma</web-ui-option>
+      `
+      control.value = ['a', 'b', 'c']
+      drawerDialogAppend(dialog, control)
+      await control.updateComplete
+
+      await pollUntil(() => Boolean(control.shadowRoot?.querySelector('.token-overflow')), '+N 折叠胶囊未出现')
+      const overflowBtn = query<HTMLButtonElement>(control.shadowRoot, '.token-overflow')
+      const popover = query<WebUiPopover>(control.shadowRoot, '.token-overflow-popover')
+
+      overflowBtn.click()
+      await pollUntil(() => popover.isOpen, '+N popover 未打开')
+      await waitForFrame()
+      await waitForFrame()
+
+      const panel = getPortalPanel(dialog, '.popover-panel')
+      expectVisibleInDialog(panel, dialog)
+      const removeBtn = query<HTMLButtonElement>(panel, '.token-remove')
+      removeBtn.click()
+      await control.updateComplete
+      expect(control.value).toHaveLength(2)
+    }
+  )
+
+  it('drawer 内 combobox 的 +N popover 挂入 drawer 原生 dialog top layer', async () => {
+    const dialog = await openDrawerDialog()
+    const combobox = document.createElement('web-ui-combobox')
+    combobox.portal = true
+    combobox.style.setProperty('--wui-input-width', '200px')
+    combobox.maxTags = 1
+    combobox.innerHTML = `
+      <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+      <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+    `
+    combobox.value = ['a', 'b']
+    drawerDialogAppend(dialog, combobox)
+    await combobox.updateComplete
+
+    await pollUntil(() => Boolean(combobox.shadowRoot?.querySelector('.token-overflow')), '+N 折叠胶囊未出现')
+    const overflowBtn = query<HTMLButtonElement>(combobox.shadowRoot, '.token-overflow')
+    const popover = query<WebUiPopover>(combobox.shadowRoot, '.token-overflow-popover')
+
+    overflowBtn.click()
+    await pollUntil(() => popover.isOpen, '+N popover 未打开')
+    await waitForFrame()
+    await waitForFrame()
+
+    const panel = getPortalPanel(dialog, '.popover-panel')
+    expectVisibleInDialog(panel, dialog)
+    expect(popover.isOpen).toBe(true)
+  })
+
+  it('slot-in-slot 包装组件内 combobox 的 +N popover 仍挂入原生 dialog top layer', async () => {
+    const wrapperTag = 'test-slot-forward-dialog'
+    if (!customElements.get(wrapperTag)) {
+      class SlotForwardDialog extends HTMLElement {
+        constructor() {
+          super()
+          const shadow = this.attachShadow({ mode: 'open' })
+          shadow.innerHTML = '<web-ui-dialog><slot></slot></web-ui-dialog>'
+        }
+      }
+      customElements.define(wrapperTag, SlotForwardDialog)
+    }
+
+    const wrapper = document.createElement(wrapperTag)
+    const combobox = document.createElement('web-ui-combobox')
+    combobox.portal = true
+    combobox.style.setProperty('--wui-input-width', '200px')
+    combobox.maxTags = 1
+    combobox.innerHTML = `
+      <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+      <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+    `
+    combobox.value = ['a', 'b']
+    wrapper.append(combobox)
+    document.body.append(wrapper)
+
+    const innerDialogHost = wrapper.shadowRoot!.querySelector('web-ui-dialog')!
+    await innerDialogHost.updateComplete
+    innerDialogHost.open = true
+    await innerDialogHost.updateComplete
+
+    const nativeDialog = getDialog(innerDialogHost)
+    await pollUntil(() => nativeDialog.open && nativeDialog.matches(':modal'), '内层 dialog 未打开')
+    await combobox.updateComplete
+    await pollUntil(() => Boolean(combobox.shadowRoot?.querySelector('.token-overflow')), '+N 折叠胶囊未出现')
+
+    const overflowBtn = query<HTMLButtonElement>(combobox.shadowRoot, '.token-overflow')
+    const popover = query<WebUiPopover>(combobox.shadowRoot, '.token-overflow-popover')
+    overflowBtn.click()
+    await pollUntil(() => popover.isOpen, '+N popover 未打开')
+    await waitForFrame()
+    await waitForFrame()
+
+    const panel = getPortalPanel(nativeDialog, '.popover-panel')
+    expectVisibleInDialog(panel, nativeDialog)
+    expect(popover.isOpen).toBe(true)
+  })
 })
+
+async function openModalDialog(): Promise<HTMLDialogElement> {
+  const modal = document.createElement('web-ui-dialog')
+  document.body.append(modal)
+  await modal.updateComplete
+
+  modal.open = true
+  await modal.updateComplete
+
+  const dialog = getDialog(modal)
+  await pollUntil(() => dialog.open && dialog.matches(':modal'), 'Expected modal dialog to open')
+  await waitForFrame()
+  await waitForFrame()
+  return dialog
+}
 
 function getPortalPanel(dialog: HTMLDialogElement, selector: string): HTMLElement {
   const host = Array.from(dialog.children).find(element => element.shadowRoot?.querySelector(selector))

@@ -12,6 +12,8 @@
 }
 
 .token-pill {
+  cursor: default;
+
   display: inline-flex;
   flex: 0 1 auto;
   gap: var(--wui-space-1, 4px);
@@ -26,7 +28,7 @@
 
   font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
   font-weight: var(--wui-font-weight-medium, 500);
-  line-height: 1;
+  line-height: 1.4;
   color: var(--wui-token-color, var(--wui-color-text, #1b1b20));
 
   background-color: var(--wui-token-bg, color-mix(in srgb, var(--wui-color-text, #1b1b20) 7%, transparent));
@@ -42,6 +44,11 @@
 
 .token-pill[data-readonly] {
   padding-right: var(--wui-space-2, 8px);
+}
+
+:host([disabled]) .token-pill,
+:host([data-form-disabled]) .token-pill {
+  cursor: not-allowed;
 }
 
 .token-pill[data-highlighted] {
@@ -87,7 +94,7 @@
 
 .token-remove {
   touch-action: manipulation;
-  cursor: pointer;
+  cursor: default;
 
   display: inline-flex;
   flex-shrink: 0;
@@ -156,6 +163,11 @@
   }
 }
 
+:host([disabled]) .token-remove,
+:host([data-form-disabled]) .token-remove {
+  cursor: not-allowed;
+}
+
 :host([data-wui-pointer-focus]) .token-remove:focus-visible {
   outline-color: transparent;
 }
@@ -171,7 +183,7 @@
 
 .token-overflow {
   touch-action: manipulation;
-  cursor: pointer;
+  cursor: default;
   user-select: none;
 
   display: inline-flex;
@@ -186,7 +198,7 @@
 
   font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
   font-weight: var(--wui-font-weight-medium, 500);
-  line-height: 1;
+  line-height: 1.4;
   color: var(--wui-token-overflow-color, var(--wui-color-text-secondary, #6a6a70));
 
   appearance: none;
@@ -213,6 +225,11 @@
   outline: var(--wui-focus-ring-width, 3px) solid
     var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   outline-offset: 1px;
+}
+
+:host([disabled]) .token-overflow,
+:host([data-form-disabled]) .token-overflow {
+  cursor: not-allowed;
 }
 
 :host([data-wui-pointer-focus]) .token-overflow:focus-visible {
@@ -290,7 +307,7 @@
 
   font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
   font-weight: var(--wui-font-weight-medium, 500);
-  line-height: 1;
+  line-height: 1.4;
 }
 
 .token-measure-item[data-has-prefix] {
@@ -325,7 +342,7 @@
 
   font-size: var(--wui-token-font-size, var(--wui-font-size-caption, 12px));
   font-weight: var(--wui-font-weight-medium, 500);
-  line-height: 1;
+  line-height: 1.4;
 }
 
 .token-a11y-only {

@@ -241,4 +241,51 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     expect(inlineSvgAfter.getAttribute('data-test-svg')).toBe('alpha')
     expect(inlineSvgAfter).not.toBe(portalSvgs[0])
   })
+
+  it('胶囊与 +N 按钮使用 default 光标、禁用态保持 not-allowed，且西文下伸部不被截断', async () => {
+    const el = document.createElement('web-ui-multi-select')
+    el.style.setProperty('--wui-input-width', '240px')
+    el.maxTags = 2
+    el.innerHTML = `
+      <web-ui-option value="jpeg" label="jpeg">jpeg</web-ui-option>
+      <web-ui-option value="jpg" label="jpg">jpg</web-ui-option>
+      <web-ui-option value="webp" label="webp">webp</web-ui-option>
+    `
+    el.value = ['jpeg', 'jpg', 'webp']
+    document.body.append(el)
+    await el.updateComplete
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
+
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+    const pill = query<HTMLElement>(el.shadowRoot, '.token-pill')
+    const label = query<HTMLElement>(el.shadowRoot, '.token-label')
+    const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+
+    // 高度与下伸部不裁切契约
+    expect(Math.round(control.getBoundingClientRect().height)).toBe(36)
+    expect(Math.round(pill.getBoundingClientRect().height)).toBe(24)
+    expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight)
+
+    // 正常态光标：胶囊 / 删除 / +N 均为 default
+    expect(getComputedStyle(control).cursor).toBe('default')
+    expect(getComputedStyle(pill).cursor).toBe('default')
+    expect(getComputedStyle(removeBtn).cursor).toBe('default')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('default')
+
+    // disabled 态光标保持 not-allowed
+    el.disabled = true
+    await el.updateComplete
+    expect(getComputedStyle(pill).cursor).toBe('not-allowed')
+    expect(getComputedStyle(removeBtn).cursor).toBe('not-allowed')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('not-allowed')
+
+    // data-form-disabled 态光标保持 not-allowed
+    el.disabled = false
+    el.setAttribute('data-form-disabled', '')
+    await el.updateComplete
+    expect(getComputedStyle(pill).cursor).toBe('not-allowed')
+    expect(getComputedStyle(removeBtn).cursor).toBe('not-allowed')
+    expect(getComputedStyle(overflowBtn).cursor).toBe('not-allowed')
+  })
 })
