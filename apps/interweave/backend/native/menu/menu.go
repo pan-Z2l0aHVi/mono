@@ -189,6 +189,7 @@ func windowMenu(mac bool, locale i18n.Locale) Node {
 func helpMenu(locale i18n.Locale) Node {
 	t := func(k i18n.Key) string { return i18n.T(locale, k) }
 	return submenu(t(i18n.KeyMenuHelp),
+		commandNode(t(i18n.KeyMenuWebsite), "", menucontract.CommandOpenWebsite),
 		commandNode(t(i18n.KeyMenuDocumentation), "", menucontract.CommandOpenDocumentation),
 	)
 }

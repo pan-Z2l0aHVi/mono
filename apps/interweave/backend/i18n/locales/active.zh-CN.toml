@@ -145,6 +145,9 @@ other = "前置全部窗口"
 ["menu.help"]
 other = "帮助"
 
+["menu.website"]
+other = "产品官网"
+
 ["menu.documentation"]
 other = "Interweave 文档"
 

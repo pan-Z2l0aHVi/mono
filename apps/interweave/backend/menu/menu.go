@@ -51,6 +51,7 @@ const (
 	CommandNavigateForward     Command = "navigate-forward"
 	CommandOpenSettings        Command = "open-settings"
 	CommandCheckForUpdates     Command = "check-for-updates"
+	CommandOpenWebsite         Command = "open-website"
 	CommandOpenDocumentation   Command = "open-documentation"
 	CommandReloadWindow        Command = "reload-window"
 	CommandCopyAsPlainText     Command = "copy-as-plain-text"
@@ -96,6 +97,7 @@ func IsCommand(value string) bool {
 		CommandNavigateForward,
 		CommandOpenSettings,
 		CommandCheckForUpdates,
+		CommandOpenWebsite,
 		CommandOpenDocumentation,
 		CommandReloadWindow,
 		CommandCopyAsPlainText,

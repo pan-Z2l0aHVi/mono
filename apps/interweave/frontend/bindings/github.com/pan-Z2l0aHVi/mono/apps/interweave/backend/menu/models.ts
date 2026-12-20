@@ -24,6 +24,7 @@ export enum Command {
     CommandNavigateForward = "navigate-forward",
     CommandOpenSettings = "open-settings",
     CommandCheckForUpdates = "check-for-updates",
+    CommandOpenWebsite = "open-website",
     CommandOpenDocumentation = "open-documentation",
     CommandReloadWindow = "reload-window",
     CommandCopyAsPlainText = "copy-as-plain-text",

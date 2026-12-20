@@ -38,6 +38,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// officialWebsiteURL 是产品官网地址（用于 Help 菜单入口与升级后首次启动引导）。
+const officialWebsiteURL = "https://greypan.com/mono/official-website/interweave"
+
 // documentationURL 是 Help 菜单打开的文档地址。
 const documentationURL = "https://github.com/pan-Z2l0aHVi/mono/tree/main/apps/interweave"
 
@@ -106,6 +109,26 @@ func windowsSnapLayoutsDisabled() bool {
 	default:
 		return false
 	}
+}
+
+// shouldOpenWebsiteAfterUpgrade 判断本次启动是否应在系统浏览器打开产品官网。
+// 遵循「宁愿不触发也不要多触发」原则：仅在正式版、非开机自启轻量模式、存在已记录旧版本，
+// 且旧版本与当前版本均为合法稳定 SemVer 并严格递增时返回 true；全新安装、同版本重启、降级或开发版均不触发。
+func shouldOpenWebsiteAfterUpgrade(isProd, startInLightMode, versionChanged bool, prevVersion, currentVersion string) bool {
+	if !isProd || startInLightMode || !versionChanged {
+		return false
+	}
+	prev := strings.TrimSpace(prevVersion)
+	cur := strings.TrimSpace(currentVersion)
+	if prev == "" || cur == "" || prev == cur {
+		return false
+	}
+	prevSem, prevErr := updater.ParseStableSemVer(prev)
+	curSem, curErr := updater.ParseStableSemVer(cur)
+	if prevErr != nil || curErr != nil {
+		return false
+	}
+	return curSem.Compare(prevSem) > 0
 }
 
 // appDescription 是原生关于面板里 Description 一栏。原生面板只显示 Name / Description / Icon，
@@ -525,6 +548,7 @@ func run() error {
 		shell.Config{
 			MinSize:          shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
 			FallbackSize:     shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
+			WebsiteURL:       officialWebsiteURL,
 			ReleasesURL:      releasesURL,
 			CheckForUpdates:  updaterCtrl.TriggerCheck,
 			StartInLightMode: startInLightMode,
@@ -542,6 +566,18 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(desktopShell.PresentWindow)
 	})
+	if shouldOpenWebsiteAfterUpgrade(isProductionBuild, startInLightMode, rt.AppVersionChanged(), rt.PreviousAppVersion(), version) {
+		var openWebsiteOnce sync.Once
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+			openWebsiteOnce.Do(func() {
+				go func() {
+					if err := osService.OpenExternal(context.Background(), officialWebsiteURL); err != nil {
+						log.Printf("interweave: failed to open official website after upgrade: %v", err)
+					}
+				}()
+			})
+		})
+	}
 	if initialSettings.AutoCheckUpdates {
 		var startupCheckOnce sync.Once
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {

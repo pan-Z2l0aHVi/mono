@@ -985,9 +985,10 @@ func (c *cacheIndex) ClearRemoteNeg(ctx context.Context, locHash string) error {
 }
 
 type versionSyncResult struct {
-	VersionChanged bool
-	ClearedNeg     int64
-	ResetSWRErrors int64
+	VersionChanged  bool
+	PreviousVersion string
+	ClearedNeg      int64
+	ResetSWRErrors  int64
 }
 
 // ClearRemoteNegIfVersionChanged 在应用版本变更（含首次升级自未记录版本的旧库）时清空持久化负缓存
@@ -1056,9 +1057,10 @@ func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVers
 		log.Printf("interweave: cleared %d remote negative cache and reset %d SWR error backoff entries on app version change (%q -> %q)", clearedNeg, resetSWR, prev, version)
 	}
 	return versionSyncResult{
-		VersionChanged: true,
-		ClearedNeg:     clearedNeg,
-		ResetSWRErrors: resetSWR,
+		VersionChanged:  true,
+		PreviousVersion: prev,
+		ClearedNeg:      clearedNeg,
+		ResetSWRErrors:  resetSWR,
 	}, nil
 }
 

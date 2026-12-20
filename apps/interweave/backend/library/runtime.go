@@ -152,17 +152,18 @@ type RuntimeOptions struct {
 // 关停排空序严格遵循 v4 规范：
 // localServer → media/thumbs → watcher & syncCoordinator → hashBackfill → core.ShutdownRecoveryScans() → db.Close()。
 type Runtime struct {
-	db                *storage.DB
-	core              *core.Library
-	previews          *assets.PendingPreviewRegistry
-	gate              *watch.AvailabilityGate
-	watcher           *watch.Watcher
-	syncCoordinator   *SyncCoordinator
-	thumbs            *assets.ThumbnailStore
-	media             *assets.Handler
-	localServer       *assets.LocalServer
-	urlBuilder        assets.URLBuilder
-	appVersionChanged bool
+	db                 *storage.DB
+	core               *core.Library
+	previews           *assets.PendingPreviewRegistry
+	gate               *watch.AvailabilityGate
+	watcher            *watch.Watcher
+	syncCoordinator    *SyncCoordinator
+	thumbs             *assets.ThumbnailStore
+	media              *assets.Handler
+	localServer        *assets.LocalServer
+	urlBuilder         assets.URLBuilder
+	appVersionChanged  bool
+	previousAppVersion string
 
 	stateMu     sync.Mutex
 	started     bool
@@ -237,9 +238,10 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		}
 	}
 	appVersionChanged := false
+	previousAppVersion := ""
 	if thumbs != nil {
 		if opts.AppVersion != "" {
-			appVersionChanged = thumbs.SyncAppVersion(opts.AppVersion)
+			appVersionChanged, previousAppVersion = thumbs.SyncAppVersion(opts.AppVersion)
 		}
 		thumbs.SetRemoteFetcher(remoteStreamAdapter{fetcher: fetcher})
 		thumbs.SetOfflineSourceLister(func(ctx context.Context) (map[string]struct{}, error) {
@@ -295,17 +297,18 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	coreLib.SetPendingPreviews(pendingPreviewAdapter{registry: previews, urls: urlBuilder})
 
 	return &Runtime{
-		db:                db,
-		core:              coreLib,
-		previews:          previews,
-		gate:              gate,
-		watcher:           watcher,
-		syncCoordinator:   syncCoordinator,
-		thumbs:            thumbs,
-		media:             mediaHandler,
-		localServer:       localServer,
-		urlBuilder:        urlBuilder,
-		appVersionChanged: appVersionChanged,
+		db:                 db,
+		core:               coreLib,
+		previews:           previews,
+		gate:               gate,
+		watcher:            watcher,
+		syncCoordinator:    syncCoordinator,
+		thumbs:             thumbs,
+		media:              mediaHandler,
+		localServer:        localServer,
+		urlBuilder:         urlBuilder,
+		appVersionChanged:  appVersionChanged,
+		previousAppVersion: previousAppVersion,
 	}, nil
 }
 
@@ -323,6 +326,9 @@ func (r *Runtime) MediaURLBuilder() assets.URLBuilder { return r.urlBuilder }
 
 // AppVersionChanged 返回本次启动是否检测到应用版本变化（用于触发一次性升级后缓存回收）。
 func (r *Runtime) AppVersionChanged() bool { return r.appVersionChanged }
+
+// PreviousAppVersion 返回本次启动发生版本变化前记录的旧版本号（全新安装或同版本启动为空串）。
+func (r *Runtime) PreviousAppVersion() string { return r.previousAppVersion }
 
 // SetPreviewEvictHandler 晚绑定 pending 预览 LRU 驱逐回调。
 func (r *Runtime) SetPreviewEvictHandler(handler func(token string)) {

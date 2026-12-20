@@ -145,6 +145,9 @@ other = "Bring All to Front"
 ["menu.help"]
 other = "Help"
 
+["menu.website"]
+other = "Official Website"
+
 ["menu.documentation"]
 other = "Interweave Documentation"
 

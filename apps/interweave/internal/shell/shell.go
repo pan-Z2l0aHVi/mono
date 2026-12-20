@@ -164,6 +164,7 @@ type StateSource interface {
 type Config struct {
 	MinSize         WindowSize
 	FallbackSize    WindowSize
+	WebsiteURL      string
 	ReleasesURL     string
 	CheckForUpdates func()
 	// StartInLightMode 为 true 且「关闭时最小化到托盘」开启时，Init 直接进入轻量模式，
@@ -184,6 +185,7 @@ type Config struct {
 type DesktopShell struct {
 	host             DesktopHost
 	state            StateSource
+	websiteURL       string
 	releasesURL      string
 	checkForUpdates  func()
 	startInLightMode bool
@@ -222,6 +224,7 @@ func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopSh
 	return &DesktopShell{
 		host:             host,
 		state:            state,
+		websiteURL:       cfg.WebsiteURL,
 		releasesURL:      cfg.ReleasesURL,
 		checkForUpdates:  cfg.CheckForUpdates,
 		startInLightMode: cfg.StartInLightMode,
@@ -439,6 +442,13 @@ func (s *DesktopShell) HandleMenuCommand(command menucontract.Command) {
 		}
 		if err := s.host.OpenExternal(context.Background(), s.releasesURL); err != nil {
 			log.Printf("interweave: failed to open the releases page: %v", err)
+		}
+	case menucontract.CommandOpenWebsite:
+		if s.websiteURL == "" {
+			return
+		}
+		if err := s.host.OpenExternal(context.Background(), s.websiteURL); err != nil {
+			log.Printf("interweave: failed to open the official website: %v", err)
 		}
 	default:
 		s.host.EmitMenuCommand(command)
