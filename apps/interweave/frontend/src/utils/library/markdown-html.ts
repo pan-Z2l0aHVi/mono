@@ -109,6 +109,9 @@ function pruneElement(node: Element): void {
       node.setAttribute('data-md-link-dead', '')
     } else {
       node.setAttribute(SANITIZED_LINK_ATTRIBUTE, target)
+      if (/^https?:/i.test(target) && node.querySelector('img') === null) {
+        appendExternalArrow(node)
+      }
     }
     return
   }
@@ -123,4 +126,23 @@ function pruneElement(node: Element): void {
       node.setAttribute('referrerpolicy', 'no-referrer')
     }
   }
+}
+
+/** 为 http(s) 文本外链追加不换行右侧箭头，且在二次清洗后仍保持幂等与 `aria-hidden="true"`。 */
+function appendExternalArrow(anchor: Element): void {
+  const lastElement = anchor.lastElementChild
+  const trailingArrow =
+    lastElement !== null && lastElement.tagName.toLowerCase() === 'span' && lastElement.textContent?.trim() === '↗'
+      ? lastElement
+      : null
+  if (trailingArrow !== null) {
+    trailingArrow.setAttribute('aria-hidden', 'true')
+    return
+  }
+  const doc = anchor.ownerDocument
+  anchor.append(doc.createTextNode('\u00a0'))
+  const marker = doc.createElement('span')
+  marker.setAttribute('aria-hidden', 'true')
+  marker.textContent = '↗'
+  anchor.append(marker)
 }

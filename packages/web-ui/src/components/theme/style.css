@@ -432,3 +432,14 @@
     --wui-color-glass-ring: ButtonText;
   }
 }
+
+/*
+ * 触屏设备（pointer: coarse）交互控件基准从 36px 抬升至 40px，贴近 44px 触控热区建议。
+ * 统一在主题层声明，所有使用 <web-ui-theme> 的应用自动继承（dropdown-item / option / button /
+ * input / select / combobox / multi-select / layout / image-preview 均跟随 --wui-control-size）。
+ */
+@media (pointer: coarse) {
+  :host {
+    --wui-control-size: 40px;
+  }
+}

@@ -391,11 +391,11 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
 
   override firstUpdated() {
     this._session.firstUpdated()
-    this._syncAdornmentSlots()
     this._layoutMeasure.connect()
   }
 
   override willUpdate() {
+    if (!this.hasUpdated) this._syncInitialAdornmentSlots()
     this._session.syncDisabled()
     this._session.refreshOptions()
     this._syncSelected()
@@ -412,11 +412,19 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
       this._layoutMeasure.schedule()
     }
     this.toggleAttribute('focused', this._focused)
+    this.toggleAttribute('data-has-prefix', this._hasPrefix)
     this._syncOpenAttribute()
     this._session.syncInert()
     this._syncValidity()
     this._session.syncOpenWithContent()
     if (this._highlightedTokenIndex < 0) this._releasePendingDeleteEscape()
+  }
+
+  /** 首帧渲染前从 light DOM 同步前后缀槽位存在性，避免在 firstUpdated 写 @state 触发 change-in-update。 */
+  private _syncInitialAdornmentSlots() {
+    const children = Array.from(this.children)
+    this._hasPrefix = children.some(el => el.slot === 'prefix')
+    this._hasSuffix = children.some(el => el.slot === 'suffix')
   }
 
   private _syncValidity() {

@@ -241,12 +241,9 @@ onUnmounted(() => {
 
         <div
           slot="header"
-          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-[calc(100vw-60px)] mobile:gap-1.5 mobile:px-2 mobile:py-2"
+          class="flex h-full w-full items-center justify-end gap-2 px-4 py-2 mobile:w-auto mobile:flex-1 mobile:min-w-0 mobile:gap-1.5 mobile:pl-1 mobile:pr-2 mobile:py-2"
         >
-          <div
-            ref="controlsRef"
-            class="flex min-w-0 items-center gap-2 mobile:gap-0.5 mobile:[--wui-control-size:32px]"
-          >
+          <div ref="controlsRef" class="flex min-w-0 items-center gap-2 mobile:gap-0.5">
             <div
               :class="
                 searchOpen

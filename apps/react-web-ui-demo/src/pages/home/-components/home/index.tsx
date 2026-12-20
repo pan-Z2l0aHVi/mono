@@ -613,7 +613,7 @@ function Home() {
 
         <div className="mt-10 flex justify-center">
           <web-ui-button className="[--wui-button-cursor:pointer]" onClick={() => void navigate({ to: '/components' })}>
-            查看全部组件
+            <span>查看全部组件</span>
             <web-ui-icon slot="suffix" icon={lucideArrowRight} size={15}></web-ui-icon>
           </web-ui-button>
         </div>

@@ -19,6 +19,9 @@ function resolveLinkHref(href: string, base: string): string {
   return `${base}/${href.slice(2)}`
 }
 
+/** 匹配双引号、单引号或无引号的 `href`，且要求前导空白或字符串起始，避免误命中 `data-href`。 */
+const HREF_ATTR = /(^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+
 /** 匹配双引号、单引号或无引号的 `rel`，避免只认一种写法而追加出重复属性。 */
 const REL_ATTR = /(^|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
 
@@ -32,35 +35,38 @@ function withRelTokens(attrs: string): string {
   return `${attrs.slice(0, match.index)}${match[1]}rel="${tokens.join(' ')}"${attrs.slice(end)}`
 }
 
+/** 将相对路径 `href="./..."`（兼容双引号与单引号）改写为基于仓库基址的链接。 */
+function rewriteRelativeAnchorLinks(content: string, base: string): string {
+  return content.replace(/(^|\s)href=(["'])\.\//gi, `$1href=$2${base}/`)
+}
+
 /**
- * 给指向仓库源文件的链接补外链语义：新标签页打开并追加外链标识，避免被误认为站内切换。
- * 只处理落在仓库基址下的锚点；外部链接与非绝对基址保持原样。
+ * 给全部 `http(s)` 外部链接补全外链语义：新标签页打开、合并 `noopener noreferrer`，
+ * 并对非图片文本链接以不换行空格追加右侧 `↗` 视觉提示（避免窄屏孤立折行）。
  */
-function annotateExternalAnchors(content: string, base: string): string {
-  if (!/^https?:\/\//i.test(base)) return content
-  const prefix = `${base}/`
+function annotateExternalAnchors(content: string): string {
   return content.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (whole, attrs: string, inner: string) => {
-    const href = /(^|\s)href="([^"]*)"/i.exec(attrs)?.[2]
-    if (!href || !href.startsWith(prefix)) return whole
+    const hrefMatch = HREF_ATTR.exec(attrs)
+    const href = hrefMatch?.[2] ?? hrefMatch?.[3] ?? hrefMatch?.[4]
+    if (!href || !/^https?:\/\//i.test(href)) return whole
     let nextAttrs = attrs
     if (!/(^|\s)target\s*=/i.test(nextAttrs)) nextAttrs += ' target="_blank"'
     nextAttrs = withRelTokens(nextAttrs)
-    const nextInner = inner.includes(EXTERNAL_MARKER) ? inner : `${inner} ${EXTERNAL_MARKER}`
+    const hasImage = /<img\b/i.test(inner)
+    const hasArrow = inner.includes(EXTERNAL_MARKER) || /<span\b[^>]*>\s*↗\s*<\/span>\s*$/i.test(inner)
+    const nextInner = hasImage || hasArrow ? inner : `${inner}\u00a0${EXTERNAL_MARKER}`
     return `<a${nextAttrs}>${nextInner}</a>`
   })
 }
 
-/** 将 README 中相对文件链接与图片路径指向其仓库位置。 */
+/** 将 README 中相对文件链接与图片路径指向其仓库位置，并统一全部 http(s) 外链的新标签页与箭头样式。 */
 export function resolveReadmeLinks(nodes: readonly MetaNode[], base: string): MetaNode[] {
   const normalizedBase = base.replace(/\/+$/, '')
   return nodes.map(node => ({
     ...node,
     ...(node.content
       ? {
-          content: annotateExternalAnchors(
-            node.content.replaceAll('href="./', `href="${normalizedBase}/`),
-            normalizedBase
-          )
+          content: annotateExternalAnchors(rewriteRelativeAnchorLinks(node.content, normalizedBase))
         }
       : {}),
     ...(node.src ? { src: resolveImageSrc(node.src, normalizedBase) } : {}),

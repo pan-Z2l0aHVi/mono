@@ -12,7 +12,7 @@ describe('sanitizeInlineHtml', () => {
     expect(html).not.toContain('onclick')
   })
 
-  it('https 链接改写为受控属性，点击不再交给 WebView 导航', () => {
+  it('https 链接改写为受控属性并追加不换行右侧箭头，点击不再交给 WebView 导航', () => {
     const { html } = sanitizeInlineHtml('<a href="https://example.com/a">link</a>')
     const anchor = document.createElement('div')
     anchor.innerHTML = html
@@ -20,6 +20,27 @@ describe('sanitizeInlineHtml', () => {
     // href 已剥掉：WebView 不会因点击导航；目标改写到受控属性，由预览层拦截后交系统浏览器。
     expect(element.hasAttribute('href')).toBe(false)
     expect(element.getAttribute(SANITIZED_LINK_ATTRIBUTE)).toBe('https://example.com/a')
+    expect(element.innerHTML).toBe('link&nbsp;<span aria-hidden="true">↗</span>')
+  })
+
+  it('mailto 与含 <img> 的链接不追加右侧箭头，二次清洗保持幂等且保留 aria-hidden', () => {
+    const { html: mailHtml } = sanitizeInlineHtml('<a href="mailto:a@b.c">mail</a>')
+    expect(mailHtml).not.toContain('↗')
+
+    const { html: imgHtml } = sanitizeInlineHtml(
+      '<a href="https://example.com"><img src="https://example.com/a.png" alt="a"></a>'
+    )
+    expect(imgHtml).not.toContain('↗')
+
+    const { html: once } = sanitizeInlineHtml('<a href="https://example.com/a">link</a>')
+    const rewrapped = once.replace(
+      `${SANITIZED_LINK_ATTRIBUTE}="https://example.com/a"`,
+      'href="https://example.com/a"'
+    )
+    const { html: twice } = sanitizeInlineHtml(rewrapped)
+    expect(twice).toBe(once)
+    expect(twice.match(/↗/g)).toHaveLength(1)
+    expect(twice).toContain('aria-hidden="true"')
   })
 
   it('javascript: 与相对地址链接都判死，mailto 链接保留为受控属性', () => {
