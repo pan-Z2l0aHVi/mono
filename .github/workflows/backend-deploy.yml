@@ -179,7 +179,7 @@ jobs:
       #     printf '%s\n' "$VPS_SSH_KEY" > "${RUNNER_TEMP}/vps_id_ed25519"
       #     printf '%s\n' "$VPS_HOST_KEY" > "${RUNNER_TEMP}/vps_known_hosts"
       #
-      # - name: Phase 1 — VPS pre-sync sentinel, snapshot, and Caddy rollback tag
+      # - name: Phase 1 — VPS pre-sync sentinel and config snapshot
       #   env:
       #     VPS_HOST: ${{ secrets.VPS_HOST }}
       #     VPS_PORT: ${{ secrets.VPS_PORT }}
@@ -208,7 +208,6 @@ jobs:
       #     rsync -av --delete \
       #       --exclude='.env' \
       #       --exclude='compose.override.yaml' \
-      #       --exclude='caddy.local/' \
       #       --exclude='backups/' \
       #       --exclude='certs/' \
       #       --exclude='.rollback-prev/' \
