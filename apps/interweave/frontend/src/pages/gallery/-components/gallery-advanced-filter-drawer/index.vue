@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { WebUiDrawer, WebUiEvent, WebUiInput, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
-import { lucideListRestart, lucideSearch } from '@greypan/web-ui/icons'
+import type { WebUiCombobox, WebUiDrawer, WebUiEvent, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
+import { lucideListRestart, uixHashtagSearch } from '@greypan/web-ui/icons'
 import { computed, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
@@ -41,16 +41,36 @@ const emit = defineEmits<{
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const tagClickAction = ref<TagClickAction>('include')
 const tagSearchQuery = ref('')
+const tagComboboxRef = ref<WebUiCombobox | null>(null)
+
+function resetTagCombobox() {
+  tagSearchQuery.value = ''
+  if (tagComboboxRef.value) {
+    tagComboboxRef.value.open = false
+    tagComboboxRef.value.inputValue = ''
+  }
+}
 
 watch(
   () => props.open,
   open => {
     if (!open) {
-      tagSearchQuery.value = ''
+      resetTagCombobox()
       tagClickAction.value = 'include'
     }
   }
 )
+
+watch(
+  () => props.untaggedOnly,
+  untagged => {
+    if (untagged) {
+      resetTagCombobox()
+    }
+  }
+)
+
+const activeModeTags = computed(() => (tagClickAction.value === 'exclude' ? props.excludeTags : props.includeTags))
 
 const filteredTagNames = computed(() => {
   const q = tagSearchQuery.value.trim().toLowerCase()
@@ -109,11 +129,36 @@ function handleTagMatchModeChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 }
 
 function handleTagClickActionChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
-  tagClickAction.value = event.target.value as TagClickAction
+  const next = event.target.value as TagClickAction
+  if (next !== tagClickAction.value) {
+    tagClickAction.value = next
+    resetTagCombobox()
+  }
 }
 
-function handleTagSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
-  tagSearchQuery.value = event.target.value
+function handleTagInputValueChange(event: CustomEvent<{ value: string }>) {
+  tagSearchQuery.value = event.detail.value
+}
+
+function handleTagComboboxChange(event: WebUiEvent<WebUiCombobox, 'change'>) {
+  const next = event.target.value
+  const current = activeModeTags.value
+  const currentSet = new Set(current)
+  const nextSet = new Set(next)
+  const toggle = (tag: string) => {
+    if (tagClickAction.value === 'exclude') {
+      emit('toggleExcludeTag', tag)
+    } else {
+      emit('toggleIncludeTag', tag)
+    }
+  }
+
+  for (const tag of next) {
+    if (!currentSet.has(tag)) toggle(tag)
+  }
+  for (const tag of current) {
+    if (!nextSet.has(tag)) toggle(tag)
+  }
 }
 
 function handleTagClick(tag: string) {
@@ -161,27 +206,35 @@ function handleTagClick(tag: string) {
         <div :class="cardGroupClass">
           <web-ui-collapse :open="!untaggedOnly">
             <div slot="content">
-              <div v-if="allTagNames.length > 8" class="px-1 pt-2.5">
-                <web-ui-input
+              <div v-if="allTagNames.length > 0" class="px-1 pt-2.5">
+                <web-ui-combobox
+                  ref="tagComboboxRef"
                   variant="ghost"
-                  class="block w-full [--wui-input-width:100%]"
+                  portal
+                  clearable
+                  .value="activeModeTags"
+                  .inputValue="tagSearchQuery"
+                  .ariaLabels="{ clear: webUiClearLabel() }"
                   placeholder="筛选标签"
                   aria-label="筛选标签"
-                  clearable
-                  .ariaClearLabel="webUiClearLabel()"
-                  :value="tagSearchQuery"
-                  @input="handleTagSearchInput"
+                  class="block w-full [--wui-combobox-max-width:100%] [--wui-input-width:100%]"
+                  @change="handleTagComboboxChange"
+                  @input-value-change="handleTagInputValueChange"
                 >
-                  <web-ui-icon slot="prefix" :icon="lucideSearch" />
-                </web-ui-input>
+                  <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />
+                  <web-ui-option v-for="tag in allTagNames" :key="tag" :value="tag" :label="tag">
+                    {{ tag }}
+                  </web-ui-option>
+                </web-ui-combobox>
               </div>
 
-              <div class="px-4 pb-3" :class="allTagNames.length > 8 ? 'pt-2' : 'pt-3.5'">
+              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-2' : 'pt-3.5'">
                 <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
                   <ResourceTag
                     v-for="tag in filteredTagNames"
                     :key="tag"
                     interactive
+                    ghost-hover
                     :name="tag"
                     :color="tagColors[tag]"
                     :state="tagState(tag)"
@@ -205,7 +258,6 @@ function handleTagClick(tag: string) {
                 <span class="text-sm text-(--wui-color-text)">点选操作</span>
                 <web-ui-segmented
                   aria-label="标签点选操作"
-                  class="[--wui-control-size:28px] [--wui-font-size:12px]"
                   :value="tagClickAction"
                   @change="handleTagClickActionChange"
                 >
@@ -216,12 +268,7 @@ function handleTagClick(tag: string) {
 
               <div :class="cardRowClass">
                 <span class="text-sm text-(--wui-color-text)">匹配方式</span>
-                <web-ui-segmented
-                  aria-label="标签匹配模式"
-                  class="[--wui-control-size:28px] [--wui-font-size:12px]"
-                  :value="tagMatchMode"
-                  @change="handleTagMatchModeChange"
-                >
+                <web-ui-segmented aria-label="标签匹配模式" :value="tagMatchMode" @change="handleTagMatchModeChange">
                   <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
                   <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
                 </web-ui-segmented>
@@ -271,12 +318,7 @@ function handleTagClick(tag: string) {
         <div :class="cardGroupClass">
           <div class="box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2">
             <span class="text-sm text-(--wui-color-text)">资源来源</span>
-            <web-ui-segmented
-              aria-label="来源筛选"
-              class="[--wui-control-size:28px] [--wui-font-size:12px]"
-              :value="filterSource"
-              @change="handleSourceChange"
-            >
+            <web-ui-segmented aria-label="来源筛选" :value="filterSource" @change="handleSourceChange">
               <web-ui-segmented-trigger value="all">全部</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="file">本地</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="url">链接</web-ui-segmented-trigger>
@@ -288,7 +330,7 @@ function handleTagClick(tag: string) {
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-[color-mix(in_srgb,var(--interweave-ios-destructive)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--interweave-ios-destructive)_10%,transparent)]"
+            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('reset')"
           >
             <web-ui-icon :icon="lucideListRestart" :size="15" />

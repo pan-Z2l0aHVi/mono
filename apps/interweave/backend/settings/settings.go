@@ -3,6 +3,7 @@ package settings
 import (
 	"math"
 	"runtime"
+	"strings"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 )
@@ -293,6 +294,8 @@ type Settings struct {
 	AutoLaunch bool `json:"autoLaunch"`
 	// AutoCheckUpdates 控制是否在每次启动应用时后台静默检查更新，发现新版本后弹出更新窗口，默认关闭。
 	AutoCheckUpdates bool `json:"autoCheckUpdates"`
+	// SkippedUpdateVersion 记录用户点击「跳过此版本」后的标准语义版本号（不带 v 前缀，如 "1.2.0"），空串表示未跳过。
+	SkippedUpdateVersion string `json:"skippedUpdateVersion,omitempty"`
 	// Zoom 是界面缩放的百分比，只能取 zoomPresets 里的值。
 	Zoom int `json:"zoom"`
 	// MCPEnabled 控制是否启用本机内嵌 MCP Streamable HTTP 服务，默认关闭。
@@ -353,5 +356,30 @@ func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnMCPPort, i18n.Data{"Value": s.MCPPort, "Fallback": defaultMCPPort}))
 		s.MCPPort = defaultMCPPort
 	}
+	s.SkippedUpdateVersion = normalizeSkippedUpdateVersion(s.SkippedUpdateVersion)
 	return s, resolved, warnings
+}
+
+func normalizeSkippedUpdateVersion(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	trimmed = strings.TrimPrefix(trimmed, "v")
+	trimmed = strings.TrimPrefix(trimmed, "V")
+	if trimmed == "" {
+		return ""
+	}
+	parts := strings.Split(trimmed, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	for _, part := range parts {
+		if part == "" {
+			return ""
+		}
+		for i := 0; i < len(part); i++ {
+			if part[i] < '0' || part[i] > '9' {
+				return ""
+			}
+		}
+	}
+	return trimmed
 }

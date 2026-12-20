@@ -255,7 +255,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
           filterSource: 'all',
           filterKind: 'all',
           filterAvailability: 'all',
-          filterTag: '',
+          filterTags: [],
           sort: 'createdAt',
           sortDirection: 'desc',
           allTagNames: [],

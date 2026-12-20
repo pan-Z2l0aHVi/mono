@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import { lucidePenLine, lucideTags, octiconTrash16 } from '@greypan/web-ui/icons'
+import { lucidePenLine, uixSharpTrendingHashtag, octiconTrash16 } from '@greypan/web-ui/icons'
 import type { ComponentPublicInstance } from 'vue'
 
 import type { ResourceKind, ResourceSourceView, TagColor } from '@/stores/library'
@@ -143,7 +143,7 @@ const nameClass = 'min-w-0 flex-1 wrap-anywhere text-sm font-medium leading-[1.3
                 aria-label="编辑标签"
                 @click="emit('editTags')"
               >
-                <web-ui-icon :icon="lucideTags" :size="14" />
+                <web-ui-icon :icon="uixSharpTrendingHashtag" :size="14" />
               </web-ui-button>
             </web-ui-tooltip>
             <web-ui-tooltip portal :content="removeLabel ?? '移除待导入资源'" :placement="tooltipPlacement">

@@ -22,7 +22,7 @@ async function mountToolbar(onSearchOpen: (value: boolean) => void) {
         filterSource: 'all',
         filterKind: 'all',
         filterAvailability: 'all',
-        filterTag: '',
+        filterTags: [],
         sort: 'createdAt',
         sortDirection: 'desc',
         allTagNames: [],

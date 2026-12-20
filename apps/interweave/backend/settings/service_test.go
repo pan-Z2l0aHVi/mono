@@ -428,3 +428,35 @@ func TestUpdateSettingsAutoLaunchApplierDoesNotBlockReads(t *testing.T) {
 		t.Fatal("timed out waiting for UpdateSettings to complete")
 	}
 }
+
+func TestSkippedUpdateVersionPersistsNormalizesAndDoesNotBroadcast(t *testing.T) {
+	service, store := newTestService(t)
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+	notified := 0
+	service.OnChange(func(Settings) { notified++ })
+
+	if got := service.SkippedUpdateVersion(); got != "" {
+		t.Fatalf("expected empty default skippedUpdateVersion, got %q", got)
+	}
+
+	if err := service.SetSkippedUpdateVersion(" v1.2.3 "); err != nil {
+		t.Fatalf("set skipped version: %v", err)
+	}
+	if got := service.SkippedUpdateVersion(); got != "1.2.3" {
+		t.Fatalf("expected normalized skipped version 1.2.3, got %q", got)
+	}
+	if loaded, _ := store.Load(); loaded.SkippedUpdateVersion != "1.2.3" {
+		t.Fatalf("expected persisted skippedUpdateVersion 1.2.3, got %q", loaded.SkippedUpdateVersion)
+	}
+	if pushed != 0 || notified != 0 {
+		t.Fatalf("expected no broadcast/listeners for skippedUpdateVersion, got pushed=%d notified=%d", pushed, notified)
+	}
+
+	if err := service.SetSkippedUpdateVersion("not-a-semver"); err != nil {
+		t.Fatalf("set invalid skipped version: %v", err)
+	}
+	if got := service.SkippedUpdateVersion(); got != "" {
+		t.Fatalf("expected invalid version normalized to empty, got %q", got)
+	}
+}

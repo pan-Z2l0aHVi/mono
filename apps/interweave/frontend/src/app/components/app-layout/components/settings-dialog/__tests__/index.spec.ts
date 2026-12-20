@@ -235,7 +235,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('常规分区展示通用-开机自启与网络-自动检查更新开关，复用 HelpTooltip 并回写 store', async () => {
+  it('常规分区通用组内展示开机自启与自动检查更新开关（无独立网络分组），复用 HelpTooltip 并回写 store', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     const setAutoLaunch = vi.spyOn(settings, 'setAutoLaunch').mockResolvedValue()
@@ -245,7 +245,7 @@ describe('SettingsDialog', () => {
       await nextTick()
 
       expect(mounted.host.textContent).toContain('开机自启')
-      expect(mounted.host.textContent).toContain('网络')
+      expect(mounted.host.textContent).not.toContain('网络')
       expect(mounted.host.textContent).toContain('自动检查更新')
 
       const autoLaunchHelp = buttonByLabel(mounted.host, '开机自启说明').closest<WebUiTooltip>('web-ui-tooltip')
@@ -253,7 +253,7 @@ describe('SettingsDialog', () => {
       expect(autoLaunchHelp?.getAttribute('trigger')).toBe('hover,focus')
 
       const autoUpdateHelp = buttonByLabel(mounted.host, '自动检查更新说明').closest<WebUiTooltip>('web-ui-tooltip')
-      expect(autoUpdateHelp?.content).toContain('自动弹出更新提示')
+      expect(autoUpdateHelp?.content).toBe('仅在每次启动应用后自动检查是否存在新版本')
       expect(autoUpdateHelp?.getAttribute('trigger')).toBe('hover,focus')
 
       const autoLaunchSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="开机自启"]')

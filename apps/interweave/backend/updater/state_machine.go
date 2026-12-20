@@ -36,6 +36,7 @@ const (
 	EventCancel            UIEventKind = "cancel"
 	EventClose             UIEventKind = "close"
 	EventLater             UIEventKind = "later"
+	EventSkipVersion       UIEventKind = "skip-version"
 	EventInstallUpdate     UIEventKind = "install-update"
 	EventRestartAndInstall UIEventKind = "restart-and-install"
 	EventOpenReleases      UIEventKind = "open-releases"
@@ -66,6 +67,7 @@ type UISnapshot struct {
 	WindowTitle           string
 	PrimaryButtonLabel    string
 	SecondaryButtonLabel  string
+	TertiaryButtonLabel   string
 	ReleaseNotesLinkLabel string
 }
 
@@ -135,6 +137,8 @@ type ControllerConfig struct {
 	OpenExternal   func(ctx context.Context, targetURL string) error
 	QuitApp        func()
 	Locale         func() i18n.Locale
+	SkippedVersion func() string
+	OnSkipVersion  func(version string) error
 }
 
 type stagedPackage struct {
@@ -159,6 +163,8 @@ type Controller struct {
 	openExternal   func(ctx context.Context, targetURL string) error
 	quitApp        func()
 	localeFn       func() i18n.Locale
+	skippedVersion func() string
+	onSkipVersion  func(version string) error
 
 	mu                 sync.Mutex
 	state              State
@@ -193,6 +199,8 @@ func NewController(cfg ControllerConfig) *Controller {
 		openExternal:   cfg.OpenExternal,
 		quitApp:        cfg.QuitApp,
 		localeFn:       cfg.Locale,
+		skippedVersion: cfg.SkippedVersion,
+		onSkipVersion:  cfg.OnSkipVersion,
 		state:          StateIdle,
 		eventCh:        make(chan UIEvent, 32),
 		stopCh:         make(chan struct{}),
@@ -339,6 +347,11 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64, silent bool) {
 		return
 	}
 
+	var skippedRaw string
+	if silent && c.skippedVersion != nil {
+		skippedRaw = c.skippedVersion()
+	}
+
 	c.mu.Lock()
 	if c.closed || c.sessionID != sid || c.state != StateChecking {
 		c.mu.Unlock()
@@ -367,6 +380,15 @@ func (c *Controller) runCheck(ctx context.Context, sid uint64, silent bool) {
 		c.mu.Unlock()
 		c.render(snap)
 		return
+	}
+
+	if silent && skippedRaw != "" {
+		if skippedVer, parseErr := ParseStableSemVer(skippedRaw); parseErr == nil && info.Version.Compare(skippedVer) <= 0 {
+			c.state = StateIdle
+			c.activeRelease = nil
+			c.mu.Unlock()
+			return
+		}
 	}
 
 	c.state = StateAvailable
@@ -411,6 +433,16 @@ func (c *Controller) handleUIEvent(ev UIEvent) {
 		c.cancelAndHide(sid, false)
 	case EventLater:
 		c.cancelAndHide(sid, state == StateReadyToInstall)
+	case EventSkipVersion:
+		if state != StateAvailable || release == nil {
+			return
+		}
+		if c.onSkipVersion != nil {
+			if err := c.onSkipVersion(release.Version.String()); err != nil {
+				log.Printf("interweave: persist skipped update version %s failed: %v", release.Version.String(), err)
+			}
+		}
+		c.cancelAndHide(sid, false)
 	case EventOpenReleases:
 		targetURL := c.releasePageURL(release)
 		if c.openExternal != nil && targetURL != "" {
@@ -772,6 +804,7 @@ func (c *Controller) decorateSnapshot(snap UISnapshot) UISnapshot {
 	case StateAvailable:
 		snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnInstallUpdate)
 		snap.SecondaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnLater)
+		snap.TertiaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnSkipVersion)
 	case StateReadyToInstall:
 		if snap.PrimaryButtonLabel == "" {
 			snap.PrimaryButtonLabel = i18n.T(loc, i18n.KeyUpdaterBtnRestartAndInstall)

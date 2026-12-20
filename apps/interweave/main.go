@@ -494,17 +494,29 @@ func run() error {
 			CacheDir: updaterCacheDir,
 			Proxy:    nativeService.SystemProxy,
 		}),
-		UI:           updater.NewPlatformUI(),
-		Installer:    updater.NewPlatformInstaller(),
-		OpenExternal: osService.OpenExternal,
-		QuitApp:      requestAppQuit,
-		Locale:       settingsService.ResolvedLocale,
+		UI:             updater.NewPlatformUI(),
+		Installer:      updater.NewPlatformInstaller(),
+		OpenExternal:   osService.OpenExternal,
+		QuitApp:        requestAppQuit,
+		Locale:         settingsService.ResolvedLocale,
+		SkippedVersion: settingsService.SkippedUpdateVersion,
+		OnSkipVersion:  settingsService.SetSkippedUpdateVersion,
 	})
 	go updater.CleanupStaleBackup()
 	if rt.AppVersionChanged() {
 		go updaterCtrl.CleanupAllStaleCache()
+		if settingsService.SkippedUpdateVersion() != "" {
+			_ = settingsService.SetSkippedUpdateVersion("")
+		}
 	} else {
 		go updaterCtrl.CleanupStaleCache()
+		if skippedRaw := settingsService.SkippedUpdateVersion(); skippedRaw != "" {
+			curVer, curErr := updater.ParseStableSemVer(version)
+			skippedVer, skipErr := updater.ParseStableSemVer(skippedRaw)
+			if curErr == nil && skipErr == nil && curVer.Compare(skippedVer) >= 0 {
+				_ = settingsService.SetSkippedUpdateVersion("")
+			}
+		}
 	}
 
 	desktopShell := shell.NewDesktopShell(

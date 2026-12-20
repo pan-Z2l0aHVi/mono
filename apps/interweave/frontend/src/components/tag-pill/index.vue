@@ -17,6 +17,7 @@ const props = withDefaults(
     closable?: boolean
     disabled?: boolean
     interactive?: boolean
+    ghostHover?: boolean
     state?: TagPillState
     title?: string
     closeAriaLabel?: string
@@ -33,6 +34,7 @@ const props = withDefaults(
     closable: false,
     disabled: false,
     interactive: false,
+    ghostHover: false,
     state: 'default',
     title: undefined,
     closeAriaLabel: undefined,
@@ -75,6 +77,15 @@ const SOFT_FILTER_PILL_BG = 'bg-[color-mix(in_srgb,var(--wui-color-surface-secon
 
 const surfaceClass = computed(() => {
   if (isFramelessTag.value) {
+    if (props.interactive && props.ghostHover) {
+      if (props.state === 'include') {
+        return 'bg-transparent font-semibold text-(--wui-color-accent) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+      }
+      if (props.state === 'exclude') {
+        return 'bg-transparent text-(--wui-color-danger) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+      }
+      return 'bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-hover) hover:text-(--wui-color-text) active:bg-(--wui-color-state-layer-active)'
+    }
     if (props.state === 'include') {
       return props.interactive
         ? 'bg-transparent font-semibold text-(--wui-color-accent) hover:opacity-85 active:opacity-70'
@@ -121,8 +132,15 @@ const labelClass = computed(() => [
 ])
 
 const containerClass = computed(() => {
-  const leadingPad = isFramelessTag.value ? 'pl-0.5' : props.hash && !props.prefix ? 'pl-2' : 'pl-2.5'
-  const trailingPad = isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
+  const useGhostHoverPad = isFramelessTag.value && props.interactive && props.ghostHover
+  const leadingPad = useGhostHoverPad
+    ? 'pl-2'
+    : isFramelessTag.value
+      ? 'pl-0.5'
+      : props.hash && !props.prefix
+        ? 'pl-2'
+        : 'pl-2.5'
+  const trailingPad = useGhostHoverPad ? 'pr-2' : isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
   return [
     'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
     leadingPad,

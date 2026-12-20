@@ -20,7 +20,9 @@ void iw_linux_updater_render_on_main(
 	const char *primary_label,
 	int primary_action,
 	const char *secondary_label,
-	int secondary_action
+	int secondary_action,
+	const char *tertiary_label,
+	int tertiary_action
 );
 void iw_linux_updater_focus(void);
 void iw_linux_updater_hide(void);
@@ -40,6 +42,7 @@ const (
 	iwActionInstallUpdate     = 4
 	iwActionRestartAndInstall = 5
 	iwActionOpenReleases      = 6
+	iwActionSkipVersion       = 7
 )
 
 var (
@@ -68,7 +71,7 @@ func (gtk4UpdaterSink) RenderOnMain(snap UISnapshot) {
 		notes = snap.ReleaseNotes
 	}
 
-	primaryAction, secondaryAction := linuxActionsForSnapshot(snap)
+	primaryAction, secondaryAction, tertiaryAction := linuxActionsForSnapshot(snap)
 
 	cWindowTitle := C.CString(snap.WindowTitle)
 	cTitle := C.CString(snap.Title)
@@ -76,6 +79,7 @@ func (gtk4UpdaterSink) RenderOnMain(snap UISnapshot) {
 	cNotes := C.CString(notes)
 	cPrimary := C.CString(snap.PrimaryButtonLabel)
 	cSecondary := C.CString(snap.SecondaryButtonLabel)
+	cTertiary := C.CString(snap.TertiaryButtonLabel)
 	defer func() {
 		C.free(unsafe.Pointer(cWindowTitle))
 		C.free(unsafe.Pointer(cTitle))
@@ -83,6 +87,7 @@ func (gtk4UpdaterSink) RenderOnMain(snap UISnapshot) {
 		C.free(unsafe.Pointer(cNotes))
 		C.free(unsafe.Pointer(cPrimary))
 		C.free(unsafe.Pointer(cSecondary))
+		C.free(unsafe.Pointer(cTertiary))
 	}()
 
 	C.iw_linux_updater_render_on_main(
@@ -98,6 +103,8 @@ func (gtk4UpdaterSink) RenderOnMain(snap UISnapshot) {
 		C.int(primaryAction),
 		cSecondary,
 		C.int(secondaryAction),
+		cTertiary,
+		C.int(tertiaryAction),
 	)
 }
 
@@ -105,23 +112,23 @@ func (gtk4UpdaterSink) Focus() { C.iw_linux_updater_focus() }
 func (gtk4UpdaterSink) Hide()  { C.iw_linux_updater_hide() }
 func (gtk4UpdaterSink) Close() { C.iw_linux_updater_close() }
 
-func linuxActionsForSnapshot(snap UISnapshot) (primary int, secondary int) {
+func linuxActionsForSnapshot(snap UISnapshot) (primary int, secondary int, tertiary int) {
 	switch snap.State {
 	case StateChecking, StateDownloading, StateInstalling:
-		return iwActionCancel, 0
+		return iwActionCancel, 0, 0
 	case StateUpToDate, StateExternalPackageOpened:
-		return iwActionClose, 0
+		return iwActionClose, 0, 0
 	case StateAvailable:
-		return iwActionInstallUpdate, iwActionLater
+		return iwActionInstallUpdate, iwActionLater, iwActionSkipVersion
 	case StateReadyToInstall:
-		return iwActionRestartAndInstall, iwActionLater
+		return iwActionRestartAndInstall, iwActionLater, 0
 	case StateError:
 		if snap.CanOpenDownloads {
-			return iwActionClose, iwActionOpenReleases
+			return iwActionClose, iwActionOpenReleases, 0
 		}
-		return iwActionClose, 0
+		return iwActionClose, 0, 0
 	default:
-		return iwActionClose, 0
+		return iwActionClose, 0, 0
 	}
 }
 
@@ -157,6 +164,8 @@ func iwLinuxUpdaterOnEvent(sessionID C.uint64_t, actionCode C.int) {
 		kind = EventRestartAndInstall
 	case iwActionOpenReleases:
 		kind = EventOpenReleases
+	case iwActionSkipVersion:
+		kind = EventSkipVersion
 	default:
 		return
 	}

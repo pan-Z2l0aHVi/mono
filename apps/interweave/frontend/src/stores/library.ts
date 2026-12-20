@@ -93,7 +93,7 @@ export interface ListCriteria {
   filterSource: SourceType | 'all'
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
-  filterTag: string
+  filterTags: string[]
   sort: SortOption
   sortDirection: SortDirection
 }
@@ -159,7 +159,8 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
     if (criteria.filterKind !== 'all' && resource.kind !== criteria.filterKind) return false
     if (criteria.filterAvailability === 'available' && !resource.available) return false
     if (criteria.filterAvailability === 'unavailable' && resource.available) return false
-    if (criteria.filterTag && !resource.tagNames.includes(criteria.filterTag)) return false
+    if (criteria.filterTags.length > 0 && !criteria.filterTags.every(tag => resource.tagNames.includes(tag)))
+      return false
     return true
   })
 
@@ -184,7 +185,7 @@ interface LibraryState {
   filterSource: SourceType | 'all'
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
-  filterTag: string
+  filterTags: string[]
   sort: SortOption
   sortDirection: SortDirection
   scrollY: number
@@ -198,7 +199,7 @@ export const useLibraryStore = defineStore('library', {
     filterSource: 'all',
     filterKind: 'all',
     filterAvailability: 'all',
-    filterTag: '',
+    filterTags: [],
     sort: 'createdAt',
     sortDirection: 'desc',
     scrollY: 0
@@ -227,7 +228,7 @@ export const useLibraryStore = defineStore('library', {
         state.filterSource !== 'all' ||
         state.filterKind !== 'all' ||
         state.filterAvailability !== 'all' ||
-        state.filterTag !== ''
+        state.filterTags.length > 0
       )
     },
     filteredResources(state): ResourceView[] {
@@ -236,7 +237,7 @@ export const useLibraryStore = defineStore('library', {
         filterSource: state.filterSource,
         filterKind: state.filterKind,
         filterAvailability: state.filterAvailability,
-        filterTag: state.filterTag,
+        filterTags: state.filterTags,
         sort: state.sort,
         sortDirection: state.sortDirection
       })
@@ -320,7 +321,7 @@ export const useLibraryStore = defineStore('library', {
       this.filterSource = 'all'
       this.filterKind = 'all'
       this.filterAvailability = 'all'
-      this.filterTag = ''
+      this.filterTags = []
     }
   }
 })

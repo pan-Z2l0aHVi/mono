@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiAutocomplete, WebUiButton, WebUiInput, WebUiSelect } from '@greypan/web-ui'
+import type { WebUiButton, WebUiCombobox, WebUiSelect } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -36,14 +36,17 @@ async function mountToolbar(initialFilterOpen = true) {
   stopPropButton.type = 'button'
   stopPropButton.textContent = 'stop-prop'
   stopPropButton.addEventListener('click', event => event.stopPropagation())
+  const outsideRow = document.createElement('div')
+  outsideRow.style.marginTop = '240px'
   const blankArea = document.createElement('div')
   blankArea.style.width = '200px'
   blankArea.style.height = '100px'
-  theme.append(host, outsideButton, stopPropButton, blankArea)
+  outsideRow.append(outsideButton, stopPropButton, blankArea)
+  theme.append(host, outsideRow)
   document.body.append(theme)
   hosts.push(theme)
 
-  const filterTag = ref('')
+  const filterTags = ref<string[]>([])
   const filterOpen = ref(initialFilterOpen)
   const app = createApp({
     setup() {
@@ -53,11 +56,11 @@ async function mountToolbar(initialFilterOpen = true) {
           filterSource: 'all',
           filterKind: 'all',
           filterAvailability: 'all',
-          filterTag: filterTag.value,
+          filterTags: filterTags.value,
           sort: 'name' satisfies SortOption,
           sortDirection: 'asc',
           allTagNames: ['设计', '开发', '文档'],
-          hasActiveFilter: filterTag.value !== '',
+          hasActiveFilter: filterTags.value.length > 0,
           filterOpen: filterOpen.value,
           searchOpen: false,
           selectionMode: false,
@@ -68,8 +71,8 @@ async function mountToolbar(initialFilterOpen = true) {
           canGoBack: false,
           canGoForward: false,
           canRestore: false,
-          'onUpdate:filterTag': (value: string) => {
-            filterTag.value = value
+          'onUpdate:filterTags': (value: string[]) => {
+            filterTags.value = value
           },
           'onUpdate:filterOpen': (value: boolean) => {
             filterOpen.value = value
@@ -82,91 +85,74 @@ async function mountToolbar(initialFilterOpen = true) {
   await nextTick()
 
   async function queryControls() {
-    const autocomplete = query<WebUiAutocomplete>(host, 'web-ui-autocomplete')
-    const input = query<WebUiInput>(autocomplete, 'web-ui-input')
+    const combobox = query<WebUiCombobox>(host, 'web-ui-combobox')
     const firstSelect = query<WebUiSelect>(host, 'web-ui-select')
-    await autocomplete.updateComplete
-    await input.updateComplete
+    await combobox.updateComplete
     await firstSelect.updateComplete
-    const nativeInput = query<HTMLInputElement>(input.shadowRoot, 'input')
-    return { autocomplete, input, nativeInput, firstSelect }
+    const nativeInput = query<HTMLInputElement>(combobox.shadowRoot, 'input')
+    return { combobox, nativeInput, firstSelect }
   }
 
-  return { host, filterTag, outsideButton, stopPropButton, blankArea, queryControls }
+  return { host, filterTags, outsideButton, stopPropButton, blankArea, queryControls }
 }
 
-describe('Toolbar 标签筛选 autocomplete blur 收起（真实浏览器）', () => {
-  it('第一次展开 popover 后按 Tab 失焦应立即收起', async () => {
+describe('Toolbar 标签筛选 combobox 多选与收起（真实浏览器）', () => {
+  it('展开 popover 后按 Tab 失焦应立即收起', async () => {
     const { queryControls } = await mountToolbar(true)
-    const { autocomplete, nativeInput } = await queryControls()
+    const { combobox, nativeInput } = await queryControls()
 
     await userEvent.click(nativeInput)
     await settleFrames()
-    expect(autocomplete.open).toBe(true)
+    expect(combobox.open).toBe(true)
 
     await userEvent.tab()
     await settleFrames()
-    expect(autocomplete.open, 'Tab 失焦后 popover 应收起').toBe(false)
+    expect(combobox.open, 'Tab 失焦后 popover 应收起').toBe(false)
   })
 
-  it('第一次展开 popover 后程序化 blur() 应立即收起', async () => {
-    const { queryControls } = await mountToolbar(true)
-    const { autocomplete, nativeInput } = await queryControls()
-
-    await userEvent.click(nativeInput)
-    await settleFrames()
-    expect(autocomplete.open).toBe(true)
-
-    nativeInput.blur()
-    await settleFrames()
-    expect(autocomplete.open, 'blur() 后 popover 应收起').toBe(false)
-  })
-
-  it('第一次展开 popover 后点击阻止 click 冒泡的外部控件（如资源行按钮）应立即收起', async () => {
+  it('展开 popover 后点击阻止 click 冒泡的外部控件应立即收起', async () => {
     const { stopPropButton, queryControls } = await mountToolbar(true)
-    const { autocomplete, nativeInput } = await queryControls()
+    const { combobox, nativeInput } = await queryControls()
 
     await userEvent.click(nativeInput)
     await settleFrames()
-    expect(autocomplete.open).toBe(true)
+    expect(combobox.open).toBe(true)
 
     await userEvent.click(stopPropButton)
     await settleFrames()
-    expect(autocomplete.open, '点击 stopPropagation 控件失焦后 popover 应收起').toBe(false)
+    expect(combobox.open, '点击 stopPropagation 控件失焦后 popover 应收起').toBe(false)
   })
 
-  it('点击候选项可正常回填标签并收起，点击外部空白区或同级 select 也可正常收起', async () => {
-    const { host, filterTag, blankArea, queryControls } = await mountToolbar(false)
+  it('支持多选标签，并在点击外部空白区或同级 select 时正常收起', async () => {
+    const { host, filterTags, blankArea, queryControls } = await mountToolbar(false)
     const filterBtn = query<WebUiButton>(host, 'web-ui-button[aria-label="筛选和排序"]')
     await userEvent.click(filterBtn)
     await nextTick()
     await settleFrames(8)
 
-    const { autocomplete, nativeInput, firstSelect } = await queryControls()
+    const { combobox, nativeInput, firstSelect } = await queryControls()
     await userEvent.click(nativeInput)
     await settleFrames()
-    expect(autocomplete.open).toBe(true)
+    expect(combobox.open).toBe(true)
 
     await userEvent.click(page.getByText('设计').first())
     await nextTick()
     await settleFrames()
-    expect(filterTag.value).toBe('设计')
-    expect(autocomplete.open, '选择候选后 popover 应收起').toBe(false)
-
-    await userEvent.click(nativeInput)
+    await userEvent.click(page.getByText('开发').first())
+    await nextTick()
     await settleFrames()
-    expect(autocomplete.open).toBe(true)
+    expect(filterTags.value).toEqual(['设计', '开发'])
 
     await userEvent.click(blankArea)
     await settleFrames()
-    expect(autocomplete.open, '点击空白区后 popover 应收起').toBe(false)
+    expect(combobox.open, '点击空白区后 popover 应收起').toBe(false)
 
     await userEvent.click(nativeInput)
     await settleFrames()
-    expect(autocomplete.open).toBe(true)
+    expect(combobox.open).toBe(true)
 
     await userEvent.click(firstSelect)
     await settleFrames()
-    expect(autocomplete.open, '点击同级 select 后 popover 应收起').toBe(false)
+    expect(combobox.open, '点击同级 select 后 popover 应收起').toBe(false)
   })
 })

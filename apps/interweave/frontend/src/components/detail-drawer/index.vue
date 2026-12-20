@@ -9,7 +9,7 @@ import {
   lucideExternalLink,
   lucidePenLine,
   lucideRefreshCw,
-  lucideTags,
+  uixSharpTrendingHashtag,
   lucideTriangleAlert
 } from '@greypan/web-ui/icons'
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -454,7 +454,7 @@ const quickButtonClass =
             aria-label="编辑标签"
             @click="emit('editTags', renderedResource)"
           >
-            <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />编辑
+            <web-ui-icon slot="prefix" :icon="uixSharpTrendingHashtag" :size="14" />编辑
           </web-ui-button>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>

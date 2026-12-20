@@ -7,7 +7,7 @@ import {
   lucideInfo,
   lucidePenLine,
   lucideRefreshCw,
-  lucideTags,
+  uixSharpTrendingHashtag,
   octiconTrash16
 } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
@@ -158,7 +158,7 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
       :data-testid="tagsTestId"
       @click="!isBatch && emit('editTags', resource)"
     >
-      <web-ui-icon slot="prefix" :icon="lucideTags" :size="14" />
+      <web-ui-icon slot="prefix" :icon="uixSharpTrendingHashtag" :size="14" />
       标签
     </web-ui-dropdown-item>
     <web-ui-dropdown-divider v-if="resource || isBatch" />

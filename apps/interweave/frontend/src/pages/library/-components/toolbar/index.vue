@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiAutocomplete, WebUiEvent, WebUiInput, WebUiSelect } from '@greypan/web-ui'
+import type { WebUiCombobox, WebUiEvent, WebUiInput, WebUiSelect } from '@greypan/web-ui'
 import {
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
@@ -13,7 +13,8 @@ import {
   lucideUndo2,
   octiconTrash16,
   tablerClockPlus,
-  tablerSortAscendingLetters
+  tablerSortAscendingLetters,
+  uixHashtagSearch
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref } from 'vue'
 
@@ -28,7 +29,7 @@ const props = defineProps<{
   filterSource: SourceType | 'all'
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
-  filterTag: string
+  filterTags: string[]
   sort: SortOption
   sortDirection: SortDirection
   allTagNames: string[]
@@ -52,7 +53,7 @@ const emit = defineEmits<{
   'update:filterSource': [value: SourceType | 'all']
   'update:filterKind': [value: ResourceKind | 'all']
   'update:filterAvailability': [value: AvailabilityFilter]
-  'update:filterTag': [value: string]
+  'update:filterTags': [value: string[]]
   'update:sort': [value: SortOption]
   'update:sortDirection': [value: SortDirection]
   'update:filterOpen': [value: boolean]
@@ -78,7 +79,7 @@ const hasPanelFilter = computed(
     props.filterSource !== 'all' ||
     props.filterKind !== 'all' ||
     props.filterAvailability !== 'all' ||
-    props.filterTag !== ''
+    props.filterTags.length > 0
 )
 
 function focusButton(button: HTMLElement | undefined) {
@@ -131,8 +132,8 @@ function handleAvailabilityChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:filterAvailability', event.target.value as AvailabilityFilter)
 }
 
-function handleTagInput(event: WebUiEvent<WebUiAutocomplete, 'input'>) {
-  emit('update:filterTag', event.target.value)
+function handleTagsChange(event: WebUiEvent<WebUiCombobox, 'change'>) {
+  emit('update:filterTags', [...event.target.value])
 }
 
 function handleSortChange(event: WebUiEvent<WebUiSelect, 'change'>) {
@@ -332,30 +333,23 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         </label>
 
         <label :class="filterLabelClass">
-          <!-- 默认 trigger 在组件 shadow 内，light DOM 无法注入 prefix slot；改用 trigger slot 自带 input。 -->
-          <web-ui-autocomplete
+          <web-ui-combobox
             portal
+            clearable
             trigger="click,focus"
-            :value="filterTag"
             :disabled="selectionMode"
-            @input="handleTagInput"
+            .value="filterTags"
+            .ariaLabels="{ clear: webUiClearLabel() }"
+            placeholder="按标签筛选"
+            aria-label="按标签筛选"
+            class="min-w-[200px] max-w-[420px] [--wui-input-width:auto]"
+            @change="handleTagsChange"
           >
-            <web-ui-input
-              slot="trigger"
-              :value="filterTag"
-              clearable
-              :disabled="selectionMode"
-              .ariaClearLabel="webUiClearLabel()"
-              placeholder="按标签筛选"
-              aria-label="按标签筛选"
-              class="[--wui-input-width:200px]"
-            >
-              <web-ui-icon slot="prefix" :icon="lucideTag" />
-            </web-ui-input>
+            <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />
             <web-ui-option v-for="tagName in allTagNames" :key="tagName" :value="tagName" :label="tagName">
               {{ tagName }}
             </web-ui-option>
-          </web-ui-autocomplete>
+          </web-ui-combobox>
         </label>
 
         <label :class="filterLabelClass">

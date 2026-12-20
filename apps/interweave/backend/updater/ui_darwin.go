@@ -20,6 +20,7 @@ void iw_updater_panel_render(
     const char *notes,
     const char *primaryLabel,
     const char *secondaryLabel,
+    const char *tertiaryLabel,
     int progressPercent,
     int indeterminate,
     int canOpenDownloads
@@ -72,6 +73,7 @@ func (u *darwinPanelUI) Render(snap UISnapshot) {
 	cNotes := C.CString(snap.ReleaseNotes)
 	cPrimary := C.CString(snap.PrimaryButtonLabel)
 	cSecondary := C.CString(snap.SecondaryButtonLabel)
+	cTertiary := C.CString(snap.TertiaryButtonLabel)
 	indeterminate := C.int(0)
 	if snap.Indeterminate {
 		indeterminate = 1
@@ -90,6 +92,7 @@ func (u *darwinPanelUI) Render(snap UISnapshot) {
 		cNotes,
 		cPrimary,
 		cSecondary,
+		cTertiary,
 		C.int(snap.ProgressPercent),
 		indeterminate,
 		canOpen,
@@ -101,6 +104,7 @@ func (u *darwinPanelUI) Render(snap UISnapshot) {
 	C.free(unsafe.Pointer(cNotes))
 	C.free(unsafe.Pointer(cPrimary))
 	C.free(unsafe.Pointer(cSecondary))
+	C.free(unsafe.Pointer(cTertiary))
 }
 
 func (u *darwinPanelUI) Focus() {

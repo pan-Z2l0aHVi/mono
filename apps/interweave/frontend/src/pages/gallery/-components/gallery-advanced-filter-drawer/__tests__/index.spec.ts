@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { WebUiDrawer, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
+import type { WebUiCombobox, WebUiDrawer, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -63,7 +63,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
     }
   })
 
-  it('支持切换来源、仅看未打标开关、点选操作（包含/排除）与右键快速排除', async () => {
+  it('支持切换来源、仅看未打标开关、点选操作（包含/排除）与底部重置筛选卡片', async () => {
     const onSource = vi.fn<(value: string) => void>()
     const onUntagged = vi.fn<(value: boolean) => void>()
     const onInclude = vi.fn<(tag: string) => void>()
@@ -83,8 +83,9 @@ describe('GalleryAdvancedFilterDrawer', () => {
 
     try {
       await nextTick()
-      // 1. 来源 segmented
+      // 1. 来源 segmented（恢复默认尺寸，不再覆写 28px/12px）
       const sourceSeg = mounted.host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="来源筛选"]')!
+      expect(sourceSeg.getAttribute('class') ?? '').not.toContain('--wui-control-size:28px')
       sourceSeg.value = 'file'
       sourceSeg.dispatchEvent(new Event('change', { bubbles: true }))
       expect(onSource).toHaveBeenCalledWith('file')
@@ -99,11 +100,13 @@ describe('GalleryAdvancedFilterDrawer', () => {
       const photoBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(
         btn => btn.textContent?.trim() === '摄影'
       )!
+      expect(photoBtn.className).toContain('hover:bg-(--wui-color-state-layer-hover)')
       photoBtn.click()
       expect(onInclude).toHaveBeenCalledWith('摄影')
 
       // 4. 切换点选操作为「排除」后，点击 #风景 触发 toggleExcludeTag（移动端友好）
       const actionSeg = mounted.host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="标签点选操作"]')!
+      expect(actionSeg.getAttribute('class') ?? '').not.toContain('--wui-control-size:28px')
       actionSeg.value = 'exclude'
       actionSeg.dispatchEvent(new Event('change', { bubbles: true }))
       await nextTick()
@@ -114,7 +117,7 @@ describe('GalleryAdvancedFilterDrawer', () => {
       landscapeBtn.click()
       expect(onExclude).toHaveBeenCalledWith('风景')
 
-      // 5. 格式按钮与底部重置筛选卡片
+      // 5. 格式按钮与底部重置筛选卡片（使用中性 hover 底色，非红色底色）
       const pngBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
         btn.textContent?.includes('.png')
       )!
@@ -124,6 +127,8 @@ describe('GalleryAdvancedFilterDrawer', () => {
       const resetBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
         btn.textContent?.includes('重置筛选')
       )!
+      expect(resetBtn.className).toContain('hover:bg-(--wui-color-state-layer-hover)')
+      expect(resetBtn.className).not.toContain('hover:bg-[color-mix')
       resetBtn.click()
       expect(onReset).toHaveBeenCalledTimes(1)
     } finally {
@@ -131,22 +136,46 @@ describe('GalleryAdvancedFilterDrawer', () => {
     }
   })
 
-  it('标签数超过 8 个时渲染标签搜索框并实时过滤', async () => {
-    const manyTags = ['摄影', '风景', '人像', '建筑', '夜景', '微距', '胶片', '航拍', '黑白']
-    const mounted = mountFilterDrawer({ allTagNames: manyTags })
+  it('存在可用标签时渲染 web-ui-combobox，支持实时过滤标签云并同步当前模式下的多选标签', async () => {
+    const onInclude = vi.fn<(tag: string) => void>()
+    const onExclude = vi.fn<(tag: string) => void>()
+    const mounted = mountFilterDrawer({
+      allTagNames: ['摄影', '风景', '人像', '胶片'],
+      includeTags: ['摄影'],
+      excludeTags: ['人像'],
+      onToggleIncludeTag: onInclude,
+      onToggleExcludeTag: onExclude
+    })
     try {
       await nextTick()
-      const input = mounted.host.querySelector<HTMLInputElement>('web-ui-input[aria-label="筛选标签"]')
-      expect(input).toBeTruthy()
-      expect(input?.getAttribute('variant')).toBe('ghost')
-      input!.value = '胶片'
-      input!.dispatchEvent(new Event('input', { bubbles: true }))
-      await nextTick()
+      const combobox = mounted.host.querySelector<WebUiCombobox>('web-ui-combobox[aria-label="筛选标签"]')
+      expect(combobox).toBeTruthy()
+      expect(combobox?.getAttribute('variant')).toBe('ghost')
+      expect(combobox?.value).toEqual(['摄影'])
 
+      // 输入文本实时过滤下方标签云
+      combobox!.dispatchEvent(new CustomEvent('input-value-change', { detail: { value: '胶片' }, bubbles: true }))
+      await nextTick()
       const tagButtons = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].filter(
         btn => btn.getAttribute('data-tag-pill') === 'tag'
       )
       expect(tagButtons.map(btn => btn.textContent?.trim())).toEqual(['胶片'])
+
+      // 通过 combobox 选中新标签触发 toggleIncludeTag
+      combobox!.value = ['摄影', '胶片']
+      combobox!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(onInclude).toHaveBeenCalledWith('胶片')
+
+      // 切到「排除」模式后，combobox 同步显示 excludeTags 并触发 toggleExcludeTag
+      const actionSeg = mounted.host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="标签点选操作"]')!
+      actionSeg.value = 'exclude'
+      actionSeg.dispatchEvent(new Event('change', { bubbles: true }))
+      await nextTick()
+      expect(combobox?.value).toEqual(['人像'])
+
+      combobox!.value = ['人像', '风景']
+      combobox!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(onExclude).toHaveBeenCalledWith('风景')
     } finally {
       mounted.close()
     }

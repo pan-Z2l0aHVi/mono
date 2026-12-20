@@ -244,6 +244,10 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 // update 通过 writeMu 串行化写入：在 s.mu 外执行 OS 自启同步与磁盘落盘，
 // 仅在短持 s.mu 时读取基线与提交内存状态，保证并发步进不丢失且不阻塞主线程只读路径。
 func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
+	return s.updateWithBroadcast(apply, true)
+}
+
+func (s *Service) updateWithBroadcast(apply func(Settings) Settings, broadcast bool) (Snapshot, error) {
 	s.writeMu.Lock()
 
 	s.mu.Lock()
@@ -287,7 +291,7 @@ func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
 	changed := normalized != prev || nextResolved != prevResolved
 	s.settings = normalized
 	s.resolvedLocale = nextResolved
-	if !changed {
+	if !changed || !broadcast {
 		snapshot := s.snapshotLocked(false)
 		s.mu.Unlock()
 		s.writeMu.Unlock()
@@ -346,6 +350,26 @@ func (s *Service) ResolvedLocale() i18n.Locale {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.resolvedLocale
+}
+
+// SkippedUpdateVersion 返回用户已跳过的目标更新版本号（空串表示未跳过），仅供后端更新器使用。
+//
+//wails:ignore
+func (s *Service) SkippedUpdateVersion() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.settings.SkippedUpdateVersion
+}
+
+// SetSkippedUpdateVersion 持久化或清空已跳过的更新版本号，复用 writeMu 串行落盘且不触发面向前端的设置广播。
+//
+//wails:ignore
+func (s *Service) SetSkippedUpdateVersion(version string) error {
+	_, err := s.updateWithBroadcast(func(current Settings) Settings {
+		current.SkippedUpdateVersion = version
+		return current
+	}, false)
+	return err
 }
 
 // ZoomIn 把界面缩放调大一档并落盘；已在最大档时不变。

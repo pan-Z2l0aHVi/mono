@@ -342,15 +342,9 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 </HelpTooltip>
                 <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
               </div>
-            </div>
 
-            <p :class="settingsCaptionClass">网络</p>
-            <div :class="settingsGroupClass">
               <div :class="settingsRowClass">
-                <HelpTooltip
-                  content="每次启动应用时在后台检查是否有新版本，发现新版本时自动弹出更新提示"
-                  label="自动检查更新说明"
-                >
+                <HelpTooltip content="仅在每次启动应用后自动检查是否存在新版本" label="自动检查更新说明">
                   <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
                 </HelpTooltip>
                 <web-ui-switch

@@ -223,7 +223,7 @@ function handleCommitSearchCandidate(candidate: MapSearchCandidate) {
 
 function handleOpenInLibrary(tagName: string) {
   store.resetFilters()
-  store.filterTag = tagName
+  store.filterTags = tagName ? [tagName] : []
   void router.push('/library')
 }
 

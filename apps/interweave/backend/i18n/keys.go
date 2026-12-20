@@ -108,6 +108,7 @@ const (
 	KeyUpdaterBtnOK                       Key = "updater.btn.ok"
 	KeyUpdaterBtnInstallUpdate            Key = "updater.btn.installUpdate"
 	KeyUpdaterBtnLater                    Key = "updater.btn.later"
+	KeyUpdaterBtnSkipVersion              Key = "updater.btn.skipVersion"
 	KeyUpdaterBtnRestartAndInstall        Key = "updater.btn.restartAndInstall"
 	KeyUpdaterBtnOpenPackage              Key = "updater.btn.openPackage"
 	KeyUpdaterBtnOpenDownloads            Key = "updater.btn.openDownloads"

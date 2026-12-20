@@ -219,7 +219,7 @@ describe('filterAndSort（列表语义）', () => {
     filterSource: 'all',
     filterKind: 'all',
     filterAvailability: 'all',
-    filterTag: '',
+    filterTags: [],
     sort: 'updatedAt',
     sortDirection: 'desc'
   }
@@ -234,7 +234,8 @@ describe('filterAndSort（列表语义）', () => {
     expect(filterAndSort(resources, { ...base, filterKind: ResourceKind.ResourceKindDocument }).map(r => r.id)).toEqual(
       ['r3']
     )
-    expect(filterAndSort(resources, { ...base, filterTag: 'design' }).map(r => r.id)).toEqual(['r1'])
+    expect(filterAndSort(resources, { ...base, filterTags: ['design'] }).map(r => r.id)).toEqual(['r1'])
+    expect(filterAndSort(resources, { ...base, filterTags: ['design', 'nonexistent'] })).toEqual([])
   })
 
   it('按选定字段和方向排序', () => {
