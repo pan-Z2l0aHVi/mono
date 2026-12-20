@@ -11,9 +11,10 @@ import type {
 } from './types'
 
 export const BASE_MIN_ZOOM = 0.22
-export const ABSOLUTE_MIN_ZOOM = 0.1
+export const ABSOLUTE_MIN_ZOOM = 0.02
 export const MAX_ZOOM = 2.8
 export const DEFAULT_FIT_PADDING = 72
+const SYSTEMS_FOCUS_MARGIN = 40
 
 export const LOD_MACRO_THRESHOLD = 0.22
 export const LOD_MICRO_THRESHOLD = 0.72
@@ -89,7 +90,47 @@ export function applyLeftInsetToCameraX(worldX: number, zoom: number, leftInset 
 }
 
 /**
- * 以全宇宙包围盒（含外环彗星）计算适应视口的 fitView 相机。
+ * 计算星系主体（不含外围游离彗星）的世界 AABB 包围盒，供首次加载与无聚焦「适应画布」使用；
+ * 0 恒星纯彗星库回退至完整 `universe.bounds`。
+ */
+export function computeSystemsFocusBounds(
+  universe: RenderUniverse,
+  positions?: EvaluatedUniversePositions
+): UniverseBounds {
+  if (universe.systems.length === 0) {
+    return universe.bounds
+  }
+
+  let minX = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+
+  for (const sys of universe.systems) {
+    const pos = positions?.systems.get(sys.id)
+    const cx = pos ? pos.x : sys.centerX
+    const cy = pos ? pos.y : sys.centerY
+    const r = Math.max(0, sys.boundingRadius)
+    if (cx - r < minX) minX = cx - r
+    if (cx + r > maxX) maxX = cx + r
+    if (cy - r < minY) minY = cy - r
+    if (cy + r > maxY) maxY = cy + r
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    return universe.bounds
+  }
+
+  return {
+    minX: minX - SYSTEMS_FOCUS_MARGIN,
+    maxX: maxX + SYSTEMS_FOCUS_MARGIN,
+    minY: minY - SYSTEMS_FOCUS_MARGIN,
+    maxY: maxY + SYSTEMS_FOCUS_MARGIN
+  }
+}
+
+/**
+ * 以指定包围盒计算适应视口的 fitView 相机。
  */
 export function computeFitViewCamera(
   bounds: UniverseBounds,
@@ -117,7 +158,7 @@ export function computeFitViewCamera(
 }
 
 /**
- * 动态 MIN_ZOOM：随全宇宙包围盒缩放，保证首屏 fitView 完整框住全宇宙并留出约 15% 缩小余量。
+ * 动态 MIN_ZOOM：仍基于全宇宙包围盒（含外围彗星），保证用户可缩出浏览全部彗星并留出约 15% 缩小余量。
  */
 export function computeMinZoom(
   bounds: UniverseBounds,
@@ -153,11 +194,11 @@ export function computeTieredFlyToCamera(
 
 /**
  * 上下文适应视野（Contextual Fit View）：
- * - 无聚焦目标：框住全宇宙包围盒；
+ * - 无聚焦目标：聚焦星系主体 AABB（不含外围游离彗星；0 恒星时回退全宇宙包围盒）；
  * - 恒星：以恒星包络半径（下限 190）框选，zoom 限制在 [0.45, 0.88]；
  * - 引力线：框选所属星系包围圆，zoom 上限 0.72；
  * - 行星 / 彗星（或其余可定位目标）：使用分级飞镜；
- * - 找不到目标坐标时兜底回到全宇宙视野。
+ * - 找不到目标坐标时兜底回到星系主体视野。
  */
 export function computeContextualFitCamera(
   universe: RenderUniverse,
@@ -169,7 +210,7 @@ export function computeContextualFitCamera(
 ): CameraState {
   const inset = normalizeLeftInset(leftInset)
   if (!focusedTarget) {
-    return computeFitViewCamera(universe.bounds, viewport, DEFAULT_FIT_PADDING, inset)
+    return computeFitViewCamera(computeSystemsFocusBounds(universe, positions), viewport, DEFAULT_FIT_PADDING, inset)
   }
 
   if (focusedTarget.kind === 'star') {
@@ -218,7 +259,7 @@ export function computeContextualFitCamera(
     return computeTieredFlyToCamera(worldPos, focusedTarget.kind, 0.96, minZoom, inset)
   }
 
-  return computeFitViewCamera(universe.bounds, viewport, DEFAULT_FIT_PADDING, inset)
+  return computeFitViewCamera(computeSystemsFocusBounds(universe, positions), viewport, DEFAULT_FIT_PADDING, inset)
 }
 
 /**

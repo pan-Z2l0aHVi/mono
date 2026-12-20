@@ -64,6 +64,7 @@ export interface MapCanvasRendererApi {
   getCamera: () => CameraState
   getViewport: () => ViewportSize
   getMinZoom: () => number
+  getLod: () => LodTier
   getPositions: () => EvaluatedUniversePositions
   getOrbitalTime: () => number
   getTargetWorldPosition: (target: UniverseFocusTarget) => WorldPoint | null
@@ -685,7 +686,7 @@ export const defineMapCanvasRenderer = () =>
         if (!visibleSystemIds.has(pl.systemId)) continue
         const p = pos.planets.get(pl.id)
         if (!p) continue
-        const pad = pl.radius + 14 + 24 / z
+        const pad = Math.max(pl.radius + 22, 30) + 24 / z
         if (
           p.x + pad >= viewBounds.minX &&
           p.x - pad <= viewBounds.maxX &&
@@ -737,6 +738,8 @@ export const defineMapCanvasRenderer = () =>
         sysClockKeyById
       )
       drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl, visibleSystemIds)
+      // 原子层级：恒星层（含两层同心几何光晕）整体在下，行星/彗星层（含行星环/卫星）整体在上
+      drawStars(ctx, theme, palette, z, visibleStars, pos, hl, state.searchPreviewIds)
       drawCometsAndPlanets(
         ctx,
         theme,
@@ -752,7 +755,6 @@ export const defineMapCanvasRenderer = () =>
         state.searchPreviewIds,
         getOrRequestThumbnail
       )
-      drawStars(ctx, theme, palette, z, visibleStars, pos, hl, state.searchPreviewIds)
 
       ctx.restore() // 退出世界变换，进入屏幕空间标签绘制
 
@@ -781,6 +783,7 @@ export const defineMapCanvasRenderer = () =>
       getCamera,
       getViewport,
       getMinZoom,
+      getLod: () => currentLod,
       getPositions,
       getOrbitalTime,
       getTargetWorldPosition,

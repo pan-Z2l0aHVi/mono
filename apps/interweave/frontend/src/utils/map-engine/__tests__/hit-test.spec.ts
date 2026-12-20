@@ -200,7 +200,7 @@ describe('map/engine/hitTest', () => {
     expect(hitTestUniverse({ x: 60, y: 18 }, uni, pos, 1.4)).toEqual({ kind: 'planet', id: 'res-1' })
   })
 
-  it('preferredTarget 悬停彗星抗掠过行星抢占，但恒星仍可抢占', () => {
+  it('置顶彗星抗抢占，且 meso/micro 下行星/彗星优先于恒星、macro 下恒星优先于行星', () => {
     const uni = makeUniverse()
     // 将彗星放到与行星 (60, 0) 完全重合的位置
     uni.comets[0].x = 60
@@ -216,19 +216,45 @@ describe('map/engine/hitTest', () => {
     }
     const pos = evaluateUniversePositions(uni, 0)
 
-    // 无 preferredTarget 时行星优先于彗星
-    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1)).toEqual({ kind: 'planet', id: 'res-1' })
-    // 悬停彗星作为 preferredTarget 且指针仍在彗星热区内时，掠过行星不得抢占
-    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+    // 无置顶时行星优先于彗星
+    expect(hitTestUniverse({ x: 60, y: 0 }, uni, pos, 1, null, { lod: 'micro' })).toEqual({
+      kind: 'planet',
+      id: 'res-1'
+    })
+    // 置顶彗星（preferredTarget / promotedCometIds）抗掠过行星抢占
+    expect(
+      hitTestUniverse(
+        { x: 60, y: 0 },
+        uni,
+        pos,
+        1,
+        { kind: 'comet', id: 'res-comet' },
+        {
+          lod: 'micro',
+          promotedCometIds: new Set(['res-comet'])
+        }
+      )
+    ).toEqual({
       kind: 'comet',
       id: 'res-comet'
     })
 
-    // 若彗星与恒星 (0, 0) 重合，恒星仍优先于 preferredTarget 彗星
-    uni.comets[0].x = 0
-    uni.comets[0].orbit.semiMajor = 0
-    const posAtStar = evaluateUniversePositions(uni, 0)
-    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posAtStar, 1, { kind: 'comet', id: 'res-comet' })).toEqual({
+    // 行星与恒星 (0, 0) 重合时：meso/micro 行星优先于恒星，macro 恒星优先于行星
+    uni.planets[0].x = 0
+    uni.planets[0].y = 0
+    uni.planets[0].orbit.semiMajor = 0
+    uni.planets[0].orbit.semiMinor = 0
+    uni.planets[0].orbit.focusShift = 0
+    const posOverlap = evaluateUniversePositions(uni, 0)
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posOverlap, 0.5, null, { lod: 'meso' })).toEqual({
+      kind: 'planet',
+      id: 'res-1'
+    })
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posOverlap, 1.0, null, { lod: 'micro' })).toEqual({
+      kind: 'planet',
+      id: 'res-1'
+    })
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, posOverlap, 0.15, null, { lod: 'macro' })).toEqual({
       kind: 'star',
       id: 'star-a'
     })

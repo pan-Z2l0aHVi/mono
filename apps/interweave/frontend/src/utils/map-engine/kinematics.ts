@@ -114,26 +114,28 @@ export function evaluateSystemPosition(
   }
 }
 
-const STAR_WOBBLE_MIN_AMP = 34
-const STAR_WOBBLE_MAX_AMP = 60
+const STAR_WOBBLE_MIN_AMP = 14
+const STAR_WOBBLE_MAX_AMP = 26
+export const STAR_N_BODY_MAX_OFFSET = 36
 
 /**
  * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界多体扰动：
- * 叠加径向呼吸（相对质心收缩/扩张）、切向角相位差速漂移与双谐波利萨如位移，
- * 打破“铁板一块整体旋转”的刚体感；t=0 时恒与静态布局严格一致。
+ * 叠加温和径向呼吸、切向角相位差速漂移与双谐波利萨如位移，并对相对静态坐标的总位移施加
+ * C∞ 平滑饱和（36 * tanh(d / 36)），确保位移严格小于 36px（低于后端 48px 内核缓冲）；
+ * t=0 时恒与静态布局严格一致。
  */
 function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint {
   if (coreTime === 0) return { x: star.localX, y: star.localY }
   const baseR = Math.hypot(star.localX, star.localY)
-  const scale = Math.min(1.4, Math.max(0.75, baseR / 220))
+  const scale = Math.min(1.15, Math.max(0.7, baseR / 260))
 
-  // 1) 相对星系质心的径向呼吸（±14%~24%）与独立角相位差速摆动（±0.16~0.28 rad）
-  const radialAmp = 0.14 + hashUnit16(star.id, 7) * 0.1
+  // 1) 相对星系质心的温和径向呼吸（±5%~9%）与独立角相位差速摆动（±0.06~0.11 rad）
+  const radialAmp = 0.05 + hashUnit16(star.id, 7) * 0.04
   const radialFreq = 0.26 + hashUnit16(star.id, 13) * 0.24
   const radialDir = hashUnit16(star.id, 17) >= 0.5 ? 1 : -1
   const radialScale = 1 + radialAmp * Math.sin(radialDir * radialFreq * coreTime)
 
-  const driftAmp = 0.16 + hashUnit16(star.id, 19) * 0.12
+  const driftAmp = 0.06 + hashUnit16(star.id, 19) * 0.05
   const driftFreq = 0.2 + hashUnit16(star.id, 29) * 0.22
   const driftDir = hashUnit16(star.id, 31) >= 0.5 ? 1 : -1
   const deltaAngle = driftAmp * Math.sin(driftDir * driftFreq * coreTime)
@@ -143,7 +145,7 @@ function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint
   const rx = (star.localX * cosD - star.localY * sinD) * radialScale
   const ry = (star.localX * sinD + star.localY * cosD) * radialScale
 
-  // 2) 独立双谐波利萨如引力微扰位移，使相邻恒星轨迹呈现自然交错与相对错位
+  // 2) 独立双谐波利萨如引力微扰位移
   const amp = (STAR_WOBBLE_MIN_AMP + hashUnit16(star.id, 11) * (STAR_WOBBLE_MAX_AMP - STAR_WOBBLE_MIN_AMP)) * scale
   const fx = 0.28 + hashUnit16(star.id, 23) * 0.26
   const fy = 0.23 + hashUnit16(star.id, 37) * 0.26
@@ -155,9 +157,18 @@ function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint
   const cosT = Math.cos(tilt)
   const sinT = Math.sin(tilt)
 
+  const rawX = rx + lx * cosT - ly * sinT
+  const rawY = ry + lx * sinT + ly * cosT
+  const dx = rawX - star.localX
+  const dy = rawY - star.localY
+  const dist = Math.hypot(dx, dy)
+  if (dist <= 1e-6) {
+    return { x: star.localX, y: star.localY }
+  }
+  const satScale = (STAR_N_BODY_MAX_OFFSET * Math.tanh(dist / STAR_N_BODY_MAX_OFFSET)) / dist
   return {
-    x: rx + lx * cosT - ly * sinT,
-    y: ry + lx * sinT + ly * cosT
+    x: star.localX + dx * satScale,
+    y: star.localY + dy * satScale
   }
 }
 

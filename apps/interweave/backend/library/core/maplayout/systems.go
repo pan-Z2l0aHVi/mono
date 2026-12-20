@@ -45,12 +45,18 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			sw.envRadius = minEnv
 			continue
 		}
-		baseA := (starVisR + labelSafeBand + planetVisualRadius + minBodyClearance) / (1.0 - focusEcc)
+		baseClearR := starVisR + labelSafeBand + planetVisualRadius + minBodyClearance
 		maxExtent := minEnv
 		starSpin := spinDirection(sw.tagID + ":star-spin")
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
 		sMinGap := 2*planetVisualRadius + minBodyClearance
-		var prevA, prevB, prevF, prevRot float64
+		type placedOrbit struct {
+			a, b, f, rot float64
+		}
+		var recent [3]placedOrbit
+		recentCount := 0
+		prevA := 0.0
+		prevMaxExtent := 0.0
 
 		for idx, res := range sw.exclusivePlanets {
 			hTilt := float64(fnv32a(res.ResourceID+":orbit-tilt")) / float64(math.MaxUint32)
@@ -60,28 +66,59 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			// 宇宙学自然轨道：内圈近圆，外圈偏心率略增；每条轨道带有轻微进动倾角与非等距间距
 			ecc := 0.04 + math.Min(0.11, float64(idx)*0.008+hEcc*0.05)
 			aspect := math.Max(0.84, math.Sqrt(1.0-ecc*ecc)*(0.92+hEcc*0.06))
+			minFactor := ellipseFocusMinFactor(ecc, aspect)
 			orbitRot := sw.tiltAngle + (hTilt-0.5)*0.40
 			cosR := math.Cos(orbitRot)
 			sinR := math.Sin(orbitRot)
 
 			var a float64
 			if idx == 0 {
-				a = baseA
+				a = baseClearR / minFactor
 			} else {
-				a = prevA + sMinGap/aspect + hGap*10.0
-				for pass := 0; pass < 6; pass++ {
-					bTry := a * aspect
-					fTry := a * ecc
-					d := minEllipsePairDistance(prevA, prevB, prevF, prevRot, a, bTry, fTry, orbitRot)
-					if d >= sMinGap+1.0 {
-						break
+				a = prevA + sMinGap/minFactor + hGap*10.0
+				// O(1) 解析快速排除：若当前椭圆最小焦距已严格超出此前全部轨道最大远心距 + 安全间隙，无需采样
+				if a*minFactor <= prevMaxExtent+sMinGap+1.0 {
+					safe := false
+					for pass := 0; pass < 16; pass++ {
+						bTry := a * aspect
+						fTry := a * ecc
+						minD := math.Inf(1)
+						for rIdx := 0; rIdx < recentCount; rIdx++ {
+							prev := recent[rIdx]
+							d := minEllipsePairDistance(prev.a, prev.b, prev.f, prev.rot, a, bTry, fTry, orbitRot)
+							if d < minD {
+								minD = d
+							}
+						}
+						if minD >= sMinGap+1.0 {
+							safe = true
+							break
+						}
+						a += (sMinGap + 2.0 - minD) / minFactor
+						if a*minFactor > prevMaxExtent+sMinGap+1.0 {
+							safe = true
+							break
+						}
 					}
-					a += (sMinGap + 2.0 - d) / aspect
+					if !safe {
+						a = math.Max(a, (prevMaxExtent+sMinGap+2.0)/minFactor)
+					}
 				}
 			}
 			b := a * aspect
 			fShift := a * ecc
-			prevA, prevB, prevF, prevRot = a, b, fShift, orbitRot
+			prevA = a
+			if extA := a * (1.0 + ecc); extA > prevMaxExtent {
+				prevMaxExtent = extA
+			}
+			if recentCount < len(recent) {
+				recent[recentCount] = placedOrbit{a: a, b: b, f: fShift, rot: orbitRot}
+				recentCount++
+			} else {
+				recent[0] = recent[1]
+				recent[1] = recent[2]
+				recent[2] = placedOrbit{a: a, b: b, f: fShift, rot: orbitRot}
+			}
 
 			// 每颗行星独占一条独立轨道，按自身 ResourceID 派生独立角速度与黄金角初始相位
 			ringSpeed := planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin)
@@ -348,9 +385,9 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 				innerCoreR = ext
 			}
 		}
-		// 3 颗及以上恒星的星团在前端存在各自有界的多体微扰摆动（<= 26），预留外包络净空
+		// 3 颗及以上恒星的星团在前端存在平滑饱和的多体微扰摆动（<= 36），预留 48px 外包络净空
 		if m >= 3 {
-			innerCoreR += 28.0
+			innerCoreR += 48.0
 		}
 
 		// P 型环多星独立椭圆轨道（每颗共享行星独占一条轨道，按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序）。
@@ -372,7 +409,13 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
 		pMinGap := 2*sharedPlanetVisualRadius + minBodyClearance
-		var prevPA, prevPB, prevPRot float64
+		type placedPOrbit struct {
+			a, b, rot float64
+		}
+		var recentP [3]placedPOrbit
+		recentPCount := 0
+		prevPA := 0.0
+		prevPMaxExtent := 0.0
 
 		for idx, res := range sys.shared {
 			hTilt := float64(fnv32a(res.ResourceID+":p-tilt")) / float64(math.MaxUint32)
@@ -389,17 +432,46 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork, starByID 
 				a = minB / aspect
 			} else {
 				a = prevPA + pMinGap/aspect + hGap*10.0
-				for pass := 0; pass < 6; pass++ {
-					bTry := a * aspect
-					d := minEllipsePairDistance(prevPA, prevPB, 0, prevPRot, a, bTry, 0, orbitRot)
-					if d >= pMinGap+1.0 {
-						break
+				if a*aspect <= prevPMaxExtent+pMinGap+1.0 {
+					safe := false
+					for pass := 0; pass < 16; pass++ {
+						bTry := a * aspect
+						minD := math.Inf(1)
+						for rIdx := 0; rIdx < recentPCount; rIdx++ {
+							prev := recentP[rIdx]
+							d := minEllipsePairDistance(prev.a, prev.b, 0, prev.rot, a, bTry, 0, orbitRot)
+							if d < minD {
+								minD = d
+							}
+						}
+						if minD >= pMinGap+1.0 {
+							safe = true
+							break
+						}
+						a += (pMinGap + 2.0 - minD) / aspect
+						if a*aspect > prevPMaxExtent+pMinGap+1.0 {
+							safe = true
+							break
+						}
 					}
-					a += (pMinGap + 2.0 - d) / aspect
+					if !safe {
+						a = math.Max(a, (prevPMaxExtent+pMinGap+2.0)/aspect)
+					}
 				}
 			}
 			b := a * aspect
-			prevPA, prevPB, prevPRot = a, b, orbitRot
+			prevPA = a
+			if a > prevPMaxExtent {
+				prevPMaxExtent = a
+			}
+			if recentPCount < len(recentP) {
+				recentP[recentPCount] = placedPOrbit{a: a, b: b, rot: orbitRot}
+				recentPCount++
+			} else {
+				recentP[0] = recentP[1]
+				recentP[1] = recentP[2]
+				recentP[2] = placedPOrbit{a: a, b: b, rot: orbitRot}
+			}
 
 			ringSpeed := planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin)
 			theta := -math.Pi*0.42 + float64(idx)*goldenAngle*1.18
@@ -448,7 +520,7 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 		return systems[i].minTagID < systems[j].minTagID
 	})
 
-	armCursors := [numSpiralArms]float64{0.4, 0.4, 0.4}
+	armCursors := [numSpiralArms]float64{0.45, 0.45, 0.45}
 	placed := make([]*systemWork, 0, len(systems))
 	maxSpiralT := 4.2
 
@@ -458,10 +530,10 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 		}
 		sys.id = idx + 1
 		gap := singleStarGap
-		minT := 3.2
+		minT := 1.6
 		if sys.multiStar {
 			gap = systemGap
-			minT = 0.5
+			minT = 0.45
 		}
 
 		bestArm := 0
@@ -494,7 +566,8 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 				sys.centerX = px
 				sys.centerY = py
 				placed = append(placed, sys)
-				armCursors[bestArm] = t + 0.68
+				dt := clampFloat((sys.boundingR*2.0+gap)/math.Max(pr, spiralR0), 0.35, 0.92)
+				armCursors[bestArm] = t + dt
 				if t+1.15 > maxSpiralT {
 					maxSpiralT = t + 1.15
 				}

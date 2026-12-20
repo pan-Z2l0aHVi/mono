@@ -7,6 +7,7 @@ import {
   BASE_MIN_ZOOM,
   clampZoom,
   computeContextualFitCamera,
+  computeSystemsFocusBounds,
   computeFitViewCamera,
   computeMinZoom,
   computeTieredFlyToCamera,
@@ -186,12 +187,18 @@ describe('map/engine/camera', () => {
       comets: new Map([['comet-1', { x: 900, y: 400, angle: 0, radius: 12, spinAngle: 0, tailAngle: 0 }]])
     }
 
-    it('无聚焦目标时退回全宇宙 fitView（含 leftInset）', () => {
+    it('无聚焦目标时聚焦星系主体 AABB（不含外围彗星，含 leftInset），0 恒星库回退全宇宙包围盒', () => {
+      const systemsBounds = computeSystemsFocusBounds(universe, positions)
       expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 0)).toEqual(
-        computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 0)
+        computeFitViewCamera(systemsBounds, vp, DEFAULT_FIT_PADDING, 0)
       )
       expect(computeContextualFitCamera(universe, null, positions, vp, ABSOLUTE_MIN_ZOOM, 240)).toEqual(
-        computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 240)
+        computeFitViewCamera(systemsBounds, vp, DEFAULT_FIT_PADDING, 240)
+      )
+
+      const cometsOnlyUniverse = { ...universe, systems: [], stars: [] }
+      expect(computeContextualFitCamera(cometsOnlyUniverse, null, positions, vp, ABSOLUTE_MIN_ZOOM, 0)).toEqual(
+        computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 0)
       )
     })
 
@@ -309,7 +316,8 @@ describe('map/engine/camera', () => {
       expect(cometCam).toEqual(computeTieredFlyToCamera({ x: 900, y: 400 }, 'comet', 0.96, ABSOLUTE_MIN_ZOOM, 0))
     })
 
-    it('聚焦目标在当前宇宙或坐标中缺失时兜底回到全宇宙视野', () => {
+    it('聚焦目标在当前宇宙或坐标中缺失时兜底回到星系主体视野', () => {
+      const systemsBounds = computeSystemsFocusBounds(universe, positions)
       const fallbackCam = computeContextualFitCamera(
         universe,
         { kind: 'planet', id: 'missing-planet' },
@@ -318,7 +326,7 @@ describe('map/engine/camera', () => {
         ABSOLUTE_MIN_ZOOM,
         120
       )
-      expect(fallbackCam).toEqual(computeFitViewCamera(bounds, vp, DEFAULT_FIT_PADDING, 120))
+      expect(fallbackCam).toEqual(computeFitViewCamera(systemsBounds, vp, DEFAULT_FIT_PADDING, 120))
     })
   })
 })
