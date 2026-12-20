@@ -61,13 +61,19 @@ export function DownloadSection() {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`site-focus-ring inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-[15px] font-medium no-underline transition-[background-color,color,transform] duration-150 active:scale-[0.99] ${
-                  item.highlighted
-                    ? 'bg-[var(--site-accent)] text-white hover:bg-[var(--site-accent-hover)]'
-                    : 'bg-[var(--site-bg-subtle)] text-[var(--site-ink)] ring-1 ring-[var(--site-border)] hover:ring-[var(--site-border-strong)]'
-                }`}
+                aria-label={item.cta}
+                className="site-focus-ring block w-full rounded-full no-underline"
               >
-                {item.cta}
+                <web-ui-button
+                  full
+                  variant={item.highlighted ? 'primary' : 'secondary'}
+                  size="44"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="[--wui-button-cursor:pointer] [--wui-button-px:20px] [--wui-font-size:15px] font-medium"
+                >
+                  {item.cta}
+                </web-ui-button>
               </a>
               <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
             </div>

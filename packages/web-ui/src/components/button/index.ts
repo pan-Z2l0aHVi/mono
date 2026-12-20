@@ -1,7 +1,7 @@
 import '@/components/icon'
 
 import { html, LitElement, nothing, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { styleMap } from 'lit/directives/style-map.js'
@@ -62,6 +62,24 @@ export class WebUiButton extends FormAssociated(LitElement) {
    */
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
   @property({ type: String, attribute: 'aria-expanded' }) override ariaExpanded: string | null = null
+
+  /*
+   * 同步宿主 `tabindex` 到内部原生 button，使外层通过 `tabindex="-1"` 将按钮移出 Tab 序时
+   * Shadow DOM 内的 `<button>` 一并生效；直接观测属性而不覆写原生 `HTMLElement.tabIndex` 访问器，
+   * 保证 `setAttribute('tabindex', ...)` 与 `el.tabIndex = ...` 均可触发同步。
+   */
+  @state() private _tabindex: string | null = null
+
+  static override get observedAttributes() {
+    return [...super.observedAttributes, 'tabindex']
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null) {
+    super.attributeChangedCallback(name, old, value)
+    if (name === 'tabindex') {
+      this._tabindex = value
+    }
+  }
 
   private readonly _groupManagement = defineGroupManaged<ButtonGroupContext>(this, {
     context: buttonGroupContextKey,
@@ -149,6 +167,7 @@ export class WebUiButton extends FormAssociated(LitElement) {
     return html`
       <button
         type=${this.type}
+        tabindex=${this._tabindex ?? nothing}
         aria-label=${ifDefined(this.ariaLabel)}
         aria-expanded=${ifDefined(this.ariaExpanded)}
         class=${classMap(btnClass)}

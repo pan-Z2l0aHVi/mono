@@ -81,14 +81,6 @@ msgid "不需要。星图完全由资源之间共享的语义标签实时演化�
 msgstr "不需要。星图完全由资源之间共享的语义标签实时演化而成，缩放漫游即可发现聚类的主题、跨界桥接与久未重逢的灵感。"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "网页体验版与桌面版有什么不同？"
-msgstr "网页体验版与桌面版有什么不同？"
-
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "网页版完整呈现了桌面端的界面与交互，使用内置精选示例运行在浏览器内存中，方便零门槛上手。下载桌面版即可管理你真实的本地文件与网页收藏。"
-msgstr "网页版完整呈现了桌面端的界面与交互，使用内置精选示例运行在浏览器内存中，方便零门槛上手。下载桌面版即可管理你真实的本地文件与网页收藏。"
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "你可能想了解"
 msgstr "你可能想了解"
 
@@ -109,28 +101,8 @@ msgid "你的文件始终留在原来的位置。Interweave 不复制、不搬�
 msgstr "你的文件始终留在原来的位置。Interweave 不复制、不搬运、不改名；删去记录，原文件毫发无损。运行期间移动或重命名，监听机制会自动静默跟随。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "一处收纳，多源归拢"
-msgstr "一处收纳，多源归拢"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。"
-msgstr "把本地文档、网页原址与备用入口合为一处，选定首选打开方式。也可按需绑定本地同步目录，增量收录更省心。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "首选"
-msgstr "首选"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "备用"
-msgstr "备用"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "扁平标签，自由生长"
 msgstr "扁平标签，自由生长"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。"
-msgstr "告别层层嵌套的目录焦虑。随手贴上语义标签，同名自动复用，跨项目检索一触即达。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "共享标签，星图自现"
@@ -165,6 +137,8 @@ msgid "绝不全盘扫描，只触碰你主动交给它的内容。"
 msgstr "绝不全盘扫描，只触碰你主动交给它的内容。"
 
 #: src/pages/interweave/-components/HeroSection.tsx
+#: src/pages/interweave/-components/HeroSection.tsx
+#: src/pages/interweave/-components/SiteHeader.tsx
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "免费下载"
 msgstr "免费下载"
@@ -219,6 +193,7 @@ msgstr "页面未找到"
 msgid "你要找的页面不存在，可能已被移动或链接有误。"
 msgstr "你要找的页面不存在，可能已被移动或链接有误。"
 
+#: src/pages/-components/not-found/index.tsx
 #: src/pages/-components/not-found/index.tsx
 msgid "返回首页"
 msgstr "返回首页"
@@ -346,10 +321,6 @@ msgid "推荐"
 msgstr "推荐"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "“接入 interweave mcp”"
-msgstr "“接入 interweave mcp”"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "在应用内<0>设置 → 通用</0>打开 <1>「启用 MCP 服务」</1> 后，直接对任意 Agent 说一句："
 msgstr "在应用内<0>设置 → 通用</0>打开 <1>「启用 MCP 服务」</1> 后，直接对任意 Agent 说一句："
 
@@ -370,11 +341,56 @@ msgstr "任意 MCP Agent"
 msgid "公开预览版 · 功能持续演进中，欢迎体验与反馈"
 msgstr "公开预览版 · 功能持续演进中，欢迎体验与反馈"
 
-#. 0: MCP_ENDPOINT
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 {0}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
-msgstr "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认地址 {0}，支持自定义端口）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「接入 interweave mcp」，也可手动将该地址填入客户端的 MCP 配置中。"
-
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "Windows 10 及以上"
 msgstr "Windows 10 及以上"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "多种类型，统一收纳"
+msgstr "多种类型，统一收纳"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "图像、视频、音频、文档与网页链接同库管理，无论来自本地文件还是网络地址。也可按需绑定同步目录，增量收录更省心。"
+msgstr "图像、视频、音频、文档与网页链接同库管理，无论来自本地文件还是网络地址。也可按需绑定同步目录，增量收录更省心。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "本地图像"
+msgstr "本地图像"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "本地音频"
+msgstr "本地音频"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "网页链接"
+msgstr "网页链接"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "打破文件夹的单一归属限制，无需关心原文件藏在哪个目录。随手贴上多个语义标签，同名自动复用，跨主题关联一触即达。"
+msgstr "打破文件夹的单一归属限制，无需关心原文件藏在哪个目录。随手贴上多个语义标签，同名自动复用，跨主题关联一触即达。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "硬盘里已有大量文件，需要一个个手动拖进来吗？"
+msgstr "硬盘里已有大量文件，需要一个个手动拖进来吗？"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "不需要。除了支持批量拖入文件，你还可以按需绑定本地同步目录：Interweave 会在启动、唤醒与运行期间自动单向增量收录新文件，并支持配置排除规则。原文件仍留在原位，绝不私自修改或删除。"
+msgstr "不需要。除了支持批量拖入文件，你还可以按需绑定本地同步目录：Interweave 会在启动、唤醒与运行期间自动单向增量收录新文件，并支持配置排除规则。原文件仍留在原位，绝不私自修改或删除。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "接入 MCP 后，可以让 AI Agent 帮我做什么？"
+msgstr "接入 MCP 后，可以让 AI Agent 帮我做什么？"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "你可以直接用自然语言指挥 Agent 管理整个资源库。常见场景包括：一句话批量为未整理的资源补充语义标签；随时重命名、合并重复标签或清理废弃标签；按主题、类型或模糊记忆自然语言筛选出目标资源，并顺着标签星图挖出相关收藏；甚至把整批网页链接与本地目录交给它导入归类，找到后直接打开、在文件管理器中定位，或设为桌面壁纸。从日常整理、目录同步到应用偏好，全套能力均已向 MCP 开放——你大可以把整个 Interweave 交给 Agent 全权打理，用对话替代层层点选。"
+msgstr "你可以直接用自然语言指挥 Agent 管理整个资源库。常见场景包括：一句话批量为未整理的资源补充语义标签；随时重命名、合并重复标签或清理废弃标签；按主题、类型或模糊记忆自然语言筛选出目标资源，并顺着标签星图挖出相关收藏；甚至把整批网页链接与本地目录交给它导入归类，找到后直接打开、在文件管理器中定位，或设为桌面壁纸。从日常整理、目录同步到应用偏好，全套能力均已向 MCP 开放——你大可以把整个 Interweave 交给 Agent 全权打理，用对话替代层层点选。"
+
+#. 0: MCP_ENDPOINT
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "“帮我接入 Interweave MCP，地址是 {0}”"
+msgstr "“帮我接入 Interweave MCP，地址是 {0}”"
+
+#. 0: MCP_ENDPOINT
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认端口 38415，支持自定义）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「帮我接入 Interweave MCP，地址是 {0}」，也可手动将该地址填入客户端的 MCP 配置中。"
+msgstr "支持。在应用内进入「设置 → 通用」，打开「启用 MCP 服务」开关即可在本机启动 Streamable HTTP 服务（默认端口 38415，支持自定义）。最简单的方式是直接对 ChatGPT、Claude Desktop、Cursor、OpenCode 等任意支持 MCP 的 Agent 说「帮我接入 Interweave MCP，地址是 {0}」，也可手动将该地址填入客户端的 MCP 配置中。"

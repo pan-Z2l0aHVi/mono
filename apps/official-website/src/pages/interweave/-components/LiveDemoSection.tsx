@@ -332,13 +332,14 @@ export function LiveDemoSection() {
           )}
 
           {isResized && (
-            <button
-              type="button"
+            <web-ui-button
+              variant="secondary"
+              size="36"
               onClick={resetSize}
-              className="site-focus-ring hidden h-9 items-center rounded-full border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-3.5 text-sm font-medium text-[var(--site-ink-secondary)] transition-[border-color,color] duration-150 hover:border-[var(--site-border-strong)] hover:text-[var(--site-ink)] sm:inline-flex"
+              className="hidden [--wui-button-cursor:pointer] [--wui-button-px:14px] font-medium sm:inline-flex"
             >
               恢复默认
-            </button>
+            </web-ui-button>
           )}
         </div>
       </div>

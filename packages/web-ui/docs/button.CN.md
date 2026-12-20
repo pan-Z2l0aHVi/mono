@@ -580,4 +580,4 @@ const fourStates = {
 
 ### 非法的 variant/type 值与 ARIA 属性如何处理？
 
-集合外的 `variant` 会回退到 `glass`，非法 `type` 会规范为 `button`。`aria-label` 与 `aria-expanded` 会委派到内部原生按钮，其他如 `aria-controls` 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。
+集合外的 `variant` 会回退到 `glass`，非法 `type` 会规范为 `button`。`aria-label`、`aria-expanded` 与 `tabindex` 会委派到内部原生按钮，其他如 `aria-controls` 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。

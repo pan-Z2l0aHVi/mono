@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import type { WebUiButton, WebUiCollapse } from '@greypan/web-ui'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { restoreGithubPagesRedirect } from '@/app'
@@ -125,6 +126,47 @@ describe('official-website file-based sub-routes', () => {
     // Verify order: GitHub -> theme toggle -> language select
     expect(githubLink!.compareDocumentPosition(themeBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(themeBtn!.compareDocumentPosition(langSelect!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // Link-wrapped buttons delegate tabindex="-1" into Shadow DOM <button> to avoid double Tab stops
+    const linkButtons = Array.from(container.querySelectorAll<WebUiButton>('a web-ui-button[tabindex="-1"]'))
+    expect(linkButtons.length).toBeGreaterThanOrEqual(4)
+    for (const btn of linkButtons) {
+      await btn.updateComplete
+      expect(btn.shadowRoot?.querySelector('button')?.getAttribute('tabindex')).toBe('-1')
+    }
+  })
+
+  it('toggles FAQ web-ui-collapse items as a single-open accordion', async () => {
+    const router = createTestRouter('/interweave/')
+    await router.load()
+    const { container } = renderWithRouter(router)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+
+    const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+    expect(collapses).toHaveLength(7)
+
+    await Promise.all(collapses.map(el => el.updateComplete))
+    expect(collapses[0]!.open).toBe(true)
+    expect(collapses[1]!.open).toBe(false)
+
+    const firstTrigger = collapses[0]!.querySelector<HTMLElement>('web-ui-button')!
+    const secondTrigger = collapses[1]!.querySelector<HTMLElement>('web-ui-button')!
+    expect(firstTrigger.getAttribute('aria-expanded')).toBe('true')
+    expect(secondTrigger.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(secondTrigger)
+    await waitFor(() => {
+      expect(collapses[0]!.open).toBe(false)
+      expect(collapses[1]!.open).toBe(true)
+      expect(firstTrigger.getAttribute('aria-expanded')).toBe('false')
+      expect(secondTrigger.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    fireEvent.click(secondTrigger)
+    await waitFor(() => {
+      expect(collapses[1]!.open).toBe(false)
+      expect(secondTrigger.getAttribute('aria-expanded')).toBe('false')
+    })
   })
 
   it('shows SVG skeleton and web-ui-spinner until demo iframe finishes loading, with accessible resize bars', async () => {

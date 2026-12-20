@@ -32,13 +32,81 @@ describe('WebUiCombobox 组件（浏览器）', () => {
     const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
     expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(48)
 
+    expect(getComputedStyle(control).overflow).not.toBe('clip')
+
     const popover = query<WebUiPopover>(el.shadowRoot, '.token-overflow-popover')
     expect(popover.disabled).toBe(false)
 
-    // 打开面板后 popover 同步禁用
+    // 打开下拉后 +N popover 保持可用，且点击 popover 外围 padding 与删除不误关下拉
     el.show({ instant: true })
     await el.updateComplete
-    expect(popover.disabled).toBe(true)
+    expect(el.isOpen).toBe(true)
+    expect(popover.disabled).toBe(false)
+
+    const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    overflow.click()
+    await pollUntil(() => popover.isOpen && getPortalPanel('dialog') !== null, '下拉打开时点击 +N 未弹出 popover')
+    expect(el.isOpen).toBe(true)
+
+    const dialogPanel = getPortalPanel('dialog')!
+    dialogPanel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await el.updateComplete
+    expect(el.isOpen).toBe(true)
+
+    // Escape LIFO 分层关闭：先关 +N popover，再关下拉
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    await pollUntil(() => !popover.isOpen, '第一次 Escape 未关闭 +N popover')
+    expect(el.isOpen).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    await pollUntil(() => !el.isOpen, '第二次 Escape 未关闭下拉面板')
+  })
+
+  it('键盘操作 +N 弹窗：连续删除中间项不误关弹窗，焦点离开后自动收起', async () => {
+    const el = document.createElement('web-ui-combobox')
+    el.style.setProperty('--wui-input-width', '220px')
+    el.maxTags = 1
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha"></web-ui-option>
+      <web-ui-option value="b" label="Beta"></web-ui-option>
+      <web-ui-option value="c" label="Gamma"></web-ui-option>
+    `
+    el.value = ['a', 'b', 'c']
+    const outsideBtn = document.createElement('button')
+    outsideBtn.textContent = 'Outside'
+    document.body.append(el, outsideBtn)
+    await el.updateComplete
+
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
+
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const popover = query<WebUiPopover>(el.shadowRoot, '.token-overflow-popover')
+
+    // 聚焦 +N 不自动弹出，按 ArrowDown 打开并聚焦首项
+    overflowBtn.focus()
+    await el.updateComplete
+    expect(popover.isOpen).toBe(false)
+
+    overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
+    await pollUntil(() => popover.isOpen && getPortalPanel('dialog') !== null, 'ArrowDown 未打开 +N popover')
+
+    const panel = getPortalPanel('dialog')!
+    const portalRoot = panel.getRootNode() as ShadowRoot
+    const list = query<HTMLElement>(panel, '.token-overflow-list')
+    const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('.token-remove'))
+    await pollUntil(() => portalRoot.activeElement === buttons[0], '首项删除按钮未获得焦点')
+
+    // 键盘删除中间项（Beta），popover 保持打开且焦点落在下一项（Gamma）
+    buttons[1].focus()
+    buttons[1].dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }))
+    await pollUntil(() => list.querySelectorAll('.token-remove').length === 2, '弹窗列表未更新为 2 项')
+    expect(popover.isOpen).toBe(true)
+    const remainingButtons = Array.from(list.querySelectorAll<HTMLButtonElement>('.token-remove'))
+    expect(portalRoot.activeElement).toBe(remainingButtons[1])
+
+    // 移焦到外部按钮后自动收起 popover
+    outsideBtn.focus()
+    await pollUntil(() => !popover.isOpen, '焦点离开弹窗后 popover 未自动收起')
   })
 
   it('readonly 下点击 +N 仍可打开只读预览弹窗查看全部已选且不渲染删除按钮', async () => {

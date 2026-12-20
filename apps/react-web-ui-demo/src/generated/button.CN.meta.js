@@ -262,7 +262,7 @@ const meta = [
   { label: 'h3', id: 'section-20', content: "为什么祖先元素上继承的按钮颜色变量不生效？" },
   { label: 'p', content: "各变体会直接在 <code>&lt;web-ui-button></code> 宿主上声明 <code>--wui-button-color</code>、<code>--wui-button-bg</code>、<code>--wui-button-bg-hover</code> 和 <code>--wui-button-bg-active</code>，因此祖先元素上的继承值无法覆盖它们，需要写在按钮宿主自身或行内 <code>style</code> 中。<code>primary</code> 与 <code>secondary</code> 的悬停/按下态会从 <code>--wui-button-bg</code> 自动派生，<code>danger</code> 的浅红衬底与状态色从 <code>--wui-color-danger-tint</code> 派生；<code>glass</code> 则不会自动派生，修改 <code>--wui-button-bg</code> 时需一并提供 <code>--wui-button-bg-hover</code> 和 <code>--wui-button-bg-active</code>。如需直接定制内部原生按钮样式，可使用 <code>::part(button)</code>。" },
   { label: 'h3', id: 'section-21', content: "非法的 variant/type 值与 ARIA 属性如何处理？" },
-  { label: 'p', content: "集合外的 <code>variant</code> 会回退到 <code>glass</code>，非法 <code>type</code> 会规范为 <code>button</code>。<code>aria-label</code> 与 <code>aria-expanded</code> 会委派到内部原生按钮，其他如 <code>aria-controls</code> 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。" }
+  { label: 'p', content: "集合外的 <code>variant</code> 会回退到 <code>glass</code>，非法 <code>type</code> 会规范为 <code>button</code>。<code>aria-label</code>、<code>aria-expanded</code> 与 <code>tabindex</code> 会委派到内部原生按钮，其他如 <code>aria-controls</code> 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。" }
 ]
 
 export default meta

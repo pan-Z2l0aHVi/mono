@@ -226,7 +226,7 @@ describe('WebUiMultiSelect 组件', () => {
       cleanupElement(el)
     })
 
-    it('下拉展开时 Backspace 不误删 Token；+N 按钮闭合态可键盘聚焦且展开态禁用聚焦', async () => {
+    it('下拉展开时 Backspace 不误删 Token；+N 按钮保持可聚焦，Tab 关闭下拉且不阻断焦点流', async () => {
       const el = createMultiSelect(OPTIONS_HTML, { 'max-tags': '1' })
       el.value = ['apple', 'banana']
       await waitForUpdate(el)
@@ -236,13 +236,20 @@ describe('WebUiMultiSelect 组件', () => {
 
       el.show({ instant: true })
       await waitForUpdate(el)
-      expect(overflowBtn.getAttribute('tabindex')).toBe('-1')
+      expect(overflowBtn.getAttribute('tabindex')).toBe('0')
 
       // 展开态连按两次 Backspace 不高亮也不删除 Token
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
       await waitForUpdate(el)
       expect(el.value).toEqual(['apple', 'banana'])
+
+      // 展开态按 Tab 自动关闭下拉，且不阻止原生焦点移动
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      el.dispatchEvent(tabEvent)
+      await waitForUpdate(el)
+      expect(el.isOpen).toBe(false)
+      expect(tabEvent.defaultPrevented).toBe(false)
 
       cleanupElement(el)
     })

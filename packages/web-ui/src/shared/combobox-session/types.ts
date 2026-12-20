@@ -73,6 +73,11 @@ export interface ComboboxSessionHost {
   isInert?(): boolean
   /** 缺省 false。autocomplete 的输入框点击只开不关。 */
   clickOpensOnly?: boolean
+  /**
+   * 仅用于宿主附属且已 Portal 的子浮层（如 +N 溢出胶囊 Popover）免于触发 outside-click。
+   * 必须在 document click 监听器内同步调用，因 `event.composedPath()` 在派发结束后会被清空。
+   */
+  isEventInsideExtra?(event: Event): boolean
   /** 宿主是否已完成首次渲染（Lit hasUpdated）。 */
   hasUpdated(): boolean
   /** 宿主刷新入口（Lit requestUpdate）。 */

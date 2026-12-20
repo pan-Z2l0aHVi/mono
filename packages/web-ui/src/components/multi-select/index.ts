@@ -35,12 +35,14 @@ import {
   focusOverflowRemoveButton,
   formatTokenAriaLabel,
   handleOverflowListKeydown,
+  isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
   moveTokenCursorLeft,
   moveTokenCursorRight,
   normalizeStringArray,
   parseRestoredStringArray,
   renderTokenPrefix,
+  scheduleOverflowPopoverBlurHide,
   TOKEN_OVERLAY_VARIABLES,
   type TokenSelectionAriaLabels,
   tokenStyle,
@@ -182,6 +184,8 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
   private readonly _tokenCache = defineTokenCache().make({})
   private readonly _overflowListRef = createRef<HTMLElement>()
   private _pendingFocusOverflowPopover = false
+  private _managingOverflowFocus = false
+  private _cancelOverflowFocusout: (() => void) | null = null
   private _pendingDeleteEscapeClaimed = false
 
   private readonly _layoutMeasure = defineTokenLayoutMeasure().make({
@@ -207,6 +211,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     isPortal: () => this.portal,
     isNoScrollLock: () => this.noScrollLock,
     isDisabled: () => this._isDisabled,
+    isEventInsideExtra: event => isEventInsideOverflowPopover(this._overflowListRef.value, event),
     canOpen: () => !this._isDisabled,
     hasUpdated: () => this.hasUpdated,
     requestUpdate: () => this.requestUpdate(),
@@ -311,6 +316,8 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._cancelOverflowFocusout?.()
+    this._cancelOverflowFocusout = null
     this._releasePendingDeleteEscape()
     this.removeEventListener('keydown', this._onKeydown)
     this._layoutMeasure.disconnect()
@@ -564,8 +571,17 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     }
   }
 
+  private _onOverflowFocusout = () => {
+    this._cancelOverflowFocusout?.()
+    this._cancelOverflowFocusout = scheduleOverflowPopoverBlurHide({
+      host: this,
+      getList: () => this._overflowListRef.value,
+      shouldSkip: () => this._managingOverflowFocus
+    })
+  }
+
   private _onOverflowKeydown = (e: KeyboardEvent) => {
-    if (this._isDisabled || this._isOpen) return
+    if (this._isDisabled) return
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar') {
       e.preventDefault()
       e.stopPropagation()
@@ -583,6 +599,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
   private _onOverflowTokenRemoveClick = (value: string, index: number, e: MouseEvent) => {
     e.stopPropagation()
     const isKeyboard = e.detail === 0
+    this._managingOverflowFocus = true
     this._removeToken(value)
     void this.updateComplete
       .then(() => {
@@ -596,6 +613,9 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
         } else {
           this.focus()
         }
+      })
+      .finally(() => {
+        this._managingOverflowFocus = false
       })
   }
 
@@ -663,6 +683,9 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
         if (!this._isOpen) break
         e.preventDefault()
         this._session.nav.moveToBoundary(false)
+        break
+      case 'Tab':
+        if (this._isOpen && canOpen) this._session.close()
         break
       case 'Enter':
       case ' ':
@@ -767,11 +790,11 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
               hiddenCount > 0
                 ? html`<web-ui-popover
                     class="token-overflow-popover"
-                    trigger="hover,click,focus"
+                    trigger="hover,click"
                     placement="top"
                     portal
                     .overlayContainer=${this.overlayContainer}
-                    ?disabled=${this._isOpen || this._isDisabled}
+                    ?disabled=${this._isDisabled}
                     @click=${this._onOverflowClick}
                     @open-change=${this._onOverflowPopoverOpenChange}
                   >
@@ -779,10 +802,11 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
                       slot="trigger"
                       type="button"
                       class="token-overflow"
-                      tabindex=${this._isOpen || this._isDisabled ? '-1' : '0'}
+                      tabindex=${this._isDisabled ? '-1' : '0'}
                       aria-label=${formatTokenAriaLabel(this.ariaLabels, 'overflowTokens', { count: hiddenCount })}
                       @pointerdown=${this._onInteractivePointerDown}
                       @keydown=${this._onOverflowKeydown}
+                      @focusout=${this._onOverflowFocusout}
                     >
                       +${hiddenCount}
                     </button>
@@ -795,6 +819,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
                       @pointerdown=${this._onInteractivePointerDown}
                       @click=${this._onOverflowClick}
                       @keydown=${this._onOverflowListKeydown}
+                      @focusout=${this._onOverflowFocusout}
                     >
                       <style>
                         ${tokenStyle}

@@ -49,6 +49,14 @@ export function defineTokenLayoutMeasure() {
       rafId = null
     }
 
+    const getContainerInnerWidth = (container: HTMLElement): number => {
+      const rawWidth = container.getBoundingClientRect().width || container.clientWidth
+      if (rawWidth <= 0) return 0
+      const containerStyle = getComputedStyle(container)
+      const padInline = (parseFloat(containerStyle.paddingLeft) || 0) + (parseFloat(containerStyle.paddingRight) || 0)
+      return Math.max(0, rawWidth - padInline)
+    }
+
     const resolveOverflowWidth = (track: HTMLElement, hiddenCount: number): number => {
       const digits = Math.min(3, Math.max(1, String(hiddenCount).length))
       const badge =
@@ -79,7 +87,7 @@ export function defineTokenLayoutMeasure() {
         return
       }
 
-      const measuredWidth = lastWidth > 0 ? lastWidth : container.getBoundingClientRect().width || container.clientWidth
+      const measuredWidth = lastWidth > 0 ? lastWidth : getContainerInnerWidth(container)
       if (measuredWidth <= 0) {
         // 隐藏容器（display: none / width === 0）跳过折叠重算，仅在首次未初始化时给保底值
         if (!initialized) applyVisibleCount(Math.min(total, hardCap))

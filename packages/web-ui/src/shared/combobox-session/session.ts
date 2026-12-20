@@ -147,6 +147,7 @@ export const defineComboboxSession = () =>
       hoverOpensInstantly: () => false,
       getPanelHandle: () => panel.getHandle(),
       clickOpensOnly: host.clickOpensOnly,
+      isEventInsideExtra: host.isEventInsideExtra ? event => host.isEventInsideExtra!(event) : undefined,
       requestOpen: meta =>
         open({
           isKeyboardNavigation: meta.source === 'focus',

@@ -22,13 +22,13 @@
 
 [`.claude/settings.json`](../../.claude/settings.json) 的 `permissions.deny` 与 [`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 共同守护入库生成物编辑拦截（另有 `.env` 读取拦截）；CI 自动审查与人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 整批滤除入库生成物，两份名单覆盖的入库文件集合由 `pr-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected` 或 `coverage.uncovered`；生成物正确性由 generator 重建与 `check-generated` 证明，不由审查结论证明（例外：Go gRPC bindings 目前无自动新鲜度校验，见上表）。
 
-| 过滤路径                                                              | 覆盖的清单条目                                 |
-| --------------------------------------------------------------------- | ---------------------------------------------- |
-| `**/generated/**`                                                     | demo 文档 meta/codeblock、`icons/generated/**` |
-| `apps/*/frontend/bindings/**`                                         | Wails Go bindings                              |
-| `apps/*-server/internal/gen/**`                                       | Go gRPC bindings                               |
-| `**/routeTree.gen.ts`、`**/typed-router.d.ts`、`**/auto-imports.d.ts` | 各宿主的单文件生成声明                         |
-| `packages/web-ui/src/icons/index.ts`                                  | icon barrel                                    |
+| 过滤路径                                                              | 覆盖的清单条目                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `**/generated/**`                                                     | demo 文档 meta/codeblock、`icons/generated/**`                                                                                                                                                                                                                                                 |
+| `apps/*/frontend/bindings/**`                                         | Wails Go bindings                                                                                                                                                                                                                                                                              |
+| `apps/*-server/internal/gen/**`                                       | Go gRPC bindings                                                                                                                                                                                                                                                                               |
+| `**/routeTree.gen.ts`、`**/typed-router.d.ts`、`**/auto-imports.d.ts` | 各宿主的单文件生成声明                                                                                                                                                                                                                                                                         |
+| `packages/web-ui/src/icons/index.ts`                                  | icon barrel（审查滤除仅列此文件，`icons/generated/**` 已被 `**/generated/**` 覆盖；编辑拦截钩子 `.agents/hooks/policy.json` 与 `.claude/settings.json` 按目录通配 `packages/web-ui/src/icons/**`；`.gitattributes` 中 `index.ts` 仅标 `linguist-generated=true`、`generated/**` 另加 `-diff`） |
 
 ## 新增生成物时
 

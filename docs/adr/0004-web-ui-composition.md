@@ -49,11 +49,11 @@ Overlay 组件族共享滚动锁定与焦点管理两类横切行为，按组件
 - Focus：`--wui-color-focus-ring` / `--wui-focus-ring-width`。
 - 对外 CSS custom property 使用 `--wui-*`；内部接线变量使用 `--wui-internal-*` 前缀。旧 token 命名不保留兼容别名。
 
-### 6.3 语义 radius token
+### 6.2 语义 radius token
 
 Radius 按控件、menu 和 overlay 用途命名，避免把用途绑定到数字大小。
 
-### 6.4 排版与间距
+### 6.3 排版与间距
 
 排版按文字角色命名；间距采用共享数字尺度供组件局部 token 作为 fallback，边缘偏移与组件内部几何不属于该尺度。
 
