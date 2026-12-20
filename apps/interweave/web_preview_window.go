@@ -146,15 +146,20 @@ func webPreviewWindowOptions(
 	title string,
 	bounds webPreviewBounds,
 	screen *application.Screen,
+	goos string,
 ) application.WebviewWindowOptions {
 	opts := application.WebviewWindowOptions{
-		Name:                 webPreviewWindowName,
-		Title:                title,
-		URL:                  targetURL,
-		Width:                bounds.width,
-		Height:               bounds.height,
-		MinWidth:             min(webPreviewMinWidth, bounds.width),
-		MinHeight:            min(webPreviewMinHeight, bounds.height),
+		Name:      webPreviewWindowName,
+		Title:     title,
+		URL:       targetURL,
+		Width:     bounds.width,
+		Height:    bounds.height,
+		MinWidth:  min(webPreviewMinWidth, bounds.width),
+		MinHeight: min(webPreviewMinHeight, bounds.height),
+		// 仅 macOS 初始隐藏再由 openOnUI 显式 Show()：规避 Wails v3.1.0 macOS 在 run() 中值拷贝
+		// options.Hidden 并于每次 WebViewDidFinishNavigation（含软隐藏后的 about:blank）
+		// 自动调用 Show() 导致白屏窗口复活；同时保留 Linux 原生 show()+applyScreenPlacement()。
+		Hidden:               goos == "darwin",
 		Frameless:            false,
 		UseApplicationMenu:   false,
 		EnableFileDrop:       false,
@@ -489,7 +494,7 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 	loadingTitle := formatWebPreviewTitle(resolvedTitle, true, m.currentLocale())
 	pb, _ := m.resolveParentBounds(false)
 	bounds := computeWebPreviewBounds(pb.x, pb.y, pb.width, pb.height)
-	opts := webPreviewWindowOptions(targetURL, loadingTitle, bounds, pb.screen)
+	opts := webPreviewWindowOptions(targetURL, loadingTitle, bounds, pb.screen, m.platformOS())
 	win, err := m.newWindow(opts)
 	if err != nil {
 		return err
@@ -523,7 +528,7 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 			event.Cancel()
 		}
 		m.runAsync(func() {
-			m.hideWindowOnUI(win, gen, true)
+			m.hideWindowOnUI(win, gen, webPreviewHideUserClose)
 		})
 	})
 	if m.platformOS() == "darwin" {
@@ -554,14 +559,34 @@ func (m *webPreviewManager) Close(_ context.Context) error {
 		return nil
 	}
 	m.runSync(func() {
-		m.hideWindowOnUI(nil, 0, false)
+		m.hideWindowOnUI(nil, 0, webPreviewHideProgrammatic)
 	})
 	return nil
 }
 
-func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGen uint64, focusMain bool) {
+type webPreviewHideSource uint8
+
+const (
+	webPreviewHideProgrammatic webPreviewHideSource = iota
+	webPreviewHideUserClose
+)
+
+func (m *webPreviewManager) hideAlreadyHiddenOnUI(win previewWindow, expectedWin previewWindow, expectedGen uint64) {
+	// 防御性兜底：若原生窗口在软隐藏态下因系统或运行时行为重新可见，
+	// 用户点击关闭按钮时仍需重新隐藏（全屏态则销毁），不重置空闲计时器也不重复导航 about:blank。
+	if win.IsFullscreen() {
+		m.destroyIfOnUI(func() bool {
+			return m.current == win && m.hidden && (expectedWin == nil || m.openGen == expectedGen)
+		})
+		return
+	}
+	win.Hide()
+	m.focusMainWindow()
+}
+
+func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGen uint64, source webPreviewHideSource) {
 	m.mu.Lock()
-	if m.current == nil || m.hidden || m.shuttingDown {
+	if m.current == nil || m.shuttingDown {
 		m.mu.Unlock()
 		return
 	}
@@ -570,12 +595,19 @@ func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGe
 		return
 	}
 	win := m.current
+	if m.hidden {
+		m.mu.Unlock()
+		if source == webPreviewHideUserClose {
+			m.hideAlreadyHiddenOnUI(win, expectedWin, expectedGen)
+		}
+		return
+	}
 	m.mu.Unlock()
 
 	// 原生全屏态下不尝试隐藏复用，直接降级强销毁（规避 macOS 全屏 Space 残留与 minSize 清零）。
 	if win.IsFullscreen() {
 		m.destroyIfOnUI(func() bool {
-			return m.current == win
+			return m.current == win && (expectedWin == nil || m.openGen == expectedGen)
 		})
 		return
 	}
@@ -615,7 +647,7 @@ func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGe
 	win.Hide()
 	win.ExecJS(webPreviewClearBeforeUnloadJS)
 	win.SetURL(webPreviewBlankURL)
-	if focusMain {
+	if source == webPreviewHideUserClose {
 		m.focusMainWindow()
 	}
 }
