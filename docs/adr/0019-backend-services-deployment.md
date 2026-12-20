@@ -34,22 +34,22 @@
 ### 3. Linux VPS 生产编排、两阶段 SSH 部署与运行时安全
 
 - **两阶段 SSH 编排（`deploy/scripts/deploy-remote.sh`）**：
-  1. **Phase 1（SSH `pre-sync`）**：依赖检查（`docker`/`rsync`/`curl`/`awk`）、`realpath -m` 路径防误删与 `.env` + `compose.yaml` 哨兵校验、重建 `0700` `.rollback-prev/` 快照并记录 `Caddyfile`/`caddy/` SHA-256 哈希、对运行中 Caddy 镜像打 `mono-backend-caddy:rollback-prev` 回滚 tag。
-  2. **Runner `rsync`**（`skip_config_sync != true`）：使用与 SSH 一致的严格 `-e` 参数推送 `deploy/`，显式排除 `.env`、`compose.override.yaml`、`caddy.local/`、`backups/`、`certs/` 与 `.rollback-prev/`。
-  3. **Phase 2（SSH `apply`）**：`docker compose config -q` 预检 → 按需 stdin `caddy validate` + `--build` / `--force-recreate caddy`（规避单文件 bind mount inode 滞后）→ 逐服务顺序部署（先 `docker pull` 再 `umask 077` `mktemp`+`awk`+`mv` 原子更新 `.env`，`docker compose up -d --no-deps <svc>` 避免误伤 `postgres` 或其他服务）→ 分层健康检查（crash-loop fail-fast → 宿主机直探 `mono-backend_*_edge_net` 容器 IP `/health/live` & `/health/ready` → `curl --resolve "${DOMAIN}:443:127.0.0.1"` 重试冒烟 Caddy TLS）→ 失败自动回滚（必要时还原 `.rollback-prev/` 并 `docker tag mono-backend-caddy:rollback-prev <caddy-image>` + `--no-build --force-recreate` 恢复旧 Caddy）→ 成功后删除 `.rollback-prev/`。
-- **四层逻辑网络隔离与资源配额**：保持 `user_edge_net`（`172.28.10.0/24`）、`analytics_edge_net`（`172.28.11.0/24`）、`db_net`（`internal: true`）、`grpc_net`（`internal: true`）隔离，双 Go 服务 `read_only: true`、`cap_drop: [ALL]`、`no-new-privileges:true`，`postgres:17-alpine` 位于 `profiles: ["local-db"]`，`Caddyfile` 默认直连模式使用 `{remote_host}` 限流并对公网屏蔽 `/health/ready`（404）。
-- **数据库与配置兼容纪律**：Deploy workflow 不执行自动 down-migration，schema 与 `compose.yaml`/`Caddyfile` 变更均遵守 N/N-1 **expand-contract** 向后兼容原则。
+  1. **Phase 1（SSH `pre-sync`）**：依赖检查（`docker`/`rsync`/`curl`/`awk`）、`realpath -m` 路径防误删与 `.env` + `compose.yaml` 哨兵校验、重建 `0700` `.rollback-prev/` 快照（备份 `.env` 与 `compose.yaml`）。
+  2. **Runner `rsync`**（`skip_config_sync != true`）：使用与 SSH 一致的严格 `-e` 参数推送 `deploy/`，显式排除 `.env`、`compose.override.yaml`、`backups/`、`certs/` 与 `.rollback-prev/`。
+  3. **Phase 2（SSH `apply`）**：`docker compose config -q` 预检 → 逐服务顺序部署（先 `docker pull` 再 `umask 077` `mktemp`+`awk`+`mv` 原子更新 `.env`，`docker compose up -d --no-deps <svc>` 避免误伤 `postgres` 或其他服务）→ 健康检查（crash-loop fail-fast → 宿主机直探 `mono-backend_*_edge_net` 容器 IP `/health/live` & `/health/ready`）→ 失败自动回滚（必要时还原 `.rollback-prev/`）→ 成功后删除 `.rollback-prev/`。
+- **四层逻辑网络隔离与资源配额**：保持 `user_edge_net`（`172.28.10.0/24`）、`analytics_edge_net`（`172.28.11.0/24`）、`db_net`（`internal: true`）、`grpc_net`（`internal: true`）隔离，双 Go 服务 `read_only: true`、`cap_drop: [ALL]`、`no-new-privileges:true`，`postgres:17-alpine` 位于 `profiles: ["local-db"]`，Caddy 已退役，双 Go 服务仅绑定本机回环端口（`127.0.0.1:8080` / `127.0.0.1:8081`），后续统一复用宿主机现有 Nginx 反向代理并对外屏蔽 `/health/ready`（404）与限流（当前于 `deploy/nginx/README.md` 占位）。
+- **数据库与配置兼容纪律**：Deploy workflow 不执行自动 down-migration，schema 与 `compose.yaml` 变更均遵守 N/N-1 **expand-contract** 向后兼容原则。
 
 ### 4. 非目标（Non-goals）
 
 - 不引入 Kubernetes / Docker Swarm / HashiCorp Vault 或外部 Prometheus/Grafana 监控栈。
 - 不为 `backend-images.yml` 保留第二个 `workflow_dispatch` 发版入口（以幂等 Re-run 替代）。
-- 不为 Go 二进制新增 `--healthcheck` 子命令，也不独立推送 Caddy 镜像至 GHCR。
+- 不为 Go 二进制新增 `--healthcheck` 子命令，也不在 `deploy/compose.yaml` 内重复容器化部署 Nginx 网关（复用宿主机现有 Nginx）。
 
 ## 新增后端 Go 服务接入清单
 
 1. **接入 Changesets**：确认新服务不在 `.changeset/config.json` 的 `ignore` 中，并在 `scripts/policies/changeset-ignore-coverage.mjs` 的 `allowedPrivateVersioned` 登记。
 2. **补齐构建模板**：复制 `Dockerfile` 与 `.dockerignore`，确保 `Go` 版本与 `.mise.toml` 一致，在 `cmd/server/main.go` 声明 `version`/`commit` 变量输出启动日志。
 3. **注册发版与部署白名单**：在 `backend-verify.yml`、`backend-images.yml`、`backend-deploy.yml`（`ALLOWLIST` 与 `inputs.service.options`）及 `deploy/scripts/deploy-remote.sh` 中登记新服务名与端口/网络映射。
-4. **编排网络、网关与环境变量**：在 `deploy/compose.yaml` 分配独立 `<service>_edge_net` 与配额，在 `deploy/Caddyfile` 新增站点、`/health/ready` 404 拦截与限流规则，在 `deploy/.env.example` 新增 `<SERVICE>_IMAGE_TAG`。
+4. **编排网络、网关与环境变量**：在 `deploy/compose.yaml` 分配独立 `<service>_edge_net` 与配额，在 `deploy/compose.yaml` 仅绑定本机回环端口并在宿主机 Nginx 接入反代、`/health/ready` 404 拦截与限流规则，在 `deploy/.env.example` 新增 `<SERVICE>_IMAGE_TAG`。
 5. **首次发版与验证**：附带 `minor` changeset 提交 PR，验证 `backend-verify.yml` 门禁通过；合入 Version PR 后将新 GHCR 包设为 Public。

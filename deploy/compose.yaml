@@ -7,37 +7,9 @@ x-logging: &default-logging
     max-file: '5'
 
 services:
-  caddy:
-    build:
-      context: ./caddy
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_BIND_SERVICE
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 256m
-    environment:
-      ACME_EMAIL: '${ACME_EMAIL:?ACME_EMAIL is required}'
-      USER_SERVER_DOMAIN: '${USER_SERVER_DOMAIN:?USER_SERVER_DOMAIN is required}'
-      ANALYTICS_SERVER_DOMAIN: '${ANALYTICS_SERVER_DOMAIN:?ANALYTICS_SERVER_DOMAIN is required}'
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks:
-      - user_edge_net
-      - analytics_edge_net
-    logging: *default-logging
+  # Gateway note: Caddy is retired. Host-level Nginx will reverse-proxy to the
+  # loopback-bound backend ports below once live backend deployment is enabled
+  # (see deploy/nginx/README.md).
 
   user-server:
     image: ghcr.io/pan-z2l0ahvi/mono/user-server:${USER_SERVER_IMAGE_TAG:?USER_SERVER_IMAGE_TAG is required}
@@ -50,11 +22,13 @@ services:
       - no-new-privileges:true
     pids_limit: 128
     mem_limit: 512m
+    ports:
+      - '127.0.0.1:8080:8080'
     environment:
       APP_ENV: 'production'
       LOG_LEVEL: '${USER_SERVER_LOG_LEVEL:-info}'
       HTTP_ADDR: ':8080'
-      HTTP_TRUSTED_PROXIES: '172.28.10.0/24'
+      HTTP_TRUSTED_PROXIES: '${USER_SERVER_TRUSTED_PROXIES:-172.28.10.0/24}'
       GRPC_ADDR: ':9090'
       GRPC_INTERNAL_TOKEN: '${GRPC_INTERNAL_TOKEN:?GRPC_INTERNAL_TOKEN is required}'
       GRPC_TLS_CERT_FILE: '${GRPC_TLS_CERT_FILE:-}'
@@ -86,6 +60,8 @@ services:
       - no-new-privileges:true
     pids_limit: 128
     mem_limit: 512m
+    ports:
+      - '127.0.0.1:8081:8081'
     environment:
       HTTP_ADDR: ':8081'
       LOG_FORMAT: 'json'
@@ -140,6 +116,4 @@ networks:
     internal: true
 
 volumes:
-  caddy_data:
-  caddy_config:
   postgres_data:

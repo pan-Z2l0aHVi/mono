@@ -11,8 +11,6 @@ on:
       - 'deploy/scripts/deploy-remote.sh'
       - 'deploy/compose.yaml'
       - 'deploy/.env.example'
-      - 'deploy/Caddyfile'
-      - 'deploy/caddy/**'
       - '.mise.toml'
       # 全局非构建产物排除（须位于全部正向路径之后，与各服务 .dockerignore 保持同源）：
       # 文档与 Go 单测由 ci.yml 覆盖，不参与多架构容器镜像构建。
@@ -33,7 +31,6 @@ jobs:
     outputs:
       services: ${{ steps.plan.outputs.services }}
       has_services: ${{ steps.plan.outputs.has_services }}
-      verify_caddy: ${{ steps.plan.outputs.verify_caddy }}
       short_sha: ${{ steps.plan.outputs.short_sha }}
     steps:
       - uses: actions/checkout@v7
@@ -126,11 +123,6 @@ jobs:
             done
           fi
 
-          VERIFY_CADDY="false"
-          if echo "$CHANGED" | grep -E '^(\.github/workflows/backend-verify\.yml|deploy/Caddyfile|deploy/caddy/)' | grep -Evq '\.md$'; then
-            VERIFY_CADDY="true"
-          fi
-
           # Go version parity gate: verify Dockerfile builder image matches `.mise.toml` [tools].go.
           MISE_GO_VERSION="$(
             awk '
@@ -170,7 +162,6 @@ jobs:
           {
             echo "services=${SERVICES_JSON}"
             echo "has_services=${HAS_SERVICES}"
-            echo "verify_caddy=${VERIFY_CADDY}"
             echo "short_sha=${SHORT_SHA}"
           } >> "$GITHUB_OUTPUT"
 
@@ -198,31 +189,3 @@ jobs:
           build-args: |
             VERSION=pr-${{ needs.resolve.outputs.short_sha }}
             COMMIT=${{ needs.resolve.outputs.short_sha }}
-
-  verify-caddy:
-    needs: resolve
-    if: needs.resolve.outputs.verify_caddy == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build Caddy image (linux/amd64)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: deploy/caddy
-          file: deploy/caddy/Dockerfile
-          platforms: linux/amd64
-          load: true
-          tags: mono-caddy:verify
-
-      - name: Validate deploy/Caddyfile syntax
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            --env-file deploy/.env.example \
-            -v "${{ github.workspace }}/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            mono-caddy:verify \
-            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

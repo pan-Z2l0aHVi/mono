@@ -3,14 +3,16 @@
 Production Docker Compose stack in `deploy/` for `apps/user-server` and `apps/analytics-server` on a Linux VPS.
 For full architectural rationale, security boundaries, and the new-service onboarding checklist, see `docs/adr/0019-backend-services-deployment.md`.
 
-> **Current storage mode**: In `deploy/compose.yaml` and `deploy/.env.example`, `analytics-server` is still configured in memory sink mode (`MEMORY_SINK_CAPACITY=1000`) and is not yet attached to `db_net` / PostgreSQL.
+> **Current status**:
+>
+> - **Gateway**: Caddy has been retired in favor of the existing host-level Nginx (placeholder in `deploy/nginx/README.md`). Backend HTTP ports are bound to loopback only (`127.0.0.1:8080`, `127.0.0.1:8081`).
+> - **Storage mode**: In `deploy/compose.yaml` and `deploy/.env.example`, `analytics-server` is still configured in memory sink mode (`MEMORY_SINK_CAPACITY=1000`) and is not yet attached to `db_net` / PostgreSQL.
 
 ## Prerequisites
 
 - Linux VPS with **rootful** Docker Engine + Docker Compose v2 (`docker compose version`)
-- Host CLI tools installed on the VPS: `rsync`, `curl`, `awk`, `sha256sum`, `realpath`
-- DNS `A` / `AAAA` records pointing `USER_SERVER_DOMAIN` and `ANALYTICS_SERVER_DOMAIN` to the VPS
-- Inbound TCP `80`, TCP `443`, and UDP `443` open on the host firewall (no database or gRPC ports exposed)
+- Existing host-level Nginx instance (to be configured for backend reverse proxying when live deployment is enabled; see `deploy/nginx/README.md`)
+- Host CLI tools installed on the VPS: `rsync`, `curl`, `awk`, `realpath`
 
 ## 1. One-Time GitHub & GHCR Setup
 
@@ -25,7 +27,7 @@ For full architectural rationale, security boundaries, and the new-service onboa
      - `VPS_SSH_KEY` (dedicated Ed25519 private key)
      - `VPS_HOST_KEY` (verified `ssh-keyscan` host public key line for strict `StrictHostKeyChecking=yes`)
      - `VPS_DEPLOY_DIR` (absolute path on VPS, e.g. `/srv/mono-backend`, must not be `/` or `$HOME`)
-3. **Activate SSH steps in `.github/workflows/backend-deploy.yml`**: Once the VPS is provisioned and initialized, uncomment the two-phase SSH steps (`pre-sync` → `rsync` → `apply` → cleanup) in `.github/workflows/backend-deploy.yml`.
+3. **Activate SSH steps in `.github/workflows/backend-deploy.yml`**: Once the VPS is ready for live backend deployment, uncomment the two-phase SSH steps (`pre-sync` → `rsync` → `apply` → cleanup) in `.github/workflows/backend-deploy.yml`.
 
 ## 2. Initial VPS Bootstrap
 
@@ -44,32 +46,31 @@ Edit `.env` before starting:
    - `POSTGRES_PASSWORD`: `openssl rand -hex 24` (hex avoids URL-reserved characters in `DATABASE_URL`)
    - `JWT_SECRET`: `openssl rand -hex 32`
    - `GRPC_INTERNAL_TOKEN`: `openssl rand -hex 32` (must be distinct from `JWT_SECRET`)
-3. Set `ACME_EMAIL`, `USER_SERVER_DOMAIN`, `ANALYTICS_SERVER_DOMAIN`, and explicit `CORS_ALLOWED_ORIGINS` (replace with real frontend origins; never leave `*`).
+3. Set explicit `CORS_ALLOWED_ORIGINS` (replace with real frontend origins; never leave `*`).
 
 ### Host-Local Customization (Protected from `rsync --delete`)
 
-`Deploy Backend` syncs `deploy/` from `main` using `rsync -av --delete` with an explicit exclude list: `.env`, `compose.override.yaml`, `caddy.local/`, `backups/`, `certs/`, and `.rollback-prev/`.
+`Deploy Backend` syncs `deploy/` from `main` using `rsync -av --delete` with an explicit exclude list: `.env`, `compose.override.yaml`, `backups/`, `certs/`, and `.rollback-prev/`.
 
-- **Do not edit `compose.yaml` or `Caddyfile` directly on the VPS** (changes will be overwritten on the next config sync).
-- **Switching to External Managed PostgreSQL**: Set `COMPOSE_PROFILES=` (empty) and set `DATABASE_URL` with `sslmode=require` or `sslmode=verify-full` in `.env`.
+- **Do not edit `compose.yaml` directly on the VPS** (changes will be overwritten on the next config sync).
+- **Host Nginx**: Managed directly on the host outside `deploy/` sync so backend deploys never overwrite existing frontend Nginx site configs.
+- **Switching to External Managed PostgreSQL**: Set `COMPOSE_PROFILES=` (empty) and set `DATABASE_URL` with `sslmode=require` or `verify-full` in `.env`.
 - **Optional gRPC TLS**: Place cert/key files in `certs/grpc/` readable by UID `65532` (`chown 65532:65532`), create a local `compose.override.yaml` mounting `./certs/grpc:/certs/grpc:ro` onto `user-server`, and set `GRPC_TLS_CERT_FILE` / `GRPC_TLS_KEY_FILE` in `.env`.
-- **Running Behind Cloudflare / CDN**: Either commit the CDN `trusted_proxies` / `{http.vars.client_ip}` changes to `deploy/Caddyfile` on `main`, or place host-local overrides inside the excluded `caddy.local/` directory.
-- **N/N-1 Config Compatibility**: Changes to `compose.yaml` and `Caddyfile` must remain backward-compatible with the currently deployed N-1 image tag so single-service rollbacks succeed cleanly.
+- **N/N-1 Config Compatibility**: Changes to `compose.yaml` must remain backward-compatible with the currently deployed N-1 image tag so single-service rollbacks succeed cleanly.
 
 ## 3. First Start & Manual Verification
 
 ```bash
 cd /srv/mono-backend
-docker compose build caddy
 docker compose pull
 docker compose up -d
 ```
 
-Verify liveness through Caddy (`/health/ready` is intentionally blocked externally with `404` and probed internally):
+Verify loopback liveness and readiness on the VPS (ensure host Nginx blocks external access to `/health/ready` with `404`):
 
 ```bash
-curl -fsS "https://${USER_SERVER_DOMAIN}/health/live"
-curl -fsS "https://${ANALYTICS_SERVER_DOMAIN}/health/live"
+curl -fsS "http://127.0.0.1:8080/health/live"
+curl -fsS "http://127.0.0.1:8081/health/live"
 docker compose ps
 ```
 
@@ -83,13 +84,13 @@ docker compose ps
 
 ### One-Click Deploy or Tag Rollback (`Deploy Backend`)
 
-> **Current status**: The SSH execution steps in `.github/workflows/backend-deploy.yml` are commented placeholders until a Linux VPS is provisioned. Until uncommented, running the workflow validates inputs and verifies Public GHCR image availability, then exits non-zero (fail-closed) so a placeholder run is never mistaken for a live deployment.
+> **Current status**: The SSH execution steps in `.github/workflows/backend-deploy.yml` are commented placeholders until live backend deployment is enabled. Until uncommented, running the workflow validates inputs and verifies Public GHCR image availability, then exits non-zero (fail-closed) so a placeholder run is never mistaken for a live deployment.
 
-Once the VPS is provisioned and SSH steps are uncommented, trigger **Actions → Deploy Backend** from `main`:
+Once live deployment is enabled and SSH steps are uncommented, trigger **Actions → Deploy Backend** from `main`:
 
 - **Deploy latest released version**: Choose `service` (`user-server`, `analytics-server`, or `all`) and leave `tag` empty (reads each service's current `package.json` version on `main`).
 - **Deploy or roll back to a specific version**: Choose a single `service` (`user-server` or `analytics-server`) and enter `tag` (accepts `0.1.0`, `v0.1.0`, or `<service>/v0.1.0`). For emergency rollbacks to an older version, set `skip_config_sync: true` to switch only the image tag without syncing newer `deploy/` files from `main`.
-- **Built-in safety**: Verifies Public GHCR image existence anonymously before SSH; executes two-phase SSH (`pre-sync` snapshot + Caddy image rollback tag → `rsync` → `apply`); pulls the new image before updating `.env`; deploys services sequentially (`--no-deps`); runs layered health checks (crash-loop fail-fast, internal bridge IP `/health/live` + `/health/ready`, and local `curl --resolve` Caddy TLS smoke check); automatically rolls back on failure and cleans up `.rollback-prev/` on success.
+- **Built-in safety**: Verifies Public GHCR image existence anonymously before SSH; executes two-phase SSH (`pre-sync` snapshot → `rsync` → `apply`); pulls the new image before updating `.env`; deploys services sequentially (`--no-deps`); runs health checks (crash-loop fail-fast and internal bridge IP `/health/live` + `/health/ready`); automatically rolls back on failure and cleans up `.rollback-prev/` on success.
 
 ### Pre-Upgrade Database Backup & Expand-Contract Discipline
 
