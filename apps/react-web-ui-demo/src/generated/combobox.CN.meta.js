@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "Combobox 多选组合框" },
+  { label: 'h1', id: 'section-1', content: "Combobox" },
   { label: 'p', content: "<a href=\"./combobox.md\">English</a> | 简体中文" },
   { label: 'p', content: "参考 Apple HIG Token Fields 设计的单行可输入多选补全组件，支持无边框极浅内联 Token、浅强调色待删高亮、<code>Backspace</code> 两段式删除、自动 <code>+N</code> 胶囊 Popover、<code>filter-selected</code> 与 <code>allow-custom-value</code>。" },
   { label: 'h2', id: 'section-2', content: "示例" },
