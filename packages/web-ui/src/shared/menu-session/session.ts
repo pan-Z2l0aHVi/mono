@@ -114,6 +114,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
   }
 
   function closeSubmenuAsync(parentItem: HTMLElement, entry: SubmenuEntry<TSurface>) {
+    surfaceAdapter.stopPositioning?.(entry.surface, entry.level)
     closingSubmenus.set(parentItem, entry)
     void (async () => {
       if (!(await hideOverlayPresence(entry.surface.panel))) return
@@ -516,6 +517,10 @@ export function createMenuSession<TSurface extends MenuSurface>(
   async function closeRootAfterPresence(closeGeneration: number, closeOptions?: MenuCloseOptions) {
     const currentRoot = root
     if (!currentRoot) return
+    surfaceAdapter.stopPositioning?.(currentRoot, 0)
+    for (const entry of submenus) {
+      surfaceAdapter.stopPositioning?.(entry.surface, entry.level)
+    }
     const instant = closeOptions?.isInstant ?? (closeWhenEmptied ? !hasContent() : false)
     if (!(await hideOverlayPresence(currentRoot.panel, { isInstant: instant }))) return
     if (closeGeneration !== lifecycleGeneration || isOpen || !host.isConnected || root !== currentRoot) return
@@ -590,6 +595,11 @@ export function createMenuSession<TSurface extends MenuSurface>(
         rebindContentObservers()
         reconcileContent()
         surfaceAdapter.positionRoot(root, { isInstant: openOptions.isInstant })
+        for (const entry of submenus) {
+          surfaceAdapter.positionSubmenu(entry.surface, entry.parentItem, entry.level, {
+            isInstant: openOptions.isInstant
+          })
+        }
         showOverlayPresence(root.panel, { isInstant: openOptions.isInstant })
         bindHoverListeners()
         checkCloseWhenEmptied()
