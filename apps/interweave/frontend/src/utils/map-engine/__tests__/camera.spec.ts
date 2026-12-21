@@ -50,15 +50,18 @@ describe('map/engine/camera', () => {
     expect(clampZoom(100, 0.15)).toBe(MAX_ZOOM)
   })
 
-  it('computeMinZoom 随全宇宙包围盒动态下降并保持安全底线', () => {
+  it('computeMinZoom 随全宇宙包围盒动态下降并保证任意规模缩到底均可进入 macro LOD', () => {
     const smallBounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 }
     const hugeBounds = { minX: -6000, maxX: 6000, minY: -6000, maxY: 6000 }
     const vp = { width: 1200, height: 800 }
 
-    expect(computeMinZoom(smallBounds, vp)).toBe(BASE_MIN_ZOOM)
+    const smallMin = computeMinZoom(smallBounds, vp)
+    expect(smallMin).toBe(BASE_MIN_ZOOM)
+    expect(resolveLodTier(smallMin, 'meso')).toBe('macro')
     const hugeMin = computeMinZoom(hugeBounds, vp)
     expect(hugeMin).toBeLessThan(BASE_MIN_ZOOM)
     expect(hugeMin).toBeGreaterThanOrEqual(ABSOLUTE_MIN_ZOOM)
+    expect(resolveLodTier(hugeMin, 'meso')).toBe('macro')
   })
 
   it('computeFitViewCamera 完整框住全宇宙包围盒并置中', () => {

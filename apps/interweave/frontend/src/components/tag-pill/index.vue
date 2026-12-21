@@ -68,8 +68,9 @@ const showClose = computed(() => props.closable && !props.interactive)
 
 /**
  * 方案 E（纯粹排版无框）风格：
- * - 普通标签与抽屉交互标签（无前缀、无关闭按钮）全程零底色、无边框，无需 hover / 激活胶囊；
- * - 仅筛选条与可关闭芯片（带 prefix 或 closable，以及非 # 格式筛选芯片）使用非常浅的无边框浅色胶囊。
+ * - 普通标签与默认态抽屉交互标签（无前缀、无关闭按钮）零底色、无边框；
+ * - 抽屉已选包含态标签切换为中性灰底胶囊 + 主文字色并保留标签固有彩色 #，排除态使用低饱和危险底色胶囊；
+ * - 筛选条与可关闭芯片（带 prefix 或 closable，以及非 # 格式筛选芯片）使用非常浅的无边框浅色胶囊。
  */
 const isFramelessTag = computed(() => props.hash && !showClose.value && !props.prefix)
 
@@ -79,22 +80,22 @@ const surfaceClass = computed(() => {
   if (isFramelessTag.value) {
     if (props.interactive && props.ghostHover) {
       if (props.state === 'include') {
-        return 'bg-transparent font-semibold text-(--wui-color-accent) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+        return 'bg-(--wui-color-state-layer-active) text-(--wui-color-text) hover:bg-[color-mix(in_srgb,var(--wui-color-text)_14%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_20%,transparent)] active:bg-[color-mix(in_srgb,var(--wui-color-text)_18%,transparent)] dark:active:bg-[color-mix(in_srgb,var(--wui-color-text)_25%,transparent)]'
       }
       if (props.state === 'exclude') {
-        return 'bg-transparent text-(--wui-color-danger) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+        return 'bg-[color-mix(in_srgb,var(--wui-color-danger)_9%,transparent)] text-(--wui-color-danger) hover:bg-[color-mix(in_srgb,var(--wui-color-danger)_14%,transparent)] active:bg-[color-mix(in_srgb,var(--wui-color-danger)_18%,transparent)]'
       }
       return 'bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-hover) hover:text-(--wui-color-text) active:bg-(--wui-color-state-layer-active)'
     }
     if (props.state === 'include') {
       return props.interactive
-        ? 'bg-transparent font-semibold text-(--wui-color-accent) hover:opacity-85 active:opacity-70'
-        : 'bg-transparent font-semibold text-(--wui-color-accent)'
+        ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text) hover:bg-[color-mix(in_srgb,var(--wui-color-text)_14%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_20%,transparent)] active:bg-[color-mix(in_srgb,var(--wui-color-text)_18%,transparent)] dark:active:bg-[color-mix(in_srgb,var(--wui-color-text)_25%,transparent)]'
+        : 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
     }
     if (props.state === 'exclude') {
       return props.interactive
-        ? 'bg-transparent text-(--wui-color-danger) hover:opacity-85 active:opacity-70'
-        : 'bg-transparent text-(--wui-color-danger)'
+        ? 'bg-[color-mix(in_srgb,var(--wui-color-danger)_9%,transparent)] text-(--wui-color-danger) hover:bg-[color-mix(in_srgb,var(--wui-color-danger)_14%,transparent)] active:opacity-80'
+        : 'bg-[color-mix(in_srgb,var(--wui-color-danger)_9%,transparent)] text-(--wui-color-danger)'
     }
     return props.interactive
       ? 'bg-transparent text-(--wui-color-text-secondary) hover:text-(--wui-color-text) active:opacity-70'
@@ -117,11 +118,11 @@ const surfaceClass = computed(() => {
 })
 
 /**
- * 激活态（include/exclude）整体已着色为蓝/红，图标直接继承 currentColor 避免色相打架；
- * 默认态按标签色着色，无色时回退至柔和中性灰。
+ * 排除态及非无框标签的强调色激活态已整体着色，图标继承 currentColor 避免色相打架；
+ * 无框标签包含态使用中性灰底胶囊 + 主文字色，继续保留标签自身语义色 #（无色时回退至柔和中性灰）。
  */
 const resolvedHashClass = computed(() => {
-  if (props.state === 'include' || props.state === 'exclude') return 'opacity-90'
+  if (props.state === 'exclude' || (!isFramelessTag.value && props.state === 'include')) return 'opacity-90'
   return props.hashClass || 'text-(--wui-color-text-secondary) opacity-65'
 })
 
@@ -132,15 +133,15 @@ const labelClass = computed(() => [
 ])
 
 const containerClass = computed(() => {
-  const useGhostHoverPad = isFramelessTag.value && props.interactive && props.ghostHover
-  const leadingPad = useGhostHoverPad
+  const usePillPad = isFramelessTag.value && ((props.interactive && props.ghostHover) || props.state !== 'default')
+  const leadingPad = usePillPad
     ? 'pl-2'
     : isFramelessTag.value
       ? 'pl-0.5'
       : props.hash && !props.prefix
         ? 'pl-2'
         : 'pl-2.5'
-  const trailingPad = useGhostHoverPad ? 'pr-2' : isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
+  const trailingPad = usePillPad ? 'pr-2' : isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
   return [
     'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
     leadingPad,
@@ -204,5 +205,13 @@ const containerClass = computed(() => {
 
   text-box-edge: cap alphabetic;
   text-box-trim: trim-both;
+}
+
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [aria-pressed='mixed'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 </style>

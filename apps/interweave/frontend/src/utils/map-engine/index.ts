@@ -10,7 +10,14 @@ export {
   worldToScreen,
   zoomAtScreenPoint
 } from './camera'
-export { hitTestPlanetOrbit, hitTestUniverse, type HitTestOptions } from './hit-test'
+export {
+  canHoverPlanetOrbits,
+  hitTestPlanetOrbit,
+  hitTestUniverse,
+  MIN_ORBIT_HOVER_SCREEN_RADIUS,
+  ORBIT_HOVER_MIN_ZOOM,
+  type HitTestOptions
+} from './hit-test'
 export { SPIRAL_ARMS, SPIRAL_K, SPIRAL_KNEE_T, SPIRAL_R0, spiralRadius, spiralTForRadius } from './metrics'
 export { resolveTargetWorldPosition } from './kinematics'
 export { defineMapCanvasRenderer, type MapCanvasRendererApi, type MapRendererOptions } from './renderer'

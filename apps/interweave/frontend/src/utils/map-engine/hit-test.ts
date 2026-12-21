@@ -225,8 +225,18 @@ export function hitTestUniverse(
   return null
 }
 
+/** 允许触发行星轨道线独立悬停点亮的最小缩放倍率（低于此值时轨道间距过密且常显标签已渐隐）。 */
+export const ORBIT_HOVER_MIN_ZOOM = 0.36
+
+/** 单条行星轨道允许独立悬停点亮的最小屏幕短半轴像素半径，避免紧贴恒星光晕的微缩轨道误触。 */
+export const MIN_ORBIT_HOVER_SCREEN_RADIUS = 28
+
+export function canHoverPlanetOrbits(zoom: number, lod: LodTier): boolean {
+  return lod !== 'macro' && zoom >= ORBIT_HOVER_MIN_ZOOM
+}
+
 /**
- * 行星公转轨道悬停检测（仅在非 macro LOD 下生效，用于鼠标悬停在轨道线附近时点亮对应轨道）。
+ * 行星公转轨道悬停检测（仅在非 macro LOD 且缩放与轨道屏幕半径清晰可辨时生效，用于鼠标悬停在轨道线附近时点亮对应轨道）。
  */
 export function hitTestPlanetOrbit(
   worldPoint: WorldPoint,
@@ -237,15 +247,15 @@ export function hitTestPlanetOrbit(
 ): string | null {
   const safeZoom = Math.max(ABSOLUTE_MIN_ZOOM, zoom)
   const lod = lodOverride ?? resolveLodTier(safeZoom, null)
-  if (lod === 'macro') return null
+  if (!canHoverPlanetOrbits(safeZoom, lod)) return null
 
-  const tolerance = Math.max(8 / safeZoom, 6)
+  const tolerance = Math.max(7 / safeZoom, 5)
   let best: { id: string; dist: number } | null = null
 
   for (const pl of universe.planets) {
     const a = pl.orbit.semiMajor
     const b = pl.orbit.semiMinor
-    if (a <= 0 || b <= 0) continue
+    if (a <= 0 || b <= 0 || b * safeZoom < MIN_ORBIT_HOVER_SCREEN_RADIUS) continue
 
     const cosR = Math.cos(pl.orbit.rotation)
     const sinR = Math.sin(pl.orbit.rotation)

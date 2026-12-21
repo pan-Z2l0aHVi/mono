@@ -10,7 +10,7 @@ import type {
   ViewportSize
 } from './types'
 
-export const BASE_MIN_ZOOM = 0.22
+export const BASE_MIN_ZOOM = 0.18
 export const ABSOLUTE_MIN_ZOOM = 0.02
 export const MAX_ZOOM = 2.8
 export const DEFAULT_FIT_PADDING = 72

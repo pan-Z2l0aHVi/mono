@@ -472,4 +472,159 @@ describe('map page (universe view)', () => {
       expect(canvas!.style.cursor).toBe('grab')
     })
   })
+
+  it('星图近景悬停行星轨道线可点亮轨道，缩至最小 LOD 后不再触发轨道 hover（恒星本身仍可 hover）', async () => {
+    const staticUni = makeUniverse({
+      systems: [
+        {
+          id: 1,
+          multi_star: false,
+          arm_index: 0,
+          spiral_t: 1,
+          center_x: 0,
+          center_y: 0,
+          orbit_radius: 0,
+          initial_angle: 0,
+          angular_speed: 0,
+          core_angular_speed: 0,
+          bounding_radius: 280,
+          star_ids: ['tag-go']
+        }
+      ],
+      stars: [
+        {
+          tag_id: 'tag-go',
+          name: 'Golang',
+          color: 'blue' as TagColor,
+          system_id: 1,
+          x: 0,
+          y: 0,
+          local_x: 0,
+          local_y: 0,
+          radius: 24,
+          envelope_radius: 100,
+          tilt_angle: 0,
+          degree: 0,
+          resource_count: 1,
+          top_priority: true
+        }
+      ],
+      planets: [
+        {
+          resource_id: 'res-1',
+          title: 'Go 并发编程实战',
+          kind: 'web' as NonNullable<ResourceKind>,
+          thumbnail_url: '',
+          available: true,
+          system_id: 1,
+          star_ids: ['tag-go'],
+          shared: false,
+          x: 0,
+          y: 240,
+          radius: 14,
+          orbit: {
+            kind: 'exclusive',
+            semi_major: 260,
+            semi_minor: 240,
+            focus_shift: 0,
+            rotation: 0,
+            initial_phase: Math.PI * 0.5,
+            angular_speed: 0
+          }
+        }
+      ],
+      comets: [],
+      gravity_links: [],
+      galactic_angular_speed: 0,
+      total_resource_count: 1,
+      bounds: { min_x: -500, max_x: 500, min_y: -500, max_y: 500 }
+    })
+
+    const ctx = await mountMapPage(staticUni)
+    cleanups.push(ctx.cleanup)
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]')!
+    const canvas2d = canvas.getContext('2d')!
+    const rect = canvas.getBoundingClientRect()
+    const dpr = canvas.width / rect.width
+    const ui = useUiStore(ctx.pinia)
+    const leftInset = ui.mobile ? 0 : ui.desktopSidebarWidthPx
+    const centerX = rect.width > 0 ? leftInset + (rect.width - leftInset) * 0.5 : 640
+    const centerY = rect.height * 0.5
+
+    const samplePatch = (cssX: number, cssY: number) => {
+      const px = Math.max(5, Math.round(cssX * dpr))
+      const py = Math.max(5, Math.round(cssY * dpr))
+      return Array.from(canvas2d.getImageData(px - 5, py - 5, 11, 11).data)
+    }
+
+    // 1. 首屏 fitView（systems 包围盒 640×640，zoom = (800 - 144) / 640 = 1.025）：悬停恒星区域外的轨道上缘 (0, -240) 点亮轨道
+    const fitZoom = Math.min(1.1, (rect.height - 144) / 640)
+    const nearOrbitY = centerY - 240 * fitZoom
+    const nearIdle = samplePatch(centerX, nearOrbitY)
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + centerX,
+        clientY: rect.top + nearOrbitY,
+        pointerId: 1
+      })
+    )
+    await nextTick()
+    await waitFrames(2)
+    expect(canvas.style.cursor).toBe('grab')
+    const nearHovered = samplePatch(centerX, nearOrbitY)
+    expect(nearHovered).not.toEqual(nearIdle)
+
+    // 2. 通过滚轮持续缩小直至「缩小」按钮禁用（到达 BASE_MIN_ZOOM = 0.18，进入 macro 最小 LOD）
+    const zoomOutBtn = document.querySelector<HTMLElement>('[data-testid="map-zoom-out-btn"]')!
+    for (let i = 0; i < 12 && !zoomOutBtn.hasAttribute('disabled'); i++) {
+      canvas.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY: 1600,
+          clientX: rect.left + centerX,
+          clientY: rect.top + centerY
+        })
+      )
+      await nextTick()
+      await waitFrames(1)
+    }
+    expect(zoomOutBtn.hasAttribute('disabled')).toBe(true)
+
+    canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 1 }))
+    await nextTick()
+    await waitFrames(2)
+
+    // 最小 LOD（zoom = 0.18）下移至同一轨道世界坐标 (0, -240)（超出恒星兜底热区）不再点亮任何轨道像素
+    const macroOrbitY = centerY - 240 * 0.18
+    const macroIdle = samplePatch(centerX, macroOrbitY)
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + centerX,
+        clientY: rect.top + macroOrbitY,
+        pointerId: 1
+      })
+    )
+    await nextTick()
+    await waitFrames(2)
+    const macroHovered = samplePatch(centerX, macroOrbitY)
+    expect(macroHovered).toEqual(macroIdle)
+
+    // 恒星本体在最小 LOD 下仍可正常命中 hover
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + centerX,
+        clientY: rect.top + centerY,
+        pointerId: 1
+      })
+    )
+    await nextTick()
+    await waitFrames(2)
+    expect(canvas.style.cursor).toBe('default')
+  })
 })
