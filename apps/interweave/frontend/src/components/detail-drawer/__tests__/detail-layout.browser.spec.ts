@@ -172,17 +172,18 @@ describe('资源详情抽屉', () => {
 
   it('备注输入框隐藏焦点环时仍保留可见光标颜色', async () => {
     const previousAccent = document.documentElement.style.getPropertyValue('--wui-color-accent')
-    document.documentElement.style.setProperty('--wui-color-accent', 'rgb(18, 52, 86)')
-    const { host, cleanup } = await mountDetailDrawer({
-      sourceType: 'file',
-      location: '/tmp/example.png',
-      available: true,
-      kind: ResourceKind.ResourceKindImage,
-      title: '图片',
-      sizeBytes: 1024
-    })
+    let mounted: Awaited<ReturnType<typeof mountDetailDrawer>> | undefined
     try {
-      const noteHost = host.querySelector<HTMLElement>('web-ui-textarea[aria-label="备注"]')!
+      document.documentElement.style.setProperty('--wui-color-accent', 'rgb(18, 52, 86)')
+      mounted = await mountDetailDrawer({
+        sourceType: 'file',
+        location: '/tmp/example.png',
+        available: true,
+        kind: ResourceKind.ResourceKindImage,
+        title: '图片',
+        sizeBytes: 1024
+      })
+      const noteHost = mounted.host.querySelector<HTMLElement>('web-ui-textarea[aria-label="备注"]')!
       const innerTextarea = query<HTMLTextAreaElement>(noteHost.shadowRoot, 'textarea')
       expect(getComputedStyle(innerTextarea).caretColor).toBe('rgb(18, 52, 86)')
 
@@ -191,7 +192,7 @@ describe('资源详情抽屉', () => {
     } finally {
       if (previousAccent) document.documentElement.style.setProperty('--wui-color-accent', previousAccent)
       else document.documentElement.style.removeProperty('--wui-color-accent')
-      cleanup()
+      mounted?.cleanup()
     }
   })
 })
