@@ -272,6 +272,7 @@
     "heix",
     "isom",
     "hevx",
-    "twimg"
+    "twimg",
+    "vulncheck"
   ]
 }

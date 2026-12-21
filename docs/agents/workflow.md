@@ -19,6 +19,7 @@
 以下外部或不可逆高风险操作执行前必须取得用户明确同意（说明操作内容、影响范围与风险，等待用户确认；无回复不等于同意）：
 
 - 首次创建 PR、手动合并 PR（合并前须核对 `PR review reported` 与 `PR review clearance` 状态及最新审查结论，用 `--squash --match-head-commit <HEAD>`，不用 `--admin` 或无条件 `--auto`）、修改 PR 标题/base 等元数据（预授权例外的 `pr-auto-update-queue` 自动合并资格与撤销规则见 [`review.md`](./review.md#合并前核对)；需人工验收的 PR 须以 Draft 创建或事前加 `no-auto-merge` 标签，已开启后即时刹车转回 Draft 或手动点击 `Disable auto-merge`）。
+- **发表 `/pr-review-ack` 或 `/pr-review-override` 放行指令**（严禁在 PR 自动跟进闭环中擅自代发，放行条件与 4 档效力见 [`review.md`](./review.md#合并前核对)）。
 - 改写已推送分支历史（`force-push` / `rebase` 已推分支）、删除远端分支或变更 tag（PR 自动跟进闭环内的常规追加推送除外）。
 - 发布或对外交付（npm / Wails release / 后端容器发布与部署）。
 - 变更依赖与供应链配置（`package.json` 依赖、`pnpm-workspace.yaml` 策略、`.npmrc`、`.mise.toml`）或 CI workflow 定义。

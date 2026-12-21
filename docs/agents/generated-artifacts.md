@@ -15,7 +15,7 @@
 | Go gRPC bindings            | `apps/*-server/internal/gen/**`                                                                                            | `pnpm exec turbo run generate:proto --filter=@greypan/<name>-server` 生成（由对应 `buf.gen.yaml` 驱动；无自动新鲜度校验，改 `proto` 后需人工复跑）                                                                      |
 
 - `apps/*/src/generated/codeblock/**` 不参与 lint/format，逐字节一致契约见 [`packages/md-to-meta/AGENTS.md`](../../packages/md-to-meta/AGENTS.md)。
-- 壳文案 `src/locales/*.po` 是**手写译文源**（非生成物，由 `catalog.spec.ts` 校验）；其编译产物已 gitignore（例外：`apps/interweave/frontend/src/locales/ts.loader.js` 须随构建入库）。
+- 壳文案 `src/locales/*.po` 是**手写译文源**（非生成物，由 `catalog.spec.ts` 校验）；其编译产物已 gitignore（例外：`apps/interweave/frontend/src/locales/ts.loader.js` 为 `loader: 'custom'` 手写受控 custom loader 源码，非编译产物，须入库）。
 - `**/__screenshots__/` 与 `**/.vitest-attachments/` 是测试证据，不是生成物，故意不进 `.claude/settings.json` 的 `deny`（以免阻挡合法的视觉基线更新）。
 
 ## 审查范围与编辑拦截的分工
