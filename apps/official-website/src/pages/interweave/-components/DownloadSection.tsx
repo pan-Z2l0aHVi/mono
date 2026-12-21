@@ -46,6 +46,11 @@ export function DownloadSection() {
     }
   ]
 
+  const orderedPlatforms = [
+    ...platforms.filter(item => item.highlighted),
+    ...platforms.filter(item => !item.highlighted)
+  ]
+
   const upcomingPlatforms = [
     { id: 'ios', name: 'iOS', status: '敬请期待' },
     { id: 'android', name: 'Android', status: '敬请期待' }
@@ -55,31 +60,54 @@ export function DownloadSection() {
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
       <h2 className="sr-only">下载 Interweave</h2>
 
-      {/* Platform download cards */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {platforms.map(item => {
+      {/* Platform download cards: featured current OS full-width (1 col) + remaining platforms (2 cols) */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {orderedPlatforms.map(item => {
           const isDirectDownload = Boolean(item.directDownloadName)
+          const isFeatured = item.highlighted
           return (
             <div
               key={item.id}
               className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-8 ${
-                item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
+                isFeatured
+                  ? 'gap-8 ring-1 ring-[var(--site-accent)]/35 md:col-span-2 md:flex-row md:items-center md:gap-10'
+                  : ''
               }`}
             >
-              <div className="flex items-start justify-between gap-4">
+              <div
+                className={`flex items-start justify-between gap-4 ${
+                  isFeatured ? 'md:flex-row-reverse md:items-center md:justify-end md:gap-5' : ''
+                }`}
+              >
                 <div>
-                  <h3 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--site-ink)]">{item.name}</h3>
+                  <h3
+                    className={`font-semibold tracking-[-0.02em] text-[var(--site-ink)] ${
+                      isFeatured ? 'text-[26px] sm:text-[28px]' : 'text-[26px]'
+                    }`}
+                  >
+                    {item.name}
+                  </h3>
                   <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
                 </div>
                 <div
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08]"
+                  className={`flex shrink-0 items-center justify-center bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08] ${
+                    isFeatured
+                      ? 'h-12 w-12 rounded-[12px] sm:h-14 sm:w-14 sm:rounded-[14px]'
+                      : 'h-12 w-12 rounded-[12px]'
+                  }`}
                   aria-hidden="true"
                 >
-                  <img src={logoSrc} alt="" width={30} height={30} className="h-[30px] w-[30px] object-contain" />
+                  <img
+                    src={logoSrc}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className={`object-contain ${isFeatured ? 'h-[30px] w-[30px] sm:h-8 sm:w-8' : 'h-[30px] w-[30px]'}`}
+                  />
                 </div>
               </div>
 
-              <div className="mt-8">
+              <div className={isFeatured ? 'md:min-w-[300px] md:shrink-0' : 'mt-8'}>
                 <a
                   href={item.href}
                   download={item.directDownloadName}
@@ -90,7 +118,7 @@ export function DownloadSection() {
                 >
                   <web-ui-button
                     full
-                    variant={item.highlighted ? 'primary' : 'secondary'}
+                    variant={isFeatured ? 'primary' : 'secondary'}
                     size="44"
                     tabIndex={-1}
                     aria-hidden="true"
