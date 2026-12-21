@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import vm from 'node:vm'
 
 import { readPnpmWorkspaceDirectories } from '@greypan/monorepo-kit'
 
@@ -2754,6 +2755,131 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   assert.match(buildStep, /UPSTREAM_FILTERS\+=\(--filter="\{\.\/apps\/\$\{APP_DIR\}\}\^\.\.\."\)/)
   assert.match(buildStep, /pnpm exec turbo build "\$\{UPSTREAM_FILTERS\[@\]\}"/)
   assert.match(buildStep, /GITHUB_BASE_PATH="\/mono\/\$\{APP_DIR\}\/" pnpm --filter "\.\/apps\/\$\{APP_DIR\}" build/)
+}
+
+// deploy-pages.yml 生成 /mono/ 根重定向页 deploy/index.html 与 SPA 404 恢复页（结构 + 真实 bash/vm 单测）。
+{
+  const buildJobText = workflowJob(workflowText['deploy-pages.yml'], 'build')
+  const demoAppsMatch = buildJobText.match(/^ {6}DEMO_APPS:[ \t]+(.+)$/m)
+  assert.ok(demoAppsMatch, 'deploy-pages.yml build job must declare env.DEMO_APPS')
+  const demoAppsValue = demoAppsMatch[1].trim()
+  const demoAppsList = demoAppsValue.split(/\s+/).filter(Boolean)
+  assert.ok(demoAppsList.length > 0, 'DEMO_APPS must list at least one app')
+
+  const prepareStep = namedStep(buildJobText, 'Prepare deployment directory')
+  assert.match(prepareStep, /shell: bash/)
+  assert.match(prepareStep, /<<'EOFINDEX'/)
+
+  const scriptMatch = prepareStep.match(/ {8}run: \|\n([\s\S]+)$/)
+  assert.ok(scriptMatch, 'Prepare deployment directory step must contain a block bash script')
+  const prepareScript = scriptMatch[1]
+    .split('\n')
+    .map(line => line.replace(/^ {10}/, ''))
+    .join('\n')
+
+  const extractInlineScript = html => {
+    const match = html.match(/<script>([\s\S]*?)<\/script>/)
+    assert.ok(match, 'expected inline <script> block')
+    return match[1]
+  }
+
+  const runInlineScript = (code, { pathname, search = '', hash = '' }) => {
+    const replaced = []
+    const written = []
+    const doc = {
+      title: '',
+      write: html => {
+        written.push(html)
+      }
+    }
+    vm.runInNewContext(code, {
+      location: {
+        pathname,
+        search,
+        hash,
+        replace: url => {
+          replaced.push(url)
+        }
+      },
+      document: doc,
+      encodeURIComponent,
+      Set
+    })
+    return { replaced, title: doc.title, written: written.join('') }
+  }
+
+  // 正常构建产物目录、deploy/index.html 重定向与 deploy/404.html SPA 恢复校验
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-pages-prepare-'))
+  try {
+    for (const appDir of demoAppsList) {
+      const distDir = path.join(tmpDir, 'apps', appDir, 'dist')
+      fs.mkdirSync(distDir, { recursive: true })
+      fs.writeFileSync(path.join(distDir, 'index.html'), `<!doctype html><title>${appDir}</title>`)
+    }
+    fs.mkdirSync(path.join(tmpDir, 'deploy'), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, 'deploy', 'stale.txt'), 'stale')
+
+    const res = spawnSync('bash', ['--noprofile', '--norc', '-c', prepareScript], {
+      cwd: tmpDir,
+      env: { ...process.env, BASH_ENV: '', ENV: '', DEMO_APPS: demoAppsValue },
+      encoding: 'utf8'
+    })
+    assert.equal(res.status, 0, `prepare step failed: ${res.stderr}`)
+
+    assert.equal(fs.existsSync(path.join(tmpDir, 'deploy', 'stale.txt')), false, 'stale deploy files must be cleaned')
+    for (const appDir of demoAppsList) {
+      assert.equal(
+        fs.readFileSync(path.join(tmpDir, 'deploy', appDir, 'index.html'), 'utf8'),
+        `<!doctype html><title>${appDir}</title>`
+      )
+    }
+
+    const indexHtml = fs.readFileSync(path.join(tmpDir, 'deploy', 'index.html'), 'utf8')
+    assert.match(indexHtml, /^<!doctype html>/i)
+    assert.match(indexHtml, /<meta http-equiv="refresh" content="0; url=\/" \/>/)
+    assert.match(indexHtml, /<link rel="canonical" href="https:\/\/greypan\.com\/" \/>/)
+    assert.match(indexHtml, /<a href="\/">greypan\.com<\/a>/)
+
+    const indexExec = runInlineScript(extractInlineScript(indexHtml), { pathname: '/mono/' })
+    assert.deepEqual(indexExec.replaced, ['/'])
+
+    const notFoundHtml = fs.readFileSync(path.join(tmpDir, 'deploy', '404.html'), 'utf8')
+    assert.ok(notFoundHtml.includes(`'${demoAppsValue}'`), '404.html must expand DEMO_APPS')
+    const notFoundScript = extractInlineScript(notFoundHtml)
+
+    const knownAppRoute = runInlineScript(notFoundScript, {
+      pathname: `/mono/${demoAppsList[0]}/components/button`,
+      search: '?tab=api',
+      hash: '#props'
+    })
+    assert.deepEqual(knownAppRoute.replaced, [
+      `/mono/${demoAppsList[0]}/?redirect=%2Fcomponents%2Fbutton%3Ftab%3Dapi%23props`
+    ])
+
+    for (const unknownPath of ['/mono/unknown/page', `/mono/${demoAppsList[0]}-other/page`]) {
+      const unknownExec = runInlineScript(notFoundScript, { pathname: unknownPath })
+      assert.deepEqual(unknownExec.replaced, [], `unknown path ${unknownPath} must not redirect`)
+      assert.equal(unknownExec.title, '404')
+      assert.ok(unknownExec.written.includes('<a href="/">Go home</a>'))
+      assert.ok(!unknownExec.written.includes('/mono/'), '404 fallback link must not loop back to /mono/')
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+
+  // 空/纯空白 DEMO_APPS 快速失败
+  const emptyTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-pages-empty-'))
+  try {
+    const res = spawnSync('bash', ['--noprofile', '--norc', '-c', prepareScript], {
+      cwd: emptyTmpDir,
+      env: { ...process.env, BASH_ENV: '', ENV: '', DEMO_APPS: '   \t\n' },
+      encoding: 'utf8'
+    })
+    assert.notEqual(res.status, 0, 'whitespace-only DEMO_APPS must fail fast')
+    assert.equal(fs.existsSync(path.join(emptyTmpDir, 'deploy', 'index.html')), false)
+  } finally {
+    fs.rmSync(emptyTmpDir, { recursive: true, force: true })
+  }
 }
 
 // changeset-version.yml 空壳 changeset 快退预检（结构 + 真实 bash 子进程单测）。

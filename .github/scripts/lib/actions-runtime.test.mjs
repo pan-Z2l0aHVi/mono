@@ -135,6 +135,9 @@ assert.equal(isHttp403(new Error('gh api -f body=finding mentions error 403 fail
   const fakeSpawn = (command, args) => {
     calls.push([command, args])
     const last = args.at(-1)
+    if (last === 'repos/owner/repo') {
+      return { status: 0, stdout: JSON.stringify({ id: 1, owner: { type: 'User', id: 42 } }), stderr: '' }
+    }
     if (last === 'repos/owner/repo/pulls/42') {
       return { status: 0, stdout: JSON.stringify({ number: 42, head: { sha: 'abc' } }), stderr: '' }
     }
@@ -164,6 +167,7 @@ assert.equal(isHttp403(new Error('gh api -f body=finding mentions error 403 fail
   }
 
   const client = createGhClient({ repository: 'owner/repo', spawn: fakeSpawn })
+  assert.deepEqual(client.apiJson(''), { id: 1, owner: { type: 'User', id: 42 } })
   assert.deepEqual(client.getPull(42), { number: 42, head: { sha: 'abc' } })
   assert.equal(client.apiJson('missing', { allow404: true }), null)
   assert.throws(() => client.apiJson('missing'), /HTTP 404/)
@@ -183,7 +187,7 @@ assert.equal(isHttp403(new Error('gh api -f body=finding mentions error 403 fail
   ])
   assert.deepEqual(client.listRunJobs(99), [{ id: 7, name: 'test' }])
   assert.equal(client.getJobLog(7), '\u001b[31merror\u001b[0m')
-  assert.equal(calls.length, 9)
+  assert.equal(calls.length, 10)
 }
 
 console.log('.github/scripts/lib/actions-runtime.test.mjs: all assertions passed')

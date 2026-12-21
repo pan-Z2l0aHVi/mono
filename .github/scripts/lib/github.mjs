@@ -81,7 +81,10 @@ export function createGhClient({ repository, spawn = spawnSync, cwd = process.cw
     return result.stdout ?? ''
   }
 
-  const resolveEndpoint = endpoint => (endpoint.startsWith('repos/') ? endpoint : `repos/${repository}/${endpoint}`)
+  const resolveEndpoint = endpoint => {
+    if (!endpoint) return `repos/${repository}`
+    return endpoint.startsWith('repos/') ? endpoint : `repos/${repository}/${endpoint}`
+  }
 
   const apiJson = (endpoint, { method, fields, allow404 = false, allowEmpty = false } = {}) => {
     const args = ['api']
