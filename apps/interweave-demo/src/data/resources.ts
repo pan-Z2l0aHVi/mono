@@ -17,15 +17,15 @@ const MIN = 60
 const HOUR = 3600
 const DAY = 86400
 
-// Publicly accessible, verified (HTTP 200) nature/wildlife video & ambient audio URLs
+// Self-hosted on Cloudflare R2 (greypan/interweave/), compressed for fast demo playback & proxied via cdn.greypan.com
 const PUBLIC_MEDIA = {
-  videoFlower: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-  videoCoast: 'https://videos.pexels.com/video-files/1409899/1409899-hd_1920_1080_25fps.mp4',
-  videoValley: 'https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_30fps.mp4',
-  videoWild: 'https://videos.pexels.com/video-files/2169880/2169880-hd_1920_1080_30fps.mp4',
-  audioForestBirds: 'https://assets.mixkit.co/active_storage/sfx/2432/2432-preview.mp3',
-  audioRainWindow: 'https://assets.mixkit.co/active_storage/sfx/1210/1210-preview.mp3',
-  audioAmbientTrack: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+  videoFlower: 'https://cdn.greypan.com/interweave/flower.mp4',
+  videoCoast: 'https://cdn.greypan.com/interweave/coast.mp4',
+  videoValley: 'https://cdn.greypan.com/interweave/valley.mp4',
+  videoWild: 'https://cdn.greypan.com/interweave/wild.mp4',
+  audioForestBirds: 'https://cdn.greypan.com/interweave/forest-birds.mp3',
+  audioRainWindow: 'https://cdn.greypan.com/interweave/rain-window.mp3',
+  audioAmbientTrack: 'https://cdn.greypan.com/interweave/ambient-track.mp3'
 } as const
 
 /**
