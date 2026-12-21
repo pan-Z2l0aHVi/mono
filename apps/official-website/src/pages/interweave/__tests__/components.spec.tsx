@@ -108,6 +108,29 @@ describe('official-website Interweave components', () => {
     expect(linuxNote.textContent).toContain('sudo apt install ./interweave-*-linux-x64.deb')
   })
 
+  it('DownloadSection promotes detected platform to the full-width first row in the 1-2 column grid', () => {
+    writeCachedInterweaveRelease(SAMPLE_RELEASE)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    )
+
+    const { container } = renderWithProviders(<DownloadSection />)
+
+    const grid = container.querySelector('#download > div.grid')
+    expect(grid?.className).toContain('md:grid-cols-2')
+    expect(grid?.className).not.toContain('md:grid-cols-3')
+
+    const cards = Array.from(grid?.children ?? [])
+    expect(cards).toHaveLength(3)
+    expect(cards[0]?.textContent).toContain('Windows')
+    expect(cards[0]?.className).toContain('md:col-span-2')
+    expect(cards[1]?.textContent).toContain('macOS')
+    expect(cards[1]?.className).not.toContain('md:col-span-2')
+    expect(cards[2]?.textContent).toContain('Linux')
+    expect(cards[2]?.className).not.toContain('md:col-span-2')
+  })
+
   it('DownloadSection falls back to Releases page in new tab when installer assets are unavailable', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
 
@@ -129,7 +152,7 @@ describe('official-website Interweave components', () => {
   })
 
   it('LiveDemoSection mentions full keyboard operation and renders keyboard shortcut hints', () => {
-    renderWithProviders(<LiveDemoSection />)
+    const { container } = renderWithProviders(<LiveDemoSection />)
 
     expect(screen.getByText(/支持纯键盘操作/)).toBeTruthy()
     const list = screen.getByRole('list', { name: '常用键盘操作' })
@@ -137,5 +160,32 @@ describe('official-website Interweave components', () => {
     expect(list.textContent).toContain('Space')
     expect(list.textContent).toContain('长按 Space')
     expect(list.textContent).toContain('Esc')
+
+    const trafficLights = container.querySelector('.iw-demo-frame [aria-hidden="true"]')
+    expect(trafficLights?.className).toContain('hidden')
+    expect(trafficLights?.className).toContain('sm:flex')
+  })
+
+  it('LiveDemoSection omits chrome=macos query on mobile viewports', () => {
+    const originalMatchMedia = window.matchMedia
+    const noop = () => {}
+    window.matchMedia = vi.fn<(query: string) => MediaQueryList>().mockImplementation(query => ({
+      matches: query === '(max-width: 639px)',
+      media: query,
+      onchange: null,
+      addListener: noop,
+      removeListener: noop,
+      addEventListener: noop,
+      removeEventListener: noop,
+      dispatchEvent: () => false
+    }))
+
+    try {
+      renderWithProviders(<LiveDemoSection />)
+      const iframe = screen.getByTitle('Interweave 在线交互演示')
+      expect(iframe.getAttribute('src')).not.toContain('chrome=macos')
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
   })
 })

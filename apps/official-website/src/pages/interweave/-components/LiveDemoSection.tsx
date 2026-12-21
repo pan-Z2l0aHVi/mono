@@ -138,7 +138,13 @@ export function LiveDemoSection() {
   const dragRef = useRef<DragState | null>(null)
 
   // Freeze initial src so subsequent theme/language toggles sync live via postMessage without reloading the iframe.
-  const [initialSrc] = useState(() => buildInterweaveDemoUrl(theme, locale, { chrome: 'macos' }))
+  const [initialSrc] = useState(() => {
+    const isMobileViewport =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 639px)').matches
+    return buildInterweaveDemoUrl(theme, locale, isMobileViewport ? {} : { chrome: 'macos' })
+  })
   const [iframeLoaded, setIframeLoaded] = useState(false)
   const [customWidth, setCustomWidth] = useState<number | null>(null)
   const [customHeight, setCustomHeight] = useState<number>(DEFAULT_HEIGHT)
@@ -407,7 +413,7 @@ export function LiveDemoSection() {
           {/* Clipped inner viewport matching exact 32px concentric macOS radius */}
           <div className="relative h-full w-full overflow-hidden rounded-[31px]">
             <div
-              className="pointer-events-none absolute top-[20px] left-[22px] z-20 flex items-center gap-2"
+              className="pointer-events-none absolute top-[20px] left-[22px] z-20 hidden items-center gap-2 sm:flex"
               aria-hidden="true"
             >
               <span className="h-3 w-3 rounded-full bg-[#ff5f57] shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.16)]" />
