@@ -37,6 +37,7 @@
 
 button {
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
+  touch-action: manipulation;
   cursor: var(--wui-button-cursor, default);
   user-select: none;
 
@@ -64,6 +65,8 @@ button {
   white-space: nowrap;
 
   background-color: var(--wui-button-bg);
+
+  -webkit-touch-callout: none;
 
   &:disabled {
     cursor: not-allowed;

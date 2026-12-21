@@ -22,13 +22,23 @@ dialog {
   overflow: visible;
 
   box-sizing: border-box;
-  width: min(90vw, var(--wui-dialog-width, 360px));
+  width: min(
+    90vw,
+    calc(
+      100vw - 16px - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)) -
+        var(--wui-safe-area-right, env(safe-area-inset-right, 0px))
+    ),
+    var(--wui-dialog-width, 360px)
+  );
 
   /* 整卡兜底：防卡片高过视口。真正的内容区上限在 .desc（见下），这里只接住
      「视口本身很矮、chrome + 内容区上限也放不下」的情况。字面量而非 token，
      免得与 .desc 抢同一个数值——共用时外层必然先触发（它是整卡约束），
      .desc 的 max-height 就成了永远轮不到的死约束。dvh 增强见文件末尾。 */
-  max-height: 100vh;
+  max-height: calc(
+    100vh - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)) -
+      var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+  );
   padding: 0;
   border: none;
 
@@ -56,7 +66,10 @@ dialog {
    同特异度下靠后者胜。放在这里会被后面那条的 `90vh` 回退静默覆盖。 */
 @supports (height: 100dvh) {
   dialog {
-    max-height: 100dvh;
+    max-height: calc(
+      100dvh - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)) -
+        var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+    );
   }
 }
 
@@ -192,18 +205,25 @@ dialog[open].is-visible::backdrop {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
 
-  max-height: 100vh;
+  max-height: calc(
+    100vh - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)) -
+      var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+  );
   padding: 0;
 }
 
 @supports (height: 100dvh) {
   .wui-dialog-body:has(> .wui-dialog-content) {
-    max-height: 100dvh;
+    max-height: calc(
+      100dvh - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)) -
+        var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+    );
   }
 }
 
 .wui-dialog-content {
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   padding: var(
     --wui-dialog-padding,
@@ -259,6 +279,8 @@ dialog[open].is-visible .wui-dialog-body {
    （:host([closable]) 给了它 position: relative），top/right 因此量到卡片 padding box
    的右上角，与 chrome 带的 padding 无关。 */
 .wui-dialog-close {
+  touch-action: manipulation;
+
   position: absolute;
   z-index: 3;
   top: var(--wui-internal-dialog-close-top);
@@ -321,6 +343,7 @@ dialog[open].is-visible .wui-dialog-body {
      降级的引擎上误报。 */
   overflow-x: clip;
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   /* 承重的是上面那条 `overflow-y: auto`：按 CSS Sizing 3，溢出轴不为 visible 的
      grid 项其自动最小尺寸就是 0，`.desc` 无需再显式归零（实测删掉本条测试仍全绿，
@@ -404,6 +427,19 @@ dialog[open].is-visible .wui-dialog-body {
 
 .wui-dialog-close web-ui-icon {
   --wui-internal-icon-render-size: calc(var(--wui-dialog-close-size, 26px) * 7 / 13);
+}
+
+@media (pointer: coarse) {
+  .wui-dialog-close {
+    isolation: isolate;
+  }
+
+  .wui-dialog-close:not([disabled])::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7px;
+  }
 }
 
 @media (forced-colors: active) {

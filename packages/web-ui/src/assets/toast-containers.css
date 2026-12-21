@@ -3,8 +3,22 @@
 .wui-toast-container {
   --wui-toast-viewport-gap: 16px;
   --wui-toast-container-padding: 40px;
+  --wui-internal-toast-safe-top: var(--wui-safe-area-top, env(safe-area-inset-top, 0px));
+  --wui-internal-toast-safe-bottom: var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px));
+  --wui-internal-toast-safe-left: var(--wui-safe-area-left, env(safe-area-inset-left, 0px));
+  --wui-internal-toast-safe-right: var(--wui-safe-area-right, env(safe-area-inset-right, 0px));
   --wui-internal-toast-top: calc(
-    var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding) + var(--wui-toast-top-offset, 0px)
+    var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding) + var(--wui-toast-top-offset, 0px) +
+      var(--wui-internal-toast-safe-top)
+  );
+  --wui-internal-toast-bottom: calc(
+    var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding) + var(--wui-internal-toast-safe-bottom)
+  );
+  --wui-internal-toast-left: calc(
+    var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding) + var(--wui-internal-toast-safe-left)
+  );
+  --wui-internal-toast-right: calc(
+    var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding) + var(--wui-internal-toast-safe-right)
   );
   pointer-events: none;
 
@@ -22,6 +36,8 @@
 
   /* padding 需要 >= 阴影偏移 + 模糊半径，否则 overflow 会裁剪子元素 box-shadow */
   padding: var(--wui-toast-container-padding);
+
+  -webkit-tap-highlight-color: transparent;
 }
 
 .wui-toast-container > * {
@@ -30,7 +46,7 @@
 
 .wui-toast-top-left {
   top: var(--wui-internal-toast-top);
-  left: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
+  left: var(--wui-internal-toast-left);
   align-items: flex-start;
 }
 
@@ -43,19 +59,19 @@
 
 .wui-toast-top-right {
   top: var(--wui-internal-toast-top);
-  right: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
+  right: var(--wui-internal-toast-right);
   align-items: flex-end;
 }
 
 .wui-toast-bottom-left {
-  bottom: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
-  left: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
+  bottom: var(--wui-internal-toast-bottom);
+  left: var(--wui-internal-toast-left);
   flex-direction: column-reverse;
   align-items: flex-start;
 }
 
 .wui-toast-bottom-center {
-  bottom: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
+  bottom: var(--wui-internal-toast-bottom);
   left: 50%;
   transform: translateX(-50%);
 
@@ -64,8 +80,8 @@
 }
 
 .wui-toast-bottom-right {
-  right: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
-  bottom: calc(var(--wui-toast-viewport-gap) - var(--wui-toast-container-padding));
+  right: var(--wui-internal-toast-right);
+  bottom: var(--wui-internal-toast-bottom);
   flex-direction: column-reverse;
   align-items: flex-end;
 }

@@ -2,6 +2,7 @@ import type { Placement } from '@floating-ui/dom'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import {
   createMenuPortalOverlay,
   createMenuSession,
@@ -19,7 +20,11 @@ import {
   isTriggerNone,
   normalizeTriggerSet
 } from '@/shared/overlay/overlay-props'
-import { defineTriggerController } from '@/shared/overlay/trigger-controller'
+import {
+  TOUCH_OUTSIDE_CLICK_DEDUPE_MS,
+  TOUCH_OUTSIDE_MOVE_THRESHOLD,
+  defineTriggerController
+} from '@/shared/overlay/trigger-controller'
 
 import style from './style.css?inline'
 
@@ -64,11 +69,16 @@ type PointerInteraction = {
   startedWithinDropdown: boolean
   completed: boolean
   clickInsideMenu?: boolean
+  touchOutside?: {
+    pointerId: number
+    startX: number
+    startY: number
+  }
 }
 
 @customElement('web-ui-dropdown')
 export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
@@ -122,6 +132,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
   private _pendingNotify: boolean | undefined
   private _skipFocusRestoreOnClose = false
   private _pointerInteraction?: PointerInteraction
+  private _touchOutsideClosedAt: number | null = null
   private _pendingFocusOutCheck?: () => void
   private _focusOutGeneration = 0
   private _pendingTabNavigation?: {
@@ -273,6 +284,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     super.disconnectedCallback()
     this._triggerController.disconnect()
     this._pointerInteraction = undefined
+    this._touchOutsideClosedAt = null
     this._pendingFocusOutCheck = undefined
     this._focusOutGeneration++
     this._pendingTabNavigation = undefined
@@ -371,6 +383,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
 
   private _applyOpen(notify: boolean) {
     if (this._openValue) return
+    this._touchOutsideClosedAt = null
     this._openValue = true
     this._pendingNotify = notify
     this.requestUpdate('open', false)
@@ -424,6 +437,11 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
       this._pointerInteraction = undefined
       this._resumePendingFocusOutCheck()
     }
+    if (this._touchOutsideClosedAt !== null) {
+      const elapsed = performance.now() - this._touchOutsideClosedAt
+      this._touchOutsideClosedAt = null
+      if (elapsed <= TOUCH_OUTSIDE_CLICK_DEDUPE_MS) return
+    }
     if (!hasTriggerGesture(this.trigger, 'click')) return
     if (!this.isOpen || this._session.isEventInside(e, { respectOpenArm: true })) return
     this._closeAll(true)
@@ -431,10 +449,19 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
 
   private _onPointerDown = (event: PointerEvent) => {
     const startedInsideMenu = Boolean(this.open && this._session.isEventInside(event, { includeHost: false }))
+    const startedWithinDropdown = Boolean(this.open && (startedInsideMenu || event.composedPath().includes(this)))
+    const touchOutside =
+      event.pointerType === 'touch' &&
+      this.isOpen &&
+      hasTriggerGesture(this.trigger, 'click') &&
+      !this._session.isEventInside(event, { respectOpenArm: true })
+        ? { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY }
+        : undefined
     this._pointerInteraction = {
       startedInsideMenu,
-      startedWithinDropdown: Boolean(this.open && (startedInsideMenu || event.composedPath().includes(this))),
-      completed: false
+      startedWithinDropdown,
+      completed: false,
+      touchOutside
     }
   }
 
@@ -445,6 +472,21 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     interaction.clickInsideMenu = Boolean(this._session.isEventInside(event, { includeHost: false }))
     this._pointerInteraction = undefined
     this._resumePendingFocusOutCheck()
+
+    const touchOutside = interaction.touchOutside
+    if (
+      touchOutside &&
+      event.pointerType === 'touch' &&
+      event.pointerId === touchOutside.pointerId &&
+      this.isOpen &&
+      hasTriggerGesture(this.trigger, 'click') &&
+      Math.hypot(event.clientX - touchOutside.startX, event.clientY - touchOutside.startY) <
+        TOUCH_OUTSIDE_MOVE_THRESHOLD &&
+      !this._session.isEventInside(event, { respectOpenArm: true })
+    ) {
+      this._touchOutsideClosedAt = performance.now()
+      this._closeAll(true)
+    }
   }
 
   private _onPointerCancel = () => {

@@ -3,6 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 
 import selectionControl from '@/assets/selection-control.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
@@ -20,7 +21,7 @@ installPointerFocusSuppression()
 
 @customElement('web-ui-radio')
 export class WebUiRadio extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(selectionControl), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(selectionControl), unsafeCSS(style)]
   private readonly _groupManagement = defineGroupManaged<SelectionGroupContext>(this, {
     context: selectionGroupContextKey,
     requestUpdate: () => this.requestUpdate()

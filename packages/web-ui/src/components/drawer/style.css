@@ -127,6 +127,8 @@ dialog[open].is-visible::backdrop {
   z-index: 4;
 
   transition: opacity var(--wui-duration-feedback, 100ms) ease;
+
+  -webkit-touch-callout: none;
 }
 
 dialog.is-nested-lower .wui-drawer-drag-zone {
@@ -258,6 +260,8 @@ dialog.is-nested-lower .wui-drawer-drag-zone {
   );
 
   transition: opacity var(--wui-duration-feedback, 100ms) ease;
+
+  -webkit-touch-callout: none;
 }
 
 /*
@@ -395,7 +399,14 @@ dialog.is-drag-close .wui-drawer-drag-zone ~ .wui-drawer-drag-bar {
   width: 100vw;
   max-width: 100vw;
   height: var(--wui-drawer-height, 300px);
-  max-height: 90dvh;
+  max-height: 90vh;
+}
+
+@supports (height: 100dvh) {
+  :host([placement='top']) dialog,
+  :host([placement='bottom']) dialog {
+    max-height: 90dvh;
+  }
 }
 
 :host([placement='top']) dialog {
@@ -516,6 +527,8 @@ dialog.is-dragging .wui-drawer-drag-zone {
   /* 拖拽面覆盖标题/说明文字：按住 header 拖动的意图是移动 drawer，不该顺手选中文字。
      与 classes/selection.css 的 chrome 禁选策略同一口径（此处不套类名，因为这是条件规则）。 */
   user-select: none;
+
+  -webkit-touch-callout: none;
 }
 
 :host([placement='bottom'][draggable]) dialog:not(.is-nested-lower).is-dragging .wui-drawer-header,
@@ -532,6 +545,9 @@ dialog.is-dragging .wui-drawer-drag-zone {
    本身并不会造成视觉变化（该级默认仍是 16px）——不挂阶的理由是语义归属，不是视觉风险。 */
 
 .wui-drawer-close {
+  touch-action: manipulation;
+  user-select: none;
+
   position: absolute;
 
   /*
@@ -554,6 +570,8 @@ dialog.is-dragging .wui-drawer-drag-zone {
   right: var(--wui-drawer-close-right, 16px);
   bottom: auto;
   left: auto;
+
+  -webkit-touch-callout: none;
 }
 
 /* Headless 模式下，dialog 只作为 overlay 容器，不渲染内置 UI */
@@ -591,9 +609,9 @@ dialog.is-dragging .wui-drawer-drag-zone {
   --wui-internal-drawer-nested-scale: 1;
   --wui-internal-drawer-nested-shift: 0px;
 
-  top: var(--wui-internal-drawer-inset);
-  right: var(--wui-internal-drawer-inset);
-  bottom: var(--wui-internal-drawer-inset);
+  top: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-top, env(safe-area-inset-top, 0px)));
+  right: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   left: auto;
 
   height: auto;
@@ -607,10 +625,15 @@ dialog.is-dragging .wui-drawer-drag-zone {
 :host(:not([headless])[placement='left']) dialog {
   --wui-internal-drawer-inset: var(--wui-drawer-inset-left, var(--wui-drawer-inset, 8px));
 
-  top: var(--wui-drawer-inset-top, var(--wui-drawer-inset, 8px));
+  top: calc(
+    var(--wui-drawer-inset-top, var(--wui-drawer-inset, 8px)) + var(--wui-safe-area-top, env(safe-area-inset-top, 0px))
+  );
   right: auto;
-  bottom: var(--wui-drawer-inset-bottom, var(--wui-drawer-inset, 8px));
-  left: var(--wui-internal-drawer-inset);
+  bottom: calc(
+    var(--wui-drawer-inset-bottom, var(--wui-drawer-inset, 8px)) +
+      var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+  );
+  left: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-left, env(safe-area-inset-left, 0px)));
 
   height: auto;
 }
@@ -630,10 +653,10 @@ dialog.is-dragging .wui-drawer-drag-zone {
  *     （overflow: visible）落到视口之下——够不着，也滚不动。
  */
 :host(:not([headless])[placement='top']) dialog {
-  top: var(--wui-internal-drawer-inset);
-  right: var(--wui-internal-drawer-inset);
+  top: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-top, env(safe-area-inset-top, 0px)));
+  right: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
   bottom: auto;
-  left: var(--wui-internal-drawer-inset);
+  left: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-left, env(safe-area-inset-left, 0px)));
 
   width: auto;
   max-width: none;
@@ -642,9 +665,9 @@ dialog.is-dragging .wui-drawer-drag-zone {
 
 :host(:not([headless])[placement='bottom']) dialog {
   top: auto;
-  right: var(--wui-internal-drawer-inset);
-  bottom: var(--wui-internal-drawer-inset);
-  left: var(--wui-internal-drawer-inset);
+  right: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  left: calc(var(--wui-internal-drawer-inset) + var(--wui-safe-area-left, env(safe-area-inset-left, 0px)));
 
   width: auto;
   max-width: none;
@@ -835,6 +858,19 @@ dialog.is-settling .wui-drawer-motion {
     transform: none !important;
     translate: none !important;
     scale: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .wui-drawer-close {
+    isolation: isolate;
+  }
+
+  .wui-drawer-close:not([disabled])::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7px;
   }
 }
 

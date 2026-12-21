@@ -126,7 +126,7 @@ const LINE_HEIGHT_LITERALS = new Set(['1', '0', 'inherit'])
 //   calc(var(--wui-avatar-size, …) * .4) 按组件尺寸派生，不是排版选择
 //   var(--wui-empty-title-font-size, …) empty 尺寸档驱动，另一根轴，见 ADR-0004 §6.4
 //   var(--wui-tooltip-font-size, …)     tooltip 自有公开 token，自身即角色定义
-const FONT_SIZE_LITERALS = new Set(['0'])
+const FONT_SIZE_LITERALS = new Set(['0', 'max(16px, 1em)'])
 
 // `font` 简写能在一行里同时带进 font-size / font-weight / line-height 三个字面量
 // （`font: 500 14px/1.5 system-ui`），而下面三条规则只认长写属性名。`vp fmt` 只重排

@@ -374,7 +374,7 @@ const meta = [
   { label: 'h3', id: 'section-20', content: "多个 overlay 同时打开时，按 Escape 会关闭哪一层？" },
   { label: 'p', content: "一次 Escape 按键只关闭最内层的已打开 overlay（<code>popover</code>、<code>select</code>、<code>autocomplete</code>、<code>dropdown</code>、<code>context-menu</code>、<code>drawer</code>、<code>dialog</code>、<code>image-preview</code> 均参与）。例如在 dialog 中打开了 select，第一次 Escape 只关闭 select，第二次才关闭 dialog；互不嵌套的并列 overlay 按打开顺序关闭最上层。" },
   { label: 'h3', id: 'section-21', content: "--wui-dialog-max-height 限制的是哪部分高度，headless 模式有何不同？" },
-  { label: 'p', content: "默认模式下，<code>--wui-dialog-max-height</code> 限制的是中间可滚动内容区的高度而非整张卡片，标题栏与页脚仍按自身内容撑开。<code>headless</code> 模式不使用该 token，卡片在内容装得下时贴合内容，装不下时回退到视口高度并在内部滚动，同时 <code>closable</code> 按钮固定在 <code>--wui-dialog-close-top</code> / <code>--wui-dialog-close-right</code> 位置。" },
+  { label: 'p', content: "默认模式下，<code>--wui-dialog-max-height</code> 限制的是中间可滚动内容区的高度而非整张卡片，标题栏与页脚仍按自身内容撑开。<code>headless</code> 模式不使用该 token，卡片在内容装得下时贴合内容，装不下时回退到视口高度并在内部滚动，同时 <code>closable</code> 按钮固定在 <code>--wui-dialog-close-top</code> / <code>--wui-dialog-close-right</code> 位置。对话框的视口宽高上限会自动扣除 <code>--wui-safe-area-*</code>，如需自行控制可在宿主或祖先上设置 <code>--wui-safe-area-*: 0px</code>。" },
   { label: 'h3', id: 'section-22', content: "headless 模式下（包括 React 中）如何正确提供无障碍名称？" },
   { label: 'p', content: "默认模式下若未设置 <code>aria-dialog-label</code>，可见标题栏会自动作为对话框的无障碍名称。<code>headless</code> 模式没有内置标题栏，必须由调用方提供 <code>aria-dialog-label</code>（或关联自绘标题元素）；在 React 中建议通过 ref 设置 <code>ariaDialogLabel</code> property（或使用 <code>dialog-label</code>），避免 React 对非标准 <code>aria-*</code> 属性名报校验警告。" }
 ]

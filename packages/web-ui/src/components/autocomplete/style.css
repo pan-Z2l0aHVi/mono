@@ -5,7 +5,6 @@
 }
 
 :host {
-  --wui-autocomplete-max-width: 500px;
   display: inline-block;
 }
 
@@ -95,7 +94,16 @@
 
   box-sizing: border-box;
   min-width: var(--wui-overlay-min-width, 200px);
-  max-width: var(--wui-autocomplete-max-width, 500px);
+  max-width: var(
+    --wui-autocomplete-max-width,
+    min(
+      500px,
+      calc(
+        100vw - 16px - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)) -
+          var(--wui-safe-area-right, env(safe-area-inset-right, 0px))
+      )
+    )
+  );
   border-radius: var(--wui-radius-menu, 22px);
 
   /* 玻璃背景：wui-glass 在 panel 自身，这里覆盖其默认玻璃底为 menu surface 色 */
@@ -113,7 +121,11 @@
 
 .autocomplete-scroll {
   overflow-y: auto;
-  max-height: var(--wui-autocomplete-max-height, 280px);
+  overscroll-behavior: contain;
+  max-height: min(
+    var(--wui-autocomplete-max-height, 280px),
+    max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+  );
 }
 
 .autocomplete-content {

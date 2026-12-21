@@ -6,6 +6,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { jamCloseCircleF } from '@/icons'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
@@ -17,7 +18,7 @@ import style from './style.css?inline'
 
 @customElement('web-ui-input')
 export class WebUiInput extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
 
   @property({ type: String, reflect: true }) type = 'text'
   @property({ type: String, reflect: true }) placeholder = ''

@@ -5,6 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { lucideLoaderCircle } from '@/icons'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
@@ -19,7 +20,7 @@ installPointerFocusSuppression()
 
 @customElement('web-ui-switch')
 export class WebUiSwitch extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
   @state() private _checked = false
   /** label 没有可渲染内容时收掉 track 与 label 之间的 gap。 */
   @state() private _labelEmpty = false

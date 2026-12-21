@@ -54,6 +54,8 @@
 
   transition: background-color var(--wui-duration-trigger, 160ms) ease;
 
+  -webkit-touch-callout: none;
+
   &.is-open {
     background-color: var(--wui-color-accent, #0088fe);
   }
@@ -156,6 +158,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+@media (pointer: coarse) {
+  .wui-switch-track::before {
+    content: '';
+    position: absolute;
+    inset: -10px -2px;
+  }
 }
 
 @media (forced-colors: active) {

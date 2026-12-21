@@ -1041,19 +1041,67 @@ const meta = [
   { label: 'p', content: "<code>--wui-glass-brightness</code> 浅色模式为 <code>1.06</code>，深色模式为 <code>1.02</code>；<code>--wui-glass-shadow</code> 默认取 <code>--wui-shadow-glass</code>，可在单个 <code>.wui-glass</code> 元素上覆写外投影而不影响内高光与后代玻璃面。" },
   { label: 'p', content: "<code>--wui-glass-corner-radius</code> 默认值为 <code>32px</code>。非胶囊玻璃表面会用自身的语义圆角覆盖它（menu / popover / tooltip / toast 取 <code>--wui-radius-menu</code>，<code>textarea</code> 取 <code>calc(var(--wui-control-size) / 2)</code> 且不受 <code>--wui-radius-menu</code> 影响，浮层取 <code>--wui-radius-overlay</code>，抽屉取 <code>--wui-drawer-radius</code>），这样对角描边的光影会跟随 token 覆盖一起变化。" },
   { label: 'p', content: "胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。" },
-  { label: 'h3', id: 'section-30', content: "内部自定义属性（wui-internal）" },
+  { label: 'h3', id: 'section-30', content: "安全区 token" },
+  { label: 'p', content: "安全区 token 让锚定视口的组件（<code>drawer</code>、<code>image-preview</code>、<code>dialog</code>、<code>toast</code>、<code>back-top</code>、<code>context-menu</code>，以及 <code>select</code>、<code>multi-select</code>、<code>combobox</code>、<code>autocomplete</code> 的横向视口边界）在页面声明 <code>viewport-fit=cover</code> 时自动避让刘海、灵动岛与底部手势条。" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Token" },
+      { label: 'th', content: "说明" },
+      { label: 'th', content: "默认值" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-top</code>" },
+      { label: 'td', content: "顶部视口安全区边距" },
+      { label: 'td', content: "<code>env(safe-area-inset-top, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-bottom</code>" },
+      { label: 'td', content: "底部视口安全区边距" },
+      { label: 'td', content: "<code>env(safe-area-inset-bottom, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-left</code>" },
+      { label: 'td', content: "左侧视口安全区边距" },
+      { label: 'td', content: "<code>env(safe-area-inset-left, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-right</code>" },
+      { label: 'td', content: "右侧视口安全区边距" },
+      { label: 'td', content: "<code>env(safe-area-inset-right, 0px)</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'p', content: "这些 token 通过标准 CSS 自定义属性继承。如果宿主应用或祖先容器已经自行处理了安全区留白，可以在全局或单个组件宿主上覆写 <code>--wui-safe-area-*: 0px</code>（例如 <code>--wui-safe-area-bottom: 0px</code>）关闭对应方向的安全区叠加。" },
+  { label: 'h3', id: 'section-31', content: "内部自定义属性（wui-internal）" },
   { label: 'p', content: "以 <code>--wui-internal-*</code> 为前缀的变量不属于公共 token API，调用方不应覆盖。" },
   { label: 'p', content: "其中少数按主题分档，让 handle 与 indicator 在浅色下用更轻的浮起强度，而不必在组件里写死：<code>--wui-internal-switch-thumb-shadow</code>、<code>--wui-internal-switch-thumb-shadow-pressed</code>、<code>--wui-internal-segmented-indicator-shadow</code>、<code>--wui-internal-segmented-indicator-shadow-pressed</code>。" },
-  { label: 'h2', id: 'section-31', content: "FAQ" },
-  { label: 'h3', id: 'section-32', content: "为什么给 web-ui-theme 设置布局样式或背景色没有效果？" },
+  { label: 'h2', id: 'section-32', content: "FAQ" },
+  { label: 'h3', id: 'section-33', content: "为什么给 web-ui-theme 设置布局样式或背景色没有效果？" },
   { label: 'p', content: "<code>&lt;web-ui-theme></code> 宿主不生成布局盒，也不绘制任何背景。请将边框、内边距、间距以及 <code>--wui-color-page</code>、<code>--wui-color-text</code> 等样式写在作用域内的子元素上。" },
-  { label: 'h3', id: 'section-33', content: "应该在哪里覆盖 CSS token？为什么在子元素上改 --wui-color-accent 不会更新焦点环？" },
+  { label: 'h3', id: 'section-34', content: "应该在哪里覆盖 CSS token？为什么在子元素上改 --wui-color-accent 不会更新焦点环？" },
   { label: 'p', content: "请在 <code>&lt;web-ui-theme></code> 作用域内的子元素上覆盖 token，以覆盖主题自身的声明。由于 <code>--wui-color-focus-ring</code> 在主题层由 <code>--wui-color-accent</code> 派生，仅在子元素上覆盖 <code>--wui-color-accent</code> 不会自动重算焦点环颜色，必要时请一并覆盖 <code>--wui-color-focus-ring</code>。" },
-  { label: 'h3', id: 'section-34', content: "motion 会向嵌套主题继承吗？动态绑定 no-reveal 有什么注意事项？" },
+  { label: 'h3', id: 'section-35', content: "motion 会向嵌套主题继承吗？动态绑定 no-reveal 有什么注意事项？" },
   { label: 'p', content: "<code>motion</code> 按作用域独立设置，不会从祖先主题继承，省略时默认为 <code>system</code>。<code>no-reveal</code> 用于跳过启动期非用户触发外观变更时的 View Transition，且仅以属性是否存在判定：动态绑定时必须增删属性（如 Vue 中 <code>:no-reveal=\"cond ? '' : null\"</code>），切勿直接绑定 <code>false</code>（会序列化为 <code>no-reveal=\"false\"</code> 导致揭示动画永久关闭）。" },
-  { label: 'h3', id: 'section-35', content: "如何监听解析后的浅色或深色外观？" },
+  { label: 'h3', id: 'section-36', content: "如何监听解析后的浅色或深色外观？" },
   { label: 'p', content: "读取 <code>resolvedAppearance</code> 或使用 CSS 选择器、<code>MutationObserver</code> 观察 <code>resolved-appearance</code> attribute。该值始终为 <code>'light'</code> 或 <code>'dark'</code>（未设置 <code>appearance</code> 时默认为 <code>'light'</code>），在 <code>appearance=\"system\"</code> 下会随系统深浅实时更新，且外部改写会被组件自动恢复。" },
-  { label: 'h3', id: 'section-36', content: "嵌套主题与页面根节点背景色同步如何工作？" },
+  { label: 'h3', id: 'section-37', content: "嵌套主题与页面根节点背景色同步如何工作？" },
   { label: 'p', content: "只有最外层已启用的 <code>&lt;web-ui-theme></code> 会在连接或 <code>appearance</code> 变化时将 <code>--wui-color-page</code> 同步到 <code>document.documentElement</code>（不会实时监听宿主行内样式改动），嵌套主题不改写根节点。若页面背景需独立于主题变化，请在 <code>:root</code> 或 <code>body</code> 上用 <code>!important</code> 定义 <code>--wui-color-page</code>。" }
 ]
 

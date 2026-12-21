@@ -385,7 +385,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-toast-top-offset</code>" },
-      { label: 'td', content: "顶部 Toast 容器的额外下移量，用于避让固定头部；只影响 <code>top-*</code> 位置" },
+      { label: 'td', content: "顶部 Toast 容器的额外下移量，用于避让固定头部；只影响 <code>top-*</code> 位置。容器还会自动叠加 <code>--wui-safe-area-*</code>；若 <code>--wui-toast-top-offset</code> 已包含 <code>env(safe-area-inset-top)</code>，可设 <code>--wui-safe-area-top: 0px</code> 避免重复计算" },
       { label: 'td', content: "<code>0px</code>" }
       ]
     }

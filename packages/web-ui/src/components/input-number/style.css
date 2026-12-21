@@ -155,6 +155,7 @@ input {
 }
 
 .num-btn {
+  touch-action: manipulation;
   cursor: default;
   user-select: none;
 

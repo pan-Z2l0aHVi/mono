@@ -48,6 +48,8 @@
 
   background-color: var(--wui-color-surface-track, #eeeef3);
 
+  -webkit-touch-callout: none;
+
   &:focus-visible {
     outline-color: var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   }
@@ -226,6 +228,18 @@
 
 :host([data-wui-pointer-focus]) .wui-slider-track:focus-visible {
   outline-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .wui-slider-track::after {
+    content: '';
+    position: absolute;
+    inset: -16px 0;
+  }
+
+  :host([vertical]) .wui-slider-track::after {
+    inset: 0 -16px;
+  }
 }
 
 @media (forced-colors: active) {

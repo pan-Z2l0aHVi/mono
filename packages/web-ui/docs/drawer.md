@@ -1512,6 +1512,10 @@ With `draggable`, dragging past 35% of the drawer size toward the closing edge (
 
 `headless` requires `aria-dialog-label` (or `dialog-label`) so the native `<dialog>` has an accessible name. In React, assign `element.ariaDialogLabel` via a ref callback so React does not validate the component-specific name as a standard `aria-*` attribute.
 
+### How does drawer handle viewport safe areas?
+
+Non-headless floating drawers automatically offset their edges by `--wui-safe-area-top`, `--wui-safe-area-bottom`, `--wui-safe-area-left`, and `--wui-safe-area-right` (which default to `env(safe-area-inset-*, 0px)`). Set `--wui-safe-area-*: 0px` on the host or an ancestor to disable safe-area spacing when your app already accounts for it. Drawers with `headless` leave all internal padding and safe-area handling to your slotted content.
+
 ### How can I customize nested stacking peek distance or light backgrounds?
 
 Override `--wui-drawer-nested-peek-base` (defaults to `43.2px` on desktop and `28.8px` on narrow viewports) on the host or an ancestor to change the exposed edge of stacked drawers, or set it to `0` to disable peeking. When setting `--wui-drawer-bg` to a fixed light color like `#fff`, also override `--wui-color-text` and `--wui-color-surface-control` so the heading and close button stay readable across themes.

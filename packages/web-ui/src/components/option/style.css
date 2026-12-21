@@ -14,6 +14,7 @@
 }
 
 .option-label {
+  touch-action: manipulation;
   cursor: default;
   user-select: none;
 
@@ -31,6 +32,8 @@
   color: var(--wui-color-text, #1b1b20);
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  -webkit-touch-callout: none;
 }
 
 .check {

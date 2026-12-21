@@ -121,6 +121,7 @@ aside {
 .sidebar-resize-handle {
   touch-action: none;
   cursor: col-resize;
+  user-select: none;
 
   position: absolute;
   z-index: 1;
@@ -131,6 +132,8 @@ aside {
   width: 12px;
 
   outline: none;
+
+  -webkit-touch-callout: none;
 }
 
 .sidebar-resize-handle::before {
@@ -151,10 +154,15 @@ aside {
   transition: opacity var(--wui-duration-feedback, 100ms) ease;
 }
 
-.sidebar-resize-handle:hover::before,
 .sidebar-resize-handle:focus-visible::before,
 aside.is-resizing .sidebar-resize-handle::before {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-resize-handle:hover::before {
+    opacity: 1;
+  }
 }
 
 /* 拖拽中或切换 overlay 瞬态窗口内禁用宽度过渡，保证实时跟手且不与 header 错拍。 */

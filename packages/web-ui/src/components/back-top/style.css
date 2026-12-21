@@ -20,12 +20,11 @@
 
 .back-top-inner {
   pointer-events: none;
+  touch-action: manipulation;
 
   position: var(--wui-back-top-position, fixed);
   z-index: var(--wui-back-top-z-index, var(--wui-layer-auxiliary, 200));
   top: var(--wui-back-top-top, auto);
-  right: var(--wui-back-top-right, 20px);
-  bottom: var(--wui-back-top-bottom, 20px);
   left: var(--wui-back-top-left, auto);
 
   visibility: hidden;
@@ -37,6 +36,11 @@
       var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
     outline-offset: 2px;
   }
+}
+
+:host(:not([container-mode])) .back-top-inner {
+  right: calc(var(--wui-back-top-right, 20px) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--wui-back-top-bottom, 20px) + var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 :host([container-mode]) .back-top-inner {

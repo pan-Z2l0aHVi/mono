@@ -10,6 +10,7 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import type { WebUiPopover } from '@/components/popover'
@@ -78,6 +79,7 @@ installPointerFocusSuppression()
 @customElement('web-ui-combobox')
 export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitElement)) {
   static override styles = [
+    unsafeCSS(touchStyle),
     unsafeCSS(glass),
     unsafeCSS(overlayMotion),
     unsafeCSS(scrollbarStyle),

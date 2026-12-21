@@ -942,6 +942,19 @@ duration 默认值：
 
 胶囊控件是例外：光影渐变需要物理尺寸，所以继续使用由控件实际尺寸推导出的有限圆角值。
 
+### 安全区 token
+
+安全区 token 让锚定视口的组件（`drawer`、`image-preview`、`dialog`、`toast`、`back-top`、`context-menu`，以及 `select`、`multi-select`、`combobox`、`autocomplete` 的横向视口边界）在页面声明 `viewport-fit=cover` 时自动避让刘海、灵动岛与底部手势条。
+
+| Token                    | 说明               | 默认值                             |
+| ------------------------ | ------------------ | ---------------------------------- |
+| `--wui-safe-area-top`    | 顶部视口安全区边距 | `env(safe-area-inset-top, 0px)`    |
+| `--wui-safe-area-bottom` | 底部视口安全区边距 | `env(safe-area-inset-bottom, 0px)` |
+| `--wui-safe-area-left`   | 左侧视口安全区边距 | `env(safe-area-inset-left, 0px)`   |
+| `--wui-safe-area-right`  | 右侧视口安全区边距 | `env(safe-area-inset-right, 0px)`  |
+
+这些 token 通过标准 CSS 自定义属性继承。如果宿主应用或祖先容器已经自行处理了安全区留白，可以在全局或单个组件宿主上覆写 `--wui-safe-area-*: 0px`（例如 `--wui-safe-area-bottom: 0px`）关闭对应方向的安全区叠加。
+
 ### 内部自定义属性（wui-internal）
 
 以 `--wui-internal-*` 为前缀的变量不属于公共 token API，调用方不应覆盖。

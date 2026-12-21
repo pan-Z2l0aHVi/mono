@@ -55,6 +55,13 @@
   --wui-control-size: 36px;
   --wui-overlay-min-width: 200px;
 
+  /* 视口安全区（刘海屏 / Home Indicator）默认吃系统 env()，桌面端或未启用 viewport-fit=cover
+     时自然求值为 0px；任意祖先或组件宿主覆盖为 0px 即可作为逃生口关闭叠加。 */
+  --wui-safe-area-top: env(safe-area-inset-top, 0px);
+  --wui-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --wui-safe-area-left: env(safe-area-inset-left, 0px);
+  --wui-safe-area-right: env(safe-area-inset-right, 0px);
+
   /* radio / checkbox indicator 尺寸。宿主高度由内容撑开，不继承页面行高。 */
   --wui-selection-control-size: 18px;
 

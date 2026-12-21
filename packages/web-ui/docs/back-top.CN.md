@@ -205,7 +205,7 @@ onMounted(() => {
 
 ### 如何将 web-ui-back-top 绑定到自定义滚动容器？
 
-`scrollTarget` 是 DOM property 而非 attribute，需在挂载后通过 ref（`useEffect` / `onMounted`）赋值。`<web-ui-back-top>` 必须放在滚动容器内部，赋值后会以 `position: sticky` 停在容器底部角落，偏移由 `--wui-back-top-left`、`--wui-back-top-right` 与 `--wui-back-top-bottom` 控制（`--wui-back-top-top` 仅在 `window` 模式下生效）。
+`scrollTarget` 是 DOM property 而非 attribute，需在挂载后通过 ref（`useEffect` / `onMounted`）赋值。`<web-ui-back-top>` 必须放在滚动容器内部，赋值后会以 `position: sticky` 停在容器底部角落，偏移由 `--wui-back-top-left`、`--wui-back-top-right` 与 `--wui-back-top-bottom` 控制（`--wui-back-top-top` 仅在 `window` 模式下生效）。`window`（`fixed`）模式会自动叠加 `--wui-safe-area-*`（可设 `--wui-safe-area-*: 0px` 关闭），容器（`sticky`）模式不会叠加安全区偏移。
 
 ### 减少动效设置如何影响滚动行为？
 

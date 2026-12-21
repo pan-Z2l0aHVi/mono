@@ -104,6 +104,7 @@ dialog::backdrop {
 .wui-image-preview-stage {
   touch-action: none;
   cursor: zoom-in;
+  user-select: none;
 
   position: relative;
 
@@ -111,6 +112,8 @@ dialog::backdrop {
 
   width: 100%;
   height: 100%;
+
+  -webkit-touch-callout: none;
 }
 
 .wui-image-preview-stage.is-zoomed {
@@ -178,6 +181,8 @@ dialog::backdrop {
     opacity var(--wui-duration-trigger, 160ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1)),
     transform var(--wui-duration-trigger, 160ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1));
 
+  -webkit-touch-callout: none;
+
   -webkit-user-drag: none;
 }
 
@@ -221,9 +226,11 @@ dialog::backdrop {
   /* 与右上关闭按钮等高居中对齐（跟随 --wui-control-size），光影取短边一半 */
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
 
+  user-select: none;
+
   position: absolute;
-  top: var(--wui-image-preview-edge-gap, 20px);
-  left: var(--wui-image-preview-edge-gap, 20px);
+  top: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-top, env(safe-area-inset-top, 0px)));
+  left: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-left, env(safe-area-inset-left, 0px)));
 
   display: inline-flex;
   align-items: center;
@@ -237,34 +244,41 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--wui-color-text, #1b1b20);
+
+  -webkit-touch-callout: none;
 }
 
 .wui-image-preview-close {
+  touch-action: manipulation;
   position: absolute;
-  top: var(--wui-image-preview-edge-gap, 20px);
-  right: var(--wui-image-preview-edge-gap, 20px);
+  top: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-top, env(safe-area-inset-top, 0px)));
+  right: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
 }
 
 .wui-image-preview-nav {
+  touch-action: manipulation;
   position: absolute;
   top: 50%;
   translate: 0 -50%;
 }
 
 .wui-image-preview-nav-prev {
-  left: var(--wui-image-preview-edge-gap, 20px);
+  left: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-left, env(safe-area-inset-left, 0px)));
 }
 
 .wui-image-preview-nav-next {
-  right: var(--wui-image-preview-edge-gap, 20px);
+  right: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)));
 }
 
 .wui-image-preview-toolbar {
   /* 高 = 30px icon button + 上下 5px padding，光影取短边一半 */
   --wui-glass-corner-radius: 20px;
 
+  touch-action: manipulation;
+  user-select: none;
+
   position: absolute;
-  bottom: var(--wui-image-preview-edge-gap, 20px);
+  bottom: calc(var(--wui-image-preview-edge-gap, 20px) + var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   left: 50%;
   translate: -50% 0;
 
@@ -274,6 +288,8 @@ dialog::backdrop {
 
   padding: 5px 6px;
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
+
+  -webkit-touch-callout: none;
 }
 
 .wui-image-preview-toolbar-divider {

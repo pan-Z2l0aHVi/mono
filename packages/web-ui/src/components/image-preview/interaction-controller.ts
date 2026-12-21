@@ -94,6 +94,10 @@ const SWIPE_FLICK_DISTANCE = 16
 const SWIPE_FLICK_VELOCITY = 160
 // 滑入/回位的兜底时长：正常由 transform 的 transitionend 提前收尾；无过渡场景按该时长提交。
 const SWIPE_SETTLE_MS = 320
+// 触屏双击放大：touch-action: none 下 iOS Safari 不派发原生 dblclick，改由单指双轻触补齐。
+const TOUCH_DOUBLE_TAP_DELAY_MS = 300
+const TOUCH_DOUBLE_TAP_DISTANCE = 24
+const TOUCH_DOUBLE_TAP_DEDUPE_MS = 400
 
 /**
  * image-preview 的交互事务：导航、缩放/平移、拖拽/捏合/滑动与输入判定。
@@ -123,6 +127,8 @@ export const defineImagePreviewInteraction = () =>
     let panOriginY = 0
     let dragged = false
     let blankPointerDown = false
+    let lastTouchTap: { time: number; x: number; y: number } | undefined
+    let touchDoubleTapHandledAt: number | null = null
     let pinch: PinchGestureHandle | undefined
     /** 双指手势起始倍率，以及起始两指中点所对应的图片局部（1x）坐标。 */
     let pinchScale = MIN_SCALE
@@ -353,6 +359,7 @@ export const defineImagePreviewInteraction = () =>
     const handlePinchStart = (info: PinchStartInfo) => {
       if (!adapter.isOpen()) return
 
+      lastTouchTap = undefined
       abort()
       setDragging(true)
       // 双指操作后浏览器不会补发 click，但混合输入的兼容 click 不应被当作 backdrop 点击。
@@ -387,6 +394,7 @@ export const defineImagePreviewInteraction = () =>
     const abort = () => {
       gesture?.destroy()
       gesture = undefined
+      lastTouchTap = undefined
       setDragging(false)
       cancelSwipeSettle()
       swipeDir = 0
@@ -510,10 +518,19 @@ export const defineImagePreviewInteraction = () =>
       adapter.requestClose()
     }
 
-    const handleDoubleClick = (event: MouseEvent) => {
-      if (!adapter.isOpen() || event.target !== adapter.getCurrentImage()) return
+    const toggleDoubleTapZoom = () => {
       if (scale > MIN_SCALE) resetZoom()
       else setScaleFromToolbar(MAX_SCALE / 2)
+    }
+
+    const handleDoubleClick = (event: MouseEvent) => {
+      if (!adapter.isOpen() || event.target !== adapter.getCurrentImage()) return
+      if (touchDoubleTapHandledAt !== null) {
+        const elapsed = performance.now() - touchDoubleTapHandledAt
+        touchDoubleTapHandledAt = null
+        if (elapsed <= TOUCH_DOUBLE_TAP_DEDUPE_MS) return
+      }
+      toggleDoubleTapZoom()
     }
 
     /**
@@ -534,14 +551,23 @@ export const defineImagePreviewInteraction = () =>
 
       // 只有主指针左键才可能生成 click；其它指针不得覆盖空白判定。
       const primary = event.button === 0 && !Object.is(event.isPrimary, false)
-      if (!primary) return
+      if (!primary) {
+        lastTouchTap = undefined
+        return
+      }
 
       // 指针捕获会把后续 click 的 target 重定向到捕获元素，因此在按下时记录真实命中元素。
       blankPointerDown = isBlank(event.target)
       dragged = false
+      const isTouchImageTap = event.pointerType === 'touch' && event.target === adapter.getCurrentImage()
+      const tapX = event.clientX
+      const tapY = event.clientY
 
       const stage = adapter.getStage()
-      if (!stage || (event.target !== stage && !stage.contains(event.target as Node))) return
+      if (!stage || (event.target !== stage && !stage.contains(event.target as Node))) {
+        lastTouchTap = undefined
+        return
+      }
 
       // swipe 独占 1x：只有未放大、开启 swipe 且多于一张图时，横向拖拽才归切图。
       swipeGesture = scale === MIN_SCALE && adapter.isSwipeEnabled() && adapter.getItems().length > 1
@@ -562,13 +588,32 @@ export const defineImagePreviewInteraction = () =>
         },
         onEnd: info => {
           dragged = true
+          lastTouchTap = undefined
           setDragging(false)
           if (swipeGesture) settleSwipe(info.deltaX, info.velocityX, info.timeStamp)
         },
         onTap: () => {
           setDragging(false)
+          if (!isTouchImageTap) {
+            lastTouchTap = undefined
+            return
+          }
+          const now = performance.now()
+          if (
+            lastTouchTap &&
+            now - lastTouchTap.time <= TOUCH_DOUBLE_TAP_DELAY_MS &&
+            Math.hypot(tapX - lastTouchTap.x, tapY - lastTouchTap.y) <= TOUCH_DOUBLE_TAP_DISTANCE
+          ) {
+            lastTouchTap = undefined
+            touchDoubleTapHandledAt = now
+            toggleDoubleTapZoom()
+          } else {
+            lastTouchTap = { time: now, x: tapX, y: tapY }
+          }
         },
-        onCancel: () => {
+        onCancel: event => {
+          // attachDragGesture 在未达阈值的 pointerup 上会于 onTap 后立即触发 onCancel(e)，此处须保留 lastTouchTap。
+          if (event?.type !== 'pointerup') lastTouchTap = undefined
           setDragging(false)
           cancelSwipeSettle()
           swipeDir = 0

@@ -47,6 +47,8 @@
 
   transition: color var(--wui-duration-focus, 200ms) ease;
 
+  -webkit-touch-callout: none;
+
   &:focus-visible {
     outline: var(--wui-focus-ring-width, 3px) solid
       var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));

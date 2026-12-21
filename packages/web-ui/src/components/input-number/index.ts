@@ -5,6 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { lucideMinus, lucidePlus } from '@/icons'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
@@ -23,7 +24,7 @@ const decimalPlaces = (value: number): number => {
 
 @customElement('web-ui-input-number')
 export class WebUiInputNumber extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
 
   @property({ type: String, reflect: true }) placeholder = ''
   @property({ type: String, reflect: true }) name = ''
@@ -289,6 +290,7 @@ export class WebUiInputNumber extends FormAssociated(LitElement) {
           id=${this._fieldId}
           type="number"
           step="any"
+          inputmode="decimal"
           placeholder=${this.placeholder}
           name=${this.name}
           aria-label=${ifDefined(this._labelledby.getText() || this.ariaLabel)}

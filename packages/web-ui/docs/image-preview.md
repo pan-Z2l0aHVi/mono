@@ -424,7 +424,7 @@ function openPreview() {
 
 ### What keyboard shortcuts and pointer gestures are built in?
 
-Arrow keys switch images regardless of `nav`, `+` / `-` and the mouse wheel zoom (`1x`–`4x`), `0` resets zoom and pan, double-click toggles between `1x` and `2x`, and Escape closes. Wheel zoom anchors at the cursor, two-finger pinch (always enabled) anchors at the midpoint between fingers, and toolbar/keyboard/double-click zoom anchors at the viewport center. Dragging pans the image (clamped to viewport edges) at any zoom level unless `swipe: true` is switching images at `1x`.
+Arrow keys switch images regardless of `nav`, `+` / `-` and the mouse wheel zoom (`1x`–`4x`), `0` resets zoom and pan, double-click or single-finger touch double-tap toggles between `1x` and `2x`, and Escape closes. Wheel zoom anchors at the cursor, two-finger pinch (always enabled) anchors at the midpoint between fingers, and toolbar/keyboard/double-click/double-tap zoom anchors at the viewport center. While the preview is open, iOS Safari `gesturestart` / `gesturechange` / `gestureend` events are intercepted locally on the stage so pinching zooms the image instead of the page. Floating controls (counter, close, navigation buttons, and toolbar) automatically respect `--wui-safe-area-*`; override `--wui-safe-area-*: 0px` on an ancestor to opt out. Dragging pans the image (clamped to viewport edges) at any zoom level unless `swipe: true` is switching images at `1x`.
 
 ### Why does noScrollLock not let the mouse wheel scroll the page behind the preview?
 

@@ -3,13 +3,14 @@ import '@/components/icon'
 import { html, LitElement, type PropertyValues, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { heroiconsCheck16Solid } from '@/icons'
 
 import style from './style.css?inline'
 
 @customElement('web-ui-option')
 export class WebUiOption extends LitElement {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ type: String, reflect: true }) value = ''
   @property({ type: String })

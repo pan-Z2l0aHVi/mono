@@ -1,6 +1,7 @@
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import {
   buttonGroupContextKey,
@@ -18,7 +19,7 @@ const ALLOWED_DIRECTIONS = ['horizontal', 'vertical'] as const
 
 @customElement('web-ui-button-group')
 export class WebUiButtonGroup extends LitElement {
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
 
   @property({ type: String, reflect: true })
   get direction(): 'horizontal' | 'vertical' {

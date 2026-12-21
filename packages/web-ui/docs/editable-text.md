@@ -628,4 +628,4 @@ Enable `commit-on-unmount` if an editable row can be unmounted mid-edit (for exa
 
 ### Does editable-text support form validation or custom line-height?
 
-`<web-ui-editable-text>` submits its current value (including an empty string) via `name`, but has no `required` prop or built-in constraint validation—handle validation externally. For layout, keep `line-height` at least `1` so text does not shift when entering edit mode; edit mode is reflected via the `editing` attribute on the host.
+`<web-ui-editable-text>` submits its current value (including an empty string) via `name`, but has no `required` prop or built-in constraint validation—handle validation externally. For layout, keep `line-height` at least `1` so text does not shift when entering edit mode; edit mode is reflected via the `editing` attribute on the host. On coarse-pointer devices (`@media (pointer: coarse)`), both display and edit layers enforce `font-size: max(16px, 1em)` so iOS Safari does not auto-zoom on focus while keeping both states pixel-identical.

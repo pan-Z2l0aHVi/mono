@@ -465,7 +465,7 @@ One Escape press closes only the innermost open overlay across participating com
 
 ### What does --wui-dialog-max-height limit, and how does headless height behave?
 
-In default mode, `--wui-dialog-max-height` caps the scrollable content area rather than the entire card, while the header and footer size to their content. In `headless` mode, `--wui-dialog-max-height` is not used: the card hugs its content up to viewport height and scrolls internally, while the `closable` button stays pinned at `--wui-dialog-close-top` / `--wui-dialog-close-right`.
+In default mode, `--wui-dialog-max-height` caps the scrollable content area rather than the entire card, while the header and footer size to their content. In `headless` mode, `--wui-dialog-max-height` is not used: the card hugs its content up to viewport height and scrolls internally, while the `closable` button stays pinned at `--wui-dialog-close-top` / `--wui-dialog-close-right`. Viewport width and height bounds automatically deduct `--wui-safe-area-*` (override `--wui-safe-area-*: 0px` on the host or an ancestor to disable).
 
 ### How should I provide an accessible name for headless dialogs (including in React)?
 

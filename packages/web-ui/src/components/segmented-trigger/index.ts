@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { clearPressedPointerOutside, markPressedPointerOutside } from '@/shared/focus/pointer-hover'
 import { defineGroupManaged, selectionGroupContextKey, type SelectionGroupContext } from '@/shared/group-management'
@@ -13,7 +14,7 @@ installPointerFocusSuppression()
 
 @customElement('web-ui-segmented-trigger')
 export class WebUiSegmentedTrigger extends LitElement {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ type: String }) value = ''
   @property({ type: Boolean, reflect: true }) checked = false
