@@ -1,5 +1,25 @@
 # @greypan/interweave
 
+## 0.1.9
+
+### Patch Changes
+
+- 843e930: Update batch URL import progress in real time as backend progress events arrive, accept `skipped` progress events, and update queue/progress state before async preview release.
+- 5bec66d: Restore a visible caret in the resource detail drawer note textarea by setting `--wui-color-caret` instead of host `caret-color`.
+- 4f4b0f5: Restyle selected tags in the gallery advanced filter drawer as neutral gray capsules with primary text and colored `#`, and stop star map orbit-line hover at the minimum LOD, low zoom, and tiny on-screen orbits.
+- 6f48387: Fix the macOS web preview window resurfacing as a blank white screen stuck on the loading title and becoming unclosable after soft-hide.
+- 9d7dac2: Lift the gallery card selection checkbox above the audio card cover stacking layer so music cards display the top-left selection checkbox in selection mode.
+- c14830c: Switch the gallery advanced filter drawer tag filter combobox to the `secondary` variant and align its horizontal and top spacing (`16px`) with the card content edge.
+- 6654635: Rename gallery cards inline directly on the card from the context menu without layout shift while keeping masonry virtualization heights in sync, and improve remote URL wallpaper downloads with anti-hotlink headers, a 60s timeout, and decoded image format cache extensions.
+- 5b6a450: - Publish Linux x64 `.deb` packages (`interweave-<version>-linux-x64.deb`) alongside macOS and Windows installers in GitHub Releases.
+- 9ad6f4d: Downscale the bundled frontend splash image from 1024x1024 to lossless 384x384 RGBA, add a dedicated 64x64 `favicon-64.png`, declare explicit `width`, `height`, and `fetchpriority="high"` attributes on the startup splash image, and add a page `<meta name="description">`.
+- c60999e: Polish star map orbital spacing, rendering layering, initial fit zoom, and wide spiral arms; unify tag management action icons to `coolicons:hash`, cap the library toolbar tag filter width at `280px`, and keep selected tags visible and checked inside the edit-tags dialog dropdown.
+- 362c292: Fix URL availability probing to honor system and environment proxy settings (`HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` and macOS system proxy) with a configurable toggle, follow multi-hop redirects while preserving all-paths-301-to-homepage dead-link detection, retry transient network errors once, and preserve existing availability as `inconclusive` instead of overwriting healthy sources to `available: false` on network-layer failures.
+- ce4f72a: - Show the resource type label in the secondary metadata row of library list items.
+  - Add an Appearance setting to capture a random video frame instead of the opening frame for cached video thumbnails, with isolated cache keys and live thumbnail refresh.
+- ffc2645: Extract embedded ID3v2 cover artwork from RIFF/WAVE (`id3 ` / `ID3 `) chunks in `formatprobe.ExtractArtwork` so WAV audio thumbnails render consistently on Windows, Linux, macOS, and remote URLs.
+- 193028f: Add an official website entry to the Help menu and open the product website once after upgrading to a newer stable version.
+
 ## 0.1.8
 
 ### Patch Changes
