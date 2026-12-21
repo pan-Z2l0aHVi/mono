@@ -459,7 +459,7 @@ const quickButtonClass =
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea
-          class="mb-3 rounded-[18px] bg-(--wui-color-surface) caret-(--detail-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface))] [--wui-textarea-padding:7.5px_16px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
+          class="mb-3 rounded-[18px] bg-(--wui-color-surface) [--wui-color-caret:var(--detail-accent,#0088fe)] transition-[background-color] duration-(--wui-duration-press) hover:bg-[color-mix(in_srgb,black_5%,var(--wui-color-surface))] dark:hover:bg-[color-mix(in_srgb,white_8%,var(--wui-color-surface))] [--wui-textarea-padding:7.5px_16px] [--wui-color-accent:transparent] [--wui-color-focus-ring:transparent]"
           variant="ghost"
           :value="renderedResource.note"
           :rows="2"
