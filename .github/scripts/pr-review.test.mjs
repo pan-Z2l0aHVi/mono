@@ -6803,6 +6803,22 @@ exit 2
     assert.equal(allComments[100].id, 101)
     assert.equal(seenEndpoints.length, 2)
   }
+
+  // 9. createGhReviewAdapter.repoInfo 请求不带尾斜杠（GitHub REST API 对 repos/{owner}/{repo}/ 返回 404）
+  {
+    const seenEndpoints = []
+    const repoAdapter = createGhReviewAdapter({
+      repository: 'pan-Z2l0aHVi/mono',
+      spawn: (_cmd, args) => {
+        const endpoint = args[args.length - 1]
+        seenEndpoints.push(endpoint)
+        assert.equal(endpoint, 'repos/pan-Z2l0aHVi/mono')
+        return { status: 0, stdout: JSON.stringify({ owner: { type: 'User', id: 43576003 } }), stderr: '' }
+      }
+    })
+    assert.deepEqual(repoAdapter.repoInfo(), { owner: { type: 'User', id: 43576003 } })
+    assert.deepEqual(seenEndpoints, ['repos/pan-Z2l0aHVi/mono'])
+  }
 }
 
 console.log('.github/scripts/pr-review.test.mjs: all assertions passed')
