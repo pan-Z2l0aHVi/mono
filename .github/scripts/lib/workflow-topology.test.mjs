@@ -2045,7 +2045,7 @@ function matrixEntries(text) {
     )
   }
   assert.equal(verify.length, 3)
-  assert.equal(release.length, 2)
+  assert.equal(release.length, 3)
   const scripts = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/interweave/package.json'), 'utf8')).scripts
   const artifactNames = new Set()
   for (const entry of verify) {

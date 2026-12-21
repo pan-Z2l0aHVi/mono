@@ -21,6 +21,7 @@ const tag = `interweave/v${version}`
 const expectedNames = [
   `interweave-${version}-macos-arm64.dmg`,
   `interweave-${version}-windows-x64.exe`,
+  `interweave-${version}-linux-x64.deb`,
   'checksums.txt'
 ]
 
@@ -28,13 +29,14 @@ function digest(value) {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function makeAssets(directory, contents = ['mac dmg bytes', 'windows exe bytes']) {
+function makeAssets(directory, contents = ['mac dmg bytes', 'windows exe bytes', 'linux deb bytes']) {
   fs.mkdirSync(directory, { recursive: true })
   fs.writeFileSync(path.join(directory, expectedNames[0]), contents[0])
   fs.writeFileSync(path.join(directory, expectedNames[1]), contents[1])
+  fs.writeFileSync(path.join(directory, expectedNames[2]), contents[2])
   fs.writeFileSync(
     path.join(directory, 'checksums.txt'),
-    `${digest(contents[0])}  ${expectedNames[0]}\n${digest(contents[1])}  ${expectedNames[1]}\n`
+    `${digest(contents[0])}  ${expectedNames[0]}\n${digest(contents[1])}  ${expectedNames[1]}\n${digest(contents[2])}  ${expectedNames[2]}\n`
   )
 }
 
@@ -93,8 +95,8 @@ try {
   const localAssets = path.join(root, 'local-assets')
   makeAssets(localAssets)
   const localInfo = await inspectReleaseDirectory(localAssets, version)
-  assert.equal(localInfo.digests.size, 3)
-  assert.equal(localInfo.sizes.size, 3)
+  assert.equal(localInfo.digests.size, 4)
+  assert.equal(localInfo.sizes.size, 4)
 
   // Local files must have an exact, nonempty asset set and checksums matching both desktop binaries.
   {
@@ -106,7 +108,7 @@ try {
     const malformed = path.join(root, 'bad-assets')
     makeAssets(malformed)
     fs.writeFileSync(path.join(malformed, 'checksums.txt'), `${'0'.repeat(64)}  ${expectedNames[0]}\n`)
-    await assert.rejects(inspectReleaseDirectory(malformed, version), /checksums.txt must list both|checksum mismatch/)
+    await assert.rejects(inspectReleaseDirectory(malformed, version), /checksums.txt must list all|checksum mismatch/)
 
     const mismatch = path.join(root, 'checksum-mismatch')
     makeAssets(mismatch)
@@ -143,7 +145,7 @@ try {
   {
     const gh = fakeAdapter()
     const result = await publishWailsRelease(releaseOptions(localAssets, gh))
-    assert.deepEqual(result, { tag, assets: 3 })
+    assert.deepEqual(result, { tag, assets: 4 })
     assert.deepEqual(gh.tags.get(tag), { sha: mergeSha, annotated: true })
     assert.equal(gh.releases.get(tag).draft, false)
     assert.deepEqual(gh.calls.filter(([name]) => name === 'createAnnotatedTag').length, 1)
@@ -219,7 +221,10 @@ try {
   // Post-create API metadata must verify against the same local files before the job can report success.
   {
     const gh = fakeAdapter({ invalidCreatedRelease: true })
-    await assert.rejects(publishWailsRelease(releaseOptions(localAssets, gh)), /exactly the three expected assets/)
+    await assert.rejects(
+      publishWailsRelease(releaseOptions(localAssets, gh)),
+      /must contain exactly the expected release assets/
+    )
   }
 
   // The adapter preserves non-404 API failures while treating only an explicit missing tag/release as absent.

@@ -83,6 +83,11 @@ describe('GitHub Releases selection', () => {
             size: 15 * 1024 * 1024
           },
           {
+            name: 'interweave-0.1.6-linux-x64.deb',
+            browser_download_url: 'https://example.com/interweave.deb',
+            size: 14 * 1024 * 1024
+          },
+          {
             name: 'SHA256SUMS.txt',
             browser_download_url: 'https://example.com/SHA256SUMS.txt',
             size: 256
@@ -106,6 +111,11 @@ describe('GitHub Releases selection', () => {
         name: 'Interweave-0.1.6-amd64.exe',
         downloadUrl: 'https://example.com/interweave.exe',
         sizeBytes: 15 * 1024 * 1024
+      },
+      linuxAsset: {
+        name: 'interweave-0.1.6-linux-x64.deb',
+        downloadUrl: 'https://example.com/interweave.deb',
+        sizeBytes: 14 * 1024 * 1024
       },
       checksumsAsset: {
         name: 'SHA256SUMS.txt',
