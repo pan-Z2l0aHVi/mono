@@ -505,7 +505,9 @@ const meta = [
   { label: 'p', content: "开启 <code>draggable</code> 后，朝关闭方向拖过自身尺寸 35% 或快速甩动即可关闭（不支持拖拽打开）。拖拽区内的交互控件可正常点击（自绘控件需带 <code>role</code> 或 <code>tabindex</code>），开启 <code>drag-handle-only</code> 可将热区、抓手光标与胶囊高亮收敛到拖拽条附近，避免遮挡贴边控件。开启 <code>fullable</code> 后，向外拖过阈值（或双击拖拽条）会吸附为占满视口（减去 <code>--wui-drawer-inset</code>）的全屏形态；回拉越过恢复阈值后会恢复原尺寸并锁定本次手势停在原尺寸，需重新起手才能关闭或再次全屏。" },
   { label: 'h3', id: 'section-32', content: "在 React 中使用 headless 时如何设置 aria-dialog-label？" },
   { label: 'p', content: "<code>headless</code> 模式下必须提供 <code>aria-dialog-label</code>（或 <code>dialog-label</code>）作为原生 <code>&lt;dialog></code> 的可访问名称。在 React 中建议通过 ref 回调设置 <code>element.ariaDialogLabel</code> property，避免 React 将组件专用名称当作标准 <code>aria-*</code> 属性校验。" },
-  { label: 'h3', id: 'section-33', content: "如何调整嵌套叠放露边距离或切换浅色背景？" },
+  { label: 'h3', id: 'section-33', content: "drawer 如何处理视口安全区？" },
+  { label: 'p', content: "非 <code>headless</code> 的悬浮抽屉会自动按 <code>--wui-safe-area-top</code>、<code>--wui-safe-area-bottom</code>、<code>--wui-safe-area-left</code> 与 <code>--wui-safe-area-right</code>（默认 <code>env(safe-area-inset-*, 0px)</code>）避让视口安全区。如果宿主应用已自行处理安全区，可在宿主或祖先上设置 <code>--wui-safe-area-*: 0px</code> 关闭。开启 <code>headless</code> 后，组件不会强制添加安全区内边距，由插槽内容自行控制。" },
+  { label: 'h3', id: 'section-34', content: "如何调整嵌套叠放露边距离或切换浅色背景？" },
   { label: 'p', content: "在宿主或祖先上覆盖 <code>--wui-drawer-nested-peek-base</code>（桌面端默认 <code>43.2px</code>、窄视口默认 <code>28.8px</code>）即可统一调整堆叠露边距离，设为 <code>0</code> 可关闭露边。将 <code>--wui-drawer-bg</code> 设为固定浅色（如 <code>#fff</code>）时，建议同时覆盖 <code>--wui-color-text</code> 与 <code>--wui-color-surface-control</code>，保证标题和关闭按钮在深浅主题下都清晰可读。" }
 ]
 

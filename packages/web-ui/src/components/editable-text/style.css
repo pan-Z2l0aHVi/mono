@@ -17,6 +17,14 @@
   display: block;
 }
 
+/* Coarse pointers include iOS Safari, where a sub-16px font triggers focus zoom.
+   作用在共同父盒 .layers 上，使文字态与编辑态仍共享完全一致的字体度量与换行。 */
+@media (pointer: coarse) {
+  .layers {
+    font-size: max(16px, 1em);
+  }
+}
+
 .text,
 .editor {
   /* 长无空格串两层都必须能断：文本层若只继承宿主默认的 normal，长字母数字串不
@@ -52,6 +60,7 @@
 /* 原生控件 reset：不贡献尺寸、无边框背景描边、不可手拖改变大小 */
 .editor {
   resize: none;
+  user-select: text;
 
   position: absolute;
 
@@ -85,6 +94,8 @@
   /* 光标颜色组件级默认：优先 --wui-color-caret，未设时跟随 --wui-color-accent
      （自定义属性穿透 shadow 边界继承），消费方可在宿主或任意祖先上按需覆写。 */
   caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
+
+  -webkit-touch-callout: default;
 
   &::placeholder {
     color: var(--wui-color-text-placeholder, #828288);

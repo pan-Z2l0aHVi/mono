@@ -1444,6 +1444,10 @@ html {
 
 `headless` 模式下必须提供 `aria-dialog-label`（或 `dialog-label`）作为原生 `<dialog>` 的可访问名称。在 React 中建议通过 ref 回调设置 `element.ariaDialogLabel` property，避免 React 将组件专用名称当作标准 `aria-*` 属性校验。
 
+### drawer 如何处理视口安全区？
+
+非 `headless` 的悬浮抽屉会自动按 `--wui-safe-area-top`、`--wui-safe-area-bottom`、`--wui-safe-area-left` 与 `--wui-safe-area-right`（默认 `env(safe-area-inset-*, 0px)`）避让视口安全区。如果宿主应用已自行处理安全区，可在宿主或祖先上设置 `--wui-safe-area-*: 0px` 关闭。开启 `headless` 后，组件不会强制添加安全区内边距，由插槽内容自行控制。
+
 ### 如何调整嵌套叠放露边距离或切换浅色背景？
 
 在宿主或祖先上覆盖 `--wui-drawer-nested-peek-base`（桌面端默认 `43.2px`、窄视口默认 `28.8px`）即可统一调整堆叠露边距离，设为 `0` 可关闭露边。将 `--wui-drawer-bg` 设为固定浅色（如 `#fff`）时，建议同时覆盖 `--wui-color-text` 与 `--wui-color-surface-control`，保证标题和关闭按钮在深浅主题下都清晰可读。

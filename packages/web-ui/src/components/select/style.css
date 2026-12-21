@@ -16,6 +16,8 @@
   );
   user-select: none;
   display: inline-block;
+
+  -webkit-touch-callout: none;
 }
 
 :host([align]) {
@@ -65,6 +67,7 @@
 .select-trigger {
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
 
+  touch-action: manipulation;
   cursor: default;
 
   overflow: clip;
@@ -183,7 +186,16 @@
 
   box-sizing: border-box;
   min-width: var(--wui-overlay-min-width, 200px);
-  max-width: var(--wui-select-max-width, 500px);
+  max-width: var(
+    --wui-select-max-width,
+    min(
+      500px,
+      calc(
+        100vw - 16px - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)) -
+          var(--wui-safe-area-right, env(safe-area-inset-right, 0px))
+      )
+    )
+  );
   border-radius: var(--wui-radius-menu, 22px);
 
   /* 玻璃背景：wui-glass 在 panel 自身，这里覆盖其默认玻璃底为 menu surface 色 */
@@ -203,7 +215,11 @@
 
 .select-scroll {
   overflow-y: auto;
-  max-height: var(--wui-select-max-height, 280px);
+  overscroll-behavior: contain;
+  max-height: min(
+    var(--wui-select-max-height, 280px),
+    max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+  );
 }
 
 .select-content {

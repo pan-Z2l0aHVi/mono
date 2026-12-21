@@ -154,8 +154,12 @@ function ensureContainer(position: ToastPosition, root: HTMLElement): HTMLElemen
   root.appendChild(container)
   toastContainers.add(container)
 
-  container.addEventListener('pointerenter', () => (container.dataset.hovered = 'true'))
-  container.addEventListener('pointerleave', () => {
+  container.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'touch') return
+    container.dataset.hovered = 'true'
+  })
+  container.addEventListener('pointerleave', e => {
+    if (e.pointerType === 'touch') return
     delete container.dataset.hovered
     scrollToBottom(container)
   })

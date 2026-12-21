@@ -48,6 +48,7 @@
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
   touch-action: manipulation;
   cursor: text;
+  user-select: none;
 
   position: relative;
 
@@ -65,6 +66,7 @@
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
 }
 
 :host([full]) .combobox-control {
@@ -139,6 +141,8 @@
 }
 
 .combobox-input {
+  user-select: text;
+
   flex: 1 0 48px;
   order: 3;
 
@@ -155,6 +159,8 @@
   background: transparent;
   outline: none;
   caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
+
+  -webkit-touch-callout: default;
 
   &::placeholder {
     overflow: hidden;
@@ -173,6 +179,18 @@
 @media (pointer: coarse) {
   .combobox-input {
     font-size: max(16px, var(--wui-font-size, 14px));
+  }
+
+  .clear-button {
+    isolation: isolate;
+    position: relative;
+  }
+
+  .clear-button:not([disabled])::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -10px;
   }
 }
 
@@ -211,7 +229,16 @@
 
   box-sizing: border-box;
   min-width: var(--wui-overlay-min-width, 200px);
-  max-width: var(--wui-combobox-max-width, 500px);
+  max-width: var(
+    --wui-combobox-max-width,
+    min(
+      500px,
+      calc(
+        100vw - 16px - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)) -
+          var(--wui-safe-area-right, env(safe-area-inset-right, 0px))
+      )
+    )
+  );
   border-radius: var(--wui-radius-menu, 22px);
 
   text-align: start;
@@ -231,7 +258,10 @@
 .combobox-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
-  max-height: var(--wui-combobox-max-height, 280px);
+  max-height: min(
+    var(--wui-combobox-max-height, 280px),
+    max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+  );
 }
 
 .combobox-content {

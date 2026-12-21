@@ -1,0 +1,8 @@
+/*
+ * 消除 iOS Safari / WKWebView 点击可交互组件时自带的半透明灰框高亮。
+ * `-webkit-tap-highlight-color` 可沿继承链穿透 Shadow DOM，在 `:host` 声明一次即可覆盖子树，
+ * 且不向 `document.head` 注入全局样式，保持组件独立使用自洽。
+ */
+:host {
+  -webkit-tap-highlight-color: transparent;
+}

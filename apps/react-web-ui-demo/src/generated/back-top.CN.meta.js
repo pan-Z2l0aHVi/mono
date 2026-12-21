@@ -184,7 +184,7 @@ const meta = [
   },
   { label: 'h2', id: 'section-11', content: "FAQ" },
   { label: 'h3', id: 'section-12', content: "如何将 web-ui-back-top 绑定到自定义滚动容器？" },
-  { label: 'p', content: "<code>scrollTarget</code> 是 DOM property 而非 attribute，需在挂载后通过 ref（<code>useEffect</code> / <code>onMounted</code>）赋值。<code>&lt;web-ui-back-top></code> 必须放在滚动容器内部，赋值后会以 <code>position: sticky</code> 停在容器底部角落，偏移由 <code>--wui-back-top-left</code>、<code>--wui-back-top-right</code> 与 <code>--wui-back-top-bottom</code> 控制（<code>--wui-back-top-top</code> 仅在 <code>window</code> 模式下生效）。" },
+  { label: 'p', content: "<code>scrollTarget</code> 是 DOM property 而非 attribute，需在挂载后通过 ref（<code>useEffect</code> / <code>onMounted</code>）赋值。<code>&lt;web-ui-back-top></code> 必须放在滚动容器内部，赋值后会以 <code>position: sticky</code> 停在容器底部角落，偏移由 <code>--wui-back-top-left</code>、<code>--wui-back-top-right</code> 与 <code>--wui-back-top-bottom</code> 控制（<code>--wui-back-top-top</code> 仅在 <code>window</code> 模式下生效）。<code>window</code>（<code>fixed</code>）模式会自动叠加 <code>--wui-safe-area-*</code>（可设 <code>--wui-safe-area-*: 0px</code> 关闭），容器（<code>sticky</code>）模式不会叠加安全区偏移。" },
   { label: 'h3', id: 'section-13', content: "减少动效设置如何影响滚动行为？" },
   { label: 'p', content: "当主题设为 <code>motion=\"reduced\"</code>，或设为 <code>motion=\"system\"</code> 且系统偏好减少动效时，点击、按 Enter / Space 或调用 <code>toTop()</code> 都会立即跳回顶部，即使 <code>scroll-behavior</code> 为 <code>smooth</code> 或容器 CSS 指定了 <code>scroll-behavior: smooth</code>。" },
   { label: 'h3', id: 'section-14', content: "使用自定义 slot 内容时如何设置 aria-label？" },

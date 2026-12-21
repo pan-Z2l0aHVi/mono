@@ -240,7 +240,7 @@ const meta = [
   { label: 'h3', id: 'section-21', content: "什么时候需要开启 commit-on-unmount，卸载时如何读取值？" },
   { label: 'p', content: "当编辑中的行可能中途被卸载（如虚拟列表或标签页切换）时，请开启 <code>commit-on-unmount</code>，因为 WebKit 移除节点时不会触发 <code>blur</code> 而会丢弃草稿。开启后，若草稿有改动会在卸载时提交并派发一次 <code>change</code>（<code>disabled</code> 与 <code>readonly</code> 下不派发）。由于框架渲染驱动的卸载会让 <code>change</code> 无法到达事件委托根，请挂载原生 <code>change</code> 监听并取出 <code>element.value</code> 写入外部状态（例如通过 <code>queueMicrotask</code>）。注意祖先设为 <code>display: none</code> 不算卸载，这类场景需主动调用 <code>blur()</code> 结束编辑。" },
   { label: 'h3', id: 'section-22', content: "支持表单必填校验或自定义排版吗？" },
-  { label: 'p', content: "<code>&lt;web-ui-editable-text></code> 会通过 <code>name</code> 提交当前值（空值以空字符串进入 <code>FormData</code>），但没有 <code>required</code> 与内置校验，必填校验需由外层处理。排版上需保证 <code>line-height</code> 不小于 <code>1</code> 以免进入编辑时文字位移；编辑态会通过宿主上的 <code>editing</code> 属性反映。" }
+  { label: 'p', content: "<code>&lt;web-ui-editable-text></code> 会通过 <code>name</code> 提交当前值（空值以空字符串进入 <code>FormData</code>），但没有 <code>required</code> 与内置校验，必填校验需由外层处理。排版上需保证 <code>line-height</code> 不小于 <code>1</code> 以免进入编辑时文字位移；编辑态会通过宿主上的 <code>editing</code> 属性反映。在粗指针触屏设备（<code>@media (pointer: coarse)</code>）下，文字态与编辑态都会统一使用 <code>font-size: max(16px, 1em)</code>，既防止 iOS Safari 聚焦时自动放大页面，又保持两态盒尺寸完全一致。" }
 ]
 
 export default meta

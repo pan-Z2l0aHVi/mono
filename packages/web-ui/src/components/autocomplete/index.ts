@@ -6,6 +6,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobox-session'
@@ -70,7 +71,13 @@ function isEmptySlotNode(node: Node): node is Element {
  */
 @customElement('web-ui-autocomplete')
 export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(LitElement)) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(overlayMotion), unsafeCSS(scrollbarStyle), unsafeCSS(style)]
+  static override styles = [
+    unsafeCSS(touchStyle),
+    unsafeCSS(glass),
+    unsafeCSS(overlayMotion),
+    unsafeCSS(scrollbarStyle),
+    unsafeCSS(style)
+  ]
 
   @property({ type: String, reflect: true }) placeholder = ''
   @property({ type: String, reflect: true }) type = 'text'
@@ -558,7 +565,7 @@ export class WebUiAutocomplete extends defineOverlayDelayProps(FormAssociated(Li
   }
 
   private _onKeydown = (e: KeyboardEvent) => {
-    if (this._isDisabled || this.readonly) return
+    if (this._isDisabled || this.readonly || e.isComposing || e.keyCode === 229) return
     this._applyFilter()
     this._session.syncOpenWithContent()
 

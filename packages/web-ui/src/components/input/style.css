@@ -91,6 +91,7 @@ input {
   font-size: var(--wui-font-size, 14px);
   color: var(--wui-color-text, #1b1b20);
 
+  appearance: none;
   background: transparent;
   outline: none;
   caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
@@ -110,6 +111,11 @@ input {
     white-space: nowrap;
   }
 
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    display: none;
+  }
+
   &:placeholder-shown {
     text-overflow: ellipsis;
   }
@@ -123,6 +129,18 @@ input {
 @media (pointer: coarse) {
   input {
     font-size: max(16px, var(--wui-font-size, 14px));
+  }
+
+  .wui-input-inner web-ui-button[variant='ghost'] {
+    isolation: isolate;
+    position: relative;
+  }
+
+  .wui-input-inner web-ui-button[variant='ghost']:not([disabled])::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -10px;
   }
 }
 

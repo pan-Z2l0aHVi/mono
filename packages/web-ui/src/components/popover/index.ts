@@ -3,6 +3,7 @@ import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
@@ -38,7 +39,13 @@ function ancestorChainOf(start: Element): Element[] {
 
 @customElement('web-ui-popover')
 export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(overlayMotion), unsafeCSS(scrollbarStyle), unsafeCSS(style)]
+  static override styles = [
+    unsafeCSS(touchStyle),
+    unsafeCSS(glass),
+    unsafeCSS(overlayMotion),
+    unsafeCSS(scrollbarStyle),
+    unsafeCSS(style)
+  ]
 
   @property({ type: Boolean, reflect: true })
   get open(): boolean {

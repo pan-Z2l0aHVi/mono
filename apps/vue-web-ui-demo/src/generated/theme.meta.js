@@ -1041,19 +1041,67 @@ const meta = [
   { label: 'p', content: "<code>--wui-glass-brightness</code> is <code>1.06</code> in light mode and <code>1.02</code> in dark mode; <code>--wui-glass-shadow</code> defaults to <code>--wui-shadow-glass</code> and can be overridden on an individual <code>.wui-glass</code> element to customize its outer shadow without affecting inset highlights or nested glass surfaces." },
   { label: 'p', content: "<code>--wui-glass-corner-radius</code> defaults to <code>32px</code>. Non-pill glass surfaces override it with their own semantic radius (<code>--wui-radius-menu</code> for menus, popovers, tooltips, and toasts; <code>calc(var(--wui-control-size) / 2)</code> for <code>textarea</code>, unaffected by <code>--wui-radius-menu</code>; <code>--wui-radius-overlay</code> for modal overlays; and <code>--wui-drawer-radius</code> for the drawer), so the diagonal stroke light and shade follow the token override." },
   { label: 'p', content: "Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size." },
-  { label: 'h3', id: 'section-30', content: "Internal tokens" },
+  { label: 'h3', id: 'section-30', content: "Safe area tokens" },
+  { label: 'p', content: "Safe-area inset tokens let viewport-anchored components (<code>drawer</code>, <code>image-preview</code>, <code>dialog</code>, <code>toast</code>, <code>back-top</code>, <code>context-menu</code>, plus horizontal viewport bounds on <code>select</code>, <code>multi-select</code>, <code>combobox</code>, and <code>autocomplete</code>) clear notches, Dynamic Island, and home indicators automatically when the page declares <code>viewport-fit=cover</code>." },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Token" },
+      { label: 'th', content: "Description" },
+      { label: 'th', content: "Default" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-top</code>" },
+      { label: 'td', content: "Top viewport safe-area inset" },
+      { label: 'td', content: "<code>env(safe-area-inset-top, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-bottom</code>" },
+      { label: 'td', content: "Bottom viewport safe-area inset" },
+      { label: 'td', content: "<code>env(safe-area-inset-bottom, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-left</code>" },
+      { label: 'td', content: "Left viewport safe-area inset" },
+      { label: 'td', content: "<code>env(safe-area-inset-left, 0px)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-safe-area-right</code>" },
+      { label: 'td', content: "Right viewport safe-area inset" },
+      { label: 'td', content: "<code>env(safe-area-inset-right, 0px)</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'p', content: "Because these tokens inherit through standard CSS custom properties, any host or ancestor that already manages its own safe-area padding can disable a specific edge by overriding <code>--wui-safe-area-*: 0px</code> (for example <code>--wui-safe-area-bottom: 0px</code>) globally or on an individual component host." },
+  { label: 'h3', id: 'section-31', content: "Internal tokens" },
   { label: 'p', content: "Variables prefixed with <code>--wui-internal-*</code> are not part of the public token API, and callers should not override them." },
   { label: 'p', content: "A few are theme-scoped so handles and indicators can use a lighter lift in light mode without per-component hardcoding: <code>--wui-internal-switch-thumb-shadow</code>, <code>--wui-internal-switch-thumb-shadow-pressed</code>, <code>--wui-internal-segmented-indicator-shadow</code> and <code>--wui-internal-segmented-indicator-shadow-pressed</code>." },
-  { label: 'h2', id: 'section-31', content: "FAQ" },
-  { label: 'h3', id: 'section-32', content: "Why do layout styles or backgrounds on web-ui-theme have no effect?" },
+  { label: 'h2', id: 'section-32', content: "FAQ" },
+  { label: 'h3', id: 'section-33', content: "Why do layout styles or backgrounds on web-ui-theme have no effect?" },
   { label: 'p', content: "<code>&lt;web-ui-theme></code> generates no layout box and paints no background. Apply layout properties (border, padding, gap) and surface colors (<code>--wui-color-page</code>, <code>--wui-color-text</code>) on a child element inside the scope instead." },
-  { label: 'h3', id: 'section-33', content: "Where should CSS token overrides be written, and why does overriding --wui-color-accent on a child not update the focus ring?" },
+  { label: 'h3', id: 'section-34', content: "Where should CSS token overrides be written, and why does overriding --wui-color-accent on a child not update the focus ring?" },
   { label: 'p', content: "Write token overrides on elements inside the <code>&lt;web-ui-theme></code> scope so they take precedence over the theme's own declarations. Because <code>--wui-color-focus-ring</code> is derived at the theme level from <code>--wui-color-accent</code>, overriding <code>--wui-color-accent</code> on a child element does not automatically recalculate <code>--wui-color-focus-ring</code>; override <code>--wui-color-focus-ring</code> directly if needed." },
-  { label: 'h3', id: 'section-34', content: "Does motion inherit into nested themes, and how does no-reveal work with dynamic bindings?" },
+  { label: 'h3', id: 'section-35', content: "Does motion inherit into nested themes, and how does no-reveal work with dynamic bindings?" },
   { label: 'p', content: "<code>motion</code> is per scope and does not inherit from ancestor themes—omitting it defaults to <code>system</code>. <code>no-reveal</code> is a presence-only boolean attribute for skipping the View Transition on non-user-initiated boot updates: toggle the attribute's presence (<code>:no-reveal=\"cond ? '' : null\"</code> in Vue) rather than binding <code>false</code>, which serializes to <code>no-reveal=\"false\"</code> and keeps reveals disabled." },
-  { label: 'h3', id: 'section-35', content: "How can I observe the resolved light or dark appearance?" },
+  { label: 'h3', id: 'section-36', content: "How can I observe the resolved light or dark appearance?" },
   { label: 'p', content: "Read <code>resolvedAppearance</code> or observe the <code>resolved-appearance</code> attribute via CSS selectors or <code>MutationObserver</code>. It is always <code>'light'</code> or <code>'dark'</code> (defaulting to <code>'light'</code> when <code>appearance</code> is unset), updates live when OS color scheme changes under <code>appearance=\"system\"</code>, and reverts any external attribute writes." },
-  { label: 'h3', id: 'section-36', content: "How do nested themes and root page color syncing behave?" },
+  { label: 'h3', id: 'section-37', content: "How do nested themes and root page color syncing behave?" },
   { label: 'p', content: "Only the outermost enabled <code>&lt;web-ui-theme></code> syncs <code>--wui-color-page</code> onto <code>document.documentElement</code> (on connect or <code>appearance</code> change, not on live inline style edits). Nested themes keep their own scope without modifying the root. If your page background must vary independently of the theme, define <code>--wui-color-page</code> on <code>:root</code> or <code>body</code> with <code>!important</code>." }
 ]
 

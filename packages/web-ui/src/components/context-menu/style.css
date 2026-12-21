@@ -5,13 +5,39 @@
 }
 
 :host {
-  /*
-   * 视口下缘的安全区高度。贴底展开时 menu 要让开它，否则 iOS 的 home indicator 会压住
-   * 最下面一项。用自定义属性而不是在 JS 里直接算：JS 侧没有 `env()` 的求值入口，
-   * 只能经由声明它的属性读回**计算后的**解析值。宿主可覆盖（如刘海屏模拟）。
-   */
-  --wui-context-menu-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   display: inline-block;
+}
+
+@media (pointer: coarse) {
+  :host([long-press]) {
+    user-select: none;
+
+    -webkit-touch-callout: none;
+  }
+}
+
+/*
+ * 隐藏安全区探针：CSS 自定义属性经 getPropertyValue 读取时不会解析 var()/env()，
+ * 必须通过真实长度属性（padding-bottom）让浏览器的计算样式引擎求值为 px。
+ * 优先级：--wui-context-menu-safe-area-bottom > --wui-safe-area-bottom > env(safe-area-inset-bottom, 0px)。
+ */
+.context-menu-safe-area-probe {
+  pointer-events: none;
+
+  position: fixed;
+
+  box-sizing: content-box;
+  width: 0;
+  height: 0;
+  padding: 0;
+  /* stylelint-disable length-zero-no-unit */
+  padding-bottom: var(
+    --wui-context-menu-safe-area-bottom,
+    var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+  );
+  /* stylelint-enable length-zero-no-unit */
+
+  visibility: hidden;
 }
 
 /*

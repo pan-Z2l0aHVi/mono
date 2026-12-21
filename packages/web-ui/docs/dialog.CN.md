@@ -451,7 +451,7 @@ Vue 的 `patchAttr` 仅对原生 HTML 布尔属性在 `false` 时移除 attribut
 
 ### --wui-dialog-max-height 限制的是哪部分高度，headless 模式有何不同？
 
-默认模式下，`--wui-dialog-max-height` 限制的是中间可滚动内容区的高度而非整张卡片，标题栏与页脚仍按自身内容撑开。`headless` 模式不使用该 token，卡片在内容装得下时贴合内容，装不下时回退到视口高度并在内部滚动，同时 `closable` 按钮固定在 `--wui-dialog-close-top` / `--wui-dialog-close-right` 位置。
+默认模式下，`--wui-dialog-max-height` 限制的是中间可滚动内容区的高度而非整张卡片，标题栏与页脚仍按自身内容撑开。`headless` 模式不使用该 token，卡片在内容装得下时贴合内容，装不下时回退到视口高度并在内部滚动，同时 `closable` 按钮固定在 `--wui-dialog-close-top` / `--wui-dialog-close-right` 位置。对话框的视口宽高上限会自动扣除 `--wui-safe-area-*`，如需自行控制可在宿主或祖先上设置 `--wui-safe-area-*: 0px`。
 
 ### headless 模式下（包括 React 中）如何正确提供无障碍名称？
 

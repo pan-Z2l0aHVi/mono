@@ -3,6 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
@@ -57,7 +58,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   // 实体 indicator（surface-selected + 柔投影；浅色取 #fff、深色取 #1c1c1f，比 track 低一档），
   // 按压/拖拽态两变体同为透明玻璃；
   // 视觉差异全部由 :host([variant=...]) 规则承载，见 style.css。
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
   @property({ type: String, reflect: true }) name = ''
 
   @property({ type: String, reflect: true })

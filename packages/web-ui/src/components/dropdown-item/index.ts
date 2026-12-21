@@ -3,13 +3,14 @@ import '@/components/icon'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { lucideChevronRight } from '@/icons'
 
 import style from './style.css?inline'
 
 @customElement('web-ui-dropdown-item')
 export class WebUiDropdownItem extends LitElement {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ type: Boolean, reflect: true }) disabled = false
   @property({ type: String, reflect: true }) pl = ''

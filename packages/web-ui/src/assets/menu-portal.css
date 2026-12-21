@@ -43,9 +43,16 @@
      元素自身 overflow 影响）。 */
   background-color: var(--wui-color-surface-menu, rgb(250 250 253 / 0.76));
 
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+
   & .wui-menu-scroll {
     overflow-y: auto;
-    max-height: var(--wui-menu-max-height, 280px);
+    overscroll-behavior: contain;
+    max-height: min(
+      var(--wui-menu-max-height, 280px),
+      max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+    );
   }
 
   & .wui-menu-content {
@@ -54,7 +61,10 @@
 
   &.dropdown-overlay {
     & .wui-menu-scroll {
-      max-height: var(--wui-dropdown-max-height, var(--wui-menu-max-height, 280px));
+      max-height: min(
+        var(--wui-dropdown-max-height, var(--wui-menu-max-height, 280px)),
+        max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+      );
     }
 
     &[data-level]:not([data-level='0']) {
@@ -65,12 +75,21 @@
   &.context-menu,
   &.context-submenu {
     & .wui-menu-scroll {
-      max-height: var(--wui-context-menu-max-height, var(--wui-menu-max-height, 280px));
+      max-height: min(
+        var(--wui-context-menu-max-height, var(--wui-menu-max-height, 280px)),
+        max(80px, calc(var(--wui-internal-overlay-available-height, 100vh) - 16px))
+      );
     }
   }
 
   &.context-submenu {
     z-index: var(--wui-layer-menu-nested, 1100);
+  }
+}
+
+@supports (height: 100dvh) {
+  .wui-menu-portal-overlay.wui-floating-panel {
+    max-height: 80dvh;
   }
 }
 

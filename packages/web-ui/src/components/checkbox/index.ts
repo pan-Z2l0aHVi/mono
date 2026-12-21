@@ -7,6 +7,7 @@ import { customElement, property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 
 import selectionControl from '@/assets/selection-control.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiSvgDrawLines } from '@/components/svg-draw-lines'
 import { codexCheck } from '@/icons'
@@ -32,7 +33,7 @@ function triggerDuration(el: HTMLElement): number {
 
 @customElement('web-ui-checkbox')
 export class WebUiCheckbox extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(selectionControl), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(selectionControl), unsafeCSS(style)]
   private readonly _groupManagement = defineGroupManaged<SelectionGroupContext>(this, {
     context: selectionGroupContextKey,
     requestUpdate: () => this.requestUpdate()

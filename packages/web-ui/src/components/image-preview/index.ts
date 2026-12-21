@@ -7,6 +7,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
 import modalSurface from '@/assets/modal-surface.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus, oouiClose, radixIconsReset } from '@/icons'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
@@ -97,7 +98,7 @@ type ResolvedImagePreviewOptions = Required<Omit<ImagePreviewOptions, 'target' |
  */
 @customElement('web-ui-image-preview')
 class WebUiImagePreview extends LitElement {
-  static override styles = [unsafeCSS(glass), unsafeCSS(modalSurface), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(modalSurface), unsafeCSS(style)]
 
   @property({ attribute: false }) images: ImagePreviewItem[] = []
   @property({ attribute: false }) loop = true
@@ -142,6 +143,30 @@ class WebUiImagePreview extends LitElement {
     onClosed: () => this._notifyDismissed()
   })
   private _dismissed = false
+  private _gestureStage: HTMLElement | null = null
+
+  private readonly _preventNativeGesture = (event: Event) => {
+    event.preventDefault()
+  }
+
+  private _bindNativeGestureGuard() {
+    const stage = this._stage
+    if (!stage || this._gestureStage === stage) return
+    this._unbindNativeGestureGuard()
+    this._gestureStage = stage
+    stage.addEventListener('gesturestart', this._preventNativeGesture, { passive: false })
+    stage.addEventListener('gesturechange', this._preventNativeGesture, { passive: false })
+    stage.addEventListener('gestureend', this._preventNativeGesture, { passive: false })
+  }
+
+  private _unbindNativeGestureGuard() {
+    const stage = this._gestureStage
+    if (!stage) return
+    this._gestureStage = null
+    stage.removeEventListener('gesturestart', this._preventNativeGesture)
+    stage.removeEventListener('gesturechange', this._preventNativeGesture)
+    stage.removeEventListener('gestureend', this._preventNativeGesture)
+  }
 
   private get dialog() {
     return this.shadowRoot?.querySelector('dialog') ?? null
@@ -234,6 +259,8 @@ class WebUiImagePreview extends LitElement {
 
     if (props.has('_open')) {
       this._modal.syncOpen(this._open)
+      if (this._open) this._bindNativeGestureGuard()
+      else this._unbindNativeGestureGuard()
       // 无原生 dialog 支持或 dialog 未能打开时不会收到 close 事件，这里补齐退场结算。
       if (!this._open && !this.dialog?.open) queueMicrotask(() => this._notifyDismissed())
     }
@@ -242,6 +269,7 @@ class WebUiImagePreview extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._unbindNativeGestureGuard()
     this._interaction.destroy()
     this._modal.disconnect()
   }

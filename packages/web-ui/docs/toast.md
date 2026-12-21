@@ -585,11 +585,11 @@ The element also exposes a set of instance methods: `show()` plays the entrance 
 
 ### CSS Custom Properties
 
-| Name                            | Description                                                                                                        | Default |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------- |
-| `--wui-toast-viewport-gap`      | Visible distance from the toast to the viewport edge                                                               | `16px`  |
-| `--wui-toast-container-padding` | Clearance reserved in the container for the soft drop shadow to paint                                              | `40px`  |
-| `--wui-toast-top-offset`        | Extra top offset for top-positioned toast containers, used to clear a fixed header; only affects `top-*` positions | `0px`   |
+| Name                            | Description                                                                                                                                                                                                                                                                                                      | Default |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--wui-toast-viewport-gap`      | Visible distance from the toast to the viewport edge                                                                                                                                                                                                                                                             | `16px`  |
+| `--wui-toast-container-padding` | Clearance reserved in the container for the soft drop shadow to paint                                                                                                                                                                                                                                            | `40px`  |
+| `--wui-toast-top-offset`        | Extra top offset for top-positioned toast containers, used to clear a fixed header; only affects `top-*` positions. Containers also add `--wui-safe-area-*` automatically; if your `--wui-toast-top-offset` already includes `env(safe-area-inset-top)`, set `--wui-safe-area-top: 0px` to avoid double counting | `0px`   |
 
 ## FAQ
 

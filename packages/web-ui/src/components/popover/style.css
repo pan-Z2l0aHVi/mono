@@ -76,6 +76,7 @@
  */
 .popover-panel.wui-popover-scroll {
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .popover-panel.portal {

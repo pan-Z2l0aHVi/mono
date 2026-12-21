@@ -47,6 +47,7 @@ export interface OverlayApi {
 
 const DEFAULT_OVERLAY_MIN_WIDTH = 120
 const OVERLAY_MIN_WIDTH_VARIABLE = '--wui-overlay-min-width'
+const OVERLAY_AVAILABLE_HEIGHT_VARIABLE = '--wui-internal-overlay-available-height'
 
 const DEFAULT_OPTIONS: Required<OverlayOptions> = {
   placement: 'bottom-start',
@@ -74,45 +75,44 @@ function clearManagedWidthStyles(overlay: HTMLElement) {
   overlay.style.removeProperty('min-width')
 }
 
-function createWidthMiddleware(
+function createSizeMiddleware(
   overlay: HTMLElement,
   options: Required<OverlayOptions>,
   widthStyles: WidthStyleState,
   positioningGeneration: OverlayPositioningGeneration,
   generation: number
-): Middleware | undefined {
+): Middleware {
   const isCurrentGeneration = () => positioningGeneration.isCurrent(generation)
+  let minWidth = DEFAULT_OVERLAY_MIN_WIDTH
+
   if (options.matchWidth) {
     // matchWidth 必须移除之前 minAnchorWidth 写入的 min-width，才能精确跟随 trigger。
     overlay.style.removeProperty('min-width')
     widthStyles.hasManagedStyles = true
-    return size({
-      apply({ rects }) {
-        if (!isCurrentGeneration()) return
-        overlay.style.width = `${rects.reference.width}px`
-      }
-    })
-  }
-
-  if (options.minAnchorWidth) {
-    const minWidth = readOverlayMinWidth(overlay)
+  } else if (options.minAnchorWidth) {
+    minWidth = readOverlayMinWidth(overlay)
     widthStyles.hasManagedStyles = true
-    return size({
-      apply({ rects }) {
-        if (!isCurrentGeneration()) return
-        // max-content 让内容决定宽度，min-width 再提供 trigger 与 floor 两个下限。
-        overlay.style.width = 'max-content'
-        overlay.style.minWidth = `${Math.max(rects.reference.width, minWidth)}px`
-      }
-    })
-  }
-
-  if (widthStyles.hasManagedStyles) {
+  } else if (widthStyles.hasManagedStyles) {
     clearManagedWidthStyles(overlay)
     widthStyles.hasManagedStyles = false
   }
 
-  return undefined
+  return size({
+    padding: 8,
+    apply({ rects, availableHeight }) {
+      if (!isCurrentGeneration()) return
+      if (options.matchWidth) {
+        overlay.style.width = `${rects.reference.width}px`
+      } else if (options.minAnchorWidth) {
+        // max-content 让内容决定宽度，min-width 再提供 trigger 与 floor 两个下限。
+        overlay.style.width = 'max-content'
+        overlay.style.minWidth = `${Math.max(rects.reference.width, minWidth)}px`
+      }
+      if (Number.isFinite(availableHeight)) {
+        overlay.style.setProperty(OVERLAY_AVAILABLE_HEIGHT_VARIABLE, `${Math.max(0, Math.floor(availableHeight))}px`)
+      }
+    }
+  })
 }
 
 function createPositioningMiddleware(
@@ -129,8 +129,7 @@ function createPositioningMiddleware(
     middleware.push(shift({ padding: 8, crossAxis: side === 'left' || side === 'right' }))
   }
 
-  const widthMiddleware = createWidthMiddleware(overlay, options, widthStyles, positioningGeneration, generation)
-  if (widthMiddleware) middleware.push(widthMiddleware)
+  middleware.push(createSizeMiddleware(overlay, options, widthStyles, positioningGeneration, generation))
 
   return middleware
 }
@@ -211,10 +210,22 @@ export const defineOverlay = () =>
         })
       }
 
-      // 立即定位一次，避免 overlay 首帧出现在左上角；autoUpdate 负责后续滚动/尺寸变化。
+      // 立即定位一次，避免 overlay 首帧出现在左上角；autoUpdate 与 visualViewport 共同负责后续滚动/尺寸/软键盘变化。
       applyPosition()
       cleanupAutoUpdate?.()
-      cleanupAutoUpdate = autoUpdate(currentAnchor, overlay, applyPosition)
+      const stopAutoUpdate = autoUpdate(currentAnchor, overlay, applyPosition)
+      const visualViewport = overlay.ownerDocument.defaultView?.visualViewport
+      if (visualViewport) {
+        visualViewport.addEventListener('resize', applyPosition)
+        visualViewport.addEventListener('scroll', applyPosition)
+      }
+      cleanupAutoUpdate = () => {
+        stopAutoUpdate()
+        if (visualViewport) {
+          visualViewport.removeEventListener('resize', applyPosition)
+          visualViewport.removeEventListener('scroll', applyPosition)
+        }
+      }
     }
 
     return {
@@ -238,6 +249,7 @@ export const defineOverlay = () =>
         positioningGeneration.invalidate()
         cleanupAutoUpdate?.()
         cleanupAutoUpdate = null
+        overlay.style.removeProperty(OVERLAY_AVAILABLE_HEIGHT_VARIABLE)
       },
 
       toggle() {
@@ -257,6 +269,7 @@ export const defineOverlay = () =>
 
       dispose() {
         this.close()
+        overlay.style.removeProperty(OVERLAY_AVAILABLE_HEIGHT_VARIABLE)
       }
     }
   })

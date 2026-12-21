@@ -5,6 +5,7 @@ import { getRootScrollTop } from '@greypan/browser-kit'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { lucideArrowUpToLine } from '@/icons'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
@@ -14,7 +15,7 @@ import style from './style.css?inline'
 
 @customElement('web-ui-back-top')
 export class WebUiBackTop extends LitElement {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ reflect: true, attribute: 'scroll-behavior', useDefault: true })
   get scrollBehavior(): 'smooth' | 'auto' {

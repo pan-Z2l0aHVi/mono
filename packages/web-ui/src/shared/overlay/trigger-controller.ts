@@ -137,6 +137,9 @@ export function isEventInsideHost(host: HTMLElement, event: Event): boolean {
   return false
 }
 
+export const TOUCH_OUTSIDE_MOVE_THRESHOLD = 10
+export const TOUCH_OUTSIDE_CLICK_DEDUPE_MS = 400
+
 export function defineTriggerController(policy: TriggerControllerPolicy): TriggerController {
   const { host } = policy
 
@@ -145,6 +148,8 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
   let focusCheckFrame: number | undefined
   let hovering = false
   let focusWithin = false
+  let touchOutsideTap: { pointerId: number; startX: number; startY: number } | undefined
+  let touchOutsideClosedAt: number | null = null
 
   const clearShowTimer = () => {
     clearTimeout(showTimer)
@@ -182,6 +187,7 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
 
   const requestOpen = (source: TriggerOpenSource, instant: boolean, notify: boolean) => {
     if (policy.getOpen() || !canApply()) return
+    touchOutsideTap = undefined
     policy.requestOpen({ source, automatic: isAutomaticOpenSource(source), instant, notify })
   }
 
@@ -272,13 +278,45 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
     scheduleFocusCheck()
   }
 
+  const isInsideAny = (event: Event) =>
+    isEventInsideHost(host, event) || isInsidePanel(event) || Boolean(policy.isEventInsideExtra?.(event))
+
+  const onDocumentPointerDown = (event: PointerEvent) => {
+    touchOutsideClosedAt = null
+    if (event.pointerType !== 'touch') return
+    touchOutsideTap = undefined
+    if (policy.outsideClick === false) return
+    if (!canCloseApply() || !hasTriggerGesture(policy.getTrigger(), 'click') || !policy.getOpen()) return
+    if (isInsideAny(event)) return
+    touchOutsideTap = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY }
+  }
+
+  const onDocumentPointerUp = (event: PointerEvent) => {
+    if (!touchOutsideTap || event.pointerType !== 'touch' || event.pointerId !== touchOutsideTap.pointerId) return
+    const tap = touchOutsideTap
+    touchOutsideTap = undefined
+    if (policy.outsideClick === false) return
+    if (!canCloseApply() || !hasTriggerGesture(policy.getTrigger(), 'click') || !policy.getOpen()) return
+    if (Math.hypot(event.clientX - tap.startX, event.clientY - tap.startY) >= TOUCH_OUTSIDE_MOVE_THRESHOLD) return
+    if (isInsideAny(event)) return
+    touchOutsideClosedAt = performance.now()
+    requestClose('outside-click')
+  }
+
+  const onDocumentPointerCancel = (event: PointerEvent) => {
+    if (touchOutsideTap && event.pointerId === touchOutsideTap.pointerId) touchOutsideTap = undefined
+  }
+
   const onDocumentClick = (event: MouseEvent) => {
+    if (touchOutsideClosedAt !== null) {
+      const elapsed = performance.now() - touchOutsideClosedAt
+      touchOutsideClosedAt = null
+      if (elapsed <= TOUCH_OUTSIDE_CLICK_DEDUPE_MS) return
+    }
     if (policy.outsideClick === false) return
     if (!canCloseApply() || !hasTriggerGesture(policy.getTrigger(), 'click') || !policy.getOpen()) return
     // 在监听器内部判定：composedPath() 在派发结束后会被清空。
-    if (isEventInsideHost(host, event)) return
-    if (isInsidePanel(event)) return
-    if (policy.isEventInsideExtra?.(event)) return
+    if (isInsideAny(event)) return
     requestClose('outside-click')
   }
 
@@ -302,6 +340,9 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
       host.addEventListener('pointerleave', onPointerLeave)
       host.addEventListener('focusin', onFocusIn)
       host.addEventListener('focusout', onFocusOut)
+      document.addEventListener('pointerdown', onDocumentPointerDown, true)
+      document.addEventListener('pointerup', onDocumentPointerUp, true)
+      document.addEventListener('pointercancel', onDocumentPointerCancel, true)
       document.addEventListener('click', onDocumentClick)
     },
     disconnect() {
@@ -309,10 +350,15 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
       host.removeEventListener('pointerleave', onPointerLeave)
       host.removeEventListener('focusin', onFocusIn)
       host.removeEventListener('focusout', onFocusOut)
+      document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+      document.removeEventListener('pointerup', onDocumentPointerUp, true)
+      document.removeEventListener('pointercancel', onDocumentPointerCancel, true)
       document.removeEventListener('click', onDocumentClick)
       cancelPending()
       hovering = false
       focusWithin = false
+      touchOutsideTap = undefined
+      touchOutsideClosedAt = null
     },
     syncTriggerChange: cancelPending,
     cancelPending,

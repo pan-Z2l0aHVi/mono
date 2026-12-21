@@ -6,6 +6,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { lucideLoaderCircle } from '@/icons'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
@@ -23,7 +24,7 @@ installPointerFocusSuppression()
 
 @customElement('web-ui-button')
 export class WebUiButton extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glass), unsafeCSS(style)]
 
   @property({ type: String, reflect: true })
   get variant(): 'primary' | 'secondary' | 'ghost' | 'danger' | 'glass' {

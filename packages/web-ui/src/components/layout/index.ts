@@ -7,6 +7,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import glow from '@/classes/glow.css?inline'
 import selection from '@/classes/selection.css?inline'
@@ -41,7 +42,13 @@ export interface LayoutAriaLabels {
 
 @customElement('web-ui-layout')
 export class WebUiLayout extends LitElement {
-  static override styles = [unsafeCSS(glass), unsafeCSS(glow), unsafeCSS(selection), unsafeCSS(style)]
+  static override styles = [
+    unsafeCSS(touchStyle),
+    unsafeCSS(glass),
+    unsafeCSS(glow),
+    unsafeCSS(selection),
+    unsafeCSS(style)
+  ]
 
   /**
    * 关闭整块 sidebar：桌面端不渲染 aside 与 collapse Toggle，移动端不渲染 header Toggle 与 Drawer。

@@ -183,7 +183,12 @@ export const defineDrawerDragController = () =>
     const dragCloseThreshold = (size: number) => Math.max(size * DRAG_CLOSE_RATIO, DRAG_MIN_CLOSE_DISTANCE)
 
     const readDrawerInset = (dialog: HTMLDialogElement) => {
-      const raw = getComputedStyle(dialog).getPropertyValue('--wui-internal-drawer-inset')
+      const style = getComputedStyle(dialog)
+      const placement = adapter.getPlacement()
+      // 非 headless 时贴边偏移（right/left/top/bottom）已含 --wui-internal-drawer-inset 与安全区之和
+      const edgeParsed = Number.parseFloat(style[placement])
+      if (Number.isFinite(edgeParsed)) return Math.max(0, edgeParsed)
+      const raw = style.getPropertyValue('--wui-internal-drawer-inset')
       const parsed = Number.parseFloat(raw)
       return Number.isFinite(parsed) ? parsed : 0
     }

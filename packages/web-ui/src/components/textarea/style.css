@@ -51,6 +51,7 @@
 
 textarea {
   resize: none;
+  user-select: text;
 
   display: block;
   flex: 1;
@@ -67,9 +68,12 @@ textarea {
   line-height: var(--wui-line-height-normal, 1.5);
   color: var(--wui-color-text, #1b1b20);
 
+  appearance: none;
   background: transparent;
   outline: none;
   caret-color: var(--wui-color-caret, var(--wui-color-accent, #0088fe));
+
+  -webkit-touch-callout: default;
 
   &::placeholder {
     overflow: hidden;
@@ -99,6 +103,18 @@ textarea {
   textarea {
     font-size: max(16px, var(--wui-font-size, 14px));
   }
+
+  .wui-textarea-inner web-ui-button[variant='ghost'] {
+    isolation: isolate;
+    position: relative;
+  }
+
+  .wui-textarea-inner web-ui-button[variant='ghost']:not([disabled])::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -10px;
+  }
 }
 
 /* 自绘 resize handle：固定锚定在容器右下角，不随 suffix / clearable 偏移，贴合 18px 圆角内缘 */
@@ -121,6 +137,8 @@ textarea {
   padding: 0 5px 5px 0;
 
   color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 20%, transparent);
+
+  -webkit-touch-callout: none;
 }
 
 /* Focus ring 独立成 ::after 层：base/focused 都是显式 box-shadow，保证所有变体都能过渡 */

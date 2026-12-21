@@ -2,6 +2,7 @@ import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property, query } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import glow from '@/classes/glow.css?inline'
 import { UserChangeController } from '@/shared/events/user-change'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
@@ -76,7 +77,7 @@ registerPeekEdgeActive()
  */
 @customElement('web-ui-collapse')
 export class WebUiCollapse extends LitElement {
-  static override styles = [unsafeCSS(glow), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(glow), unsafeCSS(style)]
 
   /** 展开状态；严格受控，唯一状态源。 */
   @property({ type: Boolean, reflect: true }) open = false

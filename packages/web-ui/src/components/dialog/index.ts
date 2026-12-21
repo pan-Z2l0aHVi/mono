@@ -6,6 +6,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 
 import modalSurface from '@/assets/modal-surface.css?inline'
 import toastContainers from '@/assets/toast-containers.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { oouiClose } from '@/icons'
 import { UserChangeController } from '@/shared/events/user-change'
@@ -25,6 +26,7 @@ const ALLOWED_FOOTER_ORIENTATIONS = ['vertical', 'horizontal'] as const
 @customElement('web-ui-dialog')
 export class WebUiDialog extends LitElement {
   static override styles = [
+    unsafeCSS(touchStyle),
     unsafeCSS(glass),
     unsafeCSS(modalSurface),
     unsafeCSS(scrollbarStyle),

@@ -3,6 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { createFieldId } from '@/shared/form-association/field-id'
 import { observeResize } from '@/shared/resize-observer'
@@ -95,7 +96,7 @@ function caretOffsetFromPoint(textLayer: HTMLElement, x: number, y: number): num
 
 @customElement('web-ui-editable-text')
 export class WebUiEditableText extends FormAssociated(LitElement) {
-  static override styles = [unsafeCSS(scrollbarStyle), unsafeCSS(style)]
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(scrollbarStyle), unsafeCSS(style)]
 
   @property({ type: String, reflect: true }) name = ''
   @property({ type: String, reflect: true }) placeholder = ''
@@ -403,8 +404,8 @@ export class WebUiEditableText extends FormAssociated(LitElement) {
   }
 
   private readonly _onEditingKeydown = (e: KeyboardEvent) => {
-    // 输入法组合期间的 Enter/Escape 属于组合会话，交给 IME
-    if (e.isComposing) return
+    // 输入法组合期间的 Enter/Escape 属于组合会话，交给 IME（兼容 WebKit keyCode === 229）
+    if (e.isComposing || e.keyCode === 229) return
     if (!e.composedPath().includes(this)) return
     if (e.key === 'Escape') {
       // 按键本身也被编辑层消费：外层 overlay 不应收到同一次 Escape

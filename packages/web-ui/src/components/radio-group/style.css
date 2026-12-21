@@ -19,4 +19,5 @@
 
 :host([direction='horizontal']) {
   flex-direction: row;
+  flex-wrap: wrap;
 }

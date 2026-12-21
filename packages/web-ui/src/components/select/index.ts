@@ -7,6 +7,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
+import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import type { WebUiOption } from '@/components/option'
 import { lucideChevronDown } from '@/icons'
@@ -43,7 +44,13 @@ const OVERLAY_VARIABLES = [
 
 @customElement('web-ui-select')
 export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitElement)) {
-  static override styles = [unsafeCSS(glass), unsafeCSS(overlayMotion), unsafeCSS(scrollbarStyle), unsafeCSS(style)]
+  static override styles = [
+    unsafeCSS(touchStyle),
+    unsafeCSS(glass),
+    unsafeCSS(overlayMotion),
+    unsafeCSS(scrollbarStyle),
+    unsafeCSS(style)
+  ]
 
   @property({ type: String, reflect: true }) placeholder = ''
   @property({ type: Boolean, reflect: true }) disabled = false
@@ -368,7 +375,7 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   }
 
   private _onKeydown = (e: KeyboardEvent) => {
-    if (this._isDisabled || e.isComposing) return
+    if (this._isDisabled || e.isComposing || e.keyCode === 229) return
     // `none` 只接受程序式开关：关闭态下键盘不再是打开入口，但已打开时仍可导航。
     const canOpen = !isTriggerNone(this.trigger)
 

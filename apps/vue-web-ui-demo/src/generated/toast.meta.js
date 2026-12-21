@@ -385,7 +385,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-toast-top-offset</code>" },
-      { label: 'td', content: "Extra top offset for top-positioned toast containers, used to clear a fixed header; only affects <code>top-*</code> positions" },
+      { label: 'td', content: "Extra top offset for top-positioned toast containers, used to clear a fixed header; only affects <code>top-*</code> positions. Containers also add <code>--wui-safe-area-*</code> automatically; if your <code>--wui-toast-top-offset</code> already includes <code>env(safe-area-inset-top)</code>, set <code>--wui-safe-area-top: 0px</code> to avoid double counting" },
       { label: 'td', content: "<code>0px</code>" }
       ]
     }

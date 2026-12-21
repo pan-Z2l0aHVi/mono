@@ -205,7 +205,7 @@ onMounted(() => {
 
 ### How do I bind web-ui-back-top to a custom scroll container?
 
-`scrollTarget` is a DOM property rather than an attribute, so assign it after mount via a ref (`useEffect` / `onMounted`). Place `<web-ui-back-top>` inside the scrollable container: it switches to `position: sticky` in the container's bottom corner, using `--wui-back-top-left`, `--wui-back-top-right`, and `--wui-back-top-bottom` (`--wui-back-top-top` only applies in `window` mode).
+`scrollTarget` is a DOM property rather than an attribute, so assign it after mount via a ref (`useEffect` / `onMounted`). Place `<web-ui-back-top>` inside the scrollable container: it switches to `position: sticky` in the container's bottom corner, using `--wui-back-top-left`, `--wui-back-top-right`, and `--wui-back-top-bottom` (`--wui-back-top-top` only applies in `window` mode). In `window` (`fixed`) mode, viewport offsets automatically add `--wui-safe-area-*` (override `--wui-safe-area-*: 0px` to opt out); container (`sticky`) mode does not add safe-area offsets.
 
 ### How does reduced motion affect scrolling?
 

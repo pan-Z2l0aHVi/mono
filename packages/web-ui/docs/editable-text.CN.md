@@ -568,4 +568,4 @@ function saveDraft(event: WebUiEvent<WebUiEditableText, 'change'>) {
 
 ### 支持表单必填校验或自定义排版吗？
 
-`<web-ui-editable-text>` 会通过 `name` 提交当前值（空值以空字符串进入 `FormData`），但没有 `required` 与内置校验，必填校验需由外层处理。排版上需保证 `line-height` 不小于 `1` 以免进入编辑时文字位移；编辑态会通过宿主上的 `editing` 属性反映。
+`<web-ui-editable-text>` 会通过 `name` 提交当前值（空值以空字符串进入 `FormData`），但没有 `required` 与内置校验，必填校验需由外层处理。排版上需保证 `line-height` 不小于 `1` 以免进入编辑时文字位移；编辑态会通过宿主上的 `editing` 属性反映。在粗指针触屏设备（`@media (pointer: coarse)`）下，文字态与编辑态都会统一使用 `font-size: max(16px, 1em)`，既防止 iOS Safari 聚焦时自动放大页面，又保持两态盒尺寸完全一致。

@@ -2,6 +2,7 @@ import { computePosition, flip, shift } from '@floating-ui/dom'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 
+import touchStyle from '@/assets/touch.css?inline'
 import { UserChangeController } from '@/shared/events/user-change'
 import {
   createMenuPortalOverlay,
@@ -46,7 +47,7 @@ const VIEWPORT_PADDING = 8
 
 @customElement('web-ui-context-menu')
 export class WebUiContextMenu extends LitElement {
-  static override styles = unsafeCSS(style)
+  static override styles = [unsafeCSS(touchStyle), unsafeCSS(style)]
 
   @property({ type: Boolean, reflect: true }) disabled = false
   @property({ type: Boolean, reflect: true, attribute: 'no-scroll-lock' }) noScrollLock = false
@@ -334,6 +335,11 @@ export class WebUiContextMenu extends LitElement {
   }
 
   private _safeAreaBottom(): number {
+    const probe = this.shadowRoot?.querySelector<HTMLElement>('.context-menu-safe-area-probe')
+    if (probe) {
+      const value = Number.parseFloat(getComputedStyle(probe).paddingBottom)
+      return Number.isFinite(value) ? value : 0
+    }
     const value = Number.parseFloat(getComputedStyle(this).getPropertyValue('--wui-context-menu-safe-area-bottom'))
     return Number.isFinite(value) ? value : 0
   }
@@ -450,8 +456,10 @@ export class WebUiContextMenu extends LitElement {
     if (!this.longPress || this.disabled || e.pointerType !== 'touch') return
     this._cancelLongPress()
     this._longPressOrigin = { x: e.clientX, y: e.clientY }
+    this._armLongPressScrollCancel()
     this._longPressTimer = setTimeout(() => {
       this._longPressTimer = undefined
+      this._disarmLongPressScrollCancel()
       const origin = this._longPressOrigin
       if (!origin) return
       this._longPressOrigin = undefined
@@ -489,11 +497,30 @@ export class WebUiContextMenu extends LitElement {
     this._cancelLongPress()
   }
 
+  private _longPressScrollListening = false
+
+  private readonly _onLongPressScroll = () => {
+    this._cancelLongPress()
+  }
+
+  private _armLongPressScrollCancel() {
+    if (this._longPressScrollListening) return
+    this._longPressScrollListening = true
+    window.addEventListener('scroll', this._onLongPressScroll, { capture: true, passive: true })
+  }
+
+  private _disarmLongPressScrollCancel() {
+    if (!this._longPressScrollListening) return
+    this._longPressScrollListening = false
+    window.removeEventListener('scroll', this._onLongPressScroll, true)
+  }
+
   private _cancelLongPress() {
     if (this._longPressTimer !== undefined) {
       clearTimeout(this._longPressTimer)
       this._longPressTimer = undefined
     }
+    this._disarmLongPressScrollCancel()
     this._longPressOrigin = undefined
   }
 
@@ -689,6 +716,7 @@ export class WebUiContextMenu extends LitElement {
       <div class="context-menu-anchor">
         <slot @slotchange=${this._onSlotChange}></slot>
       </div>
+      <div class="context-menu-safe-area-probe" aria-hidden="true"></div>
     `
   }
 

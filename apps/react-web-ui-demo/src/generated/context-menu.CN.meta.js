@@ -158,8 +158,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-context-menu-safe-area-bottom</code>" },
-      { label: 'td', content: "触屏菜单需要避开的底部内边距" },
-      { label: 'td', content: "<code>env(safe-area-inset-bottom, 0px)</code>" }
+      { label: 'td', content: "触屏菜单需要避开的底部内边距（可设为 <code>0px</code> 或覆写 <code>--wui-safe-area-bottom: 0px</code> 关闭）" },
+      { label: 'td', content: "<code>var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))</code>" }
       ]
     },
     {

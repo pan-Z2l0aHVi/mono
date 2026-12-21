@@ -978,6 +978,19 @@ In `.wui-scroll` containers the token applies only on fine-pointer devices; coar
 
 Pill controls are the exception: the light and shade gradient needs physical dimensions, so they keep using a finite radius derived from the control's actual size.
 
+### Safe area tokens
+
+Safe-area inset tokens let viewport-anchored components (`drawer`, `image-preview`, `dialog`, `toast`, `back-top`, `context-menu`, plus horizontal viewport bounds on `select`, `multi-select`, `combobox`, and `autocomplete`) clear notches, Dynamic Island, and home indicators automatically when the page declares `viewport-fit=cover`.
+
+| Token                    | Description                     | Default                            |
+| ------------------------ | ------------------------------- | ---------------------------------- |
+| `--wui-safe-area-top`    | Top viewport safe-area inset    | `env(safe-area-inset-top, 0px)`    |
+| `--wui-safe-area-bottom` | Bottom viewport safe-area inset | `env(safe-area-inset-bottom, 0px)` |
+| `--wui-safe-area-left`   | Left viewport safe-area inset   | `env(safe-area-inset-left, 0px)`   |
+| `--wui-safe-area-right`  | Right viewport safe-area inset  | `env(safe-area-inset-right, 0px)`  |
+
+Because these tokens inherit through standard CSS custom properties, any host or ancestor that already manages its own safe-area padding can disable a specific edge by overriding `--wui-safe-area-*: 0px` (for example `--wui-safe-area-bottom: 0px`) globally or on an individual component host.
+
 ### Internal tokens
 
 Variables prefixed with `--wui-internal-*` are not part of the public token API, and callers should not override them.
