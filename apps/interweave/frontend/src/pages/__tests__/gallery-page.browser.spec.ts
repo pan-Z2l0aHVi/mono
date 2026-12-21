@@ -374,6 +374,21 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(host.querySelector('header[slot="header"]')?.textContent).not.toContain('已选')
     await waitFor(() => host.querySelectorAll('article web-ui-checkbox').length === 3, '渲染 3 个选择态 checkbox')
 
+    // 音乐卡片左侧 1:1 封面层占 z-[1]，选择态左上角勾选框必须位于其上方而非被遮挡
+    const audioCard = host.querySelector<HTMLElement>('article[data-resource-id="res-aud"]')
+    expect(audioCard).toBeTruthy()
+    const audioCheckbox = audioCard!.querySelector<HTMLElement>('web-ui-checkbox')
+    const audioCover = audioCard!.querySelector<HTMLElement>('[data-gallery-card-cover] > div')
+    expect(audioCheckbox).toBeTruthy()
+    expect(audioCover).toBeTruthy()
+    const checkboxZ = Number.parseInt(getComputedStyle(audioCheckbox!).zIndex, 10)
+    const coverZ = Number.parseInt(getComputedStyle(audioCover!).zIndex, 10)
+    expect(checkboxZ).toBeGreaterThan(coverZ)
+    const cardCoverRect = audioCard!.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
+    const checkboxRect = audioCheckbox!.getBoundingClientRect()
+    expect(Math.round(checkboxRect.top - cardCoverRect.top)).toBe(8)
+    expect(Math.round(checkboxRect.left - cardCoverRect.left)).toBe(8)
+
     const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
       btn.textContent?.includes('全选')
     )

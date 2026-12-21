@@ -530,7 +530,7 @@ const mediaBadgeClass =
         :checked="checked"
         tabindex="-1"
         aria-hidden="true"
-        class="absolute top-2 left-2 pointer-events-none [--wui-checkbox-radius:9999px]"
+        class="absolute top-2 left-2 z-[8] pointer-events-none [--wui-checkbox-radius:9999px]"
       />
     </div>
 
