@@ -12,6 +12,7 @@ import (
 const (
 	maxArtworkBytes     = 20 << 20
 	maxArtworkScanBytes = 32 << 20
+	maxWAVArtworkChunks = 64
 )
 
 // ExtractArtwork 从容器中提取内嵌封面原始字节。
@@ -69,6 +70,8 @@ func extractEmbeddedAudioCover(rs io.ReadSeeker) ([]byte, bool) {
 		return extractOggCover(rs)
 	case n >= 8 && bytes.Equal(magic[4:8], []byte("ftyp")):
 		return extractMP4Cover(rs)
+	case n >= 12 && bytes.Equal(magic[0:4], []byte("RIFF")) && bytes.Equal(magic[8:12], []byte("WAVE")):
+		return extractWAVCover(rs)
 	default:
 		return nil, false
 	}
@@ -510,6 +513,51 @@ func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string) ([]byte
 			}
 		}
 		pos += size
+	}
+	return nil, false
+}
+
+// --- WAV (RIFF id3 / ID3 chunk) ---
+
+func extractWAVCover(rs io.ReadSeeker) ([]byte, bool) {
+	fileSize, err := rs.Seek(0, io.SeekEnd)
+	if err != nil || fileSize < 12 {
+		return nil, false
+	}
+	if _, err := rs.Seek(0, io.SeekStart); err != nil {
+		return nil, false
+	}
+	var riff [12]byte
+	if _, err := io.ReadFull(rs, riff[:]); err != nil {
+		return nil, false
+	}
+	if !bytes.Equal(riff[0:4], []byte("RIFF")) || !bytes.Equal(riff[8:12], []byte("WAVE")) {
+		return nil, false
+	}
+
+	pos := int64(12)
+	for chunks := 0; chunks < maxWAVArtworkChunks && pos+8 <= fileSize; chunks++ {
+		if _, err := rs.Seek(pos, io.SeekStart); err != nil {
+			return nil, false
+		}
+		var hdr [8]byte
+		if _, err := io.ReadFull(rs, hdr[:]); err != nil {
+			return nil, false
+		}
+		chunkSize := int64(binary.LittleEndian.Uint32(hdr[4:8]))
+		payload := pos + 8
+		if chunkSize < 0 || chunkSize > fileSize-payload {
+			break
+		}
+		if bytes.EqualFold(hdr[0:4], []byte("id3 ")) && chunkSize > 0 {
+			if data, ok := extractID3v2Cover(io.LimitReader(rs, chunkSize)); ok {
+				return data, true
+			}
+		}
+		pos = payload + chunkSize
+		if chunkSize&1 != 0 {
+			pos++
+		}
 	}
 	return nil, false
 }

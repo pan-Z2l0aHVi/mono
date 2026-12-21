@@ -238,3 +238,157 @@ func TestExtractArtwork_NoCoverReturnsUnsupported(t *testing.T) {
 		t.Fatalf("expected no artwork")
 	}
 }
+
+func makeID3v23TagWithPNG(cover []byte) []byte {
+	var apic bytes.Buffer
+	apic.WriteByte(0) // ISO-8859-1
+	apic.WriteString("image/png")
+	apic.WriteByte(0)
+	apic.WriteByte(3) // front cover
+	apic.WriteByte(0) // empty description
+	apic.Write(cover)
+
+	var frame bytes.Buffer
+	frame.WriteString("APIC")
+	_ = binary.Write(&frame, binary.BigEndian, uint32(apic.Len()))
+	frame.Write([]byte{0, 0})
+	frame.Write(apic.Bytes())
+
+	var tag bytes.Buffer
+	tag.WriteString("ID3")
+	tag.Write([]byte{3, 0, 0}) // v2.3.0, flags=0
+	sz := encodeSynchsafe32(uint32(frame.Len()))
+	tag.Write(sz[:])
+	tag.Write(frame.Bytes())
+	return tag.Bytes()
+}
+
+func appendRIFFChunk(dst *bytes.Buffer, id string, payload []byte) {
+	dst.WriteString(id)
+	_ = binary.Write(dst, binary.LittleEndian, uint32(len(payload)))
+	dst.Write(payload)
+	if len(payload)&1 != 0 {
+		dst.WriteByte(0)
+	}
+}
+
+func buildRIFFWAVE(chunks ...struct {
+	id      string
+	payload []byte
+}) []byte {
+	var body bytes.Buffer
+	body.WriteString("WAVE")
+	for _, chunk := range chunks {
+		appendRIFFChunk(&body, chunk.id, chunk.payload)
+	}
+	var out bytes.Buffer
+	out.WriteString("RIFF")
+	_ = binary.Write(&out, binary.LittleEndian, uint32(body.Len()))
+	out.Write(body.Bytes())
+	return out.Bytes()
+}
+
+func TestExtractArtwork_WAVTrailingID3WithOddDataPadding(t *testing.T) {
+	cover := makeCoverPNG(t, 48, 36, color.RGBA{R: 30, G: 120, B: 220, A: 255})
+	id3Tag := makeID3v23TagWithPNG(cover)
+	wav := buildRIFFWAVE(
+		struct {
+			id      string
+			payload []byte
+		}{"fmt ", make([]byte, 16)},
+		// 奇数长度 data 块，验证 RIFF 2 字节偶对齐跳过逻辑。
+		struct {
+			id      string
+			payload []byte
+		}{"data", []byte{1, 2, 3, 4, 5}},
+		struct {
+			id      string
+			payload []byte
+		}{"id3 ", id3Tag},
+	)
+
+	p := filepath.Join(t.TempDir(), "track.wav")
+	if err := os.WriteFile(p, wav, 0o600); err != nil {
+		t.Fatalf("write wav: %v", err)
+	}
+
+	got, ok := extractArtworkForTest(t, p)
+	if !ok {
+		t.Fatalf("expected artwork from WAV trailing id3 chunk")
+	}
+	img, _, err := image.DecodeConfig(bytes.NewReader(got))
+	if err != nil {
+		t.Fatalf("decode config: %v", err)
+	}
+	if img.Width != 48 || img.Height != 36 {
+		t.Fatalf("expected 48x36, got %dx%d", img.Width, img.Height)
+	}
+}
+
+func TestExtractArtwork_WAVUppercaseID3BeforeData(t *testing.T) {
+	cover := makeCoverPNG(t, 24, 24, color.RGBA{R: 180, G: 60, B: 140, A: 255})
+	id3Tag := makeID3v23TagWithPNG(cover)
+	wav := buildRIFFWAVE(
+		struct {
+			id      string
+			payload []byte
+		}{"fmt ", make([]byte, 16)},
+		struct {
+			id      string
+			payload []byte
+		}{"ID3 ", id3Tag},
+		struct {
+			id      string
+			payload []byte
+		}{"data", make([]byte, 32)},
+	)
+
+	art, ok := ExtractArtwork(bytes.NewReader(wav), int64(len(wav)))
+	if !ok {
+		t.Fatalf("expected artwork from WAV uppercase ID3 chunk")
+	}
+	img, _, err := image.DecodeConfig(bytes.NewReader(art.Data))
+	if err != nil {
+		t.Fatalf("decode config: %v", err)
+	}
+	if img.Width != 24 || img.Height != 24 {
+		t.Fatalf("expected 24x24, got %dx%d", img.Width, img.Height)
+	}
+}
+
+func TestExtractArtwork_WAVPrefixOnlyAndNoCover(t *testing.T) {
+	// 无封面 WAV
+	plain := buildRIFFWAVE(
+		struct {
+			id      string
+			payload []byte
+		}{"fmt ", make([]byte, 16)},
+		struct {
+			id      string
+			payload []byte
+		}{"data", make([]byte, 64)},
+	)
+	if _, ok := ExtractArtwork(bytes.NewReader(plain), int64(len(plain))); ok {
+		t.Fatalf("expected no artwork for plain wav")
+	}
+
+	// 仅头部前缀（data 块超出可读范围）应安全返回 false，以便远程探测回退 Range。
+	cover := makeCoverPNG(t, 16, 16, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+	withTail := buildRIFFWAVE(
+		struct {
+			id      string
+			payload []byte
+		}{"fmt ", make([]byte, 16)},
+		struct {
+			id      string
+			payload []byte
+		}{"data", make([]byte, 256)},
+		struct {
+			id      string
+			payload []byte
+		}{"id3 ", makeID3v23TagWithPNG(cover)},
+	)
+	if _, ok := ExtractArtwork(bytes.NewReader(withTail[:64]), 64); ok {
+		t.Fatalf("expected false when data chunk extends past prefix buffer")
+	}
+}
