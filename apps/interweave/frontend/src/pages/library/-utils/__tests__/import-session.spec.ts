@@ -270,11 +270,10 @@ describe('createImportSession', () => {
           emitProgress = undefined
         }
       },
-      createMany: (id, inputs) => {
+      createMany: id => {
         batchId = id
         return new Promise(resolve => {
           resolveCreateMany = resolve
-          inputs
         })
       }
     })
