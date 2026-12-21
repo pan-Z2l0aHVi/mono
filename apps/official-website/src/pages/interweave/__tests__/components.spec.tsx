@@ -166,11 +166,12 @@ describe('official-website Interweave components', () => {
     expect(trafficLights?.className).toContain('sm:flex')
   })
 
-  it('LiveDemoSection omits chrome=macos query on mobile viewports', () => {
+  it('LiveDemoSection includes chrome=macos on desktop and omits it on mobile viewports', () => {
     const originalMatchMedia = window.matchMedia
     const noop = () => {}
+    let isMobile = false
     window.matchMedia = vi.fn<(query: string) => MediaQueryList>().mockImplementation(query => ({
-      matches: query === '(max-width: 639px)',
+      matches: isMobile,
       media: query,
       onchange: null,
       addListener: noop,
@@ -181,9 +182,13 @@ describe('official-website Interweave components', () => {
     }))
 
     try {
+      const { unmount } = renderWithProviders(<LiveDemoSection />)
+      expect(screen.getByTitle('Interweave 在线交互演示').getAttribute('src')).toContain('chrome=macos')
+      unmount()
+
+      isMobile = true
       renderWithProviders(<LiveDemoSection />)
-      const iframe = screen.getByTitle('Interweave 在线交互演示')
-      expect(iframe.getAttribute('src')).not.toContain('chrome=macos')
+      expect(screen.getByTitle('Interweave 在线交互演示').getAttribute('src')).not.toContain('chrome=macos')
     } finally {
       window.matchMedia = originalMatchMedia
     }
