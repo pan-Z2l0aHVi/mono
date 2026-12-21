@@ -368,6 +368,7 @@ const mediaBadgeClass =
       <template v-if="isAudio">
         <div
           ref="audioCoverRef"
+          data-gallery-audio-cover
           class="relative z-[1] w-1/2 h-full shrink-0 overflow-hidden flex items-center justify-center"
           :class="
             hasPendingMedia
@@ -530,7 +531,7 @@ const mediaBadgeClass =
         :checked="checked"
         tabindex="-1"
         aria-hidden="true"
-        class="absolute top-2 left-2 pointer-events-none [--wui-checkbox-radius:9999px]"
+        class="absolute top-2 left-2 z-[8] pointer-events-none [--wui-checkbox-radius:9999px]"
       />
     </div>
 
