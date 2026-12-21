@@ -44,12 +44,16 @@ func newIngestion(db *storage.DB, fetcher *remote.Fetcher) *ingestion {
 }
 
 type probeOutcome struct {
-	available    bool
+	outcome      ProbeOutcome
 	metadataJSON string
 	defaultTitle string
 	media        MediaMeta
 	// artwork 是本次抓取到的远程内嵌封面原始字节；只对远程音频有效，不进入 metadata_json。
 	artwork []byte
+}
+
+func (p probeOutcome) available() bool {
+	return p.outcome == ProbeOutcomeAvailable
 }
 
 // normalizeInput 把用户输入归一化为稳定位置，错误文案与既有纳入路径一致。
@@ -89,7 +93,7 @@ func (ing *ingestion) probe(
 		outcome := probeOutcome{defaultTitle: fileDefaultTitle(location)}
 		// 目录/管道 stat 成功也不可服务，纳入时就判失效，与监听、媒体读取同一口径。
 		if verdict, _ := ProbeFileServability(location); verdict == FileServable {
-			outcome.available = true
+			outcome.outcome = ProbeOutcomeAvailable
 			kind := ResourceKindForFile(location)
 			fields := ExpectedFileMetaFields(kind, location)
 			if fields != 0 && ing.mediaProber != nil {
@@ -97,6 +101,9 @@ func (ing *ingestion) probe(
 					outcome.media = filterMediaMeta(probe.Meta, fields)
 				}
 			}
+		}
+		if outcome.outcome == "" {
+			outcome.outcome = ProbeOutcomeUnavailable
 		}
 		return outcome, nil
 	case storage.SourceTypeURL:
@@ -139,9 +146,9 @@ func (ing *ingestion) probe(
 				outcome.metadataJSON = string(bytes)
 			}
 		}
-		// 纳入与手动刷新保持既有语义：无法判定与明确拒绝都记为不可用。
-		// 三态区分只用于打开时探测（ProbeURLSourceOnOpen）。
-		outcome.available = reachability == remote.ReachabilityAvailable
+		// 保留三态结论供 RefreshSource 区分网络层故障（Inconclusive，不误标失效）与明确死链（Unavailable）。
+		// 首次纳入（ingestNewResource）持久化 available: boolean，无法判定时仍落库 false。
+		outcome.outcome = probeOutcomeFrom(reachability)
 		return outcome, nil
 	default:
 		return probeOutcome{}, nil
@@ -233,7 +240,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 				ResourceID:   res.ID,
 				Type:         w.srcType,
 				Location:     w.location,
-				Available:    w.probe.available,
+				Available:    w.probe.available(),
 				IsPreferred:  true,
 				OrderIndex:   0,
 				MetadataJSON: w.probe.metadataJSON,
@@ -282,7 +289,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 				ResourceID:   w.resourceID,
 				Type:         w.srcType,
 				Location:     w.location,
-				Available:    w.probe.available,
+				Available:    w.probe.available(),
 				IsPreferred:  false,
 				OrderIndex:   maxOrder + 1,
 				MetadataJSON: w.probe.metadataJSON,
@@ -299,7 +306,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			return nil
 		case ingestReplaceSource:
 			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留；先清除旧媒体尺寸避免跨文件残留。
-			if err := mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available, w.probe.metadataJSON, now)); err != nil {
+			if err := mapNotFound(ing.sources.Replace(ctx, tx, w.sourceID, w.srcType, w.location, w.probe.available(), w.probe.metadataJSON, now)); err != nil {
 				return err
 			}
 			if err := ing.sources.DeleteMediaMeta(ctx, tx, w.sourceID); err != nil {
@@ -313,7 +320,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			}
 			return nil
 		case ingestRefreshSource:
-			if err := mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available, w.probe.metadataJSON, now)); err != nil {
+			if err := mapNotFound(ing.sources.UpdateAvailability(ctx, tx, w.sourceID, w.probe.available(), w.probe.metadataJSON, now)); err != nil {
 				return err
 			}
 			if err := writeMediaMeta(ctx, ing.sources, tx, w.sourceID, w.probe.media, w.mediaMetaMode, now); err != nil {
@@ -330,7 +337,7 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 	if w.afterCommit != nil {
 		w.afterCommit(result)
 	}
-	if w.srcType == storage.SourceTypeFile && w.probe.available && w.mode != ingestRefreshSource {
+	if w.srcType == storage.SourceTypeFile && w.probe.available() && w.mode != ingestRefreshSource {
 		ing.fingerprints.Record(result.sourceID, w.location)
 	}
 	ing.saveURLArtwork(ctx, result.sourceID, w.location, w.probe.artwork)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -403,3 +404,94 @@ func (s *recordingIndexSync) RequestSync() {
 }
 
 func (s *recordingIndexSync) count() int { return s.calls }
+
+func TestRefreshSource_NetworkErrorPreservesAvailabilityAndRecoversViaProxy(t *testing.T) {
+	// 1. 网络层 RST 不覆盖已有 available=true 为 false，返回 ProbeOutcomeInconclusive。
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			conn, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			if tc, ok := conn.(*net.TCPConn); ok {
+				_ = tc.SetLinger(0)
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	db := openAvailabilityDB(t)
+	seedSource(t, db, "src-rst", storage.SourceTypeURL, "http://"+ln.Addr().String()+"/", true, true, `{"title":"SavedTitle"}`)
+	lib := NewLibrary(db, remote.NewFetcher())
+
+	res, err := lib.RefreshSource(context.Background(), "src-rst")
+	if err != nil {
+		t.Fatalf("RefreshSource(rst) error: %v", err)
+	}
+	if res.Outcome != ProbeOutcomeInconclusive || res.Reason != "probe_inconclusive" {
+		t.Fatalf("expected inconclusive outcome, got outcome=%q reason=%q", res.Outcome, res.Reason)
+	}
+	if !res.Available {
+		t.Fatalf("expected Available=true to be preserved on network reset, got false")
+	}
+	srcAfter, err := (storage.SourceStore{}).Get(context.Background(), db.SqlDB(), "src-rst")
+	if err != nil || !srcAfter.Available || srcAfter.MetadataJSON != `{"title":"SavedTitle"}` {
+		t.Fatalf("expected DB row untouched on inconclusive refresh, got %+v err=%v", srcAfter, err)
+	}
+
+	// 2. 明确 404 仍写回 available=false。
+	deadSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer deadSrv.Close()
+	seedSource(t, db, "src-404", storage.SourceTypeURL, deadSrv.URL+"/missing", true, true, "")
+	res404, err := lib.RefreshSource(context.Background(), "src-404")
+	if err != nil {
+		t.Fatalf("RefreshSource(404) error: %v", err)
+	}
+	if res404.Available || res404.Outcome != ProbeOutcomeUnavailable {
+		t.Fatalf("expected 404 to persist Available=false, got available=%v outcome=%q", res404.Available, res404.Outcome)
+	}
+
+	// 3. MCP RefreshSource 通过代理 + 301 重定向后，先前为 false 的资源可恢复为 available=true，且不改标题与 URL。
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Host + r.URL.Path {
+		case "origin.example.test/":
+			w.Header().Set("Location", "http://landing.example.test/")
+			w.WriteHeader(http.StatusMovedPermanently)
+		case "landing.example.test/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("<html><head><title>Rotated Landing Page</title></head></html>"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer proxy.Close()
+
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	t.Setenv("NO_PROXY", "")
+
+	seedSource(t, db, "src-recover", storage.SourceTypeURL, "http://origin.example.test/", false, true, "")
+	lib.SetSafeFetcher(remote.NewSSRFSafeFetcherWithProxy(2*time.Second, remote.DynamicEnvProxy))
+
+	recovered, err := lib.RefreshSource(context.Background(), "src-recover", WithOrigin(MutationOriginMCP))
+	if err != nil {
+		t.Fatalf("RefreshSource(MCP recover) error: %v", err)
+	}
+	if !recovered.Available || recovered.Outcome != ProbeOutcomeAvailable {
+		t.Fatalf("expected recovered Available=true, got available=%v outcome=%q reason=%q", recovered.Available, recovered.Outcome, recovered.Reason)
+	}
+	if recovered.Resource.Resource.Title != "resource-src-recover" {
+		t.Fatalf("expected resource title untouched, got %q", recovered.Resource.Resource.Title)
+	}
+	if recovered.Resource.Sources[0].Location != "http://origin.example.test/" {
+		t.Fatalf("expected source location untouched after 301 redirect, got %q", recovered.Resource.Sources[0].Location)
+	}
+}

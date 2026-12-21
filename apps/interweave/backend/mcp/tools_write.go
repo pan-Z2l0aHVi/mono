@@ -296,6 +296,7 @@ func registerLibraryWriteTools(
 		return nil, RefreshSourceOutput{
 			SourceType: string(res.SourceType),
 			Available:  res.Available,
+			Outcome:    string(res.Outcome),
 			Reason:     res.Reason,
 			Resource:   toResourceDetailDTO(*res.Resource),
 		}, nil

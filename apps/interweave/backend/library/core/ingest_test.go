@@ -34,7 +34,7 @@ func TestProbeFileAvailability(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected probe error: %v", err)
 	}
-	if outcome.available {
+	if outcome.available() {
 		t.Errorf("expected absent file to be unavailable, got %+v", outcome)
 	}
 	if outcome.defaultTitle != "absent.txt" {
@@ -49,7 +49,7 @@ func TestProbeFileAvailability(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected probe error: %v", err)
 	}
-	if !outcome.available {
+	if !outcome.available() {
 		t.Errorf("expected present file to be available, got %+v", outcome)
 	}
 	if outcome.defaultTitle != "present.txt" {
@@ -63,7 +63,7 @@ func TestProbeFileRejectsNonRegularFiles(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 
-	if outcome, err := ing.probe(ctx, dir, storage.SourceTypeFile, nil, 0); err != nil || outcome.available {
+	if outcome, err := ing.probe(ctx, dir, storage.SourceTypeFile, nil, 0); err != nil || outcome.available() {
 		t.Errorf("expected directory to be unavailable without error, got %+v, err=%v", outcome, err)
 	}
 
@@ -71,7 +71,7 @@ func TestProbeFileRejectsNonRegularFiles(t *testing.T) {
 	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
 		t.Fatalf("failed to create fifo: %v", err)
 	}
-	if outcome, err := ing.probe(ctx, fifo, storage.SourceTypeFile, nil, 0); err != nil || outcome.available {
+	if outcome, err := ing.probe(ctx, fifo, storage.SourceTypeFile, nil, 0); err != nil || outcome.available() {
 		t.Errorf("expected fifo to be unavailable without error, got %+v, err=%v", outcome, err)
 	}
 }
@@ -93,7 +93,7 @@ func TestProbeURLFailureFallsBackToHostname(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected probe error: %v", err)
 	}
-	if outcome.available {
+	if outcome.available() {
 		t.Errorf("expected 500 response to be unavailable, got %+v", outcome)
 	}
 	parsed, _ := url.Parse(location)
@@ -135,7 +135,7 @@ func TestProbeURLRespectsIngestBudget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected probe error: %v", err)
 	}
-	if outcome.available {
+	if outcome.available() {
 		t.Errorf("expected hanging server to be unavailable, got %+v", outcome)
 	}
 	if elapsed > 5*time.Second {
