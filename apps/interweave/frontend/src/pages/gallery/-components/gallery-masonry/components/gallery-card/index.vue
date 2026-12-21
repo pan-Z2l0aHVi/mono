@@ -368,6 +368,7 @@ const mediaBadgeClass =
       <template v-if="isAudio">
         <div
           ref="audioCoverRef"
+          data-gallery-audio-cover
           class="relative z-[1] w-1/2 h-full shrink-0 overflow-hidden flex items-center justify-center"
           :class="
             hasPendingMedia

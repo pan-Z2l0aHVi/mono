@@ -378,7 +378,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const audioCard = host.querySelector<HTMLElement>('article[data-resource-id="res-aud"]')
     expect(audioCard).toBeTruthy()
     const audioCheckbox = audioCard!.querySelector<HTMLElement>('web-ui-checkbox')
-    const audioCover = audioCard!.querySelector<HTMLElement>('[data-gallery-card-cover] > div')
+    const audioCover = audioCard!.querySelector<HTMLElement>('[data-gallery-audio-cover]')
     expect(audioCheckbox).toBeTruthy()
     expect(audioCover).toBeTruthy()
     const checkboxZ = Number.parseInt(getComputedStyle(audioCheckbox!).zIndex, 10)
