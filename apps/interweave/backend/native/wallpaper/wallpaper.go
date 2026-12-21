@@ -257,6 +257,18 @@ func (s *Service) inspectCachedWallpaperLocked(path string) (string, bool) {
 	return format, true
 }
 
+func (s *Service) cleanupUnpinnedSiblingCachesLocked(candidates []string, keepBase string) {
+	for _, sibling := range candidates {
+		if sibling == keepBase || s.activeCacheFiles[sibling] > 0 {
+			continue
+		}
+		siblingPath := filepath.Join(s.cacheDir, sibling)
+		if info, err := os.Lstat(siblingPath); err == nil && info.Mode().IsRegular() {
+			_ = os.Remove(siblingPath)
+		}
+	}
+}
+
 func (s *Service) findValidCachedWallpaperLocked(location string) (string, string, bool) {
 	prefix := wallpaperCachePrefix(location)
 	hinted := wallpaperCacheName(location)
@@ -286,6 +298,7 @@ func (s *Service) findValidCachedWallpaperLocked(location string) (string, strin
 			continue
 		}
 		if extMatchesImageFormat(filepath.Ext(base), format) {
+			s.cleanupUnpinnedSiblingCachesLocked(candidates, base)
 			return path, base, true
 		}
 		// 历史缓存后缀与实际图像格式不符（如无后缀链接落成了 .png 实为 JPEG）：原地更正后缀避免 OS 壁纸 API 误判。

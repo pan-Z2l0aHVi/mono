@@ -632,4 +632,44 @@ func TestSetWallpaper_LegacyCachePinAndCanonicalCoexistence(t *testing.T) {
 			t.Fatalf("expected unpinned legacy .png duplicate to be cleaned up, stat err=%v", err)
 		}
 	})
+	t.Run("带规范后缀的 URL 优先命中规范缓存时也会清理同前缀未占用的旧错配副本", func(t *testing.T) {
+		dir := t.TempDir()
+		targetURL := "https://example.com/wallpapers/hero.jpg"
+		prefix := wallpaperCachePrefix(targetURL)
+		canonicalPath := filepath.Join(dir, prefix+".jpg")
+		legacyPath := filepath.Join(dir, prefix+".png")
+		if err := os.WriteFile(canonicalPath, tinyJPEGBytes(t), 0o644); err != nil {
+			t.Fatalf("write canonical cache: %v", err)
+		}
+		if err := os.WriteFile(legacyPath, tinyJPEGBytes(t), 0o644); err != nil {
+			t.Fatalf("write legacy cache: %v", err)
+		}
+
+		fetchCalls := 0
+		var appliedPath string
+		svc := New(
+			WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
+				fetchCalls++
+				return io.NopCloser(bytes.NewReader(tinyJPEGBytes(t))), nil
+			}),
+			WithCacheDir(dir),
+			withApplier(func(_ context.Context, path string) error {
+				appliedPath = path
+				return nil
+			}),
+		)
+
+		if err := svc.SetWallpaper(context.Background(), targetURL, true); err != nil {
+			t.Fatalf("SetWallpaper failed: %v", err)
+		}
+		if fetchCalls != 0 {
+			t.Fatalf("expected canonical cache hit without re-download, got %d fetches", fetchCalls)
+		}
+		if appliedPath != canonicalPath {
+			t.Fatalf("expected canonical path %q, got %q", canonicalPath, appliedPath)
+		}
+		if _, err := os.Stat(legacyPath); !os.IsNotExist(err) {
+			t.Fatalf("expected stale unpinned sibling .png to be removed, stat err=%v", err)
+		}
+	})
 }
