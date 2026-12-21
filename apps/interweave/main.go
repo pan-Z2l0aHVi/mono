@@ -342,7 +342,7 @@ func run() error {
 		settingsService.ResolvedLocale,
 	)
 	osService := nativeService.NewOSService(
-		nativeService.WithStreamFetcher(fetcher.GetStream),
+		nativeService.WithStreamFetcher(fetcher.GetDownloadStream),
 		nativeService.WithDownloadFetcher(fetcher.GetDownloadStream),
 		nativeService.WithDownloadMetaFetcher(func(ctx context.Context, rawURL string) (io.ReadCloser, nativeDownload.Meta, error) {
 			res, err := fetcher.GetDownloadStreamWithMeta(ctx, rawURL)

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -25,10 +26,11 @@ import (
 )
 
 const (
-	maxWallpaperBytes      = 32 << 20    // 32 MiB 单张壁纸上限
-	maxWallpaperDimension  = 16384       // 单边最大像素
-	maxWallpaperPixels     = 100_000_000 // 100 MP 像素炸弹上限
-	maxWallpaperCacheBytes = 256 << 20   // 256 MiB 远程壁纸缓存 LRU 上限
+	maxWallpaperBytes        = 32 << 20         // 32 MiB 单张壁纸上限
+	maxWallpaperDimension    = 16384            // 单边最大像素
+	maxWallpaperPixels       = 100_000_000      // 100 MP 像素炸弹上限
+	maxWallpaperCacheBytes   = 256 << 20        // 256 MiB 远程壁纸缓存 LRU 上限
+	wallpaperDownloadTimeout = 60 * time.Second // 远程壁纸下载超时预算（覆盖大图传输同时防止无限挂起）
 )
 
 var (
@@ -52,8 +54,10 @@ var allowedWallpaperCacheExts = map[string]bool{
 	".tiff": true,
 }
 
+var canonicalWallpaperExts = []string{".jpg", ".png", ".webp", ".bmp", ".gif", ".tiff"}
+
 // StreamFetcher 是壁纸下载用的流式读取口：HTTP 边界在 remote，native 只持有一个注入的函数，
-// 不 import remote。实现方负责超时预算（remote.Fetcher 的 10 秒总时限）。
+// 不 import remote。downloadWallpaper 会为无 deadline 的上下文兜底施加 wallpaperDownloadTimeout。
 type StreamFetcher func(ctx context.Context, url string) (io.ReadCloser, error)
 
 type applier func(ctx context.Context, path string) error
@@ -147,7 +151,7 @@ func (s *Service) SetWallpaperWithFetcher(ctx context.Context, location string, 
 		if info.Size() > maxWallpaperBytes {
 			return fmt.Errorf("wallpaper: %w", ErrWallpaperTooLarge)
 		}
-		if err := validateWallpaperImageFile(path); err != nil {
+		if _, err := validateWallpaperImageFile(path); err != nil {
 			return fmt.Errorf("wallpaper: %w", err)
 		}
 	}
@@ -159,29 +163,55 @@ func (s *Service) SetWallpaperWithFetcher(ctx context.Context, location string, 
 }
 
 // validateWallpaperImageFile 仅读取图像头（DecodeConfig）验证格式与像素边界，不分配全量像素缓冲。
-func validateWallpaperImageFile(path string) error {
+func validateWallpaperImageFile(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("open image: %w", err)
+		return "", fmt.Errorf("open image: %w", err)
 	}
 	defer f.Close()
 
-	cfg, _, err := image.DecodeConfig(f)
+	cfg, format, err := image.DecodeConfig(f)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrWallpaperInvalidImage, err)
+		return "", fmt.Errorf("%w: %v", ErrWallpaperInvalidImage, err)
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return ErrWallpaperInvalidImage
+		return "", ErrWallpaperInvalidImage
 	}
 	if cfg.Width > maxWallpaperDimension || cfg.Height > maxWallpaperDimension || int64(cfg.Width)*int64(cfg.Height) > maxWallpaperPixels {
-		return fmt.Errorf("%w (%dx%d)", ErrWallpaperPixelLimit, cfg.Width, cfg.Height)
+		return "", fmt.Errorf("%w (%dx%d)", ErrWallpaperPixelLimit, cfg.Width, cfg.Height)
 	}
-	return nil
+	return strings.ToLower(format), nil
+}
+
+func wallpaperCachePrefix(location string) string {
+	digest := sha256.Sum256([]byte(location))
+	return hex.EncodeToString(digest[:8])
+}
+
+// imageFormatExts 将 Go image.DecodeConfig 格式名映射到受支持的扩展名列表（索引 0 为规范落盘扩展名）。
+var imageFormatExts = map[string][]string{
+	"jpeg": {".jpg", ".jpeg"},
+	"png":  {".png"},
+	"gif":  {".gif"},
+	"webp": {".webp"},
+	"bmp":  {".bmp"},
+	"tiff": {".tiff", ".tif"},
+}
+
+func extForImageFormat(format string) string {
+	if exts := imageFormatExts[strings.ToLower(format)]; len(exts) > 0 {
+		return exts[0]
+	}
+	return ""
+}
+
+func extMatchesImageFormat(ext, format string) bool {
+	exts := imageFormatExts[strings.ToLower(format)]
+	return slices.Contains(exts, strings.ToLower(ext))
 }
 
 func wallpaperCacheName(location string) string {
-	digest := sha256.Sum256([]byte(location))
-	name := hex.EncodeToString(digest[:8])
+	name := wallpaperCachePrefix(location)
 	ext := ""
 	if parsed, err := url.Parse(location); err == nil {
 		ext = strings.ToLower(filepath.Ext(parsed.Path))
@@ -190,6 +220,13 @@ func wallpaperCacheName(location string) string {
 		ext = ".png"
 	}
 	return name + ext
+}
+
+func wallpaperCacheNameForFormat(location, format string) string {
+	if ext := extForImageFormat(format); ext != "" {
+		return wallpaperCachePrefix(location) + ext
+	}
+	return wallpaperCacheName(location)
 }
 
 func (s *Service) pinCacheFileLocked(base string) func() {
@@ -208,12 +245,69 @@ func (s *Service) pinCacheFileLocked(base string) func() {
 	}
 }
 
-func (s *Service) isValidCachedWallpaperLocked(path string) bool {
+func (s *Service) inspectCachedWallpaperLocked(path string) (string, bool) {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxWallpaperBytes {
-		return false
+		return "", false
 	}
-	return validateWallpaperImageFile(path) == nil
+	format, err := validateWallpaperImageFile(path)
+	if err != nil {
+		return "", false
+	}
+	return format, true
+}
+
+func (s *Service) findValidCachedWallpaperLocked(location string) (string, string, bool) {
+	prefix := wallpaperCachePrefix(location)
+	hinted := wallpaperCacheName(location)
+	candidates := make([]string, 0, len(canonicalWallpaperExts)+1)
+	seen := make(map[string]bool, len(canonicalWallpaperExts)+1)
+	addCandidate := func(base string) {
+		if !seen[base] {
+			seen[base] = true
+			candidates = append(candidates, base)
+		}
+	}
+	addCandidate(hinted)
+	for _, ext := range canonicalWallpaperExts {
+		addCandidate(prefix + ext)
+	}
+
+	for _, base := range candidates {
+		path := filepath.Join(s.cacheDir, base)
+		if _, err := os.Lstat(path); err != nil {
+			continue
+		}
+		format, ok := s.inspectCachedWallpaperLocked(path)
+		if !ok {
+			if s.activeCacheFiles[base] == 0 {
+				_ = os.Remove(path)
+			}
+			continue
+		}
+		if extMatchesImageFormat(filepath.Ext(base), format) {
+			return path, base, true
+		}
+		// 历史缓存后缀与实际图像格式不符（如无后缀链接落成了 .png 实为 JPEG）：原地更正后缀避免 OS 壁纸 API 误判。
+		canonicalBase := wallpaperCacheNameForFormat(location, format)
+		canonicalPath := filepath.Join(s.cacheDir, canonicalBase)
+		// 若规范目标文件已存在且合法，优先复用它并清理未钉住的旧错配文件。
+		if existingFormat, ok := s.inspectCachedWallpaperLocked(canonicalPath); ok && extMatchesImageFormat(filepath.Ext(canonicalBase), existingFormat) {
+			if s.activeCacheFiles[base] == 0 {
+				_ = os.Remove(path)
+			}
+			return canonicalPath, canonicalBase, true
+		}
+		// 任一路径正被并发 applier 钉住时不得重命名或删除，直接沿用当前有效文件。
+		if s.activeCacheFiles[base] > 0 || s.activeCacheFiles[canonicalBase] > 0 {
+			return path, base, true
+		}
+		if err := os.Rename(path, canonicalPath); err == nil {
+			return canonicalPath, canonicalBase, true
+		}
+		_ = os.Remove(path)
+	}
+	return "", "", false
 }
 
 func (s *Service) downloadWallpaper(ctx context.Context, location string, fetcher StreamFetcher) (string, func(), error) {
@@ -226,23 +320,22 @@ func (s *Service) downloadWallpaper(ctx context.Context, location string, fetche
 	if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 		return "", nil, fmt.Errorf("wallpaper: prepare cache directory: %w", err)
 	}
-	cacheBase := wallpaperCacheName(location)
-	final := filepath.Join(s.cacheDir, cacheBase)
 
 	// 先在锁内检查缓存命中：校验常规文件（Lstat 防符号链接）、体积上限与图像头完整性；损坏则清理重下。
 	s.cacheMu.Lock()
-	if s.isValidCachedWallpaperLocked(final) {
+	if cachedPath, cachedBase, ok := s.findValidCachedWallpaperLocked(location); ok {
 		now := time.Now()
-		_ = os.Chtimes(final, now, now)
-		release := s.pinCacheFileLocked(cacheBase)
+		_ = os.Chtimes(cachedPath, now, now)
+		release := s.pinCacheFileLocked(cachedBase)
 		s.cacheMu.Unlock()
-		return final, release, nil
+		return cachedPath, release, nil
 	}
-	_ = os.Remove(final)
 	s.cacheMu.Unlock()
 
-	// 网络下载在锁外执行，避免阻塞其他壁纸的缓存命中与驱逐。
-	reader, err := fetcher(ctx, location)
+	// 网络下载在锁外执行，避免阻塞其他壁纸的缓存命中与驱逐；为下载施加超时预算。
+	downloadCtx, cancel := context.WithTimeout(ctx, wallpaperDownloadTimeout)
+	defer cancel()
+	reader, err := fetcher(downloadCtx, location)
 	if err != nil {
 		return "", nil, fmt.Errorf("wallpaper: download failed: %w", err)
 	}
@@ -263,15 +356,19 @@ func (s *Service) downloadWallpaper(ctx context.Context, location string, fetche
 		_ = os.Remove(tempPath)
 		return "", nil, fmt.Errorf("wallpaper: %w", ErrWallpaperTooLarge)
 	}
-	if err := validateWallpaperImageFile(tempPath); err != nil {
+	format, err := validateWallpaperImageFile(tempPath)
+	if err != nil {
 		_ = os.Remove(tempPath)
 		return "", nil, fmt.Errorf("wallpaper: %w", err)
 	}
 
+	cacheBase := wallpaperCacheNameForFormat(location, format)
+	final := filepath.Join(s.cacheDir, cacheBase)
+
 	// 落盘改名与 LRU 驱逐在 cacheMu 保护下串行执行，并钉住在用缓存文件防止被并发驱逐。
 	s.cacheMu.Lock()
 	defer s.cacheMu.Unlock()
-	if s.isValidCachedWallpaperLocked(final) {
+	if existingFormat, ok := s.inspectCachedWallpaperLocked(final); ok && extMatchesImageFormat(filepath.Ext(cacheBase), existingFormat) {
 		_ = os.Remove(tempPath)
 		now := time.Now()
 		_ = os.Chtimes(final, now, now)
