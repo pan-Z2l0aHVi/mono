@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebUiContextMenu } from '@greypan/web-ui'
+import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
@@ -7,8 +7,10 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import { getResourceDownloadProgress } from '@/composables/download-progress'
 import { SweepScrollController } from '@/composables/sweep-scroll'
+import { useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import { GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import type { NameEditorRef } from '@/utils/library/rename'
 
 import GalleryCard from './components/gallery-card/index.vue'
 
@@ -25,6 +27,8 @@ const props = defineProps<{
   resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
   resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
   fileManagerIconUrl: string | null
+  editingNameKey?: string | null
+  editorRef?: (id: string) => NameEditorRef
 }>()
 
 const emit = defineEmits<{
@@ -45,6 +49,8 @@ const emit = defineEmits<{
   setWallpaper: [resource: ResourceView]
   detail: [resource: ResourceView]
   startRename: [resource: ResourceView]
+  renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
+  cancelRename: []
   editTags: [resource: ResourceView]
   delete: [resource: ResourceView]
   deleteSelected: []
@@ -186,7 +192,7 @@ function cardIdAt(clientX: number, clientY: number) {
 const sweep = new SweepScrollController({
   isEnabled: () => props.selectionMode,
   resolveTargetId: target => {
-    if (target.closest('web-ui-checkbox, web-ui-button')) return null
+    if (target.closest('web-ui-checkbox, web-ui-button, web-ui-editable-text')) return null
     return target.closest<HTMLElement>('[data-gallery-card]')?.dataset.resourceId ?? null
   },
   hitTest: cardIdAt,
@@ -263,6 +269,29 @@ onScopeDispose(() => {
 })
 
 const checkedSet = computed(() => new Set(props.checkedIds))
+
+function editorRefFor(id: string): NameEditorRef | undefined {
+  return props.editorRef?.(id)
+}
+
+function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
+  emit('renameChange', resource, event)
+}
+
+useEditorFocusRestore(() => props.editingNameKey ?? null, {
+  heldFocus: key => {
+    const active = document.activeElement
+    if (!(active instanceof Element) || active.tagName !== 'WEB-UI-EDITABLE-TEXT') return false
+    return active.closest<HTMLElement>('[data-gallery-card]')?.dataset.resourceId === key
+  },
+  target: key => {
+    const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(key) : key
+    return containerRef.value?.querySelector<HTMLElement>(
+      `[data-gallery-card][data-resource-id="${escaped}"] [data-gallery-card-trigger]`
+    )
+  },
+  selector: ''
+})
 </script>
 
 <template>
@@ -270,7 +299,7 @@ const checkedSet = computed(() => new Set(props.checkedIds))
     <div
       ref="containerRef"
       class="w-full min-w-0"
-      :class="{ 'pointer-events-none': isScrolling && !selectionMode }"
+      :class="{ 'pointer-events-none': isScrolling && !selectionMode && !editingNameKey }"
       @pointerdown="event => sweep.handlePointerDown(event)"
     >
       <WindowMasonry
@@ -294,6 +323,8 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             :audio-progress="playingAudioId === item.id ? audioProgress : 0"
             :audio-current-time-ms="playingAudioId === item.id ? (audioCurrentTimeMs ?? 0) : 0"
             :download-progress="getResourceDownloadProgress(item.id)"
+            :editing-name="editingNameKey === item.id"
+            :editor-ref="editorRefFor(item.id)"
             @open-preview="emit('openPreview', $event)"
             @toggle-checked="handleCardToggleChecked"
             @hover-enter="emit('hoverEnter', $event)"
@@ -302,6 +333,8 @@ const checkedSet = computed(() => new Set(props.checkedIds))
             @seek-audio="(res, ratio) => emit('seekAudio', res, ratio)"
             @media-meta-observed="(sid, w, h, dur) => emit('mediaMetaObserved', sid, w, h, dur)"
             @card-context-menu="handleCardContextMenu"
+            @rename-change="handleRenameChange"
+            @cancel-rename="emit('cancelRename')"
           />
         </template>
       </WindowMasonry>

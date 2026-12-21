@@ -2,7 +2,17 @@
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, defineAsyncComponent, nextTick, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onDeactivated,
+  onMounted,
+  onScopeDispose,
+  ref,
+  watch,
+  type ComponentPublicInstance
+} from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import DetailDrawer from '@/components/detail-drawer/index.vue'
@@ -88,13 +98,18 @@ const advancedFilterOpen = ref(false)
 const tagsOpen = ref(false)
 const tagTargetId = ref<string | null>(null)
 const editingNameKey = ref<string | null>(null)
-const nameEditorRefs = new Map<string, NameEditorRef>()
+const resourceNameEditors = ref<Record<string, WebUiEditableText | null>>({})
+const nameEditorRefCallbacks = new Map<string, NameEditorRef>()
 
-function setNameEditorRef(key: string) {
-  return (el: unknown) => {
-    if (el) nameEditorRefs.set(key, el as NameEditorRef)
-    else nameEditorRefs.delete(key)
+function setNameEditorRef(id: string): NameEditorRef {
+  let callback = nameEditorRefCallbacks.get(id)
+  if (!callback) {
+    callback = (element: Element | ComponentPublicInstance | null) => {
+      resourceNameEditors.value[id] = element instanceof Element ? (element as WebUiEditableText) : null
+    }
+    nameEditorRefCallbacks.set(id, callback)
   }
+  return callback
 }
 
 function stopResourceRename() {
@@ -161,15 +176,24 @@ watch(previewOpen, open => {
   if (open) {
     cancelHover()
     audioController.stop()
+    stopResourceRename()
   }
 })
 
 watch(detailOpen, open => {
-  if (open) cancelHover()
+  if (open) {
+    cancelHover()
+    if (editingNameKey.value && editingNameKey.value !== DRAWER_TITLE_EDITOR_KEY) {
+      stopResourceRename()
+    }
+  }
 })
 
 watch(advancedFilterOpen, open => {
-  if (open) cancelHover()
+  if (open) {
+    cancelHover()
+    stopResourceRename()
+  }
 })
 
 watch(selectionMode, entering => {
@@ -192,12 +216,16 @@ watch(
       tagsOpen.value = false
       tagTargetId.value = null
     }
+    if (editingNameKey.value && editingNameKey.value !== DRAWER_TITLE_EDITOR_KEY && !idSet.has(editingNameKey.value)) {
+      stopResourceRename()
+    }
   }
 )
 
 function resetOnPageLeave() {
   cancelHover()
   audioController.stop()
+  stopResourceRename()
   advancedFilterOpen.value = false
   exitSelectionMode()
 }
@@ -240,28 +268,34 @@ function openAdvancedFilter() {
 
 function setDetailOpen(open: boolean) {
   detailOpen.value = open
-  if (!open) stopResourceRename()
+  if (!open && editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
 }
 
-function startResourceRename(resource: ResourceView) {
-  activeResourceId.value = resource.id
-  previewOpen.value = false
-  advancedFilterOpen.value = false
-  detailOpen.value = true
-  editingNameKey.value = DRAWER_TITLE_EDITOR_KEY
+function startResourceRename(resource: ResourceView, surface: 'card' | 'drawer' = 'card') {
+  if (surface === 'card') {
+    cancelHover()
+  }
+  const key = surface === 'drawer' ? DRAWER_TITLE_EDITOR_KEY : resource.id
+  editingNameKey.value = key
+  // 编辑器实例要等本轮渲染挂上；selectLitEditor 负责 updateComplete + WebKit 单帧等待。
   void nextTick(() => {
-    void selectLitEditor(
-      nameEditorRefs.get(DRAWER_TITLE_EDITOR_KEY) as WebUiEditableText | undefined,
-      () => editingNameKey.value === DRAWER_TITLE_EDITOR_KEY
-    )
+    const editor = resourceNameEditors.value[key]
+    void selectLitEditor(editor, () => editingNameKey.value === key && resourceNameEditors.value[key] === editor)
   })
 }
 
 const commitResourceRename = createOptimisticRename<Awaited<ReturnType<typeof renameResource>>>()
 
-async function handleResourceNameChange(resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>) {
+async function handleResourceNameChange(
+  resource: ResourceView,
+  event: WebUiEvent<WebUiEditableText, 'change'>,
+  surface: 'card' | 'drawer' = 'card'
+) {
   const nextTitle = normalizeRenameTitle(event.currentTarget, resource.title)
-  stopResourceRename()
+  const expectedKey = surface === 'drawer' ? DRAWER_TITLE_EDITOR_KEY : resource.id
+  if (editingNameKey.value === expectedKey) {
+    stopResourceRename()
+  }
   if (nextTitle === resource.title) return
   await commitResourceRename({
     id: resource.id,
@@ -474,6 +508,8 @@ function goForward() {
         :resolve-default-open-with="resolveDefaultOpenWith"
         :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
         :file-manager-icon-url="fileManagerIconUrl"
+        :editing-name-key="editingNameKey"
+        :editor-ref="setNameEditorRef"
         @open-preview="openPreview"
         @toggle-checked="handleToggleChecked"
         @set-checked="setResourceChecked"
@@ -492,7 +528,9 @@ function goForward() {
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @detail="openResourceDetail"
-        @start-rename="startResourceRename"
+        @start-rename="resource => startResourceRename(resource, 'card')"
+        @rename-change="(resource, event) => handleResourceNameChange(resource, event, 'card')"
+        @cancel-rename="stopResourceRename"
         @edit-tags="editResourceTags"
         @delete="requestDeleteResource"
         @delete-selected="requestDeleteSelected"
@@ -538,8 +576,8 @@ function goForward() {
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
       @download="downloadResource"
-      @start-rename="startResourceRename"
-      @rename-change="handleResourceNameChange"
+      @start-rename="resource => startResourceRename(resource, 'drawer')"
+      @rename-change="(resource, event) => handleResourceNameChange(resource, event, 'drawer')"
       @cancel-rename="stopResourceRename"
       @note-change="handleResourceNoteChange"
       @edit-tags="editResourceTags"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { lucideFilm, lucideMusic, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -10,6 +11,7 @@ import { useDelayedLoading } from '@/pages/gallery/-components/gallery-masonry/c
 import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceView } from '@/stores/library'
 import { formatSize } from '@/utils/library/presentation'
+import type { NameEditorRef } from '@/utils/library/rename'
 import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
@@ -32,6 +34,8 @@ const props = defineProps<{
   audioProgress: number
   audioCurrentTimeMs?: number
   downloadProgress?: ResourceDownloadProgress | null
+  editingName?: boolean
+  editorRef?: NameEditorRef
 }>()
 
 const emit = defineEmits<{
@@ -43,6 +47,8 @@ const emit = defineEmits<{
   seekAudio: [resource: ResourceView, ratio: number]
   mediaMetaObserved: [sourceId: string, width: number, height: number, durationMs: number]
   cardContextMenu: [resource: ResourceView, event: MouseEvent]
+  renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
+  cancelRename: []
 }>()
 
 const cardRef = ref<HTMLElement | null>(null)
@@ -243,6 +249,7 @@ const fallbackIconSize = computed(() => {
 })
 
 function handleCardClick() {
+  if (props.editingName) return
   if (props.selectionMode) {
     emit('toggleChecked', props.resource)
     return
@@ -252,6 +259,10 @@ function handleCardClick() {
 
 function handleCardContextMenu(event: MouseEvent) {
   emit('cardContextMenu', props.resource, event)
+}
+
+function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
+  emit('renameChange', props.resource, event)
 }
 
 function hasOverlayFocus(): boolean {
@@ -268,11 +279,24 @@ function handlePointerEnter(event: PointerEvent) {
   if (event.pointerType !== 'touch') {
     const card = cardRef.value
     const trigger = triggerRef.value
-    if (card && trigger && !card.contains(document.activeElement) && !hasEditableFocus() && !hasOverlayFocus()) {
+    if (
+      !props.editingName &&
+      card &&
+      trigger &&
+      !card.contains(document.activeElement) &&
+      !hasEditableFocus() &&
+      !hasOverlayFocus()
+    ) {
       trigger.focus({ preventScroll: true })
     }
   }
-  if (!props.selectionMode && isVideo.value && props.resource.available && originalMediaUrl.value) {
+  if (
+    !props.editingName &&
+    !props.selectionMode &&
+    isVideo.value &&
+    props.resource.available &&
+    originalMediaUrl.value
+  ) {
     emit('hoverEnter', props.resource.id)
   }
 }
@@ -539,11 +563,28 @@ const mediaBadgeClass =
     <div class="pt-1.5 px-0.5 min-w-0">
       <p class="min-w-0 w-full text-sm leading-snug font-medium text-(--wui-color-text) m-0">
         <span
+          v-if="!editingName"
           data-gallery-focus-underline
           class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-has-[[data-gallery-card-trigger]:focus]:before:[transform:scaleX(1)]"
         >
           {{ resource.title }}
         </span>
+        <!--
+          开启 commit-on-unmount：虚拟瀑布流卡片离开渲染窗口时会被卸载，避免 WebKit 在节点卸载时不派发 blur 导致编辑草稿丢失；
+          使用 block w-full 保持与展示态 span 完全一致的排版盒（font/line-height/overflow-wrap），避免进入/退出编辑态时 UI 跳变。
+        -->
+        <web-ui-editable-text
+          v-else
+          commit-on-unmount
+          :ref="editorRef"
+          :value="resource.title"
+          class="block w-full align-top caret-(--wui-color-accent) select-text [-webkit-touch-callout:default]"
+          :aria-label="`修改 ${resource.title} 的标题`"
+          @click.stop
+          @contextmenu.stop
+          @change="handleNameChange"
+          @cancel="emit('cancelRename')"
+        />
       </p>
     </div>
   </article>
