@@ -30,7 +30,7 @@ Interweave 采用单实例进程与托盘轻量常驻模式，本地 SQLite 启�
 ### 4. 分层边界、白名单投影与四阶段写管线
 
 - **独立 DTO 与白名单投影**：`backend/mcp/` 直接编排 `core.Library` 与 `library.SyncCoordinator`，不写 SQL、不复制领域规则；所有 Tool 定义独立 Input/Output struct，禁止直接复用 `core.ResourceView` 或 `settings.Snapshot`。
-- **四阶段写管线与防护**：锁外 I/O（URL 探测走共享 SSRF 安全 `remote.NewSSRFSafeFetcher`，禁用代理并校验解析后 IP 拦截私网/环回/保留段）→ `writeMu` 事务与二次校验 → `tx.Commit()` + `resyncIndex()` → 释放锁后非阻塞发射 `library:changed`（附 `origin`，前端忽略 `"gui"` 并对外部变更防抖刷新）。`core.Library` 对应用内部数据/数据库/缩略图/壁纸目录实施双向包含拒绝，OS 动作走两段式路径校验与安全扩展名白名单。
+- **四阶段写管线与防护**：锁外 I/O（URL 探测走共享 SSRF 安全 `remote.NewSSRFSafeFetcherWithProxy` / `remote.NewSSRFSafeFetcher`，遵循系统/环境代理（可通过开关禁用），命中代理时经 `ssrfProxyPrecheckTransport` 强校验协议、本地主机、字面量 IP 与本地 DNS 预检（代理远端 DNS 解析边界依赖代理本身），未命中代理或代理失败回退直连时走完整 `ValidatePublicIP` 拦截私网/环回/保留段）→ `writeMu` 事务与二次校验 → `tx.Commit()` + `resyncIndex()` → 释放锁后非阻塞发射 `library:changed`（附 `origin`，前端忽略 `"gui"` 并对外部变更防抖刷新）。`core.Library` 对应用内部数据/数据库/缩略图/壁纸目录实施双向包含拒绝，OS 动作走两段式路径校验与安全扩展名白名单。
 
 ## 后果
 

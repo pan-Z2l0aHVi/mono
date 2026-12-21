@@ -4,6 +4,7 @@ package remote
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -13,6 +14,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 
@@ -63,9 +65,17 @@ const (
 
 // 将远程读取限制为用户触发的一次短时操作。构造在 fetch.go：默认 10 秒总时限，
 // 可经 WithProxy 注入系统代理解析。
+const (
+	defaultTransientRetryCount = 1
+	defaultTransientRetryDelay = 200 * time.Millisecond
+	deadlinkCanaryPath         = "/__interweave_deadlink_probe_9f4b2c7e"
+)
+
 type Fetcher struct {
-	client *http.Client
-	proxy  ProxyFunc
+	client          *http.Client
+	proxy           ProxyFunc
+	proxyEnabled    func() bool
+	customTransport bool
 	// faviconFallbackBuilders 仅用于测试注入第三方 favicon 兜底服务；为 nil 时使用默认公开兜底列表。
 	faviconFallbackBuilders []func(host string) string
 	// faviconLookupIP 仅用于测试注入 DNS 解析；为 nil 时使用 net.DefaultResolver.LookupIPAddr。
@@ -77,17 +87,16 @@ type Fetcher struct {
 // 以一次请求判断入口可达性；展示信息缺失不应否定可达性。
 // 错误与 Reachability 分开表达：调用方需要区分「明确不可用」与「本次无法判定」。
 func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata, Reachability, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	req, err := f.newProbeRequest(ctx, targetURL)
 	if err != nil {
 		return nil, ReachabilityUnknown, err
 	}
 
-	req.Header.Set("User-Agent", DefaultUserAgent)
-	req.Header.Set("Accept", acceptHeader)
-	req.Header.Set("Accept-Language", acceptLanguage)
-
-	resp, err := f.client.Do(req)
+	resp, err := f.doWithTransientRetry(ctx, req)
 	if err != nil {
+		if !isProxyConnectError(err) && isDefinitiveDNSNotFound(err) {
+			return nil, ReachabilityUnavailable, err
+		}
 		return nil, ReachabilityUnknown, err
 	}
 	defer resp.Body.Close()
@@ -119,6 +128,18 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 		}
 	}
 
+	finalURLObj := req.URL
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURLObj = resp.Request.URL
+	}
+	// 保留「所有路径都 301/3xx 回首页算死链」判定：仅当原始 URL 带具体子路径且重定向落回首页时，
+	// 用一个不存在的随机路径做探针；若探针同样 3xx 回同一首页，说明站点把所有失效页静默导向首页。
+	// 根路径域名轮换（如 https://origin.example.com/ -> 301 -> https://landing.example.net/）不触发此判定。
+	if f.isAllPathsRedirectToHomepage(ctx, req.URL, finalURLObj) {
+		return nil, ReachabilityUnavailable, nil
+	}
+
+	finalURL := finalURLObj.String()
 	meta := &URLMetadata{
 		EmbedBlocked: isEmbedBlocked(resp.Header),
 	}
@@ -127,19 +148,143 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 
 	// 非 HTML 内容仍可作为可用入口保留；若为直链图像或视频，读取前段字节并按需用 Range 探测宽高与时长。
 	if !strings.Contains(strings.ToLower(contentType), "text/html") {
-		finalURL := targetURL
-		if resp.Request != nil && resp.Request.URL != nil {
-			finalURL = resp.Request.URL.String()
-		}
 		f.probeRemoteMedia(ctx, resp.Body, finalURL, resp.ContentLength, meta)
 		return meta, ReachabilityAvailable, nil
 	}
 
 	// 限制元数据读取成本，避免将纳入流程变为内容抓取。
 	bodyReader := io.LimitReader(resp.Body, 1024*1024)
-	parseHTMLMetadata(bodyReader, targetURL, meta)
+	parseHTMLMetadata(bodyReader, finalURL, meta)
 
 	return meta, ReachabilityAvailable, nil
+}
+
+func (f *Fetcher) newProbeRequest(ctx context.Context, targetURL string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept", acceptHeader)
+	req.Header.Set("Accept-Language", acceptLanguage)
+	return req, nil
+}
+
+func (f *Fetcher) doWithTransientRetry(ctx context.Context, req *http.Request) (*http.Response, error) {
+	var lastErr error
+	for attempt := 0; attempt <= defaultTransientRetryCount; attempt++ {
+		attemptReq := req.Clone(ctx)
+		resp, err := f.client.Do(attemptReq)
+		if err == nil {
+			return resp, nil
+		}
+		lastErr = err
+		if attempt == defaultTransientRetryCount || !isRetryableProbeError(ctx, err) {
+			return nil, err
+		}
+		timer := time.NewTimer(defaultTransientRetryDelay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, lastErr
+		case <-timer.C:
+		}
+	}
+	return nil, lastErr
+}
+
+func isRetryableProbeError(ctx context.Context, err error) bool {
+	if err == nil || ctx.Err() != nil {
+		return false
+	}
+	if errors.Is(err, ErrSSRFBlocked) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if !isProxyConnectError(err) && isDefinitiveDNSNotFound(err) {
+		return false
+	}
+	// 重定向超限或非法跳转协议不是瞬时网络抖动，不重试。
+	if errors.Is(err, errTooManyRedirects) || errors.Is(err, errDisallowedRedirectScheme) {
+		return false
+	}
+	return true
+}
+
+func isDefinitiveDNSNotFound(err error) bool {
+	var dnsErr *net.DNSError
+	return errors.As(err, &dnsErr) && dnsErr.IsNotFound && !dnsErr.IsTemporary
+}
+
+func isProxyConnectError(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "proxyconnect"
+}
+
+func isNonRootPath(u *url.URL) bool {
+	if u == nil {
+		return false
+	}
+	p := strings.TrimSpace(u.Path)
+	return p != "" && p != "/"
+}
+
+func isHomepageLikeURL(u *url.URL) bool {
+	if u == nil || u.RawQuery != "" {
+		return false
+	}
+	p := strings.Trim(strings.TrimSpace(u.Path), "/")
+	if p == "" {
+		return true
+	}
+	// 兼容将全站死链 301 到多语言首页根路径（如 /en、/cn、/zh-cn、/ja）的站点。
+	switch strings.ToLower(p) {
+	case "en", "zh", "cn", "zh-cn", "zh-tw", "ja", "jp", "ko", "kr":
+		return true
+	default:
+		return false
+	}
+}
+
+func sameHomepageURL(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		strings.EqualFold(a.Host, b.Host) &&
+		strings.Trim(strings.TrimSpace(a.Path), "/") == strings.Trim(strings.TrimSpace(b.Path), "/") &&
+		a.RawQuery == b.RawQuery
+}
+
+func (f *Fetcher) isAllPathsRedirectToHomepage(ctx context.Context, origURL, finalURL *url.URL) bool {
+	if !isNonRootPath(origURL) || !isHomepageLikeURL(finalURL) {
+		return false
+	}
+	if sameHomepageURL(origURL, finalURL) {
+		return false
+	}
+	canaryURL := &url.URL{
+		Scheme: origURL.Scheme,
+		Host:   origURL.Host,
+		Path:   deadlinkCanaryPath,
+	}
+	canaryReq, err := f.newProbeRequest(ctx, canaryURL.String())
+	if err != nil {
+		return false
+	}
+	canaryResp, err := f.client.Do(canaryReq)
+	if err != nil || canaryResp == nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(canaryResp.Body, 4096))
+	_ = canaryResp.Body.Close()
+
+	if canaryResp.StatusCode < 200 || canaryResp.StatusCode >= 300 {
+		return false
+	}
+	if canaryResp.Request == nil || canaryResp.Request.URL == nil {
+		return false
+	}
+	return sameHomepageURL(canaryResp.Request.URL, finalURL)
 }
 
 // isEmbedBlocked 检查响应头是否通过 X-Frame-Options 或 CSP frame-ancestors 禁止跨源 iframe 嵌入。

@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -586,5 +587,169 @@ func TestFetchURLExtractsRemoteAudioArtwork(t *testing.T) {
 	}
 	if !bytes.HasPrefix(meta.Artwork, []byte{0x89, 'P', 'N', 'G'}) {
 		t.Fatalf("expected inline artwork, got %d bytes", len(meta.Artwork))
+	}
+}
+
+func TestFetcher_FetchURL_ProxyToggleAndNoProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html><head><title>ViaProxy</title></head></html>"))
+	}))
+	defer proxy.Close()
+
+	direct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html><head><title>Direct</title></head></html>"))
+	}))
+	defer direct.Close()
+
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("NO_PROXY", "")
+
+	// 1. 默认开启代理：走 HTTP_PROXY
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), "http://origin.example.test/")
+	if err != nil || reach != remote.ReachabilityAvailable || meta == nil || meta.Title != "ViaProxy" {
+		t.Fatalf("expected ViaProxy via HTTP_PROXY, got meta=%+v reach=%v err=%v", meta, reach, err)
+	}
+	if proxyHits.Load() != 1 {
+		t.Fatalf("expected 1 proxy hit, got %d", proxyHits.Load())
+	}
+
+	// 2. 通过 WithProxyEnabled 关闭代理：走直连
+	enabled := false
+	fOff := remote.NewFetcher(remote.WithProxyEnabled(func() bool { return enabled }))
+	meta, reach, err = fOff.FetchURL(context.Background(), direct.URL)
+	if err != nil || reach != remote.ReachabilityAvailable || meta == nil || meta.Title != "Direct" {
+		t.Fatalf("expected Direct with proxy disabled, got meta=%+v reach=%v err=%v", meta, reach, err)
+	}
+	if proxyHits.Load() != 1 {
+		t.Fatalf("expected proxy not called when disabled, got %d", proxyHits.Load())
+	}
+
+	// 3. 通过环境变量开关 INTERWEAVE_PROBE_USE_PROXY=false 关闭代理：走直连
+	t.Setenv("INTERWEAVE_PROBE_USE_PROXY", "false")
+	meta, reach, err = f.FetchURL(context.Background(), direct.URL)
+	if err != nil || reach != remote.ReachabilityAvailable || meta == nil || meta.Title != "Direct" {
+		t.Fatalf("expected Direct with INTERWEAVE_PROBE_USE_PROXY=false, got meta=%+v reach=%v err=%v", meta, reach, err)
+	}
+	if proxyHits.Load() != 1 {
+		t.Fatalf("expected proxy not called when env toggle is false, got %d", proxyHits.Load())
+	}
+}
+
+func TestFetcher_FetchURL_RetriesTransientNetworkError(t *testing.T) {
+	var attempts atomic.Int32
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+
+	go func() {
+		for {
+			conn, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			n := attempts.Add(1)
+			if n == 1 {
+				if tc, ok := conn.(*net.TCPConn); ok {
+					_ = tc.SetLinger(0)
+				}
+				_ = conn.Close()
+				continue
+			}
+			_, _ = conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 45\r\nConnection: close\r\n\r\n<html><head><title>Recovered</title></head>"))
+			_ = conn.Close()
+		}
+	}()
+
+	f := remote.NewFetcher()
+	meta, reach, err := f.FetchURL(context.Background(), "http://"+ln.Addr().String()+"/")
+	if err != nil {
+		t.Fatalf("expected retry to recover from transient reset, got err=%v", err)
+	}
+	if reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable after retry, got %v", reach)
+	}
+	if meta == nil || meta.Title != "Recovered" {
+		t.Fatalf("expected title Recovered, got %+v", meta)
+	}
+	if attempts.Load() < 2 {
+		t.Fatalf("expected at least 2 attempts, got %d", attempts.Load())
+	}
+}
+
+func TestFetcher_FetchURL_AllPaths301ToHomepageDeadLinkAndSafeCases(t *testing.T) {
+	// 1. 全路径 301 回首页（如 deadsite.example.com 失效页）-> 判 ReachabilityUnavailable
+	deadSite := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><head><title>Home</title></head></html>"))
+			return
+		}
+		http.Redirect(w, r, "/", http.StatusMovedPermanently)
+	}))
+	defer deadSite.Close()
+
+	f := remote.NewFetcher()
+	_, reach, err := f.FetchURL(context.Background(), deadSite.URL+"/v/deleted-123")
+	if err != nil || reach != remote.ReachabilityUnavailable {
+		t.Fatalf("expected all-paths-301-to-homepage dead link to be Unavailable, got reach=%v err=%v", reach, err)
+	}
+
+	// 2. 全路径 301 回多语言首页（如 /en）-> 判 ReachabilityUnavailable
+	localeDeadSite := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/en" || r.URL.Path == "/en/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><head><title>Home EN</title></head></html>"))
+			return
+		}
+		http.Redirect(w, r, "/en/", http.StatusMovedPermanently)
+	}))
+	defer localeDeadSite.Close()
+
+	_, reach, err = f.FetchURL(context.Background(), localeDeadSite.URL+"/dm18/abc-456")
+	if err != nil || reach != remote.ReachabilityUnavailable {
+		t.Fatalf("expected all-paths-301-to-locale-homepage dead link to be Unavailable, got reach=%v err=%v", reach, err)
+	}
+
+	// 3. 有意重定向到首页、但不存在路径正常返回 404 -> 不误杀，保持 ReachabilityAvailable
+	intentionalRedirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><head><title>Home</title></head></html>"))
+		case "/old-home":
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer intentionalRedirect.Close()
+
+	_, reach, err = f.FetchURL(context.Background(), intentionalRedirect.URL+"/old-home")
+	if err != nil || reach != remote.ReachabilityAvailable {
+		t.Fatalf("expected intentional redirect (with 404 on unknown paths) to remain Available, got reach=%v err=%v", reach, err)
+	}
+
+	// 4. 根路径域名轮换 301 -> 新域名首页 200（如 origin.example.com/ -> landing.example.net/）-> 保持 ReachabilityAvailable
+	landing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html><head><title>Rotated Landing Page</title></head></html>"))
+	}))
+	defer landing.Close()
+
+	rotator := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, landing.URL+"/", http.StatusMovedPermanently)
+	}))
+	defer rotator.Close()
+
+	meta, reach, err := f.FetchURL(context.Background(), rotator.URL+"/")
+	if err != nil || reach != remote.ReachabilityAvailable || meta == nil || meta.Title != "Rotated Landing Page" {
+		t.Fatalf("expected root domain rotation 301->200 to be Available with title, got meta=%+v reach=%v err=%v", meta, reach, err)
 	}
 }

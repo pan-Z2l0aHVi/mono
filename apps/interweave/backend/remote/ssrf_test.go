@@ -115,10 +115,13 @@ func TestSSRFSafeClient_BlocksTooManyRedirectsAndBadScheme(t *testing.T) {
 		t.Fatalf("expected ErrSSRFBlocked for file:// redirect, got %v", err)
 	}
 
-	httpReq, _ := http.NewRequest(http.MethodGet, "https://example.com/hop4", nil)
-	via := []*http.Request{httpReq, httpReq, httpReq, httpReq}
+	httpReq, _ := http.NewRequest(http.MethodGet, "https://example.com/hop9", nil)
+	via := make([]*http.Request, maxSSRFRedirects+1)
+	for i := range via {
+		via[i] = httpReq
+	}
 	if err := client.CheckRedirect(httpReq, via); !errors.Is(err, ErrSSRFBlocked) {
-		t.Fatalf("expected ErrSSRFBlocked for >3 redirects, got %v", err)
+		t.Fatalf("expected ErrSSRFBlocked for >%d redirects, got %v", maxSSRFRedirects, err)
 	}
 }
 
@@ -458,5 +461,49 @@ func TestSSRFSafeRangeClient_ProxyPrecheckAllowsPoisonedNonPrivateDNS(t *testing
 	directReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://poisoned.example.test/video.mp4", nil)
 	if _, err := directClient.Do(directReq); !errors.Is(err, ErrSSRFBlocked) {
 		t.Fatalf("expected direct mode to block Teredo IP, got %v", err)
+	}
+}
+
+func TestSSRFSafeFetcher_FollowsProxyRedirectsAndBlocksLocalhost(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyHits.Add(1)
+		switch r.URL.Host + r.URL.Path {
+		case "origin.example.test/":
+			w.Header().Set("Location", "http://landing.example.test/")
+			w.WriteHeader(http.StatusMovedPermanently)
+		case "landing.example.test/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("<html><head><title>Rotated Landing Page</title></head></html>"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer proxy.Close()
+
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	t.Setenv("NO_PROXY", "")
+
+	f := NewSSRFSafeFetcher(2 * time.Second)
+	meta, reach, err := f.FetchURL(context.Background(), "http://origin.example.test/")
+	if err != nil {
+		t.Fatalf("FetchURL via proxy failed: %v", err)
+	}
+	if reach != ReachabilityAvailable {
+		t.Fatalf("expected ReachabilityAvailable via proxy + 301, got %v", reach)
+	}
+	if meta == nil || meta.Title != "Rotated Landing Page" {
+		t.Fatalf("expected title Rotated Landing Page, got %+v", meta)
+	}
+	if proxyHits.Load() < 2 {
+		t.Fatalf("expected proxy to handle both hop 1 and hop 2, got %d hits", proxyHits.Load())
+	}
+
+	// SSRF 边界不因启用代理而放宽：回环地址仍必须拦截。
+	_, _, err = f.FetchURL(context.Background(), "http://127.0.0.1:8080/secret")
+	if !errors.Is(err, ErrSSRFBlocked) {
+		t.Fatalf("expected ErrSSRFBlocked for loopback even with proxy enabled, got %v", err)
 	}
 }
