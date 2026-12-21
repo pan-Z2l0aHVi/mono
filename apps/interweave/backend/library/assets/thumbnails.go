@@ -409,7 +409,7 @@ func (t *ThumbnailStore) Close() {
 	}
 }
 
-// SetVideoThumbnailRandomFrame 切换视频缩略图随机抽帧模式；模式变化时清空内存负缓存。
+// SetVideoThumbnailRandomFrame 切换视频缩略图随机抽帧模式；模式变化时清空本地与远程负缓存。
 func (t *ThumbnailStore) SetVideoThumbnailRandomFrame(enabled bool) {
 	if t == nil {
 		return
@@ -418,7 +418,13 @@ func (t *ThumbnailStore) SetVideoThumbnailRandomFrame(enabled bool) {
 		t.ensureInit()
 		t.mu.Lock()
 		clear(t.negCache)
+		clear(t.remoteNegCache)
+		cacheIdx := t.cacheIdx
+		ctx := t.closeCtx
 		t.mu.Unlock()
+		if cacheIdx != nil {
+			_ = cacheIdx.ClearAllRemoteNeg(ctx)
+		}
 	}
 }
 

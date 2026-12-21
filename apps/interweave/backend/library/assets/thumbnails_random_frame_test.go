@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -194,5 +195,44 @@ func TestSaveURLForKindAndPrunePreservesActiveRandomMode(t *testing.T) {
 	}
 	if _, err := os.Stat(stdPath); !os.IsNotExist(err) {
 		t.Fatalf("expected Prune to remove inactive first-frame thumb %s, stat err=%v", stdPath, err)
+	}
+}
+
+func TestSetVideoThumbnailRandomFrameClearsRemoteNegCaches(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewThumbnailStore(dir)
+	if err != nil {
+		t.Fatalf("NewThumbnailStore: %v", err)
+	}
+	defer store.Close()
+
+	const rawURL = "https://example.com/media/broken-then-random.mp4"
+	locHash := strings.TrimPrefix(urlThumbnailVersion(rawURL), "url-")
+
+	// 写入内存远程负缓存与 cache.db 持久化负缓存
+	store.recordRemoteNegCache(locHash)
+	if store.cacheIdx == nil {
+		t.Fatal("expected cacheIdx to be initialized")
+	}
+	if err := store.cacheIdx.RecordRemoteNeg(context.Background(), locHash, time.Now().Add(time.Hour), "unsupported"); err != nil {
+		t.Fatalf("RecordRemoteNeg: %v", err)
+	}
+	if !store.isRemoteNegCached(locHash) {
+		t.Fatal("expected locHash to be remote neg cached before mode toggle")
+	}
+
+	// 同模式调用不应清空
+	store.SetVideoThumbnailRandomFrame(false)
+	if !store.isRemoteNegCached(locHash) {
+		t.Fatal("no-op mode toggle should not clear remote neg cache")
+	}
+
+	// 模式切换应同时清空内存与持久化远程负缓存
+	store.SetVideoThumbnailRandomFrame(true)
+	if store.isRemoteNegCached(locHash) {
+		t.Fatal("mode toggle should clear both memory and persisted remote neg cache")
+	}
+	if st, exists := store.cacheIdx.GetURLRemoteState(locHash); exists && (st.NegUntil != 0 || st.FailReason != "") {
+		t.Fatalf("expected persisted neg_until and fail_reason cleared, got %+v", st)
 	}
 }
