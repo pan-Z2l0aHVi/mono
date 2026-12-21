@@ -233,12 +233,12 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
               </web-ui-button>
             </web-ui-tooltip>
           </web-ui-button-group>
-          <web-ui-tooltip content="确认" portal>
+          <web-ui-tooltip content="完成选择" portal>
             <web-ui-button
               ref="confirmButtonRef"
               icon
               variant="primary"
-              aria-label="确认"
+              aria-label="完成选择"
               @click="handleSelectionToggle"
             >
               <!-- bitcoin-icons:check-filled, Bitcoin Design Community (MIT) -->

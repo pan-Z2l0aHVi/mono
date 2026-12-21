@@ -1,4 +1,4 @@
-# utility-types
+# Utility Types
 
 English | [简体中文](./utility-types.CN.md)
 

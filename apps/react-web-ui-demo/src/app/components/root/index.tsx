@@ -9,6 +9,8 @@ import {
   NAV_ITEM_CLASS,
   NAV_SECTION_TITLE_CLASS,
   openGithubRepo,
+  webUiBackTopAriaLabel,
+  webUiLayoutAriaLabels,
   scrollActiveSidebarLink,
   type NavItem
 } from '@greypan/doc-demo-kit'
@@ -38,7 +40,7 @@ import {
   useOverlayScrollbars,
   type OverlayScrollbarsComponentRef
 } from 'overlayscrollbars-react'
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -216,6 +218,8 @@ function SidebarComponentItem({
 
 export function Root() {
   const { locale, setLocale, pending: localePending } = useLocale()
+  const layoutAriaLabels = useMemo(() => webUiLayoutAriaLabels(locale), [locale])
+  const backToTopAriaLabel = webUiBackTopAriaLabel(locale)
   useLayoutEffect(() => useUiStore.getState().bindViewport(), [])
   const {
     mobile: isMobileSidebar,
@@ -383,6 +387,7 @@ export function Root() {
         <RouteProgressBar />
         <ErrorBoundary FallbackComponent={RootErrorFallback}>
           <web-ui-layout
+            ariaLabels={layoutAriaLabels}
             mobile={isMobileSidebar}
             className="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
             sidebarCollapsible
@@ -631,7 +636,7 @@ export function Root() {
             </div>
           </web-ui-layout>
         </ErrorBoundary>
-        <web-ui-back-top></web-ui-back-top>
+        <web-ui-back-top aria-label={backToTopAriaLabel}></web-ui-back-top>
       </div>
     </web-ui-theme>
   )

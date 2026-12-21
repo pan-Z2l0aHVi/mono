@@ -1,4 +1,4 @@
-# paradigm
+# Paradigm
 
 English | [简体中文](./paradigm.CN.md)
 

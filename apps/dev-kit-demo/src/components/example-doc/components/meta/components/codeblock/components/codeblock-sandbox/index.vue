@@ -199,8 +199,8 @@ defineExpose({
 <template>
   <div
     class="relative w-full"
-    :class="containerHeight > 0 ? '' : 'overflow-hidden'"
-    :style="{ height: `${containerHeight}px` }"
+    :class="containerHeight > 0 ? '' : 'min-h-[120px] overflow-hidden'"
+    :style="containerHeight > 0 ? { height: `${containerHeight}px` } : undefined"
   >
     <iframe
       v-for="layer in layers"

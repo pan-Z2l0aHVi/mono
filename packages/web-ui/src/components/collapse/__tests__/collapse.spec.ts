@@ -474,5 +474,24 @@ describe('WebUiCollapse 组件', () => {
       expect(events).toHaveLength(0)
       cleanupElement(el)
     })
+
+    it('受控模式下同帧回滚 open 不会残留待派发标记到后续程序赋值', async () => {
+      const el = createCollapse()
+      el.open = false
+      await waitForUpdate(el)
+      const [events] = spyEvents<CustomEvent<{ open: boolean }>>(el, 'open-change')
+
+      // 模拟受控宿主在同一更新周期内把用户点击改回原值（open === _lastOpen 提前返回路径）
+      triggerButton(el).click()
+      el.open = false
+      await waitForUpdate(el)
+      expect(events).toHaveLength(0)
+
+      // 后续程序赋值不应误消费前一次点击残留的 pending 标记而派发 open-change
+      el.open = true
+      await waitForUpdate(el)
+      expect(events).toHaveLength(0)
+      cleanupElement(el)
+    })
   })
 })

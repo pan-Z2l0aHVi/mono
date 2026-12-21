@@ -1,3 +1,4 @@
+export { webUiBackTopAriaLabel, webUiLayoutAriaLabels, type ShellLayoutAriaLabels } from './a11y'
 export {
   createAppShellState,
   DEFAULT_THEME_ACCENT,
@@ -5,6 +6,7 @@ export {
   THEME_ACCENT_PRESETS,
   type AppShellState,
   type AppShellStateSnapshot,
+  type CreateAppShellStateOptions,
   type ThemeAccent,
   type ThemeAccentId,
   type ThemeAccentPreset,

@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "date" },
+  { label: 'h1', id: 'section-1', content: "Date" },
   { label: 'p', content: "English | <a href=\"./date.CN.md\">简体中文</a>" },
   { label: 'p', content: "Timestamp normalization and 12-hour relative time formatting with English and Chinese locales." },
   { label: 'h2', id: 'section-2', content: "Examples" },

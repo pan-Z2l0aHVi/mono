@@ -18,7 +18,7 @@ export function DownloadSection() {
       id: 'macos',
       name: 'macOS',
       detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
-      minOs: 'macOS 13.0 及以上',
+      minOs: /* @wc-include */ 'macOS 13.0 及以上',
       href: macosAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: macosAsset?.name,
       cta: macosAsset && release ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',

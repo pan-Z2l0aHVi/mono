@@ -1,4 +1,4 @@
-# date
+# Date
 
 English | [简体中文](./date.CN.md)
 

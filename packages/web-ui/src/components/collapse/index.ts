@@ -162,7 +162,10 @@ export class WebUiCollapse extends LitElement {
       // 运行态切换 keep-mounted / peek：关闭稳态需在 hidden / inert / 裁剪长度间重新落地。
       this._applyClosedSteadyState()
     }
-    if (!changed.has('open') || this.open === this._lastOpen) return
+    if (!changed.has('open') || this.open === this._lastOpen) {
+      if (this.open === this._lastOpen) this._userOpenChange.consume()
+      return
+    }
 
     this._lastOpen = this.open
     if (this._userOpenChange.consume()) this._dispatchChange(this.open)

@@ -1,4 +1,4 @@
-# copy
+# Copy
 
 English | [简体中文](./copy.CN.md)
 

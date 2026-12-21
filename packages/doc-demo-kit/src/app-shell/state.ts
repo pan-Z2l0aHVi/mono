@@ -93,8 +93,13 @@ function readStoredValue(key: string): unknown {
   }
 }
 
+export interface CreateAppShellStateOptions {
+  /** 桌面端未持久化宽度时的默认侧栏宽度（如 `'260px'`），未传时回退 `'240px'`。 */
+  defaultSidebarWidthPx?: string
+}
+
 /** 创建 shell 状态机：appearance / motion / accent / sidebar 的持久化、校验、事件过滤与派生都在这一份实现里。 */
-export function createAppShellState(): AppShellState {
+export function createAppShellState(options?: CreateAppShellStateOptions): AppShellState {
   function readValidated<T>(key: string, validate: (value: unknown) => value is T, fallback: T): T {
     const value = readStoredValue(key)
     return validate(value) ? value : fallback
@@ -106,7 +111,11 @@ export function createAppShellState(): AppShellState {
   let sidebarCollapsed = false
   let sidebarOpen = false
   let searchOpen = false
-  let desktopSidebarWidth = readValidated(SIDEBAR_WIDTH_STORAGE_KEY, isSidebarWidth, DEFAULT_SIDEBAR_WIDTH_PX)
+  const fallbackSidebarWidth =
+    options?.defaultSidebarWidthPx && isSidebarWidth(options.defaultSidebarWidthPx)
+      ? options.defaultSidebarWidthPx
+      : DEFAULT_SIDEBAR_WIDTH_PX
+  let desktopSidebarWidth = readValidated(SIDEBAR_WIDTH_STORAGE_KEY, isSidebarWidth, fallbackSidebarWidth)
   let mobile = false
 
   let snapshot: AppShellStateSnapshot

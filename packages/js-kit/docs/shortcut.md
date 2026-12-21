@@ -1,4 +1,4 @@
-# shortcut
+# Shortcut
 
 English | [简体中文](./shortcut.CN.md)
 

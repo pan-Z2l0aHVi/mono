@@ -63,7 +63,7 @@ const moduleGroups: ModuleGroup[] = [
   {
     id: 'js-kit',
     title: '@greypan/js-kit',
-    countLabel: () => '9 个模块',
+    countLabel: () => /* @wc-include */ '9 个模块',
     description: () => '适用于浏览器、Node.js 与 Worker 的通用工具集',
     links: [
       { path: '/js-kit/plugin-system', label: 'plugin-system', desc: () => '插件组合、批量聚合事件与 ACK 确认队列' },
@@ -80,7 +80,7 @@ const moduleGroups: ModuleGroup[] = [
   {
     id: 'browser-kit',
     title: '@greypan/browser-kit',
-    countLabel: () => '7 个模块',
+    countLabel: () => /* @wc-include */ '7 个模块',
     description: () => '面向现代浏览器的运行时与交互工具集',
     links: [
       { path: '/browser-kit/storage', label: 'storage', desc: () => '命名空间存储、TTL 过期与跨标签页监听' },
@@ -164,7 +164,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
         <!-- 使用原生 Grid repeat(auto-fit, minmax(...)) 按可用宽度自动切换列数，避免 container-type 与合成层叠加 -->
         <div class="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：多模块组合汇入核心 -->
             <div
@@ -275,7 +275,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </svg>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
+            <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="min-w-0 break-words text-[15px] font-semibold tracking-tight text-(--wui-color-text)">
@@ -287,7 +287,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   通用 JavaScript / TypeScript 工具与可组合插件系统，适用于浏览器、Node.js 与 Worker。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="mt-auto flex flex-wrap items-center gap-1.5">
                 <web-ui-button
                   variant="secondary"
                   size="32"
@@ -317,7 +317,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：浏览器窗口与多能力悬浮卡片 -->
             <div
@@ -400,7 +400,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </svg>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
+            <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="min-w-0 break-words text-[15px] font-semibold tracking-tight text-(--wui-color-text)">
@@ -412,7 +412,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   浏览器运行时工具集：带 TTL 的命名空间存储、可组合埋点、环境检测、文件下载、剪贴板与历史导航。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="mt-auto flex flex-wrap items-center gap-1.5">
                 <web-ui-button
                   variant="secondary"
                   size="32"
@@ -451,7 +451,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 
         <div class="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-6">
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：产物变更驱动页面自动刷新 -->
             <div
@@ -518,7 +518,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </svg>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
+            <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="min-w-0 break-words text-[15px] font-semibold tracking-tight text-(--wui-color-text)">
@@ -530,7 +530,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   本地依赖构建产物变化时自动刷新页面，支持 Vite 与 Webpack，始终消费真实 dist 产物。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="mt-auto flex flex-wrap items-center gap-1.5">
                 <web-ui-button
                   variant="secondary"
                   size="32"
@@ -560,7 +560,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：标签识别与组件自动装配 -->
             <div
@@ -641,7 +641,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </svg>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
+            <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="min-w-0 break-words text-[15px] font-semibold tracking-tight text-(--wui-color-text)">
@@ -653,7 +653,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   在 Vue、React（JSX/TSX）与 Vite HTML 入口中按标签自动注入 Web Components 导入。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="mt-auto flex flex-wrap items-center gap-1.5">
                 <web-ui-button
                   variant="secondary"
                   size="32"
@@ -683,7 +683,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col justify-between gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
           >
             <!-- 保留 codeblock-sandbox 双栏沙箱窗口示意图 -->
             <div
@@ -704,7 +704,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
               </div>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
+            <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-baseline justify-between gap-2">
                   <h3 class="min-w-0 break-words text-[15px] font-semibold tracking-tight text-(--wui-color-text)">
@@ -716,7 +716,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。
                 </p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="mt-auto flex flex-wrap items-center gap-1.5">
                 <web-ui-button
                   variant="secondary"
                   size="32"

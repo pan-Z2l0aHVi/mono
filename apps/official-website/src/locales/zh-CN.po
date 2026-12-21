@@ -646,3 +646,7 @@ msgstr "源码完全公开透明，支持自行核验构建；其他 Linux 发�
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
 msgstr "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "macOS 13.0 及以上"
+msgstr "macOS 13.0 及以上"

@@ -106,9 +106,11 @@ const dialogDescription = computed(() =>
 const linkInputPlaceholder = computed(() =>
   props.mode === 'add' ? 'https://example.com/page 或其他包含链接的文字' : 'https://example.com/page'
 )
-const submitButtonLabel = computed(() =>
-  props.mode === 'add' ? (candidates.value.length ? `添加 ${candidates.value.length} 条链接` : '添加链接') : '更新链接'
-)
+const submitButtonLabel = computed(() => {
+  if (props.mode !== 'add') return '更新链接'
+  if (candidates.value.length === 0) return '添加链接'
+  return candidates.value.length === 1 ? '添加 1 条链接' : `添加 ${candidates.value.length} 条链接`
+})
 const recognizedSummary = computed(() =>
   candidates.value.length === 1 ? '识别到 1 条链接' : `识别到 ${candidates.value.length} 条链接`
 )

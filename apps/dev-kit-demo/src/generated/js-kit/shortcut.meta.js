@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "shortcut" },
+  { label: 'h1', id: 'section-1', content: "Shortcut" },
   { label: 'p', content: "English | <a href=\"./shortcut.CN.md\">简体中文</a>" },
   { label: 'p', content: "Provides <code>safeCall</code> for fire-and-forget synchronous or asynchronous invocations that must never leak uncaught errors or unhandled promise rejections." },
   { label: 'h2', id: 'section-2', content: "Examples" },
