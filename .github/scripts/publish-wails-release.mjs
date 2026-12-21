@@ -139,7 +139,7 @@ function verifyReleaseAssets(release, tag, version, localAssets) {
   const assets = Array.isArray(release.assets) ? release.assets : []
   const byName = new Map(assets.map(asset => [asset.name, asset]))
   if (assets.length !== expected.length || expected.some(name => !byName.has(name))) {
-    throw new Error(`GitHub release ${tag} must have exactly the three expected assets`)
+    throw new Error(`GitHub release ${tag} must contain exactly the expected release assets: ${expected.join(', ')}`)
   }
 
   for (const name of expected) {

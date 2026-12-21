@@ -221,7 +221,10 @@ try {
   // Post-create API metadata must verify against the same local files before the job can report success.
   {
     const gh = fakeAdapter({ invalidCreatedRelease: true })
-    await assert.rejects(publishWailsRelease(releaseOptions(localAssets, gh)), /exactly the three expected assets/)
+    await assert.rejects(
+      publishWailsRelease(releaseOptions(localAssets, gh)),
+      /must contain exactly the expected release assets/
+    )
   }
 
   // The adapter preserves non-404 API failures while treating only an explicit missing tag/release as absent.
