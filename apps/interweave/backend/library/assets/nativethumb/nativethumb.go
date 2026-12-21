@@ -3,11 +3,12 @@ package nativethumb
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
-	"math/rand/v2"
 	"net/url"
 	"strconv"
 	"strings"
@@ -115,7 +116,15 @@ func SampleTimestampsForMode(durationSec float64, randomFrame bool) [2]float64 {
 	if !randomFrame {
 		return sampleTimestampsWithRatio(durationSec, false, 0)
 	}
-	return sampleTimestampsWithRatio(durationSec, true, rand.Float64())
+	return sampleTimestampsWithRatio(durationSec, true, randomUnitFloat64())
+}
+
+func randomUnitFloat64() float64 {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return 0.5
+	}
+	return float64(binary.LittleEndian.Uint64(b[:])>>11) / (1 << 53)
 }
 
 func clampUnitRatio(r float64) float64 {

@@ -21,7 +21,6 @@ import "C"
 import (
 	"context"
 	"errors"
-	"math/rand/v2"
 	"path/filepath"
 	"strings"
 	"time"
@@ -57,7 +56,7 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 		randRatio := C.double(0)
 		if in.RandomFrame {
 			randomFlag = 1
-			randRatio = C.double(rand.Float64())
+			randRatio = C.double(randomUnitFloat64())
 		}
 		handle := C.iw_start_video_thumb(cTarget, isURL, C.int(maxEdge), C.double(quality), randomFlag, randRatio)
 		if handle == nil {
