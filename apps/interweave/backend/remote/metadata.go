@@ -94,9 +94,8 @@ func (f *Fetcher) FetchURL(ctx context.Context, targetURL string) (*URLMetadata,
 
 	resp, err := f.doWithTransientRetry(ctx, req)
 	if err != nil {
-		if !isProxyConnectError(err) && isDefinitiveDNSNotFound(err) {
-			return nil, ReachabilityUnavailable, err
-		}
+		// 所有传输层与 DNS 解析失败（含离线或 cgo resolver 返回的 IsNotFound）统一返回
+		// ReachabilityUnknown，交由上层 inconclusive 保护路径处理，避免网络故障误标失效。
 		return nil, ReachabilityUnknown, err
 	}
 	defer resp.Body.Close()
