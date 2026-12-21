@@ -357,4 +357,63 @@ describe('createImportSession', () => {
       lease.dispose()
     }
   })
+
+  it('createMany 在部分 created 事件后异常退出时，已成功项仍会 upsert 到 store', async () => {
+    let emitProgress: ((event: ResourceBatchProgressDTO) => void) | undefined
+    let rejectCreateMany: ((reason?: unknown) => void) | undefined
+    let batchId = ''
+
+    const ctx = createFakeRuntime({
+      onResourceBatchProgress: listener => {
+        emitProgress = listener
+        return () => {
+          emitProgress = undefined
+        }
+      },
+      createMany: id => {
+        batchId = id
+        return new Promise((_resolve, reject) => {
+          rejectCreateMany = reject
+        })
+      }
+    })
+    const lease = createPreviewLease(ctx.runtime)
+    const upsertResources = vi.fn<(resources: ResourceDTO[]) => void>()
+    const session = createImportSession(ctx.runtime, lease, {
+      confirm: () => {},
+      upsertResources,
+      reportError: () => {},
+      notifyWarning: () => {}
+    })
+
+    try {
+      session.openDialog()
+      session.requestAddURLs(['https://a.example/ok', 'https://b.example/fail'])
+      await vi.waitFor(() => expect(session.queue.value).toHaveLength(2))
+
+      const submitting = session.submit()
+      await vi.waitFor(() => expect(batchId).not.toBe(''))
+
+      const createdDto = fromPartial<ResourceDTO>({ id: 'res-ok' })
+      emitProgress!({
+        batch_id: batchId,
+        index: 0,
+        status: ResourceBatchStatus.ResourceBatchStatusCreated,
+        done: 1,
+        total: 2,
+        resource: createdDto,
+        error: ''
+      })
+      rejectCreateMany!(new Error('rpc failed'))
+      await submitting
+
+      expect(upsertResources).toHaveBeenCalledTimes(1)
+      expect(upsertResources).toHaveBeenCalledWith([createdDto])
+      expect(session.progress.value).toEqual({ done: 2, total: 2 })
+      expect(session.queue.value.map(item => item.location)).toEqual(['https://b.example/fail'])
+      expect(session.queue.value[0]?.error).toBe('rpc failed')
+    } finally {
+      lease.dispose()
+    }
+  })
 })

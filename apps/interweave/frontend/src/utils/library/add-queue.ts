@@ -408,9 +408,10 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     const singleItems = items.filter(item => !batchItems.includes(item))
     let batchTask: LibraryBatchTask | null = null
     if (createBatch && batchItems.length) {
+      const batchItemsById = new Map(batchItems.map(item => [item.id, item]))
       batchItems.forEach(item => setItemStatus(item.id, 'importing'))
       batchTask = createBatch(batchItems, (itemId, settlement) => {
-        const item = items.find(candidate => candidate.id === itemId)
+        const item = batchItemsById.get(itemId)
         if (item) settleItem(item, settlement)
       })
     }
