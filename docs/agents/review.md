@@ -37,7 +37,7 @@ CI 的 `fast-check` 通过后并行运行 `check` 与 `PR review`，最终由 `P
 - **自动合并与严格撤销**：同仓非 `draft`、无 `no-auto-merge` 标签且非 `changeset-release/main` 的 PR 在 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 且该 head 上所有 PR 触发 workflow 与 required `check` 全绿时，由队列自动开启 `auto-merge` 或原子 squash 合并；若开启后追加提交引入 `Should fix` / `Nit` / `uncovered`，`PR review gate` 会升级为严格门禁判红，并由 `pr-auto-update-queue` 撤销 `auto-merge`（需重跑门禁后方可人工合并）。队列异常重入排查见 [`.github/pr-review/README.md`](../../.github/pr-review/README.md#单仓-pr-自动推进队列pr-auto-update-queue)。
 - **服务端双状态检查与 4 档放行（架构与安全细节见 [ADR-0011](../adr/0011-codex-review-gate.md)）**：`PR review reported` 保证结论评论已落盘；`PR review clearance` 配合 `PR review gate` 实施 4 档门禁：
   - `Block > 0`：`PR review gate` 判红，须用户发表 `/pr-review-override <head_sha> <理由≥10字>` 并重跑失败 job 豁免；
-  - `Should fix > 0` 或 `uncovered > 0`：禁自动合并且 `PR review clearance = failure` 硬拦手动合并，须用户发表 `/pr-review-ack <head_sha> <理由≥10字>`（支持编辑/删除撤回）翻绿后方可手动合并；
+  - `Should fix > 0` 或 `uncovered > 0`：禁自动合并且 `PR review clearance = failure` 硬拦手动合并，须用户发表 `/pr-review-ack <head_sha> <理由≥10字>`（支持编辑/删除撤回，全量重跑 CI 后需重发）翻绿后方可手动合并；
   - `Nit > 0`（无 `Block` / `Should fix` / `uncovered`）：禁自动合并，`PR review clearance = success` 可直接手动合并；
   - `0/0/0/0`：全绿，允许自动合并。
 - **人工合并与安全不变量**：不用 `--admin` 或无条件 `--auto`；涉及审查/队列/Wails 验证 workflow 或 `.github/scripts/` 可信脚本改动时，另核 [ADR-0011](../adr/0011-codex-review-gate.md) 安全不变量。
