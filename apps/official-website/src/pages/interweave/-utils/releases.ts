@@ -4,7 +4,7 @@ export const REPO_URL = 'https://github.com/pan-Z2l0aHVi/mono'
 export const RELEASES_FALLBACK_URL = `${REPO_URL}/releases`
 export const RELEASES_API_URL = 'https://api.github.com/repos/pan-Z2l0aHVi/mono/releases?per_page=100'
 
-const RELEASE_CACHE_KEY = 'interweave:latest-release:v1'
+const RELEASE_CACHE_KEY = 'interweave:latest-release:v2'
 const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000
 
 export type DetectedPlatform = 'macos' | 'windows' | 'linux' | 'other'
@@ -22,6 +22,7 @@ export interface InterweaveReleaseInfo {
   publishedAt: string | null
   macosAsset: ReleaseAsset | null
   windowsAsset: ReleaseAsset | null
+  linuxAsset: ReleaseAsset | null
   checksumsAsset: ReleaseAsset | null
 }
 
@@ -72,6 +73,7 @@ function isInterweaveReleaseInfo(value: unknown): value is InterweaveReleaseInfo
     (info.publishedAt === null || typeof info.publishedAt === 'string') &&
     (info.macosAsset === null || isReleaseAsset(info.macosAsset)) &&
     (info.windowsAsset === null || isReleaseAsset(info.windowsAsset)) &&
+    (info.linuxAsset === null || isReleaseAsset(info.linuxAsset)) &&
     (info.checksumsAsset === null || isReleaseAsset(info.checksumsAsset))
   )
 }
@@ -133,6 +135,7 @@ export function selectLatestInterweaveRelease(payload: unknown): InterweaveRelea
 
     const macosAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.dmg')) ?? null
     const windowsAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.exe')) ?? null
+    const linuxAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.deb')) ?? null
     const checksumsAsset = assets.find(asset => /sha256|checksum/i.test(asset.name)) ?? null
 
     return {
@@ -142,6 +145,7 @@ export function selectLatestInterweaveRelease(payload: unknown): InterweaveRelea
       publishedAt: typeof item.published_at === 'string' ? item.published_at : null,
       macosAsset,
       windowsAsset,
+      linuxAsset,
       checksumsAsset
     }
   }

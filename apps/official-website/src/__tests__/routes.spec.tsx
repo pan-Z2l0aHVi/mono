@@ -100,13 +100,9 @@ describe('official-website file-based sub-routes', () => {
     expect(container.querySelector('#why')).toBeTruthy()
     expect(container.querySelector('#download [role="note"]')).toBeTruthy()
     const disabledPlatformBtns = Array.from(container.querySelectorAll('#download web-ui-button[disabled]'))
-    expect(disabledPlatformBtns).toHaveLength(3)
+    expect(disabledPlatformBtns).toHaveLength(2)
     expect(disabledPlatformBtns.map(btn => btn.textContent)).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('Linux'),
-        expect.stringContaining('iOS'),
-        expect.stringContaining('Android')
-      ])
+      expect.arrayContaining([expect.stringContaining('iOS'), expect.stringContaining('Android')])
     )
   })
 

@@ -91,6 +91,11 @@ jobs:
             command: build:windows
             artifact-name: interweave-windows-amd64
             artifact-path: apps/interweave/bin/interweave.exe
+          - name: Linux x64 DEB
+            runner: ubuntu-latest
+            command: build:linux
+            artifact-name: interweave-linux-amd64
+            artifact-path: apps/interweave/bin/interweave.deb
 
     steps:
       - uses: actions/checkout@v7
@@ -99,6 +104,7 @@ jobs:
 
       - uses: ./.github/actions/setup-deps
         with:
+          wails: 'true'
           go-cache: 'true'
 
       - name: Build WebView frontend and dependencies
@@ -154,6 +160,12 @@ jobs:
           name: interweave-windows-amd64
           path: release-assets/windows
 
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: interweave-linux-amd64
+          path: release-assets/linux
+
       - name: Prepare release assets
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -162,6 +174,7 @@ jobs:
           mkdir -p release-assets/publish
           cp release-assets/macos/interweave.dmg "release-assets/publish/interweave-${VERSION}-macos-arm64.dmg"
           cp release-assets/windows/interweave.exe "release-assets/publish/interweave-${VERSION}-windows-x64.exe"
+          cp release-assets/linux/interweave.deb "release-assets/publish/interweave-${VERSION}-linux-x64.deb"
           cd release-assets/publish
           shasum -a 256 interweave-* > checksums.txt
 

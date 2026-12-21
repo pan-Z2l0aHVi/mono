@@ -7,9 +7,11 @@ export function DownloadSection() {
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
   const macosAsset = release?.macosAsset ?? null
   const windowsAsset = release?.windowsAsset ?? null
+  const linuxAsset = release?.linuxAsset ?? null
   const macosSize = macosAsset ? formatFileSize(macosAsset.sizeBytes) : ''
   const windowsSize = windowsAsset ? formatFileSize(windowsAsset.sizeBytes) : ''
-  const highlightMacos = platform !== 'windows'
+  const linuxSize = linuxAsset ? formatFileSize(linuxAsset.sizeBytes) : ''
+  const highlightedPlatform = platform === 'windows' || platform === 'linux' ? platform : 'macos'
 
   const platforms = [
     {
@@ -20,7 +22,7 @@ export function DownloadSection() {
       href: macosAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: macosAsset?.name,
       cta: macosAsset && release ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
-      highlighted: highlightMacos
+      highlighted: highlightedPlatform === 'macos'
     },
     {
       id: 'windows',
@@ -30,12 +32,21 @@ export function DownloadSection() {
       href: windowsAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: windowsAsset?.name,
       cta: windowsAsset && release ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
-      highlighted: !highlightMacos
+      highlighted: highlightedPlatform === 'windows'
+    },
+    {
+      id: 'linux',
+      name: 'Linux',
+      detail: linuxSize ? `Linux x64 · DEB · ${linuxSize}` : 'Linux x64 · DEB',
+      minOs: 'Ubuntu 24.04+ / Debian 13+',
+      href: linuxAsset?.downloadUrl ?? releasePageHref,
+      directDownloadName: linuxAsset?.name,
+      cta: linuxAsset && release ? `下载 Linux 预览版 (${release.version})` : '获取 Linux 预览版',
+      highlighted: highlightedPlatform === 'linux'
     }
   ]
 
   const upcomingPlatforms = [
-    { id: 'linux', name: 'Linux', status: '敬请期待' },
     { id: 'ios', name: 'iOS', status: '敬请期待' },
     { id: 'android', name: 'Android', status: '敬请期待' }
   ]
@@ -45,13 +56,13 @@ export function DownloadSection() {
       <h2 className="sr-only">下载 Interweave</h2>
 
       {/* Platform download cards */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
         {platforms.map(item => {
           const isDirectDownload = Boolean(item.directDownloadName)
           return (
             <div
               key={item.id}
-              className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 ${
+              className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-8 ${
                 item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
               }`}
             >
@@ -107,9 +118,9 @@ export function DownloadSection() {
       <div className="mt-5 rounded-[32px] bg-[var(--site-bg-elevated)] p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--site-ink-secondary)]">更多平台</h3>
-          <span className="text-xs text-[var(--site-ink-muted)]">Linux 与移动端版本规划中，敬请期待</span>
+          <span className="text-xs text-[var(--site-ink-muted)]">移动端版本规划中，敬请期待</span>
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {upcomingPlatforms.map(item => (
             <web-ui-button
               key={item.id}
@@ -126,6 +137,43 @@ export function DownloadSection() {
             </web-ui-button>
           ))}
         </div>
+      </div>
+
+      {/* Linux DEB installation & compatibility guidance */}
+      <div
+        role="note"
+        aria-label="Linux 安装与版本要求"
+        className="mt-5 rounded-[32px] bg-[var(--site-bg-elevated)] p-6 sm:p-7"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--site-ink)]">
+            Linux (.deb) 安装与版本要求
+          </h3>
+          <span className="text-xs text-[var(--site-ink-muted)]">x86_64 · GTK4 + WebKitGTK 6.0</span>
+        </div>
+        <ul className="mt-4 space-y-2.5 px-1 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
+          <li>
+            <strong className="font-medium text-[var(--site-ink)]">适用系统：</strong>
+            需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu
+            22.04、Debian 12 及更早版本暂不兼容。
+          </li>
+          <li>
+            <strong className="font-medium text-[var(--site-ink)]">安装方式：</strong>
+            下载后运行{' '}
+            <code className="rounded bg-[var(--site-bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--site-ink)]">
+              sudo apt install ./interweave-*-linux-x64.deb
+            </code>
+            ，系统会自动补齐依赖并注册桌面图标（无未签名拦截弹窗）。
+          </li>
+          <li>
+            <strong className="font-medium text-[var(--site-ink)]">可选依赖：</strong>
+            安装系统 GStreamer 插件与{' '}
+            <code className="rounded bg-[var(--site-bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--site-ink)]">
+              pdftoppm
+            </code>{' '}
+            可启用视频与 PDF 原生缩略图；未安装时会自动降级为静态图标。
+          </li>
+        </ul>
       </div>
 
       {/* Prominent unsigned-preview installation guidance for macOS & Windows (concentric: 32px = 12px + 20px) */}
@@ -198,7 +246,7 @@ export function DownloadSection() {
         </div>
 
         <div className="mt-5 flex flex-col gap-3 border-t border-[var(--site-border)] px-2 pt-4 pb-1 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-3">
-          <p>源码完全公开透明，支持自行核验构建；Linux 用户可由源码构建运行。</p>
+          <p>源码完全公开透明，支持自行核验构建；其他 Linux 发行版可由源码构建运行。</p>
 
           <div className="flex shrink-0 flex-wrap items-center gap-5">
             {release?.checksumsAsset && (

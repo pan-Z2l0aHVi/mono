@@ -32,6 +32,12 @@ const SAMPLE_RELEASE: InterweaveReleaseInfo = {
       'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/interweave-0.1.8-windows-x64.exe',
     sizeBytes: 28 * 1024 * 1024
   },
+  linuxAsset: {
+    name: 'interweave-0.1.8-linux-x64.deb',
+    downloadUrl:
+      'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/interweave-0.1.8-linux-x64.deb',
+    sizeBytes: 14 * 1024 * 1024
+  },
   checksumsAsset: {
     name: 'checksums.txt',
     downloadUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/checksums.txt',
@@ -68,7 +74,7 @@ describe('official-website Interweave components', () => {
     expect(readCachedInterweaveRelease(now + 1000)).toEqual(SAMPLE_RELEASE)
     expect(readCachedInterweaveRelease(now + 61 * 60 * 1000)).toBeNull()
 
-    localStorage.setItem('interweave:latest-release:v1', '{bad json')
+    localStorage.setItem('interweave:latest-release:v2', '{bad json')
     expect(readCachedInterweaveRelease(now)).toBeNull()
   })
 
@@ -80,6 +86,7 @@ describe('official-website Interweave components', () => {
 
     const macLink = screen.getByRole('link', { name: /下载 macOS 预览版 \(v0\.1\.8\)/ })
     const winLink = screen.getByRole('link', { name: /下载 Windows 预览版 \(v0\.1\.8\)/ })
+    const linuxLink = screen.getByRole('link', { name: /下载 Linux 预览版 \(v0\.1\.8\)/ })
 
     expect(macLink.getAttribute('href')).toBe(SAMPLE_RELEASE.macosAsset?.downloadUrl)
     expect(macLink.getAttribute('download')).toBe(SAMPLE_RELEASE.macosAsset?.name)
@@ -90,6 +97,15 @@ describe('official-website Interweave components', () => {
     expect(winLink.getAttribute('download')).toBe(SAMPLE_RELEASE.windowsAsset?.name)
     expect(winLink.getAttribute('target')).toBeNull()
     expect(winLink.textContent).not.toContain('↗')
+
+    expect(linuxLink.getAttribute('href')).toBe(SAMPLE_RELEASE.linuxAsset?.downloadUrl)
+    expect(linuxLink.getAttribute('download')).toBe(SAMPLE_RELEASE.linuxAsset?.name)
+    expect(linuxLink.getAttribute('target')).toBeNull()
+    expect(linuxLink.textContent).not.toContain('↗')
+
+    const linuxNote = screen.getByRole('note', { name: 'Linux 安装与版本要求' })
+    expect(linuxNote.textContent).toContain('Ubuntu 24.04 LTS+')
+    expect(linuxNote.textContent).toContain('sudo apt install ./interweave-*-linux-x64.deb')
   })
 
   it('DownloadSection falls back to Releases page in new tab when installer assets are unavailable', () => {
