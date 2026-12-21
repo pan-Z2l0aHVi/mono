@@ -40,11 +40,35 @@ jobs:
           done
 
       - name: Prepare deployment directory
+        shell: bash
         run: |
+          set -euo pipefail
+          [[ -n "${DEMO_APPS//[[:space:]]/}" ]]
+          rm -rf deploy
+          mkdir -p deploy
           for APP_DIR in $DEMO_APPS; do
             mkdir -p "deploy/${APP_DIR}"
             cp -r "apps/${APP_DIR}/dist/." "deploy/${APP_DIR}/"
           done
+
+          # /mono/ 根路径直接重定向至 greypan.com 导航首页，避免重复维护应用目录页。
+          cat > deploy/index.html <<'EOFINDEX'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta http-equiv="refresh" content="0; url=/" />
+            <link rel="canonical" href="https://greypan.com/" />
+            <title>Redirecting to greypan.com</title>
+            <script>
+              location.replace('/')
+            </script>
+          </head>
+          <body>
+            <p>Redirecting to <a href="/">greypan.com</a>...</p>
+          </body>
+          </html>
+          EOFINDEX
 
           # GitHub Pages 对未知嵌套路径只返回根 404 页面。
           # 保留目标路由，让每个 SPA 加载后能恢复它。
@@ -59,7 +83,7 @@ jobs:
               location.replace('/mono/' + appDir + '/?redirect=' + encodeURIComponent(route))
             } else {
               document.title = '404'
-              document.write('<h1>404</h1><p><a href="/mono/">Go home</a></p>')
+              document.write('<h1>404</h1><p><a href="/">Go home</a></p>')
             }
           </script>
           EOF404
