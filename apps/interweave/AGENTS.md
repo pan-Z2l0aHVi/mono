@@ -10,7 +10,7 @@
 - **单应用壳**：[`frontend/src/app/components/app-layout/index.vue`](./frontend/src/app/components/app-layout/index.vue) 独占 `web-ui-layout`，页面需要顶栏时在根节点写 `slot="header"`，不得自带 `web-ui-layout` 或按 route meta 分叉壳（会重建 sidebar 并掐断 icon 动画）。不保留泛化 `@api/*` / `@bindings/*` alias。
 - **Runtime 注入时序**：Go 在 `WebViewDidFinishNavigation` 后才注入 `window._wails`，启动序在挂载前等待 runtime 就绪后再一次性读取平台与 bindings，不改成先渲染再响应式重读。
 - **窗口拖动区**：`data-window-drag` 必须挂在与控件同级的透明底层（`absolute inset-0 -z-10`），不挂容器（`--wails-draggable` 会继承），也禁止用 `Mac.InvisibleTitleBarHeight`（会把 header 按钮整条变成拖窗口）。
-- **剪贴板、缩放与预览租约**：纯文本剪贴板走 `runtime.system`（Go 实现，leaf 组件不直接 import `@wailsio/runtime`）；缩放档位归 `backend/settings/`，窗口缩放只由前端 `src/app/index.vue` 调 `Window.SetZoom`（Go 不直接调 `window.Zoom*`）；添加资源的 preview token 租约与 `waitForPreview` 时序由资源库添加队列 controller 统一拥有。
+- **剪贴板、缩放与预览租约**：纯文本剪贴板走 `runtime.system`（Go 实现，leaf 组件不直接 import `@wailsio/runtime`）；缩放档位归 `backend/settings/`，窗口缩放只由前端 `frontend/src/app/index.vue` 调 `Window.SetZoom`（Go 不直接调 `window.Zoom*`）；添加资源的 preview token 租约与 `waitForPreview` 时序由资源库添加队列 controller 统一拥有。
 - **展开式字段焦点**：工具条展开式字段的收起/焦点交还策略归专用 composable，只用 ref 与 `document.activeElement` 判断，不枚举 `closest('web-ui-…')`。
 - **Bindings 返回类型**：class-mode bindings 已将顶层 Wails slice 规范化为非 nullable 数组，前端直接消费生成类型，不重复写 `?? []`。
 

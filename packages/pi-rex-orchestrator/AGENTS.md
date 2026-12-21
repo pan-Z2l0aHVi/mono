@@ -21,5 +21,5 @@
 - **OSC 重放防误熔断**：断连对账会重放 OSC 状态，必须按 `updated_at` 严格单调（`<=` 拒）+ 按轮次（`errorTurn`）计错，不能见 error 就 +1。
 - **保守 Worktree 清理**：全新 worktree 无独立提交，`git branch --merged` 会视其为已合并，对 `unconfirmed:` placeholder 的非 force 清理必须先经用户确认防误删；squash 落地探针只读 Git 引用、路径超 200 条或异常一律 `inconclusive` 保留，绝不退化为 `branch -D`。测试须用真实 `git init`/`git worktree add`（手写 fixture 会掩盖 `gitdir:` 布局差异）。
 - **CLI 实测差异**：claude 位置参数 prompt 须在值型 flag（如 `--add-dir`）之前；`codex exec resume` 无 `--add-dir` 且 `--json` 在 `resume` 后；codex 按 `supportsOsc7501: false` 处理。
-- **联调与环境变量坑**：在 claude-code shell 调 `pi` 做 E2E 前先清 `ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_BASE_URL`/`ANTHROPIC_API_KEY`（否则 pi 误用网关报 403）；删开发 worktree 前先跑 `link:pi -- --main` 切回主仓防软链悬空；端到端联调只在临时沙箱仓做。
+- **联调与环境变量坑**：在 claude-code shell 调 `pi` 做 E2E 前先清 `ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_BASE_URL`/`ANTHROPIC_API_KEY`（否则 pi 误用网关报 403）；删开发 worktree 前先跑 `pnpm --filter @greypan/pi-rex-orchestrator run link:pi -- --main` 切回主仓防软链悬空；端到端联调只在临时沙箱仓做。
 - **多仓 Worker 规范加载**：worker 按 cwd 加载目标仓规范（`AGENTS.md` / `CLAUDE.md` / `.claude/`），被 gitignore 的本地配置（如 `.claude/settings.local.json`）靠 `scanIgnoredDeps` 与 brief 告知。
