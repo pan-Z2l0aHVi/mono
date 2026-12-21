@@ -12,6 +12,7 @@ import {
   formatDate,
   timestampMilliseconds,
   primarySource,
+  resourceKindLabel,
   sourceTypeIcon,
   sourceTypeLabel
 } from '@/utils/library/presentation'
@@ -53,6 +54,7 @@ const props = defineProps<{
 }>()
 
 const sourcesCountSuffix = computed(() => ' 个来源')
+const kindLabel = computed(() => resourceKindLabel(props.resource.kind))
 
 const emit = defineEmits<{
   select: [resource: ResourceView, event?: MouseEvent]
@@ -230,6 +232,10 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           <web-ui-icon :icon="sourceTypeIcon(source)" :size="12" class="shrink-0 text-(--wui-color-text-secondary)" />
           <span>{{ sourceTypeLabel(source) }}</span>
         </span>
+        <template v-if="kindLabel">
+          <span v-if="source" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
+          <span>{{ kindLabel }}</span>
+        </template>
         <template v-if="source && fileExtension(source.location)">
           <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
           <span class="max-w-24 truncate" :title="fileExtension(source.location)">{{
@@ -237,10 +243,10 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
           }}</span>
         </template>
         <template v-if="size">
-          <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
+          <span v-if="source || kindLabel" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
           <MonoDigits :text="size" whole />
         </template>
-        <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
+        <span v-if="source || kindLabel || size" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
         <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
           ><MonoDigits :text="formatDate(resource.createdAt)"
         /></time>

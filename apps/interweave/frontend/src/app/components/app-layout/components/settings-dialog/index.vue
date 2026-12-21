@@ -38,6 +38,7 @@ const {
   appearance,
   accent,
   reducedMotion,
+  videoThumbnailRandomFrame,
   minimizeToTrayOnClose,
   autoLaunch,
   autoCheckUpdates,
@@ -174,6 +175,10 @@ function handleAppearanceChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 
 function handleReducedMotionChange(event: Event) {
   void settings.setReducedMotion((event.currentTarget as WebUiSwitch).checked)
+}
+
+function handleVideoThumbnailRandomFrameChange(event: Event) {
+  void settings.setVideoThumbnailRandomFrame((event.currentTarget as WebUiSwitch).checked)
 }
 
 function handleMinimizeToTrayOnCloseChange(event: Event) {
@@ -530,6 +535,23 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                     >
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <p :class="settingsCaptionClass">缩略图</p>
+            <div :class="settingsGroupClass">
+              <div :class="settingsRowClass">
+                <HelpTooltip
+                  content="开启后，视频缩略图将从视频中随机截取一帧作为预览缓存；关闭时默认截取开头画面"
+                  label="视频缩略图随机截帧说明"
+                >
+                  <span class="text-sm text-(--wui-color-text)">视频缩略图随机截帧</span>
+                </HelpTooltip>
+                <web-ui-switch
+                  :checked="videoThumbnailRandomFrame"
+                  aria-label="视频缩略图随机截帧"
+                  @change="handleVideoThumbnailRandomFrameChange"
+                />
               </div>
             </div>
 

@@ -44,6 +44,7 @@ export interface SettingsPatch {
   appearance: Appearance | null
   accent: string | null
   reducedMotion: boolean | null
+  videoThumbnailRandomFrame: boolean | null
   minimizeToTrayOnClose: boolean | null
   autoLaunch: boolean | null
   autoCheckUpdates: boolean | null
@@ -63,6 +64,7 @@ export interface Snapshot {
   appearance: Appearance
   accent: string
   reducedMotion: boolean
+  videoThumbnailRandomFrame: boolean
   minimizeToTrayOnClose: boolean
   autoLaunch: boolean
   autoCheckUpdates: boolean

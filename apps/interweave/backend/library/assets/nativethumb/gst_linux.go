@@ -199,7 +199,7 @@ func extractLinuxVideoFrameGStreamer(ctx context.Context, in Input, maxEdge int)
 		durationSec = float64(durationNs) / 1e9
 	}
 
-	timestamps := SampleTimestamps(durationSec)
+	timestamps := SampleTimestampsForMode(durationSec, in.RandomFrame)
 	var fallbackImg *image.RGBA
 
 	for idx, sec := range timestamps {

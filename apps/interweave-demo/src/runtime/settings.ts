@@ -32,6 +32,7 @@ export interface SettingsPatchInput {
   appearance?: Appearance
   accent?: string
   reducedMotion?: boolean
+  videoThumbnailRandomFrame?: boolean
   minimizeToTrayOnClose?: boolean
   autoLaunch?: boolean
   autoCheckUpdates?: boolean
@@ -83,6 +84,7 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   appearance: 'system',
   accent: '#0088fe',
   reducedMotion: false,
+  videoThumbnailRandomFrame: false,
   minimizeToTrayOnClose: false,
   autoLaunch: false,
   autoCheckUpdates: false,
@@ -117,6 +119,9 @@ export function isSnapshot(value: unknown): value is Snapshot {
   if (typeof snapshot.appearance !== 'string') return false
   if (typeof snapshot.accent !== 'string') return false
   if (typeof snapshot.reducedMotion !== 'boolean') return false
+  if (snapshot.videoThumbnailRandomFrame !== undefined && typeof snapshot.videoThumbnailRandomFrame !== 'boolean') {
+    return false
+  }
   if (typeof snapshot.minimizeToTrayOnClose !== 'boolean') return false
   if (snapshot.autoLaunch !== undefined && typeof snapshot.autoLaunch !== 'boolean') return false
   if (snapshot.autoCheckUpdates !== undefined && typeof snapshot.autoCheckUpdates !== 'boolean') return false
@@ -169,6 +174,9 @@ class DemoSettingsRuntime implements SettingsRuntime {
       ...(patch.appearance === undefined ? {} : { appearance: patch.appearance }),
       ...(patch.accent === undefined ? {} : { accent: patch.accent }),
       ...(patch.reducedMotion === undefined ? {} : { reducedMotion: patch.reducedMotion }),
+      ...(patch.videoThumbnailRandomFrame === undefined
+        ? {}
+        : { videoThumbnailRandomFrame: patch.videoThumbnailRandomFrame }),
       ...(patch.minimizeToTrayOnClose === undefined ? {} : { minimizeToTrayOnClose: patch.minimizeToTrayOnClose }),
       ...(patch.autoLaunch === undefined ? {} : { autoLaunch: patch.autoLaunch }),
       ...(patch.autoCheckUpdates === undefined ? {} : { autoCheckUpdates: patch.autoCheckUpdates }),

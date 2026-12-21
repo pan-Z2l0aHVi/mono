@@ -82,7 +82,7 @@ watch(
 )
 
 const preferredSource = computed(() => props.resource.preferred ?? null)
-const thumbVersion = computed(() => getThumbnailVersion(preferredSource.value?.id))
+const thumbVersion = computed(() => getThumbnailVersion(preferredSource.value?.id, isVideo.value))
 const skipServerThumb = computed(
   () =>
     !preferredSource.value?.thumbnailUrl ||
@@ -123,13 +123,13 @@ const adaptive = useAdaptiveThumbnailUrl({
   onLoad: () => {
     const preferred = preferredSource.value
     if (preferred?.id) {
-      markThumbnailKnownCached(preferred.id, preferred.location)
+      markThumbnailKnownCached(preferred.id, preferred.location, isVideo.value)
     }
   },
   onError: () => {
     const preferred = preferredSource.value
     if (preferred?.id) {
-      markThumbnailKnownFailed(preferred.id, preferred.location)
+      markThumbnailKnownFailed(preferred.id, preferred.location, Date.now(), isVideo.value)
     }
   }
 })

@@ -116,7 +116,7 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
     if (blackCheck === 'tainted') {
       // 跨域视频无 CORS 头触发 canvas 污染：静默放弃并记终态，绝不破坏播放。
       ctx.terminal = true
-      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location, true)
       return
     }
 
@@ -137,7 +137,7 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
       context.drawImage(video, 0, 0, canvas.width, canvas.height)
     } catch {
       ctx.terminal = true
-      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+      markThumbnailBackfillAttempted(ctx.sourceId, ctx.location, true)
       return
     }
 
@@ -149,12 +149,12 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
       if (disposed || activeBackfill !== ctx) return
       if (saved) {
         ctx.terminal = true
-        markThumbnailKnownCached(ctx.sourceId, ctx.location)
-        markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+        markThumbnailKnownCached(ctx.sourceId, ctx.location, true)
+        markThumbnailBackfillAttempted(ctx.sourceId, ctx.location, true)
         bumpThumbnailVersion(ctx.sourceId)
       } else if (ctx.attempts >= VIDEO_CAPTURE_MAX_ATTEMPTS) {
         ctx.terminal = true
-        markThumbnailBackfillAttempted(ctx.sourceId, ctx.location)
+        markThumbnailBackfillAttempted(ctx.sourceId, ctx.location, true)
       }
     } finally {
       ctx.uploading = false
@@ -172,7 +172,7 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
       if (response.ok) {
         ctx.needsBackfill = false
         ctx.terminal = true
-        markThumbnailKnownCached(ctx.sourceId, ctx.location)
+        markThumbnailKnownCached(ctx.sourceId, ctx.location, true)
         return
       }
       if (response.status === 404) {

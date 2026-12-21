@@ -145,6 +145,7 @@ export class SettingsPatch {
     "appearance": Appearance | null;
     "accent": string | null;
     "reducedMotion": boolean | null;
+    "videoThumbnailRandomFrame": boolean | null;
     "minimizeToTrayOnClose": boolean | null;
     "autoLaunch": boolean | null;
     "autoCheckUpdates": boolean | null;
@@ -165,6 +166,9 @@ export class SettingsPatch {
         }
         if (!("reducedMotion" in $$source)) {
             this["reducedMotion"] = null;
+        }
+        if (!("videoThumbnailRandomFrame" in $$source)) {
+            this["videoThumbnailRandomFrame"] = null;
         }
         if (!("minimizeToTrayOnClose" in $$source)) {
             this["minimizeToTrayOnClose"] = null;
@@ -207,6 +211,7 @@ export class Snapshot {
     "appearance": Appearance;
     "accent": string;
     "reducedMotion": boolean;
+    "videoThumbnailRandomFrame": boolean;
     "minimizeToTrayOnClose": boolean;
     "autoLaunch": boolean;
     "autoCheckUpdates": boolean;
@@ -253,6 +258,9 @@ export class Snapshot {
         if (!("reducedMotion" in $$source)) {
             this["reducedMotion"] = false;
         }
+        if (!("videoThumbnailRandomFrame" in $$source)) {
+            this["videoThumbnailRandomFrame"] = false;
+        }
         if (!("minimizeToTrayOnClose" in $$source)) {
             this["minimizeToTrayOnClose"] = false;
         }
@@ -294,26 +302,26 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField11_0 = $$createType0;
-        const $$createField12_0 = $$createType2;
-        const $$createField13_0 = $$createType3;
-        const $$createField14_0 = $$createType4;
-        const $$createField15_0 = $$createType6;
+        const $$createField12_0 = $$createType0;
+        const $$createField13_0 = $$createType2;
+        const $$createField14_0 = $$createType3;
+        const $$createField15_0 = $$createType4;
+        const $$createField16_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField11_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField12_0($$parsedSource["warnings"]);
         }
         if ("presets" in $$parsedSource) {
-            $$parsedSource["presets"] = $$createField12_0($$parsedSource["presets"]);
+            $$parsedSource["presets"] = $$createField13_0($$parsedSource["presets"]);
         }
         if ("appearances" in $$parsedSource) {
-            $$parsedSource["appearances"] = $$createField13_0($$parsedSource["appearances"]);
+            $$parsedSource["appearances"] = $$createField14_0($$parsedSource["appearances"]);
         }
         if ("locales" in $$parsedSource) {
-            $$parsedSource["locales"] = $$createField14_0($$parsedSource["locales"]);
+            $$parsedSource["locales"] = $$createField15_0($$parsedSource["locales"]);
         }
         if ("zoomPresets" in $$parsedSource) {
-            $$parsedSource["zoomPresets"] = $$createField15_0($$parsedSource["zoomPresets"]);
+            $$parsedSource["zoomPresets"] = $$createField16_0($$parsedSource["zoomPresets"]);
         }
         return new Snapshot($$parsedSource as Partial<Snapshot>);
     }

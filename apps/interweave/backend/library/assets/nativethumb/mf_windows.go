@@ -570,7 +570,7 @@ func extractWindowsVideoFrameMTA(ctx context.Context, source string, maxEdge int
 		durVar.Clear()
 	}
 
-	timestamps := SampleTimestamps(durationSec)
+	timestamps := SampleTimestampsForMode(durationSec, in.RandomFrame)
 	var fallbackImg *image.RGBA
 
 	for idx, sec := range timestamps {

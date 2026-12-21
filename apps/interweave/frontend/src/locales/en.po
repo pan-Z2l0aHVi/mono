@@ -2456,3 +2456,20 @@ msgstr "Point this resource to a new local file or web link. Its name, tags, not
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "为「{0}」重新指定本地文件或网络链接。原有名称、标签、备注及星图关联均会保留，可按需一并调整。"
 msgstr "Point \"{0}\" to a new local file or web link. Its name, tags, notes, and map links are preserved and can be adjusted here."
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "缩略图"
+msgstr "Thumbnails"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "开启后，视频缩略图将从视频中随机截取一帧作为预览缓存；关闭时默认截取开头画面"
+msgstr "When enabled, video thumbnails capture a random frame for preview caching; when disabled, the opening frame is used"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "视频缩略图随机截帧说明"
+msgstr "About random video thumbnail frame"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "视频缩略图随机截帧"
+msgstr "Random video thumbnail frame"
