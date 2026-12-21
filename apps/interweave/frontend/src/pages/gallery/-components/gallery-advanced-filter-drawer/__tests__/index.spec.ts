@@ -181,25 +181,39 @@ describe('GalleryAdvancedFilterDrawer', () => {
     }
   })
 
-  it('标签 chip 暴露非颜色无障碍状态（aria-pressed 与 aria-label）', async () => {
+  it('标签 chip 暴露非颜色无障碍状态（aria-pressed 与 aria-label），且已选包含态使用灰底胶囊 + 主文字色 + 固有彩色 #', async () => {
     const view = mountFilterDrawer({
-      allTagNames: ['photo', 'draft', 'archive'],
-      includeTags: ['photo'],
-      excludeTags: ['draft']
+      allTagNames: ['风景', '人像', '胶片'],
+      tagColors: { 风景: 'emerald', 人像: 'blue' } as Record<string, TagColor>,
+      includeTags: ['风景'],
+      excludeTags: ['人像']
     })
     try {
       await nextTick()
       const buttons = [...view.host.querySelectorAll('button')]
-      const photoBtn = buttons.find(b => b.textContent?.trim() === 'photo')
-      const draftBtn = buttons.find(b => b.textContent?.trim() === 'draft')
-      const archiveBtn = buttons.find(b => b.textContent?.trim() === 'archive')
+      const includedBtn = buttons.find(b => b.textContent?.trim() === '风景')
+      const excludedBtn = buttons.find(b => b.textContent?.trim() === '人像')
+      const defaultBtn = buttons.find(b => b.textContent?.trim() === '胶片')
 
-      expect(photoBtn?.getAttribute('aria-pressed')).toBe('true')
-      expect(photoBtn?.getAttribute('aria-label')).toContain('已包含')
-      expect(draftBtn?.getAttribute('aria-pressed')).toBe('mixed')
-      expect(draftBtn?.getAttribute('aria-label')).toContain('已排除')
-      expect(archiveBtn?.getAttribute('aria-pressed')).toBe('false')
-      expect(archiveBtn?.getAttribute('aria-label')).toContain('未选中')
+      expect(includedBtn?.getAttribute('aria-pressed')).toBe('true')
+      expect(includedBtn?.getAttribute('aria-label')).toContain('已包含')
+      expect(includedBtn?.className).toContain('bg-(--wui-color-state-layer-active)')
+      expect(includedBtn?.className).toContain('text-(--wui-color-text)')
+      expect(includedBtn?.className).not.toContain('text-(--wui-color-accent)')
+      expect(includedBtn?.className).not.toContain('bg-transparent')
+      expect(includedBtn?.className).not.toContain('font-semibold')
+      const includedHash = includedBtn?.querySelector('web-ui-icon')
+      expect(includedHash?.getAttribute('class') ?? '').toContain('text-emerald-600')
+
+      expect(excludedBtn?.getAttribute('aria-pressed')).toBe('mixed')
+      expect(excludedBtn?.getAttribute('aria-label')).toContain('已排除')
+      expect(excludedBtn?.className).toContain('text-(--wui-color-danger)')
+      expect(excludedBtn?.querySelector('.line-through')).toBeTruthy()
+
+      expect(defaultBtn?.getAttribute('aria-pressed')).toBe('false')
+      expect(defaultBtn?.getAttribute('aria-label')).toContain('未选中')
+      expect(defaultBtn?.className).toContain('bg-transparent')
+      expect(defaultBtn?.className).toContain('text-(--wui-color-text-secondary)')
     } finally {
       view.close()
     }

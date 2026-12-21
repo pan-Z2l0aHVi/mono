@@ -18,6 +18,7 @@ import {
   drawStars
 } from './draw-bodies'
 import { drawUniverseLabels } from './draw-labels'
+import { canHoverPlanetOrbits } from './hit-test'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
 import type { HighlightSets, ViewWorldBounds } from './metrics'
 import { MAP_PALETTES } from './palette'
@@ -102,7 +103,7 @@ function focusTargetKey(target: UniverseFocusTarget | null): string {
   return `${target.kind}:${target.id}`
 }
 
-function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier): HighlightSets {
+function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cameraZoom: number): HighlightSets {
   const { universe, focusedTarget, hoveredTarget, hoveredOrbitPlanetId, searchPreviewIds } = state
   const active = hoveredTarget ?? focusedTarget
 
@@ -114,7 +115,7 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier): Hi
   const highlightedCometOrbits = new Set<string>()
   const forcedLabelIds = new Set<string>(searchPreviewIds)
 
-  if (hoveredOrbitPlanetId) {
+  if (hoveredOrbitPlanetId && canHoverPlanetOrbits(cameraZoom, currentLod)) {
     highlightedOrbits.add(hoveredOrbitPlanetId)
   }
 
@@ -635,7 +636,7 @@ export const defineMapCanvasRenderer = () =>
       const lod = currentLod
       const uni = state.universe
       const pos = lastPositions
-      const hl = buildHighlightSets(state, lod)
+      const hl = buildHighlightSets(state, lod, z)
       const focusAlpha = easeOutCubic(focusProgress)
 
       // 视口世界坐标包围盒（用于两级视锥裁剪）

@@ -247,12 +247,22 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(Math.abs(rightGap - 16)).toBeLessThanOrEqual(1)
     expect(Math.abs(topGap - leftGap)).toBeLessThanOrEqual(1)
     expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1)
-    // 在抽屉内勾选标签与格式可实际过滤相册，清空后恢复
+    // 在抽屉内勾选标签与格式可实际过滤相册，已选标签呈现为灰底胶囊 + 主文字色且字重无抖动，清空后恢复
     const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button[data-tag-pill="tag"]')).find(
       b => b.textContent?.trim() === '摄影'
     )!
+    const widthBeforeSelect = photoTagBtn.offsetWidth
+    expect(getComputedStyle(photoTagBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     photoTagBtn.click()
     await waitFor(() => host.querySelectorAll('article').length === 1, '高级筛选按 #摄影 过滤出 1 张卡片')
+    const drawerTextCS = getComputedStyle(advDrawer.querySelector<HTMLElement>('.filter-drawer')!)
+    await waitFor(
+      () =>
+        getComputedStyle(photoTagBtn).color === drawerTextCS.color &&
+        getComputedStyle(photoTagBtn).backgroundColor !== 'rgba(0, 0, 0, 0)',
+      '已选标签过渡至灰底胶囊与主文字色'
+    )
+    expect(photoTagBtn.offsetWidth).toBe(widthBeforeSelect)
     expect(advancedFilterBtn?.textContent).toContain('(1)')
     const clearInDrawerBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
       b.textContent?.includes('重置筛选')

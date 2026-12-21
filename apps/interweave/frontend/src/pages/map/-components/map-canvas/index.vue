@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
 import {
+  canHoverPlanetOrbits,
   computeContextualFitCamera,
   computeTieredFlyToCamera,
   hitTestPlanetOrbit,
@@ -138,6 +139,9 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
   const nextLod = resolveLodTier(camera.zoom, currentLodTier.value)
   if (nextLod !== currentLodTier.value) {
     currentLodTier.value = nextLod
+  }
+  if (hoveredOrbitPlanetId.value !== null && !canHoverPlanetOrbits(camera.zoom, nextLod)) {
+    hoveredOrbitPlanetId.value = null
   }
   if (renderer) {
     const minZoom = renderer.getMinZoom()

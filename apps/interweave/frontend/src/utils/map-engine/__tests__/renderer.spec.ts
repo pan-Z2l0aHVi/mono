@@ -425,6 +425,26 @@ describe('map/engine/renderer', () => {
         })
         queuedFrames.shift()?.(32)
         expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(0)
+
+        // 近景下仅悬停轨道线（hoveredOrbitPlanetId）会绘制该轨道；缩小至低缩放或 macro 后即使残留 hoveredOrbitPlanetId 也不绘制
+        drawLog.length = 0
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          hoveredOrbitPlanetId: 'pl-gamma',
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(48)
+        expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(1)
+
+        drawLog.length = 0
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.24 })
+        queuedFrames.shift()?.(64)
+        expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(0)
       } finally {
         renderer?.destroy()
       }

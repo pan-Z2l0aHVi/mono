@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { ResourceKind, TagColor } from '@/stores/library'
 
-import { hitTestUniverse } from '../hit-test'
+import { hitTestPlanetOrbit, hitTestUniverse } from '../hit-test'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from '../kinematics'
 import type { RenderUniverse } from '../types'
 
@@ -320,11 +320,57 @@ describe('map/engine/hitTest', () => {
       id: 'star-b'
     })
 
-    // zoom=0.15 时行星最小热区 8/0.15≈53.3，res-1(60,0) 与 res-2(110,0) 热区重叠（距恒星均在热区外）；
-    // 指针移到 res-2 中心时应切到 res-2
+    // zoom=0.25 时行星中观热区重叠（距恒星均在热区外）；指针移到 res-2 中心时应切到 res-2
     expect(hitTestUniverse({ x: 110, y: 0 }, uni, pos, 0.25, { kind: 'planet', id: 'res-1' })).toEqual({
       kind: 'planet',
       id: 'res-2'
     })
+  })
+
+  it('最小 LOD（macro）及低缩放/屏幕过小轨道不触发行星轨道线独立 hover，清晰缩放档正常命中轨道', () => {
+    const base = makeUniverse()
+    const uni: RenderUniverse = {
+      ...base,
+      planets: [
+        base.planets[0],
+        {
+          ...base.planets[0],
+          id: 'res-wide',
+          title: 'Wide Orbit Planet',
+          x: 0,
+          y: 90,
+          orbit: {
+            ...base.planets[0].orbit,
+            semiMajor: 100,
+            semiMinor: 90,
+            initialPhase: Math.PI * 0.5
+          }
+        }
+      ]
+    }
+    const pos = evaluateUniversePositions(uni, 0)
+
+    // 1. macro 最小 LOD（zoom = 0.18）：精确落在轨道椭圆点 (0, 44) 与 (100, 0) 上均不触发轨道 hover，但恒星/行星本体仍可命中
+    expect(hitTestPlanetOrbit({ x: 0, y: 44 }, uni, pos, 0.18, 'macro')).toBeNull()
+    expect(hitTestPlanetOrbit({ x: 100, y: 0 }, uni, pos, 0.18, 'macro')).toBeNull()
+    expect(hitTestUniverse({ x: 0, y: 0 }, uni, pos, 0.18, null, { lod: 'macro' })).toEqual({
+      kind: 'star',
+      id: 'star-a'
+    })
+    expect(hitTestUniverse({ x: 0, y: 90 }, uni, pos, 0.18, null, { lod: 'macro' })).toEqual({
+      kind: 'planet',
+      id: 'res-wide'
+    })
+
+    // 2. meso 低缩放段（zoom = 0.24，轨道过密看不清）：不触发轨道线独立 hover
+    expect(hitTestPlanetOrbit({ x: 100, y: 0 }, uni, pos, 0.24, 'meso')).toBeNull()
+
+    // 3. meso 中段（zoom = 0.5）：屏幕短半轴充足的 res-wide（90 * 0.5 = 45px）可命中，紧贴恒星的小轨道 res-1（44 * 0.5 = 22px）不误触
+    expect(hitTestPlanetOrbit({ x: 100, y: 0 }, uni, pos, 0.5, 'meso')).toBe('res-wide')
+    expect(hitTestPlanetOrbit({ x: 0, y: 44 }, uni, pos, 0.5, 'meso')).toBeNull()
+
+    // 4. micro 微观近景（zoom = 1.0）：两条轨道屏幕半径均清晰可辨，均准确命中
+    expect(hitTestPlanetOrbit({ x: 0, y: 44 }, uni, pos, 1.0, 'micro')).toBe('res-1')
+    expect(hitTestPlanetOrbit({ x: 100, y: 0 }, uni, pos, 1.0, 'micro')).toBe('res-wide')
   })
 })
