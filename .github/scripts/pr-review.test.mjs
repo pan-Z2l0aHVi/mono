@@ -6762,6 +6762,49 @@ exit 2
   assert.equal(exemptOk.pullNumber, 1099)
   assert.deepEqual(exemptStatuses, ['PR review reported:success', 'PR review clearance:success'])
 
+  const exemptAppBotStatuses = []
+  const exemptPullAppBot = {
+    ...exemptPullBot,
+    user: { type: 'Bot', login: 'greypan-merge-bot[bot]', id: 359790815 }
+  }
+  const exemptAppBotOk = commandReportExempt({
+    runtime: makeRuntime({
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      PR_REVIEW_HEAD_SHA: sha2,
+      WORKFLOW_RUN_ID: '3002'
+    }),
+    adapter: {
+      pulls: () => [exemptPullAppBot],
+      repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+      createCommitStatus: (_s, opts) => exemptAppBotStatuses.push(`${opts.context}:${opts.state}`)
+    }
+  })
+  assert.equal(exemptAppBotOk.pullNumber, 1099)
+  assert.equal(exemptAppBotOk.author, 'greypan-merge-bot[bot]')
+  assert.deepEqual(exemptAppBotStatuses, ['PR review reported:success', 'PR review clearance:success'])
+
+  const exemptPullUntrustedBot = {
+    ...exemptPullBot,
+    user: { type: 'Bot', login: 'untrusted-bot[bot]', id: 8888 }
+  }
+  const untrustedBotStatuses = []
+  assert.throws(
+    () =>
+      commandReportExempt({
+        runtime: makeRuntime({
+          GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+          PR_REVIEW_HEAD_SHA: sha2
+        }),
+        adapter: {
+          pulls: () => [exemptPullUntrustedBot],
+          repoInfo: () => ({ owner: { type: 'User', id: 42 } }),
+          createCommitStatus: (_s, opts) => untrustedBotStatuses.push(opts)
+        }
+      }),
+    /unauthorized author/
+  )
+  assert.equal(untrustedBotStatuses.length, 0)
+
   const exemptPullSpoof = {
     ...exemptPullBot,
     user: { type: 'User', login: 'random-user', id: 9999 }
