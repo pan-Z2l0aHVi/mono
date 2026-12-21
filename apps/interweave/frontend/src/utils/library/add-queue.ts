@@ -378,6 +378,19 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     const settledIds = new Set<string>()
 
     function settleItem(item: LibraryQueueItem, settlement: LibraryBatchSettlement) {
+      if (settledIds.has(item.id)) return
+      settledIds.add(item.id)
+      // 状态、队列与进度先同步落定：避免被在途或排队的预览请求拖住进度按钮。
+      if (settlement.ok) {
+        remaining.delete(item.id)
+        const index = queue.value.findIndex(candidate => candidate.id === item.id)
+        if (index >= 0) queue.value.splice(index, 1)
+        queueById.delete(item.id)
+      } else if (!settlement.cancelled) {
+        failureCount.value += 1
+        setItemStatus(item.id, 'failed', settlement.error ?? '导入失败')
+      }
+      progress.value = { ...progress.value, done: progress.value.done + 1 }
       settlements.push(
         (async () => {
           try {
@@ -386,17 +399,6 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
           } catch {
             // 预览释放失败不改变导入结论。
           }
-          if (settlement.ok) {
-            remaining.delete(item.id)
-            const index = queue.value.findIndex(candidate => candidate.id === item.id)
-            if (index >= 0) queue.value.splice(index, 1)
-            queueById.delete(item.id)
-          } else if (!settlement.cancelled) {
-            failureCount.value += 1
-            setItemStatus(item.id, 'failed', settlement.error ?? '导入失败')
-          }
-          settledIds.add(item.id)
-          progress.value = { ...progress.value, done: progress.value.done + 1 }
         })()
       )
     }

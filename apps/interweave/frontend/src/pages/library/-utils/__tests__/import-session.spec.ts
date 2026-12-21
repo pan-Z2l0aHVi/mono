@@ -2,10 +2,13 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { useConfirmQueue } from '@/composables/use-confirm-queue'
-import type { LibraryRuntime } from '@/services/library'
+import { isResourceBatchProgressEvent, type LibraryRuntime, type ResourceBatchProgressDTO } from '@/services/library'
 import { createPreviewLease } from '@/utils/library/preview-lease'
 
-import type { ResourceDTO } from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import {
+  ResourceBatchStatus,
+  type ResourceDTO
+} from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import { ResourceKind } from '../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { createImportSession, IMPORT_CONFIRM_THRESHOLD } from '../import-session'
 
@@ -20,6 +23,9 @@ function createFakeRuntime(
     getClipboardFilePaths?: LibraryRuntime['system']['getClipboardFilePaths']
     readClipboardContent?: LibraryRuntime['system']['readClipboardContent']
     create?: LibraryRuntime['resources']['create']
+    createMany?: LibraryRuntime['resources']['createMany']
+    prepareFilePreview?: LibraryRuntime['resources']['prepareFilePreview']
+    onResourceBatchProgress?: LibraryRuntime['events']['onResourceBatchProgress']
   } = {}
 ) {
   const expandImportEntries = vi.fn<LibraryRuntime['resources']['expandImportEntries']>(
@@ -28,16 +34,19 @@ function createFakeRuntime(
   const findLocationMatches = vi.fn<LibraryRuntime['resources']['findLocationMatches']>(
     overrides.findLocationMatches ?? (async () => [])
   )
-  const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async path => ({
-    kind: ResourceKind.ResourceKindImage,
-    token: `tok:${path}`,
-    media_url: `/media${path}`
-  }))
+  const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(
+    overrides.prepareFilePreview ??
+      (async path => ({
+        kind: ResourceKind.ResourceKindImage,
+        token: `tok:${path}`,
+        media_url: `/media${path}`
+      }))
+  )
   const releaseFilePreview = vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => undefined)
   const create = vi.fn<LibraryRuntime['resources']['create']>(
     overrides.create ?? (async () => fromPartial<ResourceDTO>({ id: 'res-1' }))
   )
-  const createMany = vi.fn<LibraryRuntime['resources']['createMany']>(async () => [])
+  const createMany = vi.fn<LibraryRuntime['resources']['createMany']>(overrides.createMany ?? (async () => []))
   const cancelBatch = vi.fn<LibraryRuntime['resources']['cancelBatch']>(async () => undefined)
   const getClipboardFilePaths = vi.fn<LibraryRuntime['system']['getClipboardFilePaths']>(
     overrides.getClipboardFilePaths ?? (async () => [])
@@ -59,7 +68,7 @@ function createFakeRuntime(
     },
     events: {
       onPreviewRevoked: () => () => {},
-      onResourceBatchProgress: () => () => {}
+      onResourceBatchProgress: overrides.onResourceBatchProgress ?? (() => () => {})
     },
     system: {
       chooseFilePaths: vi.fn<() => Promise<string[]>>(async () => []),
@@ -232,6 +241,120 @@ describe('createImportSession', () => {
         expect(session.queue.value.map(i => i.location)).toEqual(['https://example.com/docs/a', 'https://b.com/y'])
       )
     } finally {
+      lease.dispose()
+    }
+  })
+
+  it('批量导入链接时进度随后端逐项事件实时推进，且跳过事件不被守卫丢弃且不重复计数', async () => {
+    let emitProgress: ((event: ResourceBatchProgressDTO) => void) | undefined
+    let resolveCreateMany:
+      | ((results: Awaited<ReturnType<LibraryRuntime['resources']['createMany']>>) => void)
+      | undefined
+    let batchId = ''
+    const releasePreviews: Array<() => void> = []
+
+    const ctx = createFakeRuntime({
+      prepareFilePreview: () =>
+        new Promise(resolve => {
+          releasePreviews.push(() =>
+            resolve({
+              kind: ResourceKind.ResourceKindWeb,
+              token: 'tok:slow',
+              media_url: '/media/slow'
+            })
+          )
+        }),
+      onResourceBatchProgress: listener => {
+        emitProgress = listener
+        return () => {
+          emitProgress = undefined
+        }
+      },
+      createMany: (id, inputs) => {
+        batchId = id
+        return new Promise(resolve => {
+          resolveCreateMany = resolve
+          inputs
+        })
+      }
+    })
+    const lease = createPreviewLease(ctx.runtime)
+    const upsertResources = vi.fn<(resources: ResourceDTO[]) => void>()
+    const session = createImportSession(ctx.runtime, lease, {
+      confirm: () => {},
+      upsertResources,
+      reportError: () => {},
+      notifyWarning: () => {}
+    })
+
+    try {
+      session.openDialog()
+      session.requestAddURLs(['https://a.example/1', 'https://b.example/2', 'https://c.example/3'])
+      await vi.waitFor(() => expect(session.queue.value).toHaveLength(3))
+
+      const submitting = session.submit()
+      await vi.waitFor(() => expect(batchId).not.toBe(''))
+      expect(emitProgress).toBeDefined()
+      expect(session.progress.value).toEqual({ done: 0, total: 3 })
+
+      const createdDto = fromPartial<ResourceDTO>({ id: 'res-a' })
+      const createdEvent: ResourceBatchProgressDTO = {
+        batch_id: batchId,
+        index: 0,
+        status: ResourceBatchStatus.ResourceBatchStatusCreated,
+        done: 1,
+        total: 3,
+        resource: createdDto,
+        error: ''
+      }
+      const skippedEvent: ResourceBatchProgressDTO = {
+        batch_id: batchId,
+        index: 1,
+        status: ResourceBatchStatus.ResourceBatchStatusSkipped,
+        done: 2,
+        total: 3,
+        error: '已存在'
+      }
+      const failedEvent: ResourceBatchProgressDTO = {
+        batch_id: batchId,
+        index: 2,
+        status: ResourceBatchStatus.ResourceBatchStatusFailed,
+        done: 3,
+        total: 3,
+        error: '抓取失败'
+      }
+
+      // 守卫必须放行全部终态（包含 skipped）
+      expect(isResourceBatchProgressEvent(createdEvent)).toBe(true)
+      expect(isResourceBatchProgressEvent(skippedEvent)).toBe(true)
+      expect(isResourceBatchProgressEvent(failedEvent)).toBe(true)
+
+      // createMany 尚未返回、且预览仍挂起时，进度必须随事件实时推进
+      emitProgress!(createdEvent)
+      expect(session.progress.value).toEqual({ done: 1, total: 3 })
+
+      emitProgress!(skippedEvent)
+      expect(session.progress.value).toEqual({ done: 2, total: 3 })
+
+      emitProgress!(failedEvent)
+      expect(session.progress.value).toEqual({ done: 3, total: 3 })
+
+      // 放行 createMany 与预览后，收尾不重复计数且正确 upsert 资源
+      resolveCreateMany!([
+        { index: 0, resource: createdDto },
+        { index: 1, skipped: true, error: '已存在' },
+        { index: 2, error: '抓取失败' }
+      ])
+      releasePreviews.splice(0).forEach(fn => fn())
+      await submitting
+
+      expect(session.progress.value).toEqual({ done: 3, total: 3 })
+      expect(upsertResources).toHaveBeenCalledTimes(1)
+      expect(upsertResources).toHaveBeenCalledWith([createdDto])
+      expect(session.queue.value.map(item => item.location)).toEqual(['https://b.example/2', 'https://c.example/3'])
+      expect(session.queue.value.map(item => item.status)).toEqual(['failed', 'failed'])
+    } finally {
+      releasePreviews.splice(0).forEach(fn => fn())
       lease.dispose()
     }
   })
