@@ -285,11 +285,13 @@ func isAppearance(value Appearance) bool {
 
 // Settings 是应用设置的持久化形态。字段名即设置文件的 key，改名等于换 schema。
 type Settings struct {
-	Locale                Locale     `json:"locale"`
-	Appearance            Appearance `json:"appearance"`
-	Accent                string     `json:"accent"`
-	ReducedMotion         bool       `json:"reducedMotion"`
-	MinimizeToTrayOnClose bool       `json:"minimizeToTrayOnClose"`
+	Locale        Locale     `json:"locale"`
+	Appearance    Appearance `json:"appearance"`
+	Accent        string     `json:"accent"`
+	ReducedMotion bool       `json:"reducedMotion"`
+	// VideoThumbnailRandomFrame 控制视频缩略图是否截取随机帧作为缓存，默认关闭（取片头安全帧）。
+	VideoThumbnailRandomFrame bool `json:"videoThumbnailRandomFrame"`
+	MinimizeToTrayOnClose     bool `json:"minimizeToTrayOnClose"`
 	// AutoLaunch 控制是否在 macOS / Windows 开机登录后自动启动应用，默认关闭。
 	AutoLaunch bool `json:"autoLaunch"`
 	// AutoCheckUpdates 控制是否在每次启动应用时后台静默检查更新，发现新版本后弹出更新窗口，默认关闭。

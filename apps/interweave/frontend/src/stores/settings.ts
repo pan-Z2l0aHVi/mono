@@ -23,6 +23,7 @@ import {
   type Snapshot,
   type ZoomPreset
 } from '@/services/settings'
+import { bumpVideoThumbnailVersion } from '@/utils/library/thumbnail-state'
 
 export type ThemeAppearance = Appearance
 export type { AccentPreset, LocalePreference, MCPState, MCPStatus, ResolvedLocale, ZoomPreset }
@@ -65,6 +66,7 @@ export const useSettingsStore = defineStore('settings', {
     appearance: state => state.snapshot.appearance,
     accent: state => state.snapshot.accent,
     reducedMotion: state => state.snapshot.reducedMotion,
+    videoThumbnailRandomFrame: state => state.snapshot.videoThumbnailRandomFrame,
     minimizeToTrayOnClose: state => state.snapshot.minimizeToTrayOnClose,
     autoLaunch: state => state.snapshot.autoLaunch,
     autoCheckUpdates: state => state.snapshot.autoCheckUpdates,
@@ -79,9 +81,14 @@ export const useSettingsStore = defineStore('settings', {
   actions: {
     /** 用 Go 快照整体覆盖本地缓存。事件与初次拉取走同一入口。 */
     applySnapshot(snapshot: Snapshot) {
+      const prevLoaded = this.loaded
+      const prevRandomFrame = this.snapshot.videoThumbnailRandomFrame
       this.snapshot = snapshot
       this.loaded = true
       this.loadSettled = true
+      if (prevLoaded && prevRandomFrame !== snapshot.videoThumbnailRandomFrame) {
+        bumpVideoThumbnailVersion()
+      }
     },
     /** 用 Go 推送或拉取的运行态覆盖本地缓存。 */
     applyMCPStatus(status: MCPStatus) {
@@ -129,6 +136,9 @@ export const useSettingsStore = defineStore('settings', {
     },
     async setReducedMotion(reduced: boolean, runtime?: SettingsRuntime) {
       await this.patch({ reducedMotion: reduced }, runtime)
+    },
+    async setVideoThumbnailRandomFrame(enabled: boolean, runtime?: SettingsRuntime) {
+      await this.patch({ videoThumbnailRandomFrame: enabled }, runtime)
     },
     async setMinimizeToTrayOnClose(enabled: boolean, runtime?: SettingsRuntime) {
       await this.patch({ minimizeToTrayOnClose: enabled }, runtime)

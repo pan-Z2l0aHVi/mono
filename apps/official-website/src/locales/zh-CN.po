@@ -221,10 +221,6 @@ msgstr "查看源码"
 msgid "全部历史版本"
 msgstr "全部历史版本"
 
-#: src/pages/interweave/-components/LiveDemoSection.tsx
-msgid "在线直接体验：拖曳窗口边缘或底角，实时感受从桌面宽屏到窄窗侧栏的响应式布局；也支持纯键盘导航。"
-msgstr "在线直接体验：拖曳窗口边缘或底角，实时感受从桌面宽屏到窄窗侧栏的响应式布局；也支持纯键盘导航。"
-
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "对比"
 msgstr "对比"
@@ -584,3 +580,39 @@ msgstr "断链找回"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "扫描确认"
 msgstr "扫描确认"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "切换焦点"
+msgstr "切换焦点"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "移动选中"
+msgstr "移动选中"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "预览、播控或滚屏"
+msgstr "预览、播控或滚屏"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "长按 Space"
+msgstr "长按 Space"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "列表呼出菜单"
+msgstr "列表呼出菜单"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "预览快退/快进（边缘调宽）"
+msgstr "预览快退/快进（边缘调宽）"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "关闭或退出"
+msgstr "关闭或退出"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "常用键盘操作"
+msgstr "常用键盘操作"
+
+#: src/pages/interweave/-components/LiveDemoSection.tsx
+msgid "直接在这里试用：拖动窗口边缘或底角，体验宽屏桌面与窄窗侧栏的自适应切换；支持纯键盘操作。"
+msgstr "直接在这里试用：拖动窗口边缘或底角，体验宽屏桌面与窄窗侧栏的自适应切换；支持纯键盘操作。"

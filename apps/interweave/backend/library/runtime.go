@@ -330,6 +330,13 @@ func (r *Runtime) AppVersionChanged() bool { return r.appVersionChanged }
 // PreviousAppVersion 返回本次启动发生版本变化前记录的旧版本号（全新安装或同版本启动为空串）。
 func (r *Runtime) PreviousAppVersion() string { return r.previousAppVersion }
 
+// SetVideoThumbnailRandomFrame 切换视频缩略图随机抽帧模式。
+func (r *Runtime) SetVideoThumbnailRandomFrame(enabled bool) {
+	if r.thumbs != nil {
+		r.thumbs.SetVideoThumbnailRandomFrame(enabled)
+	}
+}
+
 // SetPreviewEvictHandler 晚绑定 pending 预览 LRU 驱逐回调。
 func (r *Runtime) SetPreviewEvictHandler(handler func(token string)) {
 	r.previews.SetEvictHandler(handler)

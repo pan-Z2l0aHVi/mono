@@ -163,7 +163,7 @@ static int iw_encode_cgimage_jpeg(CGImageRef img, double quality, unsigned char 
 // 启动两阶段异步视频抽帧：
 // 阶段 1: AVAsynchronousKeyValueLoading 加载 tracks 与 duration
 // 阶段 2: AVAssetImageGenerator generateCGImagesAsynchronouslyForTimes
-void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double quality) {
+void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double quality, int randomFrame, double randRatio) {
     @autoreleasepool {
         if (!pathOrURL || maxEdge <= 0) return NULL;
         IWThumbTask *task = iw_task_create();
@@ -219,21 +219,50 @@ void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double
                     return;
                 }
 
-                NSMutableArray<NSValue *> *times = [NSMutableArray arrayWithCapacity:2];
+                NSMutableArray<NSValue *> *times = [NSMutableArray arrayWithCapacity:3];
                 NSError *durErr = nil;
                 AVKeyValueStatus durStatus = [asset statusOfValueForKey:@"duration" error:&durErr];
                 CMTime duration = (durStatus == AVKeyValueStatusLoaded) ? asset.duration : kCMTimeInvalid;
-                if (CMTIME_IS_NUMERIC(duration)) {
-                    double sec = CMTimeGetSeconds(duration);
+                double sec = CMTIME_IS_NUMERIC(duration) ? CMTimeGetSeconds(duration) : 0.0;
+                double clampedRatio = (randRatio != randRatio || randRatio < 0.0) ? 0.0 : (randRatio >= 1.0 ? 0.999999 : randRatio);
+                if (randomFrame) {
+                    double primary = 0.0;
+                    double fallback = 0.0;
                     if (sec > 0.0) {
-                        double primary = sec * 0.1;
-                        if (primary > 1.0) primary = 1.0;
-                        [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(primary, 600)]];
-                        double fallback = (sec >= 4.0) ? (sec * 0.25) : 0.0;
-                        if (fallback > 3.0) fallback = 3.0;
-                        if (fallback != primary) {
-                            [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(fallback, 600)]];
+                        double low = sec * 0.10;
+                        double high = sec * 0.85;
+                        primary = low + clampedRatio * (high - low);
+                        double mid = sec * 0.475;
+                        double shift = sec * 0.30;
+                        if (primary < mid) {
+                            fallback = primary + shift;
+                            if (fallback > high) fallback = high;
+                        } else {
+                            fallback = primary - shift;
+                            if (fallback < low) fallback = low;
                         }
+                    } else {
+                        primary = 0.5 + clampedRatio * 2.5;
+                        if (primary < 1.75) {
+                            fallback = primary + 1.0;
+                            if (fallback > 3.0) fallback = 3.0;
+                        } else {
+                            fallback = primary - 1.0;
+                            if (fallback < 0.5) fallback = 0.5;
+                        }
+                    }
+                    [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(primary, 600)]];
+                    if (fallback != primary) {
+                        [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(fallback, 600)]];
+                    }
+                } else if (sec > 0.0) {
+                    double primary = sec * 0.1;
+                    if (primary > 1.0) primary = 1.0;
+                    [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(primary, 600)]];
+                    double fallback = (sec >= 4.0) ? (sec * 0.25) : 0.0;
+                    if (fallback > 3.0) fallback = 3.0;
+                    if (fallback != primary) {
+                        [times addObject:[NSValue valueWithCMTime:CMTimeMakeWithSeconds(fallback, 600)]];
                     }
                 }
                 if (times.count == 0) {

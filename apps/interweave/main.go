@@ -329,6 +329,7 @@ func run() error {
 			log.Printf("interweave: close library runtime failed: %v", err)
 		}
 	}()
+	rt.SetVideoThumbnailRandomFrame(initialSettings.VideoThumbnailRandomFrame)
 
 	coreLib := rt.Core()
 	// 批量进度的事件出口按「当前窗口」解析；窗口控制器与 app 在 New 后才就绪，用原子指针晚绑定。
@@ -594,6 +595,7 @@ func run() error {
 
 	lastLocalePref := initialSettings.Locale
 	settingsService.OnChange(func(next settings.Settings) {
+		rt.SetVideoThumbnailRandomFrame(next.VideoThumbnailRandomFrame)
 		if mcpServer != nil {
 			mcpServer.Reconcile(next.MCPEnabled, next.MCPPort)
 		}

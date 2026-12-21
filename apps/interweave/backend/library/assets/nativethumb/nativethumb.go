@@ -3,6 +3,8 @@ package nativethumb
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -45,6 +47,7 @@ type Input struct {
 	LoopbackURL string
 	Data        []byte
 	ExtHint     string
+	RandomFrame bool
 }
 
 // Extract 执行平台原生缩略图提取，入口强校验 LoopbackURL 安全不变量。
@@ -103,19 +106,90 @@ func ValidateLoopbackURL(raw string) error {
 // SampleTimestamps 返回跨平台统一的双点黑帧跳过采样时间点（秒）：
 // 优先 min(duration*0.1, 1.0s)（未知时长取 1.0s），偏黑时二次采样 min(duration*0.25, 3.0s)（未知时长取 3.0s）。
 func SampleTimestamps(durationSec float64) [2]float64 {
+	return sampleTimestampsWithRatio(durationSec, false, 0)
+}
+
+// SampleTimestampsForMode 根据是否启用随机帧返回跨平台统一的双点黑帧跳过采样时间点（秒）。
+// 随机模式在 [0.10*d, 0.85*d) 内取主时间点 t1，并在同区间距 t1 为 0.30*d 处取备用点 t2；
+// 未知时长（durationSec <= 0）收敛在 [0.5, 3.0] 秒区间内，避免短视频 seek 越界。
+func SampleTimestampsForMode(durationSec float64, randomFrame bool) [2]float64 {
+	if !randomFrame {
+		return sampleTimestampsWithRatio(durationSec, false, 0)
+	}
+	return sampleTimestampsWithRatio(durationSec, true, randomUnitFloat64())
+}
+
+func randomUnitFloat64() float64 {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return 0.5
+	}
+	return float64(binary.LittleEndian.Uint64(b[:])>>11) / (1 << 53)
+}
+
+func clampUnitRatio(r float64) float64 {
+	if r < 0 || r != r {
+		return 0
+	}
+	if r >= 1 {
+		return 0.999999
+	}
+	return r
+}
+
+func sampleTimestampsWithRatio(durationSec float64, randomFrame bool, randRatio float64) [2]float64 {
+	if !randomFrame {
+		if durationSec <= 0 {
+			return [2]float64{1.0, 3.0}
+		}
+		t1 := durationSec * 0.1
+		if t1 > 1.0 {
+			t1 = 1.0
+		}
+		t2 := durationSec * 0.25
+		if t2 > 3.0 {
+			t2 = 3.0
+		}
+		if t2 <= t1 {
+			t2 = durationSec * 0.5
+		}
+		return [2]float64{t1, t2}
+	}
+
+	r := clampUnitRatio(randRatio)
 	if durationSec <= 0 {
-		return [2]float64{1.0, 3.0}
+		t1 := 0.5 + r*2.5
+		var t2 float64
+		if t1 < 1.75 {
+			t2 = t1 + 1.0
+			if t2 > 3.0 {
+				t2 = 3.0
+			}
+		} else {
+			t2 = t1 - 1.0
+			if t2 < 0.5 {
+				t2 = 0.5
+			}
+		}
+		return [2]float64{t1, t2}
 	}
-	t1 := durationSec * 0.1
-	if t1 > 1.0 {
-		t1 = 1.0
-	}
-	t2 := durationSec * 0.25
-	if t2 > 3.0 {
-		t2 = 3.0
-	}
-	if t2 <= t1 {
-		t2 = durationSec * 0.5
+
+	low := durationSec * 0.10
+	high := durationSec * 0.85
+	t1 := low + r*(high-low)
+	mid := durationSec * 0.475
+	shift := durationSec * 0.30
+	var t2 float64
+	if t1 < mid {
+		t2 = t1 + shift
+		if t2 > high {
+			t2 = high
+		}
+	} else {
+		t2 = t1 - shift
+		if t2 < low {
+			t2 = low
+		}
 	}
 	return [2]float64{t1, t2}
 }

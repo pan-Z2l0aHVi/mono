@@ -239,7 +239,7 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 			return nil, ErrUnsupported
 		}
 		data, err = getWindowsMTAPool().Submit(ctx, func() ([]byte, error) {
-			return extractWindowsVideoFrameMTA(ctx, source, maxEdge)
+			return extractWindowsVideoFrameMTA(ctx, source, maxEdge, in.RandomFrame)
 		})
 	case ModeStill:
 		if in.FilePath == "" && len(in.Data) == 0 {

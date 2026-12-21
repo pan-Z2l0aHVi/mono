@@ -219,14 +219,23 @@ func (t *ThumbnailStore) clearRemoteNegCache(locHash string) {
 	delete(t.remoteNegCache, locHash)
 }
 
-// OpenURLThumbnailWithSize 严格按目标档位打开已落盘的 URL 缩略图（供 HEAD 使用），绝不触发远程抓取。
+// OpenURLThumbnailWithSize 严格按目标档位打开已落盘的 URL 缩略图（默认非随机帧键），绝不触发远程抓取。
 func (t *ThumbnailStore) OpenURLThumbnailWithSize(sourceID string, location string, size int) (*ThumbnailAsset, error) {
+	return t.openURLThumbnailFor(sourceID, location, storage.ResourceKind(""), size, false)
+}
+
+// OpenURLThumbnailForKindWithSize 严格按资源类型与当前随机帧模式打开已落盘的 URL 缩略图（供 HEAD 使用），绝不触发远程抓取。
+func (t *ThumbnailStore) OpenURLThumbnailForKindWithSize(sourceID string, location string, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
+	return t.openURLThumbnailFor(sourceID, location, kind, size, t.videoRandomFrame.Load())
+}
+
+func (t *ThumbnailStore) openURLThumbnailFor(sourceID string, location string, kind storage.ResourceKind, size int, randomFrame bool) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
 	if asset, err := t.openURLFile(t.urlArtworkPathWithTier(sourceID, location, tier), urlArtworkVersion(location), tier); err == nil {
 		return asset, nil
 	}
-	target := t.urlPathWithTier(sourceID, location, tier)
-	return t.openURLFile(target, urlThumbnailVersion(location), tier)
+	target := t.urlPathWithTierFor(sourceID, location, kind, tier, randomFrame)
+	return t.openURLFile(target, urlThumbnailVersionFor(location, kind, randomFrame), tier)
 }
 
 // GetOrBuildURLThumbnail 处理远程 URL Source 的动态压缩图读取：
@@ -236,9 +245,10 @@ func (t *ThumbnailStore) OpenURLThumbnailWithSize(sourceID string, location stri
 // 4. 抓取失败或非图片类型时，降序回退已有最高档位缓存（标记 Fallback: true）。
 func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID string, location string, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
+	randomFrame := t.videoRandomFrame.Load()
 
 	// 1. 目标档位精确命中
-	if asset, err := t.OpenURLThumbnailWithSize(sourceID, location, tier); err == nil {
+	if asset, err := t.openURLThumbnailFor(sourceID, location, kind, tier, randomFrame); err == nil {
 		if t.cacheIdx != nil {
 			t.cacheIdx.TouchAccess(asset.Name)
 		}
@@ -250,10 +260,10 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 
 	locHash := locationHash(location)
 
-	// 2. 降序查找更高档位（art- 优先，其次 url-），本地下采样避免重复拉网
-	if higherPath, isArt, _, ok := t.findHighestURLCache(sourceID, location, tier+1, true); ok {
+	// 2. 降序查找更高档位（art- 优先，其次当前模式 url- / url-rnd-），本地下采样避免重复拉网
+	if higherPath, isArt, _, ok := t.findHighestURLCacheFor(sourceID, location, kind, tier+1, true, randomFrame); ok {
 		gen := t.currentURLGen(sourceID)
-		baseVer := urlThumbnailVersion(location)
+		baseVer := urlThumbnailVersionFor(location, kind, randomFrame)
 		flags := ThumbFlagRemote
 		if isArt {
 			baseVer = urlArtworkVersion(location)
@@ -263,11 +273,11 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 				flags |= ThumbFlagUserPost
 			}
 		}
-		target := t.urlPathWithTier(sourceID, location, tier)
+		target := t.urlPathWithTierFor(sourceID, location, kind, tier, randomFrame)
 		if isArt {
 			target = t.urlArtworkPathWithTier(sourceID, location, tier)
 		}
-		sfKey := "url-down|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
+		sfKey := "url-down|" + sourceID + "|" + baseVer + "|s" + strconv.Itoa(tier)
 		data, err := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
 		})
@@ -315,7 +325,7 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 				}
 			}
 		case storage.ResourceKindVideo:
-			if asset, ok, err := t.getOrBuildRemoteVideoThumbnail(ctx, sourceID, location, locHash, tier); err != nil {
+			if asset, ok, err := t.getOrBuildRemoteVideoThumbnail(ctx, sourceID, location, locHash, tier, randomFrame); err != nil {
 				return nil, err
 			} else if ok {
 				return asset, nil
@@ -342,8 +352,8 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 	}
 
 	// 4. 降序回退任意已有最高档位缓存（标记 Fallback: true 防止浏览器长期强缓存低档图）
-	if fallbackPath, isArt, actualTier, ok := t.findHighestURLCache(sourceID, location, 0, false); ok {
-		baseVer := urlThumbnailVersion(location)
+	if fallbackPath, isArt, actualTier, ok := t.findHighestURLCacheFor(sourceID, location, kind, 0, false, randomFrame); ok {
+		baseVer := urlThumbnailVersionFor(location, kind, randomFrame)
 		if isArt {
 			baseVer = urlArtworkVersion(location)
 		}
@@ -360,6 +370,10 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 }
 
 func (t *ThumbnailStore) findHighestURLCache(sourceID, location string, minTier int, strictAbove bool) (path string, isArt bool, tier int, ok bool) {
+	return t.findHighestURLCacheFor(sourceID, location, storage.ResourceKind(""), minTier, strictAbove, false)
+}
+
+func (t *ThumbnailStore) findHighestURLCacheFor(sourceID, location string, kind storage.ResourceKind, minTier int, strictAbove bool, randomFrame bool) (path string, isArt bool, tier int, ok bool) {
 	for i := len(thumbnailSizeTiers) - 1; i >= 0; i-- {
 		cand := thumbnailSizeTiers[i]
 		if strictAbove && cand < minTier {
@@ -369,7 +383,7 @@ func (t *ThumbnailStore) findHighestURLCache(sourceID, location string, minTier 
 		if _, err := os.Stat(artPath); err == nil {
 			return artPath, true, cand, true
 		}
-		urlPath := t.urlPathWithTier(sourceID, location, cand)
+		urlPath := t.urlPathWithTierFor(sourceID, location, kind, cand, randomFrame)
 		if _, err := os.Stat(urlPath); err == nil {
 			return urlPath, false, cand, true
 		}
@@ -694,13 +708,13 @@ func (t *ThumbnailStore) recordRemoteMemNegCacheIfGenMatches(sourceID string, ex
 
 // rereadURLCacheAfterGenBump 在 singleflight 期间检测到 urlGen 递增（如 PreviewDrawer POST 回填成功）时，
 // 丢弃本次构建结果并回退读盘（Step 1 精确命中 -> Step 2 高档位下采样）。
-func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceID, location, locHash string, tier int) (*ThumbnailAsset, bool) {
-	if asset, err := t.OpenURLThumbnailWithSize(sourceID, location, tier); err == nil {
+func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceID, location, locHash string, kind storage.ResourceKind, tier int, randomFrame bool) (*ThumbnailAsset, bool) {
+	if asset, err := t.openURLThumbnailFor(sourceID, location, kind, tier, randomFrame); err == nil {
 		return asset, true
 	}
-	if higherPath, isArt, _, ok := t.findHighestURLCache(sourceID, location, tier+1, true); ok {
+	if higherPath, isArt, _, ok := t.findHighestURLCacheFor(sourceID, location, kind, tier+1, true, randomFrame); ok {
 		gen := t.currentURLGen(sourceID)
-		baseVer := urlThumbnailVersion(location)
+		baseVer := urlThumbnailVersionFor(location, kind, randomFrame)
 		flags := ThumbFlagRemote
 		if isArt {
 			baseVer = urlArtworkVersion(location)
@@ -710,11 +724,11 @@ func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceI
 				flags |= ThumbFlagUserPost
 			}
 		}
-		target := t.urlPathWithTier(sourceID, location, tier)
+		target := t.urlPathWithTierFor(sourceID, location, kind, tier, randomFrame)
 		if isArt {
 			target = t.urlArtworkPathWithTier(sourceID, location, tier)
 		}
-		sfKey := "url-down|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
+		sfKey := "url-down|" + sourceID + "|" + baseVer + "|s" + strconv.Itoa(tier)
 		data, err := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
 		})
@@ -819,20 +833,22 @@ func (t *ThumbnailStore) awaitRemoteMaster(
 func (t *ThumbnailStore) materializeMasterAndServeTier(
 	ctx context.Context,
 	sourceID, location, locHash string,
+	kind storage.ResourceKind,
 	expectedGen uint64,
 	masterData []byte,
 	tier int,
+	randomFrame bool,
 ) (*ThumbnailAsset, bool, error) {
 	// 若期间 POST 回填递增了 urlGen，统一丢弃本次构建结果并重读最新磁盘缓存。
 	if t.currentURLGen(sourceID) != expectedGen {
-		if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+		if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, kind, tier, randomFrame); ok {
 			return asset, true, nil
 		}
 		return nil, false, nil
 	}
 
-	baseVer := urlThumbnailVersion(location)
-	masterTarget := t.urlPathWithTier(sourceID, location, remoteMasterTier)
+	baseVer := urlThumbnailVersionFor(location, kind, randomFrame)
+	masterTarget := t.urlPathWithTierFor(sourceID, location, kind, remoteMasterTier, randomFrame)
 	masterETag := etagWithTier(baseVer, remoteMasterTier)
 	t.recordThumbFileIfGenMatchesWithFlags(sourceID, expectedGen, masterTarget, masterData, ThumbFlagRemote|ThumbFlagVideoMaster)
 
@@ -852,7 +868,7 @@ func (t *ThumbnailStore) materializeMasterAndServeTier(
 		}
 		return t.openOrMemoryAsset(masterTarget, masterETag, masterData, false), true, nil
 	}
-	tierTarget := t.urlPathWithTier(sourceID, location, tier)
+	tierTarget := t.urlPathWithTierFor(sourceID, location, kind, tier, randomFrame)
 	tierETag := etagWithTier(baseVer, tier)
 	t.recordThumbFileIfGenMatches(sourceID, expectedGen, tierTarget, downData)
 	if asset, openErr := t.openURLFile(tierTarget, baseVer, tier); openErr == nil {
@@ -865,13 +881,18 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 	ctx context.Context,
 	sourceID, location, locHash string,
 	tier int,
+	randomFrame bool,
 ) (*ThumbnailAsset, bool, error) {
 	proxy := t.getRemoteRangeProxy()
 	if proxy == nil {
 		return nil, false, nil
 	}
 	gen := t.currentURLGen(sourceID)
-	sfKey := "url-video|" + sourceID + "|" + locHash
+	mode := "first"
+	if randomFrame {
+		mode = "rnd"
+	}
+	sfKey := "url-video|" + mode + "|" + sourceID + "|" + locHash
 
 	// 超时预算必须从拿到并发槽位后起算，避免多视频并发加载时在 remoteVideoSem 排队阶段就把超时耗光。
 	masterData, err := t.awaitRemoteMaster(ctx, sfKey, noRemoteMasterQueueTimeout, func(flightCtx context.Context) ([]byte, error) {
@@ -897,6 +918,7 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 		data, extErr := extractNativeInputFn(execCtx, nativethumb.Input{
 			LoopbackURL: sess.URL,
 			ExtHint:     extHint,
+			RandomFrame: randomFrame,
 		}, nativethumb.ModeVideoFrame, remoteMasterTier)
 		if extErr != nil {
 			if execCtx.Err() != nil {
@@ -936,13 +958,13 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 			return nil, false, ctx.Err()
 		}
 		if t.currentURLGen(sourceID) != gen {
-			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, storage.ResourceKindVideo, tier, randomFrame); ok {
 				return asset, true, nil
 			}
 		}
 		return nil, false, nil
 	}
-	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, gen, masterData, tier)
+	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, storage.ResourceKindVideo, gen, masterData, tier, randomFrame)
 }
 
 func (t *ThumbnailStore) getOrBuildRemotePDFThumbnail(
@@ -1021,13 +1043,13 @@ func (t *ThumbnailStore) getOrBuildRemotePDFThumbnail(
 			return nil, false, ctx.Err()
 		}
 		if t.currentURLGen(sourceID) != gen {
-			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); ok {
+			if asset, ok := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, storage.ResourceKindDocument, tier, false); ok {
 				return asset, true, nil
 			}
 		}
 		return nil, false, nil
 	}
-	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, gen, masterData, tier)
+	return t.materializeMasterAndServeTier(ctx, sourceID, location, locHash, storage.ResourceKindDocument, gen, masterData, tier, false)
 }
 
 func (t *ThumbnailStore) readRemoteBodyWithLimitAndBufferCap(body io.Reader, maxBytes int64) ([]byte, int64, error) {
@@ -1141,7 +1163,7 @@ func (t *ThumbnailStore) getOrBuildRemoteAudioArtworkThumbnail(
 			return nil, false, ctx.Err()
 		}
 		if t.currentURLGen(sourceID) != gen {
-			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); rereadOK {
+			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, storage.ResourceKindAudio, tier, false); rereadOK {
 				return asset, true, nil
 			}
 		}
@@ -1222,7 +1244,7 @@ func (t *ThumbnailStore) getOrBuildRemoteWebFaviconThumbnail(
 			return nil, false, ctx.Err()
 		}
 		if t.currentURLGen(sourceID) != gen {
-			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, tier); rereadOK {
+			if asset, rereadOK := t.rereadURLCacheAfterGenBump(ctx, sourceID, location, locHash, storage.ResourceKindWeb, tier, false); rereadOK {
 				return asset, true, nil
 			}
 		}

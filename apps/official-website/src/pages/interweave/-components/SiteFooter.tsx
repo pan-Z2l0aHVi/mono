@@ -37,7 +37,7 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
           >
-            <span>GitHub Releases</span>
+            <span>Release</span>
             {'\u00a0'}
             <span aria-hidden="true">↗</span>
           </a>

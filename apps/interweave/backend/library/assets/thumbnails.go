@@ -34,6 +34,7 @@ import (
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
@@ -217,11 +218,12 @@ type ThumbnailStore struct {
 	swr           *swrScheduler
 	offlineLister OfflineSourceLister
 
-	sourceLockMu sync.Mutex
-	sourceLocks  map[string]*sync.Mutex
-	urlWriteSeq  atomic.Uint64
-	postSeqMu    sync.Mutex
-	lastPostSeq  map[string]uint64
+	sourceLockMu     sync.Mutex
+	sourceLocks      map[string]*sync.Mutex
+	urlWriteSeq      atomic.Uint64
+	videoRandomFrame atomic.Bool
+	postSeqMu        sync.Mutex
+	lastPostSeq      map[string]uint64
 
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
@@ -407,10 +409,36 @@ func (t *ThumbnailStore) Close() {
 	}
 }
 
+// SetVideoThumbnailRandomFrame 切换视频缩略图随机抽帧模式；模式变化时清空本地与远程负缓存。
+func (t *ThumbnailStore) SetVideoThumbnailRandomFrame(enabled bool) {
+	if t == nil {
+		return
+	}
+	if t.videoRandomFrame.Swap(enabled) != enabled {
+		t.ensureInit()
+		t.mu.Lock()
+		clear(t.negCache)
+		clear(t.remoteNegCache)
+		cacheIdx := t.cacheIdx
+		ctx := t.closeCtx
+		t.mu.Unlock()
+		if cacheIdx != nil {
+			_ = cacheIdx.ClearAllRemoteNeg(ctx)
+		}
+	}
+}
+
 // thumbnailVersion 由资源类型、原文件修改时间与字节数派生缩略图版本。
 // 视频与音频使用 v2 盐；图片与文档保持原始键。
 func thumbnailVersion(info os.FileInfo, kind storage.ResourceKind) string {
+	return thumbnailVersionFor(info, kind, false)
+}
+
+func thumbnailVersionFor(info os.FileInfo, kind storage.ResourceKind, randomFrame bool) string {
 	base := fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
+	if kind == storage.ResourceKindVideo && randomFrame {
+		return "v2-rnd-" + base
+	}
 	if kind != storage.ResourceKindVideo && kind != storage.ResourceKindAudio {
 		return base
 	}
@@ -419,7 +447,25 @@ func thumbnailVersion(info os.FileInfo, kind storage.ResourceKind) string {
 
 // urlThumbnailVersion 由远程 URL 完整位置派生 16 位十六进制指纹版本。
 func urlThumbnailVersion(location string) string {
+	return urlThumbnailVersionFor(location, storage.ResourceKind(""), false)
+}
+
+func urlThumbnailVersionFor(location string, kind storage.ResourceKind, randomFrame bool) string {
+	if kind == storage.ResourceKindVideo && randomFrame {
+		return "url-rnd-" + locationHash(location)
+	}
 	return "url-" + locationHash(location)
+}
+
+// parseURLBaseVersion 解析 url- 或 url-rnd- 远程缩略图基础版本键。
+func parseURLBaseVersion(baseVer string) (locHash string, isRandom bool, ok bool) {
+	if strings.HasPrefix(baseVer, "url-rnd-") {
+		return strings.TrimPrefix(baseVer, "url-rnd-"), true, true
+	}
+	if strings.HasPrefix(baseVer, "url-") {
+		return strings.TrimPrefix(baseVer, "url-"), false, true
+	}
+	return "", false, false
 }
 
 // urlArtworkVersion 是远程音频内嵌封面的独立缓存键。
@@ -435,12 +481,18 @@ func locationHash(location string) string {
 // fileFingerprintKey 生成跨 pending 与正式请求的统一文件指纹键，避免同文件重复抽帧。
 // 视频与音频带类型盐，防止 pending 的旧管线结果被复用。
 func fileFingerprintKey(originalPath string, info os.FileInfo, kind storage.ResourceKind) string {
+	return fileFingerprintKeyFor(originalPath, info, kind, false)
+}
+
+func fileFingerprintKeyFor(originalPath string, info os.FileInfo, kind storage.ResourceKind, randomFrame bool) string {
 	norm := filepath.Clean(originalPath)
 	if runtime.GOOS == "windows" {
 		norm = strings.ToLower(norm)
 	}
 	raw := fmt.Sprintf("%s\x00%d\x00%d", norm, info.ModTime().UnixNano(), info.Size())
-	if kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio {
+	if kind == storage.ResourceKindVideo && randomFrame {
+		raw = "v2-rnd\x00" + string(kind) + "\x00" + raw
+	} else if kind == storage.ResourceKindVideo || kind == storage.ResourceKindAudio {
 		raw = "v2\x00" + string(kind) + "\x00" + raw
 	}
 	sum := sha256.Sum256([]byte(raw))
@@ -448,19 +500,27 @@ func fileFingerprintKey(originalPath string, info os.FileInfo, kind storage.Reso
 }
 
 func (t *ThumbnailStore) path(sourceID string, info os.FileInfo, kind storage.ResourceKind) string {
-	return t.pathWithTier(sourceID, info, kind, defaultThumbnailSize)
+	return t.pathWithTierFor(sourceID, info, kind, defaultThumbnailSize, false)
 }
 
 func (t *ThumbnailStore) pathWithTier(sourceID string, info os.FileInfo, kind storage.ResourceKind, tier int) string {
-	return filepath.Join(t.dir, sourceID+"."+thumbnailVersion(info, kind)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
+	return t.pathWithTierFor(sourceID, info, kind, tier, false)
+}
+
+func (t *ThumbnailStore) pathWithTierFor(sourceID string, info os.FileInfo, kind storage.ResourceKind, tier int, randomFrame bool) string {
+	return filepath.Join(t.dir, sourceID+"."+thumbnailVersionFor(info, kind, randomFrame)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
 }
 
 func (t *ThumbnailStore) urlPath(sourceID string, location string) string {
-	return t.urlPathWithTier(sourceID, location, defaultThumbnailSize)
+	return t.urlPathWithTierFor(sourceID, location, storage.ResourceKind(""), defaultThumbnailSize, false)
 }
 
 func (t *ThumbnailStore) urlPathWithTier(sourceID string, location string, tier int) string {
-	return filepath.Join(t.dir, sourceID+"."+urlThumbnailVersion(location)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
+	return t.urlPathWithTierFor(sourceID, location, storage.ResourceKind(""), tier, false)
+}
+
+func (t *ThumbnailStore) urlPathWithTierFor(sourceID string, location string, kind storage.ResourceKind, tier int, randomFrame bool) string {
+	return filepath.Join(t.dir, sourceID+"."+urlThumbnailVersionFor(location, kind, randomFrame)+tierSuffix(normalizeThumbnailSize(tier))+".jpg")
 }
 
 func (t *ThumbnailStore) urlArtworkPath(sourceID string, location string) string {
@@ -504,8 +564,9 @@ func (t *ThumbnailStore) OpenFileThumbnail(sourceID string, info os.FileInfo, ki
 // OpenFileThumbnailWithSize 仅打开已落盘的指定档位正式缩略图缓存，绝不触发构建或原生抽帧。
 func (t *ThumbnailStore) OpenFileThumbnailWithSize(sourceID string, info os.FileInfo, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
-	target := t.pathWithTier(sourceID, info, kind, tier)
-	etag := etagWithTier(thumbnailVersion(info, kind), tier)
+	randomFrame := t.videoRandomFrame.Load()
+	target := t.pathWithTierFor(sourceID, info, kind, tier, randomFrame)
+	etag := etagWithTier(thumbnailVersionFor(info, kind, randomFrame), tier)
 	return t.openFile(target, etag)
 }
 
@@ -533,9 +594,10 @@ func (t *ThumbnailStore) OpenPendingThumbnail(originalPath string, info os.FileI
 func (t *ThumbnailStore) OpenPendingThumbnailWithSize(originalPath string, info os.FileInfo, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
 	kind := core.ResourceKindForFile(originalPath)
-	fingerprint := fileFingerprintKey(originalPath, info, kind)
+	randomFrame := t.videoRandomFrame.Load()
+	fingerprint := fileFingerprintKeyFor(originalPath, info, kind, randomFrame)
 	target := t.pendingPathWithTier(fingerprint, tier)
-	etag := etagWithTier(thumbnailVersion(info, kind), tier)
+	etag := etagWithTier(thumbnailVersionFor(info, kind, randomFrame), tier)
 	return t.openFile(target, etag)
 }
 
@@ -549,9 +611,11 @@ func (t *ThumbnailStore) GetOrBuildPendingThumbnail(ctx context.Context, origina
 func (t *ThumbnailStore) GetOrBuildPendingThumbnailWithSize(ctx context.Context, originalPath string, info os.FileInfo, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
 	kind := core.ResourceKindForFile(originalPath)
-	fingerprint := fileFingerprintKey(originalPath, info, kind)
+	randomFrame := t.videoRandomFrame.Load()
+	negFingerprint := fileFingerprintKey(originalPath, info, kind)
+	fingerprint := fileFingerprintKeyFor(originalPath, info, kind, randomFrame)
 	pendingTarget := t.pendingPathWithTier(fingerprint, tier)
-	etag := etagWithTier(thumbnailVersion(info, kind), tier)
+	etag := etagWithTier(thumbnailVersionFor(info, kind, randomFrame), tier)
 
 	asset, err := t.openFile(pendingTarget, etag)
 	if err == nil {
@@ -580,11 +644,11 @@ func (t *ThumbnailStore) GetOrBuildPendingThumbnailWithSize(ctx context.Context,
 		}
 	}
 
-	if t.isNegativeCached(fingerprint) {
+	if t.isNegativeCached(negFingerprint) {
 		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuildWithSize(ctx, fingerprint, fingerprint+tierSuffix(tier), originalPath, tier)
+	data, err := t.awaitBuildWithSizeFor(ctx, negFingerprint, fingerprint+tierSuffix(tier), originalPath, tier, randomFrame)
 	if err != nil {
 		return nil, err
 	}
@@ -615,8 +679,9 @@ func (t *ThumbnailStore) GetOrBuildThumbnail(ctx context.Context, sourceID strin
 //  4. 仍未命中则按文件指纹+档位 singleflight 去重并发构建并落盘（落盘失败返回内存字节）。
 func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, sourceID string, originalPath string, info os.FileInfo, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
-	ver := thumbnailVersion(info, kind)
-	target := t.pathWithTier(sourceID, info, kind, tier)
+	randomFrame := t.videoRandomFrame.Load()
+	ver := thumbnailVersionFor(info, kind, randomFrame)
+	target := t.pathWithTierFor(sourceID, info, kind, tier, randomFrame)
 	etag := etagWithTier(ver, tier)
 	asset, err := t.openFile(target, etag)
 	if err == nil {
@@ -630,9 +695,10 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 		return nil, err
 	}
 
-	fingerprint := fileFingerprintKey(originalPath, info, kind)
+	negFingerprint := fileFingerprintKey(originalPath, info, kind)
+	fingerprint := fileFingerprintKeyFor(originalPath, info, kind, randomFrame)
 	if pendingDir := t.pendingDirPath(); pendingDir != "" {
-		if t.handoffAllPendingTiers(fingerprint, sourceID, info, kind) {
+		if t.handoffAllPendingTiersFor(fingerprint, sourceID, info, kind, randomFrame) {
 			if handedAsset, openErr := t.openFile(target, etag); openErr == nil {
 				t.recordThumbFile(target)
 				return handedAsset, nil
@@ -641,7 +707,7 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 	}
 
 	startGen := t.currentURLGen(sourceID)
-	if higherPath, ok := t.findHighestFileCache(sourceID, info, kind, tier+1); ok {
+	if higherPath, ok := t.findHighestFileCacheFor(sourceID, info, kind, tier+1, randomFrame); ok {
 		sfKey := "file-down|" + sourceID + "|" + ver + "|s" + strconv.Itoa(tier)
 		data, downErr := t.awaitFuncBuild(ctx, sfKey, func() ([]byte, error) {
 			return t.downsampleCachedFile(higherPath, tier)
@@ -658,11 +724,11 @@ func (t *ThumbnailStore) GetOrBuildThumbnailWithSize(ctx context.Context, source
 		}
 	}
 
-	if t.isNegativeCached(fingerprint) {
+	if t.isNegativeCached(negFingerprint) {
 		return nil, ErrUnsupportedThumbnail
 	}
 
-	data, err := t.awaitBuildWithSize(ctx, fingerprint, fingerprint+tierSuffix(tier), originalPath, tier)
+	data, err := t.awaitBuildWithSizeFor(ctx, negFingerprint, fingerprint+tierSuffix(tier), originalPath, tier, randomFrame)
 	if err != nil {
 		return nil, err
 	}
@@ -692,8 +758,12 @@ func (t *ThumbnailStore) findHighestCache(minTier int, pathFor func(int) string)
 }
 
 func (t *ThumbnailStore) findHighestFileCache(sourceID string, info os.FileInfo, kind storage.ResourceKind, minTier int) (string, bool) {
+	return t.findHighestFileCacheFor(sourceID, info, kind, minTier, false)
+}
+
+func (t *ThumbnailStore) findHighestFileCacheFor(sourceID string, info os.FileInfo, kind storage.ResourceKind, minTier int, randomFrame bool) (string, bool) {
 	return t.findHighestCache(minTier, func(cand int) string {
-		return t.pathWithTier(sourceID, info, kind, cand)
+		return t.pathWithTierFor(sourceID, info, kind, cand, randomFrame)
 	})
 }
 
@@ -704,10 +774,14 @@ func (t *ThumbnailStore) findHighestPendingCache(fingerprint string, minTier int
 }
 
 func (t *ThumbnailStore) handoffAllPendingTiers(fingerprint, sourceID string, info os.FileInfo, kind storage.ResourceKind) bool {
+	return t.handoffAllPendingTiersFor(fingerprint, sourceID, info, kind, false)
+}
+
+func (t *ThumbnailStore) handoffAllPendingTiersFor(fingerprint, sourceID string, info os.FileInfo, kind storage.ResourceKind, randomFrame bool) bool {
 	var handed []string
 	for _, cand := range thumbnailSizeTiers {
 		pendingPath := t.pendingPathWithTier(fingerprint, cand)
-		formalTarget := t.pathWithTier(sourceID, info, kind, cand)
+		formalTarget := t.pathWithTierFor(sourceID, info, kind, cand, randomFrame)
 		if err := handoffPendingToFormal(pendingPath, formalTarget); err == nil {
 			handed = append(handed, formalTarget)
 			if rmErr := os.Remove(pendingPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
@@ -774,6 +848,10 @@ func (t *ThumbnailStore) awaitBuild(ctx context.Context, key, originalPath strin
 }
 
 func (t *ThumbnailStore) awaitBuildWithSize(ctx context.Context, fingerprint, key, originalPath string, maxEdge int) ([]byte, error) {
+	return t.awaitBuildWithSizeFor(ctx, fingerprint, key, originalPath, maxEdge, false)
+}
+
+func (t *ThumbnailStore) awaitBuildWithSizeFor(ctx context.Context, fingerprint, key, originalPath string, maxEdge int, randomFrame bool) ([]byte, error) {
 	return t.awaitSingleflight(ctx, key, func(buildCtx context.Context) ([]byte, error) {
 		kind := core.ResourceKindForFile(originalPath)
 		sem := t.buildSem
@@ -793,7 +871,7 @@ func (t *ThumbnailStore) awaitBuildWithSize(ctx context.Context, fingerprint, ke
 		taskCtx, taskCancel := context.WithTimeout(buildCtx, t.effectiveTaskTimeout())
 		defer taskCancel()
 
-		thumb, err := t.buildFileThumbnailWithSize(taskCtx, originalPath, kind, maxEdge)
+		thumb, err := t.buildFileThumbnailWithSizeFor(taskCtx, originalPath, kind, maxEdge, randomFrame)
 		if err == nil && taskCtx.Err() != nil {
 			return nil, taskCtx.Err()
 		}
@@ -879,6 +957,10 @@ func (t *ThumbnailStore) buildFileThumbnail(ctx context.Context, originalPath st
 // buildFileThumbnailWithSize 按 kind 选择降级链并透传目标 maxEdge：图片走 Go 解码，
 // 视频/音频/文档先取内嵌封面，再回退平台原生缩略图（视频使用抽帧模式）。
 func (t *ThumbnailStore) buildFileThumbnailWithSize(ctx context.Context, originalPath string, kind storage.ResourceKind, maxEdge int) ([]byte, error) {
+	return t.buildFileThumbnailWithSizeFor(ctx, originalPath, kind, maxEdge, false)
+}
+
+func (t *ThumbnailStore) buildFileThumbnailWithSizeFor(ctx context.Context, originalPath string, kind storage.ResourceKind, maxEdge int, randomFrame bool) ([]byte, error) {
 	if !core.ThumbnailAllowed(kind, originalPath) {
 		return nil, ErrUnsupportedThumbnail
 	}
@@ -903,7 +985,7 @@ func (t *ThumbnailStore) buildFileThumbnailWithSize(ctx context.Context, origina
 		if data, err := t.buildEmbeddedArtworkThumbnailWithSize(ctx, originalPath, maxEdge); err == nil {
 			return data, nil
 		}
-		return nativeThumbnailWithSize(ctx, originalPath, nativeThumbVideoFrame, maxEdge)
+		return nativeThumbnailWithSizeFor(ctx, originalPath, nativeThumbVideoFrame, maxEdge, randomFrame)
 	case storage.ResourceKindAudio, storage.ResourceKindDocument:
 		if data, err := t.buildEmbeddedArtworkThumbnailWithSize(ctx, originalPath, maxEdge); err == nil {
 			return data, nil
@@ -957,7 +1039,23 @@ func nativeThumbnail(ctx context.Context, originalPath string, mode nativeThumbM
 }
 
 func nativeThumbnailWithSize(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int) ([]byte, error) {
-	data, err := extractNativeThumbnailFn(ctx, originalPath, mode, normalizeThumbnailSize(maxEdge))
+	return nativeThumbnailWithSizeFor(ctx, originalPath, mode, maxEdge, false)
+}
+
+func nativeThumbnailWithSizeFor(ctx context.Context, originalPath string, mode nativeThumbMode, maxEdge int, randomFrame bool) ([]byte, error) {
+	size := normalizeThumbnailSize(maxEdge)
+	var (
+		data []byte
+		err  error
+	)
+	if randomFrame && mode == nativeThumbVideoFrame {
+		data, err = extractNativeInputFn(ctx, nativethumb.Input{
+			FilePath:    originalPath,
+			RandomFrame: true,
+		}, nativethumb.ModeVideoFrame, size)
+	} else {
+		data, err = extractNativeThumbnailFn(ctx, originalPath, mode, size)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -1355,19 +1453,27 @@ func (t *ThumbnailStore) Save(sourceID string, info os.FileInfo, kind storage.Re
 	if t.isClosed() || !validateThumbnailJPEG(data) {
 		return false
 	}
+	randomFrame := t.videoRandomFrame.Load()
 	startGen := t.currentURLGen(sourceID)
-	target := t.path(sourceID, info, kind)
+	target := t.pathWithTierFor(sourceID, info, kind, defaultThumbnailSize, randomFrame)
 	stale, writeErr := t.writeFileThumbIfCurrent(sourceID, startGen, target, data, ThumbFlagUserPost)
 	return !stale && writeErr == nil
 }
 
-// SaveURL 接收前端回填的远程 URL 缩略图：
-// 校验合法 JPEG 后按 <sourceID>.url-<hash16>.jpg 落盘，在锁内尽力清理同 Source 的旧 URL 版本文件
-// （删除失败非致命，由启动期 Prune 兜底），并同步更新离线索引。
+// SaveURL 接收前端回填的远程 URL 缩略图（默认非随机帧键）。
 func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) bool {
+	return t.SaveURLForKind(sourceID, location, storage.ResourceKind(""), data)
+}
+
+// SaveURLForKind 接收前端回填的远程 URL 缩略图：
+// 校验合法 JPEG 后按当前模式键（url- 或视频随机帧 url-rnd-）落盘，在锁内尽力清理同 Source 同模式的旧 URL 版本文件
+// （删除失败非致命，由启动期 Prune 兜底），并同步更新离线索引。
+func (t *ThumbnailStore) SaveURLForKind(sourceID string, location string, kind storage.ResourceKind, data []byte) bool {
 	if t.isClosed() || !validateThumbnailJPEG(data) {
 		return false
 	}
+	randomFrame := t.videoRandomFrame.Load()
+	isRandomKey := kind == storage.ResourceKindVideo && randomFrame
 	locHash := locationHash(location)
 	ok := false
 	t.withSourceLock(sourceID, func() {
@@ -1379,7 +1485,7 @@ func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) 
 			_ = t.cacheIdx.ClearRemoteNeg(t.closeCtx, locHash)
 		}
 
-		target := t.urlPath(sourceID, location)
+		target := t.urlPathWithTierFor(sourceID, location, kind, defaultThumbnailSize, randomFrame)
 		if t.cacheIdx != nil {
 			t.cacheIdx.RemovePendingDelete(target)
 		}
@@ -1388,15 +1494,25 @@ func (t *ThumbnailStore) SaveURL(sourceID string, location string, data []byte) 
 		}
 
 		keepName := filepath.Base(target)
-		prefix := sourceID + ".url-"
+		rndPrefix := sourceID + ".url-rnd-"
+		stdPrefix := sourceID + ".url-"
 		if entries, err := os.ReadDir(t.dir); err == nil {
 			for _, entry := range entries {
 				if entry.IsDir() {
 					continue
 				}
 				name := entry.Name()
-				if name == keepName || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".jpg") {
+				if name == keepName || !strings.HasSuffix(name, ".jpg") {
 					continue
+				}
+				if isRandomKey {
+					if !strings.HasPrefix(name, rndPrefix) {
+						continue
+					}
+				} else {
+					if !strings.HasPrefix(name, stdPrefix) || strings.HasPrefix(name, rndPrefix) {
+						continue
+					}
 				}
 				t.removeThumbFileOrEnqueue(filepath.Join(t.dir, name), sourceID, name)
 			}
@@ -1552,6 +1668,7 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 		log.Printf("interweave: thumbnail prune skipped: %v", err)
 		return
 	}
+	randomFrame := t.videoRandomFrame.Load()
 	entries := make([]thumbnailPruneEntry, 0, len(models))
 	for _, source := range models {
 		if ctx.Err() != nil {
@@ -1559,14 +1676,15 @@ func (t *ThumbnailStore) prune(ctx context.Context, list FileSourceLister) {
 		}
 		entry := thumbnailPruneEntry{SourceID: source.ID}
 		if source.Type == storage.SourceTypeURL {
-			entry.IsRemoteVideo = core.ResourceKindForSource(source) == storage.ResourceKindVideo
+			kind := core.ResourceKindForSource(source)
+			entry.IsRemoteVideo = kind == storage.ResourceKindVideo
 			entry.Versions = map[string]struct{}{
-				urlThumbnailVersion(source.Location): {},
-				urlArtworkVersion(source.Location):   {},
+				urlThumbnailVersionFor(source.Location, kind, randomFrame): {},
+				urlArtworkVersion(source.Location):                         {},
 			}
 		} else if info, err := os.Stat(source.Location); core.ClassifyFileStat(err, info) == core.FileServable {
 			kind := core.ResourceKindForFile(source.Location)
-			entry.Versions = map[string]struct{}{thumbnailVersion(info, kind): {}}
+			entry.Versions = map[string]struct{}{thumbnailVersionFor(info, kind, randomFrame): {}}
 		}
 		entries = append(entries, entry)
 	}

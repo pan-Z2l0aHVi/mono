@@ -6,7 +6,7 @@ package nativethumb
 #cgo LDFLAGS: -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework ImageIO -framework Foundation -framework PDFKit -framework QuickLookThumbnailing
 #include <stdlib.h>
 
-void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double quality);
+void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double quality, int randomFrame, double randRatio);
 void  iw_cancel_video_thumb(void *handle);
 int   iw_wait_video_thumb(void *handle, unsigned char **outData, size_t *outLen);
 void  iw_free_video_thumb(void *handle);
@@ -52,7 +52,13 @@ func extractPlatform(ctx context.Context, in Input, mode Mode, maxEdge int) ([]b
 		cTarget := C.CString(target)
 		defer C.free(unsafe.Pointer(cTarget))
 
-		handle := C.iw_start_video_thumb(cTarget, isURL, C.int(maxEdge), C.double(quality))
+		randomFlag := C.int(0)
+		randRatio := C.double(0)
+		if in.RandomFrame {
+			randomFlag = 1
+			randRatio = C.double(randomUnitFloat64())
+		}
+		handle := C.iw_start_video_thumb(cTarget, isURL, C.int(maxEdge), C.double(quality), randomFlag, randRatio)
 		if handle == nil {
 			return nil, ErrUnsupported
 		}

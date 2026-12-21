@@ -4,6 +4,9 @@ export const REPO_URL = 'https://github.com/pan-Z2l0aHVi/mono'
 export const RELEASES_FALLBACK_URL = `${REPO_URL}/releases`
 export const RELEASES_API_URL = 'https://api.github.com/repos/pan-Z2l0aHVi/mono/releases?per_page=100'
 
+const RELEASE_CACHE_KEY = 'interweave:latest-release:v1'
+const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000
+
 export type DetectedPlatform = 'macos' | 'windows' | 'linux' | 'other'
 
 export interface ReleaseAsset {
@@ -35,6 +38,72 @@ interface GitHubReleasePayload {
   draft?: unknown
   prerelease?: unknown
   assets?: unknown
+}
+
+interface CachedReleasePayload {
+  cachedAt: number
+  release: InterweaveReleaseInfo
+}
+
+function isReleaseAsset(value: unknown): value is ReleaseAsset {
+  if (!value || typeof value !== 'object') return false
+  const asset = value as Record<string, unknown>
+  return (
+    typeof asset.name === 'string' &&
+    asset.name.length > 0 &&
+    typeof asset.downloadUrl === 'string' &&
+    asset.downloadUrl.startsWith('https://') &&
+    typeof asset.sizeBytes === 'number' &&
+    Number.isFinite(asset.sizeBytes) &&
+    asset.sizeBytes >= 0
+  )
+}
+
+function isInterweaveReleaseInfo(value: unknown): value is InterweaveReleaseInfo {
+  if (!value || typeof value !== 'object') return false
+  const info = value as Record<string, unknown>
+  return (
+    typeof info.version === 'string' &&
+    info.version.length > 0 &&
+    typeof info.tagName === 'string' &&
+    info.tagName.startsWith('interweave/v') &&
+    typeof info.releaseUrl === 'string' &&
+    info.releaseUrl.startsWith('https://') &&
+    (info.publishedAt === null || typeof info.publishedAt === 'string') &&
+    (info.macosAsset === null || isReleaseAsset(info.macosAsset)) &&
+    (info.windowsAsset === null || isReleaseAsset(info.windowsAsset)) &&
+    (info.checksumsAsset === null || isReleaseAsset(info.checksumsAsset))
+  )
+}
+
+export function readCachedInterweaveRelease(now = Date.now()): InterweaveReleaseInfo | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(RELEASE_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedReleasePayload>
+    if (
+      typeof parsed.cachedAt !== 'number' ||
+      !Number.isFinite(parsed.cachedAt) ||
+      now - parsed.cachedAt > RELEASE_CACHE_TTL_MS ||
+      now < parsed.cachedAt
+    ) {
+      return null
+    }
+    return isInterweaveReleaseInfo(parsed.release) ? parsed.release : null
+  } catch {
+    return null
+  }
+}
+
+export function writeCachedInterweaveRelease(release: InterweaveReleaseInfo, now = Date.now()): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    const payload: CachedReleasePayload = { cachedAt: now, release }
+    localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(payload))
+  } catch {
+    // Private browsing or quota errors should not block download rendering.
+  }
 }
 
 function parseAsset(raw: GitHubAssetPayload): ReleaseAsset | null {
@@ -102,11 +171,14 @@ export interface ReleaseState {
 }
 
 export function useLatestInterweaveRelease(): ReleaseState {
-  const [state, setState] = useState<ReleaseState>(() => ({
-    status: 'loading',
-    release: null,
-    platform: detectVisitorPlatform()
-  }))
+  const [state, setState] = useState<ReleaseState>(() => {
+    const cached = readCachedInterweaveRelease()
+    return {
+      status: cached ? 'ready' : 'loading',
+      release: cached,
+      platform: detectVisitorPlatform()
+    }
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -123,13 +195,14 @@ export function useLatestInterweaveRelease(): ReleaseState {
       .then(payload => {
         const latest = selectLatestInterweaveRelease(payload)
         if (latest) {
+          writeCachedInterweaveRelease(latest)
           setState(prev => ({ ...prev, status: 'ready', release: latest }))
         } else {
-          setState(prev => ({ ...prev, status: 'fallback', release: null }))
+          setState(prev => (prev.release ? prev : { ...prev, status: 'fallback', release: null }))
         }
       })
       .catch(() => {
-        setState(prev => ({ ...prev, status: 'fallback', release: null }))
+        setState(prev => (prev.release ? prev : { ...prev, status: 'fallback', release: null }))
       })
       .finally(() => {
         window.clearTimeout(timer)
