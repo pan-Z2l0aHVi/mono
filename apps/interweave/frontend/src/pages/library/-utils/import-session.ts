@@ -225,7 +225,7 @@ export function createImportSession(
   function createURLBatch(
     items: LibraryQueueItem[],
     settle: (itemId: string, settlement: LibraryBatchSettlement) => void,
-    pendingUpserts: ResourceDTO[]
+    recordUpsert: (resource: ResourceDTO) => void
   ): LibraryBatchTask {
     const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const inputs: CreateResourceInputDTO[] = items.map(item => ({
@@ -238,10 +238,20 @@ export function createImportSession(
       if (event.batch_id !== batchId) return
       const item = items[event.index]
       if (!item) return
-      if (event.status === 'created') addQueue.setItemStatus(item.id, 'created')
-      else if (event.status === 'skipped') {
-        addQueue.setItemStatus(item.id, 'failed', event.error || '资源库中已存在同一来源，已自动跳过')
-      } else addQueue.setItemStatus(item.id, 'failed', event.error ?? '导入失败')
+      if (event.status === 'created') {
+        if (event.resource) recordUpsert(event.resource)
+        settle(item.id, { ok: true })
+        return
+      }
+      if (event.status === 'cancelled') {
+        settle(item.id, { ok: false, cancelled: true })
+        return
+      }
+      if (event.status === 'skipped') {
+        settle(item.id, { ok: false, error: event.error || '资源库中已存在同一来源，已自动跳过' })
+        return
+      }
+      settle(item.id, { ok: false, error: event.error ?? '导入失败' })
     })
     const done = (async () => {
       try {
@@ -258,7 +268,7 @@ export function createImportSession(
             return
           }
           settle(item.id, { ok: Boolean(result.resource) && !result.error, error: result.error })
-          if (result.resource) pendingUpserts.push(result.resource)
+          if (result.resource) recordUpsert(result.resource)
         })
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : '批量导入失败'
@@ -272,13 +282,19 @@ export function createImportSession(
 
   async function submit() {
     const pendingUpserts: ResourceDTO[] = []
+    const pendingUpsertIds = new Set<string>()
+    function recordUpsert(resource: ResourceDTO) {
+      if (pendingUpsertIds.has(resource.id)) return
+      pendingUpsertIds.add(resource.id)
+      pendingUpserts.push(resource)
+    }
     try {
       const completed = await addQueue.submit(
         async item => {
           const saved = await addFileResource(item)
-          if (isResourceDTO(saved)) pendingUpserts.push(saved)
+          if (isResourceDTO(saved)) recordUpsert(saved)
         },
-        (items, settle): LibraryBatchTask => createURLBatch(items, settle, pendingUpserts)
+        (items, settle): LibraryBatchTask => createURLBatch(items, settle, recordUpsert)
       )
       if (completed) {
         open.value = false

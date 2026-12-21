@@ -300,7 +300,12 @@ export function isResourceBatchProgressEvent(value: unknown): value is ResourceB
   const event = value as Record<string, unknown>
   if (typeof event.batch_id !== 'string' || !event.batch_id) return false
   if (typeof event.index !== 'number' || typeof event.done !== 'number' || typeof event.total !== 'number') return false
-  return event.status === 'created' || event.status === 'failed' || event.status === 'cancelled'
+  return (
+    event.status === 'created' ||
+    event.status === 'skipped' ||
+    event.status === 'failed' ||
+    event.status === 'cancelled'
+  )
 }
 
 function isStringArray(value: unknown): value is string[] {
