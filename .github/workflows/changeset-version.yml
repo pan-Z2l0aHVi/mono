@@ -23,6 +23,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       # 空壳 changeset 快退预检（fail-closed）：仅在无 pre.json 且全部 .changeset/*.md 为合法空壳 frontmatter 时跳过全量 pnpm install；
       # 任意 pre.json、非空包声明或畸形 frontmatter 一律回落走完整 changesets 流程。
@@ -77,18 +78,45 @@ jobs:
           pnpm exec changeset status --output="$RUNNER_TEMP/changeset-status.json"
           node .github/scripts/detect-pending-changesets.mjs "$RUNNER_TEMP/changeset-status.json"
 
+      # 使用单仓 GitHub App 短效 token（greypan-merge-bot[bot]）创建/更新发版 PR：
+      # 默认 GITHUB_TOKEN 触发的 CI 会停在 action_required，且完成后不会派发下游 workflow_run，
+      # 导致 pr-review-report.yml 无法为 changeset-release/main 上报必需双 status 而死锁。
+      # 未配置 App secrets（如 fork）时优雅回落到 secrets.GITHUB_TOKEN。
+      - name: Check GitHub App credentials
+        id: app_config
+        if: steps.precheck.outputs.has-work == 'true' && steps.changesets.outputs.has-changesets == 'true'
+        shell: bash
+        env:
+          PR_QUEUE_APP_ID: ${{ secrets.PR_QUEUE_APP_ID }}
+          PR_QUEUE_APP_PRIVATE_KEY: ${{ secrets.PR_QUEUE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PR_QUEUE_APP_ID:-}" || -z "${PR_QUEUE_APP_PRIVATE_KEY:-}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "PR queue GitHub App secrets are not configured; falling back to GITHUB_TOKEN"
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub App token
+        id: app_token
+        if: steps.precheck.outputs.has-work == 'true' && steps.changesets.outputs.has-changesets == 'true' && steps.app_config.outputs.configured == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PR_QUEUE_APP_ID }}
+          private-key: ${{ secrets.PR_QUEUE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create or update version pull request
         if: steps.precheck.outputs.has-work == 'true' && steps.changesets.outputs.has-changesets == 'true'
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
           version-script: sh apps/interweave/scripts/changeset-version.sh
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
 
       # No `gh workflow run` here on purpose: a version pull request is validated by the run
-      # its own `pull_request` event triggers. Dispatching the same commit again raced that
-      # run inside one concurrency group, which cancelled the dispatch only while it was still
-      # in flight; otherwise the whole CI simply ran twice. If GitHub holds a version PR run
-      # at `action_required`, approve it instead; the measured history and its limits live in
-      # docs/agents/ci.md.
+      # its own `pull_request` event triggers. With the GitHub App token above, both `CI` and
+      # downstream `workflow_run` (`PR Review Report`) fire automatically without `action_required`.

@@ -1578,8 +1578,24 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.ok(!version.includes('cache-seed'), 'the extra main cache-seed job must stay removed')
   assert.ok(!version.includes('actions/cache@'), 'versioning must not add a replacement cache-seed job')
-  assert.ok(workflowJob(version, 'version').includes('ref: main'))
-  assert.match(workflowJob(version, 'version'), /queue: max/)
+  const versionJobText = workflowJob(version, 'version')
+  assert.ok(versionJobText.includes('ref: main'))
+  assert.ok(versionJobText.includes('persist-credentials: false'))
+  assert.match(versionJobText, /queue: max/)
+  assert.match(
+    versionJobText,
+    /actions\/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc/,
+    'changeset-version.yml GitHub App token action must stay pinned to exact commit SHA'
+  )
+  assert.match(versionJobText, /PR_QUEUE_APP_ID: \$\{\{ secrets\.PR_QUEUE_APP_ID \}\}/)
+  assert.match(versionJobText, /PR_QUEUE_APP_PRIVATE_KEY: \$\{\{ secrets\.PR_QUEUE_APP_PRIVATE_KEY \}\}/)
+  assert.match(versionJobText, /permission-contents: write/)
+  assert.match(versionJobText, /permission-pull-requests: write/)
+  assert.match(
+    versionJobText,
+    /github-token: \$\{\{ steps\.app_token\.outputs\.token \|\| secrets\.GITHUB_TOKEN \}\}/,
+    'changeset-version.yml must prefer GitHub App token and fall back to GITHUB_TOKEN'
+  )
 
   const expectedPrepareGuard = `github.event.pull_request.merged == true && github.event.pull_request.head.ref == '${RELEASE_BRANCH}'`
   function assertPrepareGuard(text, file) {

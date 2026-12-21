@@ -4507,7 +4507,8 @@ export function commandReportExempt({ runtime, env, adapter } = {}) {
   const authorLogin = pull.user?.login ?? ''
   const authorId = pull.user?.id
   const authorAssoc = pull.author_association ?? ''
-  const isReleaseBot = authorType === 'Bot' && authorLogin === 'github-actions[bot]'
+  const trustedReleaseBots = new Set(['github-actions[bot]', 'greypan-merge-bot[bot]'])
+  const isReleaseBot = authorType === 'Bot' && trustedReleaseBots.has(authorLogin)
   const isMaintainer = isAuthorizedMaintainer({
     authorType,
     authorId,
