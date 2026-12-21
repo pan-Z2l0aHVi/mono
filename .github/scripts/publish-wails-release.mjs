@@ -12,7 +12,12 @@ const DEFAULT_CHANGELOG_PATH = 'apps/interweave/CHANGELOG.md'
 const TAG_PREFIX = 'interweave/v'
 
 function expectedAssets(version) {
-  return [`interweave-${version}-macos-arm64.dmg`, `interweave-${version}-windows-x64.exe`, 'checksums.txt']
+  return [
+    `interweave-${version}-macos-arm64.dmg`,
+    `interweave-${version}-windows-x64.exe`,
+    `interweave-${version}-linux-x64.deb`,
+    'checksums.txt'
+  ]
 }
 
 export function buildReleaseNotes({
@@ -40,7 +45,7 @@ function parseChecksums(content, version) {
     parsed.set(match[2], match[1].toLowerCase())
   }
   if (parsed.size !== expected.length || expected.some(name => !parsed.has(name))) {
-    throw new Error('checksums.txt must list both desktop binaries exactly once')
+    throw new Error('checksums.txt must list all desktop binaries exactly once')
   }
   return parsed
 }
