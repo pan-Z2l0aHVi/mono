@@ -5,6 +5,8 @@ package systemproxy
 import (
 	"net/http"
 	"net/url"
+
+	"golang.org/x/net/http/httpproxy"
 )
 
 type systemProxyLookup func(req *http.Request) (*url.URL, error)
@@ -31,7 +33,16 @@ func (r *proxyResolver) Resolve(req *http.Request) (*url.URL, error) {
 	return r.env(req)
 }
 
-var defaultProxyResolver = newProxyResolver(defaultPlatformProxyLookup(), http.ProxyFromEnvironment)
+// envProxyFromEnvironment 按请求动态读取 HTTP_PROXY / HTTPS_PROXY / NO_PROXY，
+// 避免标准库 http.ProxyFromEnvironment 因 sync.Once 缓存导致环境变量变化后不生效。
+func envProxyFromEnvironment(req *http.Request) (*url.URL, error) {
+	if req == nil || req.URL == nil {
+		return nil, nil
+	}
+	return httpproxy.FromEnvironment().ProxyFunc()(req.URL)
+}
+
+var defaultProxyResolver = newProxyResolver(defaultPlatformProxyLookup(), envProxyFromEnvironment)
 
 /*
  * SystemProxy 把平台的系统代理设置解析成 http.Transport.Proxy 的形状，供装配处
@@ -44,8 +55,9 @@ var defaultProxyResolver = newProxyResolver(defaultPlatformProxyLookup(), http.P
  *   - linux：gsettings（GNOME 系桌面）读 manual 模式的 http/https；
  *   - 其他：无系统读取。
  *
- * 系统没有给出代理、或读取失败（无 gsettings、注册表不可读等）时回落 ProxyFromEnvironment：
- * 代理解析失败不该让业务请求失败。PAC 自动配置脚本不计算（产品取舍），对应场景回落环境变量。
+ * 系统没有给出代理、或读取失败（无 gsettings、注册表不可读等）时回落环境变量
+ * （HTTP_PROXY / HTTPS_PROXY / NO_PROXY）：代理解析失败不该让业务请求失败。
+ * PAC 自动配置脚本不计算（产品取舍），对应场景回落环境变量。
  */
 func SystemProxy(req *http.Request) (*url.URL, error) {
 	return defaultProxyResolver.Resolve(req)

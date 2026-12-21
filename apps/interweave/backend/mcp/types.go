@@ -352,6 +352,7 @@ type RefreshSourceInput struct {
 type RefreshSourceOutput struct {
 	SourceType string            `json:"sourceType"`
 	Available  bool              `json:"available"`
+	Outcome    string            `json:"outcome,omitempty"`
 	Reason     string            `json:"reason,omitempty"`
 	Resource   ResourceDetailDTO `json:"resource"`
 }

@@ -20,7 +20,7 @@ import (
 var ErrSSRFBlocked = errors.New("outbound request blocked by SSRF policy")
 
 const (
-	maxSSRFRedirects       = 3
+	maxSSRFRedirects       = 8
 	maxRangeProxyRedirects = 8
 )
 
@@ -90,7 +90,7 @@ type ipLookupFunc func(ctx context.Context, host string) ([]net.IPAddr, error)
 //   - 仅允许 http/https，Proxy: nil 禁代理穿透；
 //   - 保持 req.URL.Host 为原始域名且不改写共享 TLSConfig（保留原生 TLS SNI 与 HTTP/2 协商）；
 //   - 在 Transport.DialContext 中解析 DNS、校验全部返回 IP 后直连已校验字面量 IP（消除 DNS Rebinding TOCTOU）；
-//   - CheckRedirect 限制跳转 <= 3 次并每跳重检协议。
+//   - CheckRedirect 限制跳转 <= 8 次并每跳重检协议。
 func NewSSRFSafeClient(timeout time.Duration) *http.Client {
 	return newSSRFSafeClientWithLookup(timeout, nil, nil)
 }
@@ -200,10 +200,70 @@ func newSSRFSafeClientWithLookup(
 	}
 }
 
+// NewSSRFSafeClientWithProxy 构建支持系统/环境代理与 SSRF 校验的出站客户端：
+//   - 未命中代理（或代理关闭）：直连并严格校验所有解析 IP 为公网 IP；
+//   - 命中代理：对本地 DNS 做预检（拦截环回/私网/链路本地/内网转换段），交由代理执行远端解析，
+//     代理连接失败时回退到 SSRF 直连 Transport；
+//   - CheckRedirect 限制 <= 8 跳且每跳重检协议。
+func NewSSRFSafeClientWithProxy(timeout time.Duration, proxy ProxyFunc) *http.Client {
+	return newSSRFSafeClientWithProxyAndLookup(timeout, proxy, nil, nil)
+}
+
+func newSSRFSafeClientWithProxyAndLookup(
+	timeout time.Duration,
+	proxy ProxyFunc,
+	lookup ipLookupFunc,
+	dialer *net.Dialer,
+) *http.Client {
+	if timeout <= 0 {
+		timeout = 8 * time.Second
+	}
+	directTransport := newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP)
+
+	var rt http.RoundTripper = directTransport
+	if proxy != nil {
+		proxyDialer := dialer
+		if proxyDialer == nil {
+			proxyDialer = &net.Dialer{
+				Timeout:   5 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}
+		}
+		rawProxyTransport := &http.Transport{
+			Proxy:                 proxy,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          16,
+			IdleConnTimeout:       30 * time.Second,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+			DialContext:           proxyDialer.DialContext,
+		}
+		rt = &ssrfProxyPrecheckTransport{
+			proxied: proxyfallback.New(rawProxyTransport, directTransport),
+			direct:  directTransport,
+			proxy:   proxy,
+			lookup:  lookup,
+		}
+	}
+
+	return &http.Client{
+		Timeout:       timeout,
+		Transport:     rt,
+		CheckRedirect: newSSRFCheckRedirect(maxSSRFRedirects),
+	}
+}
+
 // NewSSRFSafeFetcher 构建使用受限 SSRF 安全客户端的 Fetcher，专供 MCP 触发的 URL 探测与下载使用。
+// 默认遵循环境变量代理配置（HTTP_PROXY/HTTPS_PROXY/NO_PROXY）与 INTERWEAVE_PROBE_USE_PROXY 开关。
 func NewSSRFSafeFetcher(timeout time.Duration) *Fetcher {
+	return NewSSRFSafeFetcherWithProxy(timeout, ToggleableProxy(DynamicEnvProxy, nil))
+}
+
+// NewSSRFSafeFetcherWithProxy 构建带指定代理解析函数（如 macOS/Windows/Linux 系统代理 + 环境变量回落）的 SSRF 安全 Fetcher。
+func NewSSRFSafeFetcherWithProxy(timeout time.Duration, proxy ProxyFunc) *Fetcher {
 	return &Fetcher{
-		client: NewSSRFSafeClient(timeout),
+		client: NewSSRFSafeClientWithProxy(timeout, proxy),
+		proxy:  proxy,
 	}
 }
 

@@ -2,13 +2,17 @@ package remote
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/http/httpproxy"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
 )
@@ -90,19 +94,117 @@ func parseRetryAfter(raw string, now time.Time) time.Duration {
 	return 0
 }
 
+const (
+	// envProbeUseProxy 控制 URL 探测是否遵循代理配置（HTTP_PROXY/HTTPS_PROXY/NO_PROXY 与系统代理）。
+	// 默认开启；设为 "0" / "false" / "off" / "no" 时强制直连。
+	envProbeUseProxy = "INTERWEAVE_PROBE_USE_PROXY"
+	// maxProbeRedirects 限制探测路径的最大重定向跳数，避免重定向环路并覆盖多跳域名轮换。
+	maxProbeRedirects = 10
+)
+
+// DynamicEnvProxy 按请求动态读取 HTTP_PROXY / HTTPS_PROXY / NO_PROXY，
+// 避免标准库 http.ProxyFromEnvironment 的 sync.Once 缓存导致运行时变更不生效。
+func DynamicEnvProxy(req *http.Request) (*url.URL, error) {
+	if req == nil || req.URL == nil {
+		return nil, nil
+	}
+	return httpproxy.FromEnvironment().ProxyFunc()(req.URL)
+}
+
+// ProbeProxyEnabledFromEnv 读取环境变量开关，默认开启代理。
+func ProbeProxyEnabledFromEnv() bool {
+	raw := strings.TrimSpace(strings.ToLower(os.Getenv(envProbeUseProxy)))
+	switch raw {
+	case "0", "false", "off", "no":
+		return false
+	default:
+		return true
+	}
+}
+
+// ToggleableProxy 为代理解析函数叠加可配置的运行时开关；关闭时返回 (nil, nil) 走直连。
+func ToggleableProxy(proxy ProxyFunc, enabled func() bool) ProxyFunc {
+	if proxy == nil {
+		return nil
+	}
+	return func(req *http.Request) (*url.URL, error) {
+		if enabled != nil {
+			if !enabled() {
+				return nil, nil
+			}
+		} else if !ProbeProxyEnabledFromEnv() {
+			return nil, nil
+		}
+		return proxy(req)
+	}
+}
+
+var (
+	errTooManyRedirects         = errors.New("stopped after too many redirects")
+	errDisallowedRedirectScheme = errors.New("disallowed redirect scheme")
+)
+
+func newDefaultCheckRedirect(maxRedirects int) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return fmt.Errorf("%w (max %d)", errTooManyRedirects, maxRedirects)
+		}
+		scheme := strings.ToLower(strings.TrimSpace(req.URL.Scheme))
+		if scheme != "http" && scheme != "https" {
+			return fmt.Errorf("%w %q", errDisallowedRedirectScheme, req.URL.Scheme)
+		}
+		return nil
+	}
+}
+
 // WithProxy 注入系统代理解析。读取 OS 设置的能力在 backend/native（见 native.SystemProxy），
 // remote 只接收注入：出站 HTTP 的边界在 remote，OS 边界在 native，装配在 main.go。
 // 代理进程退出后残留的系统配置不应拖垮抓取：代理连接失败时 GET 请求回退直连。
 func WithProxy(proxy ProxyFunc) FetcherOption {
 	return func(f *Fetcher) {
 		f.proxy = proxy
-		// Transport 的 Proxy 每个请求都会被调用，系统设置变化因此按请求生效；
-		// 单例 Transport 保住连接池，不为每次请求重建。
+		f.rebuildProxyTransport()
+	}
+}
+
+// WithProxyEnabled 注入运行时代理总开关（如设置项或测试开关）；为 nil 时回落环境变量开关。
+func WithProxyEnabled(enabled func() bool) FetcherOption {
+	return func(f *Fetcher) {
+		f.proxyEnabled = enabled
+		f.rebuildProxyTransport()
+	}
+}
+
+func (f *Fetcher) effectiveProxy() ProxyFunc {
+	base := f.proxy
+	if base == nil {
+		base = DynamicEnvProxy
+	}
+	return ToggleableProxy(base, f.proxyEnabled)
+}
+
+// ProxyFunc 返回当前 Fetcher 实际生效的代理解析函数（含运行时开关），供 SSRF-safe Fetcher 复用。
+func (f *Fetcher) ProxyFunc() ProxyFunc {
+	if f == nil {
+		return ToggleableProxy(DynamicEnvProxy, nil)
+	}
+	return f.effectiveProxy()
+}
+
+func (f *Fetcher) rebuildProxyTransport() {
+	if f.customTransport {
+		return
+	}
+	// Transport 的 Proxy 每个请求都会被调用，系统设置与开关变化因此按请求生效；
+	// 单例 Transport 保住连接池，不为每次请求重建。
+	if f.proxy != nil {
 		f.client.Transport = proxyfallback.New(
-			newPooledTransport(f.proxy),
+			newPooledTransport(f.effectiveProxy()),
 			newPooledTransport(nil),
 		)
+		return
 	}
+	f.client.Transport = newPooledTransport(f.effectiveProxy())
 }
 
 // WithTransport 注入自定义 http.RoundTripper（用于离线单测隔离 Fetcher 自身出站请求，不影响 RangeProxyClient）。
@@ -110,6 +212,7 @@ func WithProxy(proxy ProxyFunc) FetcherOption {
 func WithTransport(rt http.RoundTripper) FetcherOption {
 	return func(f *Fetcher) {
 		if rt != nil {
+			f.customTransport = true
 			f.client.Transport = rt
 		}
 	}
@@ -117,10 +220,13 @@ func WithTransport(rt http.RoundTripper) FetcherOption {
 
 // NewFetcher 建立Fetcher：默认 10 秒总时限（纳入预算的产品规则），可经 FetcherOption 定制。
 func NewFetcher(options ...FetcherOption) *Fetcher {
-	f := &Fetcher{client: &http.Client{
-		Timeout:   10 * time.Second,
-		Transport: newPooledTransport(http.ProxyFromEnvironment),
-	}}
+	f := &Fetcher{
+		client: &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: newDefaultCheckRedirect(maxProbeRedirects),
+		},
+	}
+	f.rebuildProxyTransport()
 	for _, option := range options {
 		option(f)
 	}
@@ -174,7 +280,7 @@ func (f *Fetcher) GetDownloadStreamWithMeta(ctx context.Context, targetURL strin
 		Transport: f.client.Transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
-				return fmt.Errorf("stopped after 10 redirects")
+				return fmt.Errorf("%w (max 10)", errTooManyRedirects)
 			}
 			req.Header.Set("User-Agent", DefaultUserAgent)
 			req.Header.Set("Accept", "*/*")

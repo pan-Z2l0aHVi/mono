@@ -209,7 +209,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		protectedDirs = append(protectedDirs, thumbDir)
 	}
 	coreLib.SetInternalProtectedDirs(protectedDirs)
-	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcher(8 * time.Second))
+	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcherWithProxy(8*time.Second, fetcher.ProxyFunc()))
 	coreLib.SetMediaMetaProber(fileMediaMetaProber{})
 	previews := assets.NewPendingPreviewRegistry()
 

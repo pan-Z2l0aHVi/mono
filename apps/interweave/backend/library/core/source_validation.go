@@ -14,7 +14,7 @@ type sourceInputOptions struct {
 
 // prepareSourceInput 统一执行入口归一化与可用性探测，供纳入、追加、更换与找回路径复用。
 // requireServableFile 为 true 时，本地文件不可服务直接返回 ErrFileNotServable；
-// 网络链接格式合法即可通过（探测不可达时由 outcome.available = false 表达）。
+// 网络链接格式合法即可通过（探测不可达时由 outcome.available() == false 表达）。
 func (s *Library) prepareSourceInput(
 	ctx context.Context,
 	input string,
@@ -30,7 +30,7 @@ func (s *Library) prepareSourceInput(
 	if probeErr != nil {
 		return "", probeOutcome{}, probeErr
 	}
-	if srcType == storage.SourceTypeFile && opts.requireServableFile && !outcome.available {
+	if srcType == storage.SourceTypeFile && opts.requireServableFile && !outcome.available() {
 		return "", probeOutcome{}, ErrFileNotServable
 	}
 	return location, outcome, nil

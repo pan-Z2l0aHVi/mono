@@ -24,6 +24,7 @@ type RefreshSourceResult struct {
 	Resource   *ResourceView
 	SourceType storage.SourceType
 	Available  bool
+	Outcome    ProbeOutcome
 	Reason     string
 }
 
@@ -340,6 +341,22 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 		return RefreshSourceResult{}, probeErr
 	}
 
+	// 网络层错误（TLS reset / 连接重置 / 超时 / 临时 DNS 失败）无法判定死链：
+	// 不覆盖既有 available 状态与元数据，返回独立 inconclusive 状态，待网络/代理恢复后刷新即可恢复为 true。
+	if src.Type == storage.SourceTypeURL && outcome.outcome == ProbeOutcomeInconclusive {
+		view, err := s.GetResource(ctx, src.ResourceID)
+		if err != nil {
+			return RefreshSourceResult{}, err
+		}
+		return RefreshSourceResult{
+			Resource:   view,
+			SourceType: src.Type,
+			Available:  src.Available,
+			Outcome:    ProbeOutcomeInconclusive,
+			Reason:     "probe_inconclusive",
+		}, nil
+	}
+
 	if _, err := s.ingest.write(ctx, ingestWrite{
 		mode:          ingestRefreshSource,
 		sourceID:      sourceID,
@@ -359,7 +376,7 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 		return RefreshSourceResult{}, err
 	}
 
-	if src.Type == storage.SourceTypeFile && outcome.available {
+	if src.Type == storage.SourceTypeFile && outcome.available() {
 		s.ingest.fingerprints.Record(sourceID, src.Location)
 	}
 	s.clearMediaProbeState(sourceID)
@@ -375,7 +392,7 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 		return RefreshSourceResult{}, err
 	}
 	reason := ""
-	if !outcome.available {
+	if !outcome.available() {
 		if src.Type == storage.SourceTypeFile {
 			reason = "file_unavailable"
 		} else {
@@ -385,7 +402,8 @@ func (s *Library) RefreshSource(ctx context.Context, sourceID string, opts ...Mu
 	return RefreshSourceResult{
 		Resource:   view,
 		SourceType: src.Type,
-		Available:  outcome.available,
+		Available:  outcome.available(),
+		Outcome:    outcome.outcome,
 		Reason:     reason,
 	}, nil
 }
@@ -572,7 +590,7 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 		if _, err := s.ingest.write(ctx, ingestWrite{
 			mode:          ingestRefreshSource,
 			sourceID:      sourceID,
-			probe:         probeOutcome{available: reachability == remote.ReachabilityAvailable, metadataJSON: metadataJSON, media: probed},
+			probe:         probeOutcome{outcome: probeOutcomeFrom(reachability), metadataJSON: metadataJSON, media: probed},
 			mediaMetaMode: mediaMetaFill,
 			beforeTx: func(tx *sql.Tx) error {
 				cur, gErr := s.sources.Get(ctx, tx, sourceID)
