@@ -498,7 +498,7 @@ func readMFVideoFormat(reader *iMFSourceReader) (mfVideoFormat, bool) {
 	}, true
 }
 
-func extractWindowsVideoFrameMTA(ctx context.Context, source string, maxEdge int) ([]byte, error) {
+func extractWindowsVideoFrameMTA(ctx context.Context, source string, maxEdge int, randomFrame bool) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -570,7 +570,7 @@ func extractWindowsVideoFrameMTA(ctx context.Context, source string, maxEdge int
 		durVar.Clear()
 	}
 
-	timestamps := SampleTimestamps(durationSec)
+	timestamps := SampleTimestampsForMode(durationSec, randomFrame)
 	var fallbackImg *image.RGBA
 
 	for idx, sec := range timestamps {

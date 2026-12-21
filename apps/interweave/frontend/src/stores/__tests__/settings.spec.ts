@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { isSnapshot, type MCPStatus, type SettingsRuntime, type Snapshot } from '@/services/settings'
+import { getThumbnailVersion, resetThumbnailState } from '@/utils/library/thumbnail-state'
 
 import { onAccentFor, useSettingsStore } from '../settings'
 
@@ -11,6 +12,7 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     appearance: 'system',
     accent: '#0088fe',
     reducedMotion: false,
+    videoThumbnailRandomFrame: false,
     minimizeToTrayOnClose: false,
     autoLaunch: false,
     autoCheckUpdates: false,
@@ -82,6 +84,7 @@ function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus(
 describe('settings store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    resetThumbnailState()
   })
 
   it('从运行时拉取快照并标记已加载', async () => {
@@ -107,6 +110,7 @@ describe('settings store', () => {
     await store.setAppearance('dark', runtime)
     await store.setAccent('#ffbe00', runtime)
     await store.setReducedMotion(true, runtime)
+    await store.setVideoThumbnailRandomFrame(true, runtime)
     await store.setMinimizeToTrayOnClose(true, runtime)
     await store.setZoom(110, runtime)
     await store.setMCPEnabled(true, runtime)
@@ -116,11 +120,28 @@ describe('settings store', () => {
       { appearance: 'dark' },
       { accent: '#ffbe00' },
       { reducedMotion: true },
+      { videoThumbnailRandomFrame: true },
       { minimizeToTrayOnClose: true },
       { zoom: 110 },
       { mcpEnabled: true },
       { mcpPort: 39000 }
     ])
+  })
+
+  it('仅在已加载后切换 videoThumbnailRandomFrame 时刷新视频缩略图版本', async () => {
+    const { runtime } = fakeRuntime(snapshot({ videoThumbnailRandomFrame: false }))
+    const store = useSettingsStore()
+
+    await store.load(runtime)
+    expect(getThumbnailVersion('vid-1', true)).toBe(0)
+
+    await store.setVideoThumbnailRandomFrame(true, runtime)
+    expect(store.videoThumbnailRandomFrame).toBe(true)
+    expect(getThumbnailVersion('vid-1', true)).toBe(1)
+    expect(getThumbnailVersion('img-1', false)).toBe(0)
+
+    await store.setAppearance('dark', runtime)
+    expect(getThumbnailVersion('vid-1', true)).toBe(1)
   })
 
   it('拉取并同步 MCP 运行态，支持触发重试', async () => {

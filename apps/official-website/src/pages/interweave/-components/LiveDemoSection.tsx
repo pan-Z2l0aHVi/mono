@@ -321,10 +321,53 @@ export function LiveDemoSection() {
 
   return (
     <section id="demo" className="scroll-mt-20 relative z-10 mx-auto max-w-[1280px] px-4 pb-20 sm:px-10 sm:pb-28">
-      <div className="mb-5 flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--site-ink-secondary)]">
-          在线直接体验：拖曳窗口边缘或底角，实时感受从桌面宽屏到窄窗侧栏的响应式布局；也支持纯键盘导航。
-        </p>
+      <div className="mb-5 flex min-h-9 flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <p className="text-sm leading-relaxed text-[var(--site-ink-secondary)]">
+            直接在这里试用：拖动窗口边缘或底角，体验宽屏桌面与窄窗侧栏的自适应切换；支持纯键盘操作。
+          </p>
+          <ul
+            aria-label="常用键盘操作"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--site-ink-muted)]"
+          >
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                Tab
+              </kbd>
+              <span>切换焦点</span>
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                ↑ ↓
+              </kbd>
+              <span>移动选中</span>
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                Space
+              </kbd>
+              <span>预览、播控或滚屏</span>
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                长按 Space
+              </kbd>
+              <span>列表呼出菜单</span>
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                ← →
+              </kbd>
+              <span>预览快退/快进（边缘调宽）</span>
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <kbd className="rounded-md border border-[var(--site-border)] bg-[var(--site-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--site-ink-secondary)]">
+                Esc
+              </kbd>
+              <span>关闭或退出</span>
+            </li>
+          </ul>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isResized && displayedWidth !== null && (

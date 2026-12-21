@@ -5,8 +5,10 @@ export function DownloadSection() {
 
   const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
-  const macosSize = release?.macosAsset ? formatFileSize(release.macosAsset.sizeBytes) : ''
-  const windowsSize = release?.windowsAsset ? formatFileSize(release.windowsAsset.sizeBytes) : ''
+  const macosAsset = release?.macosAsset ?? null
+  const windowsAsset = release?.windowsAsset ?? null
+  const macosSize = macosAsset ? formatFileSize(macosAsset.sizeBytes) : ''
+  const windowsSize = windowsAsset ? formatFileSize(windowsAsset.sizeBytes) : ''
   const highlightMacos = platform !== 'windows'
 
   const platforms = [
@@ -15,8 +17,9 @@ export function DownloadSection() {
       name: 'macOS',
       detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
       minOs: 'macOS 13.0 及以上',
-      href: release?.macosAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
-      cta: release?.macosAsset ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
+      href: macosAsset?.downloadUrl ?? releasePageHref,
+      directDownloadName: macosAsset?.name,
+      cta: macosAsset && release ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
       highlighted: highlightMacos
     },
     {
@@ -24,8 +27,9 @@ export function DownloadSection() {
       name: 'Windows',
       detail: windowsSize ? `Windows x64 · EXE · ${windowsSize}` : 'Windows x64 · EXE',
       minOs: 'Windows 10 及以上',
-      href: release?.windowsAsset?.downloadUrl ?? release?.releaseUrl ?? RELEASES_FALLBACK_URL,
-      cta: release?.windowsAsset ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
+      href: windowsAsset?.downloadUrl ?? releasePageHref,
+      directDownloadName: windowsAsset?.name,
+      cta: windowsAsset && release ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
       highlighted: !highlightMacos
     }
   ]
@@ -42,53 +46,61 @@ export function DownloadSection() {
 
       {/* Platform download cards */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {platforms.map(item => (
-          <div
-            key={item.id}
-            className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 ${
-              item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
-            }`}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--site-ink)]">{item.name}</h3>
-                <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
-              </div>
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08]"
-                aria-hidden="true"
-              >
-                <img src={logoSrc} alt="" width={30} height={30} className="h-[30px] w-[30px] object-contain" />
-              </div>
-            </div>
-
-            <div className="mt-8">
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={item.cta}
-                className="site-focus-ring block w-full rounded-full no-underline"
-              >
-                <web-ui-button
-                  full
-                  variant={item.highlighted ? 'primary' : 'secondary'}
-                  size="44"
-                  tabIndex={-1}
+        {platforms.map(item => {
+          const isDirectDownload = Boolean(item.directDownloadName)
+          return (
+            <div
+              key={item.id}
+              className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-9 ${
+                item.highlighted ? 'ring-1 ring-[var(--site-accent)]/35' : ''
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--site-ink)]">{item.name}</h3>
+                  <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+                </div>
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08]"
                   aria-hidden="true"
-                  className="[--wui-button-cursor:pointer] [--wui-button-px:20px] [--wui-font-size:15px] font-medium"
                 >
-                  <span>
-                    {item.cta}
-                    {'\u00a0'}
-                    <span aria-hidden="true">↗</span>
-                  </span>
-                </web-ui-button>
-              </a>
-              <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
+                  <img src={logoSrc} alt="" width={30} height={30} className="h-[30px] w-[30px] object-contain" />
+                </div>
+              </div>
+
+              <div className="mt-8">
+                <a
+                  href={item.href}
+                  download={item.directDownloadName}
+                  target={isDirectDownload ? undefined : '_blank'}
+                  rel={isDirectDownload ? undefined : 'noopener noreferrer'}
+                  aria-label={item.cta}
+                  className="site-focus-ring block w-full rounded-full no-underline"
+                >
+                  <web-ui-button
+                    full
+                    variant={item.highlighted ? 'primary' : 'secondary'}
+                    size="44"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className="[--wui-button-cursor:pointer] [--wui-button-px:20px] [--wui-font-size:15px] font-medium"
+                  >
+                    <span>
+                      {item.cta}
+                      {!isDirectDownload && (
+                        <>
+                          {'\u00a0'}
+                          <span aria-hidden="true">↗</span>
+                        </>
+                      )}
+                    </span>
+                  </web-ui-button>
+                </a>
+                <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* Upcoming platforms (disabled / coming soon) */}

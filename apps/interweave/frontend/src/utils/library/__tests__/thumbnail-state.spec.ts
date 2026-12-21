@@ -4,8 +4,13 @@ import {
   THUMBNAIL_FAILED_MAX_ENTRIES,
   THUMBNAIL_FAILED_TTL_MS,
   bumpThumbnailVersion,
+  bumpVideoThumbnailVersion,
   clearThumbnailStateForSource,
+  getThumbnailVersion,
+  isThumbnailBackfillAttempted,
+  isThumbnailKnownCached,
   isThumbnailKnownFailed,
+  markThumbnailBackfillAttempted,
   markThumbnailKnownCached,
   markThumbnailKnownFailed,
   resetThumbnailState
@@ -58,5 +63,36 @@ describe('thumbnailState knownFailedKeys', () => {
         t0 + 1
       )
     ).toBe(true)
+  })
+})
+
+describe('bumpVideoThumbnailVersion', () => {
+  afterEach(() => {
+    resetThumbnailState()
+  })
+
+  it('仅推进视频缩略图版本并清理视频跟踪键，不影响图片等非视频条目', () => {
+    const t0 = 4_000_000
+    markThumbnailKnownCached('vid-1', '/a.mp4', true)
+    markThumbnailBackfillAttempted('vid-1', '/a.mp4', true)
+    markThumbnailKnownFailed('vid-2', '/b.mp4', t0, true)
+
+    markThumbnailKnownCached('img-1', '/c.jpg', false)
+    markThumbnailKnownFailed('img-2', '/d.jpg', t0, false)
+
+    expect(getThumbnailVersion('vid-1', true)).toBe(0)
+    expect(getThumbnailVersion('img-1', false)).toBe(0)
+
+    expect(bumpVideoThumbnailVersion()).toBe(1)
+
+    expect(getThumbnailVersion('vid-1', true)).toBe(1)
+    expect(getThumbnailVersion('img-1', false)).toBe(0)
+    expect(isThumbnailKnownCached('vid-1', '/a.mp4')).toBe(false)
+    expect(isThumbnailBackfillAttempted('vid-1', '/a.mp4')).toBe(false)
+    expect(isThumbnailKnownFailed('vid-2', '/b.mp4', t0 + 1)).toBe(false)
+
+    // 非视频条目不受影响
+    expect(isThumbnailKnownCached('img-1', '/c.jpg')).toBe(true)
+    expect(isThumbnailKnownFailed('img-2', '/d.jpg', t0 + 1)).toBe(true)
   })
 })

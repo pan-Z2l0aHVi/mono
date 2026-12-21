@@ -460,3 +460,34 @@ func TestSkippedUpdateVersionPersistsNormalizesAndDoesNotBroadcast(t *testing.T)
 		t.Fatalf("expected invalid version normalized to empty, got %q", got)
 	}
 }
+
+func TestVideoThumbnailRandomFrameReflectsAndPersistsState(t *testing.T) {
+	service, store := newTestService(t)
+
+	if service.GetSettings(context.Background()).VideoThumbnailRandomFrame {
+		t.Fatal("expected videoThumbnailRandomFrame to start disabled")
+	}
+	var lastNotified bool
+	service.OnChange(func(next Settings) {
+		lastNotified = next.VideoThumbnailRandomFrame
+	})
+
+	snapshot, err := service.UpdateSettings(context.Background(), SettingsPatch{VideoThumbnailRandomFrame: ptr(true)})
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if !snapshot.VideoThumbnailRandomFrame || !lastNotified {
+		t.Fatalf("expected videoThumbnailRandomFrame to be enabled, got snapshot=%#v notified=%v", snapshot, lastNotified)
+	}
+	if loaded, _ := store.Load(); !loaded.VideoThumbnailRandomFrame {
+		t.Fatalf("expected videoThumbnailRandomFrame to be persisted, got %#v", loaded)
+	}
+
+	snapshot, err = service.UpdateSettings(context.Background(), SettingsPatch{VideoThumbnailRandomFrame: ptr(false)})
+	if err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	if snapshot.VideoThumbnailRandomFrame || lastNotified {
+		t.Fatalf("expected videoThumbnailRandomFrame to be cleared, got snapshot=%#v notified=%v", snapshot, lastNotified)
+	}
+}

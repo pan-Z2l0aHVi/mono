@@ -22,29 +22,31 @@ const SettingsChangedEventName = "settings:changed"
 // 用指针而不是零值判据，是因为 setReducedMotion(false) 与「没提这个字段」必须区分开——
 // 布尔零值与不传值无法用值本身表达。
 type SettingsPatch struct {
-	Locale                *Locale     `json:"locale"`
-	Appearance            *Appearance `json:"appearance"`
-	Accent                *string     `json:"accent"`
-	ReducedMotion         *bool       `json:"reducedMotion"`
-	MinimizeToTrayOnClose *bool       `json:"minimizeToTrayOnClose"`
-	AutoLaunch            *bool       `json:"autoLaunch"`
-	AutoCheckUpdates      *bool       `json:"autoCheckUpdates"`
-	Zoom                  *int        `json:"zoom"`
-	MCPEnabled            *bool       `json:"mcpEnabled"`
-	MCPPort               *int        `json:"mcpPort"`
+	Locale                    *Locale     `json:"locale"`
+	Appearance                *Appearance `json:"appearance"`
+	Accent                    *string     `json:"accent"`
+	ReducedMotion             *bool       `json:"reducedMotion"`
+	VideoThumbnailRandomFrame *bool       `json:"videoThumbnailRandomFrame"`
+	MinimizeToTrayOnClose     *bool       `json:"minimizeToTrayOnClose"`
+	AutoLaunch                *bool       `json:"autoLaunch"`
+	AutoCheckUpdates          *bool       `json:"autoCheckUpdates"`
+	Zoom                      *int        `json:"zoom"`
+	MCPEnabled                *bool       `json:"mcpEnabled"`
+	MCPPort                   *int        `json:"mcpPort"`
 }
 
 // Snapshot 是发给前端的全量设置视图：用户选项加上渲染所需的派生事实。
 // AccentPresets 与 ZoomPresets 一并下发，前端只渲染不校验；新增色板或档位不必改前端。
 type Snapshot struct {
-	Locale                Locale         `json:"locale"`
-	ResolvedLocale        ResolvedLocale `json:"resolvedLocale"`
-	Appearance            Appearance     `json:"appearance"`
-	Accent                string         `json:"accent"`
-	ReducedMotion         bool           `json:"reducedMotion"`
-	MinimizeToTrayOnClose bool           `json:"minimizeToTrayOnClose"`
-	AutoLaunch            bool           `json:"autoLaunch"`
-	AutoCheckUpdates      bool           `json:"autoCheckUpdates"`
+	Locale                    Locale         `json:"locale"`
+	ResolvedLocale            ResolvedLocale `json:"resolvedLocale"`
+	Appearance                Appearance     `json:"appearance"`
+	Accent                    string         `json:"accent"`
+	ReducedMotion             bool           `json:"reducedMotion"`
+	VideoThumbnailRandomFrame bool           `json:"videoThumbnailRandomFrame"`
+	MinimizeToTrayOnClose     bool           `json:"minimizeToTrayOnClose"`
+	AutoLaunch                bool           `json:"autoLaunch"`
+	AutoCheckUpdates          bool           `json:"autoCheckUpdates"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
 	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
@@ -218,6 +220,9 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		}
 		if patch.ReducedMotion != nil {
 			current.ReducedMotion = *patch.ReducedMotion
+		}
+		if patch.VideoThumbnailRandomFrame != nil {
+			current.VideoThumbnailRandomFrame = *patch.VideoThumbnailRandomFrame
 		}
 		if patch.MinimizeToTrayOnClose != nil {
 			current.MinimizeToTrayOnClose = *patch.MinimizeToTrayOnClose
@@ -411,22 +416,23 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 	}
 	resolved := s.resolvedLocale
 	return Snapshot{
-		Locale:                s.settings.Locale,
-		ResolvedLocale:        ResolvedLocale(resolved),
-		Appearance:            s.settings.Appearance,
-		Accent:                s.settings.Accent,
-		ReducedMotion:         s.settings.ReducedMotion,
-		MinimizeToTrayOnClose: s.settings.MinimizeToTrayOnClose,
-		AutoLaunch:            s.settings.AutoLaunch,
-		AutoCheckUpdates:      s.settings.AutoCheckUpdates,
-		Zoom:                  s.settings.Zoom,
-		MCPEnabled:            s.settings.MCPEnabled,
-		MCPPort:               s.settings.MCPPort,
-		Warnings:              warnings,
-		Presets:               AccentPresetsForLocale(resolved),
-		Appearances:           []Appearance{AppearanceLight, AppearanceDark, AppearanceSystem},
-		Locales:               []Locale{LocaleSystem, LocaleZhCN, LocaleEn},
-		ZoomPresets:           ZoomPresetsForLocale(resolved),
+		Locale:                    s.settings.Locale,
+		ResolvedLocale:            ResolvedLocale(resolved),
+		Appearance:                s.settings.Appearance,
+		Accent:                    s.settings.Accent,
+		ReducedMotion:             s.settings.ReducedMotion,
+		VideoThumbnailRandomFrame: s.settings.VideoThumbnailRandomFrame,
+		MinimizeToTrayOnClose:     s.settings.MinimizeToTrayOnClose,
+		AutoLaunch:                s.settings.AutoLaunch,
+		AutoCheckUpdates:          s.settings.AutoCheckUpdates,
+		Zoom:                      s.settings.Zoom,
+		MCPEnabled:                s.settings.MCPEnabled,
+		MCPPort:                   s.settings.MCPPort,
+		Warnings:                  warnings,
+		Presets:                   AccentPresetsForLocale(resolved),
+		Appearances:               []Appearance{AppearanceLight, AppearanceDark, AppearanceSystem},
+		Locales:                   []Locale{LocaleSystem, LocaleZhCN, LocaleEn},
+		ZoomPresets:               ZoomPresetsForLocale(resolved),
 	}
 }
 

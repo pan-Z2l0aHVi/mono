@@ -14,8 +14,10 @@ export const THUMBNAIL_FAILED_MAX_ENTRIES = 2000
 const knownCachedKeys = new Set<string>()
 const knownFailedKeys = new Map<string, number>()
 const attemptedBackfillKeys = new Set<string>()
+const videoTrackedKeys = new Set<string>()
 const thumbnailVersions = reactive<Record<string, number>>({})
 const failedCacheEpoch = ref(0)
+const videoThumbnailEpoch = ref(0)
 
 let onlineListenerBound = false
 
@@ -33,10 +35,11 @@ export function thumbnailIdentityKey(sourceId: string, location: string): string
   return `${sourceId}:${location}`
 }
 
-export function markThumbnailKnownCached(sourceId: string, location: string): void {
+export function markThumbnailKnownCached(sourceId: string, location: string, isVideo = false): void {
   if (!sourceId) return
   const key = thumbnailIdentityKey(sourceId, location)
   knownCachedKeys.add(key)
+  if (isVideo) videoTrackedKeys.add(key)
   if (knownFailedKeys.delete(key)) {
     failedCacheEpoch.value++
   }
@@ -47,11 +50,12 @@ export function isThumbnailKnownCached(sourceId: string, location: string): bool
   return knownCachedKeys.has(thumbnailIdentityKey(sourceId, location))
 }
 
-export function markThumbnailKnownFailed(sourceId: string, location: string, now = Date.now()): void {
+export function markThumbnailKnownFailed(sourceId: string, location: string, now = Date.now(), isVideo = false): void {
   if (!sourceId) return
   ensureOnlineListener()
   const key = thumbnailIdentityKey(sourceId, location)
   knownCachedKeys.delete(key)
+  if (isVideo) videoTrackedKeys.add(key)
 
   if (knownFailedKeys.size >= THUMBNAIL_FAILED_MAX_ENTRIES && !knownFailedKeys.has(key)) {
     for (const [existingKey, expiresAt] of knownFailedKeys) {
@@ -90,9 +94,11 @@ export function clearThumbnailFailedCache(): void {
   failedCacheEpoch.value++
 }
 
-export function markThumbnailBackfillAttempted(sourceId: string, location: string): void {
+export function markThumbnailBackfillAttempted(sourceId: string, location: string, isVideo = false): void {
   if (!sourceId) return
-  attemptedBackfillKeys.add(thumbnailIdentityKey(sourceId, location))
+  const key = thumbnailIdentityKey(sourceId, location)
+  attemptedBackfillKeys.add(key)
+  if (isVideo) videoTrackedKeys.add(key)
 }
 
 export function isThumbnailBackfillAttempted(sourceId: string, location: string): boolean {
@@ -118,9 +124,28 @@ export function bumpThumbnailVersion(sourceId: string): number {
   return next
 }
 
-export function getThumbnailVersion(sourceId: string | null | undefined): number {
+/** 切换视频缩略图随机抽帧模式时，仅失效视频来源缓存并推进视频版本号，不触发图片/音乐/文档重拉。 */
+export function bumpVideoThumbnailVersion(): number {
+  let clearedFailed = false
+  for (const key of videoTrackedKeys) {
+    knownCachedKeys.delete(key)
+    attemptedBackfillKeys.delete(key)
+    if (knownFailedKeys.delete(key)) {
+      clearedFailed = true
+    }
+  }
+  videoTrackedKeys.clear()
+  if (clearedFailed) {
+    failedCacheEpoch.value++
+  }
+  videoThumbnailEpoch.value += 1
+  return videoThumbnailEpoch.value
+}
+
+export function getThumbnailVersion(sourceId: string | null | undefined, isVideo = false): number {
   if (!sourceId) return 0
-  return thumbnailVersions[sourceId] ?? 0
+  const base = thumbnailVersions[sourceId] ?? 0
+  return isVideo ? base + videoThumbnailEpoch.value : base
 }
 
 export function clearThumbnailStateForSource(sourceId: string): void {
@@ -142,6 +167,9 @@ export function clearThumbnailStateForSource(sourceId: string): void {
   for (const key of attemptedBackfillKeys) {
     if (key.startsWith(prefix)) attemptedBackfillKeys.delete(key)
   }
+  for (const key of videoTrackedKeys) {
+    if (key.startsWith(prefix)) videoTrackedKeys.delete(key)
+  }
   delete thumbnailVersions[sourceId]
 }
 
@@ -152,6 +180,8 @@ export function resetThumbnailState(): void {
     failedCacheEpoch.value++
   }
   attemptedBackfillKeys.clear()
+  videoTrackedKeys.clear()
+  videoThumbnailEpoch.value = 0
   for (const key of Object.keys(thumbnailVersions)) {
     delete thumbnailVersions[key]
   }

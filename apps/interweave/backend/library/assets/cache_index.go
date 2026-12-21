@@ -984,6 +984,29 @@ func (c *cacheIndex) ClearRemoteNeg(ctx context.Context, locHash string) error {
 	return c.UpsertURLRemoteState(ctx, existing)
 }
 
+// ClearAllRemoteNeg 清空 url_remote_state 中所有持久化负缓存（neg_until / fail_reason）并失效热缓存。
+func (c *cacheIndex) ClearAllRemoteNeg(ctx context.Context) error {
+	if c == nil {
+		return nil
+	}
+	if !c.acquireCommit() {
+		return nil
+	}
+	defer c.releaseCommit()
+
+	var cancel context.CancelFunc
+	ctx, cancel = fallbackWriteCtx(ctx)
+	defer cancel()
+
+	if _, err := c.writeDB.ExecContext(ctx, `UPDATE url_remote_state SET neg_until = 0, fail_reason = '' WHERE neg_until != 0 OR fail_reason != ''`); err != nil {
+		return err
+	}
+	c.hotMu.Lock()
+	c.hotRemote = make(map[string]cachedRemoteEntry)
+	c.hotMu.Unlock()
+	return nil
+}
+
 type versionSyncResult struct {
 	VersionChanged  bool
 	PreviousVersion string
@@ -1444,8 +1467,8 @@ func (c *cacheIndex) PruneAgainstSources(
 	for _, e := range entries {
 		byID[e.SourceID] = e
 		for v := range e.Versions {
-			if strings.HasPrefix(v, "url-") {
-				activeLocHashes[strings.TrimPrefix(v, "url-")] = struct{}{}
+			if lh, _, ok := parseURLBaseVersion(v); ok {
+				activeLocHashes[lh] = struct{}{}
 			} else if strings.HasPrefix(v, "art-") {
 				activeLocHashes[strings.TrimPrefix(v, "art-")] = struct{}{}
 			}
@@ -1548,8 +1571,9 @@ func (c *cacheIndex) pruneURLMetaTables(ctx context.Context, byID map[string]thu
 					keep = true
 				} else {
 					_, kURL := entry.Versions["url-"+lh]
+					_, kURLRnd := entry.Versions["url-rnd-"+lh]
 					_, kArt := entry.Versions["art-"+lh]
-					keep = kURL || kArt
+					keep = kURL || kURLRnd || kArt
 				}
 			}
 			if !keep {
@@ -1840,7 +1864,7 @@ func inferBackfillFlags(
 	inferMaster bool,
 	lookupOrigin func(sourceID, locHash string) (string, bool),
 ) {
-	if inferMaster && row.Tier == remoteMasterTier && strings.HasPrefix(row.BaseVersion, "url-") {
+	if _, _, isURL := parseURLBaseVersion(row.BaseVersion); inferMaster && row.Tier == remoteMasterTier && isURL {
 		row.Flags |= ThumbFlagVideoMaster
 	}
 	if locHash != "" && lookupOrigin != nil {
@@ -1865,9 +1889,9 @@ func parseDiskThumbEntry(f os.DirEntry, nowMs int64) (thumbEntryRow, string, boo
 	}
 	var flags uint32
 	var locHash string
-	if strings.HasPrefix(baseVer, "url-") {
+	if lh, _, isURL := parseURLBaseVersion(baseVer); isURL {
 		flags |= ThumbFlagRemote
-		locHash = strings.TrimPrefix(baseVer, "url-")
+		locHash = lh
 	} else if strings.HasPrefix(baseVer, "art-") {
 		flags |= ThumbFlagRemote | ThumbFlagArtwork
 	}

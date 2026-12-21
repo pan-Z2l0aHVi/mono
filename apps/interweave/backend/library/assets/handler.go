@@ -218,7 +218,7 @@ func (h *Handler) servePendingThumbnail(w http.ResponseWriter, r *http.Request) 
 		pendingSourceID := "pending-url-" + locationHash(location)
 		size := parseThumbnailSize(r)
 		if r.Method == http.MethodHead {
-			asset, err := h.thumbs.OpenURLThumbnailWithSize(pendingSourceID, location, size)
+			asset, err := h.thumbs.OpenURLThumbnailForKindWithSize(pendingSourceID, location, kind, size)
 			if err != nil {
 				h.writeCachedThumbnailError(w, r, err)
 				return
@@ -359,7 +359,7 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 		if !ok {
 			return
 		}
-		if !h.thumbs.SaveURL(source.ID, source.Location, data) {
+		if !h.thumbs.SaveURLForKind(source.ID, source.Location, kind, data) {
 			http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 			return
 		}
@@ -368,7 +368,7 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 	}
 	size := parseThumbnailSize(r)
 	if r.Method == http.MethodHead {
-		asset, err := h.thumbs.OpenURLThumbnailWithSize(source.ID, source.Location, size)
+		asset, err := h.thumbs.OpenURLThumbnailForKindWithSize(source.ID, source.Location, kind, size)
 		if err != nil {
 			h.writeCachedThumbnailError(w, r, err)
 			return

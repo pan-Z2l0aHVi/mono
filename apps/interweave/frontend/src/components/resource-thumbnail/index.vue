@@ -46,7 +46,7 @@ const mediaKey = ref(0)
 let unmounted = false
 let pendingRevealTimer: ReturnType<typeof setTimeout> | null = null
 
-const thumbVersion = computed(() => getThumbnailVersion(props.source?.id))
+const thumbVersion = computed(() => getThumbnailVersion(props.source?.id, props.kind === 'video'))
 const fallbackEdge = computed(() => (props.hintSize && props.hintSize > 0 ? props.hintSize : props.detail ? 96 : 40))
 
 const isSupportedServerThumbKind = computed(
@@ -74,12 +74,12 @@ const adaptive = useAdaptiveThumbnailUrl({
   skip: skipServerThumb,
   onLoad: () => {
     if (props.source?.id) {
-      markThumbnailKnownCached(props.source.id, props.source.location)
+      markThumbnailKnownCached(props.source.id, props.source.location, props.kind === 'video')
     }
   },
   onError: () => {
     if (props.source?.id) {
-      markThumbnailKnownFailed(props.source.id, props.source.location)
+      markThumbnailKnownFailed(props.source.id, props.source.location, Date.now(), props.kind === 'video')
     }
   }
 })
