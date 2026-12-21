@@ -188,7 +188,6 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
   const requestOpen = (source: TriggerOpenSource, instant: boolean, notify: boolean) => {
     if (policy.getOpen() || !canApply()) return
     touchOutsideTap = undefined
-    touchOutsideClosedAt = null
     policy.requestOpen({ source, automatic: isAutomaticOpenSource(source), instant, notify })
   }
 
@@ -283,6 +282,7 @@ export function defineTriggerController(policy: TriggerControllerPolicy): Trigge
     isEventInsideHost(host, event) || isInsidePanel(event) || Boolean(policy.isEventInsideExtra?.(event))
 
   const onDocumentPointerDown = (event: PointerEvent) => {
+    touchOutsideClosedAt = null
     if (event.pointerType !== 'touch') return
     touchOutsideTap = undefined
     if (policy.outsideClick === false) return

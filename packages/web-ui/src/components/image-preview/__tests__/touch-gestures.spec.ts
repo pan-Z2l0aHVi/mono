@@ -95,19 +95,30 @@ describe('image-preview touch double-tap & iOS gesture interception', () => {
     controller.configure(0)
 
     try {
-      const down1 = pointer('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 })
-      Object.defineProperty(down1, 'target', { value: img })
-      controller.handlePointerDown(down1)
+      stage.addEventListener('pointerdown', controller.handlePointerDown)
+
+      // First tap
+      img.dispatchEvent(pointer('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 }))
       window.dispatchEvent(pointer('pointerup', { pointerId: 1, clientX: 100, clientY: 100 }))
 
-      // Second tap dragged > 24px away should not trigger double-tap
-      now = 2150
-      const down2 = pointer('pointerdown', { pointerId: 2, clientX: 100, clientY: 100 })
-      Object.defineProperty(down2, 'target', { value: img })
-      controller.handlePointerDown(down2)
+      // Intervening drag must clear pending first tap
+      now = 2100
+      img.dispatchEvent(pointer('pointerdown', { pointerId: 2, clientX: 100, clientY: 100 }))
       window.dispatchEvent(pointer('pointermove', { pointerId: 2, clientX: 160, clientY: 100 }))
       window.dispatchEvent(pointer('pointerup', { pointerId: 2, clientX: 160, clientY: 100 }))
       expect(controller.view.scale).toBe(1)
+
+      // Tap still within 300ms & 24px of first tap must NOT zoom (since drag cleared first tap)
+      now = 2200
+      img.dispatchEvent(pointer('pointerdown', { pointerId: 3, clientX: 100, clientY: 100 }))
+      window.dispatchEvent(pointer('pointerup', { pointerId: 3, clientX: 100, clientY: 100 }))
+      expect(controller.view.scale).toBe(1)
+
+      // Subsequent tap within 300ms pairs with tap #3 and zooms to 2x
+      now = 2320
+      img.dispatchEvent(pointer('pointerdown', { pointerId: 4, clientX: 102, clientY: 102 }))
+      window.dispatchEvent(pointer('pointerup', { pointerId: 4, clientX: 102, clientY: 102 }))
+      expect(controller.view.scale).toBe(2)
     } finally {
       controller.destroy()
       performance.now = origNow

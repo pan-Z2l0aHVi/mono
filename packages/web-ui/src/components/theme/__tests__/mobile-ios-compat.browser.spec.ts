@@ -52,8 +52,29 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     const bottomDisabled = Number.parseFloat(getComputedStyle(dialog!).bottom)
     expect(bottomDisabled).toBe(8)
 
-    // Headless drawer does not force safe-area inset even when ancestor sets 34px
+    // Non-headless closed motion transform includes both inset (8px) and safe-area-bottom (34px)
     drawer.style.removeProperty('--wui-safe-area-bottom')
+    drawer.setAttribute('draggable', '')
+    drawer.setAttribute('fullable', '')
+    await drawer.updateComplete
+    await waitForFrame()
+    dialog!.classList.add('is-full')
+    await waitForFrame()
+    const fullHeight = dialog!.getBoundingClientRect().height
+    expect(fullHeight).toBeLessThanOrEqual(window.innerHeight - 16 - 34 + 1)
+    dialog!.classList.remove('is-full')
+
+    const motion = drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-motion')
+    expect(motion).toBeTruthy()
+    motion!.style.transition = 'none'
+    dialog!.classList.remove('is-visible')
+    await waitForFrame()
+    const closedMatrix = new DOMMatrixReadOnly(getComputedStyle(motion!).transform)
+    expect(closedMatrix.m42).toBeGreaterThanOrEqual(dialog!.offsetHeight + 42 - 1)
+    motion!.style.removeProperty('transition')
+    dialog!.classList.add('is-visible')
+
+    // Headless drawer does not force safe-area inset even when ancestor sets 34px
     drawer.setAttribute('headless', '')
     await drawer.updateComplete
     await waitForFrame()
@@ -193,15 +214,22 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     outside.dispatchEvent(touchPointer('pointerup', { pointerId: 41, clientX: 302, clientY: 301 }))
     await pollUntil(() => !popover.open, 'popover did not close on touch tap')
 
-    // Trailing synthetic click right after touch close should not break state; next real click after 400ms reopens
+    // Trailing synthetic click within 400ms: if outside reopens popover synchronously, document click dedupe must NOT close it
+    outside.addEventListener(
+      'click',
+      () => {
+        popover.show()
+      },
+      { once: true }
+    )
     outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
     await waitForFrame()
-    expect(popover.open).toBe(false)
+    expect(popover.open).toBe(true)
 
+    // After the 400ms dedupe window expires, a normal outside click closes the popover again
     await new Promise(resolve => setTimeout(resolve, 420))
-    const triggerBtn = popover.querySelector('web-ui-button')!
-    triggerBtn.click()
-    await pollUntil(() => popover.open, 'popover did not reopen on click after 400ms dedupe window')
+    outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+    await pollUntil(() => !popover.open, 'popover did not close on outside click after 400ms dedupe window')
   })
 
   it('image-preview respects --wui-safe-area-bottom and honors 0px escape hatch', async () => {

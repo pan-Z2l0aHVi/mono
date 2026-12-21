@@ -383,7 +383,6 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
 
   private _applyOpen(notify: boolean) {
     if (this._openValue) return
-    this._touchOutsideClosedAt = null
     this._openValue = true
     this._pendingNotify = notify
     this.requestUpdate('open', false)
@@ -448,6 +447,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
   }
 
   private _onPointerDown = (event: PointerEvent) => {
+    this._touchOutsideClosedAt = null
     const startedInsideMenu = Boolean(this.open && this._session.isEventInside(event, { includeHost: false }))
     const startedWithinDropdown = Boolean(this.open && (startedInsideMenu || event.composedPath().includes(this)))
     const touchOutside =

@@ -740,6 +740,24 @@ dialog.is-dragging .wui-drawer-drag-zone {
   max-height: none;
 }
 
+:host(:not([headless])[fullable][draggable][placement='right']) dialog.is-full,
+:host(:not([headless])[fullable][draggable][placement='left']) dialog.is-full {
+  width: calc(
+    100vw - 2 * var(--wui-internal-drawer-inset, 0px) - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)) -
+      var(--wui-safe-area-right, env(safe-area-inset-right, 0px))
+  );
+  max-width: none;
+}
+
+:host(:not([headless])[fullable][draggable][placement='top']) dialog.is-full,
+:host(:not([headless])[fullable][draggable][placement='bottom']) dialog.is-full {
+  height: calc(
+    100dvh - 2 * var(--wui-internal-drawer-inset, 0px) - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)) -
+      var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px))
+  );
+  max-height: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* full 吸附/恢复无尺寸动画（拖拽跟手是内联 transform，本就不受影响）。 */
   :host([fullable][draggable]) dialog {
@@ -790,19 +808,27 @@ dialog.is-dragging .wui-drawer-drag-zone {
 }
 
 :host(:not([headless])) .wui-drawer-motion {
-  transform: translateX(calc(100% + var(--wui-internal-drawer-inset)));
+  transform: translateX(
+    calc(100% + var(--wui-internal-drawer-inset) + var(--wui-safe-area-right, env(safe-area-inset-right, 0px)))
+  );
 }
 
 :host(:not([headless])[placement='left']) .wui-drawer-motion {
-  transform: translateX(calc(-100% - var(--wui-internal-drawer-inset)));
+  transform: translateX(
+    calc(-100% - var(--wui-internal-drawer-inset) - var(--wui-safe-area-left, env(safe-area-inset-left, 0px)))
+  );
 }
 
 :host(:not([headless])[placement='top']) .wui-drawer-motion {
-  transform: translateY(calc(-100% - var(--wui-internal-drawer-inset)));
+  transform: translateY(
+    calc(-100% - var(--wui-internal-drawer-inset) - var(--wui-safe-area-top, env(safe-area-inset-top, 0px)))
+  );
 }
 
 :host(:not([headless])[placement='bottom']) .wui-drawer-motion {
-  transform: translateY(calc(100% + var(--wui-internal-drawer-inset)));
+  transform: translateY(
+    calc(100% + var(--wui-internal-drawer-inset) + var(--wui-safe-area-bottom, env(safe-area-inset-bottom, 0px)))
+  );
 }
 
 /* 开放与交互状态排在闭合位之后；嵌套缩放和平移与拖拽 transform 独立过渡。 */

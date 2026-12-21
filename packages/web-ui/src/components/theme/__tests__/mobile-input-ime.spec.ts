@@ -149,6 +149,10 @@ describe('mobile input attributes & IME guards', () => {
     expect(coarseBlock).toMatch(
       /@media \(pointer: coarse\)\s*\{\s*\.layers\s*\{\s*font-size:\s*max\(16px,\s*1em\);\s*\}\s*\}/
     )
-    expect(css).toContain('font: inherit;')
+    const textRules = [...css.matchAll(/(?:^|\n)\.text\s*\{[^}]*\}/g)].map(m => m[0]).join('\n')
+    const editorRules = [...css.matchAll(/(?:^|\n)\.editor\s*\{[^}]*\}/g)].map(m => m[0]).join('\n')
+    expect(textRules).not.toContain('font-size:')
+    expect(editorRules).toContain('font: inherit;')
+    expect(editorRules).not.toContain('font-size:')
   })
 })
