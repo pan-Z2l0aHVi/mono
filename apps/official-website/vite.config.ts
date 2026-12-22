@@ -3,13 +3,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import { testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite-plus'
+import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
@@ -149,10 +150,15 @@ export default defineConfig(({ command, mode }) => ({
       'react',
       'react-dom/client',
       '@tanstack/react-router',
+      '@testing-library/react',
       'overlayscrollbars',
       'overlayscrollbars-react',
       'wuchale',
-      ...webUiOptimizeDeps
+      ...webUiOptimizeDeps,
+      '@greypan/web-ui > @greypan/browser-kit > copy-to-clipboard',
+      '@greypan/web-ui > @greypan/browser-kit > nanoid',
+      '@greypan/web-ui > @greypan/js-kit > remeda',
+      'axe-core'
     ]
   },
   test: {
@@ -161,10 +167,34 @@ export default defineConfig(({ command, mode }) => ({
     maxWorkers: isCI ? 2 : undefined,
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
-    environment: 'jsdom',
-    include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx']
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'jsdom',
+          environment: 'jsdom',
+          include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
+          exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'browser',
+          include: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx'],
+          setupFiles: ['./src/__tests__/act-setup.ts'],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium' }]
+          }
+        }
+      }
+    ]
   },
   plugins: [
+    testPorts({ project: 'official-website', testName: 'browser' }),
     siblingDemoStaticMountPlugin(SIBLING_DEMO_MOUNTS),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     tanstackRouter({

@@ -34,6 +34,7 @@ export type BuiltinLabelKey =
   | 'tokensCleared'
   | 'overflowTokens'
   | 'selectedTokens'
+  | 'popover'
 
 const LABELS: Record<BuiltinLabelKey, string> = {
   clear: 'Clear',
@@ -62,7 +63,8 @@ const LABELS: Record<BuiltinLabelKey, string> = {
   tokenRemoved: '{label} removed',
   tokensCleared: 'All selections cleared',
   overflowTokens: '{count} more selected',
-  selectedTokens: 'Selected items'
+  selectedTokens: 'Selected items',
+  popover: 'Popover'
 }
 
 /** 显式覆盖优先（trim 后非空才生效）；否则回退内置英文文案。 */

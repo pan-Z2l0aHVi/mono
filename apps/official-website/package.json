@@ -32,6 +32,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@wuchale/jsx": "catalog:",
+    "axe-core": "catalog:",
     "oxc-transform-react": "catalog:",
     "tailwindcss": "catalog:",
     "vite": "catalog:",
