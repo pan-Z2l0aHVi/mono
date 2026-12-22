@@ -16,31 +16,13 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'turbo.json'
+      # 仅覆盖原生/Go/构建层、bindings 与桌面端发版（apps/interweave/package.json、build/**）；
+      # 纯前端源码/静态资源与上游前端 packages/* 由 ci.yml 全量覆盖构建与测试，跨平台 Vite 插件回归由桌面发版 PR 兜底。
       - 'apps/interweave/**'
-      # 这些 workspace 包来自 frontend package.json 的依赖图闭包（包含 devDependencies）；
-      # 拓扑测试按 manifest 图计算闭包，新增依赖若没有对应路径触发会失败。原生 job 会把它们
-      # 一并构建后嵌入 .dmg/.exe/.deb；ci.yml 的 Build 保留包构建，但不重复跑 Interweave app wrapper。
-      - 'packages/app-scrollbars/**'
-      - 'packages/md-to-meta/**'
-      - 'packages/route-progress/**'
-      - 'packages/web-ui/**'
-      - 'packages/browser-kit/**'
-      - 'packages/js-kit/**'
-      - 'packages/deps-reload/**'
-      # 前端 vite.config.ts 仅在配置求值期静态导入 @greypan/monorepo-kit/vite（build 阶段 config hook
-      # 为 no-op）；收窄到 package.json、vite.config.ts、src/vite/** 与其传递依赖 src/shared/**，
-      # 既覆盖 Windows/macOS 跨平台路径解析回归，又避免修改 turbo/workspace/policy 等无关源码时误触发
-      # 三端原生 Wails 构建（收窄白名单与拓扑校验见 workflow-topology.mjs）。
-      - 'packages/monorepo-kit/package.json'
-      - 'packages/monorepo-kit/vite.config.ts'
-      - 'packages/monorepo-kit/src/vite/**'
-      - 'packages/monorepo-kit/src/shared/**'
-      - 'packages/tsconfig/**'
-      - 'packages/unplugin-web-components/**'
-      - 'packages/wuchale-vue/**'
       # 全局非构建产物排除（须位于全部正向路径之后，按 GitHub Actions 顺序求值覆盖）：
       # 与 turbo.json tasks.build.inputs 保持同源契约，文档与 JS/TS 单测由 ci.yml 覆盖；
       # 根目录 apps/interweave/*_test.go 不排除，因为下方在三端执行 `go test .`。
+      # apps/interweave/frontend/ 仅排除 src/** 与 public/**，保留 package.json/turbo.json/vite.config.ts/bindings/** 触发三端校验。
       - '!**/*.md'
       - '!**/__tests__/**'
       - '!**/*.spec.ts'
@@ -50,6 +32,8 @@ on:
       - '!**/*.test.tsx'
       - '!**/*.test.mjs'
       - '!apps/interweave/backend/**/*_test.go'
+      - '!apps/interweave/frontend/src/**'
+      - '!apps/interweave/frontend/public/**'
   workflow_dispatch:
 
 permissions:
@@ -86,6 +70,7 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: node .github/scripts/resolve-wails-verify.mjs
 
   build:

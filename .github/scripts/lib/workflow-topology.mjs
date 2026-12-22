@@ -37,27 +37,17 @@ export const JS_TEST_EXCLUSIONS = Object.freeze([
 
 export const TURBO_BUILD_NON_INPUT_EXCLUSIONS = Object.freeze([...NON_BUILD_DOC_EXCLUSIONS, ...JS_TEST_EXCLUSIONS])
 
-// `wails-verify.yml` 仅在三端执行根目录 `go test .`（验证数据目录变体），不跑 `backend/**` Go 单测。
+// `wails-verify.yml` 仅在三端执行原生打包与根目录 `go test .`（验证数据目录变体），
+// 不跑 `backend/**` Go 单测，且排除纯前端源码与静态资源（保留 frontend 构建配置与 bindings 触发）。
 export const WAILS_VERIFY_NON_BUILD_EXCLUSIONS = Object.freeze([
   ...TURBO_BUILD_NON_INPUT_EXCLUSIONS,
-  '!apps/interweave/backend/**/*_test.go'
+  '!apps/interweave/backend/**/*_test.go',
+  '!apps/interweave/frontend/src/**',
+  '!apps/interweave/frontend/public/**'
 ])
 
 // `backend-verify.yml` 仅验证多架构 Docker 构建，与 `apps/*-server/.dockerignore` 同源排除文档与 Go 单测。
 export const BACKEND_VERIFY_NON_BUILD_EXCLUSIONS = Object.freeze([...NON_BUILD_DOC_EXCLUSIONS, '!**/*_test.go'])
-
-// `wails-verify.yml` 的 workspace 依赖触发路径收窄表：默认对 `@greypan/interweave-frontend`
-// 依赖图闭包里的每个 workspace 包要求 `<dir>/**`；仅当包内只有特定子路径会被前端 `vite.config.ts`
-// 在构建期求值导入（其余源码属于仓库门禁/策略脚本，不参与原生打包）时，在此显式声明所需触发路径，
-// 避免无关改动误触发三端原生 Wails 构建。
-export const WAILS_VERIFY_SCOPED_WORKSPACE_PATHS = Object.freeze({
-  '@greypan/monorepo-kit': Object.freeze([
-    'packages/monorepo-kit/package.json',
-    'packages/monorepo-kit/vite.config.ts',
-    'packages/monorepo-kit/src/vite/**',
-    'packages/monorepo-kit/src/shared/**'
-  ])
-})
 
 function globToRegExp(pattern) {
   let regex = '^'
