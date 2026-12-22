@@ -294,6 +294,7 @@ type webPreviewManager struct {
 	shuttingDown   bool
 	idleToken      uint64
 	openGen        uint64
+	sessionGen     uint64
 	idleTimer      previewTimer
 	childSeq       uint64
 	children       []*childPreviewEntry
@@ -569,13 +570,14 @@ func (m *webPreviewManager) prepareReuseDecisionLocked(targetURL, resolvedTitle 
 	}
 	m.stopIdleTimerLocked()
 	m.idleToken++
+	m.openGen++
 	wasHidden = m.hidden
 	m.hidden = false
 	m.baseTitle = resolvedTitle
 	if !wasHidden && m.currentURL == targetURL && !m.loading {
 		return win, formatWebPreviewTitle(resolvedTitle, false, m.currentLocale()), false, false
 	}
-	m.openGen++
+	m.sessionGen++
 	m.currentURL = targetURL
 	m.loading = true
 	return win, formatWebPreviewTitle(resolvedTitle, true, m.currentLocale()), true, wasHidden
@@ -653,19 +655,19 @@ func (m *webPreviewManager) handleNewWindowRequest(sourceWin previewWindow, rawU
 		m.mu.Unlock()
 		return
 	}
-	gen := m.openGen
+	sessionGen := m.sessionGen
 	m.mu.Unlock()
 
 	// 必须在下一个主线程 tick 创建新窗口，避免在 WebKit createWebViewWithConfiguration / create
 	// 同步回调栈内重入创建原生窗口。
 	m.runAsync(func() {
-		m.openChildOnUI(sourceWin, gen, targetURL)
+		m.openChildOnUI(sourceWin, sessionGen, targetURL)
 	})
 }
 
-func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedGen uint64, targetURL string) {
+func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessionGen uint64, targetURL string) {
 	m.mu.Lock()
-	if m.shuttingDown || m.current == nil || m.hidden || m.openGen != expectedGen || !m.isActiveSourceLocked(sourceWin) {
+	if m.shuttingDown || m.current == nil || m.hidden || m.sessionGen != expectedSessionGen || !m.isActiveSourceLocked(sourceWin) {
 		m.mu.Unlock()
 		return
 	}
@@ -696,7 +698,7 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedGen u
 	}
 
 	m.mu.Lock()
-	if m.shuttingDown || m.current == nil || m.hidden || m.openGen != expectedGen || !m.isActiveSourceLocked(sourceWin) {
+	if m.shuttingDown || m.current == nil || m.hidden || m.sessionGen != expectedSessionGen || !m.isActiveSourceLocked(sourceWin) {
 		m.mu.Unlock()
 		win.Close()
 		return
@@ -822,6 +824,7 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 	m.stopIdleTimerLocked()
 	m.idleToken++
 	m.openGen++
+	m.sessionGen++
 	m.current = win
 	m.currentURL = targetURL
 	m.baseTitle = resolvedTitle

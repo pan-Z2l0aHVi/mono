@@ -613,6 +613,22 @@ func TestWebPreviewWindowClosingInterceptsHidesAndPreventsStaleOpenRace(t *testi
 	}
 	win := h.created[0]
 
+	// 场景 0：页面加载完成后用户点 X，异步隐藏执行前极速重开同一个已加载 URL，过期隐藏也必须被 openGen 拦截，且不打断同会话子窗。
+	win.triggerHook(events.Mac.WebViewDidFinishNavigation, application.NewWindowEvent())
+	evSame := application.NewWindowEvent()
+	win.triggerHook(events.Common.WindowClosing, evSame)
+	if !evSame.IsCancelled() {
+		t.Fatal("user WindowClosing must synchronously cancel close")
+	}
+	if err := h.mgr.Open(context.Background(), "https://example.com/a", "Page A"); err != nil {
+		t.Fatalf("re-Open A: %v", err)
+	}
+	win.resetCalls()
+	h.drainAsync()
+	if len(win.snapshotCalls()) != 0 || h.mgr.hidden {
+		t.Fatalf("stale WindowClosing must not hide same-URL reopened Page A, got calls=%v hidden=%v", win.snapshotCalls(), h.mgr.hidden)
+	}
+
 	// 场景 1：用户点 X，同步 Cancel 并排队异步隐藏；在异步隐藏执行前用户极速 Open(B)，过期隐藏必须被 openGen 拦截。
 	evStale := application.NewWindowEvent()
 	win.triggerHook(events.Common.WindowClosing, evStale)
