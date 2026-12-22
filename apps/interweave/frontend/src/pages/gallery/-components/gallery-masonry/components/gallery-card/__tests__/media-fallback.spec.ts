@@ -250,7 +250,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const title = imgMounted.host.querySelector('p')
       expect(title?.className).toContain('text-sm')
       const underline = imgMounted.host.querySelector('[data-gallery-focus-underline]')
-      expect(underline?.className).toContain('inline')
+      expect(underline?.className.split(/\s+/)).toContain('inline')
       expect(underline?.className).toContain('transition-[background-size]')
       expect(underline?.className).toContain('duration-300')
       expect(underline?.className).toContain('ease-[cubic-bezier(0.22,1,0.36,1)]')

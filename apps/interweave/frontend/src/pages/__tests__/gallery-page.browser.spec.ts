@@ -1128,5 +1128,14 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       () => getComputedStyle(underline1).backgroundSize === '0% 4px',
       '纯 mouseout 时下划线从反方向缩短离开'
     )
+
+    // 快速 hover -> 立即 unhover 打断（< 300ms）后仍能稳定回落至 100% 100% / 0% 4px，不卡在中间态
+    await userEvent.hover(card1)
+    await userEvent.unhover(card1)
+    expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
+    await waitFor(
+      () => getComputedStyle(underline1).backgroundSize === '0% 4px',
+      '快速打断 hover/unhover 后下划线完整收回至 0% 4px'
+    )
   })
 })
