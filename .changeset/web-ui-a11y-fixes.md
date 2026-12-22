@@ -2,4 +2,8 @@
 '@greypan/web-ui': patch
 ---
 
-修复 `web-ui-popover`（补齐面板可访问名称及 `aria-label` / `aria-labelledby` 透传、移除跨 Shadow DOM 悬空 `aria-controls`）、`web-ui-avatar`（内层 `<img>` 统一 `alt=""` 避免 `image-alt` 违规与重复读屏）与 `web-ui-middle-ellipsis`（隐藏测量节点补充 `aria-hidden="true"`）的无障碍缺陷，并将全量 `axe-core` 浏览器冒烟扩展至覆盖所有 DOM 组件。
+Fix accessibility defects across `web-ui-popover`, `web-ui-avatar`, and `web-ui-middle-ellipsis`:
+
+- `web-ui-popover`: add `aria-label` and `aria-labelledby` (taking precedence over `aria-label`, with cross-shadow IDREF resolution and built-in localized fallback) for the dialog panel, sync dynamic updates in portal mode, and stop writing dangling cross-shadow `aria-controls` on the light DOM trigger.
+- `web-ui-avatar`: set `alt=""` on the inner `<img>` because the outer `.avatar-inner` wrapper already exposes `role="img"` and `aria-label`.
+- `web-ui-middle-ellipsis`: mark the off-screen `.measure` helper span `aria-hidden="true"`.
