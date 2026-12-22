@@ -478,4 +478,104 @@ describe('map/engine/kinematics', () => {
     expect(pos.planets.get('s-planet')!.spinAngle).toBe(0)
     expect(Math.abs(pos.planets.get('p-planet')!.spinAngle)).toBeGreaterThan(0)
   })
+
+  it('skipPlanets 选项仅求值 includedPlanetIds 中的行星并跳过其余普通行星', () => {
+    const uni: RenderUniverse = {
+      systems: [
+        {
+          id: 1,
+          multiStar: false,
+          armIndex: 0,
+          spiralT: 1,
+          centerX: 0,
+          centerY: 0,
+          orbitRadius: 0,
+          initialAngle: 0,
+          angularSpeed: 0,
+          coreAngularSpeed: 0,
+          boundingRadius: 300,
+          starIds: ['s1']
+        }
+      ],
+      stars: [
+        {
+          id: 's1',
+          name: 'S1',
+          color: 'blue' as TagColor,
+          systemId: 1,
+          x: 0,
+          y: 0,
+          localX: 0,
+          localY: 0,
+          radius: 20,
+          envelopeRadius: 200,
+          tiltAngle: 0,
+          degree: 0,
+          resourceCount: 2,
+          topPriority: true
+        }
+      ],
+      planets: [
+        {
+          id: 'p1',
+          title: 'P1',
+          kind: 'image' as ResourceKind,
+          thumbnailUrl: '',
+          available: true,
+          systemId: 1,
+          starIds: ['s1'],
+          shared: false,
+          x: 100,
+          y: 0,
+          radius: 7.5,
+          orbit: {
+            kind: 'exclusive',
+            semiMajor: 100,
+            semiMinor: 95,
+            focusShift: 5,
+            rotation: 0,
+            initialPhase: 0,
+            angularSpeed: 0.2
+          }
+        },
+        {
+          id: 'p2',
+          title: 'P2',
+          kind: 'image' as ResourceKind,
+          thumbnailUrl: '',
+          available: true,
+          systemId: 1,
+          starIds: ['s1'],
+          shared: false,
+          x: -100,
+          y: 0,
+          radius: 7.5,
+          orbit: {
+            kind: 'exclusive',
+            semiMajor: 100,
+            semiMinor: 95,
+            focusShift: 5,
+            rotation: 0,
+            initialPhase: Math.PI,
+            angularSpeed: 0.2
+          }
+        }
+      ],
+      comets: [],
+      gravityLinks: [],
+      systemsEnvelopeRadius: 300,
+      maxSpiralT: 4.2,
+      galacticAngularSpeed: 0,
+      totalResourceCount: 2,
+      bounds: { minX: -300, maxX: 300, minY: -300, maxY: 300 },
+      topologyHash: 'h'
+    }
+    const pos = evaluateUniversePositions(uni, 1.5, undefined, {
+      skipPlanets: true,
+      includedPlanetIds: new Set(['p1'])
+    })
+    expect(pos.planets.has('p1')).toBe(true)
+    expect(pos.planets.has('p2')).toBe(false)
+    expect(pos.stars.has('s1')).toBe(true)
+  })
 })

@@ -100,3 +100,5 @@ export function computeMicroPlanetRingMetrics(
   const outerRadius = thumbnailRadius + ringWidth
   return { thumbnailRadius, ringWidth, ringRadius, outerRadius }
 }
+
+export const MACRO_PLANET_CULL_MIN_DIAMETER_PX = 0.5

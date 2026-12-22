@@ -165,6 +165,7 @@ export const useGalleryStore = defineStore('gallery', () => {
   const sort = ref<GallerySortOption>('createdAt')
   const sortDirection = ref<SortDirection>('desc')
   const cardSize = ref<GalleryCardSize>(readPersistedCardSize())
+  const scrollY = ref(0)
 
   watch(
     cardSize,
@@ -279,6 +280,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     sort,
     sortDirection,
     cardSize,
+    scrollY,
     allGalleryResources,
     allMediaTagNames,
     availableFormats,
