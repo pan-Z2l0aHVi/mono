@@ -18,7 +18,7 @@ import {
 import { getTransitionDuration } from '@/shared/overlay/presence'
 
 import style from './style.css?inline'
-import type { ToastCloseReason, ToastPosition, ToastType } from './types'
+import type { ToastAction, ToastCloseReason, ToastPosition, ToastType } from './types'
 
 const TYPE_ICONS: Record<ToastType, IconifyIcon> = {
   success: heroiconsCheck16Solid,
@@ -47,6 +47,7 @@ export class WebUiToast extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: 'no-close-button' }) noCloseButton = false
   @property({ type: Boolean, reflect: true, attribute: 'show-timestamp' }) showTimestamp = false
   @property({ type: Boolean, reflect: true }) visible = false
+  @property({ attribute: false }) action: ToastAction | null = null
 
   private readonly _createdTime = _formatTime()
   private _closeTimer?: ReturnType<typeof setTimeout>
@@ -59,6 +60,8 @@ export class WebUiToast extends LitElement {
   private _pausedRemaining?: number
   /** 指针停在 toast 上：计时处于悬停暂停态，只有指针离开才能续跑。 */
   private _hoverPaused = false
+  /** 键盘焦点停在 toast 内：计时处于焦点暂停态，离开焦点且无悬停后才续跑。 */
+  private _focusPaused = false
   private _dismissing = false
 
   /**
@@ -75,19 +78,38 @@ export class WebUiToast extends LitElement {
     return this._hoverPaused
   }
 
+  private get _interactionPaused(): boolean {
+    return this._hoverPaused || this._focusPaused
+  }
+
+  private _hasInnerFocus(): boolean {
+    return this.matches(':focus-within') || Boolean(this.shadowRoot?.activeElement)
+  }
+
   override connectedCallback() {
     super.connectedCallback()
     this.addEventListener('pointerenter', this._onPointerEnter)
     this.addEventListener('pointerleave', this._onPointerLeave)
+    this.addEventListener('focusin', this._onFocusIn)
+    this.addEventListener('focusout', this._onFocusOut)
     // 悬停中被搬迁（不支持 moveBefore 的引擎走摘出重插）时暂停态要连兜底一起带回来，
     // 否则新位置上既没有 document 监听、也不会再补发 pointerenter，这条 toast 又变成永久停留。
     if (this._hoverPaused) this._attachHoverFallback()
+    // 摘出重插时焦点可能已丢失且不补发 focusout；重连时复核焦点态，避免 _focusPaused 残留导致永久停留。
+    if (this._focusPaused && !this._hasInnerFocus()) {
+      this._focusPaused = false
+      if (this.visible && !this._hoverPaused) {
+        this.resumeAutoClose()
+      }
+    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.removeEventListener('pointerenter', this._onPointerEnter)
     this.removeEventListener('pointerleave', this._onPointerLeave)
+    this.removeEventListener('focusin', this._onFocusIn)
+    this.removeEventListener('focusout', this._onFocusOut)
     this._detachHoverFallback()
     this.pauseAutoClose()
     // 模态宿主断连可能紧接着触发同步迁移；迁移完成前保留退场，真正移除后再清理。
@@ -141,7 +163,7 @@ export class WebUiToast extends LitElement {
    */
   setDuration(ms: number) {
     this.duration = ms
-    if (this._hoverPaused) {
+    if (this._interactionPaused) {
       this._pausedRemaining = ms > 0 ? ms : undefined
       return
     }
@@ -162,9 +184,12 @@ export class WebUiToast extends LitElement {
   // 与 pauseAutoClose() 成对：暂停时没有计时器就保持原状，不重启满时长；
   // 已到期则立即退场 —— 而不是把「已到期」当成「从来没有计时器」放过，那样这条 toast 会永不关闭。
   resumeAutoClose() {
-    // 悬停还没结束时只交还剩余时间、不点火：搬迁降级路径也会走到这里，真正的续跑等指针
-    // 离开（_resumeFromHover）再开始，否则鼠标还停着就已经在倒计时了。
-    if (this._hoverPaused) return
+    if (this._focusPaused && !this._hasInnerFocus()) {
+      this._focusPaused = false
+    }
+    // 悬停或焦点还没结束时只交还剩余时间、不点火：搬迁降级路径也会走到这里，真正的续跑等交互
+    // 结束再开始，否则指针或焦点还停着就已经在倒计时了。
+    if (this._interactionPaused) return
     const remaining = this._pausedRemaining
     this._pausedRemaining = undefined
     if (remaining === undefined) return
@@ -188,7 +213,7 @@ export class WebUiToast extends LitElement {
     this.visible = true
     // 挂载时指针已经压在上面（光标停在 toast 将要出现的位置）：入场后直接进入暂停，
     // 不能点火 —— 那条计时会在指针还停着的时候把 toast 关掉。
-    if (this._hoverPaused) {
+    if (this._interactionPaused) {
       this._pausedRemaining = this.duration > 0 ? this.duration : undefined
       return
     }
@@ -202,6 +227,7 @@ export class WebUiToast extends LitElement {
     // 退场优先于悬停：暂停态不再有意义，document 兜底监听也要收掉，否则退场中的
     // 元素会继续持有「指针还在上面」的状态。
     this._hoverPaused = false
+    this._focusPaused = false
     this._detachHoverFallback()
     this._clearTimer()
     if (!this.visible) {
@@ -289,6 +315,22 @@ export class WebUiToast extends LitElement {
     this.resumeAutoClose()
   }
 
+  private _onFocusIn = () => {
+    if (this._dismissing || this._focusPaused) return
+    this._focusPaused = true
+    this.pauseAutoClose()
+  }
+
+  private _onFocusOut = (e: FocusEvent) => {
+    if (!this._focusPaused) return
+    const next = e.relatedTarget
+    if (next instanceof Node && (this.contains(next) || this.shadowRoot?.contains(next))) {
+      return
+    }
+    this._focusPaused = false
+    this.resumeAutoClose()
+  }
+
   private _attachHoverFallback() {
     document.addEventListener('pointerover', this._onDocumentPointerOver)
     document.addEventListener('pointerout', this._onDocumentPointerOut)
@@ -303,6 +345,25 @@ export class WebUiToast extends LitElement {
 
   private _onCloseClick = () => {
     this.dismiss('manual')
+  }
+
+  private _onActionClick = () => {
+    if (this._dismissing || !this.action) return
+    const { onClick, dismissOnClick = true } = this.action
+    try {
+      const result = onClick()
+      if (result && typeof (result as Promise<unknown>).catch === 'function') {
+        void (result as Promise<unknown>).catch(err => {
+          console.error('[web-ui-toast] action onClick rejected:', err)
+        })
+      }
+    } catch (err) {
+      console.error('[web-ui-toast] action onClick threw:', err)
+    } finally {
+      if (dismissOnClick) {
+        this.dismiss('manual')
+      }
+    }
   }
 
   private _dispatchClose(reason: ToastCloseReason) {
@@ -321,9 +382,12 @@ export class WebUiToast extends LitElement {
     // role="alert" 会强制隐式 aria-live="assertive"，覆盖掉上方 aria-live 设置，
     // 因此仅 error toast 使用 alert（本就应 assertive）；其余类型交给容器 role="log" 的 polite 播报。
     const role = this.type === 'error' ? 'alert' : nothing
+    const action = this.action
+    const hasAction = Boolean(action?.label?.trim())
+    const toastClasses = `toast wui-glass ${this.type}${hasAction ? ' has-action' : ''}${this.noCloseButton ? ' no-close' : ''}`
 
     return html`
-      <div class="toast wui-glass ${this.type}" role=${role} aria-live=${ariaLive} aria-atomic="true">
+      <div class=${toastClasses} role=${role} aria-live=${ariaLive} aria-atomic="true">
         <span class="toast-icon" aria-hidden="true">
           <web-ui-icon .icon=${icon} size="14"></web-ui-icon>
         </span>
@@ -332,6 +396,15 @@ export class WebUiToast extends LitElement {
           <div class="toast-message">${this.message}</div>
         </div>
         ${this.showTimestamp ? html`<span class="toast-time">${this._createdTime}</span>` : nothing}
+        ${
+          hasAction && action
+            ? html`
+                <web-ui-button class="toast-action-btn" variant="secondary" size="26" @click=${this._onActionClick}>
+                  <span class="toast-action-label">${action.label}</span>
+                </web-ui-button>
+              `
+            : nothing
+        }
         ${
           !this.noCloseButton
             ? html`

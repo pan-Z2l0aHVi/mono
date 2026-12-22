@@ -2232,14 +2232,18 @@ msgid "仍要接管"
 msgstr "Take over anyway"
 
 #: src/components/resource-row/index.vue
-#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue
+#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-download-overlay/index.vue
 msgid "下载中"
 msgstr "Downloading"
 
 #. 0: resource.title
 #. 0: resource.title
+#. 0: title
+#. 0: title
 #: src/components/resource-row/index.vue
-#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue
+#: src/components/resource-row/index.vue
+#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-download-overlay/index.vue
+#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-download-overlay/index.vue
 msgid "正在下载 {0}"
 msgstr "Downloading {0}"
 
@@ -2483,3 +2487,7 @@ msgstr "Add 1 link"
 #: src/pages/library/-components/add-dialog/index.vue
 msgid "1 项"
 msgstr "1 item"
+
+#: src/composables/use-resource-actions.ts
+msgid "查看"
+msgstr "Show"

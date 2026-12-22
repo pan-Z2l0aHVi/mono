@@ -13,7 +13,10 @@ import MapHeader from '@/pages/map/-components/map-header/index.vue'
 import { formatPlatformAccelerator } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  TagColor
+} from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { MenuItem } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu'
 
 const cleanups: Array<() => void> = []
@@ -123,8 +126,11 @@ describe('跨平台快捷键格式化与菜单展示', () => {
 })
 
 describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
-  it('ResourceRow 在下载进行中展示实时百分比，空闲时不渲染进度条', async () => {
-    const resource = makeResource()
+  it('ResourceRow 在下载进行中于标签区右侧渲染 pie 进度，未知总大小时降级 spinner，空闲时不渲染', async () => {
+    const resource = makeResource({
+      tags: [{ id: 't1', name: '设计', color: TagColor.TagColorBlue }],
+      tagNames: ['设计']
+    })
     const activeHost = mountTracked(() =>
       h(ResourceRow, {
         resource,
@@ -143,7 +149,43 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
       })
     )
     await nextTick()
-    expect(activeHost.querySelector('[data-resource-download-progress]')?.textContent).toContain('42%')
+    const progressEl = activeHost.querySelector('[data-resource-download-progress]') as
+      | (HTMLElement & { variant?: string; value?: number })
+      | null
+    expect(progressEl).not.toBeNull()
+    expect(progressEl?.tagName.toLowerCase()).toBe('web-ui-progress-circle')
+    expect(progressEl?.getAttribute('variant')).toBe('pie')
+    expect(progressEl?.textContent).toContain('42%')
+
+    // 确认进度位于标签区域之后（最右侧）
+    const tagChip = [...activeHost.querySelectorAll('span')].find(el => el.textContent?.trim() === '设计') ?? null
+    expect(tagChip).not.toBeNull()
+    expect(
+      Boolean(tagChip && progressEl && tagChip.compareDocumentPosition(progressEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true)
+
+    // 未知总大小（percent: null）降级为 spinner 且容器不是 div（避免受不可用行 [&>div]:opacity-60 影响）
+    const indeterminateHost = mountTracked(() =>
+      h(ResourceRow, {
+        resource,
+        index: 0,
+        total: 1,
+        mediaUrl: null,
+        active: false,
+        checked: false,
+        checkedAbove: false,
+        checkedBelow: false,
+        selectionMode: false,
+        editingNameKey: null,
+        tabbable: true,
+        editorRef: () => {},
+        downloadProgress: { bytesWritten: 128, totalBytes: -1, percent: null }
+      })
+    )
+    await nextTick()
+    const indeterminateEl = indeterminateHost.querySelector('[data-resource-download-progress]')
+    expect(indeterminateEl?.tagName.toLowerCase()).toBe('span')
+    expect(indeterminateEl?.querySelector('web-ui-spinner')).not.toBeNull()
 
     const idleHost = mountTracked(() =>
       h(ResourceRow, {
@@ -166,7 +208,7 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
     expect(idleHost.querySelector('[data-resource-download-progress]')).toBeNull()
   })
 
-  it('GalleryCard 在下载进行中展示实时百分比，空闲时不渲染进度遮罩', async () => {
+  it('GalleryCard 居中毛玻璃下载遮罩支持多尺寸档位、音频封面内挂载与未知总大小 spinner 降级', async () => {
     const resource = makeResource()
     const activeHost = mountTracked(() =>
       h(GalleryCard, {
@@ -183,7 +225,64 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
       })
     )
     await nextTick()
-    expect(activeHost.querySelector('[data-gallery-download-progress]')?.textContent).toContain('68%')
+    const regularOverlay = activeHost.querySelector('[data-gallery-download-progress]')
+    expect(regularOverlay?.getAttribute('data-download-variant')).toBe('regular')
+    expect(regularOverlay?.textContent).toContain('68%')
+    expect(regularOverlay?.querySelector('web-ui-progress-circle[variant="pie"]')).not.toBeNull()
+
+    // 矮宽封面（5:1 横幅 -> hintHeight < 84）降级为 pill
+    const bannerResource = makeResource({
+      id: 'res-banner',
+      preferred: {
+        ...resource.preferred!,
+        width: 1200,
+        height: 240
+      }
+    })
+    const pillHost = mountTracked(() =>
+      h(GalleryCard, {
+        resource: bannerResource,
+        cardSize: 'medium',
+        selectionMode: false,
+        checked: false,
+        hoverVideoActive: false,
+        isScrolling: false,
+        audioActive: false,
+        audioPlaying: false,
+        audioProgress: 0,
+        downloadProgress: { bytesWritten: 500, totalBytes: 1000, percent: 50 }
+      })
+    )
+    await nextTick()
+    expect(pillHost.querySelector('[data-gallery-download-progress]')?.getAttribute('data-download-variant')).toBe(
+      'pill'
+    )
+
+    // 音频 2:1 卡片：遮罩挂载在左侧 1:1 封面内，small 档位使用 compact
+    const audioResource = makeResource({
+      id: 'res-audio',
+      kind: ResourceKind.ResourceKindAudio
+    })
+    const audioHost = mountTracked(() =>
+      h(GalleryCard, {
+        resource: audioResource,
+        cardSize: 'small',
+        selectionMode: false,
+        checked: false,
+        hoverVideoActive: false,
+        isScrolling: false,
+        audioActive: false,
+        audioPlaying: false,
+        audioProgress: 0,
+        downloadProgress: { bytesWritten: 120, totalBytes: -1, percent: null }
+      })
+    )
+    await nextTick()
+    const audioCover = audioHost.querySelector('[data-gallery-audio-cover]')
+    const audioOverlay = audioCover?.querySelector('[data-gallery-download-progress]')
+    expect(audioOverlay).not.toBeNull()
+    expect(audioOverlay?.getAttribute('data-download-variant')).toBe('compact')
+    expect(audioOverlay?.querySelector('web-ui-spinner')).not.toBeNull()
 
     const idleHost = mountTracked(() =>
       h(GalleryCard, {
