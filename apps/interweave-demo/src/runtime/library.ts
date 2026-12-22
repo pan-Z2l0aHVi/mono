@@ -128,6 +128,9 @@ const ASSIGNABLE_TAG_COLORS: readonly TagColor[] = [
 ]
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif']
+const VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv']
+const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'ogg', 'm4a']
+const ARCHIVE_EXTENSIONS = ['zip', 'tar', 'gz', '7z', 'rar', 'tgz', 'bz2', 'xz', 'zst']
 
 function colorForTagName(name: string): TagColor {
   let hash = 0
@@ -169,20 +172,14 @@ function extractExtension(location: string, isUrl: boolean): string {
 function inferKindFromInput(input: CreateResourceInputDTO): ResourceKind {
   const isUrl = input.kind === SourceType.SourceTypeURL
   const ext = extractExtension(input.location, isUrl)
+  if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
+  if (VIDEO_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindVideo
+  if (AUDIO_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindAudio
+  if (ARCHIVE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindArchive
   if (isUrl) {
-    if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
-    if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return ResourceKind.ResourceKindVideo
-    if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return ResourceKind.ResourceKindAudio
-    if (['zip', 'tar', 'gz', '7z', 'rar', 'tgz', 'bz2', 'xz', 'zst'].includes(ext)) {
-      return ResourceKind.ResourceKindArchive
-    }
     return ResourceKind.ResourceKindWeb
   }
-  if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
-  if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return ResourceKind.ResourceKindVideo
-  if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return ResourceKind.ResourceKindAudio
   if (['md', 'markdown', 'pdf', 'txt', 'csv', 'docx'].includes(ext)) return ResourceKind.ResourceKindDocument
-  if (['zip', 'tar', 'gz', '7z', 'rar'].includes(ext)) return ResourceKind.ResourceKindArchive
   if (['json', 'ts', 'tsx', 'js', 'vue', 'go', 'py', 'rs'].includes(ext)) return ResourceKind.ResourceKindJSON
   return ResourceKind.ResourceKindFile
 }

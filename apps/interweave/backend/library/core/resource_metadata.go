@@ -158,8 +158,9 @@ func resourceViewMetadata(sources []Source) (storage.ResourceKind, *int64) {
 		return storage.ResourceKindFile, nil
 	}
 	if preferred.Type == storage.SourceTypeURL {
-		// URL 来源按展示分类：直链图片（扩展名优先，探测到的 Content-Type 兜底）归 image，
-		// 驱动缩略图、预览形态与壁纸菜单；其余保持 web。见 interweave AGENTS.md「资源（Resource）」。
+		// URL 来源按展示分类（见 resourceKindForURL）：直链图片/视频/音频/压缩包
+		// （扩展名优先，探测到的 Content-Type 兜底）归入对应类型，其余保持 web。
+		// 见 interweave AGENTS.md「资源（Resource）」。
 		if kind := resourceKindForURL(preferred); kind != storage.ResourceKindWeb {
 			return kind, nil
 		}
