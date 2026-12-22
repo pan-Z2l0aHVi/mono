@@ -177,13 +177,17 @@ useWebPreviewSync({
   closeTriggers: [previewOpen, detailOpen, selectionMode]
 })
 
-watch(previewOpen, open => {
-  if (open) {
-    cancelHover()
-    audioController.stop()
-    stopResourceRename()
-  }
-})
+watch(
+  previewOpen,
+  open => {
+    if (open) {
+      cancelHover()
+      audioController.stop()
+      stopResourceRename()
+    }
+  },
+  { flush: 'sync' }
+)
 
 watch(detailOpen, open => {
   if (open) {

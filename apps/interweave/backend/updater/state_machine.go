@@ -166,6 +166,7 @@ type Controller struct {
 	skippedVersion func() string
 	onSkipVersion  func(version string) error
 
+	onStateChange      atomic.Pointer[func()]
 	mu                 sync.Mutex
 	state              State
 	windowVisible      bool
@@ -486,6 +487,7 @@ func (c *Controller) cancelAndHide(sid uint64, keepStaged bool) {
 	if ui != nil {
 		ui.Hide()
 	}
+	c.notifyStateChange()
 }
 
 func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {
@@ -821,10 +823,38 @@ func (c *Controller) decorateSnapshot(snap UISnapshot) UISnapshot {
 	return snap
 }
 
+// SetStateChangeHook 注册更新器状态变更回调（锁外调用），用于通知顶部菜单刷新检查更新可用态。
+func (c *Controller) SetStateChangeHook(fn func()) {
+	if fn == nil {
+		c.onStateChange.Store(nil)
+		return
+	}
+	c.onStateChange.Store(&fn)
+}
+
+func (c *Controller) notifyStateChange() {
+	if fn := c.onStateChange.Load(); fn != nil && *fn != nil {
+		(*fn)()
+	}
+}
+
+// IsCheckDisabled 报告「检查更新」菜单项此刻是否应置灰：
+// 已关闭、正在不可中断安装中，或可见更新弹窗正在检查/下载中时禁用；
+// 后台静默检查期间保持启用，允许用户点击拉起可见弹窗接管。
+func (c *Controller) IsCheckDisabled() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.state == StateInstalling {
+		return true
+	}
+	return c.windowVisible && (c.state == StateChecking || c.state == StateDownloading)
+}
+
 func (c *Controller) render(snap UISnapshot) {
 	if c.ui != nil {
 		c.ui.Render(c.decorateSnapshot(snap))
 	}
+	c.notifyStateChange()
 }
 
 // CleanupStaleCache 清理超过 24 小时的历史过期暂存目录，跳过当前活跃会话。

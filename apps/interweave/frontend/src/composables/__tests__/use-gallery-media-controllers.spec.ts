@@ -1,8 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope } from 'vue'
 
 import type { ResourceKind, ResourceView } from '@/stores/library'
+import { useMediaMemoryStore } from '@/stores/media-memory'
 
 import {
   releaseVideoElement,
@@ -47,6 +49,14 @@ function installFakeAudio(initialDuration = 42) {
     duration = initialDuration
     currentTime = 0
     paused = true
+    volume = 1
+    muted = false
+    playbackRate = 1
+    defaultPlaybackRate = 1
+    readyState = 4
+    ended = false
+    onvolumechange: (() => void) | null = null
+    onratechange: (() => void) | null = null
     onplay: (() => void) | null = null
     onpause: (() => void) | null = null
     onended: (() => void) | null = null
@@ -76,6 +86,8 @@ function installFakeAudio(initialDuration = 42) {
 describe('useGalleryMediaControllers', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    localStorage.clear()
+    setActivePinia(createPinia())
   })
 
   afterEach(() => {
@@ -184,6 +196,44 @@ describe('useGalleryMediaControllers', () => {
       expect(instances).toHaveLength(1)
       expect(instances[0]!.src).toBe('https://cdn.example.com/song.mp3')
       expect(instances[0]!.play).toHaveBeenCalledTimes(1)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('恢复音频音量/静音/倍速/进度记忆，ended 仅归零进度，onerror 不覆盖进度', () => {
+    const instances = installFakeAudio(60)
+    const store = useMediaMemoryStore()
+    store.setVolumePreferences('audio', 0.4, true)
+    store.setPlaybackRate('src-mem|/music/mem.mp3', 1.25)
+    store.setCurrentTime('src-mem|/music/mem.mp3', 18)
+
+    const scope = effectScope()
+    try {
+      const audio = scope.run(() => useGalleryAudioController())!
+      audio.toggle(makeAudioResource('mem'))
+      const el = instances[0]!
+      expect(el.volume).toBe(0.4)
+      expect(el.muted).toBe(true)
+      expect(el.defaultPlaybackRate).toBe(1.25)
+      expect(el.playbackRate).toBe(1.25)
+
+      el.onloadedmetadata?.()
+      expect(el.currentTime).toBe(18)
+
+      // ended 时归零进度但保留倍速。
+      el.ended = true
+      el.onended?.()
+      expect(store.getCurrentTime('src-mem|/music/mem.mp3')).toBe(0)
+      expect(store.getPlaybackRate('src-mem|/music/mem.mp3')).toBe(1.25)
+
+      // 重新播放并出现 error 时，不应把进度写成错误时的 0。
+      store.setCurrentTime('src-err|/music/err.mp3', 22)
+      audio.toggle(makeAudioResource('err'))
+      const errEl = instances[1]!
+      errEl.currentTime = 0
+      errEl.onerror?.()
+      expect(store.getCurrentTime('src-err|/music/err.mp3')).toBe(22)
     } finally {
       scope.stop()
     }

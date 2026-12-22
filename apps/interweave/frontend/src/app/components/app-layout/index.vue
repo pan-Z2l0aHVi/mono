@@ -15,7 +15,12 @@ import {
   MENU_IMPORT_FROM_CLIPBOARD_EVENT,
   MENU_IMPORT_FROM_LINK_EVENT
 } from '@/composables/menu-actions'
-import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '@/composables/plain-text-clipboard'
+import {
+  captureEditMenuState,
+  hasEditableFocus,
+  insertTextAtFocus,
+  readSelectionText
+} from '@/composables/plain-text-clipboard'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
@@ -184,14 +189,67 @@ function dispatchMenuAction(eventName: string) {
  * 页面懒加载之前的历史栈此时已经由 installHistoryNav 记录过。
  */
 const syncMenuState = createMenuStateReporter(disabled => createMenuStateRuntime().reportDisabled(disabled))
+const initialEditState = captureEditMenuState()
+const hasNonEmptySelection = ref(initialEditState.hasNonEmptySelection)
+const editableFocusActive = ref(initialEditState.hasEditableFocus)
+const hasBlockingModal = computed(() => settingsOpen.value || replaceHost.open.value)
+
+let editMenuDisposed = false
+function refreshEditMenuFlags() {
+  if (editMenuDisposed) return
+  const next = captureEditMenuState()
+  if (hasNonEmptySelection.value !== next.hasNonEmptySelection) {
+    hasNonEmptySelection.value = next.hasNonEmptySelection
+  }
+  if (editableFocusActive.value !== next.hasEditableFocus) {
+    editableFocusActive.value = next.hasEditableFocus
+  }
+}
+
+function handleEditFocusOut() {
+  queueMicrotask(refreshEditMenuFlags)
+}
+
+document.addEventListener('selectionchange', refreshEditMenuFlags)
+document.addEventListener('focusin', refreshEditMenuFlags)
+document.addEventListener('focusout', handleEditFocusOut)
+document.addEventListener('select', refreshEditMenuFlags, { capture: true })
+document.addEventListener('keyup', refreshEditMenuFlags, { capture: true })
+document.addEventListener('mouseup', refreshEditMenuFlags, { capture: true })
+onScopeDispose(() => {
+  editMenuDisposed = true
+  document.removeEventListener('selectionchange', refreshEditMenuFlags)
+  document.removeEventListener('focusin', refreshEditMenuFlags)
+  document.removeEventListener('focusout', handleEditFocusOut)
+  document.removeEventListener('select', refreshEditMenuFlags, { capture: true })
+  document.removeEventListener('keyup', refreshEditMenuFlags, { capture: true })
+  document.removeEventListener('mouseup', refreshEditMenuFlags, { capture: true })
+})
 
 onScopeDispose(
   watch(
-    () => [router.currentRoute.value.path, canGoBack.value, canGoForward.value] as const,
-    ([path, back, forward]) => {
-      // 上报失败只让菜单短暂停在旧状态：不打断界面，下一次路由或历史变化会再报一次。
+    () =>
+      [
+        router.currentRoute.value.path,
+        canGoBack.value,
+        canGoForward.value,
+        hasNonEmptySelection.value,
+        editableFocusActive.value,
+        settingsOpen.value,
+        hasBlockingModal.value
+      ] as const,
+    ([path, back, forward, selection, editable, settingsVisible, blocking]) => {
+      // 上报失败只让菜单短暂停在旧状态：不打断界面，下一次状态变化会再报一次。
       // 错误不能再往里吞——reporter 靠 reject 判断这次没生效，才不会把失败记成已同步。
-      syncMenuState({ path, canGoBack: back, canGoForward: forward }).catch(() => {})
+      syncMenuState({
+        path,
+        canGoBack: back,
+        canGoForward: forward,
+        hasNonEmptySelection: selection,
+        hasEditableFocus: editable,
+        settingsOpen: settingsVisible,
+        hasBlockingModal: blocking
+      }).catch(() => {})
     },
     { immediate: true }
   )

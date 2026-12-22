@@ -155,6 +155,7 @@ type StateSource interface {
 	MinimizeToTrayOnCloseEnabled() bool
 	MCPEnabled() bool
 	Locale() string
+	Zoom() int
 	ZoomIn(ctx context.Context) error
 	ZoomOut(ctx context.Context) error
 	ZoomReset(ctx context.Context) error
@@ -167,6 +168,10 @@ type Config struct {
 	WebsiteURL      string
 	ReleasesURL     string
 	CheckForUpdates func()
+	// IsCheckForUpdatesDisabled 由外部注入更新器只读状态判定（须无锁或独立于 shell.mu，在锁外调用）。
+	IsCheckForUpdatesDisabled func() bool
+	// ZoomBounds 返回当前平台缩放档位下限、上限与默认值（缺省回退 90/120/100）。
+	ZoomBounds func() (minZoom, maxZoom, defZoom int)
 	// StartInLightMode 为 true 且「关闭时最小化到托盘」开启时，Init 直接进入轻量模式，
 	// 不创建主窗口、隐藏 Dock 并挂载托盘（用于开机自启后台静默启动）。
 	StartInLightMode bool
@@ -183,14 +188,16 @@ type Config struct {
 // 全局锁序严格为单向 DAG：MainQueue → opMu → mu。
 // 严禁在持有 opMu 时同步阻塞等待 MainQueue，也严禁在持有 mu 时调用任何 host.* 或 state.*。
 type DesktopShell struct {
-	host             DesktopHost
-	state            StateSource
-	websiteURL       string
-	releasesURL      string
-	checkForUpdates  func()
-	startInLightMode bool
-	dispatchMainFn   func(func())
-	windowMode       *WindowModeToggler
+	host                      DesktopHost
+	state                     StateSource
+	websiteURL                string
+	releasesURL               string
+	checkForUpdates           func()
+	isCheckForUpdatesDisabled func() bool
+	zoomBounds                func() (minZoom, maxZoom, defZoom int)
+	startInLightMode          bool
+	dispatchMainFn            func(func())
+	windowMode                *WindowModeToggler
 
 	// opMu 串行化所有窗口生命周期、托盘与原生菜单物化操作（均在启动主协程或 MainQueue 调用），
 	// 保证状态迁移与宿主副作用严格保序，防止并发下 S2 → S1 乱序覆写或旧操作误杀新窗口。
@@ -222,14 +229,16 @@ var _ menucontract.MenuController = (*DesktopShell)(nil)
 // NewDesktopShell 创建桌面壳控制器。
 func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopShell {
 	return &DesktopShell{
-		host:             host,
-		state:            state,
-		websiteURL:       cfg.WebsiteURL,
-		releasesURL:      cfg.ReleasesURL,
-		checkForUpdates:  cfg.CheckForUpdates,
-		startInLightMode: cfg.StartInLightMode,
-		dispatchMainFn:   cfg.DispatchMain,
-		windowMode:       NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
+		host:                      host,
+		state:                     state,
+		websiteURL:                cfg.WebsiteURL,
+		releasesURL:               cfg.ReleasesURL,
+		checkForUpdates:           cfg.CheckForUpdates,
+		isCheckForUpdatesDisabled: cfg.IsCheckForUpdatesDisabled,
+		zoomBounds:                cfg.ZoomBounds,
+		startInLightMode:          cfg.StartInLightMode,
+		dispatchMainFn:            cfg.DispatchMain,
+		windowMode:                NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
 	}
 }
 
@@ -324,26 +333,85 @@ func (s *DesktopShell) ReportDisabledCommands(disabled []menucontract.Command) {
 	s.dispatchMain(func() { s.syncMenu() })
 }
 
-// MenuSnapshot 返回当前平台物化后的菜单快照（含禁用态与生效语种），供 Windows 一体化顶栏同步读取。
-// 仅短持 mu 拷贝禁用集合后释放，在锁外读取语种并调用并发安全的 host.SnapshotMenu。
+// sampleGoDisabledCommands 在锁外采样 Go 侧真值决定的禁用命令（缩放边界、更新器态、官网空值、窗口态）。
+func (s *DesktopShell) sampleGoDisabledCommands() []menucontract.Command {
+	var out []menucontract.Command
+	minZoom, maxZoom, defZoom := 90, 120, 100
+	if s.zoomBounds != nil {
+		minZoom, maxZoom, defZoom = s.zoomBounds()
+	}
+	zoom := s.state.Zoom()
+	if zoom >= maxZoom {
+		out = append(out, menucontract.CommandZoomIn)
+	}
+	if zoom <= minZoom {
+		out = append(out, menucontract.CommandZoomOut)
+	}
+	if zoom == defZoom {
+		out = append(out, menucontract.CommandZoomReset)
+	}
+	if s.isCheckForUpdatesDisabled != nil && s.isCheckForUpdatesDisabled() {
+		out = append(out, menucontract.CommandCheckForUpdates)
+	}
+	if s.websiteURL == "" {
+		out = append(out, menucontract.CommandOpenWebsite)
+	}
+	if !s.canActOnWindow() {
+		out = append(out, menucontract.CommandReloadWindow, menucontract.CommandMaximiseWindow, menucontract.CommandToggleWindowMode)
+	}
+	return out
+}
+
+func mergeDisabledCommands(frontend, goSide []menucontract.Command) []menucontract.Command {
+	if len(goSide) == 0 {
+		return frontend
+	}
+	if len(frontend) == 0 {
+		return goSide
+	}
+	merged := make([]menucontract.Command, 0, len(frontend)+len(goSide))
+	merged = append(merged, frontend...)
+	merged = append(merged, goSide...)
+	return merged
+}
+
+// SyncMenu 主动投递一次异步菜单同步（供更新器状态变化等 Go 侧事件调用）。
+func (s *DesktopShell) SyncMenu() {
+	s.mu.Lock()
+	if s.quitting || s.presence == PresenceUninitialized || s.menuSyncPending {
+		s.mu.Unlock()
+		return
+	}
+	s.menuSyncPending = true
+	s.mu.Unlock()
+	s.dispatchMain(func() { s.syncMenu() })
+}
+
+// MenuSnapshot 返回当前平台物化后的菜单快照（含双源合并禁用态与生效语种），供 Windows 一体化顶栏同步读取。
+// 仅短持 mu 拷贝禁用集合后释放，在锁外读取语种、Go 侧禁用态并调用并发安全的 host.SnapshotMenu。
 func (s *DesktopShell) MenuSnapshot() []menucontract.MenuItem {
 	s.mu.Lock()
 	disabled := slices.Clone(s.disabled)
 	s.mu.Unlock()
 
-	state := NormalizeMenuState(disabled, s.state.Locale())
+	merged := mergeDisabledCommands(disabled, s.sampleGoDisabledCommands())
+	state := NormalizeMenuState(merged, s.state.Locale())
 	return s.host.SnapshotMenu(state)
 }
 
 // InvokeMenuItem 统一处理来自前端自定义顶栏与原生菜单的条目点击：
-// - 非空 command：先短持 mu 校验 quitting 与禁用集合（禁用立即返回，绝不穿透到 role），再交 HandleMenuCommand；
+// - 非空 command：合并前端禁用集合与 Go 侧禁用态（锁外采样），禁用立即返回，绝不穿透到 role，再交 HandleMenuCommand；
 // - 空 command + 系统 role：仅识别已知系统 role，前置校验 quitting/窗口态后经 DispatchMain 切主队列执行。
 func (s *DesktopShell) InvokeMenuItem(command menucontract.Command, role string) {
 	if command != "" {
 		s.mu.Lock()
-		blocked := s.quitting || s.isDisabledLocked(command)
+		quitting := s.quitting
+		frontendDisabled := s.isDisabledLocked(command)
 		s.mu.Unlock()
-		if blocked {
+		if quitting || frontendDisabled {
+			return
+		}
+		if slices.Contains(s.sampleGoDisabledCommands(), command) {
 			return
 		}
 		s.HandleMenuCommand(command)
@@ -406,7 +474,9 @@ func (s *DesktopShell) syncMenuLocked(force bool) bool {
 		return false
 	}
 
-	next := NormalizeMenuState(disabled, s.state.Locale())
+	// 在 opMu 串行化下、s.mu 锁外采样 Go 侧状态，既避免持 mu 调外部回调死锁，也避免并发乱序覆盖 lastMenuState。
+	merged := mergeDisabledCommands(disabled, s.sampleGoDisabledCommands())
+	next := NormalizeMenuState(merged, s.state.Locale())
 	if !force && s.menuInstalled && s.lastMenuState.Equal(next) {
 		return false
 	}

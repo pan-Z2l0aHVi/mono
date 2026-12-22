@@ -5,8 +5,8 @@ import { hasWailsRuntime } from '../runtime'
 /**
  * 菜单可用性上报。
  *
- * 菜单形状在 Go，禁用判据在 Vue：资源库页相关的命令只在资源库页可用，后退/前进还取决于
- * 历史栈。这里只负责把「当前哪些命令不可用」算出来推给 Go，菜单树怎么置灰由后端决定。
+ * 菜单形状在 Go，前端侧禁用判据在 Vue：路由、历史栈、选区、可编辑焦点与模态弹窗状态
+ * 均由前端计算后推给 Go，再与 Go 拥有的缩放边界/更新器状态合并。
  */
 export interface MenuStateRuntime {
   readonly isAvailable: boolean
@@ -33,32 +33,55 @@ export function createMenuStateRuntime(): MenuStateRuntime {
 /** 资源库页独有的命令：离开资源库页后它们没有可作用的对象。 */
 const LIBRARY_COMMANDS: readonly Command[] = [Command.CommandToggleFilterBar, Command.CommandFocusSearch]
 
+/** 阻止性顶层模态框（如设置弹窗、更换资源弹窗）打开时需置灰的应用操作。 */
+const MODAL_BLOCKED_COMMANDS: readonly Command[] = [
+  Command.CommandAddResource,
+  Command.CommandImportFromClipboard,
+  Command.CommandImportFromLink,
+  Command.CommandToggleSidebar,
+  Command.CommandToggleFilterBar,
+  Command.CommandFocusSearch,
+  Command.CommandOpenSettings
+]
+
 export interface MenuAvailabilityInput {
   /** 当前路由的 path；资源库页是 `/library`。 */
   path: string
   canGoBack: boolean
   canGoForward: boolean
+  /** 是否有非空白选区（缺省按可用处理，保持兼容）。 */
+  hasNonEmptySelection?: boolean
+  /** 焦点是否落在可编辑控件上（缺省按可用处理，保持兼容）。 */
+  hasEditableFocus?: boolean
+  /** 设置弹窗是否已打开。 */
+  settingsOpen?: boolean
+  /** 是否有阻止性顶层模态框（含设置弹窗、更换资源弹窗）已打开。 */
+  hasBlockingModal?: boolean
 }
 
 /**
- * 按当前路由与历史栈算禁用集合。纯函数，可在 Node 环境单测。
+ * 按当前前端状态算禁用集合。纯函数，可在 Node 环境单测。
  *
- * 输出按固定顺序排列，调用方因此可以按数组同一性去重；顺序也让人读测试失败信息时
- * 不必先排序。
+ * 输出按固定顺序去重排列，调用方因此可以按数组序列化结果去重。
  */
 export function computeDisabledCommands(input: MenuAvailabilityInput): Command[] {
-  const disabled: Command[] = []
-  if (input.path !== '/library') disabled.push(...LIBRARY_COMMANDS)
-  if (!input.canGoBack) disabled.push(Command.CommandNavigateBack)
-  if (!input.canGoForward) disabled.push(Command.CommandNavigateForward)
-  return disabled
+  const disabled = new Set<Command>()
+  if (input.path !== '/library') {
+    for (const cmd of LIBRARY_COMMANDS) disabled.add(cmd)
+  }
+  if (!input.canGoBack) disabled.add(Command.CommandNavigateBack)
+  if (!input.canGoForward) disabled.add(Command.CommandNavigateForward)
+  if (input.hasNonEmptySelection === false) disabled.add(Command.CommandCopyAsPlainText)
+  if (input.hasEditableFocus === false) disabled.add(Command.CommandPasteAsPlainText)
+  if (input.settingsOpen) disabled.add(Command.CommandOpenSettings)
+  if (input.hasBlockingModal) {
+    for (const cmd of MODAL_BLOCKED_COMMANDS) disabled.add(cmd)
+  }
+  return [...disabled]
 }
 
 /**
  * 把禁用集合推给 Go；与上一次**成功推送**的集合相同就不调用。
- *
- * 去重是必要的：路由或历史栈每变一次就重建整棵菜单，在 Windows 上是一次
- * SetMenu + DrawMenuBar。Go 侧还有一层兜底去重，这里少发一次就少一次跨进程调用。
  *
  * 只在成功后才记住集合：推送失败时菜单还停在旧状态，下一次相同输入必须重试。
  */

@@ -699,7 +699,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     // 去掉「卡片宽度」tooltip
     expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
 
-    // 所有卡片在聚焦态下无外置 focus ring、无内环色环，文字维持原色且通过 ::before 4px 全圆角色块下划线指示
+    // 所有卡片在聚焦态下无外置 focus ring、无内环色环，文字维持原色且通过多行行内 4px 背景下划线指示
     await userEvent.keyboard('{Tab}')
     for (const card of host.querySelectorAll<HTMLElement>('article[data-gallery-card]')) {
       const cover = card.querySelector<HTMLElement>('[data-gallery-card-cover]')!
@@ -711,10 +711,10 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       trigger.focus()
       expect(getComputedStyle(trigger).outlineStyle).toBe('none')
       expect(card.querySelector('[data-gallery-focus-bevel]')).toBeNull()
-      const beforeCS = getComputedStyle(underlineEl, '::before')
-      expect(beforeCS.height).toBe('4px')
-      expect(Number.parseFloat(beforeCS.borderRadius)).toBeGreaterThanOrEqual(9999)
-      expect(Number(beforeCS.zIndex)).toBeLessThan(0)
+      const underlineCS = getComputedStyle(underlineEl)
+      expect(underlineCS.display).toBe('inline')
+      expect(underlineCS.backgroundPosition).toMatch(/^0(px|%) 100%$/)
+      expect(underlineCS.transitionProperty).toBe('background-size')
       // 不缩放位移、不改字重、不改文字颜色，避免 UI 跳变
       expect(getComputedStyle(cover).transform).toBe('none')
       expect(getComputedStyle(titleEl).fontWeight).toBe(weightBefore)
@@ -1055,49 +1055,55 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(firstCard.getBoundingClientRect().height).toBeGreaterThan(0)
   })
 
-  it('相册卡片 hover 时自动聚焦并展开文字底部 4px ::before 全圆角色块下划线，搜索框输入时不抢夺焦点', async () => {
-    const runtime = makeRuntime(makeResources())
+  it('相册卡片 hover/focus 展开多行跟随下划线并在失焦/移出时从反方向缩短离开，搜索框输入时不抢夺焦点', async () => {
+    const resources = makeResources()
+    resources[0]!.title = '山间晨雾与云海光影交错的超长多行测试标题用来验证下划线跟随换行不会截断且逐行展开收起'
+    const runtime = makeRuntime(resources)
     const { host } = await mountGallery(runtime, [1280, 800])
 
     await waitFor(() => host.querySelectorAll('article[data-gallery-card]').length === 3, '渲染 3 张卡片')
     const cards = Array.from(host.querySelectorAll<HTMLElement>('article[data-gallery-card]'))
-    const [card1, card2] = cards
+    const card1 = cards.find(c => c.getAttribute('data-resource-id') === resources[0]!.id) ?? cards[0]!
+    const card2 = cards.find(c => c !== card1)!
     const underline1 = card1.querySelector<HTMLElement>('[data-gallery-focus-underline]')!
     const underline2 = card2.querySelector<HTMLElement>('[data-gallery-focus-underline]')!
     const title1 = card1.querySelector<HTMLElement>('p')!
     const colorBefore = getComputedStyle(title1).color
 
-    // 初始未聚焦时下划线 scaleX 为 0
-    expect(getComputedStyle(underline1, '::before').transform).toBe('matrix(0, 0, 0, 1, 0, 0)')
+    // 长标题以 inline 形态换行，生成多个行内盒片段以支持多行下划线
+    expect(getComputedStyle(underline1).display).toBe('inline')
+    expect(underline1.getClientRects().length).toBeGreaterThanOrEqual(2)
 
-    // 悬停第一张卡片自动聚焦并从左到右展开 4px 全圆角下划线，同时保持文字原色
+    // 初始未聚焦/未悬停时：锚定右下角（供退出时反向缩短）且宽度为 0%
+    expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
+    expect(getComputedStyle(underline1).backgroundSize).toBe('0% 4px')
+    expect(getComputedStyle(underline1).transitionProperty).toBe('background-size')
+
+    // 悬停第一张卡片自动聚焦：锚点切至左下角，从左到右展开至 100% 4px，同时保持文字原色
     await userEvent.hover(card1)
     await waitFor(
       () => document.activeElement === card1.querySelector('[data-gallery-card-trigger]'),
       'hover 第一张卡片后自动聚焦'
     )
-    await waitFor(
-      () => getComputedStyle(underline1, '::before').transform === 'matrix(1, 0, 0, 1, 0, 0)',
-      '聚焦后 ::before 下划线展开至 scaleX(1)'
-    )
-    expect(getComputedStyle(underline1, '::before').height).toBe('4px')
-    expect(Number.parseFloat(getComputedStyle(underline1, '::before').borderRadius)).toBeGreaterThanOrEqual(9999)
-    expect(Number(getComputedStyle(underline1, '::before').zIndex)).toBeLessThan(0)
+    expect(getComputedStyle(underline1).backgroundPosition).toMatch(/^0(px|%) 100%$/)
+    await waitFor(() => getComputedStyle(underline1).backgroundSize === '100% 4px', '聚焦后多行下划线展开至 100% 4px')
     expect(getComputedStyle(title1).color).toBe(colorBefore)
 
-    // 悬停第二张卡片切换焦点，第一张卡片下划线收起，第二张卡片下划线展开
+    // 悬停第二张卡片切换焦点：第一张卡片锚点切回右下角从反方向缩短离开，第二张卡片从左向右展开
     await userEvent.hover(card2)
     await waitFor(
       () => document.activeElement === card2.querySelector('[data-gallery-card-trigger]'),
       'hover 第二张卡片后切换焦点'
     )
+    expect(getComputedStyle(underline2).backgroundPosition).toMatch(/^0(px|%) 100%$/)
     await waitFor(
-      () => getComputedStyle(underline2, '::before').transform === 'matrix(1, 0, 0, 1, 0, 0)',
-      '第二张卡片聚焦后 ::before 下划线展开'
+      () => getComputedStyle(underline2).backgroundSize === '100% 4px',
+      '第二张卡片聚焦后下划线展开至 100% 4px'
     )
+    expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
     await waitFor(
-      () => getComputedStyle(underline1, '::before').transform === 'matrix(0, 0, 0, 1, 0, 0)',
-      '第一张卡片失焦后 ::before 下划线收起'
+      () => getComputedStyle(underline1).backgroundSize === '0% 4px',
+      '第一张卡片失焦后下划线从反方向缩短至 0% 4px'
     )
 
     // 焦点位于搜索输入框时，hover 卡片不抢夺输入焦点
@@ -1114,5 +1120,22 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await userEvent.hover(card1)
     await nextTick()
     expect(document.activeElement).toBe(searchInput)
+    expect(getComputedStyle(underline1).backgroundPosition).toMatch(/^0(px|%) 100%$/)
+    await waitFor(() => getComputedStyle(underline1).backgroundSize === '100% 4px', '搜索框聚焦时纯 hover 仍展开下划线')
+    await userEvent.unhover(card1)
+    expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
+    await waitFor(
+      () => getComputedStyle(underline1).backgroundSize === '0% 4px',
+      '纯 mouseout 时下划线从反方向缩短离开'
+    )
+
+    // 快速 hover -> 立即 unhover 打断（< 300ms）后仍能稳定回落至 100% 100% / 0% 4px，不卡在中间态
+    await userEvent.hover(card1)
+    await userEvent.unhover(card1)
+    expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
+    await waitFor(
+      () => getComputedStyle(underline1).backgroundSize === '0% 4px',
+      '快速打断 hover/unhover 后下划线完整收回至 0% 4px'
+    )
   })
 })
