@@ -63,7 +63,7 @@ export function Search({
   useEffect(() => () => controller.dispose(), [controller])
 
   return (
-    <div className="relative min-w-0" onKeyDown={event => controller.handleKeydown(event.nativeEvent)}>
+    <div className="relative min-w-0">
       {!open ? (
         <web-ui-tooltip content="搜索" portal>
           <web-ui-button icon aria-label="搜索" onClick={() => controller.openSearch()}>
@@ -77,6 +77,7 @@ export function Search({
           placement="bottom-end"
           open={snapshot.popoverOpen}
           className="demo-search-popover"
+          onKeyDown={event => controller.handleKeydown(event.nativeEvent)}
         >
           <web-ui-input
             slot="trigger"

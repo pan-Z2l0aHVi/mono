@@ -302,7 +302,7 @@ export function LiveDemoSection() {
   )
 
   const displayedWidth = customWidth ?? measuredWidth
-  const ariaWidthValue = displayedWidth ?? undefined
+  const ariaWidthValue = displayedWidth ?? maxWidth
   const ariaWidthMax = maxWidth
 
   const barTrackClass = (edge: ResizeEdge) =>
