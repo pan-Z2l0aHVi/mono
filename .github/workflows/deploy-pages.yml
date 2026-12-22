@@ -27,6 +27,8 @@ jobs:
           mise-install: 'node pnpm'
 
       - name: Build demo apps
+        env:
+          VITE_INTERWEAVE_DOWNLOAD_BASE_URL: ${{ vars.VITE_INTERWEAVE_DOWNLOAD_BASE_URL || 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev' }}
         shell: bash
         run: |
           set -euo pipefail

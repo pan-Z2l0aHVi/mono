@@ -1,3 +1,4 @@
+// cspell:words doubao qianwen qwenwork
 import { MCP_ENDPOINT } from '../-utils/constants'
 import { useElementParallax } from '../-utils/use-scroll-motion'
 const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
@@ -8,10 +9,13 @@ const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
   }
 }`
 
+const AGENT_ICON_BASE = `${import.meta.env.BASE_URL}interweave/agents/`
+
 const AGENT_BADGES = [
   {
     id: 'chatgpt',
     name: /* @wc-ignore */ 'ChatGPT',
+    url: 'https://chatgpt.com/',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="#FFFFFF" stroke="rgba(0,0,0,0.08)" />
@@ -28,6 +32,7 @@ const AGENT_BADGES = [
   {
     id: 'claude',
     name: /* @wc-ignore */ 'Claude Desktop',
+    url: 'https://claude.ai/download',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -41,6 +46,7 @@ const AGENT_BADGES = [
   {
     id: 'cursor',
     name: /* @wc-ignore */ 'Cursor',
+    url: 'https://cursor.com/',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <defs>
@@ -76,6 +82,7 @@ const AGENT_BADGES = [
   {
     id: 'opencode',
     name: /* @wc-ignore */ 'OpenCode',
+    url: 'https://opencode.ai/',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="dark:invert">
         <rect x="4" y="2" width="16" height="20" rx="2.5" fill="#211E1E" />
@@ -87,6 +94,7 @@ const AGENT_BADGES = [
   {
     id: 'codex',
     name: /* @wc-ignore */ 'Codex',
+    url: 'https://openai.com/codex/',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <defs>
@@ -102,10 +110,69 @@ const AGENT_BADGES = [
         />
       </svg>
     )
+  },
+  {
+    id: 'workbuddy',
+    name: /* @wc-ignore */ 'WorkBuddy',
+    url: 'https://www.workbuddy.cn/',
+    icon: (
+      <img
+        src={`${AGENT_ICON_BASE}workbuddy.svg`}
+        alt=""
+        width={16}
+        height={16}
+        className="h-4 w-4 rounded-full object-contain"
+        aria-hidden="true"
+      />
+    )
+  },
+  {
+    id: 'qwenwork',
+    name: /* @wc-ignore */ '千问办公',
+    url: 'https://www.aliyun.com/product/qwenwork',
+    icon: (
+      <>
+        <img
+          src={`${AGENT_ICON_BASE}qianwen-light.png`}
+          alt=""
+          width={16}
+          height={16}
+          className="h-4 w-4 object-contain dark:hidden"
+          aria-hidden="true"
+        />
+        <img
+          src={`${AGENT_ICON_BASE}qianwen-dark.png`}
+          alt=""
+          width={16}
+          height={16}
+          className="hidden h-4 w-4 object-contain dark:block"
+          aria-hidden="true"
+        />
+      </>
+    )
+  },
+  {
+    id: 'doubao-work',
+    name: /* @wc-ignore */ '豆包工作',
+    url: 'https://www.doubao.com/work',
+    icon: (
+      <img
+        src={`${AGENT_ICON_BASE}doubao-work.png`}
+        alt=""
+        width={16}
+        height={16}
+        className="h-4 w-4 rounded-full object-cover"
+        aria-hidden="true"
+      />
+    )
   }
 ]
 
 export function FeaturesSection() {
+  const localizedAgentNames: Record<string, string> = {
+    qwenwork: '千问办公',
+    'doubao-work': '豆包工作'
+  }
   const linkDiagramRef = useElementParallax<HTMLDivElement>(14)
   const mapDiagramRef = useElementParallax<HTMLDivElement>(14)
 
@@ -603,10 +670,15 @@ export function FeaturesSection() {
             <ul className="mt-7 flex list-none flex-wrap items-center gap-2 p-0" aria-label="支持接入的常见 AI Agent">
               {AGENT_BADGES.map(agent => (
                 <li key={agent.id}>
-                  <span className="inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] dark:shadow-none">
+                  <a
+                    href={agent.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="site-focus-ring inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] no-underline shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] transition-colors duration-150 hover:bg-[var(--site-bg)] hover:ring-[var(--site-accent)]/40 dark:shadow-none"
+                  >
                     <span className="flex shrink-0 items-center">{agent.icon}</span>
-                    <span>{agent.name}</span>
-                  </span>
+                    <span>{localizedAgentNames[agent.id] ?? agent.name}</span>
+                  </a>
                 </li>
               ))}
               <li>

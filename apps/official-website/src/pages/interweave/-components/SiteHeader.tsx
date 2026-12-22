@@ -1,5 +1,5 @@
 import type { WebUiSelect } from '@greypan/web-ui'
-import { lucideLanguages, lucideMoon, lucideSun, octiconMarkGithub24 } from '@greypan/web-ui/icons'
+import { lucideDownload, lucideLanguages, lucideMoon, lucideSun, octiconMarkGithub24 } from '@greypan/web-ui/icons'
 import type { ChangeEvent } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
@@ -120,7 +120,8 @@ export function SiteHeader() {
               aria-hidden="true"
               className="[--wui-button-cursor:pointer] [--wui-button-px:16px] font-medium"
             >
-              免费下载
+              <span>免费下载</span>
+              <web-ui-icon slot="suffix" icon={lucideDownload} size={15} aria-hidden="true"></web-ui-icon>
             </web-ui-button>
           </a>
         </div>

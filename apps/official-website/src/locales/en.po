@@ -650,3 +650,21 @@ msgstr "<0>Supported systems:</0> Requires an x86_64 distribution shipping GTK4 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "macOS 13.0 及以上"
 msgstr "macOS 13.0 or later"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "正在获取最新版本…"
+msgstr "Fetching latest release…"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "立即下载"
+msgstr "Download"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "千问办公"
+msgstr "QwenWork"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "豆包工作"
+msgstr "Doubao Work"

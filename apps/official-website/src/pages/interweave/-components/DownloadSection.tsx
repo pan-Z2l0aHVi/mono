@@ -1,9 +1,10 @@
 import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {
-  const { release, platform } = useLatestInterweaveRelease()
+  const { status, release, platform } = useLatestInterweaveRelease()
 
   const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
+  const isLoading = status === 'loading' && !release
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
   const macosAsset = release?.macosAsset ?? null
   const windowsAsset = release?.windowsAsset ?? null
@@ -21,7 +22,11 @@ export function DownloadSection() {
       minOs: /* @wc-include */ 'macOS 13.0 及以上',
       href: macosAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: macosAsset?.name,
-      cta: macosAsset && release ? `下载 macOS 预览版 (${release.version})` : '获取 macOS 预览版',
+      cta: isLoading
+        ? '正在获取最新版本…'
+        : macosAsset && release
+          ? `下载 macOS 预览版 (${release.version})`
+          : '获取 macOS 预览版',
       highlighted: highlightedPlatform === 'macos'
     },
     {
@@ -31,7 +36,11 @@ export function DownloadSection() {
       minOs: 'Windows 10 及以上',
       href: windowsAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: windowsAsset?.name,
-      cta: windowsAsset && release ? `下载 Windows 预览版 (${release.version})` : '获取 Windows 预览版',
+      cta: isLoading
+        ? '正在获取最新版本…'
+        : windowsAsset && release
+          ? `下载 Windows 预览版 (${release.version})`
+          : '获取 Windows 预览版',
       highlighted: highlightedPlatform === 'windows'
     },
     {
@@ -41,7 +50,11 @@ export function DownloadSection() {
       minOs: 'Ubuntu 24.04+ / Debian 13+',
       href: linuxAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: linuxAsset?.name,
-      cta: linuxAsset && release ? `下载 Linux 预览版 (${release.version})` : '获取 Linux 预览版',
+      cta: isLoading
+        ? '正在获取最新版本…'
+        : linuxAsset && release
+          ? `下载 Linux 预览版 (${release.version})`
+          : '获取 Linux 预览版',
       highlighted: highlightedPlatform === 'linux'
     }
   ]
@@ -57,42 +70,54 @@ export function DownloadSection() {
   ]
 
   return (
-    <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-20 sm:px-8 sm:py-28">
-      <h2 className="sr-only">下载 Interweave</h2>
+    <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 pt-14 pb-20 sm:px-8 sm:pt-20 sm:pb-28">
+      <div className="mb-10 sm:mb-12">
+        <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">立即下载</p>
+        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">下载 Interweave</h2>
+      </div>
 
       {/* Platform download cards: featured current OS full-width (1 col) + remaining platforms (2 cols) */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {orderedPlatforms.map(item => {
           const isDirectDownload = Boolean(item.directDownloadName)
           const isFeatured = item.highlighted
+          const buttonStyleClass = isFeatured
+            ? '[--wui-button-px:26px] [--wui-font-size:16px] font-medium'
+            : '[--wui-button-px:20px] [--wui-font-size:15px] font-medium'
           return (
             <div
               key={item.id}
-              className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-7 sm:p-8 ${
+              className={`flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] ${
                 isFeatured
-                  ? 'gap-8 ring-1 ring-[var(--site-accent)]/35 md:col-span-2 md:flex-row md:items-center md:gap-10'
-                  : ''
+                  ? 'gap-8 p-8 ring-1 ring-[var(--site-accent)]/35 sm:p-10 md:col-span-2 md:flex-row md:items-center md:gap-12 md:px-11 md:py-10'
+                  : 'p-7 sm:p-8'
               }`}
             >
               <div
                 className={`flex items-start justify-between gap-4 ${
-                  isFeatured ? 'md:flex-row-reverse md:items-center md:justify-end md:gap-5' : ''
+                  isFeatured ? 'md:flex-row-reverse md:items-center md:justify-end md:gap-6' : ''
                 }`}
               >
                 <div>
                   <h3
                     className={`font-semibold tracking-[-0.02em] text-[var(--site-ink)] ${
-                      isFeatured ? 'text-[26px] sm:text-[28px]' : 'text-[26px]'
+                      isFeatured ? 'text-[30px] sm:text-[34px]' : 'text-[26px]'
                     }`}
                   >
                     {item.name}
                   </h3>
-                  <p className="iw-tabular mt-2 text-sm text-[var(--site-ink-secondary)]">{item.detail}</p>
+                  <p
+                    className={`iw-tabular text-[var(--site-ink-secondary)] ${
+                      isFeatured ? 'mt-2.5 text-[15px] sm:text-base' : 'mt-2 text-sm'
+                    }`}
+                  >
+                    {item.detail}
+                  </p>
                 </div>
                 <div
                   className={`flex shrink-0 items-center justify-center bg-white p-2 shadow-[0_2px_8px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03)] ring-1 ring-black/[0.04] dark:bg-[#232326] dark:shadow-[0_2px_10px_rgb(0_0_0/0.22)] dark:ring-white/[0.08] ${
                     isFeatured
-                      ? 'h-12 w-12 rounded-[12px] sm:h-14 sm:w-14 sm:rounded-[14px]'
+                      ? 'h-16 w-16 rounded-[16px] sm:h-18 sm:w-18 sm:rounded-[18px]'
                       : 'h-12 w-12 rounded-[12px]'
                   }`}
                   aria-hidden="true"
@@ -100,41 +125,54 @@ export function DownloadSection() {
                   <img
                     src={logoSrc}
                     alt=""
-                    width={32}
-                    height={32}
-                    className={`object-contain ${isFeatured ? 'h-[30px] w-[30px] sm:h-8 sm:w-8' : 'h-[30px] w-[30px]'}`}
+                    width={44}
+                    height={44}
+                    className={`object-contain ${isFeatured ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-[30px] w-[30px]'}`}
                   />
                 </div>
               </div>
 
-              <div className={isFeatured ? 'md:min-w-[300px] md:shrink-0' : 'mt-8'}>
-                <a
-                  href={item.href}
-                  download={item.directDownloadName}
-                  target={isDirectDownload ? undefined : '_blank'}
-                  rel={isDirectDownload ? undefined : 'noopener noreferrer'}
-                  aria-label={item.cta}
-                  className="site-focus-ring block w-full rounded-full no-underline"
-                >
+              <div className={isFeatured ? 'md:min-w-[330px] md:shrink-0' : 'mt-8'}>
+                {isLoading ? (
                   <web-ui-button
                     full
+                    disabled
                     variant={isFeatured ? 'primary' : 'secondary'}
-                    size="44"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    className="[--wui-button-cursor:pointer] [--wui-button-px:20px] [--wui-font-size:15px] font-medium"
+                    size={isFeatured ? '48' : '44'}
+                    aria-busy="true"
+                    className={buttonStyleClass}
                   >
-                    <span>
-                      {item.cta}
-                      {!isDirectDownload && (
-                        <>
-                          {'\u00a0'}
-                          <span aria-hidden="true">↗</span>
-                        </>
-                      )}
-                    </span>
+                    <span>{item.cta}</span>
                   </web-ui-button>
-                </a>
+                ) : (
+                  <a
+                    href={item.href}
+                    download={item.directDownloadName}
+                    target={isDirectDownload ? undefined : '_blank'}
+                    rel={isDirectDownload ? undefined : 'noopener noreferrer'}
+                    aria-label={item.cta}
+                    className="site-focus-ring block w-full rounded-full no-underline"
+                  >
+                    <web-ui-button
+                      full
+                      variant={isFeatured ? 'primary' : 'secondary'}
+                      size={isFeatured ? '48' : '44'}
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className={`[--wui-button-cursor:pointer] ${buttonStyleClass}`}
+                    >
+                      <span>
+                        {item.cta}
+                        {!isDirectDownload && (
+                          <>
+                            {'\u00a0'}
+                            <span aria-hidden="true">↗</span>
+                          </>
+                        )}
+                      </span>
+                    </web-ui-button>
+                  </a>
+                )}
                 <p className="mt-3 text-center text-xs text-[var(--site-ink-muted)]">{item.minOs}</p>
               </div>
             </div>
