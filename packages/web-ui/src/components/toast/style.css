@@ -110,7 +110,7 @@ web-ui-button.toast-close-btn {
   }
 
   .toast.has-action web-ui-button.toast-close-btn:not([disabled])::after {
-    inset: -4px;
+    inset: -6px -6px 0 0;
   }
 }
 
@@ -120,6 +120,12 @@ web-ui-button.toast-close-btn {
     pointer-events: auto;
     opacity: 1;
   }
+}
+
+/* 带动作按钮时按钮与外壳保持 8px 同心间距，关闭按钮外移 2px 避免右上角命中区相交 */
+.toast.has-action web-ui-button.toast-close-btn {
+  top: -8px;
+  right: -8px;
 }
 
 /* secondary 变体默认用文本色，让关闭 button 呈现 muted 观感 */
