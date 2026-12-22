@@ -9,6 +9,7 @@ import {
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
+import { inferResourceKindFromURL } from './presentation'
 import type { PreviewLease } from './preview-lease'
 
 type PreviewRuntime = Pick<LibraryRuntime, 'isAvailable' | 'resources'>
@@ -200,7 +201,7 @@ export function createLibraryAddQueue(runtime: PreviewRuntime, lease: PreviewLea
     const item: LibraryQueueItem = {
       id: queueId(kind),
       kind,
-      resourceKind: KIND_BY_SOURCE[kind].resourceKind,
+      resourceKind: kind === 'url' ? inferResourceKindFromURL(location) : KIND_BY_SOURCE[kind].resourceKind,
       // URL 的名字交给后端定（hostname 或页面 <title>）：这里预填一个猜测值，提交时
       // 会把后端已经取好的名字覆盖掉。addResource 只在标题非空时才改名。
       title: kind === 'url' ? '' : titleFromLocation(location),

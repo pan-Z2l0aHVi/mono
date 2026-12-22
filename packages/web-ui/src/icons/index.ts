@@ -88,6 +88,7 @@ export { default as lucideGalleryHorizontalEnd } from './generated/lucide-galler
 export { default as lucideGalleryVerticalEnd } from './generated/lucide-gallery-vertical-end'
 export { default as lucideGlobe } from './generated/lucide-globe'
 export { default as lucideGraphStar } from './generated/lucide-graph-star'
+export { default as lucideHash } from './generated/lucide-hash'
 export { default as lucideHeadphones } from './generated/lucide-headphones'
 export { default as lucideHeart } from './generated/lucide-heart'
 export { default as lucideHouse } from './generated/lucide-house'

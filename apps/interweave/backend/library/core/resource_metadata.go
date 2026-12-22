@@ -158,8 +158,9 @@ func resourceViewMetadata(sources []Source) (storage.ResourceKind, *int64) {
 		return storage.ResourceKindFile, nil
 	}
 	if preferred.Type == storage.SourceTypeURL {
-		// URL 来源按展示分类：直链图片（扩展名优先，探测到的 Content-Type 兜底）归 image，
-		// 驱动缩略图、预览形态与壁纸菜单；其余保持 web。见 interweave AGENTS.md「资源（Resource）」。
+		// URL 来源按展示分类（见 resourceKindForURL）：直链图片/视频/音频/压缩包
+		// （扩展名优先，探测到的 Content-Type 兜底）归入对应类型，其余保持 web。
+		// 见 interweave AGENTS.md「资源（Resource）」。
 		if kind := resourceKindForURL(preferred); kind != storage.ResourceKindWeb {
 			return kind, nil
 		}
@@ -217,9 +218,40 @@ func resourceKindForFile(location string) storage.ResourceKind {
 	return storage.ResourceKindFile
 }
 
-// resourceKindForURL 把直链图片与直链视频分别归为 image / video：扩展名优先，
-// Content-Type 兜底（image/* → image，video/* → video）。其余一律保持 web——
-// .html/.json 这类扩展名是页面/数据的概率远高于直链媒体，页面链接的展示身份不变。
+var archiveContentTypes = map[string]struct{}{
+	"application/zip":                   {},
+	"application/x-zip":                 {},
+	"application/x-zip-compressed":      {},
+	"application/gzip":                  {},
+	"application/x-gzip":                {},
+	"application/x-tar":                 {},
+	"application/x-7z-compressed":       {},
+	"application/vnd.rar":               {},
+	"application/x-rar-compressed":      {},
+	"application/x-bzip":                {},
+	"application/x-bzip2":               {},
+	"application/x-xz":                  {},
+	"application/zstd":                  {},
+	"application/x-zstd":                {},
+	"application/x-lz4":                 {},
+	"application/x-lzh-compressed":      {},
+	"application/x-cab":                 {},
+	"application/vnd.ms-cab-compressed": {},
+	"application/x-cpio":                {},
+}
+
+func isArchiveContentType(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if idx := strings.IndexByte(ct, ';'); idx >= 0 {
+		ct = strings.TrimSpace(ct[:idx])
+	}
+	_, ok := archiveContentTypes[ct]
+	return ok
+}
+
+// resourceKindForURL 把直链图片、视频、音频与压缩包分别归为 image / video / audio / archive：扩展名优先，
+// Content-Type 兜底（image/* → image，video/* → video，audio/* → audio，常见压缩包 MIME → archive）。
+// 其余一律保持 web——.html/.json 这类扩展名是页面/数据的概率远高于直链文件，页面链接的展示身份不变。
 func resourceKindForURL(source *Source) storage.ResourceKind {
 	return resourceKindForURLParts(source.Location, sourceContentType(*source))
 }
@@ -234,6 +266,8 @@ func resourceKindForURLParts(location string, contentType string) storage.Resour
 			return storage.ResourceKindVideo
 		case storage.ResourceKindAudio:
 			return storage.ResourceKindAudio
+		case storage.ResourceKindArchive:
+			return storage.ResourceKindArchive
 		}
 	}
 	switch {
@@ -243,6 +277,8 @@ func resourceKindForURLParts(location string, contentType string) storage.Resour
 		return storage.ResourceKindVideo
 	case strings.HasPrefix(contentType, "audio/"):
 		return storage.ResourceKindAudio
+	case isArchiveContentType(contentType):
+		return storage.ResourceKindArchive
 	}
 	return storage.ResourceKindWeb
 }
