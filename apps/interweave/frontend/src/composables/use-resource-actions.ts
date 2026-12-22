@@ -1,4 +1,4 @@
-import { toast } from '@greypan/web-ui/components/toast'
+import { toast, type ToastAction } from '@greypan/web-ui/components/toast'
 import { computed, ref } from 'vue'
 
 import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/download-progress'
@@ -12,11 +12,19 @@ import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
+export interface ResourceActionsSuccessOptions {
+  duration?: number
+  detail?: string
+  action?: ToastAction
+}
+
 export interface ResourceActionsNotifier {
   error: (message: string) => void
-  success: (message: string) => void
+  success: (message: string, options?: ResourceActionsSuccessOptions) => void
   warning: (message: string, detail?: string) => void
 }
+
+export const DOWNLOAD_SUCCESS_TOAST_DURATION_MS = 6000
 
 export interface ResourceActionsOptions {
   notifier?: ResourceActionsNotifier
@@ -50,8 +58,13 @@ function createDefaultNotifier(): ResourceActionsNotifier {
     error: message => {
       toast.error(message, { position: 'top-center' })
     },
-    success: message => {
-      toast.success(message, { position: 'top-center' })
+    success: (message, options) => {
+      toast.success(message, {
+        position: 'top-center',
+        ...(options?.duration !== undefined ? { duration: options.duration } : {}),
+        ...(options?.detail ? { message: options.detail } : {}),
+        ...(options?.action !== undefined ? { action: options.action } : {})
+      })
     },
     warning: (message, detail) => {
       toast.warning(message, detail ? { position: 'top-center', message: detail } : { position: 'top-center' })
@@ -274,13 +287,17 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     await openExternal(preferred.location)
   }
 
-  async function showInFileManager(source: ResourceSourceView): Promise<void> {
+  async function showPathInFileManager(filePath: string): Promise<void> {
     try {
-      await runtime.system.showInFileManager(source.location)
+      await runtime.system.showInFileManager(filePath)
     } catch (cause) {
       console.error('无法在文件管理器中打开文件', cause)
       notifier.warning('无法打开文件位置', '请检查文件是否还在原处')
     }
+  }
+
+  async function showInFileManager(source: ResourceSourceView): Promise<void> {
+    await showPathInFileManager(source.location)
   }
 
   async function copyResource(resource: ResourceView): Promise<void> {
@@ -353,7 +370,13 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
           })
         }) ?? null
       await runtime.system.downloadURLToPath(source.location, destinationPath, resource.id)
-      notifier.success('下载完成')
+      notifier.success('下载完成', {
+        duration: DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
+        action: {
+          label: '查看',
+          onClick: () => showPathInFileManager(destinationPath)
+        }
+      })
     } catch (cause) {
       console.error('下载资源失败', cause)
       notifier.warning('下载失败，请稍后重试')

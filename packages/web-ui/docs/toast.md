@@ -455,18 +455,19 @@ onBeforeUnmount(() => toast.clear())
 
 ### Options
 
-| Name            | Description                                                              | Type            | Default        |
-| --------------- | ------------------------------------------------------------------------ | --------------- | -------------- |
-| `message`       | Body text; optional.                                                     | `string`        | `''`           |
-| `type`          | Type: `success`, `info`, `warning`, `error`.                             | `ToastType`     | `'info'`       |
-| `duration`      | Auto-close time (ms); 0 means no auto-close; `error` defaults to `5000`. | `number`        | `3000`         |
-| `closable`      | Shows the close button.                                                  | `boolean`       | `true`         |
-| `showTimestamp` | Shows the creation timestamp.                                            | `boolean`       | `false`        |
-| `id`            | Merge key: another call with the same `id` updates that toast.           | `string`        | Auto-generated |
-| `heading`       | Bold title; a plain string argument is written here.                     | `string`        | `''`           |
-| `position`      | Screen position.                                                         | `ToastPosition` | `'top-right'`  |
-| `target`        | Used to find the nearest theme overlay container.                        | `Element`       | -              |
-| `container`     | Explicit mount container (highest precedence).                           | `HTMLElement`   | -              |
+| Name            | Description                                                                      | Type                  | Default        |
+| --------------- | -------------------------------------------------------------------------------- | --------------------- | -------------- |
+| `message`       | Body text; optional.                                                             | `string`              | `''`           |
+| `type`          | Type: `success`, `info`, `warning`, `error`.                                     | `ToastType`           | `'info'`       |
+| `duration`      | Auto-close time (ms); 0 means no auto-close; `error` defaults to `5000`.         | `number`              | `3000`         |
+| `closable`      | Shows the close button.                                                          | `boolean`             | `true`         |
+| `showTimestamp` | Shows the creation timestamp.                                                    | `boolean`             | `false`        |
+| `action`        | Optional trailing action button (`ToastAction`); pass `null` on upsert to clear. | `ToastAction \| null` | `null`         |
+| `id`            | Merge key: another call with the same `id` updates that toast.                   | `string`              | Auto-generated |
+| `heading`       | Bold title; a plain string argument is written here.                             | `string`              | `''`           |
+| `position`      | Screen position.                                                                 | `ToastPosition`       | `'top-right'`  |
+| `target`        | Used to find the nearest theme overlay container.                                | `Element`             | -              |
+| `container`     | Explicit mount container (highest precedence).                                   | `HTMLElement`         | -              |
 
 ### Methods
 
@@ -490,7 +491,7 @@ When a managed Web UI modal is open, automatically mounted toasts move to the ac
 
 Toasts that are still unmounted within the same tick can still be rewritten by a call with the same `id`, producing only one toast.
 
-Hovering pauses the auto-close timer. After the pointer leaves, the timer resumes the remaining time instead of restarting the full count.
+Hovering or focusing inside the toast (for example on an action button) pauses the auto-close timer. Once the pointer leaves and focus exits, the timer resumes the remaining time instead of restarting the full count.
 
 If `pointerleave` is missed during the pause (the pointer is dragged out of the window, or the element is moved or removed while hovered), the timer recovers as well, so the toast never stays on screen forever.
 
@@ -551,17 +552,18 @@ A change of `position` moves the toast to the new position and preserves the rem
 
 ### Props
 
-| Name              | Description                                                                       | Type            | Default       |
-| ----------------- | --------------------------------------------------------------------------------- | --------------- | ------------- |
-| `type`            | Type: `success`, `info`, `warning`, `error`.                                      | `ToastType`     | `'info'`      |
-| `position`        | Screen position.                                                                  | `ToastPosition` | `'top-right'` |
-| `heading`         | Bold title; the toast's only text line when `message` is empty.                   | `string`        | `''`          |
-| `message`         | Body text.                                                                        | `string`        | `''`          |
-| `duration`        | Auto-close time (ms); 0 means no auto-close; for `error` it falls back to `5000`. | `number`        | `3000`        |
-| `no-close-button` | Hides the close button.                                                           | `boolean`       | `false`       |
-| `show-timestamp`  | Shows the creation timestamp.                                                     | `boolean`       | `false`       |
-| `visible`         | Whether it is visible.                                                            | `boolean`       | `false`       |
-| `toastId`         | Merge key; set only through the property, written by `toast()`.                   | `string`        | `''`          |
+| Name              | Description                                                                           | Type                  | Default       |
+| ----------------- | ------------------------------------------------------------------------------------- | --------------------- | ------------- |
+| `type`            | Type: `success`, `info`, `warning`, `error`.                                          | `ToastType`           | `'info'`      |
+| `position`        | Screen position.                                                                      | `ToastPosition`       | `'top-right'` |
+| `heading`         | Bold title; the toast's only text line when `message` is empty.                       | `string`              | `''`          |
+| `message`         | Body text.                                                                            | `string`              | `''`          |
+| `duration`        | Auto-close time (ms); 0 means no auto-close; for `error` it falls back to `5000`.     | `number`              | `3000`        |
+| `no-close-button` | Hides the close button.                                                               | `boolean`             | `false`       |
+| `show-timestamp`  | Shows the creation timestamp.                                                         | `boolean`             | `false`       |
+| `visible`         | Whether it is visible.                                                                | `boolean`             | `false`       |
+| `toastId`         | Merge key; set only through the property, written by `toast()`.                       | `string`              | `''`          |
+| `action`          | Trailing action button config (`{ label, onClick, dismissOnClick? }`); property only. | `ToastAction \| null` | `null`        |
 
 ### Events
 

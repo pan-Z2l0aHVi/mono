@@ -17,7 +17,12 @@ import {
   ResourceKind,
   SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { useResourceActions, type ResourceActionsNotifier } from '../use-resource-actions'
+import {
+  DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
+  useResourceActions,
+  type ResourceActionsNotifier,
+  type ResourceActionsSuccessOptions
+} from '../use-resource-actions'
 
 vi.mock('@/utils/library/thumbnail-state', () => ({
   clearThumbnailStateForSource: vi.fn<(sourceId: string) => void>()
@@ -141,12 +146,12 @@ function createRuntime(
 
 function createNotifier(): ResourceActionsNotifier & {
   error: ReturnType<typeof vi.fn<(message: string) => void>>
-  success: ReturnType<typeof vi.fn<(message: string) => void>>
+  success: ReturnType<typeof vi.fn<(message: string, options?: ResourceActionsSuccessOptions) => void>>
   warning: ReturnType<typeof vi.fn<(message: string, detail?: string) => void>>
 } {
   return {
     error: vi.fn<(message: string) => void>(),
-    success: vi.fn<(message: string) => void>(),
+    success: vi.fn<(message: string, options?: ResourceActionsSuccessOptions) => void>(),
     warning: vi.fn<(message: string, detail?: string) => void>()
   }
 }
@@ -396,8 +401,12 @@ describe('useResourceActions', () => {
   it('downloadResource：选择保存路径后下载远端链接并提示成功；取消保存时静默返回；失败时提示警告', async () => {
     const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>()
     const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
+    const showInFileManager = vi.fn<LibraryRuntime['system']['showInFileManager']>(async () => {})
     const notifier = createNotifier()
-    const actions = useResourceActions(createRuntime({ system: { chooseSavePath, downloadURLToPath } }), { notifier })
+    const actions = useResourceActions(
+      createRuntime({ system: { chooseSavePath, downloadURLToPath, showInFileManager } }),
+      { notifier }
+    )
 
     const urlRes = toResourceView(
       createResource({
@@ -436,7 +445,27 @@ describe('useResourceActions', () => {
       '/tmp/壁纸原图.webp',
       'res-dl-url'
     )
-    expect(notifier.success).toHaveBeenCalledExactlyOnceWith('下载完成')
+    expect(notifier.success).toHaveBeenCalledExactlyOnceWith(
+      '下载完成',
+      expect.objectContaining({
+        duration: DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
+        action: expect.objectContaining({
+          label: '查看',
+          onClick: expect.any(Function)
+        })
+      })
+    )
+    const toastOptions = notifier.success.mock.calls[0]?.[1]
+    await toastOptions?.action?.onClick()
+    expect(showInFileManager).toHaveBeenCalledExactlyOnceWith('/tmp/壁纸原图.webp')
+
+    // 点击「查看」定位文件失败时给出温和告警
+    const revealError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    showInFileManager.mockRejectedValueOnce(new Error('missing file'))
+    await toastOptions?.action?.onClick()
+    expect(notifier.warning).toHaveBeenCalledWith('无法打开文件位置', '请检查文件是否还在原处')
+    notifier.warning.mockClear()
+    revealError.mockRestore()
 
     // 下载异常时提示警告
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
