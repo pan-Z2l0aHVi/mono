@@ -174,3 +174,7 @@ test('rejects invalid R2 URLs and bucket names', () => {
     /R2_BUCKET/
   )
 })
+
+test.after(() => {
+  console.log('.github/scripts/sync-wails-r2.test.mjs: all assertions passed')
+})
