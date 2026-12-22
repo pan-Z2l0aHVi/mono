@@ -11,7 +11,7 @@ import {
   syncWailsReleaseToR2
 } from './sync-wails-r2.mjs'
 
-test('buildR2ReleaseManifest normalizes trailing slash and builds direct R2 URLs', () => {
+await test('buildR2ReleaseManifest normalizes trailing slash and builds direct R2 URLs', () => {
   const sizes = new Map([
     ['interweave-0.1.9-macos-arm64.dmg', 10_115_649],
     ['interweave-0.1.9-windows-x64.exe', 29_071_360],
@@ -58,7 +58,7 @@ test('buildR2ReleaseManifest normalizes trailing slash and builds direct R2 URLs
   })
 })
 
-test('syncWailsReleaseToR2 uploads binaries with attachment disposition before latest.json', async () => {
+await test('syncWailsReleaseToR2 uploads binaries with attachment disposition before latest.json', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-test-'))
   try {
     await writeFile(path.join(dir, 'interweave-0.1.9-macos-arm64.dmg'), 'dmg-bytes')
@@ -108,7 +108,7 @@ test('syncWailsReleaseToR2 uploads binaries with attachment disposition before l
   }
 })
 
-test('createAwsR2Uploader passes endpoint-url and S3 credentials to aws cli', () => {
+await test('createAwsR2Uploader passes endpoint-url and S3 credentials to aws cli', () => {
   const calls = []
   const uploader = createAwsR2Uploader({
     endpoint: 'https://account.r2.cloudflarestorage.com',
@@ -151,7 +151,7 @@ test('createAwsR2Uploader passes endpoint-url and S3 credentials to aws cli', ()
   assert.equal(calls[0].env.AWS_DEFAULT_REGION, 'auto')
 })
 
-test('rejects invalid R2 URLs and bucket names', () => {
+await test('rejects invalid R2 URLs and bucket names', () => {
   assert.throws(() => normalizePublicBaseUrl('http://insecure.example.com'), /https:\/\//)
   assert.throws(
     () =>
@@ -175,6 +175,4 @@ test('rejects invalid R2 URLs and bucket names', () => {
   )
 })
 
-test.after(() => {
-  console.log('.github/scripts/sync-wails-r2.test.mjs: all assertions passed')
-})
+console.log('.github/scripts/sync-wails-r2.test.mjs: all assertions passed')
