@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createActionsRuntime } from './lib/actions-runtime.mjs'
-import { matchesWorkflowTriggerPaths, parseWorkflow } from './lib/workflow-topology.mjs'
+import { RELEASE_BRANCH, matchesWorkflowTriggerPaths, parseWorkflow } from './lib/workflow-topology.mjs'
 
 const WAILS_WORKFLOW_REL_PATH = '.github/workflows/wails-verify.yml'
 const HEX_SHA_PATTERN = /^[0-9a-f]{40,64}$/iu
@@ -319,6 +319,14 @@ export function resolveWailsVerify({ env = process.env, repoRoot = process.cwd()
     return buildDecision({
       shouldBuild: true,
       detail: `event "${eventName}" always runs full Wails build`
+    })
+  }
+
+  const headRef = String(env.PR_HEAD_REF ?? '').trim()
+  if (headRef === RELEASE_BRANCH) {
+    return buildDecision({
+      shouldBuild: true,
+      detail: `release branch "${RELEASE_BRANCH}" always runs full Wails build`
     })
   }
 

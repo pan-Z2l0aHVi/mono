@@ -2,6 +2,7 @@
 package remote_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -744,6 +745,16 @@ func TestFetcher_FetchURL_RetriesTransientNetworkError(t *testing.T) {
 				}
 				_ = conn.Close()
 				continue
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+			req, reqErr := http.ReadRequest(bufio.NewReader(conn))
+			if reqErr != nil {
+				_ = conn.Close()
+				continue
+			}
+			if req != nil && req.Body != nil {
+				_, _ = io.Copy(io.Discard, req.Body)
+				_ = req.Body.Close()
 			}
 			_, _ = fmt.Fprintf(conn, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
 			_ = conn.Close()

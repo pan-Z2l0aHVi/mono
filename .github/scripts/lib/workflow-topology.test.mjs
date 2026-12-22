@@ -6,8 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 
-import { readPnpmWorkspaceDirectories } from '@greypan/monorepo-kit'
-
 import { RECONCILE_ACTION_MERGED_CLEAN_PR } from '../pr-auto-update-queue.mjs'
 import {
   AUTO_RETRY_LIMIT,
@@ -30,7 +28,6 @@ import {
   BACKEND_VERIFY_NON_BUILD_EXCLUSIONS,
   TURBO_BUILD_NON_INPUT_EXCLUSIONS,
   WAILS_VERIFY_NON_BUILD_EXCLUSIONS,
-  WAILS_VERIFY_SCOPED_WORKSPACE_PATHS,
   prReviewDirectEnvViolations,
   crossRunArtifactViolations,
   ghTokenStepViolations,
@@ -338,6 +335,11 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.equal(ciWorkflow.jobs['warm-ci-caches'].if, expectedWarmIf)
   assert.deepEqual(ciWorkflow.jobs['warm-wails-caches'].needs, ['prepare-warm'])
   assert.equal(ciWorkflow.jobs['warm-wails-caches'].if, "${{ needs.prepare-warm.outputs.run_wails == 'true' }}")
+  assert.equal(
+    ciWorkflow.jobs['warm-wails-caches'].continueOnError,
+    "${{ matrix.target == 'macOS' && github.event_name != 'workflow_dispatch' }}",
+    'only automated macOS cache warmups should be non-blocking'
+  )
   assert.equal(ciWorkflow.jobs[FAST_CHECK_JOB_NAME].if, EXPECTED_FAST_CHECK_IF)
   assert.equal(ciWorkflow.jobs.check.if, EXPECTED_CHECK_IF)
   assert.match(prepareWarm, /timeout-minutes: 5/)
@@ -1732,133 +1734,44 @@ for (const [file, workflow] of Object.entries(parsed)) {
 }
 
 // The native verification trigger is derived from the frontend's transitive workspace dependency closure.
-function collectWorkspacePackages(root) {
-  const packages = new Map()
-  for (const area of readPnpmWorkspaceDirectories(root)) {
-    const areaRoot = path.join(root, area)
-    if (!fs.existsSync(areaRoot)) continue
-    const visit = directory => {
-      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === '.git') continue
-        const absolute = path.join(directory, entry.name)
-        if (entry.isDirectory()) visit(absolute)
-        else if (entry.isFile() && entry.name === 'package.json') {
-          const manifest = JSON.parse(fs.readFileSync(absolute, 'utf8'))
-          if (manifest.name) {
-            packages.set(manifest.name, {
-              directory: path.relative(root, path.dirname(absolute)).split(path.sep).join('/'),
-              manifest
-            })
-          }
-        }
-      }
-    }
-    visit(areaRoot)
-  }
-  return packages
-}
-
-function workspaceDependencies(manifest) {
-  return [manifest.dependencies, manifest.devDependencies, manifest.optionalDependencies, manifest.peerDependencies]
-    .filter(Boolean)
-    .flatMap(dependencies =>
-      Object.entries(dependencies)
-        .filter(([, version]) => typeof version === 'string' && version.startsWith('workspace:'))
-        .map(([name]) => name)
-    )
-}
-
 {
-  const packages = collectWorkspacePackages(repoRoot)
-  const frontend = packages.get('@greypan/interweave-frontend')
-  assert.ok(frontend)
-  const closure = new Set()
-  const visit = name => {
-    if (closure.has(name)) return
-    const entry = packages.get(name)
-    assert.ok(entry, `frontend dependency ${name} must resolve to a workspace package`)
-    closure.add(name)
-    for (const dependency of workspaceDependencies(entry.manifest)) visit(dependency)
-  }
-  for (const dependency of workspaceDependencies(frontend.manifest)) visit(dependency)
   const trigger = parsed['wails-verify.yml'].triggers.find(item => item.on === 'pull_request')
-  for (const name of closure) {
-    const directory = packages.get(name).directory
-    const scopedPaths = WAILS_VERIFY_SCOPED_WORKSPACE_PATHS[name]
-    if (scopedPaths) {
-      assert.ok(
-        scopedPaths.some(pattern => !pattern.startsWith('!')),
-        `WAILS_VERIFY_SCOPED_WORKSPACE_PATHS[${name}] must declare at least one positive trigger path`
-      )
-      assert.ok(
-        !trigger.paths.includes(`${directory}/**`),
-        `Wails verification must not use broad ${directory}/** when scoped paths are configured for ${name}`
-      )
-      for (const requiredPath of scopedPaths) {
-        const barePath = requiredPath.startsWith('!') ? requiredPath.slice(1) : requiredPath
-        assert.ok(
-          barePath.startsWith(`${directory}/`),
-          `Scoped path ${requiredPath} for ${name} must stay within ${directory}/`
-        )
-        assert.ok(
-          trigger.paths.includes(requiredPath),
-          `Wails verification must trigger for scoped dependency path ${requiredPath}`
-        )
-      }
-    } else {
-      assert.ok(trigger.paths.includes(`${directory}/**`), `Wails verification must trigger for ${directory}`)
-    }
+  assert.ok(trigger.paths.includes('apps/interweave/**'), 'Wails verification must trigger for apps/interweave/**')
+  assert.ok(
+    !trigger.paths.some(pattern => pattern.startsWith('packages/')),
+    'Wails verification must not pull upstream packages/* into PR native build triggers'
+  )
+  for (const skippedPath of [
+    'apps/interweave/frontend/src/App.vue',
+    'apps/interweave/frontend/public/favicon.ico',
+    'packages/web-ui/src/components/button/index.ts',
+    'packages/js-kit/src/index.ts',
+    'packages/monorepo-kit/src/vite/ports.ts',
+    'packages/monorepo-kit/src/turbo/turbo-inputs.ts'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(skippedPath, trigger.paths),
+      false,
+      `pure frontend or upstream package change ${skippedPath} must not trigger wails-verify.yml`
+    )
   }
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/turbo/turbo-inputs.ts', trigger.paths),
-    false,
-    'non-Vite changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/workspace/context-corpus.ts', trigger.paths),
-    false,
-    'policy/workspace changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/vite/__tests__/ports.spec.ts', trigger.paths),
-    false,
-    'vite unit test changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/vite/ports.ts', trigger.paths),
-    true,
-    'Vite subpath changes in packages/monorepo-kit must still trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/package.json', trigger.paths),
-    true,
-    'packages/monorepo-kit/package.json changes must still trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/vite.config.ts', trigger.paths),
-    true,
-    'packages/monorepo-kit/vite.config.ts changes must still trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/shared/workspace-root.ts', trigger.paths),
-    true,
-    'transitive shared helpers imported by monorepo-kit/vite must still trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('packages/monorepo-kit/src/shared/__tests__/workspace-root.spec.ts', trigger.paths),
-    false,
-    'shared unit test changes in packages/monorepo-kit must not spuriously trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('apps/interweave/main.go', trigger.paths),
-    true,
-    'real interweave changes must still trigger wails-verify.yml'
-  )
-  assert.equal(
-    matchesWorkflowTriggerPaths('apps/interweave/frontend/src/App.vue', trigger.paths),
-    true,
-    'real interweave frontend changes must still trigger wails-verify.yml'
-  )
+  for (const triggeredPath of [
+    'apps/interweave/main.go',
+    'apps/interweave/web_preview_newwindow_darwin.m',
+    'apps/interweave/web_preview_newwindow_linux.c',
+    'apps/interweave/package.json',
+    'apps/interweave/build/config.yml',
+    'apps/interweave/frontend/package.json',
+    'apps/interweave/frontend/turbo.json',
+    'apps/interweave/frontend/vite.config.ts',
+    'apps/interweave/frontend/bindings/index.ts'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(triggeredPath, trigger.paths),
+      true,
+      `native/build/release change ${triggeredPath} must still trigger wails-verify.yml`
+    )
+  }
 
   // wails-verify.yml 轻量语义门禁：metadata 输出 should_build、build 按 != 'false' fail-closed 门控，
   // 且 resolve-wails-verify.mjs 及其全部本地相对导入模块都必须位于正向触发路径内。
@@ -1881,6 +1794,7 @@ function workspaceDependencies(manifest) {
     assert.match(scopeStepText, /id: scope/)
     assert.match(scopeStepText, /PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/)
     assert.match(scopeStepText, /PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/)
+    assert.match(scopeStepText, /PR_HEAD_REF: \$\{\{ github\.event\.pull_request\.head\.ref \}\}/)
     assert.match(scopeStepText, /run: node \.github\/scripts\/resolve-wails-verify\.mjs/)
 
     const collectLocalImports = (entryRel, visited = new Set()) => {
@@ -1938,9 +1852,7 @@ function workspaceDependencies(manifest) {
   for (const requiredFile of [
     'apps/interweave/main_test.go',
     'apps/interweave/main_prod_test.go',
-    'apps/interweave/backend/library/core/ingest.go',
-    'packages/web-ui/src/components/button/index.ts',
-    'packages/js-kit/src/index.ts'
+    'apps/interweave/backend/library/core/ingest.go'
   ]) {
     assert.equal(
       matchesWorkflowTriggerPaths(requiredFile, trigger.paths),

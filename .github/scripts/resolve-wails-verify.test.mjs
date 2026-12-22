@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createMemoryActionsRuntime } from './lib/actions-runtime.mjs'
+import { RELEASE_BRANCH } from './lib/workflow-topology.mjs'
 import {
   ALLOWED_SEMANTIC_FILES,
   PACKAGE_JSON_LIFECYCLE_SCRIPTS,
@@ -509,6 +510,20 @@ for (const list of [
   assert.equal(decision.shouldBuild, true, 'unexpected error in runResolveWailsVerify must fail-closed')
   assert.equal(runtime.outputs.should_build, 'true')
   assert.match(decision.detail, /simulated spawn crash/u)
+}
+
+// 7. Release branch PR_HEAD_REF=RELEASE_BRANCH always forces full Wails build (even when SHAs or diffs would otherwise skip)
+{
+  const decision = resolveWailsVerify({
+    env: {
+      GITHUB_EVENT_NAME: 'pull_request',
+      PR_HEAD_REF: RELEASE_BRANCH,
+      PR_BASE_SHA: 'a'.repeat(40),
+      PR_HEAD_SHA: 'b'.repeat(40)
+    }
+  })
+  assert.equal(decision.shouldBuild, true, 'RELEASE_BRANCH must always force full Wails build')
+  assert.match(decision.detail, new RegExp(RELEASE_BRANCH, 'u'))
 }
 
 console.log('.github/scripts/resolve-wails-verify.test.mjs: all assertions passed')
