@@ -177,7 +177,9 @@ await test('rejects invalid R2 URLs and bucket names', () => {
 })
 
 await test('CLI skips cleanly with exit code 0 when R2 env vars are missing', () => {
-  const result = spawnSync(process.execPath, ['.github/scripts/sync-wails-r2.mjs'], {
+  const scriptPath = path.resolve(import.meta.dirname, 'sync-wails-r2.mjs')
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd: path.resolve(import.meta.dirname, '../..'),
     encoding: 'utf8',
     env: {
       PATH: process.env.PATH ?? '',

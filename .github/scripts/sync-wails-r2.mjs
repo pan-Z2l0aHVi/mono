@@ -209,7 +209,8 @@ async function main() {
     .map(([name]) => name)
 
   if (missing.length > 0) {
-    console.log(`Skipping Cloudflare R2 sync: missing ${missing.join(', ')}`)
+    const message = `Skipping Cloudflare R2 sync: missing ${missing.join(', ')}`
+    console.log(process.env.GITHUB_ACTIONS === 'true' ? `::warning::${message}` : message)
     return
   }
 
