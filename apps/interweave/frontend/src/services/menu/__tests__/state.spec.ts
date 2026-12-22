@@ -16,6 +16,36 @@ describe('菜单可用性', () => {
     expect(disabled).toEqual(libraryCommands)
   })
 
+  it('选区、可编辑焦点、设置弹窗与阻止性模态框实时置灰对应命令', () => {
+    expect(
+      computeDisabledCommands({
+        path: '/library',
+        canGoBack: true,
+        canGoForward: true,
+        hasNonEmptySelection: false,
+        hasEditableFocus: false
+      })
+    ).toEqual([Command.CommandCopyAsPlainText, Command.CommandPasteAsPlainText])
+
+    expect(
+      computeDisabledCommands({
+        path: '/library',
+        canGoBack: true,
+        canGoForward: true,
+        settingsOpen: true,
+        hasBlockingModal: true
+      })
+    ).toEqual([
+      Command.CommandOpenSettings,
+      Command.CommandAddResource,
+      Command.CommandImportFromClipboard,
+      Command.CommandImportFromLink,
+      Command.CommandToggleSidebar,
+      Command.CommandToggleFilterBar,
+      Command.CommandFocusSearch
+    ])
+  })
+
   it('历史栈决定后退与前进的置灰，与路由无关', () => {
     expect(computeDisabledCommands({ path: '/library', canGoBack: false, canGoForward: false })).toEqual([
       Command.CommandNavigateBack,

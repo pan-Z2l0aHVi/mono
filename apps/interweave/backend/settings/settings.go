@@ -198,6 +198,16 @@ var windowsZoomPresets = []zoomPresetDef{
 // defaultZoom 是标准档：缺省、非法值与「默认缩放」命令都落到它。
 const defaultZoom = 100
 
+// ZoomBoundsForOS 返回指定平台缩放白名单的最小值、最大值与默认值，
+// 供顶部菜单实时判定放大/缩小/默认缩放的禁用态。
+func ZoomBoundsForOS(goos string) (minZoom, maxZoom, defZoom int) {
+	list := zoomPresetsSliceForOS(goos)
+	if len(list) == 0 {
+		return defaultZoom, defaultZoom, defaultZoom
+	}
+	return list[0].value, list[len(list)-1].value, defaultZoom
+}
+
 func zoomPresetsSliceForOS(goos string) []zoomPresetDef {
 	if goos == "windows" {
 		return windowsZoomPresets

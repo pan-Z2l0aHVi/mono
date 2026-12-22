@@ -547,11 +547,15 @@ func run() error {
 		host,
 		&wailsShellState{settings: settingsService},
 		shell.Config{
-			MinSize:          shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
-			FallbackSize:     shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
-			WebsiteURL:       officialWebsiteURL,
-			ReleasesURL:      releasesURL,
-			CheckForUpdates:  updaterCtrl.TriggerCheck,
+			MinSize:                   shell.WindowSize{Width: minWindowWidth, Height: minWindowHeight},
+			FallbackSize:              shell.WindowSize{Width: defaultWindowWidth, Height: defaultWindowHeight},
+			WebsiteURL:                officialWebsiteURL,
+			ReleasesURL:               releasesURL,
+			CheckForUpdates:           updaterCtrl.TriggerCheck,
+			IsCheckForUpdatesDisabled: updaterCtrl.IsCheckDisabled,
+			ZoomBounds: func() (int, int, int) {
+				return settings.ZoomBoundsForOS(runtime.GOOS)
+			},
 			StartInLightMode: startInLightMode,
 			DispatchMain:     application.InvokeAsync,
 		},
@@ -561,6 +565,7 @@ func run() error {
 	presentExisting := func() { application.InvokeAsync(desktopShell.PresentWindow) }
 	onSecondInstance.Store(&presentExisting)
 
+	updaterCtrl.SetStateChangeHook(desktopShell.SyncMenu)
 	menuService.Bind(desktopShell)
 	desktopShell.Init()
 

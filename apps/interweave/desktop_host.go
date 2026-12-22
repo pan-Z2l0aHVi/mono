@@ -253,6 +253,10 @@ func (s *wailsShellState) Locale() string {
 	return string(s.settings.ResolvedLocale())
 }
 
+func (s *wailsShellState) Zoom() int {
+	return s.settings.CurrentSettings().Zoom
+}
+
 func (s *wailsShellState) ZoomIn(ctx context.Context) error {
 	_, err := s.settings.ZoomIn(ctx)
 	return err

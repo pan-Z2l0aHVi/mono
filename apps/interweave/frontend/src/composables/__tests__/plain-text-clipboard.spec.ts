@@ -2,7 +2,14 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { hasEditableFocus, insertTextAtFocus, readSelectionText } from '../plain-text-clipboard'
+import {
+  captureEditMenuState,
+  computeEditDisabledMap,
+  hasEditableFocus,
+  insertTextAtFocus,
+  isEditableElement,
+  readSelectionText
+} from '../plain-text-clipboard'
 
 /** 让某个元素成为文档焦点；jsdom 支持 focus，但不实现 shadow root 的 activeElement 传递。 */
 function focus<T extends HTMLElement>(element: T): T {
@@ -122,5 +129,89 @@ describe('粘贴为纯文本：插入', () => {
 
     expect(insertTextAtFocus('粘贴内容')).toBe(true)
     expect(execCommand).toHaveBeenCalledWith('insertText', false, '粘贴内容')
+  })
+})
+
+describe('plain-text-clipboard edit menu helpers', () => {
+  it('isEditableElement 仅允许可编辑文本控件，排除 disabled/readOnly 与非文本 input', () => {
+    const textInput = document.createElement('input')
+    textInput.type = 'text'
+    expect(isEditableElement(textInput)).toBe(true)
+
+    const disabledInput = document.createElement('input')
+    disabledInput.disabled = true
+    expect(isEditableElement(disabledInput)).toBe(false)
+
+    const readonlyTextarea = document.createElement('textarea')
+    readonlyTextarea.readOnly = true
+    expect(isEditableElement(readonlyTextarea)).toBe(false)
+
+    const checkbox = document.createElement('input')
+    checkbox.type = 'checkbox'
+    expect(isEditableElement(checkbox)).toBe(false)
+
+    const div = document.createElement('div')
+    expect(isEditableElement(div)).toBe(false)
+  })
+
+  it('computeEditDisabledMap 统一覆盖 7 个编辑 Role 与 2 个纯文本命令', () => {
+    expect(
+      computeEditDisabledMap({
+        activeElement: null,
+        hasEditableFocus: false,
+        hasAnySelection: false,
+        hasNonEmptySelection: false,
+        canUndo: false,
+        canRedo: false
+      })
+    ).toEqual({
+      undo: true,
+      redo: true,
+      cut: true,
+      copy: true,
+      'copy-as-plain-text': true,
+      paste: true,
+      'paste-as-plain-text': true,
+      delete: true,
+      'select-all': false
+    })
+
+    expect(
+      computeEditDisabledMap({
+        activeElement: document.createElement('input'),
+        hasEditableFocus: true,
+        hasAnySelection: true,
+        hasNonEmptySelection: false,
+        canUndo: true,
+        canRedo: false
+      })
+    ).toEqual({
+      undo: false,
+      redo: true,
+      cut: false,
+      copy: false,
+      'copy-as-plain-text': true,
+      paste: false,
+      'paste-as-plain-text': false,
+      delete: false,
+      'select-all': false
+    })
+  })
+
+  it('captureEditMenuState 对原生 input 不因 queryCommandEnabled 误报禁用 undo/redo', () => {
+    const querySpy = vi.fn<(commandId: string) => boolean>(() => false)
+    Object.defineProperty(document, 'queryCommandEnabled', { configurable: true, value: querySpy })
+
+    const input = focus(document.createElement('input'))
+    input.value = '   hello'
+    input.setSelectionRange(0, 3)
+
+    const snapshot = captureEditMenuState(document)
+    expect(snapshot.hasEditableFocus).toBe(true)
+    expect(snapshot.hasAnySelection).toBe(true)
+    expect(snapshot.hasNonEmptySelection).toBe(false)
+    expect(snapshot.canUndo).toBe(true)
+    expect(snapshot.canRedo).toBe(true)
+    expect(querySpy).not.toHaveBeenCalled()
   })
 })
