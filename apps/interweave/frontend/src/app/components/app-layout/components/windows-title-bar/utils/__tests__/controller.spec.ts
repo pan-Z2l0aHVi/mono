@@ -281,4 +281,54 @@ describe('WindowsTitleBarController', () => {
 
     controller.dispose()
   })
+
+  it('打开菜单时同步本地编辑类禁用态，并在 selectItem 时复核目标仍可编辑', async () => {
+    const stub = createFakeRuntime()
+    const header = document.createElement('header')
+    header.setAttribute('data-windows-titlebar', '')
+    document.body.append(header)
+
+    const input = document.createElement('input')
+    input.value = 'hello'
+    document.body.append(input)
+    input.focus()
+    input.setSelectionRange(0, 0)
+
+    const controller = createWindowsTitleBarController({ runtime: stub.runtime, getHeader: () => header })
+    controller.start()
+    await Promise.resolve()
+    await Promise.resolve()
+    try {
+      controller.captureFocusAndSelection()
+      const editMenu = controller.menuItems.value.find(item => item.label === '编辑')
+      const copyPlain = editMenu?.children?.find(item => item.command === Command.CommandCopyAsPlainText)
+      const paste = editMenu?.children?.find(item => item.role === 'paste')
+      expect(copyPlain?.disabled).toBe(true)
+      expect(Boolean(paste?.disabled)).toBe(false)
+
+      // 选区变化后即使 Go 快照仍为 disabled: true，本地新快照也应立即解除 copy-as-plain-text 禁用，避免裂脑。
+      stub.pushMenu([
+        {
+          label: '编辑',
+          children: [
+            { label: '复制', role: 'copy' },
+            { label: '复制为纯文本', disabled: true, command: Command.CommandCopyAsPlainText }
+          ]
+        }
+      ])
+      input.setSelectionRange(0, 5)
+      controller.captureFocusAndSelection()
+      const refreshedEdit = controller.menuItems.value.find(item => item.label === '编辑')
+      expect(refreshedEdit?.children?.find(item => item.command === Command.CommandCopyAsPlainText)?.disabled).toBe(
+        false
+      )
+
+      // 焦点元素在点击前被禁用或移除时，selectItem 不得再透传粘贴。
+      input.disabled = true
+      controller.selectItem({ label: '粘贴', role: 'paste' })
+      expect(stub.invokeItem).not.toHaveBeenCalled()
+    } finally {
+      controller.dispose()
+    }
+  })
 })

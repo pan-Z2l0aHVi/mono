@@ -2,7 +2,12 @@
 import type { WebUiDropdown } from '@greypan/web-ui'
 import { ref, type Ref } from 'vue'
 
-import { deepestActiveElement } from '@/composables/plain-text-clipboard'
+import {
+  captureEditMenuState,
+  computeEditDisabledMap,
+  deepestActiveElement,
+  isEditableElement
+} from '@/composables/plain-text-clipboard'
 import {
   executeWebViewEditRole,
   findMenuItemByShortcut,
@@ -58,8 +63,38 @@ export function createWindowsTitleBarController(options: {
   getHeader: () => HTMLElement | null
 }): WindowsTitleBarController {
   const { runtime, getHeader } = options
+  const rawMenuItems = ref<MenuItem[]>([])
+  const localEditDisabled = ref<Record<string, boolean>>({})
   const menuItems = ref<MenuItem[]>([])
   const isMaximised = ref(false)
+
+  function applyLocalDisabled(items: MenuItem[], overrides: Record<string, boolean>): MenuItem[] {
+    return items.map(item => {
+      const key = item.command || item.role || ''
+      const nextChildren = item.children?.length ? applyLocalDisabled(item.children, overrides) : item.children
+      const childrenChanged =
+        Boolean(item.children && nextChildren) && nextChildren!.some((child, idx) => child !== item.children![idx])
+      const children = childrenChanged ? nextChildren : item.children
+      const nextDisabled = key && key in overrides ? Boolean(overrides[key]) : Boolean(item.disabled)
+      if (nextDisabled === Boolean(item.disabled) && !childrenChanged) {
+        return item
+      }
+      const next: MenuItem = {
+        label: item.label,
+        disabled: nextDisabled
+      }
+      if (item.separator !== undefined) next.separator = item.separator
+      if (item.accelerator !== undefined) next.accelerator = item.accelerator
+      if (item.command !== undefined) next.command = item.command
+      if (item.role !== undefined) next.role = item.role
+      if (children !== undefined) next.children = children
+      return next
+    })
+  }
+
+  function refreshMenuItems() {
+    menuItems.value = applyLocalDisabled(rawMenuItems.value, localEditDisabled.value)
+  }
 
   let started = false
   let disposed = false
@@ -91,6 +126,10 @@ export function createWindowsTitleBarController(options: {
     }
 
     savedFocus = { element: active, selectionStart, selectionEnd, range }
+    // 与编辑类 Role 同一次快照同步计算 copy-as-plain-text / paste-as-plain-text，
+    // 消除 Windows 自定义顶栏同一菜单内因 IPC 往返导致的裂脑现象。
+    localEditDisabled.value = computeEditDisabledMap(captureEditMenuState())
+    refreshMenuItems()
   }
 
   function restoreFocusAndSelection() {
@@ -197,7 +236,22 @@ export function createWindowsTitleBarController(options: {
       item.command === Command.CommandCopyAsPlainText ||
       item.command === Command.CommandPasteAsPlainText
 
+    const targetBeforeRestore = savedFocus?.element ?? null
     if (needsFocusRestore) restoreFocusAndSelection()
+
+    const requiresEditable =
+      item.role === 'undo' ||
+      item.role === 'redo' ||
+      item.role === 'cut' ||
+      item.role === 'paste' ||
+      item.role === 'delete' ||
+      item.command === Command.CommandPasteAsPlainText
+    if (
+      requiresEditable &&
+      (!targetBeforeRestore || !targetBeforeRestore.isConnected || !isEditableElement(targetBeforeRestore))
+    ) {
+      return
+    }
 
     // Chromium 会拒绝 document.execCommand('paste')，统一转走 Go 剪贴板读取通道。
     if (item.role === 'paste') {
@@ -238,14 +292,16 @@ export function createWindowsTitleBarController(options: {
     stopMenuUpdates = runtime.onMenuChanged(items => {
       if (disposed) return
       menuSnapshotVersion += 1
-      menuItems.value = items
+      rawMenuItems.value = items
+      refreshMenuItems()
     })
     const requestVersion = menuSnapshotVersion
     void runtime
       .getMenu()
       .then(items => {
         if (disposed || menuSnapshotVersion !== requestVersion) return
-        menuItems.value = items
+        rawMenuItems.value = items
+        refreshMenuItems()
       })
       .catch(() => {})
     void syncMaximisedState()

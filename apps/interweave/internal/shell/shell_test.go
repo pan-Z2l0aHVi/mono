@@ -256,6 +256,7 @@ type fakeStateSource struct {
 	minimizeToTray bool
 	mcpEnabled     bool
 	locale         string
+	zoom           int
 	zoomInCalls    int
 	zoomOutCalls   int
 	zoomResetCalls int
@@ -280,6 +281,15 @@ func (s *fakeStateSource) Locale() string {
 		return "zh-CN"
 	}
 	return s.locale
+}
+
+func (s *fakeStateSource) Zoom() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.zoom == 0 {
+		return 100
+	}
+	return s.zoom
 }
 
 func (s *fakeStateSource) ZoomIn(context.Context) error {
@@ -308,10 +318,12 @@ func TestMenuStateDeduplicationAndLocaleChanges(t *testing.T) {
 	state := &fakeStateSource{
 		minimizeToTray: false,
 		locale:         "zh-CN",
+		zoom:           110,
 	}
 	sh := NewDesktopShell(host, state, Config{
 		MinSize:      WindowSize{Width: 400, Height: 600},
 		FallbackSize: WindowSize{Width: 1280, Height: 800},
+		WebsiteURL:   "https://example.com",
 		ReleasesURL:  "https://example.com/releases",
 	})
 
@@ -383,8 +395,9 @@ func TestMenuStateDeduplicationAndLocaleChanges(t *testing.T) {
 func TestReportDisabledCommandsCoalescesPendingMainDispatch(t *testing.T) {
 	var pending []func()
 	host := &fakeDesktopHost{}
-	state := &fakeStateSource{locale: "zh-CN"}
+	state := &fakeStateSource{locale: "zh-CN", zoom: 110}
 	sh := NewDesktopShell(host, state, Config{
+		WebsiteURL: "https://example.com",
 		DispatchMain: func(fn func()) {
 			pending = append(pending, fn)
 		},
@@ -426,9 +439,10 @@ func TestSyncMenuConcurrentUpdatesNeverOverwriteNewerStateWithStale(t *testing.T
 			}
 		},
 	}
-	state := &fakeStateSource{locale: "zh-CN"}
+	state := &fakeStateSource{locale: "zh-CN", zoom: 110}
 	var wg sync.WaitGroup
 	sh := NewDesktopShell(host, state, Config{
+		WebsiteURL: "https://example.com",
 		DispatchMain: func(fn func()) {
 			wg.Add(1)
 			go func() {
@@ -553,8 +567,8 @@ func TestInvokeMenuItemHandlesRolesDisabledGuardAndCloseWindowWithoutDeadlock(t 
 
 func TestMenuSnapshotCarriesNormalizedDisabledAndLocale(t *testing.T) {
 	host := &fakeDesktopHost{}
-	state := &fakeStateSource{locale: "en"}
-	sh := NewDesktopShell(host, state, Config{})
+	state := &fakeStateSource{locale: "en", zoom: 110}
+	sh := NewDesktopShell(host, state, Config{WebsiteURL: "https://example.com"})
 	sh.Init()
 	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandNavigateForward, menucontract.CommandNavigateBack})
 
@@ -1146,5 +1160,65 @@ func TestDesktopShellHandleMenuCommandOpensOfficialWebsite(t *testing.T) {
 	}
 	if len(host.emittedCmds) != 0 {
 		t.Fatalf("expected CommandOpenWebsite to be handled in Go without emitting to frontend, got %v", host.emittedCmds)
+	}
+}
+
+func TestMenuGoSideDisabledCommandsAndSyncMenu(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{locale: "zh-CN", zoom: 100}
+	checkDisabled := false
+	var checkMu sync.Mutex
+
+	sh := NewDesktopShell(host, state, Config{
+		WebsiteURL: "",
+		ZoomBounds: func() (int, int, int) { return 100, 120, 100 }, // Windows bounds
+		IsCheckForUpdatesDisabled: func() bool {
+			checkMu.Lock()
+			defer checkMu.Unlock()
+			return checkDisabled
+		},
+	})
+	sh.Init()
+
+	// 初始：zoom=100(min & default)、websiteURL 为空 → zoom-out/zoom-reset/open-website 禁用。
+	snaps := host.installedSnapshots()
+	last := snaps[len(snaps)-1]
+	wantInit := NormalizeMenuState([]menucontract.Command{
+		menucontract.CommandZoomOut,
+		menucontract.CommandZoomReset,
+		menucontract.CommandOpenWebsite,
+	}, "zh-CN")
+	if !last.Equal(wantInit) {
+		t.Fatalf("unexpected initial Go-side disabled commands: got=%v want=%v", last.DisabledCommands, wantInit.DisabledCommands)
+	}
+
+	// InvokeMenuItem 拦截 Go 侧禁用命令，不透传到 state/host。
+	sh.InvokeMenuItem(menucontract.CommandZoomOut, "")
+	sh.InvokeMenuItem(menucontract.CommandZoomReset, "")
+	sh.InvokeMenuItem(menucontract.CommandOpenWebsite, "")
+	if state.zoomOutCalls != 0 || state.zoomResetCalls != 0 || len(host.openedURLs) != 0 {
+		t.Fatalf("expected Go-side disabled commands blocked: out=%d reset=%d urls=%v", state.zoomOutCalls, state.zoomResetCalls, host.openedURLs)
+	}
+
+	// 更新 zoom=120(max) 且 checkDisabled=true，通过 SyncMenu 刷新并合并前端禁用项。
+	sh.ReportDisabledCommands([]menucontract.Command{menucontract.CommandFocusSearch})
+	state.mu.Lock()
+	state.zoom = 120
+	state.mu.Unlock()
+	checkMu.Lock()
+	checkDisabled = true
+	checkMu.Unlock()
+	sh.SyncMenu()
+
+	snaps = host.installedSnapshots()
+	last = snaps[len(snaps)-1]
+	wantMerged := NormalizeMenuState([]menucontract.Command{
+		menucontract.CommandFocusSearch,
+		menucontract.CommandZoomIn,
+		menucontract.CommandCheckForUpdates,
+		menucontract.CommandOpenWebsite,
+	}, "zh-CN")
+	if !last.Equal(wantMerged) {
+		t.Fatalf("unexpected merged disabled commands: got=%v want=%v", last.DisabledCommands, wantMerged.DisabledCommands)
 	}
 }
