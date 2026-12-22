@@ -132,7 +132,7 @@ export class WebUiAvatar extends LitElement {
             ? html`<img
                 class="avatar-img"
                 src=${this.src}
-                alt=${ifDefined(this.alt || undefined)}
+                alt=""
                 loading="lazy"
                 decoding="async"
                 @error=${this._onImgError}

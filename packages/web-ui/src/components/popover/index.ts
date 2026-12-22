@@ -5,6 +5,8 @@ import { customElement, property } from 'lit/decorators.js'
 import overlayMotion from '@/assets/overlay-motion.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
+import { LabelledbyController } from '@/shared/labelledby-bridge'
+import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'
 import { defineDeclarativeOverlay, type DeclarativeOverlayApi } from '@/shared/overlay/declarative-overlay'
@@ -91,6 +93,13 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   @property({ type: Boolean, reflect: true }) portal = false
   @property({ attribute: false }) overlayContainer?: OverlayContainer
+  @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
+  @property({ type: String, attribute: 'aria-labelledby' }) ariaLabelledby: string | null = null
+
+  private readonly _labelledby = new LabelledbyController(this, {
+    getIdRefs: () => this.ariaLabelledby,
+    getTarget: () => this._declarative.getPanel()
+  })
 
   private _panelId = `wui-popover-panel-${++popoverIdCounter}`
   private _panelResizeObserver: ResizeObserver | null = null
@@ -166,9 +175,10 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   }
 
   protected override updated(changed: Map<string, unknown>) {
-    // ARIA 回写不依赖 open 分支，任何渲染后都保持与宿主状态同步。
-    this._syncTriggerAria()
     this._declarative.updated(changed)
+    // ARIA 回写放在 declarative.updated 之后，确保 portal 面板与 open 状态均已同步。
+    this._syncPanelAria()
+    this._syncTriggerAria()
     // 打开态的 Lit 属性面重算：面板会话未建立时 getPanel() 为空，是 no-op。
     if (this.open) this._syncPanelScrollClass()
     this._declarative.syncOpenWithContent()
@@ -251,6 +261,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     })
     portal.panel.id = this._panelId
     portal.panel.setAttribute('role', 'dialog')
+    portal.panel.setAttribute('aria-label', this._resolvedAriaLabel())
     portal.panel.tabIndex = -1
     portal.moveContent(this._migratableContentNodes(Array.from(this.childNodes)))
     return portal
@@ -261,11 +272,26 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
    * aria-controls 同步回写到 trigger slot 的首个 assigned element（Q8a），
    * 不在 .popover-trigger 包装层上重复挂载，避免无 role 容器产生无效 ARIA 属性。
    */
+  private _resolvedAriaLabel(): string {
+    const custom = this.ariaLabel?.trim()
+    if (custom) return custom
+    const labelled = this._labelledby.getText()?.trim()
+    if (labelled) return labelled
+    return resolveBuiltinLabel('popover')
+  }
+
+  private _syncPanelAria() {
+    const panel = this._declarative.getPanel()
+    if (!panel) return
+    panel.setAttribute('aria-label', this._resolvedAriaLabel())
+  }
+
   private _syncTriggerAria() {
     const trigger = this._queryTrigger()
     if (!trigger) return
     trigger.setAttribute('aria-expanded', String(this.open))
-    trigger.setAttribute('aria-controls', this._panelId)
+    // 不回写 aria-controls：本地与 portal 面板均位于独立 shadow root 内，
+    // 在 light DOM trigger 上写 IDREF 会构成跨 shadow 悬空引用（axe aria-valid-attr-value 违规）。
   }
 
   private _focusPanel() {
@@ -299,6 +325,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
           class="popover-panel wui-floating-panel wui-glass wui-scroll"
           hidden
           role="dialog"
+          aria-label=${this._resolvedAriaLabel()}
           tabindex="-1"
         >
           <slot @slotchange=${this._onContentSlotChange}></slot>

@@ -413,7 +413,7 @@ export class WebUiMiddleEllipsis extends LitElement {
     return html`
       <div class="root">
         <span class="text" title=${ifDefined(this._truncated ? this.text : undefined)}>${this._display}</span>
-        <span class="measure"></span>
+        <span class="measure" aria-hidden="true"></span>
         <span class="marker-probe" aria-hidden="true">${this._marker}</span>
       </div>
     `

@@ -3,7 +3,15 @@ import '..'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vite-plus/test'
 
-import { cleanupElement, contractReflection, query, queryA11y, waitForFrame, waitForUpdate } from '@/shared/test-utils'
+import {
+  cleanupElement,
+  contractReflection,
+  getPortalPanel,
+  query,
+  queryA11y,
+  waitForFrame,
+  waitForUpdate
+} from '@/shared/test-utils'
 
 import type { WebUiPopover } from '..'
 
@@ -773,14 +781,15 @@ describe('WebUiPopover 组件', () => {
   })
 
   describe('可访问性', () => {
-    // panel role 与 trigger 上的 ARIA 回写合并成一条：它们描述的是同一屏里
-    // 「弹层是什么 + trigger 当前指向什么」这一组对外语义，分成三条会让整组可被删掉而不被发现。
-    it('panel 暴露 role=dialog，trigger 承载 aria-expanded 与 aria-controls', async () => {
+    // panel role、默认/自定义可访问名称与 trigger ARIA 回写合并验证：
+    // 非 portal 模式下不回写跨 shadow 悬空 aria-controls（避免 axe aria-valid-attr-value 违规）。
+    it('panel 暴露 role=dialog 与可访问名称，trigger 承载 aria-expanded 且不产生跨 shadow 悬空 aria-controls', async () => {
       const el = createPopover('Btn', 'Content')
       await waitForUpdate(el)
 
       const panel = queryA11y(el, '[role="dialog"]')
       expect(panel?.getAttribute('role')).toBe('dialog')
+      expect(panel?.getAttribute('aria-label')).toBe('Popover')
 
       // 回写落在 trigger slot 的 assigned element 上（不是 shadow 里的包装层）：
       // 包装层不可聚焦，AT 读不到它的 ARIA 状态。
@@ -790,17 +799,56 @@ describe('WebUiPopover 组件', () => {
       expect(triggerWrapper?.hasAttribute('aria-expanded')).toBe(false)
       expect(triggerWrapper?.hasAttribute('aria-controls')).toBe(false)
       expect(trigger.getAttribute('aria-expanded')).toBe('false')
-      expect(trigger.getAttribute('aria-controls')).toBe(panel?.id)
+      expect(trigger.hasAttribute('aria-controls')).toBe(false)
 
       clickTrigger(el)
       await waitForUpdate(el)
       vi.advanceTimersToNextFrame()
       await waitForUpdate(el)
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(trigger.hasAttribute('aria-controls')).toBe(false)
       expect(triggerWrapper?.hasAttribute('aria-expanded')).toBe(false)
       expect(triggerWrapper?.hasAttribute('aria-controls')).toBe(false)
 
       cleanupElement(el)
+    })
+
+    it('portal 模式下同步 aria-label 及其动态更新', async () => {
+      const el = createPopover('Btn', 'Portal content', { portal: '', 'aria-label': 'Details panel' })
+      await waitForUpdate(el)
+
+      el.show({ instant: true })
+      await waitForUpdate(el)
+      vi.advanceTimersToNextFrame()
+      await waitForUpdate(el)
+
+      const portalPanel = getPortalPanel('dialog')
+      expect(portalPanel).toBeTruthy()
+      expect(portalPanel?.getAttribute('role')).toBe('dialog')
+      expect(portalPanel?.getAttribute('aria-label')).toBe('Details panel')
+
+      el.ariaLabel = 'Updated details'
+      await waitForUpdate(el)
+      expect(portalPanel?.getAttribute('aria-label')).toBe('Updated details')
+
+      cleanupElement(el)
+    })
+
+    it('支持跨 Shadow DOM 的 aria-labelledby 解析', async () => {
+      const heading = document.createElement('h2')
+      heading.id = 'popover-heading-test'
+      heading.textContent = 'Filter options'
+      document.body.append(heading)
+
+      const el = createPopover('Btn', 'Filter content')
+      el.setAttribute('aria-labelledby', 'popover-heading-test')
+      await waitForUpdate(el)
+
+      const panel = queryA11y(el, '[role="dialog"]')
+      expect(panel?.getAttribute('aria-label')).toBe('Filter options')
+
+      cleanupElement(el)
+      heading.remove()
     })
   })
 })
