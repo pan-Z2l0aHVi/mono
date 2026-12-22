@@ -430,12 +430,6 @@ const mediaBadgeClass =
             :size="fallbackIconSize"
             class="[--wui-icon-color:var(--wui-color-accent)]"
           />
-          <GalleryCardDownloadOverlay
-            v-if="downloadProgress"
-            :progress="downloadProgress"
-            :title="resource.title"
-            :variant="downloadOverlayVariant"
-          />
         </div>
 
         <GalleryCardAudioControls
@@ -536,9 +530,9 @@ const mediaBadgeClass =
         @seek="emit('seekAudio', resource, $event)"
       />
 
-      <!-- 图像/视频卡片封面居中毛玻璃下载进度浮层（音频卡片落在左侧 1:1 封面内） -->
+      <!-- 所有类型卡片统一在整张卡片水平/垂直居中展示下载进度 -->
       <GalleryCardDownloadOverlay
-        v-if="!isAudio && downloadProgress"
+        v-if="downloadProgress"
         :progress="downloadProgress"
         :title="resource.title"
         :variant="downloadOverlayVariant"
