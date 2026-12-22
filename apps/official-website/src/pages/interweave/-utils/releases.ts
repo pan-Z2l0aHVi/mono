@@ -244,6 +244,8 @@ export function useLatestInterweaveRelease(): ReleaseState {
         if (!active) return
       }
 
+      if (!active) return
+
       try {
         const githubPayload = await fetchJsonWithTimeout(
           RELEASES_API_URL,

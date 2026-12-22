@@ -154,6 +154,56 @@ describe('official-website Interweave components', () => {
     }
   })
 
+  it('DownloadSection prefers R2 latest.json and skips GitHub API when R2 succeeds', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          version: 'v0.1.9',
+          tagName: 'interweave/v0.1.9',
+          releaseUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.1.9',
+          publishedAt: '2026-12-22T00:00:00.000Z',
+          macosAsset: {
+            name: 'interweave-0.1.9-macos-arm64.dmg',
+            downloadUrl: 'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg',
+            sizeBytes: 10_115_649
+          },
+          windowsAsset: {
+            name: 'interweave-0.1.9-windows-x64.exe',
+            downloadUrl: 'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-windows-x64.exe',
+            sizeBytes: 29_071_360
+          },
+          linuxAsset: {
+            name: 'interweave-0.1.9-linux-x64.deb',
+            downloadUrl: 'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-linux-x64.deb',
+            sizeBytes: 10_768_192
+          },
+          checksumsAsset: null
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+
+    renderWithProviders(<DownloadSection />)
+
+    const macLink = await waitFor(() => screen.getByRole('link', { name: '下载 macOS 预览版 (v0.1.9)' }))
+    expect(macLink.getAttribute('href')).toBe(
+      'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg'
+    )
+    expect(macLink.getAttribute('download')).toBe('interweave-0.1.9-macos-arm64.dmg')
+
+    const winLink = screen.getByRole('link', { name: '下载 Windows 预览版 (v0.1.9)' })
+    expect(winLink.getAttribute('href')).toBe(
+      'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-windows-x64.exe'
+    )
+
+    const linuxLink = screen.getByRole('link', { name: '下载 Linux 预览版 (v0.1.9)' })
+    expect(linuxLink.getAttribute('href')).toBe(
+      'https://cdn.example.com/interweave/v0.1.9/interweave-0.1.9-linux-x64.deb'
+    )
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('DownloadSection falls back to Releases page in new tab when both R2 and GitHub API fail', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network error'))
 
