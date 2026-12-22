@@ -1,4 +1,4 @@
-# timer
+# Timer
 
 English | [简体中文](./timer.CN.md)
 

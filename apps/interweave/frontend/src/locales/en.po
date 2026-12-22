@@ -211,8 +211,6 @@ msgid "预计需要约 {0} 分钟"
 msgstr "Estimated time: ~{0} min"
 
 #: src/composables/use-confirm-queue.ts
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 msgid "确认"
 msgstr "Confirm"
 
@@ -863,8 +861,10 @@ msgstr "Resource Details"
 
 #. 0: renderedResource.title
 #. 0: resource.title
+#. 0: resource.title
 #: src/components/detail-drawer/index.vue
 #: src/components/resource-row/index.vue
+#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue
 msgid "修改 {0} 的标题"
 msgstr "Edit title of {0}"
 
@@ -1088,7 +1088,7 @@ msgstr "https://example.com/page or any text containing links"
 #. 0: candidates.value.length
 #: src/components/resource-link-dialog/index.vue
 msgid "添加 {0} 条链接"
-msgstr "Add {0} Links"
+msgstr "Add {0} links"
 
 #: src/components/resource-link-dialog/index.vue
 msgid "添加链接"
@@ -1882,6 +1882,8 @@ msgstr "Large"
 
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
 msgid "完成选择"
 msgstr "Done"
 
@@ -2473,3 +2475,11 @@ msgstr "About random video thumbnail frame"
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "视频缩略图随机截帧"
 msgstr "Random video thumbnail frame"
+
+#: src/components/resource-link-dialog/index.vue
+msgid "添加 1 条链接"
+msgstr "Add 1 link"
+
+#: src/pages/library/-components/add-dialog/index.vue
+msgid "1 项"
+msgstr "1 item"

@@ -112,7 +112,7 @@ const keepMountedIndices = computed(() => {
  * 加载中的确认按钮直接给「已导入数 / 总数」：长流程的反馈就落在按钮上，
  * 不必另开进度条。空闲时保留原按钮文案。
  */
-const queueCountLabel = computed(() => `${props.queue.length} 项`)
+const queueCountLabel = computed(() => (props.queue.length === 1 ? '1 项' : `${props.queue.length} 项`))
 
 const submitLabel = computed(() => {
   if (props.busy && props.progress.total > 0) return `${props.progress.done} / ${props.progress.total}`

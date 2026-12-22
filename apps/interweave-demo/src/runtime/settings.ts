@@ -77,6 +77,32 @@ function parseQueryParams(): { appearance?: Appearance; locale?: LocalePreferenc
   }
 }
 
+const ACCENT_PRESET_DEFS: readonly { value: string; onAccent: string; labels: Record<ResolvedLocale, string> }[] = [
+  { value: '#0088fe', onAccent: '#ffffff', labels: { 'zh-CN': '蓝', en: 'Blue' } },
+  { value: '#a54ca4', onAccent: '#ffffff', labels: { 'zh-CN': '紫', en: 'Purple' } },
+  { value: '#f54096', onAccent: '#ffffff', labels: { 'zh-CN': '粉', en: 'Pink' } },
+  { value: '#ff4b53', onAccent: '#ffffff', labels: { 'zh-CN': '红', en: 'Red' } },
+  { value: '#ff8616', onAccent: '#ffffff', labels: { 'zh-CN': '橙', en: 'Orange' } },
+  { value: '#ffbe00', onAccent: '#000000', labels: { 'zh-CN': '黄', en: 'Yellow' } },
+  { value: '#61bf45', onAccent: '#000000', labels: { 'zh-CN': '绿', en: 'Green' } },
+  { value: '#8c8c8c', onAccent: '#ffffff', labels: { 'zh-CN': '灰', en: 'Gray' } }
+]
+
+const ZOOM_PRESET_DEFS: readonly { value: number; labels: Record<ResolvedLocale, string> }[] = [
+  { value: 90, labels: { 'zh-CN': '高效', en: 'Compact' } },
+  { value: 100, labels: { 'zh-CN': '标准', en: 'Standard' } },
+  { value: 110, labels: { 'zh-CN': '舒适', en: 'Comfortable' } },
+  { value: 120, labels: { 'zh-CN': '关怀', en: 'Large' } }
+]
+
+export function buildPresets(locale: ResolvedLocale): AccentPreset[] {
+  return ACCENT_PRESET_DEFS.map(({ value, onAccent, labels }) => ({ value, onAccent, label: labels[locale] }))
+}
+
+export function buildZoomPresets(locale: ResolvedLocale): ZoomPreset[] {
+  return ZOOM_PRESET_DEFS.map(({ value, labels }) => ({ value, label: labels[locale] }))
+}
+
 export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   locale: 'system',
   resolvedLocale: 'zh-CN',
@@ -92,23 +118,9 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   mcpEnabled: false,
   mcpPort: 38416,
   warnings: [],
-  presets: [
-    { value: '#0088fe', label: '蓝', onAccent: '#ffffff' },
-    { value: '#a54ca4', label: '紫', onAccent: '#ffffff' },
-    { value: '#f54096', label: '粉', onAccent: '#ffffff' },
-    { value: '#ff4b53', label: '红', onAccent: '#ffffff' },
-    { value: '#ff8616', label: '橙', onAccent: '#ffffff' },
-    { value: '#ffbe00', label: '黄', onAccent: '#000000' },
-    { value: '#61bf45', label: '绿', onAccent: '#000000' },
-    { value: '#8c8c8c', label: '灰', onAccent: '#ffffff' }
-  ],
+  presets: buildPresets('zh-CN'),
   appearances: ['light', 'dark', 'system'],
-  zoomPresets: [
-    { value: 90, label: '高效' },
-    { value: 100, label: '标准' },
-    { value: 110, label: '舒适' },
-    { value: 120, label: '关怀' }
-  ]
+  zoomPresets: buildZoomPresets('zh-CN')
 }
 
 export function isSnapshot(value: unknown): value is Snapshot {
@@ -139,10 +151,13 @@ class DemoSettingsRuntime implements SettingsRuntime {
   constructor() {
     const query = parseQueryParams()
     const initialLocale = query.locale ?? 'system'
+    const resolvedLocale = resolveBrowserLocale(initialLocale)
     this.snapshot = {
       ...PLACEHOLDER_SNAPSHOT,
       locale: initialLocale,
-      resolvedLocale: resolveBrowserLocale(initialLocale),
+      resolvedLocale,
+      presets: buildPresets(resolvedLocale),
+      zoomPresets: buildZoomPresets(resolvedLocale),
       appearance: query.appearance ?? PLACEHOLDER_SNAPSHOT.appearance
     }
 
@@ -162,15 +177,28 @@ class DemoSettingsRuntime implements SettingsRuntime {
     }
   }
 
+  getSnapshotSync(): Snapshot {
+    return this.snapshot
+  }
+
   async get(): Promise<Snapshot> {
     return this.snapshot
   }
 
   async update(patch: SettingsPatchInput): Promise<Snapshot> {
     const nextLocale = patch.locale ?? this.snapshot.locale
+    const nextResolvedLocale =
+      patch.locale === undefined ? this.snapshot.resolvedLocale : resolveBrowserLocale(nextLocale)
     this.snapshot = {
       ...this.snapshot,
-      ...(patch.locale === undefined ? {} : { locale: nextLocale, resolvedLocale: resolveBrowserLocale(nextLocale) }),
+      ...(patch.locale === undefined
+        ? {}
+        : {
+            locale: nextLocale,
+            resolvedLocale: nextResolvedLocale,
+            presets: buildPresets(nextResolvedLocale),
+            zoomPresets: buildZoomPresets(nextResolvedLocale)
+          }),
       ...(patch.appearance === undefined ? {} : { appearance: patch.appearance }),
       ...(patch.accent === undefined ? {} : { accent: patch.accent }),
       ...(patch.reducedMotion === undefined ? {} : { reducedMotion: patch.reducedMotion }),
@@ -211,6 +239,10 @@ class DemoSettingsRuntime implements SettingsRuntime {
 }
 
 const demoSettingsRuntime = new DemoSettingsRuntime()
+
+export function getDemoSettingsSnapshotSync(): Snapshot {
+  return demoSettingsRuntime.getSnapshotSync()
+}
 
 export function createSettingsRuntime(): SettingsRuntime {
   return demoSettingsRuntime

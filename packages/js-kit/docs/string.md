@@ -1,4 +1,4 @@
-# string
+# String
 
 English | [简体中文](./string.CN.md)
 

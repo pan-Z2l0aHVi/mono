@@ -1,7 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiTooltip, WebUiButton } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDropdown, WebUiTooltip } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -315,5 +315,49 @@ describe('媒体预览抽屉的焦点态、快捷键与视频画幅贴合', () =
     expect(boxRect.width / boxRect.height).toBeCloseTo(600 / 800, 2)
     expect(boxRect.width).toBeLessThanOrEqual(stageRect.width + 1)
     expect(boxRect.height).toBeLessThanOrEqual(stageRect.height + 1)
+  })
+
+  it('Space 键打开预览抽屉时焦点落到预览舞台容器，松开 Space 不会误展开更多操作下拉', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+    const open = ref(false)
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.code === 'Space' && !open.value) {
+        event.preventDefault()
+        open.value = true
+      }
+    }
+    window.addEventListener('keydown', onKeydown)
+    const app = createApp({
+      setup() {
+        return () =>
+          h(PreviewDrawer, {
+            open: open.value,
+            resource: imageResource(),
+            mobile: false,
+            openExternal: async () => {},
+            'onUpdate:open': (value: boolean) => {
+              open.value = value
+            }
+          })
+      }
+    })
+    apps.push(app)
+    app.mount(host)
+    await nextTick()
+
+    try {
+      await userEvent.keyboard(' ')
+      await vi.waitFor(() => {
+        const stage = host.querySelector<HTMLElement>('[tabindex="-1"][autofocus]')
+        expect(stage).not.toBeNull()
+        expect(document.activeElement).toBe(stage)
+      })
+      const dropdown = host.querySelector<WebUiDropdown>('web-ui-dropdown')
+      expect(dropdown?.open ?? false).toBe(false)
+    } finally {
+      window.removeEventListener('keydown', onKeydown)
+    }
   })
 })

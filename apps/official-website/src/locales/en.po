@@ -611,11 +611,11 @@ msgstr "Try it right here: drag any edge or corner to see the layout adapt from 
 #. 0: release.version
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "下载 Linux 预览版 ({0})"
-msgstr "Download Linux preview ({0})"
+msgstr "Download Linux Preview ({0})"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "获取 Linux 预览版"
-msgstr "Get Linux preview"
+msgstr "Get Linux Preview"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "移动端版本规划中，敬请期待"
@@ -646,3 +646,7 @@ msgstr "Fully open-source and verifiable; users on other Linux distributions can
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
 msgstr "<0>Supported systems:</0> Requires an x86_64 distribution shipping GTK4 and WebKitGTK 6.0 such as Ubuntu 24.04 LTS+, Debian 13+, or Linux Mint 22+; Ubuntu 22.04, Debian 12, and older releases are not supported."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "macOS 13.0 及以上"
+msgstr "macOS 13.0 or later"

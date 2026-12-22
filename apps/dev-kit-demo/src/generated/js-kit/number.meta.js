@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "number" },
+  { label: 'h1', id: 'section-1', content: "Number" },
   { label: 'p', content: "English | <a href=\"./number.CN.md\">简体中文</a>" },
   { label: 'p', content: "Numeric helpers for clamping values into a range and formatting byte counts into human-readable file sizes." },
   { label: 'h2', id: 'section-2', content: "Examples" },

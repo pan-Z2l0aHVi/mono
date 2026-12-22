@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "url" },
+  { label: 'h1', id: 'section-1', content: "URL" },
   { label: 'p', content: "English | <a href=\"./url.CN.md\">简体中文</a>" },
   { label: 'p', content: "Parse and build absolute, relative, and protocol-relative URLs with structured query parameters and hash." },
   { label: 'h2', id: 'section-2', content: "Examples" },

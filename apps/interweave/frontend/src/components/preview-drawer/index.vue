@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { lucideInfo } from '@greypan/web-ui/icons'
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
@@ -68,6 +68,7 @@ const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
 
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const drawerRef = ref<WebUiDrawer | null>(null)
+const stageRef = ref<HTMLElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
 const videoFocusRef = ref<HTMLElement | null>(null)
@@ -185,6 +186,23 @@ useMediaPreviewShortcuts({
   audioFocusRef
 })
 
+function getDeepActiveElement(root: Document | ShadowRoot = document): Element | null {
+  let active = root.activeElement
+  while (active && active instanceof HTMLElement && active.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement
+  }
+  return active
+}
+
+function isMediaFocusActive(): boolean {
+  const current = state.value
+  if ((current.kind !== 'video' && current.kind !== 'audio') || current.status !== 'ready') return false
+  const mediaFocusEl = current.kind === 'video' ? videoFocusRef.value : audioFocusRef.value
+  if (!mediaFocusEl) return false
+  const active = getDeepActiveElement()
+  return active === mediaFocusEl || (active !== null && mediaFocusEl.contains(active))
+}
+
 watch(
   () => props.open,
   open => {
@@ -195,6 +213,39 @@ watch(
     }
   },
   { flush: 'sync' }
+)
+
+function shouldStealInitialFocus(drawer: HTMLElement | null, stage: HTMLElement): boolean {
+  const active = getDeepActiveElement()
+  if (!active || active === document.body || active === document.documentElement) return true
+  if (active === stage || active === drawer) return true
+  if (drawer && !drawer.contains(active)) return true
+  // 若焦点落在 PreviewMoreMenu 触发器或其内部（常见于 Space 键打开后 <dialog>.showModal() 自动聚焦首个按钮），
+  // 必须收回到 stageRef，防止松开 Space 触发按钮 click 展开下拉菜单。
+  if (active instanceof HTMLElement && active.closest('web-ui-dropdown')) return true
+  return false
+}
+
+watch(
+  () => props.open,
+  async (open, prevOpen, onCleanup) => {
+    if (!open || prevOpen) return
+    let cancelled = false
+    onCleanup(() => {
+      cancelled = true
+    })
+    await nextTick()
+    const drawer = drawerRef.value as (WebUiDrawer & { updateComplete?: Promise<unknown> }) | null
+    if (drawer?.updateComplete) {
+      await drawer.updateComplete
+    }
+    if (cancelled || !props.open || isMediaFocusActive()) return
+    const stage = stageRef.value
+    if (stage?.isConnected && shouldStealInitialFocus(drawer, stage)) {
+      stage.focus({ preventScroll: true })
+    }
+  },
+  { flush: 'post' }
 )
 
 watch(
@@ -295,7 +346,10 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     -->
     <div
       v-if="state.kind !== 'closed' && resource"
-      class="min-h-0 rounded-[var(--wui-drawer-radius,28px)]"
+      ref="stageRef"
+      tabindex="-1"
+      autofocus
+      class="min-h-0 rounded-[var(--wui-drawer-radius,28px)] outline-none"
       :class="
         isDocumentMode
           ? 'min-h-full w-full'

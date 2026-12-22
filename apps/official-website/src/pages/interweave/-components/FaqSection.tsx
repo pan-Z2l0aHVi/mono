@@ -1,10 +1,20 @@
+import type { WebUiCollapse } from '@greypan/web-ui'
 import { lucideChevronDown } from '@greypan/web-ui/icons'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { MCP_ENDPOINT } from '../-utils/constants'
 
 export function FaqSection() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0)
+  const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>({ index: 0, seq: 0 })
+  const collapseRefs = useRef<(WebUiCollapse | null)[]>([])
+
+  useLayoutEffect(() => {
+    for (let i = 0; i < collapseRefs.current.length; i++) {
+      const el = collapseRefs.current[i]
+      const expected = accordion.index === i
+      if (el && el.open !== expected) el.open = expected
+    }
+  }, [accordion])
 
   const items = [
     {
@@ -60,15 +70,18 @@ export function FaqSection() {
 
       <div className="mt-12 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
         {items.map((item, index) => {
-          const isOpen = openIndex === index
+          const isOpen = accordion.index === index
           return (
             <web-ui-collapse
               key={item.question}
+              ref={el => {
+                collapseRefs.current[index] = el
+              }}
               className="block py-4"
               open={isOpen}
               onopen-change={event => {
                 if (event.target !== event.currentTarget) return
-                setOpenIndex(event.detail.open ? index : null)
+                setAccordion(prev => ({ index: event.detail.open ? index : null, seq: prev.seq + 1 }))
               }}
             >
               <web-ui-button

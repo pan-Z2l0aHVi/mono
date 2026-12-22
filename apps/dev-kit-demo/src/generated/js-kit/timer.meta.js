@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "timer" },
+  { label: 'h1', id: 'section-1', content: "Timer" },
   { label: 'p', content: "English | <a href=\"./timer.CN.md\">简体中文</a>" },
   { label: 'p', content: "Timing utilities: <code>debounce</code> with leading/trailing/both timing control, and <code>defineControllableInterval</code> with remaining-time pause/resume preservation." },
   { label: 'h2', id: 'section-2', content: "Examples" },

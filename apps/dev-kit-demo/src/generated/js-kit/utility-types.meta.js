@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "utility-types" },
+  { label: 'h1', id: 'section-1', content: "Utility Types" },
   { label: 'p', content: "English | <a href=\"./utility-types.CN.md\">简体中文</a>" },
   { label: 'p', content: "Compile-time TypeScript utility types with zero runtime overhead." },
   { label: 'h2', id: 'section-2', content: "Examples" },

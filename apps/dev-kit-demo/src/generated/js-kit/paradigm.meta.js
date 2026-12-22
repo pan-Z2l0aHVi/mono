@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "paradigm" },
+  { label: 'h1', id: 'section-1', content: "Paradigm" },
   { label: 'p', content: "English | <a href=\"./paradigm.CN.md\">简体中文</a>" },
   { label: 'p', content: "Rust-inspired <code>Result&lt;T, E></code> error handling without throwing exceptions. Available via <code>rust</code> from <code>@greypan/js-kit</code> or directly from the dedicated <code>@greypan/js-kit/rust</code> subpath." },
   { label: 'h2', id: 'section-2', content: "Examples" },

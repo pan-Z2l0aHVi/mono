@@ -211,8 +211,6 @@ msgid "预计需要约 {0} 分钟"
 msgstr "预计需要约 {0} 分钟"
 
 #: src/composables/use-confirm-queue.ts
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 msgid "确认"
 msgstr "确认"
 
@@ -863,8 +861,10 @@ msgstr "资源详情"
 
 #. 0: renderedResource.title
 #. 0: resource.title
+#. 0: resource.title
 #: src/components/detail-drawer/index.vue
 #: src/components/resource-row/index.vue
+#: src/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue
 msgid "修改 {0} 的标题"
 msgstr "修改 {0} 的标题"
 
@@ -1882,6 +1882,8 @@ msgstr "大"
 
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
 msgid "完成选择"
 msgstr "完成选择"
 
@@ -2473,3 +2475,11 @@ msgstr "视频缩略图随机截帧说明"
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "视频缩略图随机截帧"
 msgstr "视频缩略图随机截帧"
+
+#: src/components/resource-link-dialog/index.vue
+msgid "添加 1 条链接"
+msgstr "添加 1 条链接"
+
+#: src/pages/library/-components/add-dialog/index.vue
+msgid "1 项"
+msgstr "1 项"

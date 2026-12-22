@@ -1,6 +1,6 @@
 import type { RecoveryScanUpdate } from '../../../interweave/frontend/src/utils/library/restore'
 import { buildBridgeResources, buildLocalMapPage, buildUniverseDTO } from '../data/map-layout'
-import { createInitialDemoResources } from '../data/resources'
+import { createInitialDemoResources, getLocalizedDemoResourceCopy, getLocalizedDemoTagName } from '../data/resources'
 import {
   ResourceBatchStatus,
   ResourceKind,
@@ -45,6 +45,8 @@ import type {
   UniverseDTO
 } from '../stubs/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { ClipboardContentDTO } from '../stubs/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
+
+import { createSettingsRuntime, getDemoSettingsSnapshotSync, type ResolvedLocale } from './settings'
 
 export {
   isDownloadProgressEvent,
@@ -236,7 +238,10 @@ async function copyTextInBrowser(text: string): Promise<void> {
 }
 
 function createDemoLibraryRuntime(): LibraryRuntime {
-  const resources: ResourceDTO[] = createInitialDemoResources()
+  let currentLocale: ResolvedLocale = getDemoSettingsSnapshotSync().resolvedLocale
+  const resources: ResourceDTO[] = createInitialDemoResources(currentLocale)
+  const customizedTitleIds = new Set<string>()
+  const customizedNoteIds = new Set<string>()
   const knownTagsByName = new Map<string, TagDTO>()
   for (const res of resources) {
     for (const tag of res.tags) {
@@ -261,6 +266,41 @@ function createDemoLibraryRuntime(): LibraryRuntime {
   const emitBatchProgress = (event: ResourceBatchProgressDTO) => {
     for (const listener of batchProgressListeners) listener(event)
   }
+
+  const syncLocale = (nextLocale: ResolvedLocale) => {
+    if (nextLocale === currentLocale) return
+    currentLocale = nextLocale
+    const existingTags = Array.from(knownTagsByName.values())
+    knownTagsByName.clear()
+    for (const tag of existingTags) {
+      const nextName = getLocalizedDemoTagName(tag.id, currentLocale) ?? tag.name
+      knownTagsByName.set(nextName.toLowerCase(), { ...tag, name: nextName })
+    }
+    for (let i = 0; i < resources.length; i += 1) {
+      const res = resources[i]
+      const localized = getLocalizedDemoResourceCopy(res.id, currentLocale)
+      const nextTags = res.tags.map(tag => {
+        const nextName = getLocalizedDemoTagName(tag.id, currentLocale) ?? tag.name
+        const updatedTag = { ...tag, name: nextName }
+        knownTagsByName.set(nextName.toLowerCase(), { ...updatedTag })
+        return updatedTag
+      })
+      resources[i] = {
+        ...res,
+        title: !customizedTitleIds.has(res.id) && localized ? localized.title : res.title,
+        note: !customizedNoteIds.has(res.id) && localized ? localized.note : res.note,
+        tags: nextTags
+      }
+    }
+    emitLibraryChanged(
+      'resource',
+      resources.map(r => r.id)
+    )
+  }
+
+  createSettingsRuntime().onChanged(snapshot => {
+    syncLocale(snapshot.resolvedLocale)
+  })
 
   const resolveTags = (tagNames: string[]): TagDTO[] => {
     const now = Math.floor(Date.now() / 1000)
@@ -414,9 +454,13 @@ function createDemoLibraryRuntime(): LibraryRuntime {
       async updateTitle(resourceId, newTitle) {
         const idx = findResourceIndex(resourceId)
         if (idx === -1) throw new Error('资源不存在')
+        const trimmed = newTitle.trim()
+        if (trimmed && trimmed !== resources[idx].title) {
+          customizedTitleIds.add(resourceId)
+        }
         resources[idx] = {
           ...resources[idx],
-          title: newTitle.trim() || resources[idx].title,
+          title: trimmed || resources[idx].title,
           updated_at: Math.floor(Date.now() / 1000)
         }
         emitLibraryChanged('resource', [resourceId])
@@ -426,6 +470,9 @@ function createDemoLibraryRuntime(): LibraryRuntime {
       async updateNote(resourceId, note) {
         const idx = findResourceIndex(resourceId)
         if (idx === -1) throw new Error('资源不存在')
+        if (note !== resources[idx].note) {
+          customizedNoteIds.add(resourceId)
+        }
         resources[idx] = {
           ...resources[idx],
           note,

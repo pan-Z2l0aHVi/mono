@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import { act } from 'react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -6,6 +7,7 @@ import { LocaleProvider, loadSiteLocale } from '@/i18n/locale'
 import { ThemeProvider } from '@/utils/theme'
 
 import { DownloadSection } from '../-components/DownloadSection'
+import { FaqSection } from '../-components/FaqSection'
 import { LiveDemoSection } from '../-components/LiveDemoSection'
 import { SiteFooter } from '../-components/SiteFooter'
 import {
@@ -192,5 +194,23 @@ describe('official-website Interweave components', () => {
     } finally {
       window.matchMedia = originalMatchMedia
     }
+  })
+
+  it('FaqSection keeps only the latest clicked item open during rapid sequential switches', () => {
+    const { container } = renderWithProviders(<FaqSection />)
+    const collapses = Array.from(container.querySelectorAll<HTMLElement & { open?: boolean }>('web-ui-collapse'))
+    expect(collapses.length).toBeGreaterThanOrEqual(4)
+    expect(collapses[0].open).toBe(true)
+
+    // Rapidly dispatch open-change on items 1, 2, 3 in sequence without waiting for animations
+    act(() => {
+      for (const idx of [1, 2, 3]) {
+        collapses[idx].open = true
+        collapses[idx].dispatchEvent(new CustomEvent('open-change', { detail: { open: true }, bubbles: true }))
+      }
+    })
+
+    const openIndices = collapses.map((el, i) => (el.open ? i : -1)).filter(i => i >= 0)
+    expect(openIndices).toEqual([3])
   })
 })

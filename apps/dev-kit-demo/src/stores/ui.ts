@@ -11,7 +11,7 @@ function readInitialMobile(): boolean {
 }
 
 export const useUiStore = defineStore('ui', () => {
-  const shell = createAppShellState()
+  const shell = createAppShellState({ defaultSidebarWidthPx: '260px' })
   shell.setMobile(readInitialMobile())
 
   const snapshot = shallowRef(shell.getSnapshot())

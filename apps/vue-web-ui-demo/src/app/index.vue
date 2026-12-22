@@ -10,6 +10,8 @@ import {
   NAV_ITEM_CLASS,
   NAV_SECTION_TITLE_CLASS,
   openGithubRepo,
+  webUiBackTopAriaLabel,
+  webUiLayoutAriaLabels,
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
@@ -47,6 +49,9 @@ import SidebarNavLink from './components/sidebar-nav-link/index.vue'
 
 const ZH_LABEL = '简体中文'
 const EN_LABEL = 'English'
+
+const layoutAriaLabels = computed(() => webUiLayoutAriaLabels(currentLocale.value))
+const backToTopAriaLabel = computed(() => webUiBackTopAriaLabel(currentLocale.value))
 
 async function updateLocale(event: WebUiEvent<WebUiSelect, 'change'>) {
   const value = event.currentTarget.value
@@ -225,6 +230,7 @@ onUnmounted(() => {
       -->
       <web-ui-layout
         ref="shellLayout"
+        .ariaLabels="layoutAriaLabels"
         class="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
         header-glow
         sidebar-collapsible
@@ -456,7 +462,7 @@ onUnmounted(() => {
           </RouterView>
         </div>
       </web-ui-layout>
-      <web-ui-back-top></web-ui-back-top>
+      <web-ui-back-top :aria-label="backToTopAriaLabel"></web-ui-back-top>
     </div>
   </web-ui-theme>
 </template>

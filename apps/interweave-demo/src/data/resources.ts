@@ -1,3 +1,4 @@
+import type { ResolvedLocale } from '../runtime/settings'
 import { ResourceKind, SourceType, TagColor } from '../stubs/bindings'
 import type {
   ResourceDTO,
@@ -59,11 +60,351 @@ const TAGS: Record<string, TagDTO> = {
   reading: { id: 'tag-reading', name: '深度阅读', created_at: NOW - 8 * DAY, color: TagColor.TagColorRed }
 }
 
-export function createInitialDemoResources(): ResourceDTO[] {
+const DEMO_TAG_LOCALIZED_NAMES: Record<string, Record<ResolvedLocale, string>> = {
+  'tag-nature': { 'zh-CN': '山川自然', en: 'Nature' },
+  'tag-wildlife': { 'zh-CN': '野生动物', en: 'Wildlife' },
+  'tag-visual': { 'zh-CN': '视觉灵感', en: 'Visual Inspiration' },
+  'tag-design': { 'zh-CN': '设计系统', en: 'Design System' },
+  'tag-coast': { 'zh-CN': '海岸极光', en: 'Coast & Aurora' },
+  'tag-footage': { 'zh-CN': '自然影像', en: 'Nature Footage' },
+  'tag-soundscape': { 'zh-CN': '自然声景', en: 'Soundscape' },
+  'tag-music': { 'zh-CN': '专注器乐', en: 'Focus Music' },
+  'tag-eng': { 'zh-CN': '工程手记', en: 'Engineering' },
+  'tag-ai': { 'zh-CN': 'AI 工作流', en: 'AI Workflows' },
+  'tag-mcp': { 'zh-CN': 'MCP 生态', en: 'MCP Ecosystem' },
+  'tag-botany': { 'zh-CN': '森林植物', en: 'Botany' },
+  'tag-reading': { 'zh-CN': '深度阅读', en: 'Deep Reading' }
+}
+
+const DEMO_RESOURCE_LOCALIZED_COPY: Record<string, Record<ResolvedLocale, { title: string; note: string }>> = {
+  'res-alpine-lake': {
+    'zh-CN': {
+      title: '优胜美地山谷晨雾与镜湖',
+      note: '清晨低角度逆光穿透松林薄雾，湖面倒影层次极其克制，适合做宽幅视觉基准。'
+    },
+    en: {
+      title: 'Yosemite Valley Morning Mist & Mirror Lake',
+      note: 'Low-angle dawn backlight filtering through pine mist with restrained lake reflections—ideal as a widescreen visual benchmark.'
+    }
+  },
+  'res-red-fox': {
+    'zh-CN': {
+      title: '雪地回眸的赤狐',
+      note: '纯白雪原里一抹暖橘皮毛，方构图在画廊里视觉重心非常稳。'
+    },
+    en: {
+      title: 'Red Fox Glancing Back in Snow',
+      note: 'A warm splash of orange fur against pure white snow; the square composition holds a steady visual anchor in the gallery.'
+    }
+  },
+  'res-coast-video': {
+    'zh-CN': {
+      title: '海岸浪涌与金色礁石航拍',
+      note: '1080p 公开航拍片段，浪花拍岸的节奏感非常适合作为自然影像参考。'
+    },
+    en: {
+      title: 'Aerial Coastal Swell & Golden Cliffs',
+      note: '1080p public aerial footage with rhythmic surf breaking along the shore—great reference for natural motion.'
+    }
+  },
+  'res-misty-forest': {
+    'zh-CN': {
+      title: '雾霭中的针叶古林',
+      note: '竖版长焦压缩空间，前后三层松影自然拉开景深。'
+    },
+    en: {
+      title: 'Ancient Conifer Forest in Mist',
+      note: 'Vertical telephoto compression separates three layered pine silhouettes with natural atmospheric depth.'
+    }
+  },
+  'res-forest-birds-audio': {
+    'zh-CN': {
+      title: '晨林鸟鸣与微风田野录音',
+      note: '干净清透的清晨林间鸟鸣采样，写作或漫游星图时播放很放松。'
+    },
+    en: {
+      title: 'Morning Forest Birdsong & Breeze Field Recording',
+      note: 'Crisp early-morning woodland birdsong sample—relaxing to play while writing or exploring the star map.'
+    }
+  },
+  'res-mcp-guide': {
+    'zh-CN': {
+      title: '本地 MCP 服务接入与工具清单',
+      note: '记录 Streamable HTTP 端点、只读与整理工具边界，供 ChatGPT / Claude / Cursor 接入。'
+    },
+    en: {
+      title: 'Local MCP Server Setup & Tool Catalog',
+      note: 'Documents the Streamable HTTP endpoint and read-only vs. organization tool boundaries for ChatGPT, Claude, and Cursor.'
+    }
+  },
+  'res-northern-lights': {
+    'zh-CN': {
+      title: '冰岛峡湾夜空的极光幕帘',
+      note: '16:9 宽幅极光实拍，翡翠绿与深靛夜空的过渡启发了星图暗色模式色板。'
+    },
+    en: {
+      title: 'Aurora Curtain Over an Icelandic Fjord',
+      note: '16:9 widescreen aurora capture whose emerald-to-indigo gradient inspired the star map dark palette.'
+    }
+  },
+  'res-owl-portrait': {
+    'zh-CN': {
+      title: '静栖枯枝的林间猫头鹰',
+      note: '5:7 竖幅野生动物特写，羽毛纹理细节非常耐看。'
+    },
+    en: {
+      title: 'Woodland Owl Perched on a Bare Branch',
+      note: '5:7 vertical wildlife portrait with intricate feather texture.'
+    }
+  },
+  'res-valley-video': {
+    'zh-CN': {
+      title: '晨光漫过雾林山谷航拍',
+      note: '缓慢滑翔于云雾松谷之上的高帧率航拍短片。'
+    },
+    en: {
+      title: 'Dawn Light Drifting Over a Misty Valley (Aerial)',
+      note: 'High-frame-rate aerial clip gliding slowly above a cloud-filled pine valley.'
+    }
+  },
+  'res-tokens-json': {
+    'zh-CN': {
+      title: '自然色谱设计令牌 (design-tokens.json)',
+      note: '从湖泊、松林与极光中提取的强调色、表面层级与缓动曲线定义。'
+    },
+    en: {
+      title: 'Natural Palette Design Tokens (design-tokens.json)',
+      note: 'Accent colors, surface tiers, and easing curves sampled from lakes, pine forests, and auroras.'
+    }
+  },
+  'res-autumn-deer': {
+    'zh-CN': {
+      title: '秋日林缘的野生梅花鹿',
+      note: '柔和散射光下的 4:5 肖像构图，与深秋林地融为一体。'
+    },
+    en: {
+      title: 'Wild Sika Deer at the Autumn Forest Edge',
+      note: '4:5 portrait in soft diffused light blending naturally into late-autumn woods.'
+    }
+  },
+  'res-ambient-music': {
+    'zh-CN': {
+      title: '夜航器乐氛围曲 · SoundHelix No.1',
+      note: '公开可直连播放的器乐氛围音轨，适合长时间深度工作时循环。'
+    },
+    en: {
+      title: 'Night Flight Ambient Instrumental · SoundHelix No.1',
+      note: 'Directly streamable instrumental ambient track suited for looping during long deep-work sessions.'
+    }
+  },
+  'res-waterfall-moss': {
+    'zh-CN': {
+      title: '青苔幽谷间的飞瀑水流',
+      note: '慢门拉丝拍出的山涧瀑布，竖长比例在画廊里很有呼吸感。'
+    },
+    en: {
+      title: 'Cascading Waterfall in a Mossy Ravine',
+      note: 'Long-exposure mountain stream waterfall whose tall vertical aspect adds breathing room in the gallery.'
+    }
+  },
+  'res-snow-peak': {
+    'zh-CN': {
+      title: '日照金山下的雪脊峰顶',
+      note: '高海拔冷暖对比极强的一张 3:2 经典风光片。'
+    },
+    en: {
+      title: 'Alpenglow Over a Snow-Covered Summit Ridge',
+      note: 'Classic 3:2 high-altitude landscape with crisp warm-versus-cool tonal contrast.'
+    }
+  },
+  'res-flower-video': {
+    'zh-CN': {
+      title: '盛放的金盏花微距延时',
+      note: 'MDN CC0 公开自然延时短片，花瓣在暖阳下缓缓舒展。'
+    },
+    en: {
+      title: 'Blooming Marigold Macro Time-Lapse',
+      note: 'MDN CC0 nature time-lapse clip capturing petals slowly unfurling in warm sunlight.'
+    }
+  },
+  'res-orbit-solver': {
+    'zh-CN': {
+      title: '星系轨道动力学求解器 (orbit-solver.ts)',
+      note: '用于计算多恒星引力权重与行星椭圆轨道偏心率的核心 TypeScript 模块。'
+    },
+    en: {
+      title: 'Galactic Orbital Dynamics Solver (orbit-solver.ts)',
+      note: 'Core TypeScript module computing multi-star gravity weights and elliptical orbital eccentricities.'
+    }
+  },
+  'res-kingfisher': {
+    'zh-CN': {
+      title: '枝头小憩的林鸟剪影',
+      note: '简洁留白的枝头小鸟，浅景深让主体一眼聚焦。'
+    },
+    en: {
+      title: 'Forest Bird Resting on a Twig',
+      note: 'Clean negative space with shallow depth of field drawing immediate focus to the perched bird.'
+    }
+  },
+  'res-golden-dunes': {
+    'zh-CN': {
+      title: '暮色沙丘的蜿蜒光影线',
+      note: '4:3 黄金时刻沙漠脊线，明暗交界如雕塑般利落。'
+    },
+    en: {
+      title: 'Winding Light & Shadow Along Dusk Dunes',
+      note: '4:3 golden-hour desert ridgelines with sculptural light-and-shadow separation.'
+    }
+  },
+  'res-rain-audio': {
+    'zh-CN': {
+      title: '午后窗边细雨白噪音',
+      note: '细密柔和的自然雨声环境音，阅读长文时很舒服。'
+    },
+    en: {
+      title: 'Afternoon Window Drizzle Ambient Rain',
+      note: 'Fine, gentle rain ambience for comfortable long-form reading.'
+    }
+  },
+  'res-mcp-config': {
+    'zh-CN': {
+      title: '客户端 MCP 配置文件 (mcp-config.json)',
+      note: '本地回环地址 127.0.0.1:38415 的标准 Streamable HTTP 配置示例。'
+    },
+    en: {
+      title: 'Client MCP Configuration (mcp-config.json)',
+      note: 'Standard Streamable HTTP configuration example bound to localhost 127.0.0.1:38415.'
+    }
+  },
+  'res-deep-ocean': {
+    'zh-CN': {
+      title: '深海浪纹与幽蓝海面',
+      note: '极简海面质感与微妙波光，常拿来参考暗蓝系渐变。'
+    },
+    en: {
+      title: 'Deep Ocean Ripples & Midnight Blue Surface',
+      note: 'Minimalist water texture and subtle shimmer frequently referenced for deep-blue gradients.'
+    }
+  },
+  'res-wild-video': {
+    'zh-CN': {
+      title: '原野生态与自然光影纪实',
+      note: '高清公开自然生态影像片段，搭配轻快剪辑节奏。'
+    },
+    en: {
+      title: 'Wilderness Ecology & Natural Light Documentary',
+      note: 'HD public nature ecology reel with a brisk editorial pace.'
+    }
+  },
+  'res-arch-notes': {
+    'zh-CN': {
+      title: '本地优先架构与文件监听笔记',
+      note: '记录 inode 追踪、跨平台文件移动静默跟随与零侵入索引设计。'
+    },
+    en: {
+      title: 'Local-First Architecture & File Watcher Notes',
+      note: 'Covers inode tracking, silent cross-platform move following, and zero-intrusion indexing.'
+    }
+  },
+  'res-fern-dewdrops': {
+    'zh-CN': {
+      title: '林冠晨光穿透翠绿林叶',
+      note: '正方构图的森林穹顶光束，自然绿意非常舒缓。'
+    },
+    en: {
+      title: 'Morning Sunbeams Through Emerald Canopy Leaves',
+      note: 'Square-framed forest canopy shafts of light with calming natural greens.'
+    }
+  },
+  'res-mountain-sunrise': {
+    'zh-CN': {
+      title: '云海翻涌的破晓山脊',
+      note: '薄雾从谷底缓缓升起，暖金晨曦刚好掠过山脊线。'
+    },
+    en: {
+      title: 'Daybreak Mountain Ridge Above Rolling Clouds',
+      note: 'Mist rises gently from the valley floor as warm gold dawn grazes the ridge.'
+    }
+  },
+  'res-ocean-cliffs': {
+    'zh-CN': {
+      title: '晴日白浪与浅蓝海岸线',
+      note: '清爽通透的海岸蓝白配色，用于浅色界面留白参考。'
+    },
+    en: {
+      title: 'Sunlit White Surf & Pale Blue Coastline',
+      note: 'Airy coastal blue-and-white palette used as a whitespace reference for light UI themes.'
+    }
+  },
+  'res-editorial-manifesto': {
+    'zh-CN': {
+      title: '数字花园与扁平知识网络手记',
+      note: '为什么用语义标签替代深层文件夹，让跨领域灵感自然相连。'
+    },
+    en: {
+      title: 'Digital Gardens & Flat Knowledge Networks',
+      note: 'Why semantic tags beat deep folder trees for connecting cross-disciplinary ideas.'
+    }
+  },
+  'res-comet-mcp-spec': {
+    'zh-CN': {
+      title: 'Model Context Protocol 官方规范文档',
+      note: '待整理：Streamable HTTP 传输层与工具发现协议参考。'
+    },
+    en: {
+      title: 'Model Context Protocol Specification',
+      note: 'To organize: reference for the Streamable HTTP transport and tool discovery protocol.'
+    }
+  },
+  'res-comet-natgeo': {
+    'zh-CN': {
+      title: '国家地理 · 年度自然摄影精选',
+      note: '周末慢慢翻看的自然与野生动物摄影合集。'
+    },
+    en: {
+      title: 'National Geographic · Annual Nature Photography Picks',
+      note: 'Nature and wildlife photography collection saved for relaxed weekend browsing.'
+    }
+  },
+  'res-comet-wails': {
+    'zh-CN': {
+      title: 'Wails v3 桌面应用架构文档',
+      note: '原生窗口、系统托盘与 Go 后端绑定参考。'
+    },
+    en: {
+      title: 'Wails v3 Desktop Architecture Docs',
+      note: 'Reference for native windows, system tray integration, and Go backend bindings.'
+    }
+  },
+  'res-comet-apple-hig': {
+    'zh-CN': {
+      title: 'Apple Human Interface Guidelines',
+      note: '窗口层级、材质与动效克制度的常备参考。'
+    },
+    en: {
+      title: 'Apple Human Interface Guidelines',
+      note: 'Go-to reference for window hierarchy, materials, and motion restraint.'
+    }
+  }
+}
+
+export function getLocalizedDemoTagName(tagId: string, locale: ResolvedLocale): string | undefined {
+  return DEMO_TAG_LOCALIZED_NAMES[tagId]?.[locale]
+}
+
+export function getLocalizedDemoResourceCopy(
+  resourceId: string,
+  locale: ResolvedLocale
+): { title: string; note: string } | undefined {
+  return DEMO_RESOURCE_LOCALIZED_COPY[resourceId]?.[locale]
+}
+
+export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): ResourceDTO[] {
   const sampleUrl = (file: string) => resolveSampleUrl(`samples/${file}`)
 
   // 有意按真实收集时间交错排列（不按标签机械分段），让列表、画廊和星图都呈现自然错落感
-  return [
+  const items: ResourceDTO[] = [
     {
       id: 'res-alpine-lake',
       title: '优胜美地山谷晨雾与镜湖',
@@ -819,7 +1160,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
       id: 'res-comet-mcp-spec',
       title: 'Model Context Protocol 官方规范文档',
       kind: ResourceKind.ResourceKindWeb,
-      size_bytes: 0,
+      size_bytes: null,
       manual: true,
       note: '待整理：Streamable HTTP 传输层与工具发现协议参考。',
       created_at: NOW - 3 * DAY - 2 * HOUR,
@@ -843,7 +1184,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
       id: 'res-comet-natgeo',
       title: '国家地理 · 年度自然摄影精选',
       kind: ResourceKind.ResourceKindWeb,
-      size_bytes: 0,
+      size_bytes: null,
       manual: true,
       note: '周末慢慢翻看的自然与野生动物摄影合集。',
       created_at: NOW - 11 * DAY - 13 * HOUR,
@@ -867,7 +1208,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
       id: 'res-comet-wails',
       title: 'Wails v3 桌面应用架构文档',
       kind: ResourceKind.ResourceKindWeb,
-      size_bytes: 0,
+      size_bytes: null,
       manual: true,
       note: '原生窗口、系统托盘与 Go 后端绑定参考。',
       created_at: NOW - 19 * DAY - 8 * HOUR,
@@ -891,7 +1232,7 @@ export function createInitialDemoResources(): ResourceDTO[] {
       id: 'res-comet-apple-hig',
       title: 'Apple Human Interface Guidelines',
       kind: ResourceKind.ResourceKindWeb,
-      size_bytes: 0,
+      size_bytes: null,
       manual: true,
       note: '窗口层级、材质与动效克制度的常备参考。',
       created_at: NOW - 33 * DAY - 6 * HOUR,
@@ -912,4 +1253,16 @@ export function createInitialDemoResources(): ResourceDTO[] {
       tags: []
     }
   ]
+  return items.map(item => {
+    const localized = getLocalizedDemoResourceCopy(item.id, locale)
+    return {
+      ...item,
+      title: localized?.title ?? item.title,
+      note: localized?.note ?? item.note,
+      tags: item.tags.map(tag => ({
+        ...tag,
+        name: getLocalizedDemoTagName(tag.id, locale) ?? tag.name
+      }))
+    }
+  })
 }
