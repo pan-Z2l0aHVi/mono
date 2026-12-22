@@ -16,22 +16,22 @@ interface VariantStyleConfig {
 
 const VARIANT_CONFIG: Record<GalleryDownloadOverlayVariant, VariantStyleConfig> = {
   regular: {
-    containerClass: 'size-[76px] rounded-full flex flex-col items-center justify-center gap-1',
-    pieStyleClass: '[--wui-progress-circle-size:34px]',
-    spinnerSize: 26,
-    labelClass: 'max-w-[64px] truncate text-[11px] leading-none font-medium text-white/95'
+    containerClass: 'flex-col gap-1.5 px-3 py-2 [--wui-glow-blur:12px] [--wui-glow-overhang:64px]',
+    pieStyleClass: '[--wui-progress-circle-size:36px]',
+    spinnerSize: 28,
+    labelClass: 'max-w-[68px] text-xs'
   },
   compact: {
-    containerClass: 'size-[56px] rounded-full flex flex-col items-center justify-center gap-0.5',
-    pieStyleClass: '[--wui-progress-circle-size:22px]',
-    spinnerSize: 18,
-    labelClass: 'max-w-[46px] truncate text-[10px] leading-none font-medium text-white/95'
+    containerClass: 'flex-col gap-1 px-2 py-1.5 [--wui-glow-blur:10px] [--wui-glow-overhang:44px]',
+    pieStyleClass: '[--wui-progress-circle-size:24px]',
+    spinnerSize: 20,
+    labelClass: 'max-w-[52px] text-[11px]'
   },
   pill: {
-    containerClass: 'h-8 rounded-full px-2.5 flex items-center justify-center gap-1.5',
+    containerClass: 'gap-1.5 px-2.5 py-1 [--wui-glow-blur:10px] [--wui-glow-overhang:36px]',
     pieStyleClass: '[--wui-progress-circle-size:18px]',
     spinnerSize: 16,
-    labelClass: 'max-w-[64px] truncate text-[11px] leading-none font-medium text-white/95'
+    labelClass: 'max-w-[64px] text-[11px]'
   }
 }
 
@@ -57,7 +57,7 @@ const styleConfig = computed(() => VARIANT_CONFIG[props.variant])
       :data-download-variant="variant"
       :role="progress.percent === null ? 'progressbar' : undefined"
       :aria-label="progress.percent === null ? `正在下载 ${title}` : undefined"
-      class="bg-black/60 text-white/95 shadow-lg ring-1 ring-white/15 backdrop-blur-md"
+      class="wui-glow flex items-center justify-center text-black/88 [--wui-glow-color:rgb(255_255_255_/_0.92)] dark:text-white/95 dark:[--wui-glow-color:rgb(0_0_0_/_0.88)]"
       :class="styleConfig.containerClass"
     >
       <web-ui-progress-circle
@@ -66,11 +66,17 @@ const styleConfig = computed(() => VARIANT_CONFIG[props.variant])
         :value="progress.percent"
         :aria-label="`正在下载 ${title}`"
         :aria-valuetext="`${progress.percent}%`"
-        class="shrink-0 [--wui-progress-circle-fill-color:rgba(255,255,255,0.95)] [--wui-progress-circle-track-color:rgba(255,255,255,0.24)]"
+        class="shrink-0"
         :class="styleConfig.pieStyleClass"
       />
-      <web-ui-spinner v-else :size="styleConfig.spinnerSize" color="rgba(255, 255, 255, 0.95)" class="shrink-0" />
-      <MonoDigits :text="label" whole aria-hidden="true" :class="styleConfig.labelClass" />
+      <web-ui-spinner v-else :size="styleConfig.spinnerSize" color="var(--wui-color-accent)" class="shrink-0" />
+      <MonoDigits
+        :text="label"
+        whole
+        aria-hidden="true"
+        class="truncate leading-none font-medium drop-shadow-[0_1px_2px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]"
+        :class="styleConfig.labelClass"
+      />
     </div>
   </div>
 </template>
