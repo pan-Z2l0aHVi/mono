@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -172,6 +173,24 @@ await test('rejects invalid R2 URLs and bucket names', () => {
         secretAccessKey: 's'
       }),
     /R2_BUCKET/
+  )
+})
+
+await test('CLI skips cleanly with exit code 0 when R2 env vars are missing', () => {
+  const result = spawnSync(process.execPath, ['.github/scripts/sync-wails-r2.mjs'], {
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH ?? '',
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      VERSION: '0.1.9',
+      R2_PUBLIC_BASE_URL: 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev'
+    }
+  })
+
+  assert.equal(result.status, 0)
+  assert.match(
+    result.stdout,
+    /Skipping Cloudflare R2 sync: missing R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY/
   )
 })
 
