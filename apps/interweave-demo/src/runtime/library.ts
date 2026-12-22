@@ -470,7 +470,9 @@ function createDemoLibraryRuntime(): LibraryRuntime {
       async updateNote(resourceId, note) {
         const idx = findResourceIndex(resourceId)
         if (idx === -1) throw new Error('资源不存在')
-        customizedNoteIds.add(resourceId)
+        if (note !== resources[idx].note) {
+          customizedNoteIds.add(resourceId)
+        }
         resources[idx] = {
           ...resources[idx],
           note,
