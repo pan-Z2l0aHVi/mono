@@ -44,9 +44,8 @@ interface ModuleLink {
 }
 
 interface ModuleGroup {
-  id: string
+  id: 'js-kit' | 'browser-kit'
   title: string
-  countLabel: () => string
   description: () => string
   links: ModuleLink[]
 }
@@ -63,7 +62,6 @@ const moduleGroups: ModuleGroup[] = [
   {
     id: 'js-kit',
     title: '@greypan/js-kit',
-    countLabel: () => /* @wc-include */ '9 个模块',
     description: () => '适用于浏览器、Node.js 与 Worker 的通用工具集',
     links: [
       { path: '/js-kit/plugin-system', label: 'plugin-system', desc: () => '插件组合、批量聚合事件与 ACK 确认队列' },
@@ -80,7 +78,6 @@ const moduleGroups: ModuleGroup[] = [
   {
     id: 'browser-kit',
     title: '@greypan/browser-kit',
-    countLabel: () => /* @wc-include */ '7 个模块',
     description: () => '面向现代浏览器的运行时与交互工具集',
     links: [
       { path: '/browser-kit/storage', label: 'storage', desc: () => '命名空间存储、TTL 过期与跨标签页监听' },
@@ -759,7 +756,8 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           <div class="flex flex-col items-start gap-1.5">
             <div class="flex items-baseline gap-2.5">
               <h2 class="text-[20px] font-semibold tracking-tight text-(--wui-color-text)">{{ group.title }}</h2>
-              <span class="text-xs text-(--wui-color-text-tertiary)">{{ group.countLabel() }}</span>
+              <span v-if="group.id === 'js-kit'" class="text-xs text-(--wui-color-text-tertiary)">9 个模块</span>
+              <span v-else class="text-xs text-(--wui-color-text-tertiary)">7 个模块</span>
             </div>
             <span class="text-xs text-(--wui-color-text-tertiary)">{{ group.description() }}</span>
           </div>
