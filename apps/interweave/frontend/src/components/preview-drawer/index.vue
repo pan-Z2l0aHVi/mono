@@ -4,6 +4,14 @@ import { lucideInfo } from '@greypan/web-ui/icons'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import {
+  getMediaMemoryKey,
+  isSameRate,
+  isSameVolume,
+  resolveRestoreTime,
+  resolveMediaMemory,
+  type MediaKind
+} from '@/stores/media-memory'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
 import { createPreviewSession } from '@/utils/library/preview-session'
@@ -77,8 +85,178 @@ const mediaStopped = ref(false)
 const mediaActivationEpoch = ref(0)
 const videoAspectRatio = ref<number | null>(null)
 
+const mediaMemory = resolveMediaMemory()
+
+interface ActiveMediaContext {
+  kind: MediaKind
+  key: string
+  el: HTMLMediaElement
+  expectedVolume: number
+  expectedMuted: boolean
+  expectedRate: number
+  userChangedRate: boolean
+  progressRestored: boolean
+  ended: boolean
+}
+
+let activeMedia: ActiveMediaContext | null = null
+
+function applyVolumeAndRate(ctx: ActiveMediaContext, applyRate: boolean) {
+  const { el, kind, key } = ctx
+  const preferences = mediaMemory.getVolumePreferences(kind)
+  ctx.expectedVolume = preferences.volume
+  ctx.expectedMuted = preferences.muted
+  try {
+    el.volume = preferences.volume
+    el.muted = preferences.muted
+  } catch {
+    // 忽略部分 WebView/jsdom 媒体属性写入异常
+  }
+  if (applyRate && !ctx.userChangedRate) {
+    const savedRate = mediaMemory.getPlaybackRate(key)
+    ctx.expectedRate = savedRate
+    try {
+      el.defaultPlaybackRate = savedRate
+      el.playbackRate = savedRate
+    } catch {
+      // 忽略部分 WebView/jsdom 媒体速率写入异常
+    }
+  }
+}
+
+function bindActiveMedia(kind: MediaKind, el: HTMLMediaElement | null) {
+  if (!el) return
+  const key = getMediaMemoryKey(session.source.value)
+  if (!key) return
+  if (activeMedia && activeMedia.el === el && activeMedia.key === key && activeMedia.kind === kind) return
+  if (activeMedia && canSaveMediaProgress(activeMedia, activeMedia.el)) {
+    mediaMemory.setCurrentTime(activeMedia.key, activeMedia.el.currentTime)
+  }
+  activeMedia = {
+    kind,
+    key,
+    el,
+    expectedVolume: 1,
+    expectedMuted: false,
+    expectedRate: 1,
+    userChangedRate: false,
+    progressRestored: false,
+    ended: false
+  }
+  applyVolumeAndRate(activeMedia, true)
+}
+
+function canSaveMediaProgress(ctx: ActiveMediaContext, element: HTMLMediaElement): boolean {
+  return (
+    ctx.el === element &&
+    ctx.progressRestored &&
+    !ctx.ended &&
+    element.readyState > 0 &&
+    Boolean(element.currentSrc || element.hasAttribute('src'))
+  )
+}
+
+function handleMediaVolumeChange(kind: MediaKind, event: Event) {
+  const element = event.target
+  if (
+    !(element instanceof HTMLMediaElement) ||
+    !activeMedia ||
+    activeMedia.el !== element ||
+    activeMedia.kind !== kind
+  ) {
+    return
+  }
+  if (isSameVolume(element.volume, activeMedia.expectedVolume) && element.muted === activeMedia.expectedMuted) {
+    return
+  }
+  activeMedia.expectedVolume = element.volume
+  activeMedia.expectedMuted = element.muted
+  mediaMemory.setVolumePreferences(kind, element.volume, element.muted)
+}
+
+function handleMediaRateChange(kind: MediaKind, event: Event) {
+  const element = event.target
+  if (
+    !(element instanceof HTMLMediaElement) ||
+    !activeMedia ||
+    activeMedia.el !== element ||
+    activeMedia.kind !== kind
+  ) {
+    return
+  }
+  if (isSameRate(element.playbackRate, activeMedia.expectedRate)) {
+    return
+  }
+  activeMedia.expectedRate = element.playbackRate
+  activeMedia.userChangedRate = true
+  mediaMemory.setPlaybackRate(activeMedia.key, element.playbackRate)
+}
+
+function handleMediaPlay(event: Event) {
+  const element = event.target
+  if (!(element instanceof HTMLMediaElement) || !activeMedia || activeMedia.el !== element) return
+  if (activeMedia.ended && !element.ended) {
+    activeMedia.ended = false
+  }
+}
+
+function handleMediaProgressUpdate(event: Event) {
+  const element = event.target
+  if (!(element instanceof HTMLMediaElement) || !activeMedia || !canSaveMediaProgress(activeMedia, element)) return
+  mediaMemory.setCurrentTime(activeMedia.key, element.currentTime)
+}
+
+function handleMediaEnded(event: Event) {
+  const element = event.target
+  if (!(element instanceof HTMLMediaElement) || !activeMedia || activeMedia.el !== element) return
+  activeMedia.ended = true
+  mediaMemory.resetCurrentTime(activeMedia.key)
+}
+
+function restoreMediaMetadata(kind: MediaKind, element: HTMLMediaElement) {
+  bindActiveMedia(kind, element)
+  const ctx = activeMedia
+  if (!ctx || ctx.el !== element || ctx.kind !== kind) return
+  if (!ctx.userChangedRate) {
+    const savedRate = mediaMemory.getPlaybackRate(ctx.key)
+    ctx.expectedRate = savedRate
+    try {
+      element.defaultPlaybackRate = savedRate
+      element.playbackRate = savedRate
+    } catch {
+      // 忽略部分 WebView/jsdom 媒体速率写入异常
+    }
+  }
+  if (!ctx.progressRestored && Number.isFinite(element.duration) && element.duration > 0) {
+    const targetTime = resolveRestoreTime(mediaMemory.getCurrentTime(ctx.key), element.duration)
+    if (targetTime !== null) {
+      try {
+        element.currentTime = targetTime
+      } catch {
+        // 忽略部分 WebView/jsdom 媒体 seek 异常
+      }
+    }
+    ctx.progressRestored = true
+  }
+}
+
+function handleAudioMetadata(event: Event) {
+  const audio = event.target
+  if (audio instanceof HTMLAudioElement) {
+    restoreMediaMetadata('audio', audio)
+  }
+}
+
 function stopMediaElement(element: HTMLMediaElement | null | undefined) {
   if (!element || !element.hasAttribute('src')) return
+  // 先保存进度并清空活跃上下文，再 pause/removeAttribute('src')/load()，
+  // 防止浏览器异步/同步清空 currentTime 为 0 时反写覆盖既有会话进度。
+  if (activeMedia && activeMedia.el === element) {
+    if (canSaveMediaProgress(activeMedia, element)) {
+      mediaMemory.setCurrentTime(activeMedia.key, element.currentTime)
+    }
+    activeMedia = null
+  }
   try {
     element.pause()
   } catch {
@@ -96,6 +274,7 @@ function stopActiveMedia() {
   mediaStopped.value = true
   stopMediaElement(videoRef.value)
   stopMediaElement(audioRef.value)
+  activeMedia = null
 }
 const session = createPreviewSession(
   {
@@ -249,6 +428,23 @@ watch(
 )
 
 watch(
+  [
+    videoRef,
+    audioRef,
+    () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null)
+  ],
+  ([video, audio]) => {
+    if (mediaStopped.value || !props.open) return
+    if (state.value.kind === 'video' && video) {
+      bindActiveMedia('video', video)
+    } else if (state.value.kind === 'audio' && audio) {
+      bindActiveMedia('audio', audio)
+    }
+  },
+  { flush: 'post' }
+)
+
+watch(
   () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null),
   (nextKey, prevKey) => {
     if (nextKey !== prevKey) {
@@ -305,11 +501,13 @@ function handleVideoTimeUpdate(mediaKey: string, event: Event) {
   const video = event.target
   if (video instanceof HTMLVideoElement) {
     videoBackfill.onVideoTimeUpdate(mediaKey, video)
+    handleMediaProgressUpdate(event)
   }
 }
 
 function handleVideoMetadata(mediaKey: string, event: Event) {
   const video = event.target as HTMLVideoElement
+  restoreMediaMetadata('video', video)
   session.onVideoMetadata(mediaKey, video.videoWidth, video.videoHeight)
   if (
     state.value.kind === 'video' &&
@@ -461,6 +659,13 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             @loadedmetadata="handleVideoMetadata(state.mediaKey, $event)"
             @loadeddata="handleMediaLoaded(state.mediaKey, $event)"
             @timeupdate="handleVideoTimeUpdate(state.mediaKey, $event)"
+            @volumechange="handleMediaVolumeChange('video', $event)"
+            @ratechange="handleMediaRateChange('video', $event)"
+            @play="handleMediaPlay($event)"
+            @playing="handleMediaPlay($event)"
+            @seeking="handleMediaPlay($event)"
+            @pause="handleMediaProgressUpdate($event)"
+            @ended="handleMediaEnded($event)"
             @error="session.onMediaError(state.mediaKey)"
           ></video>
           <div
@@ -526,7 +731,16 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             controlslist="nodownload"
             autoplay
             preload="auto"
+            @loadedmetadata="handleAudioMetadata($event)"
             @loadeddata="handleMediaLoaded(state.mediaKey, $event)"
+            @timeupdate="handleMediaProgressUpdate($event)"
+            @volumechange="handleMediaVolumeChange('audio', $event)"
+            @ratechange="handleMediaRateChange('audio', $event)"
+            @play="handleMediaPlay($event)"
+            @playing="handleMediaPlay($event)"
+            @seeking="handleMediaPlay($event)"
+            @pause="handleMediaProgressUpdate($event)"
+            @ended="handleMediaEnded($event)"
             @error="session.onMediaError(state.mediaKey)"
           ></audio>
         </div>

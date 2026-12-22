@@ -620,7 +620,12 @@ describe('AppLayout：菜单命令', () => {
     await flushUntil(() => reportDisabled.mock.calls.length > 0, '没有上报菜单可用性')
 
     // 内存路由刚建好，既不能后退也不能前进；起步在 /library。
-    expect(reportDisabled).toHaveBeenCalledWith(['navigate-back', 'navigate-forward'])
+    expect(reportDisabled).toHaveBeenCalledWith([
+      'navigate-back',
+      'navigate-forward',
+      'copy-as-plain-text',
+      'paste-as-plain-text'
+    ])
   })
 
   it('切到非资源库页后把页面命令加入禁用集合', async () => {
@@ -635,7 +640,9 @@ describe('AppLayout：菜单命令', () => {
       'toggle-filter-bar',
       'focus-search',
       'navigate-back',
-      'navigate-forward'
+      'navigate-forward',
+      'copy-as-plain-text',
+      'paste-as-plain-text'
     ])
   })
 

@@ -41,16 +41,37 @@ export interface MenuAvailabilityInput {
   path: string
   canGoBack: boolean
   canGoForward: boolean
+  hasNonEmptySelection?: boolean
+  hasEditableFocus?: boolean
+  settingsOpen?: boolean
+  hasBlockingModal?: boolean
 }
 
 const LIBRARY_COMMANDS: readonly Command[] = [Command.CommandToggleFilterBar, Command.CommandFocusSearch]
+const MODAL_BLOCKED_COMMANDS: readonly Command[] = [
+  Command.CommandAddResource,
+  Command.CommandImportFromClipboard,
+  Command.CommandImportFromLink,
+  Command.CommandToggleSidebar,
+  Command.CommandToggleFilterBar,
+  Command.CommandFocusSearch,
+  Command.CommandOpenSettings
+]
 
 export function computeDisabledCommands(input: MenuAvailabilityInput): Command[] {
-  const disabled: Command[] = []
-  if (input.path !== '/library') disabled.push(...LIBRARY_COMMANDS)
-  if (!input.canGoBack) disabled.push(Command.CommandNavigateBack)
-  if (!input.canGoForward) disabled.push(Command.CommandNavigateForward)
-  return disabled
+  const disabled = new Set<Command>()
+  if (input.path !== '/library') {
+    for (const cmd of LIBRARY_COMMANDS) disabled.add(cmd)
+  }
+  if (!input.canGoBack) disabled.add(Command.CommandNavigateBack)
+  if (!input.canGoForward) disabled.add(Command.CommandNavigateForward)
+  if (input.hasNonEmptySelection === false) disabled.add(Command.CommandCopyAsPlainText)
+  if (input.hasEditableFocus === false) disabled.add(Command.CommandPasteAsPlainText)
+  if (input.settingsOpen) disabled.add(Command.CommandOpenSettings)
+  if (input.hasBlockingModal) {
+    for (const cmd of MODAL_BLOCKED_COMMANDS) disabled.add(cmd)
+  }
+  return [...disabled]
 }
 
 const demoMenuStateRuntime: MenuStateRuntime = {

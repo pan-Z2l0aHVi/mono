@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
@@ -615,5 +616,78 @@ func TestControllerManualCheckIgnoresSkippedVersion(t *testing.T) {
 	snap := ui.waitState(t, StateAvailable)
 	if snap.TargetVersion != "1.2.0" {
 		t.Fatalf("expected manual check to show skipped version 1.2.0, got %q", snap.TargetVersion)
+	}
+}
+
+func TestControllerIsCheckDisabledAndStateChangeHook(t *testing.T) {
+	ui := newFakeUI()
+	var hookCalls atomic.Int64
+	ctrl := NewController(ControllerConfig{
+		CurrentVersion: "1.0.0",
+		IsProduction:   true,
+		ReleasesURL:    "https://example.com/releases",
+		CacheDir:       t.TempDir(),
+		UI:             ui,
+	})
+	defer ctrl.Shutdown()
+	ctrl.SetStateChangeHook(func() { hookCalls.Add(1) })
+
+	if ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=false in idle state")
+	}
+
+	// 后台静默检查（窗口不可见）保持启用，允许点击接管。
+	ctrl.mu.Lock()
+	ctrl.state = StateChecking
+	ctrl.windowVisible = false
+	ctrl.mu.Unlock()
+	if ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=false during silent background check")
+	}
+
+	// 可见检查/下载中禁用。
+	ctrl.mu.Lock()
+	ctrl.windowVisible = true
+	ctrl.mu.Unlock()
+	if !ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=true when visible window is checking")
+	}
+	ctrl.mu.Lock()
+	ctrl.state = StateDownloading
+	ctrl.mu.Unlock()
+	if !ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=true when visible window is downloading")
+	}
+
+	// 安装中无论窗口可见与否都禁用。
+	ctrl.mu.Lock()
+	ctrl.state = StateInstalling
+	ctrl.windowVisible = false
+	ctrl.mu.Unlock()
+	if !ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=true during installing")
+	}
+
+	// render 触发状态变更回调。
+	ctrl.render(UISnapshot{State: StateAvailable})
+	if hookCalls.Load() != 1 {
+		t.Fatalf("expected hook called once on render, got %d", hookCalls.Load())
+	}
+
+	// cancelAndHide 恢复 Idle/隐藏后必须触发状态变更回调并解除检查更新禁用态。
+	ctrl.mu.Lock()
+	ctrl.sessionID = 42
+	ctrl.state = StateChecking
+	ctrl.windowVisible = true
+	ctrl.mu.Unlock()
+	if !ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=true before cancelAndHide")
+	}
+	ctrl.cancelAndHide(42, false)
+	if ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=false after cancelAndHide")
+	}
+	if hookCalls.Load() != 2 {
+		t.Fatalf("expected hook called twice after cancelAndHide, got %d", hookCalls.Load())
 	}
 }

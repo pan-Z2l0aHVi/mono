@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
 import type { WebUiButton, WebUiDrawer, WebUiDropdown } from '@greypan/web-ui'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { useMediaMemoryStore } from '@/stores/media-memory'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import PreviewDrawer from '../index.vue'
@@ -70,6 +72,9 @@ interface MediaStubOptions {
   currentTime?: number
   volume?: number
   muted?: boolean
+  playbackRate?: number
+  defaultPlaybackRate?: number
+  readyState?: number
 }
 
 function stubMediaElement(element: HTMLMediaElement, initial: MediaStubOptions = {}) {
@@ -79,7 +84,10 @@ function stubMediaElement(element: HTMLMediaElement, initial: MediaStubOptions =
     duration: initial.duration ?? 100,
     currentTime: initial.currentTime ?? 0,
     volume: initial.volume ?? 1,
-    muted: initial.muted ?? false
+    muted: initial.muted ?? false,
+    playbackRate: initial.playbackRate ?? 1,
+    defaultPlaybackRate: initial.defaultPlaybackRate ?? 1,
+    readyState: initial.readyState ?? 4
   }
   const play = vi.fn<() => Promise<void>>(() => {
     state.paused = false
@@ -114,6 +122,21 @@ function stubMediaElement(element: HTMLMediaElement, initial: MediaStubOptions =
       },
       configurable: true
     },
+    playbackRate: {
+      get: () => state.playbackRate,
+      set: (value: number) => {
+        state.playbackRate = value
+      },
+      configurable: true
+    },
+    defaultPlaybackRate: {
+      get: () => state.defaultPlaybackRate,
+      set: (value: number) => {
+        state.defaultPlaybackRate = value
+      },
+      configurable: true
+    },
+    readyState: { get: () => state.readyState, configurable: true },
     play: { value: play, configurable: true },
     pause: { value: pause, configurable: true },
     load: { value: load, configurable: true }
@@ -169,6 +192,8 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
   vi.stubGlobal(
     'fetch',
     vi.fn<() => Promise<Response>>(async () => new Response('内容', { status: 200 }))
@@ -688,5 +713,54 @@ describe('PreviewDrawer', () => {
     const mobile = await mountDrawer(null, { mobile: true })
     expect(desktop.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(true)
     expect(mobile.host.querySelector<WebUiDrawer>('web-ui-drawer')!.dragHandleOnly).toBe(false)
+  })
+
+  it('视频预览恢复并记住音量、倍速与进度，ended 归零进度且保留倍速', async () => {
+    const store = useMediaMemoryStore()
+    store.setVolumePreferences('video', 0.3, true)
+    store.setPlaybackRate('src-mem-v|/tmp/mem.mp4', 1.5)
+    store.setCurrentTime('src-mem-v|/tmp/mem.mp4', 25)
+
+    const videoRes = resourceOf(
+      fileSource({ id: 'src-mem-v', location: '/tmp/mem.mp4', mediaUrl: '/resource-media/src-mem-v' }),
+      ResourceKind.ResourceKindVideo
+    )
+    const { host, setOpen } = await mountDrawer(videoRes)
+    const videoEl = host.querySelector('video')!
+    expect(videoEl.volume).toBe(0.3)
+    expect(videoEl.muted).toBe(true)
+    expect(videoEl.defaultPlaybackRate).toBe(1.5)
+    expect(videoEl.playbackRate).toBe(1.5)
+    const { state } = stubMediaElement(videoEl, {
+      duration: 100,
+      currentTime: 0,
+      volume: videoEl.volume,
+      muted: videoEl.muted,
+      playbackRate: videoEl.playbackRate,
+      defaultPlaybackRate: videoEl.defaultPlaybackRate,
+      readyState: 4
+    })
+
+    videoEl.dispatchEvent(new Event('loadedmetadata'))
+    expect(state.volume).toBe(0.3)
+    expect(state.muted).toBe(true)
+    expect(state.defaultPlaybackRate).toBe(1.5)
+    expect(state.playbackRate).toBe(1.5)
+    expect(state.currentTime).toBe(25)
+
+    // 更新进度后关闭抽屉，应保存最新进度。
+    state.currentTime = 48
+    await setOpen(false)
+    expect(store.getCurrentTime('src-mem-v|/tmp/mem.mp4')).toBe(48)
+
+    // 重新打开后触发 ended，仅归零进度，倍速仍保留。
+    await setOpen(true)
+    const reopened = host.querySelector('video')!
+    const { state: s2 } = stubMediaElement(reopened, { duration: 100, currentTime: 48, readyState: 4 })
+    reopened.dispatchEvent(new Event('loadedmetadata'))
+    s2.ended = true
+    reopened.dispatchEvent(new Event('ended'))
+    expect(store.getCurrentTime('src-mem-v|/tmp/mem.mp4')).toBe(0)
+    expect(store.getPlaybackRate('src-mem-v|/tmp/mem.mp4')).toBe(1.5)
   })
 })
