@@ -547,6 +547,24 @@ describe('library add queue url entries', () => {
     expect(queue.queue.value[0]?.title).toBe('photo')
   })
 
+  it('压缩包直链入队即识别为 archive，不误显示为网页', async () => {
+    const zipUrl = 'https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip'
+    const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async () => ({
+      kind: ResourceKind.ResourceKindArchive,
+      token: '',
+      media_url: '',
+      thumbnail_url: ''
+    }))
+    const findLocationMatches = vi.fn<LibraryRuntime['resources']['findLocationMatches']>(async () => [])
+    const queue = createQueue(createRuntime({ prepareFilePreview, findLocationMatches }))
+
+    await queue.enqueueURL(zipUrl)
+    await Promise.resolve()
+
+    expect(queue.queue.value).toHaveLength(1)
+    expect(queue.queue.value[0]?.resourceKind).toBe(ResourceKind.ResourceKindArchive)
+  })
+
   it('queueItemTitle 用主机名兜底展示链接项，没有标题的文件项退回位置', () => {
     const base = {
       id: 'q',

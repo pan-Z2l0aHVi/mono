@@ -1,12 +1,21 @@
 import '@greypan/web-ui'
 
-import { akarIconsPause, akarIconsPlay, lucideGalleryHorizontalEnd } from '@greypan/web-ui/icons'
+import {
+  akarIconsPause,
+  akarIconsPlay,
+  cooliconsHash,
+  lucideGalleryHorizontalEnd,
+  lucideHash
+} from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import WindowsMenuItems from '@/app/components/app-layout/components/windows-title-bar/components/windows-menu-items/index.vue'
+import DetailDrawer from '@/components/detail-drawer/index.vue'
+import QueueResourceItem from '@/components/queue-resource-item/index.vue'
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import ResourceRow from '@/components/resource-row/index.vue'
+import TagPill from '@/components/tag-pill/index.vue'
 import GalleryCard from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/index.vue'
 import GalleryToolbar from '@/pages/gallery/-components/gallery-toolbar/index.vue'
 import MapHeader from '@/pages/map/-components/map-header/index.vue'
@@ -367,5 +376,91 @@ describe('图谱页与相册页 Header 图标更新', () => {
       | (HTMLElement & { icon?: unknown })
       | null
     expect(sizeIcon?.icon).toEqual(lucideGalleryHorizontalEnd)
+  })
+
+  it('管理/编辑标签入口统一使用 lucide:hash，标签前缀 # 保持 coolicons:hash 不变', async () => {
+    const sampleSource: ResourceSourceView = {
+      id: 'src-tag-icon',
+      type: 'url',
+      location: 'https://example.com',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const sampleResource: ResourceView = {
+      id: 'res-tag-icon',
+      title: '示例资源',
+      note: '',
+      kind: ResourceKind.ResourceKindWeb,
+      sizeBytes: null,
+      available: true,
+      createdAt: 1704067200,
+      updatedAt: 1704067200,
+      tags: [{ id: 'tag-1', name: '设计', color: TagColor.TagColorBlue }],
+      tagNames: ['设计'],
+      sources: [sampleSource],
+      preferred: sampleSource
+    }
+
+    const queueHost = mountTracked(() =>
+      h(QueueResourceItem, {
+        title: 'archive.apache.org',
+        location: 'https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip',
+        sourceKind: 'url',
+        resourceKind: ResourceKind.ResourceKindArchive,
+        source: sampleSource,
+        editable: true
+      })
+    )
+    const menuHost = mountTracked(() =>
+      h(ResourceContextMenuItems, {
+        resource: sampleResource,
+        tagsTestId: 'ctx-edit-tags',
+        defaultOpenWithName: null,
+        defaultOpenWithIconUrl: null,
+        fileManagerIconUrl: null
+      })
+    )
+    const drawerHost = mountTracked(() =>
+      h(DetailDrawer, {
+        open: true,
+        resource: sampleResource,
+        mobile: false,
+        editingNameKey: null,
+        editorRef: () => {},
+        replacingSourceIds: [],
+        resolveDefaultOpenWith: async () => '',
+        resolveDefaultOpenWithIcon: async () => '',
+        fileManagerIconUrl: null
+      })
+    )
+    const pillHost = mountTracked(() =>
+      h(TagPill, {
+        label: '设计',
+        color: TagColor.TagColorBlue,
+        hash: true
+      })
+    )
+
+    await nextTick()
+
+    const queueIcon = queueHost.querySelector('web-ui-button[aria-label="编辑标签"] web-ui-icon') as
+      | (HTMLElement & { icon?: unknown })
+      | null
+    const menuIcon = menuHost.querySelector('[data-testid="ctx-edit-tags"] web-ui-icon') as
+      | (HTMLElement & { icon?: unknown })
+      | null
+    const drawerIcon = drawerHost.querySelector('web-ui-button[aria-label="编辑标签"] web-ui-icon') as
+      | (HTMLElement & { icon?: unknown })
+      | null
+    const pillIcon = pillHost.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+
+    expect(queueIcon?.icon).toEqual(lucideHash)
+    expect(menuIcon?.icon).toEqual(lucideHash)
+    expect(drawerIcon?.icon).toEqual(lucideHash)
+    expect(pillIcon?.icon).toEqual(cooliconsHash)
   })
 })

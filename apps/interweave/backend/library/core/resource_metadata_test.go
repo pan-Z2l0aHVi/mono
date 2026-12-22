@@ -238,3 +238,47 @@ func TestResourceKindForURLSupportsAudio(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceKindForURLSupportsArchive(t *testing.T) {
+	cases := []struct {
+		name string
+		src  Source
+		want storage.ResourceKind
+	}{
+		{
+			name: "zip url extension",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip"},
+			want: storage.ResourceKindArchive,
+		},
+		{
+			name: "tgz url with query",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://cdn.example.com/releases/app.tgz?download=1"},
+			want: storage.ResourceKindArchive,
+		},
+		{
+			name: "7z uppercase extension",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://cdn.example.com/releases/bundle.7Z"},
+			want: storage.ResourceKindArchive,
+		},
+		{
+			name: "application/zip content-type fallback",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://example.com/download?id=42", MetadataJSON: `{"content_type":"application/zip"}`},
+			want: storage.ResourceKindArchive,
+		},
+		{
+			name: "content-type with parameters and uppercase",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://example.com/download?id=43", MetadataJSON: `{"content_type":"Application/X-7z-Compressed; charset=binary"}`},
+			want: storage.ResourceKindArchive,
+		},
+		{
+			name: "html page still web",
+			src:  Source{Type: storage.SourceTypeURL, Location: "https://archive.apache.org/dist/tomcat/tomcat-10/", MetadataJSON: `{"content_type":"text/html"}`},
+			want: storage.ResourceKindWeb,
+		},
+	}
+	for _, tc := range cases {
+		if got := resourceKindForURL(&tc.src); got != tc.want {
+			t.Fatalf("%s: expected %q, got %q", tc.name, tc.want, got)
+		}
+	}
+}

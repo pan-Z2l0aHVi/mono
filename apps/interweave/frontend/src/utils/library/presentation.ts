@@ -221,6 +221,25 @@ export function inferResourceKindFromPath(location: string): ResourceKind {
   const ext = fileExtension(location).toLowerCase()
   return (ext && EXTENSION_KIND_MAP[ext]) || StorageResourceKind.ResourceKindFile
 }
+
+/** 根据网络链接路径扩展名推断 ResourceKind（对齐后端 resourceKindForURLParts），用于尚未走后端探测的链接图标兜底。 */
+export function inferResourceKindFromURL(location: string): StorageResourceKind {
+  try {
+    const pathname = new URL(location).pathname.replace(/\/+$/, '')
+    const kind = inferResourceKindFromPath(pathname)
+    if (
+      kind === StorageResourceKind.ResourceKindImage ||
+      kind === StorageResourceKind.ResourceKindVideo ||
+      kind === StorageResourceKind.ResourceKindAudio ||
+      kind === StorageResourceKind.ResourceKindArchive
+    ) {
+      return kind
+    }
+  } catch {
+    // 非法 URL 回退 web
+  }
+  return StorageResourceKind.ResourceKindWeb
+}
 export function resourceIcon(kind: ResourceKind) {
   return KIND_ICONS[kind] ?? KIND_ICONS.file
 }

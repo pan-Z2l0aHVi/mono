@@ -61,9 +61,12 @@ func (s *Library) PrepareFilePreviewContext(ctx context.Context, inputPath strin
 			return PreparedFilePreview{}, err
 		}
 		kind, allowed := PendingURLThumbnailKind(location)
-		if !allowed && s.urlProber != nil {
-			if probedKind, probedAllowed := s.urlProber.Probe(ctx, location); probedAllowed {
+		if !allowed && kind == storage.ResourceKindWeb && s.urlProber != nil {
+			probedKind, probedAllowed := s.urlProber.Probe(ctx, location)
+			if probedKind != storage.ResourceKindWeb {
 				kind = probedKind
+			}
+			if probedAllowed {
 				allowed = true
 			}
 		}

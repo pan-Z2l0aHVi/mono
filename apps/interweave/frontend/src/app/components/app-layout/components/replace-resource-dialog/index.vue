@@ -23,7 +23,7 @@ import QueueResourceItem from '@/components/queue-resource-item/index.vue'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import type { LibraryQueueItem, SourceLocationConflictDTO } from '@/services/library'
 import type { ResourceSourceView, ResourceView, TagColor } from '@/stores/library'
-import { inferResourceKindFromPath } from '@/utils/library/presentation'
+import { inferResourceKindFromPath, inferResourceKindFromURL } from '@/utils/library/presentation'
 import type { PreviewLease } from '@/utils/library/preview-lease'
 import { normalizeLibraryURL } from '@/utils/library/restore'
 
@@ -186,18 +186,7 @@ const previewItem = computed(() => {
   const sourceKind: 'file' | 'url' = isFileMode.value ? 'file' : 'url'
   const rawLeased = props.previewLease?.entries.value[PREVIEW_LEASE_KEY]
   const leased = rawLeased && rawLeased.path === location ? rawLeased : null
-  const fallbackKind =
-    sourceKind === 'file'
-      ? inferResourceKindFromPath(location)
-      : (() => {
-          try {
-            return inferResourceKindFromPath(new URL(location).pathname) === ResourceKind.ResourceKindImage
-              ? ResourceKind.ResourceKindImage
-              : ResourceKind.ResourceKindWeb
-          } catch {
-            return ResourceKind.ResourceKindWeb
-          }
-        })()
+  const fallbackKind = sourceKind === 'file' ? inferResourceKindFromPath(location) : inferResourceKindFromURL(location)
   const resourceKind = leased?.kind ?? fallbackKind
   const mediaUrl = leased?.mediaUrl ?? null
   const thumbnailUrl = leased?.thumbnailUrl ?? null

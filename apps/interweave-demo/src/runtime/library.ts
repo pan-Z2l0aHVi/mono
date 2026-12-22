@@ -170,7 +170,13 @@ function inferKindFromInput(input: CreateResourceInputDTO): ResourceKind {
   const isUrl = input.kind === SourceType.SourceTypeURL
   const ext = extractExtension(input.location, isUrl)
   if (isUrl) {
-    return IMAGE_EXTENSIONS.includes(ext) ? ResourceKind.ResourceKindImage : ResourceKind.ResourceKindWeb
+    if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
+    if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return ResourceKind.ResourceKindVideo
+    if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return ResourceKind.ResourceKindAudio
+    if (['zip', 'tar', 'gz', '7z', 'rar', 'tgz', 'bz2', 'xz', 'zst'].includes(ext)) {
+      return ResourceKind.ResourceKindArchive
+    }
+    return ResourceKind.ResourceKindWeb
   }
   if (IMAGE_EXTENSIONS.includes(ext)) return ResourceKind.ResourceKindImage
   if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return ResourceKind.ResourceKindVideo
