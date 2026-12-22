@@ -4,6 +4,7 @@ import {
   computeMicroPlanetRingMetrics,
   computeSpiralStrokeMetrics,
   FOCUS_DIM_ALPHAS,
+  MACRO_PLANET_CULL_MIN_DIAMETER_PX,
   SPIRAL_ARMS,
   SPIRAL_R0,
   spiralRadius,
@@ -991,12 +992,13 @@ export function drawCometsAndPlanets(
 
     drawMacroCometBatch(normalComets)
 
-    // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘，保证远景归属一目了然
+    // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘，子像素普通行星自动跳过以保障大规模帧率
     for (const pl of visiblePlanets) {
-      const p = positions.planets.get(pl.id)
-      if (!p) continue
       const isHl = hl.highlightedPlanets.has(pl.id)
       const isSearch = searchPreviewIds.has(pl.id)
+      if (pl.radius * 2 * zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX && !isHl && !isSearch) continue
+      const p = positions.planets.get(pl.id)
+      if (!p) continue
       ctx.save()
       ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
       const drawR = pl.radius

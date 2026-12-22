@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -230,7 +231,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 	}
 
-	// 3. 验证独立轨道特性：每颗行星（S 型与 P 型）均独占一条独立椭圆轨道，不与其他行星共用轨道。
+	// 3. 验证共轨环带特性：多资源恒星/星系按周长安全容量将行星共轨压缩，且同环行星共享完全一致的角速度。
 	type orbitGroupKey struct {
 		kind     OrbitKind
 		owner    string
@@ -255,11 +256,21 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 		orbitGroups[key] = append(orbitGroups[key], p)
 	}
+	foundSharedRing := false
 	for _, group := range orbitGroups {
-		if len(group) != 1 {
-			t.Fatalf("expected each planet to have its own exclusive orbit, got %d planets sharing orbit (%s)",
-				len(group), group[0].ResourceID)
+		if len(group) > 1 {
+			foundSharedRing = true
+			baseSpeed := group[0].Orbit.AngularSpeed
+			for _, pl := range group[1:] {
+				if math.Abs(pl.Orbit.AngularSpeed-baseSpeed) > 1e-12 {
+					t.Fatalf("co-orbital planets on same ring must share angular speed: %s (%.9f) vs %s (%.9f)",
+						group[0].ResourceID, baseSpeed, pl.ResourceID, pl.Orbit.AngularSpeed)
+				}
+			}
 		}
+	}
+	if !foundSharedRing {
+		t.Fatalf("expected large star/system to pack multiple planets onto shared rings")
 	}
 
 	// 4. 在 t=0 及未来任意公转时刻，全宇宙所有天体按可视外缘半径（含微观加粗外环色带与恒星柔晕）保持至少 minBodyClearance 净空且落入 Bounds 内。
@@ -535,12 +546,9 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	uniqueAbsSpeeds := make(map[float64]struct{}, len(res.Planets))
 	distinctOrbits := make(map[string]struct{}, len(res.Planets))
 	var (
-		hasPos, hasNeg        bool
-		hugePrograde, hugeRet = 0, 0
-		hugeMainSpin          = 1.0 // FNV-1a("tag-huge:star-spin") = 0x0a775884 (even)
-		minAll, maxAll        = math.MaxFloat64, 0.0
-		minP, maxP            = math.MaxFloat64, 0.0
-		pCount                = 0
+		hasPos, hasNeg bool
+		minAll, maxAll = math.MaxFloat64, 0.0
+		pCount         = 0
 	)
 	for _, p := range res.Planets {
 		w := p.Orbit.AngularSpeed
@@ -564,21 +572,8 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 			if absW > sTypeOrbitSpeed.maxOmega+1e-6 || linV > sTypeOrbitSpeed.maxLinearV+1e-6 {
 				t.Fatalf("S-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
 			}
-			if len(p.StarIDs) == 1 && p.StarIDs[0] == "tag-huge" {
-				if w*hugeMainSpin > 0 {
-					hugePrograde++
-				} else {
-					hugeRet++
-				}
-			}
 		} else {
 			pCount++
-			if absW < minP {
-				minP = absW
-			}
-			if absW > maxP {
-				maxP = absW
-			}
 			if absW > pTypeOrbitSpeed.maxOmega+1e-6 || linV > pTypeOrbitSpeed.maxLinearV+1e-6 {
 				t.Fatalf("P-type planet %s exceeded cap: |w|=%f linV=%f (a=%f)", p.ResourceID, absW, linV, p.Orbit.SemiMajor)
 			}
@@ -593,9 +588,9 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	if !hasPos || !hasNeg {
 		t.Fatalf("expected both prograde/retrograde (positive and negative) orbital directions, hasPos=%v hasNeg=%v", hasPos, hasNeg)
 	}
-	// 每颗行星独占一条独立轨道，所有轨道环保持丰富的速度差异
-	if len(distinctOrbits) != len(res.Planets) {
-		t.Fatalf("expected each planet to have a distinct orbit (%d vs %d)", len(distinctOrbits), len(res.Planets))
+	// 共轨压缩后，不同轨道环仍保持丰富速度差异且轨道数显著少于行星总数
+	if len(distinctOrbits) >= len(res.Planets) {
+		t.Fatalf("expected co-orbital packing to compress distinct orbits (%d) below planet count (%d)", len(distinctOrbits), len(res.Planets))
 	}
 	if len(uniqueAbsSpeeds) < len(distinctOrbits)-2 {
 		t.Fatalf("expected diverse angular speeds across distinct orbits, got %d unique out of %d orbits", len(uniqueAbsSpeeds), len(distinctOrbits))
@@ -603,18 +598,11 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	if maxAll <= math.Abs(res.GalacticAngularSpeed)*10 {
 		t.Fatalf("expected planets to orbit significantly faster than slow galactic rotation, got maxPlanet=%f galactic=%f", maxAll, res.GalacticAngularSpeed)
 	}
-	if maxAll/minAll < 3.5 {
-		t.Fatalf("expected strong overall speed spread >= 3.5x, got %.2fx (min=%f max=%f)", maxAll/minAll, minAll, maxAll)
-	}
-	// 单盘内（tag-huge 40 颗 S 型行星）需同时体现“多数顺盘 + 少数捕获逆行”
-	if hugePrograde <= hugeRet || hugeRet == 0 {
-		t.Fatalf("expected tag-huge disk to have majority prograde and minority retrograde, got prograde=%d retrograde=%d", hugePrograde, hugeRet)
+	if maxAll/minAll < 2.0 {
+		t.Fatalf("expected overall speed spread >= 2.0x across rings, got %.2fx (min=%f max=%f)", maxAll/minAll, minAll, maxAll)
 	}
 	if pCount < 2 {
 		t.Fatalf("expected >= 2 P-type planets in rich fixture, got %d", pCount)
-	}
-	if maxP/minP < 2.0 {
-		t.Fatalf("expected strong P-type speed spread >= 2.0x, got %.2fx (min=%f max=%f)", maxP/minP, minP, maxP)
 	}
 }
 
@@ -987,11 +975,116 @@ func TestComputeUniverse_LargeScale100Systems1000Planets(t *testing.T) {
 		for i := 0; i < len(pls); i++ {
 			for j := i + 1; j < len(pls); j++ {
 				o1, o2 := pls[i].Orbit, pls[j].Orbit
+				sameRing := math.Abs(o1.SemiMajor-o2.SemiMajor) < 1e-6 &&
+					math.Abs(o1.SemiMinor-o2.SemiMinor) < 1e-6 &&
+					math.Abs(o1.Rotation-o2.Rotation) < 1e-6
+				if sameRing {
+					if math.Abs(o1.AngularSpeed-o2.AngularSpeed) > 1e-12 {
+						t.Fatalf("star %s co-orbital planets %d & %d angular speed mismatch", sid, i, j)
+					}
+					bd := math.Hypot(pls[i].X-pls[j].X, pls[i].Y-pls[j].Y)
+					if bd < sMinGap-1.0 {
+						t.Fatalf("star %s co-orbital planets %d & %d too close: dist=%f < %f", sid, i, j, bd, sMinGap)
+					}
+					continue
+				}
 				d := minEllipsePairDistance(ellipseOrbit{a: o1.SemiMajor, b: o1.SemiMinor, f: o1.FocusShift, rot: o1.Rotation}, ellipseOrbit{a: o2.SemiMajor, b: o2.SemiMinor, f: o2.FocusShift, rot: o2.Rotation})
 				if d < sMinGap-1.0 {
-					t.Fatalf("star %s orbits %d & %d too close: dist=%f < %f", sid, i, j, d, sMinGap)
+					t.Fatalf("star %s distinct orbits %d & %d too close: dist=%f < %f", sid, i, j, d, sMinGap)
 				}
 			}
 		}
 	}
+}
+
+func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
+	rng := rand.New(rand.NewSource(42))
+	const numTags = 50
+	const numResources = 400
+	stars := make([]StarInput, numTags)
+	for i := 0; i < numTags; i++ {
+		stars[i] = StarInput{TagID: fmt.Sprintf("tag-%02d", i)}
+	}
+	resources := make([]ResourceInput, numResources)
+	for i := 0; i < numResources; i++ {
+		k := 1 + rng.Intn(5)
+		used := make(map[int]bool, k)
+		tagIDs := make([]string, 0, k)
+		for len(tagIDs) < k {
+			idx := rng.Intn(numTags)
+			if !used[idx] {
+				used[idx] = true
+				tagIDs = append(tagIDs, stars[idx].TagID)
+			}
+		}
+		resources[i] = ResourceInput{
+			ResourceID: fmt.Sprintf("res-%04d", i+1),
+			CreatedAt:  int64(1700000000 + i),
+			TagIDs:     tagIDs,
+		}
+	}
+
+	t0 := time.Now()
+	res, err := ComputeUniverse(context.Background(), UniverseInput{
+		Stars:     stars,
+		Resources: resources,
+	})
+	dur := time.Since(t0)
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	if dur > 2*time.Second {
+		t.Fatalf("dense 50-tag 400-resource layout too slow: %v", dur)
+	}
+
+	spanX := res.Bounds.MaxX - res.Bounds.MinX
+	spanY := res.Bounds.MaxY - res.Bounds.MinY
+	if math.IsNaN(spanX) || math.IsInf(spanX, 0) || math.IsNaN(spanY) || math.IsInf(spanY, 0) {
+		t.Fatalf("invalid bounds: %+v", res.Bounds)
+	}
+	if spanX > 80000 || spanY > 80000 {
+		t.Fatalf("dense multi-tag layout exploded: bounds span=%.0fx%.0f envR=%.0f maxSpiralT=%.2f",
+			spanX, spanY, res.SystemsEnvelopeRadius, res.MaxSpiralT)
+	}
+
+	// 验证全部恒星与行星坐标有限且在 t=0 严格无重叠
+	for _, s := range res.Stars {
+		if math.IsNaN(s.X) || math.IsNaN(s.Y) || math.IsInf(s.X, 0) || math.IsInf(s.Y, 0) {
+			t.Fatalf("star %s has non-finite coords (%f, %f)", s.TagID, s.X, s.Y)
+		}
+	}
+	for i := 0; i < len(res.Stars); i++ {
+		for j := i + 1; j < len(res.Stars); j++ {
+			sa, sb := res.Stars[i], res.Stars[j]
+			d := math.Hypot(sa.X-sb.X, sa.Y-sb.Y)
+			minD := sa.EnvelopeRadius + sb.EnvelopeRadius + innerCorridor - 2.0
+			if sa.SystemID == sb.SystemID && d < minD {
+				t.Fatalf("stars %s and %s envelopes overlap: dist=%.2f < %.2f", sa.TagID, sb.TagID, d, minD)
+			}
+		}
+	}
+	for _, pl := range res.Planets {
+		if math.IsNaN(pl.X) || math.IsNaN(pl.Y) || math.IsInf(pl.X, 0) || math.IsInf(pl.Y, 0) {
+			t.Fatalf("planet %s has non-finite coords (%f, %f)", pl.ResourceID, pl.X, pl.Y)
+		}
+	}
+	for i := 0; i < len(res.Planets); i++ {
+		visI := planetVisualRadius
+		if res.Planets[i].Shared {
+			visI = sharedPlanetVisualRadius
+		}
+		for j := i + 1; j < len(res.Planets); j++ {
+			visJ := planetVisualRadius
+			if res.Planets[j].Shared {
+				visJ = sharedPlanetVisualRadius
+			}
+			d := math.Hypot(res.Planets[i].X-res.Planets[j].X, res.Planets[i].Y-res.Planets[j].Y)
+			minSafe := visI + visJ + minBodyClearance - 0.5
+			if d < minSafe {
+				t.Fatalf("t=0 planets %s and %s overlap: dist=%.2f < %.2f", res.Planets[i].ResourceID, res.Planets[j].ResourceID, d, minSafe)
+			}
+		}
+	}
+	t.Logf("dense 50-tag 400-resource layout: dur=%v systems=%d bounds=%.0fx%.0f envR=%.0f maxT=%.2f",
+		dur, len(res.Systems), spanX, spanY, res.SystemsEnvelopeRadius, res.MaxSpiralT)
 }

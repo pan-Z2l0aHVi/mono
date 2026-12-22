@@ -6,6 +6,7 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
+  onActivated,
   onDeactivated,
   onMounted,
   onScopeDispose,
@@ -40,6 +41,10 @@ import {
   normalizeRenameTitle,
   type NameEditorRef
 } from '@/utils/library/rename'
+
+definePage({
+  meta: { keepAlive: true }
+})
 
 const props = defineProps<{
   runtime?: LibraryRuntime
@@ -222,6 +227,37 @@ watch(
   }
 )
 
+// 记住画廊整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
+// 离开前锁定位置（早于 KeepAlive 摘除 DOM 导致短页把 scrollY 归零），再次激活或重挂后恢复。
+let isGalleryActive = true
+let restoreScrollFrame = 0
+
+function recordGalleryScroll() {
+  if (!isGalleryActive) return
+  galleryStore.scrollY = window.scrollY
+}
+
+function scheduleRestoreGalleryScroll() {
+  if (restoreScrollFrame) {
+    cancelAnimationFrame(restoreScrollFrame)
+    restoreScrollFrame = 0
+  }
+  const targetY = galleryStore.scrollY
+  if (targetY <= 0) return
+  void nextTick(() => {
+    if (!isGalleryActive) return
+    window.scrollTo({ top: targetY, behavior: 'instant' })
+    // 瀑布流虚拟列表激活首帧后总高可能经 ResizeObserver 校准，下一帧再核对一次避免被夹短。
+    restoreScrollFrame = requestAnimationFrame(() => {
+      restoreScrollFrame = 0
+      if (!isGalleryActive) return
+      if (Math.abs(window.scrollY - targetY) > 1) {
+        window.scrollTo({ top: targetY, behavior: 'instant' })
+      }
+    })
+  })
+}
+
 function resetOnPageLeave() {
   cancelHover()
   audioController.stop()
@@ -230,13 +266,40 @@ function resetOnPageLeave() {
   exitSelectionMode()
 }
 
-onBeforeRouteLeave(resetOnPageLeave)
-onDeactivated(resetOnPageLeave)
+onBeforeRouteLeave(() => {
+  if (isGalleryActive) galleryStore.scrollY = window.scrollY
+  isGalleryActive = false
+  resetOnPageLeave()
+})
+
+onDeactivated(() => {
+  isGalleryActive = false
+  resetOnPageLeave()
+  if (restoreScrollFrame) {
+    cancelAnimationFrame(restoreScrollFrame)
+    restoreScrollFrame = 0
+  }
+})
+
+onActivated(() => {
+  isGalleryActive = true
+  scheduleRestoreGalleryScroll()
+})
+
+onScopeDispose(() => {
+  window.removeEventListener('scroll', recordGalleryScroll)
+  if (restoreScrollFrame) {
+    cancelAnimationFrame(restoreScrollFrame)
+    restoreScrollFrame = 0
+  }
+})
 
 onMounted(() => {
+  window.addEventListener('scroll', recordGalleryScroll, { passive: true })
   if (!libraryStore.hasLoaded) {
     void loadResources()
   }
+  scheduleRestoreGalleryScroll()
 })
 
 // ==================== 交互动作 ====================

@@ -46,7 +46,7 @@ describe('map/engine/camera', () => {
 
   it('clampZoom 遵守动态下界与安全底线', () => {
     expect(clampZoom(0.001, 0.15)).toBe(0.15)
-    expect(clampZoom(0.001, 0.005)).toBe(ABSOLUTE_MIN_ZOOM)
+    expect(clampZoom(0.0001, 0.0002)).toBe(ABSOLUTE_MIN_ZOOM)
     expect(clampZoom(100, 0.15)).toBe(MAX_ZOOM)
   })
 
@@ -71,6 +71,13 @@ describe('map/engine/camera', () => {
     expect(cam.y).toBeCloseTo(0, 5)
     expect(cam.zoom).toBeGreaterThan(ABSOLUTE_MIN_ZOOM)
     expect(cam.zoom).toBeLessThan(0.5)
+  })
+
+  it('computeFitViewCamera 在超大包围盒下自适应缩小至 0.02 以下而不截断', () => {
+    const huge = { minX: -100000, maxX: 100000, minY: -100000, maxY: 100000 }
+    const cam = computeFitViewCamera(huge, { width: 1200, height: 800 })
+    expect(cam.zoom).toBeLessThan(0.02)
+    expect(cam.zoom).toBeGreaterThanOrEqual(ABSOLUTE_MIN_ZOOM)
   })
 
   it('resolveLodTier 在 0.22 与 0.72 附带 ±0.02 迟滞防抖动', () => {
