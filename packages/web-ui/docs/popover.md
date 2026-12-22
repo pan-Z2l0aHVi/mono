@@ -254,6 +254,8 @@ const open = ref(false)
 | `hide-delay`       | Hover-close delay (milliseconds); only hover-originated closes use it.                                                                   | `number`           | `100`      |
 | `portal`           | Renders in the theme overlay container.                                                                                                  | `boolean`          | `false`    |
 | `overlayContainer` | Explicit Portal container (property).                                                                                                    | `OverlayContainer` | —          |
+| `aria-label`       | Accessible name for the popover dialog; falls back to the built-in localized label when unset.                                           | `string`           | —          |
+| `aria-labelledby`  | IDREF(s) in the host root whose text names the popover dialog (takes precedence over `aria-label`).                                      | `string`           | —          |
 
 ### Events
 
@@ -303,7 +305,7 @@ Gestures do not open the popover when the `default` slot has no content (`trigge
 
 ### What element should I put in the trigger slot?
 
-Place an interactive element (such as `<web-ui-button>` or a native `<button>`) as the first element in the `trigger` slot. The component automatically writes `aria-expanded` and `aria-controls` back to that element.
+Place an interactive element (such as `<web-ui-button>` or a native `<button>`) as the first element in the `trigger` slot. The component automatically writes `aria-expanded` back to that element.
 
 ### How do I handle arrow-key navigation between an input and popover links?
 

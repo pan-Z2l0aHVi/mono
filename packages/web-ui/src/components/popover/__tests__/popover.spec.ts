@@ -840,7 +840,7 @@ describe('WebUiPopover 组件', () => {
       heading.textContent = 'Filter options'
       document.body.append(heading)
 
-      const el = createPopover('Btn', 'Filter content')
+      const el = createPopover('Btn', 'Filter content', { 'aria-label': 'Fallback label' })
       el.setAttribute('aria-labelledby', 'popover-heading-test')
       await waitForUpdate(el)
 

@@ -221,12 +221,17 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
     await flushWebComponents(theme)
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
 
-    // autocomplete 打开态
+    // autocomplete 打开态（匹配态与空过滤态）
     const autocomplete = theme.querySelector('web-ui-autocomplete') as WebUiAutocomplete
     autocomplete.open = true
     await flushWebComponents(theme)
     await waitForFrame()
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
+    autocomplete.value = 'zzz-no-match'
+    await flushWebComponents(theme)
+    await waitForFrame()
+    await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
+    autocomplete.value = ''
     autocomplete.open = false
 
     // combobox 打开态
@@ -322,15 +327,25 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
         <web-ui-button>Toggle details</web-ui-button>
         <div slot="content"><p>Expanded content</p></div>
       </web-ui-collapse>
+      <web-ui-collapse keep-mounted peek="24">
+        <web-ui-button>Toggle preview</web-ui-button>
+        <div slot="content"><p>Peeked collapsible content</p></div>
+      </web-ui-collapse>
       <web-ui-avatar></web-ui-avatar>
       <web-ui-avatar name="Jane Doe"></web-ui-avatar>
       <web-ui-avatar src="${SAMPLE_SVG_DATA_URI}" alt="User portrait"></web-ui-avatar>
       <web-ui-avatar src="${SAMPLE_SVG_DATA_URI}" name="Jane Doe"></web-ui-avatar>
       <web-ui-badge count="5"><web-ui-button>Inbox</web-ui-button></web-ui-badge>
+      <web-ui-badge count="120" max="99"><web-ui-button>Overflow</web-ui-button></web-ui-badge>
+      <web-ui-badge count="0" show-zero><web-ui-button>Zero</web-ui-button></web-ui-badge>
       <web-ui-badge dot><web-ui-button>Alerts</web-ui-button></web-ui-badge>
       <web-ui-button-group>
         <web-ui-button>Left</web-ui-button>
         <web-ui-button>Right</web-ui-button>
+      </web-ui-button-group>
+      <web-ui-button-group orientation="vertical">
+        <web-ui-button>Top</web-ui-button>
+        <web-ui-button>Bottom</web-ui-button>
       </web-ui-button-group>
       <web-ui-empty title="No data" description="Try another query">
         <web-ui-button slot="action">Retry</web-ui-button>

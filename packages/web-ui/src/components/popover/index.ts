@@ -267,16 +267,11 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     return portal
   }
 
-  /*
-   * trigger 包装 div 不可聚焦，AT 读不到其 aria 状态：把 aria-expanded /
-   * aria-controls 同步回写到 trigger slot 的首个 assigned element（Q8a），
-   * 不在 .popover-trigger 包装层上重复挂载，避免无 role 容器产生无效 ARIA 属性。
-   */
   private _resolvedAriaLabel(): string {
-    const custom = this.ariaLabel?.trim()
-    if (custom) return custom
     const labelled = this._labelledby.getText()?.trim()
     if (labelled) return labelled
+    const custom = this.ariaLabel?.trim()
+    if (custom) return custom
     return resolveBuiltinLabel('popover')
   }
 
@@ -286,6 +281,11 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     panel.setAttribute('aria-label', this._resolvedAriaLabel())
   }
 
+  /*
+   * trigger 包装 div 不可聚焦，AT 读不到其 aria 状态：把 aria-expanded
+   * 同步回写到 trigger slot 的首个 assigned element（Q8a），
+   * 不在 .popover-trigger 包装层上重复挂载，避免无 role 容器产生无效 ARIA 属性。
+   */
   private _syncTriggerAria() {
     const trigger = this._queryTrigger()
     if (!trigger) return

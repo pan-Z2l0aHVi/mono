@@ -242,6 +242,8 @@ const open = ref(false)
 | `hide-delay`       | 悬停收起的延迟（毫秒）；只影响 hover 来源。                                               | `number`           | `100`      |
 | `portal`           | 在主题的 overlay 容器中渲染。                                                             | `boolean`          | `false`    |
 | `overlayContainer` | 显式指定面板挂载的 overlay 容器（property）。                                             | `OverlayContainer` | —          |
+| `aria-label`       | 弹出层对话框的无障碍名称；未设置时回退到内置本地化标签。                                  | `string`           | —          |
+| `aria-labelledby`  | 引用宿主所在根中的元素 ID 作为弹出层无障碍名称（优先级高于 `aria-label`）。               | `string`           | —          |
 
 ### 事件
 
@@ -291,7 +293,7 @@ const open = ref(false)
 
 ### trigger 插槽里应该放什么元素？
 
-请将可交互元素（如 `<web-ui-button>` 或原生 `<button>`）作为 `trigger` 插槽的第一个元素，组件会自动将 `aria-expanded` 与 `aria-controls` 回写到该元素上。
+请将可交互元素（如 `<web-ui-button>` 或原生 `<button>`）作为 `trigger` 插槽的第一个元素，组件会自动将 `aria-expanded` 回写到该元素上。
 
 ### 如何实现输入框与 popover 链接之间的方向键导航？
 

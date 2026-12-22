@@ -12,6 +12,8 @@ import { loadSiteLocale, LocaleProvider } from '@/i18n/locale'
 import { routeTree } from '@/routeTree.gen.ts'
 import { ThemeProvider } from '@/utils/theme'
 
+const PAGE_A11Y_OPTIONS = { profile: 'page', runOptions: { iframes: false } } as const
+
 async function mountRoute(initialEntry: string, locale: 'zh-CN' | 'en' = 'zh-CN') {
   await loadSiteLocale(locale)
   const router = createRouter({
@@ -68,20 +70,14 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     await page.viewport(1280, 900)
     const { container } = await mountRoute('/interweave/')
 
-    await assertNoA11yViolations(document.body, {
-      profile: 'page',
-      runOptions: { iframes: false }
-    })
+    await assertNoA11yViolations(document.body, PAGE_A11Y_OPTIONS)
 
     const themeBtn = container.querySelector<WebUiButton>('web-ui-button[icon]:not([variant="ghost"])')
     expect(themeBtn).not.toBeNull()
     await userEvent.click(themeBtn!)
     await flushWebComponents(document.body)
 
-    await assertNoA11yViolations(document.body, {
-      profile: 'page',
-      runOptions: { iframes: false }
-    })
+    await assertNoA11yViolations(document.body, PAGE_A11Y_OPTIONS)
   })
 
   it('404 页面通过页面级 axe-core 扫描', async () => {
@@ -89,10 +85,7 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     const { container } = await mountRoute('/unknown-product')
     expect(container.textContent).toContain('404')
 
-    await assertNoA11yViolations(document.body, {
-      profile: 'page',
-      runOptions: { iframes: false }
-    })
+    await assertNoA11yViolations(document.body, PAGE_A11Y_OPTIONS)
   })
 
   it('Header 焦点顺序无双 Tab 停点，主题切换、FAQ 折叠与 LiveDemo 调尺寸条支持键盘操作', async () => {
