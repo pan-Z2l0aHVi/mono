@@ -559,13 +559,15 @@ const mediaBadgeClass =
       />
     </div>
 
-    <!-- 统一封面下方常驻 14px 多行完整标题（强制允许长无空格文件名换行；聚焦态维持原文字色，通过 ::before 4px 全圆角色块叠在文字下半部分后方并从左向右 scaleX 展开） -->
+    <!-- 统一封面下方常驻 14px 多行完整标题（行内多行跟随换行；hover/focus 从左向右展开，mouseout/blur 从反方向向右缩短离开，维持原文字色） -->
     <div class="pt-1.5 px-0.5 min-w-0">
-      <p class="min-w-0 w-full text-sm leading-snug font-medium text-(--wui-color-text) m-0">
+      <p
+        class="min-w-0 w-full text-sm leading-snug font-medium text-(--wui-color-text) m-0 [overflow-wrap:anywhere] break-words"
+      >
         <span
           v-if="!editingName"
           data-gallery-focus-underline
-          class="relative isolate inline-block max-w-full align-top [overflow-wrap:anywhere] break-words before:content-[''] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[1px] before:-z-10 before:h-[4px] before:rounded-full before:bg-(--wui-color-accent)/45 dark:before:bg-(--wui-color-accent)/55 before:origin-left before:[transform:scaleX(0)] before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:before:transition-none group-has-[[data-gallery-card-trigger]:focus]:before:[transform:scaleX(1)]"
+          class="inline bg-gradient-to-r from-(--wui-color-accent)/45 to-(--wui-color-accent)/45 dark:from-(--wui-color-accent)/55 dark:to-(--wui-color-accent)/55 bg-no-repeat bg-right-bottom bg-[length:0%_4px] transition-[background-size] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [@media(hover:hover)]:group-hover:bg-left-bottom [@media(hover:hover)]:group-hover:bg-[length:100%_4px] group-has-[[data-gallery-card-trigger]:focus]:bg-left-bottom group-has-[[data-gallery-card-trigger]:focus]:bg-[length:100%_4px]"
         >
           {{ resource.title }}
         </span>
