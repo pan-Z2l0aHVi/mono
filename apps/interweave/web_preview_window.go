@@ -276,6 +276,7 @@ type webPreviewManager struct {
 	// 以下为包内可注入接缝，默认桥接 Wails 运行时与标准库时钟，供零 GUI 单测覆盖完整状态机。
 	invokeSync          func(func())
 	invokeAsync         func(func())
+	invokeDeferred      func(func())
 	createWindow        func(opts application.WebviewWindowOptions) (previewWindow, error)
 	resolveParentFn     func(globalOnly bool) (parentBounds, bool)
 	focusMainIfVisible  func()
@@ -350,6 +351,20 @@ func (m *webPreviewManager) runAsync(fn func()) {
 		return
 	}
 	application.InvokeAsync(fn)
+}
+
+// runDeferredOnUI 强制脱离当前 OS 主线程原生回调栈（macOS WebKit UI delegate
+// createWebViewWithConfiguration: / Linux WebKitGTK create 信号）后再投递到主线程
+// 下一轮事件循环：Wails v3.1.0 的 application.InvokeAsync 在 isOnMainThread()==true 时
+// 会同步直调，直接调用会在 WebKit 回调尚未返回时重入创建新窗口并触发崩溃。
+func (m *webPreviewManager) runDeferredOnUI(fn func()) {
+	if m.invokeDeferred != nil {
+		m.invokeDeferred(fn)
+		return
+	}
+	go func() {
+		m.runAsync(fn)
+	}()
 }
 
 func (m *webPreviewManager) effectiveIdleTTL() time.Duration {
@@ -658,9 +673,9 @@ func (m *webPreviewManager) handleNewWindowRequest(sourceWin previewWindow, rawU
 	sessionGen := m.sessionGen
 	m.mu.Unlock()
 
-	// 必须在下一个主线程 tick 创建新窗口，避免在 WebKit createWebViewWithConfiguration / create
-	// 同步回调栈内重入创建原生窗口。
-	m.runAsync(func() {
+	// 必须脱离当前主线程原生回调栈后在下一个主线程 tick 创建新窗口，避免在 WebKit
+	// createWebViewWithConfiguration / create 同步回调栈内重入创建原生窗口。
+	m.runDeferredOnUI(func() {
 		m.openChildOnUI(sourceWin, sessionGen, targetURL)
 	})
 }
@@ -678,14 +693,12 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessi
 	srcW, srcH := sourceWin.Size()
 	srcX, srcY := sourceWin.Position()
 	bounds := computeChildWebPreviewBounds(srcX, srcY, srcW, srcH)
-	var screen *application.Screen
-	if s, err := sourceWin.GetScreen(); err == nil && s != nil {
-		screen = s
-	}
 
 	baseTitle := formatChildPreviewBaseTitle(targetURL)
 	loadingTitle := formatWebPreviewTitle(baseTitle, true, m.currentLocale())
-	opts := webPreviewWindowOptionsWithName(windowName, targetURL, loadingTitle, bounds, screen, m.platformOS())
+	// bounds 为全局坐标（sourceWin.Position），此处不传 Screen，避免 macOS run()
+	// 将全局坐标误按屏幕内相对 DIP 坐标传递给 windowSetPositionOnScreen。
+	opts := webPreviewWindowOptionsWithName(windowName, targetURL, loadingTitle, bounds, nil, m.platformOS())
 	win, err := m.newWindow(opts)
 	if err != nil {
 		return
@@ -724,7 +737,9 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessi
 		cleanup := m.removeChildLocked(entry)
 		m.mu.Unlock()
 		if cleanup != nil {
-			cleanup()
+			// WindowClosing 钩子运行在 Wails windowEvents 后台协程，必须切回主线程解绑
+			// macOS WebKit UI delegate 与 Linux GTK4 信号，避免跨线程 UI 操作及 UAF 竞态。
+			m.runAsync(cleanup)
 		}
 	})
 	if m.platformOS() == "darwin" {
@@ -737,7 +752,8 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessi
 	m.registerChildNavigationHooks(entry)
 
 	if bounds.positioned {
-		win.SetSize(bounds.width, bounds.height)
+		// Width/Height 已通过 opts 传入，此处不再重复调用 SetSize，避免 macOS windowSetSize
+		// 触发 [NSWindow setFrame:display:YES animate:YES] 嵌套 RunLoop。
 		win.SetPosition(bounds.x, bounds.y)
 	}
 	win.Show()

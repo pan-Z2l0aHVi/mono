@@ -265,6 +265,7 @@ func newPreviewTestHarness(goos string) *previewTestHarness {
 			fn()
 		}
 	}
+	h.mgr.invokeDeferred = h.mgr.invokeAsync
 	h.mgr.createWindow = func(opts application.WebviewWindowOptions) (previewWindow, error) {
 		w := newFakePreviewWindow(opts)
 		w.onCloseHook = true
@@ -1038,4 +1039,72 @@ func TestWebPreviewChildWindowsCloseWithPrimaryCloseOrResourceSwitch(t *testing.
 				primary.closed, primary.hookCleaned, child1.closed, child1.hookCleaned)
 		}
 	})
+}
+
+func TestWebPreviewChildWindowDefersSpawnAvoidsSetSizeAndRunsCleanupOnUI(t *testing.T) {
+	h := newPreviewTestHarness("darwin")
+	h.deferAsync = true
+	if err := h.mgr.Open(context.Background(), "https://example.com/root", "Root"); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	primary := h.created[0]
+
+	// 1. 走生产默认 runDeferredOnUI 路径（不注入 invokeDeferred），验证其通过独立 goroutine
+	//    脱离原生回调调用栈后再调用 runAsync；若退回直接调用 m.runAsync，则会在回调返回前同步执行并触发失败。
+	h.mgr.invokeDeferred = nil
+	callbackReturned := make(chan struct{})
+	queuedCh := make(chan func(), 1)
+	h.mgr.invokeAsync = func(fn func()) {
+		select {
+		case <-callbackReturned:
+		case <-time.After(time.Second):
+			t.Error("runDeferredOnUI must hop off the caller stack before invoking runAsync")
+		}
+		queuedCh <- fn
+	}
+
+	primary.triggerNewWindow("https://example.com/child")
+	close(callbackReturned)
+	if len(h.created) != 1 {
+		t.Fatalf("new-window request must defer child creation, created=%d", len(h.created))
+	}
+	select {
+	case fn := <-queuedCh:
+		fn()
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for deferred child spawn callback")
+	}
+	if len(h.created) != 2 {
+		t.Fatalf("expected child window after draining deferred callback, created=%d", len(h.created))
+	}
+
+	// 恢复同步队列用于后续 WindowClosing 断言。
+	h.mgr.invokeAsync = func(fn func()) {
+		h.mu.Lock()
+		h.asyncQueue = append(h.asyncQueue, fn)
+		h.mu.Unlock()
+	}
+
+	child := h.created[1]
+	// 2. 子窗使用全局 Position 坐标，不应传 Screen，也不应重复调 SetSize（避免 macOS animate:YES 嵌套 RunLoop）。
+	if child.opts.Screen != nil {
+		t.Fatalf("child window using global coordinates must not set opts.Screen, got %+v", child.opts.Screen)
+	}
+	if slices.Contains(child.snapshotCalls(), "SetSize") {
+		t.Fatalf("child window must not call redundant SetSize after creation, calls=%v", child.snapshotCalls())
+	}
+
+	// 3. 子窗 WindowClosing 在 Wails 后台协程触发，native hook 解绑必须经 runAsync 回到主线程执行。
+	ev := application.NewWindowEvent()
+	child.triggerHook(events.Common.WindowClosing, ev)
+	if ev.IsCancelled() {
+		t.Fatal("child window closing must not be cancelled")
+	}
+	if child.hookCleaned {
+		t.Fatal("child hook cleanup must be dispatched onto UI thread via runAsync, not synchronously in WindowClosing")
+	}
+	h.drainAsync()
+	if !child.hookCleaned {
+		t.Fatal("child hook cleanup should execute once UI async queue drains")
+	}
 }
