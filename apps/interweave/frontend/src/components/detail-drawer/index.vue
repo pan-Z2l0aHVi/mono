@@ -201,7 +201,7 @@ const quickButtonClass =
   >
     <div
       v-if="renderedResource"
-      class="detail-drawer text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text) [--detail-accent:var(--wui-color-accent)]"
+      class="detail-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text) [--detail-accent:var(--wui-color-accent)]"
     >
       <!-- 标题排版与 dialog header 带同源：18px/600/1.2，token 带兜底值（写法对齐本文件根容器既有的 font-size token 兜底写法）。 -->
       <div

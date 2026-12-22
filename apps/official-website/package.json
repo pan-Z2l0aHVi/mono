@@ -10,7 +10,6 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "catalog:",
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "@tanstack/react-router": "catalog:",

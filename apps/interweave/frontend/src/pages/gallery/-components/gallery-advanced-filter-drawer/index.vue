@@ -183,9 +183,7 @@ function handleTagClick(tag: string) {
     class="[--wui-drawer-width:380px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
     @open-change="handleOpenChange"
   >
-    <div
-      class="filter-drawer text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)"
-    >
+    <div class="filter-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)">
       <!-- 顶部标题 -->
       <div
         class="-mt-1 mb-1 font-semibold tracking-[-0.02em] text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
