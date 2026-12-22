@@ -55,6 +55,7 @@ const styleConfig = computed(() => VARIANT_CONFIG[props.variant])
     <div
       data-gallery-download-progress
       :data-download-variant="variant"
+      :role="progress.percent === null ? 'progressbar' : undefined"
       :aria-label="progress.percent === null ? `正在下载 ${title}` : undefined"
       class="bg-black/60 text-white/95 shadow-lg ring-1 ring-white/15 backdrop-blur-md"
       :class="styleConfig.containerClass"

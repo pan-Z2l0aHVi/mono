@@ -129,6 +129,12 @@ export class WebUiToast extends LitElement {
     if (changed.has('position')) {
       this._applySlideDirection()
     }
+    if ((changed.has('action') || changed.has('noCloseButton')) && this._focusPaused && !this._hasInnerFocus()) {
+      this._focusPaused = false
+      if (this.visible && !this._dismissing) {
+        this.resumeAutoClose()
+      }
+    }
   }
 
   private _applySlideDirection() {

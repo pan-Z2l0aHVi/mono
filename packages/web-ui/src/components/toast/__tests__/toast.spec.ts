@@ -1215,6 +1215,36 @@ describe('toast 命令式 API', () => {
       expect(el.dismissing).toBe(true)
     })
 
+    it('真实聚焦操作按钮时保持暂停；降级重连丢失焦点或 upsert 移除聚焦按钮后恢复倒计时', async () => {
+      const id = toast.success('下载完成', {
+        duration: 2000,
+        action: { label: '查看', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+
+      const actionBtn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      const nativeBtn = actionBtn?.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      expect(nativeBtn).not.toBeNull()
+
+      // 真实聚焦内部按钮：调用 resumeAutoClose() 仍因 _hasInnerFocus() 保持暂停
+      nativeBtn!.focus()
+      el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      el.resumeAutoClose()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(el.dismissing).toBe(false)
+
+      // 同 id upsert 移除正在聚焦的 action 按钮（不派发 focusout 的场景下由 updated() 复核并恢复倒计时）
+      toast.success('已更新', { id, action: null })
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')).toBeNull()
+
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(el.dismissing).toBe(true)
+    })
+
     it('降级重连丢失焦点时 resumeAutoClose 会复核并恢复倒计时，不会永久停留', async () => {
       toast.success('下载完成', {
         duration: 2000,
@@ -1225,12 +1255,17 @@ describe('toast 命令式 API', () => {
       const el = mountedToasts()[0]
       await el.updateComplete
 
+      const actionBtn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      const nativeBtn = actionBtn?.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      nativeBtn?.focus()
       el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
       await vi.advanceTimersByTimeAsync(5000)
       expect(el.dismissing).toBe(false)
 
+      // 摘出重插导致真实焦点丢失
       const parent = el.parentElement!
       el.pauseAutoClose()
+      nativeBtn?.blur()
       parent.appendChild(el)
       el.resumeAutoClose()
 

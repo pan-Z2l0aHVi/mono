@@ -185,6 +185,7 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
     await nextTick()
     const indeterminateEl = indeterminateHost.querySelector('[data-resource-download-progress]')
     expect(indeterminateEl?.tagName.toLowerCase()).toBe('span')
+    expect(indeterminateEl?.getAttribute('role')).toBe('progressbar')
     expect(indeterminateEl?.querySelector('web-ui-spinner')).not.toBeNull()
 
     const idleHost = mountTracked(() =>
@@ -282,6 +283,7 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
     const audioOverlay = audioCover?.querySelector('[data-gallery-download-progress]')
     expect(audioOverlay).not.toBeNull()
     expect(audioOverlay?.getAttribute('data-download-variant')).toBe('compact')
+    expect(audioOverlay?.getAttribute('role')).toBe('progressbar')
     expect(audioOverlay?.querySelector('web-ui-spinner')).not.toBeNull()
 
     const idleHost = mountTracked(() =>

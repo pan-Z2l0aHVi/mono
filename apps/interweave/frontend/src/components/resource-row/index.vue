@@ -280,6 +280,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     <span
       v-else-if="downloadProgress"
       data-resource-download-progress
+      role="progressbar"
       :aria-label="`正在下载 ${resource.title}`"
       class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-(--wui-color-accent)"
     >
