@@ -276,6 +276,7 @@ type webPreviewManager struct {
 	// 以下为包内可注入接缝，默认桥接 Wails 运行时与标准库时钟，供零 GUI 单测覆盖完整状态机。
 	invokeSync          func(func())
 	invokeAsync         func(func())
+	invokeDeferred      func(func())
 	createWindow        func(opts application.WebviewWindowOptions) (previewWindow, error)
 	resolveParentFn     func(globalOnly bool) (parentBounds, bool)
 	focusMainIfVisible  func()
@@ -357,12 +358,12 @@ func (m *webPreviewManager) runAsync(fn func()) {
 // 下一轮事件循环：Wails v3.1.0 的 application.InvokeAsync 在 isOnMainThread()==true 时
 // 会同步直调，直接调用会在 WebKit 回调尚未返回时重入创建新窗口并触发崩溃。
 func (m *webPreviewManager) runDeferredOnUI(fn func()) {
-	if m.invokeAsync != nil {
-		m.invokeAsync(fn)
+	if m.invokeDeferred != nil {
+		m.invokeDeferred(fn)
 		return
 	}
 	go func() {
-		application.InvokeAsync(fn)
+		m.runAsync(fn)
 	}()
 }
 
