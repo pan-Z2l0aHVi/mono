@@ -107,7 +107,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     </div>
 
     <div
-      class="map-drawer-body flex h-full flex-col overflow-hidden text-left font-[system-ui,sans-serif] text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)"
+      class="map-drawer-body flex h-full flex-col overflow-hidden text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)"
     >
       <!-- 关联标签 iOS 卡片 -->
       <template v-if="mode?.kind === 'tag' && cooccurringTags.length > 0">
