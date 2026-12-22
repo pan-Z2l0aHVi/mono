@@ -352,7 +352,7 @@ func (m *webPreviewManager) runAsync(fn func()) {
 	application.InvokeAsync(fn)
 }
 
-// runDeferredOnUI 强制脱离当前 OS 主线程原生回调栈（macOS WKUIDelegate
+// runDeferredOnUI 强制脱离当前 OS 主线程原生回调栈（macOS WebKit UI delegate
 // createWebViewWithConfiguration: / Linux WebKitGTK create 信号）后再投递到主线程
 // 下一轮事件循环：Wails v3.1.0 的 application.InvokeAsync 在 isOnMainThread()==true 时
 // 会同步直调，直接调用会在 WebKit 回调尚未返回时重入创建新窗口并触发崩溃。
@@ -737,7 +737,7 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessi
 		m.mu.Unlock()
 		if cleanup != nil {
 			// WindowClosing 钩子运行在 Wails windowEvents 后台协程，必须切回主线程解绑
-			// macOS WKUIDelegate 与 Linux GTK4 信号，避免跨线程 UI 操作及 UAF 竞态。
+			// macOS WebKit UI delegate 与 Linux GTK4 信号，避免跨线程 UI 操作及 UAF 竞态。
 			m.runAsync(cleanup)
 		}
 	})

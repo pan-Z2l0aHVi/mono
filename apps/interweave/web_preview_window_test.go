@@ -1040,7 +1040,7 @@ func TestWebPreviewChildWindowsCloseWithPrimaryCloseOrResourceSwitch(t *testing.
 	})
 }
 
-func TestWebPreviewChildWindowAvoidsReentrancySetSizeAndRunsCleanupOnUI(t *testing.T) {
+func TestWebPreviewChildWindowDefersSpawnAvoidsSetSizeAndRunsCleanupOnUI(t *testing.T) {
 	h := newPreviewTestHarness("darwin")
 	h.deferAsync = true
 	if err := h.mgr.Open(context.Background(), "https://example.com/root", "Root"); err != nil {
