@@ -97,8 +97,10 @@ watch(
 )
 
 let isMasonryActive = true
+const ACTIVATION_SCROLL_SUPPRESS_MS = 80
 const isScrolling = ref(false)
 let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null
+let suppressScrollMarkUntil = 0
 
 function markScrolling() {
   if (!isScrolling.value) {
@@ -115,7 +117,7 @@ function markScrolling() {
 }
 
 function handleWindowScroll(event: Event) {
-  if (!isMasonryActive) return
+  if (!isMasonryActive || performance.now() < suppressScrollMarkUntil) return
   const target = event.target
   const isGalleryScroll =
     target === window ||
@@ -265,10 +267,12 @@ onMounted(() => {
 
 onActivated(() => {
   isMasonryActive = true
+  suppressScrollMarkUntil = performance.now() + ACTIVATION_SCROLL_SUPPRESS_MS
 })
 
 onDeactivated(() => {
   isMasonryActive = false
+  suppressScrollMarkUntil = 0
   if (scrollIdleTimer !== null) {
     clearTimeout(scrollIdleTimer)
     scrollIdleTimer = null

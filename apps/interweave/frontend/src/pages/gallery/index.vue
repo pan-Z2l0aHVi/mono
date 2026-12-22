@@ -231,6 +231,7 @@ watch(
 // 离开前锁定位置（早于 KeepAlive 摘除 DOM 导致短页把 scrollY 归零），再次激活或重挂后恢复。
 let isGalleryActive = true
 let restoreScrollFrame = 0
+let restoreScrollToken = 0
 
 function recordGalleryScroll() {
   if (!isGalleryActive) return
@@ -238,6 +239,7 @@ function recordGalleryScroll() {
 }
 
 function scheduleRestoreGalleryScroll() {
+  const token = ++restoreScrollToken
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
     restoreScrollFrame = 0
@@ -245,12 +247,12 @@ function scheduleRestoreGalleryScroll() {
   const targetY = galleryStore.scrollY
   if (targetY <= 0) return
   void nextTick(() => {
-    if (!isGalleryActive) return
+    if (!isGalleryActive || token !== restoreScrollToken) return
     window.scrollTo({ top: targetY, behavior: 'instant' })
     // 瀑布流虚拟列表激活首帧后总高可能经 ResizeObserver 校准，下一帧再核对一次避免被夹短。
     restoreScrollFrame = requestAnimationFrame(() => {
       restoreScrollFrame = 0
-      if (!isGalleryActive) return
+      if (!isGalleryActive || token !== restoreScrollToken) return
       if (Math.abs(window.scrollY - targetY) > 1) {
         window.scrollTo({ top: targetY, behavior: 'instant' })
       }
@@ -274,6 +276,7 @@ onBeforeRouteLeave(() => {
 
 onDeactivated(() => {
   isGalleryActive = false
+  restoreScrollToken++
   resetOnPageLeave()
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
@@ -288,6 +291,7 @@ onActivated(() => {
 
 onScopeDispose(() => {
   window.removeEventListener('scroll', recordGalleryScroll)
+  restoreScrollToken++
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
     restoreScrollFrame = 0
@@ -299,7 +303,6 @@ onMounted(() => {
   if (!libraryStore.hasLoaded) {
     void loadResources()
   }
-  scheduleRestoreGalleryScroll()
 })
 
 // ==================== 交互动作 ====================
