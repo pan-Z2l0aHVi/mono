@@ -11,7 +11,7 @@ import type {
 } from './types'
 
 export const BASE_MIN_ZOOM = 0.18
-export const ABSOLUTE_MIN_ZOOM = 0.02
+export const ABSOLUTE_MIN_ZOOM = 0.0005
 export const MAX_ZOOM = 2.8
 export const DEFAULT_FIT_PADDING = 72
 const SYSTEMS_FOCUS_MARGIN = 40

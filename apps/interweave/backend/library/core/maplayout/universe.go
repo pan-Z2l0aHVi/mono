@@ -162,7 +162,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 
 	// 4–7. 连通分量星系构建、星系内部几何、银河三旋臂排布与世界坐标输出组装。
 	systems := buildStarSystems(stars, sharedResources, pairWeights)
-	if err := layoutSystemInternals(ctx, systems, starByID); err != nil {
+	if err := layoutSystemInternals(ctx, systems); err != nil {
 		return nil, err
 	}
 	placed, maxSpiralT, err := placeSystemsOnSpiralArms(ctx, systems)

@@ -19,8 +19,13 @@ import {
 } from './draw-bodies'
 import { drawUniverseLabels } from './draw-labels'
 import { canHoverPlanetOrbits } from './hit-test'
-import { evaluateUniversePositions, resolveTargetWorldPosition } from './kinematics'
-import type { HighlightSets, ViewWorldBounds } from './metrics'
+import {
+  evaluatePlanetPosition,
+  planetOrbitKey,
+  evaluateUniversePositions,
+  resolveTargetWorldPosition
+} from './kinematics'
+import { MACRO_PLANET_CULL_MIN_DIAMETER_PX, type HighlightSets, type ViewWorldBounds } from './metrics'
 import { MAP_PALETTES } from './palette'
 import {
   buildSystemClockKeyMap,
@@ -410,7 +415,13 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function getTargetWorldPosition(target: UniverseFocusTarget): WorldPoint | null {
-      return resolveTargetWorldPosition(target, lastPositions)
+      const existing = resolveTargetWorldPosition(target, lastPositions)
+      if (existing || target.kind !== 'planet') return existing
+      const pl = state.universe.planets.find(p => p.id === target.id)
+      if (!pl) return null
+      const pTime =
+        masterTime - (planetOrbitPauseOffsets.get(planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))) ?? 0)
+      return evaluatePlanetPosition(pl, pTime, lastPositions.stars, lastPositions.systems)
     }
 
     function setCameraImmediate(target: CameraState): void {
@@ -493,7 +504,39 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function recomputePositions(): void {
-      lastPositions = evaluateUniversePositions(state.universe, buildClockState(), computeActiveTransitionOffsets())
+      // 宏观 LOD 且所有普通行星屏幕直径均 < MACRO_PLANET_CULL_MIN_DIAMETER_PX 时，仅对活跃/搜索/追踪/关联恒星行星做运动学求值
+      let maxPlanetR = 8
+      for (const pl of state.universe.planets) {
+        if (pl.radius > maxPlanetR) maxPlanetR = pl.radius
+      }
+      const skipSubpixelPlanets =
+        currentLod === 'macro' &&
+        maxPlanetR * 2 * camera.zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX &&
+        transitionProgress >= 1
+      if (!skipSubpixelPlanets) {
+        lastPositions = evaluateUniversePositions(state.universe, buildClockState(), computeActiveTransitionOffsets())
+        return
+      }
+      const includedPlanetIds = new Set<string>(state.searchPreviewIds)
+      const activeStarIds = new Set<string>()
+      for (const t of [state.focusedTarget, state.hoveredTarget, flyToTrackTarget]) {
+        if (!t) continue
+        if (t.kind === 'planet') includedPlanetIds.add(t.id)
+        else if (t.kind === 'star') activeStarIds.add(t.id)
+        else if (t.kind === 'gravityLink') {
+          activeStarIds.add(t.sourceId)
+          activeStarIds.add(t.targetId)
+        }
+      }
+      if (activeStarIds.size > 0) {
+        for (const pl of state.universe.planets) {
+          if (pl.starIds.some(sid => activeStarIds.has(sid))) includedPlanetIds.add(pl.id)
+        }
+      }
+      lastPositions = evaluateUniversePositions(state.universe, buildClockState(), undefined, {
+        skipPlanets: true,
+        includedPlanetIds
+      })
     }
 
     const tick = (now: number) => {

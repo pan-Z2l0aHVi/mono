@@ -311,10 +311,17 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
  * 一次性求值当前帧全宇宙全部星系、恒星、行星与彗星的实时世界坐标。
  * 兼容标量时间 t 或分层局部暂停时钟 UniverseClockState，并可叠加拓扑变更过渡位移。
  */
+export interface EvaluateUniverseOptions {
+  /** 为 true 时跳过普通行星运动学求值，仅求值 includedPlanetIds 中的聚焦/悬停/搜索行星（宏观子像素 LOD 优化） */
+  skipPlanets?: boolean
+  includedPlanetIds?: ReadonlySet<string>
+}
+
 export function evaluateUniversePositions(
   universe: RenderUniverse,
   clocks: number | UniverseClockState,
-  transitionOffsets?: ReadonlyMap<string, WorldPoint>
+  transitionOffsets?: ReadonlyMap<string, WorldPoint>,
+  options?: EvaluateUniverseOptions
 ): EvaluatedUniversePositions {
   const isScalar = typeof clocks === 'number'
   const masterTime = isScalar ? clocks : clocks.masterTime
@@ -354,7 +361,10 @@ export function evaluateUniversePositions(
   }
 
   const planets = new Map<string, EvaluatedPlanetPos>()
+  const skipPlanets = options?.skipPlanets === true
+  const includedPlanetIds = options?.includedPlanetIds
   for (const planet of universe.planets) {
+    if (skipPlanets && !includedPlanetIds?.has(planet.id)) continue
     const pTime = hasPlanetOffsets
       ? masterTime -
         (clocks.planetOrbitPauseOffsets!.get(planetOrbitKey(planet, sysKeyById?.get(planet.systemId))) ?? 0)
