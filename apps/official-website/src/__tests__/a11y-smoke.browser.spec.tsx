@@ -35,6 +35,10 @@ async function mountRoute(initialEntry: string, locale: 'zh-CN' | 'en' = 'zh-CN'
   })
   await waitFor(() => expect(result.container.querySelector('h1')).not.toBeNull())
 
+  // 隔离宿主页面测试与兄弟应用 interweave-demo/dist 的构建状态，避免已构建 demo 启动时抢占宿主焦点
+  const demoIframe = result.container.querySelector<HTMLIFrameElement>('#demo iframe')
+  if (demoIframe) demoIframe.src = 'about:blank'
+
   const theme = result.container.querySelector<WebUiTheme>('web-ui-theme')
   if (theme) theme.motion = 'reduced'
   await flushWebComponents(document.body)
