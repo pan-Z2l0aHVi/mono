@@ -20,7 +20,7 @@ import {
   NAV_SECTIONS,
   type NavSectionId
 } from '@greypan/doc-demo-kit/web-ui-catalog'
-import type { WebUiCollapse, WebUiSelect } from '@greypan/web-ui'
+import type { WebUiCollapse, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
@@ -218,8 +218,17 @@ function SidebarComponentItem({
 
 export function Root() {
   const { locale, setLocale, pending: localePending } = useLocale()
+  const layoutRef = useRef<WebUiLayout | null>(null)
   const layoutAriaLabels = useMemo(() => webUiLayoutAriaLabels(locale), [locale])
   const backToTopAriaLabel = webUiBackTopAriaLabel(locale)
+
+  // React 19 dev 模式会对 JSX 中驼峰命名的 aria* prop 报 Invalid ARIA attribute 警告，
+  // 改为通过 ref 同步写入 custom element property。
+  useLayoutEffect(() => {
+    if (layoutRef.current) {
+      layoutRef.current.ariaLabels = layoutAriaLabels
+    }
+  }, [layoutAriaLabels])
   useLayoutEffect(() => useUiStore.getState().bindViewport(), [])
   const {
     mobile: isMobileSidebar,
@@ -387,7 +396,7 @@ export function Root() {
         <RouteProgressBar />
         <ErrorBoundary FallbackComponent={RootErrorFallback}>
           <web-ui-layout
-            ariaLabels={layoutAriaLabels}
+            ref={layoutRef}
             mobile={isMobileSidebar}
             className="mobile:[--wui-layout-sidebar-content-padding:8px_20px_8px_8px] mobile:[--wui-layout-sidebar-radius:calc(18px_+_8px)]"
             sidebarCollapsible
