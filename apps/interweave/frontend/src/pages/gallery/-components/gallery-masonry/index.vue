@@ -2,7 +2,7 @@
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { useElementSize } from '@vueuse/core'
 import { WindowMasonry } from 'virtua/vue'
-import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import { getResourceDownloadProgress } from '@/composables/download-progress'
@@ -96,8 +96,11 @@ watch(
   { immediate: true }
 )
 
+let isMasonryActive = true
+const ACTIVATION_SCROLL_SUPPRESS_MS = 80
 const isScrolling = ref(false)
 let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null
+let suppressScrollMarkUntil = 0
 
 function markScrolling() {
   if (!isScrolling.value) {
@@ -114,6 +117,7 @@ function markScrolling() {
 }
 
 function handleWindowScroll(event: Event) {
+  if (!isMasonryActive || performance.now() < suppressScrollMarkUntil) return
   const target = event.target
   const isGalleryScroll =
     target === window ||
@@ -162,6 +166,7 @@ watch(contextResource, resource => {
 
 // 菜单打开时透明遮罩挂在主题 overlay 中，不再属于相册 DOM 子树；拦截遮罩上的二次右键，禁用原生菜单。
 function preventScrimContextMenu(event: MouseEvent) {
+  if (!isMasonryActive) return
   if (event.composedPath().some(node => node instanceof Element && node.matches('[data-wui-menu-scrim]'))) {
     event.preventDefault()
   }
@@ -258,6 +263,22 @@ onMounted(() => {
   }
   window.addEventListener('scroll', handleWindowScroll, { passive: true, capture: true })
   window.addEventListener('contextmenu', preventScrimContextMenu, true)
+})
+
+onActivated(() => {
+  isMasonryActive = true
+  suppressScrollMarkUntil = performance.now() + ACTIVATION_SCROLL_SUPPRESS_MS
+})
+
+onDeactivated(() => {
+  isMasonryActive = false
+  suppressScrollMarkUntil = 0
+  if (scrollIdleTimer !== null) {
+    clearTimeout(scrollIdleTimer)
+    scrollIdleTimer = null
+  }
+  isScrolling.value = false
+  closeContextMenu()
 })
 
 onScopeDispose(() => {
