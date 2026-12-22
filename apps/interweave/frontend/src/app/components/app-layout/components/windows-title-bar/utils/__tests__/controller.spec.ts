@@ -331,4 +331,24 @@ describe('WindowsTitleBarController', () => {
       controller.dispose()
     }
   })
+
+  it('未触发 captureFocusAndSelection 时，键盘快捷键仍对当前聚焦输入框执行粘贴与编辑角色', async () => {
+    const stub = createFakeRuntime()
+    const input = document.createElement('input')
+    input.value = 'abc'
+    document.body.append(input)
+    input.focus()
+
+    const controller = createWindowsTitleBarController({ runtime: stub.runtime, getHeader: () => null })
+    controller.start()
+    await Promise.resolve()
+    await Promise.resolve()
+    try {
+      // 直接调用 selectItem 模拟 handleKeydown（savedFocus 为 null，应回退到 deepestActiveElement）。
+      controller.selectItem({ label: '粘贴', role: 'paste' })
+      expect(stub.invokeItem).toHaveBeenCalledWith(Command.CommandPasteAsPlainText, '')
+    } finally {
+      controller.dispose()
+    }
+  })
 })

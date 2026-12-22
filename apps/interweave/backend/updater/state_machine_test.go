@@ -673,4 +673,21 @@ func TestControllerIsCheckDisabledAndStateChangeHook(t *testing.T) {
 	if hookCalls.Load() != 1 {
 		t.Fatalf("expected hook called once on render, got %d", hookCalls.Load())
 	}
+
+	// cancelAndHide 恢复 Idle/隐藏后必须触发状态变更回调并解除检查更新禁用态。
+	ctrl.mu.Lock()
+	ctrl.sessionID = 42
+	ctrl.state = StateChecking
+	ctrl.windowVisible = true
+	ctrl.mu.Unlock()
+	if !ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=true before cancelAndHide")
+	}
+	ctrl.cancelAndHide(42, false)
+	if ctrl.IsCheckDisabled() {
+		t.Fatal("expected IsCheckDisabled=false after cancelAndHide")
+	}
+	if hookCalls.Load() != 2 {
+		t.Fatalf("expected hook called twice after cancelAndHide, got %d", hookCalls.Load())
+	}
 }

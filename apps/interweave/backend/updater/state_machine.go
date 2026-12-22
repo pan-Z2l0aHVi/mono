@@ -487,6 +487,7 @@ func (c *Controller) cancelAndHide(sid uint64, keepStaged bool) {
 	if ui != nil {
 		ui.Hide()
 	}
+	c.notifyStateChange()
 }
 
 func (c *Controller) startDownload(sid uint64, release *ReleaseInfo) {

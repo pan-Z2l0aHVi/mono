@@ -236,7 +236,7 @@ export function createWindowsTitleBarController(options: {
       item.command === Command.CommandCopyAsPlainText ||
       item.command === Command.CommandPasteAsPlainText
 
-    const targetBeforeRestore = savedFocus?.element ?? null
+    const targetBeforeRestore = savedFocus?.element ?? deepestActiveElement()
     if (needsFocusRestore) restoreFocusAndSelection()
 
     const requiresEditable =
