@@ -191,16 +191,12 @@ web-ui-button.toast-close-btn {
   align-items: center;
 }
 
-.toast.has-action:not(.no-close) {
-  padding-right: 26px;
-}
-
 .toast.has-action .toast-icon {
   margin-bottom: 0;
 }
 
 .toast-action-btn {
-  --wui-button-px: 10px;
+  --wui-button-px: 12px;
   --wui-font-size: 12px;
 
   position: relative;

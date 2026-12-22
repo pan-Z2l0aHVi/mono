@@ -268,7 +268,7 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
       'pill'
     )
 
-    // 音频 2:1 卡片：遮罩挂载在左侧 1:1 封面内，small 档位使用 compact
+    // 音频 2:1 卡片：遮罩统一挂载在整张卡片封面层内居中，small 档位使用 compact
     const audioResource = makeResource({
       id: 'res-audio',
       kind: ResourceKind.ResourceKindAudio
@@ -289,7 +289,8 @@ describe('实时下载进度展示（ResourceRow 与 GalleryCard）', () => {
     )
     await nextTick()
     const audioCover = audioHost.querySelector('[data-gallery-audio-cover]')
-    const audioOverlay = audioCover?.querySelector('[data-gallery-download-progress]')
+    expect(audioCover?.querySelector('[data-gallery-download-progress]')).toBeNull()
+    const audioOverlay = audioHost.querySelector('[data-gallery-card-cover] [data-gallery-download-progress]')
     expect(audioOverlay).not.toBeNull()
     expect(audioOverlay?.getAttribute('data-download-variant')).toBe('compact')
     expect(audioOverlay?.getAttribute('role')).toBe('progressbar')
