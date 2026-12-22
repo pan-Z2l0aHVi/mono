@@ -250,8 +250,14 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const title = imgMounted.host.querySelector('p')
       expect(title?.className).toContain('text-sm')
       const underline = imgMounted.host.querySelector('[data-gallery-focus-underline]')
-      expect(underline?.className).toContain('before:duration-300')
-      expect(underline?.className).toContain('before:ease-[cubic-bezier(0.22,1,0.36,1)]')
+      expect(underline?.className).toContain('inline')
+      expect(underline?.className).toContain('transition-[background-size]')
+      expect(underline?.className).toContain('duration-300')
+      expect(underline?.className).toContain('ease-[cubic-bezier(0.22,1,0.36,1)]')
+      expect(underline?.className).toContain('bg-right-bottom')
+      expect(underline?.className).toContain('bg-left-bottom')
+      expect(underline?.className).toContain('bg-[length:0%_4px]')
+      expect(underline?.className).toContain('motion-reduce:transition-none')
     } finally {
       imgMounted.unmount()
     }
