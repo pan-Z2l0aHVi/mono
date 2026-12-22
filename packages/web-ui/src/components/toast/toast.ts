@@ -86,6 +86,12 @@ export class WebUiToast extends LitElement {
     return this.matches(':focus-within') || Boolean(this.shadowRoot?.activeElement)
   }
 
+  private _syncFocusPaused() {
+    if (this._focusPaused && !this._hasInnerFocus()) {
+      this._focusPaused = false
+    }
+  }
+
   override connectedCallback() {
     super.connectedCallback()
     this.addEventListener('pointerenter', this._onPointerEnter)
@@ -96,12 +102,7 @@ export class WebUiToast extends LitElement {
     // 否则新位置上既没有 document 监听、也不会再补发 pointerenter，这条 toast 又变成永久停留。
     if (this._hoverPaused) this._attachHoverFallback()
     // 摘出重插时焦点可能已丢失且不补发 focusout；重连时复核焦点态，避免 _focusPaused 残留导致永久停留。
-    if (this._focusPaused && !this._hasInnerFocus()) {
-      this._focusPaused = false
-      if (this.visible && !this._hoverPaused) {
-        this.resumeAutoClose()
-      }
-    }
+    this._syncFocusPaused()
   }
 
   override disconnectedCallback() {
@@ -184,9 +185,7 @@ export class WebUiToast extends LitElement {
   // 与 pauseAutoClose() 成对：暂停时没有计时器就保持原状，不重启满时长；
   // 已到期则立即退场 —— 而不是把「已到期」当成「从来没有计时器」放过，那样这条 toast 会永不关闭。
   resumeAutoClose() {
-    if (this._focusPaused && !this._hasInnerFocus()) {
-      this._focusPaused = false
-    }
+    this._syncFocusPaused()
     // 悬停或焦点还没结束时只交还剩余时间、不点火：搬迁降级路径也会走到这里，真正的续跑等交互
     // 结束再开始，否则指针或焦点还停着就已经在倒计时了。
     if (this._interactionPaused) return
