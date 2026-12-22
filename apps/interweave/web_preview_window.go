@@ -5,11 +5,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
@@ -19,7 +22,9 @@ import (
 
 const (
 	webPreviewWindowName          = "web-preview"
+	webPreviewChildWindowPrefix   = "web-preview-child-"
 	webPreviewInset               = 40
+	webPreviewChildOffset         = 24
 	webPreviewMinWidth            = 360
 	webPreviewMinHeight           = 320
 	webPreviewDefaultWidth        = 960
@@ -44,12 +49,15 @@ type previewWindow interface {
 	Focus()
 	SetTitle(title string)
 	SetURL(targetURL string)
+	Size() (int, int)
+	Position() (int, int)
 	SetSize(width, height int)
 	SetMinSize(minWidth, minHeight int)
 	SetPosition(x, y int)
 	SetRelativePosition(x, y int)
 	Center()
 	GetScreen() (*application.Screen, error)
+	NativeWindow() unsafe.Pointer
 	ExecJS(js string)
 	Close()
 	RegisterHook(eventType events.WindowEventType, callback func(event *application.WindowEvent))
@@ -68,12 +76,15 @@ func (w wailsPreviewWindow) IsFullscreen() bool                      { return w.
 func (w wailsPreviewWindow) Focus()                                  { w.win.Focus() }
 func (w wailsPreviewWindow) SetTitle(title string)                   { w.win.SetTitle(title) }
 func (w wailsPreviewWindow) SetURL(targetURL string)                 { w.win.SetURL(targetURL) }
+func (w wailsPreviewWindow) Size() (int, int)                        { return w.win.Size() }
+func (w wailsPreviewWindow) Position() (int, int)                    { return w.win.Position() }
 func (w wailsPreviewWindow) SetSize(width, height int)               { w.win.SetSize(width, height) }
 func (w wailsPreviewWindow) SetMinSize(minW, minH int)               { w.win.SetMinSize(minW, minH) }
 func (w wailsPreviewWindow) SetPosition(x, y int)                    { w.win.SetPosition(x, y) }
 func (w wailsPreviewWindow) SetRelativePosition(x, y int)            { w.win.SetRelativePosition(x, y) }
 func (w wailsPreviewWindow) Center()                                 { w.win.Center() }
 func (w wailsPreviewWindow) GetScreen() (*application.Screen, error) { return w.win.GetScreen() }
+func (w wailsPreviewWindow) NativeWindow() unsafe.Pointer            { return w.win.NativeWindow() }
 func (w wailsPreviewWindow) ExecJS(js string)                        { w.win.ExecJS(js) }
 func (w wailsPreviewWindow) Close()                                  { w.win.Close() }
 func (w wailsPreviewWindow) RegisterHook(eventType events.WindowEventType, callback func(event *application.WindowEvent)) {
@@ -99,6 +110,18 @@ type parentBounds struct {
 	screen *application.Screen
 }
 
+type childPreviewEntry struct {
+	win       previewWindow
+	baseTitle string
+	loading   bool
+	cleanup   func()
+}
+
+type previewWindowCloseItem struct {
+	win     previewWindow
+	cleanup func()
+}
+
 // computeWebPreviewBounds 按当前主窗口位置与尺寸计算网页预览窗口首次打开的矩形：
 // 常规尺寸下四周各向内缩进 40px（居中覆盖在主窗口内）；主窗口过小时按最小尺寸保底且不超出主窗口自身尺寸。
 func computeWebPreviewBounds(parentX, parentY, parentW, parentH int) webPreviewBounds {
@@ -119,6 +142,23 @@ func computeWebPreviewBounds(parentX, parentY, parentW, parentH int) webPreviewB
 	}
 }
 
+// computeChildWebPreviewBounds 基于来源预览窗的尺寸与位置向右下偏移 24px，避免与来源窗口完全重叠。
+func computeChildWebPreviewBounds(srcX, srcY, srcW, srcH int) webPreviewBounds {
+	if srcW <= 0 || srcH <= 0 {
+		return webPreviewBounds{
+			width:  webPreviewDefaultWidth,
+			height: webPreviewDefaultHeight,
+		}
+	}
+	return webPreviewBounds{
+		x:          srcX + webPreviewChildOffset,
+		y:          srcY + webPreviewChildOffset,
+		width:      srcW,
+		height:     srcH,
+		positioned: true,
+	}
+}
+
 func clampPreviewEdge(parentEdge, minEdge int) int {
 	insetEdge := parentEdge - 2*webPreviewInset
 	if insetEdge >= minEdge {
@@ -128,6 +168,35 @@ func clampPreviewEdge(parentEdge, minEdge int) int {
 		return parentEdge
 	}
 	return minEdge
+}
+
+// validateWebPreviewChildURL 仅放行合法的外部 HTTP(S) URL，拒绝 javascript:/file:/wails: 等协议。
+func validateWebPreviewChildURL(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return "", false
+	}
+	scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return "", false
+	}
+	if strings.TrimSpace(parsed.Host) == "" {
+		return "", false
+	}
+	return parsed.String(), true
+}
+
+func formatChildPreviewBaseTitle(targetURL string) string {
+	if parsed, err := url.Parse(targetURL); err == nil {
+		if host := strings.TrimSpace(parsed.Host); host != "" {
+			return host
+		}
+	}
+	return targetURL
 }
 
 // formatWebPreviewTitle 根据加载状态与当前语言格式化原生窗口标题栏文案。
@@ -148,15 +217,26 @@ func webPreviewWindowOptions(
 	screen *application.Screen,
 	goos string,
 ) application.WebviewWindowOptions {
+	return webPreviewWindowOptionsWithName(webPreviewWindowName, targetURL, title, bounds, screen, goos)
+}
+
+func webPreviewWindowOptionsWithName(
+	name string,
+	targetURL string,
+	title string,
+	bounds webPreviewBounds,
+	screen *application.Screen,
+	goos string,
+) application.WebviewWindowOptions {
 	opts := application.WebviewWindowOptions{
-		Name:      webPreviewWindowName,
+		Name:      name,
 		Title:     title,
 		URL:       targetURL,
 		Width:     bounds.width,
 		Height:    bounds.height,
 		MinWidth:  min(webPreviewMinWidth, bounds.width),
 		MinHeight: min(webPreviewMinHeight, bounds.height),
-		// 仅 macOS 初始隐藏再由 openOnUI 显式 Show()：规避 Wails v3.1.0 macOS 在 run() 中值拷贝
+		// 仅 macOS 初始隐藏再由 openOnUI / openChildOnUI 显式 Show()：规避 Wails v3.1.0 macOS 在 run() 中值拷贝
 		// options.Hidden 并于每次 WebViewDidFinishNavigation（含软隐藏后的 about:blank）
 		// 自动调用 Show() 导致白屏窗口复活；同时保留 Linux 原生 show()+applyScreenPlacement()。
 		Hidden:               goos == "darwin",
@@ -165,6 +245,14 @@ func webPreviewWindowOptions(
 		EnableFileDrop:       false,
 		AllowSimpleEventEmit: false,
 		DevToolsEnabled:      !isProductionBuild,
+		Mac: application.MacWindow{
+			WebviewPreferences: application.MacWebviewPreferences{
+				AllowsBackForwardNavigationGestures: application.Enabled,
+			},
+		},
+		Windows: application.WindowsWindow{
+			EnableSwipeGestures: true,
+		},
 	}
 	if bounds.positioned {
 		opts.InitialPosition = application.WindowXY
@@ -177,34 +265,38 @@ func webPreviewWindowOptions(
 	return opts
 }
 
-// webPreviewManager 复用单个原生 Wails WebviewWindow 直接加载外部网页：
-// 首次打开按需懒创建；切走或点击关闭按钮时隐藏并导航至 about:blank，空闲 15 分钟后自动销毁；
-// 轻量模式、主窗口隐藏到托盘及应用退出路径立即销毁且不嵌套 InvokeSync。
+// webPreviewManager 复用单个原生 Wails WebviewWindow 直接加载外部网页，并支持从预览页派生独立子预览窗：
+// 主预览窗首次打开按需懒创建；切走或点击关闭按钮时隐藏并导航至 about:blank，空闲 15 分钟后自动销毁；
+// 派生子预览窗不设硬性数量上限、关闭即销毁，且在切换资源、关闭主预览窗、轻量模式、隐藏到托盘及应用退出时一并销毁。
 type webPreviewManager struct {
 	app            *atomic.Pointer[application.App]
 	windows        *atomic.Pointer[windowSlot]
 	localeProvider func() i18n.Locale
 
 	// 以下为包内可注入接缝，默认桥接 Wails 运行时与标准库时钟，供零 GUI 单测覆盖完整状态机。
-	invokeSync         func(func())
-	invokeAsync        func(func())
-	createWindow       func(opts application.WebviewWindowOptions) (previewWindow, error)
-	resolveParentFn    func(globalOnly bool) (parentBounds, bool)
-	focusMainIfVisible func()
-	idleTTL            time.Duration
-	afterFunc          func(d time.Duration, fn func()) previewTimer
-	goos               string
+	invokeSync          func(func())
+	invokeAsync         func(func())
+	createWindow        func(opts application.WebviewWindowOptions) (previewWindow, error)
+	resolveParentFn     func(globalOnly bool) (parentBounds, bool)
+	focusMainIfVisible  func()
+	attachNewWindowHook func(win previewWindow, onNewWindow func(targetURL string)) func()
+	idleTTL             time.Duration
+	afterFunc           func(d time.Duration, fn func()) previewTimer
+	goos                string
 
-	mu           sync.Mutex
-	current      previewWindow
-	currentURL   string
-	baseTitle    string
-	loading      bool
-	hidden       bool
-	shuttingDown bool
-	idleToken    uint64
-	openGen      uint64
-	idleTimer    previewTimer
+	mu             sync.Mutex
+	current        previewWindow
+	currentCleanup func()
+	currentURL     string
+	baseTitle      string
+	loading        bool
+	hidden         bool
+	shuttingDown   bool
+	idleToken      uint64
+	openGen        uint64
+	idleTimer      previewTimer
+	childSeq       uint64
+	children       []*childPreviewEntry
 }
 
 func newWebPreviewManager(
@@ -273,6 +365,16 @@ func (m *webPreviewManager) scheduleAfter(d time.Duration, fn func()) previewTim
 	return time.AfterFunc(d, fn)
 }
 
+func (m *webPreviewManager) attachNewWindow(win previewWindow, onNewWindow func(targetURL string)) func() {
+	if m.attachNewWindowHook != nil {
+		if cleanup := m.attachNewWindowHook(win, onNewWindow); cleanup != nil {
+			return cleanup
+		}
+		return func() {}
+	}
+	return attachWebPreviewNewWindowHook(win.NativeWindow(), onNewWindow)
+}
+
 func (m *webPreviewManager) stopIdleTimerLocked() {
 	if m.idleTimer != nil {
 		m.idleTimer.Stop()
@@ -280,16 +382,49 @@ func (m *webPreviewManager) stopIdleTimerLocked() {
 	}
 }
 
-func (m *webPreviewManager) detachCurrentLocked() previewWindow {
+func (m *webPreviewManager) detachChildrenLocked() []previewWindowCloseItem {
+	if len(m.children) == 0 {
+		return nil
+	}
+	items := make([]previewWindowCloseItem, 0, len(m.children))
+	for _, ch := range m.children {
+		if ch != nil && ch.win != nil {
+			items = append(items, previewWindowCloseItem{
+				win:     ch.win,
+				cleanup: ch.cleanup,
+			})
+		}
+	}
+	m.children = nil
+	return items
+}
+
+func (m *webPreviewManager) detachCurrentLocked() (previewWindowCloseItem, []previewWindowCloseItem) {
 	m.stopIdleTimerLocked()
 	m.idleToken++
-	win := m.current
+	primary := previewWindowCloseItem{
+		win:     m.current,
+		cleanup: m.currentCleanup,
+	}
 	m.current = nil
+	m.currentCleanup = nil
 	m.currentURL = ""
 	m.baseTitle = ""
 	m.loading = false
 	m.hidden = false
-	return win
+	children := m.detachChildrenLocked()
+	return primary, children
+}
+
+func closePreviewItems(items ...previewWindowCloseItem) {
+	for _, item := range items {
+		if item.cleanup != nil {
+			item.cleanup()
+		}
+		if item.win != nil {
+			item.win.Close()
+		}
+	}
 }
 
 func (m *webPreviewManager) newWindow(opts application.WebviewWindowOptions) (previewWindow, error) {
@@ -375,6 +510,55 @@ func (m *webPreviewManager) setLoadingState(win previewWindow, loading bool) (st
 	return formatWebPreviewTitle(m.baseTitle, loading, m.currentLocale()), true
 }
 
+func (m *webPreviewManager) setChildLoadingState(entry *childPreviewEntry, loading bool) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.hasChildLocked(entry) || entry.baseTitle == "" {
+		return "", false
+	}
+	if entry.loading == loading {
+		return "", false
+	}
+	entry.loading = loading
+	return formatWebPreviewTitle(entry.baseTitle, loading, m.currentLocale()), true
+}
+
+func (m *webPreviewManager) hasChildLocked(target *childPreviewEntry) bool {
+	for _, ch := range m.children {
+		if ch == target {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *webPreviewManager) isActiveSourceLocked(win previewWindow) bool {
+	if win == nil {
+		return false
+	}
+	if m.current == win && !m.hidden {
+		return true
+	}
+	for _, ch := range m.children {
+		if ch != nil && ch.win == win {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *webPreviewManager) removeChildLocked(target *childPreviewEntry) func() {
+	for i, ch := range m.children {
+		if ch == target {
+			cleanup := ch.cleanup
+			ch.cleanup = nil
+			m.children = append(m.children[:i], m.children[i+1:]...)
+			return cleanup
+		}
+	}
+	return nil
+}
+
 // prepareReuseDecisionLocked 在窗口已存在且持有 m.mu 时决定是仅聚焦更新标题，还是需要切换 URL 并进入加载态。
 // 可见态下重复打开当前已加载完成的相同 URL 时，避免无条件重置为“加载中…”并在未触发导航完成事件时永久卡住；
 // 隐藏态恢复时因已清空 currentURL，必然重新导航并进入加载态。
@@ -385,13 +569,13 @@ func (m *webPreviewManager) prepareReuseDecisionLocked(targetURL, resolvedTitle 
 	}
 	m.stopIdleTimerLocked()
 	m.idleToken++
-	m.openGen++
 	wasHidden = m.hidden
 	m.hidden = false
 	m.baseTitle = resolvedTitle
 	if !wasHidden && m.currentURL == targetURL && !m.loading {
 		return win, formatWebPreviewTitle(resolvedTitle, false, m.currentLocale()), false, false
 	}
+	m.openGen++
 	m.currentURL = targetURL
 	m.loading = true
 	return win, formatWebPreviewTitle(resolvedTitle, true, m.currentLocale()), true, wasHidden
@@ -434,6 +618,130 @@ func (m *webPreviewManager) registerNavigationHooks(win previewWindow) {
 	}
 }
 
+func (m *webPreviewManager) registerChildNavigationHooks(entry *childPreviewEntry) {
+	win := entry.win
+	onStart := func(_ *application.WindowEvent) {
+		if title, ok := m.setChildLoadingState(entry, true); ok {
+			win.SetTitle(title)
+		}
+	}
+	onFinish := func(_ *application.WindowEvent) {
+		if title, ok := m.setChildLoadingState(entry, false); ok {
+			win.SetTitle(title)
+		}
+	}
+	switch m.platformOS() {
+	case "darwin":
+		win.RegisterHook(events.Mac.WebViewDidStartProvisionalNavigation, onStart)
+		win.RegisterHook(events.Mac.WebViewDidFinishNavigation, onFinish)
+		win.RegisterHook(events.Mac.WebViewWebContentProcessDidTerminate, onFinish)
+	case "linux":
+		win.RegisterHook(events.Linux.WindowLoadStarted, onStart)
+		win.RegisterHook(events.Linux.WindowLoadFinished, onFinish)
+	case "windows":
+		win.RegisterHook(events.Windows.WebViewNavigationCompleted, onFinish)
+	}
+}
+
+func (m *webPreviewManager) handleNewWindowRequest(sourceWin previewWindow, rawURL string) {
+	targetURL, ok := validateWebPreviewChildURL(rawURL)
+	if !ok {
+		return
+	}
+	m.mu.Lock()
+	if m.shuttingDown || m.current == nil || m.hidden || !m.isActiveSourceLocked(sourceWin) {
+		m.mu.Unlock()
+		return
+	}
+	gen := m.openGen
+	m.mu.Unlock()
+
+	// 必须在下一个主线程 tick 创建新窗口，避免在 WebKit createWebViewWithConfiguration / create
+	// 同步回调栈内重入创建原生窗口。
+	m.runAsync(func() {
+		m.openChildOnUI(sourceWin, gen, targetURL)
+	})
+}
+
+func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedGen uint64, targetURL string) {
+	m.mu.Lock()
+	if m.shuttingDown || m.current == nil || m.hidden || m.openGen != expectedGen || !m.isActiveSourceLocked(sourceWin) {
+		m.mu.Unlock()
+		return
+	}
+	m.childSeq++
+	windowName := fmt.Sprintf("%s%d", webPreviewChildWindowPrefix, m.childSeq)
+	m.mu.Unlock()
+
+	srcW, srcH := sourceWin.Size()
+	srcX, srcY := sourceWin.Position()
+	bounds := computeChildWebPreviewBounds(srcX, srcY, srcW, srcH)
+	var screen *application.Screen
+	if s, err := sourceWin.GetScreen(); err == nil && s != nil {
+		screen = s
+	}
+
+	baseTitle := formatChildPreviewBaseTitle(targetURL)
+	loadingTitle := formatWebPreviewTitle(baseTitle, true, m.currentLocale())
+	opts := webPreviewWindowOptionsWithName(windowName, targetURL, loadingTitle, bounds, screen, m.platformOS())
+	win, err := m.newWindow(opts)
+	if err != nil {
+		return
+	}
+
+	entry := &childPreviewEntry{
+		win:       win,
+		baseTitle: baseTitle,
+		loading:   true,
+	}
+
+	m.mu.Lock()
+	if m.shuttingDown || m.current == nil || m.hidden || m.openGen != expectedGen || !m.isActiveSourceLocked(sourceWin) {
+		m.mu.Unlock()
+		win.Close()
+		return
+	}
+	m.children = append(m.children, entry)
+	m.mu.Unlock()
+
+	cleanup := m.attachNewWindow(win, func(nextURL string) {
+		m.handleNewWindowRequest(win, nextURL)
+	})
+	m.mu.Lock()
+	if m.hasChildLocked(entry) {
+		entry.cleanup = cleanup
+		m.mu.Unlock()
+	} else {
+		m.mu.Unlock()
+		cleanup()
+		return
+	}
+
+	win.RegisterHook(events.Common.WindowClosing, func(_ *application.WindowEvent) {
+		m.mu.Lock()
+		cleanup := m.removeChildLocked(entry)
+		m.mu.Unlock()
+		if cleanup != nil {
+			cleanup()
+		}
+	})
+	if m.platformOS() == "darwin" {
+		minW := min(webPreviewMinWidth, bounds.width)
+		minH := min(webPreviewMinHeight, bounds.height)
+		win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(_ *application.WindowEvent) {
+			win.SetMinSize(minW, minH)
+		})
+	}
+	m.registerChildNavigationHooks(entry)
+
+	if bounds.positioned {
+		win.SetSize(bounds.width, bounds.height)
+		win.SetPosition(bounds.x, bounds.y)
+	}
+	win.Show()
+	win.Focus()
+}
+
 func (m *webPreviewManager) Open(_ context.Context, targetURL string, title string) error {
 	if !m.isReady() {
 		return errors.New("application is not ready")
@@ -459,8 +767,13 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 	}
 	if m.current != nil {
 		win, nextTitle, shouldNavigate, wasHidden := m.prepareReuseDecisionLocked(targetURL, resolvedTitle)
+		var staleChildren []previewWindowCloseItem
+		if shouldNavigate {
+			staleChildren = m.detachChildrenLocked()
+		}
 		m.mu.Unlock()
 
+		closePreviewItems(staleChildren...)
 		win.SetTitle(nextTitle)
 		if win.IsMinimised() {
 			win.UnMinimise()
@@ -516,6 +829,19 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 	m.hidden = false
 	m.mu.Unlock()
 
+	cleanup := m.attachNewWindow(win, func(nextURL string) {
+		m.handleNewWindowRequest(win, nextURL)
+	})
+	m.mu.Lock()
+	if m.current == win {
+		m.currentCleanup = cleanup
+	} else {
+		m.mu.Unlock()
+		cleanup()
+		return nil
+	}
+	m.mu.Unlock()
+
 	win.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		m.mu.Lock()
 		if m.current != win || m.shuttingDown {
@@ -553,7 +879,7 @@ func (m *webPreviewManager) openOnUI(targetURL, resolvedTitle string) error {
 	return nil
 }
 
-// Close 收起当前网页预览（隐藏并重置为空白页，空闲 15 分钟后自动销毁）。
+// Close 收起当前网页预览（主预览窗隐藏并重置为空白页，空闲 15 分钟后自动销毁；所有派生子预览窗立即销毁）。
 func (m *webPreviewManager) Close(_ context.Context) error {
 	if !m.isReady() {
 		return nil
@@ -629,6 +955,7 @@ func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGe
 	m.idleToken++
 	token := m.idleToken
 	ttl := m.effectiveIdleTTL()
+	children := m.detachChildrenLocked()
 	m.idleTimer = m.scheduleAfter(ttl, func() {
 		m.mu.Lock()
 		stillMatches := m.current == win && m.hidden && m.idleToken == token
@@ -644,6 +971,7 @@ func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGe
 	})
 	m.mu.Unlock()
 
+	closePreviewItems(children...)
 	win.Hide()
 	win.ExecJS(webPreviewClearBeforeUnloadJS)
 	win.SetURL(webPreviewBlankURL)
@@ -652,25 +980,23 @@ func (m *webPreviewManager) hideWindowOnUI(expectedWin previewWindow, expectedGe
 	}
 }
 
-// DestroyOnUI 在主队列（如轻量模式切换、主窗口隐藏到托盘）直接销毁预览窗，不二次嵌套 InvokeSync。
+// DestroyOnUI 在主队列（如轻量模式切换、主窗口隐藏到托盘）直接销毁预览窗及全部派生子窗，不二次嵌套 InvokeSync。
 func (m *webPreviewManager) DestroyOnUI() {
 	m.mu.Lock()
-	win := m.detachCurrentLocked()
+	primary, children := m.detachCurrentLocked()
 	m.mu.Unlock()
-	if win != nil {
-		win.Close()
-	}
+	closePreviewItems(children...)
+	closePreviewItems(primary)
 }
 
-// ShutdownOnUI 在应用退出主队列路径进入严格吸收态并立即销毁预览窗，防止排空期复活新窗口。
+// ShutdownOnUI 在应用退出主队列路径进入严格吸收态并立即销毁预览窗及全部派生子窗，防止排空期复活新窗口。
 func (m *webPreviewManager) ShutdownOnUI() {
 	m.mu.Lock()
 	m.shuttingDown = true
-	win := m.detachCurrentLocked()
+	primary, children := m.detachCurrentLocked()
 	m.mu.Unlock()
-	if win != nil {
-		win.Close()
-	}
+	closePreviewItems(children...)
+	closePreviewItems(primary)
 }
 
 func (m *webPreviewManager) destroyIfOnUI(matchLocked func() bool) {
@@ -679,22 +1005,39 @@ func (m *webPreviewManager) destroyIfOnUI(matchLocked func() bool) {
 		m.mu.Unlock()
 		return
 	}
-	win := m.detachCurrentLocked()
+	primary, children := m.detachCurrentLocked()
 	m.mu.Unlock()
-	if win != nil {
-		win.Close()
-	}
+	closePreviewItems(children...)
+	closePreviewItems(primary)
 }
 
-// RefreshLocaleOnUI 在主队列（如语言切换 InvokeAsync 闭包）内直接刷新可见加载中预览窗的标题。
+// RefreshLocaleOnUI 在主队列（如语言切换 InvokeAsync 闭包）内直接刷新可见加载中预览窗及子窗的标题。
 func (m *webPreviewManager) RefreshLocaleOnUI() {
+	type titleUpdate struct {
+		win   previewWindow
+		title string
+	}
+	locale := m.currentLocale()
+	var updates []titleUpdate
+
 	m.mu.Lock()
-	win := m.current
-	visible := !m.hidden
-	loading := m.loading
-	baseTitle := m.baseTitle
+	if m.current != nil && !m.hidden && m.loading && m.baseTitle != "" {
+		updates = append(updates, titleUpdate{
+			win:   m.current,
+			title: formatWebPreviewTitle(m.baseTitle, true, locale),
+		})
+	}
+	for _, ch := range m.children {
+		if ch != nil && ch.win != nil && ch.loading && ch.baseTitle != "" {
+			updates = append(updates, titleUpdate{
+				win:   ch.win,
+				title: formatWebPreviewTitle(ch.baseTitle, true, locale),
+			})
+		}
+	}
 	m.mu.Unlock()
-	if win != nil && visible && loading && baseTitle != "" {
-		win.SetTitle(formatWebPreviewTitle(baseTitle, true, m.currentLocale()))
+
+	for _, u := range updates {
+		u.win.SetTitle(u.title)
 	}
 }

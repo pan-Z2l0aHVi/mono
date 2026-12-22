@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -58,6 +59,10 @@ type fakePreviewWindow struct {
 	titles      []string
 	urls        []string
 	execJS      []string
+	width       int
+	height      int
+	x           int
+	y           int
 	minimised   bool
 	fullscreen  bool
 	screen      *application.Screen
@@ -66,11 +71,17 @@ type fakePreviewWindow struct {
 	hooks       map[events.WindowEventType][]func(*application.WindowEvent)
 	windowEvs   map[events.WindowEventType][]func(*application.WindowEvent)
 	onCloseHook bool
+	onNewWindow func(targetURL string)
+	hookCleaned bool
 }
 
 func newFakePreviewWindow(opts application.WebviewWindowOptions) *fakePreviewWindow {
 	return &fakePreviewWindow{
 		opts:      opts,
+		width:     opts.Width,
+		height:    opts.Height,
+		x:         opts.X,
+		y:         opts.Y,
 		screen:    &application.Screen{Name: "primary"},
 		hooks:     make(map[events.WindowEventType][]func(*application.WindowEvent)),
 		windowEvs: make(map[events.WindowEventType][]func(*application.WindowEvent)),
@@ -126,11 +137,37 @@ func (w *fakePreviewWindow) SetURL(targetURL string) {
 	w.calls = append(w.calls, "SetURL:"+targetURL)
 	w.mu.Unlock()
 }
-func (w *fakePreviewWindow) SetSize(width, height int) { w.record("SetSize") }
+func (w *fakePreviewWindow) Size() (int, int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.width, w.height
+}
+func (w *fakePreviewWindow) Position() (int, int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.x, w.y
+}
+func (w *fakePreviewWindow) SetSize(width, height int) {
+	w.mu.Lock()
+	w.width = width
+	w.height = height
+	w.calls = append(w.calls, "SetSize")
+	w.mu.Unlock()
+}
 func (w *fakePreviewWindow) SetMinSize(minW, minH int) { w.record("SetMinSize") }
-func (w *fakePreviewWindow) SetPosition(x, y int)      { w.record("SetPosition") }
+func (w *fakePreviewWindow) SetPosition(x, y int) {
+	w.mu.Lock()
+	w.x = x
+	w.y = y
+	w.calls = append(w.calls, "SetPosition")
+	w.mu.Unlock()
+}
 func (w *fakePreviewWindow) SetRelativePosition(x, y int) {
-	w.record("SetRelativePosition")
+	w.mu.Lock()
+	w.x = x
+	w.y = y
+	w.calls = append(w.calls, "SetRelativePosition")
+	w.mu.Unlock()
 }
 func (w *fakePreviewWindow) Center() { w.record("Center") }
 func (w *fakePreviewWindow) GetScreen() (*application.Screen, error) {
@@ -138,6 +175,7 @@ func (w *fakePreviewWindow) GetScreen() (*application.Screen, error) {
 	defer w.mu.Unlock()
 	return w.screen, w.screenErr
 }
+func (w *fakePreviewWindow) NativeWindow() unsafe.Pointer { return nil }
 func (w *fakePreviewWindow) ExecJS(js string) {
 	w.mu.Lock()
 	w.execJS = append(w.execJS, js)
@@ -188,6 +226,14 @@ func (w *fakePreviewWindow) triggerWindowEvent(eventType events.WindowEventType,
 		fn(ev)
 	}
 }
+func (w *fakePreviewWindow) triggerNewWindow(targetURL string) {
+	w.mu.Lock()
+	fn := w.onNewWindow
+	w.mu.Unlock()
+	if fn != nil {
+		fn(targetURL)
+	}
+}
 
 type previewTestHarness struct {
 	mgr            *webPreviewManager
@@ -226,6 +272,22 @@ func newPreviewTestHarness(goos string) *previewTestHarness {
 		h.created = append(h.created, w)
 		h.mu.Unlock()
 		return w, nil
+	}
+	h.mgr.attachNewWindowHook = func(win previewWindow, onNewWindow func(targetURL string)) func() {
+		fw, ok := win.(*fakePreviewWindow)
+		if !ok {
+			return func() {}
+		}
+		fw.mu.Lock()
+		fw.onNewWindow = onNewWindow
+		fw.hookCleaned = false
+		fw.mu.Unlock()
+		return func() {
+			fw.mu.Lock()
+			fw.onNewWindow = nil
+			fw.hookCleaned = true
+			fw.mu.Unlock()
+		}
 	}
 	h.mgr.resolveParentFn = func(_ bool) (parentBounds, bool) {
 		return parentBounds{x: 100, y: 50, width: 1200, height: 800}, true
@@ -309,7 +371,7 @@ func TestFormatWebPreviewTitle(t *testing.T) {
 	}
 }
 
-func TestWebPreviewWindowOptionsUsesNativeTitleBar(t *testing.T) {
+func TestWebPreviewWindowOptionsUsesNativeTitleBarAndSwipeGestures(t *testing.T) {
 	bounds := webPreviewBounds{x: 120, y: 80, width: 960, height: 680, positioned: true}
 	darwinOpts := webPreviewWindowOptions("https://example.com/", "加载中… · Example", bounds, nil, "darwin")
 	if darwinOpts.Name != webPreviewWindowName {
@@ -327,6 +389,10 @@ func TestWebPreviewWindowOptionsUsesNativeTitleBar(t *testing.T) {
 	if darwinOpts.InitialPosition != application.WindowXY || darwinOpts.X != 120 || darwinOpts.Y != 80 {
 		t.Fatalf("unexpected initial position: %+v", darwinOpts)
 	}
+	if !darwinOpts.Mac.WebviewPreferences.AllowsBackForwardNavigationGestures.IsSet() ||
+		!darwinOpts.Mac.WebviewPreferences.AllowsBackForwardNavigationGestures.Get() {
+		t.Fatal("expected macOS back/forward navigation gestures enabled")
+	}
 
 	linuxOpts := webPreviewWindowOptions("https://example.com/", "Example", bounds, nil, "linux")
 	if linuxOpts.Hidden {
@@ -339,6 +405,9 @@ func TestWebPreviewWindowOptionsUsesNativeTitleBar(t *testing.T) {
 	}
 	if centered.Hidden {
 		t.Fatal("expected Hidden=false on windows")
+	}
+	if !centered.Windows.EnableSwipeGestures {
+		t.Fatal("expected Windows swipe gestures enabled")
 	}
 }
 
@@ -441,8 +510,8 @@ func TestWebPreviewCloseSoftHidesIdempotentlyAndIdleTTLDestroys(t *testing.T) {
 
 	// 15 分钟空闲到期后自动销毁窗口。
 	h.timers[0].fire()
-	if !win.closed {
-		t.Fatal("expected idle TTL to destroy hidden window")
+	if !win.closed || !win.hookCleaned {
+		t.Fatalf("expected idle TTL to destroy hidden window and cleanup hook, closed=%v hookCleaned=%v", win.closed, win.hookCleaned)
 	}
 	if h.mgr.current != nil {
 		t.Fatal("expected current window cleared after idle destroy")
@@ -633,15 +702,20 @@ func TestWebPreviewShutdownOnUIIsAbsorbingState(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	win := h.created[0]
+	win.triggerNewWindow("https://example.com/child")
+	child := h.created[1]
 
 	h.mgr.ShutdownOnUI()
-	if !win.closed || h.mgr.current != nil {
-		t.Fatal("ShutdownOnUI must destroy window immediately")
+	if !win.closed || !win.hookCleaned || h.mgr.current != nil {
+		t.Fatalf("ShutdownOnUI must destroy primary window and cleanup hook immediately: closed=%v cleaned=%v", win.closed, win.hookCleaned)
+	}
+	if !child.closed || !child.hookCleaned {
+		t.Fatalf("ShutdownOnUI must destroy child window and cleanup hook immediately: closed=%v cleaned=%v", child.closed, child.hookCleaned)
 	}
 	if err := h.mgr.Open(context.Background(), "https://example.com/b", "Page B"); err == nil {
 		t.Fatal("Open after ShutdownOnUI must fail")
 	}
-	if len(h.created) != 1 {
+	if len(h.created) != 2 {
 		t.Fatalf("ShutdownOnUI must prevent reviving new window, created=%d", len(h.created))
 	}
 }
@@ -766,6 +840,186 @@ func TestWebPreviewWindowClosingDefensiveHideAndFullscreenDestroyWhileHidden(t *
 		win.triggerHook(events.Common.WindowClosing, ev2)
 		if !win.closed || h.mgr.current != nil {
 			t.Fatalf("expected fullscreen hidden window to destroy on user close (closed=%v, current=%v)", win.closed, h.mgr.current)
+		}
+	})
+}
+
+func TestWebPreviewChildWindowsSpawnRecursivelyOffsetAndFilterSchemes(t *testing.T) {
+	h := newPreviewTestHarness("darwin")
+	if err := h.mgr.Open(context.Background(), "https://wallhaven.cc/toplist", "Wallhaven"); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	primary := h.created[0]
+	px, py := primary.Position()
+	pw, ph := primary.Size()
+
+	// 非法协议必须被忽略，不创建子窗口。
+	for _, bad := range []string{"", "   ", "javascript:alert(1)", "file:///etc/passwd", "wails://localhost/", "mailto:test@example.com"} {
+		primary.triggerNewWindow(bad)
+	}
+	if len(h.created) != 1 {
+		t.Fatalf("disallowed URLs must not spawn child windows, got %d windows", len(h.created))
+	}
+
+	// 从主预览窗打开第 1 个派生子窗：相对主窗右下偏移 +24px。
+	primary.triggerNewWindow("https://wallhaven.cc/w/abc123")
+	if len(h.created) != 2 {
+		t.Fatalf("expected 1 child window spawned, total=%d", len(h.created))
+	}
+	child1 := h.created[1]
+	if child1.opts.Name != "web-preview-child-1" {
+		t.Fatalf("unexpected child1 name: %q", child1.opts.Name)
+	}
+	if child1.opts.URL != "https://wallhaven.cc/w/abc123" {
+		t.Fatalf("unexpected child1 url: %q", child1.opts.URL)
+	}
+	if child1.opts.Title != "加载中… · wallhaven.cc" {
+		t.Fatalf("unexpected child1 title: %q", child1.opts.Title)
+	}
+	c1x, c1y := child1.Position()
+	c1w, c1h := child1.Size()
+	if c1x != px+webPreviewChildOffset || c1y != py+webPreviewChildOffset || c1w != pw || c1h != ph {
+		t.Fatalf("unexpected child1 bounds: pos=(%d,%d) size=(%d,%d), want pos=(%d,%d) size=(%d,%d)",
+			c1x, c1y, c1w, c1h, px+webPreviewChildOffset, py+webPreviewChildOffset, pw, ph)
+	}
+
+	// 子窗加载完成更新标题；语言切换时刷新仍处于加载态的子窗标题。
+	child1.triggerHook(events.Mac.WebViewDidFinishNavigation, application.NewWindowEvent())
+	if got := child1.titles[len(child1.titles)-1]; got != "wallhaven.cc" {
+		t.Fatalf("expected child1 loaded title wallhaven.cc, got %q", got)
+	}
+
+	// 从 child1 递归打开 child2，再从主窗打开 child3（验证无硬性数量限制）。
+	child1.triggerNewWindow("https://images.example.org/full/1.png")
+	primary.triggerNewWindow("https://images.example.org/full/2.png")
+	if len(h.created) != 4 {
+		t.Fatalf("expected 3 child windows spawned recursively, total=%d", len(h.created))
+	}
+	child2 := h.created[2]
+	c2x, c2y := child2.Position()
+	if c2x != c1x+webPreviewChildOffset || c2y != c1y+webPreviewChildOffset {
+		t.Fatalf("child2 should cascade from child1: got (%d,%d), want (%d,%d)", c2x, c2y, c1x+webPreviewChildOffset, c1y+webPreviewChildOffset)
+	}
+
+	h.locale = i18n.En
+	h.mgr.RefreshLocaleOnUI()
+	if got := child2.titles[len(child2.titles)-1]; got != "Loading… · images.example.org" {
+		t.Fatalf("expected child2 locale refreshed to English, got %q", got)
+	}
+
+	// 单独关闭 child1：不取消关闭，只摘除并清理 child1 的原生 hook，不影响主窗和其他子窗。
+	ev := application.NewWindowEvent()
+	child1.triggerHook(events.Common.WindowClosing, ev)
+	if ev.IsCancelled() {
+		t.Fatal("child window closing must not be cancelled (ephemeral destroy)")
+	}
+	if !child1.hookCleaned {
+		t.Fatal("child1 hook should be cleaned up on close")
+	}
+	h.mgr.mu.Lock()
+	remaining := len(h.mgr.children)
+	h.mgr.mu.Unlock()
+	if remaining != 2 {
+		t.Fatalf("expected 2 remaining child windows after closing child1, got %d", remaining)
+	}
+}
+
+func TestWebPreviewChildWindowsCloseWithPrimaryCloseOrResourceSwitch(t *testing.T) {
+	t.Run("same-URL reopen preserves children while switching resource closes all children", func(t *testing.T) {
+		h := newPreviewTestHarness("darwin")
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-a", "Resource A"); err != nil {
+			t.Fatalf("Open A: %v", err)
+		}
+		primary := h.created[0]
+		primary.triggerHook(events.Mac.WebViewDidFinishNavigation, application.NewWindowEvent())
+
+		primary.triggerNewWindow("https://example.com/detail-1")
+		primary.triggerNewWindow("https://example.com/detail-2")
+		child1, child2 := h.created[1], h.created[2]
+
+		// 重复打开同一资源（已加载完成）：只聚焦主窗，不关闭当前资源的子窗口。
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-a", "Resource A"); err != nil {
+			t.Fatalf("re-Open A: %v", err)
+		}
+		if child1.closed || child2.closed {
+			t.Fatal("reopening the same loaded resource must not close its child windows")
+		}
+
+		// 切换到另一个资源 B：立即关闭并清理所有旧资源的派生子窗口。
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-b", "Resource B"); err != nil {
+			t.Fatalf("Open B: %v", err)
+		}
+		if !child1.closed || !child2.closed || !child1.hookCleaned || !child2.hookCleaned {
+			t.Fatalf("switching resource must close and cleanup all child windows: c1=(%v,%v) c2=(%v,%v)",
+				child1.closed, child1.hookCleaned, child2.closed, child2.hookCleaned)
+		}
+		if primary.closed {
+			t.Fatal("primary preview window must be reused, not destroyed, on resource switch")
+		}
+	})
+
+	t.Run("closing primary preview hides primary and destroys all children", func(t *testing.T) {
+		h := newPreviewTestHarness("darwin")
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-a", "Resource A"); err != nil {
+			t.Fatalf("Open A: %v", err)
+		}
+		primary := h.created[0]
+		primary.triggerNewWindow("https://example.com/detail-1")
+		child1 := h.created[1]
+
+		if err := h.mgr.Close(context.Background()); err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+		if primary.closed || !h.mgr.hidden {
+			t.Fatalf("primary window should soft-hide, got closed=%v hidden=%v", primary.closed, h.mgr.hidden)
+		}
+		if !child1.closed || !child1.hookCleaned {
+			t.Fatalf("closing primary must destroy child window and cleanup hook, got closed=%v cleaned=%v", child1.closed, child1.hookCleaned)
+		}
+	})
+
+	t.Run("stale queued child spawn is dropped after resource switch or close", func(t *testing.T) {
+		h := newPreviewTestHarness("darwin")
+		h.deferAsync = true
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-a", "Resource A"); err != nil {
+			t.Fatalf("Open A: %v", err)
+		}
+		primary := h.created[0]
+
+		// 排队打开子窗，但在异步回调执行前用户切换了资源。
+		primary.triggerNewWindow("https://example.com/stale-detail")
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-b", "Resource B"); err != nil {
+			t.Fatalf("Open B: %v", err)
+		}
+		h.drainAsync()
+		if len(h.created) != 1 {
+			t.Fatalf("stale child spawn after resource switch must be ignored, created=%d", len(h.created))
+		}
+
+		// 排队打开子窗，但在异步回调执行前关闭了主预览窗。
+		primary.triggerNewWindow("https://example.com/stale-after-close")
+		if err := h.mgr.Close(context.Background()); err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+		h.drainAsync()
+		if len(h.created) != 1 {
+			t.Fatalf("stale child spawn after primary close must be ignored, created=%d", len(h.created))
+		}
+	})
+
+	t.Run("DestroyOnUI destroys primary and all children together", func(t *testing.T) {
+		h := newPreviewTestHarness("linux")
+		if err := h.mgr.Open(context.Background(), "https://example.com/resource-a", "Resource A"); err != nil {
+			t.Fatalf("Open A: %v", err)
+		}
+		primary := h.created[0]
+		primary.triggerNewWindow("https://example.com/detail-1")
+		child1 := h.created[1]
+
+		h.mgr.DestroyOnUI()
+		if !primary.closed || !primary.hookCleaned || !child1.closed || !child1.hookCleaned {
+			t.Fatalf("DestroyOnUI must close and cleanup primary and children: primary=(%v,%v) child=(%v,%v)",
+				primary.closed, primary.hookCleaned, child1.closed, child1.hookCleaned)
 		}
 	})
 }
