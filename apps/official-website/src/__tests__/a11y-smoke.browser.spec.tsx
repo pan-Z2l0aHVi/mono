@@ -70,10 +70,11 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     expect(getComputedStyle(probe).transitionProperty).toBe('none')
   })
 
-  it('/interweave/ 落地页在默认与切换主题后通过页面级 axe-core 扫描', async () => {
+  it('/interweave/ 落地页在默认与切换主题后通过页面级 axe-core 扫描，且桌面与移动视口无横向溢出', async () => {
     await page.viewport(1280, 900)
     const { container } = await mountRoute('/interweave/')
 
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
     await assertNoA11yViolations(document.body, PAGE_A11Y_OPTIONS)
 
     const themeBtn = container.querySelector<WebUiButton>('web-ui-button[icon]:not([variant="ghost"])')
@@ -82,6 +83,10 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     await flushWebComponents(document.body)
 
     await assertNoA11yViolations(document.body, PAGE_A11Y_OPTIONS)
+
+    await page.viewport(390, 844)
+    await flushWebComponents(document.body)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   })
 
   it('404 页面通过页面级 axe-core 扫描', async () => {
@@ -146,15 +151,5 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
 
     await userEvent.keyboard('{Home}')
     await expect.poll(() => container.textContent).not.toContain('恢复默认')
-  })
-
-  it('桌面（1280x900）与移动（390x844）视口均无横向溢出', async () => {
-    await page.viewport(1280, 900)
-    await mountRoute('/interweave/')
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
-
-    await page.viewport(390, 844)
-    await flushWebComponents(document.body)
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   })
 })
