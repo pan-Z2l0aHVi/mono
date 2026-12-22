@@ -28,7 +28,10 @@ static const void *kIWWebPreviewUIDelegateProxyKey = &kIWWebPreviewUIDelegatePro
     if (!self.detached && navigationAction != nil && navigationAction.request.URL != nil) {
         NSString *abs = navigationAction.request.URL.absoluteString;
         if (abs != nil && abs.length > 0) {
-            iwWebPreviewDarwinNewWindowRequested(self.callbackHandle, [abs UTF8String]);
+            const char *utf8 = [abs UTF8String];
+            if (utf8 != NULL && utf8[0] != '\0') {
+                iwWebPreviewDarwinNewWindowRequested(self.callbackHandle, utf8);
+            }
         }
     }
     return nil;
