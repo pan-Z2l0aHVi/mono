@@ -1,3 +1,5 @@
+import { lucideDownload } from '@greypan/web-ui/icons'
+
 import { useSiteTheme } from '@/utils/theme'
 
 import { useHeroParallax } from '../-utils/use-scroll-motion'
@@ -46,20 +48,7 @@ export function HeroSection() {
               className="[--wui-button-cursor:pointer] [--wui-button-px:28px] [--wui-font-size:16px] font-medium"
             >
               <span>免费下载</span>
-              <svg
-                slot="suffix"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 5v14M5 12l7 7 7-7" />
-              </svg>
+              <web-ui-icon slot="suffix" icon={lucideDownload} size={17} aria-hidden="true"></web-ui-icon>
             </web-ui-button>
           </a>
         </div>

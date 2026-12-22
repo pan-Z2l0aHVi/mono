@@ -6,7 +6,13 @@ import {
   postInterweaveDemoSettings,
   resolveInterweaveDemoBaseUrl
 } from '../-utils/demo-url'
-import { formatFileSize, selectLatestInterweaveRelease } from '../-utils/releases'
+import {
+  DEFAULT_R2_DOWNLOAD_BASE_URL,
+  formatFileSize,
+  parseR2ReleaseManifest,
+  resolveDownloadManifestUrl,
+  selectLatestInterweaveRelease
+} from '../-utils/releases'
 
 describe('interweave-demo embed url and sync', () => {
   it('derives sibling interweave-demo path from /mono/official-website/ base', () => {
@@ -48,7 +54,38 @@ describe('interweave-demo embed url and sync', () => {
   })
 })
 
-describe('GitHub Releases selection', () => {
+describe('Cloudflare R2 & GitHub Releases selection', () => {
+  it('resolves R2 manifest URL from env override or default R2 public base', () => {
+    expect(resolveDownloadManifestUrl('')).toBe(`${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/latest.json`)
+    expect(resolveDownloadManifestUrl('http://insecure.example.com')).toBe(
+      `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/latest.json`
+    )
+    expect(resolveDownloadManifestUrl('https://downloads.example.com/')).toBe(
+      'https://downloads.example.com/interweave/latest.json'
+    )
+  })
+
+  it('validates R2 latest.json release manifest payloads strictly', () => {
+    const valid = {
+      version: 'v0.1.9',
+      tagName: 'interweave/v0.1.9',
+      releaseUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.1.9',
+      publishedAt: '2026-12-22T00:00:00Z',
+      macosAsset: {
+        name: 'interweave-0.1.9-macos-arm64.dmg',
+        downloadUrl: `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg`,
+        sizeBytes: 10_115_649
+      },
+      windowsAsset: null,
+      linuxAsset: null,
+      checksumsAsset: null
+    }
+    expect(parseR2ReleaseManifest(valid)).toEqual(valid)
+    expect(parseR2ReleaseManifest({ ...valid, tagName: 'invalid/v1' })).toBeNull()
+    expect(parseR2ReleaseManifest({ ...valid, macosAsset: null })).toBeNull()
+    expect(parseR2ReleaseManifest(null)).toBeNull()
+  })
+
   it('selects latest non-draft interweave/v* release and extracts dmg/exe/checksums', () => {
     const payload = [
       {

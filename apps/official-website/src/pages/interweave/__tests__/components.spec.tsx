@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import type { WebUiButton } from '@greypan/web-ui'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { act } from 'react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -8,9 +9,13 @@ import { ThemeProvider } from '@/utils/theme'
 
 import { DownloadSection } from '../-components/DownloadSection'
 import { FaqSection } from '../-components/FaqSection'
+import { FeaturesSection } from '../-components/FeaturesSection'
+import { HeroSection } from '../-components/HeroSection'
 import { LiveDemoSection } from '../-components/LiveDemoSection'
 import { SiteFooter } from '../-components/SiteFooter'
+import { SiteHeader } from '../-components/SiteHeader'
 import {
+  DEFAULT_R2_DOWNLOAD_BASE_URL,
   RELEASES_FALLBACK_URL,
   readCachedInterweaveRelease,
   writeCachedInterweaveRelease,
@@ -18,32 +23,29 @@ import {
 } from '../-utils/releases'
 
 const SAMPLE_RELEASE: InterweaveReleaseInfo = {
-  version: 'v0.1.8',
-  tagName: 'interweave/v0.1.8',
-  releaseUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.1.8',
-  publishedAt: '2026-12-20T00:00:00Z',
+  version: 'v0.1.9',
+  tagName: 'interweave/v0.1.9',
+  releaseUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.1.9',
+  publishedAt: '2026-12-22T00:00:00Z',
   macosAsset: {
-    name: 'interweave-0.1.8-macos-arm64.dmg',
-    downloadUrl:
-      'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/interweave-0.1.8-macos-arm64.dmg',
+    name: 'interweave-0.1.9-macos-arm64.dmg',
+    downloadUrl: `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg`,
     sizeBytes: 10 * 1024 * 1024
   },
   windowsAsset: {
-    name: 'interweave-0.1.8-windows-x64.exe',
-    downloadUrl:
-      'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/interweave-0.1.8-windows-x64.exe',
+    name: 'interweave-0.1.9-windows-x64.exe',
+    downloadUrl: `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-windows-x64.exe`,
     sizeBytes: 28 * 1024 * 1024
   },
   linuxAsset: {
-    name: 'interweave-0.1.8-linux-x64.deb',
-    downloadUrl:
-      'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/interweave-0.1.8-linux-x64.deb',
+    name: 'interweave-0.1.9-linux-x64.deb',
+    downloadUrl: `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-linux-x64.deb`,
     sizeBytes: 14 * 1024 * 1024
   },
   checksumsAsset: {
     name: 'checksums.txt',
-    downloadUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.1.8/checksums.txt',
-    sizeBytes: 198
+    downloadUrl: `${DEFAULT_R2_DOWNLOAD_BASE_URL}/interweave/v0.1.9/checksums.txt`,
+    sizeBytes: 295
   }
 }
 
@@ -76,7 +78,7 @@ describe('official-website Interweave components', () => {
     expect(readCachedInterweaveRelease(now + 1000)).toEqual(SAMPLE_RELEASE)
     expect(readCachedInterweaveRelease(now + 61 * 60 * 1000)).toBeNull()
 
-    localStorage.setItem('interweave:latest-release:v2', '{bad json')
+    localStorage.setItem('interweave:latest-release:v3', '{bad json')
     expect(readCachedInterweaveRelease(now)).toBeNull()
   })
 
@@ -86,9 +88,12 @@ describe('official-website Interweave components', () => {
 
     renderWithProviders(<DownloadSection />)
 
-    const macLink = screen.getByRole('link', { name: /下载 macOS 预览版 \(v0\.1\.8\)/ })
-    const winLink = screen.getByRole('link', { name: /下载 Windows 预览版 \(v0\.1\.8\)/ })
-    const linuxLink = screen.getByRole('link', { name: /下载 Linux 预览版 \(v0\.1\.8\)/ })
+    const heading = screen.getByRole('heading', { level: 2, name: '下载 Interweave' })
+    expect(heading.className).not.toContain('sr-only')
+
+    const macLink = screen.getByRole('link', { name: /下载 macOS 预览版 \(v0\.1\.9\)/ })
+    const winLink = screen.getByRole('link', { name: /下载 Windows 预览版 \(v0\.1\.9\)/ })
+    const linuxLink = screen.getByRole('link', { name: /下载 Linux 预览版 \(v0\.1\.9\)/ })
 
     expect(macLink.getAttribute('href')).toBe(SAMPLE_RELEASE.macosAsset?.downloadUrl)
     expect(macLink.getAttribute('download')).toBe(SAMPLE_RELEASE.macosAsset?.name)
@@ -110,7 +115,7 @@ describe('official-website Interweave components', () => {
     expect(linuxNote.textContent).toContain('sudo apt install ./interweave-*-linux-x64.deb')
   })
 
-  it('DownloadSection promotes detected platform to the full-width first row in the 1-2 column grid', () => {
+  it('DownloadSection promotes detected platform to an enlarged full-width first row in the 1-2 column grid', () => {
     writeCachedInterweaveRelease(SAMPLE_RELEASE)
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
@@ -127,22 +132,74 @@ describe('official-website Interweave components', () => {
     expect(cards).toHaveLength(3)
     expect(cards[0]?.textContent).toContain('Windows')
     expect(cards[0]?.className).toContain('md:col-span-2')
+    expect(cards[0]?.querySelector<WebUiButton>('web-ui-button')?.size).toBe('48')
     expect(cards[1]?.textContent).toContain('macOS')
     expect(cards[1]?.className).not.toContain('md:col-span-2')
+    expect(cards[1]?.querySelector<WebUiButton>('web-ui-button')?.size).toBe('44')
     expect(cards[2]?.textContent).toContain('Linux')
     expect(cards[2]?.className).not.toContain('md:col-span-2')
   })
 
-  it('DownloadSection falls back to Releases page in new tab when installer assets are unavailable', () => {
+  it('DownloadSection disables download buttons while loading so clicks do not jump to Releases list', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+
+    const { container } = renderWithProviders(<DownloadSection />)
+
+    expect(screen.queryByRole('link', { name: /获取 macOS 预览版/ })).toBeNull()
+    const loadingButtons = Array.from(container.querySelectorAll<WebUiButton>('web-ui-button[aria-busy="true"]'))
+    expect(loadingButtons).toHaveLength(3)
+    for (const btn of loadingButtons) {
+      expect(btn.disabled).toBe(true)
+      expect(btn.textContent).toContain('正在获取最新版本…')
+    }
+  })
+
+  it('DownloadSection falls back to Releases page in new tab when both R2 and GitHub API fail', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network error'))
 
     renderWithProviders(<DownloadSection />)
 
-    const macLink = screen.getByRole('link', { name: '获取 macOS 预览版' })
+    const macLink = await waitFor(() => screen.getByRole('link', { name: '获取 macOS 预览版' }))
     expect(macLink.getAttribute('href')).toBe(RELEASES_FALLBACK_URL)
     expect(macLink.getAttribute('target')).toBe('_blank')
     expect(macLink.getAttribute('download')).toBeNull()
     expect(macLink.textContent).toContain('↗')
+  })
+
+  it('SiteHeader and HeroSection unify download buttons with #download anchor and suffix download icon', () => {
+    const { container: headerContainer } = renderWithProviders(<SiteHeader />)
+    const headerLink = headerContainer.querySelector('a[href="#download"][aria-label="免费下载"]')
+    expect(headerLink).not.toBeNull()
+    expect(headerLink?.querySelector('web-ui-icon[slot="suffix"]')).not.toBeNull()
+
+    cleanup()
+
+    const { container: heroContainer } = renderWithProviders(<HeroSection />)
+    const heroLink = heroContainer.querySelector('a[href="#download"][aria-label="免费下载"]')
+    expect(heroLink).not.toBeNull()
+    expect(heroLink?.querySelector('web-ui-icon[slot="suffix"]')).not.toBeNull()
+  })
+
+  it('FeaturesSection renders all 8 MCP agent badges including domestic agents as official external links', () => {
+    renderWithProviders(<FeaturesSection />)
+
+    const expectedAgents: Array<[string, string]> = [
+      ['ChatGPT', 'https://chatgpt.com/'],
+      ['Claude Desktop', 'https://claude.ai/download'],
+      ['Cursor', 'https://cursor.com/'],
+      ['OpenCode', 'https://opencode.ai/'],
+      ['Codex', 'https://openai.com/codex/'],
+      ['WorkBuddy', 'https://www.workbuddy.cn/'],
+      ['千问办公', 'https://www.aliyun.com/product/qwenwork'],
+      ['豆包工作', 'https://www.doubao.com/work']
+    ]
+
+    for (const [name, url] of expectedAgents) {
+      const link = screen.getByRole('link', { name })
+      expect(link.getAttribute('href')).toBe(url)
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
   })
 
   it('SiteFooter renders Release link text instead of GitHub Releases', () => {

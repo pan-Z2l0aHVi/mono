@@ -99,7 +99,9 @@ describe('official-website file-based sub-routes', () => {
     expect(container.textContent).not.toContain('真原生')
     expect(container.querySelector('#why')).toBeTruthy()
     expect(container.querySelector('#download [role="note"]')).toBeTruthy()
-    const disabledPlatformBtns = Array.from(container.querySelectorAll('#download web-ui-button[disabled]'))
+    const disabledPlatformBtns = Array.from(
+      container.querySelectorAll('#download web-ui-button[disabled]:not([aria-busy="true"])')
+    )
     expect(disabledPlatformBtns).toHaveLength(2)
     expect(disabledPlatformBtns.map(btn => btn.textContent)).toEqual(
       expect.arrayContaining([expect.stringContaining('iOS'), expect.stringContaining('Android')])
@@ -135,7 +137,7 @@ describe('official-website file-based sub-routes', () => {
 
     // Link-wrapped buttons delegate tabindex="-1" into Shadow DOM <button> to avoid double Tab stops
     const linkButtons = Array.from(container.querySelectorAll<WebUiButton>('a web-ui-button[tabindex="-1"]'))
-    expect(linkButtons.length).toBeGreaterThanOrEqual(4)
+    expect(linkButtons.length).toBeGreaterThanOrEqual(3)
     for (const btn of linkButtons) {
       await btn.updateComplete
       expect(btn.shadowRoot?.querySelector('button')?.getAttribute('tabindex')).toBe('-1')

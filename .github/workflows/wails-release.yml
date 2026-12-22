@@ -186,3 +186,15 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           ASSETS_DIRECTORY: release-assets/publish
         run: node .github/scripts/publish-wails-release.mjs
+
+      - name: Sync release assets to Cloudflare R2
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ASSETS_DIRECTORY: release-assets/publish
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL || 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev' }}
+        run: node .github/scripts/sync-wails-r2.mjs
