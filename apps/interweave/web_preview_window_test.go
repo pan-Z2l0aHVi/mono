@@ -1039,3 +1039,45 @@ func TestWebPreviewChildWindowsCloseWithPrimaryCloseOrResourceSwitch(t *testing.
 		}
 	})
 }
+
+func TestWebPreviewChildWindowAvoidsReentrancySetSizeAndRunsCleanupOnUI(t *testing.T) {
+	h := newPreviewTestHarness("darwin")
+	h.deferAsync = true
+	if err := h.mgr.Open(context.Background(), "https://example.com/root", "Root"); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	primary := h.created[0]
+
+	// 1. 新窗口回调必须异步排入下一 tick，不可在原生回调栈内同步创建窗口。
+	primary.triggerNewWindow("https://example.com/child")
+	if len(h.created) != 1 {
+		t.Fatalf("new-window request must defer child creation, created=%d", len(h.created))
+	}
+	h.drainAsync()
+	if len(h.created) != 2 {
+		t.Fatalf("expected child window after draining async queue, created=%d", len(h.created))
+	}
+
+	child := h.created[1]
+	// 2. 子窗使用全局 Position 坐标，不应传 Screen，也不应重复调 SetSize（避免 macOS animate:YES 嵌套 RunLoop）。
+	if child.opts.Screen != nil {
+		t.Fatalf("child window using global coordinates must not set opts.Screen, got %+v", child.opts.Screen)
+	}
+	if slices.Contains(child.snapshotCalls(), "SetSize") {
+		t.Fatalf("child window must not call redundant SetSize after creation, calls=%v", child.snapshotCalls())
+	}
+
+	// 3. 子窗 WindowClosing 在 Wails 后台协程触发，native hook 解绑必须经 runAsync 回到主线程执行。
+	ev := application.NewWindowEvent()
+	child.triggerHook(events.Common.WindowClosing, ev)
+	if ev.IsCancelled() {
+		t.Fatal("child window closing must not be cancelled")
+	}
+	if child.hookCleaned {
+		t.Fatal("child hook cleanup must be dispatched onto UI thread via runAsync, not synchronously in WindowClosing")
+	}
+	h.drainAsync()
+	if !child.hookCleaned {
+		t.Fatal("child hook cleanup should execute once UI async queue drains")
+	}
+}
