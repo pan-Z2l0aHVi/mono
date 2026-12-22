@@ -485,14 +485,15 @@ function Home() {
         return (
           <button
             type="button"
+            aria-label="已保存更改"
             className="wui-glass flex w-full max-w-[300px] cursor-pointer items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
             onClick={() => toast.success('已保存更改', { message: '最新设置已同步生效' })}
           >
             <web-ui-icon icon={lucideCheck} size={16} className="shrink-0 text-(--wui-color-success)"></web-ui-icon>
-            <div className="min-w-0 flex-1 text-left">
-              <div className="truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</div>
-              <div className="truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</div>
-            </div>
+            <span className="block min-w-0 flex-1 text-left">
+              <span className="block truncate text-xs font-semibold text-(--wui-color-text)">已保存更改</span>
+              <span className="block truncate text-xs text-(--wui-color-text-secondary)">最新设置已同步生效</span>
+            </span>
           </button>
         )
       default:
