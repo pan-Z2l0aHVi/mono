@@ -257,29 +257,35 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       </div>
     </div>
 
-    <div
-      v-if="downloadProgress"
-      data-resource-download-progress
-      class="flex shrink-0 items-center gap-2 rounded-full bg-(--wui-color-accent)/10 px-2.5 py-1 text-xs font-medium text-(--wui-color-accent)"
-      role="progressbar"
-      :aria-valuenow="downloadProgress.percent ?? undefined"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-label="`正在下载 ${resource.title}`"
-    >
-      <span class="relative h-1.5 w-16 overflow-hidden rounded-full bg-(--wui-color-accent)/20">
-        <span
-          v-if="downloadProgress.percent !== null"
-          class="block h-full rounded-full bg-(--wui-color-accent) transition-[width] duration-150 ease-out"
-          :style="{ width: `${downloadProgress.percent}%` }"
-        />
-        <span v-else class="block h-full w-1/2 animate-pulse rounded-full bg-(--wui-color-accent)" />
-      </span>
-      <MonoDigits :text="downloadProgressLabel" whole class="min-w-[3ch] text-right text-xs leading-none" />
-    </div>
-
     <div v-if="resource.tags.length" class="flex min-w-0 max-w-[25%] flex-wrap justify-end gap-1.5">
       <ResourceTag v-for="tag in resource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
     </div>
+
+    <web-ui-progress-circle
+      v-if="downloadProgress && downloadProgress.percent !== null"
+      data-resource-download-progress
+      variant="pie"
+      :value="downloadProgress.percent"
+      value-placement="right"
+      :aria-label="`正在下载 ${resource.title}`"
+      :aria-valuetext="`${downloadProgress.percent}%`"
+      class="shrink-0 [--wui-progress-circle-size:24px] [--wui-progress-circle-gap:6px] [--wui-progress-circle-font-size:12px] [--wui-progress-circle-fill-color:var(--wui-color-accent)]"
+    >
+      <MonoDigits
+        :text="downloadProgressLabel"
+        whole
+        class="min-w-[4ch] text-right text-xs font-medium text-(--wui-color-accent)"
+      />
+    </web-ui-progress-circle>
+    <span
+      v-else-if="downloadProgress"
+      data-resource-download-progress
+      role="progressbar"
+      :aria-label="`正在下载 ${resource.title}`"
+      class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-(--wui-color-accent)"
+    >
+      <web-ui-spinner :size="20" color="var(--wui-color-accent)" />
+      <MonoDigits :text="downloadProgressLabel" whole aria-hidden="true" class="text-right text-xs leading-none" />
+    </span>
   </div>
 </template>

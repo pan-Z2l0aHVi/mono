@@ -72,6 +72,7 @@ web-ui-button.toast-close-btn {
   user-select: none;
 
   position: absolute;
+  z-index: 2;
   top: -6px;
   right: -6px;
 
@@ -106,6 +107,10 @@ web-ui-button.toast-close-btn {
     position: absolute;
     z-index: -1;
     inset: -10px;
+  }
+
+  .toast.has-action web-ui-button.toast-close-btn:not([disabled])::after {
+    inset: -4px;
   }
 }
 
@@ -182,7 +187,43 @@ web-ui-button.toast-close-btn {
   word-break: break-all;
 }
 
+.toast.has-action {
+  align-items: center;
+}
+
+.toast.has-action:not(.no-close) {
+  padding-right: 26px;
+}
+
+.toast.has-action .toast-icon {
+  margin-bottom: 0;
+}
+
+.toast-action-btn {
+  --wui-button-px: 10px;
+  --wui-font-size: 12px;
+
+  position: relative;
+  z-index: 1;
+
+  flex-shrink: 0;
+  align-self: center;
+
+  max-width: 112px;
+}
+
+.toast-action-label {
+  overflow: hidden;
+  display: block;
+
+  max-width: 92px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .toast-time {
+  flex-shrink: 0;
   font-size: var(--wui-font-size-caption, 12px);
   color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 30%, transparent);
   white-space: nowrap;

@@ -1023,4 +1023,254 @@ describe('toast 命令式 API', () => {
       expect(mountedToasts()).toHaveLength(0)
     })
   })
+
+  describe('action 操作按钮与焦点暂停', () => {
+    it('传入 action 时在右侧渲染 secondary web-ui-button 并添加 has-action 类', async () => {
+      const onClick = vi.fn<() => void>()
+      toast.success('下载完成', {
+        duration: 6000,
+        action: { label: '查看', onClick }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      const panel = el.shadowRoot?.querySelector('.toast')
+      const btn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+
+      expect(panel?.classList.contains('has-action')).toBe(true)
+      expect(panel?.classList.contains('no-close')).toBe(false)
+      expect(btn?.tagName.toLowerCase()).toBe('web-ui-button')
+      expect(btn?.getAttribute('variant')).toBe('secondary')
+      expect(btn?.textContent?.trim()).toBe('查看')
+    })
+
+    it('action.label 为空或纯空白时不渲染按钮', async () => {
+      toast.success('下载完成', {
+        action: { label: '   ', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')).toBeNull()
+      expect(el.shadowRoot?.querySelector('.toast')?.classList.contains('has-action')).toBe(false)
+    })
+
+    it('点击 action 按钮触发 onClick 并默认以 manual 关闭 toast，退场中不重复触发', async () => {
+      const onClick = vi.fn<() => void>()
+      const id = toast.success('下载完成', {
+        duration: 6000,
+        action: { label: '查看', onClick }
+      })
+      await waitForToastMounted()
+
+      const handler = vi.fn<(e: Event) => void>()
+      document.addEventListener('toast-close', handler)
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      const btn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      expect(btn).toBeTruthy()
+
+      btn!.click()
+      // 退场期间再次点击应被忽略
+      btn!.click()
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(el.dismissing).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+      const closeEvent = handler.mock.calls.find(c => (c[0] as CustomEvent).detail.id === id)
+      expect((closeEvent?.[0] as CustomEvent)?.detail.reason).toBe('manual')
+      document.removeEventListener('toast-close', handler)
+    })
+
+    it('dismissOnClick 为 false 时点击仅触发回调不关闭 toast', async () => {
+      const onClick = vi.fn<() => void>()
+      toast.info('已更新', {
+        duration: 6000,
+        action: { label: '撤销', onClick, dismissOnClick: false }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      const btn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      btn!.click()
+
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(el.dismissing).toBe(false)
+      expect(el.visible).toBe(true)
+    })
+
+    it('onClick 同步抛错或异步 reject 均捕获并照常关闭 toast', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      toast.success('同步失败测试', {
+        duration: 6000,
+        action: {
+          label: '查看',
+          onClick: () => {
+            throw new Error('boom')
+          }
+        }
+      })
+      await waitForToastMounted()
+      const el1 = mountedToasts()[0]
+      await el1.updateComplete
+      el1.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')?.click()
+      expect(el1.dismissing).toBe(true)
+
+      toast.clear()
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+
+      toast.success('异步失败测试', {
+        duration: 6000,
+        action: {
+          label: '查看',
+          onClick: async () => {
+            throw new Error('async boom')
+          }
+        }
+      })
+      await waitForToastMounted()
+      const el2 = mountedToasts()[0]
+      await el2.updateComplete
+      el2.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')?.click()
+      await Promise.resolve()
+      expect(el2.dismissing).toBe(true)
+      expect(errorSpy).toHaveBeenCalled()
+
+      errorSpy.mockRestore()
+    })
+
+    it('upsert 复用 id 时省略 action 保留原按钮，传入 null 清除按钮，同 tick 合并语义一致', async () => {
+      const firstClick = vi.fn<() => void>()
+      const secondClick = vi.fn<() => void>()
+
+      // 同 tick 队列合并：保留 action
+      toast.info('下载中', { id: 'dl-1', action: { label: '查看', onClick: firstClick } })
+      toast.success('下载完成', { id: 'dl-1' })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')?.textContent?.trim()).toBe('查看')
+
+      // 已挂载 upsert：显式传 undefined 仍保留
+      toast.success('下载完成 2', { id: 'dl-1', action: undefined })
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')?.textContent?.trim()).toBe('查看')
+
+      // 更新 action
+      toast.success('下载完成 3', { id: 'dl-1', action: { label: '打开', onClick: secondClick } })
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')?.textContent?.trim()).toBe('打开')
+
+      // 显式传 null 清除 action
+      toast.success('下载完成 4', { id: 'dl-1', action: null })
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')).toBeNull()
+    })
+
+    it('action 与 showTimestamp 和 closable: false 共存时正确渲染类名与节点', async () => {
+      toast.success('下载完成', {
+        showTimestamp: true,
+        closable: false,
+        action: { label: '打开系统文件管理器查看', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+      const panel = el.shadowRoot?.querySelector('.toast')
+      expect(panel?.classList.contains('has-action')).toBe(true)
+      expect(panel?.classList.contains('no-close')).toBe(true)
+      expect(el.shadowRoot?.querySelector('.toast-time')).toBeTruthy()
+      expect(el.shadowRoot?.querySelector('.toast-action-label')?.textContent?.trim()).toBe('打开系统文件管理器查看')
+    })
+
+    it('focusin 暂停自动关闭，focusout 离开后恢复剩余倒计时', async () => {
+      toast.success('下载完成', {
+        duration: 4000,
+        action: { label: '查看', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+
+      await vi.advanceTimersByTimeAsync(1000)
+      el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(el.dismissing).toBe(false)
+      expect(el.visible).toBe(true)
+
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }))
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(el.dismissing).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(600)
+      expect(el.dismissing).toBe(true)
+    })
+
+    it('真实聚焦操作按钮时保持暂停；降级重连丢失焦点或 upsert 移除聚焦按钮后恢复倒计时', async () => {
+      const id = toast.success('下载完成', {
+        duration: 2000,
+        action: { label: '查看', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+
+      const actionBtn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      const nativeBtn = actionBtn?.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      expect(nativeBtn).not.toBeNull()
+
+      // 真实聚焦内部按钮：调用 resumeAutoClose() 仍因 _hasInnerFocus() 保持暂停
+      nativeBtn!.focus()
+      el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      el.resumeAutoClose()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(el.dismissing).toBe(false)
+
+      // 同 id upsert 移除正在聚焦的 action 按钮（不派发 focusout 的场景下由 updated() 复核并恢复倒计时）
+      toast.success('已更新', { id, action: null })
+      await el.updateComplete
+      expect(el.shadowRoot?.querySelector('.toast-action-btn')).toBeNull()
+
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(el.dismissing).toBe(true)
+    })
+
+    it('降级重连丢失焦点时 resumeAutoClose 会复核并恢复倒计时，不会永久停留', async () => {
+      toast.success('下载完成', {
+        duration: 2000,
+        action: { label: '查看', onClick: vi.fn<() => void>() }
+      })
+      await waitForToastMounted()
+
+      const el = mountedToasts()[0]
+      await el.updateComplete
+
+      const actionBtn = el.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')
+      const nativeBtn = actionBtn?.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      nativeBtn?.focus()
+      el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(el.dismissing).toBe(false)
+
+      // 摘出重插导致真实焦点丢失
+      const parent = el.parentElement!
+      el.pauseAutoClose()
+      nativeBtn?.blur()
+      parent.appendChild(el)
+      el.resumeAutoClose()
+
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(el.dismissing).toBe(true)
+    })
+  })
 })

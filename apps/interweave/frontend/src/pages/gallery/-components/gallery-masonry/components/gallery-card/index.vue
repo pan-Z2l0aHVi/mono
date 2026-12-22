@@ -10,7 +10,6 @@ import { useAdaptiveThumbnailUrl } from '@/composables/use-adaptive-thumbnail-ur
 import { useDelayedLoading } from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/utils/use-delayed-loading'
 import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceView } from '@/stores/library'
-import { formatSize } from '@/utils/library/presentation'
 import type { NameEditorRef } from '@/utils/library/rename'
 import {
   getThumbnailVersion,
@@ -21,6 +20,9 @@ import {
 
 import GalleryCardAudioControls from './components/gallery-card-audio-controls/index.vue'
 import GalleryCardAudioScrubBar from './components/gallery-card-audio-scrub-bar/index.vue'
+import GalleryCardDownloadOverlay, {
+  type GalleryDownloadOverlayVariant
+} from './components/gallery-card-download-overlay/index.vue'
 import GalleryCardVideoOverlay from './components/gallery-card-video-overlay/index.vue'
 
 const props = defineProps<{
@@ -344,12 +346,13 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
   videoDurationSec.value = payload.durationSec
 }
 
-const downloadProgressLabel = computed(() => {
-  const progress = props.downloadProgress
-  if (!progress) return ''
-  if (progress.percent !== null) return `${progress.percent}%`
-  if (progress.bytesWritten > 0) return formatSize(progress.bytesWritten)
-  return '下载中'
+const downloadOverlayVariant = computed<GalleryDownloadOverlayVariant>(() => {
+  if (isAudio.value) {
+    return props.cardSize === 'small' ? 'compact' : 'regular'
+  }
+  if (hintHeight.value < 84) return 'pill'
+  if (hintHeight.value < 112) return 'compact'
+  return 'regular'
 })
 
 const mediaBadgeClass =
@@ -426,6 +429,12 @@ const mediaBadgeClass =
             :icon="fallbackIcon"
             :size="fallbackIconSize"
             class="[--wui-icon-color:var(--wui-color-accent)]"
+          />
+          <GalleryCardDownloadOverlay
+            v-if="downloadProgress"
+            :progress="downloadProgress"
+            :title="resource.title"
+            :variant="downloadOverlayVariant"
           />
         </div>
 
@@ -527,27 +536,13 @@ const mediaBadgeClass =
         @seek="emit('seekAudio', resource, $event)"
       />
 
-      <!-- 网络链接资源实时下载进度指示 -->
-      <div
-        v-if="downloadProgress"
-        data-gallery-download-progress
-        role="progressbar"
-        :aria-valuenow="downloadProgress.percent ?? undefined"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        :aria-label="`正在下载 ${resource.title}`"
-        class="pointer-events-none absolute inset-x-2 bottom-2 z-[7] flex items-center gap-2 rounded-full bg-black/65 px-2.5 py-1 text-xs leading-none font-medium text-white/95 tabular-nums backdrop-blur-md"
-      >
-        <span class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
-          <span
-            v-if="downloadProgress.percent !== null"
-            class="block h-full rounded-full bg-(--wui-color-accent) transition-[width] duration-150 ease-out"
-            :style="{ width: `${downloadProgress.percent}%` }"
-          />
-          <span v-else class="block h-full w-1/2 animate-pulse rounded-full bg-(--wui-color-accent)" />
-        </span>
-        <span class="shrink-0 font-mono">{{ downloadProgressLabel }}</span>
-      </div>
+      <!-- 图像/视频卡片封面居中毛玻璃下载进度浮层（音频卡片落在左侧 1:1 封面内） -->
+      <GalleryCardDownloadOverlay
+        v-if="!isAudio && downloadProgress"
+        :progress="downloadProgress"
+        :title="resource.title"
+        :variant="downloadOverlayVariant"
+      />
 
       <!-- 选择态全圆角 web-ui-checkbox 指示 -->
       <web-ui-checkbox
