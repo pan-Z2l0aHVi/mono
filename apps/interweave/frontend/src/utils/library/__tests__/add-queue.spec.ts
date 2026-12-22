@@ -547,6 +547,41 @@ describe('library add queue url entries', () => {
     expect(queue.queue.value[0]?.title).toBe('photo')
   })
 
+  it('压缩包直链入队即识别为 archive，不误显示为网页', async () => {
+    const zipUrl = 'https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip'
+    let resolvePreview:
+      | ((value: Awaited<ReturnType<LibraryRuntime['resources']['prepareFilePreview']>>) => void)
+      | undefined
+    const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(
+      () =>
+        new Promise(resolve => {
+          resolvePreview = resolve
+        })
+    )
+    const findLocationMatches = vi.fn<LibraryRuntime['resources']['findLocationMatches']>(async () => [])
+    const queue = createQueue(createRuntime({ prepareFilePreview, findLocationMatches }))
+
+    await queue.enqueueURL(zipUrl)
+
+    expect(queue.queue.value).toHaveLength(1)
+    const item = queue.queue.value[0]
+    expect(item).toBeDefined()
+    expect(prepareFilePreview).toHaveBeenCalledTimes(1)
+    expect(item?.resourceKind).toBe(ResourceKind.ResourceKindArchive)
+
+    resolvePreview?.({
+      kind: ResourceKind.ResourceKindArchive,
+      token: '',
+      media_url: '',
+      thumbnail_url: ''
+    })
+    if (item) {
+      await queue.waitForPreview(item.id)
+    }
+
+    expect(queue.queue.value[0]?.resourceKind).toBe(ResourceKind.ResourceKindArchive)
+  })
+
   it('queueItemTitle 用主机名兜底展示链接项，没有标题的文件项退回位置', () => {
     const base = {
       id: 'q',

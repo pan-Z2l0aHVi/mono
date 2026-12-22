@@ -90,6 +90,7 @@ import lucideGalleryHorizontalEnd from './lucide-gallery-horizontal-end'
 import lucideGalleryVerticalEnd from './lucide-gallery-vertical-end'
 import lucideGlobe from './lucide-globe'
 import lucideGraphStar from './lucide-graph-star'
+import lucideHash from './lucide-hash'
 import lucideHeadphones from './lucide-headphones'
 import lucideHeart from './lucide-heart'
 import lucideHouse from './lucide-house'
@@ -266,6 +267,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideGalleryVerticalEnd,
   lucideGlobe,
   lucideGraphStar,
+  lucideHash,
   lucideHeadphones,
   lucideHeart,
   lucideHouse,

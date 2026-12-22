@@ -616,3 +616,52 @@ func TestPrepareFilePreviewAllowsWebThumbnailOnWAFOrAuthHTMLChallenge(t *testing
 		t.Fatalf("403 JSON API = %+v, want web without thumbnail", apiRes)
 	}
 }
+
+func TestPrepareFilePreviewArchiveURLSkipsProbeAndProbedZipKeepsKind(t *testing.T) {
+	var probeCount atomic.Int32
+	prober := &stubURLHeaderProber{
+		fn: func(_ context.Context, targetURL string) (remote.StreamResult, error) {
+			probeCount.Add(1)
+			if strings.Contains(targetURL, "/download-zip") {
+				return remote.StreamResult{
+					Body:        &trackingBody{},
+					ContentType: "application/zip",
+				}, nil
+			}
+			return remote.StreamResult{
+				Body:        &trackingBody{},
+				ContentType: "text/html; charset=utf-8",
+			}, nil
+		},
+	}
+	lib := NewLibrary(nil, nil)
+	lib.urlProber = newPendingURLProber(prober)
+	lib.SetPendingPreviews(newStubPreviewStore())
+
+	// 已知 .zip 扩展名直接识别为 archive，不发网络探测且不签发缩略图 token
+	zipRes, err := lib.PrepareFilePreviewContext(
+		context.Background(),
+		"https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip",
+	)
+	if err != nil {
+		t.Fatalf("PrepareFilePreviewContext(.zip) error: %v", err)
+	}
+	if zipRes.Kind != storage.ResourceKindArchive || zipRes.Token != "" || zipRes.ThumbnailURL != "" {
+		t.Fatalf("zipRes = %+v, want archive without thumbnail", zipRes)
+	}
+	if got := probeCount.Load(); got != 0 {
+		t.Fatalf("expected 0 HTTP probes for .zip extension URL, got %d", got)
+	}
+
+	// 无扩展名链接探测到 application/zip 后保留 archive 类型（即使不开放缩略图）
+	probedRes, err := lib.PrepareFilePreviewContext(context.Background(), "https://example.com/download-zip")
+	if err != nil {
+		t.Fatalf("PrepareFilePreviewContext(/download-zip) error: %v", err)
+	}
+	if probedRes.Kind != storage.ResourceKindArchive || probedRes.Token != "" || probedRes.ThumbnailURL != "" {
+		t.Fatalf("probedRes = %+v, want archive without thumbnail", probedRes)
+	}
+	if got := probeCount.Load(); got != 1 {
+		t.Fatalf("expected 1 HTTP probe for extensionless zip URL, got %d", got)
+	}
+}

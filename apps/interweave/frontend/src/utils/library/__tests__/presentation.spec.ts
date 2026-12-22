@@ -26,6 +26,7 @@ import {
   formatDate,
   formatSize,
   inferResourceKindFromPath,
+  inferResourceKindFromURL,
   resourceIcon,
   resourceKindLabel,
   unavailableResourceIcon,
@@ -245,5 +246,22 @@ describe('library presentation', () => {
     expect(fileExtension('C:\\Media\\photo.webp')).toBe('WEBP')
     expect(fileExtension('/Users/demo/.gitignore')).toBe('')
     expect(fileExtension('/Users/demo/trailing.')).toBe('')
+  })
+
+  it('inferResourceKindFromURL 识别图片/视频/音频/压缩包直链，其余保持 web', () => {
+    expect(
+      inferResourceKindFromURL(
+        'https://archive.apache.org/dist/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.zip'
+      )
+    ).toBe(ResourceKind.ResourceKindArchive)
+    expect(inferResourceKindFromURL('https://cdn.example.com/releases/app.tar.gz?dl=1')).toBe(
+      ResourceKind.ResourceKindArchive
+    )
+    expect(inferResourceKindFromURL('https://cdn.example.com/clips/demo.mp4')).toBe(ResourceKind.ResourceKindVideo)
+    expect(inferResourceKindFromURL('https://cdn.example.com/tracks/song.mp3')).toBe(ResourceKind.ResourceKindAudio)
+    expect(inferResourceKindFromURL('https://cdn.example.com/pics/photo.webp')).toBe(ResourceKind.ResourceKindImage)
+    expect(inferResourceKindFromURL('https://example.com/data.json')).toBe(ResourceKind.ResourceKindWeb)
+    expect(inferResourceKindFromURL('https://example.com/docs/intro')).toBe(ResourceKind.ResourceKindWeb)
+    expect(inferResourceKindFromURL('not-a-valid-url')).toBe(ResourceKind.ResourceKindWeb)
   })
 })
