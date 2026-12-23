@@ -207,8 +207,8 @@ catalogs:
       specifier: ^1.2.79
       version: 1.2.79
     '@iconify-json/coolicons':
-      specifier: ^1.2.6
-      version: 1.2.6
+      specifier: ^1.2.7
+      version: 1.2.7
     '@iconify-json/emojione-monotone':
       specifier: ^1.2.1
       version: 1.2.1
@@ -266,6 +266,9 @@ catalogs:
     '@iconify-json/pajamas':
       specifier: ^1.2.15
       version: 1.2.15
+    '@iconify-json/pepicons-pop':
+      specifier: ^1.2.4
+      version: 1.2.4
     '@iconify-json/radix-icons':
       specifier: ^1.2.6
       version: 1.2.6
@@ -1517,7 +1520,7 @@ importers:
         version: 1.2.79
       '@iconify-json/coolicons':
         specifier: 'catalog:'
-        version: 1.2.6
+        version: 1.2.7
       '@iconify-json/emojione-monotone':
         specifier: 'catalog:'
         version: 1.2.1
@@ -1575,6 +1578,9 @@ importers:
       '@iconify-json/pajamas':
         specifier: 'catalog:'
         version: 1.2.15
+      '@iconify-json/pepicons-pop':
+        specifier: 'catalog:'
+        version: 1.2.4
       '@iconify-json/radix-icons':
         specifier: 'catalog:'
         version: 1.2.6
@@ -2253,8 +2259,8 @@ packages:
   '@iconify-json/codicon@1.2.79':
     resolution: {integrity: sha512-w/mv7G64si4f4ghj7uPG8EbIw+eNMq9VIpt8KpZm4Iy14KaaRqNmafmfOo4yjwf2mHjTeKIqJCpye4DqYkWLPA==}
 
-  '@iconify-json/coolicons@1.2.6':
-    resolution: {integrity: sha512-BmVilyzs4COyvwVx7XG6f9zgjDVY9vdbGsWrjdEDQJnyJmRX/9arQzjiMeB7nTuExclomBIC1BEtUfoUl5aQgw==}
+  '@iconify-json/coolicons@1.2.7':
+    resolution: {integrity: sha512-NMXme/lqX3V+BN/oClzQZ1sE0QtsA7u/s+pNhJkrl2gDaQHLZi7VYvUOBMSLdF1ofy0dnknlWlvN+PRa2fYGfA==}
 
   '@iconify-json/emojione-monotone@1.2.1':
     resolution: {integrity: sha512-cZSNcPsuiAD6HCzCh/2dYKGh3pNI0jJlxBxQWfC33cQsPtqYZqulGBvlkThXYNvDl8VxgVHT9u+izyX/yeEIkA==}
@@ -2312,6 +2318,9 @@ packages:
 
   '@iconify-json/pajamas@1.2.15':
     resolution: {integrity: sha512-utUwcOZLNQQEmyY38lBw2VzAKIHg6sI+PuY42o73P67iEou2eafuZ4UQxHvRdcqf8h7sPm0JlsX2cWm/JkT06Q==}
+
+  '@iconify-json/pepicons-pop@1.2.4':
+    resolution: {integrity: sha512-Qm4VF9EoMUczF+0qICTwas1BTyf3251lRwm53WwFxxu+5qyvPmsYhL+9EezHnOxUOrfPpjfI5JKC5fxZBnLQwg==}
 
   '@iconify-json/radix-icons@1.2.6':
     resolution: {integrity: sha512-izgVBJwk37dSvsma1QsRMfCWQ4FIImbBmJId1WUURzRZA5fFyKlCcG/nZC8se0KhOBWszo2mYgLmhKJv/DFPoA==}
@@ -7200,7 +7209,7 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
-  '@iconify-json/coolicons@1.2.6':
+  '@iconify-json/coolicons@1.2.7':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -7277,6 +7286,10 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/pajamas@1.2.15':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/pepicons-pop@1.2.4':
     dependencies:
       '@iconify/types': 2.0.0
 

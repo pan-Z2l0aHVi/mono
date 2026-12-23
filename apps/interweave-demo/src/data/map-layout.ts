@@ -27,14 +27,19 @@ const STAR_MAX_RADIUS = PLANET_RADIUS * 4.0
 const STAR_VISUAL_HALO_FACTOR = 1.74
 const PLANET_VISUAL_RADIUS = 25.5
 const SHARED_PLANET_VISUAL_RADIUS = 28.0
-const COMET_RADIUS = 7.5
+const COMET_RADIUS = 5.2
 const MIN_BODY_CLEARANCE = 14.0
+const S_ORBIT_NEAR_GAP = 58.0
+const S_ORBIT_FAR_GAP = 26.0
+const P_ORBIT_NEAR_GAP = 62.0
+const P_ORBIT_FAR_GAP = 29.0
+const ORBIT_GAP_DECAY = 3.5
 const LABEL_SAFE_BAND = 28.0
 const INNER_CORRIDOR = 240.0
 const SYSTEM_GAP = 340.0
 const SINGLE_STAR_GAP = 460.0
 const GALACTIC_CORE_VOID = 280.0
-const GALACTIC_ANGULAR_SPEED = -0.005
+const GALACTIC_ANGULAR_SPEED = -0.025
 const CORE_MIN_ANGULAR_SPEED = 0.036
 const CORE_MAX_ANGULAR_SPEED = 0.14
 const COMET_BASE_PURE_ENV_R = 620.0
@@ -49,8 +54,26 @@ const COMET_MIN_ANGULAR_SPEED = 0.01
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const TWO_PI = Math.PI * 2
 
-const S_TYPE_SPEED = { refA: 180.0, baseSpeed: 0.35, minBaseSpeed: 0.008, maxOmega: 0.75, maxLinearV: 135.0 }
-const P_TYPE_SPEED = { refA: 460.0, baseSpeed: 0.24, minBaseSpeed: 0.008, maxOmega: 0.3, maxLinearV: 115.0 }
+const S_TYPE_SPEED = { refA: 170.0, baseSpeed: 0.62, minBaseSpeed: 0.006, maxOmega: 1.8, maxLinearV: 260.0 }
+const P_TYPE_SPEED = { refA: 460.0, baseSpeed: 0.36, minBaseSpeed: 0.006, maxOmega: 0.65, maxLinearV: 210.0 }
+
+function orbitRingGap(ringIdx: number, nearGap: number, farGap: number, decay: number): number {
+  if (ringIdx <= 0 || decay <= 0) return nearGap
+  return farGap + (nearGap - farGap) * Math.exp(-ringIdx / decay)
+}
+
+function orbitTiltJitter(
+  unit: number,
+  approxA: number,
+  ringGap: number,
+  baseAspect: number,
+  ecc: number,
+  maxHalfSpan: number
+): number {
+  const geomScale = Math.max(approxA * (1.0 - baseAspect + Math.abs(ecc) + 0.02), 1.0)
+  const halfSpan = Math.min(maxHalfSpan, (0.28 * ringGap) / geomScale)
+  return (unit - 0.5) * 2.0 * halfSpan
+}
 
 function fnv32a(input: string): number {
   let h = 2166136261
@@ -82,7 +105,7 @@ function planetAngularSpeed(
   const raw = semiMajor <= 0 ? profile.minBaseSpeed : profile.baseSpeed * Math.pow(profile.refA / semiMajor, 1.5)
   const base = Math.max(raw, profile.minBaseSpeed)
   const upper = semiMajor > 0 ? Math.min(profile.maxOmega, profile.maxLinearV / semiMajor) : profile.maxOmega
-  const jitter = 0.96 + unitHash(`${resourceId}:orbit-speed`) * 0.08
+  const jitter = 0.8 + unitHash(`${resourceId}:orbit-speed`) * 0.45
   const speed = Math.max(1e-4, Math.min(base * jitter, upper))
   const retrograde = unitHash(`${resourceId}:orbit-retrograde`) < 0.1
   return speed * (retrograde ? -mainSpin : mainSpin)
@@ -448,8 +471,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
           ((Math.log1p(sw.resourceCount) - minStarLog) / starLogSpan) * (STAR_MAX_RADIUS - STAR_MIN_RADIUS)
   }
 
-  // 2. Layout S-type exclusive orbits per star (aligned with Go systems.go)
-  const sMinGap = 2 * PLANET_VISUAL_RADIUS + MIN_BODY_CLEARANCE
+  // 2. Layout S-type exclusive orbits per star (aligned with Go systems.go: independent + variable gap)
   for (const sw of allStars) {
     sw.exclusiveResources.sort(compareResourceOrder)
     const starVisR = sw.radius * STAR_VISUAL_HALO_FACTOR
@@ -461,6 +483,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
     const baseClearR = starVisR + LABEL_SAFE_BAND + PLANET_VISUAL_RADIUS + MIN_BODY_CLEARANCE
     let maxExtent = minEnv
     const starSpin = spinDirection(`${sw.tagId}:star-spin`)
+    const starBaseAspect = 0.87 + unitHash(`${sw.tagId}:star-aspect`) * 0.06
     const recent: { a: number; b: number; f: number; rot: number }[] = []
     let prevA = 0
     let prevMaxExtent = 0
@@ -470,10 +493,14 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const hEcc = unitHash(`${res.id}:orbit-ecc`)
       const hGap = unitHash(`${res.id}:orbit-gap`)
 
-      const ecc = 0.04 + Math.min(0.11, idx * 0.008 + hEcc * 0.05)
-      const aspect = Math.max(0.84, Math.sqrt(1 - ecc * ecc) * (0.92 + hEcc * 0.06))
+      const sMinGap = orbitRingGap(idx, S_ORBIT_NEAR_GAP, S_ORBIT_FAR_GAP, ORBIT_GAP_DECAY)
+      const approxA = idx === 0 ? baseClearR / starBaseAspect : prevA + sMinGap / starBaseAspect
+      const eccSpread = Math.min(0.05, (0.2 * sMinGap) / Math.max(approxA, 1.0))
+      const ecc = 0.04 + hEcc * eccSpread
+      const aspectSpread = Math.min(0.04, (0.18 * sMinGap) / Math.max(approxA, 1.0))
+      const aspect = clamp(starBaseAspect + (hEcc - 0.5) * aspectSpread, 0.84, Math.sqrt(1 - ecc * ecc))
       const minFactor = ellipseFocusMinFactor(ecc, aspect)
-      const orbitRot = sw.tiltAngle + (hTilt - 0.5) * 0.4
+      const orbitRot = sw.tiltAngle + orbitTiltJitter(hTilt, approxA, sMinGap, aspect, ecc, 0.2)
 
       let a: number
       if (idx === 0) {
@@ -614,8 +641,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
     }
   }
 
-  // 4. Layout system internals (FR + hard separation + P-type shared orbits)
-  const pMinGap = 2 * SHARED_PLANET_VISUAL_RADIUS + MIN_BODY_CLEARANCE
+  // 4. Layout system internals (FR + hard separation + P-type independent variable-gap orbits)
   for (const sys of sysWorks) {
     if (!sys.multiStar) {
       sys.stars[0]!.localX = 0
@@ -720,7 +746,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const ext = Math.hypot(sw.localX, sw.localY) + sw.envRadius
       if (ext > innerCoreR) innerCoreR = ext
     }
-    if (m >= 3) innerCoreR += 48.0
+    if (m >= 3) innerCoreR += 108.0
 
     sys.sharedResources.sort((a, b) => a.tags.length - b.tags.length || compareResourceOrder(a, b))
     const majorTilt =
@@ -731,6 +757,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
     let maxExtent = innerCoreR
     const systemSpin = spinDirection(`${sys.minTagId}:system-spin`)
     sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
+    const sysBaseAspect = 0.86 + unitHash(`${sys.minTagId}:p-base-aspect`) * 0.07
 
     const recentP: { a: number; b: number; rot: number }[] = []
     let prevPA = 0
@@ -741,8 +768,11 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       const hAspect = unitHash(`${res.id}:p-aspect`)
       const hGap = unitHash(`${res.id}:p-gap`)
 
-      const aspect = 0.84 + hAspect * 0.1
-      const orbitRot = majorTilt + (hTilt - 0.5) * 0.36
+      const pMinGap = orbitRingGap(idx, P_ORBIT_NEAR_GAP, P_ORBIT_FAR_GAP, ORBIT_GAP_DECAY)
+      const approxA = idx === 0 ? minB / sysBaseAspect : prevPA + pMinGap / sysBaseAspect
+      const aspectSpread = Math.min(0.06, (0.2 * pMinGap) / Math.max(approxA, 1.0))
+      const aspect = clamp(sysBaseAspect + (hAspect - 0.5) * aspectSpread, 0.84, 0.94)
+      const orbitRot = majorTilt + orbitTiltJitter(hTilt, approxA, pMinGap, aspect, 0, 0.18)
 
       let a: number
       if (idx === 0) {

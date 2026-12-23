@@ -75,6 +75,27 @@ function findBestStar(
   return bestStar ? { kind: 'star', id: bestStar.id } : null
 }
 
+function collectNearbySystemIds(
+  worldPoint: WorldPoint,
+  universe: RenderUniverse,
+  positions: EvaluatedUniversePositions,
+  margin: number
+): Set<number> | null {
+  if (universe.systems.length === 0) return null
+  const nearby = new Set<number>()
+  for (const sys of universe.systems) {
+    const sp = positions.systems.get(sys.id)
+    if (!sp) continue
+    const reach = sys.boundingRadius + margin
+    const dx = worldPoint.x - sp.x
+    const dy = worldPoint.y - sp.y
+    if (dx * dx + dy * dy <= reach * reach) {
+      nearby.add(sys.id)
+    }
+  }
+  return nearby
+}
+
 function findBestPlanet(
   worldPoint: WorldPoint,
   universe: RenderUniverse,
@@ -82,8 +103,10 @@ function findBestPlanet(
   safeZoom: number,
   lod: LodTier
 ): UniverseHitTarget | null {
+  const nearbySystems = collectNearbySystemIds(worldPoint, universe, positions, Math.max(80, 32 / safeZoom))
   let bestPlanet: { id: string; dist: number } | null = null
   for (const planet of universe.planets) {
+    if (nearbySystems !== null && !nearbySystems.has(planet.systemId)) continue
     const pos = positions.planets.get(planet.id)
     if (!pos) continue
     const hitRadius = planetHitRadius(planet, safeZoom, lod)
@@ -250,9 +273,11 @@ export function hitTestPlanetOrbit(
   if (!canHoverPlanetOrbits(safeZoom, lod)) return null
 
   const tolerance = Math.max(7 / safeZoom, 5)
+  const nearbySystems = collectNearbySystemIds(worldPoint, universe, positions, tolerance + 60)
   let best: { id: string; dist: number } | null = null
 
   for (const pl of universe.planets) {
+    if (nearbySystems !== null && !nearbySystems.has(pl.systemId)) continue
     const a = pl.orbit.semiMajor
     const b = pl.orbit.semiMinor
     if (a <= 0 || b <= 0 || b * safeZoom < MIN_ORBIT_HOVER_SCREEN_RADIUS) continue

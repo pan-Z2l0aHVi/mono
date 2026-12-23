@@ -2,7 +2,6 @@ package maplayout
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
 )
@@ -34,30 +33,17 @@ func scaleStarRadii(stars []*starWork) {
 	}
 }
 
-// maxPlanetsOnRing 计算给定短半轴 b、偏心率 ecc 与相邻行星最小安全净空 minSafe 下的最大共轨容量。
-// 对开普勒椭圆轨道 M = E + e·sin(E)，有 dE/dM >= 1/(1+e)，故均匀平近点角间距 ΔM = 2π/N 下
-// 任意两相邻行星的弦长严格 >= 2·b·sin(π/(N·(1+e)))，满足 >= minSafe 即可保证全时刻严格零碰撞。
-func maxPlanetsOnRing(b, ecc, minSafe float64) int {
-	if b <= 0 || minSafe <= 0 {
-		return 1
-	}
-	ratio := minSafe / (2.0 * b)
-	if ratio >= 1.0 {
-		return 1
-	}
-	denom := (1.0 + math.Abs(ecc)) * math.Asin(ratio)
-	if denom <= 1e-9 {
-		return 1
-	}
-	n := int(math.Floor(math.Pi / denom))
-	if n < 1 {
-		return 1
-	}
-	return n
+// orbitTiltJitter 根据当前轨道半径与安全间距自动收束倾角抖动幅度：
+// 内圈保留显著进动倾角差异（更具星系动感），外圈随半径增大平滑收敛到共面嵌套椭圆，杜绝指数级包络爆炸。
+func orbitTiltJitter(unit, approxA, ringGap, baseAspect, ecc, maxHalfSpan float64) float64 {
+	geomScale := math.Max(approxA*(1.0-baseAspect+math.Abs(ecc)+0.02), 1.0)
+	halfSpan := math.Min(maxHalfSpan, (0.28*ringGap)/geomScale)
+	return (unit - 0.5) * 2.0 * halfSpan
 }
 
-// layoutExclusiveOrbits 为每颗恒星排布 S 型专属椭圆轨道：按轨道周长安全容量将多颗行星共轨均匀排布，
-// 同一轨道环上的行星共享角速度与轨道几何参数，确保全时刻严格零碰撞并大幅压缩多资源恒星包络半径。
+// layoutExclusiveOrbits 为每颗恒星排布 S 型独立椭圆轨道（1 行星 1 轨，不共轨）：
+// 近恒星轨道保留更大间距防止卫星/行星环碰撞，远轨道平滑收紧至本体防碰撞紧凑间距；
+// 每颗行星拥有独立的偏心率、进动倾角与开普勒角速度，并保证全时刻同星系内零碰撞且线性包络增长。
 func layoutExclusiveOrbits(stars []*starWork) {
 	for _, sw := range stars {
 		sort.Slice(sw.exclusivePlanets, func(i, j int) bool {
@@ -72,72 +58,60 @@ func layoutExclusiveOrbits(stars []*starWork) {
 		baseClearR := starVisR + labelSafeBand + planetVisualRadius + minBodyClearance
 		maxExtent := minEnv
 		starSpin := spinDirection(sw.tagID + ":star-spin")
+		hStarAspect := float64(fnv32a(sw.tagID+":star-aspect")) / float64(math.MaxUint32)
+		starBaseAspect := 0.87 + hStarAspect*0.06
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
-		sMinGap := 2*planetVisualRadius + minBodyClearance
-		sRingSafeChord := sMinGap + 2.0
 		var packer orbitRingPacker
 
-		total := len(sw.exclusivePlanets)
-		cursor := 0
-		for ringIdx := 0; cursor < total; ringIdx++ {
-			ringSeed := fmt.Sprintf("%s:s-ring-%d", sw.tagID, ringIdx)
-			hTilt := float64(fnv32a(ringSeed+":orbit-tilt")) / float64(math.MaxUint32)
-			hEcc := float64(fnv32a(ringSeed+":orbit-ecc")) / float64(math.MaxUint32)
-			hGap := float64(fnv32a(ringSeed+":orbit-gap")) / float64(math.MaxUint32)
+		for idx, res := range sw.exclusivePlanets {
+			hTilt := float64(fnv32a(res.ResourceID+":orbit-tilt")) / float64(math.MaxUint32)
+			hEcc := float64(fnv32a(res.ResourceID+":orbit-ecc")) / float64(math.MaxUint32)
+			hGap := float64(fnv32a(res.ResourceID+":orbit-gap")) / float64(math.MaxUint32)
 
-			// 宇宙学自然轨道：内圈近圆，外圈偏心率略增；每条轨道带有轻微进动倾角与非等距间距
-			ecc := 0.04 + math.Min(0.11, float64(ringIdx)*0.014+hEcc*0.05)
-			aspect := math.Max(0.84, math.Sqrt(1.0-ecc*ecc)*(0.92+hEcc*0.06))
+			ringGap := orbitRingGap(idx, sOrbitNearGap, sOrbitFarGap, orbitGapDecay)
+			approxA := packer.prevA + ringGap/starBaseAspect
+			if idx == 0 {
+				approxA = baseClearR / starBaseAspect
+			}
+			// 内圈保留显著偏心与倾角差异，外圈平滑收敛保持星盘共面嵌套（线性包络不爆炸）
+			eccSpread := math.Min(0.05, (0.20*ringGap)/math.Max(approxA, 1.0))
+			ecc := 0.04 + hEcc*eccSpread
+			aspectSpread := math.Min(0.04, (0.18*ringGap)/math.Max(approxA, 1.0))
+			aspect := clampFloat(starBaseAspect+(hEcc-0.5)*aspectSpread, 0.84, math.Sqrt(1.0-ecc*ecc))
 			minFactor := ellipseFocusMinFactor(ecc, aspect)
-			orbitRot := sw.tiltAngle + (hTilt-0.5)*0.40
+			orbitRot := sw.tiltAngle + orbitTiltJitter(hTilt, approxA, ringGap, aspect, ecc, 0.20)
 			cosR := math.Cos(orbitRot)
 			sinR := math.Sin(orbitRot)
 
-			a, b, fShift := packer.place(baseClearR, sMinGap, ecc, aspect, minFactor, orbitRot, hGap)
-
-			capOnRing := maxPlanetsOnRing(b, ecc, sRingSafeChord)
-			remaining := total - cursor
-			count := capOnRing
-			if remaining < count {
-				count = remaining
-			}
-
-			// 同环行星共享完全一致的轨道角速度（无个体微扰或逆行差异），保证任意时刻相位差恒定不追尾
-			ringSpeed := planetAngularSpeed(a, sTypeOrbitSpeed, ringSeed, starSpin)
-			phaseBase := -math.Pi*0.35 + float64(ringIdx)*goldenAngle*1.15
-			phaseStep := (2 * math.Pi) / float64(count)
-
-			for k := 0; k < count; k++ {
-				res := sw.exclusivePlanets[cursor+k]
-				m0 := phaseBase + float64(k)*phaseStep
-				theta := solveKeplerEccentricAnomaly(m0, ecc)
-				ex := fShift + math.Cos(theta)*a
-				ey := math.Sin(theta) * b
-				localX := ex*cosR - ey*sinR
-				localY := ex*sinR + ey*cosR
-				sw.sPlanets = append(sw.sPlanets, PlanetLayout{
-					ResourceID: res.ResourceID,
-					StarIDs:    []string{sw.tagID},
-					Shared:     false,
-					X:          localX,
-					Y:          localY,
-					Radius:     planetRadius,
-					Orbit: OrbitParams{
-						Kind:         OrbitKindExclusive,
-						SemiMajor:    a,
-						SemiMinor:    b,
-						FocusShift:   fShift,
-						Rotation:     orbitRot,
-						InitialPhase: theta,
-						AngularSpeed: ringSpeed,
-					},
-				})
-			}
+			a, b, fShift := packer.place(baseClearR, ringGap, ecc, aspect, minFactor, orbitRot, hGap)
+			speed := planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin)
+			m0 := -math.Pi*0.35 + float64(idx)*goldenAngle*1.15
+			theta := solveKeplerEccentricAnomaly(m0, ecc)
+			ex := fShift + math.Cos(theta)*a
+			ey := math.Sin(theta) * b
+			localX := ex*cosR - ey*sinR
+			localY := ex*sinR + ey*cosR
+			sw.sPlanets = append(sw.sPlanets, PlanetLayout{
+				ResourceID: res.ResourceID,
+				StarIDs:    []string{sw.tagID},
+				Shared:     false,
+				X:          localX,
+				Y:          localY,
+				Radius:     planetRadius,
+				Orbit: OrbitParams{
+					Kind:         OrbitKindExclusive,
+					SemiMajor:    a,
+					SemiMinor:    b,
+					FocusShift:   fShift,
+					Rotation:     orbitRot,
+					InitialPhase: theta,
+					AngularSpeed: speed,
+				},
+			})
 			extent := a*(1.0+ecc) + planetVisualRadius + 24.0
 			if extent > maxExtent {
 				maxExtent = extent
 			}
-			cursor += count
 		}
 		sw.envRadius = maxExtent
 	}
@@ -432,12 +406,12 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork) error {
 				innerCoreR = ext
 			}
 		}
-		// 3 颗及以上恒星的星团在前端存在平滑饱和的多体微扰摆动（<= 36），预留 48px 外包络净空
+		// 3 颗及以上恒星的星团在前端存在平滑饱和的混沌多体扰动（<= 88），预留 108px 外包络净空
 		if m >= 3 {
-			innerCoreR += 48.0
+			innerCoreR += 108.0
 		}
 
-		// P 型环多星共轨椭圆轨道（按归属恒星数 ASC、CreatedAt ASC、ResourceID ASC 确定性排序，按安全容量共轨排布）。
+		// P 型环多星独立椭圆轨道（1 共享行星 1 轨，近核大间距、远轨道紧凑，全时刻零碰撞）。
 		sort.Slice(sys.shared, func(i, j int) bool {
 			if len(sys.shared[i].TagIDs) != len(sys.shared[j].TagIDs) {
 				return len(sys.shared[i].TagIDs) < len(sys.shared[j].TagIDs)
@@ -454,69 +428,58 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork) error {
 
 		systemSpin := spinDirection(sys.minTagID + ":system-spin")
 		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
+		hSysAspect := float64(fnv32a(sys.minTagID+":p-base-aspect")) / float64(math.MaxUint32)
+		sysBaseAspect := 0.86 + hSysAspect*0.07
 		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
-		pMinGap := 2*sharedPlanetVisualRadius + minBodyClearance + 2.0
-		pRingSafeChord := pMinGap + 2.0
 		var packer orbitRingPacker
 
-		totalShared := len(sys.shared)
-		cursor := 0
-		for ringIdx := 0; cursor < totalShared; ringIdx++ {
-			ringSeed := fmt.Sprintf("%s:p-ring-%d", sys.minTagID, ringIdx)
-			hTilt := float64(fnv32a(ringSeed+":p-tilt")) / float64(math.MaxUint32)
-			hAspect := float64(fnv32a(ringSeed+":p-aspect")) / float64(math.MaxUint32)
-			hGap := float64(fnv32a(ringSeed+":p-gap")) / float64(math.MaxUint32)
+		for idx, res := range sys.shared {
+			hTilt := float64(fnv32a(res.ResourceID+":p-tilt")) / float64(math.MaxUint32)
+			hAspect := float64(fnv32a(res.ResourceID+":p-aspect")) / float64(math.MaxUint32)
+			hGap := float64(fnv32a(res.ResourceID+":p-gap")) / float64(math.MaxUint32)
 
-			aspect := 0.84 + hAspect*0.10
-			orbitRot := majorTilt + (hTilt-0.5)*0.36
+			ringGap := orbitRingGap(idx, pOrbitNearGap, pOrbitFarGap, orbitGapDecay)
+			approxA := packer.prevA + ringGap/sysBaseAspect
+			if idx == 0 {
+				approxA = minB / sysBaseAspect
+			}
+			// 外圈平滑收束偏扁率与倾角抖动，避免相邻 P 型独立椭圆交叉导致指数级包络膨胀
+			aspectSpread := math.Min(0.06, (0.20*ringGap)/math.Max(approxA, 1.0))
+			aspect := clampFloat(sysBaseAspect+(hAspect-0.5)*aspectSpread, 0.84, 0.94)
+			orbitRot := majorTilt + orbitTiltJitter(hTilt, approxA, ringGap, aspect, 0, 0.18)
 			cosT := math.Cos(orbitRot)
 			sinT := math.Sin(orbitRot)
 
-			a, b, _ := packer.place(minB, pMinGap, 0, aspect, aspect, orbitRot, hGap)
-
-			capOnRing := maxPlanetsOnRing(b, 0, pRingSafeChord)
-			remaining := totalShared - cursor
-			count := capOnRing
-			if remaining < count {
-				count = remaining
-			}
-
-			ringSpeed := planetAngularSpeed(a, pTypeOrbitSpeed, ringSeed, systemSpin)
-			phaseBase := -math.Pi*0.42 + float64(ringIdx)*goldenAngle*1.18
-			phaseStep := (2 * math.Pi) / float64(count)
-
-			for k := 0; k < count; k++ {
-				res := sys.shared[cursor+k]
-				theta := phaseBase + float64(k)*phaseStep
-				ex := math.Cos(theta) * a
-				ey := math.Sin(theta) * b
-				px := ex*cosT - ey*sinT
-				py := ex*sinT + ey*cosT
-				starIDs := make([]string, len(res.TagIDs))
-				copy(starIDs, res.TagIDs)
-				sys.pPlanets = append(sys.pPlanets, PlanetLayout{
-					ResourceID: res.ResourceID,
-					StarIDs:    starIDs,
-					Shared:     true,
-					X:          px,
-					Y:          py,
-					Radius:     sharedPlanetRadius,
-					Orbit: OrbitParams{
-						Kind:         OrbitKindShared,
-						SemiMajor:    a,
-						SemiMinor:    b,
-						FocusShift:   0,
-						Rotation:     orbitRot,
-						InitialPhase: theta,
-						AngularSpeed: ringSpeed,
-					},
-				})
-			}
+			a, b, _ := packer.place(minB, ringGap, 0, aspect, aspect, orbitRot, hGap)
+			speed := planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin)
+			theta := -math.Pi*0.42 + float64(idx)*goldenAngle*1.18
+			ex := math.Cos(theta) * a
+			ey := math.Sin(theta) * b
+			px := ex*cosT - ey*sinT
+			py := ex*sinT + ey*cosT
+			starIDs := make([]string, len(res.TagIDs))
+			copy(starIDs, res.TagIDs)
+			sys.pPlanets = append(sys.pPlanets, PlanetLayout{
+				ResourceID: res.ResourceID,
+				StarIDs:    starIDs,
+				Shared:     true,
+				X:          px,
+				Y:          py,
+				Radius:     sharedPlanetRadius,
+				Orbit: OrbitParams{
+					Kind:         OrbitKindShared,
+					SemiMajor:    a,
+					SemiMinor:    b,
+					FocusShift:   0,
+					Rotation:     orbitRot,
+					InitialPhase: theta,
+					AngularSpeed: speed,
+				},
+			})
 			ext := a + sharedPlanetVisualRadius + 24.0
 			if ext > maxExtent {
 				maxExtent = ext
 			}
-			cursor += count
 		}
 		sys.boundingR = maxExtent
 	}

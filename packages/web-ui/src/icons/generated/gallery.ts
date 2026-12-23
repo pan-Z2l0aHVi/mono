@@ -151,6 +151,7 @@ import octiconMarkGithub24 from './octicon-mark-github-24'
 import octiconTrash16 from './octicon-trash-16'
 import oouiClose from './ooui-close'
 import pajamasResize from './pajamas-resize'
+import pepiconsPopHashCircle from './pepicons-pop-hash-circle'
 import radixIconsPanelLeftMinimized from './radix-icons-panel-left-minimized'
 import radixIconsReset from './radix-icons-reset'
 import radixIconsTrash from './radix-icons-trash'
@@ -268,6 +269,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideGlobe,
   lucideGraphStar,
   lucideHash,
+  pepiconsPopHashCircle,
   lucideHeadphones,
   lucideHeart,
   lucideHouse,

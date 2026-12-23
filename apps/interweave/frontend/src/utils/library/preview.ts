@@ -116,12 +116,19 @@ function emptyTarget(
 
 /**
  * 判定资源触发预览时是否应直接打开独立网页新窗口（退役 iframe，不弹出预览抽屉）：
- * 仅命中非直链媒体（非 image/video/audio）且地址合法的 HTTP(S) URL 来源。
+ * 仅命中非直链媒体（非 image/video/audio）、非压缩包（archive 直链会导致 WebView 白屏）且地址合法的 HTTP(S) URL 来源。
  */
 export function resolveWebPreviewTarget(resource: ResourceView | null): WebPreviewTarget | null {
   const source = resource ? primarySource(resource) : null
   if (!resource || !source || source.type !== 'url' || !source.location) return null
-  if (resource.kind === 'image' || resource.kind === 'video' || resource.kind === 'audio') return null
+  if (
+    resource.kind === 'image' ||
+    resource.kind === 'video' ||
+    resource.kind === 'audio' ||
+    resource.kind === 'archive'
+  ) {
+    return null
+  }
   try {
     const parsed = new URL(source.location)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null

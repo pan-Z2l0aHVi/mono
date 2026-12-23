@@ -5,7 +5,7 @@ import {
   akarIconsPlay,
   cooliconsHash,
   lucideGalleryHorizontalEnd,
-  lucideHash
+  pepiconsPopHashCircle
 } from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -379,7 +379,7 @@ describe('图谱页与相册页 Header 图标更新', () => {
     expect(sizeIcon?.icon).toEqual(lucideGalleryHorizontalEnd)
   })
 
-  it('管理/编辑标签入口统一使用 lucide:hash，标签前缀 # 保持 coolicons:hash 不变', async () => {
+  it('管理/编辑标签入口统一使用 pepicons-pop:hash-circle，标签前缀 # 保持 coolicons:hash 不变', async () => {
     const sampleSource: ResourceSourceView = {
       id: 'src-tag-icon',
       type: 'url',
@@ -459,9 +459,9 @@ describe('图谱页与相册页 Header 图标更新', () => {
       | null
     const pillIcon = pillHost.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
 
-    expect(queueIcon?.icon).toEqual(lucideHash)
-    expect(menuIcon?.icon).toEqual(lucideHash)
-    expect(drawerIcon?.icon).toEqual(lucideHash)
+    expect(queueIcon?.icon).toEqual(pepiconsPopHashCircle)
+    expect(menuIcon?.icon).toEqual(pepiconsPopHashCircle)
+    expect(drawerIcon?.icon).toEqual(pepiconsPopHashCircle)
     expect(pillIcon?.icon).toEqual(cooliconsHash)
   })
 })

@@ -141,9 +141,14 @@ const (
 	starVisualHaloFactor     = 1.74               // 覆盖外层同心几何光晕 + 描边 + 高亮余量
 	planetVisualRadius       = 25.5               // 覆盖微观行星外环 + 装饰环/微缩卫星最大包络
 	sharedPlanetVisualRadius = 28.0               // 覆盖微观共享行星外环 + 装饰环/微缩卫星最大包络
-	cometRadius              = 7.5
-	cometVisualRadius        = 10.5
+	cometRadius              = 5.2
+	cometVisualRadius        = 8.2
 	minBodyClearance         = 14.0 // 任意两天体可视外缘间保底净空距离
+	sOrbitNearGap            = 58.0 // 近恒星 S 型轨道间距：留出卫星/土星环净空防碰撞
+	sOrbitFarGap             = 26.0 // 远轨道 S 型紧凑间距：严格大于微观行星外环直径（2*11.2=22.4）防本体碰撞
+	pOrbitNearGap            = 62.0 // 近多星核 P 型轨道间距：留出卫星/土星环净空
+	pOrbitFarGap             = 29.0 // 远轨道 P 型紧凑间距：严格大于微观共享行星外环直径（2*12.44=24.88）
+	orbitGapDecay            = 3.5  // 轨道间距从 nearGap 指数衰减到 farGap 的特征圈数
 	labelSafeBand            = 28.0
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
@@ -164,7 +169,7 @@ const (
 	spiralR0                 = 620.0
 	spiralK                  = 0.52
 	spiralKneeT              = 4.2 // 混合对数-阿基米德螺线拐点，外圈等臂距线性扩展
-	galacticAngularSpeed     = -0.005
+	galacticAngularSpeed     = -0.025
 	coreMinAngularSpeed      = 0.036
 	coreMaxAngularSpeed      = 0.140
 )

@@ -127,7 +127,7 @@ catalog:
   '@iconify-json/ci': ^1.2.4
   '@iconify-json/codex': ^1.2.6
   '@iconify-json/codicon': ^1.2.79
-  '@iconify-json/coolicons': ^1.2.6
+  '@iconify-json/coolicons': ^1.2.7
   '@iconify-json/hugeicons': ^1.2.36
   '@iconify-json/icon-park-outline': ^1.2.4
   '@iconify-json/wordpress': ^1.2.33
@@ -136,6 +136,7 @@ catalog:
   '@iconify-json/thesvg-color': ^1.2.36
   '@iconify-json/uix': ^1.2.0
   '@iconify-json/uix-sharp': ^1.2.0
+  '@iconify-json/pepicons-pop': ^1.2.4
 
 catalogMode: prefer
 
@@ -171,3 +172,4 @@ minimumReleaseAgeExclude:
   - parse5-parser-stream@8.1.1
   - parse5@8.1.1
   - '@iconify-json/vadivam@1.2.10'
+  - '@iconify-json/coolicons@1.2.7'

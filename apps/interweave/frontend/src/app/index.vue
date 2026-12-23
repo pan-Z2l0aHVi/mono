@@ -47,8 +47,50 @@ const { suppressed } = useStartupRevealSuppression(() => settings.loadSettled &&
 // 的滚动位置，这个模式下它仍是 html（documentElement），窗口滚动语义保持原生，不受影响。
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
+// 部分桌面 WebView（如 macOS WKWebView）首次激活窗口时会自动把焦点与 :focus-visible 环
+// 落到文档首个可聚焦元素（即侧边栏导航按钮）。仅在用户尚未发生任何键鼠交互的启动窗口内
+// 清除该默认焦点，保留正常的 Tab 键盘顺序与聚焦环。
+let userInteracted = false
+const markInteracted = () => {
+  userInteracted = true
+  window.removeEventListener('keydown', markInteracted, true)
+  window.removeEventListener('pointerdown', markInteracted, true)
+}
+const clearInitialNavFocus = () => {
+  if (userInteracted) return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.closest('[aria-label="应用导航"]')) {
+    active.blur()
+  }
+}
+let stopRevealWatch: (() => void) | undefined
+onScopeDispose(() => {
+  window.removeEventListener('keydown', markInteracted, true)
+  window.removeEventListener('pointerdown', markInteracted, true)
+  stopRevealWatch?.()
+})
+
 onMounted(() => {
   initPageScrollbars(document.body)
+
+  window.addEventListener('keydown', markInteracted, { capture: true, once: true })
+  window.addEventListener('pointerdown', markInteracted, { capture: true, once: true })
+
+  requestAnimationFrame(() => {
+    clearInitialNavFocus()
+    if (!suppressed.value) markInteracted()
+  })
+  if (suppressed.value) {
+    stopRevealWatch = watch(suppressed, isSuppressed => {
+      if (isSuppressed) return
+      stopRevealWatch?.()
+      stopRevealWatch = undefined
+      requestAnimationFrame(() => {
+        clearInitialNavFocus()
+        markInteracted()
+      })
+    })
+  }
 })
 
 /*

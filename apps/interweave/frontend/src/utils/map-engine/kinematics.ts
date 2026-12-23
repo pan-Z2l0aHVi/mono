@@ -54,7 +54,8 @@ export function solveKeplerEccentricAnomaly(meanAnomaly: number, eccentricity: n
   if (eccentricity === 0) return meanAnomaly
   const e = Math.max(-MAX_KEPLER_ECCENTRICITY, Math.min(MAX_KEPLER_ECCENTRICITY, eccentricity))
   const m = meanAnomaly - TWO_PI * Math.round(meanAnomaly / TWO_PI)
-  let E = m
+  // 低偏心率使用一阶谐波初值加速 Newton 收敛（2-3 步达 <1e-12）
+  let E = Math.abs(e) <= 0.25 ? m - e * Math.sin(m) : m
   for (let i = 0; i < MAX_KEPLER_ITERATIONS; i++) {
     const f = E + e * Math.sin(E) - m
     if (Math.abs(f) < KEPLER_TOLERANCE) break
@@ -62,6 +63,74 @@ export function solveKeplerEccentricAnomaly(meanAnomaly: number, eccentricity: n
     E -= f / fp
   }
   return E
+}
+
+interface PrecomputedPlanetOrbit {
+  cosR: number
+  sinR: number
+  ecc: number
+  m0: number
+  spinSpeed: number
+  orbitKey: string
+}
+
+interface PrecomputedCometOrbit {
+  cosR: number
+  sinR: number
+  ecc: number
+  m0: number
+  spinSpeed: number
+}
+
+interface PrecomputedUniverseKinematics {
+  sysClockKeyById: Map<number, string>
+  planets: PrecomputedPlanetOrbit[]
+  comets: PrecomputedCometOrbit[]
+  planetCount: number
+  cometCount: number
+}
+
+const precomputedCache = new WeakMap<RenderUniverse, PrecomputedUniverseKinematics>()
+
+function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverseKinematics {
+  const cached = precomputedCache.get(universe)
+  if (cached && cached.planetCount === universe.planets.length && cached.cometCount === universe.comets.length) {
+    return cached
+  }
+  const sysClockKeyById = new Map<number, string>()
+  for (const sys of universe.systems) {
+    sysClockKeyById.set(sys.id, systemClockKey(sys))
+  }
+  const planets: PrecomputedPlanetOrbit[] = universe.planets.map(pl => {
+    const ecc = pl.orbit.semiMajor > 0 ? pl.orbit.focusShift / pl.orbit.semiMajor : 0
+    return {
+      cosR: Math.cos(pl.orbit.rotation),
+      sinR: Math.sin(pl.orbit.rotation),
+      ecc,
+      m0: pl.orbit.initialPhase + ecc * Math.sin(pl.orbit.initialPhase),
+      spinSpeed: computeBodySpinAngularSpeed(pl.id, 'planet'),
+      orbitKey: planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))
+    }
+  })
+  const comets: PrecomputedCometOrbit[] = universe.comets.map(cm => {
+    const ecc = cm.orbit.semiMajor > 0 ? cm.orbit.focusShift / cm.orbit.semiMajor : 0
+    return {
+      cosR: Math.cos(cm.orbit.rotation),
+      sinR: Math.sin(cm.orbit.rotation),
+      ecc,
+      m0: cm.orbit.initialPhase + ecc * Math.sin(cm.orbit.initialPhase),
+      spinSpeed: computeBodySpinAngularSpeed(cm.id, 'comet')
+    }
+  })
+  const next: PrecomputedUniverseKinematics = {
+    sysClockKeyById,
+    planets,
+    comets,
+    planetCount: universe.planets.length,
+    cometCount: universe.comets.length
+  }
+  precomputedCache.set(universe, next)
+  return next
 }
 
 /**
@@ -114,29 +183,29 @@ export function evaluateSystemPosition(
   }
 }
 
-const STAR_WOBBLE_MIN_AMP = 14
-const STAR_WOBBLE_MAX_AMP = 26
-export const STAR_N_BODY_MAX_OFFSET = 36
+const STAR_WOBBLE_MIN_AMP = 36
+const STAR_WOBBLE_MAX_AMP = 68
+export const STAR_N_BODY_MAX_OFFSET = 88
 
 /**
- * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界多体扰动：
- * 叠加温和径向呼吸、切向角相位差速漂移与双谐波利萨如位移，并对相对静态坐标的总位移施加
- * C∞ 平滑饱和（36 * tanh(d / 36)），确保位移严格小于 36px（低于后端 48px 内核缓冲）；
+ * 为多星系统（双星及 3 颗及以上星团）计算单颗恒星在自身引力势阱内的独立有界混沌多体扰动：
+ * 叠加较大径向呼吸、独立切向角相位差速漂移与三谐波无理频率比利萨如位移，并对相对静态坐标的
+ * 总位移施加 C∞ 平滑饱和（88 * tanh(d / 88)），确保位移严格小于 88px（低于后端 108px 内核缓冲）；
  * t=0 时恒与静态布局严格一致。
  */
 function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint {
   if (coreTime === 0) return { x: star.localX, y: star.localY }
   const baseR = Math.hypot(star.localX, star.localY)
-  const scale = Math.min(1.15, Math.max(0.7, baseR / 260))
+  const scale = Math.min(1.2, Math.max(0.75, baseR / 260))
 
-  // 1) 相对星系质心的温和径向呼吸（±5%~9%）与独立角相位差速摆动（±0.06~0.11 rad）
-  const radialAmp = 0.05 + hashUnit16(star.id, 7) * 0.04
-  const radialFreq = 0.26 + hashUnit16(star.id, 13) * 0.24
+  // 1) 相对星系质心的明显径向呼吸（±10%~18%）与独立角相位差速摆动（±0.16~0.34 rad）
+  const radialAmp = 0.1 + hashUnit16(star.id, 7) * 0.08
+  const radialFreq = 0.38 + hashUnit16(star.id, 13) * 0.48
   const radialDir = hashUnit16(star.id, 17) >= 0.5 ? 1 : -1
   const radialScale = 1 + radialAmp * Math.sin(radialDir * radialFreq * coreTime)
 
-  const driftAmp = 0.06 + hashUnit16(star.id, 19) * 0.05
-  const driftFreq = 0.2 + hashUnit16(star.id, 29) * 0.22
+  const driftAmp = 0.16 + hashUnit16(star.id, 19) * 0.18
+  const driftFreq = 0.32 + hashUnit16(star.id, 29) * 0.46
   const driftDir = hashUnit16(star.id, 31) >= 0.5 ? 1 : -1
   const deltaAngle = driftAmp * Math.sin(driftDir * driftFreq * coreTime)
 
@@ -145,15 +214,24 @@ function evaluateStarNBodyOffset(star: RenderStar, coreTime: number): WorldPoint
   const rx = (star.localX * cosD - star.localY * sinD) * radialScale
   const ry = (star.localX * sinD + star.localY * cosD) * radialScale
 
-  // 2) 独立双谐波利萨如引力微扰位移
+  // 2) 独立三谐波无理频率比利萨如混沌扰动（避免刚体铁板一块与明显周期重复）
   const amp = (STAR_WOBBLE_MIN_AMP + hashUnit16(star.id, 11) * (STAR_WOBBLE_MAX_AMP - STAR_WOBBLE_MIN_AMP)) * scale
-  const fx = 0.28 + hashUnit16(star.id, 23) * 0.26
-  const fy = 0.23 + hashUnit16(star.id, 37) * 0.26
+  const fx = 0.42 + hashUnit16(star.id, 23) * 0.46
+  const fy = 0.36 + hashUnit16(star.id, 37) * 0.48
   const dirX = hashUnit16(star.id, 53) >= 0.5 ? 1 : -1
   const dirY = hashUnit16(star.id, 71) >= 0.5 ? 1 : -1
   const tilt = hashUnit16(star.id, 89) * Math.PI
-  const lx = amp * (0.76 * Math.sin(dirX * fx * coreTime) + 0.24 * Math.sin(dirY * (fx * 1.63) * coreTime))
-  const ly = amp * 0.78 * (0.74 * Math.sin(dirY * fy * coreTime) + 0.26 * Math.sin(dirX * (fy * 1.47) * coreTime))
+  const lx =
+    amp *
+    (0.56 * Math.sin(dirX * fx * coreTime) +
+      0.28 * Math.sin(dirY * (fx * 1.618) * coreTime) +
+      0.16 * Math.sin(-dirX * (fx * 2.414) * coreTime))
+  const ly =
+    amp *
+    0.85 *
+    (0.54 * Math.sin(dirY * fy * coreTime) +
+      0.3 * Math.sin(dirX * (fy * 1.732) * coreTime) +
+      0.16 * Math.sin(-dirY * (fy * 2.236) * coreTime))
   const cosT = Math.cos(tilt)
   const sinT = Math.sin(tilt)
 
@@ -314,7 +392,11 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
 export interface EvaluateUniverseOptions {
   /** 为 true 时跳过普通行星运动学求值，仅求值 includedPlanetIds 中的聚焦/悬停/搜索行星（宏观子像素 LOD 优化） */
   skipPlanets?: boolean
+  /** 仅求值该星系集合内的行星（与 includedPlanetIds 取并集），实现视锥前移剔除 */
+  visibleSystemIds?: ReadonlySet<number>
   includedPlanetIds?: ReadonlySet<string>
+  /** 若提供，则仅求值星系与恒星（用于先算出视口 visibleSystemIds 再二次筛选行星） */
+  systemsAndStarsOnly?: boolean
 }
 
 export function evaluateUniversePositions(
@@ -329,19 +411,16 @@ export function evaluateUniversePositions(
   const hasCoreOffsets = !isScalar && (clocks.systemCorePauseOffsets?.size ?? 0) > 0
   const hasPlanetOffsets = !isScalar && (clocks.planetOrbitPauseOffsets?.size ?? 0) > 0
   const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
+  const pre = getPrecomputedKinematics(universe)
 
   const systems = new Map<number, EvaluatedSystemPos>()
   const sysCoreTimeById = new Map<number, number>()
   const sysStarCountById = new Map<number, number>()
-  const sysKeyById = hasCoreOffsets || hasPlanetOffsets ? new Map<number, string>() : null
   for (const sys of universe.systems) {
     let coreTime = masterTime
-    if (sysKeyById) {
-      const sk = systemClockKey(sys)
-      sysKeyById.set(sys.id, sk)
-      if (hasCoreOffsets) {
-        coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
-      }
+    if (hasCoreOffsets) {
+      const sk = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
+      coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
     }
     sysCoreTimeById.set(sys.id, coreTime)
     sysStarCountById.set(sys.id, sys.starIds.length)
@@ -361,28 +440,108 @@ export function evaluateUniversePositions(
   }
 
   const planets = new Map<string, EvaluatedPlanetPos>()
-  const skipPlanets = options?.skipPlanets === true
-  const includedPlanetIds = options?.includedPlanetIds
-  for (const planet of universe.planets) {
-    if (skipPlanets && !includedPlanetIds?.has(planet.id)) continue
-    const pTime = hasPlanetOffsets
-      ? masterTime -
-        (clocks.planetOrbitPauseOffsets!.get(planetOrbitKey(planet, sysKeyById?.get(planet.systemId))) ?? 0)
-      : masterTime
-    const pos = evaluatePlanetPosition(planet, pTime, stars, systems)
-    const spinAngle = evaluateBodySpinAngle(planet.id, 'planet', pTime)
-    const off = transitionOffsets?.get(`res:${planet.id}`)
-    planets.set(planet.id, off ? { x: pos.x + off.x, y: pos.y + off.y, spinAngle } : { x: pos.x, y: pos.y, spinAngle })
+  const comets = new Map<string, EvaluatedCometPos>()
+  if (options?.systemsAndStarsOnly) {
+    return { systems, stars, planets, comets }
   }
 
-  const comets = new Map<string, EvaluatedCometPos>()
-  for (const comet of universe.comets) {
+  const skipPlanets = options?.skipPlanets === true
+  const visibleSystemIds = options?.visibleSystemIds
+  const includedPlanetIds = options?.includedPlanetIds
+  const planetList = universe.planets
+  const prePlanets = pre.planets
+
+  for (let i = 0; i < planetList.length; i++) {
+    const planet = planetList[i]!
+    const isIncluded = includedPlanetIds !== undefined && includedPlanetIds.has(planet.id)
+    if (skipPlanets && !isIncluded) continue
+    if (visibleSystemIds !== undefined && !isIncluded && !visibleSystemIds.has(planet.systemId)) continue
+
+    const pk = prePlanets[i]!
+    const pTime = hasPlanetOffsets ? masterTime - (clocks.planetOrbitPauseOffsets!.get(pk.orbitKey) ?? 0) : masterTime
+
+    const { orbit } = planet
+    let px: number
+    let py: number
+    if (orbit.kind === 'shared') {
+      const center = systems.get(planet.systemId)
+      if (!center) {
+        px = planet.x
+        py = planet.y
+      } else {
+        const theta = orbit.initialPhase + orbit.angularSpeed * pTime
+        const ex = Math.cos(theta) * orbit.semiMajor
+        const ey = Math.sin(theta) * orbit.semiMinor
+        px = center.x + ex * pk.cosR - ey * pk.sinR
+        py = center.y + ex * pk.sinR + ey * pk.cosR
+      }
+    } else {
+      const parentStarId = planet.starIds[0]
+      const anchor = parentStarId ? stars.get(parentStarId) : undefined
+      if (!anchor) {
+        px = planet.x
+        py = planet.y
+      } else {
+        const theta =
+          pTime !== 0 && orbit.semiMajor > 0 && Math.abs(orbit.focusShift) > 1e-6
+            ? solveKeplerEccentricAnomaly(pk.m0 + orbit.angularSpeed * pTime, pk.ecc)
+            : orbit.initialPhase + orbit.angularSpeed * pTime
+        const ex = orbit.focusShift + Math.cos(theta) * orbit.semiMajor
+        const ey = Math.sin(theta) * orbit.semiMinor
+        px = anchor.x + ex * pk.cosR - ey * pk.sinR
+        py = anchor.y + ex * pk.sinR + ey * pk.cosR
+      }
+    }
+
+    const spinAngle = pTime === 0 ? 0 : pk.spinSpeed * pTime
+    const off = transitionOffsets?.get(`res:${planet.id}`)
+    planets.set(planet.id, off ? { x: px + off.x, y: py + off.y, spinAngle } : { x: px, y: py, spinAngle })
+  }
+
+  const cometList = universe.comets
+  const preComets = pre.comets
+  for (let i = 0; i < cometList.length; i++) {
+    const comet = cometList[i]!
+    const ck = preComets[i]!
     const cTime = hasCometOffsets ? masterTime - (clocks.cometPauseOffsets!.get(comet.id) ?? 0) : masterTime
-    const pos = evaluateCometPosition(comet, cTime)
+    const spinAngle = cTime === 0 ? 0 : ck.spinSpeed * cTime
+    const { orbit } = comet
+    let cx: number
+    let cy: number
+    let tailAngle: number
+
+    if (orbit.semiMajor <= 0 || orbit.semiMinor <= 0) {
+      cx = comet.x
+      cy = comet.y
+      tailAngle = comet.tailAngle
+    } else {
+      const theta =
+        cTime !== 0 && orbit.angularSpeed !== 0 && Math.abs(ck.ecc) > 1e-6
+          ? solveKeplerEccentricAnomaly(ck.m0 + orbit.angularSpeed * cTime, ck.ecc)
+          : orbit.initialPhase + orbit.angularSpeed * cTime
+      const ex = orbit.focusShift + Math.cos(theta) * orbit.semiMajor
+      const ey = Math.sin(theta) * orbit.semiMinor
+      cx = ex * ck.cosR - ey * ck.sinR
+      cy = ex * ck.sinR + ey * ck.cosR
+
+      if (cx !== 0 || cy !== 0) {
+        tailAngle = Math.atan2(cy, cx)
+      } else if (orbit.angularSpeed === 0) {
+        tailAngle = comet.tailAngle
+      } else {
+        const dir = orbit.angularSpeed > 0 ? 1 : -1
+        const vxLocal = -orbit.semiMajor * Math.sin(theta) * dir
+        const vyLocal = orbit.semiMinor * Math.cos(theta) * dir
+        const vxWorld = vxLocal * ck.cosR - vyLocal * ck.sinR
+        const vyWorld = vxLocal * ck.sinR + vyLocal * ck.cosR
+        tailAngle = Math.atan2(-vyWorld, -vxWorld)
+      }
+    }
+
     const off = transitionOffsets?.get(`res:${comet.id}`)
     comets.set(
       comet.id,
-      off ? { x: pos.x + off.x, y: pos.y + off.y, tailAngle: pos.tailAngle, spinAngle: pos.spinAngle } : pos
+      off ? { x: cx + off.x, y: cy + off.y, tailAngle, spinAngle } : { x: cx, y: cy, tailAngle, spinAngle }
     )
   }
 
