@@ -153,16 +153,8 @@ msgid "macOS 放行步骤"
 msgstr "macOS 放行步骤"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。"
-msgstr "运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "点击弹窗文字下方的<0>「更多信息」</0>。"
 msgstr "点击弹窗文字下方的<0>「更多信息」</0>。"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "点击底部出现的<0>「仍要运行」</0> 按钮即可通过并完成安装。"
-msgstr "点击底部出现的<0>「仍要运行」</0> 按钮即可通过并完成安装。"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "Windows 放行步骤"
@@ -267,10 +259,6 @@ msgid "支持纯键盘操作、触控屏或窄窗分屏吗？"
 msgstr "支持纯键盘操作、触控屏或窄窗分屏吗？"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持键盘快捷键；同时也针对触控屏优化了滑动与双指缩放手势。"
-msgstr "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持键盘快捷键；同时也针对触控屏优化了滑动与双指缩放手势。"
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "星图需要自己手动连线排版吗？"
 msgstr "星图需要自己手动连线排版吗？"
 
@@ -320,20 +308,12 @@ msgid "双手不离键盘"
 msgstr "双手不离键盘"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "浏览、检索、筛选与打标全程快捷键直达，一气呵成。"
-msgstr "浏览、检索、筛选与打标全程快捷键直达，一气呵成。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "触控友好"
 msgstr "触控友好"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "指尖轻扫，随心漫游"
 msgstr "指尖轻扫，随心漫游"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "专为触控屏调校手势与点按热区，滑动画廊、缩放星图皆跟手自然。"
-msgstr "专为触控屏调校手势与点按热区，滑动画廊、缩放星图皆跟手自然。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "核心体验"
@@ -429,10 +409,6 @@ msgid "隐私归你"
 msgstr "隐私归你"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "免账号、纯离线，所有数据仅留存于你的设备。"
-msgstr "免账号、纯离线，所有数据仅留存于你的设备。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "克制守界"
 msgstr "克制守界"
 
@@ -443,14 +419,6 @@ msgstr "绝不全盘扫描，只触碰你主动托付的目录。"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "开源透明"
 msgstr "开源透明"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "源码公开，附带校验和，随时可自行验证。"
-msgstr "源码公开，附带校验和，随时可自行验证。"
-
-#: src/pages/interweave/-components/HeroSection.tsx
-msgid "纯本地离线 · 隐私归你 · 原生流畅"
-msgstr "纯本地离线 · 隐私归你 · 原生流畅"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "多维归属"
@@ -556,16 +524,8 @@ msgid "Linux 安装与版本要求"
 msgstr "Linux 安装与版本要求"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "源码完全公开透明，支持自行核验构建；其他 Linux 发行版可由源码构建运行。"
-msgstr "源码完全公开透明，支持自行核验构建；其他 Linux 发行版可由源码构建运行。"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
 msgstr "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "macOS 13.0 及以上"
-msgstr "macOS 13.0 及以上"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 #: src/pages/interweave/-components/DownloadSection.tsx
@@ -672,3 +632,43 @@ msgstr "不是传统文件管理器。文件夹决定文件放在哪，Interweav
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "理念"
 msgstr "理念"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "macOS 12.0 及以上"
+msgstr "macOS 12.0 及以上"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次运行时若弹出「Windows 已保护你的电脑」（SmartScreen）提示窗口，请勿关闭。"
+msgstr "首次运行时若弹出「Windows 已保护你的电脑」（SmartScreen）提示窗口，请勿关闭。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "点击底部出现的<0>「仍要运行」</0> 即可启动。"
+msgstr "点击底部出现的<0>「仍要运行」</0> 即可启动。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "完全开源，发布包提供 SHA-256 校验文件；其他 Linux 发行版也可自行构建。"
+msgstr "完全开源，发布包提供 SHA-256 校验文件；其他 Linux 发行版也可自行构建。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持纯键盘操作与常用快捷键；同时也针对触控屏优化了滑动浏览与图片预览双指缩放手势。"
+msgstr "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持纯键盘操作与常用快捷键；同时也针对触控屏优化了滑动浏览与图片预览双指缩放手势。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "浏览、检索、筛选与打标全程支持纯键盘操作，无需伸手碰鼠标。"
+msgstr "浏览、检索、筛选与打标全程支持纯键盘操作，无需伸手碰鼠标。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "专为触控屏调校手势与触控区域，滑动画廊、预览图片与拖拽星图皆跟手自然。"
+msgstr "专为触控屏调校手势与触控区域，滑动画廊、预览图片与拖拽星图皆跟手自然。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "免账号、离线优先，资料库始终留在你的设备。"
+msgstr "免账号、离线优先，资料库始终留在你的设备。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "源码公开，附 SHA-256 校验文件，完整性随时可验。"
+msgstr "源码公开，附 SHA-256 校验文件，完整性随时可验。"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "离线优先 · 默认私密 · 原生流畅"
+msgstr "离线优先 · 默认私密 · 原生流畅"
