@@ -19,7 +19,7 @@ export interface CdnImageUrlOptions extends CdnAssetUrlOptions {
 
 export function cdnAssetUrl(key: string, options: CdnAssetUrlOptions = {}): string {
   const origin = options.origin ?? DEFAULT_CDN_ORIGIN
-  return buildR2AssetUrl(key, origin) ?? key
+  return buildR2AssetUrl(key, origin) ?? `${origin}/${key}`
 }
 
 export function cdnImageUrl(key: string, cssWidth: number, options: CdnImageUrlOptions = {}): string {
