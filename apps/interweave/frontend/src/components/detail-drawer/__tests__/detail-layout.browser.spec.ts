@@ -109,6 +109,15 @@ describe('资源详情抽屉', () => {
       const gap1 = openRect.left - previewRect.right
       const gap2 = copyRect.left - openRect.right
       expect(Math.abs(gap1 - gap2)).toBeLessThanOrEqual(1)
+      const drawer = host.querySelector<HTMLElement>('web-ui-drawer')!
+      const headerSlot = drawer.querySelector<HTMLElement>('[slot="header"]')!
+      expect(headerSlot.textContent?.trim()).toBe('资源详情')
+      const drawerHeader = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-header')
+      const drawerContent = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-content')
+      expect(drawerHeader.hidden).toBe(false)
+      expect(drawerHeader.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        drawerContent.getBoundingClientRect().top + 1
+      )
       const deleteGroup = host.querySelector<HTMLElement>('.detail-delete')!
       expect(getComputedStyle(deleteGroup).overflow).not.toBe('hidden')
     } finally {

@@ -181,19 +181,20 @@ function handleTagClick(tag: string) {
     controlled
     :data-library-advanced-filter-drawer="scope === 'library' ? '' : undefined"
     :data-gallery-advanced-filter-drawer="scope === 'gallery' ? '' : undefined"
-    class="[--wui-drawer-width:380px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
+    class="[--wui-drawer-width:380px] [--wui-drawer-content-padding-top:0px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
     @open-change="handleOpenChange"
   >
-    <div class="filter-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)">
-      <div
-        class="-mt-1 mb-1 font-semibold tracking-[-0.02em] text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
-      >
-        高级筛选
-      </div>
+    <div
+      slot="header"
+      class="min-w-0 truncate font-semibold tracking-[-0.02em] text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)] text-(--wui-color-text)"
+    >
+      高级筛选
+    </div>
 
+    <div class="filter-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)">
       <div class="pb-5">
         <p
-          class="mx-3.5 mt-4 mb-2 flex items-center justify-between gap-2 text-xs font-medium text-(--wui-color-text-secondary)"
+          class="mx-3.5 mt-1 mb-2 flex items-center justify-between gap-2 text-xs font-medium text-(--wui-color-text-secondary)"
         >
           <span>标签</span>
           <span v-if="hasTagFilter" class="font-normal">

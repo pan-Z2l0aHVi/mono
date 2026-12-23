@@ -196,21 +196,23 @@ const quickButtonClass =
     :draggable="mobile || undefined"
     fullable
     controlled
-    class="[--wui-drawer-width:360px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
+    class="[--wui-drawer-width:360px] [--wui-drawer-content-padding-top:0px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
     @open-change="handleOpenChange"
   >
+    <!-- 标题排版与 dialog header 带同源：18px/600/1.2，token 带兜底值（写法对齐本文件根容器既有的 font-size token 兜底写法）。 -->
+    <div
+      slot="header"
+      class="detail-top min-w-0 truncate font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)] text-(--wui-color-text)"
+    >
+      资源详情
+    </div>
+
     <div
       v-if="renderedResource"
       class="detail-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text) [--detail-accent:var(--wui-color-accent)]"
     >
-      <!-- 标题排版与 dialog header 带同源：18px/600/1.2，token 带兜底值（写法对齐本文件根容器既有的 font-size token 兜底写法）。 -->
-      <div
-        class="detail-top -mt-1 font-semibold text-[length:var(--wui-font-size-title,18px)] leading-[var(--wui-line-height-tight,1.2)]"
-      >
-        资源详情
-      </div>
       <div class="detail-scroll pb-4">
-        <div class="detail-profile flex items-center gap-4 py-3">
+        <div class="detail-profile flex items-center gap-4 pt-1 pb-3">
           <ResourceThumbnail
             class="!size-[76px] !rounded-[18px]"
             :kind="renderedResource.kind"
