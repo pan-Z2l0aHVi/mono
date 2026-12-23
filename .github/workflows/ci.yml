@@ -172,7 +172,8 @@ jobs:
             runner: macos-26
           - target: Windows
             runner: windows-latest
-    runs-on: ${{ matrix.runner }}
+    # 仅 main 预热且显式开启 WAILS_USE_SELF_HOSTED_MACOS=true 时将 macOS 预热路由到本机 Apple Silicon runner，未启用自动回落 macos-26。
+    runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
     # 仅放行自动触发（push/schedule）的 macOS 预热失败，避免托管 runner 容量异常将 main 标红；保留 Windows 与手动 warm_only 失败可见性。
     continue-on-error: ${{ matrix.target == 'macOS' && github.event_name != 'workflow_dispatch' }}
     # 实测最慢冷启 5m29s（macOS）/ 3m51s（Windows），留 4.5× 裕度兜住工具链冷装。

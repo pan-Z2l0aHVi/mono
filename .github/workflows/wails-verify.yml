@@ -77,7 +77,8 @@ jobs:
     name: ${{ matrix.name }}
     needs: metadata
     if: ${{ needs.metadata.outputs.should_build != 'false' }}
-    runs-on: ${{ matrix.runner }}
+    # 仅同仓 PR 或 main 手动触发允许按 WAILS_USE_SELF_HOSTED_MACOS=true 切至本机 Apple Silicon runner，外部 fork PR 恒定回落托管 macos-26。
+    runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
