@@ -35,7 +35,7 @@ export function HeroSection() {
         <h1 className="iw-hero-title iw-reveal text-[var(--site-ink)]">文件留在原地，灵感织成星图</h1>
 
         <p className="iw-reveal iw-reveal-delay-1 mt-6 max-w-[48ch] text-[18px] leading-[1.7] text-[var(--site-ink-secondary)] sm:text-[21px] sm:leading-[1.65]">
-          本地文件与网页灵感，尽收一处。不搬运原件，只以标签与星图，织就你的知识秩序。
+          你的私人灵感库，而非传统文件管理器。图像、音视频、文档与网页，以标签与星图自由相连。
         </p>
 
         <div className="iw-reveal iw-reveal-delay-2 mt-10 flex flex-wrap items-center justify-center gap-4">

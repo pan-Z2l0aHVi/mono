@@ -53,7 +53,7 @@ msgstr "Download Free"
 
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "文件留在原地，灵感织成星图"
-msgstr "Files stay put. Ideas weave a cosmos."
+msgstr "Files stay put. Ideas weave a cosmos"
 
 #: src/pages/interweave/-components/LiveDemoSection.tsx
 #: src/pages/interweave/-components/LiveDemoSection.tsx
@@ -137,14 +137,6 @@ msgid "下载 Interweave"
 msgstr "Download Interweave"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
-msgstr "First-launch notice: preview builds are currently unsigned and may trigger OS security prompts"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows 首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可："
-msgstr "Because Interweave is an open-source preview without a commercial code-signing certificate yet, macOS and Windows may warn you on first launch. This is expected—follow the steps below to allow it:"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。"
 msgstr "If macOS says the developer cannot be verified or blocks the app, click \"Done\" or \"OK\"."
 
@@ -217,10 +209,6 @@ msgstr "View Source"
 msgid "全部历史版本"
 msgstr "All Releases"
 
-#: src/pages/interweave/-components/SiteHeader.tsx
-msgid "对比"
-msgstr "Why"
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "响应式布局"
 msgstr "Responsive design"
@@ -259,10 +247,6 @@ msgid "Interweave 和访达或文件资源管理器有什么不同？"
 msgstr "How is Interweave different from Finder or File Explorer?"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
-msgstr "Your file manager decides where a file lives on disk, one folder at a time. Interweave sits quietly above it, connecting local files and web links by topic through tags and a living star map."
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "加入 Interweave 会移动或复制原文件吗？"
 msgstr "Will Interweave move or copy my original files?"
 
@@ -277,10 +261,6 @@ msgstr "What if I edit, rename, or move my files?"
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持完全离线使用吗？隐私安全如何保障？"
 msgstr "Does it work completely offline? How is my privacy protected?"
-
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "完全离线可用，无需注册账号，也不连接任何云端服务器。所有索引、备注与路径只保存在你的设备本地，不采集也不上传任何数据。"
-msgstr "Completely offline—no account, no cloud servers. Every index, note, and path stays strictly on your device, with zero telemetry or uploads."
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持纯键盘操作、触控屏或窄窗分屏吗？"
@@ -337,7 +317,7 @@ msgstr "Keyboard-First"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "双手不离键盘"
-msgstr "Hands on the keys."
+msgstr "Hands on the keys"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "浏览、检索、筛选与打标全程快捷键直达，一气呵成。"
@@ -349,7 +329,7 @@ msgstr "Touch-Ready"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "指尖轻扫，随心漫游"
-msgstr "Made for touch."
+msgstr "Made for touch"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "专为触控屏调校手势与点按热区，滑动画廊、缩放星图皆跟手自然。"
@@ -358,10 +338,6 @@ msgstr "Tuned hit targets and fluid gestures make swiping galleries and zooming 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "核心体验"
 msgstr "Highlights"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "克制于形，周全于心。"
-msgstr "Quiet by design. Thoughtful in detail."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "不打扰你的文件，也不打扰你的专注。"
@@ -392,28 +368,8 @@ msgid "文件安全"
 msgstr "File Safety"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "只连结，不接管。"
-msgstr "Link, never take over."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "全格式兼容"
-msgstr "All Formats"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "多种类型，尽收一库。"
-msgstr "Everything in one place."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "图像、视频、音频、文档与网页链接同库收纳。支持批量拖入，亦可绑定目录静默增量同步。"
-msgstr "Images, video, audio, documents, and web links—side by side. Drag in bulk or bind folders for quiet incremental sync."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "语义标签"
 msgstr "Semantic Tags"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "扁平标签，自由生长。"
-msgstr "Flat tags that grow with you."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "告别层层嵌套。随手贴上几个标签，输入即刻补全，跨主题联想自然浮现。"
@@ -422,10 +378,6 @@ msgstr "Leave nested folders behind. Add tags with instant autocomplete and let 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "星图视图"
 msgstr "Star Map"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "共享标签，星图自现。"
-msgstr "Shared tags. Instant cosmos."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "无需手工连线。星图随共享标签自然演化，让你在缩放漫游间，重逢尘封的灵感。"
@@ -438,10 +390,6 @@ msgstr "Any MCP Assistant"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "内置 MCP"
 msgstr "Built-in MCP"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "一句话，交给你的 AI。"
-msgstr "Hand it to your AI in one line."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "开启本机 MCP 服务，即可用自然语言让常用 AI 助手检索资料、整理标签或同步目录。"
@@ -501,10 +449,6 @@ msgid "源码公开，附带校验和，随时可自行验证。"
 msgstr "Fully open source with published checksums you can verify anytime."
 
 #: src/pages/interweave/-components/HeroSection.tsx
-msgid "本地文件与网页灵感，尽收一处。不搬运原件，只以标签与星图，织就你的知识秩序。"
-msgstr "Local files and web inspiration, together at last. Originals stay put while tags and a living star map bring effortless order."
-
-#: src/pages/interweave/-components/HeroSection.tsx
 msgid "纯本地离线 · 隐私归你 · 原生流畅"
 msgstr "Offline-first · Private by default · Native speed"
 
@@ -521,40 +465,12 @@ msgid "一处相逢"
 msgstr "Unified Space"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "本地与网页，不再分隔。"
-msgstr "Local and web, side by side."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "硬盘里的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
-msgstr "Images, media, and documents on disk meet your saved web links in one calm library."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "自由无锁"
 msgstr "Zero Lock-in"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "绝不复制进封闭黑盒。自由编辑、改名或移动目录，依然静默跟随；即便走散，也能一键找回。"
-msgstr "Never trapped in a proprietary vault. Edit, rename, or move folders freely—tracked automatically, and relinked in one click if moved offline."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "为什么是 Interweave"
 msgstr "Why Interweave"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "超越文件夹的边界。"
-msgstr "Beyond folders."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "系统目录负责安放文件，Interweave 负责让灵感彼此相连。"
-msgstr "Folders store your files. Interweave connects your ideas."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "一份资料，多重归属。"
-msgstr "One file. Many homes."
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "原件留原地，来去自由。"
-msgstr "Your files stay yours."
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "编辑原文件会即时生效，不会丢失记录。应用运行时改名或移动目录，监听会自动静默跟随；若在退出期间变动，对应条目会先标为已失效，之后随时可主动扫描并确认找回。"
@@ -668,3 +584,91 @@ msgstr "QwenWork"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "豆包工作"
 msgstr "Doubao Work"
+
+#: src/pages/interweave/index.tsx
+msgid "Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。"
+msgstr "Interweave is not a traditional file manager—it's a lightweight, offline, privacy-first personal library. Originals stay put while flat tags, a gallery, a living star map, and local MCP connect your local files and web links."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次打开须知"
+msgstr "First-launch note"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "当前开源预览版暂未完成代码签名，macOS 与 Windows 首次打开时可能弹出系统安全提示。按下方步骤允许打开即可："
+msgstr "This open-source preview isn't code-signed yet, so macOS and Windows may show a security prompt on first launch. Follow the steps below to open it:"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "克制于形，周全于心"
+msgstr "Quiet by design, thoughtful in detail"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "只连结，不接管"
+msgstr "Link, never take over"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "多种格式 · 即开即看"
+msgstr "Rich Formats · Instant Preview"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "多种类型，尽收一库"
+msgstr "Everything in one place"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "图像、音视频、文档与网页同库收纳。画廊瀑布流一眼总览，按空格即可预览常见媒体与文档，也能绑定目录做单向增量同步。"
+msgstr "Images, audio, video, documents, and web links—together in one calm view. Browse in a flowing gallery, press Space to preview everyday media and documents, or bind folders for quiet one-way incremental sync."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "扁平标签，自由生长"
+msgstr "Flat tags that grow with you"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "共享标签，星图自现"
+msgstr "Shared tags, instant cosmos"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "一句话，交给你的 AI"
+msgstr "Hand it to your AI in one line"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "你的私人灵感库，而非传统文件管理器。图像、音视频、文档与网页，以标签与星图自由相连。"
+msgstr "Your personal library—not a traditional file manager. Images, audio, video, documents, and web links, connected through tags and a living star map."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "Interweave 不是传统文件管理器，也不会替代访达或文件资源管理器。系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
+msgstr "Interweave is not a traditional file manager, nor a replacement for Finder or File Explorer. Your file system decides where a file lives on disk, one folder at a time; Interweave sits quietly above it, connecting local files and web links by topic through tags and a living star map."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "完全离线可用，打开即用、无需注册账号。所有索引、备注与标签始终保存在你的设备本地，不追踪、不采集个人数据，资料库由你全权掌控。"
+msgstr "Works completely offline—open and start right away, no account required. Every index, note, and tag stays right on your device, with no tracking or data collection. Your library remains fully yours."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "一份资料，多重归属"
+msgstr "One file, many homes"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地与网页，不再分隔"
+msgstr "Local and web, side by side"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
+msgstr "Local images, audio, video, and documents meet your saved web links in one calm library."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "文件始终属于你"
+msgstr "Your files stay yours"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "不把素材锁进私有库。应用运行时自由编辑、改名或移动目录，依然静默跟随；即便原件走散，也能随时扫描找回。"
+msgstr "No proprietary vault locking your files away. Edit, rename, or move folders freely—tracked silently while the app is open, and easy to scan and relink whenever paths drift."
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "超出文件管理器界限"
+msgstr "Beyond the file manager"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "不是传统文件管理器。文件夹决定文件放在哪，Interweave 决定它们与什么相连。"
+msgstr "Not a traditional file manager. Folders decide where a file sits; Interweave decides what it connects to."
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "理念"
+msgstr "Why"

@@ -251,7 +251,7 @@ export function FeaturesSection() {
     <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
       <div className="max-w-[54ch]">
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">核心体验</p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">克制于形，周全于心。</h2>
+        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">克制于形，周全于心</h2>
         <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
           不打扰你的文件，也不打扰你的专注。
         </p>
@@ -263,7 +263,7 @@ export function FeaturesSection() {
           <div className="lg:col-span-6">
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">文件安全</p>
             <h3 className="mt-3 text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--site-ink)] sm:text-[34px]">
-              只连结，不接管。
+              只连结，不接管
             </h3>
             <div className="mt-6 space-y-4 text-[16px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[17px]">
               <p>原文件始终安然留在原地。任你在习惯的软件里自由编辑，从库中移除记录，硬盘上的原件依然毫发无损。</p>
@@ -516,12 +516,12 @@ export function FeaturesSection() {
         {/* Asymmetric Pair Left: Multi-Format & Multi-Source (concentric: 32px = 12px + 20px) */}
         <article className="flex flex-col justify-between rounded-[32px] bg-[var(--site-bg-elevated)] p-5 lg:col-span-7">
           <div className="px-3 pt-3 sm:px-5 sm:pt-5">
-            <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">全格式兼容</p>
+            <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">多种格式 · 即开即看</p>
             <h3 className="mt-2.5 text-[24px] font-semibold leading-[1.25] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
-              多种类型，尽收一库。
+              多种类型，尽收一库
             </h3>
             <p className="mt-4 text-[16px] leading-[1.8] text-[var(--site-ink-secondary)]">
-              图像、视频、音频、文档与网页链接同库收纳。支持批量拖入，亦可绑定目录静默增量同步。
+              图像、音视频、文档与网页同库收纳。画廊瀑布流一眼总览，按空格即可预览常见媒体与文档，也能绑定目录做单向增量同步。
             </p>
           </div>
 
@@ -546,7 +546,7 @@ export function FeaturesSection() {
           <div>
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">语义标签</p>
             <h3 className="mt-2.5 text-[24px] font-semibold leading-[1.25] tracking-[-0.02em] text-[var(--site-ink)] sm:text-[26px]">
-              扁平标签，自由生长。
+              扁平标签，自由生长
             </h3>
             <p className="mt-4 text-[16px] leading-[1.8] text-[var(--site-ink-secondary)]">
               告别层层嵌套。随手贴上几个标签，输入即刻补全，跨主题联想自然浮现。
@@ -626,7 +626,7 @@ export function FeaturesSection() {
           <div className="order-1 lg:order-2 lg:col-span-6">
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">星图视图</p>
             <h3 className="mt-3 text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--site-ink)] sm:text-[34px]">
-              共享标签，星图自现。
+              共享标签，星图自现
             </h3>
             <p className="mt-5 text-[16px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[17px]">
               无需手工连线。星图随共享标签自然演化，让你在缩放漫游间，重逢尘封的灵感。
@@ -660,7 +660,7 @@ export function FeaturesSection() {
           <div className="p-2 sm:p-6 lg:col-span-6 lg:p-8">
             <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">内置 MCP</p>
             <h3 className="mt-3 text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--site-ink)] sm:text-[34px]">
-              一句话，交给你的 AI。
+              一句话，交给你的 AI
             </h3>
             <p className="mt-5 text-[16px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[17px]">
               开启本机 MCP 服务，即可用自然语言让常用 AI 助手检索资料、整理标签或同步目录。
