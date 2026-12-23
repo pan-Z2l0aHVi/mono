@@ -134,3 +134,18 @@ void iw_detach_web_preview_new_window_hook(void *token) {
         proxy.webView = nil;
     }
 }
+
+void iw_order_web_preview_window_above_source(void *childWindowPtr, void *sourceWindowPtr) {
+    if (childWindowPtr == NULL || sourceWindowPtr == NULL || childWindowPtr == sourceWindowPtr) {
+        return;
+    }
+    @autoreleasepool {
+        NSWindow *childWin = (__bridge NSWindow *)childWindowPtr;
+        NSWindow *sourceWin = (__bridge NSWindow *)sourceWindowPtr;
+        if (![childWin isVisible] || childWin.windowNumber <= 0 || ![sourceWin isVisible]) {
+            return;
+        }
+        // 保持两窗完全独立可拖动，同时将旧来源窗紧贴排在新子窗正下方，防止旧窗退到主窗口或后台之后。
+        [sourceWin orderWindow:NSWindowBelow relativeTo:childWin.windowNumber];
+    }
+}

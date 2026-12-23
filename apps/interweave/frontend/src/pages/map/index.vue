@@ -176,11 +176,45 @@ const tagColorsMap = computed<Record<string, TagColor>>(() => {
   return map
 })
 
+const previewReturnFocusTarget = ref<UniverseFocusTarget | null>(null)
+
+function resolveBodyTargetByResourceId(resourceId: string): UniverseFocusTarget | null {
+  if (renderUniverse.value.planets.some(p => p.id === resourceId)) {
+    return { kind: 'planet', id: resourceId }
+  }
+  if (renderUniverse.value.comets.some(c => c.id === resourceId)) {
+    return { kind: 'comet', id: resourceId }
+  }
+  return null
+}
+
+function focusAndFlyToBody(resourceId: string) {
+  const target = resolveBodyTargetByResourceId(resourceId)
+  if (!target) return
+  focusTarget(target)
+  canvasCompRef.value?.flyToTarget(target)
+}
+
+function restorePreviewReturnFocus() {
+  const restore = previewReturnFocusTarget.value
+  if (!restore) return
+  previewReturnFocusTarget.value = null
+  focusTarget(restore)
+  canvasCompRef.value?.flyToTarget(restore)
+}
+
 watch(drawerOpen, open => {
   if (!open) {
     selectedResourceId.value = null
+    previewReturnFocusTarget.value = null
     contextMenuOpenVersion++
     contextMenuRef.value?.close?.()
+  }
+})
+
+watch([previewOpen, detailOpen], ([pOpen, dOpen], [prevPOpen, prevDOpen]) => {
+  if (!pOpen && !dOpen && (prevPOpen || prevDOpen)) {
+    restorePreviewReturnFocus()
   }
 })
 
@@ -232,10 +266,24 @@ useWebPreviewSync({
   closeTriggers: [previewOpen, detailOpen]
 })
 
+function openPreviewFromDrawer(resource: ResourceView) {
+  const webTarget = resolveWebPreviewTarget(resource)
+  if (!webTarget && !previewReturnFocusTarget.value) {
+    const current = focusedTarget.value
+    if (current && (current.kind === 'star' || current.kind === 'gravityLink')) {
+      previewReturnFocusTarget.value = current
+    }
+  }
+  focusAndFlyToBody(resource.id)
+  openPreview(resource)
+}
+
 function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
+    // 切换至独立网页预览窗时会关闭抽屉预览，提前清空返回目标，避免 watcher 抵消刚聚焦的新资源。
+    previewReturnFocusTarget.value = null
     previewOpen.value = false
     detailOpen.value = false
     void openWebPreview(webTarget.url, webTarget.title)
@@ -488,29 +536,31 @@ const noopEditorRef = () => {}
 </script>
 
 <template>
-  <header ref="headerRef" slot="header" class="w-full">
-    <MapHeader
-      ref="headerCompRef"
-      :candidates="searchCandidates"
-      :can-go-back="canGoBack"
-      :can-go-forward="canGoForward"
-      :motion-enabled="motionEnabled"
-      :can-toggle-motion="hasCanvas"
-      :can-zoom-out="hasCanvas && canvasViewState.canZoomOut"
-      :can-zoom-in="hasCanvas && canvasViewState.canZoomIn"
-      :can-fit-view="hasCanvas && canvasViewState.canFitView"
-      :can-search="hasCanvas && searchCandidates.length > 0"
-      :mobile="mobile"
-      @go-back="router.back()"
-      @go-forward="router.forward()"
-      @toggle-motion="motionEnabled = !motionEnabled"
-      @zoom-out="canvasCompRef?.zoomBy(0.8)"
-      @zoom-in="canvasCompRef?.zoomBy(1.25)"
-      @fit-view="canvasCompRef?.fitView(true)"
-      @preview-change="searchPreviewIds = $event"
-      @commit-candidate="handleCommitSearchCandidate"
-    />
-  </header>
+  <web-ui-theme slot="header" appearance="dark" no-reveal>
+    <header ref="headerRef" class="w-full">
+      <MapHeader
+        ref="headerCompRef"
+        :candidates="searchCandidates"
+        :can-go-back="canGoBack"
+        :can-go-forward="canGoForward"
+        :motion-enabled="motionEnabled"
+        :can-toggle-motion="hasCanvas"
+        :can-zoom-out="hasCanvas && canvasViewState.canZoomOut"
+        :can-zoom-in="hasCanvas && canvasViewState.canZoomIn"
+        :can-fit-view="hasCanvas && canvasViewState.canFitView"
+        :can-search="hasCanvas && searchCandidates.length > 0"
+        :mobile="mobile"
+        @go-back="router.back()"
+        @go-forward="router.forward()"
+        @toggle-motion="motionEnabled = !motionEnabled"
+        @zoom-out="canvasCompRef?.zoomBy(0.8)"
+        @zoom-in="canvasCompRef?.zoomBy(1.25)"
+        @fit-view="canvasCompRef?.fitView(true)"
+        @preview-change="searchPreviewIds = $event"
+        @commit-candidate="handleCommitSearchCandidate"
+      />
+    </header>
+  </web-ui-theme>
 
   <div
     class="relative w-full overflow-hidden"
@@ -519,59 +569,61 @@ const noopEditorRef = () => {}
       height: 'var(--wui-layout-viewport-height, 100dvh)'
     }"
   >
-    <div
-      v-if="loading && !hasLoadedOnce"
-      class="grid h-full place-items-center"
-      :style="{ paddingTop: `${headerHeight}px`, paddingLeft: 'var(--wui-layout-sidebar-inset, 0px)' }"
-    >
-      <span class="text-sm text-(--wui-color-text-secondary)">正在构建星图…</span>
-    </div>
-
-    <div
-      v-else-if="hasLoadedOnce && totalResourceCount === 0"
-      class="grid h-full place-items-center p-8 pl-[calc(var(--wui-layout-sidebar-inset,0px)+32px)] mobile:p-4 mobile:pl-[calc(var(--wui-layout-sidebar-inset,0px)+16px)]"
-      :style="{ paddingTop: `${headerHeight}px` }"
-    >
-      <web-ui-empty
-        title="星图还是空的"
-        description="先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
-        :size="72"
+    <web-ui-theme appearance="dark" no-reveal>
+      <div
+        v-if="loading && !hasLoadedOnce"
+        class="grid h-full place-items-center"
+        :style="{ paddingTop: `${headerHeight}px`, paddingLeft: 'var(--wui-layout-sidebar-inset, 0px)' }"
       >
-        <ConvergeButton slot="action" variant="primary" @click="router.push('/library')">
-          <template #suffix>
-            <web-ui-icon :icon="lucideArrowRight" />
-          </template>
-          {{ goToLibraryLabel }}
-        </ConvergeButton>
-      </web-ui-empty>
-    </div>
+        <span class="text-sm text-(--wui-color-text-secondary)">正在构建星图…</span>
+      </div>
 
-    <template v-else-if="hasLoadedOnce">
-      <MapCanvas
-        ref="canvasCompRef"
-        :universe="renderUniverse"
-        :focused-target="focusedTarget"
-        :search-preview-ids="searchPreviewIds"
-        :motion-enabled="motionEnabled"
-        :paused-by-overlay="hasAnyModalOpen"
-        :thumb-version="thumbVersion"
-        :top-inset="headerHeight"
-        :left-inset="leftInsetPx"
-        @focus-target="focusTarget($event)"
-        @clear-focus="clearFocus()"
-        @open-star-drawer="openStarDrawer"
-        @open-gravity-link-drawer="openGravityLinkDrawer"
-        @preview-resource="handlePreviewResourceById"
-        @contextmenu-resource="handleCanvasContextMenuResource"
-        @view-state-change="canvasViewState = $event"
-      />
+      <div
+        v-else-if="hasLoadedOnce && totalResourceCount === 0"
+        class="grid h-full place-items-center p-8 pl-[calc(var(--wui-layout-sidebar-inset,0px)+32px)] mobile:p-4 mobile:pl-[calc(var(--wui-layout-sidebar-inset,0px)+16px)]"
+        :style="{ paddingTop: `${headerHeight}px` }"
+      >
+        <web-ui-empty
+          title="星图还是空的"
+          description="先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
+          :size="72"
+        >
+          <ConvergeButton slot="action" variant="primary" @click="router.push('/library')">
+            <template #suffix>
+              <web-ui-icon :icon="lucideArrowRight" />
+            </template>
+            {{ goToLibraryLabel }}
+          </ConvergeButton>
+        </web-ui-empty>
+      </div>
 
-      <!-- 双层同心椭圆渐进景深（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
-      <div aria-hidden="true" class="map-dof-layer map-dof-inner" />
-      <div aria-hidden="true" class="map-dof-layer map-dof-outer" />
-    </template>
+      <template v-else-if="hasLoadedOnce">
+        <MapCanvas
+          ref="canvasCompRef"
+          :universe="renderUniverse"
+          :focused-target="focusedTarget"
+          :search-preview-ids="searchPreviewIds"
+          :motion-enabled="motionEnabled"
+          :paused-by-overlay="hasAnyModalOpen"
+          :thumb-version="thumbVersion"
+          :top-inset="headerHeight"
+          :left-inset="leftInsetPx"
+          @focus-target="focusTarget($event)"
+          @clear-focus="clearFocus()"
+          @open-star-drawer="openStarDrawer"
+          @open-gravity-link-drawer="openGravityLinkDrawer"
+          @preview-resource="handlePreviewResourceById"
+          @contextmenu-resource="handleCanvasContextMenuResource"
+          @view-state-change="canvasViewState = $event"
+        />
 
-    <!-- 资源探索抽屉 -->
+        <!-- 双层同心椭圆渐进景深（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
+        <div aria-hidden="true" class="map-dof-layer map-dof-inner" />
+        <div aria-hidden="true" class="map-dof-layer map-dof-outer" />
+      </template>
+    </web-ui-theme>
+
+    <!-- 资源探索抽屉（继承全局 theme） -->
     <MapResourceDrawer
       v-model:open="drawerOpen"
       :mode="drawerMode"
@@ -589,9 +641,9 @@ const noopEditorRef = () => {}
               ? (editTagsTarget?.id ?? null)
               : selectedResourceId
       "
-      @select-resource="openPreview"
+      @select-resource="openPreviewFromDrawer"
       @contextmenu-resource="handleRowContextMenu"
-      @thumbnail-preview="openPreview"
+      @thumbnail-preview="openPreviewFromDrawer"
       @switch-tag="handleSwitchTag"
       @open-in-library="handleOpenInLibrary"
     />

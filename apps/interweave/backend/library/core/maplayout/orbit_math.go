@@ -62,20 +62,29 @@ type orbitSpeedProfile struct {
 
 var (
 	sTypeOrbitSpeed = orbitSpeedProfile{
-		refA:         180.0,
-		baseSpeed:    0.35,
-		minBaseSpeed: 0.008,
-		maxOmega:     0.75,
-		maxLinearV:   135.0,
+		refA:         170.0,
+		baseSpeed:    0.62,
+		minBaseSpeed: 0.006,
+		maxOmega:     1.80,
+		maxLinearV:   260.0,
 	}
 	pTypeOrbitSpeed = orbitSpeedProfile{
 		refA:         460.0,
-		baseSpeed:    0.24,
-		minBaseSpeed: 0.008,
-		maxOmega:     0.30,
-		maxLinearV:   115.0,
+		baseSpeed:    0.36,
+		minBaseSpeed: 0.006,
+		maxOmega:     0.65,
+		maxLinearV:   210.0,
 	}
 )
+
+// orbitRingGap 计算按轨道序号平滑收紧的径向安全间距：
+// 近恒星轨道保留更大间距防卫星/行星环碰撞，稍远轨道指数衰减至本体防碰撞紧凑间距。
+func orbitRingGap(ringIdx int, nearGap, farGap, decay float64) float64 {
+	if ringIdx <= 0 || decay <= 0 {
+		return nearGap
+	}
+	return farGap + (nearGap-farGap)*math.Exp(-float64(ringIdx)/decay)
+}
 
 func keplerBaseSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
 	if semiMajor <= 0 {
@@ -88,11 +97,11 @@ func keplerBaseSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
 	return raw
 }
 
-// planetSpeedJitter 在开普勒第三定律 (ω ∝ a^-1.5) 基础上施加极轻微的偏心/轨道微扰 [0.96, 1.04]，
-// 避免外圈行星反超内圈行星的逆开普勒现象。
+// planetSpeedJitter 在开普勒第三定律 (ω ∝ a^-1.5) 基础上施加 [0.80, 1.25] 轨道微扰，
+// 因独立轨道互不交叉，可安全放大速度差异感并让内圈快星更具动感。
 func planetSpeedJitter(resourceID string) float64 {
 	unit := float64(fnv32a(resourceID+":orbit-speed")) / float64(math.MaxUint32)
-	return 0.96 + unit*0.08
+	return 0.80 + unit*0.45
 }
 
 // coreMutualAngularSpeed 按多星核包络半径与星系主旋向计算质心互绕角速度。

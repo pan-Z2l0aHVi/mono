@@ -274,16 +274,17 @@ type webPreviewManager struct {
 	localeProvider func() i18n.Locale
 
 	// 以下为包内可注入接缝，默认桥接 Wails 运行时与标准库时钟，供零 GUI 单测覆盖完整状态机。
-	invokeSync          func(func())
-	invokeAsync         func(func())
-	invokeDeferred      func(func())
-	createWindow        func(opts application.WebviewWindowOptions) (previewWindow, error)
-	resolveParentFn     func(globalOnly bool) (parentBounds, bool)
-	focusMainIfVisible  func()
-	attachNewWindowHook func(win previewWindow, onNewWindow func(targetURL string)) func()
-	idleTTL             time.Duration
-	afterFunc           func(d time.Duration, fn func()) previewTimer
-	goos                string
+	invokeSync            func(func())
+	invokeAsync           func(func())
+	invokeDeferred        func(func())
+	createWindow          func(opts application.WebviewWindowOptions) (previewWindow, error)
+	resolveParentFn       func(globalOnly bool) (parentBounds, bool)
+	focusMainIfVisible    func()
+	attachNewWindowHook   func(win previewWindow, onNewWindow func(targetURL string)) func()
+	orderChildAboveSource func(child, source previewWindow)
+	idleTTL               time.Duration
+	afterFunc             func(d time.Duration, fn func()) previewTimer
+	goos                  string
 
 	mu             sync.Mutex
 	current        previewWindow
@@ -389,6 +390,17 @@ func (m *webPreviewManager) attachNewWindow(win previewWindow, onNewWindow func(
 		return func() {}
 	}
 	return attachWebPreviewNewWindowHook(win.NativeWindow(), onNewWindow)
+}
+
+func (m *webPreviewManager) orderChildAbove(child, source previewWindow) {
+	if child == nil || source == nil || child == source {
+		return
+	}
+	if m.orderChildAboveSource != nil {
+		m.orderChildAboveSource(child, source)
+		return
+	}
+	orderChildWebPreviewAboveSource(child.NativeWindow(), source.NativeWindow())
 }
 
 func (m *webPreviewManager) stopIdleTimerLocked() {
@@ -758,6 +770,7 @@ func (m *webPreviewManager) openChildOnUI(sourceWin previewWindow, expectedSessi
 	}
 	win.Show()
 	win.Focus()
+	m.orderChildAbove(win, sourceWin)
 }
 
 func (m *webPreviewManager) Open(_ context.Context, targetURL string, title string) error {

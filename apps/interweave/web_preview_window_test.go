@@ -1108,3 +1108,62 @@ func TestWebPreviewChildWindowDefersSpawnAvoidsSetSizeAndRunsCleanupOnUI(t *test
 		t.Fatal("child hook cleanup should execute once UI async queue drains")
 	}
 }
+
+func TestWebPreviewChildWindowOrdersSourceDirectlyBelowWithoutHiding(t *testing.T) {
+	h := newPreviewTestHarness("darwin")
+	type orderPair struct {
+		child  previewWindow
+		source previewWindow
+		calls  []string
+	}
+	var pairs []orderPair
+	h.mgr.orderChildAboveSource = func(child, source previewWindow) {
+		var calls []string
+		if fw, ok := child.(*fakePreviewWindow); ok {
+			calls = fw.snapshotCalls()
+		}
+		pairs = append(pairs, orderPair{child: child, source: source, calls: calls})
+	}
+
+	if err := h.mgr.Open(context.Background(), "https://wallhaven.cc/w/8g81rj", "Wallhaven"); err != nil {
+		t.Fatalf("Open primary failed: %v", err)
+	}
+	primary := h.created[0]
+	primary.triggerNewWindow("https://w.wallhaven.cc/full/8g/wallhaven-8g81rj.png")
+	h.drainAsync()
+
+	if len(h.created) != 2 {
+		t.Fatalf("expected child window to be created, got %d", len(h.created))
+	}
+	child1 := h.created[1]
+	child1.triggerNewWindow("https://example.com/nested")
+	h.drainAsync()
+
+	if len(h.created) != 3 {
+		t.Fatalf("expected nested child window to be created, got %d", len(h.created))
+	}
+	child2 := h.created[2]
+
+	if len(pairs) != 2 {
+		t.Fatalf("expected 2 relative ordering calls, got %d", len(pairs))
+	}
+	if pairs[0].child != child1 || pairs[0].source != primary {
+		t.Fatalf("first child ordering mismatch: got (%v, %v)", pairs[0].child, pairs[0].source)
+	}
+	if pairs[1].child != child2 || pairs[1].source != child1 {
+		t.Fatalf("second child ordering mismatch: got (%v, %v)", pairs[1].child, pairs[1].source)
+	}
+	for i, p := range pairs {
+		showIdx := slices.Index(p.calls, "Show")
+		focusIdx := slices.Index(p.calls, "Focus")
+		if showIdx < 0 || focusIdx < 0 || showIdx > focusIdx {
+			t.Fatalf("pair %d expected Show then Focus before ordering, calls=%v", i, p.calls)
+		}
+	}
+	if slices.Contains(primary.snapshotCalls(), "Hide") || slices.Contains(primary.snapshotCalls(), "Close") {
+		t.Fatalf("primary window must not be hidden or closed when spawning child, calls=%v", primary.snapshotCalls())
+	}
+	if slices.Contains(child1.snapshotCalls(), "Hide") || slices.Contains(child1.snapshotCalls(), "Close") {
+		t.Fatalf("source child window must not be hidden or closed when spawning nested child, calls=%v", child1.snapshotCalls())
+	}
+}

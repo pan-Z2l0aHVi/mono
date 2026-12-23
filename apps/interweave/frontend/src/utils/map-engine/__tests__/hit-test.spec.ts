@@ -4,6 +4,7 @@ import type { ResourceKind, TagColor } from '@/stores/library'
 
 import { hitTestPlanetOrbit, hitTestUniverse } from '../hit-test'
 import { evaluateUniversePositions, resolveTargetWorldPosition } from '../kinematics'
+import { computeMicroPlanetRingMetrics } from '../metrics'
 import type { RenderUniverse } from '../types'
 
 function makeUniverse(): RenderUniverse {
@@ -193,11 +194,13 @@ describe('map/engine/hitTest', () => {
     })
   })
 
-  it('微观缩放下点击行星加粗外环色带边缘仍可准确命中行星', () => {
+  it('微观缩放下点击行星彩色外环色带边缘仍可准确命中行星', () => {
     const uni = makeUniverse()
     const pos = evaluateUniversePositions(uni, 0)
-    // 行星位于 (60, 0)，标称半径 13，微观外环外缘约 19.52；点击 (60, 18) 应命中行星
-    expect(hitTestUniverse({ x: 60, y: 18 }, uni, pos, 1.4)).toEqual({ kind: 'planet', id: 'res-1' })
+    const pl = uni.planets[0]!
+    const outerR = computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false).outerRadius
+    // 点击行星外环边缘内侧（outerR - 0.5）应准确命中行星
+    expect(hitTestUniverse({ x: 60, y: outerR - 0.5 }, uni, pos, 1.4)).toEqual({ kind: 'planet', id: 'res-1' })
   })
 
   it('置顶彗星抗抢占，且 meso/micro 下行星/彗星优先于恒星、macro 下恒星优先于行星', () => {

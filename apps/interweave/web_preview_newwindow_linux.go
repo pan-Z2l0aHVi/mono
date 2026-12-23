@@ -49,3 +49,5 @@ func attachWebPreviewNewWindowHook(nativeWin unsafe.Pointer, onNewWindow func(ta
 		})
 	}
 }
+
+func orderChildWebPreviewAboveSource(_, _ unsafe.Pointer) {}

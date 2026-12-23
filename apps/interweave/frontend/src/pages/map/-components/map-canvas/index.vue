@@ -59,7 +59,7 @@ const tooltipRef = ref<HTMLDivElement | null>(null)
 const hoveredTarget = ref<UniverseHitTarget | null>(null)
 const hoveredOrbitPlanetId = ref<string | null>(null)
 const currentLodTier = ref<'macro' | 'meso' | 'micro'>('meso')
-const cursorStyle = ref<'grab' | 'grabbing' | 'default'>('grab')
+const cursorStyle = ref<'default'>('default')
 
 let renderer: MapCanvasRendererApi | null = null
 let resizeObserver: ResizeObserver | null = null
@@ -118,12 +118,13 @@ const hoveredResourceTitle = computed(() => {
 
 function detectTheme(): MapTheme {
   if (typeof document === 'undefined') return 'light'
-  const root = document.documentElement
-  if (root.classList.contains('dark')) return 'dark'
-  const themeEl = document.querySelector('web-ui-theme')
+  // 优先读取最近祖先的嵌套 web-ui-theme（支持星图页局部强制 dark，不受全局外观影响）
+  const themeEl = containerRef.value?.closest('web-ui-theme') ?? document.querySelector('web-ui-theme')
   const appearance = themeEl?.getAttribute('appearance')
   if (appearance === 'dark') return 'dark'
   if (appearance === 'light') return 'light'
+  const root = document.documentElement
+  if (root.classList.contains('dark')) return 'dark'
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
@@ -245,7 +246,7 @@ watch(
   () => {
     if (hoveredTarget.value && !isTargetAliveInUniverse(hoveredTarget.value, props.universe)) {
       hoveredTarget.value = null
-      if (!isPanning) cursorStyle.value = 'grab'
+      if (!isPanning) cursorStyle.value = 'default'
     }
     syncRendererState()
     const total = props.universe.totalResourceCount
@@ -371,7 +372,7 @@ function handlePointerMove(event: PointerEvent) {
       isPanning = true
       hoveredTarget.value = null
       hoveredOrbitPlanetId.value = null
-      cursorStyle.value = 'grabbing'
+      cursorStyle.value = 'default'
     }
 
     if (isPanning) {
@@ -404,7 +405,7 @@ function handlePointerMove(event: PointerEvent) {
   if (nextOrbitId !== hoveredOrbitPlanetId.value) {
     hoveredOrbitPlanetId.value = nextOrbitId
   }
-  cursorStyle.value = hit ? 'default' : 'grab'
+  cursorStyle.value = 'default'
 }
 
 function handlePointerUp(event: PointerEvent) {
@@ -414,7 +415,7 @@ function handlePointerUp(event: PointerEvent) {
 
   if (didMoveBeyondThreshold) {
     isPanning = false
-    cursorStyle.value = 'grab'
+    cursorStyle.value = 'default'
     activePointerId = null
     downTarget = null
     return
@@ -461,14 +462,14 @@ function handlePointerCancel(event: PointerEvent) {
   activePointerId = null
   downTarget = null
   lastClickMeta = null
-  cursorStyle.value = 'grab'
+  cursorStyle.value = 'default'
 }
 
 function handlePointerLeave() {
   if (activePointerId !== null) return
   hoveredTarget.value = null
   hoveredOrbitPlanetId.value = null
-  cursorStyle.value = 'grab'
+  cursorStyle.value = 'default'
 }
 
 function handleContextMenu(event: MouseEvent) {
@@ -559,7 +560,7 @@ onMounted(() => {
     renderer?.setTheme(detectTheme())
   })
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] })
-  const themeEl = document.querySelector('web-ui-theme')
+  const themeEl = container.closest('web-ui-theme') ?? document.querySelector('web-ui-theme')
   if (themeEl) {
     themeObserver.observe(themeEl, { attributes: true, attributeFilter: ['appearance'] })
   }

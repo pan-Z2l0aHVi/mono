@@ -45,7 +45,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ -n "${DEMO_APPS//[[:space:]]/}" ]]
+          if [[ -z "${DEMO_APPS//[[:space:]]/}" ]]; then
+            echo "DEMO_APPS must not be empty" >&2
+            exit 1
+          fi
           rm -rf deploy
           mkdir -p deploy
           for APP_DIR in $DEMO_APPS; do

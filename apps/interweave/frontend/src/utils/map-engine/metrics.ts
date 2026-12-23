@@ -45,10 +45,10 @@ export const LABEL_HIDE_BELOW_ZOOM = 0.28
 export const LABEL_FULL_AT_ZOOM = 0.42
 
 export const FOCUS_DIM_ALPHAS = {
-  body: 0.1,
-  orbit: 0.07,
-  gravity: 0.07,
-  spiral: 0.22,
+  body: 0.42,
+  orbit: 0.32,
+  gravity: 0.28,
+  spiral: 1,
   label: 0
 } as const
 
@@ -94,8 +94,8 @@ export function computeMicroPlanetRingMetrics(
   shared: boolean,
   emphasized: boolean
 ): MicroPlanetRingMetrics {
-  const thumbnailRadius = radius * 0.88
-  const ringWidth = shared ? (emphasized ? 6.4 : 5.4) : emphasized ? 5.6 : 4.6
+  const thumbnailRadius = radius * 0.92
+  const ringWidth = shared ? (emphasized ? 3.4 : 2.8) : emphasized ? 3.0 : 2.4
   const ringRadius = thumbnailRadius + ringWidth * 0.5
   const outerRadius = thumbnailRadius + ringWidth
   return { thumbnailRadius, ringWidth, ringRadius, outerRadius }

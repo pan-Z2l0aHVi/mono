@@ -148,27 +148,20 @@ function drawPlanetMoonsLayer(
   }
 }
 
-function drawPlanetRingHalf(
+function drawPlanetRingTopDown(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   r: number,
   h: number,
-  ringColor: string,
-  layer: 'back' | 'front'
+  ringColor: string
 ): void {
-  // 真实透视倾角土星环：背面半环 (π..2π) 落在行星背后，正面半环 (0..π) 优雅环绕行星前方
-  const tilt = (hashUnitByte(h, 8) - 0.5) * Math.PI * 0.65
-  const outerR = r * (1.82 + hashUnitByte(h, 16) * 0.14)
-  const innerR = r * 1.24
-  const aspect = 0.34 + hashUnitByte(h, 24) * 0.14
-  const startA = layer === 'back' ? Math.PI : 0
-  const endA = layer === 'back' ? Math.PI * 2 : Math.PI
+  // 俯视图同心行星环（与行星俯视自转视角一致）：完整 360° 圆环位于行星外围，保留卡西尼环缝与外 A 环层次
+  const innerR = r * 1.22
+  const outerR = r * (1.66 + hashUnitByte(h, 16) * 0.12)
 
   ctx.save()
   ctx.translate(x, y)
-  ctx.rotate(tilt)
-  ctx.scale(1, aspect)
 
   if (typeof ctx.createRadialGradient === 'function') {
     const grad = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR)
@@ -184,11 +177,11 @@ function drawPlanetRingHalf(
     grad.addColorStop(0.86, hexToRgba(ringColor, 0.3))
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
 
-    ctx.globalAlpha *= layer === 'front' ? 0.68 : 0.4
+    ctx.globalAlpha *= 0.62
     ctx.fillStyle = grad
     ctx.beginPath()
-    ctx.arc(0, 0, outerR, startA, endA)
-    ctx.arc(0, 0, innerR, endA, startA, true)
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2)
+    ctx.arc(0, 0, innerR, Math.PI * 2, 0, true)
     ctx.closePath()
     ctx.fill()
 
@@ -196,14 +189,14 @@ function drawPlanetRingHalf(
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)'
     ctx.lineWidth = Math.max(0.8, (outerR - innerR) * 0.09)
     ctx.beginPath()
-    ctx.arc(0, 0, innerR + (outerR - innerR) * 0.32, startA, endA)
+    ctx.arc(0, 0, innerR + (outerR - innerR) * 0.32, 0, Math.PI * 2)
     ctx.stroke()
   } else {
     ctx.strokeStyle = ringColor
-    ctx.globalAlpha *= layer === 'front' ? 0.5 : 0.3
+    ctx.globalAlpha *= 0.45
     ctx.lineWidth = Math.max(1.4, r * 0.15)
     ctx.beginPath()
-    ctx.arc(0, 0, (innerR + outerR) * 0.5, startA, endA)
+    ctx.arc(0, 0, (innerR + outerR) * 0.5, 0, Math.PI * 2)
     ctx.stroke()
   }
   ctx.restore()
@@ -223,7 +216,7 @@ function drawPlanetDecorBack(
   if (r * zoom < 5) return
   const h = hashString32(planetId)
   if (h % 5 === 0) {
-    drawPlanetRingHalf(ctx, x, y, r, h, ringColor, 'back')
+    drawPlanetRingTopDown(ctx, x, y, r, h, ringColor)
     return
   }
 
@@ -244,7 +237,7 @@ function drawPlanetDecorFront(
   if (r * zoom < 5) return
   const h = hashString32(planetId)
   if (h % 5 === 0) {
-    drawPlanetRingHalf(ctx, x, y, r, h, ringColor, 'front')
+    // 俯视图行星环已完整绘制于背面层，正面不再覆盖行星本体
     return
   }
   drawPlanetMoonsLayer(ctx, x, y, r, planetId, ringColor, moonColor, t, zoom, 'front')
@@ -442,13 +435,6 @@ function drawResourceDisc(
   }
 }
 
-function mix32(x: number): number {
-  let h = x | 0
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
-  return (h ^ (h >>> 16)) >>> 0
-}
-
 function computeViewPolarRadiusRange(viewBounds: ViewWorldBounds): { minR: number; maxR: number } {
   const { minX, maxX, minY, maxY } = viewBounds
   const clampedX = Math.max(minX, Math.min(0, maxX))
@@ -470,7 +456,6 @@ export function drawSpiralBackground(
   zoom: number,
   masterTime: number,
   galacticPauseOffset: number,
-  hasActiveHighlight: boolean,
   viewBounds: ViewWorldBounds
 ): void {
   if (universe.systems.length === 0) return
@@ -488,7 +473,6 @@ export function drawSpiralBackground(
   const bandPad = spiralMetrics.bandWorldWidth * 1.35
 
   ctx.save()
-  if (hasActiveHighlight) ctx.globalAlpha = FOCUS_DIM_ALPHAS.spiral
 
   // 银心克制扁平微光核（沿用 palette.swirlBand 极低透明度，无光污染）
   const coreGlowR = SPIRAL_R0 * 1.35
@@ -559,47 +543,6 @@ export function drawSpiralBackground(
     }
   }
 
-  // 沿宽阔旋臂散布的克制微尘星点（纯整数 mix32 零 GC，径向 + 切向双缩放抽稀）
-  const dustAlpha = hasActiveHighlight ? 0.04 : 0.14
-  ctx.fillStyle = theme === 'dark' ? `rgba(210, 224, 255, ${dustAlpha})` : `rgba(112, 126, 168, ${dustAlpha})`
-  ctx.beginPath()
-
-  const RING_STEP = 220
-  const ringStride = Math.max(1, Math.ceil(16 / (RING_STEP * safeZoom)))
-  const arcStep = Math.max(200, 16 / safeZoom)
-  const dustMinR = Math.max(120, viewMinR - bandPad)
-  const dustMaxR = Math.min(targetOuterR * 1.02, viewMaxR + bandPad)
-  const startRing = Math.max(1, Math.floor(dustMinR / (RING_STEP * ringStride)) * ringStride)
-  const endRing = Math.floor(dustMaxR / RING_STEP)
-  const screenDotBase = 1 / safeZoom
-
-  for (let ringIdx = startRing; ringIdx <= endRing; ringIdx += ringStride) {
-    const ringR = ringIdx * RING_STEP
-    const tAtR = spiralTForRadius(ringR)
-    const corridorArc = spiralMetrics.bandWorldWidth * 1.6
-    const dotsPerArm = Math.max(1, Math.floor(corridorArc / arcStep))
-    const halfAngSpan = Math.min(Math.PI * 0.42, (spiralMetrics.bandWorldWidth * 0.95) / Math.max(ringR, 180))
-
-    for (let arm = 0; arm < SPIRAL_ARMS; arm++) {
-      const armCenterAng = (arm * 2 * Math.PI) / SPIRAL_ARMS + rot + tAtR
-      for (let k = 0; k < dotsPerArm; k++) {
-        const seed = ((ringIdx * 73856093) ^ (arm * 19349663) ^ (k * 83492791)) | 0
-        const h = mix32(seed)
-        const uRad = ((h & 0xff) / 255 - 0.5) * RING_STEP * 0.85
-        const uAng = (((h >>> 8) & 0xff) / 255 - 0.5) * 2 * halfAngSpan
-        const r = Math.max(80, ringR + uRad)
-        const ang = armCenterAng + uAng
-        const dx = Math.cos(ang) * r
-        const dy = Math.sin(ang) * r
-        if (dx < viewBounds.minX || dx > viewBounds.maxX || dy < viewBounds.minY || dy > viewBounds.maxY) continue
-        const screenDotR = Math.max(0.85, Math.min(2.1, 0.95 + (((h >>> 24) & 0xff) / 255) * 1.05))
-        const dotR = screenDotR * screenDotBase
-        ctx.moveTo(dx + dotR, dy)
-        ctx.arc(dx, dy, dotR, 0, Math.PI * 2)
-      }
-    }
-  }
-  ctx.fill()
   ctx.restore()
 }
 
@@ -773,9 +716,12 @@ export function drawGravityLinks(
   const idleLinkWidth =
     (lod === 'macro' ? 1.0 : 0.8) / (lod === 'macro' ? Math.max(0.22, zoom) : Math.max(0.6, Math.sqrt(zoom)))
 
-  const idleLinks = universe.gravityLinks.filter(
-    link => visibleSystemIds.has(link.systemId) && !hl.highlightedLinks.has(link.id)
-  )
+  const idleLinks: Array<(typeof universe.gravityLinks)[number]> = []
+  for (const link of universe.gravityLinks) {
+    if (visibleSystemIds.has(link.systemId) && !hl.highlightedLinks.has(link.id)) {
+      idleLinks.push(link)
+    }
+  }
 
   if (idleLinks.length > 0) {
     if (!hl.hasActive && idleLinks.length <= 96 && typeof ctx.createLinearGradient === 'function') {
@@ -868,6 +814,22 @@ export function drawGravityLinks(
   ctx.restore()
 }
 
+function computeCometActivity(cm: RenderComet, x: number, y: number): { lenFactor: number; alphaFactor: number } {
+  const { semiMajor, focusShift } = cm.orbit
+  if (semiMajor <= 0 || Math.abs(focusShift) <= 1e-6) {
+    return { lenFactor: 1, alphaFactor: 1 }
+  }
+  const f = Math.abs(focusShift)
+  const rPeri = Math.max(1, semiMajor - f)
+  const rApo = Math.max(rPeri + 1, semiMajor + f)
+  const rCurr = Math.hypot(x, y)
+  const prox = Math.max(0, Math.min(1, (rApo - rCurr) / (rApo - rPeri)))
+  return {
+    lenFactor: 0.35 + 0.85 * Math.pow(prox, 1.3),
+    alphaFactor: 0.42 + 0.58 * prox
+  }
+}
+
 /**
  * 5. 彗星与行星绘制（三档 LOD 统一层级：普通彗星 → 行星 → 悬停/聚焦提权彗星）。
  */
@@ -920,18 +882,19 @@ export function drawCometsAndPlanets(
         if (cm.radius * 2 * zoom < 1.5 && !isHl && !isSearch) continue
         const p = positions.comets.get(cm.id)
         if (!p) continue
-        const drawR = Math.max(cm.radius, 1.8 / zoom)
+        const drawR = cm.radius
         const isDimmed = hl.hasActive && !isHl && !isSearch
         const targetMap = isDimmed ? dimmedCometsByColor : activeCometsByColor
         pushCometDot(targetMap, palette.cometBody, p.x, p.y, drawR)
 
-        const tailLen = Math.max(drawR * 5.2, 14 / zoom)
+        const { lenFactor } = computeCometActivity(cm, p.x, p.y)
+        const tailLen = drawR * 5.8 * lenFactor
         const tailSeg = {
           x1: p.x,
           y1: p.y,
           x2: p.x + Math.cos(p.tailAngle) * tailLen,
           y2: p.y + Math.sin(p.tailAngle) * tailLen,
-          w: Math.max(drawR * 0.85, 1.6 / zoom)
+          w: drawR * 0.85
         }
         if (isDimmed) dimmedTails.push(tailSeg)
         else activeTails.push(tailSeg)
@@ -992,24 +955,84 @@ export function drawCometsAndPlanets(
 
     drawMacroCometBatch(normalComets)
 
-    // 宏观 LOD：行星按公转父星绘制蛋糕图切分色盘，子像素普通行星自动跳过以保障大规模帧率
+    // 宏观 LOD：普通单星行星及极小共享行星按色分桶单次 beginPath/fill 合批，消除万级节点独立 draw call
+    const activePlanetDots = new Map<string, Array<{ x: number; y: number; r: number }>>()
+    const dimmedPlanetDots = new Map<string, Array<{ x: number; y: number; r: number }>>()
+    const pushPlanetDot = (
+      map: Map<string, Array<{ x: number; y: number; r: number }>>,
+      fill: string,
+      x: number,
+      y: number,
+      r: number
+    ) => {
+      let bucket = map.get(fill)
+      if (!bucket) {
+        bucket = []
+        map.set(fill, bucket)
+      }
+      bucket.push({ x, y, r })
+    }
+    const searchRingPlanets: Array<{ x: number; y: number; r: number }> = []
+    const piePlanets: Array<{ pl: RenderPlanet; x: number; y: number; spinAngle: number; isDimmed: boolean }> = []
+
     for (const pl of visiblePlanets) {
       const isHl = hl.highlightedPlanets.has(pl.id)
       const isSearch = searchPreviewIds.has(pl.id)
       if (pl.radius * 2 * zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX && !isHl && !isSearch) continue
       const p = positions.planets.get(pl.id)
       if (!p) continue
-      ctx.save()
-      ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 0.94
-      const drawR = pl.radius
-      drawPlanetPieDisc(ctx, theme, p.x, p.y, drawR, pl.starIds, starById, zoom, p.spinAngle, false)
+      const isDimmed = hl.hasActive && !isHl && !isSearch
       if (isSearch) {
-        ctx.strokeStyle = palette.searchRing
-        ctx.lineWidth = 2.2 / Math.max(0.25, zoom)
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, drawR + 4 / Math.max(0.25, zoom), 0, Math.PI * 2)
-        ctx.stroke()
+        searchRingPlanets.push({ x: p.x, y: p.y, r: pl.radius })
       }
+      if (pl.starIds.length >= 2) {
+        piePlanets.push({ pl, x: p.x, y: p.y, spinAngle: p.spinAngle, isDimmed })
+        continue
+      }
+      const st = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
+      const fill = getNodeColorSpec(theme, st?.color).fill
+      pushPlanetDot(isDimmed ? dimmedPlanetDots : activePlanetDots, fill, p.x, p.y, pl.radius)
+    }
+
+    const flushPlanetDots = (map: Map<string, Array<{ x: number; y: number; r: number }>>, alpha: number) => {
+      if (map.size === 0) return
+      ctx.save()
+      ctx.globalAlpha = alpha
+      for (const [fill, pts] of map) {
+        ctx.fillStyle = fill
+        ctx.beginPath()
+        for (const pt of pts) {
+          ctx.moveTo(pt.x + pt.r, pt.y)
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2)
+        }
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    flushPlanetDots(dimmedPlanetDots, FOCUS_DIM_ALPHAS.body)
+    flushPlanetDots(activePlanetDots, 0.94)
+
+    for (const item of piePlanets) {
+      const { pl, x, y, spinAngle, isDimmed } = item
+      ctx.save()
+      ctx.globalAlpha = isDimmed ? FOCUS_DIM_ALPHAS.body : 0.94
+      drawPlanetPieDisc(ctx, theme, x, y, pl.radius, pl.starIds, starById, zoom, spinAngle, false)
+      ctx.restore()
+    }
+
+    if (searchRingPlanets.length > 0) {
+      ctx.save()
+      ctx.strokeStyle = palette.searchRing
+      ctx.lineWidth = 2.2 / Math.max(0.25, zoom)
+      const pad = 4 / Math.max(0.25, zoom)
+      ctx.beginPath()
+      for (const pt of searchRingPlanets) {
+        const rr = pt.r + pad
+        ctx.moveTo(pt.x + rr, pt.y)
+        ctx.arc(pt.x, pt.y, rr, 0, Math.PI * 2)
+      }
+      ctx.stroke()
       ctx.restore()
     }
 
@@ -1030,14 +1053,18 @@ export function drawCometsAndPlanets(
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(p.tailAngle)
-    const tailLen = cm.radius * 10.6
+    const { lenFactor, alphaFactor } = computeCometActivity(cm, p.x, p.y)
+    const dustLen = cm.radius * 8.8 * lenFactor
     const headHalfW = cm.radius * 0.92
     const midHalfW = cm.radius * 1.75
-    const curveSign = (h & 1) === 0 ? 1 : -1
+    // 尘埃尾严格向公转反方向（滞后侧）弯曲：在 tailAngle 径向坐标系下，+angularSpeed 向 +y 运动，故滞后侧为 -y
+    const curveSign = cm.orbit.angularSpeed > 0 ? -1 : cm.orbit.angularSpeed < 0 ? 1 : 0
     const tailFade = theme === 'dark' ? 'rgba(186, 226, 255, 0)' : 'rgba(154, 210, 255, 0)'
+    ctx.globalAlpha *= alphaFactor
 
+    // 1) 宽而微弯的尘埃尾（相对较短，向轨道滞后侧偏转）
     if (typeof ctx.createLinearGradient === 'function') {
-      const dustGrad = ctx.createLinearGradient(0, 0, tailLen, 0)
+      const dustGrad = ctx.createLinearGradient(0, 0, dustLen, curveSign * cm.radius * 0.55)
       dustGrad.addColorStop(0, palette.cometTail)
       dustGrad.addColorStop(0.28, palette.cometTailSub)
       dustGrad.addColorStop(0.7, hexToRgba(palette.cometBody, 0.08))
@@ -1049,20 +1076,20 @@ export function drawCometsAndPlanets(
     ctx.beginPath()
     ctx.moveTo(0, -headHalfW)
     ctx.quadraticCurveTo(
-      tailLen * 0.36,
-      -midHalfW + curveSign * cm.radius * 0.25,
-      tailLen,
-      curveSign * cm.radius * 0.55
+      dustLen * 0.36,
+      -midHalfW + curveSign * cm.radius * 0.3,
+      dustLen,
+      curveSign * cm.radius * 0.72 * lenFactor
     )
-    ctx.quadraticCurveTo(tailLen * 0.36, midHalfW + curveSign * cm.radius * 0.25, 0, headHalfW)
+    ctx.quadraticCurveTo(dustLen * 0.36, midHalfW + curveSign * cm.radius * 0.3, 0, headHalfW)
     ctx.closePath()
     ctx.fill()
 
-    const ionLen = tailLen * 0.88
-    const ionHeadW = cm.radius * 0.36
-    const ionOffsetY = -curveSign * cm.radius * 0.3
+    // 2) 细直且更长的离子尾（沿背离中心径向吹开，长度为尘埃尾 1.25×）
+    const ionLen = dustLen * 1.25
+    const ionHeadW = cm.radius * 0.34
     if (typeof ctx.createLinearGradient === 'function') {
-      const ionGrad = ctx.createLinearGradient(0, 0, ionLen, ionOffsetY)
+      const ionGrad = ctx.createLinearGradient(0, 0, ionLen, 0)
       ionGrad.addColorStop(0, palette.cometIon)
       ionGrad.addColorStop(0.38, palette.cometTail)
       ionGrad.addColorStop(1, tailFade)
@@ -1072,8 +1099,8 @@ export function drawCometsAndPlanets(
     }
     ctx.beginPath()
     ctx.moveTo(0, -ionHeadW)
-    ctx.quadraticCurveTo(ionLen * 0.35, -ionHeadW * 0.7 + ionOffsetY * 0.35, ionLen, ionOffsetY)
-    ctx.quadraticCurveTo(ionLen * 0.35, ionHeadW * 0.7 + ionOffsetY * 0.35, 0, ionHeadW)
+    ctx.lineTo(ionLen, 0)
+    ctx.lineTo(0, ionHeadW)
     ctx.closePath()
     ctx.fill()
 
@@ -1081,12 +1108,12 @@ export function drawCometsAndPlanets(
       ctx.fillStyle = palette.cometIon
       for (let d = 0; d < 4; d++) {
         const frac = 0.2 + (d / 4) * 0.55 + hashUnitByte(h, (d * 5) % 24) * 0.08
-        const sx = tailLen * frac
+        const sx = dustLen * frac
         const sy =
           (hashUnitByte(h, (d * 7 + 3) % 24) - 0.5) * cm.radius * (1.0 + frac * 1.2) +
-          curveSign * frac * cm.radius * 0.35
+          curveSign * frac * cm.radius * 0.45 * lenFactor
         const sr = Math.max(0.65, cm.radius * (0.095 - frac * 0.05))
-        ctx.globalAlpha = (1 - frac) * 0.5
+        ctx.globalAlpha = (1 - frac) * 0.5 * alphaFactor
         ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2)
       }
     }
@@ -1118,7 +1145,7 @@ export function drawCometsAndPlanets(
       lod,
       zoom,
       getOrRequestThumbnail,
-      cm.radius + 2.0,
+      cm.radius + 1.2,
       p.spinAngle,
       true,
       { fill: palette.cometBody, fg: palette.cometBodyFg }

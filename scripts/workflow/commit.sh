@@ -148,7 +148,7 @@ if [ "$HOOKS_DISABLED" = false ]; then
       fi
     done
     if [ -n "$MISSING_HOOKS" ]; then
-      echo "❌ 当前 worktree 缺少可执行 Git hook dispatcher（$MISSING_HOOKS），已阻断提交防止门禁失效。" >&2
+      echo "❌ 当前 worktree 缺少可执行 Git hook dispatcher（${MISSING_HOOKS}），已阻断提交防止门禁失效。" >&2
       echo "   请先运行: node scripts/maintenance/install-git-hooks.mjs" >&2
       exit 2
     fi

@@ -90,7 +90,7 @@ function emptyUniverse(): RenderUniverse {
     gravityLinks: [],
     systemsEnvelopeRadius: 0,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: -0.005,
+    galacticAngularSpeed: -0.025,
     totalResourceCount: 0,
     bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     topologyHash: ''
@@ -224,6 +224,9 @@ export const defineMapCanvasRenderer = () =>
     const planetOrbitPauseOffsets = new Map<string, number>()
     const cometPauseOffsets = new Map<string, number>()
     let sysClockKeyById = new Map<number, string>()
+    let cachedStarById = new Map<string, RenderStar>()
+    let maxPlanetRadius = 8
+    let lastVisibleSystemIds: Set<number> | null = null
     let motionPauseScope: MotionPauseScope = createEmptyPauseScope()
     let hasUnpausedMotion = false
 
@@ -347,6 +350,15 @@ export const defineMapCanvasRenderer = () =>
       }
 
       sysClockKeyById = nextSysKeyById
+      if (nextUniverse !== prevUniverse) {
+        cachedStarById = new Map()
+        for (const s of nextUniverse.stars) cachedStarById.set(s.id, s)
+        let maxR = 8
+        for (const pl of nextUniverse.planets) {
+          if (pl.radius > maxR) maxR = pl.radius
+        }
+        maxPlanetRadius = maxR
+      }
       state = next
       motionPauseScope = resolveMotionPauseScope(
         state.universe,
@@ -490,20 +502,55 @@ export const defineMapCanvasRenderer = () =>
       return active
     }
 
-    function recomputePositions(): void {
-      // 宏观 LOD 且所有普通行星屏幕直径均 < MACRO_PLANET_CULL_MIN_DIAMETER_PX 时，仅对活跃/搜索/追踪/关联恒星行星做运动学求值
-      let maxPlanetR = 8
-      for (const pl of state.universe.planets) {
-        if (pl.radius > maxPlanetR) maxPlanetR = pl.radius
+    function computeViewBounds(cam: CameraState, vp: ViewportSize): ViewWorldBounds {
+      const halfW = (vp.width * 0.5) / cam.zoom
+      const halfH = (vp.height * 0.5) / cam.zoom
+      return {
+        minX: cam.x - halfW,
+        maxX: cam.x + halfW,
+        minY: cam.y - halfH,
+        maxY: cam.y + halfH
       }
+    }
+
+    function computeVisibleSystemIds(
+      uni: RenderUniverse,
+      pos: EvaluatedUniversePositions,
+      viewBounds: ViewWorldBounds
+    ): Set<number> {
+      const visible = new Set<number>()
+      for (const sys of uni.systems) {
+        const sp = pos.systems.get(sys.id)
+        if (!sp) continue
+        const pad = sys.boundingRadius + 60
+        if (
+          sp.x + pad >= viewBounds.minX &&
+          sp.x - pad <= viewBounds.maxX &&
+          sp.y + pad >= viewBounds.minY &&
+          sp.y - pad <= viewBounds.maxY
+        ) {
+          visible.add(sys.id)
+        }
+      }
+      return visible
+    }
+
+    function recomputePositions(): void {
+      const clocks = buildClockState()
+      const transitionOffsets = computeActiveTransitionOffsets()
+      const canCullByViewport =
+        viewport.width > 0 && viewport.height > 0 && transitionProgress >= 1 && cameraSprings === null
       const skipSubpixelPlanets =
         currentLod === 'macro' &&
-        maxPlanetR * 2 * camera.zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX &&
+        maxPlanetRadius * 2 * camera.zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX &&
         transitionProgress >= 1
-      if (!skipSubpixelPlanets) {
-        lastPositions = evaluateUniversePositions(state.universe, buildClockState(), computeActiveTransitionOffsets())
+
+      if (!canCullByViewport && !skipSubpixelPlanets) {
+        lastVisibleSystemIds = null
+        lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets)
         return
       }
+
       const includedPlanetIds = new Set<string>(state.searchPreviewIds)
       const activeStarIds = new Set<string>()
       for (const t of [state.focusedTarget, state.hoveredTarget, flyToTrackTarget]) {
@@ -515,12 +562,31 @@ export const defineMapCanvasRenderer = () =>
           activeStarIds.add(t.targetId)
         }
       }
-      if (activeStarIds.size > 0) {
+      if (skipSubpixelPlanets && activeStarIds.size > 0) {
         for (const pl of state.universe.planets) {
           if (pl.starIds.some(sid => activeStarIds.has(sid))) includedPlanetIds.add(pl.id)
         }
       }
-      lastPositions = evaluateUniversePositions(state.universe, buildClockState(), undefined, {
+
+      if (canCullByViewport) {
+        // 先求值星系/恒星算出视口 visibleSystemIds，跳过屏外整星系的行星运动学计算
+        const coarse = evaluateUniversePositions(state.universe, clocks, transitionOffsets, {
+          systemsAndStarsOnly: true
+        })
+        const vis = computeVisibleSystemIds(state.universe, coarse, computeViewBounds(camera, viewport))
+        lastVisibleSystemIds = vis
+        lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets, {
+          skipPlanets: skipSubpixelPlanets,
+          visibleSystemIds: vis,
+          includedPlanetIds,
+          precomputedSystems: coarse.systems,
+          precomputedStars: coarse.stars
+        })
+        return
+      }
+
+      lastVisibleSystemIds = null
+      lastPositions = evaluateUniversePositions(state.universe, clocks, undefined, {
         skipPlanets: true,
         includedPlanetIds
       })
@@ -640,34 +706,12 @@ export const defineMapCanvasRenderer = () =>
       const focusAlpha = easeOutCubic(focusProgress)
 
       // 视口世界坐标包围盒（用于两级视锥裁剪）
-      const halfW = (width * 0.5) / z
-      const halfH = (height * 0.5) / z
-      const viewBounds: ViewWorldBounds = {
-        minX: cam.x - halfW,
-        maxX: cam.x + halfW,
-        minY: cam.y - halfH,
-        maxY: cam.y + halfH
-      }
+      const viewBounds = computeViewBounds(cam, viewport)
+      const visibleSystemIds = lastVisibleSystemIds ?? computeVisibleSystemIds(uni, pos, viewBounds)
 
-      const visibleSystemIds = new Set<number>()
-      for (const sys of uni.systems) {
-        const sp = pos.systems.get(sys.id)
-        if (!sp) continue
-        const pad = sys.boundingRadius + 60
-        if (
-          sp.x + pad >= viewBounds.minX &&
-          sp.x - pad <= viewBounds.maxX &&
-          sp.y + pad >= viewBounds.minY &&
-          sp.y - pad <= viewBounds.maxY
-        ) {
-          visibleSystemIds.add(sys.id)
-        }
-      }
-
-      const starById = new Map<string, RenderStar>()
+      const starById = cachedStarById
       const visibleStars: RenderStar[] = []
       for (const s of uni.stars) {
-        starById.set(s.id, s)
         if (!visibleSystemIds.has(s.systemId)) continue
         const p = pos.stars.get(s.id)
         if (!p) continue
@@ -702,7 +746,7 @@ export const defineMapCanvasRenderer = () =>
       for (const cm of uni.comets) {
         const p = pos.comets.get(cm.id)
         if (!p) continue
-        const pad = cm.radius * 11.5 + 24 / z
+        const pad = cm.radius * 14.0 + 24 / z
         if (
           p.x + pad >= viewBounds.minX &&
           p.x - pad <= viewBounds.maxX &&
@@ -722,7 +766,7 @@ export const defineMapCanvasRenderer = () =>
       ctx.translate(width * 0.5 - cam.x * z, height * 0.5 - cam.y * z)
       ctx.scale(z, z)
 
-      drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, hl.hasActive, viewBounds)
+      drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, viewBounds)
       drawHighlightedCometOrbits(ctx, palette, uni, z, focusAlpha, hl.highlightedCometOrbits)
       drawHighlightedPlanetOrbits(
         ctx,

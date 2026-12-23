@@ -199,6 +199,20 @@ describe('resolvePreviewTarget', () => {
       externalTarget: 'https://example.com/pic.png'
     })
 
+    // 压缩包 URL 不打开独立网页新窗口（避免 WebView 白屏），回落抽屉空态并提供外链打开。
+    const archiveSource = source({ id: 'source-archive-url', type: 'url', location: 'https://example.com/bundle.zip' })
+    const archiveResource = resource({
+      kind: ResourceKind.ResourceKindArchive,
+      preferred: archiveSource,
+      sources: [archiveSource]
+    })
+    expect(resolveWebPreviewTarget(archiveResource)).toBeNull()
+    expect(resolvePreviewTarget(archiveResource)).toMatchObject({
+      mode: 'empty',
+      emptyReason: 'unsupported-kind',
+      externalTarget: 'https://example.com/bundle.zip'
+    })
+
     const videoSource = source({ id: 'source-video-url', type: 'url', location: 'https://example.com/clip.mp4' })
     const videoResource = resource({
       kind: ResourceKind.ResourceKindVideo,

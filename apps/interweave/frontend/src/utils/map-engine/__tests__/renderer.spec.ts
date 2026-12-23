@@ -316,7 +316,7 @@ describe('map/engine/renderer', () => {
     expect(FOCUS_DIM_ALPHAS.orbit).toBeLessThan(FOCUS_DIM_ALPHAS.body)
     expect(FOCUS_DIM_ALPHAS.gravity).toBeLessThan(FOCUS_DIM_ALPHAS.body)
     expect(FOCUS_DIM_ALPHAS.body).toBeLessThan(FOCUS_DIM_ALPHAS.spiral)
-    expect(FOCUS_DIM_ALPHAS.spiral).toBeLessThan(1)
+    expect(FOCUS_DIM_ALPHAS.spiral).toBe(1)
   })
 
   it('缩小至阈值以下时不常显恒星文字，hover 聚焦时仅渲染聚焦与关联节点文字并隐藏无关文字', () => {

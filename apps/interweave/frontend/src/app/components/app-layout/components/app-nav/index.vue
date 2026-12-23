@@ -52,6 +52,7 @@ function prefetchNav(path: string) {
     class="relative z-20 flex h-full select-none flex-col"
     :class="[mobile ? 'p-0' : 'px-2 pt-2 pb-1.5', { 'pt-10': trafficLightInset }]"
     :data-traffic-light-inset="trafficLightInset ? 'true' : undefined"
+    data-app-nav
     aria-label="应用导航"
   >
     <nav class="grid gap-1 mb-1" aria-label="主导航">

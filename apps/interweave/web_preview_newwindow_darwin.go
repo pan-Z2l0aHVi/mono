@@ -9,6 +9,7 @@ package main
 
 void *iw_attach_web_preview_new_window_hook(void *nsWindowPtr, uintptr_t handle);
 void iw_detach_web_preview_new_window_hook(void *token);
+void iw_order_web_preview_window_above_source(void *childWindowPtr, void *sourceWindowPtr);
 */
 import "C"
 
@@ -49,4 +50,13 @@ func attachWebPreviewNewWindowHook(nativeWin unsafe.Pointer, onNewWindow func(ta
 			handle.Delete()
 		})
 	}
+}
+
+// orderChildWebPreviewAboveSource 必须在主线程调用：将来源预览窗紧贴排在新子窗正下方，
+// 保持两窗独立可拖动且旧窗口不退到后台。
+func orderChildWebPreviewAboveSource(childNative, sourceNative unsafe.Pointer) {
+	if childNative == nil || sourceNative == nil || childNative == sourceNative {
+		return
+	}
+	C.iw_order_web_preview_window_above_source(childNative, sourceNative)
 }

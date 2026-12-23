@@ -136,6 +136,7 @@ catalog:
   '@iconify-json/thesvg-color': ^1.2.36
   '@iconify-json/uix': ^1.2.0
   '@iconify-json/uix-sharp': ^1.2.0
+  '@iconify-json/pepicons-pop': ^1.2.4
 
 catalogMode: prefer
 
