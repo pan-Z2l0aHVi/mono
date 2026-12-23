@@ -227,4 +227,61 @@ describe('ExtensionSlot', () => {
     expect(host.ui.toast).toHaveBeenCalledWith('文档已保存', 'success')
     app.unmount()
   })
+
+  it('shows conflict banner and disables save on EXTENSION_REVISION_CONFLICT, then recovers on reload', async () => {
+    const host = makeHost()
+    const readTextMock = vi
+      .fn<(...args: any[]) => any>()
+      .mockResolvedValueOnce({ content: '# Initial\n', revision: 'rev-1', lineEnding: '\n', hasBOM: false })
+      .mockResolvedValueOnce({ content: '# Latest From Disk\n', revision: 'rev-2', lineEnding: '\n', hasBOM: false })
+    host.fs.readText = readTextMock
+    host.fs.writeText = vi.fn<(...args: any[]) => any>(async () => {
+      throw new Error('EXTENSION_REVISION_CONFLICT: file revision conflict')
+    })
+    const runtime = makeRuntime(async () => documentEditorModule)
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeExtensionState('builtin.document-editor'),
+          slotName: 'preview',
+          host,
+          runtime
+        })
+    })
+    app.mount(container)
+    await flush()
+
+    const editBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent === '编辑')!
+    editBtn.click()
+    await flush()
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = '# Local Edit\n'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+
+    const saveBtn = Array.from(container.querySelectorAll('button')).find(
+      b => b.textContent === '保存'
+    ) as HTMLButtonElement
+    saveBtn.click()
+    await flush()
+
+    const reloadBtn = Array.from(container.querySelectorAll('button')).find(
+      b => b.textContent === '重新加载'
+    ) as HTMLButtonElement
+    expect(reloadBtn).toBeDefined()
+    expect(reloadBtn.closest('[hidden]')).toBeNull()
+    expect(saveBtn.disabled).toBe(true)
+
+    reloadBtn.click()
+    await flush()
+
+    expect(readTextMock).toHaveBeenCalledTimes(2)
+    expect(textarea.value).toBe('# Latest From Disk\n')
+    expect(reloadBtn.closest('[hidden]')).not.toBeNull()
+    app.unmount()
+  })
 })

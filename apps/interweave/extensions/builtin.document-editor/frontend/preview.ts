@@ -454,7 +454,7 @@ export function mount(container: HTMLElement, initialHost: ExtensionHost): Exten
       if (unmounted || host.signal.aborted) return
       saving = false
       const msg = error instanceof Error ? error.message : String(error)
-      if (msg.toLowerCase().includes('conflict') || msg.toLowerCase().includes('revision')) {
+      if (msg.includes('EXTENSION_REVISION_CONFLICT')) {
         conflictError = true
       } else {
         host.ui.toast(`${labels.saveFailedToast}: ${msg}`, 'error')

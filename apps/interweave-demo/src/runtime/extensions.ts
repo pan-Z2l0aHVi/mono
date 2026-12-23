@@ -188,11 +188,11 @@ const demoExtensionsRuntime: ExtensionsRuntime = {
   },
   async writeResourceText(input: WriteResourceTextInput) {
     if (!input.revision?.trim()) {
-      throw new Error('revision is required')
+      throw new Error('EXTENSION_REVISION_CONFLICT: revision is required')
     }
     const current = demoTexts.get(input.resourceId)
     if (current && current.revision !== input.revision) {
-      throw new Error('file revision conflict')
+      throw new Error('EXTENSION_REVISION_CONFLICT: file revision conflict')
     }
     const nextRev = `demo-rev-${Date.now()}`
     demoTexts.set(input.resourceId, { content: input.content, revision: nextRev })

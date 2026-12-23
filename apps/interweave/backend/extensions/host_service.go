@@ -19,26 +19,51 @@ import (
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
+type pathLockEntry struct {
+	mu   sync.Mutex
+	refs int
+}
+
 // HostService 面向已启用扩展暴露宿主通用能力门面。
 // 首期提供受控本地文本文件读写，不穿透 library/storage SQLite。
 type HostService struct {
-	resolver  ResourceFileResolver
-	pathLocks sync.Map // map[string]*sync.Mutex
+	resolver    ResourceFileResolver
+	pathLocksMu sync.Mutex
+	pathLocks   map[string]*pathLockEntry
 }
 
 // NewHostService 创建宿主通用能力门面。
 func NewHostService(resolver ResourceFileResolver) *HostService {
-	return &HostService{resolver: resolver}
+	return &HostService{
+		resolver:  resolver,
+		pathLocks: make(map[string]*pathLockEntry),
+	}
 }
 
-func (h *HostService) lockForPath(p string) *sync.Mutex {
+func (h *HostService) lockPath(p string) func() {
 	clean := filepath.Clean(p)
-	if existing, ok := h.pathLocks.Load(clean); ok {
-		return existing.(*sync.Mutex)
+	h.pathLocksMu.Lock()
+	if h.pathLocks == nil {
+		h.pathLocks = make(map[string]*pathLockEntry)
 	}
-	mu := &sync.Mutex{}
-	actual, _ := h.pathLocks.LoadOrStore(clean, mu)
-	return actual.(*sync.Mutex)
+	entry, ok := h.pathLocks[clean]
+	if !ok {
+		entry = &pathLockEntry{}
+		h.pathLocks[clean] = entry
+	}
+	entry.refs++
+	h.pathLocksMu.Unlock()
+
+	entry.mu.Lock()
+	return func() {
+		entry.mu.Unlock()
+		h.pathLocksMu.Lock()
+		entry.refs--
+		if entry.refs == 0 {
+			delete(h.pathLocks, clean)
+		}
+		h.pathLocksMu.Unlock()
+	}
 }
 
 func sha256Hex(data []byte) string {
@@ -90,9 +115,8 @@ func (h *HostService) ReadResourceText(ctx context.Context, resourceID string, s
 		return ResourceTextDocument{}, err
 	}
 
-	mu := h.lockForPath(localPath)
-	mu.Lock()
-	defer mu.Unlock()
+	unlock := h.lockPath(localPath)
+	defer unlock()
 
 	raw, _, err := readAndValidateLocalText(localPath)
 	if err != nil {
@@ -137,9 +161,8 @@ func (h *HostService) WriteResourceText(ctx context.Context, input WriteResource
 		return WriteResourceTextResult{}, err
 	}
 
-	mu := h.lockForPath(localPath)
-	mu.Lock()
-	defer mu.Unlock()
+	unlock := h.lockPath(localPath)
+	defer unlock()
 
 	currentRaw, info, err := readAndValidateLocalText(localPath)
 	if err != nil {

@@ -284,10 +284,11 @@ function stopActiveMedia() {
   stopMediaElement(audioRef.value)
   activeMedia = null
 }
+const committedResource = ref<ResourceView | null>(props.resource)
 const session = createPreviewSession(
   {
     open: () => props.open,
-    resource: () => props.resource
+    resource: () => committedResource.value
   },
   {
     openExternal: target => props.openExternal(target)
@@ -305,7 +306,7 @@ const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
 let extensionAbortController = new AbortController()
 
 const matchedPreviewExtension = computed<MatchedExtensionSlot | null>(() => {
-  if (!props.open || !props.resource || !extensionsStore) return null
+  if (!props.open || !committedResource.value || !extensionsStore) return null
   const source = session.source.value
   if (!source || source.type !== 'file' || !source.available || !source.location) return null
   return resolvePreviewExtension(extensionsStore.items, source.location)
@@ -316,7 +317,7 @@ const activePreviewExtension = computed<MatchedExtensionSlot | null>(() => {
   return matchedPreviewExtension.value ?? salvagedExtension.value
 })
 
-watch([() => props.open, () => props.resource?.id ?? '', () => session.source.value?.id ?? ''], () => {
+function resetExtensionSessionState() {
   const prevExtId = activePreviewExtension.value?.extension.manifest.id
   if (prevExtId) extensionsStore?.markExtensionDirty(prevExtId, false)
   extensionAbortController.abort()
@@ -324,7 +325,68 @@ watch([() => props.open, () => props.resource?.id ?? '', () => session.source.va
   extensionLoadFailed.value = false
   extensionDirty.value = false
   salvagedExtension.value = null
-})
+}
+
+let pendingGuardEpoch = 0
+
+watch(
+  () => props.resource,
+  nextResource => {
+    const prevId = committedResource.value?.id ?? ''
+    const nextId = nextResource?.id ?? ''
+    if (!props.open || !extensionDirty.value || !prevId || prevId === nextId) {
+      committedResource.value = nextResource
+      if (prevId !== nextId) {
+        resetExtensionSessionState()
+      }
+      return
+    }
+    const epoch = ++pendingGuardEpoch
+    void confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '切换预览资源将丢弃尚未保存的编辑内容，是否继续？'
+    }).then(ok => {
+      if (epoch !== pendingGuardEpoch) return
+      if (!ok) return
+      resetExtensionSessionState()
+      committedResource.value = nextResource
+    })
+  }
+)
+
+watch(
+  () => props.open,
+  (nextOpen, prevOpen) => {
+    if (!nextOpen && prevOpen && extensionDirty.value) {
+      const epoch = ++pendingGuardEpoch
+      void confirmExtensionAction({
+        title: '有未保存的修改',
+        message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
+      }).then(ok => {
+        if (epoch !== pendingGuardEpoch) return
+        if (!ok) {
+          emit('update:open', true)
+          return
+        }
+        resetExtensionSessionState()
+        committedResource.value = props.resource
+      })
+      return
+    }
+    if (nextOpen) {
+      committedResource.value = props.resource
+    }
+    resetExtensionSessionState()
+  }
+)
+
+watch(
+  () => session.source.value?.id ?? '',
+  (nextSourceId, prevSourceId) => {
+    if (nextSourceId === prevSourceId) return
+    resetExtensionSessionState()
+  }
+)
 
 watch(matchedPreviewExtension, (nextMatch, prevMatch) => {
   if (nextMatch) {
@@ -348,7 +410,7 @@ function confirmExtensionAction(options: { title: string; message: string }): Pr
 
 const previewExtensionHost = computed<ExtensionHost | null>(() => {
   const active = activePreviewExtension.value
-  const resource = props.resource
+  const resource = committedResource.value
   const source = session.source.value
   if (!active || !resource || !source) return null
   const rt = resolvedExtensionsRuntime.value

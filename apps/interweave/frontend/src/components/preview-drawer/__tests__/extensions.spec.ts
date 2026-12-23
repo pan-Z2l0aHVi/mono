@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import type { ExtensionsRuntime, ExtensionState } from '@/services/extensions'
@@ -188,6 +188,99 @@ describe('PreviewDrawer extension preview slot', () => {
     await flush()
 
     expect(container.querySelector('[data-preview-extension-host]')).toBeNull()
+    app.unmount()
+  })
+
+  it('guards dirty edits when switching preview resource and preserves draft on cancel', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const mountedIds: string[] = []
+    const runtime: ExtensionsRuntime = {
+      isAvailable: true,
+      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
+      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+      invoke: vi.fn<(...args: any[]) => any>(),
+      readResourceText: vi.fn<(...args: any[]) => any>(),
+      writeResourceText: vi.fn<(...args: any[]) => any>(),
+      onEvent: () => () => {},
+      loadModule: vi.fn<(...args: any[]) => any>(async () => ({
+        mount(el: HTMLElement, host: { context: { resource?: { id: string } }; setDirty: (dirty: boolean) => void }) {
+          const box = document.createElement('div')
+          box.setAttribute('data-active-res', host.context.resource?.id ?? '')
+          el.appendChild(box)
+          mountedIds.push(host.context.resource?.id ?? '')
+          host.setDirty(true)
+          return {
+            update(nextHost: { context: { resource?: { id: string } } }) {
+              box.setAttribute('data-active-res', nextHost.context.resource?.id ?? '')
+              mountedIds.push(nextHost.context.resource?.id ?? '')
+            },
+            unmount() {
+              box.remove()
+            }
+          }
+        }
+      }))
+    }
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    const resA = makeMarkdownResource()
+    const resB: ResourceView = {
+      ...makeMarkdownResource(),
+      id: 'res-md-2',
+      title: 'other.md',
+      sources: [{ ...makeMarkdownResource().sources[0]!, id: 'src-md-2', location: '/tmp/other.md' }]
+    }
+    const currentResource = ref<ResourceView>(resA)
+    const isOpen = ref(true)
+    const onUpdateOpen = vi.fn<(...args: any[]) => any>()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: isOpen.value,
+          resource: currentResource.value,
+          mobile: false,
+          openExternal: async () => {},
+          extensionsRuntime: runtime,
+          'onUpdate:open': onUpdateOpen
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    expect(container.querySelector('[data-active-res="res-md-1"]')).not.toBeNull()
+
+    // 取消切换资源：保留原资源草稿
+    currentResource.value = resB
+    await flush()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-active-res="res-md-1"]')).not.toBeNull()
+    expect(mountedIds).not.toContain('res-md-2')
+
+    // 取消父级直接关闭抽屉：回弹 update:open(true)
+    isOpen.value = false
+    await flush()
+    expect(confirmSpy).toHaveBeenCalledTimes(2)
+    expect(onUpdateOpen).toHaveBeenCalledWith(true)
+
+    // 确认切换资源：放行并切换到新资源
+    isOpen.value = true
+    await flush()
+    confirmSpy.mockReturnValue(true)
+    currentResource.value = resA
+    await flush()
+    currentResource.value = resB
+    await flush()
+    expect(container.querySelector('[data-active-res="res-md-2"]')).not.toBeNull()
+
     app.unmount()
   })
 })

@@ -115,6 +115,6 @@ var (
 	ErrInvalidFileType     = errors.New("target is not a regular local file")
 	ErrFileTooLarge        = errors.New("file exceeds 512KB text editing limit")
 	ErrInvalidUTF8         = errors.New("file is not valid UTF-8 plain text")
-	ErrRevisionConflict    = errors.New("file revision conflict")
+	ErrRevisionConflict    = errors.New("EXTENSION_REVISION_CONFLICT: file revision conflict")
 	ErrPathTraversal       = errors.New("invalid extension asset path")
 )
