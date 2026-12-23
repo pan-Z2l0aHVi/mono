@@ -30,8 +30,11 @@ export function createMenuStateRuntime(): MenuStateRuntime {
   return runtime
 }
 
-/** 资源库页独有的命令：离开资源库页后它们没有可作用的对象。 */
-const LIBRARY_COMMANDS: readonly Command[] = [Command.CommandToggleFilterBar, Command.CommandFocusSearch]
+/** 资源库页独有的命令：离开资源库页后没有可作用的对象。 */
+const LIBRARY_ONLY_COMMANDS: readonly Command[] = [Command.CommandFocusSearch]
+
+/** 资源库与画廊共享的筛选栏折叠命令。 */
+const FILTER_BAR_PATHS = new Set(['/library', '/gallery'])
 
 /** 阻止性顶层模态框（如设置弹窗、更换资源弹窗）打开时需置灰的应用操作。 */
 const MODAL_BLOCKED_COMMANDS: readonly Command[] = [
@@ -66,8 +69,11 @@ export interface MenuAvailabilityInput {
  */
 export function computeDisabledCommands(input: MenuAvailabilityInput): Command[] {
   const disabled = new Set<Command>()
+  if (!FILTER_BAR_PATHS.has(input.path)) {
+    disabled.add(Command.CommandToggleFilterBar)
+  }
   if (input.path !== '/library') {
-    for (const cmd of LIBRARY_COMMANDS) disabled.add(cmd)
+    for (const cmd of LIBRARY_ONLY_COMMANDS) disabled.add(cmd)
   }
   if (!input.canGoBack) disabled.add(Command.CommandNavigateBack)
   if (!input.canGoForward) disabled.add(Command.CommandNavigateForward)

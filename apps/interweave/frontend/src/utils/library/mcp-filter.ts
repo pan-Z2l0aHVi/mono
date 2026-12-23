@@ -22,7 +22,7 @@ export interface LibraryMcpFilterPatch {
   tagMatchMode: TagMatchMode
   excludeTags: string[]
   untaggedOnly: boolean
-  filterKind: ResourceKind | 'all'
+  filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
   filterAvailability: AvailabilityFilter
@@ -71,11 +71,10 @@ export function mapSortByFromMcp(sortBy?: string): SortOption {
 }
 
 export function mapGallerySortByFromMcp(sortBy?: string): GallerySortOption {
-  const mapped = mapSortByFromMcp(sortBy)
-  return mapped === 'tagName' ? 'createdAt' : mapped
+  return mapSortByFromMcp(sortBy)
 }
 
-export function mapSortByToMcp(sort: SortOption | GallerySortOption): string {
+export function mapSortByToMcp(sort: SortOption): string {
   switch (sort) {
     case 'updatedAt':
       return 'updated_at'
@@ -121,9 +120,24 @@ function normalizeFormats(formats?: string[] | null): string[] {
   return formats.map(item => item.trim().replace(/^\.+/, '').toLowerCase()).filter(Boolean)
 }
 
+function extractValidKinds(dto?: UIFilterCriteriaDTO | null): ResourceKind[] {
+  const seen = new Set<string>()
+  const result: ResourceKind[] = []
+  const pushIfValid = (raw?: string | null) => {
+    const normalized = (raw ?? '').trim().toLowerCase()
+    if (!normalized || !VALID_LIBRARY_KINDS.has(normalized) || seen.has(normalized)) return
+    seen.add(normalized)
+    result.push(normalized as ResourceKind)
+  }
+  pushIfValid(dto?.kind)
+  if (Array.isArray(dto?.kinds)) {
+    for (const item of dto.kinds) pushIfValid(item)
+  }
+  return result
+}
+
 export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): LibraryMcpFilterPatch {
-  const kindRaw = (dto?.kind ?? '').trim().toLowerCase()
-  const filterKind: ResourceKind | 'all' = VALID_LIBRARY_KINDS.has(kindRaw) ? (kindRaw as ResourceKind) : 'all'
+  const filterKinds = extractValidKinds(dto)
   const untaggedOnly = Boolean(dto?.untaggedOnly)
   const filterTags = untaggedOnly ? [] : [...(dto?.tags ?? [])]
   return {
@@ -132,7 +146,7 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
     tagMatchMode: normalizeTagMatchMode(dto?.tagMatchMode),
     excludeTags: [...(dto?.excludeTags ?? [])],
     untaggedOnly,
-    filterKind,
+    filterKinds,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
     filterAvailability: mapAvailabilityFromMcp(dto?.available),
@@ -142,9 +156,10 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
 }
 
 export function mcpCriteriaToGalleryPatch(dto?: UIFilterCriteriaDTO | null): GalleryMcpFilterPatch {
-  const kindRaw = (dto?.kind ?? '').trim().toLowerCase()
-  // 画廊省略 kind 时显式重置为 'all'（全量替换语义）
-  const selectedKind: GalleryKindTab = VALID_GALLERY_KINDS.has(kindRaw) ? (kindRaw as GalleryKindTab) : 'all'
+  const merged = extractValidKinds(dto)
+  // 画廊仅支持单个媒体类型；省略或多选/非媒体类型时显式重置为 'all'（与 Go checkGalleryCompatibility 对齐）
+  const selectedKind: GalleryKindTab =
+    merged.length === 1 && VALID_GALLERY_KINDS.has(merged[0]!) ? (merged[0]! as GalleryKindTab) : 'all'
   const untaggedOnly = Boolean(dto?.untaggedOnly)
   const includeTags = untaggedOnly ? [] : [...(dto?.tags ?? [])]
   return {
@@ -167,20 +182,22 @@ export function libraryStateToMcpDTO(state: {
   tagMatchMode: TagMatchMode
   excludeTags: string[]
   untaggedOnly: boolean
-  filterKind: ResourceKind | 'all'
+  filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
   filterAvailability: AvailabilityFilter
   sort: SortOption
   sortDirection: SortDirection
 }): UILibraryFilterStateDTO {
+  const validKinds = [...new Set(state.filterKinds.filter(kind => VALID_LIBRARY_KINDS.has(kind)))]
   return {
     query: state.searchQuery,
     tags: [...state.filterTags],
     tagMatchMode: state.tagMatchMode,
     excludeTags: [...state.excludeTags],
     untaggedOnly: state.untaggedOnly,
-    kind: state.filterKind === 'all' ? '' : state.filterKind,
+    kind: validKinds.length === 1 ? validKinds[0]! : '',
+    kinds: validKinds,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
     available: mapAvailabilityToMcp(state.filterAvailability),

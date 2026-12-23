@@ -13,8 +13,8 @@ import {
 import ConfirmDialog from '../components/confirm-dialog/index.vue'
 import DetailDrawer from '../components/detail-drawer/index.vue'
 import EditTagsDialog from '../components/edit-tags-dialog/index.vue'
+import ResourceAdvancedFilterDrawer from '../components/resource-advanced-filter-drawer/index.vue'
 import ResourceRow from '../components/resource-row/index.vue'
-import GalleryAdvancedFilterDrawer from '../pages/gallery/-components/gallery-advanced-filter-drawer/index.vue'
 import GalleryToolbar from '../pages/gallery/-components/gallery-toolbar/index.vue'
 import MapResourceDrawer from '../pages/map/-components/map-resource-drawer/index.vue'
 
@@ -247,6 +247,7 @@ describe('Interweave 超长可变文本防溢出回归', () => {
             sortDirection: 'desc',
             cardSize: 'medium',
             hasActiveFilter: true,
+            filterOpen: true,
             searchOpen: false,
             selectionMode: false,
             selectedCount: 0,
@@ -256,9 +257,10 @@ describe('Interweave 超长可变文本防溢出回归', () => {
             canGoBack: false,
             canGoForward: false
           }),
-          h(GalleryAdvancedFilterDrawer, {
+          h(ResourceAdvancedFilterDrawer, {
             open: true,
             mobile: false,
+            scope: 'gallery',
             filterSource: 'all',
             includeTags: [LONG_TAG],
             excludeTags: [],
@@ -268,9 +270,7 @@ describe('Interweave 超长可变文本防溢出回归', () => {
             allTagNames: [LONG_TAG],
             tagColors: { [LONG_TAG]: TagColor.TagColorViolet },
             availableFormats: ['superlongformatname0123456789'],
-            hasActiveFilter: true,
-            matchedCount: 1,
-            totalCount: 1
+            hasActiveFilter: true
           }),
           h(MapResourceDrawer, {
             open: true,

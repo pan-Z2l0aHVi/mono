@@ -354,3 +354,65 @@ func TestSearchResources_AdvancedFiltersAndSorts(t *testing.T) {
 		t.Fatalf("expected ErrInvalidQuery for invalid kind, got %v", err)
 	}
 }
+
+func TestNormalizeSearchKindsAndMultiKindSearch(t *testing.T) {
+	// invalid kind with empty kinds must error
+	if _, _, err := core.NormalizeSearchKinds("unknown", nil); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for unknown kind, got %v", err)
+	}
+	if _, _, err := core.NormalizeSearchKinds("foo", []string{"image"}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for invalid kind with valid kinds, got %v", err)
+	}
+	// empty entry in kinds must error
+	if _, _, err := core.NormalizeSearchKinds("", []string{"image", "   "}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for blank entry in kinds, got %v", err)
+	}
+	// whitespace-only kind is ignored
+	k, ks, err := core.NormalizeSearchKinds("   ", nil)
+	if err != nil || k != "" || ks == nil || len(ks) != 0 {
+		t.Fatalf("expected empty non-nil kinds, got k=%q ks=%#v err=%v", k, ks, err)
+	}
+	// deduplicated union preserving order
+	k, ks, err = core.NormalizeSearchKinds("IMAGE", []string{"document", "image", "video"})
+	if err != nil || k != "" || len(ks) != 3 || ks[0] != "image" || ks[1] != "document" || ks[2] != "video" {
+		t.Fatalf("unexpected union: k=%q ks=%v err=%v", k, ks, err)
+	}
+	// single kind backfills Kind
+	k, ks, err = core.NormalizeSearchKinds("", []string{"Video"})
+	if err != nil || k != "video" || len(ks) != 1 || ks[0] != "video" {
+		t.Fatalf("unexpected single kind: k=%q ks=%v err=%v", k, ks, err)
+	}
+
+	// Integration: SearchResources with multi-select Kinds
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	tmpDir := t.TempDir()
+	imgPath := filepath.Join(tmpDir, "pic.png")
+	docPath := filepath.Join(tmpDir, "spec.md")
+	zipPath := filepath.Join(tmpDir, "bundle.zip")
+	for _, fp := range []string{imgPath, docPath, zipPath} {
+		if err := os.WriteFile(fp, []byte("data"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", fp, err)
+		}
+	}
+	if _, err := lib.CreateResource(ctx, core.CreateResourceInput{InitialTitle: "Pic", Kind: storage.SourceTypeFile, Location: imgPath}); err != nil {
+		t.Fatalf("create img: %v", err)
+	}
+	if _, err := lib.CreateResource(ctx, core.CreateResourceInput{InitialTitle: "Spec", Kind: storage.SourceTypeFile, Location: docPath}); err != nil {
+		t.Fatalf("create doc: %v", err)
+	}
+	if _, err := lib.CreateResource(ctx, core.CreateResourceInput{InitialTitle: "Bundle", Kind: storage.SourceTypeFile, Location: zipPath}); err != nil {
+		t.Fatalf("create zip: %v", err)
+	}
+
+	res, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Kinds: []string{"image", "document"}})
+	if err != nil {
+		t.Fatalf("SearchResources multi-kinds: %v", err)
+	}
+	if res.Total != 2 || len(res.Items) != 2 {
+		t.Fatalf("expected 2 matches for [image, document], got total=%d items=%d", res.Total, len(res.Items))
+	}
+}

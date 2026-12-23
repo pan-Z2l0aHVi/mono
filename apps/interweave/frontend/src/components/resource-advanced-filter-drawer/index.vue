@@ -12,6 +12,7 @@ import type { SourceType, TagColor, TagMatchMode } from '@/stores/library'
 type TagClickAction = 'include' | 'exclude'
 
 const props = defineProps<{
+  scope: 'library' | 'gallery'
   open: boolean
   mobile: boolean
   filterSource: SourceType | 'all'
@@ -178,7 +179,8 @@ function handleTagClick(tag: string) {
     :draggable="mobile || undefined"
     fullable
     controlled
-    data-library-advanced-filter-drawer
+    :data-library-advanced-filter-drawer="scope === 'library' ? '' : undefined"
+    :data-gallery-advanced-filter-drawer="scope === 'gallery' ? '' : undefined"
     class="[--wui-drawer-width:380px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
     @open-change="handleOpenChange"
   >
@@ -198,7 +200,11 @@ function handleTagClick(tag: string) {
             <MonoDigits :text="tagStatusSummary" />
           </span>
         </p>
-        <div :class="cardGroupClass" data-library-tag-filter-card>
+        <div
+          :class="cardGroupClass"
+          :data-library-tag-filter-card="scope === 'library' ? '' : undefined"
+          :data-gallery-tag-filter-card="scope === 'gallery' ? '' : undefined"
+        >
           <web-ui-collapse :open="!untaggedOnly">
             <div slot="content">
               <div v-if="allTagNames.length > 0" class="px-4 pt-4">
@@ -252,6 +258,7 @@ function handleTagClick(tag: string) {
               <div :class="cardRowClass">
                 <span class="text-sm text-(--wui-color-text)">点选操作</span>
                 <web-ui-segmented
+                  variant="raised"
                   aria-label="标签点选操作"
                   :value="tagClickAction"
                   @change="handleTagClickActionChange"
@@ -263,7 +270,12 @@ function handleTagClick(tag: string) {
 
               <div :class="cardRowClass">
                 <span class="text-sm text-(--wui-color-text)">匹配方式</span>
-                <web-ui-segmented aria-label="标签匹配模式" :value="tagMatchMode" @change="handleTagMatchModeChange">
+                <web-ui-segmented
+                  variant="raised"
+                  aria-label="标签匹配模式"
+                  :value="tagMatchMode"
+                  @change="handleTagMatchModeChange"
+                >
                   <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
                   <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
                 </web-ui-segmented>
@@ -311,7 +323,7 @@ function handleTagClick(tag: string) {
         <div :class="cardGroupClass">
           <div class="box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2">
             <span class="text-sm text-(--wui-color-text)">资源来源</span>
-            <web-ui-segmented aria-label="来源筛选" :value="filterSource" @change="handleSourceChange">
+            <web-ui-segmented variant="raised" aria-label="来源筛选" :value="filterSource" @change="handleSourceChange">
               <web-ui-segmented-trigger value="all">全部</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="file">本地</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="url">链接</web-ui-segmented-trigger>

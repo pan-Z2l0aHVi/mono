@@ -23,6 +23,7 @@ export const LAYOUT_STORAGE_NAMESPACE = 'interweave:layout'
 const KEY_SIDEBAR_COLLAPSED = 'sidebarCollapsed'
 const KEY_SIDEBAR_WIDTH = 'sidebarWidth'
 const KEY_LIBRARY_FILTER_OPEN = 'libraryFilterOpen'
+const KEY_GALLERY_FILTER_OPEN = 'galleryFilterOpen'
 const MOBILE_MEDIA_QUERY = '(width <= 640px)'
 
 const layoutStorage = defineLocal(LAYOUT_STORAGE_NAMESPACE)
@@ -61,6 +62,8 @@ export const useUiStore = defineStore('ui', () => {
   const desktopSidebarWidthPx = ref(readSidebarWidth())
   /** 资源库筛选与排序面板的展开状态（桌面端与移动端共用）。 */
   const libraryFilterOpen = ref(readBoolean(KEY_LIBRARY_FILTER_OPEN, false))
+  /** 画廊筛选与排序面板的展开状态（桌面端与移动端共用）。 */
+  const galleryFilterOpen = ref(readBoolean(KEY_GALLERY_FILTER_OPEN, false))
   /** 移动端抽屉开关状态（会话瞬态，不落盘）。 */
   const sidebarOpen = ref(false)
   /** 当前视口是否处于移动端断点（会话瞬态，不落盘）。 */
@@ -145,6 +148,16 @@ export const useUiStore = defineStore('ui', () => {
     setLibraryFilterOpen(!libraryFilterOpen.value)
   }
 
+  function setGalleryFilterOpen(open: boolean) {
+    const next = Boolean(open)
+    galleryFilterOpen.value = next
+    layoutStorage.set(KEY_GALLERY_FILTER_OPEN, next)
+  }
+
+  function toggleGalleryFilterOpen() {
+    setGalleryFilterOpen(!galleryFilterOpen.value)
+  }
+
   return {
     mobile: readonly(mobile),
     sidebarCollapsed: readonly(sidebarCollapsed),
@@ -153,6 +166,7 @@ export const useUiStore = defineStore('ui', () => {
     desktopSidebarWidthPx: readonly(desktopSidebarWidthPx),
     navCollapsed,
     libraryFilterOpen: readonly(libraryFilterOpen),
+    galleryFilterOpen: readonly(galleryFilterOpen),
     bindViewport,
     setSidebarCollapsed,
     toggleSidebarCollapsed,
@@ -161,6 +175,8 @@ export const useUiStore = defineStore('ui', () => {
     closeSidebar,
     toggleSidebar,
     setLibraryFilterOpen,
-    toggleLibraryFilterOpen
+    toggleLibraryFilterOpen,
+    setGalleryFilterOpen,
+    toggleGalleryFilterOpen
   }
 })

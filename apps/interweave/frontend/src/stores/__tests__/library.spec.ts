@@ -217,7 +217,7 @@ describe('filterAndSort（列表语义）', () => {
   const base: Parameters<typeof filterAndSort>[1] = {
     searchQuery: '',
     filterSource: 'all',
-    filterKind: 'all',
+    filterKinds: [],
     filterAvailability: 'all',
     filterTags: [],
     sort: 'updatedAt',
@@ -231,9 +231,15 @@ describe('filterAndSort（列表语义）', () => {
   it('来源/可用性/分类/标签过滤', () => {
     expect(filterAndSort(resources, { ...base, filterSource: 'url' }).map(r => r.id)).toEqual(['r1'])
     expect(filterAndSort(resources, { ...base, filterAvailability: 'unavailable' }).map(r => r.id)).toEqual(['r2'])
-    expect(filterAndSort(resources, { ...base, filterKind: ResourceKind.ResourceKindDocument }).map(r => r.id)).toEqual(
-      ['r3']
-    )
+    expect(
+      filterAndSort(resources, { ...base, filterKinds: [ResourceKind.ResourceKindDocument] }).map(r => r.id)
+    ).toEqual(['r3'])
+    expect(
+      filterAndSort(resources, {
+        ...base,
+        filterKinds: [ResourceKind.ResourceKindDocument, ResourceKind.ResourceKindJSON]
+      }).map(r => r.id)
+    ).toEqual(['r3', 'r2'])
     expect(filterAndSort(resources, { ...base, filterTags: ['design'] }).map(r => r.id)).toEqual(['r1'])
     expect(filterAndSort(resources, { ...base, filterTags: ['design', 'nonexistent'] })).toEqual([])
   })
@@ -490,7 +496,7 @@ describe('useLibraryStore（Pinia 集成）', () => {
       tagMatchMode: 'or',
       excludeTags: ['old'],
       untaggedOnly: false,
-      filterKind: 'document' as never,
+      filterKinds: ['document' as never],
       selectedFormats: ['pdf'],
       filterSource: 'file',
       filterAvailability: 'available',
@@ -510,7 +516,7 @@ describe('useLibraryStore（Pinia 集成）', () => {
       tagMatchMode: 'and',
       excludeTags: [],
       untaggedOnly: false,
-      filterKind: 'all',
+      filterKinds: [],
       selectedFormats: [],
       filterSource: 'all',
       filterAvailability: 'all',

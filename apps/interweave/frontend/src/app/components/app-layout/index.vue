@@ -115,6 +115,10 @@ const stopMenuCommands = onMenuCommand({
   },
   toggleSidebar: ui.toggleSidebar,
   toggleFilterBar() {
+    if (router.currentRoute.value.path === '/gallery') {
+      ui.toggleGalleryFilterOpen()
+      return
+    }
     void openLibraryThen(() => ui.toggleLibraryFilterOpen())
   },
   focusSearch() {

@@ -1,28 +1,27 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiInput, WebUiSegmented, WebUiSelect } from '@greypan/web-ui'
 import {
-  cooliconsBox,
-  heroiconsBarsArrowDown16Solid,
-  heroiconsBarsArrowUp16Solid,
-  keylineIconsFilter,
+  lucideChevronUp,
   lucideGalleryHorizontalEnd,
-  lucideListRestart,
-  lucideRotateCwClock,
+  lucideListFilter,
   lucideSearch,
-  octiconTrash16,
-  tablerClockPlus,
-  tablerSortAscendingLetters
+  octiconTrash16
 } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
-import ResourceTag from '@/components/resource-tag/index.vue'
-import TagPill from '@/components/tag-pill/index.vue'
+import ResourceFilterPanel from '@/components/resource-filter-panel/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
-import type { FilterOrigin, SortDirection, SourceType, TagColor } from '@/stores/library'
+import {
+  countAdvancedFilters,
+  type FilterOrigin,
+  type SortDirection,
+  type SourceType,
+  type TagColor
+} from '@/stores/library'
 
 const props = withDefaults(
   defineProps<{
@@ -37,6 +36,7 @@ const props = withDefaults(
     sortDirection: SortDirection
     cardSize: GalleryCardSize
     hasActiveFilter: boolean
+    filterOpen: boolean
     searchOpen: boolean
     selectionMode: boolean
     selectedCount: number
@@ -65,6 +65,7 @@ const emit = defineEmits<{
   'update:sort': [value: GallerySortOption]
   'update:sortDirection': [value: SortDirection]
   'update:cardSize': [value: GalleryCardSize]
+  'update:filterOpen': [value: boolean]
   'update:searchOpen': [value: boolean]
   openAdvancedFilter: []
   select: []
@@ -81,10 +82,17 @@ const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
 
-const advancedFilterCount = computed(
-  () =>
-    props.includeTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0) + props.selectedFormats.length
+const advancedFilterCount = computed(() =>
+  countAdvancedFilters({
+    includeTags: props.includeTags,
+    excludeTags: props.excludeTags,
+    untaggedOnly: props.untaggedOnly,
+    selectedFormats: props.selectedFormats
+  })
 )
+
+// 画廊顶部媒体类型 segmented 独立于折叠筛选面板，不计入面板筛选高亮
+const hasPanelFilter = computed(() => props.filterSource !== 'all' || advancedFilterCount.value > 0)
 
 const kindOptions = computed<Array<{ value: GalleryKindTab; label: string }>>(() => [
   { value: 'all', label: '全部' },
@@ -92,20 +100,6 @@ const kindOptions = computed<Array<{ value: GalleryKindTab; label: string }>>(()
   { value: 'video', label: '视频' },
   { value: 'audio', label: '音频' }
 ])
-
-const sortOptions = computed<Array<{ value: GallerySortOption; label: string }>>(() => [
-  { value: 'createdAt', label: '导入时间' },
-  { value: 'updatedAt', label: '更新时间' },
-  { value: 'name', label: '名称' },
-  { value: 'sizeBytes', label: '文件大小' }
-])
-
-const sortTriggerIcon = computed(() => {
-  if (props.sort === 'name') return tablerSortAscendingLetters
-  if (props.sort === 'sizeBytes') return cooliconsBox
-  if (props.sort === 'createdAt') return tablerClockPlus
-  return lucideRotateCwClock
-})
 
 function handleSelectionToggle() {
   const entering = !props.selectionMode
@@ -136,24 +130,8 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
   emit('update:searchQuery', event.target.value)
 }
 
-function handleSortChange(event: WebUiEvent<WebUiSelect, 'change'>) {
-  emit('update:sort', event.target.value as GallerySortOption)
-}
-
-function handleSortDirectionChange(event: WebUiEvent<WebUiSelect, 'change'>) {
-  emit('update:sortDirection', event.target.value as SortDirection)
-}
-
-function handleSourceChange(event: WebUiEvent<WebUiSelect, 'change'>) {
-  emit('update:filterSource', event.target.value as SourceType | 'all')
-}
-
 function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:cardSize', event.target.value as GalleryCardSize)
-}
-
-function formatSourceLabel(value: SourceType) {
-  return value === 'file' ? '本地文件' : '网络链接'
 }
 </script>
 
@@ -217,6 +195,21 @@ function formatSourceLabel(value: SourceType) {
             <web-ui-option value="large" label="大">大</web-ui-option>
           </web-ui-select>
 
+          <web-ui-tooltip v-if="!(searchOpen && mobile)" content="筛选和排序" portal>
+            <web-ui-button
+              icon
+              aria-label="筛选和排序"
+              aria-controls="gallery-filter-panel"
+              :aria-expanded="filterOpen"
+              @click="emit('update:filterOpen', !filterOpen)"
+            >
+              <web-ui-icon
+                :class="hasPanelFilter ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+                :icon="filterOpen ? lucideChevronUp : lucideListFilter"
+              />
+            </web-ui-button>
+          </web-ui-tooltip>
+
           <web-ui-tooltip v-if="!searchOpen" content="搜索" portal>
             <web-ui-button ref="searchButtonRef" icon aria-label="搜索" @click="emit('update:searchOpen', true)">
               <web-ui-icon :icon="lucideSearch" />
@@ -270,154 +263,36 @@ function formatSourceLabel(value: SourceType) {
       </div>
     </div>
 
-    <!-- 常驻紧凑单行筛选栏（排序交互对齐资源库 icon select） -->
-    <div
-      id="gallery-filter-panel"
-      aria-label="画廊筛选与排序栏"
-      class="relative isolate flex flex-wrap items-center gap-2.5 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
-    >
-      <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
-      <web-ui-select
-        portal
-        :value="filterSource"
-        :disabled="selectionMode"
-        class="[--wui-input-width:132px]"
-        aria-label="按来源筛选"
-        @change="handleSourceChange"
-      >
-        <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
-        <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
-        <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
-      </web-ui-select>
-
-      <web-ui-select
-        portal
-        icon
-        :value="sort"
-        :disabled="selectionMode"
-        aria-label="排序"
-        class="[--wui-input-width:48px]"
-        @change="handleSortChange"
-      >
-        <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
-        <web-ui-option v-for="opt in sortOptions" :key="opt.value" :value="opt.value" :label="opt.label">
-          {{ opt.label }}
-        </web-ui-option>
-      </web-ui-select>
-
-      <web-ui-select
-        portal
-        icon
-        :value="sortDirection"
-        :disabled="selectionMode"
-        aria-label="排序方向"
-        @change="handleSortDirectionChange"
-      >
-        <web-ui-icon
-          slot="trigger"
-          :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid"
-        />
-        <web-ui-option value="desc" label="降序">降序</web-ui-option>
-        <web-ui-option value="asc" label="升序">升序</web-ui-option>
-      </web-ui-select>
-
-      <!-- 高级筛选抽屉入口 -->
-      <web-ui-button
-        :disabled="selectionMode"
-        :class="advancedFilterCount > 0 ? '[--wui-button-color:var(--wui-color-accent)]' : ''"
-        data-gallery-advanced-filter-trigger
-        @click="emit('openAdvancedFilter')"
-      >
-        <web-ui-icon
-          slot="prefix"
-          :icon="keylineIconsFilter"
-          :class="advancedFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-        />
-        <span>高级筛选{{ advancedFilterCount > 0 ? ` (${advancedFilterCount})` : '' }}</span>
-      </web-ui-button>
-
-      <!-- 已激活非类型筛选条件 Chip -->
-      <template v-if="hasActiveFilter || filterOrigin === 'mcp'">
-        <TagPill v-if="filterOrigin === 'mcp'" data-mcp-filter-origin-chip label="由 Agent 应用" state="include" />
-        <span v-if="!mobile" class="mx-0.5 h-4 w-px shrink-0 bg-(--interweave-divider)" aria-hidden="true" />
-
-        <TagPill
-          v-if="untaggedOnly"
-          label="仅未打标"
-          closable
-          close-aria-label="移除仅未打标筛选"
-          @close="emit('update:untaggedOnly', false)"
-        />
-
-        <ResourceTag
-          v-for="tag in includeTags"
-          :key="`inc-${tag}`"
-          class="max-w-60"
-          :name="tag"
-          :color="tagColors[tag]"
-          prefix="包含"
-          prefix-tone="muted"
-          closable
-          @close="emit('toggleIncludeTag', tag)"
-        />
-
-        <ResourceTag
-          v-for="tag in excludeTags"
-          :key="`exc-${tag}`"
-          class="max-w-60"
-          :name="tag"
-          :color="tagColors[tag]"
-          prefix="排除"
-          prefix-tone="muted"
-          closable
-          @close="emit('toggleExcludeTag', tag)"
-        />
-
-        <TagPill
-          v-if="filterSource !== 'all'"
-          prefix="来源"
-          prefix-tone="muted"
-          :label="formatSourceLabel(filterSource)"
-          closable
-          close-aria-label="移除来源筛选"
-          @close="emit('update:filterSource', 'all')"
-        />
-
-        <TagPill
-          v-for="fmt in selectedFormats"
-          :key="`fmt-${fmt}`"
-          class="max-w-40"
-          :label="`.${fmt}`"
-          :title="`.${fmt}`"
-          mono
-          closable
-          :close-aria-label="`移除格式 .${fmt} 筛选`"
-          @close="emit('toggleFormat', fmt)"
-        />
-
-        <TagPill
-          v-if="searchQuery.trim()"
-          class="max-w-60"
-          prefix="关键词"
-          prefix-tone="muted"
-          :label="searchQuery.trim()"
-          :title="`关键词: ${searchQuery.trim()}`"
-          closable
-          close-aria-label="移除关键词筛选"
-          @close="emit('update:searchQuery', '')"
-        />
-
-        <web-ui-button
-          v-if="hasActiveFilter"
-          variant="ghost"
-          class="[--wui-button-color:var(--wui-color-text-secondary)]"
-          @click="emit('reset')"
-        >
-          <web-ui-icon slot="prefix" :icon="lucideListRestart" />
-          <span>重置筛选</span>
-        </web-ui-button>
-      </template>
-    </div>
+    <ResourceFilterPanel
+      panel-id="gallery-filter-panel"
+      scope="gallery"
+      panel-aria-label="画廊筛选与排序栏"
+      :filter-open="filterOpen"
+      :selection-mode="selectionMode"
+      :search-query="searchQuery"
+      :filter-source="filterSource"
+      :show-kind-filter="false"
+      :show-availability-filter="false"
+      :include-tags="includeTags"
+      :exclude-tags="excludeTags"
+      :untagged-only="untaggedOnly"
+      :selected-formats="selectedFormats"
+      :filter-origin="filterOrigin"
+      :tag-colors="tagColors"
+      :sort="sort"
+      :sort-direction="sortDirection"
+      :has-active-filter="hasActiveFilter"
+      @update:search-query="emit('update:searchQuery', $event)"
+      @update:filter-source="emit('update:filterSource', $event)"
+      @update:untagged-only="emit('update:untaggedOnly', $event)"
+      @toggle-include-tag="emit('toggleIncludeTag', $event)"
+      @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
+      @toggle-format="emit('toggleFormat', $event)"
+      @update:sort="emit('update:sort', $event)"
+      @update:sort-direction="emit('update:sortDirection', $event)"
+      @open-advanced-filter="emit('openAdvancedFilter')"
+      @reset="emit('reset')"
+    />
   </div>
 </template>
 

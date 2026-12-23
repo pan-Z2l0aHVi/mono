@@ -195,16 +195,50 @@ func TestUITools_GetApplyClearAndRouting(t *testing.T) {
 		t.Fatalf("expected 1 gallery match (Hero Banner), got total=%d items=%+v", applyOut.MatchedTotal, applyOut.Items)
 	}
 
-	// 3. Explicit targetView=gallery with incompatible criteria (sortBy=tag_name) -> invalid_argument
-	badRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+	// 3a. Explicit targetView=gallery now supports sortBy=tag_name
+	tagSortRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name: "ui_apply_filter",
 		Arguments: map[string]any{
 			"targetView": "gallery",
 			"sortBy":     "tag_name",
 		},
 	})
-	if err != nil || !badRes.IsError || decodeToolError(t, badRes).Code != "invalid_argument" {
-		t.Fatalf("expected invalid_argument for gallery + tag_name, got err=%v res=%+v", err, badRes)
+	if err != nil || tagSortRes.IsError {
+		t.Fatalf("expected gallery + tag_name to succeed, got err=%v res=%+v", err, tagSortRes)
+	}
+
+	// 3b. Explicit targetView=gallery with incompatible criteria (kind=document, multi-select kinds, available=false) -> invalid_argument
+	for _, badArgs := range []map[string]any{
+		{"targetView": "gallery", "kind": "document"},
+		{"targetView": "gallery", "kinds": []string{"image", "video"}},
+		{"targetView": "gallery", "available": false},
+	} {
+		badRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+			Name:      "ui_apply_filter",
+			Arguments: badArgs,
+		})
+		if err != nil || !badRes.IsError || decodeToolError(t, badRes).Code != "invalid_argument" {
+			t.Fatalf("expected invalid_argument for gallery + %v, got err=%v res=%+v", badArgs, err, badRes)
+		}
+	}
+
+	// 3c. Library multi-select kinds returns non-null kinds and matches union
+	multiRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "library",
+			"kinds":      []string{"image", "document"},
+		},
+	})
+	if err != nil || multiRes.IsError {
+		t.Fatalf("ui_apply_filter library multi-kinds failed: err=%v res=%+v", err, multiRes)
+	}
+	var multiOut UIApplyFilterOutput
+	if err := json.Unmarshal([]byte(multiRes.Content[0].(*mcpSDK.TextContent).Text), &multiOut); err != nil {
+		t.Fatalf("unmarshal multiOut: %v", err)
+	}
+	if multiOut.AppliedView != "library" || multiOut.MatchedTotal != 2 || multiOut.AppliedCriteria.Kind != "" || len(multiOut.AppliedCriteria.Kinds) != 2 {
+		t.Fatalf("unexpected multi-kinds output: %+v", multiOut)
 	}
 
 	// 4. previewLimit=0 returns matchedTotal without items and hasMore=true
@@ -285,5 +319,37 @@ func TestToResourceSummaryDTO_AggregateAvailability(t *testing.T) {
 	dto := toResourceSummaryDTO(view)
 	if !dto.Available {
 		t.Fatalf("expected aggregate Available=true when backup source is available, got false")
+	}
+}
+
+func TestNormalizeKindsPairAndAutoRouting(t *testing.T) {
+	single, list := NormalizeKindsPair("image", nil)
+	if single != "image" || len(list) != 1 || list[0] != "image" {
+		t.Fatalf("unexpected single kind result: single=%q list=%v", single, list)
+	}
+
+	single, list = NormalizeKindsPair("image", []string{"video", "IMAGE"})
+	if single != "" || len(list) != 2 || list[0] != "image" || list[1] != "video" {
+		t.Fatalf("unexpected multi kind result: single=%q list=%v", single, list)
+	}
+
+	single, list = NormalizeKindsPair("", nil)
+	if single != "" || list == nil || len(list) != 0 {
+		t.Fatalf("expected non-nil empty list, got single=%q list=%#v", single, list)
+	}
+
+	// resolveAutoTargetView: ActiveView priority preserved
+	libSynced := UIViewState{StateSynced: true, ActiveView: "library"}
+	if got := resolveAutoTargetView(libSynced, UIFilterCriteria{Kind: "image", Kinds: []string{"image"}}, true); got != "library" {
+		t.Fatalf("expected active library view to stay library, got %q", got)
+	}
+	// unsynced single gallery kind -> gallery
+	unsynced := UIViewState{StateSynced: false, ActiveView: "other"}
+	if got := resolveAutoTargetView(unsynced, UIFilterCriteria{Kind: "video", Kinds: []string{"video"}}, true); got != "gallery" {
+		t.Fatalf("expected single gallery kind to route to gallery, got %q", got)
+	}
+	// unsynced multi-kinds -> library
+	if got := resolveAutoTargetView(unsynced, UIFilterCriteria{Kinds: []string{"image", "video"}}, false); got != "library" {
+		t.Fatalf("expected multi-kinds to route to library, got %q", got)
 	}
 }

@@ -1756,6 +1756,7 @@ export class UIFilterCriteriaDTO {
     "excludeTags"?: string[];
     "untaggedOnly"?: boolean;
     "kind"?: string;
+    "kinds"?: string[];
     "formats"?: string[];
 
     /**
@@ -1787,6 +1788,7 @@ export class UIFilterCriteriaDTO {
         const $$createField1_0 = $$createType8;
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
+        const $$createField7_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -1794,8 +1796,11 @@ export class UIFilterCriteriaDTO {
         if ("excludeTags" in $$parsedSource) {
             $$parsedSource["excludeTags"] = $$createField3_0($$parsedSource["excludeTags"]);
         }
+        if ("kinds" in $$parsedSource) {
+            $$parsedSource["kinds"] = $$createField6_0($$parsedSource["kinds"]);
+        }
         if ("formats" in $$parsedSource) {
-            $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
+            $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
         return new UIFilterCriteriaDTO($$parsedSource as Partial<UIFilterCriteriaDTO>);
     }
@@ -1883,6 +1888,7 @@ export class UILibraryFilterStateDTO {
     "excludeTags": string[];
     "untaggedOnly": boolean;
     "kind": string;
+    "kinds": string[];
     "formats": string[];
     "sourceType": string;
     "available"?: boolean | null;
@@ -1909,6 +1915,9 @@ export class UILibraryFilterStateDTO {
         if (!("kind" in $$source)) {
             this["kind"] = "";
         }
+        if (!("kinds" in $$source)) {
+            this["kinds"] = [];
+        }
         if (!("formats" in $$source)) {
             this["formats"] = [];
         }
@@ -1932,6 +1941,7 @@ export class UILibraryFilterStateDTO {
         const $$createField1_0 = $$createType8;
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
+        const $$createField7_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -1939,8 +1949,11 @@ export class UILibraryFilterStateDTO {
         if ("excludeTags" in $$parsedSource) {
             $$parsedSource["excludeTags"] = $$createField3_0($$parsedSource["excludeTags"]);
         }
+        if ("kinds" in $$parsedSource) {
+            $$parsedSource["kinds"] = $$createField6_0($$parsedSource["kinds"]);
+        }
         if ("formats" in $$parsedSource) {
-            $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
+            $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
         return new UILibraryFilterStateDTO($$parsedSource as Partial<UILibraryFilterStateDTO>);
     }

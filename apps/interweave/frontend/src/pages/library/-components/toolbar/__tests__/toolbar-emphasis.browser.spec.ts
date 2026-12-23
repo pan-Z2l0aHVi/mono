@@ -23,7 +23,7 @@ afterEach(() => {
 
 interface ToolbarProps {
   filterSource: SourceType | 'all'
-  filterKind: ResourceKind | 'all'
+  filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
 }
@@ -41,15 +41,14 @@ async function mountToolbar(props: ToolbarProps) {
         h(Toolbar, {
           searchQuery: '',
           filterSource: props.filterSource,
-          filterKind: props.filterKind,
+          filterKinds: props.filterKinds,
           filterAvailability: props.filterAvailability,
           filterTags: props.filterTags,
           sort: 'name' satisfies SortOption,
           sortDirection: 'asc',
-          allTagNames: [],
           hasActiveFilter:
             props.filterSource !== 'all' ||
-            props.filterKind !== 'all' ||
+            props.filterKinds.length > 0 ||
             props.filterAvailability !== 'all' ||
             props.filterTags.length > 0,
           filterOpen: false,
@@ -94,7 +93,7 @@ describe('Toolbar 筛选图标的强调色（真实浏览器）', () => {
   it('筛选生效时图标取 accent token，无筛选时回到继承色', async () => {
     const active = await mountToolbar({
       filterSource: 'file',
-      filterKind: 'all',
+      filterKinds: [],
       filterAvailability: 'all',
       filterTags: []
     })
@@ -102,7 +101,7 @@ describe('Toolbar 筛选图标的强调色（真实浏览器）', () => {
 
     const inactive = await mountToolbar({
       filterSource: 'all',
-      filterKind: 'all',
+      filterKinds: [],
       filterAvailability: 'all',
       filterTags: []
     })

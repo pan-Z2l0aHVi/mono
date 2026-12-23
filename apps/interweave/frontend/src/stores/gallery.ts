@@ -4,14 +4,22 @@ import { computed, ref, watch } from 'vue'
 import { extractSourceFormat } from '@/utils/library/format'
 import type { GalleryMcpFilterPatch } from '@/utils/library/mcp-filter'
 
-import { useLibraryStore, type FilterOrigin, type ResourceView, type SortDirection, type SourceType } from './library'
+import {
+  compareByTagName,
+  useLibraryStore,
+  type FilterOrigin,
+  type ResourceView,
+  type SortDirection,
+  type SortOption,
+  type SourceType
+} from './library'
 
 export { extractSourceFormat }
 
 export type GalleryMediaKind = 'image' | 'video' | 'audio'
 export type GalleryKindTab = 'all' | GalleryMediaKind
 export type GalleryTagMatchMode = 'and' | 'or'
-export type GallerySortOption = 'createdAt' | 'updatedAt' | 'name' | 'sizeBytes'
+export type GallerySortOption = SortOption
 export type GalleryCardSize = 'small' | 'medium' | 'large'
 
 export const GALLERY_CARD_SIZE_WIDTH: Record<GalleryCardSize, number> = {
@@ -124,6 +132,8 @@ export function filterAndSortGallery(resources: ResourceView[], criteria: Galler
     let result: number
     if (criteria.sort === 'name') {
       result = byName(a, b)
+    } else if (criteria.sort === 'tagName') {
+      result = compareByTagName(a, b)
     } else if (criteria.sort === 'sizeBytes') {
       const sa = a.sizeBytes ?? -1
       const sb = b.sizeBytes ?? -1

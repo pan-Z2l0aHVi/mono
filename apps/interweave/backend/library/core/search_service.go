@@ -40,7 +40,8 @@ type SearchResourcesQuery struct {
 	TagMatchMode            string // "" / "and" (default) | "or"
 	ExcludeTags             []string
 	UntaggedOnly            bool
-	Kind                    string // "" | "image" | "video" | "audio" | "document" | "json" | "archive" | "web" | "file"
+	Kind                    string   // "" | "image" | "video" | "audio" | "document" | "json" | "archive" | "web" | "file"
+	Kinds                   []string // 可选多选资源类型，与 Kind 取去重并集
 	Formats                 []string
 	SourceType              storage.SourceType
 	SourceTypePreferredOnly bool
@@ -175,6 +176,45 @@ func IsValidResourceKind(kind string) bool {
 	}
 }
 
+// NormalizeSearchKinds 校验并归一化单选 kind 与多选 kinds：
+// kind 纯空白视作未传，非空非法返回 ErrInvalidQuery；
+// kinds 中任何空元素或非法类型均返回 ErrInvalidQuery；
+// 按出现顺序去重合并为非 nil slice，若恰有 1 项则回填 normalizedKind，否则为空字符串。
+func NormalizeSearchKinds(kind string, kinds []string) (string, []string, error) {
+	normalized := make([]string, 0, len(kinds)+1)
+	seen := make(map[string]struct{}, len(kinds)+1)
+
+	kindTrimmed := strings.ToLower(strings.TrimSpace(kind))
+	if kindTrimmed != "" {
+		if !IsValidResourceKind(kindTrimmed) {
+			return "", nil, fmt.Errorf("%w: unsupported kind %q", ErrInvalidQuery, kind)
+		}
+		seen[kindTrimmed] = struct{}{}
+		normalized = append(normalized, kindTrimmed)
+	}
+
+	for _, item := range kinds {
+		trimmed := strings.ToLower(strings.TrimSpace(item))
+		if trimmed == "" {
+			return "", nil, fmt.Errorf("%w: kind entry cannot be empty", ErrInvalidQuery)
+		}
+		if !IsValidResourceKind(trimmed) {
+			return "", nil, fmt.Errorf("%w: unsupported kind %q", ErrInvalidQuery, item)
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		normalized = append(normalized, trimmed)
+	}
+
+	normalizedKind := ""
+	if len(normalized) == 1 {
+		normalizedKind = normalized[0]
+	}
+	return normalizedKind, normalized, nil
+}
+
 // ExtractSourceFormat 提取单个 Source 的小写扩展名（不含 '.'），URL 会先去除 query/hash 并裁剪尾斜杠。
 func ExtractSourceFormat(source storage.SourceModel) string {
 	location := source.Location
@@ -247,6 +287,7 @@ type NormalizedSearchQuery struct {
 	ExcludeTags  []string
 	UntaggedOnly bool
 	Kind         string
+	Kinds        []string
 	Formats      []string
 	SourceType   storage.SourceType
 	Available    *bool
@@ -300,9 +341,9 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		}
 	}
 
-	kindFilter := strings.ToLower(strings.TrimSpace(query.Kind))
-	if kindFilter != "" && !IsValidResourceKind(kindFilter) {
-		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported kind %q", ErrInvalidQuery, query.Kind)
+	kindFilter, normalizedKinds, err := NormalizeSearchKinds(query.Kind, query.Kinds)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
 	}
 
 	normalizedFormats, err := NormalizeSearchFormats(query.Formats)
@@ -350,6 +391,7 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		ExcludeTags:  normalizedExcludeTags,
 		UntaggedOnly: query.UntaggedOnly,
 		Kind:         kindFilter,
+		Kinds:        normalizedKinds,
 		Formats:      normalizedFormats,
 		SourceType:   sourceType,
 		Available:    avail,
@@ -385,7 +427,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 	normalizedTags := norm.Tags
 	normalizedExcludeTags := norm.ExcludeTags
 	tagMatchMode := norm.TagMatchMode
-	kindFilter := norm.Kind
+	normalizedKinds := norm.Kinds
 	normalizedFormats := norm.Formats
 	sortBy := norm.SortBy
 	sortDesc := norm.SortOrder == "desc"
@@ -395,7 +437,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		return SearchResourcesResult{}, err
 	}
 
-	needsGoFilter := kindFilter != "" || len(normalizedFormats) > 0 || query.GalleryOnly || sortBy == "size_bytes"
+	needsGoFilter := len(normalizedKinds) > 0 || len(normalizedFormats) > 0 || query.GalleryOnly || sortBy == "size_bytes"
 	if !needsGoFilter {
 		models, total, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
 			KeywordLike:             keywordLike,
@@ -456,6 +498,14 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		return SearchResourcesResult{Items: []ResourceView{}, Total: 0}, nil
 	}
 
+	var kindSet map[string]struct{}
+	if len(normalizedKinds) > 0 {
+		kindSet = make(map[string]struct{}, len(normalizedKinds))
+		for _, k := range normalizedKinds {
+			kindSet[k] = struct{}{}
+		}
+	}
+
 	var formatSet map[string]struct{}
 	if len(normalizedFormats) > 0 {
 		formatSet = make(map[string]struct{}, len(normalizedFormats))
@@ -503,8 +553,10 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		if query.GalleryOnly && !isGalleryRenderable(kind, sources) {
 			continue
 		}
-		if kindFilter != "" && string(kind) != kindFilter {
-			continue
+		if kindSet != nil {
+			if _, ok := kindSet[string(kind)]; !ok {
+				continue
+			}
 		}
 		if formatSet != nil {
 			if pref == nil {

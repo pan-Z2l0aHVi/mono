@@ -20,6 +20,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
+import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
 import {
   MENU_ADD_RESOURCE_EVENT,
@@ -37,7 +38,6 @@ import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/window-file-drop'
 import type AddDialogComponent from '@/pages/library/-components/add-dialog/index.vue'
-import LibraryAdvancedFilterDrawer from '@/pages/library/-components/library-advanced-filter-drawer/index.vue'
 import ResourceList from '@/pages/library/-components/resource-list/index.vue'
 import Toolbar from '@/pages/library/-components/toolbar/index.vue'
 import { createImportSession } from '@/pages/library/-utils/import-session'
@@ -600,7 +600,7 @@ onMounted(() => {
     <Toolbar
       :search-query="store.searchQuery"
       :filter-source="store.filterSource"
-      :filter-kind="store.filterKind"
+      :filter-kinds="store.filterKinds"
       :filter-availability="store.filterAvailability"
       :filter-tags="store.filterTags"
       :exclude-tags="store.excludeTags"
@@ -610,7 +610,6 @@ onMounted(() => {
       :tag-colors="store.tagColors"
       :sort="store.sort"
       :sort-direction="store.sortDirection"
-      :all-tag-names="store.allTagNames"
       :has-active-filter="store.hasActiveFilter"
       :filter-open="filterOpen"
       :search-open="searchOpen"
@@ -625,9 +624,8 @@ onMounted(() => {
       :unavailable="!runtime.isAvailable || loadFailed"
       @update:search-query="(store.markUserFilterChange(), (store.searchQuery = $event))"
       @update:filter-source="(store.markUserFilterChange(), (store.filterSource = $event))"
-      @update:filter-kind="(store.markUserFilterChange(), (store.filterKind = $event))"
+      @update:filter-kinds="store.setFilterKinds($event)"
       @update:filter-availability="(store.markUserFilterChange(), (store.filterAvailability = $event))"
-      @update:filter-tags="(store.markUserFilterChange(), (store.filterTags = $event))"
       @update:untagged-only="store.setUntaggedOnly($event)"
       @toggle-include-tag="store.toggleIncludeTag($event)"
       @toggle-exclude-tag="store.toggleExcludeTag($event)"
@@ -754,8 +752,9 @@ onMounted(() => {
       @download="downloadResource"
       @copy-location="copyResourceLocation"
     />
-    <LibraryAdvancedFilterDrawer
+    <ResourceAdvancedFilterDrawer
       v-model:open="advancedFilterOpen"
+      scope="library"
       :mobile="mobile"
       :filter-source="store.filterSource"
       :include-tags="store.filterTags"

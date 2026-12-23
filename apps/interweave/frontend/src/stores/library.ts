@@ -96,7 +96,7 @@ export type SortDirection = 'asc' | 'desc'
 export interface ListCriteria {
   searchQuery: string
   filterSource: SourceType | 'all'
-  filterKind: ResourceKind | 'all'
+  filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
   tagMatchMode?: TagMatchMode
@@ -168,6 +168,25 @@ function minLowerTagName(tagNames: string[]): string {
   return best
 }
 
+export function compareByTagName(a: ResourceView, b: ResourceView): number {
+  const tag = minLowerTagName(a.tagNames).localeCompare(minLowerTagName(b.tagNames))
+  return tag || a.title.toLowerCase().localeCompare(b.title.toLowerCase())
+}
+
+export function countAdvancedFilters(params: {
+  includeTags: readonly string[]
+  excludeTags: readonly string[]
+  untaggedOnly: boolean
+  selectedFormats: readonly string[]
+}): number {
+  return (
+    params.includeTags.length +
+    params.excludeTags.length +
+    (params.untaggedOnly ? 1 : 0) +
+    params.selectedFormats.length
+  )
+}
+
 export function filterAndSort(resources: ResourceView[], criteria: ListCriteria): ResourceView[] {
   const query = criteria.searchQuery.trim().toLowerCase()
   const tagMatchMode = criteria.tagMatchMode ?? 'and'
@@ -187,7 +206,7 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
     }
     if (criteria.filterSource !== 'all' && !resource.sources.some(source => source.type === criteria.filterSource))
       return false
-    if (criteria.filterKind !== 'all' && resource.kind !== criteria.filterKind) return false
+    if (criteria.filterKinds.length > 0 && !criteria.filterKinds.includes(resource.kind)) return false
     if (criteria.filterAvailability === 'available' && !resource.available) return false
     if (criteria.filterAvailability === 'unavailable' && resource.available) return false
     if (formatSet) {
@@ -208,14 +227,10 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
   })
 
   const byName = (a: ResourceView, b: ResourceView) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())
-  const byTagName = (a: ResourceView, b: ResourceView) => {
-    const tag = minLowerTagName(a.tagNames).localeCompare(minLowerTagName(b.tagNames))
-    return tag || byName(a, b)
-  }
   return filtered.sort((a, b) => {
     let result: number
     if (criteria.sort === 'name') result = byName(a, b)
-    else if (criteria.sort === 'tagName') result = byTagName(a, b)
+    else if (criteria.sort === 'tagName') result = compareByTagName(a, b)
     else if (criteria.sort === 'sizeBytes') result = (a.sizeBytes ?? -1) - (b.sizeBytes ?? -1) || byName(a, b)
     else result = a[criteria.sort] - b[criteria.sort]
     return criteria.sortDirection === 'asc' ? result : -result
@@ -227,7 +242,7 @@ interface LibraryState {
   hasLoaded: boolean
   searchQuery: string
   filterSource: SourceType | 'all'
-  filterKind: ResourceKind | 'all'
+  filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
   tagMatchMode: TagMatchMode
@@ -246,7 +261,7 @@ export const useLibraryStore = defineStore('library', {
     hasLoaded: false,
     searchQuery: '',
     filterSource: 'all',
-    filterKind: 'all',
+    filterKinds: [],
     filterAvailability: 'all',
     filterTags: [],
     tagMatchMode: 'and',
@@ -271,9 +286,12 @@ export const useLibraryStore = defineStore('library', {
       return [...formats].sort()
     },
     advancedFilterCount(state): number {
-      return (
-        state.filterTags.length + state.excludeTags.length + (state.untaggedOnly ? 1 : 0) + state.selectedFormats.length
-      )
+      return countAdvancedFilters({
+        includeTags: state.filterTags,
+        excludeTags: state.excludeTags,
+        untaggedOnly: state.untaggedOnly,
+        selectedFormats: state.selectedFormats
+      })
     },
     /**
      * 标签名 → 持久化颜色。
@@ -293,7 +311,7 @@ export const useLibraryStore = defineStore('library', {
       return (
         state.searchQuery.trim() !== '' ||
         state.filterSource !== 'all' ||
-        state.filterKind !== 'all' ||
+        state.filterKinds.length > 0 ||
         state.filterAvailability !== 'all' ||
         state.filterTags.length > 0 ||
         state.excludeTags.length > 0 ||
@@ -305,7 +323,7 @@ export const useLibraryStore = defineStore('library', {
       return filterAndSort(state.resources, {
         searchQuery: state.searchQuery,
         filterSource: state.filterSource,
-        filterKind: state.filterKind,
+        filterKinds: state.filterKinds,
         filterAvailability: state.filterAvailability,
         filterTags: state.filterTags,
         tagMatchMode: state.tagMatchMode,
@@ -393,6 +411,10 @@ export const useLibraryStore = defineStore('library', {
     markUserFilterChange() {
       this.filterOrigin = 'user'
     },
+    setFilterKinds(kinds: ResourceKind[]) {
+      this.filterOrigin = 'user'
+      this.filterKinds = [...new Set(kinds)]
+    },
     toggleIncludeTag(tag: string) {
       this.filterOrigin = 'user'
       this.untaggedOnly = false
@@ -428,7 +450,7 @@ export const useLibraryStore = defineStore('library', {
       this.tagMatchMode = patch.tagMatchMode
       this.excludeTags = [...patch.excludeTags]
       this.untaggedOnly = patch.untaggedOnly
-      this.filterKind = patch.filterKind
+      this.filterKinds = [...patch.filterKinds]
       this.selectedFormats = [...patch.selectedFormats]
       this.filterSource = patch.filterSource
       this.filterAvailability = patch.filterAvailability
@@ -442,7 +464,7 @@ export const useLibraryStore = defineStore('library', {
     resetFilters() {
       this.searchQuery = ''
       this.filterSource = 'all'
-      this.filterKind = 'all'
+      this.filterKinds = []
       this.filterAvailability = 'all'
       this.filterTags = []
       this.tagMatchMode = 'and'

@@ -162,6 +162,7 @@ func newMcpUIViewBridge(
 				Tags:         []string{},
 				TagMatchMode: "and",
 				ExcludeTags:  []string{},
+				Kinds:        []string{},
 				Formats:      []string{},
 				SortBy:       "created_at",
 				SortOrder:    "desc",
@@ -290,13 +291,15 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 		b.state.ActiveView = targetView
 		switch targetView {
 		case "library":
+			normKind, normKinds := interweaveMCP.NormalizeKindsPair(criteria.Kind, criteria.Kinds)
 			b.state.Library = interweaveMCP.UILibraryFilterState{
 				Query:        criteria.Query,
 				Tags:         cloneStrings(criteria.Tags),
 				TagMatchMode: criteria.TagMatchMode,
 				ExcludeTags:  cloneStrings(criteria.ExcludeTags),
 				UntaggedOnly: criteria.UntaggedOnly,
-				Kind:         criteria.Kind,
+				Kind:         normKind,
+				Kinds:        normKinds,
 				Formats:      cloneStrings(criteria.Formats),
 				SourceType:   criteria.SourceType,
 				Available:    cloneBoolPtr(criteria.Available),
@@ -362,6 +365,7 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 				ExcludeTags:  []string{},
 				UntaggedOnly: false,
 				Kind:         "",
+				Kinds:        []string{},
 				Formats:      []string{},
 				SourceType:   "",
 				Available:    nil,
@@ -392,13 +396,15 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 }
 
 func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryService.UIFilterCriteriaDTO {
+	normKind, normKinds := interweaveMCP.NormalizeKindsPair(c.Kind, c.Kinds)
 	return &libraryService.UIFilterCriteriaDTO{
 		Query:        c.Query,
 		Tags:         cloneStrings(c.Tags),
 		TagMatchMode: c.TagMatchMode,
 		ExcludeTags:  cloneStrings(c.ExcludeTags),
 		UntaggedOnly: c.UntaggedOnly,
-		Kind:         c.Kind,
+		Kind:         normKind,
+		Kinds:        normKinds,
 		Formats:      cloneStrings(c.Formats),
 		SourceType:   c.SourceType,
 		Available:    cloneBoolPtr(c.Available),
@@ -412,6 +418,7 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 	if active == "" {
 		active = "other"
 	}
+	libKind, libKinds := interweaveMCP.NormalizeKindsPair(dto.Library.Kind, dto.Library.Kinds)
 	return interweaveMCP.UIViewState{
 		ActiveView: active,
 		Library: interweaveMCP.UILibraryFilterState{
@@ -420,7 +427,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			TagMatchMode: defaultString(dto.Library.TagMatchMode, "and"),
 			ExcludeTags:  cloneStrings(dto.Library.ExcludeTags),
 			UntaggedOnly: dto.Library.UntaggedOnly,
-			Kind:         dto.Library.Kind,
+			Kind:         libKind,
+			Kinds:        libKinds,
 			Formats:      cloneStrings(dto.Library.Formats),
 			SourceType:   dto.Library.SourceType,
 			Available:    cloneBoolPtr(dto.Library.Available),
@@ -446,6 +454,7 @@ func cloneMcpUIViewState(st interweaveMCP.UIViewState) interweaveMCP.UIViewState
 	out := st
 	out.Library.Tags = cloneStrings(st.Library.Tags)
 	out.Library.ExcludeTags = cloneStrings(st.Library.ExcludeTags)
+	out.Library.Kinds = cloneStrings(st.Library.Kinds)
 	out.Library.Formats = cloneStrings(st.Library.Formats)
 	out.Library.Available = cloneBoolPtr(st.Library.Available)
 	out.Gallery.Tags = cloneStrings(st.Gallery.Tags)
