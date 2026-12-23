@@ -1,5 +1,22 @@
 # @greypan/web-ui
 
+## 17.3.0
+
+### Minor Changes
+
+- 1a422be: Add native `action` button support (`ToastAction`) and focus-within auto-close pause to `web-ui-toast` and the imperative `toast()` API.
+
+### Patch Changes
+
+- ef0ae55: Consume stale pending user open-change state in `web-ui-collapse` when a controlled `open` update reverts within the same update cycle, preventing rapid accordion clicks from leaking duplicate `open-change` events or desyncing open state.
+- 10042b7: Fix accessibility defects across `web-ui-popover`, `web-ui-avatar`, and `web-ui-middle-ellipsis`:
+  
+  - `web-ui-popover`: add `aria-label` and `aria-labelledby` (taking precedence over `aria-label`, with cross-shadow IDREF resolution and built-in localized fallback) for the dialog panel, sync dynamic updates in portal mode, and stop writing dangling cross-shadow `aria-controls` on the light DOM trigger.
+  - `web-ui-avatar`: set `alt=""` on the inner `<img>` because the outer `.avatar-inner` wrapper already exposes `role="img"` and `aria-label`.
+  - `web-ui-middle-ellipsis`: mark the off-screen `.measure` helper span `aria-hidden="true"`.
+- 7ba0db2: Export `lucide:hash` (`lucideHash`) icon from `@greypan/web-ui/icons`.
+- e609839: Align toast action button spacing evenly (`8px` top/right/bottom) by removing extra right padding when a close button is present, and increase `.toast-action-btn` horizontal padding to `12px`.
+
 ## 17.2.0
 
 ### Minor Changes

@@ -1,5 +1,23 @@
 # @greypan/interweave
 
+## 0.2.0
+
+### Minor Changes
+
+- 1a422be: Update library list download progress to a pie-variant progress circle placed to the right of tags, redesign gallery card download progress as a centered frosted glass overlay, and extend the download completion toast to 6 seconds with a "Show" action button that reveals the downloaded file in the system file manager.
+- 6ea48ff: Remember video and audio volume/mute preferences separately across restarts and retain per-resource playback rate and progress for the current session in PreviewDrawer and Gallery inline audio (resetting progress on end while preserving rate). Synchronize TopMenu disabled states in real time across platform zoom bounds, updater check availability, website/window state, route/history, text selection, editable focus, and blocking modals, including Windows custom titlebar edit roles without OS clipboard polling.
+
+### Patch Changes
+
+- a59ea42: Refine gallery card title hover/focus underline to wrap across multiple lines and retract in the reverse direction on mouseout/blur
+- c94cf55: Remove redundant `font-[system-ui,sans-serif]` overrides from drawers so they inherit the global Tailwind v4 default font stack.
+- e609839: Replace the circular frosted-disc download overlay on gallery cards with a theme-adaptive `.wui-glow` radial halo, keep the progress ring and spinner in the default accent color, and center the overlay across the full card for all media types including audio.
+- 0ba70d6: Add KeepAlive scroll preservation to the Gallery page and fix dense multi-tag starmap layout divergence with co-orbital ring packing and adaptive macro LOD zoom.
+- ef0ae55: Fix preview drawer initial focus when opened with the Space key so releasing Space does not expand the More actions menu, prevent overlapping forced labels in the star map during search/hover, fix English singular/plural copy in the link and import dialogs, and align the Library multi-select exit button with the Gallery Done label.
+- 7ba0db2: Unify tag management/edit icons to `lucide:hash` (keeping tag `#` prefixes unchanged) and classify archive URLs (such as `.zip`) as `archive` instead of `web`.
+- 7f90d6b: Spawn ephemeral child web preview windows when opening new-window links (`target="_blank"`, `window.open`, or context-menu Open Link in New Window) on macOS and Linux, enable native back/forward swipe gestures, and close all child preview windows when switching resources or closing the primary preview window.
+- 497cc16: Fix macOS and Linux crash and race hazards when opening or closing child web preview windows.
+
 ## 0.1.9
 
 ### Patch Changes
