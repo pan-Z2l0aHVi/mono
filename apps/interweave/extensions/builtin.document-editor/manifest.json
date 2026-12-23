@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "builtin.document-editor",
-  "name": "文档编辑",
-  "version": "0.1.0",
-  "description": "在预览中直接编辑纯文本与 Markdown 文档",
+  "name": "纯文本编辑",
+  "version": "0.2.0",
+  "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做",
   "connectivity": "offline",
   "frontend": {
     "preview": {
-      "entry": "./frontend/dist/preview.js",
-      "arg1": [".md", ".markdown", ".txt", ".csv", ".tsv", ".tex"]
+      "entry": "builtin:preview",
+      "arg1": [".txt", ".text", ".log", ".csv", ".tsv", ".tex", ".srt", ".vtt", ".sub", ".nfo", ".asc"]
     }
   }
 }

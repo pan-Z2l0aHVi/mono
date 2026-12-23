@@ -1,24 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
+import PlainTextEditor from '@/extensions/builtin.document-editor/preview.vue'
 import type { ExtensionHost, ExtensionsRuntime, ExtensionState } from '@/services/extensions'
-
-import * as documentEditorModule from '../../../../../extensions/builtin.document-editor/frontend/preview'
 
 function makeExtensionState(id = 'builtin.document-editor'): ExtensionState {
   return {
     manifest: {
       schemaVersion: 1,
       id,
-      name: '文档编辑',
-      version: '0.1.0',
-      description: '在预览中直接编辑纯文本与 Markdown 文档',
+      name: '纯文本编辑',
+      version: '0.2.0',
+      description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做',
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: './frontend/dist/preview.js',
-          arg1: ['.md', '.txt']
+          entry: 'builtin:preview',
+          arg1: ['.txt', '.text', '.log', '.csv', '.tsv', '.tex', '.srt', '.vtt', '.sub', '.nfo', '.asc']
         }
       }
     },
@@ -36,15 +35,15 @@ function makeHost(overrides: Partial<ExtensionHost> = {}): ExtensionHost {
       resource: {
         id: 'res-1',
         sourceId: 'src-1',
-        title: 'note.md',
-        path: '/tmp/note.md',
-        mediaUrl: '/media/note.md',
+        title: 'notes.txt',
+        path: '/tmp/notes.txt',
+        mediaUrl: '/media/notes.txt',
         available: true
       }
     },
     fs: {
       readText: vi.fn<(...args: any[]) => any>(async () => ({
-        content: '# Hello\n',
+        content: 'Initial line\n',
         revision: 'rev-1',
         lineEnding: '\n',
         hasBOM: false
@@ -86,9 +85,15 @@ async function flush() {
   await nextTick()
 }
 
+function isDisabled(el: Element | null): boolean {
+  if (!el) return false
+  return Boolean((el as HTMLButtonElement).disabled || el.hasAttribute('disabled'))
+}
+
 let container: HTMLElement | null = null
 
 afterEach(() => {
+  vi.useRealTimers()
   container?.remove()
   container = null
 })
@@ -131,7 +136,7 @@ describe('ExtensionSlot', () => {
     expect(unmountSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('supports Vue component default exports', async () => {
+  it('supports Vue component default exports and captures runtime render errors', async () => {
     const VueExt = defineComponent({
       props: { host: { type: Object, required: true } },
       setup(props) {
@@ -154,6 +159,128 @@ describe('ExtensionSlot', () => {
     app.mount(container)
     await flush()
     expect(container.querySelector('[data-vue-ext="true"]')?.textContent).toBe('slot:preview')
+    app.unmount()
+
+    const BrokenExt = defineComponent({
+      props: { host: { type: Object, required: true } },
+      setup() {
+        throw new Error('boom in setup')
+      }
+    })
+    const onError = vi.fn<(...args: any[]) => any>()
+    const brokenRuntime = makeRuntime(async () => ({ default: BrokenExt }))
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app2 = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeExtensionState('third.broken'),
+          slotName: 'preview',
+          host: makeHost(),
+          runtime: brokenRuntime,
+          onError
+        })
+    })
+    app2.mount(container)
+    await flush()
+    expect(onError).toHaveBeenCalledTimes(1)
+    app2.unmount()
+  })
+
+  it('loads builtin.document-editor via defineAsyncComponent without runtime override and exposes flush()', async () => {
+    const host = makeHost()
+    const slotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          ref: slotRef,
+          extension: makeExtensionState('builtin.document-editor'),
+          slotName: 'preview',
+          host
+        })
+    })
+    app.mount(container)
+    await flush()
+    // 条件等待异步组件解析挂载完成
+    await vi.waitFor(() => {
+      expect(container!.querySelector('textarea')).not.toBeNull()
+    })
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea).not.toBeNull()
+    expect(textarea.value).toBe('Initial line\n')
+
+    textarea.value = 'Flushed before close\n'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(host.fs.writeText).not.toHaveBeenCalled()
+
+    await (slotRef.value as { flush?: () => Promise<void> } | null)?.flush?.()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(1)
+    expect(host.fs.writeText).toHaveBeenCalledWith('res-1', 'Flushed before close\n', 'rev-1', {
+      sourceId: 'src-1',
+      lineEnding: '\n',
+      hasBOM: false
+    })
+    app.unmount()
+  })
+
+  it('does not write old content into new resource when host switches after discard', async () => {
+    const readText = vi.fn<ExtensionHost['fs']['readText']>(async (resourceId: string) => ({
+      content: resourceId === 'res-1' ? 'Old disk\n' : 'New disk\n',
+      revision: resourceId === 'res-1' ? 'rev-1' : 'rev-2',
+      lineEnding: '\n',
+      hasBOM: false
+    }))
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-next', sizeBytes: 10 }))
+    const makeResourceHost = (id: string, sourceId: string): ExtensionHost => ({
+      ...makeHost(),
+      context: {
+        ...makeHost().context,
+        resource: {
+          ...makeHost().context.resource!,
+          id,
+          sourceId,
+          title: `${id}.txt`,
+          path: `/tmp/${id}.txt`,
+          available: true
+        }
+      },
+      fs: {
+        readText,
+        writeText
+      }
+    })
+    const activeHost = ref<ExtensionHost>(makeResourceHost('res-1', 'src-1'))
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeExtensionState('builtin.document-editor'),
+          slotName: 'preview',
+          host: activeHost.value
+        })
+    })
+    app.mount(container)
+    await vi.waitFor(() => {
+      expect(container!.querySelector('textarea')).not.toBeNull()
+    })
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = 'Discarded draft for res-1\n'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    // 模拟 preview-drawer 在用户确认放弃后替换为一个未 abort 的新 host 并切换资源
+    activeHost.value = makeResourceHost('res-2', 'src-2')
+    await vi.waitFor(() => {
+      expect((container!.querySelector('textarea') as HTMLTextAreaElement | null)?.value).toBe('New disk\n')
+    })
+
+    expect(writeText).not.toHaveBeenCalled()
     app.unmount()
   })
 
@@ -180,10 +307,27 @@ describe('ExtensionSlot', () => {
     expect(onError).toHaveBeenCalledTimes(1)
     app.unmount()
   })
+})
 
-  it('runs builtin.document-editor read -> edit -> save flow end-to-end', async () => {
-    const host = makeHost()
-    const runtime = makeRuntime(async () => documentEditorModule)
+describe('PlainTextEditor (builtin.document-editor)', () => {
+  it('opens directly editable with no read/edit toggle or save button, supports undo/redo, revert, IME, and debounced auto-save', async () => {
+    vi.useFakeTimers()
+    let revCounter = 1
+    const host = makeHost({
+      fs: {
+        readText: vi.fn<(...args: any[]) => any>(async () => ({
+          content: 'Hello',
+          revision: 'rev-1',
+          lineEnding: '\n',
+          hasBOM: false
+        })),
+        writeText: vi.fn<(...args: any[]) => any>(async (_id: string, text: string) => {
+          revCounter += 1
+          return { revision: `rev-${revCounter}`, sizeBytes: text.length }
+        })
+      }
+    })
+    const runtime = makeRuntime(async () => ({ default: PlainTextEditor }))
 
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -197,48 +341,133 @@ describe('ExtensionSlot', () => {
         })
     })
     app.mount(container)
-    await flush()
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
 
-    expect(host.fs.readText).toHaveBeenCalledWith('res-1', 'src-1')
-    expect(container.querySelector('pre')?.textContent).toBe('# Hello\n')
-
-    const editBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent === '编辑')
-    expect(editBtn).toBeDefined()
-    editBtn!.click()
-    await flush()
-
+    // 1. 直接可编辑，没有阅读/编辑切换或保存按钮
+    expect(container.querySelector('pre')).toBeNull()
+    expect(container.textContent).not.toContain('阅读')
+    expect(container.textContent).not.toContain('保存按钮')
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    textarea.value = '# Updated\n'
+    expect(textarea).not.toBeNull()
+    expect(textarea.value).toBe('Hello')
+
+    // 初始加载不产生历史栈记录
+    const undoBtn = container.querySelector('[data-action="undo"]') as HTMLElement
+    const redoBtn = container.querySelector('[data-action="redo"]') as HTMLElement
+    const revertBtn = container.querySelector('[data-action="revert"]') as HTMLElement
+    expect(isDisabled(undoBtn)).toBe(true)
+    expect(isDisabled(redoBtn)).toBe(true)
+    expect(isDisabled(revertBtn)).toBe(true)
+
+    // 2. IME 组合输入期间不推进历史栈也不触发自动保存
+    textarea.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    textarea.value = 'Hello ni'
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
-    await flush()
+    await nextTick()
+    expect(isDisabled(undoBtn)).toBe(true)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(host.fs.writeText).not.toHaveBeenCalled()
+
+    // IME 上屏后同步提交并触发 300ms 自动保存
+    textarea.value = 'Hello 你好'
+    textarea.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    await nextTick()
+    expect(isDisabled(undoBtn)).toBe(false)
+    expect(isDisabled(revertBtn)).toBe(false)
     expect(host.setDirty).toHaveBeenLastCalledWith(true)
 
-    const saveBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent === '保存')
-    expect(saveBtn).toBeDefined()
-    saveBtn!.click()
-    await flush()
-
-    expect(host.fs.writeText).toHaveBeenCalledWith('res-1', '# Updated\n', 'rev-1', {
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(1)
+    expect(host.fs.writeText).toHaveBeenLastCalledWith('res-1', 'Hello 你好', 'rev-1', {
       sourceId: 'src-1',
       lineEnding: '\n',
       hasBOM: false
     })
     expect(host.setDirty).toHaveBeenLastCalledWith(false)
-    expect(host.ui.toast).toHaveBeenCalledWith('文档已保存', 'success')
+    expect(host.onSaved).toHaveBeenCalledTimes(1)
+
+    // 3. 第二次编辑 -> Undo -> Redo
+    textarea.value = 'Hello 你好 世界'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(2)
+
+    undoBtn.click()
+    await nextTick()
+    expect(textarea.value).toBe('Hello 你好')
+    expect(isDisabled(redoBtn)).toBe(false)
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(3)
+    expect(host.fs.writeText).toHaveBeenLastCalledWith('res-1', 'Hello 你好', 'rev-3', {
+      sourceId: 'src-1',
+      lineEnding: '\n',
+      hasBOM: false
+    })
+
+    redoBtn.click()
+    await nextTick()
+    expect(textarea.value).toBe('Hello 你好 世界')
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(4)
+
+    // 4. 撤销改动：恢复到初始打开时的内容并自动保存
+    revertBtn.click()
+    await nextTick()
+    expect(textarea.value).toBe('Hello')
+    expect(isDisabled(revertBtn)).toBe(true)
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+    expect(host.fs.writeText).toHaveBeenCalledTimes(5)
+    expect(host.fs.writeText).toHaveBeenLastCalledWith('res-1', 'Hello', 'rev-5', {
+      sourceId: 'src-1',
+      lineEnding: '\n',
+      hasBOM: false
+    })
+
+    // 撤销改动本身也可被 Undo 反悔
+    undoBtn.click()
+    await nextTick()
+    expect(textarea.value).toBe('Hello 你好 世界')
+
+    // 300ms 窗口内再按 Redo 回到 savedContent('Hello') 时应立即取消定时器并清脏，不触发额外写入
+    redoBtn.click()
+    await nextTick()
+    expect(textarea.value).toBe('Hello')
+    expect(host.setDirty).toHaveBeenLastCalledWith(false)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(host.fs.writeText).toHaveBeenCalledTimes(5)
+
     app.unmount()
   })
 
-  it('shows conflict banner and disables save on EXTENSION_REVISION_CONFLICT, then recovers on reload', async () => {
-    const host = makeHost()
+  it('handles EXTENSION_REVISION_CONFLICT by pausing auto-save and resetting initialContent on reload', async () => {
+    vi.useFakeTimers()
     const readTextMock = vi
       .fn<(...args: any[]) => any>()
-      .mockResolvedValueOnce({ content: '# Initial\n', revision: 'rev-1', lineEnding: '\n', hasBOM: false })
-      .mockResolvedValueOnce({ content: '# Latest From Disk\n', revision: 'rev-2', lineEnding: '\n', hasBOM: false })
-    host.fs.readText = readTextMock
-    host.fs.writeText = vi.fn<(...args: any[]) => any>(async () => {
-      throw new Error('EXTENSION_REVISION_CONFLICT: file revision conflict')
+      .mockResolvedValueOnce({ content: 'Initial', revision: 'rev-1', lineEnding: '\n', hasBOM: false })
+      .mockResolvedValueOnce({ content: 'Latest From Disk', revision: 'rev-2', lineEnding: '\n', hasBOM: false })
+    const host = makeHost({
+      fs: {
+        readText: readTextMock,
+        writeText: vi.fn<(...args: any[]) => any>(async () => {
+          throw new Error('EXTENSION_REVISION_CONFLICT: file revision conflict')
+        })
+      }
     })
-    const runtime = makeRuntime(async () => documentEditorModule)
+    const runtime = makeRuntime(async () => ({ default: PlainTextEditor }))
 
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -252,36 +481,96 @@ describe('ExtensionSlot', () => {
         })
     })
     app.mount(container)
-    await flush()
-
-    const editBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent === '编辑')!
-    editBtn.click()
-    await flush()
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    textarea.value = '# Local Edit\n'
+    textarea.value = 'Local Edit'
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
-    await flush()
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
 
-    const saveBtn = Array.from(container.querySelectorAll('button')).find(
-      b => b.textContent === '保存'
-    ) as HTMLButtonElement
-    saveBtn.click()
-    await flush()
-
-    const reloadBtn = Array.from(container.querySelectorAll('button')).find(
-      b => b.textContent === '重新加载'
-    ) as HTMLButtonElement
-    expect(reloadBtn).toBeDefined()
-    expect(reloadBtn.closest('[hidden]')).toBeNull()
-    expect(saveBtn.disabled).toBe(true)
-
+    expect(container.querySelector('[data-conflict-banner="true"]')).not.toBeNull()
+    const reloadBtn = container.querySelector('[data-action="reload"]') as HTMLElement
+    expect(reloadBtn).not.toBeNull()
     reloadBtn.click()
-    await flush()
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
 
-    expect(readTextMock).toHaveBeenCalledTimes(2)
-    expect(textarea.value).toBe('# Latest From Disk\n')
-    expect(reloadBtn.closest('[hidden]')).not.toBeNull()
+    const reloadedTextarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(reloadedTextarea.value).toBe('Latest From Disk')
+    expect(container.querySelector('[data-conflict-banner="true"]')).toBeNull()
+    expect(isDisabled(container.querySelector('[data-action="revert"]'))).toBe(true)
+    app.unmount()
+  })
+
+  it('blocks auto-save when encoded CRLF + BOM size exceeds 512KB and exposes retry on transient failure', async () => {
+    vi.useFakeTimers()
+    const writeText = vi
+      .fn<(...args: any[]) => any>()
+      .mockRejectedValueOnce(new Error('disk temporarily busy'))
+      .mockResolvedValueOnce({ revision: 'rev-2', sizeBytes: 10 })
+    const host = makeHost({
+      fs: {
+        readText: vi.fn<(...args: any[]) => any>(async () => ({
+          content: 'a\nb',
+          revision: 'rev-1',
+          lineEnding: '\r\n',
+          hasBOM: true
+        })),
+        writeText
+      }
+    })
+    const runtime = makeRuntime(async () => ({ default: PlainTextEditor }))
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeExtensionState('builtin.document-editor'),
+          slotName: 'preview',
+          host,
+          runtime
+        })
+    })
+    app.mount(container)
+    for (let i = 0; i < 6; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    // 512KB - 2 bytes of '\n' becomes > 512KB once expanded to '\r\n' + 3-byte BOM
+    textarea.value = '\n'.repeat(262144)
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+
+    expect(writeText).not.toHaveBeenCalled()
+    expect(host.ui.toast).toHaveBeenCalledWith('文件内容超过 512KB 上限，无法自动保存', 'error')
+
+    // 缩小为合法内容 -> 首次写入失败 -> 出现重试按钮 -> 点击重试成功
+    textarea.value = 'small edit'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.resolve()
+    await nextTick()
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const retryBtn = container.querySelector('[data-action="retry-save"]') as HTMLElement
+    expect(retryBtn).not.toBeNull()
+    retryBtn.click()
+    await Promise.resolve()
+    await nextTick()
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('[data-action="retry-save"]')).toBeNull()
     app.unmount()
   })
 })

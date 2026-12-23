@@ -303,9 +303,11 @@ const activePinia = getActivePinia()
 const extensionsStore = activePinia ? useExtensionsStore() : null
 const settingsStore = activePinia ? useSettingsStore() : null
 const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
+const extensionSlotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
 const extensionLoadFailed = ref(false)
 const extensionDirty = ref(false)
 const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
+let extensionSavedSinceOpen = false
 let extensionAbortController = new AbortController()
 
 const matchedPreviewExtension = computed<MatchedExtensionSlot | null>(() => {
@@ -328,9 +330,29 @@ function resetExtensionSessionState() {
   extensionLoadFailed.value = false
   extensionDirty.value = false
   salvagedExtension.value = null
+  extensionSavedSinceOpen = false
 }
 
 let pendingGuardEpoch = 0
+
+async function guardExtensionExit(options: {
+  title: string
+  message: string
+}): Promise<'proceed' | 'cancel' | 'stale'> {
+  const epoch = ++pendingGuardEpoch
+  try {
+    await extensionSlotRef.value?.flush()
+  } catch {
+    // flush 内部异常由扩展自身上报并保留脏状态，由后续守卫决定是否弹窗。
+  }
+  if (epoch !== pendingGuardEpoch) return 'stale'
+  if (extensionDirty.value) {
+    const ok = await confirmExtensionAction(options)
+    if (epoch !== pendingGuardEpoch) return 'stale'
+    if (!ok) return 'cancel'
+  }
+  return 'proceed'
+}
 
 watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResource]) => {
   const openChanged = nextOpen !== committedOpen.value
@@ -343,19 +365,16 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
     return
   }
 
-  // 父级驱动关闭（含同 tick 同时清空/替换资源）：合并为单次确认，避免双确认框与状态分叉。
+  // 父级驱动关闭（含同 tick 同时清空/替换资源）：先尝试 flush 自动保存，仍脏时合并为单次确认。
   if (openChanged && !nextOpen && committedOpen.value && extensionDirty.value) {
-    const epoch = ++pendingGuardEpoch
-    void confirmExtensionAction({
+    void guardExtensionExit({
       title: '有未保存的修改',
       message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
-    }).then(ok => {
-      if (epoch !== pendingGuardEpoch) return
-      if (!ok) {
+    }).then(result => {
+      if (result === 'stale') return
+      if (result === 'cancel') {
         emit('update:open', true)
-        if (resourceChanged) {
-          emit('update:resource', committedResource.value)
-        }
+        if (resourceChanged) emit('update:resource', committedResource.value)
         return
       }
       resetExtensionSessionState()
@@ -365,15 +384,14 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
     return
   }
 
-  // 抽屉保持打开且存在未保存修改时切换资源：先确认，取消则通知父级回退。
+  // 抽屉保持打开且存在未保存修改时切换资源：先尝试 flush，仍脏再确认并在取消时通知父级回退。
   if (!openChanged && committedOpen.value && resourceChanged && prevId && extensionDirty.value) {
-    const epoch = ++pendingGuardEpoch
-    void confirmExtensionAction({
+    void guardExtensionExit({
       title: '有未保存的修改',
       message: '切换预览资源将丢弃尚未保存的编辑内容，是否继续？'
-    }).then(ok => {
-      if (epoch !== pendingGuardEpoch) return
-      if (!ok) {
+    }).then(result => {
+      if (result === 'stale') return
+      if (result === 'cancel') {
         emit('update:resource', committedResource.value)
         return
       }
@@ -401,12 +419,20 @@ watch(matchedPreviewExtension, (nextMatch, prevMatch) => {
   if (nextMatch) {
     salvagedExtension.value = null
     if (prevMatch && prevMatch.extension.manifest.id !== nextMatch.extension.manifest.id) {
+      extensionsStore?.markExtensionDirty(prevMatch.extension.manifest.id, false)
       extensionLoadFailed.value = false
       extensionDirty.value = false
     }
   } else if (prevMatch && extensionDirty.value && committedOpen.value) {
     // 扩展在有未保存编辑时被异步禁用：进入只读抢救态，避免静默丢失用户修改。
     salvagedExtension.value = prevMatch
+  }
+})
+
+watch(activePreviewExtension, (nextActive, prevActive) => {
+  if (!nextActive && prevActive && committedOpen.value && extensionSavedSinceOpen) {
+    extensionSavedSinceOpen = false
+    session.reload()
   }
 })
 
@@ -467,12 +493,15 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
     },
     invoke: (action, payload) => rt.invoke(extId, action, payload),
     setDirty(dirty) {
+      if (activePreviewExtension.value?.extension.manifest.id !== extId || extensionAbortController.signal.aborted) {
+        return
+      }
       const next = Boolean(dirty)
       extensionDirty.value = next
       extensionsStore?.markExtensionDirty(extId, next)
     },
     onSaved() {
-      session.reload()
+      extensionSavedSinceOpen = true
     },
     readonly: isReadonlySalvage,
     signal: extensionAbortController.signal
@@ -692,12 +721,14 @@ onBeforeUnmount(() => {
 async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   if (!event.detail.open && extensionDirty.value) {
-    const ok = await confirmExtensionAction({
+    const result = await guardExtensionExit({
       title: '有未保存的修改',
       message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
     })
-    if (!ok) return
+    if (result !== 'proceed') return
     resetExtensionSessionState()
+  } else {
+    pendingGuardEpoch += 1
   }
   committedOpen.value = event.detail.open
   emit('update:open', event.detail.open)
@@ -793,11 +824,12 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           </button>
         </div>
         <ExtensionSlot
+          ref="extensionSlotRef"
           class="min-h-0 flex-1"
           :extension="activePreviewExtension.extension"
           slot-name="preview"
           :host="previewExtensionHost"
-          :runtime="resolvedExtensionsRuntime"
+          :runtime="props.extensionsRuntime"
           @error="handleExtensionSlotError"
         />
       </div>
