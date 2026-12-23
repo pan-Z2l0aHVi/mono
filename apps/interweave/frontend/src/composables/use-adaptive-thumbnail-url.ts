@@ -1,3 +1,4 @@
+import { selectCloudflareImageWidth } from '@greypan/web-ui/cloudflare-image-url'
 import { computed, type MaybeRefOrGetter, onMounted, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
 
 import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
@@ -13,6 +14,9 @@ export interface UseAdaptiveThumbnailOptions {
   baseUrl: MaybeRefOrGetter<string | null | undefined>
   fallbackWidth: MaybeRefOrGetter<number>
   fallbackHeight: MaybeRefOrGetter<number>
+  objectFit?: MaybeRefOrGetter<'cover' | 'contain' | 'fill' | undefined>
+  sourceWidth?: MaybeRefOrGetter<number | undefined>
+  sourceHeight?: MaybeRefOrGetter<number | undefined>
   version?: MaybeRefOrGetter<number | undefined>
   skip?: MaybeRefOrGetter<boolean>
   debounceMs?: number
@@ -193,6 +197,19 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
   const sizeTier = ref<number>(
     selectThumbnailSizeTier(effectiveSize.value.width, effectiveSize.value.height, currentDpr.value)
   )
+  const effectiveCloudflareWidth = computed(() => {
+    const size = effectiveSize.value
+    const fit = toValue(options.objectFit) ?? 'cover'
+    const sourceWidth = toValue(options.sourceWidth) ?? 0
+    const sourceHeight = toValue(options.sourceHeight) ?? 0
+    if (fit === 'cover' && size.width > 0 && size.height > 0 && sourceWidth > 0 && sourceHeight > 0) {
+      return Math.max(size.width, size.height * (sourceWidth / sourceHeight))
+    }
+    return size.width
+  })
+  const cloudflareWidthTier = ref<number>(
+    selectCloudflareImageWidth(effectiveCloudflareWidth.value, { dpr: currentDpr.value })
+  )
 
   let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null
   function clearResizeTimer() {
@@ -212,6 +229,13 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     if (next !== sizeTier.value) {
       sizeTier.value = next
     }
+    const nextCloudflareWidth = selectCloudflareImageWidth(effectiveCloudflareWidth.value, {
+      dpr: currentDpr.value,
+      currentWidth: cloudflareWidthTier.value
+    })
+    if (nextCloudflareWidth !== cloudflareWidthTier.value) {
+      cloudflareWidthTier.value = nextCloudflareWidth
+    }
   }
 
   function scheduleTierRecompute() {
@@ -224,7 +248,15 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
 
   // 当静态 hint（如 cardSize 切换）或 DPR 变化时，按防抖更新档位
   watch(
-    () => [toValue(options.fallbackWidth), toValue(options.fallbackHeight), currentDpr.value] as const,
+    () =>
+      [
+        toValue(options.fallbackWidth),
+        toValue(options.fallbackHeight),
+        toValue(options.objectFit),
+        toValue(options.sourceWidth),
+        toValue(options.sourceHeight),
+        currentDpr.value
+      ] as const,
     () => {
       if (!measuredSize.value) {
         recomputeTierImmediate()
@@ -278,7 +310,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     const base = toValue(options.baseUrl)
     if (!base) return null
     const ver = options.version !== undefined ? toValue(options.version) : undefined
-    return buildAdaptiveThumbnailUrl(base, sizeTier.value, ver)
+    return buildAdaptiveThumbnailUrl(base, sizeTier.value, ver, cloudflareWidthTier.value)
   })
 
   const identityKey = computed(() => {
@@ -425,6 +457,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
 
   return {
     sizeTier,
+    cloudflareWidthTier,
     targetUrl,
     slots,
     activeSlot,

@@ -68,10 +68,14 @@ vi.mock('@greypan/web-ui/components/toast', () => ({
   toast: { success: toastSuccess, warning: toastWarning, error: toastError }
 }))
 
+type ImagePreviewMockOptions = { images: Array<{ src: string; alt?: string }>; index?: number }
+
+const imagePreviewMock = vi.hoisted(() =>
+  vi.fn<(options: ImagePreviewMockOptions) => { close: () => void; closed: Promise<void> }>()
+)
+
 vi.mock('@greypan/web-ui/components/image-preview', () => ({
-  imagePreview: () => {
-    throw new Error('图片预览由 AddDialog 组件用例覆盖')
-  }
+  imagePreview: imagePreviewMock
 }))
 
 // 页面用例验证事件接线；真实滚动容器的挂载保留在 PreviewDrawer / DetailDrawer 组件用例。
@@ -1869,6 +1873,52 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       await nextTick()
       expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
       expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+    } finally {
+      await mounted.close()
+    }
+  })
+
+  it('行缩略图点击顶层 imagePreview 时使用原始 mediaUrl 而不是 Cloudflare 缩略图', async () => {
+    const original = 'https://cdn.greypan.com/interweave/samples/alpine-lake.webp'
+    const thumbnail =
+      'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/alpine-lake.webp'
+    const fileRes = resource({
+      id: 'res-original',
+      title: '原图预览',
+      kind: ResourceKind.ResourceKindImage,
+      sources: [
+        source({
+          id: 'src-original',
+          resource_id: 'res-original',
+          type: SourceType.SourceTypeFile,
+          location: '/tmp/alpine-lake.webp',
+          available: true,
+          media_url: original,
+          thumbnail_url: thumbnail
+        })
+      ]
+    })
+    runtimeStub.current = createRuntime({ resources: { list: async () => [fileRes] } })
+    imagePreviewMock.mockClear()
+    imagePreviewMock.mockReturnValueOnce({
+      close: vi.fn<() => void>(),
+      closed: Promise.resolve()
+    })
+
+    const mounted = await mountPage()
+    try {
+      const previewButton = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="预览 原图预览"]')
+      expect(previewButton).toBeTruthy()
+      previewButton!.click()
+      await nextTick()
+      expect(imagePreviewMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          images: [{ src: original, alt: '原图预览' }],
+          index: 0
+        })
+      )
+      const options = imagePreviewMock.mock.calls.at(-1)?.[0] as { images: Array<{ src: string }> }
+      expect(options.images[0]?.src).not.toBe(thumbnail)
     } finally {
       await mounted.close()
     }

@@ -1,3 +1,5 @@
+import { buildCloudflareImageUrl, buildR2AssetUrl } from '@greypan/web-ui/cloudflare-image-url'
+
 import type { ResolvedLocale } from '../runtime/settings'
 import { ResourceKind, SourceType, TagColor } from '../stubs/bindings'
 import type {
@@ -17,6 +19,8 @@ const NOW = Math.floor(Date.now() / 1000)
 const MIN = 60
 const HOUR = 3600
 const DAY = 86400
+const INTERWEAVE_SAMPLE_CDN_ORIGIN = 'https://cdn.greypan.com'
+const SAMPLE_KEY_PREFIX = 'interweave/samples/'
 
 // Self-hosted on Cloudflare R2 (greypan/interweave/), compressed for fast demo playback & proxied via cdn.greypan.com
 const PUBLIC_MEDIA = {
@@ -401,7 +405,22 @@ export function getLocalizedDemoResourceCopy(
 }
 
 export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): ResourceDTO[] {
-  const sampleUrl = (file: string) => resolveSampleUrl(`samples/${file}`)
+  const sampleUrl = (file: string) =>
+    /\.webp$/i.test(file)
+      ? (buildR2AssetUrl(`${SAMPLE_KEY_PREFIX}${file}`, INTERWEAVE_SAMPLE_CDN_ORIGIN) ??
+        resolveSampleUrl(`samples/${file}`))
+      : resolveSampleUrl(`samples/${file}`)
+  const sampleThumbnailUrl = (url: string | null | undefined) => {
+    if (!url || !url.startsWith(`${INTERWEAVE_SAMPLE_CDN_ORIGIN}/`)) return url
+    return (
+      buildCloudflareImageUrl(url, {
+        origin: INTERWEAVE_SAMPLE_CDN_ORIGIN,
+        width: 800,
+        quality: 95,
+        format: 'webp'
+      }) ?? url
+    )
+  }
 
   // 有意按真实收集时间交错排列（不按标签机械分段），让列表、画廊和星图都呈现自然错落感
   const items: ResourceDTO[] = [
@@ -1262,6 +1281,10 @@ export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): Re
       tags: item.tags.map(tag => ({
         ...tag,
         name: getLocalizedDemoTagName(tag.id, locale) ?? tag.name
+      })),
+      sources: item.sources.map(source => ({
+        ...source,
+        thumbnail_url: sampleThumbnailUrl(source.thumbnail_url) ?? source.thumbnail_url
       }))
     }
   })

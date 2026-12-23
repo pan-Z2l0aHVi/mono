@@ -1,7 +1,10 @@
+import { buildCloudflareImageUrl, isCloudflareImageTransformUrl } from '@greypan/web-ui/cloudflare-image-url'
+
 // 缩略图的最长边与 JPEG 质量。与 Go 侧 assets 包的 defaultThumbnailSize / thumbnailJPEGQuality
 // 保持同一档：前端机会性回填的捕获图和后端生成的缩略图在视觉上应当一致。
 export const THUMBNAIL_MAX_EDGE = 320
 export const THUMBNAIL_JPEG_QUALITY = 0.82
+export const INTERWEAVE_CDN_ORIGIN = 'https://cdn.greypan.com'
 
 /** 后端动态压缩图预设分桶档位（物理像素最长边，升序）。 */
 export const THUMBNAIL_SIZE_TIERS = [160, 320, 640, 960, 1280] as const
@@ -48,9 +51,26 @@ export function appendQueryParam(url: string, key: string, value: string): strin
   const hash = hashIndex >= 0 ? url.slice(hashIndex) : ''
   const queryIndex = base.indexOf('?')
   const path = queryIndex >= 0 ? base.slice(0, queryIndex) : base
-  const params = new URLSearchParams(queryIndex >= 0 ? base.slice(queryIndex + 1) : '')
-  params.set(key, value)
-  return `${path}?${params.toString()}${hash}`
+  const query = queryIndex >= 0 ? base.slice(queryIndex + 1) : ''
+  const parts = query ? query.split('&') : []
+  let replaced = false
+  const nextParts = parts.map(part => {
+    const separator = part.indexOf('=')
+    const rawKey = separator >= 0 ? part.slice(0, separator) : part
+    let decodedKey = rawKey
+    try {
+      decodedKey = decodeURIComponent(rawKey)
+    } catch {
+      // 保留非法编码键原样，避免破坏既有 query 语义。
+    }
+    if (decodedKey !== key) return part
+    replaced = true
+    return `${encodeURIComponent(key)}=${encodeURIComponent(value)}`
+  })
+  if (!replaced) {
+    nextParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+  }
+  return `${path}${nextParts.length ? `?${nextParts.join('&')}` : ''}${hash}`
 }
 
 /**
@@ -92,12 +112,41 @@ export function selectThumbnailSizeTier(
   return targetTier
 }
 
+function isBackendThumbnailPath(pathname: string): boolean {
+  return pathname.startsWith('/resource-thumbnail/') || pathname.startsWith('/pending-resource-thumbnail/')
+}
+
 /**
- * 判断是否为后端缩略图路由（支持同源相对路径与 Windows LocalServer 绝对路径）。
+ * 严格判断是否为后端可写缩略图路由，避免把 Cloudflare Images、R2 或任意外部地址
+ * 误当成 HEAD/POST 回填目标。
  */
-export function isBackendThumbnailUrl(url: string | null | undefined): boolean {
+export function isWritableBackendThumbnailUrl(url: string | null | undefined): boolean {
   if (!url) return false
-  return url.includes('/resource-thumbnail/') || url.includes('/pending-resource-thumbnail/')
+  if (url.startsWith('/') && !url.startsWith('//')) {
+    try {
+      const parsed = new URL(url, 'http://local.invalid')
+      return parsed.origin === 'http://local.invalid' && isBackendThumbnailPath(parsed.pathname)
+    } catch {
+      return false
+    }
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+  const pageOrigin = typeof window !== 'undefined' ? window.location?.origin : ''
+  if (pageOrigin && parsed.origin === pageOrigin && isBackendThumbnailPath(parsed.pathname)) {
+    return true
+  }
+  const isLoopback = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(parsed.hostname)
+  return isLoopback && /^\/s\/[^/]+\/(?:resource-thumbnail|pending-resource-thumbnail)\//.test(parsed.pathname)
+}
+
+export function isBackendThumbnailUrl(url: string | null | undefined): boolean {
+  return isWritableBackendThumbnailUrl(url)
 }
 
 /**
@@ -108,9 +157,24 @@ export function isBackendThumbnailUrl(url: string | null | undefined): boolean {
 export function buildAdaptiveThumbnailUrl(
   baseUrl: string | null | undefined,
   sizeTier: number,
-  version?: number
+  version?: number,
+  cloudflareWidth?: number,
+  origin = INTERWEAVE_CDN_ORIGIN
 ): string | null {
   if (!baseUrl) return null
+  if (isCloudflareImageTransformUrl(baseUrl, origin)) {
+    let result =
+      buildCloudflareImageUrl(baseUrl, {
+        origin,
+        width: cloudflareWidth ?? sizeTier,
+        quality: 95,
+        format: 'webp'
+      }) ?? baseUrl
+    if (version !== undefined && version > 0) {
+      result = appendQueryParam(result, 'v', String(version))
+    }
+    return result
+  }
   if (!isBackendThumbnailUrl(baseUrl)) {
     return baseUrl
   }

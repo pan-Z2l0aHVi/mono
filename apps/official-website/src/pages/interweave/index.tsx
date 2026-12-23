@@ -10,13 +10,14 @@ import { LiveDemoSection } from './-components/LiveDemoSection'
 import { SiteFooter } from './-components/SiteFooter'
 import { SiteHeader } from './-components/SiteHeader'
 import { WhyInterweaveSection } from './-components/WhyInterweaveSection'
+import { interweaveAssetUrl } from './-utils/media'
 
 export function InterweavePage() {
   usePageHead({
     title: 'Interweave · 把散落的文件与灵感织成星图',
     description:
       'Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。',
-    icon: `${import.meta.env.BASE_URL}interweave/logo.png`
+    icon: interweaveAssetUrl('logo.png')
   })
 
   return (

@@ -1,9 +1,10 @@
+import { interweaveImageUrl } from '../-utils/media'
 import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {
   const { status, release, platform } = useLatestInterweaveRelease()
 
-  const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
+  const logoSrc = interweaveImageUrl('logo.png', 44)
   const isLoading = status === 'loading' && !release
   const releasePageHref = release?.releaseUrl ?? RELEASES_FALLBACK_URL
   const macosAsset = release?.macosAsset ?? null

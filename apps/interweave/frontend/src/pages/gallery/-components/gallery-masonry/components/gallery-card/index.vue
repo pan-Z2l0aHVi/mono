@@ -126,6 +126,9 @@ const adaptive = useAdaptiveThumbnailUrl({
   baseUrl: () => preferredSource.value?.thumbnailUrl ?? null,
   fallbackWidth: hintWidth,
   fallbackHeight: hintHeight,
+  objectFit: 'cover',
+  sourceWidth: () => effectiveDimensions.value?.width,
+  sourceHeight: () => effectiveDimensions.value?.height,
   version: thumbVersion,
   skip: skipServerThumb,
   onLoad: () => {

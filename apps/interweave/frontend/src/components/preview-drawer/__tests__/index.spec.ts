@@ -284,6 +284,14 @@ describe('PreviewDrawer', () => {
     await nextTick()
     expect(img.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法显示这张图像')
 
+    const original = 'https://cdn.greypan.com/interweave/samples/alpine-lake.webp'
+    const cloudflareThumb =
+      'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/alpine-lake.webp'
+    const cfImage = await mountDrawer(
+      resourceOf(fileSource({ mediaUrl: original, thumbnailUrl: cloudflareThumb }), ResourceKind.ResourceKindImage)
+    )
+    expect(cfImage.host.querySelector('img')?.getAttribute('src')).toBe(original)
+
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
     expect(video.host.querySelector('video')?.getAttribute('controlslist')).toBe('nodownload nofullscreen')

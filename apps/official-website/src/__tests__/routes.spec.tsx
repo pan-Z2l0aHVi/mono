@@ -83,8 +83,12 @@ describe('official-website file-based sub-routes', () => {
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href')).toMatch(
       /interweave\/logo\.png$/
     )
-    expect(document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.getAttribute('href')).toMatch(
-      /interweave\/logo\.png$/
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href')).toBe(
+      'https://cdn.greypan.com/official-website/interweave/logo.png'
+    )
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('type')).toBe('image/png')
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.getAttribute('href')).toBe(
+      'https://cdn.greypan.com/official-website/interweave/logo.png'
     )
 
     const layout = container.querySelector('web-ui-layout')

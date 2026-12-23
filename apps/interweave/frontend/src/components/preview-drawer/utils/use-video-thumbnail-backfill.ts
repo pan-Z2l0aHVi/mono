@@ -7,7 +7,8 @@ import {
   THUMBNAIL_JPEG_QUALITY,
   THUMBNAIL_MAX_EDGE,
   canvasToJpegBlob,
-  isBlackFrame
+  isBlackFrame,
+  isWritableBackendThumbnailUrl
 } from '@/utils/library/thumbnail'
 import {
   bumpThumbnailVersion,
@@ -85,6 +86,7 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
   }
 
   async function uploadCapturedBlob(thumbnailUrl: string, blob: Blob): Promise<boolean> {
+    if (!isWritableBackendThumbnailUrl(thumbnailUrl)) return false
     const save = options.saveThumbnail()
     if (save) {
       const result = await save(thumbnailUrl, blob)
@@ -196,6 +198,7 @@ export function useVideoThumbnailBackfill(options: UseVideoThumbnailBackfillOpti
       if (kind !== 'video' || !mediaKey) return
       const source = options.source.value
       if (!source?.id || !source.thumbnailUrl) return
+      if (!isWritableBackendThumbnailUrl(source.thumbnailUrl)) return
       if (
         isThumbnailKnownCached(source.id, source.location) ||
         isThumbnailBackfillAttempted(source.id, source.location)
