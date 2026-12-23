@@ -28,12 +28,11 @@ async function mountToolbar() {
       h(Toolbar, {
         searchQuery: '',
         filterSource: 'all',
-        filterKind: 'all',
+        filterKinds: [],
         filterAvailability: 'all',
         filterTags: [],
         sort: 'createdAt',
         sortDirection: 'desc',
-        allTagNames: [],
         hasActiveFilter: false,
         filterOpen: false,
         searchOpen: false,

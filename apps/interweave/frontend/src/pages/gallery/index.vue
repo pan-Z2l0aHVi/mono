@@ -18,6 +18,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
+import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
 import { useConfirmQueue } from '@/composables/use-confirm-queue'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
@@ -27,7 +28,6 @@ import { useLibrarySelection } from '@/composables/use-library-selection'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
-import GalleryAdvancedFilterDrawer from '@/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue'
 import GalleryMasonry from '@/pages/gallery/-components/gallery-masonry/index.vue'
 import GalleryToolbar from '@/pages/gallery/-components/gallery-toolbar/index.vue'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
@@ -55,7 +55,8 @@ const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags
 const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
 const router = useRouter()
-const { mobile } = storeToRefs(useUiStore())
+const ui = useUiStore()
+const { mobile } = storeToRefs(ui)
 const libraryStore = useLibraryStore()
 const galleryStore = useGalleryStore()
 const runtime = props.runtime ?? createLibraryRuntime()
@@ -94,6 +95,10 @@ const headerRef = ref<HTMLElement>()
 const contentRef = ref<HTMLElement | null>(null)
 const { height: headerHeight } = useElementSize(headerRef)
 
+const filterOpen = computed({
+  get: () => ui.galleryFilterOpen,
+  set: open => ui.setGalleryFilterOpen(open)
+})
 const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
 
 const activeResourceId = ref<string | null>(null)
@@ -497,6 +502,7 @@ function goForward() {
       :sort-direction="galleryStore.sortDirection"
       :card-size="galleryStore.cardSize"
       :has-active-filter="galleryStore.hasActiveFilter"
+      :filter-open="filterOpen"
       :search-open="searchOpen"
       :selection-mode="selectionMode"
       :selected-count="checkedIds.length"
@@ -517,6 +523,7 @@ function goForward() {
       @update:sort="(galleryStore.markUserFilterChange(), (galleryStore.sort = $event))"
       @update:sort-direction="(galleryStore.markUserFilterChange(), (galleryStore.sortDirection = $event))"
       @update:card-size="galleryStore.cardSize = $event"
+      @update:filter-open="filterOpen = $event"
       @update:search-open="searchOpen = $event"
       @open-advanced-filter="openAdvancedFilter"
       @select="toggleSelectionMode"
@@ -610,8 +617,9 @@ function goForward() {
       />
     </div>
 
-    <GalleryAdvancedFilterDrawer
+    <ResourceAdvancedFilterDrawer
       v-model:open="advancedFilterOpen"
+      scope="gallery"
       :mobile="mobile"
       :filter-source="galleryStore.filterSource"
       :include-tags="galleryStore.includeTags"

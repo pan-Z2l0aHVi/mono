@@ -81,17 +81,20 @@ describe('useUiStore', () => {
     expect(ui.sidebarWidth).toBe(`${SIDEBAR_DEFAULT_WIDTH}px`)
     expect(ui.navCollapsed).toBe(false)
     expect(ui.libraryFilterOpen).toBe(false)
+    expect(ui.galleryFilterOpen).toBe(false)
   })
 
-  it('三项持久化布局状态变更后写入独立 key，重新初始化 store 时完整恢复', () => {
+  it('四项持久化布局状态变更后写入独立 key，重新初始化 store 时完整恢复', () => {
     const first = useUiStore()
     first.setSidebarCollapsed(true)
     first.setSidebarWidth('288px')
     first.setLibraryFilterOpen(true)
+    first.setGalleryFilterOpen(true)
 
     expect(storage.get('sidebarCollapsed')).toBe(true)
     expect(storage.get('sidebarWidth')).toBe(288)
     expect(storage.get('libraryFilterOpen')).toBe(true)
+    expect(storage.get('galleryFilterOpen')).toBe(true)
 
     // 模拟应用重启：新建 Pinia 实例重新读取 localStorage。
     resetPinia()
@@ -99,6 +102,7 @@ describe('useUiStore', () => {
     expect(restored.sidebarCollapsed).toBe(true)
     expect(restored.sidebarWidth).toBe('288px')
     expect(restored.libraryFilterOpen).toBe(true)
+    expect(restored.galleryFilterOpen).toBe(true)
   })
 
   it('命令式 toggle action 同步翻转并持久化状态', () => {
@@ -106,17 +110,23 @@ describe('useUiStore', () => {
 
     ui.toggleSidebarCollapsed()
     ui.toggleLibraryFilterOpen()
+    ui.toggleGalleryFilterOpen()
     expect(ui.sidebarCollapsed).toBe(true)
     expect(ui.libraryFilterOpen).toBe(true)
+    expect(ui.galleryFilterOpen).toBe(true)
     expect(storage.get('sidebarCollapsed')).toBe(true)
     expect(storage.get('libraryFilterOpen')).toBe(true)
+    expect(storage.get('galleryFilterOpen')).toBe(true)
 
     ui.toggleSidebarCollapsed()
     ui.toggleLibraryFilterOpen()
+    ui.toggleGalleryFilterOpen()
     expect(ui.sidebarCollapsed).toBe(false)
     expect(ui.libraryFilterOpen).toBe(false)
+    expect(ui.galleryFilterOpen).toBe(false)
     expect(storage.get('sidebarCollapsed')).toBe(false)
     expect(storage.get('libraryFilterOpen')).toBe(false)
+    expect(storage.get('galleryFilterOpen')).toBe(false)
   })
 
   it('侧边栏宽度按整数收敛并钳位到合法区间', () => {

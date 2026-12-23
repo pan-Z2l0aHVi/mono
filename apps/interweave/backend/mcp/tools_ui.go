@@ -44,7 +44,7 @@ func registerUITools(
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name: "ui_apply_filter",
 		Description: "Apply filter and sort criteria to the Interweave desktop UI (Library or Gallery) and return the exact matched total plus top-N preview items. " +
-			"Replaces all filter criteria in the target view (in Gallery, omitting kind resets the media kind tab to 'all'). " +
+			"Replaces all filter criteria in the target view (supports multi-select kinds in Library; in Gallery, omitting kind/kinds resets the media kind tab to 'all' and only a single media kind is accepted). " +
 			"When appliedView is 'gallery', gallery renderable-media constraints (galleryOnly=true) and preferred-source sourceType semantics (sourceTypeScope='preferred') are automatically applied; " +
 			"in 'library', sourceType matches any source (sourceTypeScope='any'). " +
 			"Does not steal OS window focus; if no window is open or ready, returns syncedToWindow=false while still returning query results.",
@@ -105,6 +105,7 @@ func registerUITools(
 			ExcludeTags:             criteria.ExcludeTags,
 			UntaggedOnly:            criteria.UntaggedOnly,
 			Kind:                    criteria.Kind,
+			Kinds:                   criteria.Kinds,
 			Formats:                 criteria.Formats,
 			SourceType:              storage.SourceType(criteria.SourceType),
 			SourceTypePreferredOnly: galleryOnly,
@@ -140,6 +141,7 @@ func registerUITools(
 				ExcludeTags:     criteria.ExcludeTags,
 				UntaggedOnly:    criteria.UntaggedOnly,
 				Kind:            criteria.Kind,
+				Kinds:           criteria.Kinds,
 				Formats:         criteria.Formats,
 				SourceType:      criteria.SourceType,
 				SourceTypeScope: sourceTypeScope,
@@ -214,6 +216,7 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		ExcludeTags:  in.ExcludeTags,
 		UntaggedOnly: in.UntaggedOnly,
 		Kind:         in.Kind,
+		Kinds:        in.Kinds,
 		Formats:      in.Formats,
 		SourceType:   storage.SourceType(in.SourceType),
 		Available:    in.Available,
@@ -230,6 +233,7 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		ExcludeTags:  norm.ExcludeTags,
 		UntaggedOnly: norm.UntaggedOnly,
 		Kind:         norm.Kind,
+		Kinds:        norm.Kinds,
 		Formats:      norm.Formats,
 		SourceType:   string(norm.SourceType),
 		Available:    norm.Available,
@@ -242,11 +246,15 @@ func checkGalleryCompatibility(c UIFilterCriteria) (bool, string) {
 	if c.Available != nil && !*c.Available {
 		return false, "available=false is not supported in gallery"
 	}
-	if c.Kind != "" && c.Kind != "image" && c.Kind != "video" && c.Kind != "audio" {
-		return false, fmt.Sprintf("kind=%q is not a gallery media kind (image, video, audio)", c.Kind)
+	if len(c.Kinds) > 1 {
+		return false, "multiple kinds are not supported in gallery"
 	}
-	if c.SortBy == "tag_name" {
-		return false, "sortBy='tag_name' is not supported in gallery"
+	effectiveKind := c.Kind
+	if len(c.Kinds) == 1 {
+		effectiveKind = c.Kinds[0]
+	}
+	if effectiveKind != "" && effectiveKind != "image" && effectiveKind != "video" && effectiveKind != "audio" {
+		return false, fmt.Sprintf("kind=%q is not a gallery media kind (image, video, audio)", effectiveKind)
 	}
 	return true, ""
 }
@@ -258,10 +266,37 @@ func resolveAutoTargetView(viewState UIViewState, c UIFilterCriteria, galleryCom
 	if viewState.StateSynced && viewState.ActiveView == "library" {
 		return "library"
 	}
-	if (c.Kind == "image" || c.Kind == "video" || c.Kind == "audio") && galleryCompat {
+	if len(c.Kinds) == 1 && galleryCompat {
 		return "gallery"
 	}
 	return "library"
+}
+
+// NormalizeKindsPair 将视图状态中的单选 kind 与多选 kinds 归一化为互洽对：
+// 去重保序且过滤空项，始终返回非 nil slice；仅当恰有 1 项时回填 single kind。
+func NormalizeKindsPair(kind string, kinds []string) (string, []string) {
+	out := make([]string, 0, len(kinds)+1)
+	seen := make(map[string]struct{}, len(kinds)+1)
+	appendIfValid := func(raw string) {
+		k := strings.ToLower(strings.TrimSpace(raw))
+		if k == "" {
+			return
+		}
+		if _, dup := seen[k]; dup {
+			return
+		}
+		seen[k] = struct{}{}
+		out = append(out, k)
+	}
+	appendIfValid(kind)
+	for _, item := range kinds {
+		appendIfValid(item)
+	}
+	single := ""
+	if len(out) == 1 {
+		single = out[0]
+	}
+	return single, out
 }
 
 func emptyUILibraryFilterState() UILibraryFilterState {
@@ -269,6 +304,7 @@ func emptyUILibraryFilterState() UILibraryFilterState {
 		Tags:         []string{},
 		TagMatchMode: "and",
 		ExcludeTags:  []string{},
+		Kinds:        []string{},
 		Formats:      []string{},
 		SortBy:       "created_at",
 		SortOrder:    "desc",
@@ -296,6 +332,7 @@ func normalizeUIViewState(st UIViewState) UIViewState {
 	if st.Library.ExcludeTags == nil {
 		st.Library.ExcludeTags = []string{}
 	}
+	st.Library.Kind, st.Library.Kinds = NormalizeKindsPair(st.Library.Kind, st.Library.Kinds)
 	if st.Library.Formats == nil {
 		st.Library.Formats = []string{}
 	}

@@ -219,6 +219,14 @@ describe('gallery store & helpers', () => {
 
     gallery.toggleFormat('flac')
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1'])
+
+    // TagName sort matches library store compareByTagName semantics
+    gallery.resetFilters()
+    gallery.sort = 'tagName'
+    gallery.sortDirection = 'asc'
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['aud-1', 'img-1', 'vid-1'])
+    gallery.sortDirection = 'desc'
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'img-1', 'aud-1'])
   })
 
   it('persists 3-tier cardSize to localStorage', () => {

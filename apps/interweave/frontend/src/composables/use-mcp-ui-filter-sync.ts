@@ -142,7 +142,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
     () => [
       libraryStore.searchQuery,
       libraryStore.filterSource,
-      libraryStore.filterKind,
+      libraryStore.filterKinds.join('\0'),
       libraryStore.filterAvailability,
       libraryStore.filterTags.join('\0'),
       libraryStore.tagMatchMode,

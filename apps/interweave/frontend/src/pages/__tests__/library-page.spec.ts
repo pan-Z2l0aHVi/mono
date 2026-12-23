@@ -629,7 +629,8 @@ describe('LibraryPage：可用性感知接线', () => {
 
       expect(collapseOpen()).toBe(true)
       const panel = mounted.host.querySelector('#library-filter-panel')!
-      expect(panel.querySelector('web-ui-combobox[aria-label="按标签筛选"]')?.hasAttribute('disabled')).toBe(true)
+      expect(panel.querySelector('web-ui-combobox[aria-label="按标签筛选"]')).toBeNull()
+      expect(panel.querySelector('web-ui-multi-select[aria-label="资源类型"]')?.hasAttribute('disabled')).toBe(true)
       expect(panel.querySelector('web-ui-select[aria-label="排序"]')?.hasAttribute('disabled')).toBe(false)
       expect(panel.querySelector('web-ui-select[aria-label="排序方向"]')?.hasAttribute('disabled')).toBe(false)
     } finally {

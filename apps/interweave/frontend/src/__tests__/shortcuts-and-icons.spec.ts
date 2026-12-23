@@ -362,6 +362,7 @@ describe('图谱页与相册页 Header 图标更新', () => {
         sortDirection: 'desc',
         cardSize: 'medium',
         hasActiveFilter: false,
+        filterOpen: true,
         searchOpen: false,
         selectionMode: false,
         selectedCount: 0,

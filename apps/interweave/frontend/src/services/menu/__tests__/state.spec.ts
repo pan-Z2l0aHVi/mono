@@ -16,6 +16,15 @@ describe('菜单可用性', () => {
     expect(disabled).toEqual(libraryCommands)
   })
 
+  it('在画廊页允许切换筛选栏，弹窗打开时同样置灰', () => {
+    expect(computeDisabledCommands({ path: '/gallery', canGoBack: true, canGoForward: true })).toEqual([
+      Command.CommandFocusSearch
+    ])
+    expect(
+      computeDisabledCommands({ path: '/gallery', canGoBack: true, canGoForward: true, hasBlockingModal: true })
+    ).toContain(Command.CommandToggleFilterBar)
+  })
+
   it('选区、可编辑焦点、设置弹窗与阻止性模态框实时置灰对应命令', () => {
     expect(
       computeDisabledCommands({

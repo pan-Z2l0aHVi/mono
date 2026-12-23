@@ -111,7 +111,8 @@ type SearchResourcesInput struct {
 	TagMatchMode string   `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
 	ExcludeTags  []string `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
 	UntaggedOnly bool     `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
-	Kind         string   `json:"kind,omitempty" jsonschema:"Optional resource kind filter: image, video, audio, document, json, archive, web, or file"`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Optional single resource kind filter (backward-compatible; combined and deduplicated with kinds): image, video, audio, document, json, archive, web, or file"`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument): image, video, audio, document, json, archive, web, or file"`
 	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type (any source): file or url"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
@@ -528,6 +529,7 @@ type UIFilterCriteria struct {
 	ExcludeTags  []string
 	UntaggedOnly bool
 	Kind         string
+	Kinds        []string
 	Formats      []string
 	SourceType   string
 	Available    *bool
@@ -542,6 +544,7 @@ type UILibraryFilterState struct {
 	ExcludeTags  []string `json:"excludeTags"`
 	UntaggedOnly bool     `json:"untaggedOnly"`
 	Kind         string   `json:"kind"`
+	Kinds        []string `json:"kinds"`
 	Formats      []string `json:"formats"`
 	SourceType   string   `json:"sourceType"`
 	Available    *bool    `json:"available,omitempty"`
@@ -587,11 +590,12 @@ type UIApplyFilterInput struct {
 	TagMatchMode string   `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
 	ExcludeTags  []string `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
 	UntaggedOnly bool     `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
-	Kind         string   `json:"kind,omitempty" jsonschema:"Optional resource kind filter: image, video, audio, document, json, archive, web, or file (gallery only accepts image, video, audio)"`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Optional single resource kind filter (backward-compatible; combined and deduplicated with kinds): image, video, audio, document, json, archive, web, or file (gallery only accepts a single image, video, or audio)"`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
 	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
-	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name (library only), or size_bytes (indexed file fingerprint size, zero disk I/O)"`
+	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`
 	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
 	PreviewLimit *int     `json:"previewLimit,omitempty" jsonschema:"Maximum preview items to return (default 20, 0 returns no items, max 50)"`
 }
@@ -603,6 +607,7 @@ type UIAppliedCriteriaDTO struct {
 	ExcludeTags     []string `json:"excludeTags"`
 	UntaggedOnly    bool     `json:"untaggedOnly"`
 	Kind            string   `json:"kind"`
+	Kinds           []string `json:"kinds"`
 	Formats         []string `json:"formats"`
 	SourceType      string   `json:"sourceType"`
 	SourceTypeScope string   `json:"sourceTypeScope"`

@@ -12,6 +12,7 @@ type UIFilterCriteriaDTO struct {
 	ExcludeTags  []string `json:"excludeTags,omitempty"`
 	UntaggedOnly bool     `json:"untaggedOnly,omitempty"`
 	Kind         string   `json:"kind,omitempty"`
+	Kinds        []string `json:"kinds,omitempty"`
 	Formats      []string `json:"formats,omitempty"`
 	SourceType   string   `json:"sourceType,omitempty"` // "" | "file" | "url"
 	Available    *bool    `json:"available,omitempty"`
@@ -38,6 +39,7 @@ type UILibraryFilterStateDTO struct {
 	ExcludeTags  []string `json:"excludeTags"`
 	UntaggedOnly bool     `json:"untaggedOnly"`
 	Kind         string   `json:"kind"`
+	Kinds        []string `json:"kinds"`
 	Formats      []string `json:"formats"`
 	SourceType   string   `json:"sourceType"`
 	Available    *bool    `json:"available,omitempty"`

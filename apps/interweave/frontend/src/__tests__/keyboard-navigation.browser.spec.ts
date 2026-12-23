@@ -253,12 +253,11 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
         h(Toolbar, {
           searchQuery: '',
           filterSource: 'all',
-          filterKind: 'all',
+          filterKinds: [],
           filterAvailability: 'all',
           filterTags: [],
           sort: 'createdAt',
           sortDirection: 'desc',
-          allTagNames: [],
           hasActiveFilter: false,
           filterOpen: false,
           searchOpen: searchOpen.value,

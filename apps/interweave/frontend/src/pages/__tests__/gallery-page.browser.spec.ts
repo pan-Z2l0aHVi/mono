@@ -203,14 +203,20 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张有效媒体卡片（过滤无宽高项）')
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
 
-    // header slot 直接暴露，且常驻筛选栏、资源库同款排序 icon select 与卡片宽度选择器存在
+    // header slot 直接暴露，顶部工具栏含筛选折叠按钮、资源库同款排序 icon select 与卡片宽度选择器
     expect(host.querySelector('header[slot="header"]')).toBeTruthy()
+    const filterToggleBtn = host.querySelector<HTMLElement>('web-ui-button[aria-controls="gallery-filter-panel"]')
+    expect(filterToggleBtn).toBeTruthy()
+    expect(filterToggleBtn?.getAttribute('aria-expanded')).toBe('false')
+    filterToggleBtn!.click()
+    await waitFor(() => filterToggleBtn?.getAttribute('aria-expanded') === 'true', '点击筛选按钮展开画廊筛选面板')
     expect(host.querySelector('#gallery-filter-panel')).toBeTruthy()
     expect(host.querySelector('web-ui-select[aria-label="卡片宽度"]')).toBeTruthy()
     expect(host.querySelector('web-ui-select[icon][aria-label="排序"]')).toBeTruthy()
     expect(host.querySelector('web-ui-select[icon][aria-label="排序方向"]')).toBeTruthy()
+    expect(host.querySelector('web-ui-option[value="tagName"]')).toBeTruthy()
 
-    // 移除「格式」「标签」按钮，新增带前缀图标的「高级筛选」按钮并可打开占位抽屉
+    // 移除「格式」「标签」按钮，新增带前缀图标的「高级筛选」按钮并可打开抽屉
     const filterPanel = host.querySelector<HTMLElement>('#gallery-filter-panel')!
     const filterButtons = Array.from(filterPanel.querySelectorAll<HTMLElement>('web-ui-button'))
     expect(filterButtons.some(btn => btn.textContent?.includes('标签'))).toBe(false)
@@ -264,16 +270,24 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     )
     expect(photoTagBtn.offsetWidth).toBe(widthBeforeSelect)
     expect(advancedFilterBtn?.textContent).toContain('(1)')
+    expect(
+      filterToggleBtn?.querySelector('web-ui-icon')?.classList.contains('[--wui-icon-color:var(--wui-color-accent)]')
+    ).toBe(true)
     const clearInDrawerBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
       b.textContent?.includes('重置筛选')
     )!
     clearInDrawerBtn.click()
     await waitFor(() => host.querySelectorAll('article').length === 3, '清空高级筛选后恢复 3 张卡片')
+    expect(
+      filterToggleBtn?.querySelector('web-ui-icon')?.classList.contains('[--wui-icon-color:var(--wui-color-accent)]')
+    ).toBe(false)
     advDrawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
     await waitFor(
       () => !host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]'),
       '关闭高级筛选占位抽屉'
     )
+    filterToggleBtn!.click()
+    await waitFor(() => filterToggleBtn?.getAttribute('aria-expanded') === 'false', '再次点击筛选按钮收起画廊筛选面板')
 
     // 图像卡片封面移除 hover scale 效果
     const imageCardImg = host.querySelector<HTMLImageElement>(
@@ -651,15 +665,13 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(rightHit?.hasAttribute('data-window-drag')).toBe(true)
     expect(getComputedStyle(rightHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
 
-    // 第二行筛选栏右侧空白区域同样命中窗口拖动底
+    // 展开筛选面板后，可折叠筛选区不挂 data-window-drag，控件保持可交互
+    const filterToggleBtn = header.querySelector<HTMLElement>('web-ui-button[aria-controls="gallery-filter-panel"]')!
+    filterToggleBtn.click()
+    await waitFor(() => filterToggleBtn.getAttribute('aria-expanded') === 'true', '展开画廊筛选面板验证可交互区')
     const filterPanel = header.querySelector<HTMLElement>('#gallery-filter-panel')!
     const advBtn = filterPanel.querySelector<HTMLElement>('[data-gallery-advanced-filter-trigger]')!
-    const filterRect = filterPanel.getBoundingClientRect()
-    const filterGapX = Math.round(filterRect.right - 40)
-    const filterGapY = Math.round((filterRect.top + filterRect.bottom) / 2)
-    const filterHit = document.elementFromPoint(filterGapX, filterGapY)
-    expect(filterHit?.hasAttribute('data-window-drag')).toBe(true)
-    expect(getComputedStyle(filterHit!).getPropertyValue('--wails-draggable').trim()).toBe('drag')
+    expect(filterPanel.hasAttribute('data-window-drag')).toBe(false)
 
     // 控件自身保持可交互且不是拖动区
     expect(getComputedStyle(navGroup).getPropertyValue('--wails-draggable').trim()).toBe('')

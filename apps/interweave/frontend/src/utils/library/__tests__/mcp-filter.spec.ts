@@ -29,7 +29,7 @@ describe('mcp-filter mapping', () => {
     expect(mapSortByFromMcp('created_at')).toBe('createdAt')
     expect(mapSortByFromMcp('')).toBe('createdAt')
 
-    expect(mapGallerySortByFromMcp('tag_name')).toBe('createdAt')
+    expect(mapGallerySortByFromMcp('tag_name')).toBe('tagName')
     expect(mapGallerySortByFromMcp('size_bytes')).toBe('sizeBytes')
 
     expect(mapSortByToMcp('updatedAt')).toBe('updated_at')
@@ -56,6 +56,7 @@ describe('mcp-filter mapping', () => {
       excludeTags: ['draft'],
       untaggedOnly: true,
       kind: 'DOCUMENT',
+      kinds: ['image', 'document'],
       formats: [' .PDF ', 'md', ''],
       sourceType: 'file',
       available: false,
@@ -69,7 +70,7 @@ describe('mcp-filter mapping', () => {
       tagMatchMode: 'or',
       excludeTags: ['draft'],
       untaggedOnly: true,
-      filterKind: 'document',
+      filterKinds: ['document', 'image'],
       selectedFormats: ['pdf', 'md'],
       filterSource: 'file',
       filterAvailability: 'unavailable',
@@ -110,6 +111,39 @@ describe('mcp-filter mapping', () => {
       sortOrder: 'desc'
     })
     expect(nonMediaKind.selectedKind).toBe('all')
+
+    const singleMediaKinds = mcpCriteriaToGalleryPatch({
+      query: '',
+      tags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      kind: '',
+      kinds: ['video'],
+      formats: [],
+      sourceType: '',
+      available: null,
+      sortBy: 'tag_name',
+      sortOrder: 'asc'
+    })
+    expect(singleMediaKinds.selectedKind).toBe('video')
+    expect(singleMediaKinds.sort).toBe('tagName')
+
+    const multiMediaKinds = mcpCriteriaToGalleryPatch({
+      query: '',
+      tags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      kind: '',
+      kinds: ['image', 'video'],
+      formats: [],
+      sourceType: '',
+      available: null,
+      sortBy: 'created_at',
+      sortOrder: 'desc'
+    })
+    expect(multiMediaKinds.selectedKind).toBe('all')
   })
 
   it('serializes library and gallery store states to MCP DTOs', () => {
@@ -120,7 +154,7 @@ describe('mcp-filter mapping', () => {
         tagMatchMode: 'or',
         excludeTags: ['b'],
         untaggedOnly: false,
-        filterKind: 'all',
+        filterKinds: ['image' as never, 'unknown'],
         selectedFormats: ['pdf'],
         filterSource: 'all',
         filterAvailability: 'available',
@@ -133,7 +167,8 @@ describe('mcp-filter mapping', () => {
       tagMatchMode: 'or',
       excludeTags: ['b'],
       untaggedOnly: false,
-      kind: '',
+      kind: 'image',
+      kinds: ['image'],
       formats: ['pdf'],
       sourceType: '',
       available: true,

@@ -70,6 +70,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 			ExcludeTags:  in.ExcludeTags,
 			UntaggedOnly: in.UntaggedOnly,
 			Kind:         in.Kind,
+			Kinds:        in.Kinds,
 			Formats:      in.Formats,
 			SourceType:   storage.SourceType(strings.TrimSpace(in.SourceType)),
 			Available:    in.Available,

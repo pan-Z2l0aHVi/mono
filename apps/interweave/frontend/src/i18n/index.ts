@@ -76,6 +76,31 @@ export function webUiClearLabel(): string {
   return activeLocale.value === 'en' ? 'Clear' : '清空'
 }
 
+export function webUiTokenSelectionAriaLabels() {
+  if (activeLocale.value === 'en') {
+    return {
+      clear: 'Clear',
+      removeToken: 'Remove {label}',
+      tokenFocused: '{label} selected, press Backspace or Delete to remove',
+      tokenAdded: 'Added {label}',
+      tokenRemoved: 'Removed {label}',
+      tokensCleared: 'Cleared all selections',
+      overflowTokens: '{count} more selected',
+      selectedTokens: 'Selected items'
+    }
+  }
+  return {
+    clear: '清空',
+    removeToken: '移除 {label}',
+    tokenFocused: '已选中 {label}，按 Backspace 或 Delete 移除',
+    tokenAdded: '已添加 {label}',
+    tokenRemoved: '已移除 {label}',
+    tokensCleared: '已清空全部选中项',
+    overflowTokens: '另外 {count} 个已选项',
+    selectedTokens: '已选项'
+  }
+}
+
 export function webUiLayoutAriaLabels() {
   if (activeLocale.value === 'en') {
     return {

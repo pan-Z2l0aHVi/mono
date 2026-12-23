@@ -32,72 +32,54 @@ msgstr "保存设置失败"
 msgid "导入失败"
 msgstr "导入失败"
 
+#: src/components/resource-filter-panel/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 #: src/utils/library/presentation.ts
 msgid "图像"
 msgstr "图像"
 
+#: src/components/resource-filter-panel/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 #: src/utils/library/presentation.ts
 msgid "视频"
 msgstr "视频"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "音乐"
 msgstr "音乐"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "文档"
 msgstr "文档"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "压缩包"
 msgstr "压缩包"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "网页"
 msgstr "网页"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "文件"
 msgstr "文件"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "其他"
 msgstr "其他"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 #: src/utils/library/presentation.ts
 msgid "本地文件"
@@ -836,11 +818,10 @@ msgstr "复制 {0}"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/edit-tags-dialog/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/pages/map/-components/map-header/index.vue
 msgid "标签"
 msgstr "标签"
@@ -901,24 +882,22 @@ msgid "找回资源"
 msgstr "找回资源"
 
 #: src/components/detail-drawer/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "来源"
 msgstr "来源"
 
 #: src/components/detail-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "正常"
 msgstr "正常"
 
 #: src/components/detail-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "已失效"
 msgstr "已失效"
 
@@ -927,7 +906,7 @@ msgid "详细信息"
 msgstr "详细信息"
 
 #: src/components/detail-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "类型"
 msgstr "类型"
 
@@ -1379,6 +1358,8 @@ msgstr "前进"
 msgid "选择"
 msgstr "选择"
 
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
 #: src/pages/library/-components/toolbar/index.vue
 #: src/pages/library/-components/toolbar/index.vue
 msgid "筛选和排序"
@@ -1414,75 +1395,56 @@ msgstr "找回"
 msgid "搜索资源"
 msgstr "搜索资源"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "全部来源"
 msgstr "全部来源"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "全部类型"
 msgstr "全部类型"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "全部状态"
 msgstr "全部状态"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-msgid "按标签筛选"
-msgstr "按标签筛选"
-
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "排序"
 msgstr "排序"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "导入时间"
 msgstr "导入时间"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "更新时间"
 msgstr "更新时间"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "名称"
 msgstr "名称"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "排序方向"
 msgstr "排序方向"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "降序"
 msgstr "降序"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "升序"
 msgstr "升序"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/pages/gallery/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 msgid "重置筛选"
 msgstr "重置筛选"
 
@@ -1727,9 +1689,7 @@ msgstr "资源库中已有 {0} 个重复项"
 msgid "批量删除"
 msgstr "批量删除"
 
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "源码"
 msgstr "源码"
@@ -1868,12 +1828,9 @@ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 #: src/utils/library/presentation.ts
 msgid "网络链接"
@@ -1909,30 +1866,23 @@ msgstr "完成选择"
 msgid "搜索标题、标签、备注或路径"
 msgstr "搜索标题、标签、备注或路径"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "按来源筛选"
 msgstr "按来源筛选"
 
 #. 0: advancedFilterCount > 0 ? ` (${advancedFilterCount})` \\: ''
-#. 0: advancedFilterCount > 0 ? ` (${advancedFilterCount})` \\: ''
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "高级筛选{0}"
 msgstr "高级筛选{0}"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "仅未打标"
 msgstr "仅未打标"
 
 #. 0: searchQuery.trim()
-#. 0: searchQuery.trim()
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "关键词: {0}"
 msgstr "关键词: {0}"
 
@@ -2002,35 +1952,28 @@ msgstr "前往资源库添加"
 msgid "没有符合当前筛选条件的媒体"
 msgstr "没有符合当前筛选条件的媒体"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "高级筛选"
 msgstr "高级筛选"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "交集 (AND)"
 msgstr "交集 (AND)"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "并集 (OR)"
 msgstr "并集 (OR)"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "暂无可用标签"
 msgstr "暂无可用标签"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "格式"
 msgstr "格式"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "暂无可用格式"
 msgstr "暂无可用格式"
 
@@ -2058,8 +2001,7 @@ msgstr "暂无可展示的媒体文件，前往资源库添加图片、视频或
 msgid "试试放宽标签、格式或类型筛选条件。"
 msgstr "试试放宽标签、格式或类型筛选条件。"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签匹配模式"
 msgstr "标签匹配模式"
 
@@ -2111,109 +2053,83 @@ msgid "该位置已被资源库中的其他资源占用"
 msgstr "该位置已被资源库中的其他资源占用"
 
 #. 0: props.excludeTags.length
-#. 0: props.excludeTags.length
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "排除 {0}"
 msgstr "排除 {0}"
 
 #. 0: tag
-#. 0: tag
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签 {0}（已包含）"
 msgstr "标签 {0}（已包含）"
 
 #. 0: tag
-#. 0: tag
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签 {0}（已排除）"
 msgstr "标签 {0}（已排除）"
 
 #. 0: tag
-#. 0: tag
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签 {0}（未选中）"
 msgstr "标签 {0}（未选中）"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "来源筛选"
 msgstr "来源筛选"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
 msgid "全部"
 msgstr "全部"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "本地"
 msgstr "本地"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "链接"
 msgstr "链接"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "仅看未打标"
 msgstr "仅看未打标"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "匹配方式"
 msgstr "匹配方式"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "点选操作"
 msgstr "点选操作"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签点选操作"
 msgstr "标签点选操作"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "包含"
 msgstr "包含"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "排除"
 msgstr "排除"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "筛选标签"
 msgstr "筛选标签"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "没有匹配的标签"
 msgstr "没有匹配的标签"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "右键点击标签可快速切换排除"
 msgstr "右键点击标签可快速切换排除"
 
 #. 0: selectedFormats.length
-#. 0: selectedFormats.length
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "已选 {0}"
 msgstr "已选 {0}"
 
@@ -2409,9 +2325,8 @@ msgstr "移除待导入资源"
 msgid "音频"
 msgstr "音频"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "文件大小"
 msgstr "文件大小"
 
@@ -2437,47 +2352,37 @@ msgstr "已跳过"
 msgid "音频播放进度"
 msgstr "音频播放进度"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "移除仅未打标筛选"
 msgstr "移除仅未打标筛选"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "移除来源筛选"
 msgstr "移除来源筛选"
 
 #. 0: fmt
-#. 0: fmt
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "移除格式 .{0} 筛选"
 msgstr "移除格式 .{0} 筛选"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "移除关键词筛选"
 msgstr "移除关键词筛选"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "资源来源"
 msgstr "资源来源"
 
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "切换下方「包含 / 排除」后点选标签"
 msgstr "切换下方「包含 / 排除」后点选标签"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "关键词"
 msgstr "关键词"
 
 #. 0: props.includeTags.length
-#. 0: props.includeTags.length
-#: src/pages/gallery/-components/gallery-advanced-filter-drawer/index.vue
-#: src/pages/library/-components/library-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "包含 {0}"
 msgstr "包含 {0}"
 
@@ -2575,19 +2480,27 @@ msgstr "已按 Agent 筛选条件更新资源库视图"
 msgid "已由 Agent 清空筛选条件"
 msgstr "已由 Agent 清空筛选条件"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "由 Agent 应用"
 msgstr "由 Agent 应用"
 
-#: src/pages/library/-components/toolbar/index.vue
-msgid "移除类型筛选"
-msgstr "移除类型筛选"
-
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "状态"
 msgstr "状态"
 
-#: src/pages/library/-components/toolbar/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "移除状态筛选"
 msgstr "移除状态筛选"
+
+#: src/components/resource-filter-panel/index.vue
+msgid "资源类型"
+msgstr "资源类型"
+
+#: src/components/resource-filter-panel/index.vue
+msgid "按状态筛选"
+msgstr "按状态筛选"
+
+#. 0: formatKindLabel(kind)
+#: src/components/resource-filter-panel/index.vue
+msgid "移除类型 {0} 筛选"
+msgstr "移除类型 {0} 筛选"
