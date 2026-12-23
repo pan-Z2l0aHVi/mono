@@ -38,6 +38,7 @@ type Options struct {
 	ReadSettings   SettingsReader
 	UpdateSettings SettingsUpdater
 	OS             OSExecutor
+	UI             UIViewController
 	DBMaxOpenConns int
 	OnStatusChange func(Status)
 	Logger         func(format string, args ...any)
@@ -114,6 +115,9 @@ func NewServer(opts Options) (*Server, error) {
 	}
 	registerSettingsTools(sdkSrv, opts.ReadSettings, opts.UpdateSettings, logf)
 	registerOSTools(sdkSrv, opts.Library, opts.OS, heavySem, logf)
+	if opts.UI != nil {
+		registerUITools(sdkSrv, opts.Library, opts.UI, logf)
+	}
 
 	sdkSrv.AddReceivingMiddleware(func(next mcpSDK.MethodHandler) mcpSDK.MethodHandler {
 		return func(ctx context.Context, method string, req mcpSDK.Request) (res mcpSDK.Result, err error) {

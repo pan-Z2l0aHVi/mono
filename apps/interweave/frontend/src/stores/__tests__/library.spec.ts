@@ -381,4 +381,146 @@ describe('useLibraryStore（Pinia 集成）', () => {
     expect(store.resources[0]!.available).toBe(true)
     expect(store.resources[0]!.sources[0]!.available).toBe(true)
   })
+
+  it('对齐高级筛选：支持 tagMatchMode(and/or)、excludeTags、untaggedOnly、formats、sizeBytes 排序及全 sources location 搜索', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({
+        id: 'r1',
+        title: 'Alpha',
+        size_bytes: 500,
+        tags: [
+          { id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal },
+          { id: 't2', name: 'ui', created_at: 1, color: TagColor.TagColorBlue }
+        ],
+        sources: [
+          {
+            id: 's1',
+            resource_id: 'r1',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/alpha.pdf',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          },
+          {
+            id: 's1b',
+            resource_id: 'r1',
+            type: SourceType.SourceTypeURL,
+            location: 'https://mirror.example.com/secret-token',
+            available: true,
+            is_preferred: false,
+            order_index: 1
+          }
+        ]
+      }),
+      dto({
+        id: 'r2',
+        title: 'Beta',
+        size_bytes: 2000,
+        tags: [{ id: 't3', name: 'design', created_at: 1, color: TagColor.TagColorTeal }],
+        sources: [
+          {
+            id: 's2',
+            resource_id: 'r2',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/beta.png',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      }),
+      dto({
+        id: 'r3',
+        title: 'Gamma',
+        size_bytes: 100,
+        tags: [],
+        sources: [
+          {
+            id: 's3',
+            resource_id: 'r3',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/gamma.md',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      })
+    ])
+
+    // 匹配非 preferred source 的 location
+    store.searchQuery = 'secret-token'
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1'])
+    store.resetFilters()
+
+    // AND vs OR + excludeTags
+    store.toggleIncludeTag('design')
+    store.toggleIncludeTag('ui')
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1'])
+
+    store.tagMatchMode = 'or'
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1', 'r2'])
+
+    store.toggleExcludeTag('ui')
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2'])
+
+    // untaggedOnly 清空 filterTags
+    store.setUntaggedOnly(true)
+    expect(store.filterTags).toEqual([])
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r3'])
+
+    // formats + sizeBytes 排序
+    store.resetFilters()
+    store.sort = 'sizeBytes'
+    store.sortDirection = 'desc'
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2', 'r1', 'r3'])
+
+    store.toggleFormat('pdf')
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1'])
+    expect(store.availableFormats).toEqual(['md', 'pdf', 'png'])
+  })
+
+  it('applyMcpFilter 与 clearMcpFilter 正确维护 filterOrigin 且用户修改后回退 user', () => {
+    const store = useLibraryStore()
+    store.applyMcpFilter({
+      searchQuery: 'spec',
+      filterTags: ['design'],
+      tagMatchMode: 'or',
+      excludeTags: ['old'],
+      untaggedOnly: false,
+      filterKind: 'document' as never,
+      selectedFormats: ['pdf'],
+      filterSource: 'file',
+      filterAvailability: 'available',
+      sort: 'sizeBytes',
+      sortDirection: 'asc'
+    })
+
+    expect(store.filterOrigin).toBe('mcp')
+    expect(store.advancedFilterCount).toBe(3)
+
+    store.toggleFormat('md')
+    expect(store.filterOrigin).toBe('user')
+
+    store.applyMcpFilter({
+      searchQuery: 'again',
+      filterTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterKind: 'all',
+      selectedFormats: [],
+      filterSource: 'all',
+      filterAvailability: 'all',
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+    expect(store.filterOrigin).toBe('mcp')
+
+    store.clearMcpFilter()
+    expect(store.filterOrigin).toBe('user')
+    expect(store.searchQuery).toBe('')
+  })
 })

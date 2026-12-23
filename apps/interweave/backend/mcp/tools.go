@@ -64,14 +64,19 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		defer cancel()
 
 		res, err := lib.SearchResources(callCtx, core.SearchResourcesQuery{
-			Query:      in.Query,
-			Tags:       in.Tags,
-			SourceType: storage.SourceType(strings.TrimSpace(in.SourceType)),
-			Available:  in.Available,
-			SortBy:     in.SortBy,
-			SortOrder:  in.SortOrder,
-			Limit:      in.Limit,
-			Offset:     in.Offset,
+			Query:        in.Query,
+			Tags:         in.Tags,
+			TagMatchMode: in.TagMatchMode,
+			ExcludeTags:  in.ExcludeTags,
+			UntaggedOnly: in.UntaggedOnly,
+			Kind:         in.Kind,
+			Formats:      in.Formats,
+			SourceType:   storage.SourceType(strings.TrimSpace(in.SourceType)),
+			Available:    in.Available,
+			SortBy:       in.SortBy,
+			SortOrder:    in.SortOrder,
+			Limit:        in.Limit,
+			Offset:       in.Offset,
 		})
 		if err != nil {
 			return mapToolError[SearchResourcesOutput](err, logf)
@@ -349,14 +354,15 @@ func toResourceSummaryDTO(view core.ResourceView) ResourceSummaryDTO {
 	prefLoc := ""
 	avail := false
 	for _, s := range view.Sources {
+		if s.Available {
+			avail = true
+		}
 		if s.IsPreferred {
 			prefType = string(s.Type)
 			prefLoc = s.Location
 			if s.Type == storage.SourceTypeURL {
 				prefLoc = redactURLUserinfo(prefLoc)
 			}
-			avail = s.Available
-			break
 		}
 	}
 	return ResourceSummaryDTO{

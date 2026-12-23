@@ -247,4 +247,56 @@ describe('gallery store & helpers', () => {
     })
     expect(res.map(r => r.id)).toEqual(['1'])
   })
+
+  it('filterAndSortGallery matches non-preferred sources location and applyMcpFilter/clearMcpFilter tracks filterOrigin', () => {
+    const gallery = useGalleryStore()
+    const base = makeResource({ id: 'img-multi', kind: 'image' as ResourceKind, title: 'Photo' })
+    const withBackup = {
+      ...base,
+      sources: [
+        ...base.sources,
+        {
+          ...base.preferred!,
+          id: 's-backup',
+          isPreferred: false,
+          location: 'https://cdn.example.com/archive-xyz.png'
+        }
+      ]
+    }
+    const res = filterAndSortGallery([withBackup], {
+      selectedKind: 'all',
+      searchQuery: 'archive-xyz',
+      includeTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterSource: 'all',
+      selectedFormats: [],
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+    expect(res.map(r => r.id)).toEqual(['img-multi'])
+
+    gallery.applyMcpFilter({
+      searchQuery: 'sunset',
+      includeTags: ['trip'],
+      tagMatchMode: 'or',
+      excludeTags: ['blur'],
+      untaggedOnly: false,
+      selectedKind: 'video',
+      selectedFormats: ['mp4'],
+      filterSource: 'file',
+      sort: 'sizeBytes',
+      sortDirection: 'asc'
+    })
+    expect(gallery.filterOrigin).toBe('mcp')
+    expect(gallery.selectedKind).toBe('video')
+
+    gallery.clearMcpFilter(false)
+    expect(gallery.filterOrigin).toBe('user')
+    expect(gallery.selectedKind).toBe('video')
+
+    gallery.clearMcpFilter(true)
+    expect(gallery.selectedKind).toBe('all')
+  })
 })

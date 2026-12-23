@@ -347,3 +347,63 @@ export interface BridgeResourcesDTO {
   total: number
   has_more: boolean
 }
+
+export interface UIFilterCriteriaDTO {
+  query?: string
+  tags?: string[]
+  tagMatchMode?: string
+  excludeTags?: string[]
+  untaggedOnly?: boolean
+  kind?: string
+  formats?: string[]
+  sourceType?: string
+  available?: boolean | null
+  sortBy?: string
+  sortOrder?: string
+}
+
+export interface UIFilterCommandDTO {
+  windowGeneration: number
+  commandSeq: number
+  action: string
+  targetView: string
+  criteria?: UIFilterCriteriaDTO | null
+  resetKind?: boolean
+  source: string
+}
+
+export interface UILibraryFilterStateDTO {
+  query: string
+  tags: string[]
+  tagMatchMode: string
+  excludeTags: string[]
+  untaggedOnly: boolean
+  kind: string
+  formats: string[]
+  sourceType: string
+  available?: boolean | null
+  sortBy: string
+  sortOrder: string
+}
+
+export interface UIGalleryFilterStateDTO {
+  query: string
+  tags: string[]
+  tagMatchMode: string
+  excludeTags: string[]
+  untaggedOnly: boolean
+  kind: string
+  formats: string[]
+  sourceType: string
+  sortBy: string
+  sortOrder: string
+}
+
+export interface UIViewStateDTO {
+  windowGeneration: number
+  commandSeq: number
+  activeView: string
+  library: UILibraryFilterStateDTO
+  gallery: UIGalleryFilterStateDTO
+  updatedAt: number
+}

@@ -37,6 +37,7 @@ import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/window-file-drop'
 import type AddDialogComponent from '@/pages/library/-components/add-dialog/index.vue'
+import LibraryAdvancedFilterDrawer from '@/pages/library/-components/library-advanced-filter-drawer/index.vue'
 import ResourceList from '@/pages/library/-components/resource-list/index.vue'
 import Toolbar from '@/pages/library/-components/toolbar/index.vue'
 import { createImportSession } from '@/pages/library/-utils/import-session'
@@ -167,6 +168,11 @@ const detailOpenView = computed({
 })
 const previewOpen = ref(false)
 const tagsOpen = ref(false)
+const advancedFilterOpen = ref(false)
+
+function openAdvancedFilter() {
+  advancedFilterOpen.value = true
+}
 
 // 添加队列与找回弹窗共用一本预览账本：token 结算、驱逐对账都只在 lease 里发生。
 const previewLease = createPreviewLease(runtime)
@@ -597,6 +603,11 @@ onMounted(() => {
       :filter-kind="store.filterKind"
       :filter-availability="store.filterAvailability"
       :filter-tags="store.filterTags"
+      :exclude-tags="store.excludeTags"
+      :untagged-only="store.untaggedOnly"
+      :selected-formats="store.selectedFormats"
+      :filter-origin="store.filterOrigin"
+      :tag-colors="store.tagColors"
       :sort="store.sort"
       :sort-direction="store.sortDirection"
       :all-tag-names="store.allTagNames"
@@ -612,15 +623,20 @@ onMounted(() => {
       :can-go-forward="canGoForward"
       :can-restore="canRestore"
       :unavailable="!runtime.isAvailable || loadFailed"
-      @update:search-query="store.searchQuery = $event"
-      @update:filter-source="store.filterSource = $event"
-      @update:filter-kind="store.filterKind = $event"
-      @update:filter-availability="store.filterAvailability = $event"
-      @update:filter-tags="store.filterTags = $event"
-      @update:sort="store.sort = $event"
-      @update:sort-direction="store.sortDirection = $event"
+      @update:search-query="(store.markUserFilterChange(), (store.searchQuery = $event))"
+      @update:filter-source="(store.markUserFilterChange(), (store.filterSource = $event))"
+      @update:filter-kind="(store.markUserFilterChange(), (store.filterKind = $event))"
+      @update:filter-availability="(store.markUserFilterChange(), (store.filterAvailability = $event))"
+      @update:filter-tags="(store.markUserFilterChange(), (store.filterTags = $event))"
+      @update:untagged-only="store.setUntaggedOnly($event)"
+      @toggle-include-tag="store.toggleIncludeTag($event)"
+      @toggle-exclude-tag="store.toggleExcludeTag($event)"
+      @toggle-format="store.toggleFormat($event)"
+      @update:sort="(store.markUserFilterChange(), (store.sort = $event))"
+      @update:sort-direction="(store.markUserFilterChange(), (store.sortDirection = $event))"
       @update:filter-open="filterOpen = $event"
       @update:search-open="searchOpen = $event"
+      @open-advanced-filter="openAdvancedFilter"
       @add="importSession.openDialog()"
       @select="toggleSelectionMode"
       @select-all="toggleCheckAll"
@@ -737,6 +753,27 @@ onMounted(() => {
       @copy="copyResource"
       @download="downloadResource"
       @copy-location="copyResourceLocation"
+    />
+    <LibraryAdvancedFilterDrawer
+      v-model:open="advancedFilterOpen"
+      :mobile="mobile"
+      :filter-source="store.filterSource"
+      :include-tags="store.filterTags"
+      :exclude-tags="store.excludeTags"
+      :tag-match-mode="store.tagMatchMode"
+      :untagged-only="store.untaggedOnly"
+      :selected-formats="store.selectedFormats"
+      :all-tag-names="store.allTagNames"
+      :tag-colors="store.tagColors"
+      :available-formats="store.availableFormats"
+      :has-active-filter="store.hasActiveFilter"
+      @update:filter-source="(store.markUserFilterChange(), (store.filterSource = $event))"
+      @update:tag-match-mode="(store.markUserFilterChange(), (store.tagMatchMode = $event))"
+      @update:untagged-only="store.setUntaggedOnly($event)"
+      @toggle-include-tag="store.toggleIncludeTag($event)"
+      @toggle-exclude-tag="store.toggleExcludeTag($event)"
+      @toggle-format="store.toggleFormat($event)"
+      @reset="store.resetFilters()"
     />
   </div>
 

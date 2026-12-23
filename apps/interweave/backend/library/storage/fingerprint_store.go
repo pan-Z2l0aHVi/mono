@@ -205,3 +205,42 @@ func (FingerprintStore) ListMissingHashes(ctx context.Context, q Queryer) ([]Mis
 		return c, nil
 	})
 }
+
+// ListSizesBySourceIDs 批量读取指定文件 Source 的已索引大小（仅匹配仍指向同位置的 file Source），
+// 供按 size_bytes 排序在纯数据库层零磁盘 I/O 读取；缺失或非本地文件不在返回 map 中。
+func (FingerprintStore) ListSizesBySourceIDs(ctx context.Context, q Queryer, sourceIDs []string) (map[string]int64, error) {
+	if len(sourceIDs) == 0 {
+		return map[string]int64{}, nil
+	}
+	ph := placeholders(len(sourceIDs))
+	args := make([]any, len(sourceIDs))
+	for i, id := range sourceIDs {
+		args[i] = id
+	}
+	rows, err := q.QueryContext(ctx, `
+		SELECT f.source_id, f.size
+		FROM source_fingerprints f
+		INNER JOIN sources s ON s.id = f.source_id
+		WHERE f.source_id IN (`+ph+`)
+		  AND s.type = 'file'
+		  AND s.location = f.location
+	`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[string]int64, len(sourceIDs))
+	for rows.Next() {
+		var id string
+		var size int64
+		if err := rows.Scan(&id, &size); err != nil {
+			return nil, err
+		}
+		result[id] = size
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}

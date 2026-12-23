@@ -106,14 +106,19 @@ type SyncCoordinator interface {
 // --- 只读 Tool Input / Output DTOs ---
 
 type SearchResourcesInput struct {
-	Query      string   `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, and source locations (max 256 chars)"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"Optional list of exact semantic tag names (AND semantics)"`
-	SourceType string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url"`
-	Available  *bool    `json:"available,omitempty" jsonschema:"Optional filter by preferred source availability"`
-	SortBy     string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, or title"`
-	SortOrder  string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
-	Limit      int      `json:"limit,omitempty" jsonschema:"Maximum items to return (default 20, max 100)"`
-	Offset     int      `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
+	Query        string   `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, tag names, and all source locations (max 256 chars)"`
+	Tags         []string `json:"tags,omitempty" jsonschema:"Optional list of exact semantic tag names"`
+	TagMatchMode string   `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
+	ExcludeTags  []string `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
+	UntaggedOnly bool     `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Optional resource kind filter: image, video, audio, document, json, archive, web, or file"`
+	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
+	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type (any source): file or url"`
+	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
+	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O, missing/URL ranked as -1)"`
+	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
+	Limit        int      `json:"limit,omitempty" jsonschema:"Maximum items to return (default 20, max 100)"`
+	Offset       int      `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
 }
 
 type ResourceSummaryDTO struct {
@@ -505,4 +510,123 @@ type MergeTagsOutput struct {
 	TargetTag       TagDTO   `json:"targetTag"`
 	MergedTagIDs    []string `json:"mergedTagIds"`
 	ReassignedCount int      `json:"reassignedCount"`
+}
+
+// --- UI 筛选回显与视图状态接口与 DTOs ---
+
+// UIViewController 收口桌面端 UI 视图状态读取与筛选同步指令下发（零 Wails 依赖），由组合根注入。
+type UIViewController interface {
+	GetViewState() UIViewState
+	ApplyFilter(targetView string, criteria UIFilterCriteria) bool
+	ClearFilter(targetView string, resetKind bool) bool
+}
+
+type UIFilterCriteria struct {
+	Query        string
+	Tags         []string
+	TagMatchMode string
+	ExcludeTags  []string
+	UntaggedOnly bool
+	Kind         string
+	Formats      []string
+	SourceType   string
+	Available    *bool
+	SortBy       string
+	SortOrder    string
+}
+
+type UILibraryFilterState struct {
+	Query        string   `json:"query"`
+	Tags         []string `json:"tags"`
+	TagMatchMode string   `json:"tagMatchMode"`
+	ExcludeTags  []string `json:"excludeTags"`
+	UntaggedOnly bool     `json:"untaggedOnly"`
+	Kind         string   `json:"kind"`
+	Formats      []string `json:"formats"`
+	SourceType   string   `json:"sourceType"`
+	Available    *bool    `json:"available,omitempty"`
+	SortBy       string   `json:"sortBy"`
+	SortOrder    string   `json:"sortOrder"`
+}
+
+type UIGalleryFilterState struct {
+	Query        string   `json:"query"`
+	Tags         []string `json:"tags"`
+	TagMatchMode string   `json:"tagMatchMode"`
+	ExcludeTags  []string `json:"excludeTags"`
+	UntaggedOnly bool     `json:"untaggedOnly"`
+	Kind         string   `json:"kind"`
+	Formats      []string `json:"formats"`
+	SourceType   string   `json:"sourceType"`
+	SortBy       string   `json:"sortBy"`
+	SortOrder    string   `json:"sortOrder"`
+}
+
+type UIViewState struct {
+	WindowAvailable bool
+	StateSynced     bool
+	ActiveView      string
+	Library         UILibraryFilterState
+	Gallery         UIGalleryFilterState
+}
+
+type UIGetViewStateInput struct{}
+
+type UIGetViewStateOutput struct {
+	WindowAvailable bool                 `json:"windowAvailable"`
+	StateSynced     bool                 `json:"stateSynced"`
+	ActiveView      string               `json:"activeView"`
+	Library         UILibraryFilterState `json:"library"`
+	Gallery         UIGalleryFilterState `json:"gallery"`
+}
+
+type UIApplyFilterInput struct {
+	TargetView   string   `json:"targetView,omitempty" jsonschema:"Target UI view: auto (default), library, or gallery"`
+	Query        string   `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, tag names, and all source locations (max 256 chars)"`
+	Tags         []string `json:"tags,omitempty" jsonschema:"Optional list of exact semantic tag names"`
+	TagMatchMode string   `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
+	ExcludeTags  []string `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
+	UntaggedOnly bool     `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
+	Kind         string   `json:"kind,omitempty" jsonschema:"Optional resource kind filter: image, video, audio, document, json, archive, web, or file (gallery only accepts image, video, audio)"`
+	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
+	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
+	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
+	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name (library only), or size_bytes (indexed file fingerprint size, zero disk I/O)"`
+	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
+	PreviewLimit *int     `json:"previewLimit,omitempty" jsonschema:"Maximum preview items to return (default 20, 0 returns no items, max 50)"`
+}
+
+type UIAppliedCriteriaDTO struct {
+	Query           string   `json:"query"`
+	Tags            []string `json:"tags"`
+	TagMatchMode    string   `json:"tagMatchMode"`
+	ExcludeTags     []string `json:"excludeTags"`
+	UntaggedOnly    bool     `json:"untaggedOnly"`
+	Kind            string   `json:"kind"`
+	Formats         []string `json:"formats"`
+	SourceType      string   `json:"sourceType"`
+	SourceTypeScope string   `json:"sourceTypeScope"`
+	Available       *bool    `json:"available"`
+	GalleryOnly     bool     `json:"galleryOnly"`
+	SortBy          string   `json:"sortBy"`
+	SortOrder       string   `json:"sortOrder"`
+}
+
+type UIApplyFilterOutput struct {
+	AppliedView     string               `json:"appliedView"`
+	SyncedToWindow  bool                 `json:"syncedToWindow"`
+	AppliedCriteria UIAppliedCriteriaDTO `json:"appliedCriteria"`
+	MatchedTotal    int                  `json:"matchedTotal"`
+	Items           []ResourceSummaryDTO `json:"items"`
+	HasMore         bool                 `json:"hasMore"`
+}
+
+type UIClearFilterInput struct {
+	TargetView string `json:"targetView,omitempty" jsonschema:"View to clear: current (default), library, gallery, or all"`
+	ResetKind  bool   `json:"resetKind,omitempty" jsonschema:"When true and clearing gallery, also resets media kind tab to all (default false)"`
+}
+
+type UIClearFilterOutput struct {
+	ClearedViews   []string `json:"clearedViews"`
+	SyncedToWindow bool     `json:"syncedToWindow"`
 }

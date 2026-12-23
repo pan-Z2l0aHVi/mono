@@ -18,6 +18,8 @@ type ResourceService struct {
 	emitMu sync.RWMutex
 	emit   func(name string, data any)
 
+	reportUIViewState func(UIViewStateDTO)
+
 	batchesMu sync.Mutex
 	batches   map[string]context.CancelFunc
 }
@@ -38,6 +40,13 @@ func WithBatchConcurrency(concurrency int) ResourceServiceOption {
 func WithEventEmitter(emit func(name string, data any)) ResourceServiceOption {
 	return func(s *ResourceService) {
 		s.emit = emit
+	}
+}
+
+// WithUIViewStateReporter 注入前端视图筛选态的内存回调出口（仅在装配期注入，不触碰存储）。
+func WithUIViewStateReporter(fn func(UIViewStateDTO)) ResourceServiceOption {
+	return func(s *ResourceService) {
+		s.reportUIViewState = fn
 	}
 }
 
@@ -68,6 +77,13 @@ func (s *ResourceService) emitEvent(name string, data any) {
 	s.emitMu.RUnlock()
 	if emit != nil {
 		emit(name, data)
+	}
+}
+
+// ReportUIViewState 接收前端上报的易失视图与筛选态快照并转发给内存桥接器，不落盘、不触碰存储。
+func (s *ResourceService) ReportUIViewState(_ context.Context, state UIViewStateDTO) {
+	if s.reportUIViewState != nil {
+		s.reportUIViewState(state)
 	}
 }
 

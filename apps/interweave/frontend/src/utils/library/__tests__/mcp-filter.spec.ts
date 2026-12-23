@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vite-plus/test'
+
+import {
+  galleryStateToMcpDTO,
+  libraryStateToMcpDTO,
+  mapAvailabilityFromMcp,
+  mapAvailabilityToMcp,
+  mapGallerySortByFromMcp,
+  mapSortByFromMcp,
+  mapSortByToMcp,
+  mcpCriteriaToGalleryPatch,
+  mcpCriteriaToLibraryPatch,
+  routePathToActiveView
+} from '../mcp-filter'
+
+describe('mcp-filter mapping', () => {
+  it('maps route paths to active view', () => {
+    expect(routePathToActiveView('/library')).toBe('library')
+    expect(routePathToActiveView('/gallery')).toBe('gallery')
+    expect(routePathToActiveView('/map')).toBe('map')
+    expect(routePathToActiveView('/unknown')).toBe('other')
+  })
+
+  it('maps sort fields and availability bidirectionally', () => {
+    expect(mapSortByFromMcp('updated_at')).toBe('updatedAt')
+    expect(mapSortByFromMcp('title')).toBe('name')
+    expect(mapSortByFromMcp('tag_name')).toBe('tagName')
+    expect(mapSortByFromMcp('size_bytes')).toBe('sizeBytes')
+    expect(mapSortByFromMcp('created_at')).toBe('createdAt')
+    expect(mapSortByFromMcp('')).toBe('createdAt')
+
+    expect(mapGallerySortByFromMcp('tag_name')).toBe('createdAt')
+    expect(mapGallerySortByFromMcp('size_bytes')).toBe('sizeBytes')
+
+    expect(mapSortByToMcp('updatedAt')).toBe('updated_at')
+    expect(mapSortByToMcp('name')).toBe('title')
+    expect(mapSortByToMcp('tagName')).toBe('tag_name')
+    expect(mapSortByToMcp('sizeBytes')).toBe('size_bytes')
+    expect(mapSortByToMcp('createdAt')).toBe('created_at')
+
+    expect(mapAvailabilityFromMcp(true)).toBe('available')
+    expect(mapAvailabilityFromMcp(false)).toBe('unavailable')
+    expect(mapAvailabilityFromMcp(null)).toBe('all')
+    expect(mapAvailabilityFromMcp(undefined)).toBe('all')
+
+    expect(mapAvailabilityToMcp('available')).toBe(true)
+    expect(mapAvailabilityToMcp('unavailable')).toBe(false)
+    expect(mapAvailabilityToMcp('all')).toBeNull()
+  })
+
+  it('converts UIFilterCriteriaDTO to library patch with normalization and untaggedOnly precedence', () => {
+    const patch = mcpCriteriaToLibraryPatch({
+      query: 'report',
+      tags: ['work'],
+      tagMatchMode: 'or',
+      excludeTags: ['draft'],
+      untaggedOnly: true,
+      kind: 'DOCUMENT',
+      formats: [' .PDF ', 'md', ''],
+      sourceType: 'file',
+      available: false,
+      sortBy: 'size_bytes',
+      sortOrder: 'asc'
+    })
+
+    expect(patch).toEqual({
+      searchQuery: 'report',
+      filterTags: [],
+      tagMatchMode: 'or',
+      excludeTags: ['draft'],
+      untaggedOnly: true,
+      filterKind: 'document',
+      selectedFormats: ['pdf', 'md'],
+      filterSource: 'file',
+      filterAvailability: 'unavailable',
+      sort: 'sizeBytes',
+      sortDirection: 'asc'
+    })
+  })
+
+  it('converts UIFilterCriteriaDTO to gallery patch and resets omitted/non-media kind to all', () => {
+    const omittedKind = mcpCriteriaToGalleryPatch({
+      query: 'sunset',
+      tags: ['travel'],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      kind: '',
+      formats: ['.PNG'],
+      sourceType: 'url',
+      available: true,
+      sortBy: 'updated_at',
+      sortOrder: 'desc'
+    })
+    expect(omittedKind.selectedKind).toBe('all')
+    expect(omittedKind.selectedFormats).toEqual(['png'])
+    expect(omittedKind.sort).toBe('updatedAt')
+
+    const nonMediaKind = mcpCriteriaToGalleryPatch({
+      query: '',
+      tags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      kind: 'document',
+      formats: [],
+      sourceType: '',
+      available: null,
+      sortBy: 'created_at',
+      sortOrder: 'desc'
+    })
+    expect(nonMediaKind.selectedKind).toBe('all')
+  })
+
+  it('serializes library and gallery store states to MCP DTOs', () => {
+    expect(
+      libraryStateToMcpDTO({
+        searchQuery: 'q',
+        filterTags: ['a'],
+        tagMatchMode: 'or',
+        excludeTags: ['b'],
+        untaggedOnly: false,
+        filterKind: 'all',
+        selectedFormats: ['pdf'],
+        filterSource: 'all',
+        filterAvailability: 'available',
+        sort: 'tagName',
+        sortDirection: 'asc'
+      })
+    ).toEqual({
+      query: 'q',
+      tags: ['a'],
+      tagMatchMode: 'or',
+      excludeTags: ['b'],
+      untaggedOnly: false,
+      kind: '',
+      formats: ['pdf'],
+      sourceType: '',
+      available: true,
+      sortBy: 'tag_name',
+      sortOrder: 'asc'
+    })
+
+    expect(
+      galleryStateToMcpDTO({
+        searchQuery: 'pic',
+        includeTags: ['trip'],
+        tagMatchMode: 'and',
+        excludeTags: ['blur'],
+        untaggedOnly: false,
+        selectedKind: 'image',
+        selectedFormats: ['jpg'],
+        filterSource: 'file',
+        sort: 'sizeBytes',
+        sortDirection: 'desc'
+      })
+    ).toEqual({
+      query: 'pic',
+      tags: ['trip'],
+      tagMatchMode: 'and',
+      excludeTags: ['blur'],
+      untaggedOnly: false,
+      kind: 'image',
+      formats: ['jpg'],
+      sourceType: 'file',
+      sortBy: 'size_bytes',
+      sortOrder: 'desc'
+    })
+  })
+})

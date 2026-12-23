@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -20,6 +22,8 @@ const (
 	DefaultTagLimit    = 50
 	MaxTagLimit        = 100
 	MaxQueryTextRunes  = 256
+	MaxFormatFilters   = 50
+	MaxFormatLen       = 32
 
 	DefaultMapMaxNodes     = 200
 	MaxMapMaxNodes         = 500
@@ -31,14 +35,22 @@ const (
 
 // SearchResourcesQuery 描述资源库分页检索条件。
 type SearchResourcesQuery struct {
-	Query      string
-	Tags       []string
-	SourceType storage.SourceType
-	Available  *bool
-	SortBy     string
-	SortOrder  string
-	Limit      int
-	Offset     int
+	Query                   string
+	Tags                    []string
+	TagMatchMode            string // "" / "and" (default) | "or"
+	ExcludeTags             []string
+	UntaggedOnly            bool
+	Kind                    string // "" | "image" | "video" | "audio" | "document" | "json" | "archive" | "web" | "file"
+	Formats                 []string
+	SourceType              storage.SourceType
+	SourceTypePreferredOnly bool
+	Available               *bool
+	GalleryOnly             bool
+	SortBy                  string // "created_at" (default) | "updated_at" | "title" | "tag_name" | "size_bytes"
+	SortOrder               string // "desc" (default) | "asc"
+	Limit                   int
+	Offset                  int
+	NoItems                 bool // 为 true 时仅统计 Total，不装配 Items
 }
 
 // SearchResourcesResult 是分页检索的装配结果。
@@ -90,88 +102,492 @@ type BoundedLocalMap struct {
 	Truncated bool
 }
 
+// NormalizeSearchTags 统一规范化检索/排除标签列表：跳过纯空白项，对非空非法标签报错，并去重保序。
+func NormalizeSearchTags(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	normalized := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		if strings.TrimSpace(item) == "" {
+			continue
+		}
+		name, err := normalize.TagName(item)
+		if err != nil {
+			return nil, fmt.Errorf("%w: invalid tag name %q: %v", ErrInvalidQuery, item, err)
+		}
+		if name == "" {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		normalized = append(normalized, name)
+	}
+	return normalized, nil
+}
+
+// NormalizeSearchFormats 规范化扩展名筛选列表（去空白与前导 '.'、转小写、去重并校验长度与字符）。
+func NormalizeSearchFormats(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if len(raw) > MaxFormatFilters {
+		return nil, fmt.Errorf("%w: formats exceeds maximum of %d items", ErrInvalidQuery, MaxFormatFilters)
+	}
+	normalized := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		trimmed := strings.TrimSpace(item)
+		trimmed = strings.TrimLeft(trimmed, ".")
+		trimmed = strings.ToLower(trimmed)
+		if trimmed == "" {
+			return nil, fmt.Errorf("%w: format entry cannot be empty", ErrInvalidQuery)
+		}
+		if len(trimmed) > MaxFormatLen || strings.ContainsAny(trimmed, "/\\ \t\r\n") {
+			return nil, fmt.Errorf("%w: invalid format %q", ErrInvalidQuery, item)
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		normalized = append(normalized, trimmed)
+	}
+	return normalized, nil
+}
+
+// IsValidResourceKind 校验资源展示类型是否在闭集枚举内。
+func IsValidResourceKind(kind string) bool {
+	switch storage.ResourceKind(kind) {
+	case storage.ResourceKindImage,
+		storage.ResourceKindVideo,
+		storage.ResourceKindAudio,
+		storage.ResourceKindDocument,
+		storage.ResourceKindArchive,
+		storage.ResourceKindWeb,
+		storage.ResourceKindJSON,
+		storage.ResourceKindFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// ExtractSourceFormat 提取单个 Source 的小写扩展名（不含 '.'），URL 会先去除 query/hash 并裁剪尾斜杠。
+func ExtractSourceFormat(source storage.SourceModel) string {
+	location := source.Location
+	if location == "" {
+		return ""
+	}
+	p := location
+	if source.Type == storage.SourceTypeURL {
+		if parsed, err := url.Parse(location); err == nil {
+			p = strings.TrimRight(parsed.Path, "/")
+		} else {
+			if idx := strings.IndexAny(location, "?#"); idx >= 0 {
+				p = location[:idx]
+			}
+			p = strings.TrimRight(p, "/")
+		}
+	}
+	lastSep := strings.LastIndexAny(p, "/\\")
+	base := p
+	if lastSep >= 0 {
+		base = p[lastSep+1:]
+	}
+	dot := strings.LastIndexByte(base, '.')
+	if dot <= 0 || dot == len(base)-1 {
+		return ""
+	}
+	return strings.ToLower(base[dot+1:])
+}
+
+func selectPreferredSource(sources []storage.SourceModel) *storage.SourceModel {
+	for i := range sources {
+		if sources[i].IsPreferred {
+			return &sources[i]
+		}
+	}
+	if len(sources) > 0 {
+		return &sources[0]
+	}
+	return nil
+}
+
+func isGalleryRenderable(kind storage.ResourceKind, sources []storage.SourceModel) bool {
+	if kind != storage.ResourceKindImage && kind != storage.ResourceKindVideo && kind != storage.ResourceKindAudio {
+		return false
+	}
+	anyAvail := false
+	for i := range sources {
+		if sources[i].Available {
+			anyAvail = true
+			break
+		}
+	}
+	if !anyAvail {
+		return false
+	}
+	if kind == storage.ResourceKindImage || kind == storage.ResourceKindVideo {
+		pref := selectPreferredSource(sources)
+		if pref == nil || pref.Width <= 0 || pref.Height <= 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// NormalizedSearchQuery 保存经领域校验与归一化后的资源搜索条件，供搜索服务与 MCP 共享单一事实源。
+type NormalizedSearchQuery struct {
+	Query        string
+	Tags         []string
+	TagMatchMode string
+	ExcludeTags  []string
+	UntaggedOnly bool
+	Kind         string
+	Formats      []string
+	SourceType   storage.SourceType
+	Available    *bool
+	SortBy       string
+	SortOrder    string
+}
+
+// NormalizeSearchQuery 校验并归一化搜索筛选条件，确保 MCP 与 core 共用同一套领域规则。
+func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, error) {
+	keyword := strings.TrimSpace(query.Query)
+	if utf8.RuneCountInString(keyword) > MaxQueryTextRunes {
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: query exceeds %d characters", ErrInvalidQuery, MaxQueryTextRunes)
+	}
+
+	normalizedTags, err := NormalizeSearchTags(query.Tags)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
+	}
+	if normalizedTags == nil {
+		normalizedTags = []string{}
+	}
+	normalizedExcludeTags, err := NormalizeSearchTags(query.ExcludeTags)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
+	}
+	if normalizedExcludeTags == nil {
+		normalizedExcludeTags = []string{}
+	}
+
+	tagMatchMode := strings.ToLower(strings.TrimSpace(query.TagMatchMode))
+	switch tagMatchMode {
+	case "", "and":
+		tagMatchMode = "and"
+	case "or":
+	default:
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported tagMatchMode %q", ErrInvalidQuery, query.TagMatchMode)
+	}
+
+	if query.UntaggedOnly && len(normalizedTags) > 0 {
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: untaggedOnly cannot be combined with tags", ErrInvalidQuery)
+	}
+	if len(normalizedTags) > 0 && len(normalizedExcludeTags) > 0 {
+		excludeSet := make(map[string]struct{}, len(normalizedExcludeTags))
+		for _, t := range normalizedExcludeTags {
+			excludeSet[t] = struct{}{}
+		}
+		for _, t := range normalizedTags {
+			if _, conflict := excludeSet[t]; conflict {
+				return NormalizedSearchQuery{}, fmt.Errorf("%w: tag %q cannot appear in both tags and excludeTags", ErrInvalidQuery, t)
+			}
+		}
+	}
+
+	kindFilter := strings.ToLower(strings.TrimSpace(query.Kind))
+	if kindFilter != "" && !IsValidResourceKind(kindFilter) {
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported kind %q", ErrInvalidQuery, query.Kind)
+	}
+
+	normalizedFormats, err := NormalizeSearchFormats(query.Formats)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
+	}
+	if normalizedFormats == nil {
+		normalizedFormats = []string{}
+	}
+
+	sourceType := storage.SourceType(strings.ToLower(strings.TrimSpace(string(query.SourceType))))
+	if sourceType != "" && sourceType != storage.SourceTypeFile && sourceType != storage.SourceTypeURL {
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sourceType %q", ErrInvalidQuery, query.SourceType)
+	}
+
+	sortBy := strings.ToLower(strings.TrimSpace(query.SortBy))
+	if sortBy == "" {
+		sortBy = "created_at"
+	}
+	switch sortBy {
+	case "created_at", "updated_at", "title", "tag_name", "size_bytes":
+	default:
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sortBy %q", ErrInvalidQuery, query.SortBy)
+	}
+
+	sortOrder := strings.ToLower(strings.TrimSpace(query.SortOrder))
+	switch sortOrder {
+	case "", "desc":
+		sortOrder = "desc"
+	case "asc":
+	default:
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sortOrder %q", ErrInvalidQuery, query.SortOrder)
+	}
+
+	var avail *bool
+	if query.Available != nil {
+		v := *query.Available
+		avail = &v
+	}
+
+	return NormalizedSearchQuery{
+		Query:        keyword,
+		Tags:         normalizedTags,
+		TagMatchMode: tagMatchMode,
+		ExcludeTags:  normalizedExcludeTags,
+		UntaggedOnly: query.UntaggedOnly,
+		Kind:         kindFilter,
+		Formats:      normalizedFormats,
+		SourceType:   sourceType,
+		Available:    avail,
+		SortBy:       sortBy,
+		SortOrder:    sortOrder,
+	}, nil
+}
+
 // SearchResources 按组合条件分页检索资源（零写副作用），适用于前端筛选与 MCP 只读查询。
 func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuery) (SearchResourcesResult, error) {
 	if query.Limit < 0 || query.Offset < 0 {
 		return SearchResourcesResult{}, fmt.Errorf("%w: limit and offset must be non-negative", ErrInvalidQuery)
 	}
 	limit := query.Limit
-	if limit == 0 {
-		limit = DefaultSearchLimit
-	} else if limit > MaxSearchLimit {
-		limit = MaxSearchLimit
+	if !query.NoItems {
+		if limit == 0 {
+			limit = DefaultSearchLimit
+		} else if limit > MaxSearchLimit {
+			limit = MaxSearchLimit
+		}
+	} else {
+		limit = 0
 	}
 
-	keyword := strings.TrimSpace(query.Query)
-	if utf8.RuneCountInString(keyword) > MaxQueryTextRunes {
-		return SearchResourcesResult{}, fmt.Errorf("%w: query exceeds %d characters", ErrInvalidQuery, MaxQueryTextRunes)
+	norm, err := NormalizeSearchQuery(query)
+	if err != nil {
+		return SearchResourcesResult{}, err
 	}
 	keywordLike := ""
-	if keyword != "" {
-		keywordLike = "%" + escapeLike(keyword) + "%"
+	if norm.Query != "" {
+		keywordLike = "%" + escapeLike(norm.Query) + "%"
 	}
-
-	var normalizedTags []string
-	seenTags := make(map[string]struct{}, len(query.Tags))
-	for _, raw := range query.Tags {
-		name, err := normalize.TagName(raw)
-		if err != nil || name == "" {
-			continue
-		}
-		if _, dup := seenTags[name]; dup {
-			continue
-		}
-		seenTags[name] = struct{}{}
-		normalizedTags = append(normalizedTags, name)
-	}
-
-	if query.SourceType != "" && query.SourceType != storage.SourceTypeFile && query.SourceType != storage.SourceTypeURL {
-		return SearchResourcesResult{}, fmt.Errorf("%w: unsupported sourceType %q", ErrInvalidQuery, query.SourceType)
-	}
-
-	sortBy := strings.TrimSpace(query.SortBy)
-	if sortBy == "" {
-		sortBy = "created_at"
-	}
-	switch sortBy {
-	case "created_at", "updated_at", "title":
-	default:
-		return SearchResourcesResult{}, fmt.Errorf("%w: unsupported sortBy %q", ErrInvalidQuery, sortBy)
-	}
-
-	sortOrder := strings.ToLower(strings.TrimSpace(query.SortOrder))
-	var sortDesc bool
-	switch sortOrder {
-	case "", "desc":
-		sortDesc = true
-	case "asc":
-		sortDesc = false
-	default:
-		return SearchResourcesResult{}, fmt.Errorf("%w: unsupported sortOrder %q", ErrInvalidQuery, query.SortOrder)
-	}
+	normalizedTags := norm.Tags
+	normalizedExcludeTags := norm.ExcludeTags
+	tagMatchMode := norm.TagMatchMode
+	kindFilter := norm.Kind
+	normalizedFormats := norm.Formats
+	sortBy := norm.SortBy
+	sortDesc := norm.SortOrder == "desc"
+	query.SourceType = norm.SourceType
 
 	if err := ctx.Err(); err != nil {
 		return SearchResourcesResult{}, err
 	}
 
-	models, total, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
-		KeywordLike: keywordLike,
-		TagNames:    normalizedTags,
-		SourceType:  query.SourceType,
-		Available:   query.Available,
-		SortColumn:  sortBy,
-		SortDesc:    sortDesc,
-		Limit:       limit,
-		Offset:      query.Offset,
+	needsGoFilter := kindFilter != "" || len(normalizedFormats) > 0 || query.GalleryOnly || sortBy == "size_bytes"
+	if !needsGoFilter {
+		models, total, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
+			KeywordLike:             keywordLike,
+			TagNames:                normalizedTags,
+			TagMatchMode:            tagMatchMode,
+			ExcludeTagNames:         normalizedExcludeTags,
+			UntaggedOnly:            query.UntaggedOnly,
+			SourceType:              query.SourceType,
+			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
+			Available:               query.Available,
+			SortColumn:              sortBy,
+			SortDesc:                sortDesc,
+			Limit:                   limit,
+			Offset:                  query.Offset,
+		})
+		if err != nil {
+			return SearchResourcesResult{}, err
+		}
+		if query.NoItems || len(models) == 0 {
+			return SearchResourcesResult{Items: []ResourceView{}, Total: total}, nil
+		}
+
+		views, err := s.views.assembleMany(ctx, s.db.SqlDB(), models)
+		if err != nil {
+			return SearchResourcesResult{}, err
+		}
+		return SearchResourcesResult{Items: views, Total: total}, nil
+	}
+
+	// 轻量 Go 派生精筛路径：严禁在过滤/排序阶段调用 assembleResourceViews 或磁盘探针。
+	sqlAvailable := query.Available
+	if query.GalleryOnly && sqlAvailable == nil {
+		availTrue := true
+		sqlAvailable = &availTrue
+	}
+	sqlSortCol := sortBy
+	if sqlSortCol == "size_bytes" {
+		sqlSortCol = "created_at"
+	}
+
+	candidates, _, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
+		KeywordLike:             keywordLike,
+		TagNames:                normalizedTags,
+		TagMatchMode:            tagMatchMode,
+		ExcludeTagNames:         normalizedExcludeTags,
+		UntaggedOnly:            query.UntaggedOnly,
+		SourceType:              query.SourceType,
+		SourceTypePreferredOnly: query.SourceTypePreferredOnly,
+		Available:               sqlAvailable,
+		SortColumn:              sqlSortCol,
+		SortDesc:                sortDesc,
+		NoLimit:                 true,
 	})
 	if err != nil {
 		return SearchResourcesResult{}, err
 	}
-	if len(models) == 0 {
+	if len(candidates) == 0 {
+		return SearchResourcesResult{Items: []ResourceView{}, Total: 0}, nil
+	}
+
+	var formatSet map[string]struct{}
+	if len(normalizedFormats) > 0 {
+		formatSet = make(map[string]struct{}, len(normalizedFormats))
+		for _, f := range normalizedFormats {
+			formatSet[f] = struct{}{}
+		}
+	}
+
+	candidateIDs := make([]string, len(candidates))
+	for i, c := range candidates {
+		candidateIDs[i] = c.ID
+	}
+	sourcesByResource := make(map[string][]storage.SourceModel, len(candidates))
+	for _, chunk := range chunkIDs(candidateIDs, inQueryBatch) {
+		if err := ctx.Err(); err != nil {
+			return SearchResourcesResult{}, err
+		}
+		batchSources, err := s.sources.ListByResources(ctx, s.db.SqlDB(), chunk)
+		if err != nil {
+			return SearchResourcesResult{}, err
+		}
+		for id, rows := range batchSources {
+			sourcesByResource[id] = rows
+		}
+	}
+
+	type matchedCandidate struct {
+		model     storage.ResourceModel
+		preferred *storage.SourceModel
+	}
+	matched := make([]matchedCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		if err := ctx.Err(); err != nil {
+			return SearchResourcesResult{}, err
+		}
+		sources := sourcesByResource[c.ID]
+		pref := selectPreferredSource(sources)
+		var kind storage.ResourceKind
+		if pref != nil {
+			kind = ResourceKindForSource(*pref)
+		} else {
+			kind = storage.ResourceKindFile
+		}
+
+		if query.GalleryOnly && !isGalleryRenderable(kind, sources) {
+			continue
+		}
+		if kindFilter != "" && string(kind) != kindFilter {
+			continue
+		}
+		if formatSet != nil {
+			if pref == nil {
+				continue
+			}
+			fmtStr := ExtractSourceFormat(*pref)
+			if fmtStr == "" {
+				continue
+			}
+			if _, ok := formatSet[fmtStr]; !ok {
+				continue
+			}
+		}
+		matched = append(matched, matchedCandidate{model: c, preferred: pref})
+	}
+
+	total := len(matched)
+	if query.NoItems || total == 0 || query.Offset >= total {
 		return SearchResourcesResult{Items: []ResourceView{}, Total: total}, nil
 	}
 
-	views, err := s.views.assembleMany(ctx, s.db.SqlDB(), models)
+	if sortBy == "size_bytes" {
+		// 仅从 source_fingerprints 批量读取已索引大小（零磁盘 I/O）；缺失或非本地文件视作 -1。
+		fileSourceIDs := make([]string, 0, len(matched))
+		for _, m := range matched {
+			if m.preferred != nil && m.preferred.Type == storage.SourceTypeFile && m.preferred.Available {
+				fileSourceIDs = append(fileSourceIDs, m.preferred.ID)
+			}
+		}
+		sizeBySourceID := make(map[string]int64, len(fileSourceIDs))
+		fpStore := storage.FingerprintStore{}
+		for _, chunk := range chunkIDs(fileSourceIDs, inQueryBatch) {
+			if err := ctx.Err(); err != nil {
+				return SearchResourcesResult{}, err
+			}
+			sizes, err := fpStore.ListSizesBySourceIDs(ctx, s.db.SqlDB(), chunk)
+			if err != nil {
+				return SearchResourcesResult{}, err
+			}
+			for id, sz := range sizes {
+				sizeBySourceID[id] = sz
+			}
+		}
+
+		sizeOf := func(m matchedCandidate) int64 {
+			if m.preferred == nil || m.preferred.Type != storage.SourceTypeFile || !m.preferred.Available {
+				return -1
+			}
+			if sz, ok := sizeBySourceID[m.preferred.ID]; ok {
+				return sz
+			}
+			return -1
+		}
+
+		sort.SliceStable(matched, func(i, j int) bool {
+			sa, sb := sizeOf(matched[i]), sizeOf(matched[j])
+			var cmp int
+			if sa < sb {
+				cmp = -1
+			} else if sa > sb {
+				cmp = 1
+			} else {
+				ta := strings.ToLower(matched[i].model.Title)
+				tb := strings.ToLower(matched[j].model.Title)
+				cmp = strings.Compare(ta, tb)
+			}
+			if cmp == 0 {
+				return matched[i].model.ID < matched[j].model.ID
+			}
+			if sortDesc {
+				return cmp > 0
+			}
+			return cmp < 0
+		})
+	}
+
+	end := min(query.Offset+limit, total)
+	pageModels := make([]storage.ResourceModel, end-query.Offset)
+	for i, m := range matched[query.Offset:end] {
+		pageModels[i] = m.model
+	}
+
+	views, err := s.views.assembleMany(ctx, s.db.SqlDB(), pageModels)
 	if err != nil {
 		return SearchResourcesResult{}, err
 	}

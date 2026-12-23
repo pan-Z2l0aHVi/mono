@@ -22,6 +22,7 @@ import {
   readSelectionText
 } from '@/composables/plain-text-clipboard'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
+import { useMcpUiFilterSync } from '@/composables/use-mcp-ui-filter-sync'
 import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
 import { webUiLayoutAriaLabels } from '@/i18n'
@@ -65,6 +66,7 @@ onScopeDispose(() => {
 
 const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
 const settingsOpen = ref(false)
+useMcpUiFilterSync({ router, runtime: libraryRuntime, settingsOpen })
 const sidebarMinWidthCss = `${SIDEBAR_MIN_WIDTH}px`
 const sidebarMaxWidthCss = `${SIDEBAR_MAX_WIDTH}px`
 

@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { useLibraryStore, type ResourceView, type SortDirection, type SourceType } from './library'
+import { extractSourceFormat } from '@/utils/library/format'
+import type { GalleryMcpFilterPatch } from '@/utils/library/mcp-filter'
+
+import { useLibraryStore, type FilterOrigin, type ResourceView, type SortDirection, type SourceType } from './library'
+
+export { extractSourceFormat }
 
 export type GalleryMediaKind = 'image' | 'video' | 'audio'
 export type GalleryKindTab = 'all' | GalleryMediaKind
@@ -61,27 +66,6 @@ export function isGalleryRenderableResource(resource: ResourceView): boolean {
   return true
 }
 
-/**
- * 从首选 Source 的 location 提取小写文件扩展名（不含点，如 jpg / mp4 / mp3）。
- * URL 自动忽略 query/hash；无扩展名返回空串。
- */
-export function extractSourceFormat(resource: ResourceView): string {
-  const location = resource.preferred?.location ?? ''
-  if (!location) return ''
-  let path = location
-  if (resource.preferred?.type === 'url') {
-    try {
-      path = new URL(location).pathname
-    } catch {
-      path = location.split(/[?#]/)[0] ?? location
-    }
-  }
-  const base = path.split(/[\\/]/).pop() ?? ''
-  const dot = base.lastIndexOf('.')
-  if (dot <= 0 || dot === base.length - 1) return ''
-  return base.slice(dot + 1).toLowerCase()
-}
-
 export function formatMediaDuration(durationMs: number): string {
   if (!Number.isFinite(durationMs) || durationMs <= 0) return ''
   const totalSeconds = Math.floor(durationMs / 1000)
@@ -128,7 +112,7 @@ export function filterAndSortGallery(resources: ResourceView[], criteria: Galler
       const inTitle = resource.title.toLowerCase().includes(query)
       const inNote = resource.note.toLowerCase().includes(query)
       const inTags = resource.tagNames.some(tag => tag.toLowerCase().includes(query))
-      const inLocation = (resource.preferred?.location ?? '').toLowerCase().includes(query)
+      const inLocation = resource.sources.some(source => source.location.toLowerCase().includes(query))
       if (!inTitle && !inNote && !inTags && !inLocation) return false
     }
 
@@ -162,6 +146,7 @@ export const useGalleryStore = defineStore('gallery', () => {
   const untaggedOnly = ref(false)
   const filterSource = ref<SourceType | 'all'>('all')
   const selectedFormats = ref<string[]>([])
+  const filterOrigin = ref<FilterOrigin>('user')
   const sort = ref<GallerySortOption>('createdAt')
   const sortDirection = ref<SortDirection>('desc')
   const cardSize = ref<GalleryCardSize>(readPersistedCardSize())
@@ -225,11 +210,17 @@ export const useGalleryStore = defineStore('gallery', () => {
     })
   )
 
+  function markUserFilterChange() {
+    filterOrigin.value = 'user'
+  }
+
   function setKind(kind: GalleryKindTab) {
+    filterOrigin.value = 'user'
     selectedKind.value = kind
   }
 
   function toggleIncludeTag(tag: string) {
+    filterOrigin.value = 'user'
     untaggedOnly.value = false
     const exIdx = excludeTags.value.indexOf(tag)
     if (exIdx !== -1) excludeTags.value.splice(exIdx, 1)
@@ -239,11 +230,13 @@ export const useGalleryStore = defineStore('gallery', () => {
   }
 
   function setUntaggedOnly(value: boolean) {
+    filterOrigin.value = 'user'
     untaggedOnly.value = value
     if (value) includeTags.value = []
   }
 
   function toggleExcludeTag(tag: string) {
+    filterOrigin.value = 'user'
     const incIdx = includeTags.value.indexOf(tag)
     if (incIdx !== -1) includeTags.value.splice(incIdx, 1)
     const idx = excludeTags.value.indexOf(tag)
@@ -252,10 +245,30 @@ export const useGalleryStore = defineStore('gallery', () => {
   }
 
   function toggleFormat(format: string) {
+    filterOrigin.value = 'user'
     const fmt = format.toLowerCase()
     const idx = selectedFormats.value.indexOf(fmt)
     if (idx === -1) selectedFormats.value.push(fmt)
     else selectedFormats.value.splice(idx, 1)
+  }
+
+  function applyMcpFilter(patch: GalleryMcpFilterPatch) {
+    selectedKind.value = patch.selectedKind
+    searchQuery.value = patch.searchQuery
+    includeTags.value = [...patch.includeTags]
+    tagMatchMode.value = patch.tagMatchMode
+    excludeTags.value = [...patch.excludeTags]
+    untaggedOnly.value = patch.untaggedOnly
+    filterSource.value = patch.filterSource
+    selectedFormats.value = [...patch.selectedFormats]
+    sort.value = patch.sort
+    sortDirection.value = patch.sortDirection
+    filterOrigin.value = 'mcp'
+  }
+
+  function clearMcpFilter(resetKind = false) {
+    resetFilters()
+    if (resetKind) selectedKind.value = 'all'
   }
 
   function resetFilters() {
@@ -266,6 +279,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     untaggedOnly.value = false
     filterSource.value = 'all'
     selectedFormats.value = []
+    filterOrigin.value = 'user'
   }
 
   return {
@@ -277,6 +291,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     untaggedOnly,
     filterSource,
     selectedFormats,
+    filterOrigin,
     sort,
     sortDirection,
     cardSize,
@@ -286,11 +301,14 @@ export const useGalleryStore = defineStore('gallery', () => {
     availableFormats,
     hasActiveFilter,
     filteredResources,
+    markUserFilterChange,
     setKind,
     toggleIncludeTag,
     setUntaggedOnly,
     toggleExcludeTag,
     toggleFormat,
+    applyMcpFilter,
+    clearMcpFilter,
     resetFilters
   }
 })

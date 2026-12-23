@@ -1684,6 +1684,325 @@ export class TagDTO {
 }
 
 /**
+ * UIFilterCommandDTO 是随 UIFilterCommandEventName 下发给前端窗口的指令载荷。
+ */
+export class UIFilterCommandDTO {
+    "windowGeneration": number;
+    "commandSeq": number;
+
+    /**
+     * "apply" | "clear"
+     */
+    "action": string;
+
+    /**
+     * "library" | "gallery" | "all"
+     */
+    "targetView": string;
+    "criteria"?: UIFilterCriteriaDTO | null;
+    "resetKind"?: boolean;
+
+    /**
+     * "mcp"
+     */
+    "source": string;
+
+    /** Creates a new UIFilterCommandDTO instance. */
+    constructor($$source: Partial<UIFilterCommandDTO> = {}) {
+        if (!("windowGeneration" in $$source)) {
+            this["windowGeneration"] = 0;
+        }
+        if (!("commandSeq" in $$source)) {
+            this["commandSeq"] = 0;
+        }
+        if (!("action" in $$source)) {
+            this["action"] = "";
+        }
+        if (!("targetView" in $$source)) {
+            this["targetView"] = "";
+        }
+        if (!("source" in $$source)) {
+            this["source"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UIFilterCommandDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UIFilterCommandDTO {
+        const $$createField4_0 = $$createType26;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("criteria" in $$parsedSource) {
+            $$parsedSource["criteria"] = $$createField4_0($$parsedSource["criteria"]);
+        }
+        return new UIFilterCommandDTO($$parsedSource as Partial<UIFilterCommandDTO>);
+    }
+}
+
+/**
+ * UIFilterCriteriaDTO 描述跨 Wails 事件与 RPC 传递的视图筛选与排序条件。
+ * 所有字段均为值语义，避免暴露底层存储结构。
+ */
+export class UIFilterCriteriaDTO {
+    "query"?: string;
+    "tags"?: string[];
+
+    /**
+     * "and" | "or"
+     */
+    "tagMatchMode"?: string;
+    "excludeTags"?: string[];
+    "untaggedOnly"?: boolean;
+    "kind"?: string;
+    "formats"?: string[];
+
+    /**
+     * "" | "file" | "url"
+     */
+    "sourceType"?: string;
+    "available"?: boolean | null;
+
+    /**
+     * "created_at" | "updated_at" | "title" | "tag_name" | "size_bytes"
+     */
+    "sortBy"?: string;
+
+    /**
+     * "desc" | "asc"
+     */
+    "sortOrder"?: string;
+
+    /** Creates a new UIFilterCriteriaDTO instance. */
+    constructor($$source: Partial<UIFilterCriteriaDTO> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UIFilterCriteriaDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UIFilterCriteriaDTO {
+        const $$createField1_0 = $$createType8;
+        const $$createField3_0 = $$createType8;
+        const $$createField6_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tags" in $$parsedSource) {
+            $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
+        }
+        if ("excludeTags" in $$parsedSource) {
+            $$parsedSource["excludeTags"] = $$createField3_0($$parsedSource["excludeTags"]);
+        }
+        if ("formats" in $$parsedSource) {
+            $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
+        }
+        return new UIFilterCriteriaDTO($$parsedSource as Partial<UIFilterCriteriaDTO>);
+    }
+}
+
+/**
+ * UIGalleryFilterStateDTO 描述画廊视图当前的易失筛选态快照。
+ */
+export class UIGalleryFilterStateDTO {
+    "query": string;
+    "tags": string[];
+    "tagMatchMode": string;
+    "excludeTags": string[];
+    "untaggedOnly": boolean;
+    "kind": string;
+    "formats": string[];
+    "sourceType": string;
+    "sortBy": string;
+    "sortOrder": string;
+
+    /** Creates a new UIGalleryFilterStateDTO instance. */
+    constructor($$source: Partial<UIGalleryFilterStateDTO> = {}) {
+        if (!("query" in $$source)) {
+            this["query"] = "";
+        }
+        if (!("tags" in $$source)) {
+            this["tags"] = [];
+        }
+        if (!("tagMatchMode" in $$source)) {
+            this["tagMatchMode"] = "";
+        }
+        if (!("excludeTags" in $$source)) {
+            this["excludeTags"] = [];
+        }
+        if (!("untaggedOnly" in $$source)) {
+            this["untaggedOnly"] = false;
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("formats" in $$source)) {
+            this["formats"] = [];
+        }
+        if (!("sourceType" in $$source)) {
+            this["sourceType"] = "";
+        }
+        if (!("sortBy" in $$source)) {
+            this["sortBy"] = "";
+        }
+        if (!("sortOrder" in $$source)) {
+            this["sortOrder"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UIGalleryFilterStateDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UIGalleryFilterStateDTO {
+        const $$createField1_0 = $$createType8;
+        const $$createField3_0 = $$createType8;
+        const $$createField6_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tags" in $$parsedSource) {
+            $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
+        }
+        if ("excludeTags" in $$parsedSource) {
+            $$parsedSource["excludeTags"] = $$createField3_0($$parsedSource["excludeTags"]);
+        }
+        if ("formats" in $$parsedSource) {
+            $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
+        }
+        return new UIGalleryFilterStateDTO($$parsedSource as Partial<UIGalleryFilterStateDTO>);
+    }
+}
+
+/**
+ * UILibraryFilterStateDTO 描述资源库视图当前的易失筛选态快照。
+ */
+export class UILibraryFilterStateDTO {
+    "query": string;
+    "tags": string[];
+    "tagMatchMode": string;
+    "excludeTags": string[];
+    "untaggedOnly": boolean;
+    "kind": string;
+    "formats": string[];
+    "sourceType": string;
+    "available"?: boolean | null;
+    "sortBy": string;
+    "sortOrder": string;
+
+    /** Creates a new UILibraryFilterStateDTO instance. */
+    constructor($$source: Partial<UILibraryFilterStateDTO> = {}) {
+        if (!("query" in $$source)) {
+            this["query"] = "";
+        }
+        if (!("tags" in $$source)) {
+            this["tags"] = [];
+        }
+        if (!("tagMatchMode" in $$source)) {
+            this["tagMatchMode"] = "";
+        }
+        if (!("excludeTags" in $$source)) {
+            this["excludeTags"] = [];
+        }
+        if (!("untaggedOnly" in $$source)) {
+            this["untaggedOnly"] = false;
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("formats" in $$source)) {
+            this["formats"] = [];
+        }
+        if (!("sourceType" in $$source)) {
+            this["sourceType"] = "";
+        }
+        if (!("sortBy" in $$source)) {
+            this["sortBy"] = "";
+        }
+        if (!("sortOrder" in $$source)) {
+            this["sortOrder"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UILibraryFilterStateDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UILibraryFilterStateDTO {
+        const $$createField1_0 = $$createType8;
+        const $$createField3_0 = $$createType8;
+        const $$createField6_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tags" in $$parsedSource) {
+            $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
+        }
+        if ("excludeTags" in $$parsedSource) {
+            $$parsedSource["excludeTags"] = $$createField3_0($$parsedSource["excludeTags"]);
+        }
+        if ("formats" in $$parsedSource) {
+            $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
+        }
+        return new UILibraryFilterStateDTO($$parsedSource as Partial<UILibraryFilterStateDTO>);
+    }
+}
+
+/**
+ * UIViewStateDTO 是前端向桌面后端上报的当前活跃视图与筛选态快照（纯易失态，不落盘）。
+ */
+export class UIViewStateDTO {
+    "windowGeneration": number;
+    "commandSeq": number;
+
+    /**
+     * "library" | "gallery" | "map" | "other"
+     */
+    "activeView": string;
+    "library": UILibraryFilterStateDTO;
+    "gallery": UIGalleryFilterStateDTO;
+    "updatedAt": number;
+
+    /** Creates a new UIViewStateDTO instance. */
+    constructor($$source: Partial<UIViewStateDTO> = {}) {
+        if (!("windowGeneration" in $$source)) {
+            this["windowGeneration"] = 0;
+        }
+        if (!("commandSeq" in $$source)) {
+            this["commandSeq"] = 0;
+        }
+        if (!("activeView" in $$source)) {
+            this["activeView"] = "";
+        }
+        if (!("library" in $$source)) {
+            this["library"] = (new UILibraryFilterStateDTO());
+        }
+        if (!("gallery" in $$source)) {
+            this["gallery"] = (new UIGalleryFilterStateDTO());
+        }
+        if (!("updatedAt" in $$source)) {
+            this["updatedAt"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UIViewStateDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UIViewStateDTO {
+        const $$createField3_0 = $$createType27;
+        const $$createField4_0 = $$createType28;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("library" in $$parsedSource) {
+            $$parsedSource["library"] = $$createField3_0($$parsedSource["library"]);
+        }
+        if ("gallery" in $$parsedSource) {
+            $$parsedSource["gallery"] = $$createField4_0($$parsedSource["gallery"]);
+        }
+        return new UIViewStateDTO($$parsedSource as Partial<UIViewStateDTO>);
+    }
+}
+
+/**
  * UniverseBoundsDTO 表示包含全部星系与 360° 深空外环彗星的全宇宙世界包围盒。
  */
 export class UniverseBoundsDTO {
@@ -1778,12 +2097,12 @@ export class UniverseDTO {
      * Creates a new UniverseDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UniverseDTO {
-        const $$createField0_0 = $$createType26;
-        const $$createField1_0 = $$createType28;
-        const $$createField2_0 = $$createType30;
-        const $$createField3_0 = $$createType32;
-        const $$createField4_0 = $$createType34;
-        const $$createField9_0 = $$createType35;
+        const $$createField0_0 = $$createType30;
+        const $$createField1_0 = $$createType32;
+        const $$createField2_0 = $$createType34;
+        const $$createField3_0 = $$createType36;
+        const $$createField4_0 = $$createType38;
+        const $$createField9_0 = $$createType39;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systems" in $$parsedSource) {
             $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
@@ -1833,14 +2152,18 @@ const $$createType21 = SyncExclusionDTO.createFrom;
 const $$createType22 = $Create.Array($$createType21);
 const $$createType23 = SyncSubdirCountDTO.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = StarSystemDTO.createFrom;
-const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = StarDTO.createFrom;
-const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = PlanetDTO.createFrom;
+const $$createType25 = UIFilterCriteriaDTO.createFrom;
+const $$createType26 = $Create.Nullable($$createType25);
+const $$createType27 = UILibraryFilterStateDTO.createFrom;
+const $$createType28 = UIGalleryFilterStateDTO.createFrom;
+const $$createType29 = StarSystemDTO.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = CometDTO.createFrom;
+const $$createType31 = StarDTO.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = GravityLinkDTO.createFrom;
+const $$createType33 = PlanetDTO.createFrom;
 const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = UniverseBoundsDTO.createFrom;
+const $$createType35 = CometDTO.createFrom;
+const $$createType36 = $Create.Array($$createType35);
+const $$createType37 = GravityLinkDTO.createFrom;
+const $$createType38 = $Create.Array($$createType37);
+const $$createType39 = UniverseBoundsDTO.createFrom;

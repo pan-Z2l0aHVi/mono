@@ -12,6 +12,7 @@ export {
   isLibraryChangedEvent,
   isSyncBatchEvent,
   isSyncFolderEvent,
+  isUIFilterCommandEvent,
   type AddSyncExclusionPathsResultDTO,
   type AddSyncFolderInputDTO,
   type BridgeResourcesDTO,
@@ -43,6 +44,12 @@ export {
   type SyncPrescanResultDTO,
   type SyncReconcileResultDTO,
   type SyncSubdirCountDTO,
+  type LibraryUICapabilities,
+  type UIFilterCommandDTO,
+  type UIFilterCriteriaDTO,
+  type UIGalleryFilterStateDTO,
+  type UILibraryFilterStateDTO,
+  type UIViewStateDTO,
   type UniverseBoundsDTO,
   type UniverseDTO
 } from './types'

@@ -31,6 +31,11 @@ import type {
   SyncPrescanResultDTO,
   SyncReconcileResultDTO,
   SyncSubdirCountDTO,
+  UIFilterCommandDTO,
+  UIFilterCriteriaDTO,
+  UIGalleryFilterStateDTO,
+  UILibraryFilterStateDTO,
+  UIViewStateDTO,
   UniverseBoundsDTO,
   UniverseDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -85,6 +90,11 @@ export type {
   PlanetDTO,
   StarDTO,
   StarSystemDTO,
+  UIFilterCommandDTO,
+  UIFilterCriteriaDTO,
+  UIGalleryFilterStateDTO,
+  UILibraryFilterStateDTO,
+  UIViewStateDTO,
   UniverseBoundsDTO,
   UniverseDTO
 }
@@ -207,6 +217,13 @@ export interface LibraryEventCapabilities {
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
   /** 网络链接资源的实时下载进度事件。 */
   onDownloadProgress?(listener: (event: DownloadProgressEventDTO) => void): () => void
+  /** 内嵌 MCP 下发的资源库/画廊筛选同步指令事件。 */
+  onUIFilterCommand?(listener: (event: UIFilterCommandDTO) => void): () => void
+}
+
+export interface LibraryUICapabilities {
+  /** 上报当前活跃视图与易失筛选态快照到桌面内存桥接器。 */
+  reportViewState(state: UIViewStateDTO): Promise<void>
 }
 
 export interface FilePickerOptions {
@@ -270,6 +287,7 @@ export interface LibraryRuntime {
   readonly events: LibraryEventCapabilities
   readonly system: LibrarySystemCapabilities
   readonly map?: LibraryMapCapabilities
+  readonly ui?: LibraryUICapabilities
 }
 
 /**
@@ -393,4 +411,24 @@ export function isDownloadProgressEvent(value: unknown): value is DownloadProgre
     return false
   }
   return event.status === 'downloading' || event.status === 'completed' || event.status === 'failed'
+}
+
+/** MCP UI 筛选指令事件载荷守卫：畸形载荷静默忽略。 */
+export function isUIFilterCommandEvent(value: unknown): value is UIFilterCommandDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const cmd = value as Record<string, unknown>
+  if (typeof cmd.windowGeneration !== 'number' || typeof cmd.commandSeq !== 'number') return false
+  if (cmd.action !== 'apply' && cmd.action !== 'clear') return false
+  if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery' && cmd.targetView !== 'all') return false
+  if (typeof cmd.source !== 'string') return false
+  if (cmd.action === 'apply') {
+    if (
+      cmd.criteria !== undefined &&
+      cmd.criteria !== null &&
+      (typeof cmd.criteria !== 'object' || Array.isArray(cmd.criteria))
+    ) {
+      return false
+    }
+  }
+  return true
 }
