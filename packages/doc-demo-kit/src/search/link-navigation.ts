@@ -1,4 +1,5 @@
-/** Move focus between an input and a list of links using the vertical arrow keys.
+/**
+ * Move focus between an input and a list of links using the vertical arrow keys.
  * Returns whether the event was handled. The caller owns panel visibility and Escape behavior.
  */
 export function navigatePopoverLinks(

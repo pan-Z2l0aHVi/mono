@@ -331,9 +331,7 @@ const meta = [
   { label: 'p', content: "<code>disabled</code> (or an ancestor <code>&lt;fieldset disabled></code>) and <code>readonly</code> both withdraw the control from native form validation, so an empty <code>required</code> field does not block submission while disabled or readonly. Both also hide the <code>clearable</code> button, and <code>form.reset()</code> restores the mount-time value." },
   { label: 'h3', id: 'section-23', content: "Why is there an unexpected gap next to a hidden prefix or suffix node?" },
   { label: 'p', content: "A <code>prefix</code> or <code>suffix</code> slot collapses only when no nodes are assigned to it. Assigning a node styled with <code>display: none</code> still counts as assigned content and preserves the slot gap—conditionally omit the slotted element instead." },
-  { label: 'h3', id: 'section-24', content: "How do I build a collapsible toolbar search input with clickable sibling controls?" },
-  { label: 'p', content: "Use <code>bindExpandingField({ close, onEscapeClose? })</code> (imported from <code>@greypan/web-ui</code> or <code>@greypan/web-ui/expanding-field</code>) and connect the input and its controls container with <code>attachField()</code> and <code>attachControls()</code>. It keeps the field open and restores focus when clicking sibling controls, closes when focus leaves the container or enters an external overlay, and handles <code>Escape</code>." },
-  { label: 'h3', id: 'section-25', content: "Why is the font size at least 16px on touch devices?" },
+  { label: 'h3', id: 'section-24', content: "Why is the font size at least 16px on touch devices?" },
   { label: 'p', content: "On coarse-pointer devices, <code>&lt;web-ui-input></code> floors text size at <code>16px</code> (even if <code>--wui-font-size</code> is smaller) to prevent iOS Safari from auto-zooming the page on focus." }
 ]
 

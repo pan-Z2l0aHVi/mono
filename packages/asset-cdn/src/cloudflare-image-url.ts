@@ -1,3 +1,7 @@
+import { selectSizeTier } from './tier'
+
+export const DEFAULT_CDN_ORIGIN = 'https://cdn.greypan.com'
+
 export const CLOUDFLARE_IMAGE_WIDTHS = [160, 240, 320, 480, 640, 800, 960, 1280, 1600, 1920, 2560] as const
 
 export const DEFAULT_CLOUDFLARE_IMAGE_QUALITY = 95
@@ -18,14 +22,7 @@ export interface CloudflareImageUrlOptions {
 
 const MIN_QUALITY = 40
 const MAX_QUALITY = 95
-const MAX_WIDTH = CLOUDFLARE_IMAGE_WIDTHS[CLOUDFLARE_IMAGE_WIDTHS.length - 1]
-const FLOAT_EPSILON = 1e-6
 const NON_TRANSFORMABLE_EXTENSION = /\.(?:svg|gif)$/i
-
-function resolveDpr(dpr?: number): number {
-  const raw = dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1)
-  return Number.isFinite(raw) && raw > 0 ? Math.max(1, raw) : 1
-}
 
 function normalizeOrigin(origin: string): string {
   let parsed: URL
@@ -57,12 +54,7 @@ function tryNormalizeOrigin(origin: string | null | undefined): string | null {
 }
 
 function normalizeWidthTier(width: number): number {
-  if (!Number.isFinite(width) || width <= 0) return 0
-  const rounded = Math.ceil(width - FLOAT_EPSILON)
-  for (const tier of CLOUDFLARE_IMAGE_WIDTHS) {
-    if (rounded <= tier) return tier
-  }
-  return MAX_WIDTH
+  return selectSizeTier(width, CLOUDFLARE_IMAGE_WIDTHS, { dpr: 1 })
 }
 
 function normalizeQuality(quality: number | undefined): number {
@@ -135,6 +127,7 @@ function parseObjectPath(pathname: string): ParsedObjectPath {
 }
 
 interface ResolvedImageSource {
+  isTransform: boolean
   segments: string[]
   search: string
   hash: string
@@ -164,7 +157,12 @@ function resolveTrustedSource(
     if (parsedPath.invalid || parsedPath.segments.length === 0) return { passthrough: true }
     return {
       passthrough: false,
-      resolved: { segments: parsedPath.segments, search: parsed.search, hash: parsed.hash }
+      resolved: {
+        isTransform: parsedPath.isTransform,
+        segments: parsedPath.segments,
+        search: parsed.search,
+        hash: parsed.hash
+      }
     }
   }
 
@@ -175,7 +173,12 @@ function resolveTrustedSource(
   if (parsedPath.invalid || parsedPath.segments.length === 0) return { passthrough: true }
   return {
     passthrough: false,
-    resolved: { segments: parsedPath.segments, search: relative.search, hash: relative.hash }
+    resolved: {
+      isTransform: parsedPath.isTransform,
+      segments: parsedPath.segments,
+      search: relative.search,
+      hash: relative.hash
+    }
   }
 }
 
@@ -184,27 +187,10 @@ function rawObjectUrl(origin: string, source: ResolvedImageSource): string {
 }
 
 export function selectCloudflareImageWidth(cssWidth: number, options: CloudflareImageWidthOptions = {}): number {
-  if (!Number.isFinite(cssWidth) || cssWidth <= 0) return 0
-  const physical = cssWidth * resolveDpr(options.dpr)
-  const target = normalizeWidthTier(Math.min(physical, MAX_WIDTH))
-  const current = options.currentWidth
-  if (
-    current === undefined ||
-    !Number.isFinite(current) ||
-    !CLOUDFLARE_IMAGE_WIDTHS.includes(current as (typeof CLOUDFLARE_IMAGE_WIDTHS)[number]) ||
-    target >= current
-  ) {
-    return target
-  }
-
-  for (const candidate of CLOUDFLARE_IMAGE_WIDTHS) {
-    if (candidate < target) continue
-    if (candidate >= current) return current
-    if (physical <= candidate * 0.92 && candidate - physical >= 16) {
-      return candidate
-    }
-  }
-  return current
+  return selectSizeTier(cssWidth, CLOUDFLARE_IMAGE_WIDTHS, {
+    dpr: options.dpr,
+    currentTier: options.currentWidth
+  })
 }
 
 export function isCloudflareImageTransformUrl(source: string | null | undefined, origin: string): boolean {
@@ -212,22 +198,8 @@ export function isCloudflareImageTransformUrl(source: string | null | undefined,
   const trustedOrigin = tryNormalizeOrigin(origin)
   if (!trustedOrigin) return false
   if (source.startsWith('data:') || source.startsWith('blob:')) return false
-  let parsed: URL
-  try {
-    parsed = new URL(source, `${trustedOrigin}/`)
-  } catch {
-    return false
-  }
-  if (
-    (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-    parsed.origin !== trustedOrigin ||
-    parsed.username ||
-    parsed.password
-  ) {
-    return false
-  }
-  const parsedPath = parseObjectPath(parsed.pathname)
-  return parsedPath.isTransform && !parsedPath.invalid
+  const resolved = resolveTrustedSource(source, trustedOrigin)
+  return !resolved.passthrough && resolved.resolved.isTransform
 }
 
 export function buildR2AssetUrl(source: string | null | undefined, origin: string): string | null {

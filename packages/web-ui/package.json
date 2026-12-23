@@ -47,14 +47,6 @@
       "types": "./dist/components/*/index.d.ts",
       "import": "./dist/components/*/index.js"
     },
-    "./expanding-field": {
-      "types": "./dist/shared/expanding-field.d.ts",
-      "import": "./dist/shared/expanding-field.js"
-    },
-    "./cloudflare-image-url": {
-      "types": "./dist/cloudflare-image-url.d.ts",
-      "import": "./dist/cloudflare-image-url.js"
-    },
     "./icons": {
       "types": "./dist/icons/index.d.ts",
       "import": "./dist/icons/index.js"

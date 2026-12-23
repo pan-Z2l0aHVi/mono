@@ -1,11 +1,12 @@
 import {
   buildCloudflareImageUrl,
   buildR2AssetUrl,
+  DEFAULT_CDN_ORIGIN,
   selectCloudflareImageWidth,
   type CloudflareImageFormat
-} from '@greypan/web-ui/cloudflare-image-url'
+} from '@greypan/asset-cdn'
 
-export const DEFAULT_CDN_ORIGIN = 'https://cdn.greypan.com'
+export { DEFAULT_CDN_ORIGIN }
 
 export interface CdnAssetUrlOptions {
   origin?: string

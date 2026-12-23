@@ -91,8 +91,8 @@ const meta = [
       children: [
       { label: 'td', content: "<a href=\"./docs/timer.md\"><code>timer</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/timer</code>" },
-      { label: 'td', content: "Debouncer with cancel/flush control and pauseable interval plugin" },
-      { label: 'td', content: "<code>debounce</code>, <code>defineControllableInterval</code>" }
+      { label: 'td', content: "Debouncer, pauseable interval plugin, and anti-flicker delayed visibility" },
+      { label: 'td', content: "<code>debounce</code>, <code>defineControllableInterval</code>, <code>createDelayedVisibility</code>" }
       ]
     },
     {

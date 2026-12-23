@@ -2,7 +2,7 @@
 
 [English](./timer.md) | 简体中文
 
-时间控制工具：提供支持 `leading`/`trailing`/`both` 的 `debounce`，以及暂停时保留剩余周期的 `defineControllableInterval`。
+时间控制工具：提供支持 `leading`/`trailing`/`both` 的 `debounce`、暂停时保留剩余周期的 `defineControllableInterval`，以及防闪烁延迟显隐控制器 `createDelayedVisibility`。
 
 ## 示例
 
@@ -60,3 +60,4 @@ document.body.append(
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debounce(func, options)`                            | 返回包含 `.call()`、`.cancel()`、`.flush()`、`.isPending` 与 `.cachedValue` 的防抖控制器。`options` 支持 `waitMs`、`maxWaitMs`（小于 `waitMs` 时抛错；`timing: 'leading'` 不可传）与 `timing`（`'trailing' \| 'leading' \| 'both'`，默认 `'trailing'`）。 |
 | `defineControllableInterval({ callback, interval })` | 可组合定时器插件，提供 `start()`、`pause()`、`resume()`、`stop()` 与 `tick(delay)`。                                                                                                                                                                      |
+| `createDelayedVisibility(options?)`                  | 防闪烁延迟显隐控制器（默认 `showDelay: 250`、`minVisible: 300`，支持可选 `clock`），提供 `start()`、`done()`、`fail()`、`subscribe()`、`getSnapshot()` 与幂等 `dispose()`。                                                                               |

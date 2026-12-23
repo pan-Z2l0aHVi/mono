@@ -1,10 +1,14 @@
-import { buildCloudflareImageUrl, isCloudflareImageTransformUrl } from '@greypan/web-ui/cloudflare-image-url'
+import {
+  buildCloudflareImageUrl,
+  DEFAULT_CDN_ORIGIN,
+  isCloudflareImageTransformUrl,
+  selectSizeTier
+} from '@greypan/asset-cdn'
 
 // 缩略图的最长边与 JPEG 质量。与 Go 侧 assets 包的 defaultThumbnailSize / thumbnailJPEGQuality
 // 保持同一档：前端机会性回填的捕获图和后端生成的缩略图在视觉上应当一致。
 export const THUMBNAIL_MAX_EDGE = 320
 export const THUMBNAIL_JPEG_QUALITY = 0.82
-export const INTERWEAVE_CDN_ORIGIN = 'https://cdn.greypan.com'
 
 /** 后端动态压缩图预设分桶档位（物理像素最长边，升序）。 */
 export const THUMBNAIL_SIZE_TIERS = [160, 320, 640, 960, 1280] as const
@@ -75,7 +79,8 @@ export function appendQueryParam(url: string, key: string, value: string): strin
 
 /**
  * 根据 CSS 宽高与设备像素比选择后端缩略图档位（160 / 320 / 640 / 960 / 1280）。
- * 非正尺寸回退默认 320；降档时要求物理像素低于目标档位上限至少 8% 且至少 16px，防止边界振荡。
+ * 非正或非法尺寸回退 `currentTier ?? DEFAULT_THUMBNAIL_SIZE`；正尺寸委托 `selectSizeTier`
+ * （含 `1e-6` 浮点容差，仅当 `currentTier` 为预设档位时应用 `0.92` / `16px` 滞后降档）。
  */
 export function selectThumbnailSizeTier(
   cssWidth: number,
@@ -88,28 +93,7 @@ export function selectThumbnailSizeTier(
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
     return currentTier ?? DEFAULT_THUMBNAIL_SIZE
   }
-  const effectiveDpr = Number.isFinite(dpr) && dpr > 0 ? Math.max(1, dpr) : 1
-  const physicalEdge = Math.max(w, h) * effectiveDpr
-
-  let targetTier: number = THUMBNAIL_SIZE_TIERS[THUMBNAIL_SIZE_TIERS.length - 1]
-  for (const tier of THUMBNAIL_SIZE_TIERS) {
-    if (physicalEdge <= tier) {
-      targetTier = tier
-      break
-    }
-  }
-
-  if (currentTier !== undefined && targetTier < currentTier) {
-    for (const candidate of THUMBNAIL_SIZE_TIERS) {
-      if (candidate < targetTier) continue
-      if (candidate >= currentTier) return currentTier
-      if (physicalEdge <= candidate * 0.92 && candidate - physicalEdge >= 16) {
-        return candidate
-      }
-    }
-    return currentTier
-  }
-  return targetTier
+  return selectSizeTier(Math.max(w, h), THUMBNAIL_SIZE_TIERS, { dpr, currentTier })
 }
 
 function isBackendThumbnailPath(pathname: string): boolean {
@@ -145,10 +129,6 @@ export function isWritableBackendThumbnailUrl(url: string | null | undefined): b
   return isLoopback && /^\/s\/[^/]+\/(?:resource-thumbnail|pending-resource-thumbnail)\//.test(parsed.pathname)
 }
 
-export function isBackendThumbnailUrl(url: string | null | undefined): boolean {
-  return isWritableBackendThumbnailUrl(url)
-}
-
 /**
  * 为后端缩略图 URL 按档位和可选版本号构造请求地址：
  * - 非后端缩略图路由（如 data:、blob:、外部直链）原样透传；
@@ -159,7 +139,7 @@ export function buildAdaptiveThumbnailUrl(
   sizeTier: number,
   version?: number,
   cloudflareWidth?: number,
-  origin = INTERWEAVE_CDN_ORIGIN
+  origin = DEFAULT_CDN_ORIGIN
 ): string | null {
   if (!baseUrl) return null
   if (isCloudflareImageTransformUrl(baseUrl, origin)) {
@@ -181,7 +161,7 @@ export function buildAdaptiveThumbnailUrl(
     }
     return result
   }
-  if (!isBackendThumbnailUrl(baseUrl)) {
+  if (!isWritableBackendThumbnailUrl(baseUrl)) {
     return baseUrl
   }
   let result = baseUrl

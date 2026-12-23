@@ -1,4 +1,4 @@
-import { buildCloudflareImageUrl, buildR2AssetUrl } from '@greypan/web-ui/cloudflare-image-url'
+import { buildCloudflareImageUrl, buildR2AssetUrl, DEFAULT_CDN_ORIGIN } from '@greypan/asset-cdn'
 
 import type { ResolvedLocale } from '../runtime/settings'
 import { ResourceKind, SourceType, TagColor } from '../stubs/bindings'
@@ -19,7 +19,6 @@ const NOW = Math.floor(Date.now() / 1000)
 const MIN = 60
 const HOUR = 3600
 const DAY = 86400
-const INTERWEAVE_SAMPLE_CDN_ORIGIN = 'https://cdn.greypan.com'
 const SAMPLE_KEY_PREFIX = 'interweave/samples/'
 
 // Self-hosted on Cloudflare R2 (greypan/interweave/), compressed for fast demo playback & proxied via cdn.greypan.com
@@ -407,14 +406,13 @@ export function getLocalizedDemoResourceCopy(
 export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): ResourceDTO[] {
   const sampleUrl = (file: string) =>
     /\.webp$/i.test(file)
-      ? (buildR2AssetUrl(`${SAMPLE_KEY_PREFIX}${file}`, INTERWEAVE_SAMPLE_CDN_ORIGIN) ??
-        resolveSampleUrl(`samples/${file}`))
+      ? (buildR2AssetUrl(`${SAMPLE_KEY_PREFIX}${file}`, DEFAULT_CDN_ORIGIN) ?? resolveSampleUrl(`samples/${file}`))
       : resolveSampleUrl(`samples/${file}`)
   const sampleThumbnailUrl = (url: string | null | undefined) => {
-    if (!url || !url.startsWith(`${INTERWEAVE_SAMPLE_CDN_ORIGIN}/`)) return url
+    if (!url || !url.startsWith(`${DEFAULT_CDN_ORIGIN}/`)) return url
     return (
       buildCloudflareImageUrl(url, {
-        origin: INTERWEAVE_SAMPLE_CDN_ORIGIN,
+        origin: DEFAULT_CDN_ORIGIN,
         width: 800,
         quality: 95,
         format: 'webp'

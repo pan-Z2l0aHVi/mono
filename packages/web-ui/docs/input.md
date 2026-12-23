@@ -506,10 +506,6 @@ export default function Demo() {
 
 A `prefix` or `suffix` slot collapses only when no nodes are assigned to it. Assigning a node styled with `display: none` still counts as assigned content and preserves the slot gap—conditionally omit the slotted element instead.
 
-### How do I build a collapsible toolbar search input with clickable sibling controls?
-
-Use `bindExpandingField({ close, onEscapeClose? })` (imported from `@greypan/web-ui` or `@greypan/web-ui/expanding-field`) and connect the input and its controls container with `attachField()` and `attachControls()`. It keeps the field open and restores focus when clicking sibling controls, closes when focus leaves the container or enters an external overlay, and handles `Escape`.
-
 ### Why is the font size at least 16px on touch devices?
 
 On coarse-pointer devices, `<web-ui-input>` floors text size at `16px` (even if `--wui-font-size` is smaller) to prevent iOS Safari from auto-zooming the page on focus.

@@ -176,6 +176,7 @@ export default defineConfig(({ command, mode }) => ({
     depsReload([
       // 包入口是 .mjs，默认的 .js 过滤匹配不到它
       { name: '@greypan/app-scrollbars', path: '../../../packages/app-scrollbars', extensions: ['.mjs', '.css'] },
+      { name: '@greypan/asset-cdn', path: '../../../packages/asset-cdn', extensions: ['.mjs'] },
       { name: '@greypan/md-to-meta', path: '../../../packages/md-to-meta', extensions: ['.mjs'] },
       { name: '@greypan/route-progress', path: '../../../packages/route-progress', extensions: ['.mjs'] },
       { name: '@greypan/web-ui', path: '../../../packages/web-ui' },

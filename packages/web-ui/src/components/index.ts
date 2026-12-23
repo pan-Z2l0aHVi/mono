@@ -44,8 +44,7 @@ export * from '@/components/svg-draw-lines'
 export * from '@/components/switch'
 export * from '@/components/tooltip'
 
-// 共享行为原语与公共事件类型：供宿主工具条与 Vue 命名 handler 等位置显式消费。
-export * from '@/shared/expanding-field'
+// 公共字段与事件类型：供宿主工具条与 Vue 命名 handler 等位置显式消费。
 export type { FieldVariant } from '@/shared/field-variant'
 export type { TokenSelectionAriaLabelKey, TokenSelectionAriaLabels } from '@/shared/token-selection'
 export type { WebUiEvent, WebUiEventName } from '@/types/utils'

@@ -1,4 +1,4 @@
-import { createDelayedVisibility } from '@greypan/route-progress'
+import { createDelayedVisibility } from '@greypan/js-kit/timer'
 import { onScopeDispose, readonly, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
@@ -23,6 +23,9 @@ export function useDelayedLoading(active: MaybeRefOrGetter<boolean>) {
     { immediate: true }
   )
 
-  onScopeDispose(stop)
+  onScopeDispose(() => {
+    stop()
+    controller.dispose()
+  })
   return readonly(visible)
 }

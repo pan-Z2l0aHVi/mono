@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { bindExpandingField, type ExpandingFieldHandle } from '../expanding-field'
+import { bindExpandingField, type ExpandingFieldHandle } from '..'
 
 function createFixture() {
   const controls = document.createElement('div')

@@ -153,16 +153,8 @@ msgid "macOS 放行步骤"
 msgstr "Allow on macOS"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。"
-msgstr "If SmartScreen shows \"Windows protected your PC\", do not close the dialog."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "点击弹窗文字下方的<0>「更多信息」</0>。"
 msgstr "Click <0>\"More info\"</0> below the warning text."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "点击底部出现的<0>「仍要运行」</0> 按钮即可通过并完成安装。"
-msgstr "Click <0>\"Run anyway\"</0> at the bottom to proceed with installation."
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "Windows 放行步骤"
@@ -267,10 +259,6 @@ msgid "支持纯键盘操作、触控屏或窄窗分屏吗？"
 msgstr "Does it support keyboard navigation, touchscreens, and split-screen?"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持键盘快捷键；同时也针对触控屏优化了滑动与双指缩放手势。"
-msgstr "Yes to all three. The layout scales down to a 400 × 600 side-by-side window, supports full keyboard navigation and shortcuts, and responds naturally to touch gestures and pinch-to-zoom."
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "星图需要自己手动连线排版吗？"
 msgstr "Do I have to arrange or connect the Map view manually?"
 
@@ -293,7 +281,7 @@ msgstr "How do I connect an AI assistant via MCP?"
 #. 0: MCP_ENDPOINT; 1: MCP_ENDPOINT
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "在「设置 → 通用」打开「启用 MCP 服务」（默认仅监听本机 {0}），然后直接对 ChatGPT、Claude Desktop、Cursor 等任意支持 MCP 的助手说「帮我接入 Interweave MCP，地址是 {1}」即可。"
-msgstr "Turn on Enable MCP Service in Settings → General (local-only at {0}), then tell ChatGPT, Claude Desktop, Cursor, or any MCP assistant: \"Connect to Interweave MCP at {1}.\""
+msgstr "Turn on Enable MCP Server in Settings → General (local-only at {0}), then tell ChatGPT, Claude Desktop, Cursor, or any MCP assistant: \"Connect to Interweave MCP at {1}.\""
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "接入 MCP 后，AI 助手能帮我做什么？"
@@ -320,20 +308,12 @@ msgid "双手不离键盘"
 msgstr "Hands on the keys"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "浏览、检索、筛选与打标全程快捷键直达，一气呵成。"
-msgstr "Browse, search, filter, and tag from start to finish without reaching for the mouse."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "触控友好"
 msgstr "Touch-Ready"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "指尖轻扫，随心漫游"
 msgstr "Made for touch"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "专为触控屏调校手势与点按热区，滑动画廊、缩放星图皆跟手自然。"
-msgstr "Tuned hit targets and fluid gestures make swiping galleries and zooming the star map effortless."
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "核心体验"
@@ -429,10 +409,6 @@ msgid "隐私归你"
 msgstr "Private by Default"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "免账号、纯离线，所有数据仅留存于你的设备。"
-msgstr "No account, completely offline—everything stays on your device."
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "克制守界"
 msgstr "Clear Boundaries"
 
@@ -443,14 +419,6 @@ msgstr "Never scans your whole drive—only the folders you choose to share."
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "开源透明"
 msgstr "Open & Verifiable"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "源码公开，附带校验和，随时可自行验证。"
-msgstr "Fully open source with published checksums you can verify anytime."
-
-#: src/pages/interweave/-components/HeroSection.tsx
-msgid "纯本地离线 · 隐私归你 · 原生流畅"
-msgstr "Offline-first · Private by default · Native speed"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "多维归属"
@@ -556,16 +524,8 @@ msgid "Linux 安装与版本要求"
 msgstr "Linux installation and version requirements"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "源码完全公开透明，支持自行核验构建；其他 Linux 发行版可由源码构建运行。"
-msgstr "Fully open-source and verifiable; users on other Linux distributions can build and run from source."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "<0>适用系统：</0> 需要 Ubuntu 24.04 LTS+、Debian 13+ 或 Linux Mint 22+ 等自带 GTK4 与 WebKitGTK 6.0 的 x86_64 发行版；Ubuntu 22.04、Debian 12 及更早版本暂不兼容。"
 msgstr "<0>Supported systems:</0> Requires an x86_64 distribution shipping GTK4 and WebKitGTK 6.0 such as Ubuntu 24.04 LTS+, Debian 13+, or Linux Mint 22+; Ubuntu 22.04, Debian 12, and older releases are not supported."
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "macOS 13.0 及以上"
-msgstr "macOS 13.0 or later"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 #: src/pages/interweave/-components/DownloadSection.tsx
@@ -672,3 +632,43 @@ msgstr "Not a traditional file manager. Folders decide where a file sits; Interw
 #: src/pages/interweave/-components/SiteHeader.tsx
 msgid "理念"
 msgstr "Why"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "macOS 12.0 及以上"
+msgstr "macOS 12.0 or later"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次运行时若弹出「Windows 已保护你的电脑」（SmartScreen）提示窗口，请勿关闭。"
+msgstr "If Windows Defender SmartScreen (\"Windows protected your PC\") appears on first launch, do not close it."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "点击底部出现的<0>「仍要运行」</0> 即可启动。"
+msgstr "Click <0>\"Run anyway\"</0> at the bottom to launch the app."
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "完全开源，发布包提供 SHA-256 校验文件；其他 Linux 发行版也可自行构建。"
+msgstr "Fully open source with published SHA-256 checksums; users on other Linux distributions can also build from source."
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "都支持。窗口可平滑缩至 400 × 600 贴边分屏；浏览、检索与打标全程支持纯键盘操作与常用快捷键；同时也针对触控屏优化了滑动浏览与图片预览双指缩放手势。"
+msgstr "Yes to all three. The window resizes smoothly down to 400 × 600 for narrow split views; browsing, searching, and tagging work end-to-end with keyboard navigation and shortcuts; and touchscreens get fluid scrolling plus pinch-to-zoom in image previews."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "浏览、检索、筛选与打标全程支持纯键盘操作，无需伸手碰鼠标。"
+msgstr "Browse, search, filter, and tag from start to finish without reaching for the mouse."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "专为触控屏调校手势与触控区域，滑动画廊、预览图片与拖拽星图皆跟手自然。"
+msgstr "Tuned touch targets and fluid gestures make swiping galleries, previewing images, and panning the star map effortless."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "免账号、离线优先，资料库始终留在你的设备。"
+msgstr "No account, offline-first—your library stays on your device."
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "源码公开，附 SHA-256 校验文件，完整性随时可验。"
+msgstr "Open source with published SHA-256 checksums to verify download integrity."
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "离线优先 · 默认私密 · 原生流畅"
+msgstr "Offline-first · Private by default · Native speed"
