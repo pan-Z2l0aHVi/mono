@@ -1959,11 +1959,11 @@ msgstr "Filters"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "交集 (AND)"
-msgstr "Match all (AND)"
+msgstr "All (AND)"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "并集 (OR)"
-msgstr "Match any (OR)"
+msgstr "Any (OR)"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "暂无可用标签"

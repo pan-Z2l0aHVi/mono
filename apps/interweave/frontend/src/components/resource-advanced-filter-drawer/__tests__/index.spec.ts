@@ -62,6 +62,9 @@ describe('ResourceAdvancedFilterDrawer', () => {
         )
         expect(drawer).not.toBeNull()
 
+        const headerSlot = drawer!.querySelector('[slot="header"]')
+        expect(headerSlot?.textContent?.trim()).toBe('高级筛选')
+
         const tagCard = mounted.host.querySelector(
           scope === 'library' ? '[data-library-tag-filter-card]' : '[data-gallery-tag-filter-card]'
         )
