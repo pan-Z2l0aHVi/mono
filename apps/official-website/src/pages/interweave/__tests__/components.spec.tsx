@@ -256,6 +256,22 @@ describe('official-website Interweave components', () => {
   /* cspell:disable */
   it('Interweave 展示图片走 Cloudflare Images，SVG 与页面图标保留 R2 原图', () => {
     renderWithProviders(<FeaturesSection />)
+    const agentSvgBadges: Array<[string, string]> = [
+      ['ChatGPT', 'chatgpt'],
+      ['Claude Desktop', 'claude'],
+      ['Cursor', 'cursor'],
+      ['OpenCode', 'opencode'],
+      ['Codex', 'codex']
+    ]
+    for (const [name, file] of agentSvgBadges) {
+      const link = screen.getByRole('link', { name })
+      expect(link.querySelector('svg')).toBeNull()
+      expect(link.querySelector('img')?.getAttribute('src')).toBe(
+        `${INTERWEAVE_MEDIA_CDN_ORIGIN}/official-website/interweave/${file}.svg`
+      )
+    }
+    expect(screen.getByRole('link', { name: 'OpenCode' }).querySelector('img')?.className).toContain('dark:invert')
+
     const workbuddy = screen.getByRole('link', { name: 'WorkBuddy' }).querySelector('img')
     expect(workbuddy?.getAttribute('src')).toBe(
       `${INTERWEAVE_MEDIA_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`
