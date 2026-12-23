@@ -1,5 +1,6 @@
 // cspell:words doubao qianwen qwenwork
 import { MCP_ENDPOINT } from '../-utils/constants'
+import { interweaveAssetUrl, interweaveImageUrl } from '../-utils/media'
 import { useElementParallax } from '../-utils/use-scroll-motion'
 const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
   "mcpServers": {
@@ -8,8 +9,6 @@ const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
     }
   }
 }`
-
-const AGENT_ICON_BASE = `${import.meta.env.BASE_URL}interweave/agents/`
 
 const AGENT_BADGES = [
   {
@@ -117,7 +116,7 @@ const AGENT_BADGES = [
     url: 'https://www.workbuddy.cn/',
     icon: (
       <img
-        src={`${AGENT_ICON_BASE}workbuddy.svg`}
+        src={interweaveAssetUrl('workbuddy.svg')}
         alt=""
         width={16}
         height={16}
@@ -133,7 +132,7 @@ const AGENT_BADGES = [
     icon: (
       <>
         <img
-          src={`${AGENT_ICON_BASE}qianwen-light.png`}
+          src={interweaveImageUrl('qianwen-light.png', 16)}
           alt=""
           width={16}
           height={16}
@@ -141,7 +140,7 @@ const AGENT_BADGES = [
           aria-hidden="true"
         />
         <img
-          src={`${AGENT_ICON_BASE}qianwen-dark.png`}
+          src={interweaveImageUrl('qianwen-dark.png', 16)}
           alt=""
           width={16}
           height={16}
@@ -157,7 +156,7 @@ const AGENT_BADGES = [
     url: 'https://www.doubao.com/work',
     icon: (
       <img
-        src={`${AGENT_ICON_BASE}doubao-work.png`}
+        src={interweaveImageUrl('doubao-work.png', 16)}
         alt=""
         width={16}
         height={16}

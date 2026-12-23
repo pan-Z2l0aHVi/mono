@@ -1,7 +1,5 @@
 import { definePlugin } from '@greypan/js-kit'
 
-import { buildAdaptiveThumbnailUrl, isCrossOriginMediaUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
-
 import {
   applyLeftInsetToCameraX,
   computeMinZoom,
@@ -36,6 +34,7 @@ import {
   type MotionPauseScope
 } from './pause-scope'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
+import { createMapThumbnailStore } from './thumbnail-store'
 import type {
   CameraState,
   EvaluatedUniversePositions,
@@ -80,11 +79,6 @@ export interface MapCanvasRendererApi {
   isRunning: () => boolean
   requestFrame: () => void
   destroy: () => void
-}
-
-interface ThumbEntry {
-  status: 'loading' | 'loaded' | 'error'
-  img: HTMLImageElement
 }
 
 function emptyUniverse(): RenderUniverse {
@@ -251,11 +245,9 @@ export const defineMapCanvasRenderer = () =>
     let transitionDeltas = new Map<string, WorldPoint>()
     let transitionProgress = 1
 
-    // 微观 LOD 简单 Map 缩略图缓存
-    const thumbCache = new Map<string, ThumbEntry>()
-    const thumbLastLoadedByBase = new Map<string, HTMLImageElement>()
-    const thumbTierByBase = new Map<string, number>()
-    let thumbEpoch = 0
+    const thumbnailStore = createMapThumbnailStore({
+      requestFrame: () => requestFrame()
+    })
     let lastThumbVersion = 0
 
     // 双态 rAF 调度状态
@@ -300,10 +292,7 @@ export const defineMapCanvasRenderer = () =>
       // thumbVersion 变化时清空微观缩略图缓存
       if (next.thumbVersion !== lastThumbVersion) {
         lastThumbVersion = next.thumbVersion
-        thumbEpoch++
-        thumbCache.clear()
-        thumbLastLoadedByBase.clear()
-        thumbTierByBase.clear()
+        thumbnailStore.reset()
       }
 
       const nextSysKeyById = nextUniverse !== prevUniverse ? buildSystemClockKeyMap(nextUniverse) : sysClockKeyById
@@ -382,6 +371,7 @@ export const defineMapCanvasRenderer = () =>
 
       viewport = { width: safeW, height: safeH }
       dpr = safeDpr
+      thumbnailStore.setDpr(safeDpr)
       canvas.width = Math.round(safeW * safeDpr)
       canvas.height = Math.round(safeH * safeDpr)
       requestFrame()
@@ -472,10 +462,7 @@ export const defineMapCanvasRenderer = () =>
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange)
       }
-      thumbEpoch++
-      thumbCache.clear()
-      thumbLastLoadedByBase.clear()
-      thumbTierByBase.clear()
+      thumbnailStore.reset()
     }
 
     function isOrbitalClockActive(): boolean {
@@ -635,42 +622,12 @@ export const defineMapCanvasRenderer = () =>
     }
 
     function getOrRequestThumbnail(baseUrl: string, screenDiameter: number): HTMLImageElement | null {
-      if (!baseUrl || typeof Image === 'undefined') return null
-      const prevTier = thumbTierByBase.get(baseUrl)
-      const tier = selectThumbnailSizeTier(screenDiameter, screenDiameter, dpr, prevTier)
-      thumbTierByBase.set(baseUrl, tier)
-      const resolvedUrl = buildAdaptiveThumbnailUrl(baseUrl, tier) ?? baseUrl
-
-      const cached = thumbCache.get(resolvedUrl)
-      if (cached) {
-        if (cached.status === 'loaded') {
-          thumbLastLoadedByBase.set(baseUrl, cached.img)
-          return cached.img
-        }
-        return thumbLastLoadedByBase.get(baseUrl) ?? null
-      }
-      const img = new Image()
-      if (isCrossOriginMediaUrl(resolvedUrl)) {
-        img.crossOrigin = 'anonymous'
-      }
-      const epoch = thumbEpoch
-      const entry: ThumbEntry = { status: 'loading', img }
-      thumbCache.set(resolvedUrl, entry)
-      img.onload = () => {
-        if (destroyed || epoch !== thumbEpoch) return
-        entry.status = 'loaded'
-        thumbLastLoadedByBase.set(baseUrl, img)
-        requestFrame()
-      }
-      img.onerror = () => {
-        entry.status = 'error'
-      }
-      img.src = resolvedUrl
-      return thumbLastLoadedByBase.get(baseUrl) ?? null
+      return thumbnailStore.getOrRequest(baseUrl, screenDiameter)
     }
 
     function draw(): void {
       if (!ctx || viewport.width <= 0 || viewport.height <= 0) return
+      thumbnailStore.beginFrame()
 
       const { width, height } = viewport
       const palette = MAP_PALETTES[theme]
@@ -815,6 +772,7 @@ export const defineMapCanvasRenderer = () =>
         positions: pos,
         hl
       })
+      thumbnailStore.flush()
 
       ctx.restore()
     }

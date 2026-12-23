@@ -226,4 +226,103 @@ describe('useAdaptiveThumbnailUrl', () => {
     await nextTick()
     expect(activeSlot.value).toBe(nextSlot)
   })
+
+  it('按容器宽度乘 DPR 选择 Cloudflare 物理档位并支持 object-cover 源图比例与源尺寸补全', async () => {
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true,
+      value: 2
+    })
+    resetAdaptiveThumbnailGlobalsForTest()
+    const cf = 'https://cdn.greypan.com/cdn-cgi/image/width=480,quality=95,format=webp/interweave/samples/a.webp'
+    const targetRef = ref<HTMLElement | null>(null)
+    const api = useAdaptiveThumbnailUrl({
+      targetRef,
+      baseUrl: cf,
+      fallbackWidth: 400,
+      fallbackHeight: 300,
+      objectFit: 'contain'
+    })
+    expect(api.cloudflareWidthTier.value).toBe(800)
+    expect(api.targetUrl.value).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/a.webp'
+    )
+
+    const sourceWidth = ref(400)
+    const sourceHeight = ref(400)
+    const cover = useAdaptiveThumbnailUrl({
+      targetRef,
+      baseUrl: cf,
+      fallbackWidth: 50,
+      fallbackHeight: 50,
+      objectFit: 'cover',
+      sourceWidth,
+      sourceHeight
+    })
+    expect(cover.cloudflareWidthTier.value).toBe(160)
+    sourceWidth.value = 800
+    sourceHeight.value = 400
+    await nextTick()
+    expect(cover.cloudflareWidthTier.value).toBe(240)
+    expect(cover.targetUrl.value).toContain('/width=240,quality=95,format=webp/')
+  })
+
+  it('Cloudflare 档位在连续 resize 中防抖，并按迟滞降档', async () => {
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+    resetAdaptiveThumbnailGlobalsForTest()
+    const cf = 'https://cdn.greypan.com/cdn-cgi/image/width=480,quality=95,format=webp/interweave/samples/a.webp'
+    let api!: ReturnType<typeof useAdaptiveThumbnailUrl>
+    const Comp = defineComponent({
+      setup() {
+        const elRef = ref<HTMLElement | null>(null)
+        api = useAdaptiveThumbnailUrl({
+          targetRef: elRef,
+          baseUrl: cf,
+          fallbackWidth: 50,
+          fallbackHeight: 50,
+          objectFit: 'cover',
+          sourceWidth: 800,
+          sourceHeight: 400,
+          debounceMs: 150
+        })
+        return () => h('div', { ref: elRef })
+      }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(Comp)
+    app.mount(host)
+    await nextTick()
+    try {
+      expect(api.cloudflareWidthTier.value).toBe(240)
+      const ro = MockResizeObserver.instances[0]!
+      const targetEl = host.firstElementChild as Element
+
+      ro.trigger(targetEl, 300, 300)
+      ro.trigger(targetEl, 500, 500)
+      ro.trigger(targetEl, 400, 400)
+      expect(api.cloudflareWidthTier.value).toBe(240)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.cloudflareWidthTier.value).toBe(1600)
+      expect(api.targetUrl.value).toContain('/width=1600,quality=95,format=webp/')
+
+      ro.trigger(targetEl, 200, 200)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.cloudflareWidthTier.value).toBe(960)
+
+      ro.trigger(targetEl, 190, 190)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.cloudflareWidthTier.value).toBe(960)
+
+      ro.trigger(targetEl, 140, 140)
+      vi.advanceTimersByTime(150)
+      await nextTick()
+      expect(api.cloudflareWidthTier.value).toBe(640)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

@@ -5,6 +5,7 @@ import type { ChangeEvent } from 'react'
 import { useSiteLocale } from '@/i18n/locale'
 import { useSiteTheme } from '@/utils/theme'
 
+import { interweaveImageUrl } from '../-utils/media'
 import { REPO_URL } from '../-utils/releases'
 
 const ZH_CN_LABEL = /* @wc-ignore */ '简体中文'
@@ -14,7 +15,7 @@ export function SiteHeader() {
   const { locale, setLocale } = useSiteLocale()
   const { theme, toggleTheme } = useSiteTheme()
 
-  const logoSrc = `${import.meta.env.BASE_URL}interweave/logo.png`
+  const logoSrc = interweaveImageUrl('logo.png', 28)
 
   const updateLocale = (event: ChangeEvent<WebUiSelect>) => {
     const next = event.currentTarget.value

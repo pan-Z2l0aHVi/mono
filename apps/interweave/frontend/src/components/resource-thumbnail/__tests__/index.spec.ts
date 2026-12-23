@@ -448,6 +448,85 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     }
   })
 
+  it('Cloudflare Images 缩略图按展示宽度乘 DPR 选档，横图 cover 放大绘制宽度，SVG 回原图地址', () => {
+    const origDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+    try {
+      const cfThumb = (file: string) =>
+        `https://cdn.greypan.com/cdn-cgi/image/width=480,quality=95,format=webp/interweave/samples/${file}`
+      const cfOriginal = (file: string) => `https://cdn.greypan.com/interweave/samples/${file}`
+
+      const squareSource = fileSource({
+        id: 'cf-square',
+        location: '/tmp/photo.webp',
+        mediaUrl: cfOriginal('photo.webp'),
+        thumbnailUrl: cfThumb('photo.webp'),
+        width: 800,
+        height: 800
+      })
+      const square = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        hintSize: 400,
+        source: squareSource,
+        mediaUrl: squareSource.mediaUrl,
+        thumbnailUrl: squareSource.thumbnailUrl
+      })
+      try {
+        expect(square.host.querySelector('img')?.getAttribute('src')).toBe(
+          'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/photo.webp'
+        )
+      } finally {
+        square.unmount()
+      }
+
+      const wideSource = fileSource({
+        id: 'cf-wide',
+        location: '/tmp/wide.webp',
+        mediaUrl: cfOriginal('wide.webp'),
+        thumbnailUrl: cfThumb('wide.webp'),
+        width: 1600,
+        height: 800
+      })
+      const wide = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        hintSize: 400,
+        source: wideSource,
+        mediaUrl: wideSource.mediaUrl,
+        thumbnailUrl: wideSource.thumbnailUrl
+      })
+      try {
+        expect(wide.host.querySelector('img')?.getAttribute('src')).toBe(
+          'https://cdn.greypan.com/cdn-cgi/image/width=1600,quality=95,format=webp/interweave/samples/wide.webp'
+        )
+      } finally {
+        wide.unmount()
+      }
+
+      const svgSource = fileSource({
+        id: 'cf-svg',
+        location: '/tmp/icon.svg',
+        mediaUrl: cfOriginal('icon.svg'),
+        thumbnailUrl: cfThumb('icon.svg')
+      })
+      const svg = mountThumbnail({
+        kind: ResourceKind.ResourceKindImage,
+        hintSize: 400,
+        source: svgSource,
+        mediaUrl: svgSource.mediaUrl,
+        thumbnailUrl: svgSource.thumbnailUrl
+      })
+      try {
+        expect(svg.host.querySelector('img')?.getAttribute('src')).toBe(
+          'https://cdn.greypan.com/interweave/samples/icon.svg'
+        )
+      } finally {
+        svg.unmount()
+      }
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: origDpr })
+    }
+  })
+
   it('网页资源优先走后端 favicon 缩略图并在 404 时回退 metadata.faviconUrl', async () => {
     const webSource = fileSource({
       id: 'web-1',

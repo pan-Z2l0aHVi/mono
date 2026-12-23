@@ -336,6 +336,7 @@ import '@greypan/web-ui/classes.css'
 ## Additional exports
 
 - **`@greypan/web-ui/icons`**: Named built-in icon definitions and `iconGallery` metadata for use with `<web-ui-icon>`.
+- **`@greypan/web-ui/cloudflare-image-url`**: Pure URL helpers for R2 assets, responsive Cloudflare Images widths, and transform URL validation.
 - **`@greypan/web-ui/expanding-field`**: Exports `bindExpandingField` for coordinating expand/collapse and focus teardown on toolbar search or filter fields.
 - **`@greypan/web-ui/vite`**: Exports `webUiOptimizeDeps` for Vite `optimizeDeps.include` and `webUiCodeSplittingGroups()` for Rolldown `output.codeSplitting.groups` on Vite 8+.
 

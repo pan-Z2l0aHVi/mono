@@ -14,6 +14,7 @@ import { HeroSection } from '../-components/HeroSection'
 import { LiveDemoSection } from '../-components/LiveDemoSection'
 import { SiteFooter } from '../-components/SiteFooter'
 import { SiteHeader } from '../-components/SiteHeader'
+import { INTERWEAVE_MEDIA_CDN_ORIGIN } from '../-utils/media'
 import {
   DEFAULT_R2_DOWNLOAD_BASE_URL,
   RELEASES_FALLBACK_URL,
@@ -251,6 +252,52 @@ describe('official-website Interweave components', () => {
       expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
   })
+
+  /* cspell:disable */
+  it('Interweave 展示图片走 Cloudflare Images，SVG 与页面图标保留 R2 原图', () => {
+    renderWithProviders(<FeaturesSection />)
+    const workbuddy = screen.getByRole('link', { name: 'WorkBuddy' }).querySelector('img')
+    expect(workbuddy?.getAttribute('src')).toBe(
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`
+    )
+
+    const qwen = screen.getByRole('link', { name: '千问办公' })
+    const qwenSources = Array.from(qwen.querySelectorAll('img')).map(img => img.getAttribute('src'))
+    expect(qwenSources).toEqual([
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-light.png`,
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-dark.png`
+    ])
+    const doubao = screen.getByRole('link', { name: '豆包工作' }).querySelector('img')
+    expect(doubao?.getAttribute('src')).toBe(
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/doubao-work.png`
+    )
+
+    cleanup()
+    const header = renderWithProviders(<SiteHeader />)
+    expect(header.container.querySelector('img')?.getAttribute('src')).toBe(
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+    )
+    cleanup()
+    const footer = renderWithProviders(<SiteFooter />)
+    expect(footer.container.querySelector('img')?.getAttribute('src')).toBe(
+      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+    )
+
+    cleanup()
+    writeCachedInterweaveRelease(SAMPLE_RELEASE)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const download = renderWithProviders(<DownloadSection />)
+    const downloadLogos = Array.from(download.container.querySelectorAll('img')).map(img => img.getAttribute('src'))
+    expect(downloadLogos.length).toBeGreaterThan(0)
+    expect(
+      downloadLogos.every(
+        src =>
+          src ===
+          `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      )
+    ).toBe(true)
+  })
+  /* cspell:enable */
 
   it('SiteFooter renders Release link text instead of GitHub Releases', () => {
     renderWithProviders(<SiteFooter />)

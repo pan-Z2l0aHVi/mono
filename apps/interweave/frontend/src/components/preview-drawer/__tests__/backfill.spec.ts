@@ -207,4 +207,40 @@ describe('PreviewDrawer：视频首帧机会性捕获与回填', () => {
       host.remove()
     }
   })
+
+  it('Cloudflare Images 缩略图只读，不执行 HEAD 或 POST 回填', async () => {
+    const fetchSpy = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    const saveThumbnail = vi.fn<(thumbnailUrl: string, jpeg: Blob) => Promise<boolean>>(async () => true)
+    const resource = makeVideoResource({
+      thumbnailUrl:
+        'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/video.webp'
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          resource,
+          mobile: false,
+          openExternal: async () => {},
+          saveThumbnail
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      await flushMicrotasks()
+      expect(host.querySelector('video')).not.toBeNull()
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(saveThumbnail).not.toHaveBeenCalled()
+      expect(isThumbnailKnownCached('src-remote-vid', resource.preferred!.location)).toBe(false)
+      expect(isThumbnailBackfillAttempted('src-remote-vid', resource.preferred!.location)).toBe(false)
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

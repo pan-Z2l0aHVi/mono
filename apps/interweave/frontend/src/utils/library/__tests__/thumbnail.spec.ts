@@ -5,6 +5,7 @@ import {
   buildAdaptiveThumbnailUrl,
   isBlackFrame,
   isCrossOriginMediaUrl,
+  isWritableBackendThumbnailUrl,
   redactSessionMediaUrl,
   selectThumbnailSizeTier
 } from '../thumbnail'
@@ -30,6 +31,9 @@ describe('resource thumbnail utilities', () => {
     expect(appendQueryParam('/resource-thumbnail/s1', 'v', '1')).toBe('/resource-thumbnail/s1?v=1')
     expect(appendQueryParam('/resource-thumbnail/s1?foo=bar&v=1#top', 'v', '2')).toBe(
       '/resource-thumbnail/s1?foo=bar&v=2#top'
+    )
+    expect(appendQueryParam('/resource-thumbnail/s1?foo=bar&keep=1#top', 'v', '2')).toBe(
+      '/resource-thumbnail/s1?foo=bar&keep=1&v=2#top'
     )
     expect(appendQueryParam('http://127.0.0.1:45678/s/tok/resource-thumbnail/s1', 'v', '3')).toBe(
       'http://127.0.0.1:45678/s/tok/resource-thumbnail/s1?v=3'
@@ -66,5 +70,49 @@ describe('resource thumbnail utilities', () => {
     expect(buildAdaptiveThumbnailUrl('http://127.0.0.1:45678/s/tok/resource-thumbnail/s1', 1280, 3)).toBe(
       'http://127.0.0.1:45678/s/tok/resource-thumbnail/s1?size=1280&v=3'
     )
+  })
+
+  it('buildAdaptiveThumbnailUrl 按物理宽度重建 Cloudflare Images URL 并保留版本参数', () => {
+    const cf = 'https://cdn.greypan.com/cdn-cgi/image/width=480,quality=82,format=webp/interweave/samples/a.webp'
+    expect(buildAdaptiveThumbnailUrl(cf, 960, undefined, 800)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 960, 4, 800)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/a.webp?v=4'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 320, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=320,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 960, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=960,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 0, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=320,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(
+      buildAdaptiveThumbnailUrl(
+        'https://cdn.greypan.com.evil.test/cdn-cgi/image/width=480,quality=82,format=webp/interweave/samples/a.webp',
+        960,
+        undefined,
+        800
+      )
+    ).toBe('https://cdn.greypan.com.evil.test/cdn-cgi/image/width=480,quality=82,format=webp/interweave/samples/a.webp')
+  })
+
+  it('isWritableBackendThumbnailUrl 只允许真实后端可写缩略图路径', () => {
+    expect(isWritableBackendThumbnailUrl('/resource-thumbnail/s1')).toBe(true)
+    expect(isWritableBackendThumbnailUrl('/pending-resource-thumbnail/tok?size=320#x')).toBe(true)
+    expect(isWritableBackendThumbnailUrl('http://127.0.0.1:45678/s/tok/resource-thumbnail/s1')).toBe(true)
+    expect(
+      isWritableBackendThumbnailUrl(
+        'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/resource-thumbnail/a.webp'
+      )
+    ).toBe(false)
+    expect(isWritableBackendThumbnailUrl('https://evil.example/resource-thumbnail/s1')).toBe(false)
+    expect(isWritableBackendThumbnailUrl('//evil.example/resource-thumbnail/s1')).toBe(false)
+    expect(isWritableBackendThumbnailUrl('/\\evil.example/resource-thumbnail/s1')).toBe(false)
+    expect(isWritableBackendThumbnailUrl('/\t/evil.example/resource-thumbnail/s1')).toBe(false)
+    expect(isWritableBackendThumbnailUrl('/other/resource-thumbnail/s1')).toBe(false)
+    expect(isWritableBackendThumbnailUrl('data:image/png;base64,AA==')).toBe(false)
   })
 })

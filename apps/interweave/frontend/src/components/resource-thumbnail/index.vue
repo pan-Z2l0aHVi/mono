@@ -48,6 +48,7 @@ let pendingRevealTimer: ReturnType<typeof setTimeout> | null = null
 
 const thumbVersion = computed(() => getThumbnailVersion(props.source?.id, props.kind === 'video'))
 const fallbackEdge = computed(() => (props.hintSize && props.hintSize > 0 ? props.hintSize : props.detail ? 96 : 40))
+const thumbnailObjectFit = computed(() => (props.kind === 'web' ? 'contain' : 'cover'))
 
 const isSupportedServerThumbKind = computed(
   () =>
@@ -70,6 +71,9 @@ const adaptive = useAdaptiveThumbnailUrl({
   baseUrl: () => props.thumbnailUrl,
   fallbackWidth: fallbackEdge,
   fallbackHeight: fallbackEdge,
+  objectFit: thumbnailObjectFit,
+  sourceWidth: () => props.source?.width,
+  sourceHeight: () => props.source?.height,
   version: thumbVersion,
   skip: skipServerThumb,
   onLoad: () => {
