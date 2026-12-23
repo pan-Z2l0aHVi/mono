@@ -47,7 +47,7 @@ execFileSync('git', ['-C', repo, 'init', '--quiet'], { encoding: 'utf8' })
 
 const pkgDir = path.join(repo, 'packages', 'my-new-kit')
 fs.mkdirSync(pkgDir, { recursive: true })
-fs.writeFileSync(path.join(pkgDir, 'package.json'), '{"name":"@greypan/my-new-kit","version":"1.0.0"}\n')
+fs.writeFileSync(path.join(pkgDir, 'package.json'), '{"name":"@greypan/my-new-kit","version":"0.1.0"}\n')
 
 const nestedCwd = path.join(repo, 'apps', 'nested')
 fs.mkdirSync(nestedCwd, { recursive: true })
@@ -61,7 +61,7 @@ function run(args, { cwd = repo, env = {} } = {}) {
       PATH: `${shim}${path.delimiter}${process.env.PATH ?? ''}`,
       CALLS_FILE: callsFile,
       MOCK_PKG_NAME: '@greypan/my-new-kit',
-      MOCK_PKG_VERSION: '1.0.0',
+      MOCK_PKG_VERSION: '0.1.0',
       MOCK_PKG_PRIVATE: '',
       MOCK_PKG_ACCESS: 'public',
       ...env
@@ -102,12 +102,12 @@ try {
   expectFailure(['my-new-kit'], /publishConfig\.access=public/, { env: { MOCK_PKG_ACCESS: '' } })
   expectFailure(['my-new-kit'], /publishConfig\.access=public/, { env: { MOCK_PKG_ACCESS: 'restricted' } })
 
-  // 6. Rejects version !== 1.0.0
-  expectFailure(['my-new-kit'], /版本号必须是 1\.0\.0/, { env: { MOCK_PKG_VERSION: '0.1.0' } })
+  // 6. Rejects version !== 0.1.0
+  expectFailure(['my-new-kit'], /版本号必须是 0\.1\.0/, { env: { MOCK_PKG_VERSION: '1.0.0' } })
 
   // 7. Succeeds from a nested cwd and invokes turbo build -> check-pack -> pnpm publish
   const stdout = run(['my-new-kit'], { cwd: nestedCwd })
-  assert.match(stdout, /@greypan\/my-new-kit@1\.0\.0/)
+  assert.match(stdout, /@greypan\/my-new-kit@0\.1\.0/)
   assert.match(stdout, /Trusted Publisher/)
 
   const recordedCalls = fs.readFileSync(callsFile, 'utf8').trim().split('\n')

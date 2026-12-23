@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/workflow/publish-new-pack.sh — 新增子包的首次发版（直接发布 1.0.0）
+# scripts/workflow/publish-new-pack.sh — 新增子包的首次发版（直接发布 0.1.0）
 #
 # 用法:
 #   bash scripts/workflow/publish-new-pack.sh <package-dir-name>
@@ -76,13 +76,13 @@ if [ -z "$PKG_VERSION" ]; then
   exit 1
 fi
 
-if [ "$PKG_VERSION" != "1.0.0" ]; then
-  printf '%b❌ 版本号必须是 1.0.0，当前: %s%b\n' "$RED" "$PKG_VERSION" "$NC" >&2
-  printf '   新包首次发版固定为 1.0.0\n' >&2
+if [ "$PKG_VERSION" != "0.1.0" ]; then
+  printf '%b❌ 版本号必须是 0.1.0，当前: %s%b\n' "$RED" "$PKG_VERSION" "$NC" >&2
+  printf '   新包首次发版固定为 0.1.0\n' >&2
   exit 1
 fi
 
-printf '%b📦 首次发布 %s@1.0.0%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
+printf '%b📦 首次发布 %s@0.1.0%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
 
 printf '→ 构建公开包...\n'
 CI=true mise x -- pnpm exec turbo build --filter='./packages/*'
@@ -94,7 +94,7 @@ printf '→ 发布...\n'
 mise x -- pnpm --dir "$PKG_DIR" publish --registry https://registry.npmjs.org/ --access public --no-git-checks
 
 printf '\n'
-printf '%b✅ %s@1.0.0 发布成功！%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
+printf '%b✅ %s@0.1.0 发布成功！%b\n' "$GREEN" "$PKG_FULL_NAME" "$NC"
 printf '\n'
 printf '🔐 接下来去 npmjs.com → %s → Settings → Trusted Publisher 配置：\n' "$PKG_FULL_NAME"
 printf '   Organization: pan-Z2l0aHVi\n'
