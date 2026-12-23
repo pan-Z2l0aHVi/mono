@@ -1,5 +1,11 @@
 # @greypan/js-kit
 
+## 5.2.0
+
+### Minor Changes
+
+- b70bd56: Add `createDelayedVisibility` (along with `DelayedVisibilityPhase`, `DelayedVisibilitySnapshot`, `DelayedVisibilityClock`, `DelayedVisibilityOptions`, and `DelayedVisibilityCore`) to `@greypan/js-kit/timer` and the root entry for anti-flicker delayed visibility state management with idempotent `dispose()` and safe delay clamping.
+
 ## 5.1.1
 
 ### Patch Changes

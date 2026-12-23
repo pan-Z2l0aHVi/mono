@@ -1,5 +1,19 @@
 # @greypan/web-ui
 
+## 18.0.0
+
+### Major Changes
+
+- b70bd56: Remove the non-component `bindExpandingField` helper (both the root export and the `@greypan/web-ui/expanding-field` subpath) and the `navigatePopoverLinks` helper export from `@greypan/web-ui/components/popover`.
+
+### Patch Changes
+
+- 7d93f9b: Add the `pepicons-pop:hash-circle` generated icon export (`pepiconsPopHashCircle`).
+- Updated dependencies [b70bd56]
+- Updated dependencies [b70bd56]
+  - @greypan/browser-kit@4.2.0
+  - @greypan/js-kit@5.2.0
+
 ## 17.3.0
 
 ### Minor Changes

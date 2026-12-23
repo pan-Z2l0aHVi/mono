@@ -1,5 +1,16 @@
 # @greypan/interweave
 
+## 0.3.0
+
+### Minor Changes
+
+- c75817a: Support MCP UI filter synchronization (`ui_get_view_state`, `ui_apply_filter`, `ui_clear_filter`) with automatic Library/Gallery view routing, add the Library advanced filter drawer, and align filter/sort capabilities across backend, MCP, Library, and Gallery.
+
+### Patch Changes
+
+- 1dfd3bb: Use adaptive Cloudflare Images widths for gallery thumbnails, restrict video thumbnail backfill to writable backend routes, and keep full-resolution originals for detail and preview views.
+- 7d93f9b: Switch star map planets to independent variable-gap Kepler orbits with enlarged speed spread, optimize Canvas 2D culling and batching, refine visual polish (top-down rings, physically lagging comet tails, consistent LOD body sizing, thinner micro rings, gentle focus dimming, dark-theme canvas/header, livelier N-body star wobble, faster galactic rotation, default cursor, drawer preview focus sync), prevent initial nav focus on desktop WebView launch, fall back archive URL previews to the drawer empty state, switch tag-management icons to `pepicons-pop:hash-circle`, and keep source web preview windows directly below spawned child windows on macOS.
+
 ## 0.2.0
 
 ### Minor Changes

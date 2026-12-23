@@ -1,5 +1,16 @@
 # @greypan/browser-kit
 
+## 4.2.0
+
+### Minor Changes
+
+- b70bd56: Add the `@greypan/browser-kit/expanding-field` subpath and root export providing `bindExpandingField` (along with `ExpandingFieldBinding` and `ExpandingFieldHandle`) to coordinate focus restoration, outside-blur dismissal, sibling-control clicks, and Escape handling for expandable toolbar fields.
+
+### Patch Changes
+
+- Updated dependencies [b70bd56]
+  - @greypan/js-kit@5.2.0
+
 ## 4.1.1
 
 ### Patch Changes
