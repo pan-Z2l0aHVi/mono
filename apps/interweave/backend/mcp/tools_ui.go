@@ -38,13 +38,7 @@ func registerUITools(
 			}, nil
 		}
 		st := normalizeUIViewState(ui.GetViewState())
-		return nil, UIGetViewStateOutput{
-			WindowAvailable: st.WindowAvailable,
-			StateSynced:     st.StateSynced,
-			ActiveView:      st.ActiveView,
-			Library:         st.Library,
-			Gallery:         st.Gallery,
-		}, nil
+		return nil, UIGetViewStateOutput(st), nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
