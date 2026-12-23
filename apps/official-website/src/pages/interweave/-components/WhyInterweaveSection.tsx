@@ -3,7 +3,7 @@ export function WhyInterweaveSection() {
     {
       id: 'single-folder',
       eyebrow: '多维归属',
-      title: '一份资料，多重归属。',
+      title: '一份资料，多重归属',
       description: '不再为放进哪个文件夹纠结。贴上多个标签，同一份资料自然融入每个相关主题。',
       icon: (
         <svg
@@ -26,8 +26,8 @@ export function WhyInterweaveSection() {
     {
       id: 'fragmented-sources',
       eyebrow: '一处相逢',
-      title: '本地与网页，不再分隔。',
-      description: '硬盘里的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。',
+      title: '本地与网页，不再分隔',
+      description: '本地的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。',
       icon: (
         <svg
           width="24"
@@ -48,8 +48,9 @@ export function WhyInterweaveSection() {
     {
       id: 'lock-in-dilemma',
       eyebrow: '自由无锁',
-      title: '原件留原地，来去自由。',
-      description: '绝不复制进封闭黑盒。自由编辑、改名或移动目录，依然静默跟随；即便走散，也能一键找回。',
+      title: '文件始终属于你',
+      description:
+        '不把素材锁进私有库。应用运行时自由编辑、改名或移动目录，依然静默跟随；即便原件走散，也能随时扫描找回。',
       icon: (
         <svg
           width="24"
@@ -75,9 +76,9 @@ export function WhyInterweaveSection() {
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">
           为什么是 Interweave
         </p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">超越文件夹的边界。</h2>
+        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">超出文件管理器界限</h2>
         <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
-          系统目录负责安放文件，Interweave 负责让灵感彼此相连。
+          不是传统文件管理器。文件夹决定文件放在哪，Interweave 决定它们与什么相连。
         </p>
       </div>
 

@@ -269,12 +269,9 @@ export function DownloadSection() {
             </svg>
           </div>
           <div>
-            <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">
-              首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截
-            </h3>
+            <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">首次打开须知</h3>
             <p className="mt-1.5 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-              因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows
-              首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可：
+              当前开源预览版暂未完成代码签名，macOS 与 Windows 首次打开时可能弹出系统安全提示。按下方步骤允许打开即可：
             </p>
           </div>
         </div>

@@ -137,14 +137,6 @@ msgid "下载 Interweave"
 msgstr "下载 Interweave"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
-msgid "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
-msgstr "首次打开提示：当前预览版暂未代码签名，系统可能会弹窗拦截"
-
-#: src/pages/interweave/-components/DownloadSection.tsx
-msgid "因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows 首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可："
-msgstr "因为处于开源预览阶段、尚未购买商业代码签名证书，macOS 与 Windows 首次运行安装包时均可能出现安全提示。这是正常现象，按下方对应系统步骤放行即可："
-
-#: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。"
 msgstr "首次打开若提示「无法验证开发者」或「已阻止使用」，先点击「完成」或「好」。"
 
@@ -217,10 +209,6 @@ msgstr "查看源码"
 msgid "全部历史版本"
 msgstr "全部历史版本"
 
-#: src/pages/interweave/-components/SiteHeader.tsx
-msgid "对比"
-msgstr "对比"
-
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "响应式布局"
 msgstr "响应式布局"
@@ -259,10 +247,6 @@ msgid "Interweave 和访达或文件资源管理器有什么不同？"
 msgstr "Interweave 和访达或文件资源管理器有什么不同？"
 
 #: src/pages/interweave/-components/FaqSection.tsx
-msgid "系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
-msgstr "系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
-
-#: src/pages/interweave/-components/FaqSection.tsx
 msgid "加入 Interweave 会移动或复制原文件吗？"
 msgstr "加入 Interweave 会移动或复制原文件吗？"
 
@@ -277,10 +261,6 @@ msgstr "修改内容、改名或移动文件位置，会导致丢失或断链吗
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持完全离线使用吗？隐私安全如何保障？"
 msgstr "支持完全离线使用吗？隐私安全如何保障？"
-
-#: src/pages/interweave/-components/FaqSection.tsx
-msgid "完全离线可用，无需注册账号，也不连接任何云端服务器。所有索引、备注与路径只保存在你的设备本地，不采集也不上传任何数据。"
-msgstr "完全离线可用，无需注册账号，也不连接任何云端服务器。所有索引、备注与路径只保存在你的设备本地，不采集也不上传任何数据。"
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "支持纯键盘操作、触控屏或窄窗分屏吗？"
@@ -360,10 +340,6 @@ msgid "核心体验"
 msgstr "核心体验"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "克制于形，周全于心。"
-msgstr "克制于形，周全于心。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "不打扰你的文件，也不打扰你的专注。"
 msgstr "不打扰你的文件，也不打扰你的专注。"
 
@@ -392,28 +368,8 @@ msgid "文件安全"
 msgstr "文件安全"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "只连结，不接管。"
-msgstr "只连结，不接管。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "全格式兼容"
-msgstr "全格式兼容"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "多种类型，尽收一库。"
-msgstr "多种类型，尽收一库。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "图像、视频、音频、文档与网页链接同库收纳。支持批量拖入，亦可绑定目录静默增量同步。"
-msgstr "图像、视频、音频、文档与网页链接同库收纳。支持批量拖入，亦可绑定目录静默增量同步。"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "语义标签"
 msgstr "语义标签"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "扁平标签，自由生长。"
-msgstr "扁平标签，自由生长。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "告别层层嵌套。随手贴上几个标签，输入即刻补全，跨主题联想自然浮现。"
@@ -422,10 +378,6 @@ msgstr "告别层层嵌套。随手贴上几个标签，输入即刻补全，跨
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "星图视图"
 msgstr "星图视图"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "共享标签，星图自现。"
-msgstr "共享标签，星图自现。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "无需手工连线。星图随共享标签自然演化，让你在缩放漫游间，重逢尘封的灵感。"
@@ -438,10 +390,6 @@ msgstr "任意 MCP 助手"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "内置 MCP"
 msgstr "内置 MCP"
-
-#: src/pages/interweave/-components/FeaturesSection.tsx
-msgid "一句话，交给你的 AI。"
-msgstr "一句话，交给你的 AI。"
 
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "开启本机 MCP 服务，即可用自然语言让常用 AI 助手检索资料、整理标签或同步目录。"
@@ -501,10 +449,6 @@ msgid "源码公开，附带校验和，随时可自行验证。"
 msgstr "源码公开，附带校验和，随时可自行验证。"
 
 #: src/pages/interweave/-components/HeroSection.tsx
-msgid "本地文件与网页灵感，尽收一处。不搬运原件，只以标签与星图，织就你的知识秩序。"
-msgstr "本地文件与网页灵感，尽收一处。不搬运原件，只以标签与星图，织就你的知识秩序。"
-
-#: src/pages/interweave/-components/HeroSection.tsx
 msgid "纯本地离线 · 隐私归你 · 原生流畅"
 msgstr "纯本地离线 · 隐私归你 · 原生流畅"
 
@@ -521,40 +465,12 @@ msgid "一处相逢"
 msgstr "一处相逢"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "本地与网页，不再分隔。"
-msgstr "本地与网页，不再分隔。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "硬盘里的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
-msgstr "硬盘里的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "自由无锁"
 msgstr "自由无锁"
 
 #: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "绝不复制进封闭黑盒。自由编辑、改名或移动目录，依然静默跟随；即便走散，也能一键找回。"
-msgstr "绝不复制进封闭黑盒。自由编辑、改名或移动目录，依然静默跟随；即便走散，也能一键找回。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
 msgid "为什么是 Interweave"
 msgstr "为什么是 Interweave"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "超越文件夹的边界。"
-msgstr "超越文件夹的边界。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "系统目录负责安放文件，Interweave 负责让灵感彼此相连。"
-msgstr "系统目录负责安放文件，Interweave 负责让灵感彼此相连。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "一份资料，多重归属。"
-msgstr "一份资料，多重归属。"
-
-#: src/pages/interweave/-components/WhyInterweaveSection.tsx
-msgid "原件留原地，来去自由。"
-msgstr "原件留原地，来去自由。"
 
 #: src/pages/interweave/-components/FaqSection.tsx
 msgid "编辑原文件会即时生效，不会丢失记录。应用运行时改名或移动目录，监听会自动静默跟随；若在退出期间变动，对应条目会先标为已失效，之后随时可主动扫描并确认找回。"
@@ -668,3 +584,91 @@ msgstr "千问办公"
 #: src/pages/interweave/-components/FeaturesSection.tsx
 msgid "豆包工作"
 msgstr "豆包工作"
+
+#: src/pages/interweave/index.tsx
+msgid "Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。"
+msgstr "Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "首次打开须知"
+msgstr "首次打开须知"
+
+#: src/pages/interweave/-components/DownloadSection.tsx
+msgid "当前开源预览版暂未完成代码签名，macOS 与 Windows 首次打开时可能弹出系统安全提示。按下方步骤允许打开即可："
+msgstr "当前开源预览版暂未完成代码签名，macOS 与 Windows 首次打开时可能弹出系统安全提示。按下方步骤允许打开即可："
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "克制于形，周全于心"
+msgstr "克制于形，周全于心"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "只连结，不接管"
+msgstr "只连结，不接管"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "多种格式 · 即开即看"
+msgstr "多种格式 · 即开即看"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "多种类型，尽收一库"
+msgstr "多种类型，尽收一库"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "图像、音视频、文档与网页同库收纳。画廊瀑布流一眼总览，按空格即可预览常见媒体与文档，也能绑定目录做单向增量同步。"
+msgstr "图像、音视频、文档与网页同库收纳。画廊瀑布流一眼总览，按空格即可预览常见媒体与文档，也能绑定目录做单向增量同步。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "扁平标签，自由生长"
+msgstr "扁平标签，自由生长"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "共享标签，星图自现"
+msgstr "共享标签，星图自现"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "一句话，交给你的 AI"
+msgstr "一句话，交给你的 AI"
+
+#: src/pages/interweave/-components/HeroSection.tsx
+msgid "你的私人灵感库，而非传统文件管理器。图像、音视频、文档与网页，以标签与星图自由相连。"
+msgstr "你的私人灵感库，而非传统文件管理器。图像、音视频、文档与网页，以标签与星图自由相连。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "Interweave 不是传统文件管理器，也不会替代访达或文件资源管理器。系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
+msgstr "Interweave 不是传统文件管理器，也不会替代访达或文件资源管理器。系统目录负责安放文件的物理位置，每个文件只能待在一个文件夹里；Interweave 则在此之上用标签与星图建立关联，把散落各处的本地文件与网页灵感按主题自然汇聚。"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "完全离线可用，打开即用、无需注册账号。所有索引、备注与标签始终保存在你的设备本地，不追踪、不采集个人数据，资料库由你全权掌控。"
+msgstr "完全离线可用，打开即用、无需注册账号。所有索引、备注与标签始终保存在你的设备本地，不追踪、不采集个人数据，资料库由你全权掌控。"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "一份资料，多重归属"
+msgstr "一份资料，多重归属"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地与网页，不再分隔"
+msgstr "本地与网页，不再分隔"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "本地的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
+msgstr "本地的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "文件始终属于你"
+msgstr "文件始终属于你"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "不把素材锁进私有库。应用运行时自由编辑、改名或移动目录，依然静默跟随；即便原件走散，也能随时扫描找回。"
+msgstr "不把素材锁进私有库。应用运行时自由编辑、改名或移动目录，依然静默跟随；即便原件走散，也能随时扫描找回。"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "超出文件管理器界限"
+msgstr "超出文件管理器界限"
+
+#: src/pages/interweave/-components/WhyInterweaveSection.tsx
+msgid "不是传统文件管理器。文件夹决定文件放在哪，Interweave 决定它们与什么相连。"
+msgstr "不是传统文件管理器。文件夹决定文件放在哪，Interweave 决定它们与什么相连。"
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "理念"
+msgstr "理念"
