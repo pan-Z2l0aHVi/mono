@@ -191,12 +191,13 @@ describe('PreviewDrawer extension preview slot', () => {
     app.unmount()
   })
 
-  it('guards dirty edits when switching preview resource and preserves draft on cancel', async () => {
+  it('guards dirty edits on resource switch and parent-driven close with real v-model round-trip', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const store = useExtensionsStore()
 
-    const mountedIds: string[] = []
+    let mountCount = 0
+    let draftText = 'unsaved user draft'
     const runtime: ExtensionsRuntime = {
       isAvailable: true,
       list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
@@ -207,15 +208,15 @@ describe('PreviewDrawer extension preview slot', () => {
       onEvent: () => () => {},
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         mount(el: HTMLElement, host: { context: { resource?: { id: string } }; setDirty: (dirty: boolean) => void }) {
+          mountCount += 1
           const box = document.createElement('div')
           box.setAttribute('data-active-res', host.context.resource?.id ?? '')
+          box.setAttribute('data-draft', draftText)
           el.appendChild(box)
-          mountedIds.push(host.context.resource?.id ?? '')
           host.setDirty(true)
           return {
             update(nextHost: { context: { resource?: { id: string } } }) {
               box.setAttribute('data-active-res', nextHost.context.resource?.id ?? '')
-              mountedIds.push(nextHost.context.resource?.id ?? '')
             },
             unmount() {
               box.remove()
@@ -234,9 +235,14 @@ describe('PreviewDrawer extension preview slot', () => {
       title: 'other.md',
       sources: [{ ...makeMarkdownResource().sources[0]!, id: 'src-md-2', location: '/tmp/other.md' }]
     }
-    const currentResource = ref<ResourceView>(resA)
+    const currentResource = ref<ResourceView | null>(resA)
     const isOpen = ref(true)
-    const onUpdateOpen = vi.fn<(...args: any[]) => any>()
+    const onUpdateOpen = vi.fn<(v: boolean) => void>(v => {
+      isOpen.value = v
+    })
+    const onUpdateResource = vi.fn<(r: ResourceView | null) => void>(r => {
+      currentResource.value = r
+    })
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
     container = document.createElement('div')
@@ -249,34 +255,45 @@ describe('PreviewDrawer extension preview slot', () => {
           mobile: false,
           openExternal: async () => {},
           extensionsRuntime: runtime,
-          'onUpdate:open': onUpdateOpen
+          'onUpdate:open': onUpdateOpen,
+          'onUpdate:resource': onUpdateResource
         })
     })
     app.use(pinia)
     app.mount(container)
     await flush()
 
-    expect(container.querySelector('[data-active-res="res-md-1"]')).not.toBeNull()
+    expect(mountCount).toBe(1)
+    expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
+      'unsaved user draft'
+    )
 
-    // 取消切换资源：保留原资源草稿
+    // 1. 取消切换资源：保留原资源草稿且不重新挂载，并通知父级回退资源
     currentResource.value = resB
     await flush()
     expect(confirmSpy).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('[data-active-res="res-md-1"]')).not.toBeNull()
-    expect(mountedIds).not.toContain('res-md-2')
+    expect(onUpdateResource).toHaveBeenCalledWith(resA)
+    expect(currentResource.value?.id).toBe('res-md-1')
+    expect(mountCount).toBe(1)
+    expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
+      'unsaved user draft'
+    )
 
-    // 取消父级直接关闭抽屉：回弹 update:open(true)
+    // 2. 取消父级直接关闭抽屉（真实 v-model 回写 open=true）：抽屉不卸载、草稿与脏状态均保留
     isOpen.value = false
     await flush()
     expect(confirmSpy).toHaveBeenCalledTimes(2)
     expect(onUpdateOpen).toHaveBeenCalledWith(true)
+    expect(isOpen.value).toBe(true)
+    expect(mountCount).toBe(1)
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
+      'unsaved user draft'
+    )
 
-    // 确认切换资源：放行并切换到新资源
-    isOpen.value = true
-    await flush()
+    // 3. 确认切换资源：放行并切换到新资源
     confirmSpy.mockReturnValue(true)
-    currentResource.value = resA
-    await flush()
+    draftText = 'fresh resB'
     currentResource.value = resB
     await flush()
     expect(container.querySelector('[data-active-res="res-md-2"]')).not.toBeNull()

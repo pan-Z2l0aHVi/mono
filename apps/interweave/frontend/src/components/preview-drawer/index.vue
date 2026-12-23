@@ -66,6 +66,7 @@ const replaceResourceLabel = computed(() => '更换资源')
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
+  'update:resource': [value: ResourceView | null]
   recover: [source: ResourceSourceView]
   replaceSource: [source: ResourceSourceView]
   detail: [resource: ResourceView]
@@ -75,9 +76,12 @@ const emit = defineEmits<{
   copyLocation: [source: ResourceSourceView]
 }>()
 
+const committedOpen = ref(props.open)
+const committedResource = ref<ResourceView | null>(props.resource)
+
 const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
-  () => props.open,
-  () => props.resource,
+  () => committedOpen.value,
+  () => committedResource.value,
   res => props.resolveDefaultOpenWith?.(res) ?? Promise.resolve(''),
   res => props.resolveDefaultOpenWithIcon?.(res) ?? Promise.resolve(null)
 )
@@ -284,10 +288,9 @@ function stopActiveMedia() {
   stopMediaElement(audioRef.value)
   activeMedia = null
 }
-const committedResource = ref<ResourceView | null>(props.resource)
 const session = createPreviewSession(
   {
-    open: () => props.open,
+    open: () => committedOpen.value,
     resource: () => committedResource.value
   },
   {
@@ -306,7 +309,7 @@ const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
 let extensionAbortController = new AbortController()
 
 const matchedPreviewExtension = computed<MatchedExtensionSlot | null>(() => {
-  if (!props.open || !committedResource.value || !extensionsStore) return null
+  if (!committedOpen.value || !committedResource.value || !extensionsStore) return null
   const source = session.source.value
   if (!source || source.type !== 'file' || !source.available || !source.location) return null
   return resolvePreviewExtension(extensionsStore.items, source.location)
@@ -334,7 +337,7 @@ watch(
   nextResource => {
     const prevId = committedResource.value?.id ?? ''
     const nextId = nextResource?.id ?? ''
-    if (!props.open || !extensionDirty.value || !prevId || prevId === nextId) {
+    if (!committedOpen.value || !extensionDirty.value || !prevId || prevId === nextId) {
       committedResource.value = nextResource
       if (prevId !== nextId) {
         resetExtensionSessionState()
@@ -347,7 +350,10 @@ watch(
       message: '切换预览资源将丢弃尚未保存的编辑内容，是否继续？'
     }).then(ok => {
       if (epoch !== pendingGuardEpoch) return
-      if (!ok) return
+      if (!ok) {
+        emit('update:resource', committedResource.value)
+        return
+      }
       resetExtensionSessionState()
       committedResource.value = nextResource
     })
@@ -357,6 +363,7 @@ watch(
 watch(
   () => props.open,
   (nextOpen, prevOpen) => {
+    if (nextOpen === committedOpen.value) return
     if (!nextOpen && prevOpen && extensionDirty.value) {
       const epoch = ++pendingGuardEpoch
       void confirmExtensionAction({
@@ -369,10 +376,12 @@ watch(
           return
         }
         resetExtensionSessionState()
+        committedOpen.value = false
         committedResource.value = props.resource
       })
       return
     }
+    committedOpen.value = nextOpen
     if (nextOpen) {
       committedResource.value = props.resource
     }
@@ -395,7 +404,7 @@ watch(matchedPreviewExtension, (nextMatch, prevMatch) => {
       extensionLoadFailed.value = false
       extensionDirty.value = false
     }
-  } else if (prevMatch && extensionDirty.value && props.open) {
+  } else if (prevMatch && extensionDirty.value && committedOpen.value) {
     // 扩展在有未保存编辑时被异步禁用：进入只读抢救态，避免静默丢失用户修改。
     salvagedExtension.value = prevMatch
   }
@@ -521,7 +530,7 @@ const emptyStateAction = computed(() => {
   return null
 })
 const failedPreviewAction = computed(() => {
-  const resource = props.resource
+  const resource = committedResource.value
   const source = session.source.value
   if (!resource || !source) return null
   if (!resource.available && source.type === 'file' && props.showRecover !== false) {
@@ -553,7 +562,7 @@ const videoBackfill = useVideoThumbnailBackfill({
 })
 
 useMediaPreviewShortcuts({
-  open: () => props.open,
+  open: () => committedOpen.value,
   state,
   drawerRef,
   videoRef,
@@ -580,7 +589,7 @@ function isMediaFocusActive(): boolean {
 }
 
 watch(
-  () => props.open,
+  () => committedOpen.value,
   open => {
     if (!open) {
       stopActiveMedia()
@@ -615,7 +624,7 @@ watch(
     if (drawer?.updateComplete) {
       await drawer.updateComplete
     }
-    if (cancelled || !props.open || isMediaFocusActive()) return
+    if (cancelled || !committedOpen.value || isMediaFocusActive()) return
     const stage = stageRef.value
     if (stage?.isConnected && shouldStealInitialFocus(drawer, stage)) {
       stage.focus({ preventScroll: true })
@@ -631,7 +640,7 @@ watch(
     () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null)
   ],
   ([video, audio]) => {
-    if (mediaStopped.value || !props.open) return
+    if (mediaStopped.value || !committedOpen.value) return
     if (state.value.kind === 'video' && video) {
       bindActiveMedia('video', video)
     } else if (state.value.kind === 'audio' && audio) {
@@ -647,7 +656,7 @@ watch(
     if (nextKey !== prevKey) {
       videoAspectRatio.value = null
       stopActiveMedia()
-      if (nextKey && props.open) {
+      if (nextKey && committedOpen.value) {
         mediaStopped.value = false
       }
     }
@@ -660,7 +669,7 @@ onDeactivated(() => {
 })
 
 onActivated(() => {
-  if (props.open && mediaStopped.value) {
+  if (committedOpen.value && mediaStopped.value) {
     mediaStopped.value = false
     mediaActivationEpoch.value += 1
   }
@@ -688,15 +697,15 @@ async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
       message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
     })
     if (!ok) return
-    extensionDirty.value = false
-    salvagedExtension.value = null
+    resetExtensionSessionState()
   }
+  committedOpen.value = event.detail.open
   emit('update:open', event.detail.open)
 }
 
 function handleMediaLoaded(mediaKey: string, event: Event) {
   const element = event.target
-  if (!props.open || mediaStopped.value) return
+  if (!committedOpen.value || mediaStopped.value) return
   session.onMediaLoaded(mediaKey)
   if (element instanceof HTMLMediaElement && element.paused) {
     void Promise.resolve(element.play?.()).catch(() => {})
@@ -737,7 +746,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
   <web-ui-drawer
     ref="drawerRef"
     page-shift
-    :open="open"
+    :open="committedOpen"
     :placement="placement"
     .ariaDialogLabel="'资源预览'"
     draggable
@@ -752,7 +761,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       此时 dialog 是 display:none。加上 state.kind !== 'closed' && resource 让媒体元素随关闭一并卸载。
     -->
     <div
-      v-if="state.kind !== 'closed' && resource"
+      v-if="state.kind !== 'closed' && committedResource"
       ref="stageRef"
       tabindex="-1"
       autofocus
@@ -799,9 +808,9 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :title="state.title"
           :description="state.description"
           :icon="
-            !resource.available || state.reason === 'source-unavailable'
-              ? unavailableResourceIcon(resource.kind, state.source)
-              : resourceIcon(resource.kind)
+            !committedResource.available || state.reason === 'source-unavailable'
+              ? unavailableResourceIcon(committedResource.kind, state.source)
+              : resourceIcon(committedResource.kind)
           "
           :action-label="emptyStateAction?.label"
           @action="emptyStateAction?.run()"
@@ -813,7 +822,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法显示这张图像"
           description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -822,7 +831,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           ref="previewImageRef"
           :key="state.mediaKey"
           :src="state.src"
-          :alt="resource.title"
+          :alt="committedResource.title"
           :class="{ invisible: state.status === 'loading' }"
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
@@ -857,7 +866,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法播放这个视频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -872,7 +881,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           data-media-focus-surface
           role="region"
           tabindex="0"
-          :aria-label="resource.title"
+          :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
           class="video-box media-focus-surface relative flex max-h-full max-w-full bg-black"
           :class="[
@@ -887,7 +896,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             ref="videoRef"
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
-            :aria-label="resource.title"
+            :aria-label="committedResource.title"
             :class="videoAspectRatio ? 'size-full' : 'h-auto w-auto max-h-[100cqh] max-w-[100cqw]'"
             class="block bg-black"
             controls
@@ -929,7 +938,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法播放这段音频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -941,23 +950,23 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           data-audio-focus-card
           tabindex="0"
           role="region"
-          :aria-label="resource.title"
+          :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
           class="audio-focus-card media-focus-surface relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl p-6"
         >
           <ResourceThumbnail
             class="!size-24 !rounded-3xl"
-            :kind="resource.kind"
+            :kind="committedResource.kind"
             detail
-            :unavailable="!resource.available"
+            :unavailable="!committedResource.available"
             :source="session.source.value"
             :media-url="session.source.value?.mediaUrl ?? null"
             :thumbnail-url="session.source.value?.thumbnailUrl ?? null"
           />
           <web-ui-middle-ellipsis
             class="w-full max-w-full text-center text-base font-medium text-(--wui-color-text)"
-            :text="resource.title"
-            :aria-label="resource.title"
+            :text="committedResource.title"
+            :aria-label="committedResource.title"
             role="text"
           />
           <audio
@@ -1013,7 +1022,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           fill="document"
           title="无法读取这个文件"
           :description="state.error"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -1046,7 +1055,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
 
       <PreviewMoreMenu
         v-if="moreMenuSource"
-        :resource="resource"
+        :resource="committedResource"
         :source="moreMenuSource"
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"
