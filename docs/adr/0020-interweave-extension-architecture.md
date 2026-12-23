@@ -9,7 +9,7 @@ Interweave 核心定位保持为「只引用外部内容而不接管」的桌面
 
 ## 2. 目录结构与热插拔规范
 
-每个扩展为内聚的独立目录，内置扩展与第三方 ZIP 包解压后的目录结构 100% 同构：
+每个扩展为内聚的独立目录，第三方 ZIP 包扩展与内置预编译 JS 扩展目录同构；内置 Vue SFC 扩展清单位于 `apps/interweave/extensions/<id>/manifest.json`，其前端组件位于 `apps/interweave/frontend/src/extensions/<id>/` 并以 `builtin:<slot>` 经 Vue `defineAsyncComponent` 按需懒加载：
 
 ```text
 # 仓库内置扩展目录
@@ -43,14 +43,14 @@ apps/interweave/extensions/
 {
   "schemaVersion": 1,
   "id": "builtin.document-editor",
-  "name": "文档编辑",
-  "version": "0.1.0",
-  "description": "在预览中直接编辑纯文本与 Markdown 文档",
+  "name": "纯文本编辑",
+  "version": "0.2.0",
+  "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做",
   "connectivity": "offline",
   "frontend": {
     "preview": {
-      "entry": "./frontend/dist/preview.js",
-      "arg1": [".md", ".markdown", ".txt", ".csv", ".tsv", ".tex"]
+      "entry": "builtin:preview",
+      "arg1": [".txt", ".text", ".log", ".csv", ".tsv", ".tex", ".srt", ".vtt", ".sub", ".nfo", ".asc"]
     }
   }
 }

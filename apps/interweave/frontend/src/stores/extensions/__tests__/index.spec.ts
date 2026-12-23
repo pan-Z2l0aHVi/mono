@@ -14,7 +14,7 @@ function makeExt(overrides: Partial<ExtensionState> & { id: string }): Extension
       description: 'desc',
       connectivity: overrides.manifest?.connectivity ?? 'offline',
       frontend: overrides.manifest?.frontend ?? {
-        preview: { entry: './frontend/dist/preview.js', arg1: ['.md', '.txt'] }
+        preview: { entry: './frontend/dist/preview.js', arg1: ['.txt', '.log', '.srt'] }
       }
     },
     source: overrides.source ?? 'builtin',
@@ -32,11 +32,13 @@ describe('extractNormalizedExtension & resolvePreviewExtension', () => {
 
   it('ignores disabled extensions and non-matching file types', () => {
     const list = [makeExt({ id: 'builtin.document-editor', enabled: false })]
-    expect(resolvePreviewExtension(list, '/a/note.md')).toBeNull()
+    expect(resolvePreviewExtension(list, '/a/note.txt')).toBeNull()
 
     const enabledList = [makeExt({ id: 'builtin.document-editor', enabled: true })]
     expect(resolvePreviewExtension(enabledList, '/a/app.ts')).toBeNull()
-    expect(resolvePreviewExtension(enabledList, '/a/note.MD')?.extension.manifest.id).toBe('builtin.document-editor')
+    expect(resolvePreviewExtension(enabledList, '/a/readme.md')).toBeNull()
+    expect(resolvePreviewExtension(enabledList, '/a/note.TXT')?.extension.manifest.id).toBe('builtin.document-editor')
+    expect(resolvePreviewExtension(enabledList, '/a/app.log')?.extension.manifest.id).toBe('builtin.document-editor')
   })
 
   it('prefers third-party over builtin, then lexicographical id', () => {
@@ -45,7 +47,7 @@ describe('extractNormalizedExtension & resolvePreviewExtension', () => {
       makeExt({ id: 'third.b', source: 'third-party', enabled: true }),
       makeExt({ id: 'third.a', source: 'third-party', enabled: true })
     ]
-    expect(resolvePreviewExtension(list, 'doc.md')?.extension.manifest.id).toBe('third.a')
+    expect(resolvePreviewExtension(list, 'doc.txt')?.extension.manifest.id).toBe('third.a')
   })
 })
 

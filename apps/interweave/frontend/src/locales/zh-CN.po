@@ -2566,3 +2566,56 @@ msgstr "该扩展已被禁用，当前处于只读抢救模式，请复制内容
 #: src/pages/extensions/index.vue
 msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
 msgstr "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "文件内容超过 512KB 上限，无法自动保存"
+msgstr "文件内容超过 512KB 上限，无法自动保存"
+
+#. 0: msg
+#. 0: msg
+#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "自动保存失败：{0}"
+msgstr "自动保存失败：{0}"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "本地文件当前不可用，无法编辑。"
+msgstr "本地文件当前不可用，无法编辑。"
+
+#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "撤销"
+msgstr "撤销"
+
+#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "重做"
+msgstr "重做"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "保存中…"
+msgstr "保存中…"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "保存失败 · 重试"
+msgstr "保存失败 · 重试"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "已保存"
+msgstr "已保存"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "撤销改动"
+msgstr "撤销改动"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
+msgstr "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "重新加载"
+msgstr "重新加载"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "正在加载文档…"
+msgstr "正在加载文档…"

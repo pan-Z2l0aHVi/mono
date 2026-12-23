@@ -10,7 +10,7 @@ import type { ResourceView } from '@/stores/library'
 function makeMarkdownResource(): ResourceView {
   return {
     id: 'res-md-1',
-    title: 'readme.md',
+    title: 'readme.txt',
     kind: 'document',
     note: '',
     available: true,
@@ -24,11 +24,11 @@ function makeMarkdownResource(): ResourceView {
         id: 'src-md-1',
         resourceId: 'res-md-1',
         type: 'file',
-        location: '/tmp/readme.md',
+        location: '/tmp/readme.txt',
         available: true,
         isPreferred: true,
         orderIndex: 0,
-        mediaUrl: '/media/readme.md',
+        mediaUrl: '/media/readme.txt',
         thumbnailUrl: '',
         width: 0,
         height: 0,
@@ -51,8 +51,8 @@ function makeBuiltinDocEditor(enabled: boolean): ExtensionState {
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: './frontend/dist/preview.js',
-          arg1: ['.md', '.txt']
+          entry: 'builtin:preview',
+          arg1: ['.txt', '.log', '.csv']
         }
       }
     },
@@ -246,8 +246,8 @@ describe('PreviewDrawer extension preview slot', () => {
     const resB: ResourceView = {
       ...makeMarkdownResource(),
       id: 'res-md-2',
-      title: 'other.md',
-      sources: [{ ...makeMarkdownResource().sources[0]!, id: 'src-md-2', location: '/tmp/other.md' }]
+      title: 'other.txt',
+      sources: [{ ...makeMarkdownResource().sources[0]!, id: 'src-md-2', location: '/tmp/other.txt' }]
     }
     const currentResource = ref<ResourceView | null>(resA)
     const isOpen = ref(true)
@@ -330,6 +330,87 @@ describe('PreviewDrawer extension preview slot', () => {
     expect(container.querySelector('[data-active-res="res-md-2"]')?.getAttribute('data-draft')).toBe('disk:res-md-2')
     expect(store.isExtensionDirty('builtin.document-editor')).toBe(false)
 
+    app.unmount()
+  })
+
+  it('does not take over Markdown files and flushes pending auto-save cleanly before closing without confirm', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const flushSpy = vi.fn<() => Promise<void>>(async () => {})
+    const runtime: ExtensionsRuntime = {
+      isAvailable: true,
+      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
+      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+      invoke: vi.fn<(...args: any[]) => any>(),
+      readResourceText: vi.fn<(...args: any[]) => any>(),
+      writeResourceText: vi.fn<(...args: any[]) => any>(),
+      onEvent: () => () => {},
+      loadModule: vi.fn<(...args: any[]) => any>(async () => ({
+        default: {
+          props: { host: { type: Object, required: true } },
+          setup(props: { host: { setDirty: (d: boolean) => void } }, { expose }: { expose: (v: unknown) => void }) {
+            props.host.setDirty(true)
+            expose({
+              async flush() {
+                await flushSpy()
+                props.host.setDirty(false)
+              }
+            })
+            return () => h('div', { 'data-flushable-editor': 'true' }, 'flushable')
+          }
+        }
+      }))
+    }
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    // 1. Markdown 文件不被纯文本编辑扩展接管
+    const mdResource: ResourceView = {
+      ...makeMarkdownResource(),
+      id: 'res-real-md',
+      title: 'guide.md',
+      sources: [{ ...makeMarkdownResource().sources[0]!, id: 'src-real-md', location: '/tmp/guide.md' }]
+    }
+    const currentRes = ref<ResourceView | null>(mdResource)
+    const isOpen = ref(true)
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: isOpen.value,
+          resource: currentRes.value,
+          mobile: false,
+          openExternal: async () => {},
+          extensionsRuntime: runtime,
+          'onUpdate:open': (v: boolean) => {
+            isOpen.value = v
+          },
+          'onUpdate:resource': (r: ResourceView | null) => {
+            currentRes.value = r
+          }
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+    expect(container.querySelector('[data-extension-id="builtin.document-editor"]')).toBeNull()
+
+    // 2. 切到 .txt 文件后扩展接管；关闭抽屉前自动 flush 成功后无确认弹窗
+    currentRes.value = makeMarkdownResource()
+    await flush()
+    expect(container.querySelector('[data-flushable-editor="true"]')).not.toBeNull()
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+
+    isOpen.value = false
+    await flush()
+    expect(flushSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(isOpen.value).toBe(false)
     app.unmount()
   })
 })

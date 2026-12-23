@@ -172,7 +172,7 @@ const demoExtensionsRuntime: ExtensionsRuntime = {
   },
   async readResourceText(resourceId: string, sourceId = '') {
     const existing = demoTexts.get(resourceId) ?? {
-      content: `# Demo Document\n\nResource ID: ${resourceId}\n`,
+      content: `Demo plain text document\n\nResource ID: ${resourceId}\n`,
       revision: 'demo-rev-1'
     }
     demoTexts.set(resourceId, existing)
@@ -206,7 +206,7 @@ const demoExtensionsRuntime: ExtensionsRuntime = {
   },
   async loadModule(extensionId: string, _entry: string): Promise<ExtensionModule> {
     if (extensionId === 'builtin.document-editor') {
-      return (await import('../../../interweave/extensions/builtin.document-editor/frontend/preview')) as ExtensionModule
+      return (await import('../../../interweave/frontend/src/extensions/builtin.document-editor/preview.vue')) as ExtensionModule
     }
     throw new Error(`Unknown demo extension: ${extensionId}`)
   }
