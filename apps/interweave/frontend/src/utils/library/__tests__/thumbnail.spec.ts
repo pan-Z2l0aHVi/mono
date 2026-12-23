@@ -80,6 +80,15 @@ describe('resource thumbnail utilities', () => {
     expect(buildAdaptiveThumbnailUrl(cf, 960, 4, 800)).toBe(
       'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/a.webp?v=4'
     )
+    expect(buildAdaptiveThumbnailUrl(cf, 320, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=320,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 960, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=960,quality=95,format=webp/interweave/samples/a.webp'
+    )
+    expect(buildAdaptiveThumbnailUrl(cf, 0, undefined, 0)).toBe(
+      'https://cdn.greypan.com/cdn-cgi/image/width=320,quality=95,format=webp/interweave/samples/a.webp'
+    )
     expect(
       buildAdaptiveThumbnailUrl(
         'https://cdn.greypan.com.evil.test/cdn-cgi/image/width=480,quality=82,format=webp/interweave/samples/a.webp',

@@ -163,10 +163,16 @@ export function buildAdaptiveThumbnailUrl(
 ): string | null {
   if (!baseUrl) return null
   if (isCloudflareImageTransformUrl(baseUrl, origin)) {
+    const displayWidth =
+      cloudflareWidth !== undefined && Number.isFinite(cloudflareWidth) && cloudflareWidth > 0
+        ? cloudflareWidth
+        : Number.isFinite(sizeTier) && sizeTier > 0
+          ? sizeTier
+          : DEFAULT_THUMBNAIL_SIZE
     let result =
       buildCloudflareImageUrl(baseUrl, {
         origin,
-        width: cloudflareWidth ?? sizeTier,
+        width: displayWidth,
         quality: 95,
         format: 'webp'
       }) ?? baseUrl

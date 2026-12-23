@@ -233,9 +233,11 @@ describe('PreviewDrawer：视频首帧机会性捕获与回填', () => {
     try {
       await nextTick()
       await flushMicrotasks()
+      expect(host.querySelector('video')).not.toBeNull()
       expect(fetchSpy).not.toHaveBeenCalled()
       expect(saveThumbnail).not.toHaveBeenCalled()
       expect(isThumbnailKnownCached('src-remote-vid', resource.preferred!.location)).toBe(false)
+      expect(isThumbnailBackfillAttempted('src-remote-vid', resource.preferred!.location)).toBe(false)
     } finally {
       app.unmount()
       host.remove()

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
