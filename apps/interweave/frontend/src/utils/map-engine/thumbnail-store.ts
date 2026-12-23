@@ -1,11 +1,6 @@
-import { isCloudflareImageTransformUrl, selectCloudflareImageWidth } from '@greypan/web-ui/cloudflare-image-url'
+import { DEFAULT_CDN_ORIGIN, isCloudflareImageTransformUrl, selectCloudflareImageWidth } from '@greypan/asset-cdn'
 
-import {
-  INTERWEAVE_CDN_ORIGIN,
-  buildAdaptiveThumbnailUrl,
-  isCrossOriginMediaUrl,
-  selectThumbnailSizeTier
-} from '@/utils/library/thumbnail'
+import { buildAdaptiveThumbnailUrl, isCrossOriginMediaUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
 
 interface ThumbEntry {
   baseUrl: string
@@ -37,7 +32,7 @@ export interface MapThumbnailStore {
 const DEFAULT_MAX_ENTRIES = 256
 
 export function createMapThumbnailStore(options: MapThumbnailStoreOptions = {}): MapThumbnailStore {
-  const origin = options.origin ?? INTERWEAVE_CDN_ORIGIN
+  const origin = options.origin ?? DEFAULT_CDN_ORIGIN
   const maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_MAX_ENTRIES)
   const createImage = options.createImage ?? (() => new Image())
   const thumbCache = new Map<string, ThumbEntry>()

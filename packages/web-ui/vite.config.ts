@@ -47,8 +47,6 @@ export default defineConfig({
     report: isVerbose,
     entry: {
       'components/index': resolve(import.meta.dirname, 'src/components/index.ts'),
-      'cloudflare-image-url': resolve(import.meta.dirname, 'src/cloudflare-image-url.ts'),
-      'shared/expanding-field': resolve(import.meta.dirname, 'src/shared/expanding-field.ts'),
       'classes/style': resolve(import.meta.dirname, 'src/classes/style.css'),
       'icons/index': resolve(import.meta.dirname, 'src/icons/index.ts'),
       'vite/index': resolve(import.meta.dirname, 'src/vite/index.ts'),

@@ -3,14 +3,19 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   buildCloudflareImageUrl,
   buildR2AssetUrl,
+  DEFAULT_CDN_ORIGIN,
   isCloudflareImageTransformUrl,
   selectCloudflareImageWidth
 } from '../cloudflare-image-url'
 
-const ORIGIN = 'https://cdn.greypan.com'
+const ORIGIN = DEFAULT_CDN_ORIGIN
 const KEY = 'interweave/samples/alpine-lake.webp'
 
 describe('cloudflare image url utilities', () => {
+  it('exposes the default CDN origin', () => {
+    expect(DEFAULT_CDN_ORIGIN).toBe('https://cdn.greypan.com')
+  })
+
   it('selects physical width tiers with dpr, epsilon boundaries and downgrade hysteresis', () => {
     expect(selectCloudflareImageWidth(0, { dpr: 1 })).toBe(0)
     expect(selectCloudflareImageWidth(400, { dpr: 2 })).toBe(800)
@@ -126,6 +131,11 @@ describe('cloudflare image url utilities', () => {
     expect(isCloudflareImageTransformUrl(encodedTraversalTransform, ORIGIN)).toBe(false)
     expect(buildCloudflareImageUrl(encodedTraversalTransform, { origin: ORIGIN, width: 640 })).toBe(
       encodedTraversalTransform
+    )
+    const foldedTraversalTransform = 'cdn-cgi/image/w=1/a/%2e%2e/secret.webp'
+    expect(isCloudflareImageTransformUrl(foldedTraversalTransform, ORIGIN)).toBe(false)
+    expect(buildCloudflareImageUrl(foldedTraversalTransform, { origin: ORIGIN, width: 640 })).toBe(
+      foldedTraversalTransform
     )
   })
 })

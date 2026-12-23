@@ -339,8 +339,6 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   }
 }
 
-export { navigatePopoverLinks } from './link-navigation'
-
 declare global {
   interface HTMLElementTagNameMap {
     'web-ui-popover': WebUiPopover

@@ -1,10 +1,10 @@
-import { bindExpandingField } from '@greypan/web-ui/expanding-field'
+import { bindExpandingField } from '@greypan/browser-kit/expanding-field'
 import { onScopeDispose, watch, type Ref } from 'vue'
 
 /**
  * 工具条里「展开式字段」（通常是搜索框）的开关策略（Vue composable 薄包装）。
  *
- * 焦点、外点、Escape 与容器内同级控件点击收尾逻辑由 `@greypan/web-ui` 的 `bindExpandingField`
+ * 焦点、外点、Escape 与容器内同级控件点击收尾逻辑由 `@greypan/browser-kit/expanding-field` 的 `bindExpandingField`
  * 统一承载；本 composable 仅负责将 Vue 模板 `Ref` 桥接到绑定器，并在字段展开挂载后
  * 推迟一帧调用 `focus()`（等待 Lit shadow DOM 内原生 input 就绪）。
  */

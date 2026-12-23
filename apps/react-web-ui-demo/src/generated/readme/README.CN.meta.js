@@ -256,8 +256,6 @@ const meta = [
     label: 'ul',
     children: [
     { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>：导出内置图标定义与 <code>iconGallery</code> 元数据，供 <code>&lt;web-ui-icon></code> 使用。" },
-    { label: 'li', content: "<strong><code>@greypan/web-ui/cloudflare-image-url</code></strong>：导出 R2 资源地址、Cloudflare Images 自适应宽度与变换 URL 校验的纯函数工具。" },
-    { label: 'li', content: "<strong><code>@greypan/web-ui/expanding-field</code></strong>：导出 <code>bindExpandingField</code>，用于协调工具条展开式搜索框或筛选框的收起与焦点归还。" },
     { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>：导出 Vite <code>optimizeDeps.include</code> 所需的 <code>webUiOptimizeDeps</code>，以及适用于 Vite 8+（Rolldown）<code>output.codeSplitting.groups</code> 的 <code>webUiCodeSplittingGroups()</code>。" }
     ]
   },

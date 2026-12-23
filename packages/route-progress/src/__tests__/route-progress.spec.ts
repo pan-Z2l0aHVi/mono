@@ -1,12 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import {
-  createDelayedVisibility,
-  createRouteProgressStarter,
-  defineRouteClock,
-  defineRouteProgressCore,
-  defineRouteTrickle
-} from '..'
+import { createRouteProgressStarter, defineRouteClock, defineRouteProgressCore, defineRouteTrickle } from '..'
 
 describe('route progress', () => {
   beforeEach(() => {
@@ -179,25 +173,6 @@ describe('route progress', () => {
       v.fn()
     }
     expect(progress.getSnapshot()).toMatchObject({ visible: true, value: 20 })
-  })
-
-  it('createDelayedVisibility 通用延迟显隐：250ms 内不显示，显示后至少停留 300ms', () => {
-    const v = createDelayedVisibility()
-    v.start('req-1')
-    vi.advanceTimersByTime(249)
-    expect(v.getSnapshot().visible).toBe(false)
-    v.done('req-1')
-    vi.advanceTimersByTime(500)
-    expect(v.getSnapshot().visible).toBe(false)
-
-    v.start('req-2')
-    vi.advanceTimersByTime(250)
-    expect(v.getSnapshot().visible).toBe(true)
-    v.done('req-2')
-    vi.advanceTimersByTime(299)
-    expect(v.getSnapshot().visible).toBe(true)
-    vi.advanceTimersByTime(1)
-    expect(v.getSnapshot().visible).toBe(false)
   })
 
   it('onFailure 仅在当前 navId 失败时透传 error，并支持取消订阅', () => {

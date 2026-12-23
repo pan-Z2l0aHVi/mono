@@ -1,4 +1,4 @@
-import { selectCloudflareImageWidth } from '@greypan/web-ui/cloudflare-image-url'
+import { selectCloudflareImageWidth } from '@greypan/asset-cdn'
 import { computed, type MaybeRefOrGetter, onMounted, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
 
 import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'

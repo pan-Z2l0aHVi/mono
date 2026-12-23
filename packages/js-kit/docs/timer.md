@@ -2,7 +2,7 @@
 
 English | [简体中文](./timer.CN.md)
 
-Timing utilities: `debounce` with leading/trailing/both timing control, and `defineControllableInterval` with remaining-time pause/resume preservation.
+Timing utilities: `debounce` with leading/trailing/both timing control, `defineControllableInterval` with remaining-time pause/resume preservation, and `createDelayedVisibility` for anti-flicker delayed visibility state.
 
 ## Examples
 
@@ -60,3 +60,4 @@ document.body.append(
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debounce(func, options)`                            | Returns a debouncer with `.call()`, `.cancel()`, `.flush()`, `.isPending`, and `.cachedValue`. `options` accepts `waitMs`, `maxWaitMs` (throws if `< waitMs`; disallowed when `timing: 'leading'`), and `timing` (`'trailing' \| 'leading' \| 'both'`, default `'trailing'`). |
 | `defineControllableInterval({ callback, interval })` | Composable plugin providing `start()`, `pause()`, `resume()`, `stop()`, and `tick(delay)`.                                                                                                                                                                                    |
+| `createDelayedVisibility(options?)`                  | Anti-flicker delayed visibility controller (default `showDelay: 250`, `minVisible: 300`, optional `clock`) with `start()`, `done()`, `fail()`, `subscribe()`, `getSnapshot()`, and idempotent `dispose()`.                                                                    |

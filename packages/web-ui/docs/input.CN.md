@@ -491,10 +491,6 @@ export default function Demo() {
 
 只有未指派任何节点时，`prefix` / `suffix` 插槽才会收起。如果指派了一个 `display: none` 的节点，仍会被视为有内容并保留间距；请通过条件渲染移除该节点。
 
-### 如何在工具栏里做可收起的搜索框且点击同级控件时不提前关闭？
-
-使用 `bindExpandingField({ close, onEscapeClose? })`（可从 `@greypan/web-ui` 或 `@greypan/web-ui/expanding-field` 导入），并通过 `attachField()` / `attachControls()` 绑定输入框与控件容器。它会在点击同级控件时保持展开并归还焦点，焦点移出容器或进入独立弹层时自动关闭，并支持 `Escape` 退出。
-
 ### 为什么在触控设备上字号至少为 16px？
 
 在粗指针设备上，`<web-ui-input>` 会将字号下限保持在 `16px`（即使 `--wui-font-size` 更小），以防止 iOS Safari 聚焦时自动放大页面。
