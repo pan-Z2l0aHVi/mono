@@ -7,6 +7,9 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as extensions$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as service$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/library/service/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -18,6 +21,7 @@ import type * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "extensions:event": extensions$0.ExtensionEvent;
             "library:changed": service$0.LibraryChangedEventDTO;
             "library:files-dropped": string[];
             "library:previews-revoked": string[];

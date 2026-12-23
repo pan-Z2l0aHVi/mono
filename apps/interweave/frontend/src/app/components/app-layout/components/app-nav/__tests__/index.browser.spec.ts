@@ -70,6 +70,7 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
       const galleryBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
       const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
+      const extensionsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!
       const settingsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
       await userEvent.tab()
@@ -86,6 +87,11 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       expect(document.activeElement).toBe(mapBtn)
       expect(mapBtn.matches(':focus-visible')).toBe(true)
       expect(getComputedStyle(mapBtn).outlineStyle).not.toBe('none')
+
+      await userEvent.tab()
+      expect(document.activeElement).toBe(extensionsBtn)
+      expect(extensionsBtn.matches(':focus-visible')).toBe(true)
+      expect(getComputedStyle(extensionsBtn).outlineStyle).not.toBe('none')
 
       await userEvent.tab()
       expect(document.activeElement).toBe(settingsBtn)
@@ -127,12 +133,13 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
       const galleryBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
       const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
+      const extensionsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!
       const settingsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
       const visited: Element[] = []
       const focusRingVisible = new Set<Element>()
       if (document.activeElement) visited.push(document.activeElement)
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         if (document.activeElement === settingsBtn) break
         await userEvent.tab()
         const active = document.activeElement
@@ -147,11 +154,14 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       expect(visited).toContain(libBtn)
       expect(visited).toContain(galleryBtn)
       expect(visited).toContain(mapBtn)
+      expect(visited).toContain(extensionsBtn)
       expect(visited).toContain(settingsBtn)
       expect(focusRingVisible.has(galleryBtn)).toBe(true)
       expect(focusRingVisible.has(mapBtn)).toBe(true)
+      expect(focusRingVisible.has(extensionsBtn)).toBe(true)
       expect(focusRingVisible.has(settingsBtn)).toBe(true)
 
+      await userEvent.tab({ shift: true })
       await userEvent.tab({ shift: true })
       await userEvent.tab({ shift: true })
       await userEvent.tab({ shift: true })

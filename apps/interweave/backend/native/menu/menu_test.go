@@ -66,10 +66,10 @@ func TestDescribeTopLevelMenus(t *testing.T) {
 func TestDescribeInterweaveMenu(t *testing.T) {
 	// macOS 的 App 菜单带两个隐藏项与服务菜单位；Windows 没有可消费 role 的条目，不带它们。
 	assertOrder(t, labelsOf(Describe("darwin"), "Interweave"), []string{
-		"关于 Interweave", "检查更新", "服务", "设置…", "隐藏 Interweave", "隐藏其他", "全部显示", "退出 Interweave",
+		"关于 Interweave", "检查更新", "服务", "设置…", "扩展中心", "隐藏 Interweave", "隐藏其他", "全部显示", "退出 Interweave",
 	})
 	assertOrder(t, labelsOf(Describe("windows"), "Interweave"), []string{
-		"关于 Interweave", "检查更新", "设置…", "退出 Interweave",
+		"关于 Interweave", "检查更新", "设置…", "扩展中心", "退出 Interweave",
 	})
 }
 
@@ -291,6 +291,7 @@ func TestEveryCommandIsKnownToTheContract(t *testing.T) {
 		menucontract.CommandNavigateBack,
 		menucontract.CommandNavigateForward,
 		menucontract.CommandOpenSettings,
+		menucontract.CommandOpenExtensions,
 		menucontract.CommandCheckForUpdates,
 		menucontract.CommandOpenWebsite,
 		menucontract.CommandOpenDocumentation,

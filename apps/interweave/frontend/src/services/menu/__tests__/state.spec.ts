@@ -51,7 +51,8 @@ describe('菜单可用性', () => {
       Command.CommandImportFromLink,
       Command.CommandToggleSidebar,
       Command.CommandToggleFilterBar,
-      Command.CommandFocusSearch
+      Command.CommandFocusSearch,
+      Command.CommandOpenExtensions
     ])
   })
 

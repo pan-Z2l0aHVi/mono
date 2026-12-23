@@ -44,7 +44,8 @@ const MODAL_BLOCKED_COMMANDS: readonly Command[] = [
   Command.CommandToggleSidebar,
   Command.CommandToggleFilterBar,
   Command.CommandFocusSearch,
-  Command.CommandOpenSettings
+  Command.CommandOpenSettings,
+  Command.CommandOpenExtensions
 ]
 
 export interface MenuAvailabilityInput {

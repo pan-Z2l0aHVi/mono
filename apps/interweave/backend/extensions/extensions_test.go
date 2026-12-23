@@ -1,0 +1,398 @@
+package extensions
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"testing/fstest"
+)
+
+type stubResolver struct {
+	files map[string]struct {
+		sourceID string
+		path     string
+	}
+}
+
+func (r *stubResolver) ResolveLocalFile(_ context.Context, resourceID string, sourceID string) (string, string, error) {
+	entry, ok := r.files[resourceID]
+	if !ok {
+		return "", "", ErrResourceNotFound
+	}
+	if sourceID != "" && sourceID != entry.sourceID {
+		return "", "", ErrResourceNotFound
+	}
+	return entry.sourceID, entry.path, nil
+}
+
+func sampleBuiltinFS() fstest.MapFS {
+	return fstest.MapFS{
+		"builtin.document-editor/manifest.json": &fstest.MapFile{
+			Data: []byte(`{
+				"schemaVersion": 1,
+				"id": "builtin.document-editor",
+				"name": "文档编辑",
+				"version": "0.1.0",
+				"description": "在预览中直接编辑纯文本与 Markdown 文档",
+				"connectivity": "offline",
+				"frontend": {
+					"preview": {
+						"entry": "./frontend/dist/preview.js",
+						"arg1": [".md", ".txt"]
+					}
+				}
+			}`),
+		},
+	}
+}
+
+func TestDefaultExtensionsDirIsShared(t *testing.T) {
+	got := DefaultExtensionsDir("/data-home")
+	want := filepath.Join("/data-home", "interweave", "extensions")
+	if got != want {
+		t.Fatalf("DefaultExtensionsDir = %q, want %q", got, want)
+	}
+}
+
+func TestServiceDiscoveryStateAndEvents(t *testing.T) {
+	userDir := t.TempDir()
+
+	// 写入损坏的 state.json 与遗留临时文件，启动时应安全回退 disabled 并清理临时文件。
+	builtinStateDir := filepath.Join(userDir, "builtin.document-editor")
+	if err := os.MkdirAll(builtinStateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(builtinStateDir, "state.json"), []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	staleTemp := filepath.Join(builtinStateDir, ".state.json-stale123")
+	if err := os.WriteFile(staleTemp, []byte("tmp"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 放入一个合法第三方扩展（已启用）。
+	thirdDir := filepath.Join(userDir, "community.markdown-plus")
+	if err := os.MkdirAll(thirdDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "community.markdown-plus",
+		"name": "Markdown Plus",
+		"version": "1.0.0",
+		"description": "Third party preview",
+		"connectivity": "online",
+		"frontend": {
+			"preview": { "entry": "./index.js", "arg1": [".md"] }
+		}
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "state.json"), []byte(`{"enabled":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var events []ExtensionEvent
+	svc := NewService(ServiceOptions{
+		BuiltinManifestFS: sampleBuiltinFS(),
+		UserDir:           userDir,
+		EventEmitter: func(name string, data any) {
+			if name != EventName {
+				t.Errorf("unexpected event name %q", name)
+			}
+			ev, ok := data.(ExtensionEvent)
+			if !ok {
+				t.Errorf("unexpected event payload type %T", data)
+				return
+			}
+			events = append(events, ev)
+		},
+	})
+
+	if _, err := os.Stat(staleTemp); !os.IsNotExist(err) {
+		t.Fatalf("expected stale temp file %s to be removed", staleTemp)
+	}
+
+	list := svc.List()
+	if len(list) != 2 {
+		t.Fatalf("len(List) = %d, want 2", len(list))
+	}
+	if list[0].Manifest.ID != "builtin.document-editor" || list[0].Source != SourceBuiltin || list[0].Enabled {
+		t.Fatalf("unexpected builtin state: %+v", list[0])
+	}
+	if list[1].Manifest.ID != "community.markdown-plus" || list[1].Source != SourceThirdParty || !list[1].Enabled {
+		t.Fatalf("unexpected third-party state: %+v", list[1])
+	}
+
+	// 切换内置扩展启用态。
+	if err := svc.SetEnabled("builtin.document-editor", true); err != nil {
+		t.Fatalf("SetEnabled failed: %v", err)
+	}
+	if len(events) != 1 || events[0].Action != "enabled" || events[0].Revision != 1 {
+		t.Fatalf("unexpected emitted events: %+v", events)
+	}
+
+	// 重新加载服务确认持久化生效。
+	reloaded := NewService(ServiceOptions{
+		BuiltinManifestFS: sampleBuiltinFS(),
+		UserDir:           userDir,
+	})
+	for _, st := range reloaded.List() {
+		if st.Manifest.ID == "builtin.document-editor" && !st.Enabled {
+			t.Fatal("expected builtin.document-editor to stay enabled after reload")
+		}
+	}
+
+	// 非法 ID / 不存在的扩展。
+	if err := svc.SetEnabled("../bad", true); !errors.Is(err, ErrInvalidExtensionID) {
+		t.Fatalf("expected ErrInvalidExtensionID, got %v", err)
+	}
+	if err := svc.SetEnabled("missing.ext", true); !errors.Is(err, ErrExtensionNotFound) {
+		t.Fatalf("expected ErrExtensionNotFound, got %v", err)
+	}
+
+	// Invoke 校验禁用态与未配置 backend。
+	if err := svc.SetEnabled("builtin.document-editor", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Invoke(context.Background(), "builtin.document-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
+		t.Fatalf("expected ErrExtensionDisabled, got %v", err)
+	}
+	if _, err := svc.Invoke(context.Background(), "community.markdown-plus", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrBackendNotFound) {
+		t.Fatalf("expected ErrBackendNotFound, got %v", err)
+	}
+}
+
+func TestHostServiceReadWriteAndGuards(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "note.md")
+	initialBytes := append([]byte{}, utf8BOM...)
+	initialBytes = append(initialBytes, []byte("hello\r\nworld\r\n")...)
+	if err := os.WriteFile(filePath, initialBytes, 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	resolver := &stubResolver{
+		files: map[string]struct {
+			sourceID string
+			path     string
+		}{
+			"res-1": {sourceID: "src-1", path: filePath},
+		},
+	}
+	host := NewHostService(resolver)
+
+	doc, err := host.ReadResourceText(context.Background(), "res-1", "")
+	if err != nil {
+		t.Fatalf("ReadResourceText failed: %v", err)
+	}
+	if !doc.HasBOM || doc.LineEnding != "\r\n" || doc.Content != "hello\nworld\n" || doc.SourceID != "src-1" {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+
+	// 乐观锁冲突应拒绝写入。
+	if _, err := host.WriteResourceText(context.Background(), WriteResourceTextInput{
+		ResourceID: "res-1",
+		Content:    "stale",
+		Revision:   "wrong-revision",
+	}); !errors.Is(err, ErrRevisionConflict) {
+		t.Fatalf("expected ErrRevisionConflict, got %v", err)
+	}
+
+	// 正确版本号应保留 BOM、CRLF 与权限位原子写回。
+	written, err := host.WriteResourceText(context.Background(), WriteResourceTextInput{
+		ResourceID: "res-1",
+		SourceID:   "src-1",
+		Content:    "updated\nline 2\n",
+		Revision:   doc.Revision,
+		LineEnding: doc.LineEnding,
+		HasBOM:     doc.HasBOM,
+	})
+	if err != nil {
+		t.Fatalf("WriteResourceText failed: %v", err)
+	}
+	diskBytes, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBytes := append(append([]byte{}, utf8BOM...), []byte("updated\r\nline 2\r\n")...)
+	if !bytes.Equal(diskBytes, wantBytes) {
+		t.Fatalf("disk bytes = %q, want %q", diskBytes, wantBytes)
+	}
+	if written.SizeBytes != int64(len(wantBytes)) {
+		t.Fatalf("SizeBytes = %d, want %d", written.SizeBytes, len(wantBytes))
+	}
+
+	// 拒绝 >512KB 文件。
+	bigPath := filepath.Join(dir, "big.txt")
+	if err := os.WriteFile(bigPath, bytes.Repeat([]byte("a"), MaxTextFileBytes+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver.files["res-big"] = struct {
+		sourceID string
+		path     string
+	}{sourceID: "src-big", path: bigPath}
+	if _, err := host.ReadResourceText(context.Background(), "res-big", ""); !errors.Is(err, ErrFileTooLarge) {
+		t.Fatalf("expected ErrFileTooLarge, got %v", err)
+	}
+
+	// 拒绝包含 NUL 字节的二进制文件。
+	binPath := filepath.Join(dir, "bin.txt")
+	if err := os.WriteFile(binPath, []byte("abc\x00def"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver.files["res-bin"] = struct {
+		sourceID string
+		path     string
+	}{sourceID: "src-bin", path: binPath}
+	if _, err := host.ReadResourceText(context.Background(), "res-bin", ""); !errors.Is(err, ErrInvalidUTF8) {
+		t.Fatalf("expected ErrInvalidUTF8, got %v", err)
+	}
+
+	// 拒绝符号链接。
+	linkPath := filepath.Join(dir, "link.md")
+	if err := os.Symlink(filePath, linkPath); err == nil {
+		resolver.files["res-link"] = struct {
+			sourceID string
+			path     string
+		}{sourceID: "src-link", path: linkPath}
+		if _, err := host.ReadResourceText(context.Background(), "res-link", ""); !errors.Is(err, ErrInvalidFileType) {
+			t.Fatalf("expected ErrInvalidFileType for symlink, got %v", err)
+		}
+	}
+
+	// 并发写入下只有一个能拿到当前 revision 成功，其余返回冲突且无数据竞争。
+	var wg sync.WaitGroup
+	var successCount int
+	var conflictCount int
+	var mu sync.Mutex
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := host.WriteResourceText(context.Background(), WriteResourceTextInput{
+				ResourceID: "res-1",
+				Content:    "concurrent",
+				Revision:   written.Revision,
+			})
+			mu.Lock()
+			defer mu.Unlock()
+			if err == nil {
+				successCount++
+			} else if errors.Is(err, ErrRevisionConflict) {
+				conflictCount++
+			} else {
+				t.Errorf("unexpected concurrent error: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if successCount != 1 || conflictCount != 3 {
+		t.Fatalf("concurrent writes: success=%d conflict=%d, want 1 and 3", successCount, conflictCount)
+	}
+}
+
+func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
+	userDir := t.TempDir()
+	thirdDir := filepath.Join(userDir, "third.demo")
+	if err := os.MkdirAll(filepath.Join(thirdDir, "frontend"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "third.demo",
+		"name": "Third Demo",
+		"version": "0.1.0",
+		"description": "Demo",
+		"connectivity": "offline",
+		"frontend": { "preview": { "entry": "./frontend/entry.js" } }
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "frontend", "entry.js"), []byte("export default () => {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 在扩展目录外放一个秘密文件，并用 symlink 尝试逃逸。
+	outsideSecret := filepath.Join(t.TempDir(), "secret.js")
+	if err := os.WriteFile(outsideSecret, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink(outsideSecret, filepath.Join(thirdDir, "frontend", "escape.js"))
+
+	svc := NewService(ServiceOptions{
+		BuiltinManifestFS: sampleBuiltinFS(),
+		UserDir:           userDir,
+	})
+	builtinAssets := fstest.MapFS{
+		"builtin.document-editor/frontend/dist/preview.js": &fstest.MapFile{
+			Data: []byte("export function mount() {}\n"),
+		},
+	}
+
+	fallbackCalled := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fallbackCalled = true
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := NewAssetMiddleware(svc, builtinAssets, userDir)(next)
+
+	// 1. 正常内置资产。
+	req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.document-editor/frontend/dist/preview.js", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("builtin asset status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/javascript") {
+		t.Fatalf("Content-Type = %q, want text/javascript", ct)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected security headers: %v", rec.Header())
+	}
+
+	// 2. 正常第三方资产。
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.demo/frontend/entry.js", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("third-party asset status = %d, want 200", rec.Code)
+	}
+
+	// 3. 路径穿越 / 非 JS 后缀 / symlink 逃逸 / POST 方法。
+	cases := []struct {
+		method string
+		target string
+		want   int
+	}{
+		{http.MethodPost, "/extensions-assets/third.demo/frontend/entry.js", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/extensions-assets/third.demo/../secret.js", http.StatusForbidden},
+		{http.MethodGet, "/extensions-assets/third.demo/manifest.json", http.StatusForbidden},
+		{http.MethodGet, "/extensions-assets/third.demo/frontend/escape.js", http.StatusForbidden},
+		{http.MethodGet, "/extensions-assets/unknown.ext/entry.js", http.StatusNotFound},
+	}
+	for _, tc := range cases {
+		r := httptest.NewRequest(tc.method, tc.target, nil)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%s %s: status = %d, want %d", tc.method, tc.target, w.Code, tc.want)
+		}
+	}
+
+	// 4. 非扩展资产路由透传给 next。
+	req = httptest.NewRequest(http.MethodGet, "/index.html", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if !fallbackCalled || rec.Code != http.StatusOK {
+		t.Fatal("expected non-extension route to fall through to next handler")
+	}
+}

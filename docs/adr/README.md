@@ -23,3 +23,4 @@ ADR 持续维护以记录架构设计、技术选型与关键取舍，帮助理�
 | [0017](./0017-user-server-architecture.md)               | 已接受 | 用户中心服务（`apps/user-server`）认证、会话与 gRPC 架构 | 修改 `apps/user-server` 认证流程、PostgreSQL Schema、迁移、gRPC 契约或优雅停机       |
 | [0018](./0018-http-api-conventions.md)                   | 已接受 | 前后端 HTTP API 路由、状态码与错误信封规范               | 设计或消费任何外部 HTTP/JSON 接口、前端请求封装层、状态码或业务错误码                |
 | [0019](./0019-backend-services-deployment.md)            | 已接受 | 后端 Go 服务容器化打包、GHCR 发布与 Linux VPS 生产部署   | 修改 `apps/*-server` Dockerfile、`.github/workflows/backend-images.yml` 或 `deploy/` |
+| [0020](./0020-interweave-extension-architecture.md)      | 已接受 | Interweave 扩展中心架构、双 Service 门面与前端槽位契约   | 修改 `backend/extensions/`、`extensions/`、`/extensions` 页或前端槽位加载器          |

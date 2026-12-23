@@ -15,6 +15,7 @@ export interface MenuCommandHandlers {
   navigateBack(): void
   navigateForward(): void
   openSettings(): void
+  openExtensions(): void
   openDocumentation(): void
   copyAsPlainText(): void
   pasteAsPlainText(): void
@@ -55,7 +56,8 @@ const MODAL_BLOCKED_COMMANDS: readonly Command[] = [
   Command.CommandToggleSidebar,
   Command.CommandToggleFilterBar,
   Command.CommandFocusSearch,
-  Command.CommandOpenSettings
+  Command.CommandOpenSettings,
+  Command.CommandOpenExtensions
 ]
 
 export function computeDisabledCommands(input: MenuAvailabilityInput): Command[] {

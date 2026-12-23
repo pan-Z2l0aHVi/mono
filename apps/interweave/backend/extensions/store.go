@@ -1,0 +1,219 @@
+// cspell:ignore nolint gosec
+
+package extensions
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
+)
+
+var validIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+type persistedState struct {
+	Enabled bool `json:"enabled"`
+}
+
+// DefaultExtensionsDir 返回 dev 与 prod 共享的用户扩展根目录。
+func DefaultExtensionsDir(dataHome string) string {
+	return filepath.Join(dataHome, "interweave", "extensions")
+}
+
+// IsValidExtensionID 校验扩展 ID 是否满足路径安全与命名规范。
+func IsValidExtensionID(id string) bool {
+	return validIDPattern.MatchString(id)
+}
+
+func validateManifest(m Manifest, expectedDirName string) error {
+	if m.SchemaVersion != 1 {
+		return fmt.Errorf("unsupported schemaVersion %d", m.SchemaVersion)
+	}
+	if !IsValidExtensionID(m.ID) {
+		return fmt.Errorf("%w: %q", ErrInvalidExtensionID, m.ID)
+	}
+	if expectedDirName != "" && m.ID != expectedDirName {
+		return fmt.Errorf("manifest id %q does not match directory %q", m.ID, expectedDirName)
+	}
+	if strings.TrimSpace(m.Name) == "" {
+		return fmt.Errorf("manifest %q missing name", m.ID)
+	}
+	if m.Connectivity != ConnectivityOffline && m.Connectivity != ConnectivityOnline {
+		return fmt.Errorf("manifest %q has invalid connectivity %q", m.ID, m.Connectivity)
+	}
+	for slot, cfg := range m.Frontend {
+		if strings.TrimSpace(slot) == "" || strings.TrimSpace(cfg.Entry) == "" {
+			return fmt.Errorf("manifest %q has invalid frontend slot %q", m.ID, slot)
+		}
+	}
+	return nil
+}
+
+func stateFilePath(userDir, id string) string {
+	return filepath.Join(userDir, id, "state.json")
+}
+
+func readEnabledState(userDir, id string) bool {
+	if strings.TrimSpace(userDir) == "" {
+		return false
+	}
+	data, err := os.ReadFile(stateFilePath(userDir, id))
+	if err != nil {
+		return false
+	}
+	var st persistedState
+	if err := json.Unmarshal(data, &st); err != nil {
+		log.Printf("interweave: extensions: corrupt state.json for %s, falling back to disabled: %v", id, err)
+		return false
+	}
+	return st.Enabled
+}
+
+func writeEnabledState(userDir, id string, enabled bool) error {
+	if strings.TrimSpace(userDir) == "" {
+		return fmt.Errorf("extensions user directory is empty")
+	}
+	extDir := filepath.Join(userDir, id)
+	if err := os.MkdirAll(extDir, 0o750); err != nil {
+		return fmt.Errorf("create extension state directory %s: %w", extDir, err)
+	}
+	data, err := json.MarshalIndent(persistedState{Enabled: enabled}, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal extension state for %s: %w", id, err)
+	}
+	data = append(data, '\n')
+	if err := atomicfile.WriteFile(stateFilePath(userDir, id), data, 0o600); err != nil {
+		return fmt.Errorf("write extension state for %s: %w", id, err)
+	}
+	return nil
+}
+
+func cleanupStaleStateTemps(userDir string) {
+	if strings.TrimSpace(userDir) == "" {
+		return
+	}
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		subEntries, err := os.ReadDir(filepath.Join(userDir, entry.Name()))
+		if err != nil {
+			continue
+		}
+		for _, sub := range subEntries {
+			if !sub.IsDir() && strings.HasPrefix(sub.Name(), ".state.json-") {
+				_ = os.Remove(filepath.Join(userDir, entry.Name(), sub.Name()))
+			}
+		}
+	}
+}
+
+func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionState {
+	result := make(map[string]ExtensionState)
+
+	if builtinFS != nil {
+		entries, err := fs.ReadDir(builtinFS, ".")
+		if err != nil {
+			log.Printf("interweave: extensions: read builtin dir failed: %v", err)
+		} else {
+			for _, entry := range entries {
+				if !entry.IsDir() {
+					continue
+				}
+				dirName := entry.Name()
+				raw, err := fs.ReadFile(builtinFS, path.Join(dirName, "manifest.json"))
+				if err != nil {
+					continue
+				}
+				var m Manifest
+				if err := json.Unmarshal(raw, &m); err != nil {
+					log.Printf("interweave: extensions: parse builtin manifest %s failed: %v", dirName, err)
+					continue
+				}
+				if err := validateManifest(m, dirName); err != nil {
+					log.Printf("interweave: extensions: invalid builtin manifest %s: %v", dirName, err)
+					continue
+				}
+				result[m.ID] = ExtensionState{
+					Manifest: m,
+					Source:   SourceBuiltin,
+					Enabled:  readEnabledState(userDir, m.ID),
+				}
+			}
+		}
+	}
+
+	if strings.TrimSpace(userDir) != "" {
+		entries, err := os.ReadDir(userDir)
+		if err == nil {
+			for _, entry := range entries {
+				if !entry.IsDir() {
+					continue
+				}
+				dirName := entry.Name()
+				manifestPath := filepath.Join(userDir, dirName, "manifest.json")
+				raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to validated extension ID under rootDir
+				if err != nil {
+					// 内置扩展的状态目录只有 state.json，没有 manifest.json，正常跳过。
+					continue
+				}
+				var m Manifest
+				if err := json.Unmarshal(raw, &m); err != nil {
+					log.Printf("interweave: extensions: parse third-party manifest %s failed: %v", dirName, err)
+					continue
+				}
+				if err := validateManifest(m, dirName); err != nil {
+					log.Printf("interweave: extensions: invalid third-party manifest %s: %v", dirName, err)
+					continue
+				}
+				if _, exists := result[m.ID]; exists {
+					log.Printf("interweave: extensions: skipping third-party extension %s colliding with builtin", m.ID)
+					continue
+				}
+				result[m.ID] = ExtensionState{
+					Manifest: m,
+					Source:   SourceThirdParty,
+					Enabled:  readEnabledState(userDir, m.ID),
+				}
+			}
+		}
+	}
+
+	return result
+}
+
+func sortExtensionStates(states []ExtensionState) {
+	sort.Slice(states, func(i, j int) bool {
+		if states[i].Source != states[j].Source {
+			return states[i].Source == SourceBuiltin
+		}
+		return states[i].Manifest.ID < states[j].Manifest.ID
+	})
+}
+
+func cloneExtensionState(st ExtensionState) ExtensionState {
+	out := st
+	if st.Manifest.Frontend != nil {
+		out.Manifest.Frontend = make(map[string]FrontendSlotConfig, len(st.Manifest.Frontend))
+		for k, v := range st.Manifest.Frontend {
+			out.Manifest.Frontend[k] = v
+		}
+	}
+	if st.Manifest.Backend != nil {
+		b := *st.Manifest.Backend
+		out.Manifest.Backend = &b
+	}
+	return out
+}

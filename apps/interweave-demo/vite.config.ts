@@ -96,6 +96,10 @@ export default defineConfig(({ command, mode }) => ({
         replacement: path.resolve(demoDir, 'src/runtime/settings.ts')
       },
       {
+        find: /^@\/services\/extensions$/,
+        replacement: path.resolve(demoDir, 'src/runtime/extensions.ts')
+      },
+      {
         find: /^@\/services\/runtime$/,
         replacement: demoRuntimeFile
       },

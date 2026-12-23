@@ -19,6 +19,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/dock"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	coreLibrary "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
@@ -436,6 +437,18 @@ func run() error {
 	dockService := dock.New()
 	dockPresence := newPlatformDockPresence(runtime.GOOS, dockService)
 
+	extUserDir := extensionsDir()
+	extensionsService := extensions.NewService(extensions.ServiceOptions{
+		BuiltinManifestFS: builtinManifestSubFS(),
+		UserDir:           extUserDir,
+		EventEmitter: func(name string, data any) {
+			if controller := windowController.Load(); controller != nil {
+				emitToCurrentWindow(controller, name, data)
+			}
+		},
+	})
+	extensionsHostService := extensions.NewHostService(libraryResourceFileResolver{lib: coreLib})
+
 	// 仅暴露产品与受控原生能力，避免基础设施绕过后端边界。
 	services := []application.Service{
 		application.NewService(resourceService),
@@ -446,6 +459,8 @@ func run() error {
 		application.NewService(osService),
 		application.NewService(settingsService),
 		application.NewService(menuService),
+		application.NewService(extensionsService),
+		application.NewService(extensionsHostService),
 	}
 	// Dock service 只在 macOS 注册：Windows 的 ServiceStartup 会初始化 COM TaskbarList3，
 	// 失败即中止应用，而图标显隐在 Windows/Linux 都是 no-op。
@@ -461,7 +476,8 @@ func run() error {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 			Middleware: func(next http.Handler) http.Handler {
-				return rt.MediaHandler().Middleware(next)
+				extAssets := extensions.NewAssetMiddleware(extensionsService, builtinExtensionAssetsSubFS(), extUserDir)
+				return extAssets(rt.MediaHandler().Middleware(next))
 			},
 		},
 		SingleInstance: &application.SingleInstanceOptions{

@@ -11,6 +11,7 @@
 - `native/`：受控的桌面操作系统能力（文件选择、打开本地或外部目标、系统对话框、原生菜单构树）。
 - `settings/`：Go 拥有的应用设置契约与 Service（见 [ADR-0008](./0008-interweave-menu-and-settings.md)）。
 - `menu/`：顶部菜单命令契约与薄 Wails RPC 门面。
+- `extensions/`：扩展中心生命周期调度（`Service`）、宿主通用能力门面（`HostService`）与只读扩展资产路由（见 [ADR-0020](./0020-interweave-extension-architecture.md)）。
 - `remote/`：Go 侧出站 HTTP 能力（URL 元数据读取、SSRF 安全抓取）。
 - `i18n/`：Go 侧语言解析与基于 `go-i18n/v2` 的嵌入式国际化文案系统（`locales/active.<locale>.toml`）。
 - `mcp/`：内嵌本机只读 MCP Streamable HTTP 服务端（见 [ADR-0009](./0009-interweave-mcp-backend.md)），零 Wails 依赖，不注册 Wails Service。
@@ -21,7 +22,7 @@
 
 ## 2. Wails 暴露面
 
-- frontend 仅可通过 Wails 生成的 Go Service bindings 直接调用来自 `library/`、`native/`、`settings/` 与 `menu/` 的 Service；`main.go` 的 Wails Service 注册 allowlist 严格限定为这四个模块（Wails runtime bindings 不属于业务 allowlist）。
+- frontend 仅可通过 Wails 生成的 Go Service bindings 直接调用来自 `library/`、`native/`、`settings/`、`menu/` 与 `extensions/` 的 Service；`main.go` 的 Wails Service 注册 allowlist 严格限定为这五个模块（Wails runtime bindings 不属于业务 allowlist；`extensions/` 并列暴露 `Service` 与 `HostService` 两个 Service）。
 - `remote/`、`internal/`、`backend/native/menu/` 与 `backend/mcp/`（见 [ADR-0009](./0009-interweave-mcp-backend.md)）禁止注册 Wails Service，frontend 禁止消费其 bindings。
 - 不建立独立泛化 `bridge/` 目录；前端的「添加 URL」等操作先调 `library/`，由 `library/` 按产品规则调用 `remote/`。
 

@@ -12,6 +12,7 @@ export const LibraryUrlsDropped = 'library:urls-dropped'
 export const MenuCommand = 'menu:command'
 export const MenuTreeChanged = 'menu:tree-changed'
 export const SettingsChanged = 'settings:changed'
+export const ExtensionsEvent = 'extensions:event'
 
 export enum ResourceKind {
   $zero = '',
@@ -91,6 +92,7 @@ export enum Command {
   CommandNavigateBack = 'navigate-back',
   CommandNavigateForward = 'navigate-forward',
   CommandOpenSettings = 'open-settings',
+  CommandOpenExtensions = 'open-extensions',
   CommandCheckForUpdates = 'check-for-updates',
   CommandOpenWebsite = 'open-website',
   CommandOpenDocumentation = 'open-documentation',

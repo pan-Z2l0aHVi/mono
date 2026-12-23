@@ -18,6 +18,7 @@ const (
 	KeyMenuCheckForUpdates  Key = "menu.checkForUpdates"
 	KeyMenuServices         Key = "menu.services"
 	KeyMenuSettings         Key = "menu.settings"
+	KeyMenuExtensions       Key = "menu.extensions"
 	KeyMenuHideApp          Key = "menu.hideApp"
 	KeyMenuHideOthers       Key = "menu.hideOthers"
 	KeyMenuShowAll          Key = "menu.showAll"

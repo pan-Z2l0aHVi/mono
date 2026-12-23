@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { lucideInfo } from '@greypan/web-ui/icons'
+import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
+import ExtensionSlot from '@/components/extension-slot/index.vue'
+import { createExtensionsRuntime, type ExtensionHost, type ExtensionsRuntime } from '@/services/extensions'
+import { resolvePreviewExtension, useExtensionsStore, type MatchedExtensionSlot } from '@/stores/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import {
   getMediaMemoryKey,
@@ -12,6 +17,7 @@ import {
   resolveMediaMemory,
   type MediaKind
 } from '@/stores/media-memory'
+import { useSettingsStore } from '@/stores/settings'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
 import { createPreviewSession } from '@/utils/library/preview-session'
@@ -47,6 +53,8 @@ const props = withDefaults(
     fileManagerIconUrl?: string | null
     /** 是否展示「找回资源」入口（图谱页未挂载找回弹窗时传 false）。 */
     showRecover?: boolean
+    /** 可选扩展运行时注入（用于测试）。 */
+    extensionsRuntime?: ExtensionsRuntime
   }>(),
   {
     showRecover: true
@@ -58,6 +66,7 @@ const replaceResourceLabel = computed(() => '更换资源')
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
+  'update:resource': [value: ResourceView | null]
   recover: [source: ResourceSourceView]
   replaceSource: [source: ResourceSourceView]
   detail: [resource: ResourceView]
@@ -67,9 +76,12 @@ const emit = defineEmits<{
   copyLocation: [source: ResourceSourceView]
 }>()
 
+const committedOpen = ref(props.open)
+const committedResource = ref<ResourceView | null>(props.resource)
+
 const { defaultOpenWithName, defaultOpenWithIconUrl } = useDefaultOpenWith(
-  () => props.open,
-  () => props.resource,
+  () => committedOpen.value,
+  () => committedResource.value,
   res => props.resolveDefaultOpenWith?.(res) ?? Promise.resolve(''),
   res => props.resolveDefaultOpenWithIcon?.(res) ?? Promise.resolve(null)
 )
@@ -278,24 +290,218 @@ function stopActiveMedia() {
 }
 const session = createPreviewSession(
   {
-    open: () => props.open,
-    resource: () => props.resource
+    open: () => committedOpen.value,
+    resource: () => committedResource.value
   },
   {
     openExternal: target => props.openExternal(target)
   }
 )
 const state = session.state
+
+const activePinia = getActivePinia()
+const extensionsStore = activePinia ? useExtensionsStore() : null
+const settingsStore = activePinia ? useSettingsStore() : null
+const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
+const extensionLoadFailed = ref(false)
+const extensionDirty = ref(false)
+const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
+let extensionAbortController = new AbortController()
+
+const matchedPreviewExtension = computed<MatchedExtensionSlot | null>(() => {
+  if (!committedOpen.value || !committedResource.value || !extensionsStore) return null
+  const source = session.source.value
+  if (!source || source.type !== 'file' || !source.available || !source.location) return null
+  return resolvePreviewExtension(extensionsStore.items, source.location)
+})
+
+const activePreviewExtension = computed<MatchedExtensionSlot | null>(() => {
+  if (extensionLoadFailed.value) return null
+  return matchedPreviewExtension.value ?? salvagedExtension.value
+})
+
+function resetExtensionSessionState() {
+  const prevExtId = activePreviewExtension.value?.extension.manifest.id
+  if (prevExtId) extensionsStore?.markExtensionDirty(prevExtId, false)
+  extensionAbortController.abort()
+  extensionAbortController = new AbortController()
+  extensionLoadFailed.value = false
+  extensionDirty.value = false
+  salvagedExtension.value = null
+}
+
+let pendingGuardEpoch = 0
+
+watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResource]) => {
+  const openChanged = nextOpen !== committedOpen.value
+  const prevId = committedResource.value?.id ?? ''
+  const nextId = nextResource?.id ?? ''
+  const resourceChanged = prevId !== nextId
+
+  if (!openChanged && !resourceChanged) {
+    committedResource.value = nextResource
+    return
+  }
+
+  // 父级驱动关闭（含同 tick 同时清空/替换资源）：合并为单次确认，避免双确认框与状态分叉。
+  if (openChanged && !nextOpen && committedOpen.value && extensionDirty.value) {
+    const epoch = ++pendingGuardEpoch
+    void confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
+    }).then(ok => {
+      if (epoch !== pendingGuardEpoch) return
+      if (!ok) {
+        emit('update:open', true)
+        if (resourceChanged) {
+          emit('update:resource', committedResource.value)
+        }
+        return
+      }
+      resetExtensionSessionState()
+      committedOpen.value = false
+      committedResource.value = nextResource
+    })
+    return
+  }
+
+  // 抽屉保持打开且存在未保存修改时切换资源：先确认，取消则通知父级回退。
+  if (!openChanged && committedOpen.value && resourceChanged && prevId && extensionDirty.value) {
+    const epoch = ++pendingGuardEpoch
+    void confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '切换预览资源将丢弃尚未保存的编辑内容，是否继续？'
+    }).then(ok => {
+      if (epoch !== pendingGuardEpoch) return
+      if (!ok) {
+        emit('update:resource', committedResource.value)
+        return
+      }
+      resetExtensionSessionState()
+      committedResource.value = nextResource
+    })
+    return
+  }
+
+  pendingGuardEpoch += 1
+  committedOpen.value = nextOpen
+  committedResource.value = nextResource
+  resetExtensionSessionState()
+})
+
+watch(
+  () => session.source.value?.id ?? '',
+  (nextSourceId, prevSourceId) => {
+    if (nextSourceId === prevSourceId) return
+    resetExtensionSessionState()
+  }
+)
+
+watch(matchedPreviewExtension, (nextMatch, prevMatch) => {
+  if (nextMatch) {
+    salvagedExtension.value = null
+    if (prevMatch && prevMatch.extension.manifest.id !== nextMatch.extension.manifest.id) {
+      extensionLoadFailed.value = false
+      extensionDirty.value = false
+    }
+  } else if (prevMatch && extensionDirty.value && committedOpen.value) {
+    // 扩展在有未保存编辑时被异步禁用：进入只读抢救态，避免静默丢失用户修改。
+    salvagedExtension.value = prevMatch
+  }
+})
+
+function confirmExtensionAction(options: { title: string; message: string }): Promise<boolean> {
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+    return Promise.resolve(window.confirm(`${options.title}\n\n${options.message}`))
+  }
+  return Promise.resolve(true)
+}
+
+const previewExtensionHost = computed<ExtensionHost | null>(() => {
+  const active = activePreviewExtension.value
+  const resource = committedResource.value
+  const source = session.source.value
+  if (!active || !resource || !source) return null
+  const rt = resolvedExtensionsRuntime.value
+  const extId = active.extension.manifest.id
+  const isReadonlySalvage = Boolean(salvagedExtension.value)
+  return {
+    context: {
+      slot: 'preview',
+      locale: settingsStore?.snapshot.resolvedLocale ?? 'zh-CN',
+      resource: {
+        id: resource.id,
+        sourceId: source.id,
+        title: resource.title,
+        path: source.location,
+        mediaUrl: source.mediaUrl ?? '',
+        available: Boolean(source.available)
+      },
+      arg1: active.slot.arg1,
+      arg2: active.slot.arg2,
+      arg3: active.slot.arg3
+    },
+    fs: {
+      readText: (resourceId, sourceId) => rt.readResourceText(resourceId, sourceId ?? source.id),
+      writeText: (resourceId, content, revision, meta) => {
+        if (isReadonlySalvage) {
+          return Promise.reject(new Error('Extension is disabled (read-only salvage mode)'))
+        }
+        return rt.writeResourceText({
+          resourceId,
+          sourceId: meta?.sourceId ?? source.id,
+          content,
+          revision,
+          lineEnding: meta?.lineEnding,
+          hasBOM: meta?.hasBOM
+        })
+      }
+    },
+    ui: {
+      toast(message, type = 'info') {
+        if (type === 'success') toast.success(message)
+        else if (type === 'error') toast.error(message)
+        else toast.info(message)
+      },
+      confirm: confirmExtensionAction
+    },
+    invoke: (action, payload) => rt.invoke(extId, action, payload),
+    setDirty(dirty) {
+      const next = Boolean(dirty)
+      extensionDirty.value = next
+      extensionsStore?.markExtensionDirty(extId, next)
+    },
+    onSaved() {
+      session.reload()
+    },
+    readonly: isReadonlySalvage,
+    signal: extensionAbortController.signal
+  }
+})
+
+function handleExtensionSlotError() {
+  extensionLoadFailed.value = true
+  extensionDirty.value = false
+  salvagedExtension.value = null
+}
+
+function dismissSalvage() {
+  extensionDirty.value = false
+  salvagedExtension.value = null
+}
+
 const isDocumentMode = computed(
-  () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
+  () =>
+    !activePreviewExtension.value &&
+    (state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code')
 )
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
 const moreMenuSource = computed(() => {
-  if (!props.resource || state.value.kind === 'closed') return null
+  if (!committedResource.value || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
-  return copyableSource(props.resource)
+  return copyableSource(committedResource.value)
 })
 const emptyStateAction = computed(() => {
   if (state.value.kind !== 'empty') return null
@@ -324,7 +530,7 @@ const emptyStateAction = computed(() => {
   return null
 })
 const failedPreviewAction = computed(() => {
-  const resource = props.resource
+  const resource = committedResource.value
   const source = session.source.value
   if (!resource || !source) return null
   if (!resource.available && source.type === 'file' && props.showRecover !== false) {
@@ -356,7 +562,7 @@ const videoBackfill = useVideoThumbnailBackfill({
 })
 
 useMediaPreviewShortcuts({
-  open: () => props.open,
+  open: () => committedOpen.value,
   state,
   drawerRef,
   videoRef,
@@ -383,7 +589,7 @@ function isMediaFocusActive(): boolean {
 }
 
 watch(
-  () => props.open,
+  () => committedOpen.value,
   open => {
     if (!open) {
       stopActiveMedia()
@@ -406,7 +612,7 @@ function shouldStealInitialFocus(drawer: HTMLElement | null, stage: HTMLElement)
 }
 
 watch(
-  () => props.open,
+  committedOpen,
   async (open, prevOpen, onCleanup) => {
     if (!open || prevOpen) return
     let cancelled = false
@@ -418,7 +624,7 @@ watch(
     if (drawer?.updateComplete) {
       await drawer.updateComplete
     }
-    if (cancelled || !props.open || isMediaFocusActive()) return
+    if (cancelled || !committedOpen.value || isMediaFocusActive()) return
     const stage = stageRef.value
     if (stage?.isConnected && shouldStealInitialFocus(drawer, stage)) {
       stage.focus({ preventScroll: true })
@@ -434,7 +640,7 @@ watch(
     () => (state.value.kind === 'video' || state.value.kind === 'audio' ? state.value.mediaKey : null)
   ],
   ([video, audio]) => {
-    if (mediaStopped.value || !props.open) return
+    if (mediaStopped.value || !committedOpen.value) return
     if (state.value.kind === 'video' && video) {
       bindActiveMedia('video', video)
     } else if (state.value.kind === 'audio' && audio) {
@@ -450,7 +656,7 @@ watch(
     if (nextKey !== prevKey) {
       videoAspectRatio.value = null
       stopActiveMedia()
-      if (nextKey && props.open) {
+      if (nextKey && committedOpen.value) {
         mediaStopped.value = false
       }
     }
@@ -463,13 +669,16 @@ onDeactivated(() => {
 })
 
 onActivated(() => {
-  if (props.open && mediaStopped.value) {
+  if (committedOpen.value && mediaStopped.value) {
     mediaStopped.value = false
     mediaActivationEpoch.value += 1
   }
 })
 
 onBeforeUnmount(() => {
+  const prevExtId = activePreviewExtension.value?.extension.manifest.id
+  if (prevExtId) extensionsStore?.markExtensionDirty(prevExtId, false)
+  extensionAbortController.abort()
   stopActiveMedia()
   videoBackfill.dispose()
   session.dispose()
@@ -480,14 +689,23 @@ onBeforeUnmount(() => {
  * 收起时也会派发同名事件并冒泡经过宿主。只认抽屉自己派发的那一份，否则鼠标悬停控制组按钮后
  * 移开（tooltip 收起）会被当成「关闭抽屉」的请求——表现为点一下按钮抽屉就关。
  */
-function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
+  if (!event.detail.open && extensionDirty.value) {
+    const ok = await confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
+    })
+    if (!ok) return
+    resetExtensionSessionState()
+  }
+  committedOpen.value = event.detail.open
   emit('update:open', event.detail.open)
 }
 
 function handleMediaLoaded(mediaKey: string, event: Event) {
   const element = event.target
-  if (!props.open || mediaStopped.value) return
+  if (!committedOpen.value || mediaStopped.value) return
   session.onMediaLoaded(mediaKey)
   if (element instanceof HTMLMediaElement && element.paused) {
     void Promise.resolve(element.play?.()).catch(() => {})
@@ -528,7 +746,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
   <web-ui-drawer
     ref="drawerRef"
     page-shift
-    :open="open"
+    :open="committedOpen"
     :placement="placement"
     .ariaDialogLabel="'资源预览'"
     draggable
@@ -543,7 +761,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       此时 dialog 是 display:none。加上 state.kind !== 'closed' && resource 让媒体元素随关闭一并卸载。
     -->
     <div
-      v-if="state.kind !== 'closed' && resource"
+      v-if="state.kind !== 'closed' && committedResource"
       ref="stageRef"
       tabindex="-1"
       autofocus
@@ -554,15 +772,45 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           : 'grid h-full w-full grid-rows-[minmax(0,1fr)] overflow-hidden mobile:h-(--wui-drawer-height)'
       "
     >
-      <div v-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
+      <div
+        v-if="activePreviewExtension && previewExtensionHost"
+        class="flex h-full w-full min-h-0 flex-col overflow-hidden"
+        data-preview-extension-host
+      >
+        <div
+          v-if="salvagedExtension"
+          role="status"
+          data-extension-salvage-banner
+          class="flex shrink-0 items-center justify-between gap-3 border-b border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2 text-xs text-(--wui-color-text-secondary)"
+        >
+          <span>该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。</span>
+          <button
+            type="button"
+            class="rounded-md border border-(--wui-color-border) px-2.5 py-1 text-xs text-(--wui-color-text)"
+            @click="dismissSalvage"
+          >
+            退出扩展视图
+          </button>
+        </div>
+        <ExtensionSlot
+          class="min-h-0 flex-1"
+          :extension="activePreviewExtension.extension"
+          slot-name="preview"
+          :host="previewExtensionHost"
+          :runtime="resolvedExtensionsRuntime"
+          @error="handleExtensionSlotError"
+        />
+      </div>
+
+      <div v-else-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
         <PreviewEmptyState
           fill="min-full"
           :title="state.title"
           :description="state.description"
           :icon="
-            !resource.available || state.reason === 'source-unavailable'
-              ? unavailableResourceIcon(resource.kind, state.source)
-              : resourceIcon(resource.kind)
+            !committedResource.available || state.reason === 'source-unavailable'
+              ? unavailableResourceIcon(committedResource.kind, state.source)
+              : resourceIcon(committedResource.kind)
           "
           :action-label="emptyStateAction?.label"
           @action="emptyStateAction?.run()"
@@ -574,7 +822,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法显示这张图像"
           description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -583,7 +831,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           ref="previewImageRef"
           :key="state.mediaKey"
           :src="state.src"
-          :alt="resource.title"
+          :alt="committedResource.title"
           :class="{ invisible: state.status === 'loading' }"
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
@@ -618,7 +866,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法播放这个视频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -633,7 +881,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           data-media-focus-surface
           role="region"
           tabindex="0"
-          :aria-label="resource.title"
+          :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
           class="video-box media-focus-surface relative flex max-h-full max-w-full bg-black"
           :class="[
@@ -648,7 +896,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             ref="videoRef"
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
-            :aria-label="resource.title"
+            :aria-label="committedResource.title"
             :class="videoAspectRatio ? 'size-full' : 'h-auto w-auto max-h-[100cqh] max-w-[100cqw]'"
             class="block bg-black"
             controls
@@ -690,7 +938,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           v-if="state.status === 'failed'"
           title="无法播放这段音频"
           description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -702,23 +950,23 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           data-audio-focus-card
           tabindex="0"
           role="region"
-          :aria-label="resource.title"
+          :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
           class="audio-focus-card media-focus-surface relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl p-6"
         >
           <ResourceThumbnail
             class="!size-24 !rounded-3xl"
-            :kind="resource.kind"
+            :kind="committedResource.kind"
             detail
-            :unavailable="!resource.available"
+            :unavailable="!committedResource.available"
             :source="session.source.value"
             :media-url="session.source.value?.mediaUrl ?? null"
             :thumbnail-url="session.source.value?.thumbnailUrl ?? null"
           />
           <web-ui-middle-ellipsis
             class="w-full max-w-full text-center text-base font-medium text-(--wui-color-text)"
-            :text="resource.title"
-            :aria-label="resource.title"
+            :text="committedResource.title"
+            :aria-label="committedResource.title"
             role="text"
           />
           <audio
@@ -774,7 +1022,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           fill="document"
           title="无法读取这个文件"
           :description="state.error"
-          :icon="unavailableResourceIcon(resource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -807,7 +1055,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
 
       <PreviewMoreMenu
         v-if="moreMenuSource"
-        :resource="resource"
+        :resource="committedResource"
         :source="moreMenuSource"
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"

@@ -21,6 +21,7 @@ export interface MenuCommandHandlers {
   navigateBack(): void
   navigateForward(): void
   openSettings(): void
+  openExtensions(): void
   openDocumentation(): void
   copyAsPlainText(): void
   pasteAsPlainText(): void
@@ -37,6 +38,7 @@ const HANDLER_BY_COMMAND: Record<string, keyof MenuCommandHandlers> = {
   [Command.CommandNavigateBack]: 'navigateBack',
   [Command.CommandNavigateForward]: 'navigateForward',
   [Command.CommandOpenSettings]: 'openSettings',
+  [Command.CommandOpenExtensions]: 'openExtensions',
   [Command.CommandOpenDocumentation]: 'openDocumentation',
   [Command.CommandCopyAsPlainText]: 'copyAsPlainText',
   [Command.CommandPasteAsPlainText]: 'pasteAsPlainText'

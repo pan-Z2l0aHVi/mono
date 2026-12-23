@@ -424,6 +424,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await waitFor(() => host.querySelector('web-ui-dialog[data-settings-dialog]') !== null, '设置弹窗挂载完成')
     const galleryBtn = host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
     const mapBtn = host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
+    const extensionsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!
     const settingsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
     await userEvent.tab() // 资源库
@@ -434,6 +435,8 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => router.currentRoute.value.path === '/map', 'Enter 切换到关系图谱页')
 
+    await userEvent.tab() // 扩展中心
+    expect(document.activeElement).toBe(extensionsBtn)
     await userEvent.tab() // 设置
     expect(document.activeElement).toBe(settingsBtn)
     await userEvent.keyboard(' ')
