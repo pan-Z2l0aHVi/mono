@@ -86,6 +86,7 @@ interface PrecomputedUniverseKinematics {
   sysClockKeyById: Map<number, string>
   planets: PrecomputedPlanetOrbit[]
   comets: PrecomputedCometOrbit[]
+  systemCount: number
   planetCount: number
   cometCount: number
 }
@@ -94,7 +95,12 @@ const precomputedCache = new WeakMap<RenderUniverse, PrecomputedUniverseKinemati
 
 function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverseKinematics {
   const cached = precomputedCache.get(universe)
-  if (cached && cached.planetCount === universe.planets.length && cached.cometCount === universe.comets.length) {
+  if (
+    cached &&
+    cached.systemCount === universe.systems.length &&
+    cached.planetCount === universe.planets.length &&
+    cached.cometCount === universe.comets.length
+  ) {
     return cached
   }
   const sysClockKeyById = new Map<number, string>()
@@ -126,6 +132,7 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     sysClockKeyById,
     planets,
     comets,
+    systemCount: universe.systems.length,
     planetCount: universe.planets.length,
     cometCount: universe.comets.length
   }
@@ -188,7 +195,7 @@ const STAR_WOBBLE_MAX_AMP = 68
 export const STAR_N_BODY_MAX_OFFSET = 88
 
 /**
- * 为多星系统（双星及 3 颗及以上星团）计算单颗恒星在自身引力势阱内的独立有界混沌多体扰动：
+ * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界混沌多体扰动：
  * 叠加较大径向呼吸、独立切向角相位差速漂移与三谐波无理频率比利萨如位移，并对相对静态坐标的
  * 总位移施加 C∞ 平滑饱和（88 * tanh(d / 88)），确保位移严格小于 88px（低于后端 108px 内核缓冲）；
  * t=0 时恒与静态布局严格一致。
@@ -397,6 +404,9 @@ export interface EvaluateUniverseOptions {
   includedPlanetIds?: ReadonlySet<string>
   /** 若提供，则仅求值星系与恒星（用于先算出视口 visibleSystemIds 再二次筛选行星） */
   systemsAndStarsOnly?: boolean
+  /** 复用已求值的星系与恒星坐标，避免视锥裁剪二次求值 */
+  precomputedSystems?: Map<number, EvaluatedSystemPos>
+  precomputedStars?: Map<string, WorldPoint>
 }
 
 export function evaluateUniversePositions(
@@ -413,30 +423,37 @@ export function evaluateUniversePositions(
   const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
   const pre = getPrecomputedKinematics(universe)
 
-  const systems = new Map<number, EvaluatedSystemPos>()
-  const sysCoreTimeById = new Map<number, number>()
-  const sysStarCountById = new Map<number, number>()
-  for (const sys of universe.systems) {
-    let coreTime = masterTime
-    if (hasCoreOffsets) {
-      const sk = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
-      coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
+  let systems: Map<number, EvaluatedSystemPos>
+  let stars: Map<string, WorldPoint>
+  if (options?.precomputedSystems && options?.precomputedStars) {
+    systems = options.precomputedSystems
+    stars = options.precomputedStars
+  } else {
+    systems = new Map<number, EvaluatedSystemPos>()
+    const sysCoreTimeById = new Map<number, number>()
+    const sysStarCountById = new Map<number, number>()
+    for (const sys of universe.systems) {
+      let coreTime = masterTime
+      if (hasCoreOffsets) {
+        const sk = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
+        coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(sk) ?? 0)
+      }
+      sysCoreTimeById.set(sys.id, coreTime)
+      sysStarCountById.set(sys.id, sys.starIds.length)
+      systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
     }
-    sysCoreTimeById.set(sys.id, coreTime)
-    sysStarCountById.set(sys.id, sys.starIds.length)
-    systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
-  }
 
-  const stars = new Map<string, WorldPoint>()
-  for (const star of universe.stars) {
-    const pos = evaluateStarPosition(
-      star,
-      systems.get(star.systemId),
-      sysCoreTimeById.get(star.systemId) ?? masterTime,
-      (sysStarCountById.get(star.systemId) ?? 0) >= 3
-    )
-    const off = transitionOffsets?.get(`star:${star.id}`)
-    stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
+    stars = new Map<string, WorldPoint>()
+    for (const star of universe.stars) {
+      const pos = evaluateStarPosition(
+        star,
+        systems.get(star.systemId),
+        sysCoreTimeById.get(star.systemId) ?? masterTime,
+        (sysStarCountById.get(star.systemId) ?? 0) >= 3
+      )
+      const off = transitionOffsets?.get(`star:${star.id}`)
+      stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
+    }
   }
 
   const planets = new Map<string, EvaluatedPlanetPos>()

@@ -145,9 +145,9 @@ const (
 	cometVisualRadius        = 8.2
 	minBodyClearance         = 14.0 // 任意两天体可视外缘间保底净空距离
 	sOrbitNearGap            = 58.0 // 近恒星 S 型轨道间距：留出卫星/土星环净空防碰撞
-	sOrbitFarGap             = 26.0 // 远轨道 S 型紧凑间距：严格大于微观行星外环直径（2*11.2=22.4）防本体碰撞
+	sOrbitFarGap             = 26.0 // 远轨道 S 型紧凑间距：严格大于微观行星外环直径（当前 2*9.3=18.6，保留余量）防本体碰撞
 	pOrbitNearGap            = 62.0 // 近多星核 P 型轨道间距：留出卫星/土星环净空
-	pOrbitFarGap             = 29.0 // 远轨道 P 型紧凑间距：严格大于微观共享行星外环直径（2*12.44=24.88）
+	pOrbitFarGap             = 29.0 // 远轨道 P 型紧凑间距：严格大于微观共享行星外环直径（当前 2*10.16=20.32，保留余量）
 	orbitGapDecay            = 3.5  // 轨道间距从 nearGap 指数衰减到 farGap 的特征圈数
 	labelSafeBand            = 28.0
 	focusEcc                 = 0.16

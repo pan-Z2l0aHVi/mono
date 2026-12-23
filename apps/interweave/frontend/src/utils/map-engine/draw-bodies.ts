@@ -974,7 +974,7 @@ export function drawCometsAndPlanets(
       bucket.push({ x, y, r })
     }
     const searchRingPlanets: Array<{ x: number; y: number; r: number }> = []
-    const piePlanets: Array<{ pl: RenderPlanet; x: number; y: number; isDimmed: boolean }> = []
+    const piePlanets: Array<{ pl: RenderPlanet; x: number; y: number; spinAngle: number; isDimmed: boolean }> = []
 
     for (const pl of visiblePlanets) {
       const isHl = hl.highlightedPlanets.has(pl.id)
@@ -987,7 +987,7 @@ export function drawCometsAndPlanets(
         searchRingPlanets.push({ x: p.x, y: p.y, r: pl.radius })
       }
       if (pl.starIds.length >= 2) {
-        piePlanets.push({ pl, x: p.x, y: p.y, isDimmed })
+        piePlanets.push({ pl, x: p.x, y: p.y, spinAngle: p.spinAngle, isDimmed })
         continue
       }
       const st = pl.starIds[0] ? starById.get(pl.starIds[0]) : undefined
@@ -1015,11 +1015,10 @@ export function drawCometsAndPlanets(
     flushPlanetDots(activePlanetDots, 0.94)
 
     for (const item of piePlanets) {
-      const { pl, x, y, isDimmed } = item
-      const p = positions.planets.get(pl.id)!
+      const { pl, x, y, spinAngle, isDimmed } = item
       ctx.save()
       ctx.globalAlpha = isDimmed ? FOCUS_DIM_ALPHAS.body : 0.94
-      drawPlanetPieDisc(ctx, theme, x, y, pl.radius, pl.starIds, starById, zoom, p.spinAngle, false)
+      drawPlanetPieDisc(ctx, theme, x, y, pl.radius, pl.starIds, starById, zoom, spinAngle, false)
       ctx.restore()
     }
 

@@ -578,7 +578,9 @@ export const defineMapCanvasRenderer = () =>
         lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets, {
           skipPlanets: skipSubpixelPlanets,
           visibleSystemIds: vis,
-          includedPlanetIds
+          includedPlanetIds,
+          precomputedSystems: coarse.systems,
+          precomputedStars: coarse.stars
         })
         return
       }

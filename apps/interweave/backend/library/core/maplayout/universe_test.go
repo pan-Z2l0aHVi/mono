@@ -271,10 +271,10 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		}
 	}
 
-	// 4. 在 t=0 及未来任意公转时刻，恒星与 S/P 行星按本体外环安全半径保持零碰撞且落入 Bounds 内。
+	// 4. 在 t=0 及未来任意公转时刻，恒星与 S/P 行星按本体外环安全半径保持零碰撞、跨星系不重叠且落入 Bounds 内。
 	const (
-		sSafeBodyR = 11.2  // 微观 S 型行星外环半径
-		pSafeBodyR = 12.44 // 微观 P 型共享行星外环半径
+		sSafeBodyR = 9.3   // 微观 S 型行星外环半径（7.5*0.92 + 2.4，与 metrics.ts 同步）
+		pSafeBodyR = 10.16 // 微观 P 型共享行星外环半径（8.0*0.92 + 2.8，与 metrics.ts 同步）
 	)
 	type body struct {
 		id   string
@@ -332,6 +332,16 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 				visR = pSafeBodyR
 			}
 			bodies = append(bodies, body{id: p.ResourceID, x: px, y: py, r: p.Radius, visR: visR, sys: p.SystemID})
+		}
+		// 跨星系包围圆两两零重叠
+		for i := 0; i < len(res.Systems); i++ {
+			for j := i + 1; j < len(res.Systems); j++ {
+				sa, sb := res.Systems[i], res.Systems[j]
+				pa, pb := sysPos[sa.ID], sysPos[sb.ID]
+				if d := math.Hypot(pa[0]-pb[0], pa[1]-pb[1]); d < sa.BoundingRadius+sb.BoundingRadius {
+					t.Fatalf("t=%.1f systems %d and %d overlap: dist=%.2f < sumR=%.2f", tSec, sa.ID, sb.ID, d, sa.BoundingRadius+sb.BoundingRadius)
+				}
+			}
 		}
 		// 恒星之间、同星系内行星之间全时刻严格零碰撞且全部天体不越界
 		for i := 0; i < len(bodies); i++ {
@@ -1062,18 +1072,22 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 		}
 	}
 	// 验证同一星系内任意两颗行星在 t=0 按微观外环半径严格无碰撞
+	const (
+		sMicroOuterR = 9.3   // 7.5*0.92 + 2.4
+		pMicroOuterR = 10.16 // 8.0*0.92 + 2.8
+	)
 	for i := 0; i < len(res.Planets); i++ {
-		visI := 11.2
+		visI := sMicroOuterR
 		if res.Planets[i].Shared {
-			visI = 12.44
+			visI = pMicroOuterR
 		}
 		for j := i + 1; j < len(res.Planets); j++ {
 			if res.Planets[i].SystemID != res.Planets[j].SystemID {
 				continue
 			}
-			visJ := 11.2
+			visJ := sMicroOuterR
 			if res.Planets[j].Shared {
-				visJ = 12.44
+				visJ = pMicroOuterR
 			}
 			d := math.Hypot(res.Planets[i].X-res.Planets[j].X, res.Planets[i].Y-res.Planets[j].Y)
 			minSafe := visI + visJ + 1.0
