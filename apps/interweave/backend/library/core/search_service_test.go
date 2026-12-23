@@ -205,3 +205,152 @@ func TestListTagsAndBoundedMapsZeroDanglingEdges(t *testing.T) {
 		t.Fatalf("unexpected bounded local map: resources=%d cooccurring=%+v", len(lm.Resources), lm.CooccurringTags)
 	}
 }
+
+func TestSearchResources_AdvancedFiltersAndSorts(t *testing.T) {
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	tmpDir := t.TempDir()
+	pngSmall := filepath.Join(tmpDir, "small.png")
+	pngBig := filepath.Join(tmpDir, "big.png")
+	docFile := filepath.Join(tmpDir, "guide.pdf")
+	untaggedFile := filepath.Join(tmpDir, "plain.txt")
+
+	pngHeader := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+		0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+		0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+		0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+		0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+		0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+		0x42, 0x60, 0x82,
+	}
+	bigPNG := append(append([]byte{}, pngHeader...), make([]byte, 512)...)
+	if err := os.WriteFile(pngSmall, pngHeader, 0o644); err != nil {
+		t.Fatalf("write pngSmall: %v", err)
+	}
+	if err := os.WriteFile(pngBig, bigPNG, 0o644); err != nil {
+		t.Fatalf("write pngBig: %v", err)
+	}
+	if err := os.WriteFile(docFile, []byte("%PDF-1.4\nhello world"), 0o644); err != nil {
+		t.Fatalf("write docFile: %v", err)
+	}
+	if err := os.WriteFile(untaggedFile, []byte("untagged"), 0o644); err != nil {
+		t.Fatalf("write untaggedFile: %v", err)
+	}
+
+	rSmall, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Zeta Small", Kind: storage.SourceTypeFile, Location: pngSmall, Tags: []string{"ui", "beta"},
+	})
+	if err != nil {
+		t.Fatalf("create rSmall: %v", err)
+	}
+	rBig, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Alpha Big", Kind: storage.SourceTypeFile, Location: pngBig, Tags: []string{"ui", "alpha"},
+	})
+	if err != nil {
+		t.Fatalf("create rBig: %v", err)
+	}
+	rDoc, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Doc Guide", Kind: storage.SourceTypeFile, Location: docFile, Tags: []string{"docs"},
+	})
+	if err != nil {
+		t.Fatalf("create rDoc: %v", err)
+	}
+	rUntagged, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Plain Note", Kind: storage.SourceTypeFile, Location: untaggedFile,
+	})
+	if err != nil {
+		t.Fatalf("create rUntagged: %v", err)
+	}
+
+	// 1. TagMatchMode OR + ExcludeTags (ui OR docs -> rSmall, rBig, rDoc; exclude beta -> rBig, rDoc)
+	res, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		Tags:         []string{"ui", "docs"},
+		TagMatchMode: "or",
+		ExcludeTags:  []string{"beta"},
+	})
+	if err != nil || res.Total != 2 {
+		t.Fatalf("OR + excludeTags expected 2 items (rBig, rDoc), got err=%v total=%d", err, res.Total)
+	}
+
+	// 2. UntaggedOnly
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{UntaggedOnly: true})
+	if err != nil || res.Total != 1 || res.Items[0].Resource.ID != rUntagged.Resource.ID {
+		t.Fatalf("UntaggedOnly expected rUntagged, got err=%v total=%d", err, res.Total)
+	}
+
+	// 3. Query matches tag names
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{Query: "docs"})
+	if err != nil || res.Total != 1 || res.Items[0].Resource.ID != rDoc.Resource.ID {
+		t.Fatalf("Query tag name expected rDoc, got err=%v total=%d", err, res.Total)
+	}
+
+	// 4. Formats + GalleryOnly + NoItems (width/height=0 excluded; populated dimensions included)
+	resZero, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		Formats:     []string{".PNG"},
+		GalleryOnly: true,
+		NoItems:     true,
+	})
+	if err != nil || resZero.Total != 0 {
+		t.Fatalf("GalleryOnly without dimensions expected 0, got err=%v total=%d", err, resZero.Total)
+	}
+	if _, err := db.SqlDB().ExecContext(ctx, `INSERT OR REPLACE INTO source_media_meta (source_id, width, height, duration_ms, updated_at) VALUES (?, 100, 100, 0, 1), (?, 100, 100, 0, 1)`, rSmall.Sources[0].ID, rBig.Sources[0].ID); err != nil {
+		t.Fatalf("set source dimensions: %v", err)
+	}
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{
+		Formats:     []string{".PNG"},
+		GalleryOnly: true,
+		NoItems:     true,
+	})
+	if err != nil || res.Total != 2 || len(res.Items) != 0 {
+		t.Fatalf("Formats+GalleryOnly+NoItems expected total=2 items=0, got err=%v total=%d len=%d", err, res.Total, len(res.Items))
+	}
+
+	// 5. SortBy tag_name asc & desc
+	resAsc, err := lib.SearchResources(ctx, core.SearchResourcesQuery{SortBy: "tag_name", SortOrder: "asc"})
+	if err != nil || len(resAsc.Items) != 4 || resAsc.Items[0].Resource.ID != rUntagged.Resource.ID || resAsc.Items[1].Resource.ID != rBig.Resource.ID {
+		t.Fatalf("tag_name asc unexpected order: err=%v items=%v", err, resAsc.Items)
+	}
+	resDesc, err := lib.SearchResources(ctx, core.SearchResourcesQuery{SortBy: "tag_name", SortOrder: "desc"})
+	if err != nil || len(resDesc.Items) != 4 || resDesc.Items[3].Resource.ID != rUntagged.Resource.ID {
+		t.Fatalf("tag_name desc unexpected order: err=%v items=%v", err, resDesc.Items)
+	}
+
+	// 6. SortBy size_bytes desc (fingerprint-backed)
+	fpStore := storage.FingerprintStore{}
+	if err := fpStore.Upsert(ctx, db.SqlDB(), rSmall.Sources[0].ID, rSmall.Sources[0].Location, storage.FingerprintState{Size: 67, Modified: 1}); err != nil {
+		t.Fatalf("upsert small fp: %v", err)
+	}
+	if err := fpStore.Upsert(ctx, db.SqlDB(), rBig.Sources[0].ID, rBig.Sources[0].Location, storage.FingerprintState{Size: 579, Modified: 1}); err != nil {
+		t.Fatalf("upsert big fp: %v", err)
+	}
+	resSize, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		Kind:      "image",
+		SortBy:    "size_bytes",
+		SortOrder: "desc",
+	})
+	if err != nil || len(resSize.Items) != 2 || resSize.Items[0].Resource.ID != rBig.Resource.ID || resSize.Items[1].Resource.ID != rSmall.Resource.ID {
+		t.Fatalf("size_bytes desc expected rBig then rSmall, got err=%v items=%v", err, resSize.Items)
+	}
+
+	// 7. ExtractSourceFormat handles URL trailing slashes & query
+	if got := core.ExtractSourceFormat(storage.SourceModel{Type: storage.SourceTypeURL, Location: "https://example.com/assets/photo.WEBP/?v=1#top"}); got != "webp" {
+		t.Fatalf("ExtractSourceFormat URL = %q, want webp", got)
+	}
+
+	// 8. Validation errors: mutually exclusive untaggedOnly + tags, overlapping tags/excludeTags, invalid kind
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{UntaggedOnly: true, Tags: []string{"ui"}}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for untaggedOnly+tags, got %v", err)
+	}
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Tags: []string{"ui"}, ExcludeTags: []string{"ui"}}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for overlapping tags/excludeTags, got %v", err)
+	}
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Kind: "bogus"}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for invalid kind, got %v", err)
+	}
+}

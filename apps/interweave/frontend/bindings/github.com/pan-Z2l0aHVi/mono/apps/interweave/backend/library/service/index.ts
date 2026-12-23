@@ -53,6 +53,11 @@ export {
     SyncReconcileResultDTO,
     SyncSubdirCountDTO,
     TagDTO,
+    UIFilterCommandDTO,
+    UIFilterCriteriaDTO,
+    UIGalleryFilterStateDTO,
+    UILibraryFilterStateDTO,
+    UIViewStateDTO,
     UniverseBoundsDTO,
     UniverseDTO
 } from "./models.js";

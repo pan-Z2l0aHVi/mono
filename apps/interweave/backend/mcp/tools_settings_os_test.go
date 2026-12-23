@@ -141,6 +141,7 @@ func newPR2TestServer(t *testing.T, osExec OSExecutor) (*Server, *core.Library, 
 			return *cur, nil
 		},
 		OS: osExec,
+		UI: newFakeUIViewController(true, true, "library"),
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -153,7 +154,7 @@ func newPR2TestServer(t *testing.T, osExec OSExecutor) (*Server, *core.Library, 
 	return srv, rt.Core(), "http://" + st.ListenAddr + "/mcp", cur
 }
 
-func TestPR2_All32ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
+func TestAll38ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 	_, _, endpoint, _ := newPR2TestServer(t, &fakeOSExecutor{})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -169,8 +170,8 @@ func TestPR2_All32ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(listRes.Tools) != 35 {
-		t.Fatalf("expected 35 total MCP tools (PR1+PR2+tag lifecycle), got %d", len(listRes.Tools))
+	if len(listRes.Tools) != 38 {
+		t.Fatalf("expected 38 total MCP tools (PR1+PR2+tag lifecycle+UI filter), got %d", len(listRes.Tools))
 	}
 
 	byName := make(map[string]*mcpSDK.Tool, len(listRes.Tools))
@@ -188,6 +189,9 @@ func TestPR2_All32ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 		"os_reveal_resource": {false, false, true, true},
 		"os_set_wallpaper":   {false, true, true, true},
 		"os_get_default_app": {true, false, true, false},
+		"ui_get_view_state":  {true, false, true, false},
+		"ui_apply_filter":    {false, false, true, false},
+		"ui_clear_filter":    {false, false, true, false},
 	}
 	for name, want := range pr2Expected {
 		tool, ok := byName[name]

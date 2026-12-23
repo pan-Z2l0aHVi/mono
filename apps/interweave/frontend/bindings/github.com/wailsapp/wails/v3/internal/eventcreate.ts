@@ -25,10 +25,11 @@ function configure() {
         "library:source-availability-changed": $$createType3,
         "library:sync-batch-applied": $$createType4,
         "library:sync-folder-changed": $$createType5,
+        "library:ui-filter-command": $$createType6,
         "library:urls-dropped": $$createType1,
-        "menu:command": $$createType6,
-        "menu:tree-changed": $$createType8,
-        "settings:changed": $$createType9,
+        "menu:command": $$createType7,
+        "menu:tree-changed": $$createType9,
+        "settings:changed": $$createType10,
     }));
 }
 
@@ -39,9 +40,10 @@ const $$createType2 = service$0.ResourceBatchProgressDTO.createFrom;
 const $$createType3 = service$0.SourceAvailabilityEventDTO.createFrom;
 const $$createType4 = service$0.SyncBatchEventDTO.createFrom;
 const $$createType5 = service$0.SyncFolderEventDTO.createFrom;
-const $$createType6 = menu$0.MenuCommand.createFrom;
-const $$createType7 = menu$0.MenuItem.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = settings$0.Snapshot.createFrom;
+const $$createType6 = service$0.UIFilterCommandDTO.createFrom;
+const $$createType7 = menu$0.MenuCommand.createFrom;
+const $$createType8 = menu$0.MenuItem.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = settings$0.Snapshot.createFrom;
 
 configure();

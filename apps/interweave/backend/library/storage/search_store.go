@@ -9,19 +9,30 @@ import (
 // ResourceSearchFilter 描述持久化层的资源检索条件，供 core 组合复杂只读查询。
 type ResourceSearchFilter struct {
 	// KeywordLike 为已转义的 LIKE 模式（如 "%foo%"），空字符串表示不按关键词过滤。
+	// 匹配标题、备注、标签名及任意 Source 路径。
 	KeywordLike string
-	// TagNames 要求资源同时拥有全部指定标准标签名（AND 语义）。
+	// TagNames 要求资源匹配的语义标签标准名；具体语义由 TagMatchMode 控制（默认 "and"）。
 	TagNames []string
-	// SourceType 非空时要求资源至少包含一个该类型的 Source。
+	// TagMatchMode 控制 TagNames 的匹配逻辑："and"（默认，全部命中）或 "or"（任一命中）。
+	TagMatchMode string
+	// ExcludeTagNames 要求资源不得包含其中任一标准标签名。
+	ExcludeTagNames []string
+	// UntaggedOnly 为 true 时仅返回没有任何语义标签的资源。
+	UntaggedOnly bool
+	// SourceType 非空时要求资源包含该类型的非空 Source。
 	SourceType SourceType
-	// Available 非 nil 时要求首选 Source 的可用性与之匹配。
+	// SourceTypePreferredOnly 为 true 时 SourceType 仅匹配首选 Source（画廊语义）；否则匹配任意 Source。
+	SourceTypePreferredOnly bool
+	// Available 非 nil 时按聚合可用性过滤：true 表示至少一个 Source 可用，false 表示无可用 Source。
 	Available *bool
-	// SortColumn 仅允许 "created_at" | "updated_at" | "title"（由调用方规范化）。
+	// SortColumn 仅允许 "created_at" | "updated_at" | "title" | "tag_name"（由调用方规范化）。
 	SortColumn string
 	// SortDesc 为 true 时降序，false 时升序。
 	SortDesc bool
-	Limit    int
-	Offset   int
+	// NoLimit 为 true 时忽略 Limit/Offset 返回全部满足 SQL 条件的候选行（供 Go 层派生精筛）。
+	NoLimit bool
+	Limit   int
+	Offset  int
 }
 
 // TagCountModel 表示标签及其当前关联的资源总数。
@@ -43,37 +54,82 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 				SELECT 1 FROM sources s
 				WHERE s.resource_id = r.id AND LOWER(s.location) LIKE LOWER(?) ESCAPE '\'
 			)
+			OR EXISTS (
+				SELECT 1 FROM taggings tg
+				INNER JOIN tags t ON t.id = tg.tag_id
+				WHERE tg.resource_id = r.id AND LOWER(t.name) LIKE LOWER(?) ESCAPE '\'
+			)
 		)`)
-		args = append(args, filter.KeywordLike, filter.KeywordLike, filter.KeywordLike)
+		args = append(args, filter.KeywordLike, filter.KeywordLike, filter.KeywordLike, filter.KeywordLike)
 	}
 
-	for _, tagName := range filter.TagNames {
-		conditions = append(conditions, `EXISTS (
+	if filter.UntaggedOnly {
+		conditions = append(conditions, `NOT EXISTS (
+			SELECT 1 FROM taggings tg
+			WHERE tg.resource_id = r.id
+		)`)
+	} else if len(filter.TagNames) > 0 {
+		if filter.TagMatchMode == "or" {
+			ph := placeholders(len(filter.TagNames))
+			conditions = append(conditions, `EXISTS (
+				SELECT 1 FROM taggings tg
+				INNER JOIN tags t ON t.id = tg.tag_id
+				WHERE tg.resource_id = r.id AND t.name IN (`+ph+`)
+			)`)
+			for _, tagName := range filter.TagNames {
+				args = append(args, tagName)
+			}
+		} else {
+			for _, tagName := range filter.TagNames {
+				conditions = append(conditions, `EXISTS (
+					SELECT 1 FROM taggings tg
+					INNER JOIN tags t ON t.id = tg.tag_id
+					WHERE tg.resource_id = r.id AND t.name = ?
+				)`)
+				args = append(args, tagName)
+			}
+		}
+	}
+
+	if len(filter.ExcludeTagNames) > 0 {
+		ph := placeholders(len(filter.ExcludeTagNames))
+		conditions = append(conditions, `NOT EXISTS (
 			SELECT 1 FROM taggings tg
 			INNER JOIN tags t ON t.id = tg.tag_id
-			WHERE tg.resource_id = r.id AND t.name = ?
+			WHERE tg.resource_id = r.id AND t.name IN (`+ph+`)
 		)`)
-		args = append(args, tagName)
+		for _, tagName := range filter.ExcludeTagNames {
+			args = append(args, tagName)
+		}
 	}
 
 	if filter.SourceType != "" {
-		conditions = append(conditions, `EXISTS (
-			SELECT 1 FROM sources s
-			WHERE s.resource_id = r.id AND s.type = ? AND s.location != ''
-		)`)
+		if filter.SourceTypePreferredOnly {
+			conditions = append(conditions, `EXISTS (
+				SELECT 1 FROM sources s
+				WHERE s.resource_id = r.id AND s.is_preferred = 1 AND s.type = ? AND s.location != ''
+			)`)
+		} else {
+			conditions = append(conditions, `EXISTS (
+				SELECT 1 FROM sources s
+				WHERE s.resource_id = r.id AND s.type = ? AND s.location != ''
+			)`)
+		}
 		args = append(args, string(filter.SourceType))
 	}
 
 	if filter.Available != nil {
-		avail := 0
 		if *filter.Available {
-			avail = 1
+			conditions = append(conditions, `EXISTS (
+				SELECT 1 FROM sources s
+				WHERE s.resource_id = r.id AND s.available = 1
+			)`)
+		} else {
+			conditions = append(conditions, `NOT EXISTS (
+				SELECT 1 FROM sources s
+				WHERE s.resource_id = r.id AND s.available = 1
+			)`)
 		}
-		conditions = append(conditions, `EXISTS (
-			SELECT 1 FROM sources s
-			WHERE s.resource_id = r.id AND s.is_preferred = 1 AND s.available = ?
-		)`)
-		args = append(args, avail)
 	}
 
 	whereClause := ""
@@ -86,27 +142,46 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	if err := q.QueryRowContext(ctx, countSQL, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	if total == 0 || filter.Offset >= total {
+	if total == 0 {
+		return []ResourceModel{}, total, nil
+	}
+	if !filter.NoLimit && (filter.Limit <= 0 || filter.Offset >= total) {
 		return []ResourceModel{}, total, nil
 	}
 
-	orderCol := "r.created_at"
-	switch filter.SortColumn {
-	case "updated_at":
-		orderCol = "r.updated_at"
-	case "title":
-		orderCol = "LOWER(r.title)"
-	}
 	dir := "DESC"
 	if !filter.SortDesc {
 		dir = "ASC"
 	}
 
-	querySQL := fmt.Sprintf(
-		"SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at FROM resources r LEFT JOIN sync_resource_meta m ON m.resource_id = r.id%s ORDER BY %s %s, r.id ASC LIMIT ? OFFSET ?",
-		whereClause, orderCol, dir,
-	)
-	queryArgs := append(append([]any{}, args...), filter.Limit, filter.Offset)
+	orderClause := fmt.Sprintf("r.created_at %s, r.id ASC", dir)
+	switch filter.SortColumn {
+	case "updated_at":
+		orderClause = fmt.Sprintf("r.updated_at %s, r.id ASC", dir)
+	case "title":
+		orderClause = fmt.Sprintf("LOWER(r.title) %s, r.id ASC", dir)
+	case "tag_name":
+		orderClause = fmt.Sprintf(
+			"COALESCE((SELECT MIN(LOWER(t.name)) FROM taggings tg INNER JOIN tags t ON t.id = tg.tag_id WHERE tg.resource_id = r.id), '') %s, LOWER(r.title) %s, r.id ASC",
+			dir, dir,
+		)
+	}
+
+	var querySQL string
+	queryArgs := append([]any{}, args...)
+	if filter.NoLimit {
+		querySQL = fmt.Sprintf(
+			"SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at FROM resources r LEFT JOIN sync_resource_meta m ON m.resource_id = r.id%s ORDER BY %s",
+			whereClause, orderClause,
+		)
+	} else {
+		querySQL = fmt.Sprintf(
+			"SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at FROM resources r LEFT JOIN sync_resource_meta m ON m.resource_id = r.id%s ORDER BY %s LIMIT ? OFFSET ?",
+			whereClause, orderClause,
+		)
+		queryArgs = append(queryArgs, filter.Limit, filter.Offset)
+	}
+
 	rows, err := q.QueryContext(ctx, querySQL, queryArgs...)
 	if err != nil {
 		return nil, 0, err

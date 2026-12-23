@@ -56,6 +56,7 @@ export {
   isSourceAvailabilityEvent,
   isSyncBatchEvent,
   isSyncFolderEvent,
+  isUIFilterCommandEvent,
   requireFilePreviewDTO,
   requireMapDTO,
   requireResourceDTO,
@@ -74,7 +75,13 @@ export {
   type LibraryRuntime,
   type LibrarySourceCapabilities,
   type LibrarySyncCapabilities,
-  type LibrarySystemCapabilities
+  type LibrarySystemCapabilities,
+  type LibraryUICapabilities,
+  type UIFilterCommandDTO,
+  type UIFilterCriteriaDTO,
+  type UIGalleryFilterStateDTO,
+  type UILibraryFilterStateDTO,
+  type UIViewStateDTO
 } from '../../../interweave/frontend/src/services/library/types'
 
 export type {

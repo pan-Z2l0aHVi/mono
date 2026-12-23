@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { WebUiCombobox, WebUiEvent, WebUiInput, WebUiSelect } from '@greypan/web-ui'
 import {
+  cooliconsBox,
   heroiconsBarsArrowDown16Solid,
   heroiconsBarsArrowUp16Solid,
+  keylineIconsFilter,
   lucideChevronUp,
   lucideListFilter,
   lucideListRestart,
@@ -19,34 +21,58 @@ import {
 import { computed, nextTick, ref } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import ResourceTag from '@/components/resource-tag/index.vue'
+import TagPill from '@/components/tag-pill/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
-import type { AvailabilityFilter, ResourceKind, SortDirection, SortOption, SourceType } from '@/stores/library'
+import type {
+  AvailabilityFilter,
+  FilterOrigin,
+  ResourceKind,
+  SortDirection,
+  SortOption,
+  SourceType,
+  TagColor
+} from '@/stores/library'
 
-const props = defineProps<{
-  searchQuery: string
-  filterSource: SourceType | 'all'
-  filterKind: ResourceKind | 'all'
-  filterAvailability: AvailabilityFilter
-  filterTags: string[]
-  sort: SortOption
-  sortDirection: SortDirection
-  allTagNames: string[]
-  hasActiveFilter: boolean
-  filterOpen: boolean
-  searchOpen: boolean
-  selectionMode: boolean
-  selectedCount: number
-  /** 当前筛选后的可见条目数：没有可选项时全选/取消全选都无从谈起，button 必须禁用。 */
-  visibleCount: number
-  allVisibleSelected: boolean
-  mobile: boolean
-  canGoBack: boolean
-  canGoForward: boolean
-  canRestore: boolean
-  unavailable?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    searchQuery: string
+    filterSource: SourceType | 'all'
+    filterKind: ResourceKind | 'all'
+    filterAvailability: AvailabilityFilter
+    filterTags: string[]
+    excludeTags?: string[]
+    untaggedOnly?: boolean
+    selectedFormats?: string[]
+    filterOrigin?: FilterOrigin
+    tagColors?: Record<string, TagColor>
+    sort: SortOption
+    sortDirection: SortDirection
+    allTagNames: string[]
+    hasActiveFilter: boolean
+    filterOpen: boolean
+    searchOpen: boolean
+    selectionMode: boolean
+    selectedCount: number
+    /** 当前筛选后的可见条目数：没有可选项时全选/取消全选都无从谈起，button 必须禁用。 */
+    visibleCount: number
+    allVisibleSelected: boolean
+    mobile: boolean
+    canGoBack: boolean
+    canGoForward: boolean
+    canRestore: boolean
+    unavailable?: boolean
+  }>(),
+  {
+    excludeTags: () => [],
+    untaggedOnly: false,
+    selectedFormats: () => [],
+    filterOrigin: 'user',
+    tagColors: () => ({})
+  }
+)
 
 const emit = defineEmits<{
   'update:searchQuery': [value: string]
@@ -54,10 +80,15 @@ const emit = defineEmits<{
   'update:filterKind': [value: ResourceKind | 'all']
   'update:filterAvailability': [value: AvailabilityFilter]
   'update:filterTags': [value: string[]]
+  'update:untaggedOnly': [value: boolean]
+  toggleIncludeTag: [tag: string]
+  toggleExcludeTag: [tag: string]
+  toggleFormat: [format: string]
   'update:sort': [value: SortOption]
   'update:sortDirection': [value: SortDirection]
   'update:filterOpen': [value: boolean]
   'update:searchOpen': [value: boolean]
+  openAdvancedFilter: []
   add: []
   select: []
   selectAll: []
@@ -74,13 +105,20 @@ const controlsRef = ref<HTMLElement>()
 const selectButtonRef = ref<HTMLElement>()
 const selectAllButtonRef = ref<HTMLElement>()
 const confirmButtonRef = ref<HTMLElement>()
+
+const advancedFilterCount = computed(
+  () => props.filterTags.length + props.excludeTags.length + (props.untaggedOnly ? 1 : 0) + props.selectedFormats.length
+)
+
 const hasPanelFilter = computed(
   () =>
     props.filterSource !== 'all' ||
     props.filterKind !== 'all' ||
     props.filterAvailability !== 'all' ||
-    props.filterTags.length > 0
+    advancedFilterCount.value > 0
 )
+
+const showActiveChipsRow = computed(() => props.hasActiveFilter || props.filterOrigin === 'mcp')
 
 function focusButton(button: HTMLElement | undefined) {
   button?.shadowRoot?.querySelector<HTMLButtonElement>('button')?.focus()
@@ -96,13 +134,6 @@ function handleSelectionToggle() {
   )
 }
 
-/*
- * 展开/收起、焦点与 Escape 都归 useExpandingField：它自己把监听挂到这两个 ref 上，
- * 这里只交引用，模板里不再需要绑定这些事件。
- *
- * 有搜索条件时不收起：条件已经在筛列表，收起搜索框会把它一起藏掉，还会顶掉右侧簇的
- * 布局。清空条件后再离开（或按 Escape）才回到关闭态，恢复成搜索 button。
- */
 useExpandingField({
   field: searchInputRef,
   controls: controlsRef,
@@ -144,15 +175,50 @@ function handleSortDirectionChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:sortDirection', event.target.value as SortDirection)
 }
 
+function formatSourceLabel(value: SourceType): string {
+  return value === 'file' ? '本地文件' : '网络链接'
+}
+
+function formatKindLabel(value: ResourceKind): string {
+  switch (value) {
+    case 'image':
+      return '图像'
+    case 'video':
+      return '视频'
+    case 'audio':
+      return '音乐'
+    case 'document':
+      return '文档'
+    case 'json':
+      return '源码'
+    case 'archive':
+      return '压缩包'
+    case 'web':
+      return '网页'
+    case 'file':
+      return '文件'
+    default:
+      return '其他'
+  }
+}
+
+function formatAvailabilityLabel(value: Exclude<AvailabilityFilter, 'all'>): string {
+  return value === 'available' ? '正常' : '已失效'
+}
+
+const sortTriggerIcon = computed(() => {
+  if (props.sort === 'name') return tablerSortAscendingLetters
+  if (props.sort === 'tagName') return lucideTag
+  if (props.sort === 'sizeBytes') return cooliconsBox
+  if (props.sort === 'createdAt') return tablerClockPlus
+  return lucideRotateCwClock
+})
+
 const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secondary)'
 </script>
 
 <template>
   <div class="wui-no-select w-full">
-    <!--
-      窗口拖动区是行内一层透明底：它只铺这一行自己的盒子，控件压在它上面，所以按下永远落不到
-      拖动区——空白与内边距能拖窗口，按钮与输入框不会。不再需要给控件逐个标退出（见 global.css）。
-    -->
     <div
       class="relative isolate flex gap-4 items-center px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
     >
@@ -166,21 +232,6 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         @forward="emit('forward')"
       />
 
-      <!--
-       * 搜索框展开时这一组会超出 header 宽度，而 header 是 overflow-x: clip：
-       * 溢出的部分不会滚动、也不会提示，直接被裁掉——搜索框右半截连同清除 button 一起消失。
-       *
-       * 两处 min-w-0 解除 flex item 的自动最小尺寸（默认 min-width:auto 会被内容顶住），
-       * 让放不下的部分由搜索框自己让位：它按 w-60（240px）参与布局，空间不够时以
-       * flex-shrink 收窄，--wui-input-width:100% 再把宽度交给宿主，两层都不会裁字。
-       * 写成 basis-60 不行——那只是 flex 布局期的基准，宿主作为 flex item 的
-       * max-content 贡献仍按内容算（约 206px），宽屏下拿不到 240。
-       * 两者缺一，窄屏下都会退回"整组溢出被裁"。
-       -->
-      <!--
-        这一簇同时是「搜索上下文」的边界：按在里面时不收起搜索框（见 useExpandingSearch），
-        所以簇内新增控件不需要任何标记，行为自动成立。
-      -->
       <div ref="controlsRef" class="flex min-w-0 gap-3 items-center ml-auto">
         <template v-if="!selectionMode">
           <web-ui-tooltip v-if="!(searchOpen && mobile)" content="导入资源" portal>
@@ -241,7 +292,6 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
               aria-label="完成选择"
               @click="handleSelectionToggle"
             >
-              <!-- bitcoin-icons:check-filled, Bitcoin Design Community (MIT) -->
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="currentColor"
@@ -259,7 +309,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           :value="searchQuery"
           clearable
           .ariaClearLabel="webUiClearLabel()"
-          placeholder="搜索资源"
+          placeholder="搜索标题、标签、备注或路径"
           aria-label="搜索资源"
           class="min-w-0 w-60 [--wui-input-width:100%]"
           @input="handleSearchInput"
@@ -269,19 +319,11 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       </div>
     </div>
 
-    <!--
-      panel 的展开/收起走 web-ui-collapse：grid 0fr↔1fr 过渡、关闭稳态 hidden、动画期间
-      inert 都由组件管理，这里不再自己算 height / aria-hidden。
-
-      trigger 仍是工具条上的筛选 button（它自己绑 aria-expanded / aria-controls），不挂进
-      collapse 的 trigger 槽：button 要在工具条行内、panel 要整行铺开，而内容容器在 shadow
-      内，light DOM 无法只把内容推到下一行。
-    -->
     <web-ui-collapse :open="filterOpen">
       <div
         id="library-filter-panel"
         slot="content"
-        class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 text-sm text-(--wui-color-text-secondary)"
+        class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
       >
         <label :class="filterLabelClass">
           <web-ui-select
@@ -361,22 +403,12 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
             class="[--wui-input-width:48px]"
             @change="handleSortChange"
           >
-            <web-ui-icon
-              slot="trigger"
-              :icon="
-                sort === 'name'
-                  ? tablerSortAscendingLetters
-                  : sort === 'tagName'
-                    ? lucideTag
-                    : sort === 'createdAt'
-                      ? tablerClockPlus
-                      : lucideRotateCwClock
-              "
-            />
+            <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
             <web-ui-option value="createdAt" label="导入时间">导入时间</web-ui-option>
             <web-ui-option value="updatedAt" label="更新时间">更新时间</web-ui-option>
             <web-ui-option value="name" label="名称">名称</web-ui-option>
             <web-ui-option value="tagName" label="标签">标签</web-ui-option>
+            <web-ui-option value="sizeBytes" label="文件大小">文件大小</web-ui-option>
           </web-ui-select>
         </label>
 
@@ -392,16 +424,124 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         </label>
 
         <web-ui-button
-          v-if="hasActiveFilter"
-          variant="ghost"
           :disabled="selectionMode"
-          class="[--wui-button-color:var(--wui-color-text-secondary)]"
-          @click="emit('reset')"
+          :class="advancedFilterCount > 0 ? '[--wui-button-color:var(--wui-color-accent)]' : ''"
+          data-library-advanced-filter-trigger
+          @click="emit('openAdvancedFilter')"
         >
-          <web-ui-icon slot="prefix" :icon="lucideListRestart" />
-          重置筛选
+          <web-ui-icon
+            slot="prefix"
+            :icon="keylineIconsFilter"
+            :class="advancedFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+          />
+          <span>高级筛选{{ advancedFilterCount > 0 ? ` (${advancedFilterCount})` : '' }}</span>
         </web-ui-button>
       </div>
     </web-ui-collapse>
+
+    <div
+      v-if="showActiveChipsRow"
+      data-library-active-filters
+      class="flex flex-wrap items-center gap-2 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
+    >
+      <TagPill v-if="filterOrigin === 'mcp'" data-mcp-filter-origin-chip label="由 Agent 应用" state="include" />
+
+      <TagPill
+        v-if="untaggedOnly"
+        label="仅未打标"
+        closable
+        close-aria-label="移除仅未打标筛选"
+        @close="emit('update:untaggedOnly', false)"
+      />
+
+      <ResourceTag
+        v-for="tag in filterTags"
+        :key="`inc-${tag}`"
+        class="max-w-60"
+        :name="tag"
+        :color="tagColors[tag]"
+        prefix="包含"
+        prefix-tone="muted"
+        closable
+        @close="emit('toggleIncludeTag', tag)"
+      />
+
+      <ResourceTag
+        v-for="tag in excludeTags"
+        :key="`exc-${tag}`"
+        class="max-w-60"
+        :name="tag"
+        :color="tagColors[tag]"
+        prefix="排除"
+        prefix-tone="muted"
+        closable
+        @close="emit('toggleExcludeTag', tag)"
+      />
+
+      <TagPill
+        v-if="filterSource !== 'all'"
+        prefix="来源"
+        prefix-tone="muted"
+        :label="formatSourceLabel(filterSource)"
+        closable
+        close-aria-label="移除来源筛选"
+        @close="emit('update:filterSource', 'all')"
+      />
+
+      <TagPill
+        v-if="filterKind !== 'all'"
+        prefix="类型"
+        prefix-tone="muted"
+        :label="formatKindLabel(filterKind)"
+        closable
+        close-aria-label="移除类型筛选"
+        @close="emit('update:filterKind', 'all')"
+      />
+
+      <TagPill
+        v-if="filterAvailability !== 'all'"
+        prefix="状态"
+        prefix-tone="muted"
+        :label="formatAvailabilityLabel(filterAvailability)"
+        closable
+        close-aria-label="移除状态筛选"
+        @close="emit('update:filterAvailability', 'all')"
+      />
+
+      <TagPill
+        v-for="fmt in selectedFormats"
+        :key="`fmt-${fmt}`"
+        class="max-w-40"
+        :label="`.${fmt}`"
+        :title="`.${fmt}`"
+        mono
+        closable
+        :close-aria-label="`移除格式 .${fmt} 筛选`"
+        @close="emit('toggleFormat', fmt)"
+      />
+
+      <TagPill
+        v-if="searchQuery.trim()"
+        class="max-w-60"
+        prefix="关键词"
+        prefix-tone="muted"
+        :label="searchQuery.trim()"
+        :title="`关键词: ${searchQuery.trim()}`"
+        closable
+        close-aria-label="移除关键词筛选"
+        @close="emit('update:searchQuery', '')"
+      />
+
+      <web-ui-button
+        v-if="hasActiveFilter"
+        variant="ghost"
+        :disabled="selectionMode"
+        class="[--wui-button-color:var(--wui-color-text-secondary)]"
+        @click="emit('reset')"
+      >
+        <web-ui-icon slot="prefix" :icon="lucideListRestart" />
+        <span>重置筛选</span>
+      </web-ui-button>
+    </div>
   </div>
 </template>

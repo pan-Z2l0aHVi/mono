@@ -8,6 +8,7 @@ import {
   LibraryChanged,
   LibrarySyncBatchApplied,
   LibrarySyncFolderChanged,
+  LibraryUiFilterCommand,
   LibraryUrlsDropped
 } from '../../../bindings/events'
 import {
@@ -33,6 +34,7 @@ import {
   isLibraryChangedEvent,
   isSyncBatchEvent,
   isSyncFolderEvent,
+  isUIFilterCommandEvent,
   requireFilePreviewDTO,
   requireMapDTO,
   requireResourceDTO,
@@ -44,7 +46,9 @@ import {
   type SourceAvailabilityEventDTO,
   type LibraryChangedEventDTO,
   type SyncBatchEventDTO,
-  type SyncFolderEventDTO
+  type SyncFolderEventDTO,
+  type UIFilterCommandDTO,
+  type UIViewStateDTO
 } from './types'
 
 function fileDialogTitle(
@@ -249,6 +253,19 @@ class WailsLibraryRuntime implements LibraryRuntime {
       return Events.On('library:download-progress', event => {
         if (isDownloadProgressEvent(event.data)) listener(event.data)
       })
+    },
+    onUIFilterCommand: (listener: (event: UIFilterCommandDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On(LibraryUiFilterCommand, event => {
+        if (isUIFilterCommandEvent(event.data)) listener(event.data)
+      })
+    }
+  }
+
+  readonly ui = {
+    reportViewState: async (state: UIViewStateDTO) => {
+      if (!this.isAvailable) return
+      await ResourceService.ReportUIViewState(state)
     }
   }
 

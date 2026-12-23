@@ -4,11 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
+	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
 )
+
+const uiPendingCommandTTL = 2 * time.Second
 
 // mcpSettingsBackend 收口 MCP 设置读写所需的最小 settings.Service 能力，便于在组合根单测中隔离磁盘存储。
 type mcpSettingsBackend interface {
@@ -127,4 +132,341 @@ func (a mcpOSAdapter) SetWallpaper(ctx context.Context, location string, isRemot
 
 func (a mcpOSAdapter) DefaultOpenWith(ctx context.Context, target string) (string, error) {
 	return a.os.DefaultOpenWith(ctx, target)
+}
+
+// mcpUIViewBridge 在组合根桥接桌面窗口前端易失视图筛选态与 backend/mcp.UIViewController。
+// 使用 windowGeneration + pendingCommandSeq + 2s TTL 防止窗口重建或偶发丢事件导致的永久失步。
+type mcpUIViewBridge struct {
+	mu                sync.RWMutex
+	state             interweaveMCP.UIViewState
+	stateSynced       bool
+	windowGeneration  uint64
+	lastCommandSeq    uint64
+	pendingCommandSeq uint64
+	pendingDeadline   time.Time
+
+	now         func() time.Time
+	hasWindow   func() bool
+	emitCommand func(libraryService.UIFilterCommandDTO) bool
+}
+
+func newMcpUIViewBridge(
+	hasWindow func() bool,
+	emitCommand func(libraryService.UIFilterCommandDTO) bool,
+) *mcpUIViewBridge {
+	return &mcpUIViewBridge{
+		state: interweaveMCP.UIViewState{
+			ActiveView: "other",
+			Library: interweaveMCP.UILibraryFilterState{
+				Tags:         []string{},
+				TagMatchMode: "and",
+				ExcludeTags:  []string{},
+				Formats:      []string{},
+				SortBy:       "created_at",
+				SortOrder:    "desc",
+			},
+			Gallery: interweaveMCP.UIGalleryFilterState{
+				Tags:         []string{},
+				TagMatchMode: "and",
+				ExcludeTags:  []string{},
+				Formats:      []string{},
+				SortBy:       "created_at",
+				SortOrder:    "desc",
+			},
+		},
+		now:         time.Now,
+		hasWindow:   hasWindow,
+		emitCommand: emitCommand,
+	}
+}
+
+// OnWindowCreated 在主窗口创建后推进窗口代际号并清空上一代窗口的同步态与命令序。
+func (b *mcpUIViewBridge) OnWindowCreated() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.windowGeneration++
+	b.stateSynced = false
+	b.lastCommandSeq = 0
+	b.pendingCommandSeq = 0
+	b.pendingDeadline = time.Time{}
+}
+
+// OnWindowDestroyed 在主窗口销毁或解绑后标记前端未就绪并解除未确认命令锁定。
+func (b *mcpUIViewBridge) OnWindowDestroyed() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.stateSynced = false
+	b.pendingCommandSeq = 0
+	b.pendingDeadline = time.Time{}
+}
+
+// UpdateFromFrontend 接收前端上报的视图与筛选态快照。
+func (b *mcpUIViewBridge) UpdateFromFrontend(dto libraryService.UIViewStateDTO) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if dto.WindowGeneration != 0 && dto.WindowGeneration < b.windowGeneration {
+		return
+	}
+
+	if !b.stateSynced {
+		b.stateSynced = true
+		b.lastCommandSeq = dto.CommandSeq
+		b.pendingCommandSeq = 0
+		b.pendingDeadline = time.Time{}
+		b.state = dtoToMcpUIViewState(dto)
+		return
+	}
+
+	if b.pendingCommandSeq > 0 {
+		if dto.CommandSeq < b.pendingCommandSeq && b.now().Before(b.pendingDeadline) {
+			return
+		}
+		// 命中确认序号或超过确认 TTL（偶发丢事件）：解除待确认锁定。
+		b.pendingCommandSeq = 0
+		b.pendingDeadline = time.Time{}
+	} else if dto.CommandSeq < b.lastCommandSeq {
+		// 丢弃乱序迟到的旧序号上报，防止覆盖已确认的新状态。
+		return
+	}
+
+	if dto.CommandSeq > b.lastCommandSeq {
+		b.lastCommandSeq = dto.CommandSeq
+	}
+	b.state = dtoToMcpUIViewState(dto)
+}
+
+// GetViewState 返回当前 UI 视图状态快照（不持有桥接锁调用 windowSlot）。
+func (b *mcpUIViewBridge) GetViewState() interweaveMCP.UIViewState {
+	winAvail := b.hasWindow != nil && b.hasWindow()
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	st := cloneMcpUIViewState(b.state)
+	st.WindowAvailable = winAvail
+	st.StateSynced = winAvail && b.stateSynced
+	return st
+}
+
+// ApplyFilter 向当前已就绪窗口派发筛选应用指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.UIFilterCriteria) bool {
+	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if !b.stateSynced {
+		b.mu.Unlock()
+		return false
+	}
+	b.lastCommandSeq++
+	seq := b.lastCommandSeq
+	gen := b.windowGeneration
+	b.mu.Unlock()
+
+	cmd := libraryService.UIFilterCommandDTO{
+		WindowGeneration: gen,
+		CommandSeq:       seq,
+		Action:           "apply",
+		TargetView:       targetView,
+		Criteria:         toServiceUIFilterCriteriaDTO(criteria),
+		Source:           "mcp",
+	}
+	if !b.emitCommand(cmd) {
+		return false
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.lastCommandSeq {
+		b.pendingCommandSeq = seq
+		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
+		b.state.ActiveView = targetView
+		switch targetView {
+		case "library":
+			b.state.Library = interweaveMCP.UILibraryFilterState{
+				Query:        criteria.Query,
+				Tags:         cloneStrings(criteria.Tags),
+				TagMatchMode: criteria.TagMatchMode,
+				ExcludeTags:  cloneStrings(criteria.ExcludeTags),
+				UntaggedOnly: criteria.UntaggedOnly,
+				Kind:         criteria.Kind,
+				Formats:      cloneStrings(criteria.Formats),
+				SourceType:   criteria.SourceType,
+				Available:    cloneBoolPtr(criteria.Available),
+				SortBy:       criteria.SortBy,
+				SortOrder:    criteria.SortOrder,
+			}
+		case "gallery":
+			b.state.Gallery = interweaveMCP.UIGalleryFilterState{
+				Query:        criteria.Query,
+				Tags:         cloneStrings(criteria.Tags),
+				TagMatchMode: criteria.TagMatchMode,
+				ExcludeTags:  cloneStrings(criteria.ExcludeTags),
+				UntaggedOnly: criteria.UntaggedOnly,
+				Kind:         criteria.Kind,
+				Formats:      cloneStrings(criteria.Formats),
+				SourceType:   criteria.SourceType,
+				SortBy:       criteria.SortBy,
+				SortOrder:    criteria.SortOrder,
+			}
+		}
+	}
+	return true
+}
+
+// ClearFilter 向当前已就绪窗口派发筛选清空指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
+	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if !b.stateSynced {
+		b.mu.Unlock()
+		return false
+	}
+	b.lastCommandSeq++
+	seq := b.lastCommandSeq
+	gen := b.windowGeneration
+	b.mu.Unlock()
+
+	cmd := libraryService.UIFilterCommandDTO{
+		WindowGeneration: gen,
+		CommandSeq:       seq,
+		Action:           "clear",
+		TargetView:       targetView,
+		ResetKind:        resetKind,
+		Source:           "mcp",
+	}
+	if !b.emitCommand(cmd) {
+		return false
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.lastCommandSeq {
+		b.pendingCommandSeq = seq
+		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
+		if targetView == "library" || targetView == "all" {
+			b.state.Library = interweaveMCP.UILibraryFilterState{
+				Query:        "",
+				Tags:         []string{},
+				TagMatchMode: "and",
+				ExcludeTags:  []string{},
+				UntaggedOnly: false,
+				Kind:         "",
+				Formats:      []string{},
+				SourceType:   "",
+				Available:    nil,
+				SortBy:       b.state.Library.SortBy,
+				SortOrder:    b.state.Library.SortOrder,
+			}
+		}
+		if targetView == "gallery" || targetView == "all" {
+			kind := b.state.Gallery.Kind
+			if resetKind {
+				kind = ""
+			}
+			b.state.Gallery = interweaveMCP.UIGalleryFilterState{
+				Query:        "",
+				Tags:         []string{},
+				TagMatchMode: "and",
+				ExcludeTags:  []string{},
+				UntaggedOnly: false,
+				Kind:         kind,
+				Formats:      []string{},
+				SourceType:   "",
+				SortBy:       b.state.Gallery.SortBy,
+				SortOrder:    b.state.Gallery.SortOrder,
+			}
+		}
+	}
+	return true
+}
+
+func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryService.UIFilterCriteriaDTO {
+	return &libraryService.UIFilterCriteriaDTO{
+		Query:        c.Query,
+		Tags:         cloneStrings(c.Tags),
+		TagMatchMode: c.TagMatchMode,
+		ExcludeTags:  cloneStrings(c.ExcludeTags),
+		UntaggedOnly: c.UntaggedOnly,
+		Kind:         c.Kind,
+		Formats:      cloneStrings(c.Formats),
+		SourceType:   c.SourceType,
+		Available:    cloneBoolPtr(c.Available),
+		SortBy:       c.SortBy,
+		SortOrder:    c.SortOrder,
+	}
+}
+
+func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIViewState {
+	active := dto.ActiveView
+	if active == "" {
+		active = "other"
+	}
+	return interweaveMCP.UIViewState{
+		ActiveView: active,
+		Library: interweaveMCP.UILibraryFilterState{
+			Query:        dto.Library.Query,
+			Tags:         cloneStrings(dto.Library.Tags),
+			TagMatchMode: defaultString(dto.Library.TagMatchMode, "and"),
+			ExcludeTags:  cloneStrings(dto.Library.ExcludeTags),
+			UntaggedOnly: dto.Library.UntaggedOnly,
+			Kind:         dto.Library.Kind,
+			Formats:      cloneStrings(dto.Library.Formats),
+			SourceType:   dto.Library.SourceType,
+			Available:    cloneBoolPtr(dto.Library.Available),
+			SortBy:       defaultString(dto.Library.SortBy, "created_at"),
+			SortOrder:    defaultString(dto.Library.SortOrder, "desc"),
+		},
+		Gallery: interweaveMCP.UIGalleryFilterState{
+			Query:        dto.Gallery.Query,
+			Tags:         cloneStrings(dto.Gallery.Tags),
+			TagMatchMode: defaultString(dto.Gallery.TagMatchMode, "and"),
+			ExcludeTags:  cloneStrings(dto.Gallery.ExcludeTags),
+			UntaggedOnly: dto.Gallery.UntaggedOnly,
+			Kind:         dto.Gallery.Kind,
+			Formats:      cloneStrings(dto.Gallery.Formats),
+			SourceType:   dto.Gallery.SourceType,
+			SortBy:       defaultString(dto.Gallery.SortBy, "created_at"),
+			SortOrder:    defaultString(dto.Gallery.SortOrder, "desc"),
+		},
+	}
+}
+
+func cloneMcpUIViewState(st interweaveMCP.UIViewState) interweaveMCP.UIViewState {
+	out := st
+	out.Library.Tags = cloneStrings(st.Library.Tags)
+	out.Library.ExcludeTags = cloneStrings(st.Library.ExcludeTags)
+	out.Library.Formats = cloneStrings(st.Library.Formats)
+	out.Library.Available = cloneBoolPtr(st.Library.Available)
+	out.Gallery.Tags = cloneStrings(st.Gallery.Tags)
+	out.Gallery.ExcludeTags = cloneStrings(st.Gallery.ExcludeTags)
+	out.Gallery.Formats = cloneStrings(st.Gallery.Formats)
+	return out
+}
+
+func cloneStrings(src []string) []string {
+	if len(src) == 0 {
+		return []string{}
+	}
+	out := make([]string, len(src))
+	copy(out, src)
+	return out
+}
+
+func cloneBoolPtr(src *bool) *bool {
+	if src == nil {
+		return nil
+	}
+	v := *src
+	return &v
+}
+
+func defaultString(val, fallback string) string {
+	if val == "" {
+		return fallback
+	}
+	return val
 }

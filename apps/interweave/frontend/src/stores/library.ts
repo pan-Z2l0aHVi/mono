@@ -13,6 +13,9 @@
  */
 import { defineStore } from 'pinia'
 
+import { extractSourceFormat } from '@/utils/library/format'
+import type { LibraryMcpFilterPatch } from '@/utils/library/mcp-filter'
+
 import type {
   ResourceDTO,
   ResourceKind as ResourceDTOKind
@@ -85,7 +88,9 @@ export interface ResourceView {
 }
 
 export type AvailabilityFilter = 'all' | 'available' | 'unavailable'
-export type SortOption = 'createdAt' | 'updatedAt' | 'name' | 'tagName'
+export type TagMatchMode = 'and' | 'or'
+export type FilterOrigin = 'user' | 'mcp'
+export type SortOption = 'createdAt' | 'updatedAt' | 'name' | 'tagName' | 'sizeBytes'
 export type SortDirection = 'asc' | 'desc'
 
 export interface ListCriteria {
@@ -94,6 +99,10 @@ export interface ListCriteria {
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
   filterTags: string[]
+  tagMatchMode?: TagMatchMode
+  excludeTags?: string[]
+  untaggedOnly?: boolean
+  selectedFormats?: string[]
   sort: SortOption
   sortDirection: SortDirection
 }
@@ -149,30 +158,65 @@ function toTagView(tag: ResourceDTO['tags'][number]): TagView {
   return { id: tag.id, name: tag.name, color: tag.color }
 }
 
+function minLowerTagName(tagNames: string[]): string {
+  if (tagNames.length === 0) return ''
+  let best = tagNames[0]!.toLowerCase()
+  for (let i = 1; i < tagNames.length; i += 1) {
+    const candidate = tagNames[i]!.toLowerCase()
+    if (candidate < best) best = candidate
+  }
+  return best
+}
+
 export function filterAndSort(resources: ResourceView[], criteria: ListCriteria): ResourceView[] {
   const query = criteria.searchQuery.trim().toLowerCase()
+  const tagMatchMode = criteria.tagMatchMode ?? 'and'
+  const excludeSet = criteria.excludeTags?.length ? new Set(criteria.excludeTags) : null
+  const formatSet = criteria.selectedFormats?.length
+    ? new Set(criteria.selectedFormats.map(item => item.toLowerCase()))
+    : null
+  const untaggedOnly = Boolean(criteria.untaggedOnly)
 
   const filtered = resources.filter(resource => {
-    if (query && !resource.title.toLowerCase().includes(query)) return false
+    if (query) {
+      const inTitle = resource.title.toLowerCase().includes(query)
+      const inNote = resource.note.toLowerCase().includes(query)
+      const inTags = resource.tagNames.some(tag => tag.toLowerCase().includes(query))
+      const inLocation = resource.sources.some(source => source.location.toLowerCase().includes(query))
+      if (!inTitle && !inNote && !inTags && !inLocation) return false
+    }
     if (criteria.filterSource !== 'all' && !resource.sources.some(source => source.type === criteria.filterSource))
       return false
     if (criteria.filterKind !== 'all' && resource.kind !== criteria.filterKind) return false
     if (criteria.filterAvailability === 'available' && !resource.available) return false
     if (criteria.filterAvailability === 'unavailable' && resource.available) return false
-    if (criteria.filterTags.length > 0 && !criteria.filterTags.every(tag => resource.tagNames.includes(tag)))
-      return false
+    if (formatSet) {
+      const fmt = extractSourceFormat(resource)
+      if (!fmt || !formatSet.has(fmt)) return false
+    }
+    if (untaggedOnly) {
+      if (resource.tagNames.length > 0) return false
+    } else if (criteria.filterTags.length > 0) {
+      if (tagMatchMode === 'or') {
+        if (!criteria.filterTags.some(tag => resource.tagNames.includes(tag))) return false
+      } else if (!criteria.filterTags.every(tag => resource.tagNames.includes(tag))) {
+        return false
+      }
+    }
+    if (excludeSet && resource.tagNames.some(tag => excludeSet.has(tag))) return false
     return true
   })
 
   const byName = (a: ResourceView, b: ResourceView) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())
   const byTagName = (a: ResourceView, b: ResourceView) => {
-    const tag = (a.tagNames[0] ?? '').localeCompare(b.tagNames[0] ?? '')
+    const tag = minLowerTagName(a.tagNames).localeCompare(minLowerTagName(b.tagNames))
     return tag || byName(a, b)
   }
   return filtered.sort((a, b) => {
     let result: number
     if (criteria.sort === 'name') result = byName(a, b)
     else if (criteria.sort === 'tagName') result = byTagName(a, b)
+    else if (criteria.sort === 'sizeBytes') result = (a.sizeBytes ?? -1) - (b.sizeBytes ?? -1) || byName(a, b)
     else result = a[criteria.sort] - b[criteria.sort]
     return criteria.sortDirection === 'asc' ? result : -result
   })
@@ -186,6 +230,11 @@ interface LibraryState {
   filterKind: ResourceKind | 'all'
   filterAvailability: AvailabilityFilter
   filterTags: string[]
+  tagMatchMode: TagMatchMode
+  excludeTags: string[]
+  untaggedOnly: boolean
+  selectedFormats: string[]
+  filterOrigin: FilterOrigin
   sort: SortOption
   sortDirection: SortDirection
   scrollY: number
@@ -200,6 +249,11 @@ export const useLibraryStore = defineStore('library', {
     filterKind: 'all',
     filterAvailability: 'all',
     filterTags: [],
+    tagMatchMode: 'and',
+    excludeTags: [],
+    untaggedOnly: false,
+    selectedFormats: [],
+    filterOrigin: 'user',
     sort: 'createdAt',
     sortDirection: 'desc',
     scrollY: 0
@@ -207,6 +261,19 @@ export const useLibraryStore = defineStore('library', {
   getters: {
     allTagNames(state): string[] {
       return [...new Set(state.resources.flatMap(resource => resource.tagNames))].sort()
+    },
+    availableFormats(state): string[] {
+      const formats = new Set<string>()
+      for (const resource of state.resources) {
+        const fmt = extractSourceFormat(resource)
+        if (fmt) formats.add(fmt)
+      }
+      return [...formats].sort()
+    },
+    advancedFilterCount(state): number {
+      return (
+        state.filterTags.length + state.excludeTags.length + (state.untaggedOnly ? 1 : 0) + state.selectedFormats.length
+      )
     },
     /**
      * 标签名 → 持久化颜色。
@@ -228,7 +295,10 @@ export const useLibraryStore = defineStore('library', {
         state.filterSource !== 'all' ||
         state.filterKind !== 'all' ||
         state.filterAvailability !== 'all' ||
-        state.filterTags.length > 0
+        state.filterTags.length > 0 ||
+        state.excludeTags.length > 0 ||
+        state.untaggedOnly ||
+        state.selectedFormats.length > 0
       )
     },
     filteredResources(state): ResourceView[] {
@@ -238,6 +308,10 @@ export const useLibraryStore = defineStore('library', {
         filterKind: state.filterKind,
         filterAvailability: state.filterAvailability,
         filterTags: state.filterTags,
+        tagMatchMode: state.tagMatchMode,
+        excludeTags: state.excludeTags,
+        untaggedOnly: state.untaggedOnly,
+        selectedFormats: state.selectedFormats,
         sort: state.sort,
         sortDirection: state.sortDirection
       })
@@ -316,12 +390,66 @@ export const useLibraryStore = defineStore('library', {
         return
       }
     },
+    markUserFilterChange() {
+      this.filterOrigin = 'user'
+    },
+    toggleIncludeTag(tag: string) {
+      this.filterOrigin = 'user'
+      this.untaggedOnly = false
+      const exIdx = this.excludeTags.indexOf(tag)
+      if (exIdx !== -1) this.excludeTags.splice(exIdx, 1)
+      const idx = this.filterTags.indexOf(tag)
+      if (idx === -1) this.filterTags.push(tag)
+      else this.filterTags.splice(idx, 1)
+    },
+    setUntaggedOnly(value: boolean) {
+      this.filterOrigin = 'user'
+      this.untaggedOnly = value
+      if (value) this.filterTags = []
+    },
+    toggleExcludeTag(tag: string) {
+      this.filterOrigin = 'user'
+      const incIdx = this.filterTags.indexOf(tag)
+      if (incIdx !== -1) this.filterTags.splice(incIdx, 1)
+      const idx = this.excludeTags.indexOf(tag)
+      if (idx === -1) this.excludeTags.push(tag)
+      else this.excludeTags.splice(idx, 1)
+    },
+    toggleFormat(format: string) {
+      this.filterOrigin = 'user'
+      const fmt = format.toLowerCase()
+      const idx = this.selectedFormats.indexOf(fmt)
+      if (idx === -1) this.selectedFormats.push(fmt)
+      else this.selectedFormats.splice(idx, 1)
+    },
+    applyMcpFilter(patch: LibraryMcpFilterPatch) {
+      this.searchQuery = patch.searchQuery
+      this.filterTags = [...patch.filterTags]
+      this.tagMatchMode = patch.tagMatchMode
+      this.excludeTags = [...patch.excludeTags]
+      this.untaggedOnly = patch.untaggedOnly
+      this.filterKind = patch.filterKind
+      this.selectedFormats = [...patch.selectedFormats]
+      this.filterSource = patch.filterSource
+      this.filterAvailability = patch.filterAvailability
+      this.sort = patch.sort
+      this.sortDirection = patch.sortDirection
+      this.filterOrigin = 'mcp'
+    },
+    clearMcpFilter() {
+      this.resetFilters()
+    },
     resetFilters() {
       this.searchQuery = ''
       this.filterSource = 'all'
       this.filterKind = 'all'
       this.filterAvailability = 'all'
       this.filterTags = []
+      this.tagMatchMode = 'and'
+      this.excludeTags = []
+      this.untaggedOnly = false
+      this.selectedFormats = []
+      this.filterOrigin = 'user'
     }
   }
 })

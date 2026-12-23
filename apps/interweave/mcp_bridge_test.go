@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	interweaveMCP "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/mcp"
 	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
@@ -298,4 +301,107 @@ func TestMcpOSAdapterDelegatesOtherActions(t *testing.T) {
 	if backend.defaultOpenTarget != "/tmp/a.png" || app != "Preview.app" {
 		t.Fatalf("DefaultOpenWith target=%q app=%q", backend.defaultOpenTarget, app)
 	}
+}
+
+func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	hasWin := true
+	var emitted []libraryService.UIFilterCommandDTO
+	bridge := newMcpUIViewBridge(
+		func() bool { return hasWin },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitted = append(emitted, cmd)
+			return true
+		},
+	)
+	bridge.now = func() time.Time { return now }
+
+	// Unsynced window: ApplyFilter returns false and does not mutate state
+	bridge.OnWindowCreated()
+	if bridge.ApplyFilter("library", interweaveMCP.UIFilterCriteria{Query: "nope"}) {
+		t.Fatalf("expected ApplyFilter=false before first frontend sync")
+	}
+
+	// First frontend sync sets stateSynced=true
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "init"},
+	})
+	st := bridge.GetViewState()
+	if !st.WindowAvailable || !st.StateSynced || st.Library.Query != "init" {
+		t.Fatalf("unexpected synced state: %+v", st)
+	}
+
+	// ApplyFilter emits seq=1, optimistically updates state
+	if !bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{Kind: "image", Query: "cat"}) {
+		t.Fatalf("expected ApplyFilter=true")
+	}
+	if len(emitted) != 1 || emitted[0].WindowGeneration != 1 || emitted[0].CommandSeq != 1 {
+		t.Fatalf("unexpected emitted cmd: %+v", emitted)
+	}
+	if got := bridge.GetViewState(); got.ActiveView != "gallery" || got.Gallery.Query != "cat" {
+		t.Fatalf("expected optimistic gallery update, got %+v", got)
+	}
+
+	// Stale debounced report (seq=0) within 2s TTL is ignored
+	now = now.Add(500 * time.Millisecond)
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "stale"},
+	})
+	if got := bridge.GetViewState(); got.ActiveView != "gallery" || got.Gallery.Query != "cat" {
+		t.Fatalf("stale report within TTL should be ignored, got %+v", got)
+	}
+
+	// After 2s TTL expires (e.g. dropped event), latest frontend state unlocks pending lock
+	now = now.Add(2 * time.Second)
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "recovered"},
+	})
+	if got := bridge.GetViewState(); got.ActiveView != "library" || got.Library.Query != "recovered" {
+		t.Fatalf("expected TTL unlock to accept recovered state, got %+v", got)
+	}
+
+	// Window destroyed & recreated: generation increments to 2, old gen=1 reports dropped
+	bridge.OnWindowDestroyed()
+	if got := bridge.GetViewState(); got.StateSynced {
+		t.Fatalf("expected StateSynced=false after OnWindowDestroyed")
+	}
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       99,
+		ActiveView:       "gallery",
+	})
+	if got := bridge.GetViewState(); got.StateSynced {
+		t.Fatalf("old windowGeneration=1 report must be ignored after generation=2")
+	}
+
+	// Concurrent safety smoke test
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 2,
+		CommandSeq:       0,
+		ActiveView:       "library",
+	})
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = bridge.GetViewState()
+			bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+				WindowGeneration: 2,
+				CommandSeq:       0,
+				ActiveView:       "library",
+			})
+		}()
+	}
+	wg.Wait()
 }

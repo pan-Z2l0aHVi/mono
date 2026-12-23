@@ -21,13 +21,26 @@ type windowSlot struct {
 	app     *application.App
 	options application.WebviewWindowOptions
 
-	mu        sync.RWMutex
-	current   *application.WebviewWindow
-	currentID uint64
+	mu          sync.RWMutex
+	current     *application.WebviewWindow
+	currentID   uint64
+	onCreated   func()
+	onDestroyed func()
 }
 
 func newWindowSlot(app *application.App, options application.WebviewWindowOptions) *windowSlot {
 	return &windowSlot{app: app, options: options}
+}
+
+// SetLifecycleHooks 注册窗口创建与销毁/解绑时的通知回调；回调始终在释放 windowSlot 锁后执行。
+func (s *windowSlot) SetLifecycleHooks(onCreated, onDestroyed func()) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.onCreated = onCreated
+	s.onDestroyed = onDestroyed
+	s.mu.Unlock()
 }
 
 func (s *windowSlot) Window() *application.WebviewWindow {
@@ -57,7 +70,12 @@ func (s *windowSlot) Create(windowID uint64, hooks shell.WindowHooks) *applicati
 	s.mu.Lock()
 	s.current = window
 	s.currentID = windowID
+	onCreated := s.onCreated
 	s.mu.Unlock()
+
+	if onCreated != nil {
+		onCreated()
+	}
 
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !s.isCurrent(windowID) {
@@ -125,8 +143,12 @@ func (s *windowSlot) Destroy(windowID uint64) {
 	window := s.current
 	s.current = nil
 	s.currentID = 0
+	onDestroyed := s.onDestroyed
 	s.mu.Unlock()
 
+	if onDestroyed != nil {
+		onDestroyed()
+	}
 	if window != nil {
 		window.Close()
 	}
@@ -137,17 +159,31 @@ func (s *windowSlot) Detach(windowID uint64) {
 	if s == nil || windowID == 0 {
 		return
 	}
+	detached := false
 	s.mu.Lock()
 	if s.currentID == windowID {
 		s.current = nil
 		s.currentID = 0
+		detached = true
 	}
+	onDestroyed := s.onDestroyed
 	s.mu.Unlock()
+
+	if detached && onDestroyed != nil {
+		onDestroyed()
+	}
 }
 
 // emitToCurrentWindow 把应用级事件发往当前 WebView；轻量模式或退出中无窗口时静默丢弃。
 func emitToCurrentWindow(windows *windowSlot, name string, data ...any) {
+	_ = tryEmitToCurrentWindow(windows, name, data...)
+}
+
+// tryEmitToCurrentWindow 尝试把应用级事件发往当前 WebView，若当前存在活跃窗口返回 true，否则返回 false。
+func tryEmitToCurrentWindow(windows *windowSlot, name string, data ...any) bool {
 	if window := windows.Window(); window != nil {
 		window.EmitEvent(name, data...)
+		return true
 	}
+	return false
 }

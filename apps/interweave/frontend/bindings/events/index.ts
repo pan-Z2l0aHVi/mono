@@ -44,6 +44,11 @@ export const LibrarySyncBatchApplied = "library:sync-batch-applied";
 export const LibrarySyncFolderChanged = "library:sync-folder-changed";
 
 /**
+ * Name of the custom event "library:ui-filter-command".
+ */
+export const LibraryUiFilterCommand = "library:ui-filter-command";
+
+/**
  * Name of the custom event "library:urls-dropped".
  */
 export const LibraryUrlsDropped = "library:urls-dropped";

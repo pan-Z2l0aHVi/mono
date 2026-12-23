@@ -365,8 +365,21 @@ func run() error {
 	)
 	safeWallpaperFetcher := remote.NewSSRFSafeFetcher(20 * time.Second)
 
-	// 内嵌本机 MCP 服务（ADR-0009）：不注册 Wails Service，仅通过窄适配器暴露设置与受控 OS 能力。
+	// 内嵌本机 MCP 服务（ADR-0009）：不注册 Wails Service，仅通过窄适配器暴露设置、受控 OS 与 UI 筛选同步能力。
 	mcpSettingsBridge := mcpSettingsAdapter{service: settingsService}
+	mcpUIBridge := newMcpUIViewBridge(
+		func() bool {
+			controller := windowController.Load()
+			return controller != nil && controller.Window() != nil
+		},
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			controller := windowController.Load()
+			if controller == nil {
+				return false
+			}
+			return tryEmitToCurrentWindow(controller, libraryService.UIFilterCommandEventName, cmd)
+		},
+	)
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,
@@ -378,6 +391,7 @@ func run() error {
 			os:      osService,
 			fetcher: safeWallpaperFetcher.GetStream,
 		},
+		UI: mcpUIBridge,
 		OnStatusChange: func(st interweaveMCP.Status) {
 			if controller := windowController.Load(); controller != nil {
 				emitToCurrentWindow(controller, settings.MCPStatusChangedEventName, toSettingsMCPStatus(st))
@@ -404,6 +418,7 @@ func run() error {
 				}
 			},
 		),
+		libraryService.WithUIViewStateReporter(mcpUIBridge.UpdateFromFrontend),
 	)
 	sourceService := libraryService.NewSourceService(
 		coreLib,
@@ -468,6 +483,7 @@ func run() error {
 	appController.Store(app)
 
 	windows := newWindowSlot(app, mainWindowOptions())
+	windows.SetLifecycleHooks(mcpUIBridge.OnWindowCreated, mcpUIBridge.OnWindowDestroyed)
 	windowController.Store(windows)
 	drainAndQuit := func() {
 		webPreviews.ShutdownOnUI()

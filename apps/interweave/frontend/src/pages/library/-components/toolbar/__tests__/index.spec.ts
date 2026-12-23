@@ -160,3 +160,74 @@ describe('Toolbar：来源筛选文案', () => {
     }
   })
 })
+
+describe('Toolbar：高级筛选入口、文件大小排序与激活条件标签', () => {
+  it('展示高级筛选按钮计数、文件大小排序选项、激活条件芯片及由 Agent 应用标记', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+
+    let opened = 0
+    const removedExcludes: string[] = []
+    const removedFormats: string[] = []
+
+    const app = createApp({
+      render: () =>
+        h(Toolbar, {
+          searchQuery: 'design',
+          filterSource: 'file',
+          filterKind: 'document' as never,
+          filterAvailability: 'available',
+          filterTags: ['ui'],
+          excludeTags: ['draft'],
+          untaggedOnly: false,
+          selectedFormats: ['pdf'],
+          advancedFilterCount: 3,
+          filterOrigin: 'mcp',
+          sort: 'sizeBytes',
+          sortDirection: 'desc',
+          allTagNames: ['ui', 'draft'],
+          hasActiveFilter: true,
+          filterOpen: true,
+          searchOpen: false,
+          selectionMode: false,
+          selectedCount: 0,
+          visibleCount: 2,
+          allVisibleSelected: false,
+          mobile: false,
+          canGoBack: false,
+          canGoForward: false,
+          canRestore: false,
+          onOpenAdvancedFilter: () => {
+            opened += 1
+          },
+          onToggleExcludeTag: (tag: string) => removedExcludes.push(tag),
+          onToggleFormat: (fmt: string) => removedFormats.push(fmt)
+        })
+    })
+    app.mount(host)
+    await nextTick()
+
+    try {
+      // 文件大小排序选项存在
+      const sizeOption = host.querySelector<HTMLElement>('web-ui-option[value="sizeBytes"]')
+      expect(sizeOption).not.toBeNull()
+
+      // 高级筛选按钮展示计数并触发事件
+      const advBtn = [...host.querySelectorAll<HTMLElement>('button, web-ui-button')].find(
+        btn => btn.textContent?.includes('筛选') && btn.textContent?.includes('3')
+      )
+      expect(advBtn).toBeDefined()
+      advBtn!.click()
+      expect(opened).toBe(1)
+
+      // 展示「由 Agent 应用」标识与格式/排除标签芯片
+      expect(host.textContent).toContain('由 Agent 应用')
+      expect(host.textContent).toContain('.pdf')
+      expect(host.textContent).toContain('draft')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+})

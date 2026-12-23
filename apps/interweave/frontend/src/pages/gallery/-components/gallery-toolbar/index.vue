@@ -22,7 +22,7 @@ import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
-import type { SortDirection, SourceType, TagColor } from '@/stores/library'
+import type { FilterOrigin, SortDirection, SourceType, TagColor } from '@/stores/library'
 
 const props = withDefaults(
   defineProps<{
@@ -46,9 +46,11 @@ const props = withDefaults(
     canGoBack: boolean
     canGoForward: boolean
     tagColors?: Record<string, TagColor>
+    filterOrigin?: FilterOrigin
   }>(),
   {
-    tagColors: () => ({})
+    tagColors: () => ({}),
+    filterOrigin: 'user'
   }
 )
 
@@ -335,7 +337,8 @@ function formatSourceLabel(value: SourceType) {
       </web-ui-button>
 
       <!-- 已激活非类型筛选条件 Chip -->
-      <template v-if="hasActiveFilter">
+      <template v-if="hasActiveFilter || filterOrigin === 'mcp'">
+        <TagPill v-if="filterOrigin === 'mcp'" data-mcp-filter-origin-chip label="由 Agent 应用" state="include" />
         <span v-if="!mobile" class="mx-0.5 h-4 w-px shrink-0 bg-(--interweave-divider)" aria-hidden="true" />
 
         <TagPill
@@ -405,6 +408,7 @@ function formatSourceLabel(value: SourceType) {
         />
 
         <web-ui-button
+          v-if="hasActiveFilter"
           variant="ghost"
           class="[--wui-button-color:var(--wui-color-text-secondary)]"
           @click="emit('reset')"

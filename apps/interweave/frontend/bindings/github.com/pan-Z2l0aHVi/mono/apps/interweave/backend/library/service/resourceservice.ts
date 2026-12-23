@@ -123,6 +123,13 @@ export function ReleaseFilePreviews(tokens: string[]): $CancellablePromise<void>
 }
 
 /**
+ * ReportUIViewState 接收前端上报的易失视图与筛选态快照并转发给内存桥接器，不落盘、不触碰存储。
+ */
+export function ReportUIViewState(state: $models.UIViewStateDTO): $CancellablePromise<void> {
+    return $Call.ByID(274818954, state);
+}
+
+/**
  * 仅保存简短个人上下文。
  */
 export function UpdateResourceNote(resourceID: string, note: string): $CancellablePromise<$models.ResourceDTO | null> {
