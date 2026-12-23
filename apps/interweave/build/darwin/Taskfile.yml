@@ -142,7 +142,7 @@ tasks:
       - task: codesign:adhoc
       # LaunchServices 按 bundle id + 版本缓存 Info.plist：同 id 同版本覆盖 bundle 不会刷新缓存，
       # Dock 拖放高亮读的是缓存里的 CFBundleDocumentTypes，必须显式注册。
-      - /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "{{.BIN_DIR}}/{{.APP_NAME}}.app"
+      - '[ "${CI:-}" = "true" ] || /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "{{.BIN_DIR}}/{{.APP_NAME}}.app"'
 
   codesign:adhoc:
     summary: Ad-hoc signs the app bundle (macOS only)

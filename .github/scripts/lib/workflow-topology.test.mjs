@@ -444,6 +444,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.deepEqual(runTexts(namedStep(cacheWarmup, 'Warm cspell cache')), ['pnpm run check-cspell'])
   assert.match(wailsWarmup, /runner: macos-26/)
+  assert.match(
+    wailsWarmup,
+    /runs-on: \$\{\{ matrix\.runner == 'macos-26' && vars\.WAILS_USE_SELF_HOSTED_MACOS == 'true' && github\.ref == 'refs\/heads\/main' && fromJSON\('\["self-hosted","macOS","ARM64"\]'\) \|\| matrix\.runner \}\}/u
+  )
   assert.match(wailsWarmup, /runner: windows-latest/)
   assert.match(wailsWarmup, /go-cache: 'true'/)
   assert.match(wailsWarmup, /cache-save: 'true'/)
@@ -1600,21 +1604,18 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
 
   const expectedPrepareGuard = `github.event.pull_request.merged == true && github.event.pull_request.head.ref == '${RELEASE_BRANCH}'`
-  function assertPrepareGuard(text, file) {
-    assert.equal(
-      parseWorkflow(text).jobs.prepare.if,
-      expectedPrepareGuard,
-      `${file} must publish only merged version PRs`
-    )
+  const expectedSameRepoPrepareGuard = `${expectedPrepareGuard} && github.event.pull_request.head.repo.full_name == github.repository`
+  function assertPrepareGuard(text, file, expected = expectedPrepareGuard) {
+    assert.equal(parseWorkflow(text).jobs.prepare.if, expected, `${file} must publish only merged version PRs`)
   }
-  for (const [file, jobId] of [
-    ['npm-publish.yml', 'prepare'],
-    ['wails-release.yml', 'prepare']
+  for (const [file, jobId, expected] of [
+    ['npm-publish.yml', 'prepare', expectedPrepareGuard],
+    ['wails-release.yml', 'prepare', expectedSameRepoPrepareGuard]
   ]) {
     const workflow = parsed[file]
     const trigger = workflow.triggers.find(item => item.on === 'pull_request')
     assert.deepEqual(trigger.types, ['closed'])
-    assertPrepareGuard(workflowText[file], file)
+    assertPrepareGuard(workflowText[file], file, expected)
     assert.notEqual(workflow.jobs[jobId].permissions.contents, 'write', `${file} prepare must not receive write access`)
   }
   assert.throws(() =>
@@ -2001,6 +2002,11 @@ function matrixEntries(text) {
   )
   assert.match(namedStep(workflowText['wails-verify.yml'], 'Upload verification artifact'), /if-no-files-found: error/)
   assert.match(namedStep(workflowText['wails-release.yml'], 'Upload release artifact'), /overwrite: true/)
+  assert.match(
+    workflowJob(workflowText['wails-verify.yml'], 'build'),
+    /\(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\) \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u,
+    'wails-verify.yml must restrict self-hosted macOS runner to main workflow_dispatch or same-repo PRs'
+  )
 }
 
 // The aggregate package build must continue excluding the host-specific Interweave wrapper.
@@ -2326,6 +2332,11 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     workflowText[file],
     staleRunnerPattern,
     `${file} must not target a runner whose default SDK is < 16`
+  )
+  assert.match(
+    workflowJob(workflowText[file], 'build'),
+    /^ {4}runs-on: \$\{\{ matrix\.runner == 'macos-26' && vars\.WAILS_USE_SELF_HOSTED_MACOS == 'true'[^\n]*fromJSON\('\["self-hosted","macOS","ARM64"\]'\) \|\| matrix\.runner \}\}$/mu,
+    `${file} must gate self-hosted macOS ARM64 routing behind boolean vars.WAILS_USE_SELF_HOSTED_MACOS with macos-26 fallback`
   )
   const gate = namedStep(workflowText[file], 'Check linked macOS SDK')
   assert.match(gate, /if: runner\.os == 'macOS'/u, `${file} SDK gate must stay macOS-only`)

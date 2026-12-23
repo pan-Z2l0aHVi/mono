@@ -17,7 +17,7 @@ concurrency:
 jobs:
   prepare:
     name: Detect desktop application release
-    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main'
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -75,7 +75,8 @@ jobs:
     name: ${{ matrix.name }}
     needs: prepare
     if: needs.prepare.outputs.should-release == 'true'
-    runs-on: ${{ matrix.runner }}
+    # 托管 macos-26 容量不足时可通过布尔变量 WAILS_USE_SELF_HOSTED_MACOS=true 切至本机 Apple Silicon runner，未启用自动回落 macos-26。
+    runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
