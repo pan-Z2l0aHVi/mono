@@ -54,7 +54,7 @@ export function HeroSection() {
         </div>
 
         <p className="iw-reveal iw-reveal-delay-2 mt-6 text-xs tracking-[0.06em] text-[var(--site-ink-muted)] sm:text-[13px]">
-          纯本地离线 · 隐私归你 · 原生流畅
+          离线优先 · 默认私密 · 原生流畅
         </p>
       </div>
     </section>

@@ -20,7 +20,7 @@ export function DownloadSection() {
       id: 'macos',
       name: 'macOS',
       detail: macosSize ? `Apple Silicon (arm64) · DMG · ${macosSize}` : 'Apple Silicon (arm64) · DMG',
-      minOs: /* @wc-include */ 'macOS 13.0 及以上',
+      minOs: /* @wc-include */ 'macOS 12.0 及以上',
       href: macosAsset?.downloadUrl ?? releasePageHref,
       directDownloadName: macosAsset?.name,
       cta: isLoading
@@ -297,20 +297,20 @@ export function DownloadSection() {
           <div className="rounded-xl bg-[var(--site-bg-subtle)] p-5">
             <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">Windows 放行步骤</h4>
             <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-[1.6] text-[var(--site-ink-secondary)]">
-              <li>运行安装包若弹出「Windows 已保护你的电脑」（SmartScreen）拦截窗口，请勿直接关闭。</li>
+              <li>首次运行时若弹出「Windows 已保护你的电脑」（SmartScreen）提示窗口，请勿关闭。</li>
               <li>
                 点击弹窗文字下方的<strong className="font-medium text-[var(--site-ink)]">「更多信息」</strong>。
               </li>
               <li>
                 点击底部出现的<strong className="font-medium text-[var(--site-ink)]">「仍要运行」</strong>
-                按钮即可通过并完成安装。
+                即可启动。
               </li>
             </ol>
           </div>
         </div>
 
         <div className="mt-5 flex flex-col gap-3 border-t border-[var(--site-border)] px-2 pt-4 pb-1 text-sm text-[var(--site-ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-3">
-          <p>源码完全公开透明，支持自行核验构建；其他 Linux 发行版可由源码构建运行。</p>
+          <p>完全开源，发布包提供 SHA-256 校验文件；其他 Linux 发行版也可自行构建。</p>
 
           <div className="flex shrink-0 flex-wrap items-center gap-5">
             {release?.checksumsAsset && (

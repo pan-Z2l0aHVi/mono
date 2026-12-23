@@ -178,7 +178,7 @@ export function FeaturesSection() {
       id: 'keyboard',
       tag: '键盘优先',
       title: '双手不离键盘',
-      description: '浏览、检索、筛选与打标全程快捷键直达，一气呵成。',
+      description: '浏览、检索、筛选与打标全程支持纯键盘操作，无需伸手碰鼠标。',
       icon: (
         <svg
           width="18"
@@ -200,7 +200,7 @@ export function FeaturesSection() {
       id: 'touch',
       tag: '触控友好',
       title: '指尖轻扫，随心漫游',
-      description: '专为触控屏调校手势与点按热区，滑动画廊、缩放星图皆跟手自然。',
+      description: '专为触控屏调校手势与触控区域，滑动画廊、预览图片与拖拽星图皆跟手自然。',
       icon: (
         <svg
           width="18"
@@ -737,7 +737,7 @@ export function FeaturesSection() {
         <div className="py-8 sm:px-7 lg:border-l lg:border-[var(--site-border)]">
           <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">隐私归你</h3>
           <p className="mt-2.5 text-sm leading-[1.8] text-[var(--site-ink-secondary)]">
-            免账号、纯离线，所有数据仅留存于你的设备。
+            免账号、离线优先，资料库始终留在你的设备。
           </p>
         </div>
         <div className="py-8 sm:pr-7 lg:border-l lg:border-[var(--site-border)] lg:px-7">
@@ -749,7 +749,7 @@ export function FeaturesSection() {
         <div className="py-8 sm:pl-7 lg:border-l lg:border-[var(--site-border)]">
           <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">开源透明</h3>
           <p className="mt-2.5 text-sm leading-[1.8] text-[var(--site-ink-secondary)]">
-            源码公开，附带校验和，随时可自行验证。
+            源码公开，附 SHA-256 校验文件，完整性随时可验。
           </p>
         </div>
       </div>
