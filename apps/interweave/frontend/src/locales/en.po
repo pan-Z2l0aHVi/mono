@@ -2619,3 +2619,11 @@ msgstr "Reload"
 #: src/extensions/builtin.document-editor/preview.vue
 msgid "正在加载文档…"
 msgstr "Loading document…"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "开始输入内容…"
+msgstr "Start typing…"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "纯文本编辑器"
+msgstr "Plain text editor"

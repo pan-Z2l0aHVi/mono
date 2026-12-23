@@ -203,9 +203,10 @@ describe('ExtensionSlot', () => {
     })
     app.mount(container)
     await flush()
-    // 等待异步组件解析挂载完成
-    await new Promise(resolve => setTimeout(resolve, 20))
-    await nextTick()
+    // 条件等待异步组件解析挂载完成
+    await vi.waitFor(() => {
+      expect(container!.querySelector('textarea')).not.toBeNull()
+    })
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -223,6 +224,63 @@ describe('ExtensionSlot', () => {
       lineEnding: '\n',
       hasBOM: false
     })
+    app.unmount()
+  })
+
+  it('does not write old content into new resource when host switches after discard', async () => {
+    const readText = vi.fn<ExtensionHost['fs']['readText']>(async (resourceId: string) => ({
+      content: resourceId === 'res-1' ? 'Old disk\n' : 'New disk\n',
+      revision: resourceId === 'res-1' ? 'rev-1' : 'rev-2',
+      lineEnding: '\n',
+      hasBOM: false
+    }))
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-next', sizeBytes: 10 }))
+    const makeResourceHost = (id: string, sourceId: string): ExtensionHost => ({
+      ...makeHost(),
+      context: {
+        ...makeHost().context,
+        resource: {
+          ...makeHost().context.resource!,
+          id,
+          sourceId,
+          title: `${id}.txt`,
+          path: `/tmp/${id}.txt`,
+          available: true
+        }
+      },
+      fs: {
+        readText,
+        writeText
+      }
+    })
+    const activeHost = ref<ExtensionHost>(makeResourceHost('res-1', 'src-1'))
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeExtensionState('builtin.document-editor'),
+          slotName: 'preview',
+          host: activeHost.value
+        })
+    })
+    app.mount(container)
+    await vi.waitFor(() => {
+      expect(container!.querySelector('textarea')).not.toBeNull()
+    })
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = 'Discarded draft for res-1\n'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    // 模拟 preview-drawer 在用户确认放弃后替换为一个未 abort 的新 host 并切换资源
+    activeHost.value = makeResourceHost('res-2', 'src-2')
+    await vi.waitFor(() => {
+      expect((container!.querySelector('textarea') as HTMLTextAreaElement | null)?.value).toBe('New disk\n')
+    })
+
+    expect(writeText).not.toHaveBeenCalled()
     app.unmount()
   })
 

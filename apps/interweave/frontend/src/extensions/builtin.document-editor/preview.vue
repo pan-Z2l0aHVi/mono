@@ -33,6 +33,7 @@ let pendingSave = false
 let inFlightSavePromise: Promise<void> | null = null
 let lastToastedError = ''
 let unmounted = false
+let loadedResource: { id: string; sourceId?: string } | null = null
 
 const latestRevisionByKey = new Map<string, string>()
 
@@ -49,6 +50,10 @@ const isInteractive = computed(() => !loading.value && !loadError.value && !conf
 const undoDisabled = computed(() => !isInteractive.value || !canUndo.value)
 const redoDisabled = computed(() => !isInteractive.value || !canRedo.value)
 const revertDisabled = computed(() => !isInteractive.value || !isModifiedFromInitial.value)
+
+// wuchale-vue 会跳过 <textarea> 等保留空白元素上的静态属性文案，放在 script 中确保提取并响应语种切换。
+const editorPlaceholder = computed(() => '开始输入内容…')
+const editorAriaLabel = computed(() => '纯文本编辑器')
 
 const textEncoder = new TextEncoder()
 
@@ -106,7 +111,15 @@ interface SaveSnapshot {
 
 function captureCurrentSnapshot(): SaveSnapshot | null {
   const resource = props.host.context.resource
-  if (!resource || !resource.available) return null
+  if (!resource || !resource.available || !loadedResource) return null
+  // 确保快照只写回当前已加载的同一资源，防止切换资源竞态把旧内容覆盖到新文件。
+  if (
+    props.host.signal.aborted ||
+    loadedResource.id !== resource.id ||
+    (loadedResource.sourceId ?? '') !== (resource.sourceId ?? '')
+  ) {
+    return null
+  }
   const key = resourceKeyOf(resource.id, resource.sourceId)
   return {
     session: sessionSeq,
@@ -273,6 +286,7 @@ async function loadDocument() {
   saveError.value = ''
   conflictError.value = false
   lastToastedError = ''
+  loadedResource = null
   loading.value = true
   loadError.value = ''
 
@@ -288,6 +302,7 @@ async function loadDocument() {
     const doc = await props.host.fs.readText(resource.id, resource.sourceId)
     if (unmounted || props.host.signal.aborted || seq !== loadSeq) return
     const key = resourceKeyOf(resource.id, resource.sourceId)
+    loadedResource = { id: resource.id, sourceId: resource.sourceId }
     latestRevisionByKey.set(key, doc.revision)
     pause()
     content.value = doc.content
@@ -398,13 +413,8 @@ watch(
   (nextKey, prevKey) => {
     if (prevKey && (nextKey[0] !== prevKey[0] || nextKey[1] !== prevKey[1])) {
       clearDebounceTimer()
-      // 若 signal 已被宿主 abort，说明用户已在确认框中明确放弃修改，绝不再回写磁盘。
-      if (!props.host.signal.aborted && canAutoSave()) {
-        const snapshot = captureCurrentSnapshot()
-        if (snapshot) {
-          void triggerSaveLoop(snapshot)
-        }
-      }
+      // 切换资源前宿主已通过 guardExtensionExit -> flush() 尝试保存；
+      // 此处 props.host 可能已替换为新会话，绝不再用旧 content 补写，直接加载新文档。
       void loadDocument()
     }
   }
@@ -529,8 +539,8 @@ defineExpose({
         :value="content"
         :readonly="isReadonly"
         spellcheck="false"
-        placeholder="开始输入内容…"
-        aria-label="纯文本编辑器"
+        :placeholder="editorPlaceholder"
+        :aria-label="editorAriaLabel"
         class="box-border min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-6 pt-5 pb-16 font-mono text-[13px] leading-[1.7] text-inherit outline-none"
         @input="onInput"
         @compositionstart="onCompositionStart"
