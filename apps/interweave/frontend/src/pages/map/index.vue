@@ -282,6 +282,8 @@ function openPreview(resource: ResourceView) {
   selectedResourceId.value = resource.id
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
+    // 切换至独立网页预览窗时会关闭抽屉预览，提前清空返回目标，避免 watcher 抵消刚聚焦的新资源。
+    previewReturnFocusTarget.value = null
     previewOpen.value = false
     detailOpen.value = false
     void openWebPreview(webTarget.url, webTarget.title)

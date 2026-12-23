@@ -11,6 +11,13 @@ import (
 	"time"
 )
 
+const (
+	// 与前端 metrics.ts computeMicroPlanetRingMetrics 保持同步：
+	// S 型 = 7.5*0.92 + 2.4 = 9.3；P 型 = 8.0*0.92 + 2.8 = 10.16。
+	testSMicroOuterR = 9.3
+	testPMicroOuterR = 10.16
+)
+
 func buildRichUniverseInput() UniverseInput {
 	stars := []StarInput{
 		{TagID: "tag-design"},
@@ -272,10 +279,6 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 	}
 
 	// 4. 在 t=0 及未来任意公转时刻，恒星与 S/P 行星按本体外环安全半径保持零碰撞、跨星系不重叠且落入 Bounds 内。
-	const (
-		sSafeBodyR = 9.3   // 微观 S 型行星外环半径（7.5*0.92 + 2.4，与 metrics.ts 同步）
-		pSafeBodyR = 10.16 // 微观 P 型共享行星外环半径（8.0*0.92 + 2.8，与 metrics.ts 同步）
-	)
 	type body struct {
 		id   string
 		x    float64
@@ -327,9 +330,9 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 				origin = sysPos[p.SystemID]
 			}
 			px, py := origin[0]+lx, origin[1]+ly
-			visR := sSafeBodyR
+			visR := testSMicroOuterR
 			if p.Shared {
-				visR = pSafeBodyR
+				visR = testPMicroOuterR
 			}
 			bodies = append(bodies, body{id: p.ResourceID, x: px, y: py, r: p.Radius, visR: visR, sys: p.SystemID})
 		}
@@ -1072,22 +1075,18 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 		}
 	}
 	// 验证同一星系内任意两颗行星在 t=0 按微观外环半径严格无碰撞
-	const (
-		sMicroOuterR = 9.3   // 7.5*0.92 + 2.4
-		pMicroOuterR = 10.16 // 8.0*0.92 + 2.8
-	)
 	for i := 0; i < len(res.Planets); i++ {
-		visI := sMicroOuterR
+		visI := testSMicroOuterR
 		if res.Planets[i].Shared {
-			visI = pMicroOuterR
+			visI = testPMicroOuterR
 		}
 		for j := i + 1; j < len(res.Planets); j++ {
 			if res.Planets[i].SystemID != res.Planets[j].SystemID {
 				continue
 			}
-			visJ := sMicroOuterR
+			visJ := testSMicroOuterR
 			if res.Planets[j].Shared {
-				visJ = pMicroOuterR
+				visJ = testPMicroOuterR
 			}
 			d := math.Hypot(res.Planets[i].X-res.Planets[j].X, res.Planets[i].Y-res.Planets[j].Y)
 			minSafe := visI + visJ + 1.0

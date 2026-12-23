@@ -456,7 +456,6 @@ export function drawSpiralBackground(
   zoom: number,
   masterTime: number,
   galacticPauseOffset: number,
-  hasActiveHighlight: boolean,
   viewBounds: ViewWorldBounds
 ): void {
   if (universe.systems.length === 0) return

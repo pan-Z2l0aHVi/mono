@@ -766,7 +766,7 @@ export const defineMapCanvasRenderer = () =>
       ctx.translate(width * 0.5 - cam.x * z, height * 0.5 - cam.y * z)
       ctx.scale(z, z)
 
-      drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, hl.hasActive, viewBounds)
+      drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, viewBounds)
       drawHighlightedCometOrbits(ctx, palette, uni, z, focusAlpha, hl.highlightedCometOrbits)
       drawHighlightedPlanetOrbits(
         ctx,
