@@ -137,13 +137,14 @@ func (a mcpOSAdapter) DefaultOpenWith(ctx context.Context, target string) (strin
 // mcpUIViewBridge 在组合根桥接桌面窗口前端易失视图筛选态与 backend/mcp.UIViewController。
 // 使用 windowGeneration + pendingCommandSeq + 2s TTL 防止窗口重建或偶发丢事件导致的永久失步。
 type mcpUIViewBridge struct {
-	mu                sync.RWMutex
-	state             interweaveMCP.UIViewState
-	stateSynced       bool
-	windowGeneration  uint64
-	lastCommandSeq    uint64
-	pendingCommandSeq uint64
-	pendingDeadline   time.Time
+	mu                  sync.RWMutex
+	state               interweaveMCP.UIViewState
+	stateSynced         bool
+	windowGeneration    uint64
+	nextCommandSeq      uint64
+	lastAckedCommandSeq uint64
+	pendingCommandSeq   uint64
+	pendingDeadline     time.Time
 
 	now         func() time.Time
 	hasWindow   func() bool
@@ -186,7 +187,8 @@ func (b *mcpUIViewBridge) OnWindowCreated() {
 	defer b.mu.Unlock()
 	b.windowGeneration++
 	b.stateSynced = false
-	b.lastCommandSeq = 0
+	b.nextCommandSeq = 0
+	b.lastAckedCommandSeq = 0
 	b.pendingCommandSeq = 0
 	b.pendingDeadline = time.Time{}
 }
@@ -211,10 +213,18 @@ func (b *mcpUIViewBridge) UpdateFromFrontend(dto libraryService.UIViewStateDTO) 
 
 	if !b.stateSynced {
 		b.stateSynced = true
-		b.lastCommandSeq = dto.CommandSeq
+		b.lastAckedCommandSeq = dto.CommandSeq
+		if dto.CommandSeq > b.nextCommandSeq {
+			b.nextCommandSeq = dto.CommandSeq
+		}
 		b.pendingCommandSeq = 0
 		b.pendingDeadline = time.Time{}
 		b.state = dtoToMcpUIViewState(dto)
+		return
+	}
+
+	if dto.CommandSeq < b.lastAckedCommandSeq {
+		// 丢弃乱序迟到的旧序号上报，防止覆盖已确认的新状态。
 		return
 	}
 
@@ -225,13 +235,10 @@ func (b *mcpUIViewBridge) UpdateFromFrontend(dto libraryService.UIViewStateDTO) 
 		// 命中确认序号或超过确认 TTL（偶发丢事件）：解除待确认锁定。
 		b.pendingCommandSeq = 0
 		b.pendingDeadline = time.Time{}
-	} else if dto.CommandSeq < b.lastCommandSeq {
-		// 丢弃乱序迟到的旧序号上报，防止覆盖已确认的新状态。
-		return
 	}
 
-	if dto.CommandSeq > b.lastCommandSeq {
-		b.lastCommandSeq = dto.CommandSeq
+	if dto.CommandSeq > b.lastAckedCommandSeq {
+		b.lastAckedCommandSeq = dto.CommandSeq
 	}
 	b.state = dtoToMcpUIViewState(dto)
 }
@@ -258,8 +265,8 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 		b.mu.Unlock()
 		return false
 	}
-	b.lastCommandSeq++
-	seq := b.lastCommandSeq
+	b.nextCommandSeq++
+	seq := b.nextCommandSeq
 	gen := b.windowGeneration
 	b.mu.Unlock()
 
@@ -277,7 +284,7 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.lastCommandSeq {
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
 		b.pendingCommandSeq = seq
 		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
 		b.state.ActiveView = targetView
@@ -325,8 +332,8 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 		b.mu.Unlock()
 		return false
 	}
-	b.lastCommandSeq++
-	seq := b.lastCommandSeq
+	b.nextCommandSeq++
+	seq := b.nextCommandSeq
 	gen := b.windowGeneration
 	b.mu.Unlock()
 
@@ -344,7 +351,7 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.lastCommandSeq {
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
 		b.pendingCommandSeq = seq
 		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
 		if targetView == "library" || targetView == "all" {

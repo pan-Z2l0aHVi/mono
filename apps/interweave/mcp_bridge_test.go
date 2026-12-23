@@ -369,6 +369,40 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 		t.Fatalf("expected TTL unlock to accept recovered state, got %+v", got)
 	}
 
+	// Subsequent regular frontend reports (still seq=0) must continue to be accepted after TTL recovery
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "user-edit-after-ttl"},
+	})
+	if got := bridge.GetViewState(); got.ActiveView != "library" || got.Library.Query != "user-edit-after-ttl" {
+		t.Fatalf("expected subsequent seq=0 report after TTL recovery to update state, got %+v", got)
+	}
+
+	// Next command gets monotonic seq=2; once acked, older out-of-order seq=1 must be rejected
+	if !bridge.ApplyFilter("library", interweaveMCP.UIFilterCriteria{Query: "agent-2"}) {
+		t.Fatalf("expected second ApplyFilter=true")
+	}
+	if len(emitted) != 2 || emitted[1].CommandSeq != 2 {
+		t.Fatalf("expected monotonic seq=2, got %+v", emitted)
+	}
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       2,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "agent-2"},
+	})
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       1,
+		ActiveView:       "library",
+		Library:          libraryService.UILibraryFilterStateDTO{Query: "out-of-order"},
+	})
+	if got := bridge.GetViewState(); got.Library.Query != "agent-2" {
+		t.Fatalf("out-of-order seq=1 after acked seq=2 must be rejected, got %+v", got)
+	}
+
 	// Window destroyed & recreated: generation increments to 2, old gen=1 reports dropped
 	bridge.OnWindowDestroyed()
 	if got := bridge.GetViewState(); got.StateSynced {
