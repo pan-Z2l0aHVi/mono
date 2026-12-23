@@ -59,7 +59,7 @@ const markInteracted = () => {
 const clearInitialNavFocus = () => {
   if (userInteracted) return
   const active = document.activeElement
-  if (active instanceof HTMLElement && active.closest('[aria-label="应用导航"]')) {
+  if (active instanceof HTMLElement && active.closest('[data-app-nav]')) {
     active.blur()
   }
 }

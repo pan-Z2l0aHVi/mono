@@ -469,7 +469,7 @@ describe('map page (universe view)', () => {
 
     await vi.waitFor(() => {
       expect(tooltip!.textContent?.trim()).toBe('')
-      expect(canvas!.style.cursor).toBe('grab')
+      expect(canvas!.style.cursor).toBe('default')
     })
   })
 
@@ -573,7 +573,7 @@ describe('map page (universe view)', () => {
     )
     await nextTick()
     await waitFrames(2)
-    expect(canvas.style.cursor).toBe('grab')
+    expect(canvas.style.cursor).toBe('default')
     const nearHovered = samplePatch(centerX, nearOrbitY)
     expect(nearHovered).not.toEqual(nearIdle)
 

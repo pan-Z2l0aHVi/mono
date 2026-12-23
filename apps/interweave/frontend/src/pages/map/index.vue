@@ -534,7 +534,7 @@ const noopEditorRef = () => {}
 </script>
 
 <template>
-  <web-ui-theme slot="header" appearance="dark" no-reveal class="block w-full">
+  <web-ui-theme slot="header" appearance="dark" no-reveal>
     <header ref="headerRef" class="w-full">
       <MapHeader
         ref="headerCompRef"
@@ -567,7 +567,7 @@ const noopEditorRef = () => {}
       height: 'var(--wui-layout-viewport-height, 100dvh)'
     }"
   >
-    <web-ui-theme appearance="dark" no-reveal class="block h-full w-full">
+    <web-ui-theme appearance="dark" no-reveal>
       <div
         v-if="loading && !hasLoadedOnce"
         class="grid h-full place-items-center"
