@@ -32,7 +32,8 @@ pnpm + Turborepo monorepo（包与应用索引见 [`ARCHITECTURE.md`](ARCHITECTU
 | 本地验证、推送前门禁、浏览器/原生冒烟与资源回收 | [verification.md](docs/agents/verification.md)、[test-authoring](.agents/skills/test-authoring/SKILL.md) |
 | 跨包公共契约与影响面分析 | [monorepo-change-impact](.agents/skills/monorepo-change-impact/SKILL.md) |
 | 设计或消费外部 HTTP/JSON 接口、状态码与错误信封 | [ADR-0018](docs/adr/0018-http-api-conventions.md) |
-| 工作流、授权边界、提交规范、PR 自动跟进与审查、发布 | [workflow.md](docs/agents/workflow.md)、[review.md](docs/agents/review.md)、[release.md](docs/agents/release.md) |
+| 工作流、授权边界、提交规范、PR 自动跟进与审查 | [workflow.md](docs/agents/workflow.md)、[review.md](docs/agents/review.md) |
+| 新增/修改 `.changeset/*.md`、判断 `major`/`minor`/`patch` 定级、首次发版或发布 | [release.md](docs/agents/release.md) |
 | Worktree 初始化、mise/缓存、依赖放置与脚本/根命令规范 | [environment.md](docs/agents/environment.md)、[scripts-and-commands.md](docs/agents/scripts-and-commands.md) |
 
 作用域规则（Claude Code 按 `paths:` 自动注入，Codex 按需读取）：[ui-style.md](.agents/rules/ui-style.md)、[docs-style.md](.agents/rules/docs-style.md)。
