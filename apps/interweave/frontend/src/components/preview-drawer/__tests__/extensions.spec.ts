@@ -197,7 +197,7 @@ describe('PreviewDrawer extension preview slot', () => {
     const store = useExtensionsStore()
 
     let mountCount = 0
-    let draftText = 'unsaved user draft'
+    const editorHandle: { edit: ((nextText: string) => void) | null } = { edit: null }
     const runtime: ExtensionsRuntime = {
       isAvailable: true,
       list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
@@ -209,16 +209,30 @@ describe('PreviewDrawer extension preview slot', () => {
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         mount(el: HTMLElement, host: { context: { resource?: { id: string } }; setDirty: (dirty: boolean) => void }) {
           mountCount += 1
+          let activeId = host.context.resource?.id ?? ''
+          // 模拟真实编辑器：每次 mount 或切换到新资源都会按磁盘内容覆盖本地草稿
+          let localDraft = `disk:${activeId}`
           const box = document.createElement('div')
-          box.setAttribute('data-active-res', host.context.resource?.id ?? '')
-          box.setAttribute('data-draft', draftText)
+          box.setAttribute('data-active-res', activeId)
+          box.setAttribute('data-draft', localDraft)
           el.appendChild(box)
-          host.setDirty(true)
+          editorHandle.edit = nextText => {
+            localDraft = nextText
+            box.setAttribute('data-draft', localDraft)
+            host.setDirty(true)
+          }
           return {
             update(nextHost: { context: { resource?: { id: string } } }) {
-              box.setAttribute('data-active-res', nextHost.context.resource?.id ?? '')
+              const nextId = nextHost.context.resource?.id ?? ''
+              if (nextId !== activeId) {
+                activeId = nextId
+                localDraft = `disk:${activeId}`
+                box.setAttribute('data-active-res', activeId)
+                box.setAttribute('data-draft', localDraft)
+              }
             },
             unmount() {
+              editorHandle.edit = null
               box.remove()
             }
           }
@@ -264,6 +278,12 @@ describe('PreviewDrawer extension preview slot', () => {
     await flush()
 
     expect(mountCount).toBe(1)
+    expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe('disk:res-md-1')
+
+    // 模拟用户在编辑器内产生未保存草稿
+    editorHandle.edit?.('unsaved user draft')
+    await flush()
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
     expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
       'unsaved user draft'
     )
@@ -273,7 +293,7 @@ describe('PreviewDrawer extension preview slot', () => {
     await flush()
     expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(onUpdateResource).toHaveBeenCalledWith(resA)
-    expect(currentResource.value?.id).toBe('res-md-1')
+    expect((currentResource.value as ResourceView | null)?.id).toBe('res-md-1')
     expect(mountCount).toBe(1)
     expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
       'unsaved user draft'
@@ -291,12 +311,24 @@ describe('PreviewDrawer extension preview slot', () => {
       'unsaved user draft'
     )
 
-    // 3. 确认切换资源：放行并切换到新资源
+    // 3. 父级同 tick 同时置 open=false 且清空 resource：仅弹一次确认框，取消后两者同时回退且草稿完好
+    isOpen.value = false
+    currentResource.value = null
+    await flush()
+    expect(confirmSpy).toHaveBeenCalledTimes(3)
+    expect(isOpen.value).toBe(true)
+    expect((currentResource.value as ResourceView | null)?.id).toBe('res-md-1')
+    expect(mountCount).toBe(1)
+    expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
+      'unsaved user draft'
+    )
+
+    // 4. 确认切换资源：放行并切换到新资源，草稿被新资源磁盘内容覆盖
     confirmSpy.mockReturnValue(true)
-    draftText = 'fresh resB'
     currentResource.value = resB
     await flush()
-    expect(container.querySelector('[data-active-res="res-md-2"]')).not.toBeNull()
+    expect(container.querySelector('[data-active-res="res-md-2"]')?.getAttribute('data-draft')).toBe('disk:res-md-2')
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(false)
 
     app.unmount()
   })

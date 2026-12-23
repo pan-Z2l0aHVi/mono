@@ -332,18 +332,41 @@ function resetExtensionSessionState() {
 
 let pendingGuardEpoch = 0
 
-watch(
-  () => props.resource,
-  nextResource => {
-    const prevId = committedResource.value?.id ?? ''
-    const nextId = nextResource?.id ?? ''
-    if (!committedOpen.value || !extensionDirty.value || !prevId || prevId === nextId) {
-      committedResource.value = nextResource
-      if (prevId !== nextId) {
-        resetExtensionSessionState()
+watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResource]) => {
+  const openChanged = nextOpen !== committedOpen.value
+  const prevId = committedResource.value?.id ?? ''
+  const nextId = nextResource?.id ?? ''
+  const resourceChanged = prevId !== nextId
+
+  if (!openChanged && !resourceChanged) {
+    committedResource.value = nextResource
+    return
+  }
+
+  // 父级驱动关闭（含同 tick 同时清空/替换资源）：合并为单次确认，避免双确认框与状态分叉。
+  if (openChanged && !nextOpen && committedOpen.value && extensionDirty.value) {
+    const epoch = ++pendingGuardEpoch
+    void confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
+    }).then(ok => {
+      if (epoch !== pendingGuardEpoch) return
+      if (!ok) {
+        emit('update:open', true)
+        if (resourceChanged) {
+          emit('update:resource', committedResource.value)
+        }
+        return
       }
-      return
-    }
+      resetExtensionSessionState()
+      committedOpen.value = false
+      committedResource.value = nextResource
+    })
+    return
+  }
+
+  // 抽屉保持打开且存在未保存修改时切换资源：先确认，取消则通知父级回退。
+  if (!openChanged && committedOpen.value && resourceChanged && prevId && extensionDirty.value) {
     const epoch = ++pendingGuardEpoch
     void confirmExtensionAction({
       title: '有未保存的修改',
@@ -357,37 +380,14 @@ watch(
       resetExtensionSessionState()
       committedResource.value = nextResource
     })
+    return
   }
-)
 
-watch(
-  () => props.open,
-  (nextOpen, prevOpen) => {
-    if (nextOpen === committedOpen.value) return
-    if (!nextOpen && prevOpen && extensionDirty.value) {
-      const epoch = ++pendingGuardEpoch
-      void confirmExtensionAction({
-        title: '有未保存的修改',
-        message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
-      }).then(ok => {
-        if (epoch !== pendingGuardEpoch) return
-        if (!ok) {
-          emit('update:open', true)
-          return
-        }
-        resetExtensionSessionState()
-        committedOpen.value = false
-        committedResource.value = props.resource
-      })
-      return
-    }
-    committedOpen.value = nextOpen
-    if (nextOpen) {
-      committedResource.value = props.resource
-    }
-    resetExtensionSessionState()
-  }
-)
+  pendingGuardEpoch += 1
+  committedOpen.value = nextOpen
+  committedResource.value = nextResource
+  resetExtensionSessionState()
+})
 
 watch(
   () => session.source.value?.id ?? '',
@@ -499,9 +499,9 @@ const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
 const moreMenuSource = computed(() => {
-  if (!props.resource || state.value.kind === 'closed') return null
+  if (!committedResource.value || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
-  return copyableSource(props.resource)
+  return copyableSource(committedResource.value)
 })
 const emptyStateAction = computed(() => {
   if (state.value.kind !== 'empty') return null
@@ -612,7 +612,7 @@ function shouldStealInitialFocus(drawer: HTMLElement | null, stage: HTMLElement)
 }
 
 watch(
-  () => props.open,
+  committedOpen,
   async (open, prevOpen, onCleanup) => {
     if (!open || prevOpen) return
     let cancelled = false
