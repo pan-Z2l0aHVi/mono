@@ -1,4 +1,4 @@
-import { bindExpandingField } from '@greypan/browser-kit/expanding-field'
+import { bindExpandingField } from '@greypan/browser-kit'
 
 import { createNavSearchItems, searchNavigation, type SearchItem } from './items'
 import { navigatePopoverLinks } from './link-navigation'

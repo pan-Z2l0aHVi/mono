@@ -1,4 +1,4 @@
-import { defineLocal } from '@greypan/browser-kit/storage'
+import { defineLocal } from '@greypan/browser-kit'
 import { defineStore, getActivePinia } from 'pinia'
 
 import type { ResourceSourceView } from './library'

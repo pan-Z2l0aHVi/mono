@@ -2,14 +2,14 @@
  * 应用壳级 UI 状态与持久化视图记忆。
  *
  * - 持久化视图记忆（侧边栏桌面折叠态、桌面宽度、资源库筛选排序面板展开态）沿用
- *   `interweave:layout` 命名空间经 `@greypan/browser-kit/storage` 同步落盘，与 Go 侧
+ *   `interweave:layout` 命名空间经 `@greypan/browser-kit` 同步落盘，与 Go 侧
  *   `backend/settings`（显式应用设置）分治，保持首帧零闪烁；
  * - 壳级瞬态 UI 状态（视口 `mobile` 断点、移动端抽屉 `sidebarOpen` 及派生 `sidebarWidth` /
  *   `navCollapsed`）统一由此 store 持有，所有状态只读暴露，外部仅通过 actions 修改；
  * - `libraryFilterOpen` 因持久化与顶部原生菜单命令式切换而作为历史例外保留在此处，
  *   其余页面级筛选面板与单组件局部弹窗（如 `settingsOpen`、`fileMovedOpen`）不写入本 store。
  */
-import { defineLocal } from '@greypan/browser-kit/storage'
+import { defineLocal } from '@greypan/browser-kit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, readonly, ref } from 'vue'
 

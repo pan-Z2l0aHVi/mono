@@ -1,4 +1,4 @@
-import { createDelayedVisibility } from '@greypan/js-kit/timer'
+import { createDelayedVisibility } from '@greypan/js-kit'
 import { onScopeDispose, readonly, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
