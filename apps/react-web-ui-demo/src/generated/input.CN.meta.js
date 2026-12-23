@@ -331,9 +331,7 @@ const meta = [
   { label: 'p', content: "<code>disabled</code>（含外层 <code>&lt;fieldset disabled></code>）与 <code>readonly</code> 都会退出原生表单校验，因此在禁用或只读时空的 <code>required</code> 字段不会拦截提交。两者同时会隐藏 <code>clearable</code> 清除按钮，<code>form.reset()</code> 会回填挂载时的初值。" },
   { label: 'h3', id: 'section-23', content: "为什么隐藏了 prefix 或 suffix 节点后仍有间距？" },
   { label: 'p', content: "只有未指派任何节点时，<code>prefix</code> / <code>suffix</code> 插槽才会收起。如果指派了一个 <code>display: none</code> 的节点，仍会被视为有内容并保留间距；请通过条件渲染移除该节点。" },
-  { label: 'h3', id: 'section-24', content: "如何在工具栏里做可收起的搜索框且点击同级控件时不提前关闭？" },
-  { label: 'p', content: "使用 <code>bindExpandingField({ close, onEscapeClose? })</code>（可从 <code>@greypan/web-ui</code> 或 <code>@greypan/web-ui/expanding-field</code> 导入），并通过 <code>attachField()</code> / <code>attachControls()</code> 绑定输入框与控件容器。它会在点击同级控件时保持展开并归还焦点，焦点移出容器或进入独立弹层时自动关闭，并支持 <code>Escape</code> 退出。" },
-  { label: 'h3', id: 'section-25', content: "为什么在触控设备上字号至少为 16px？" },
+  { label: 'h3', id: 'section-24', content: "为什么在触控设备上字号至少为 16px？" },
   { label: 'p', content: "在粗指针设备上，<code>&lt;web-ui-input></code> 会将字号下限保持在 <code>16px</code>（即使 <code>--wui-font-size</code> 更小），以防止 iOS Safari 聚焦时自动放大页面。" }
 ]
 

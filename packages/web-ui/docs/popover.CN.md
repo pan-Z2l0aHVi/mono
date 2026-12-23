@@ -294,7 +294,3 @@ const open = ref(false)
 ### trigger 插槽里应该放什么元素？
 
 请将可交互元素（如 `<web-ui-button>` 或原生 `<button>`）作为 `trigger` 插槽的第一个元素，组件会自动将 `aria-expanded` 回写到该元素上。
-
-### 如何实现输入框与 popover 链接之间的方向键导航？
-
-可使用 `navigatePopoverLinks(event, input, links)`。它只处理上下方向键与焦点移动，不接管面板开合、Escape 或路由；如需让 Tab 直接离开结果区域，可将链接设为 `tabindex="-1"`。

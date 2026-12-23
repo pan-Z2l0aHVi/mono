@@ -2,7 +2,6 @@
 import { createSearchController } from '@greypan/doc-demo-kit'
 import { WEB_UI_SEARCH_ITEMS } from '@greypan/doc-demo-kit/web-ui-catalog'
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
-import { navigatePopoverLinks } from '@greypan/web-ui/components/popover'
 import { lucideSearch } from '@greypan/web-ui/icons'
 import { onMounted, onScopeDispose, onUpdated, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -22,8 +21,7 @@ const popover = ref<WebUiPopover>()
 
 const controller = createSearchController({
   items: WEB_UI_SEARCH_ITEMS,
-  onOpenChange: next => emit('update:open', next),
-  navigateLinks: navigatePopoverLinks
+  onOpenChange: next => emit('update:open', next)
 })
 const snapshot = shallowRef(controller.getSnapshot())
 const unsubscribe = controller.subscribe(() => {

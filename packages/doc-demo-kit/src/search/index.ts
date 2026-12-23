@@ -1,6 +1,7 @@
-import { bindExpandingField } from '@greypan/web-ui/expanding-field'
+import { bindExpandingField } from '@greypan/browser-kit/expanding-field'
 
 import { createNavSearchItems, searchNavigation, type SearchItem } from './items'
+import { navigatePopoverLinks } from './link-navigation'
 
 export { createNavSearchItems, searchNavigation, type SearchItem }
 
@@ -54,7 +55,7 @@ const ARROW_DOWN_KEY = 'ArrowDown'
  * 结果面板键盘导航与点击收起判定。宿主仅保留薄视图与框架事件绑定。
  */
 export function createSearchController(options: SearchControllerOptions): SearchController {
-  const { items } = options
+  const { items, navigateLinks = navigatePopoverLinks } = options
   const readItems: () => readonly SearchItem[] = typeof items === 'function' ? items : () => items
   const listeners = new Set<() => void>()
   let onOpenChange = options.onOpenChange
@@ -232,8 +233,8 @@ export function createSearchController(options: SearchControllerOptions): Search
         })
         return
       }
-      if (inputEl && options.navigateLinks) {
-        options.navigateLinks(event, inputEl, links)
+      if (inputEl && navigateLinks) {
+        navigateLinks(event, inputEl, links)
       }
     },
 

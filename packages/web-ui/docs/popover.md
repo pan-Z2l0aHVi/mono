@@ -306,7 +306,3 @@ Gestures do not open the popover when the `default` slot has no content (`trigge
 ### What element should I put in the trigger slot?
 
 Place an interactive element (such as `<web-ui-button>` or a native `<button>`) as the first element in the `trigger` slot. The component automatically writes `aria-expanded` back to that element.
-
-### How do I handle arrow-key navigation between an input and popover links?
-
-Use `navigatePopoverLinks(event, input, links)`. It handles vertical arrow keys and focus movement while leaving panel visibility, Escape handling, and routing to your app; set `tabindex="-1"` on links when Tab should leave the results region.

@@ -268,9 +268,7 @@ const meta = [
   { label: 'h3', id: 'section-17', content: "default 插槽为空时会怎样？" },
   { label: 'p', content: "<code>default</code> 插槽没有内容时（<code>trigger</code> 插槽不算内容），手势不会展开面板，但 <code>show()</code> 与直接写 <code>open</code> 仍可空开。打开期间清空内容会立即收起面板且不播放退场过渡。" },
   { label: 'h3', id: 'section-18', content: "trigger 插槽里应该放什么元素？" },
-  { label: 'p', content: "请将可交互元素（如 <code>&lt;web-ui-button></code> 或原生 <code>&lt;button></code>）作为 <code>trigger</code> 插槽的第一个元素，组件会自动将 <code>aria-expanded</code> 回写到该元素上。" },
-  { label: 'h3', id: 'section-19', content: "如何实现输入框与 popover 链接之间的方向键导航？" },
-  { label: 'p', content: "可使用 <code>navigatePopoverLinks(event, input, links)</code>。它只处理上下方向键与焦点移动，不接管面板开合、Escape 或路由；如需让 Tab 直接离开结果区域，可将链接设为 <code>tabindex=\"-1\"</code>。" }
+  { label: 'p', content: "请将可交互元素（如 <code>&lt;web-ui-button></code> 或原生 <code>&lt;button></code>）作为 <code>trigger</code> 插槽的第一个元素，组件会自动将 <code>aria-expanded</code> 回写到该元素上。" }
 ]
 
 export default meta

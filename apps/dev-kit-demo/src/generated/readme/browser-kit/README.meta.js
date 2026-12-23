@@ -89,6 +89,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>@greypan/browser-kit/expanding-field</code>" },
+      { label: 'td', content: "<code>bindExpandingField</code> (<code>ExpandingFieldBinding</code>, <code>ExpandingFieldHandle</code>)" },
+      { label: 'td', content: "Focus, outside-blur, sibling-control click, and Escape dismissal for expandable toolbar fields" },
+      { label: 'td', content: "—" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>@greypan/browser-kit/file</code>" },
       { label: 'td', content: "<code>downloadFile</code>, <code>getImageInfo</code>, <code>isValidBase64</code>, <code>base64ToFile</code>, <code>fileToBase64</code>, <code>isSameFileType</code>" },
       { label: 'td', content: "Streamed file download with progress, image size, Base64 conversion, and magic-number type checks" },

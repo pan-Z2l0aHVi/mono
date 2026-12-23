@@ -88,6 +88,7 @@ export default {
       'analytics-server',
       'user-server',
       'app-scrollbars',
+      'asset-cdn',
       'browser-kit',
       'codeblock-sandbox',
       'deps-reload',

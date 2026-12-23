@@ -1,6 +1,7 @@
 export * from './copy'
 export * from './dom'
 export * from './env'
+export * from './expanding-field'
 export * from './file'
 export * from './history-nav'
 export * from './storage'

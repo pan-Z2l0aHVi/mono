@@ -91,8 +91,8 @@ const meta = [
       children: [
       { label: 'td', content: "<a href=\"./docs/timer.CN.md\"><code>timer</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/timer</code>" },
-      { label: 'td', content: "带取消/冲刷控制的防抖器与可暂停定时器插件" },
-      { label: 'td', content: "<code>debounce</code>、<code>defineControllableInterval</code>" }
+      { label: 'td', content: "防抖器、可暂停定时器插件与防闪烁延迟显隐控制器" },
+      { label: 'td', content: "<code>debounce</code>、<code>defineControllableInterval</code>、<code>createDelayedVisibility</code>" }
       ]
     },
     {

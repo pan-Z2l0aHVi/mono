@@ -89,6 +89,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>@greypan/browser-kit/expanding-field</code>" },
+      { label: 'td', content: "<code>bindExpandingField</code>（<code>ExpandingFieldBinding</code>、<code>ExpandingFieldHandle</code>）" },
+      { label: 'td', content: "协调工具条展开式字段（搜索框、筛选框）的焦点归还、外点/失焦收起、同级控件点击与 Escape 退出" },
+      { label: 'td', content: "—" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>@greypan/browser-kit/file</code>" },
       { label: 'td', content: "<code>downloadFile</code>、<code>getImageInfo</code>、<code>isValidBase64</code>、<code>base64ToFile</code>、<code>fileToBase64</code>、<code>isSameFileType</code>" },
       { label: 'td', content: "流式文件下载（含进度回调）、图片宽高读取、Base64 互转与文件头 Magic Number 类型校验" },

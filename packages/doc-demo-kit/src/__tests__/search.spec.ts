@@ -371,6 +371,40 @@ describe('SearchController', () => {
     controller.dispose()
   })
 
+  it('未传 navigateLinks 时默认使用方向键在输入框与结果链接之间移动焦点', () => {
+    const input = document.createElement('input')
+    const results = document.createElement('div')
+    const linkA = document.createElement('a')
+    linkA.href = '/components/button'
+    const linkB = document.createElement('a')
+    linkB.href = '/components/input'
+    results.append(linkA, linkB)
+    document.body.append(input, results)
+
+    const controller = createSearchController({ items: WEB_UI_SEARCH_ITEMS, onOpenChange: () => {} })
+    controller.syncElements({ input, results })
+    controller.syncOpen(true)
+    controller.setQuery('button')
+
+    input.focus()
+    const downFromInput = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    Object.defineProperty(downFromInput, 'target', { value: input })
+    controller.handleKeydown(downFromInput)
+    expect(document.activeElement).toBe(linkA)
+
+    const downFromFirst = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    Object.defineProperty(downFromFirst, 'target', { value: linkA })
+    controller.handleKeydown(downFromFirst)
+    expect(document.activeElement).toBe(linkB)
+
+    const upFromSecond = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+    Object.defineProperty(upFromSecond, 'target', { value: linkB })
+    controller.handleKeydown(upFromSecond)
+    expect(document.activeElement).toBe(linkA)
+
+    controller.dispose()
+  })
+
   it('expanding-field 动作把焦点移出 controls 时（如打开弹层），字段收起让位', () => {
     const controls = document.createElement('div')
     const input = document.createElement('input')

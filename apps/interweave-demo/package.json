@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",
+    "@greypan/asset-cdn": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
     "@greypan/js-kit": "workspace:*",
     "@greypan/md-to-meta": "workspace:*",

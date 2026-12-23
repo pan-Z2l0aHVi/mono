@@ -268,9 +268,7 @@ const meta = [
   { label: 'h3', id: 'section-17', content: "What happens when the default slot is empty?" },
   { label: 'p', content: "Gestures do not open the popover when the <code>default</code> slot has no content (<code>trigger</code> does not count), though <code>show()</code> and assigning <code>open</code> still open an empty panel. Clearing the content while open collapses the panel immediately without an exit transition." },
   { label: 'h3', id: 'section-18', content: "What element should I put in the trigger slot?" },
-  { label: 'p', content: "Place an interactive element (such as <code>&lt;web-ui-button></code> or a native <code>&lt;button></code>) as the first element in the <code>trigger</code> slot. The component automatically writes <code>aria-expanded</code> back to that element." },
-  { label: 'h3', id: 'section-19', content: "How do I handle arrow-key navigation between an input and popover links?" },
-  { label: 'p', content: "Use <code>navigatePopoverLinks(event, input, links)</code>. It handles vertical arrow keys and focus movement while leaving panel visibility, Escape handling, and routing to your app; set <code>tabindex=\"-1\"</code> on links when Tab should leave the results region." }
+  { label: 'p', content: "Place an interactive element (such as <code>&lt;web-ui-button></code> or a native <code>&lt;button></code>) as the first element in the <code>trigger</code> slot. The component automatically writes <code>aria-expanded</code> back to that element." }
 ]
 
 export default meta

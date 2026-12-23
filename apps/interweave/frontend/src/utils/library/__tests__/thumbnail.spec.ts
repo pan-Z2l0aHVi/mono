@@ -53,6 +53,10 @@ describe('resource thumbnail utilities', () => {
     expect(selectThumbnailSizeTier(280, 200, 1, 640)).toBe(320)
     // 跨 >=2 档降档时，若目标 320 未过迟滞阈值但 640 满足，则阶梯降到 640 而非卡在 960
     expect(selectThumbnailSizeTier(310, 200, 1, 960)).toBe(640)
+    // 浮点 epsilon 边界：略高于整数档位上限的浮点乘积仍留在当前档位
+    expect(selectThumbnailSizeTier(320, 200, 1 + 1e-10)).toBe(320)
+    // 非预设 currentTier 不触发滞后降档，直接收敛到目标档位
+    expect(selectThumbnailSizeTier(318, 200, 1, 500)).toBe(320)
   })
 
   it('buildAdaptiveThumbnailUrl 兼容默认 320 省略参数并仅对后端缩略图路由生效', () => {
