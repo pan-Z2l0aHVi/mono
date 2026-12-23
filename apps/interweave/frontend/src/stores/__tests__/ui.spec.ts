@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defineLocal } from '@greypan/browser-kit/storage'
+import { defineLocal } from '@greypan/browser-kit'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
