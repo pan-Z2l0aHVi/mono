@@ -17,6 +17,7 @@ func TestCommandValues(t *testing.T) {
 		{CommandNavigateBack, "navigate-back"},
 		{CommandNavigateForward, "navigate-forward"},
 		{CommandOpenSettings, "open-settings"},
+		{CommandOpenExtensions, "open-extensions"},
 		{CommandCheckForUpdates, "check-for-updates"},
 		{CommandOpenWebsite, "open-website"},
 		{CommandOpenDocumentation, "open-documentation"},

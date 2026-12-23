@@ -19,6 +19,7 @@
       "env": ["RUNNER_OS"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/interweave/extensions/**",
         "!**/bindings/**",
         "!auto-imports.d.ts",
         "!typed-router.d.ts",
@@ -36,6 +37,7 @@
       "dependsOn": ["^build", "build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/interweave/extensions/**",
         "!**/bindings/**",
         "!auto-imports.d.ts",
         "!typed-router.d.ts",

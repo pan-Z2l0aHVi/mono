@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { lucideInfo } from '@greypan/web-ui/icons'
+import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
+import ExtensionSlot from '@/components/extension-slot/index.vue'
+import { createExtensionsRuntime, type ExtensionHost, type ExtensionsRuntime } from '@/services/extensions'
+import { resolvePreviewExtension, useExtensionsStore, type MatchedExtensionSlot } from '@/stores/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import {
   getMediaMemoryKey,
@@ -12,6 +17,7 @@ import {
   resolveMediaMemory,
   type MediaKind
 } from '@/stores/media-memory'
+import { useSettingsStore } from '@/stores/settings'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
 import { createPreviewSession } from '@/utils/library/preview-session'
@@ -47,6 +53,8 @@ const props = withDefaults(
     fileManagerIconUrl?: string | null
     /** 是否展示「找回资源」入口（图谱页未挂载找回弹窗时传 false）。 */
     showRecover?: boolean
+    /** 可选扩展运行时注入（用于测试）。 */
+    extensionsRuntime?: ExtensionsRuntime
   }>(),
   {
     showRecover: true
@@ -286,8 +294,135 @@ const session = createPreviewSession(
   }
 )
 const state = session.state
+
+const activePinia = getActivePinia()
+const extensionsStore = activePinia ? useExtensionsStore() : null
+const settingsStore = activePinia ? useSettingsStore() : null
+const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
+const extensionLoadFailed = ref(false)
+const extensionDirty = ref(false)
+const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
+let extensionAbortController = new AbortController()
+
+const matchedPreviewExtension = computed<MatchedExtensionSlot | null>(() => {
+  if (!props.open || !props.resource || !extensionsStore) return null
+  const source = session.source.value
+  if (!source || source.type !== 'file' || !source.available || !source.location) return null
+  return resolvePreviewExtension(extensionsStore.items, source.location)
+})
+
+const activePreviewExtension = computed<MatchedExtensionSlot | null>(() => {
+  if (extensionLoadFailed.value) return null
+  return matchedPreviewExtension.value ?? salvagedExtension.value
+})
+
+watch([() => props.open, () => props.resource?.id ?? '', () => session.source.value?.id ?? ''], () => {
+  const prevExtId = activePreviewExtension.value?.extension.manifest.id
+  if (prevExtId) extensionsStore?.markExtensionDirty(prevExtId, false)
+  extensionAbortController.abort()
+  extensionAbortController = new AbortController()
+  extensionLoadFailed.value = false
+  extensionDirty.value = false
+  salvagedExtension.value = null
+})
+
+watch(matchedPreviewExtension, (nextMatch, prevMatch) => {
+  if (nextMatch) {
+    salvagedExtension.value = null
+    if (prevMatch && prevMatch.extension.manifest.id !== nextMatch.extension.manifest.id) {
+      extensionLoadFailed.value = false
+      extensionDirty.value = false
+    }
+  } else if (prevMatch && extensionDirty.value && props.open) {
+    // 扩展在有未保存编辑时被异步禁用：进入只读抢救态，避免静默丢失用户修改。
+    salvagedExtension.value = prevMatch
+  }
+})
+
+function confirmExtensionAction(options: { title: string; message: string }): Promise<boolean> {
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+    return Promise.resolve(window.confirm(`${options.title}\n\n${options.message}`))
+  }
+  return Promise.resolve(true)
+}
+
+const previewExtensionHost = computed<ExtensionHost | null>(() => {
+  const active = activePreviewExtension.value
+  const resource = props.resource
+  const source = session.source.value
+  if (!active || !resource || !source) return null
+  const rt = resolvedExtensionsRuntime.value
+  const extId = active.extension.manifest.id
+  const isReadonlySalvage = Boolean(salvagedExtension.value)
+  return {
+    context: {
+      slot: 'preview',
+      locale: settingsStore?.snapshot.resolvedLocale ?? 'zh-CN',
+      resource: {
+        id: resource.id,
+        sourceId: source.id,
+        title: resource.title,
+        path: source.location,
+        mediaUrl: source.mediaUrl ?? '',
+        available: Boolean(source.available)
+      },
+      arg1: active.slot.arg1,
+      arg2: active.slot.arg2,
+      arg3: active.slot.arg3
+    },
+    fs: {
+      readText: (resourceId, sourceId) => rt.readResourceText(resourceId, sourceId ?? source.id),
+      writeText: (resourceId, content, revision, meta) => {
+        if (isReadonlySalvage) {
+          return Promise.reject(new Error('Extension is disabled (read-only salvage mode)'))
+        }
+        return rt.writeResourceText({
+          resourceId,
+          sourceId: meta?.sourceId ?? source.id,
+          content,
+          revision,
+          lineEnding: meta?.lineEnding,
+          hasBOM: meta?.hasBOM
+        })
+      }
+    },
+    ui: {
+      toast(message, type = 'info') {
+        if (type === 'success') toast.success(message)
+        else if (type === 'error') toast.error(message)
+        else toast.info(message)
+      },
+      confirm: confirmExtensionAction
+    },
+    invoke: (action, payload) => rt.invoke(extId, action, payload),
+    setDirty(dirty) {
+      const next = Boolean(dirty)
+      extensionDirty.value = next
+      extensionsStore?.markExtensionDirty(extId, next)
+    },
+    onSaved() {
+      session.reload()
+    },
+    readonly: isReadonlySalvage,
+    signal: extensionAbortController.signal
+  }
+})
+
+function handleExtensionSlotError() {
+  extensionLoadFailed.value = true
+  extensionDirty.value = false
+  salvagedExtension.value = null
+}
+
+function dismissSalvage() {
+  extensionDirty.value = false
+  salvagedExtension.value = null
+}
+
 const isDocumentMode = computed(
-  () => state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code'
+  () =>
+    !activePreviewExtension.value &&
+    (state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code')
 )
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
@@ -470,6 +605,9 @@ onActivated(() => {
 })
 
 onBeforeUnmount(() => {
+  const prevExtId = activePreviewExtension.value?.extension.manifest.id
+  if (prevExtId) extensionsStore?.markExtensionDirty(prevExtId, false)
+  extensionAbortController.abort()
   stopActiveMedia()
   videoBackfill.dispose()
   session.dispose()
@@ -480,8 +618,17 @@ onBeforeUnmount(() => {
  * 收起时也会派发同名事件并冒泡经过宿主。只认抽屉自己派发的那一份，否则鼠标悬停控制组按钮后
  * 移开（tooltip 收起）会被当成「关闭抽屉」的请求——表现为点一下按钮抽屉就关。
  */
-function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
+async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
+  if (!event.detail.open && extensionDirty.value) {
+    const ok = await confirmExtensionAction({
+      title: '有未保存的修改',
+      message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
+    })
+    if (!ok) return
+    extensionDirty.value = false
+    salvagedExtension.value = null
+  }
   emit('update:open', event.detail.open)
 }
 
@@ -554,7 +701,37 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           : 'grid h-full w-full grid-rows-[minmax(0,1fr)] overflow-hidden mobile:h-(--wui-drawer-height)'
       "
     >
-      <div v-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
+      <div
+        v-if="activePreviewExtension && previewExtensionHost"
+        class="flex h-full w-full min-h-0 flex-col overflow-hidden"
+        data-preview-extension-host
+      >
+        <div
+          v-if="salvagedExtension"
+          role="status"
+          data-extension-salvage-banner
+          class="flex shrink-0 items-center justify-between gap-3 border-b border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2 text-xs text-(--wui-color-text-secondary)"
+        >
+          <span>该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。</span>
+          <button
+            type="button"
+            class="rounded-md border border-(--wui-color-border) px-2.5 py-1 text-xs text-(--wui-color-text)"
+            @click="dismissSalvage"
+          >
+            退出扩展视图
+          </button>
+        </div>
+        <ExtensionSlot
+          class="min-h-0 flex-1"
+          :extension="activePreviewExtension.extension"
+          slot-name="preview"
+          :host="previewExtensionHost"
+          :runtime="resolvedExtensionsRuntime"
+          @error="handleExtensionSlotError"
+        />
+      </div>
+
+      <div v-else-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
         <PreviewEmptyState
           fill="min-full"
           :title="state.title"

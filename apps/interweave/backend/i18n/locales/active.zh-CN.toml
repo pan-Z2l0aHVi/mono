@@ -28,6 +28,9 @@ other = "服务"
 ["menu.settings"]
 other = "设置…"
 
+["menu.extensions"]
+other = "扩展中心"
+
 ["menu.hideApp"]
 other = "隐藏 Interweave"
 

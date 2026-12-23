@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
@@ -23,4 +24,5 @@ func init() {
 	application.RegisterEvent[menucontract.MenuCommand](menucontract.CommandEventName)
 	application.RegisterEvent[[]menucontract.MenuItem](menucontract.TreeChangedEventName)
 	application.RegisterEvent[settings.Snapshot](settings.SettingsChangedEventName)
+	application.RegisterEvent[extensions.ExtensionEvent](extensions.EventName)
 }

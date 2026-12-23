@@ -2504,3 +2504,65 @@ msgstr "按状态筛选"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除类型 {0} 筛选"
 msgstr "移除类型 {0} 筛选"
+
+#: src/components/preview-drawer/index.vue
+msgid "有未保存的修改"
+msgstr "有未保存的修改"
+
+#: src/components/preview-drawer/index.vue
+msgid "关闭预览将丢弃尚未保存的编辑内容，是否继续？"
+msgstr "关闭预览将丢弃尚未保存的编辑内容，是否继续？"
+
+#: src/components/preview-drawer/index.vue
+msgid "退出扩展视图"
+msgstr "退出扩展视图"
+
+#: src/pages/extensions/index.vue
+msgid "内置"
+msgstr "内置"
+
+#: src/pages/extensions/index.vue
+msgid "三方"
+msgstr "三方"
+
+#: src/pages/extensions/index.vue
+msgid "联网"
+msgstr "联网"
+
+#: src/pages/extensions/index.vue
+msgid "离线"
+msgstr "离线"
+
+#: src/pages/extensions/index.vue
+msgid "已启用"
+msgstr "已启用"
+
+#: src/pages/extensions/index.vue
+msgid "未启用"
+msgstr "未启用"
+
+#. 0: message
+#: src/pages/extensions/index.vue
+msgid "切换扩展状态失败：{0}"
+msgstr "切换扩展状态失败：{0}"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+#: src/pages/extensions/index.vue
+msgid "扩展中心"
+msgstr "扩展中心"
+
+#: src/pages/extensions/index.vue
+msgid "更多扩展即将到来"
+msgstr "更多扩展即将到来"
+
+#: src/pages/extensions/index.vue
+msgid "支持内置与第三方扩展按需接入"
+msgstr "支持内置与第三方扩展按需接入"
+
+#: src/components/preview-drawer/index.vue
+msgid "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
+msgstr "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
+
+#: src/pages/extensions/index.vue
+msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
+msgstr "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"

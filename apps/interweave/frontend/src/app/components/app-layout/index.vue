@@ -29,6 +29,7 @@ import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
+import { useExtensionsStore } from '@/stores/extensions'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, useUiStore } from '@/stores/ui'
@@ -44,6 +45,7 @@ const router = useRouter()
 const ui = useUiStore()
 onScopeDispose(ui.bindViewport())
 const { mobile, sidebarCollapsed, sidebarOpen, sidebarWidth, navCollapsed } = storeToRefs(ui)
+const extensionsStore = useExtensionsStore()
 const libraryStore = useLibraryStore()
 const settings = useSettingsStore()
 const libraryRuntime = createLibraryRuntime()
@@ -59,9 +61,12 @@ const stopWindowURLDrop = libraryRuntime.events.onURLsDropped(urls => {
   queueWindowURLDrop(urls)
   if (router.currentRoute.value.path !== '/library') void router.push('/library')
 })
+const stopExtensionsEvents = extensionsStore.bindEvents()
+void extensionsStore.ensureLoaded()
 onScopeDispose(() => {
   stopWindowFileDrop()
   stopWindowURLDrop()
+  stopExtensionsEvents()
 })
 
 const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
@@ -132,6 +137,9 @@ const stopMenuCommands = onMenuCommand({
   },
   openSettings() {
     settingsOpen.value = true
+  },
+  openExtensions() {
+    if (router.currentRoute.value.path !== '/extensions') void router.push('/extensions')
   },
   openDocumentation() {
     void libraryRuntime.system.openExternal(DOCUMENTATION_URL).catch(() => toast.warning('无法打开文档链接'))

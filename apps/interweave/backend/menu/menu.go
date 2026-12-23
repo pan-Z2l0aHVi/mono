@@ -50,6 +50,7 @@ const (
 	CommandNavigateBack        Command = "navigate-back"
 	CommandNavigateForward     Command = "navigate-forward"
 	CommandOpenSettings        Command = "open-settings"
+	CommandOpenExtensions      Command = "open-extensions"
 	CommandCheckForUpdates     Command = "check-for-updates"
 	CommandOpenWebsite         Command = "open-website"
 	CommandOpenDocumentation   Command = "open-documentation"
@@ -96,6 +97,7 @@ func IsCommand(value string) bool {
 		CommandNavigateBack,
 		CommandNavigateForward,
 		CommandOpenSettings,
+		CommandOpenExtensions,
 		CommandCheckForUpdates,
 		CommandOpenWebsite,
 		CommandOpenDocumentation,

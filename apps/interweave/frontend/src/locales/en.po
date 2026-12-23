@@ -2504,3 +2504,65 @@ msgstr "Filter by status"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除类型 {0} 筛选"
 msgstr "Remove type {0} filter"
+
+#: src/components/preview-drawer/index.vue
+msgid "有未保存的修改"
+msgstr "Unsaved Changes"
+
+#: src/components/preview-drawer/index.vue
+msgid "关闭预览将丢弃尚未保存的编辑内容，是否继续？"
+msgstr "Closing the preview will discard unsaved edits. Continue?"
+
+#: src/components/preview-drawer/index.vue
+msgid "退出扩展视图"
+msgstr "Exit Extension View"
+
+#: src/pages/extensions/index.vue
+msgid "内置"
+msgstr "Built-in"
+
+#: src/pages/extensions/index.vue
+msgid "三方"
+msgstr "Third-party"
+
+#: src/pages/extensions/index.vue
+msgid "联网"
+msgstr "Online"
+
+#: src/pages/extensions/index.vue
+msgid "离线"
+msgstr "Offline"
+
+#: src/pages/extensions/index.vue
+msgid "已启用"
+msgstr "Enabled"
+
+#: src/pages/extensions/index.vue
+msgid "未启用"
+msgstr "Disabled"
+
+#. 0: message
+#: src/pages/extensions/index.vue
+msgid "切换扩展状态失败：{0}"
+msgstr "Failed to toggle extension: {0}"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+#: src/pages/extensions/index.vue
+msgid "扩展中心"
+msgstr "Extensions"
+
+#: src/pages/extensions/index.vue
+msgid "更多扩展即将到来"
+msgstr "More extensions coming soon"
+
+#: src/pages/extensions/index.vue
+msgid "支持内置与第三方扩展按需接入"
+msgstr "Supports built-in and third-party extensions on demand"
+
+#: src/components/preview-drawer/index.vue
+msgid "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
+msgstr "This extension was disabled. Copy your unsaved changes before leaving read-only salvage mode."
+
+#: src/pages/extensions/index.vue
+msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
+msgstr "This extension has unsaved edits. Disabling it will switch to read-only salvage mode. Continue?"

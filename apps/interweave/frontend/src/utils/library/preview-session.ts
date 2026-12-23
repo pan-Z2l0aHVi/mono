@@ -87,6 +87,7 @@ export interface PreviewSession {
   onMediaError(mediaKey: string): void
   onVideoMetadata(mediaKey: string, width: number, height: number): void
   openMarkdownLink(href: string): void
+  reload(): void
   dispose(): void
 }
 
@@ -194,6 +195,7 @@ export function createPreviewSession(
 
   const scope = effectScope(true)
   const currentState = ref<PreviewState>({ kind: 'closed' })
+  const reloadEpoch = ref(0)
   let generation = 0
   let abortController: AbortController | null = null
 
@@ -327,7 +329,8 @@ export function createPreviewSession(
           target.value.source?.location ?? '',
           input.resource()?.updatedAt ?? 0,
           target.value.emptyReason ?? null,
-          target.value.language ?? ''
+          target.value.language ?? '',
+          reloadEpoch.value
         ] as const,
       ([open]) => {
         const request = cancelInFlight()
@@ -417,6 +420,10 @@ export function createPreviewSession(
     void openExternal(targetHref)
   }
 
+  function reload() {
+    reloadEpoch.value += 1
+  }
+
   function dispose() {
     cancelInFlight()
     scope.stop()
@@ -430,6 +437,7 @@ export function createPreviewSession(
     onMediaError,
     onVideoMetadata,
     openMarkdownLink,
+    reload,
     dispose
   }
 }

@@ -1,0 +1,120 @@
+// Package extensions 提供 Interweave 扩展中心的生命周期调度（Service）、
+// 宿主通用能力门面（HostService）与只读扩展资产路由中间件（见 ADR-0020）。
+package extensions
+
+import (
+	"context"
+	"errors"
+)
+
+// EventName 是扩展中心推送给前端的统一事件名。
+const EventName = "extensions:event"
+
+// AssetRoutePrefix 是只读扩展前端资产的 HTTP 路由前缀。
+const AssetRoutePrefix = "/extensions-assets/"
+
+// MaxTextFileBytes 与前端 TEXT_PREVIEW_BYTE_LIMIT（512 KiB）保持一致：
+// 超限文件直接拒读，避免截断后写回损坏原文件。
+const MaxTextFileBytes = 512 * 1024
+
+// Source 表示扩展的安装来源，由宿主按加载位置自动判定。
+type Source string
+
+const (
+	SourceBuiltin    Source = "builtin"
+	SourceThirdParty Source = "third-party"
+)
+
+// Connectivity 表示扩展运行时的联网特征。
+type Connectivity string
+
+const (
+	ConnectivityOffline Connectivity = "offline"
+	ConnectivityOnline  Connectivity = "online"
+)
+
+// FrontendSlotConfig 描述扩展在某个前端接入点的入口与通用参数。
+type FrontendSlotConfig struct {
+	Entry string `json:"entry"`
+	Arg1  any    `json:"arg1,omitempty"`
+	Arg2  any    `json:"arg2,omitempty"`
+	Arg3  any    `json:"arg3,omitempty"`
+}
+
+// BackendConfig 预留给自带独立后端进程的扩展。
+type BackendConfig struct {
+	Entry string `json:"entry"`
+}
+
+// Manifest 是扩展根目录 manifest.json 的强类型表示。
+type Manifest struct {
+	SchemaVersion int                           `json:"schemaVersion"`
+	ID            string                        `json:"id"`
+	Name          string                        `json:"name"`
+	Version       string                        `json:"version"`
+	Description   string                        `json:"description"`
+	Connectivity  Connectivity                  `json:"connectivity"`
+	Frontend      map[string]FrontendSlotConfig `json:"frontend,omitempty"`
+	Backend       *BackendConfig                `json:"backend,omitempty"`
+}
+
+// ExtensionState 是暴露给前端的单个扩展完整运行态。
+type ExtensionState struct {
+	Manifest Manifest `json:"manifest"`
+	Source   Source   `json:"source"`
+	Enabled  bool     `json:"enabled"`
+}
+
+// ExtensionEvent 是通过 extensions:event 推送给前端的统一事件载荷。
+type ExtensionEvent struct {
+	Action   string `json:"action"`
+	Revision uint64 `json:"revision"`
+	Payload  any    `json:"payload"`
+}
+
+// ResourceTextDocument 是 HostService.ReadResourceText 的返回结构。
+type ResourceTextDocument struct {
+	ResourceID string `json:"resourceId"`
+	SourceID   string `json:"sourceId"`
+	Content    string `json:"content"`
+	Revision   string `json:"revision"`
+	LineEnding string `json:"lineEnding"`
+	HasBOM     bool   `json:"hasBOM"`
+	SizeBytes  int64  `json:"sizeBytes"`
+}
+
+// WriteResourceTextInput 是 HostService.WriteResourceText 的入参结构。
+type WriteResourceTextInput struct {
+	ResourceID string `json:"resourceId"`
+	SourceID   string `json:"sourceId,omitempty"`
+	Content    string `json:"content"`
+	Revision   string `json:"revision"`
+	LineEnding string `json:"lineEnding,omitempty"`
+	HasBOM     bool   `json:"hasBOM,omitempty"`
+}
+
+// WriteResourceTextResult 是 HostService.WriteResourceText 的返回结构。
+type WriteResourceTextResult struct {
+	Revision  string `json:"revision"`
+	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// ResourceFileResolver 由 main.go 注入，用于按资源 ID（与可选来源 ID）解析已登记的本地文件路径。
+// 通过窄接口与 library/core 协作，避免 extensions 直接耦合 library/storage SQLite。
+type ResourceFileResolver interface {
+	ResolveLocalFile(ctx context.Context, resourceID string, sourceID string) (resolvedSourceID string, localPath string, err error)
+}
+
+var (
+	ErrInvalidExtensionID  = errors.New("invalid extension id")
+	ErrExtensionNotFound   = errors.New("extension not found")
+	ErrExtensionDisabled   = errors.New("extension is disabled")
+	ErrBackendNotFound     = errors.New("extension backend is not configured")
+	ErrResourceNotFound    = errors.New("resource not found")
+	ErrResourceUnavailable = errors.New("resource local file is unavailable")
+	ErrInvalidFileType     = errors.New("target is not a regular local file")
+	ErrFileTooLarge        = errors.New("file exceeds 512KB text editing limit")
+	ErrInvalidUTF8         = errors.New("file is not valid UTF-8 plain text")
+	ErrRevisionConflict    = errors.New("file revision conflict")
+	ErrPathTraversal       = errors.New("invalid extension asset path")
+)

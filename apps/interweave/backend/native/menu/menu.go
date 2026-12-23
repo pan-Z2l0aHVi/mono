@@ -93,6 +93,7 @@ func appMenu(mac bool, locale i18n.Locale) Node {
 			commandNode(t(i18n.KeyMenuCheckForUpdates), "", menucontract.CommandCheckForUpdates),
 			separator(),
 			commandNode(t(i18n.KeyMenuSettings), "CmdOrCtrl+,", menucontract.CommandOpenSettings),
+			commandNode(t(i18n.KeyMenuExtensions), "", menucontract.CommandOpenExtensions),
 			separator(),
 			roleNode(application.Quit, t(i18n.KeyMenuQuit), "CmdOrCtrl+Q"),
 		)
@@ -105,6 +106,7 @@ func appMenu(mac bool, locale i18n.Locale) Node {
 		roleMenu(application.ServicesMenu, t(i18n.KeyMenuServices)),
 		separator(),
 		commandNode(t(i18n.KeyMenuSettings), "CmdOrCtrl+,", menucontract.CommandOpenSettings),
+		commandNode(t(i18n.KeyMenuExtensions), "", menucontract.CommandOpenExtensions),
 		separator(),
 		roleNode(application.Hide, t(i18n.KeyMenuHideApp), "CmdOrCtrl+H"),
 		roleNode(application.HideOthers, t(i18n.KeyMenuHideOthers), "CmdOrCtrl+OptionOrAlt+H"),
