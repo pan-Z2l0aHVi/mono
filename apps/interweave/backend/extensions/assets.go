@@ -1,3 +1,5 @@
+// cspell:ignore nolint gosec
+
 package extensions
 
 import (
@@ -136,12 +138,12 @@ func readThirdPartyAsset(userDir, id, cleanEntry string) ([]byte, error) {
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		return nil, ErrPathTraversal
 	}
-	info, err := os.Stat(realEntry)
+	info, err := os.Stat(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
 		return nil, ErrPathTraversal
 	}
-	return os.ReadFile(realEntry)
+	return os.ReadFile(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
 }

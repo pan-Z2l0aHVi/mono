@@ -1,3 +1,5 @@
+// cspell:ignore nolint gosec
+
 package extensions
 
 import (
@@ -80,7 +82,7 @@ func writeEnabledState(userDir, id string, enabled bool) error {
 		return fmt.Errorf("extensions user directory is empty")
 	}
 	extDir := filepath.Join(userDir, id)
-	if err := os.MkdirAll(extDir, 0o755); err != nil {
+	if err := os.MkdirAll(extDir, 0o750); err != nil {
 		return fmt.Errorf("create extension state directory %s: %w", extDir, err)
 	}
 	data, err := json.MarshalIndent(persistedState{Enabled: enabled}, "", "  ")
@@ -162,7 +164,7 @@ func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionSta
 				}
 				dirName := entry.Name()
 				manifestPath := filepath.Join(userDir, dirName, "manifest.json")
-				raw, err := os.ReadFile(manifestPath)
+				raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to validated extension ID under rootDir
 				if err != nil {
 					// 内置扩展的状态目录只有 state.json，没有 manifest.json，正常跳过。
 					continue

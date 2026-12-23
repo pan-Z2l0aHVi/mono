@@ -1,3 +1,5 @@
+// cspell:ignore nolint gosec
+
 package extensions
 
 import (
@@ -65,7 +67,7 @@ func readAndValidateLocalText(localPath string) ([]byte, os.FileInfo, error) {
 	if info.Size() > MaxTextFileBytes {
 		return nil, nil, ErrFileTooLarge
 	}
-	raw, err := os.ReadFile(localPath)
+	raw, err := os.ReadFile(localPath) //nolint:gosec // G304: localPath resolved from library resource store and verified via Lstat
 	if err != nil {
 		return nil, nil, fmt.Errorf("read resource file: %w", err)
 	}
