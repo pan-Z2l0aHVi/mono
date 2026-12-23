@@ -1,5 +1,6 @@
 import '@greypan/web-ui'
 
+import type { WebUiCombobox } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -29,7 +30,7 @@ async function mountDrawer(scope: 'library' | 'gallery', overrides: Record<strin
         tagMatchMode: 'and',
         untaggedOnly: false,
         selectedFormats: ['png'],
-        allTagNames: ['design', 'travel'],
+        allTagNames: ['design', 'travel', 'archive'],
         tagColors: { design: TagColor.TagColorBlue },
         availableFormats: ['png', 'mp4'],
         hasActiveFilter: true,
@@ -71,6 +72,138 @@ describe('ResourceAdvancedFilterDrawer', () => {
         for (const seg of segmentedList) {
           expect(seg.getAttribute('variant')).toBe('raised')
         }
+      } finally {
+        mounted.unmount()
+      }
+    }
+  )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域在桌面端与移动端正确配置 placement、draggable 与 fullable',
+    async scope => {
+      const desktop = await mountDrawer(scope, { mobile: false })
+      try {
+        const drawer = desktop.host.querySelector('web-ui-drawer')!
+        expect(drawer.getAttribute('placement')).toBe('right')
+        expect(drawer.hasAttribute('draggable')).toBe(false)
+        expect(drawer.hasAttribute('fullable')).toBe(true)
+      } finally {
+        desktop.unmount()
+      }
+
+      const mobile = await mountDrawer(scope, { mobile: true })
+      try {
+        const drawer = mobile.host.querySelector('web-ui-drawer')!
+        expect(drawer.getAttribute('placement')).toBe('bottom')
+        expect(drawer.hasAttribute('draggable')).toBe(true)
+        expect(drawer.hasAttribute('fullable')).toBe(true)
+      } finally {
+        mobile.unmount()
+      }
+    }
+  )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域在 untaggedOnly=true 时折叠标签筛选区并保留「仅未打标」开关行',
+    async scope => {
+      const mounted = await mountDrawer(scope, {
+        untaggedOnly: true,
+        includeTags: [],
+        excludeTags: []
+      })
+      try {
+        const collapse = mounted.host.querySelector<HTMLElement & { open?: boolean }>('web-ui-collapse')!
+        expect(collapse).not.toBeNull()
+        expect(collapse.open).toBe(false)
+        expect(collapse.hasAttribute('open')).toBe(false)
+
+        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="仅未打标"]')
+        expect(untaggedSwitch).not.toBeNull()
+        expect(mounted.host.textContent).toContain('仅未打标')
+      } finally {
+        mounted.unmount()
+      }
+    }
+  )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域标签 combobox 在包含/排除模式间同步 value、触发对应 toggle 事件并支持输入过滤标签云',
+    async scope => {
+      const included: string[] = []
+      const excluded: string[] = []
+      const mounted = await mountDrawer(scope, {
+        includeTags: ['design'],
+        excludeTags: ['archive'],
+        onToggleIncludeTag: (tag: string) => included.push(tag),
+        onToggleExcludeTag: (tag: string) => excluded.push(tag)
+      })
+
+      try {
+        const combobox = mounted.host.querySelector<WebUiCombobox>('web-ui-combobox[aria-label="筛选标签"]')!
+        expect(combobox).not.toBeNull()
+        expect(combobox.value).toEqual(['design'])
+
+        // 包含模式下通过 combobox 新增 travel
+        combobox.value = ['design', 'travel']
+        combobox.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+        await nextTick()
+        expect(included).toEqual(['travel'])
+        expect(excluded).toEqual([])
+
+        // 输入关键词过滤下方标签云
+        combobox.dispatchEvent(new CustomEvent('input-value-change', { detail: { value: 'travel' }, bubbles: true }))
+        await nextTick()
+        const visibleTags = [...mounted.host.querySelectorAll<HTMLElement>('button[data-tag-pill="tag"]')].map(el =>
+          el.textContent?.trim()
+        )
+        expect(visibleTags).toEqual(['travel'])
+
+        // 切换点选操作到排除模式：combobox.value 同步切换为 excludeTags，变更触发 toggleExcludeTag
+        const actionModeSeg = mounted.host.querySelector<HTMLElement & { value?: string }>(
+          'web-ui-segmented[aria-label="标签点选操作"]'
+        )!
+        expect(actionModeSeg).not.toBeNull()
+        actionModeSeg.value = 'exclude'
+        actionModeSeg.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+        await nextTick()
+        expect(combobox.value).toEqual(['archive'])
+
+        combobox.value = ['archive', 'travel']
+        combobox.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+        await nextTick()
+        expect(excluded).toEqual(['travel'])
+      } finally {
+        mounted.unmount()
+      }
+    }
+  )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域标签按钮呈现包含/排除/未选中三态 aria-pressed、aria-label 与对应视觉类',
+    async scope => {
+      const mounted = await mountDrawer(scope, {
+        includeTags: ['design'],
+        excludeTags: ['archive']
+      })
+
+      try {
+        const includeBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 design（已包含）"]')!
+        const excludeBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 archive（已排除）"]')!
+        const idleBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 travel（未选中）"]')!
+
+        expect(includeBtn).not.toBeNull()
+        expect(excludeBtn).not.toBeNull()
+        expect(idleBtn).not.toBeNull()
+
+        expect(includeBtn.getAttribute('aria-pressed')).toBe('true')
+        expect(excludeBtn.getAttribute('aria-pressed')).toBe('mixed')
+        expect(idleBtn.getAttribute('aria-pressed')).toBe('false')
+
+        // 排除态使用 danger 语义色，包含态与未选中态不使用 danger 语义色且彼此样式不同
+        expect(excludeBtn.className).toContain('--wui-color-danger')
+        expect(includeBtn.className).not.toContain('--wui-color-danger')
+        expect(idleBtn.className).not.toContain('--wui-color-danger')
+        expect(includeBtn.className).not.toBe(idleBtn.className)
       } finally {
         mounted.unmount()
       }
