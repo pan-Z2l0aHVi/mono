@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 
+import { siteStorage } from '@/utils/storage'
+
 export const REPO_URL = 'https://github.com/pan-Z2l0aHVi/mono'
 export const RELEASES_FALLBACK_URL = `${REPO_URL}/releases`
 export const RELEASES_API_URL = 'https://api.github.com/repos/pan-Z2l0aHVi/mono/releases?per_page=100'
 export const DEFAULT_R2_DOWNLOAD_BASE_URL = 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev'
 
-const RELEASE_CACHE_KEY = 'interweave:latest-release:v3'
+const RELEASE_CACHE_KEY = 'interweave:latest-release:v4'
 const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000
 const R2_FETCH_TIMEOUT_MS = 4500
 const GITHUB_FETCH_TIMEOUT_MS = 7000
@@ -29,6 +31,26 @@ export interface InterweaveReleaseInfo {
   checksumsAsset: ReleaseAsset | null
 }
 
+export interface ReleaseState {
+  status: 'loading' | 'ready' | 'fallback'
+  release: InterweaveReleaseInfo | null
+  platform: DetectedPlatform
+}
+
+export interface ReleaseCacheAdapter {
+  read: () => InterweaveReleaseInfo | null
+  write: (release: InterweaveReleaseInfo) => void
+}
+
+export interface ReleaseResolverAdapters {
+  fetch?: typeof globalThis.fetch
+  manifestBaseUrl?: string
+  cache?: ReleaseCacheAdapter
+  signal?: AbortSignal
+  r2TimeoutMs?: number
+  githubTimeoutMs?: number
+}
+
 interface GitHubAssetPayload {
   name?: unknown
   browser_download_url?: unknown
@@ -42,11 +64,6 @@ interface GitHubReleasePayload {
   draft?: unknown
   prerelease?: unknown
   assets?: unknown
-}
-
-interface CachedReleasePayload {
-  cachedAt: number
-  release: InterweaveReleaseInfo
 }
 
 function isReleaseAsset(value: unknown): value is ReleaseAsset {
@@ -81,58 +98,50 @@ function isInterweaveReleaseInfo(value: unknown): value is InterweaveReleaseInfo
   )
 }
 
-export function resolveDownloadManifestUrl(envBaseUrl = import.meta.env.VITE_INTERWEAVE_DOWNLOAD_BASE_URL): string {
+function hasPlatformAsset(release: InterweaveReleaseInfo): boolean {
+  return Boolean(release.macosAsset || release.windowsAsset || release.linuxAsset)
+}
+
+const defaultCacheAdapter: ReleaseCacheAdapter = {
+  read() {
+    const raw = siteStorage.get<unknown>(RELEASE_CACHE_KEY)
+    return isInterweaveReleaseInfo(raw) && hasPlatformAsset(raw) ? raw : null
+  },
+  write(release) {
+    siteStorage.set(RELEASE_CACHE_KEY, release, RELEASE_CACHE_TTL_MS)
+  }
+}
+
+function resolveDownloadManifestUrl(envBaseUrl = import.meta.env.VITE_INTERWEAVE_DOWNLOAD_BASE_URL): string {
   const raw = typeof envBaseUrl === 'string' ? envBaseUrl.trim().replace(/\/+$/, '') : ''
   const base = /^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(raw) ? raw : DEFAULT_R2_DOWNLOAD_BASE_URL
   return `${base}/interweave/latest.json`
 }
 
-export function parseR2ReleaseManifest(payload: unknown): InterweaveReleaseInfo | null {
+function parseR2ReleaseManifest(payload: unknown): InterweaveReleaseInfo | null {
   if (!isInterweaveReleaseInfo(payload)) return null
-  if (!payload.macosAsset && !payload.windowsAsset && !payload.linuxAsset) return null
+  if (!hasPlatformAsset(payload)) return null
   return payload
 }
 
-export function readCachedInterweaveRelease(now = Date.now()): InterweaveReleaseInfo | null {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    const raw = localStorage.getItem(RELEASE_CACHE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<CachedReleasePayload>
-    if (
-      typeof parsed.cachedAt !== 'number' ||
-      !Number.isFinite(parsed.cachedAt) ||
-      now - parsed.cachedAt > RELEASE_CACHE_TTL_MS ||
-      now < parsed.cachedAt
-    ) {
-      return null
-    }
-    return isInterweaveReleaseInfo(parsed.release) ? parsed.release : null
-  } catch {
+function parseAsset(raw: GitHubAssetPayload): ReleaseAsset | null {
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null
+  if (typeof raw.browser_download_url !== 'string' || !raw.browser_download_url.startsWith('https://')) {
     return null
   }
-}
-
-export function writeCachedInterweaveRelease(release: InterweaveReleaseInfo, now = Date.now()): void {
-  try {
-    if (typeof localStorage === 'undefined') return
-    const payload: CachedReleasePayload = { cachedAt: now, release }
-    localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(payload))
-  } catch {
-    // Private browsing or quota errors should not block download rendering.
+  let sizeBytes = 0
+  if (raw.size !== undefined) {
+    if (typeof raw.size !== 'number' || !Number.isFinite(raw.size) || raw.size < 0) return null
+    sizeBytes = raw.size
   }
-}
-
-function parseAsset(raw: GitHubAssetPayload): ReleaseAsset | null {
-  if (typeof raw.name !== 'string' || typeof raw.browser_download_url !== 'string') return null
   return {
     name: raw.name,
     downloadUrl: raw.browser_download_url,
-    sizeBytes: typeof raw.size === 'number' && Number.isFinite(raw.size) ? raw.size : 0
+    sizeBytes
   }
 }
 
-export function selectLatestInterweaveRelease(payload: unknown): InterweaveReleaseInfo | null {
+function selectLatestInterweaveRelease(payload: unknown): InterweaveReleaseInfo | null {
   if (!Array.isArray(payload)) return null
 
   for (const entry of payload) {
@@ -153,16 +162,22 @@ export function selectLatestInterweaveRelease(payload: unknown): InterweaveRelea
     const linuxAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.deb')) ?? null
     const checksumsAsset = assets.find(asset => /sha256|checksum/i.test(asset.name)) ?? null
 
-    return {
+    const releaseUrl =
+      typeof item.html_url === 'string' && item.html_url.startsWith('https://') ? item.html_url : RELEASES_FALLBACK_URL
+
+    const candidate: InterweaveReleaseInfo = {
       version: item.tag_name.slice('interweave/'.length),
       tagName: item.tag_name,
-      releaseUrl: typeof item.html_url === 'string' ? item.html_url : RELEASES_FALLBACK_URL,
+      releaseUrl,
       publishedAt: typeof item.published_at === 'string' ? item.published_at : null,
       macosAsset,
       windowsAsset,
       linuxAsset,
       checksumsAsset
     }
+
+    if (!hasPlatformAsset(candidate) || !isInterweaveReleaseInfo(candidate)) continue
+    return candidate
   }
 
   return null
@@ -183,34 +198,87 @@ export function detectVisitorPlatform(): DetectedPlatform {
   return 'other'
 }
 
-export interface ReleaseState {
-  status: 'loading' | 'ready' | 'fallback'
-  release: InterweaveReleaseInfo | null
-  platform: DetectedPlatform
-}
-
 async function fetchJsonWithTimeout(
+  fetchImpl: typeof globalThis.fetch,
   url: string,
   timeoutMs: number,
   init: RequestInit | undefined,
-  registerController: (controller: AbortController | null) => void
+  externalSignal: AbortSignal | undefined
 ): Promise<unknown> {
   const controller = new AbortController()
-  registerController(controller)
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  const onAbort = () => {
+    controller.abort(externalSignal?.reason)
+  }
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason)
+    } else {
+      externalSignal.addEventListener('abort', onAbort, { once: true })
+    }
+  }
+
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal })
+    const response = await fetchImpl(url, { ...init, signal: controller.signal })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     return (await response.json()) as unknown
   } finally {
-    window.clearTimeout(timer)
-    registerController(null)
+    globalThis.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onAbort)
   }
+}
+
+export async function resolveLatestInterweaveRelease(
+  adapters: ReleaseResolverAdapters = {}
+): Promise<InterweaveReleaseInfo | null> {
+  const fetchImpl = adapters.fetch ?? globalThis.fetch
+  const cache = adapters.cache ?? defaultCacheAdapter
+  const externalSignal = adapters.signal
+  const manifestUrl = resolveDownloadManifestUrl(adapters.manifestBaseUrl)
+  const r2TimeoutMs = adapters.r2TimeoutMs ?? R2_FETCH_TIMEOUT_MS
+  const githubTimeoutMs = adapters.githubTimeoutMs ?? GITHUB_FETCH_TIMEOUT_MS
+
+  if (externalSignal?.aborted) return null
+
+  try {
+    const r2Payload = await fetchJsonWithTimeout(fetchImpl, manifestUrl, r2TimeoutMs, undefined, externalSignal)
+    if (externalSignal?.aborted) return null
+    const r2Release = parseR2ReleaseManifest(r2Payload)
+    if (r2Release) {
+      cache.write(r2Release)
+      return r2Release
+    }
+  } catch {
+    if (externalSignal?.aborted) return null
+  }
+
+  if (externalSignal?.aborted) return null
+
+  try {
+    const githubPayload = await fetchJsonWithTimeout(
+      fetchImpl,
+      RELEASES_API_URL,
+      githubTimeoutMs,
+      { headers: { Accept: 'application/vnd.github+json' } },
+      externalSignal
+    )
+    if (externalSignal?.aborted) return null
+    const latest = selectLatestInterweaveRelease(githubPayload)
+    if (latest) {
+      cache.write(latest)
+      return latest
+    }
+  } catch {
+    return null
+  }
+
+  return null
 }
 
 export function useLatestInterweaveRelease(): ReleaseState {
   const [state, setState] = useState<ReleaseState>(() => {
-    const cached = readCachedInterweaveRelease()
+    const cached = defaultCacheAdapter.read()
     return {
       status: cached ? 'ready' : 'loading',
       release: cached,
@@ -219,59 +287,19 @@ export function useLatestInterweaveRelease(): ReleaseState {
   })
 
   useEffect(() => {
-    let active = true
-    let currentController: AbortController | null = null
-    const registerController = (controller: AbortController | null) => {
-      currentController = controller
-    }
+    const controller = new AbortController()
 
-    const loadLatest = async () => {
-      try {
-        const r2Payload = await fetchJsonWithTimeout(
-          resolveDownloadManifestUrl(),
-          R2_FETCH_TIMEOUT_MS,
-          undefined,
-          registerController
-        )
-        const r2Release = parseR2ReleaseManifest(r2Payload)
-        if (r2Release) {
-          if (!active) return
-          writeCachedInterweaveRelease(r2Release)
-          setState(prev => ({ ...prev, status: 'ready', release: r2Release }))
-          return
-        }
-      } catch {
-        if (!active) return
-      }
-
-      if (!active) return
-
-      try {
-        const githubPayload = await fetchJsonWithTimeout(
-          RELEASES_API_URL,
-          GITHUB_FETCH_TIMEOUT_MS,
-          { headers: { Accept: 'application/vnd.github+json' } },
-          registerController
-        )
-        const latest = selectLatestInterweaveRelease(githubPayload)
-        if (!active) return
-        if (latest) {
-          writeCachedInterweaveRelease(latest)
-          setState(prev => ({ ...prev, status: 'ready', release: latest }))
-        } else {
-          setState(prev => (prev.release ? prev : { ...prev, status: 'fallback', release: null }))
-        }
-      } catch {
-        if (!active) return
+    void resolveLatestInterweaveRelease({ signal: controller.signal }).then(latest => {
+      if (controller.signal.aborted) return
+      if (latest) {
+        setState(prev => ({ ...prev, status: 'ready', release: latest }))
+      } else {
         setState(prev => (prev.release ? prev : { ...prev, status: 'fallback', release: null }))
       }
-    }
-
-    void loadLatest()
+    })
 
     return () => {
-      active = false
-      currentController?.abort()
+      controller.abort()
     }
   }, [])
 

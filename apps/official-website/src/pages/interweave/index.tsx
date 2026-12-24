@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { usePageHead } from '@/app/page-head'
+import { interweaveAssetUrl } from '@/utils/media'
 
 import { DownloadSection } from './-components/DownloadSection'
 import { FaqSection } from './-components/FaqSection'
@@ -10,7 +11,6 @@ import { LiveDemoSection } from './-components/LiveDemoSection'
 import { SiteFooter } from './-components/SiteFooter'
 import { SiteHeader } from './-components/SiteHeader'
 import { WhyInterweaveSection } from './-components/WhyInterweaveSection'
-import { interweaveAssetUrl } from './-utils/media'
 
 export function InterweavePage() {
   usePageHead({

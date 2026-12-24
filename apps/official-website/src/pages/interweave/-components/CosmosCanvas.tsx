@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { isReducedMotionPreferred, subscribeReducedMotion } from '@/utils/reduced-motion'
 import type { SiteTheme } from '@/utils/theme'
 
 interface StarNode {
@@ -52,7 +53,7 @@ export function CosmosCanvas({ theme }: { theme: SiteTheme }) {
     if (!ctx) return
 
     const nodes = createStarNodes()
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let reducedMotion = isReducedMotionPreferred(canvas)
     let animationId = 0
     let pointerX = 0
     let pointerY = 0
@@ -164,6 +165,8 @@ export function CosmosCanvas({ theme }: { theme: SiteTheme }) {
 
       if (!reducedMotion) {
         animationId = window.requestAnimationFrame(renderFrame)
+      } else {
+        animationId = 0
       }
     }
 
@@ -174,13 +177,34 @@ export function CosmosCanvas({ theme }: { theme: SiteTheme }) {
       }
     }
 
+    const unsubscribeReducedMotion = subscribeReducedMotion(nextReduced => {
+      reducedMotion = nextReduced
+      if (nextReduced) {
+        if (animationId) {
+          window.cancelAnimationFrame(animationId)
+          animationId = 0
+        }
+        pointerX = 0
+        pointerY = 0
+        targetPointerX = 0
+        targetPointerY = 0
+        renderFrame(0)
+      } else if (!animationId) {
+        animationId = window.requestAnimationFrame(renderFrame)
+      }
+    }, canvas)
+
     resize()
     window.addEventListener('resize', handleResize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     renderFrame(0)
 
     return () => {
-      window.cancelAnimationFrame(animationId)
+      unsubscribeReducedMotion()
+      if (animationId) {
+        window.cancelAnimationFrame(animationId)
+        animationId = 0
+      }
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('pointermove', onPointerMove)
     }

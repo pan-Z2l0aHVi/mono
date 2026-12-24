@@ -1,15 +1,10 @@
 import { useEffect, useRef } from 'react'
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return true
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+import { isReducedMotionPreferred, subscribeReducedMotion } from '@/utils/reduced-motion'
 
 /**
  * Shared rAF-throttled scroll (and optional resize) listener for GPU-only motion hooks.
- * Automatically disabled under prefers-reduced-motion.
+ * Automatically disabled under prefers-reduced-motion or web-ui-theme[motion="reduced"].
  */
 function useRafScroll<T extends HTMLElement>(
   onFrame: (el: T) => void,
@@ -21,9 +16,11 @@ function useRafScroll<T extends HTMLElement>(
 
   useEffect(() => {
     const el = ref.current
-    if (!el || prefersReducedMotion()) return
+    if (!el) return
 
     let rafId = 0
+    let active = false
+
     const update = () => {
       rafId = 0
       onFrame(el)
@@ -35,17 +32,51 @@ function useRafScroll<T extends HTMLElement>(
       }
     }
 
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    if (listenResize) {
-      window.addEventListener('resize', onScroll, { passive: true })
-    }
-    return () => {
-      window.removeEventListener('scroll', onScroll)
+    const start = () => {
+      if (active) return
+      active = true
+      update()
+      window.addEventListener('scroll', onScroll, { passive: true })
       if (listenResize) {
-        window.removeEventListener('resize', onScroll)
+        window.addEventListener('resize', onScroll, { passive: true })
       }
-      if (rafId) window.cancelAnimationFrame(rafId)
+    }
+
+    const stop = (clearStyles: boolean) => {
+      if (active) {
+        active = false
+        window.removeEventListener('scroll', onScroll)
+        if (listenResize) {
+          window.removeEventListener('resize', onScroll)
+        }
+      }
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      if (clearStyles) {
+        el.style.transform = ''
+        el.style.opacity = ''
+      }
+    }
+
+    if (isReducedMotionPreferred(el)) {
+      stop(true)
+    } else {
+      start()
+    }
+
+    const unsubscribe = subscribeReducedMotion(reduced => {
+      if (reduced) {
+        stop(true)
+      } else {
+        start()
+      }
+    }, el)
+
+    return () => {
+      unsubscribe()
+      stop(false)
     }
   }, [listenResize, ...deps])
 
