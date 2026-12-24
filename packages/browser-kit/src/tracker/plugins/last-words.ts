@@ -7,6 +7,7 @@
 
 import { definePlugin, safeCall } from '@greypan/js-kit'
 
+import { canUseDOM } from '../../env'
 import type { FlushCapability } from '../capabilities'
 import { registerStop } from '../internal'
 
@@ -14,7 +15,7 @@ export function defineLastWords() {
   // flush 是可选能力：通过 core 内部钩子自动覆盖批量冲刷，任意 .use() 顺序均生效。
   return definePlugin((ctx: Partial<FlushCapability & { stop(): void }>) => {
     // SSR / 非浏览器环境无 window 与 document，插件空转，避免 ReferenceError
-    if (typeof window === 'undefined' || typeof document === 'undefined') {
+    if (!canUseDOM()) {
       return registerStop(ctx, () => {})
     }
 

@@ -6,13 +6,14 @@
 
 import { definePlugin, safeCall } from '@greypan/js-kit'
 
+import { canUseDOM } from '../../env'
 import type { PauseCapability } from '../capabilities'
 import { registerStop } from '../internal'
 
 export function defineOfflineRestore() {
   return definePlugin((ctx: PauseCapability & Partial<{ stop(): void }>) => {
     // SSR / 非浏览器环境无 navigator 与 window，插件空转，避免 ReferenceError
-    if (typeof window === 'undefined') return registerStop(ctx, () => {})
+    if (!canUseDOM()) return registerStop(ctx, () => {})
 
     if (!navigator.onLine) {
       ctx.pause()

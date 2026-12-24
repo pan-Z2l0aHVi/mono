@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
+import { canUseDOM, isBrowserOrWorker } from '../env'
 import { base64ToFile, downloadFile, fileToBase64, getImageInfo, isSameFileType, isValidBase64 } from '../file'
 import { beaconTransport } from '../tracker/transport'
 
@@ -9,6 +10,25 @@ describe('browser-kit SSR / 纯 Node 环境安全', () => {
     expect(typeof self).toBe('undefined')
     expect(typeof document).toBe('undefined')
     expect(typeof FileReader).toBe('undefined')
+    expect(canUseDOM()).toBe(false)
+    expect(isBrowserOrWorker()).toBe(false)
+  })
+
+  it('canUseDOM 与 isBrowserOrWorker 在动态 stub 全局变量时实时反映环境', () => {
+    try {
+      // Worker 场景：无 window/document 但存在 self
+      vi.stubGlobal('self', {})
+      expect(canUseDOM()).toBe(false)
+      expect(isBrowserOrWorker()).toBe(true)
+
+      // 完整 DOM 场景
+      vi.stubGlobal('window', {})
+      vi.stubGlobal('document', {})
+      expect(canUseDOM()).toBe(true)
+      expect(isBrowserOrWorker()).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('isValidBase64 与 base64ToFile 在纯 Node 环境下正常工作', () => {

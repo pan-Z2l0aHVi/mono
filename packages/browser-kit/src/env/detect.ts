@@ -19,6 +19,21 @@ export interface EnvHost {
   navigator?: EnvNavigatorLike
 }
 
+/**
+ * 运行时判断是否处于具备 `window` 与 `document` 的 DOM 环境。
+ * 每次调用动态求值，兼容测试中动态 stub / unstub 全局变量。
+ */
+export function canUseDOM(): boolean {
+  return typeof window !== 'undefined' && typeof document !== 'undefined'
+}
+
+/**
+ * 运行时判断是否处于浏览器主线程或 Web Worker（存在 `window` 或 `self`），用于排除纯 Node/SSR。
+ */
+export function isBrowserOrWorker(): boolean {
+  return typeof window !== 'undefined' || typeof self !== 'undefined'
+}
+
 export function createEnv(host: EnvHost = globalThis as unknown as EnvHost) {
   const isBrowser = typeof host.window !== 'undefined' && typeof host.document !== 'undefined'
   const startupNav = isBrowser ? (host.window?.navigator ?? host.navigator) : undefined

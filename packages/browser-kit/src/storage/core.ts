@@ -1,3 +1,5 @@
+import { canUseDOM } from '../env'
+
 import { decodePkg, encodePkg } from './codec'
 
 export type StorageLike = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem' | 'clear' | 'key' | 'length'>
@@ -11,7 +13,7 @@ function isQuotaExceeded(err: unknown): boolean {
 export function createStorageCore(
   store: StorageLike | null,
   namespace = '',
-  watchTarget: EventTarget | null = typeof window !== 'undefined' ? window : null
+  watchTarget: EventTarget | null = canUseDOM() ? window : null
 ) {
   const prefix = namespace ? `${namespace}:` : ''
 

@@ -7,6 +7,7 @@
 
 import { definePlugin, safeCall } from '@greypan/js-kit'
 
+import { canUseDOM } from '../../env'
 import type { TrackCapability } from '../capabilities'
 import { registerStop } from '../internal'
 
@@ -89,7 +90,7 @@ function resolveMetadata(options: PageErrorsOptions): Record<string, unknown> | 
 export function definePageErrors(options: PageErrorsOptions = {}) {
   return definePlugin((ctx: TrackCapability & Partial<{ stop(): void }>) => {
     // SSR / 非浏览器环境没有全局错误事件；保持 stop() 契约一致，便于调用方无条件释放。
-    if (typeof window === 'undefined') return registerStop(ctx, () => {})
+    if (!canUseDOM()) return registerStop(ctx, () => {})
 
     // 不展开 options：metadata 可能是 throwing getter，插件初始化不能因此失败。
     const config: typeof DEFAULT_OPTIONS = {

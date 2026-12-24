@@ -147,7 +147,7 @@ function createBrowserHistoryNav(namespace: string): HistoryNav {
  * 同一实例；调用 `dispose()` 后允许干净重建。无 window（SSR / Node）时返回 no-op 实例。
  */
 export function defineHistoryNav(options: HistoryNavOptions = {}): HistoryNav {
-  if (typeof window === 'undefined' || typeof window.history === 'undefined') {
+  if (!globalThis.history) {
     return noopNav
   }
   if (instance) {

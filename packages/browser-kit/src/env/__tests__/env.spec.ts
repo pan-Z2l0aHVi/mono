@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { env } from '..'
+import { canUseDOM, env, isBrowserOrWorker } from '..'
 import { createEnv, type EnvHost } from '../detect'
 
 function makeBrowserHost(overrides: {
@@ -196,6 +196,13 @@ describe('env 测试', () => {
       const noMatchMedia = createEnv(makeBrowserHost({ omitMatchMedia: true, ontouchstart: null }))
       expect(noMatchMedia.isPWA).toBe(false)
       expect(noMatchMedia.isTouchSupported).toBe(true)
+    })
+  })
+
+  describe('canUseDOM 与 isBrowserOrWorker', () => {
+    it('在浏览器环境下均返回 true', () => {
+      expect(canUseDOM()).toBe(true)
+      expect(isBrowserOrWorker()).toBe(true)
     })
   })
 })
