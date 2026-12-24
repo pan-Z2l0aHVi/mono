@@ -76,7 +76,18 @@ describe('builtin.document-editor preview UI & manifest', () => {
   })
 
   it('renders icon-only undo/redo button group, inherits drawer background, uses host accent caret, and uses reset icon for revert', async () => {
-    const host = makeHost()
+    const customAccentToken = 'rgb(1, 2, 3)'
+    const baseHost = makeHost()
+    const host: ExtensionHost = {
+      ...baseHost,
+      ui: {
+        ...baseHost.ui,
+        theme: {
+          ...baseHost.ui.theme,
+          tokens: { ...EXTENSION_THEME_TOKENS, accent: customAccentToken }
+        }
+      }
+    }
     container = document.createElement('div')
     document.body.appendChild(container)
     const app = createApp({ render: () => h(PlainTextEditor, { host }) })
@@ -113,8 +124,8 @@ describe('builtin.document-editor preview UI & manifest', () => {
     const textarea = root.querySelector('textarea') as HTMLTextAreaElement
     expect(textarea.value).toBe('Initial line\n')
 
-    // 光标颜色来自 host.ui.theme.tokens.accent
-    expect(textarea.style.caretColor).toBe(EXTENSION_THEME_TOKENS.accent)
+    // 光标颜色来自 host.ui.theme.tokens.accent（以自定义值验证确实经宿主透传而非硬编码）
+    expect(textarea.style.caretColor).toBe(customAccentToken)
 
     // 撤销改动按钮使用 reset 图标
     const revertIcon = root.querySelector('[data-action="revert"] web-ui-icon') as HTMLElement & { icon?: unknown }
