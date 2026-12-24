@@ -4,7 +4,14 @@ import type { WebUiMultiSelect } from '@greypan/web-ui'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
-import type { AvailabilityFilter, ResourceKind, SortDirection, SortOption, SourceType } from '@/stores/library'
+import type {
+  AiFilterState,
+  AvailabilityFilter,
+  ResourceKind,
+  SortDirection,
+  SortOption,
+  SourceType
+} from '@/stores/library'
 
 import { ResourceKind as StorageResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ResourceFilterPanel from '../index.vue'
@@ -30,11 +37,17 @@ interface PanelOverrides {
   excludeTags?: string[]
   untaggedOnly?: boolean
   selectedFormats?: string[]
+  aiFilter?: AiFilterState | null
+  useAiOrder?: boolean
+  visibleCount?: number
   filterOrigin?: 'user' | 'mcp'
   sort?: SortOption
   sortDirection?: SortDirection
   hasActiveFilter?: boolean
   onUpdateKinds?: (kinds: ResourceKind[]) => void
+  onUpdateSort?: (sort: SortOption) => void
+  onUpdateSortDirection?: (dir: SortDirection) => void
+  onClearAiFilter?: () => void
   onOpenAdvancedFilter?: () => void
   onReset?: () => void
 }
@@ -61,11 +74,17 @@ async function mountPanel(overrides: PanelOverrides = {}) {
         excludeTags: overrides.excludeTags ?? [],
         untaggedOnly: overrides.untaggedOnly ?? false,
         selectedFormats: overrides.selectedFormats ?? [],
+        aiFilter: overrides.aiFilter ?? null,
+        useAiOrder: overrides.useAiOrder ?? false,
+        visibleCount: overrides.visibleCount,
         filterOrigin: overrides.filterOrigin ?? 'user',
         sort: overrides.sort ?? 'createdAt',
         sortDirection: overrides.sortDirection ?? 'desc',
         hasActiveFilter: overrides.hasActiveFilter ?? false,
         'onUpdate:filterKinds': overrides.onUpdateKinds,
+        'onUpdate:sort': overrides.onUpdateSort,
+        'onUpdate:sortDirection': overrides.onUpdateSortDirection,
+        onClearAiFilter: overrides.onClearAiFilter,
         onOpenAdvancedFilter: overrides.onOpenAdvancedFilter,
         onReset: overrides.onReset
       })
@@ -217,6 +236,84 @@ describe('ResourceFilterPanel', () => {
       expect(chipsRow.textContent).toContain('无标签')
       expect(chipsRow.textContent).not.toContain('仅未打标')
       expect(chipsRow.querySelector('[aria-label="移除无标签筛选"]')).not.toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('AI 筛选激活时在折叠态依然展示可关闭 AI 筛选芯片、隐藏冗余由 Agent 应用胶囊，且 useAiOrder 下排序控件无选中态并支持点选任意项切回', async () => {
+    const onClearAiFilter = vi.fn<() => void>()
+    const onUpdateSort = vi.fn<(sort: SortOption) => void>()
+    const onUpdateSortDirection = vi.fn<(dir: SortDirection) => void>()
+
+    const mounted = await mountPanel({
+      scope: 'gallery',
+      panelId: 'gallery-filter-panel',
+      filterOpen: false,
+      showKindFilter: false,
+      showAvailabilityFilter: false,
+      aiFilter: {
+        resourceIds: ['r1', 'r2'],
+        label: '这个人的所有图片',
+        description: '按相关度排序'
+      },
+      useAiOrder: true,
+      visibleCount: 0,
+      filterOrigin: 'mcp',
+      sort: 'createdAt',
+      sortDirection: 'desc',
+      hasActiveFilter: true,
+      onClearAiFilter,
+      onUpdateSort,
+      onUpdateSortDirection
+    })
+
+    try {
+      // 即使筛选面板折叠，AI 筛选芯片行仍直接可见
+      const chipsRow = mounted.host.querySelector('[data-gallery-active-filters]')!
+      expect(chipsRow).not.toBeNull()
+      const aiChip = chipsRow.querySelector<HTMLElement>('[data-ai-filter-chip]')!
+      expect(aiChip).not.toBeNull()
+      expect(aiChip.textContent).toContain('AI 筛选')
+      expect(aiChip.textContent).toContain('这个人的所有图片')
+      expect(aiChip.textContent).toContain('0')
+      expect(aiChip.getAttribute('title')).toContain('按相关度排序')
+
+      // 不再重复显示旧的「由 Agent 应用」不可关闭胶囊
+      expect(chipsRow.querySelector('[data-mcp-filter-origin-chip]')).toBeNull()
+
+      // 点击关闭按钮仅触发 clearAiFilter
+      const closeBtn = aiChip.querySelector<HTMLElement>('[aria-label="移除 AI 筛选"]')!
+      expect(closeBtn).not.toBeNull()
+      closeBtn.click()
+      await nextTick()
+      expect(onClearAiFilter).toHaveBeenCalledTimes(1)
+
+      // 排序下拉仍仅包含 5 项确定性选项（无 AI 排序），且 useAiOrder=true 时 value 为空以支持点回原默认项
+      const sortSelect = mounted.host.querySelector<HTMLElement & { value: string }>(
+        'web-ui-select[aria-label="排序"]'
+      )!
+      expect([...sortSelect.querySelectorAll('web-ui-option')].map(el => el.getAttribute('value'))).toEqual([
+        'createdAt',
+        'updatedAt',
+        'name',
+        'tagName',
+        'sizeBytes'
+      ])
+      expect(sortSelect.getAttribute('value')).toBe('')
+      sortSelect.value = 'createdAt'
+      sortSelect.dispatchEvent(new Event('change', { bubbles: true }))
+      await nextTick()
+      expect(onUpdateSort).toHaveBeenCalledWith('createdAt')
+
+      const dirSelect = mounted.host.querySelector<HTMLElement & { value: string }>(
+        'web-ui-select[aria-label="排序方向"]'
+      )!
+      expect(dirSelect.getAttribute('value')).toBe('')
+      dirSelect.value = 'desc'
+      dirSelect.dispatchEvent(new Event('change', { bubbles: true }))
+      await nextTick()
+      expect(onUpdateSortDirection).toHaveBeenCalledWith('desc')
     } finally {
       mounted.unmount()
     }

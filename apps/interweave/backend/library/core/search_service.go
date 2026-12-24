@@ -17,13 +17,14 @@ import (
 var ErrInvalidQuery = errors.New("invalid query parameter")
 
 const (
-	DefaultSearchLimit = 20
-	MaxSearchLimit     = 100
-	DefaultTagLimit    = 50
-	MaxTagLimit        = 100
-	MaxQueryTextRunes  = 256
-	MaxFormatFilters   = 50
-	MaxFormatLen       = 32
+	DefaultSearchLimit   = 20
+	MaxSearchLimit       = 100
+	DefaultTagLimit      = 50
+	MaxTagLimit          = 100
+	MaxQueryTextRunes    = 256
+	MaxFormatFilters     = 50
+	MaxFormatLen         = 32
+	MaxResourceIDFilters = 1000
 
 	DefaultMapMaxNodes     = 200
 	MaxMapMaxNodes         = 500
@@ -47,6 +48,8 @@ type SearchResourcesQuery struct {
 	SourceTypePreferredOnly bool
 	Available               *bool
 	GalleryOnly             bool
+	ResourceIDs             []string
+	PreserveResourceIDOrder bool
 	SortBy                  string // "created_at" (default) | "updated_at" | "title" | "tag_name" | "size_bytes"
 	SortOrder               string // "desc" (default) | "asc"
 	Limit                   int
@@ -126,6 +129,31 @@ func NormalizeSearchTags(raw []string) ([]string, error) {
 		}
 		seen[name] = struct{}{}
 		normalized = append(normalized, name)
+	}
+	return normalized, nil
+}
+
+// NormalizeSearchResourceIDs 校验并归一化资源 ID 筛选列表：
+// 先拦截原始上限防 DoS，再逐项去空白并拒绝空元素，最后保序去重。
+func NormalizeSearchResourceIDs(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if len(raw) > MaxResourceIDFilters {
+		return nil, fmt.Errorf("%w: resourceIds exceeds maximum of %d items", ErrInvalidQuery, MaxResourceIDFilters)
+	}
+	normalized := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" {
+			return nil, fmt.Errorf("%w: resourceIds entry cannot be empty", ErrInvalidQuery)
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		normalized = append(normalized, trimmed)
 	}
 	return normalized, nil
 }
@@ -291,6 +319,7 @@ type NormalizedSearchQuery struct {
 	Formats      []string
 	SourceType   storage.SourceType
 	Available    *bool
+	ResourceIDs  []string
 	SortBy       string
 	SortOrder    string
 }
@@ -354,6 +383,14 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		normalizedFormats = []string{}
 	}
 
+	normalizedResourceIDs, err := NormalizeSearchResourceIDs(query.ResourceIDs)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
+	}
+	if normalizedResourceIDs == nil {
+		normalizedResourceIDs = []string{}
+	}
+
 	sourceType := storage.SourceType(strings.ToLower(strings.TrimSpace(string(query.SourceType))))
 	if sourceType != "" && sourceType != storage.SourceTypeFile && sourceType != storage.SourceTypeURL {
 		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sourceType %q", ErrInvalidQuery, query.SourceType)
@@ -395,6 +432,7 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		Formats:      normalizedFormats,
 		SourceType:   sourceType,
 		Available:    avail,
+		ResourceIDs:  normalizedResourceIDs,
 		SortBy:       sortBy,
 		SortOrder:    sortOrder,
 	}, nil
@@ -437,7 +475,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		return SearchResourcesResult{}, err
 	}
 
-	needsGoFilter := len(normalizedKinds) > 0 || len(normalizedFormats) > 0 || query.GalleryOnly || sortBy == "size_bytes"
+	needsGoFilter := len(normalizedKinds) > 0 || len(normalizedFormats) > 0 || len(norm.ResourceIDs) > 0 || query.GalleryOnly || sortBy == "size_bytes"
 	if !needsGoFilter {
 		models, total, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
 			KeywordLike:             keywordLike,
@@ -514,6 +552,14 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		}
 	}
 
+	var idRank map[string]int
+	if len(norm.ResourceIDs) > 0 {
+		idRank = make(map[string]int, len(norm.ResourceIDs))
+		for idx, id := range norm.ResourceIDs {
+			idRank[id] = idx
+		}
+	}
+
 	candidateIDs := make([]string, len(candidates))
 	for i, c := range candidates {
 		candidateIDs[i] = c.ID
@@ -550,6 +596,11 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			kind = storage.ResourceKindFile
 		}
 
+		if idRank != nil {
+			if _, ok := idRank[c.ID]; !ok {
+				continue
+			}
+		}
 		if query.GalleryOnly && !isGalleryRenderable(kind, sources) {
 			continue
 		}
@@ -578,7 +629,11 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		return SearchResourcesResult{Items: []ResourceView{}, Total: total}, nil
 	}
 
-	if sortBy == "size_bytes" {
+	if query.PreserveResourceIDOrder && idRank != nil {
+		sort.SliceStable(matched, func(i, j int) bool {
+			return idRank[matched[i].model.ID] < idRank[matched[j].model.ID]
+		})
+	} else if sortBy == "size_bytes" {
 		// 仅从 source_fingerprints 批量读取已索引大小（零磁盘 I/O）；缺失或非本地文件视作 -1。
 		fileSourceIDs := make([]string, 0, len(matched))
 		for _, m := range matched {

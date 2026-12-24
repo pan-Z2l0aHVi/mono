@@ -294,6 +294,8 @@ describe('gallery store & helpers', () => {
       selectedKind: 'video',
       selectedFormats: ['mp4'],
       filterSource: 'file',
+      aiFilter: null,
+      useAiOrder: false,
       sort: 'sizeBytes',
       sortDirection: 'asc'
     })
@@ -306,5 +308,60 @@ describe('gallery store & helpers', () => {
 
     gallery.clearMcpFilter(true)
     expect(gallery.selectedKind).toBe('all')
+  })
+
+  it('画廊先预过滤可渲染媒体再与 AI 筛选取交集并支持 AI 顺序与确定性排序切换', () => {
+    const library = useLibraryStore()
+    const gallery = useGalleryStore()
+
+    library.resources = [
+      makeResource({ id: 'img-a', kind: 'image' as ResourceKind, title: 'A', createdAt: 100, tagNames: ['person'] }),
+      makeResource({ id: 'img-b', kind: 'image' as ResourceKind, title: 'B', createdAt: 200, tagNames: ['person'] }),
+      makeResource({
+        id: 'doc-1',
+        kind: 'document' as ResourceKind,
+        title: 'Doc',
+        createdAt: 300,
+        tagNames: ['person']
+      }),
+      makeResource({
+        id: 'broken-img',
+        kind: 'image' as ResourceKind,
+        title: 'Broken',
+        available: false,
+        createdAt: 400
+      })
+    ]
+
+    gallery.applyMcpFilter({
+      searchQuery: '',
+      includeTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      selectedKind: 'all',
+      selectedFormats: [],
+      filterSource: 'all',
+      aiFilter: { resourceIds: ['doc-1', 'broken-img', 'img-b', 'img-a'], label: '这个人的所有图片', description: '' },
+      useAiOrder: true,
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+
+    // 非媒体与失效图片被画廊预过滤掉，剩余按 AI 顺序 [img-b, img-a]
+    expect(gallery.hasActiveFilter).toBe(true)
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['img-b', 'img-a'])
+
+    // 切换排序方向即退出 AI 顺序，保留 AI 筛选
+    gallery.setSortDirection('asc')
+    expect(gallery.useAiOrder).toBe(false)
+    expect(gallery.aiFilter).not.toBeNull()
+    expect(gallery.filteredResources.map(r => r.id)).toEqual(['img-a', 'img-b'])
+
+    // 仅移除 AI 筛选，保留其他本地条件
+    gallery.toggleIncludeTag('person')
+    gallery.clearAiFilter()
+    expect(gallery.aiFilter).toBeNull()
+    expect(gallery.includeTags).toEqual(['person'])
   })
 })

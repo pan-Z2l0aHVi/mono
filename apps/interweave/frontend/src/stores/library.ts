@@ -15,12 +15,21 @@ import { defineStore } from 'pinia'
 
 import { extractSourceFormat } from '@/utils/library/format'
 import type { LibraryMcpFilterPatch } from '@/utils/library/mcp-filter'
+import {
+  applyAiFilterAndSort,
+  cloneAiFilter,
+  compareByTagName,
+  type AiFilterState
+} from '@/utils/library/resource-filter'
 
 import type {
   ResourceDTO,
   ResourceKind as ResourceDTOKind
 } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { TagColor as TagColorDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+
+export { compareByTagName }
+export type { AiFilterState }
 
 export type SourceType = 'file' | 'url'
 
@@ -103,6 +112,8 @@ export interface ListCriteria {
   excludeTags?: string[]
   untaggedOnly?: boolean
   selectedFormats?: string[]
+  aiFilter?: AiFilterState | null
+  useAiOrder?: boolean
   sort: SortOption
   sortDirection: SortDirection
 }
@@ -158,21 +169,6 @@ function toTagView(tag: ResourceDTO['tags'][number]): TagView {
   return { id: tag.id, name: tag.name, color: tag.color }
 }
 
-function minLowerTagName(tagNames: string[]): string {
-  if (tagNames.length === 0) return ''
-  let best = tagNames[0]!.toLowerCase()
-  for (let i = 1; i < tagNames.length; i += 1) {
-    const candidate = tagNames[i]!.toLowerCase()
-    if (candidate < best) best = candidate
-  }
-  return best
-}
-
-export function compareByTagName(a: ResourceView, b: ResourceView): number {
-  const tag = minLowerTagName(a.tagNames).localeCompare(minLowerTagName(b.tagNames))
-  return tag || a.title.toLowerCase().localeCompare(b.title.toLowerCase())
-}
-
 export function countAdvancedFilters(params: {
   includeTags: readonly string[]
   excludeTags: readonly string[]
@@ -226,14 +222,11 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
     return true
   })
 
-  const byName = (a: ResourceView, b: ResourceView) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())
-  return filtered.sort((a, b) => {
-    let result: number
-    if (criteria.sort === 'name') result = byName(a, b)
-    else if (criteria.sort === 'tagName') result = compareByTagName(a, b)
-    else if (criteria.sort === 'sizeBytes') result = (a.sizeBytes ?? -1) - (b.sizeBytes ?? -1) || byName(a, b)
-    else result = a[criteria.sort] - b[criteria.sort]
-    return criteria.sortDirection === 'asc' ? result : -result
+  return applyAiFilterAndSort(filtered, {
+    aiFilter: criteria.aiFilter,
+    useAiOrder: criteria.useAiOrder,
+    sort: criteria.sort,
+    sortDirection: criteria.sortDirection
   })
 }
 
@@ -249,6 +242,8 @@ interface LibraryState {
   excludeTags: string[]
   untaggedOnly: boolean
   selectedFormats: string[]
+  aiFilter: AiFilterState | null
+  useAiOrder: boolean
   filterOrigin: FilterOrigin
   sort: SortOption
   sortDirection: SortDirection
@@ -268,6 +263,8 @@ export const useLibraryStore = defineStore('library', {
     excludeTags: [],
     untaggedOnly: false,
     selectedFormats: [],
+    aiFilter: null,
+    useAiOrder: false,
     filterOrigin: 'user',
     sort: 'createdAt',
     sortDirection: 'desc',
@@ -316,7 +313,8 @@ export const useLibraryStore = defineStore('library', {
         state.filterTags.length > 0 ||
         state.excludeTags.length > 0 ||
         state.untaggedOnly ||
-        state.selectedFormats.length > 0
+        state.selectedFormats.length > 0 ||
+        state.aiFilter !== null
       )
     },
     filteredResources(state): ResourceView[] {
@@ -330,6 +328,8 @@ export const useLibraryStore = defineStore('library', {
         excludeTags: state.excludeTags,
         untaggedOnly: state.untaggedOnly,
         selectedFormats: state.selectedFormats,
+        aiFilter: state.aiFilter,
+        useAiOrder: state.useAiOrder,
         sort: state.sort,
         sortDirection: state.sortDirection
       })
@@ -411,6 +411,21 @@ export const useLibraryStore = defineStore('library', {
     markUserFilterChange() {
       this.filterOrigin = 'user'
     },
+    setSort(sort: SortOption) {
+      this.filterOrigin = 'user'
+      this.useAiOrder = false
+      this.sort = sort
+    },
+    setSortDirection(direction: SortDirection) {
+      this.filterOrigin = 'user'
+      this.useAiOrder = false
+      this.sortDirection = direction
+    },
+    clearAiFilter() {
+      this.aiFilter = null
+      this.useAiOrder = false
+      this.filterOrigin = 'user'
+    },
     setFilterKinds(kinds: ResourceKind[]) {
       this.filterOrigin = 'user'
       this.filterKinds = [...new Set(kinds)]
@@ -454,6 +469,8 @@ export const useLibraryStore = defineStore('library', {
       this.selectedFormats = [...patch.selectedFormats]
       this.filterSource = patch.filterSource
       this.filterAvailability = patch.filterAvailability
+      this.aiFilter = cloneAiFilter(patch.aiFilter)
+      this.useAiOrder = Boolean(this.aiFilter && patch.useAiOrder)
       this.sort = patch.sort
       this.sortDirection = patch.sortDirection
       this.filterOrigin = 'mcp'
@@ -471,6 +488,8 @@ export const useLibraryStore = defineStore('library', {
       this.excludeTags = []
       this.untaggedOnly = false
       this.selectedFormats = []
+      this.aiFilter = null
+      this.useAiOrder = false
       this.filterOrigin = 'user'
     }
   }

@@ -17,6 +17,7 @@ import { webUiClearLabel } from '@/i18n'
 import type { GalleryCardSize, GalleryKindTab, GallerySortOption } from '@/stores/gallery'
 import {
   countAdvancedFilters,
+  type AiFilterState,
   type FilterOrigin,
   type SortDirection,
   type SourceType,
@@ -32,6 +33,8 @@ const props = withDefaults(
     untaggedOnly: boolean
     filterSource: SourceType | 'all'
     selectedFormats: string[]
+    aiFilter?: AiFilterState | null
+    useAiOrder?: boolean
     sort: GallerySortOption
     sortDirection: SortDirection
     cardSize: GalleryCardSize
@@ -49,6 +52,8 @@ const props = withDefaults(
     filterOrigin?: FilterOrigin
   }>(),
   {
+    aiFilter: null,
+    useAiOrder: false,
     tagColors: () => ({}),
     filterOrigin: 'user'
   }
@@ -62,6 +67,7 @@ const emit = defineEmits<{
   'update:untaggedOnly': [value: boolean]
   'update:filterSource': [value: SourceType | 'all']
   toggleFormat: [format: string]
+  clearAiFilter: []
   'update:sort': [value: GallerySortOption]
   'update:sortDirection': [value: SortDirection]
   'update:cardSize': [value: GalleryCardSize]
@@ -92,7 +98,9 @@ const advancedFilterCount = computed(() =>
 )
 
 // 画廊顶部媒体类型 segmented 独立于折叠筛选面板，不计入面板筛选高亮
-const hasPanelFilter = computed(() => props.filterSource !== 'all' || advancedFilterCount.value > 0)
+const hasPanelFilter = computed(
+  () => props.filterSource !== 'all' || advancedFilterCount.value > 0 || Boolean(props.aiFilter)
+)
 
 const kindOptions = computed<Array<{ value: GalleryKindTab; label: string }>>(() => [
   { value: 'all', label: '全部' },
@@ -277,6 +285,9 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
+      :ai-filter="aiFilter"
+      :use-ai-order="useAiOrder"
+      :visible-count="visibleCount"
       :filter-origin="filterOrigin"
       :tag-colors="tagColors"
       :sort="sort"
@@ -288,6 +299,7 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"
+      @clear-ai-filter="emit('clearAiFilter')"
       @update:sort="emit('update:sort', $event)"
       @update:sort-direction="emit('update:sortDirection', $event)"
       @open-advanced-filter="emit('openAdvancedFilter')"

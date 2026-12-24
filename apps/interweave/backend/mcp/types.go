@@ -522,6 +522,26 @@ type UIViewController interface {
 	ClearFilter(targetView string, resetKind bool) bool
 }
 
+type UIAIFilterInput struct {
+	ResourceIDs []string `json:"resourceIds" jsonschema:"Ordered, non-empty list of resource IDs selected by the agent (1 to 1000 items, deduplicated preserving order)"`
+	Label       string   `json:"label,omitempty" jsonschema:"Optional concise label shown on the AI Filter chip (max 40 chars)"`
+	Description string   `json:"description,omitempty" jsonschema:"Optional tooltip description explaining why these resources were selected (max 256 chars)"`
+}
+
+type UIAIFilter struct {
+	ResourceIDs []string `json:"resourceIds"`
+	Label       string   `json:"label,omitempty"`
+	Description string   `json:"description,omitempty"`
+}
+
+type UIAIFilterStateSummary struct {
+	Label                string   `json:"label,omitempty"`
+	Description          string   `json:"description,omitempty"`
+	ResourceIDCount      int      `json:"resourceIdCount"`
+	ResourceIDs          []string `json:"resourceIds"`
+	ResourceIDsTruncated bool     `json:"resourceIdsTruncated"`
+}
+
 type UIFilterCriteria struct {
 	Query        string
 	Tags         []string
@@ -533,36 +553,44 @@ type UIFilterCriteria struct {
 	Formats      []string
 	SourceType   string
 	Available    *bool
+	AIFilter     *UIAIFilter
+	UseAIOrder   bool
 	SortBy       string
 	SortOrder    string
 }
 
 type UILibraryFilterState struct {
-	Query        string   `json:"query"`
-	Tags         []string `json:"tags"`
-	TagMatchMode string   `json:"tagMatchMode"`
-	ExcludeTags  []string `json:"excludeTags"`
-	UntaggedOnly bool     `json:"untaggedOnly"`
-	Kind         string   `json:"kind"`
-	Kinds        []string `json:"kinds"`
-	Formats      []string `json:"formats"`
-	SourceType   string   `json:"sourceType"`
-	Available    *bool    `json:"available,omitempty"`
-	SortBy       string   `json:"sortBy"`
-	SortOrder    string   `json:"sortOrder"`
+	Query        string                  `json:"query"`
+	Tags         []string                `json:"tags"`
+	TagMatchMode string                  `json:"tagMatchMode"`
+	ExcludeTags  []string                `json:"excludeTags"`
+	UntaggedOnly bool                    `json:"untaggedOnly"`
+	Kind         string                  `json:"kind"`
+	Kinds        []string                `json:"kinds"`
+	Formats      []string                `json:"formats"`
+	SourceType   string                  `json:"sourceType"`
+	Available    *bool                   `json:"available,omitempty"`
+	AIFilter     *UIAIFilter             `json:"-"`
+	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
+	UseAIOrder   bool                    `json:"useAIOrder"`
+	SortBy       string                  `json:"sortBy"`
+	SortOrder    string                  `json:"sortOrder"`
 }
 
 type UIGalleryFilterState struct {
-	Query        string   `json:"query"`
-	Tags         []string `json:"tags"`
-	TagMatchMode string   `json:"tagMatchMode"`
-	ExcludeTags  []string `json:"excludeTags"`
-	UntaggedOnly bool     `json:"untaggedOnly"`
-	Kind         string   `json:"kind"`
-	Formats      []string `json:"formats"`
-	SourceType   string   `json:"sourceType"`
-	SortBy       string   `json:"sortBy"`
-	SortOrder    string   `json:"sortOrder"`
+	Query        string                  `json:"query"`
+	Tags         []string                `json:"tags"`
+	TagMatchMode string                  `json:"tagMatchMode"`
+	ExcludeTags  []string                `json:"excludeTags"`
+	UntaggedOnly bool                    `json:"untaggedOnly"`
+	Kind         string                  `json:"kind"`
+	Formats      []string                `json:"formats"`
+	SourceType   string                  `json:"sourceType"`
+	AIFilter     *UIAIFilter             `json:"-"`
+	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
+	UseAIOrder   bool                    `json:"useAIOrder"`
+	SortBy       string                  `json:"sortBy"`
+	SortOrder    string                  `json:"sortOrder"`
 }
 
 type UIViewState struct {
@@ -584,37 +612,40 @@ type UIGetViewStateOutput struct {
 }
 
 type UIApplyFilterInput struct {
-	TargetView   string   `json:"targetView,omitempty" jsonschema:"Target UI view: auto (default), library, or gallery"`
-	Query        string   `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, tag names, and all source locations (max 256 chars)"`
-	Tags         []string `json:"tags,omitempty" jsonschema:"Optional list of exact semantic tag names"`
-	TagMatchMode string   `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
-	ExcludeTags  []string `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
-	UntaggedOnly bool     `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
-	Kind         string   `json:"kind,omitempty" jsonschema:"Optional single resource kind filter (backward-compatible; combined and deduplicated with kinds): image, video, audio, document, json, archive, web, or file (gallery only accepts a single image, video, or audio)"`
-	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
-	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
-	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
-	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
-	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`
-	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
-	PreviewLimit *int     `json:"previewLimit,omitempty" jsonschema:"Maximum preview items to return (default 20, 0 returns no items, max 50)"`
+	TargetView   string           `json:"targetView,omitempty" jsonschema:"Target UI view: auto (default), library, or gallery"`
+	Query        string           `json:"query,omitempty" jsonschema:"Optional search keyword matched against title, note, tag names, and all source locations (max 256 chars)"`
+	Tags         []string         `json:"tags,omitempty" jsonschema:"Optional list of exact semantic tag names"`
+	TagMatchMode string           `json:"tagMatchMode,omitempty" jsonschema:"Tag matching mode when tags is non-empty: and (default) or or"`
+	ExcludeTags  []string         `json:"excludeTags,omitempty" jsonschema:"Optional list of semantic tag names to exclude"`
+	UntaggedOnly bool             `json:"untaggedOnly,omitempty" jsonschema:"When true, only match resources without any semantic tags (mutually exclusive with tags)"`
+	Kind         string           `json:"kind,omitempty" jsonschema:"Optional single resource kind filter (backward-compatible; combined and deduplicated with kinds): image, video, audio, document, json, archive, web, or file (gallery only accepts a single image, video, or audio)"`
+	Kinds        []string         `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
+	Formats      []string         `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
+	SourceType   string           `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
+	Available    *bool            `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
+	AIFilter     *UIAIFilterInput `json:"aiFilter,omitempty" jsonschema:"Optional AI Filter specifying an ordered list of resourceIds (1..1000) and label; intersected with any other criteria. Preserves resourceIds order unless sortBy or sortOrder is explicitly set."`
+	SortBy       string           `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`
+	SortOrder    string           `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
+	PreviewLimit *int             `json:"previewLimit,omitempty" jsonschema:"Maximum preview items to return (default 20, 0 returns no items, max 50)"`
 }
 
 type UIAppliedCriteriaDTO struct {
-	Query           string   `json:"query"`
-	Tags            []string `json:"tags"`
-	TagMatchMode    string   `json:"tagMatchMode"`
-	ExcludeTags     []string `json:"excludeTags"`
-	UntaggedOnly    bool     `json:"untaggedOnly"`
-	Kind            string   `json:"kind"`
-	Kinds           []string `json:"kinds"`
-	Formats         []string `json:"formats"`
-	SourceType      string   `json:"sourceType"`
-	SourceTypeScope string   `json:"sourceTypeScope"`
-	Available       *bool    `json:"available"`
-	GalleryOnly     bool     `json:"galleryOnly"`
-	SortBy          string   `json:"sortBy"`
-	SortOrder       string   `json:"sortOrder"`
+	Query           string                  `json:"query"`
+	Tags            []string                `json:"tags"`
+	TagMatchMode    string                  `json:"tagMatchMode"`
+	ExcludeTags     []string                `json:"excludeTags"`
+	UntaggedOnly    bool                    `json:"untaggedOnly"`
+	Kind            string                  `json:"kind"`
+	Kinds           []string                `json:"kinds"`
+	Formats         []string                `json:"formats"`
+	SourceType      string                  `json:"sourceType"`
+	SourceTypeScope string                  `json:"sourceTypeScope"`
+	Available       *bool                   `json:"available"`
+	AIFilter        *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
+	UseAIOrder      bool                    `json:"useAIOrder"`
+	GalleryOnly     bool                    `json:"galleryOnly"`
+	SortBy          string                  `json:"sortBy"`
+	SortOrder       string                  `json:"sortOrder"`
 }
 
 type UIApplyFilterOutput struct {

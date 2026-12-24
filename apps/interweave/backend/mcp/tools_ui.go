@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -12,8 +14,11 @@ import (
 )
 
 const (
-	defaultUIPreviewLimit = 20
-	maxUIPreviewLimit     = 50
+	defaultUIPreviewLimit    = 20
+	maxUIPreviewLimit        = 50
+	maxAIFilterLabelRunes    = 40
+	maxAIFilterDescRunes     = 256
+	maxAIFilterStateIDReturn = 50
 )
 
 func registerUITools(
@@ -80,45 +85,105 @@ func registerUITools(
 			), UIApplyFilterOutput{}, nil
 		}
 
+		var viewState UIViewState
 		appliedView := targetView
 		if targetView == "auto" {
-			var viewState UIViewState
 			if ui != nil {
 				viewState = ui.GetViewState()
 			}
 			appliedView = resolveAutoTargetView(viewState, criteria, galleryCompat)
 		}
 
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		var aiResourceIDs []string
+		if criteria.AIFilter != nil {
+			aiResourceIDs = criteria.AIFilter.ResourceIDs
+		}
+
+		runSearch := func(forGallery bool, limit int) (core.SearchResourcesResult, error) {
+			return lib.SearchResources(callCtx, core.SearchResourcesQuery{
+				Query:                   criteria.Query,
+				Tags:                    criteria.Tags,
+				TagMatchMode:            criteria.TagMatchMode,
+				ExcludeTags:             criteria.ExcludeTags,
+				UntaggedOnly:            criteria.UntaggedOnly,
+				Kind:                    criteria.Kind,
+				Kinds:                   criteria.Kinds,
+				Formats:                 criteria.Formats,
+				SourceType:              storage.SourceType(criteria.SourceType),
+				SourceTypePreferredOnly: forGallery,
+				Available:               criteria.Available,
+				GalleryOnly:             forGallery,
+				ResourceIDs:             aiResourceIDs,
+				PreserveResourceIDOrder: criteria.UseAIOrder,
+				SortBy:                  criteria.SortBy,
+				SortOrder:               criteria.SortOrder,
+				Limit:                   limit,
+				Offset:                  0,
+				NoItems:                 limit == 0,
+			})
+		}
+
+		var res core.SearchResourcesResult
+		var err error
+		if targetView == "auto" && criteria.AIFilter != nil {
+			outsideMainViews := !viewState.StateSynced || (viewState.ActiveView != "library" && viewState.ActiveView != "gallery")
+			if outsideMainViews && galleryCompat {
+				// 活跃视图不在 library/gallery（如 map/other/未同步）时，仅当全部命中项均画廊可渲染且 >0 才进画廊。
+				libRes, libErr := runSearch(false, previewLimit)
+				if libErr != nil {
+					return mapToolError[UIApplyFilterOutput](libErr, logf)
+				}
+				if libRes.Total > 0 {
+					galRes, galErr := runSearch(true, previewLimit)
+					if galErr != nil {
+						return mapToolError[UIApplyFilterOutput](galErr, logf)
+					}
+					if galRes.Total == libRes.Total {
+						appliedView = "gallery"
+						res = galRes
+					} else {
+						appliedView = "library"
+						res = libRes
+					}
+				} else {
+					appliedView = "library"
+					res = libRes
+				}
+			} else if appliedView == "gallery" {
+				res, err = runSearch(true, previewLimit)
+				if err != nil {
+					return mapToolError[UIApplyFilterOutput](err, logf)
+				}
+				if res.Total == 0 {
+					libRes, libErr := runSearch(false, previewLimit)
+					if libErr != nil {
+						return mapToolError[UIApplyFilterOutput](libErr, logf)
+					}
+					if libRes.Total > 0 {
+						appliedView = "library"
+						res = libRes
+					}
+				}
+			} else {
+				res, err = runSearch(false, previewLimit)
+				if err != nil {
+					return mapToolError[UIApplyFilterOutput](err, logf)
+				}
+			}
+		} else {
+			res, err = runSearch(appliedView == "gallery", previewLimit)
+			if err != nil {
+				return mapToolError[UIApplyFilterOutput](err, logf)
+			}
+		}
+
 		galleryOnly := appliedView == "gallery"
 		sourceTypeScope := "any"
 		if galleryOnly {
 			sourceTypeScope = "preferred"
-		}
-
-		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
-		defer cancel()
-
-		res, err := lib.SearchResources(callCtx, core.SearchResourcesQuery{
-			Query:                   criteria.Query,
-			Tags:                    criteria.Tags,
-			TagMatchMode:            criteria.TagMatchMode,
-			ExcludeTags:             criteria.ExcludeTags,
-			UntaggedOnly:            criteria.UntaggedOnly,
-			Kind:                    criteria.Kind,
-			Kinds:                   criteria.Kinds,
-			Formats:                 criteria.Formats,
-			SourceType:              storage.SourceType(criteria.SourceType),
-			SourceTypePreferredOnly: galleryOnly,
-			Available:               criteria.Available,
-			GalleryOnly:             galleryOnly,
-			SortBy:                  criteria.SortBy,
-			SortOrder:               criteria.SortOrder,
-			Limit:                   previewLimit,
-			Offset:                  0,
-			NoItems:                 previewLimit == 0,
-		})
-		if err != nil {
-			return mapToolError[UIApplyFilterOutput](err, logf)
 		}
 
 		items := make([]ResourceSummaryDTO, len(res.Items))
@@ -146,6 +211,8 @@ func registerUITools(
 				SourceType:      criteria.SourceType,
 				SourceTypeScope: sourceTypeScope,
 				Available:       criteria.Available,
+				AIFilter:        summarizeAIFilter(criteria.AIFilter),
+				UseAIOrder:      criteria.UseAIOrder,
 				GalleryOnly:     galleryOnly,
 				SortBy:          criteria.SortBy,
 				SortOrder:       criteria.SortOrder,
@@ -208,7 +275,63 @@ func registerUITools(
 	})
 }
 
+func collapseInlineText(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	lastSpace := false
+	for _, r := range raw {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			if !lastSpace {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		b.WriteRune(r)
+		lastSpace = false
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func summarizeAIFilter(f *UIAIFilter) *UIAIFilterStateSummary {
+	if f == nil || len(f.ResourceIDs) == 0 {
+		return nil
+	}
+	limit := len(f.ResourceIDs)
+	truncated := false
+	if limit > maxAIFilterStateIDReturn {
+		limit = maxAIFilterStateIDReturn
+		truncated = true
+	}
+	ids := make([]string, limit)
+	copy(ids, f.ResourceIDs[:limit])
+	return &UIAIFilterStateSummary{
+		Label:                f.Label,
+		Description:          f.Description,
+		ResourceIDCount:      len(f.ResourceIDs),
+		ResourceIDs:          ids,
+		ResourceIDsTruncated: truncated,
+	}
+}
+
 func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string) {
+	var rawResourceIDs []string
+	var aiLabel, aiDesc string
+	if in.AIFilter != nil {
+		if len(in.AIFilter.ResourceIDs) == 0 {
+			return UIFilterCriteria{}, "aiFilter.resourceIds must contain at least 1 resource ID"
+		}
+		rawResourceIDs = in.AIFilter.ResourceIDs
+		aiLabel = collapseInlineText(in.AIFilter.Label)
+		if utf8.RuneCountInString(aiLabel) > maxAIFilterLabelRunes {
+			return UIFilterCriteria{}, fmt.Sprintf("aiFilter.label exceeds maximum of %d characters", maxAIFilterLabelRunes)
+		}
+		aiDesc = collapseInlineText(in.AIFilter.Description)
+		if utf8.RuneCountInString(aiDesc) > maxAIFilterDescRunes {
+			return UIFilterCriteria{}, fmt.Sprintf("aiFilter.description exceeds maximum of %d characters", maxAIFilterDescRunes)
+		}
+	}
+
 	norm, err := core.NormalizeSearchQuery(core.SearchResourcesQuery{
 		Query:        in.Query,
 		Tags:         in.Tags,
@@ -220,12 +343,27 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		Formats:      in.Formats,
 		SourceType:   storage.SourceType(in.SourceType),
 		Available:    in.Available,
+		ResourceIDs:  rawResourceIDs,
 		SortBy:       in.SortBy,
 		SortOrder:    in.SortOrder,
 	})
 	if err != nil {
 		return UIFilterCriteria{}, err.Error()
 	}
+
+	var aiFilter *UIAIFilter
+	useAIOrder := false
+	if in.AIFilter != nil {
+		aiFilter = &UIAIFilter{
+			ResourceIDs: norm.ResourceIDs,
+			Label:       aiLabel,
+			Description: aiDesc,
+		}
+		if strings.TrimSpace(in.SortBy) == "" && strings.TrimSpace(in.SortOrder) == "" {
+			useAIOrder = true
+		}
+	}
+
 	return UIFilterCriteria{
 		Query:        norm.Query,
 		Tags:         norm.Tags,
@@ -237,6 +375,8 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		Formats:      norm.Formats,
 		SourceType:   string(norm.SourceType),
 		Available:    norm.Available,
+		AIFilter:     aiFilter,
+		UseAIOrder:   useAIOrder,
 		SortBy:       norm.SortBy,
 		SortOrder:    norm.SortOrder,
 	}, ""
@@ -362,6 +502,14 @@ func normalizeUIViewState(st UIViewState) UIViewState {
 	}
 	if st.Gallery.SortOrder == "" {
 		st.Gallery.SortOrder = "desc"
+	}
+	st.Library.AIFilterView = summarizeAIFilter(st.Library.AIFilter)
+	if st.Library.AIFilterView == nil {
+		st.Library.UseAIOrder = false
+	}
+	st.Gallery.AIFilterView = summarizeAIFilter(st.Gallery.AIFilter)
+	if st.Gallery.AIFilterView == nil {
+		st.Gallery.UseAIOrder = false
 	}
 	return st
 }
