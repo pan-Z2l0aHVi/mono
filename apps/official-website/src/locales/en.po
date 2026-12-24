@@ -844,3 +844,18 @@ msgstr "11 formats total"
 #: src/pages/interweave/-components/RoadmapSection.tsx
 msgid "以上方向将随版本迭代通过扩展中心陆续交付，均遵循按需启停并清晰标注离线或联网边界。"
 msgstr "These planned directions will roll out progressively through the Extensions Center, each toggleable on demand with clear offline or online boundaries."
+
+#. 0: copyState.index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "已复制第 {0} 题链接"
+msgstr "Copied link to question {0}"
+
+#. 0: copyState.index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "复制第 {0} 题链接失败，请手动复制地址栏链接"
+msgstr "Failed to copy link to question {0}. Please copy the URL from the address bar."
+
+#. 0: index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "复制第 {0} 题链接"
+msgstr "Copy link to question {0}"

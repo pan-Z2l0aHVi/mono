@@ -844,3 +844,18 @@ msgstr "等 11 种格式"
 #: src/pages/interweave/-components/RoadmapSection.tsx
 msgid "以上方向将随版本迭代通过扩展中心陆续交付，均遵循按需启停并清晰标注离线或联网边界。"
 msgstr "以上方向将随版本迭代通过扩展中心陆续交付，均遵循按需启停并清晰标注离线或联网边界。"
+
+#. 0: copyState.index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "已复制第 {0} 题链接"
+msgstr "已复制第 {0} 题链接"
+
+#. 0: copyState.index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "复制第 {0} 题链接失败，请手动复制地址栏链接"
+msgstr "复制第 {0} 题链接失败，请手动复制地址栏链接"
+
+#. 0: index + 1
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "复制第 {0} 题链接"
+msgstr "复制第 {0} 题链接"
