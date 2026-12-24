@@ -12,7 +12,7 @@
 
 - 不要调高根 [`turbo.json`](../../turbo.json) 的顶层 `concurrency`（会同时放大 `build` 与 `test` 并发）；`dev:*` 并发只在命令行按需覆写。
 - 只有需要前端热重载并接入 `depsReload` 的上游包定义 `dev` 脚本；纯测试基建与纯构建期 Vite 插件不设 `dev`（改动后重启宿主由 `^build` 重编）。
-- **禁止使用 `turbo watch`**：它会监听 Git 控制文件，在切换分支或 agent 写工作树时误触发全量 dev 重启。
+- **禁止使用 `turbo watch`**（由 `check-policy` 强制）：dev 已由 `turbo run dev` + `vp pack --watch`/`depsReload` 承载，已有内置 watcher 的 persistent 任务不适合 `turbo watch`（且 linked worktree 下存在已知问题）。
 - Interweave 由 Wails host 管理嵌套前端，开发时不另起重复前端进程。
 
 ## 打包、类型与外部化
@@ -20,7 +20,7 @@
 - **`vp pack` 陷阱**：含通配子路径导出的包须保持产物与源码树一一对应、扩展名对齐 `exports`（`.js`/`.d.ts`）、CSS 入口显式列出；纯转发 barrel（`export * from`）会被拍平进叶子模块，子目录入口键必须写成 `<dir>/index`（写成 `<dir>` 会落为 `<dir>.js`）；纯类型入口逐个显式列出，不用目录 glob（会导致声明生成慢数倍）。
 - **外部化**：真打包的包用正则同时外部化 `@greypan/*`（含子路径）与 Node 内置模块；按源码树产出的包加 `external` 正则无实际效果。
 - **共享 `tsconfig`**：修改 [`packages/tsconfig/`](../../packages/tsconfig/) 共享 profile 会影响所有继承方（`pre-push` 会自动升级全量校验）。
-- **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用的类型检查，因此其 `build` 无需额外 `tsc -b`；`.vue` SFC 模板不在 `vp check` 范围内，故 Vue 应用在 `build` 前显式串联 `vue-tsc --build`。
+- **React vs Vue 应用类型检查不对称**：根 [`vite.config.ts`](../../vite.config.ts) 开启了 `vp check` 的 `typeAware: true, typeCheck: true`，已完整覆盖纯 `.ts`/`.tsx` 应用的类型检查，因此其 `build` 无需额外 `tsc -b`；`.vue` SFC 模板不在 `vp check` 范围内，故 Vue 应用在 `vp build` 前须运行 `vue-tsc`（由 `check-policy` 强制；有 project references 的应用用 `vue-tsc --build`，扁平 tsconfig 用 `vue-tsc --noEmit`）。
 - **浏览器目标**：所有浏览器端包与应用的 `package.json` `browserslist` 为声明事实源（纯 Node 包不纳入）。公开浏览器包 `@greypan/web-ui`（[`packages/web-ui/vite.config.ts`](../../packages/web-ui/vite.config.ts)）与 `@greypan/browser-kit`（[`packages/browser-kit/vite.config.ts`](../../packages/browser-kit/vite.config.ts)）的 `pack.target` 是构建投影（产物实际生效的是它们），改目标时必须与各 manifest 的 `browserslist` 同提交同步。
 
 ## 浏览器测试端口与本地 HTTPS
@@ -39,5 +39,5 @@
 ## Lint 与格式化盲区
 
 - 非交互环境运行 `check-code` / `fix-code` 传 `CI=true` 关闭 vp 提示；`.vite-hooks/pre-commit` 自动修复与门禁顺序见 [`workflow.md`](./workflow.md#git-提交与-hooks)。
-- **Vue 模板盲区**：oxlint 与 shadcn 规则不解析 `.vue` 模板（仅覆盖 `<script>` 块），模板内 class 与内联样式无 JS lint 覆盖；不要把 `.vue` 加进 `lint.ignorePatterns`（会连 `<script>` 一起丢掉）。
+- **Vue 模板盲区**：oxlint 与 shadcn 规则不解析 `.vue` 模板（仅覆盖 `<script>` 块），模板内 class 与内联样式无 JS lint 覆盖（`ignorePatterns` 禁忽略 `.vue` 已由 `check-policy` 强制）。
 - `packages/web-ui` 组件样式为原生 CSS，由 LightningCSS 转译嵌套，优先写原生嵌套。

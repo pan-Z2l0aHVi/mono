@@ -3,6 +3,68 @@ import type { UserConfig } from 'vite-plus'
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
+const INTERWEAVE_SRC_FILES = ['apps/interweave/frontend/src/**/*.{js,ts,jsx,tsx,vue}']
+const APP_SRC_FILES = [
+  'apps/vue-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+  'apps/react-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+  'apps/dev-kit-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+  ...INTERWEAVE_SRC_FILES
+]
+const TEST_FILES = ['**/*.{test,spec}.{js,ts,jsx,tsx}']
+const APP_WEB_UI_EXEMPT_FILES = [
+  ...TEST_FILES,
+  // codeblock-sandbox 的 iframe 运行时入口需要向沙箱全量注册 web-ui 自定义元素。
+  'apps/dev-kit-demo/src/sandbox-client.ts'
+]
+const INTERWEAVE_WAILS_RUNTIME_ALLOWLIST = [
+  'apps/interweave/frontend/src/app/index.vue',
+  'apps/interweave/frontend/src/app/components/app-layout/index.vue',
+  'apps/interweave/frontend/src/services/**'
+]
+const HOOK_AND_BOOTSTRAP_FILES = ['.agents/hooks/*.mjs', 'scripts/checks/check-pre-push.mjs']
+
+const RESTRICT_WEB_UI_ROOT = {
+  paths: [
+    {
+      name: '@greypan/web-ui',
+      allowTypeImports: true,
+      message:
+        '禁止从 @greypan/web-ui 根入口做值导入或副作用导入（会触发全量组件注册），请改用 @greypan/web-ui/components/* 子路径；仅 import type 允许从根入口导入。'
+    }
+  ]
+}
+const RESTRICT_MONOREPO_KIT_SRC = {
+  patterns: [
+    {
+      group: ['@greypan/monorepo-kit/src', '@greypan/monorepo-kit/src/**'],
+      message: '消费方只能经包名读取 dist/，禁止跨包引用 @greypan/monorepo-kit/src。'
+    }
+  ]
+}
+const RESTRICT_MONOREPO_KIT_ALL = {
+  paths: [
+    {
+      name: '@greypan/monorepo-kit',
+      message: 'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖，仅使用 Node 内置模块与同目录相对导入。'
+    }
+  ],
+  patterns: [
+    {
+      group: ['@greypan/monorepo-kit/**'],
+      message: 'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖，仅使用 Node 内置模块与同目录相对导入。'
+    }
+  ]
+}
+const RESTRICT_WAILS_RUNTIME = {
+  paths: [
+    {
+      name: '@wailsio/runtime',
+      message:
+        '仅 apps/interweave/frontend/src/app/{index.vue,components/app-layout/index.vue} 与 src/services/** 允许直接 import @wailsio/runtime，其余层请经 services/ 封装。'
+    }
+  ]
+}
+
 export default {
   lint: {
     jsPlugins: [
@@ -277,32 +339,46 @@ export default {
           '@typescript-eslint/unbound-method': 'off'
         }
       },
+      // oxlint 对同名 no-restricted-imports 为整体覆盖而非合并，以下 4 条按由宽到窄排序：
+      // 1/4 全仓默认禁跨包引用 @greypan/monorepo-kit/src；2/4 app 源码叠加禁 @greypan/web-ui 根入口；
+      // 3/4 Interweave 非壳/非 services 层叠加禁 @wailsio/runtime；4/4 hooks 与 pre-push 禁全部 @greypan/monorepo-kit。
       {
-        files: [
-          'apps/vue-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
-          'apps/react-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
-          'apps/dev-kit-demo/src/**/*.{js,ts,jsx,tsx,vue}',
-          'apps/interweave/frontend/src/**/*.{js,ts,jsx,tsx,vue}'
-        ],
-        excludeFiles: [
-          '**/*.{test,spec}.{js,ts,jsx,tsx}',
-          // codeblock-sandbox 的 iframe 运行时入口需要向沙箱全量注册 web-ui 自定义元素。
-          'apps/dev-kit-demo/src/sandbox-client.ts'
-        ],
+        files: ['**/*.{js,mjs,cjs,jsx,ts,tsx,vue}'],
+        excludeFiles: ['packages/monorepo-kit/**', ...HOOK_AND_BOOTSTRAP_FILES],
+        rules: {
+          'no-restricted-imports': ['error', RESTRICT_MONOREPO_KIT_SRC]
+        }
+      },
+      {
+        files: APP_SRC_FILES,
+        excludeFiles: APP_WEB_UI_EXEMPT_FILES,
         rules: {
           'no-restricted-imports': [
             'error',
             {
-              paths: [
-                {
-                  name: '@greypan/web-ui',
-                  allowTypeImports: true,
-                  message:
-                    '禁止从 @greypan/web-ui 根入口做值导入或副作用导入（会触发全量组件注册），请改用 @greypan/web-ui/components/* 子路径；仅 import type 允许从根入口导入。'
-                }
-              ]
+              paths: RESTRICT_WEB_UI_ROOT.paths,
+              patterns: RESTRICT_MONOREPO_KIT_SRC.patterns
             }
           ]
+        }
+      },
+      {
+        files: INTERWEAVE_SRC_FILES,
+        excludeFiles: [...TEST_FILES, ...INTERWEAVE_WAILS_RUNTIME_ALLOWLIST],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: [...RESTRICT_WEB_UI_ROOT.paths, ...RESTRICT_WAILS_RUNTIME.paths],
+              patterns: RESTRICT_MONOREPO_KIT_SRC.patterns
+            }
+          ]
+        }
+      },
+      {
+        files: HOOK_AND_BOOTSTRAP_FILES,
+        rules: {
+          'no-restricted-imports': ['error', RESTRICT_MONOREPO_KIT_ALL]
         }
       }
     ],
