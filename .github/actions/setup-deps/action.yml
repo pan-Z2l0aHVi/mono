@@ -40,6 +40,14 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # CI Runner 上不运行本地开发者 git hooks（.vite-hooks/）：
+    # 写入 GITHUB_ENV 后，pnpm install 触发的 prepare 与同 job 后续所有 step（含 git checkout/push）
+    # 都会跳过安装与执行。
+    - name: Disable local git hooks in CI
+      shell: bash
+      run: |
+        echo "VP_GIT_HOOKS=0" >> "$GITHUB_ENV"
+
     # Wails Go 工具在 Linux 上编译会链接 GTK4/WebKitGTK，必须先于 mise install 安装系统库，
     # 否则 mise 编译 go:.../wails3 会因 pkg-config 找不到 gtk4/webkitgtk-6.0 而失败。
     - name: Check Wails Linux prerequisites
