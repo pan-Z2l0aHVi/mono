@@ -86,7 +86,8 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       if (settingsOpen.value) settingsOpen.value = false
 
       if (cmd.targetView === 'gallery') {
-        galleryStore.applyMcpFilter(mcpCriteriaToGalleryPatch(cmd.criteria))
+        const patch = mcpCriteriaToGalleryPatch(cmd.criteria)
+        galleryStore.applyMcpFilter(patch)
         galleryStore.scrollY = 0
         if (router.currentRoute.value.path !== '/gallery') {
           await router.push('/gallery')
@@ -94,12 +95,15 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
         await nextTick()
         scrollWindowToTop()
         reportNow()
-        toast.info('已按 Agent 筛选条件更新画廊视图', { position: 'top-center' })
+        toast.info(patch.aiFilter ? '已按 AI 筛选条件更新画廊视图' : '已按 Agent 筛选条件更新画廊视图', {
+          position: 'top-center'
+        })
         return
       }
 
       if (cmd.targetView === 'library') {
-        libraryStore.applyMcpFilter(mcpCriteriaToLibraryPatch(cmd.criteria))
+        const patch = mcpCriteriaToLibraryPatch(cmd.criteria)
+        libraryStore.applyMcpFilter(patch)
         libraryStore.scrollY = 0
         if (router.currentRoute.value.path !== '/library') {
           await router.push('/library')
@@ -107,7 +111,9 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
         await nextTick()
         scrollWindowToTop()
         reportNow()
-        toast.info('已按 Agent 筛选条件更新资源库视图', { position: 'top-center' })
+        toast.info(patch.aiFilter ? '已按 AI 筛选条件更新资源库视图' : '已按 Agent 筛选条件更新资源库视图', {
+          position: 'top-center'
+        })
       }
       return
     }
@@ -149,6 +155,10 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       libraryStore.excludeTags.join('\0'),
       libraryStore.untaggedOnly,
       libraryStore.selectedFormats.join('\0'),
+      libraryStore.aiFilter,
+      libraryStore.aiFilter?.resourceIds.length ?? 0,
+      libraryStore.aiFilter?.label ?? '',
+      libraryStore.useAiOrder,
       libraryStore.sort,
       libraryStore.sortDirection,
       galleryStore.selectedKind,
@@ -159,6 +169,10 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       galleryStore.untaggedOnly,
       galleryStore.filterSource,
       galleryStore.selectedFormats.join('\0'),
+      galleryStore.aiFilter,
+      galleryStore.aiFilter?.resourceIds.length ?? 0,
+      galleryStore.aiFilter?.label ?? '',
+      galleryStore.useAiOrder,
       galleryStore.sort,
       galleryStore.sortDirection
     ],

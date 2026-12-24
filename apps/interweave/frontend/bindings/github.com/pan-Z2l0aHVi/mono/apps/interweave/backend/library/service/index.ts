@@ -53,6 +53,7 @@ export {
     SyncReconcileResultDTO,
     SyncSubdirCountDTO,
     TagDTO,
+    UIAIFilterDTO,
     UIFilterCommandDTO,
     UIFilterCriteriaDTO,
     UIGalleryFilterStateDTO,

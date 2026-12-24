@@ -416,3 +416,134 @@ func TestNormalizeSearchKindsAndMultiKindSearch(t *testing.T) {
 		t.Fatalf("expected 2 matches for [image, document], got total=%d items=%d", res.Total, len(res.Items))
 	}
 }
+
+func TestSearchResourcesAIFilterAndPreserveOrder(t *testing.T) {
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	// 1. Validation order: > MaxResourceIDFilters (even with duplicates) -> ErrInvalidQuery
+	tooMany := make([]string, core.MaxResourceIDFilters+1)
+	for i := range tooMany {
+		tooMany[i] = "dup-id"
+	}
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{ResourceIDs: tooMany}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for >%d resourceIds, got %v", core.MaxResourceIDFilters, err)
+	}
+	// Blank element -> ErrInvalidQuery
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{ResourceIDs: []string{"id-1", "   "}}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for blank resourceId, got %v", err)
+	}
+
+	// Minimal valid 1x1 PNG so image dimensions are probed (>0) for GalleryOnly tests
+	pngBytes := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+		0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+		0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+		0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+		0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+		0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+		0x42, 0x60, 0x82,
+	}
+
+	tmpDir := t.TempDir()
+	files := []struct {
+		name  string
+		title string
+		tags  []string
+		isPNG bool
+	}{
+		{"a.png", "Alpha", []string{"hero"}, true},
+		{"b.png", "Bravo", []string{"hero"}, true},
+		{"c.png", "Charlie", []string{"other"}, true},
+		{"d.md", "Doc", []string{"hero"}, false},
+	}
+	ids := make(map[string]string, len(files))
+	for _, f := range files {
+		fp := filepath.Join(tmpDir, f.name)
+		data := []byte("payload-" + f.name)
+		if f.isPNG {
+			data = pngBytes
+		}
+		if err := os.WriteFile(fp, data, 0o644); err != nil {
+			t.Fatalf("write %s: %v", fp, err)
+		}
+		res, err := lib.CreateResource(ctx, core.CreateResourceInput{
+			InitialTitle: f.title,
+			Kind:         storage.SourceTypeFile,
+			Location:     fp,
+			Tags:         f.tags,
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", f.title, err)
+		}
+		ids[f.title] = res.Resource.ID
+		if f.isPNG && len(res.Sources) > 0 {
+			if _, err := db.SqlDB().ExecContext(ctx, `INSERT OR REPLACE INTO source_media_meta (source_id, width, height, duration_ms, updated_at) VALUES (?, 100, 100, 0, 1)`, res.Sources[0].ID); err != nil {
+				t.Fatalf("set source dimensions for %s: %v", f.title, err)
+			}
+		}
+	}
+
+	// 2. PreserveResourceIDOrder with duplicates & whitespace trimming + pagination after sorting
+	reqIDs := []string{" " + ids["Charlie"] + " ", ids["Alpha"], ids["Charlie"], ids["Bravo"], "missing-id"}
+	page1, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		ResourceIDs:             reqIDs,
+		PreserveResourceIDOrder: true,
+		Limit:                   2,
+		Offset:                  0,
+	})
+	if err != nil {
+		t.Fatalf("SearchResources page1: %v", err)
+	}
+	if page1.Total != 3 || len(page1.Items) != 2 {
+		t.Fatalf("expected total=3 len=2, got total=%d len=%d", page1.Total, len(page1.Items))
+	}
+	if page1.Items[0].Resource.ID != ids["Charlie"] || page1.Items[1].Resource.ID != ids["Alpha"] {
+		t.Fatalf("expected AI order [Charlie, Alpha], got [%s, %s]", page1.Items[0].Resource.Title, page1.Items[1].Resource.Title)
+	}
+
+	page2, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		ResourceIDs:             reqIDs,
+		PreserveResourceIDOrder: true,
+		Limit:                   2,
+		Offset:                  2,
+	})
+	if err != nil {
+		t.Fatalf("SearchResources page2: %v", err)
+	}
+	if page2.Total != 3 || len(page2.Items) != 1 || page2.Items[0].Resource.ID != ids["Bravo"] {
+		t.Fatalf("expected page2 [Bravo], got total=%d items=%d", page2.Total, len(page2.Items))
+	}
+
+	// 3. PreserveResourceIDOrder=false uses deterministic sort (title asc)
+	detRes, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		ResourceIDs:             []string{ids["Charlie"], ids["Alpha"], ids["Bravo"]},
+		PreserveResourceIDOrder: false,
+		SortBy:                  "title",
+		SortOrder:               "asc",
+	})
+	if err != nil {
+		t.Fatalf("SearchResources deterministic: %v", err)
+	}
+	if len(detRes.Items) != 3 || detRes.Items[0].Resource.ID != ids["Alpha"] || detRes.Items[1].Resource.ID != ids["Bravo"] || detRes.Items[2].Resource.ID != ids["Charlie"] {
+		t.Fatalf("expected deterministic order [Alpha, Bravo, Charlie], got [%s, %s, %s]", detRes.Items[0].Resource.Title, detRes.Items[1].Resource.Title, detRes.Items[2].Resource.Title)
+	}
+
+	// 4. Intersection with Tags + GalleryOnly pre-filter
+	galRes, err := lib.SearchResources(ctx, core.SearchResourcesQuery{
+		ResourceIDs:             []string{ids["Doc"], ids["Bravo"], ids["Alpha"]},
+		Tags:                    []string{"hero"},
+		GalleryOnly:             true,
+		PreserveResourceIDOrder: true,
+	})
+	if err != nil {
+		t.Fatalf("SearchResources gallery+tags+ai: %v", err)
+	}
+	if galRes.Total != 2 || len(galRes.Items) != 2 || galRes.Items[0].Resource.ID != ids["Bravo"] || galRes.Items[1].Resource.ID != ids["Alpha"] {
+		t.Fatalf("expected gallery intersection [Bravo, Alpha], got total=%d items=%d", galRes.Total, len(galRes.Items))
+	}
+}

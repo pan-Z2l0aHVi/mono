@@ -303,6 +303,8 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 				Formats:      cloneStrings(criteria.Formats),
 				SourceType:   criteria.SourceType,
 				Available:    cloneBoolPtr(criteria.Available),
+				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
+				UseAIOrder:   criteria.UseAIOrder,
 				SortBy:       criteria.SortBy,
 				SortOrder:    criteria.SortOrder,
 			}
@@ -316,6 +318,8 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 				Kind:         criteria.Kind,
 				Formats:      cloneStrings(criteria.Formats),
 				SourceType:   criteria.SourceType,
+				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
+				UseAIOrder:   criteria.UseAIOrder,
 				SortBy:       criteria.SortBy,
 				SortOrder:    criteria.SortOrder,
 			}
@@ -369,6 +373,8 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 				Formats:      []string{},
 				SourceType:   "",
 				Available:    nil,
+				AIFilter:     nil,
+				UseAIOrder:   false,
 				SortBy:       b.state.Library.SortBy,
 				SortOrder:    b.state.Library.SortOrder,
 			}
@@ -387,6 +393,8 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 				Kind:         kind,
 				Formats:      []string{},
 				SourceType:   "",
+				AIFilter:     nil,
+				UseAIOrder:   false,
 				SortBy:       b.state.Gallery.SortBy,
 				SortOrder:    b.state.Gallery.SortOrder,
 			}
@@ -408,6 +416,8 @@ func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryServ
 		Formats:      cloneStrings(c.Formats),
 		SourceType:   c.SourceType,
 		Available:    cloneBoolPtr(c.Available),
+		AIFilter:     toServiceUIAIFilterDTO(c.AIFilter),
+		UseAIOrder:   c.UseAIOrder,
 		SortBy:       c.SortBy,
 		SortOrder:    c.SortOrder,
 	}
@@ -432,6 +442,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			Formats:      cloneStrings(dto.Library.Formats),
 			SourceType:   dto.Library.SourceType,
 			Available:    cloneBoolPtr(dto.Library.Available),
+			AIFilter:     dtoToMcpAIFilter(dto.Library.AIFilter),
+			UseAIOrder:   dto.Library.UseAIOrder && dto.Library.AIFilter != nil && len(dto.Library.AIFilter.ResourceIDs) > 0,
 			SortBy:       defaultString(dto.Library.SortBy, "created_at"),
 			SortOrder:    defaultString(dto.Library.SortOrder, "desc"),
 		},
@@ -444,6 +456,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			Kind:         dto.Gallery.Kind,
 			Formats:      cloneStrings(dto.Gallery.Formats),
 			SourceType:   dto.Gallery.SourceType,
+			AIFilter:     dtoToMcpAIFilter(dto.Gallery.AIFilter),
+			UseAIOrder:   dto.Gallery.UseAIOrder && dto.Gallery.AIFilter != nil && len(dto.Gallery.AIFilter.ResourceIDs) > 0,
 			SortBy:       defaultString(dto.Gallery.SortBy, "created_at"),
 			SortOrder:    defaultString(dto.Gallery.SortOrder, "desc"),
 		},
@@ -457,10 +471,45 @@ func cloneMcpUIViewState(st interweaveMCP.UIViewState) interweaveMCP.UIViewState
 	out.Library.Kinds = cloneStrings(st.Library.Kinds)
 	out.Library.Formats = cloneStrings(st.Library.Formats)
 	out.Library.Available = cloneBoolPtr(st.Library.Available)
+	out.Library.AIFilter = cloneMcpAIFilter(st.Library.AIFilter)
 	out.Gallery.Tags = cloneStrings(st.Gallery.Tags)
 	out.Gallery.ExcludeTags = cloneStrings(st.Gallery.ExcludeTags)
 	out.Gallery.Formats = cloneStrings(st.Gallery.Formats)
+	out.Gallery.AIFilter = cloneMcpAIFilter(st.Gallery.AIFilter)
 	return out
+}
+
+func toServiceUIAIFilterDTO(f *interweaveMCP.UIAIFilter) *libraryService.UIAIFilterDTO {
+	if f == nil || len(f.ResourceIDs) == 0 {
+		return nil
+	}
+	return &libraryService.UIAIFilterDTO{
+		ResourceIDs: cloneStrings(f.ResourceIDs),
+		Label:       f.Label,
+		Description: f.Description,
+	}
+}
+
+func dtoToMcpAIFilter(dto *libraryService.UIAIFilterDTO) *interweaveMCP.UIAIFilter {
+	if dto == nil || len(dto.ResourceIDs) == 0 {
+		return nil
+	}
+	return &interweaveMCP.UIAIFilter{
+		ResourceIDs: cloneStrings(dto.ResourceIDs),
+		Label:       dto.Label,
+		Description: dto.Description,
+	}
+}
+
+func cloneMcpAIFilter(f *interweaveMCP.UIAIFilter) *interweaveMCP.UIAIFilter {
+	if f == nil || len(f.ResourceIDs) == 0 {
+		return nil
+	}
+	return &interweaveMCP.UIAIFilter{
+		ResourceIDs: cloneStrings(f.ResourceIDs),
+		Label:       f.Label,
+		Description: f.Description,
+	}
 }
 
 func cloneStrings(src []string) []string {

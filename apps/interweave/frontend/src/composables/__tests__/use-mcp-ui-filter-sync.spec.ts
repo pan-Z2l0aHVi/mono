@@ -207,4 +207,72 @@ describe('useMcpUiFilterSync', () => {
 
     scope.stop()
   })
+
+  it('syncs aiFilter and useAIOrder on apply, reports changes on clearAiFilter, and uses AI toast copy', async () => {
+    const router = createTestRouter('/library')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+    const gallery = useGalleryStore()
+
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      cb(0)
+      return 1
+    })
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({ router, runtime, settingsOpen, debounceMs: 120 })
+    })
+
+    emitCommand({
+      windowGeneration: 4,
+      commandSeq: 20,
+      source: 'mcp',
+      action: 'apply',
+      targetView: 'gallery',
+      criteria: {
+        aiFilter: {
+          resourceIds: ['img-2', 'img-1'],
+          label: '这个人的所有图片',
+          description: '按相关度排序'
+        },
+        useAIOrder: true
+      },
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/gallery')
+      expect(toastInfo).toHaveBeenCalledWith('已按 AI 筛选条件更新画廊视图', { position: 'top-center' })
+    })
+
+    expect(gallery.aiFilter).toEqual({
+      resourceIds: ['img-2', 'img-1'],
+      label: '这个人的所有图片',
+      description: '按相关度排序'
+    })
+    expect(gallery.useAiOrder).toBe(true)
+
+    const afterApply = reportViewState.mock.calls.at(-1)![0]
+    expect(afterApply.gallery.aiFilter).toEqual({
+      resourceIds: ['img-2', 'img-1'],
+      label: '这个人的所有图片',
+      description: '按相关度排序'
+    })
+    expect(afterApply.gallery.useAIOrder).toBe(true)
+
+    const countBeforeClear = reportViewState.mock.calls.length
+    gallery.clearAiFilter()
+    await nextTick()
+    vi.advanceTimersByTime(120)
+
+    expect(reportViewState.mock.calls.length).toBe(countBeforeClear + 1)
+    const afterClear = reportViewState.mock.calls.at(-1)![0]
+    expect(afterClear.gallery.aiFilter).toBeNull()
+    expect(afterClear.gallery.useAIOrder).toBe(false)
+
+    scope.stop()
+  })
 })

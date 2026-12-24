@@ -3,9 +3,9 @@ import { computed, ref, watch } from 'vue'
 
 import { extractSourceFormat } from '@/utils/library/format'
 import type { GalleryMcpFilterPatch } from '@/utils/library/mcp-filter'
+import { applyAiFilterAndSort, cloneAiFilter, type AiFilterState } from '@/utils/library/resource-filter'
 
 import {
-  compareByTagName,
   useLibraryStore,
   type FilterOrigin,
   type ResourceView,
@@ -50,6 +50,8 @@ export interface GalleryCriteria {
   untaggedOnly: boolean
   filterSource: SourceType | 'all'
   selectedFormats: string[]
+  aiFilter?: AiFilterState | null
+  useAiOrder?: boolean
   sort: GallerySortOption
   sortDirection: SortDirection
 }
@@ -127,21 +129,11 @@ export function filterAndSortGallery(resources: ResourceView[], criteria: Galler
     return true
   })
 
-  const byName = (a: ResourceView, b: ResourceView) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())
-  return filtered.sort((a, b) => {
-    let result: number
-    if (criteria.sort === 'name') {
-      result = byName(a, b)
-    } else if (criteria.sort === 'tagName') {
-      result = compareByTagName(a, b)
-    } else if (criteria.sort === 'sizeBytes') {
-      const sa = a.sizeBytes ?? -1
-      const sb = b.sizeBytes ?? -1
-      result = sa - sb || byName(a, b)
-    } else {
-      result = a[criteria.sort] - b[criteria.sort]
-    }
-    return criteria.sortDirection === 'asc' ? result : -result
+  return applyAiFilterAndSort(filtered, {
+    aiFilter: criteria.aiFilter,
+    useAiOrder: criteria.useAiOrder,
+    sort: criteria.sort,
+    sortDirection: criteria.sortDirection
   })
 }
 
@@ -156,6 +148,8 @@ export const useGalleryStore = defineStore('gallery', () => {
   const untaggedOnly = ref(false)
   const filterSource = ref<SourceType | 'all'>('all')
   const selectedFormats = ref<string[]>([])
+  const aiFilter = ref<AiFilterState | null>(null)
+  const useAiOrder = ref(false)
   const filterOrigin = ref<FilterOrigin>('user')
   const sort = ref<GallerySortOption>('createdAt')
   const sortDirection = ref<SortDirection>('desc')
@@ -202,7 +196,8 @@ export const useGalleryStore = defineStore('gallery', () => {
       excludeTags.value.length > 0 ||
       untaggedOnly.value ||
       filterSource.value !== 'all' ||
-      selectedFormats.value.length > 0
+      selectedFormats.value.length > 0 ||
+      aiFilter.value !== null
   )
 
   const filteredResources = computed<ResourceView[]>(() =>
@@ -215,12 +210,32 @@ export const useGalleryStore = defineStore('gallery', () => {
       untaggedOnly: untaggedOnly.value,
       filterSource: filterSource.value,
       selectedFormats: selectedFormats.value,
+      aiFilter: aiFilter.value,
+      useAiOrder: useAiOrder.value,
       sort: sort.value,
       sortDirection: sortDirection.value
     })
   )
 
   function markUserFilterChange() {
+    filterOrigin.value = 'user'
+  }
+
+  function setSort(nextSort: GallerySortOption) {
+    filterOrigin.value = 'user'
+    useAiOrder.value = false
+    sort.value = nextSort
+  }
+
+  function setSortDirection(nextDirection: SortDirection) {
+    filterOrigin.value = 'user'
+    useAiOrder.value = false
+    sortDirection.value = nextDirection
+  }
+
+  function clearAiFilter() {
+    aiFilter.value = null
+    useAiOrder.value = false
     filterOrigin.value = 'user'
   }
 
@@ -271,6 +286,8 @@ export const useGalleryStore = defineStore('gallery', () => {
     untaggedOnly.value = patch.untaggedOnly
     filterSource.value = patch.filterSource
     selectedFormats.value = [...patch.selectedFormats]
+    aiFilter.value = cloneAiFilter(patch.aiFilter)
+    useAiOrder.value = Boolean(aiFilter.value && patch.useAiOrder)
     sort.value = patch.sort
     sortDirection.value = patch.sortDirection
     filterOrigin.value = 'mcp'
@@ -289,6 +306,8 @@ export const useGalleryStore = defineStore('gallery', () => {
     untaggedOnly.value = false
     filterSource.value = 'all'
     selectedFormats.value = []
+    aiFilter.value = null
+    useAiOrder.value = false
     filterOrigin.value = 'user'
   }
 
@@ -301,6 +320,8 @@ export const useGalleryStore = defineStore('gallery', () => {
     untaggedOnly,
     filterSource,
     selectedFormats,
+    aiFilter,
+    useAiOrder,
     filterOrigin,
     sort,
     sortDirection,
@@ -312,6 +333,9 @@ export const useGalleryStore = defineStore('gallery', () => {
     hasActiveFilter,
     filteredResources,
     markUserFilterChange,
+    setSort,
+    setSortDirection,
+    clearAiFilter,
     setKind,
     toggleIncludeTag,
     setUntaggedOnly,

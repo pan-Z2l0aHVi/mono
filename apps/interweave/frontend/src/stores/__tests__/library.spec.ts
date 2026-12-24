@@ -500,6 +500,8 @@ describe('useLibraryStore（Pinia 集成）', () => {
       selectedFormats: ['pdf'],
       filterSource: 'file',
       filterAvailability: 'available',
+      aiFilter: null,
+      useAiOrder: false,
       sort: 'sizeBytes',
       sortDirection: 'asc'
     })
@@ -520,6 +522,8 @@ describe('useLibraryStore（Pinia 集成）', () => {
       selectedFormats: [],
       filterSource: 'all',
       filterAvailability: 'all',
+      aiFilter: null,
+      useAiOrder: false,
       sort: 'createdAt',
       sortDirection: 'desc'
     })
@@ -528,5 +532,89 @@ describe('useLibraryStore（Pinia 集成）', () => {
     store.clearMcpFilter()
     expect(store.filterOrigin).toBe('user')
     expect(store.searchQuery).toBe('')
+  })
+
+  it('AI 筛选与常规筛选取交集、保留 AI 顺序，且支持独立移除与切换确定性排序', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({
+        id: 'r1',
+        title: 'Alpha',
+        created_at: 100,
+        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0 }]
+      }),
+      dto({
+        id: 'r2',
+        title: 'Bravo',
+        created_at: 200,
+        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0 }]
+      }),
+      dto({
+        id: 'r3',
+        title: 'Charlie',
+        created_at: 300,
+        tags: [{ id: 't2', name: 'other', color: 'green' as never, created_at: 0 }]
+      })
+    ])
+
+    store.applyMcpFilter({
+      searchQuery: '',
+      filterTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterKinds: [],
+      selectedFormats: [],
+      filterSource: 'all',
+      filterAvailability: 'all',
+      aiFilter: { resourceIds: ['r3', 'r1', 'r2'], label: '这个人的所有图片', description: '按相关度排序' },
+      useAiOrder: true,
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+
+    expect(store.hasActiveFilter).toBe(true)
+    expect(store.useAiOrder).toBe(true)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r3', 'r1', 'r2'])
+
+    // 叠加本地标签筛选：与 AI 筛选取交集且不清空 AI 筛选与 AI 顺序
+    store.toggleIncludeTag('hero')
+    expect(store.aiFilter).not.toBeNull()
+    expect(store.useAiOrder).toBe(true)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1', 'r2'])
+
+    // 手动切换确定性排序（哪怕点选当前默认值 createdAt / desc）：退出 AI 顺序，保留 AI 筛选
+    store.setSort('createdAt')
+    expect(store.useAiOrder).toBe(false)
+    expect(store.aiFilter).not.toBeNull()
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2', 'r1'])
+
+    // 仅移除 AI 筛选：原子清空 aiFilter + useAiOrder，保留本地标签筛选
+    store.clearAiFilter()
+    expect(store.aiFilter).toBeNull()
+    expect(store.useAiOrder).toBe(false)
+    expect(store.filterTags).toEqual(['hero'])
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2', 'r1'])
+
+    // resetFilters 一并清空 AI 筛选
+    store.applyMcpFilter({
+      searchQuery: '',
+      filterTags: ['hero'],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterKinds: [],
+      selectedFormats: [],
+      filterSource: 'all',
+      filterAvailability: 'all',
+      aiFilter: { resourceIds: ['r1'], label: '精选', description: '' },
+      useAiOrder: true,
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+    store.resetFilters()
+    expect(store.aiFilter).toBeNull()
+    expect(store.useAiOrder).toBe(false)
+    expect(store.hasActiveFilter).toBe(false)
   })
 })

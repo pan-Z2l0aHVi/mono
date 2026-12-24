@@ -439,3 +439,70 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestMcpUIViewBridge_AIFilterSyncAndSummaryTruncation(t *testing.T) {
+	var emitted []libraryService.UIFilterCommandDTO
+	bridge := newMcpUIViewBridge(
+		func() bool { return true },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitted = append(emitted, cmd)
+			return true
+		},
+	)
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "gallery",
+	})
+
+	// ApplyFilter with AIFilter & UseAIOrder
+	if !bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{
+		AIFilter: &interweaveMCP.UIAIFilter{
+			ResourceIDs: []string{"r2", "r1"},
+			Label:       "这个人的所有图片",
+			Description: "按相关度排序",
+		},
+		UseAIOrder: true,
+	}) {
+		t.Fatalf("expected ApplyFilter=true")
+	}
+	if len(emitted) != 1 || emitted[0].Criteria == nil || emitted[0].Criteria.AIFilter == nil || !emitted[0].Criteria.UseAIOrder {
+		t.Fatalf("expected emitted cmd with AIFilter and UseAIOrder=true, got %+v", emitted)
+	}
+	st := bridge.GetViewState()
+	if !st.Gallery.UseAIOrder || st.Gallery.AIFilter == nil || len(st.Gallery.AIFilter.ResourceIDs) != 2 || st.Gallery.AIFilter.Label != "这个人的所有图片" {
+		t.Fatalf("unexpected optimistic gallery AI filter state: %+v", st.Gallery)
+	}
+
+	// Frontend reports >50 resourceIds -> bridge preserves full copy for downstream MCP summarization
+	manyIDs := make([]string, 65)
+	for i := range manyIDs {
+		manyIDs[i] = fmt.Sprintf("res-%02d", i)
+	}
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       1,
+		ActiveView:       "library",
+		Library: libraryService.UILibraryFilterStateDTO{
+			AIFilter: &libraryService.UIAIFilterDTO{
+				ResourceIDs: manyIDs,
+				Label:       "大集合",
+			},
+			UseAIOrder: true,
+		},
+	})
+	st = bridge.GetViewState()
+	if st.Library.AIFilter == nil || len(st.Library.AIFilter.ResourceIDs) != 65 || !st.Library.UseAIOrder {
+		t.Fatalf("expected bridge to preserve all 65 resourceIds, got %+v", st.Library)
+	}
+
+	// ClearFilter resets AIFilter and UseAIOrder
+	if !bridge.ClearFilter("all", false) {
+		t.Fatalf("expected ClearFilter=true")
+	}
+	st = bridge.GetViewState()
+	if st.Library.AIFilter != nil || st.Library.UseAIOrder || st.Gallery.AIFilter != nil || st.Gallery.UseAIOrder {
+		t.Fatalf("expected ClearFilter to clear aiFilter and useAIOrder on both views, got %+v", st)
+	}
+}

@@ -17,6 +17,7 @@ import { useExpandingField } from '@/composables/use-expanding-field'
 import { webUiClearLabel } from '@/i18n'
 import {
   countAdvancedFilters,
+  type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
   type ResourceKind,
@@ -36,6 +37,8 @@ const props = withDefaults(
     excludeTags?: string[]
     untaggedOnly?: boolean
     selectedFormats?: string[]
+    aiFilter?: AiFilterState | null
+    useAiOrder?: boolean
     filterOrigin?: FilterOrigin
     tagColors?: Record<string, TagColor>
     sort: SortOption
@@ -58,6 +61,8 @@ const props = withDefaults(
     excludeTags: () => [],
     untaggedOnly: false,
     selectedFormats: () => [],
+    aiFilter: null,
+    useAiOrder: false,
     filterOrigin: 'user',
     tagColors: () => ({})
   }
@@ -72,6 +77,7 @@ const emit = defineEmits<{
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
+  clearAiFilter: []
   'update:sort': [value: SortOption]
   'update:sortDirection': [value: SortDirection]
   'update:filterOpen': [value: boolean]
@@ -108,7 +114,8 @@ const hasPanelFilter = computed(
     props.filterSource !== 'all' ||
     props.filterKinds.length > 0 ||
     props.filterAvailability !== 'all' ||
-    advancedFilterCount.value > 0
+    advancedFilterCount.value > 0 ||
+    Boolean(props.aiFilter)
 )
 
 function focusButton(button: HTMLElement | undefined) {
@@ -260,6 +267,9 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
+      :ai-filter="aiFilter"
+      :use-ai-order="useAiOrder"
+      :visible-count="visibleCount"
       :filter-origin="filterOrigin"
       :tag-colors="tagColors"
       :sort="sort"
@@ -273,6 +283,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"
+      @clear-ai-filter="emit('clearAiFilter')"
       @update:sort="emit('update:sort', $event)"
       @update:sort-direction="emit('update:sortDirection', $event)"
       @open-advanced-filter="emit('openAdvancedFilter')"

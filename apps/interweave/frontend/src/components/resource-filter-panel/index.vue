@@ -18,6 +18,7 @@ import TagPill from '@/components/tag-pill/index.vue'
 import { webUiTokenSelectionAriaLabels } from '@/i18n'
 import {
   countAdvancedFilters,
+  type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
   type ResourceKind,
@@ -46,6 +47,9 @@ const props = withDefaults(
     excludeTags: string[]
     untaggedOnly: boolean
     selectedFormats: string[]
+    aiFilter?: AiFilterState | null
+    useAiOrder?: boolean
+    visibleCount?: number
     filterOrigin?: FilterOrigin
     tagColors?: Record<string, TagColor>
     sort: SortOption
@@ -58,6 +62,9 @@ const props = withDefaults(
     filterKinds: () => [],
     showAvailabilityFilter: false,
     filterAvailability: 'all',
+    aiFilter: null,
+    useAiOrder: false,
+    visibleCount: undefined,
     filterOrigin: 'user',
     tagColors: () => ({})
   }
@@ -72,6 +79,7 @@ const emit = defineEmits<{
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
+  clearAiFilter: []
   'update:sort': [value: SortOption]
   'update:sortDirection': [value: SortDirection]
   openAdvancedFilter: []
@@ -105,7 +113,15 @@ const advancedFilterCount = computed(() =>
   })
 )
 
-const showActiveChipsRow = computed(() => props.hasActiveFilter || props.filterOrigin === 'mcp')
+const showActiveChipsRow = computed(
+  () => props.hasActiveFilter || props.filterOrigin === 'mcp' || Boolean(props.aiFilter)
+)
+
+const aiFilterTooltip = computed(() => {
+  if (!props.aiFilter) return ''
+  const title = props.aiFilter.label ? `AI 筛选：${props.aiFilter.label}` : 'AI 筛选'
+  return props.aiFilter.description ? `${title}\n${props.aiFilter.description}` : title
+})
 
 const sortTriggerIcon = computed(() => {
   if (props.sort === 'name') return tablerSortAscendingLetters
@@ -148,11 +164,15 @@ function handleAvailabilityChange(event: WebUiEvent<WebUiSelect, 'change'>) {
 }
 
 function handleSortChange(event: WebUiEvent<WebUiSelect, 'change'>) {
-  emit('update:sort', event.target.value as SortOption)
+  const value = event.target.value
+  if (!value) return
+  emit('update:sort', value as SortOption)
 }
 
 function handleSortDirectionChange(event: WebUiEvent<WebUiSelect, 'change'>) {
-  emit('update:sortDirection', event.target.value as SortDirection)
+  const value = event.target.value
+  if (!value) return
+  emit('update:sortDirection', value as SortDirection)
 }
 
 const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secondary)'
@@ -218,11 +238,11 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       <label :class="filterLabelClass">
         <web-ui-select
           portal
-          :value="sort"
+          :value="useAiOrder ? '' : sort"
           :disabled="scope === 'gallery' ? selectionMode : undefined"
           icon
           aria-label="排序"
-          class="[--wui-input-width:48px]"
+          :class="['[--wui-input-width:48px]', useAiOrder ? 'opacity-65' : '']"
           @change="handleSortChange"
         >
           <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
@@ -238,9 +258,10 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         <web-ui-select
           portal
           icon
-          :value="sortDirection"
+          :value="useAiOrder ? '' : sortDirection"
           :disabled="scope === 'gallery' ? selectionMode : undefined"
           aria-label="排序方向"
+          :class="useAiOrder ? 'opacity-65' : ''"
           @change="handleSortDirectionChange"
         >
           <web-ui-icon
@@ -275,7 +296,26 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
     :data-gallery-active-filters="scope === 'gallery' ? '' : undefined"
     class="flex flex-wrap items-center gap-2 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
   >
-    <TagPill v-if="filterOrigin === 'mcp'" data-mcp-filter-origin-chip label="由 Agent 应用" state="include" />
+    <TagPill
+      v-if="aiFilter"
+      data-ai-filter-chip
+      class="max-w-72"
+      state="include"
+      :prefix="aiFilter.label ? 'AI 筛选' : undefined"
+      :label="aiFilter.label || 'AI 筛选'"
+      :count="visibleCount"
+      :title="aiFilterTooltip"
+      closable
+      close-aria-label="移除 AI 筛选"
+      @close="emit('clearAiFilter')"
+    />
+
+    <TagPill
+      v-if="!aiFilter && filterOrigin === 'mcp'"
+      data-mcp-filter-origin-chip
+      label="由 Agent 应用"
+      state="include"
+    />
 
     <TagPill
       v-if="untaggedOnly"

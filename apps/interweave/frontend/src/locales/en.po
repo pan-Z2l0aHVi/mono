@@ -2642,3 +2642,26 @@ msgstr "Read-only · Unsaved"
 #: src/extensions/text-editor/preview.vue
 msgid "未保存"
 msgstr "Unsaved"
+
+#: src/composables/use-mcp-ui-filter-sync.ts
+msgid "已按 AI 筛选条件更新画廊视图"
+msgstr "Gallery view updated with AI filter"
+
+#: src/composables/use-mcp-ui-filter-sync.ts
+msgid "已按 AI 筛选条件更新资源库视图"
+msgstr "Library view updated with AI filter"
+
+#. 0: props.aiFilter.label
+#: src/components/resource-filter-panel/index.vue
+msgid "AI 筛选：{0}"
+msgstr "AI Filter: {0}"
+
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "AI 筛选"
+msgstr "AI Filter"
+
+#: src/components/resource-filter-panel/index.vue
+msgid "移除 AI 筛选"
+msgstr "Remove AI filter"

@@ -74,6 +74,8 @@ describe('mcp-filter mapping', () => {
       selectedFormats: ['pdf', 'md'],
       filterSource: 'file',
       filterAvailability: 'unavailable',
+      aiFilter: null,
+      useAiOrder: false,
       sort: 'sizeBytes',
       sortDirection: 'asc'
     })
@@ -172,6 +174,8 @@ describe('mcp-filter mapping', () => {
       formats: ['pdf'],
       sourceType: '',
       available: true,
+      aiFilter: null,
+      useAIOrder: false,
       sortBy: 'tag_name',
       sortOrder: 'asc'
     })
@@ -198,8 +202,64 @@ describe('mcp-filter mapping', () => {
       kind: 'image',
       formats: ['jpg'],
       sourceType: 'file',
+      aiFilter: null,
+      useAIOrder: false,
       sortBy: 'size_bytes',
       sortOrder: 'desc'
     })
+  })
+
+  it('maps aiFilter and useAIOrder bidirectionally with deduplication and normalization', () => {
+    const libPatch = mcpCriteriaToLibraryPatch({
+      aiFilter: {
+        resourceIds: [' r2 ', 'r1', 'r2', ''],
+        label: ' 这个人的图片 ',
+        description: ' 按相关度排序 '
+      },
+      useAIOrder: true
+    })
+    expect(libPatch.aiFilter).toEqual({
+      resourceIds: ['r2', 'r1'],
+      label: '这个人的图片',
+      description: '按相关度排序'
+    })
+    expect(libPatch.useAiOrder).toBe(true)
+
+    const galPatch = mcpCriteriaToGalleryPatch({
+      aiFilter: { resourceIds: ['img-1'] },
+      useAIOrder: false
+    })
+    expect(galPatch.aiFilter).toEqual({
+      resourceIds: ['img-1'],
+      label: '',
+      description: ''
+    })
+    expect(galPatch.useAiOrder).toBe(false)
+
+    // useAIOrder without valid aiFilter must normalize to false
+    const emptyAi = mcpCriteriaToLibraryPatch({
+      aiFilter: { resourceIds: ['   '] },
+      useAIOrder: true
+    })
+    expect(emptyAi.aiFilter).toBeNull()
+    expect(emptyAi.useAiOrder).toBe(false)
+
+    const libDto = libraryStateToMcpDTO({
+      searchQuery: '',
+      filterTags: [],
+      tagMatchMode: 'and',
+      excludeTags: [],
+      untaggedOnly: false,
+      filterKinds: [],
+      selectedFormats: [],
+      filterSource: 'all',
+      filterAvailability: 'all',
+      aiFilter: { resourceIds: ['r2', 'r1'], label: '精选', description: '说明' },
+      useAiOrder: true,
+      sort: 'createdAt',
+      sortDirection: 'desc'
+    })
+    expect(libDto.aiFilter).toEqual({ resourceIds: ['r2', 'r1'], label: '精选', description: '说明' })
+    expect(libDto.useAIOrder).toBe(true)
   })
 })

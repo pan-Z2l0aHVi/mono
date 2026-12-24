@@ -7,6 +7,7 @@ import type {
   SourceType,
   TagMatchMode
 } from '@/stores/library'
+import { normalizeAiFilter, type AiFilterState } from '@/utils/library/resource-filter'
 
 import type {
   UIFilterCriteriaDTO,
@@ -26,6 +27,8 @@ export interface LibraryMcpFilterPatch {
   selectedFormats: string[]
   filterSource: SourceType | 'all'
   filterAvailability: AvailabilityFilter
+  aiFilter: AiFilterState | null
+  useAiOrder: boolean
   sort: SortOption
   sortDirection: SortDirection
 }
@@ -39,6 +42,8 @@ export interface GalleryMcpFilterPatch {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  aiFilter: AiFilterState | null
+  useAiOrder: boolean
   sort: GallerySortOption
   sortDirection: SortDirection
 }
@@ -140,6 +145,8 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
   const filterKinds = extractValidKinds(dto)
   const untaggedOnly = Boolean(dto?.untaggedOnly)
   const filterTags = untaggedOnly ? [] : [...(dto?.tags ?? [])]
+  const aiFilter = normalizeAiFilter(dto?.aiFilter)
+  const useAiOrder = Boolean(dto?.useAIOrder && aiFilter !== null)
   return {
     searchQuery: dto?.query ?? '',
     filterTags,
@@ -150,6 +157,8 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
     filterAvailability: mapAvailabilityFromMcp(dto?.available),
+    aiFilter,
+    useAiOrder,
     sort: mapSortByFromMcp(dto?.sortBy),
     sortDirection: normalizeSortDirection(dto?.sortOrder)
   }
@@ -162,6 +171,8 @@ export function mcpCriteriaToGalleryPatch(dto?: UIFilterCriteriaDTO | null): Gal
     merged.length === 1 && VALID_GALLERY_KINDS.has(merged[0]!) ? (merged[0]! as GalleryKindTab) : 'all'
   const untaggedOnly = Boolean(dto?.untaggedOnly)
   const includeTags = untaggedOnly ? [] : [...(dto?.tags ?? [])]
+  const aiFilter = normalizeAiFilter(dto?.aiFilter)
+  const useAiOrder = Boolean(dto?.useAIOrder && aiFilter !== null)
   return {
     searchQuery: dto?.query ?? '',
     includeTags,
@@ -171,8 +182,20 @@ export function mcpCriteriaToGalleryPatch(dto?: UIFilterCriteriaDTO | null): Gal
     selectedKind,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
+    aiFilter,
+    useAiOrder,
     sort: mapGallerySortByFromMcp(dto?.sortBy),
     sortDirection: normalizeSortDirection(dto?.sortOrder)
+  }
+}
+
+function serializeAiFilterToDTO(aiFilter?: AiFilterState | null) {
+  const normalized = normalizeAiFilter(aiFilter)
+  if (!normalized) return null
+  return {
+    resourceIds: [...normalized.resourceIds],
+    label: normalized.label,
+    description: normalized.description
   }
 }
 
@@ -186,10 +209,13 @@ export function libraryStateToMcpDTO(state: {
   selectedFormats: string[]
   filterSource: SourceType | 'all'
   filterAvailability: AvailabilityFilter
+  aiFilter?: AiFilterState | null
+  useAiOrder?: boolean
   sort: SortOption
   sortDirection: SortDirection
 }): UILibraryFilterStateDTO {
   const validKinds = [...new Set(state.filterKinds.filter(kind => VALID_LIBRARY_KINDS.has(kind)))]
+  const aiFilter = serializeAiFilterToDTO(state.aiFilter)
   return {
     query: state.searchQuery,
     tags: [...state.filterTags],
@@ -201,6 +227,8 @@ export function libraryStateToMcpDTO(state: {
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
     available: mapAvailabilityToMcp(state.filterAvailability),
+    aiFilter,
+    useAIOrder: Boolean(aiFilter && state.useAiOrder),
     sortBy: mapSortByToMcp(state.sort),
     sortOrder: state.sortDirection
   }
@@ -215,9 +243,12 @@ export function galleryStateToMcpDTO(state: {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  aiFilter?: AiFilterState | null
+  useAiOrder?: boolean
   sort: GallerySortOption
   sortDirection: SortDirection
 }): UIGalleryFilterStateDTO {
+  const aiFilter = serializeAiFilterToDTO(state.aiFilter)
   return {
     query: state.searchQuery,
     tags: [...state.includeTags],
@@ -227,6 +258,8 @@ export function galleryStateToMcpDTO(state: {
     kind: state.selectedKind === 'all' ? '' : state.selectedKind,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
+    aiFilter,
+    useAIOrder: Boolean(aiFilter && state.useAiOrder),
     sortBy: mapSortByToMcp(state.sort),
     sortOrder: state.sortDirection
   }

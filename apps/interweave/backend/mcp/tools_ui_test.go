@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -351,5 +352,213 @@ func TestNormalizeKindsPairAndAutoRouting(t *testing.T) {
 	// unsynced multi-kinds -> library
 	if got := resolveAutoTargetView(unsynced, UIFilterCriteria{Kinds: []string{"image", "video"}}, false); got != "library" {
 		t.Fatalf("expected multi-kinds to route to library, got %q", got)
+	}
+}
+
+func TestUIFilterTools_AIFilterEndToEnd(t *testing.T) {
+	ui := newFakeUIViewController(true, true, "gallery")
+	lib, endpoint := newUIToolsTestServer(t, ui)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	tmpDir := t.TempDir()
+	img1Path := filepath.Join(tmpDir, "portrait_1.png")
+	img2Path := filepath.Join(tmpDir, "portrait_2.png")
+	docPath := filepath.Join(tmpDir, "notes.md")
+	writeTinyPNG(t, img1Path)
+	writeTinyPNG(t, img2Path)
+	if err := os.WriteFile(docPath, []byte("sample"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+
+	img1, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Portrait 1",
+		Kind:         storage.SourceTypeFile,
+		Location:     img1Path,
+		Tags:         []string{"person"},
+	})
+	if err != nil {
+		t.Fatalf("create img1: %v", err)
+	}
+	img2, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Portrait 2",
+		Kind:         storage.SourceTypeFile,
+		Location:     img2Path,
+		Tags:         []string{"person"},
+	})
+	if err != nil {
+		t.Fatalf("create img2: %v", err)
+	}
+	doc, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Project Notes",
+		Kind:         storage.SourceTypeFile,
+		Location:     docPath,
+		Tags:         []string{"person"},
+	})
+	if err != nil {
+		t.Fatalf("create doc: %v", err)
+	}
+
+	client := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "test-ai-filter-client", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, &mcpSDK.StreamableClientTransport{Endpoint: endpoint}, nil)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer func() { _ = session.Close() }()
+
+	// 1. Invalid aiFilter inputs -> invalid_argument
+	tooMany := make([]string, core.MaxResourceIDFilters+1)
+	for i := range tooMany {
+		tooMany[i] = img1.Resource.ID
+	}
+	invalidCases := []struct {
+		name string
+		arg  map[string]any
+	}{
+		{"empty resourceIds", map[string]any{"resourceIds": []string{}}},
+		{"blank resourceId", map[string]any{"resourceIds": []string{img1.Resource.ID, "  "}}},
+		{"too many resourceIds", map[string]any{"resourceIds": tooMany}},
+		{"label too long", map[string]any{"resourceIds": []string{img1.Resource.ID}, "label": strings.Repeat("字", 41)}},
+		{"description too long", map[string]any{"resourceIds": []string{img1.Resource.ID}, "description": strings.Repeat("a", 257)}},
+	}
+	for _, tc := range invalidCases {
+		res, callErr := session.CallTool(ctx, &mcpSDK.CallToolParams{
+			Name:      "ui_apply_filter",
+			Arguments: map[string]any{"aiFilter": tc.arg},
+		})
+		if callErr != nil || !res.IsError || decodeToolError(t, res).Code != "invalid_argument" {
+			t.Fatalf("%s: expected invalid_argument, got err=%v res=%+v", tc.name, callErr, res)
+		}
+	}
+
+	// 2. Valid aiFilter without sortBy/sortOrder -> useAIOrder=true and preserves requested order
+	applyRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "auto",
+			"aiFilter": map[string]any{
+				"resourceIds": []string{img2.Resource.ID, img1.Resource.ID, img2.Resource.ID},
+				"label":       "  这个人的\n所有图片  ",
+				"description": " 按相关度排序 ",
+			},
+		},
+	})
+	if err != nil || applyRes.IsError {
+		t.Fatalf("ui_apply_filter aiFilter failed: err=%v res=%+v", err, applyRes)
+	}
+	var out UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(applyRes.Content[0].(*mcpSDK.TextContent).Text), &out)
+	if out.AppliedView != "gallery" || out.MatchedTotal != 2 || len(out.Items) != 2 {
+		t.Fatalf("unexpected aiFilter output: %+v", out)
+	}
+	if out.Items[0].ID != img2.Resource.ID || out.Items[1].ID != img1.Resource.ID {
+		t.Fatalf("expected AI order [img2, img1], got [%s, %s]", out.Items[0].ID, out.Items[1].ID)
+	}
+	if !out.AppliedCriteria.UseAIOrder || out.AppliedCriteria.AIFilter == nil || out.AppliedCriteria.AIFilter.Label != "这个人的 所有图片" {
+		t.Fatalf("expected UseAIOrder=true and normalized label, got %+v", out.AppliedCriteria)
+	}
+
+	// 3. Explicit sortBy disables useAIOrder
+	sortedRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "gallery",
+			"sortBy":     "title",
+			"sortOrder":  "asc",
+			"aiFilter": map[string]any{
+				"resourceIds": []string{img2.Resource.ID, img1.Resource.ID},
+			},
+		},
+	})
+	if err != nil || sortedRes.IsError {
+		t.Fatalf("ui_apply_filter sorted aiFilter failed: err=%v res=%+v", err, sortedRes)
+	}
+	var sortedOut UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(sortedRes.Content[0].(*mcpSDK.TextContent).Text), &sortedOut)
+	if sortedOut.AppliedCriteria.UseAIOrder {
+		t.Fatalf("expected UseAIOrder=false when sortBy provided")
+	}
+	if len(sortedOut.Items) != 2 || sortedOut.Items[0].ID != img1.Resource.ID {
+		t.Fatalf("expected deterministic title asc [img1, img2], got %+v", sortedOut.Items)
+	}
+
+	// 4. targetView="auto" from gallery with non-media-only aiFilter auto-switches to library
+	docRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "auto",
+			"aiFilter": map[string]any{
+				"resourceIds": []string{doc.Resource.ID},
+				"label":       "相关文档",
+			},
+		},
+	})
+	if err != nil || docRes.IsError {
+		t.Fatalf("ui_apply_filter doc fallback failed: err=%v res=%+v", err, docRes)
+	}
+	var docOut UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(docRes.Content[0].(*mcpSDK.TextContent).Text), &docOut)
+	if docOut.AppliedView != "library" || docOut.MatchedTotal != 1 || docOut.Items[0].ID != doc.Resource.ID {
+		t.Fatalf("expected auto fallback to library with doc, got %+v", docOut)
+	}
+
+	// 5. targetView="auto" from map with all gallery-renderable matches routes to gallery
+	ui.mu.Lock()
+	ui.state.ActiveView = "map"
+	ui.mu.Unlock()
+	mapRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "auto",
+			"aiFilter": map[string]any{
+				"resourceIds": []string{img1.Resource.ID},
+			},
+		},
+	})
+	if err != nil || mapRes.IsError {
+		t.Fatalf("ui_apply_filter from map failed: err=%v res=%+v", err, mapRes)
+	}
+	var mapOut UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(mapRes.Content[0].(*mcpSDK.TextContent).Text), &mapOut)
+	if mapOut.AppliedView != "gallery" || mapOut.MatchedTotal != 1 {
+		t.Fatalf("expected map->gallery when all matched items are gallery-renderable, got %+v", mapOut)
+	}
+
+	// 6. Zero matches (hallucinated ID) still applies aiFilter with matchedTotal=0
+	zeroRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "library",
+			"aiFilter": map[string]any{
+				"resourceIds": []string{"non-existent-id"},
+				"label":       "空结果",
+			},
+		},
+	})
+	if err != nil || zeroRes.IsError {
+		t.Fatalf("ui_apply_filter zero match failed: err=%v res=%+v", err, zeroRes)
+	}
+	var zeroOut UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(zeroRes.Content[0].(*mcpSDK.TextContent).Text), &zeroOut)
+	if zeroOut.MatchedTotal != 0 || len(zeroOut.Items) != 0 || zeroOut.AppliedCriteria.AIFilter == nil {
+		t.Fatalf("expected zero match with applied aiFilter, got %+v", zeroOut)
+	}
+
+	// 7. Replacement semantics: omitting aiFilter clears it
+	replaceRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "library",
+			"tags":       []string{"person"},
+		},
+	})
+	if err != nil || replaceRes.IsError {
+		t.Fatalf("ui_apply_filter replace failed: err=%v res=%+v", err, replaceRes)
+	}
+	var replaceOut UIApplyFilterOutput
+	_ = json.Unmarshal([]byte(replaceRes.Content[0].(*mcpSDK.TextContent).Text), &replaceOut)
+	if replaceOut.AppliedCriteria.AIFilter != nil || replaceOut.AppliedCriteria.UseAIOrder {
+		t.Fatalf("expected omitting aiFilter to clear it, got %+v", replaceOut.AppliedCriteria)
 	}
 }
