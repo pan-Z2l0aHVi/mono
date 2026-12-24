@@ -10,6 +10,13 @@ export interface UnpluginWebComponentsOptions {
   packageName: string
   sideEffects?: boolean
   withStyle?: string
+  /**
+   * 是否在服务端渲染（SSR）构建阶段继续注入组件导入。
+   * - `true`（默认）：保持原有行为，在客户端与 SSR 构建中均注入组件导入，避免 React/Vue SSR 中 PascalCase 标签缺失标识符绑定；
+   * - `false`：在 Vite SSR 环境（Vite 6+ `environment.config.consumer === 'server'` 或 Vite 5 `options.ssr === true`）
+   *   及 Webpack 纯 Node target 下跳过自动注入，适用于尚未适配 SSR 的第三方 Web Components 库。
+   */
+  ssr?: boolean
 }
 
 // 移除不参与元素解析的区域，避免其中的伪 tag 触发无效导入。替换顺序有依赖：
@@ -58,8 +65,15 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+function isWebpackNodeTarget(target: unknown): boolean {
+  const targets = Array.isArray(target) ? target : typeof target === 'string' ? [target] : []
+  return targets.some(
+    t => typeof t === 'string' && (t === 'node' || t === 'async-node' || /^(?:async-)?node\d+(?:\.\d+)?$/.test(t))
+  )
+}
+
 export const factory = (options: UnpluginWebComponentsOptions): UnpluginOptions => {
-  const { tagPrefix, packageName, sideEffects = false, withStyle } = options
+  const { tagPrefix, packageName, sideEffects = false, withStyle, ssr = true } = options
 
   const kebabTagPrefix = kebabCase(tagPrefix)
   const pascalTagPrefix = pascalCase(tagPrefix)
@@ -100,34 +114,57 @@ export const factory = (options: UnpluginWebComponentsOptions): UnpluginOptions 
     return rust.ok(imports)
   }
 
+  let skipWebpackTransform = false
+
+  function transformCode(code: string, id: string) {
+    if (id.includes('node_modules')) return
+    // 用真实匹配用的正则做预筛，而不是大小写敏感的子串检查：模块源码里的大写/混合大小写
+    // kebab tag（<WEB-UI-BUTTON>）contains('web-ui') 为假，会被预筛挡在 kebabReg 之前。
+    // String#search 对 g-flag 正则不写 lastIndex，预筛不会污染 makeImports 的 matchAll 起点
+    if (code.search(kebabReg) < 0 && code.search(pascalReg) < 0) return
+    if (!/\.(vue|jsx|tsx)$/.test(id)) return
+
+    const imports = makeImports(code)
+    if (!imports.ok) return
+
+    if (id.endsWith('.vue')) {
+      return { code: transformVueCode(code, imports.value) }
+    }
+
+    if (id.endsWith('.tsx') || id.endsWith('.jsx')) {
+      return { code: transformReactCode(code, imports.value) }
+    }
+  }
+
   return {
     name: 'unplugin-web-components',
     enforce: 'pre' as const,
 
     transform(code: string, id: string) {
-      if (id.includes('node_modules')) return
-      // 用真实匹配用的正则做预筛，而不是大小写敏感的子串检查：模块源码里的大写/混合大小写
-      // kebab tag（<WEB-UI-BUTTON>）contains('web-ui') 为假，会被预筛挡在 kebabReg 之前。
-      // String#search 对 g-flag 正则不写 lastIndex，预筛不会污染 makeImports 的 matchAll 起点
-      if (code.search(kebabReg) < 0 && code.search(pascalReg) < 0) return
-      if (!/\.(vue|jsx|tsx)$/.test(id)) return
-
-      const imports = makeImports(code)
-      if (!imports.ok) return
-
-      if (id.endsWith('.vue')) {
-        return { code: transformVueCode(code, imports.value) }
-      }
-
-      if (id.endsWith('.tsx') || id.endsWith('.jsx')) {
-        return { code: transformReactCode(code, imports.value) }
-      }
+      if (skipWebpackTransform) return
+      return transformCode(code, id)
     },
 
-    // Vite 专属：为 Vite 处理的 HTML 入口（index.html 等构建入口）注入组件导入脚本。
+    webpack(compiler) {
+      skipWebpackTransform = !ssr && isWebpackNodeTarget(compiler.options?.target)
+    },
+
+    // Vite 专属：
+    // 1. 覆写 transform 以识别 Vite 6+ Environment API 与 Vite 5 `options.ssr`，支持 `ssr: false` 跳过服务端注入；
+    // 2. 为 Vite 处理的 HTML 入口（index.html 等构建入口）注入组件导入脚本。
     // HTML 必须经 Vite 构建或开发服务器处理；public/ 静态文件与直接双击打开的文件不受支持。
     // Webpack 适配器不提供 HTML 注入，仍只做模块源码转换。
     vite: {
+      transform(
+        this: { environment?: { config?: { consumer?: string } } },
+        code: string,
+        id: string,
+        transformOptions?: { ssr?: boolean }
+      ) {
+        const isServer = this?.environment?.config?.consumer === 'server' || transformOptions?.ssr === true
+        if (!ssr && isServer) return
+        return transformCode(code, id)
+      },
       transformIndexHtml: {
         order: 'pre',
         handler: (html: string) => {

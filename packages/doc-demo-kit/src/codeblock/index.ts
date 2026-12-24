@@ -60,13 +60,15 @@ export const codeScrollbarsEvents = {
  */
 async function writeClipboard(text: string): Promise<boolean> {
   try {
-    if (navigator.clipboard?.writeText) {
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
       await navigator.clipboard.writeText(text)
       return true
     }
   } catch {
     // 继续走兜底通道。
   }
+
+  if (typeof document === 'undefined' || !document.body) return false
 
   const focused = document.activeElement
   const textarea = document.createElement('textarea')
@@ -87,7 +89,7 @@ async function writeClipboard(text: string): Promise<boolean> {
   }
 
   textarea.remove()
-  if (focused instanceof HTMLElement) focused.focus()
+  if (typeof HTMLElement !== 'undefined' && focused instanceof HTMLElement) focused.focus()
   return ok
 }
 
@@ -365,6 +367,7 @@ export function observeStickyToolbar(
   toolbar: HTMLElement,
   onChange: (stuck: boolean) => void
 ): () => void {
+  if (typeof window === 'undefined') return () => {}
   let stuck = false
   let rafId = 0
 

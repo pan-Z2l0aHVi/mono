@@ -267,6 +267,7 @@ function relocateToast(el: WebUiToast, position: ToastPosition, destination?: HT
 
 function createToast(options: ToastInstanceOptions): string {
   const id = options.id || generateId()
+  if (typeof document === 'undefined') return id
 
   const mounted = visibleToasts.get(id)
   if (mounted) {

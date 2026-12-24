@@ -50,3 +50,10 @@ The style class name, `os-theme-macos`. It is the `scrollbars.theme` value in th
 ### `shouldUseNativeScrollbars`
 
 Returns whether the primary pointer matches `(pointer: coarse)`. Environments without `matchMedia` return `false`. The default export calls this once at module evaluation time.
+
+## SSR
+
+This package intentionally keeps a single entry that imports `./style.css` so the bundled stylesheet stays paired with the options object.
+
+- **SSR bundlers (Vite / Next.js / Nuxt)**: Supported when the bundler processes CSS for this package (for example, adding `@greypan/app-scrollbars` to `ssr.noExternal` in Vite or `transpilePackages` in Next.js). `shouldUseNativeScrollbars()` safely falls back to `false` when `window` or `matchMedia` is unavailable.
+- **Plain Node.js ESM (`import '@greypan/app-scrollbars'` without a CSS loader)**: Not supported, because Node.js cannot natively import `.css` modules. Keep imports inside bundler-processed code or dynamically import on the client.

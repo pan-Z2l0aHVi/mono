@@ -34,7 +34,7 @@ export function syncScrollableTabIndex(element: HTMLElement): void {
  * 初次渲染与后续容器/表格尺寸变化时自动同步 `tabindex` 与区域语义。
  */
 export function bindScrollableWrap(target: unknown): void {
-  if (!(target instanceof HTMLElement)) return
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return
   syncScrollableTabIndex(target)
   if (scrollableWrapObservers.has(target) || typeof ResizeObserver === 'undefined') return
   const observer = new ResizeObserver(() => syncScrollableTabIndex(target))

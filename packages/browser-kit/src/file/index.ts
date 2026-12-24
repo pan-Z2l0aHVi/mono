@@ -1,7 +1,7 @@
 import { clamp } from '@greypan/js-kit'
 
 /**
- * 下载文件
+ * 下载文件（无 DOM / SSR 环境下安全返回 no-op，不执行 URL 校验与网络请求）
  * @param arg 文件对象、Blob 对象或字符串（支持远程 URL 链接）
  * @param filename 文件名，为空时自动获取文件名
  */
@@ -10,6 +10,7 @@ export async function downloadFile(
   filename?: string,
   onProgress?: (percent: number) => void
 ) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
   const DEFAULT_FILENAME = 'download'
   let obj: Blob
   let name: string
@@ -84,6 +85,9 @@ export async function downloadFile(
  * @returns 图片的宽高信息
  */
 export function getImageInfo(source: File | Blob | string): Promise<{ width: number; height: number }> {
+  if (typeof Image === 'undefined') {
+    return Promise.reject(new Error('getImageInfo requires a browser environment with Image support.'))
+  }
   return new Promise((resolve, reject) => {
     const img = new Image()
     let url: string
@@ -126,7 +130,7 @@ export function isValidBase64(str: string): boolean {
 
   // atob 对格式不合法（如 padding 位置错误）的输入会抛异常，捕获后视为非法
   try {
-    return !!window.atob(base64Data)
+    return !!globalThis.atob(base64Data)
   } catch {
     return false
   }
@@ -164,6 +168,18 @@ export function base64ToFile(base64: string, filename = 'file'): File {
  * @returns base64 编码字符串
  */
 export function fileToBase64(file: File | Blob): Promise<string> {
+  if (typeof FileReader === 'undefined') {
+    return file.arrayBuffer().then(buffer => {
+      const bytes = new Uint8Array(buffer)
+      let binary = ''
+      const chunkSize = 0x8000
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+      }
+      const mime = file.type || 'application/octet-stream'
+      return `data:${mime};base64,${globalThis.btoa(binary)}`
+    })
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.readAsDataURL(file)
@@ -179,6 +195,15 @@ export function fileToBase64(file: File | Blob): Promise<string> {
  */
 async function getFileHeader(file: File): Promise<string> {
   const blob = file.slice(0, 8)
+  if (typeof FileReader === 'undefined') {
+    const result = await blob.arrayBuffer()
+    if (result.byteLength === 0) {
+      throw new Error('File is empty or invalid.')
+    }
+    return Array.from(new Uint8Array(result))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('')
+  }
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

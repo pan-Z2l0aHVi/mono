@@ -116,6 +116,6 @@ function quantity(count) {
 - `v-pre`、`v-html`、`v-text`、`pre`、`code`、`textarea`、`script`、`style` 子树会被跳过。
 - 默认处理所有属性字面量和受控 `v-bind` 表达式。`class`、`id`、`style`、`key`、`ref`、`slot`、`is`、表单与资源属性、ARIA 机器值、`data-*`、`v-*` 默认排除。
 - `variant`、`status` 等枚举值仍会被当作候选。需要时用 `heuristic` 收窄。
-- SSR、Nuxt 和 Vapor 尚未支持。
+- SSR、Nuxt 和 Vapor 尚未支持。生成的 `loaders/vue.js` 与 `bundle.js` 使用模块级 `shallowRef` 单例保存语言目录，不具备并发多语言 SSR 请求隔离能力；在非并发服务端渲染或测试环境中调用 `getRuntime(loadID)` 前，必须先通过 `loadLocale(...)` 完成对应语言目录初始化，否则会抛出包含 `loadID` 与 catalog key 的明确错误。
 
 `onWarn(diagnostic)` 可以接收结构化诊断。省略时通过 `console.warn` 输出。
