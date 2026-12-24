@@ -19,6 +19,15 @@ const meta = [
     { label: 'li', content: "<strong>浏览器</strong>：<code>isChrome</code>、<code>isSafari</code>、<code>isFirefox</code>" },
     { label: 'li', content: "<strong>宿主容器</strong>：<code>isWeChat</code>、<code>isAlipay</code>、<code>isDingTalk</code>" }
     ]
+  },
+  { label: 'h2', id: 'section-4', content: "运行时守卫函数" },
+  { label: 'p', content: "以下函数每次调用动态求值（在 SSR 或纯 Node 环境下返回 <code>false</code>，并兼容测试中的 <code>vi.stubGlobal</code>）：" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<code>canUseDOM()</code>：返回 <code>typeof window !== 'undefined' &amp;&amp; typeof document !== 'undefined'</code>" },
+    { label: 'li', content: "<code>isBrowserOrWorker()</code>：返回 <code>typeof window !== 'undefined' || typeof self !== 'undefined'</code>" }
+    ]
   }
 ]
 

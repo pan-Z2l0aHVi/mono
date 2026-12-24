@@ -8,6 +8,8 @@
  * focus ring 透明化，键盘导航（Tab/方向键等）会清除标记并恢复可见。
  */
 
+import { canUseDOM } from '@greypan/browser-kit/env'
+
 const POINTER_FOCUS_WINDOW_MS = 1000
 
 let installed = false
@@ -94,7 +96,7 @@ function onFocusIn(event: FocusEvent) {
  * 可穿透所有开放 ShadowRoot 为实际获焦元素同步标记。
  */
 export function syncPointerFocusForActiveElement(): void {
-  if (typeof document === 'undefined') return
+  if (!canUseDOM()) return
   syncPointerFocusForTarget(getDeepActiveElement(document))
 }
 
@@ -102,7 +104,7 @@ export function syncPointerFocusForActiveElement(): void {
  * 安装一次全局 pointer/keyboard/focus 监听。重复调用幂等。
  */
 export function installPointerFocusSuppression(): () => void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {}
+  if (!canUseDOM()) return () => {}
   if (installed) return () => {}
   installed = true
 

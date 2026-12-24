@@ -1,3 +1,4 @@
+import { canUseDOM } from '@greypan/browser-kit/env'
 import type { MetaNode } from '@greypan/md-to-meta'
 // 运行时只引纯契约子路径：根入口会把生成期依赖（shiki、tinyglobby）拖进浏览器图。
 import { LINE_NUMBER_CLASS, lineCountOf } from '@greypan/md-to-meta/contract'
@@ -60,15 +61,15 @@ export const codeScrollbarsEvents = {
  */
 async function writeClipboard(text: string): Promise<boolean> {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
-      await navigator.clipboard.writeText(text)
+    if (typeof globalThis.navigator?.clipboard?.writeText === 'function') {
+      await globalThis.navigator.clipboard.writeText(text)
       return true
     }
   } catch {
     // 继续走兜底通道。
   }
 
-  if (typeof document === 'undefined' || !document.body) return false
+  if (!canUseDOM() || !document.body) return false
 
   const focused = document.activeElement
   const textarea = document.createElement('textarea')
@@ -367,7 +368,7 @@ export function observeStickyToolbar(
   toolbar: HTMLElement,
   onChange: (stuck: boolean) => void
 ): () => void {
-  if (typeof window === 'undefined') return () => {}
+  if (!canUseDOM()) return () => {}
   let stuck = false
   let rafId = 0
 

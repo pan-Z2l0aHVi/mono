@@ -1,3 +1,4 @@
+import { canUseDOM } from '@greypan/browser-kit/env'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 
@@ -46,8 +47,7 @@ function supportsDashOffsetInterpolation(): boolean {
 }
 
 function registerDashOffsetProperty(): boolean {
-  if (typeof CSS === 'undefined' || typeof CSS.registerProperty !== 'function' || typeof document === 'undefined')
-    return false
+  if (!canUseDOM() || typeof globalThis.CSS?.registerProperty !== 'function') return false
 
   const registerProperty = CSS.registerProperty
   if (dashOffsetRegistrationApi !== registerProperty) {

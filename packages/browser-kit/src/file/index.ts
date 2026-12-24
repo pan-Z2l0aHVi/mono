@@ -1,5 +1,7 @@
 import { clamp } from '@greypan/js-kit'
 
+import { canUseDOM } from '../env'
+
 /**
  * 下载文件（无 DOM / SSR 环境下安全返回 no-op，不执行 URL 校验与网络请求）
  * @param arg 文件对象、Blob 对象或字符串（支持远程 URL 链接）
@@ -10,7 +12,7 @@ export async function downloadFile(
   filename?: string,
   onProgress?: (percent: number) => void
 ) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  if (!canUseDOM()) return
   const DEFAULT_FILENAME = 'download'
   let obj: Blob
   let name: string
