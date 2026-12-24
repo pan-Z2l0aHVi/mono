@@ -251,7 +251,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-16', content: "其他导出入口" },
+  { label: 'h2', id: 'section-16', content: "SSR（服务端渲染）" },
+  { label: 'p', content: "本包所有 JavaScript 入口（<code>@greypan/web-ui</code>、<code>@greypan/web-ui/components/*</code>、<code>@greypan/web-ui/icons</code> 与 <code>@greypan/web-ui/vite</code>）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>服务端命令式 API 行为</strong>：<code>toast(...)</code> 及其辅助方法（<code>toast.success</code>、<code>toast.info</code>、<code>toast.warning</code>、<code>toast.error</code>、<code>toast.close</code>、<code>toast.clear</code>）在无 <code>document</code> / <code>window</code> 时自动降级为安全 no-op。" },
+    { label: 'li', content: "<strong>Custom Element 注册与客户端水合</strong>：组件元素注册仅在浏览器端模块求值时执行；SSR 阶段框架会正常输出 <code>&lt;web-ui-*></code> 宿主标签，待客户端脚本加载后由浏览器完成元素升级与水合。" }
+    ]
+  },
+  { label: 'h2', id: 'section-17', content: "其他导出入口" },
   {
     label: 'ul',
     children: [
@@ -259,7 +268,7 @@ const meta = [
     { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>：导出 Vite <code>optimizeDeps.include</code> 所需的 <code>webUiOptimizeDeps</code>，以及适用于 Vite 8+（Rolldown）<code>output.codeSplitting.groups</code> 的 <code>webUiCodeSplittingGroups()</code>。" }
     ]
   },
-  { label: 'h2', id: 'section-17', content: "License" },
+  { label: 'h2', id: 'section-18', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

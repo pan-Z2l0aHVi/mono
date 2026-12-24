@@ -57,6 +57,18 @@ async function setup(direct = false) {
   return root
 }
 
+it('访问未初始化的 loadID 时 getRuntime 抛出包含 catalog key 与 loadID 的明确错误', async () => {
+  const root = await setup()
+  try {
+    const loader = (await import(pathToFileURL(join(root, 'src/locales/main.loader.js')).href)) as Loader
+    expect(() => loader.getRuntime(99)).toThrow(
+      /\[wuchale-vue\] Catalog runtime "main" \(loadID=99\) is not initialized yet\./
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 it('loadLocale、延迟 commit 与 HMR 包装后的 Runtime 都能驱动 Vue effect', async () => {
   const root = await setup()
   let cleanup: (() => void) | undefined

@@ -271,7 +271,9 @@ export class WebUiTheme extends LitElement {
   }
 
   private _warnWhenAppearanceIsMissing() {
-    if (this._hasAppearance() || this._warned || !import.meta.env.DEV) return
+    if (this._hasAppearance() || this._warned || !(typeof import.meta.env !== 'undefined' && import.meta.env.DEV)) {
+      return
+    }
     this._warned = true
     console.warn('[web-ui-theme] appearance is required; this theme scope is inactive until it is set.')
   }

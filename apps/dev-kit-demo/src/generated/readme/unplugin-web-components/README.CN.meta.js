@@ -75,10 +75,30 @@ const meta = [
       { label: 'td', content: "" },
       { label: 'td', content: "可选，随每个组件一并导入的样式文件名（<code>pkg/components/x/&lt;file></code>）。" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>options.ssr</code>" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>true</code>" },
+      { label: 'td', content: "是否在 SSR 构建阶段继续注入组件导入；设为 <code>false</code> 时在服务端构建中跳过自动注入。" }
+      ]
     }
     ]
   },
-  { label: 'h3', id: 'section-8', content: "支持的打包器" },
+  { label: 'h3', id: 'section-8', content: "SSR" },
+  { label: 'p', content: "默认 <code>ssr: true</code> 会在客户端与服务端构建中均注入组件导入，避免 React/Vue SSR 中 PascalCase 标签缺少标识符绑定。" },
+  { label: 'p', content: "若目标 Web Components 库尚未适配 SSR，可设置 <code>ssr: false</code> 在服务端构建阶段跳过模块注入：" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>Vite 6+</strong>：当 <code>environment.config.consumer === 'server'</code> 时跳过。" },
+    { label: 'li', content: "<strong>Vite 5</strong>：当 <code>transform</code> 收到 <code>options.ssr === true</code> 时跳过。" },
+    { label: 'li', content: "<strong>Webpack</strong>：当 <code>target</code> 包含纯 Node 目标（<code>'node'</code>、<code>'async-node'</code> 及带版本号变体如 <code>'node18.12'</code> / <code>'async-node20'</code>，含数组形式）时跳过；浏览器或混合目标（<code>'web'</code>、<code>false</code>、<code>'node-webkit'</code>）仍正常注入。" }
+    ]
+  },
+  { label: 'h3', id: 'section-9', content: "支持的打包器" },
   { label: 'p', content: "仅发布 <code>/vite</code> 和 <code>/webpack</code> 两个子路径：" },
   {
     label: 'table',
@@ -109,7 +129,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "文档导航" },
+  { label: 'h2', id: 'section-10', content: "文档导航" },
   {
     label: 'ul',
     children: [
@@ -117,7 +137,7 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/html-injection.CN.md\">HTML 注入</a> — Vite <code>transformIndexHtml</code> 注入规则、忽略区域与边界说明" }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "License" },
+  { label: 'h2', id: 'section-11', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

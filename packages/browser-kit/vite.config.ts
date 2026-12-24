@@ -77,14 +77,32 @@ export default defineConfig({
     // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
     // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
     attachmentsDir: '.vitest-attachments',
-    // Tracker specs share browser globals and one MSW service worker.
-    fileParallelism: false,
-    browser: {
-      provider: playwright(),
-      enabled: true,
-      headless: true,
-      instances: [{ browser: 'chromium' }]
-    },
-    setupFiles: ['./src/__tests__/setup.ts']
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['src/**/*.node.spec.ts']
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'browser',
+          include: ['src/**/*.spec.ts'],
+          exclude: ['src/**/*.node.spec.ts'],
+          // Tracker specs share browser globals and one MSW service worker.
+          fileParallelism: false,
+          browser: {
+            provider: playwright(),
+            enabled: true,
+            headless: true,
+            instances: [{ browser: 'chromium' }]
+          },
+          setupFiles: ['./src/__tests__/setup.ts']
+        }
+      }
+    ]
   }
 })

@@ -71,7 +71,9 @@ export function createSearchController(options: SearchControllerOptions): Search
   function cancelPendingPanelFocus() {
     panelFocusGeneration++
     if (pendingPanelRafId !== null) {
-      cancelAnimationFrame(pendingPanelRafId)
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pendingPanelRafId)
+      }
       pendingPanelRafId = null
     }
   }
@@ -216,15 +218,16 @@ export function createSearchController(options: SearchControllerOptions): Search
           inputEl === activeInput &&
           popoverEl === activePopover &&
           resultsEl === activeResults
+        if (typeof requestAnimationFrame !== 'function') return
         pendingPanelRafId = requestAnimationFrame(() => {
           pendingPanelRafId = null
           if (!isCurrent()) return
           const done = activePopover?.updateComplete ?? Promise.resolve()
           void done.then(() => {
-            if (!isCurrent()) return
+            if (!isCurrent() || typeof requestAnimationFrame !== 'function') return
             pendingPanelRafId = requestAnimationFrame(() => {
               pendingPanelRafId = null
-              if (!isCurrent()) return
+              if (!isCurrent() || typeof document === 'undefined') return
               if (document.activeElement === activeInput) {
                 activeResults?.querySelector<HTMLAnchorElement>('a[href]')?.focus()
               }

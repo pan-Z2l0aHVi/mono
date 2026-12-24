@@ -80,7 +80,7 @@ export function createTableScrollBinder(baseOptions: PartialOptions): (target: u
   }
 
   return (target: unknown) => {
-    if (!(target instanceof HTMLElement)) {
+    if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
       sweepDisconnected()
       if (!sweepScheduled && activeTargets.size > 0) {
         sweepScheduled = true

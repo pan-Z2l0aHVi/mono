@@ -93,6 +93,17 @@ function App() {
 | `options.packageName` | `string`  | -       | Target npm package name, for example `'@greypan/web-ui'`.                                   |
 | `options.sideEffects` | `boolean` | `false` | Emit side-effect imports (`import 'pkg/components/x'`) instead of named imports.            |
 | `options.withStyle`   | `string`  | -       | Optional stylesheet filename imported alongside each component (`pkg/components/x/<file>`). |
+| `options.ssr`         | `boolean` | `true`  | Keep injecting component imports during SSR builds. Set to `false` to skip server builds.   |
+
+### SSR
+
+By default (`ssr: true`), component imports are injected in both client and server builds so PascalCase tags in React/Vue SSR do not lose identifier bindings.
+
+If you are using a third-party Web Components library that is not yet SSR-safe, set `ssr: false` to skip module transform injection during server builds:
+
+- **Vite 6+**: skips when `environment.config.consumer === 'server'`.
+- **Vite 5**: skips when `transform` receives `options.ssr === true`.
+- **Webpack**: skips for pure Node targets (`'node'`, `'async-node'`, and versioned variants such as `'node18.12'` or `'async-node20'`, including array targets); browser or hybrid targets (`'web'`, `false`, `'node-webkit'`) still receive injection.
 
 ### Supported bundlers
 
