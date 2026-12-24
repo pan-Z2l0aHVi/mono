@@ -62,6 +62,19 @@ describe('倾斜启用条件', () => {
     stubMatchMedia(true, false)
     expect(tiltEnabled(true)).toBe(false)
   })
+
+  it('以 window 作为接收者调用 matchMedia，避免真实浏览器抛出 Illegal invocation', () => {
+    const win = {
+      matchMedia(this: unknown, query: string) {
+        if (this !== win) {
+          throw new TypeError('Illegal invocation')
+        }
+        return { matches: query.startsWith('(hover') }
+      }
+    }
+    vi.stubGlobal('window', win)
+    expect(tiltEnabled()).toBe(true)
+  })
 })
 
 describe('倾斜几何', () => {

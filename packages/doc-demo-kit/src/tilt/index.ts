@@ -7,11 +7,11 @@ const SHADOW_COLOR = /#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi
 
 /** 只有精确指针设备才启用倾斜；触屏与「减少动态效果」偏好下保持静态。 */
 export function tiltEnabled(disabled = false, reducedMotion?: boolean): boolean {
-  const matchMedia = globalThis.window?.matchMedia
-  if (disabled || typeof matchMedia !== 'function') return false
+  const win = globalThis.window
+  if (disabled || typeof win?.matchMedia !== 'function') return false
   return (
-    matchMedia('(hover: hover) and (pointer: fine)').matches &&
-    !(reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches)
+    win.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+    !(reducedMotion ?? win.matchMedia('(prefers-reduced-motion: reduce)').matches)
   )
 }
 
