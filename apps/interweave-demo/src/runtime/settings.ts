@@ -3,7 +3,7 @@ import type {
   MCPStatus as MCPStatusDTO,
   Snapshot as SnapshotDTO,
   ZoomPreset as ZoomPresetDTO
-} from '../stubs/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings'
+} from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings'
 
 export type Appearance = 'light' | 'dark' | 'system'
 export type LocalePreference = 'system' | 'zh-CN' | 'en'
@@ -160,21 +160,6 @@ class DemoSettingsRuntime implements SettingsRuntime {
       zoomPresets: buildZoomPresets(resolvedLocale),
       appearance: query.appearance ?? PLACEHOLDER_SNAPSHOT.appearance
     }
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('message', event => {
-        const data = event.data
-        if (!data || typeof data !== 'object' || data.type !== 'interweave-demo:settings') return
-        const patch: SettingsPatchInput = {}
-        const appearance = parseAppearance(data.appearance) ?? parseAppearance(data.theme)
-        if (appearance) patch.appearance = appearance
-        const locale = parseLocale(data.locale) ?? parseLocale(data.lang)
-        if (locale) patch.locale = locale
-        if (Object.keys(patch).length > 0) {
-          void this.update(patch)
-        }
-      })
-    }
   }
 
   getSnapshotSync(): Snapshot {
@@ -238,12 +223,50 @@ class DemoSettingsRuntime implements SettingsRuntime {
   }
 }
 
-const demoSettingsRuntime = new DemoSettingsRuntime()
+let demoSettingsRuntime: DemoSettingsRuntime | null = null
+let embedMessageListener: ((event: MessageEvent) => void) | null = null
+
+function getDemoSettingsRuntime(): DemoSettingsRuntime {
+  if (!demoSettingsRuntime) {
+    demoSettingsRuntime = new DemoSettingsRuntime()
+  }
+  return demoSettingsRuntime
+}
+
+function ensureEmbedListener(): void {
+  if (embedMessageListener || typeof window === 'undefined') return
+  // 面向 official-website 单层直属 iframe 嵌入协议（不支持多层嵌套时由 top 跨层下发）。
+  embedMessageListener = (event: MessageEvent) => {
+    const expectedSource = window.parent !== window ? window.parent : window
+    if (event.source !== expectedSource) return
+    const data = event.data as Record<string, unknown> | null
+    if (!data || typeof data !== 'object' || data.type !== 'interweave-demo:settings') return
+    const patch: SettingsPatchInput = {}
+    const appearance = parseAppearance(data.appearance) ?? parseAppearance(data.theme)
+    if (appearance) patch.appearance = appearance
+    const locale = parseLocale(data.locale) ?? parseLocale(data.lang)
+    if (locale) patch.locale = locale
+    if (Object.keys(patch).length > 0) {
+      void getDemoSettingsRuntime().update(patch)
+    }
+  }
+  window.addEventListener('message', embedMessageListener)
+}
+
+export function disposeDemoEmbedListener(): void {
+  if (embedMessageListener && typeof window !== 'undefined') {
+    window.removeEventListener('message', embedMessageListener)
+  }
+  embedMessageListener = null
+}
+
+import.meta.hot?.dispose(disposeDemoEmbedListener)
 
 export function getDemoSettingsSnapshotSync(): Snapshot {
-  return demoSettingsRuntime.getSnapshotSync()
+  return getDemoSettingsRuntime().getSnapshotSync()
 }
 
 export function createSettingsRuntime(): SettingsRuntime {
-  return demoSettingsRuntime
+  ensureEmbedListener()
+  return getDemoSettingsRuntime()
 }

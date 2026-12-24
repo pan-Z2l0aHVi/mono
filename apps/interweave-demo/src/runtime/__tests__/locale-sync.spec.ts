@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { ResourceKind } from '../../stubs/bindings'
-import { createLibraryRuntime } from '../library'
-import { createSettingsRuntime } from '../settings'
+import { ResourceKind } from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { System } from '../../stubs/wails-runtime'
+import { createLibraryRuntime, resetDemoLibraryState } from '../library'
+import { createSettingsRuntime, disposeDemoEmbedListener } from '../settings'
 
 describe('interweave-demo bilingual runtime & web resource size', () => {
+  afterEach(() => {
+    disposeDemoEmbedListener()
+    vi.unstubAllGlobals()
+    resetDemoLibraryState()
+  })
+
   it('uses null size_bytes for built-in webpage resources', async () => {
     const library = createLibraryRuntime()
     const items = await library.resources.list()
@@ -54,5 +61,57 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
     const zhLake = zhItems.find(item => item.id === 'res-alpine-lake')
     expect(zhLake?.title).toBe('My Custom Lake Title')
     expect(zhLake?.tags.map(t => t.name)).toEqual(['山川自然', 'Custom Tag'])
+  })
+
+  it('recognizes both ?chrome=macos and ?chrome=mac in System.IsMac()', () => {
+    vi.stubGlobal('window', { location: { search: '?chrome=macos' } })
+    expect(System.IsMac()).toBe(true)
+
+    vi.stubGlobal('window', { location: { search: '?chrome=mac' } })
+    expect(System.IsMac()).toBe(true)
+
+    vi.stubGlobal('window', { location: { search: '?chrome=windows' } })
+    expect(System.IsMac()).toBe(false)
+  })
+
+  it('accepts parent postMessage updates, ignores foreign sources, and cleans up listeners cleanly', async () => {
+    const listeners = new Set<(event: MessageEvent) => void>()
+    const fakeParent = {} as Window
+    const fakeWindow = {
+      location: { search: '' },
+      parent: fakeParent,
+      addEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
+        if (type === 'message') listeners.add(fn)
+      }),
+      removeEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
+        if (type === 'message') listeners.delete(fn)
+      })
+    }
+    vi.stubGlobal('window', fakeWindow)
+
+    const settings = createSettingsRuntime()
+    // Repeated calls must not duplicate listeners
+    createSettingsRuntime()
+    expect(listeners.size).toBe(1)
+
+    const dispatch = (source: unknown, data: unknown) => {
+      for (const fn of listeners) fn({ source, data } as MessageEvent)
+    }
+
+    // Foreign source must be ignored
+    dispatch({}, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
+    expect((await settings.get()).appearance).not.toBe('dark')
+
+    // Valid parent source updates appearance & locale
+    dispatch(fakeParent, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
+    const updated = await settings.get()
+    expect(updated.appearance).toBe('dark')
+    expect(updated.resolvedLocale).toBe('en')
+
+    // Disposing removes listener and allows idempotent re-attachment
+    disposeDemoEmbedListener()
+    expect(listeners.size).toBe(0)
+    createSettingsRuntime()
+    expect(listeners.size).toBe(1)
   })
 })
