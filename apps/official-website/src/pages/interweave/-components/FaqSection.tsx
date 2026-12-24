@@ -2,7 +2,7 @@ import type { WebUiCollapse } from '@greypan/web-ui'
 import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { MCP_ENDPOINT } from '../-utils/constants'
+const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
 
 export function FaqSection() {
   const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>({ index: 0, seq: 0 })

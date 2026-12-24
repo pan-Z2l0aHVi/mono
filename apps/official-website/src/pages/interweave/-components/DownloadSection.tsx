@@ -1,4 +1,5 @@
-import { interweaveImageUrl } from '../-utils/media'
+import { interweaveImageUrl } from '@/utils/media'
+
 import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {

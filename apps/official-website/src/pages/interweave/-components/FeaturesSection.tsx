@@ -1,7 +1,9 @@
 // cspell:words doubao qianwen qwenwork
-import { MCP_ENDPOINT } from '../-utils/constants'
-import { interweaveAssetUrl, interweaveImageUrl } from '../-utils/media'
+import { interweaveAssetUrl, interweaveImageUrl } from '@/utils/media'
+
 import { useElementParallax } from '../-utils/use-scroll-motion'
+
+const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
 const MCP_CONFIG_SNIPPET = /* @wc-ignore */ `{
   "mcpServers": {
     "interweave": {

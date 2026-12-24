@@ -1,8 +1,8 @@
 import { useSiteLocale } from '@/i18n/locale'
+import { interweaveImageUrl } from '@/utils/media'
 import { useSiteTheme } from '@/utils/theme'
 
 import { buildInterweaveDemoUrl } from '../-utils/demo-url'
-import { interweaveImageUrl } from '../-utils/media'
 import { RELEASES_FALLBACK_URL, REPO_URL } from '../-utils/releases'
 
 export function SiteFooter() {

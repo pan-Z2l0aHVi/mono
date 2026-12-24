@@ -1,141 +1,34 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent
-} from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
 import { useSiteTheme } from '@/utils/theme'
 
 import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '../-utils/demo-url'
+import { MAX_HEIGHT, MIN_HEIGHT, MIN_WIDTH, type ResizeEdge, useResizableFrame } from '../-utils/use-resizable-frame'
 
-// Match Interweave desktop app's native window minimum constraints (apps/interweave/main.go).
-const MIN_WIDTH = 400
-const MIN_HEIGHT = 600
-const DEFAULT_HEIGHT = 720
-const MAX_HEIGHT = 900
-const KEYBOARD_RESIZE_STEP = 32
-
-type ResizeEdge = 'left' | 'right' | 'bottom' | 'bottom-left' | 'bottom-right'
-
-interface DragState {
-  edge: ResizeEdge
-  startX: number
-  startY: number
-  startWidth: number
-  startHeight: number
-  maxWidth: number
-  pointerId: number
-  handleEl: HTMLDivElement
-}
-
-const SKELETON_ROWS = [
-  { y: 84, titleW: 168, metaW: 248, tags: 2 },
-  { y: 154, titleW: 192, metaW: 236, tags: 2 },
-  { y: 224, titleW: 148, metaW: 228, tags: 2 },
-  { y: 294, titleW: 214, metaW: 256, tags: 2 },
-  { y: 364, titleW: 232, metaW: 264, tags: 2 },
-  { y: 434, titleW: 246, metaW: 218, tags: 2 },
-  { y: 504, titleW: 158, metaW: 224, tags: 2 },
-  { y: 574, titleW: 176, metaW: 220, tags: 2 },
-  { y: 644, titleW: 162, metaW: 216, tags: 2 }
-] as const
-
-function InterweaveWindowSkeleton() {
-  return (
-    <svg
-      viewBox="0 0 1200 720"
-      preserveAspectRatio="xMidYMid slice"
-      className="h-full w-full motion-safe:animate-pulse"
-      aria-hidden="true"
-    >
-      {/* Floating macOS sidebar card matching real Interweave Library layout (8px inset, 24px radius) */}
-      <rect x="8" y="8" width="236" height="704" rx="24" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="8.5"
-        y="8.5"
-        width="235"
-        height="703"
-        rx="23.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
-
-      {/* Primary navigation rows: Library (active), Gallery, Graph */}
-      <rect x="18" y="54" width="216" height="36" rx="18" fill="var(--iw-skeleton-block-strong)" />
-      <circle cx="38" cy="72" r="7" fill="var(--iw-skeleton-block-strong)" />
-      <rect x="54" y="66" width="62" height="12" rx="6" fill="var(--iw-skeleton-block-strong)" />
-
-      <circle cx="38" cy="112" r="7" fill="var(--iw-skeleton-block)" />
-      <rect x="54" y="106" width="56" height="12" rx="6" fill="var(--iw-skeleton-block)" />
-
-      <circle cx="38" cy="150" r="7" fill="var(--iw-skeleton-block)" />
-      <rect x="54" y="144" width="50" height="12" rx="6" fill="var(--iw-skeleton-block)" />
-
-      {/* Sidebar bottom divider, Settings row, and collapse toggle */}
-      <line x1="20" y1="612" x2="232" y2="612" stroke="var(--site-border)" strokeWidth="1" />
-      <circle cx="38" cy="642" r="7" fill="var(--iw-skeleton-block)" />
-      <rect x="54" y="636" width="64" height="12" rx="6" fill="var(--iw-skeleton-block)" />
-      <rect x="29" y="672" width="18" height="14" rx="4" fill="var(--iw-skeleton-block)" />
-
-      {/* Main viewport top toolbar: back/forward history pill + right action buttons */}
-      <rect x="276" y="16" width="68" height="36" rx="18" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="276.5"
-        y="16.5"
-        width="67"
-        height="35"
-        rx="17.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
-
-      <circle cx="1002" cy="34" r="18" fill="var(--iw-skeleton-block-strong)" />
-      <rect x="1030" y="16" width="64" height="36" rx="18" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="1030.5"
-        y="16.5"
-        width="63"
-        height="35"
-        rx="17.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
-      <circle cx="1120" cy="34" r="18" fill="var(--iw-skeleton-surface)" />
-      <circle cx="1120" cy="34" r="17.5" fill="none" stroke="var(--site-border)" strokeWidth="1" />
-      <circle cx="1166" cy="34" r="18" fill="var(--iw-skeleton-surface)" />
-      <circle cx="1166" cy="34" r="17.5" fill="none" stroke="var(--site-border)" strokeWidth="1" />
-
-      {/* Library resource rows matching thumbnail + title/meta + right-aligned tag pills */}
-      {SKELETON_ROWS.map(row => (
-        <g key={row.y}>
-          <rect x="288" y={row.y} width="42" height="42" rx="11" fill="var(--iw-skeleton-block-strong)" />
-          <rect x="346" y={row.y + 4} width={row.titleW} height="13" rx="6.5" fill="var(--iw-skeleton-block-strong)" />
-          <rect x="346" y={row.y + 26} width={row.metaW} height="10" rx="5" fill="var(--iw-skeleton-block)" />
-          <rect x="1026" y={row.y + 6} width="64" height="11" rx="5.5" fill="var(--iw-skeleton-block)" />
-          {row.tags > 1 && (
-            <rect x="1102" y={row.y + 6} width="64" height="11" rx="5.5" fill="var(--iw-skeleton-block)" />
-          )}
-        </g>
-      ))}
-    </svg>
-  )
-}
+import { InterweaveWindowSkeleton } from './InterweaveWindowSkeleton'
 
 export function LiveDemoSection() {
   const { theme } = useSiteTheme()
   const { locale } = useSiteLocale()
-  const stageRef = useRef<HTMLDivElement | null>(null)
-  const frameRef = useRef<HTMLDivElement | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const dragRef = useRef<DragState | null>(null)
+
+  const {
+    stageRef,
+    frameRef,
+    customWidth,
+    customHeight,
+    displayedWidth,
+    ariaWidthValue,
+    ariaWidthMax,
+    activeEdge,
+    isDragging,
+    isResized,
+    startResize,
+    handleLostPointerCapture,
+    handleResizeKeyDown,
+    resetSize
+  } = useResizableFrame()
 
   // Freeze initial src so subsequent theme/language toggles sync live via postMessage without reloading the iframe.
   const [initialSrc] = useState(() => {
@@ -146,13 +39,6 @@ export function LiveDemoSection() {
     return buildInterweaveDemoUrl(theme, locale, isMobileViewport ? {} : { chrome: 'macos' })
   })
   const [iframeLoaded, setIframeLoaded] = useState(false)
-  const [customWidth, setCustomWidth] = useState<number | null>(null)
-  const [customHeight, setCustomHeight] = useState<number>(DEFAULT_HEIGHT)
-  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null)
-  const [maxWidth, setMaxWidth] = useState<number>(1280)
-  const [activeEdge, setActiveEdge] = useState<ResizeEdge | null>(null)
-
-  const isDragging = activeEdge !== null
 
   useEffect(() => {
     postInterweaveDemoSettings(iframeRef.current, theme, locale)
@@ -162,148 +48,6 @@ export function LiveDemoSection() {
     setIframeLoaded(true)
     postInterweaveDemoSettings(iframeRef.current, theme, locale)
   }
-
-  const endResize = useCallback(() => {
-    const drag = dragRef.current
-    if (drag) {
-      try {
-        if (drag.handleEl.hasPointerCapture(drag.pointerId)) {
-          drag.handleEl.releasePointerCapture(drag.pointerId)
-        }
-      } catch {
-        // Ignore synthetic/detached pointer capture release errors.
-      }
-      dragRef.current = null
-    }
-    setActiveEdge(null)
-  }, [])
-
-  const startResize = useCallback((edge: ResizeEdge, event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    const frameEl = frameRef.current
-    const stageEl = stageRef.current
-    if (!frameEl || !stageEl) return
-
-    const frameRect = frameEl.getBoundingClientRect()
-    const stageWidth = stageEl.getBoundingClientRect().width
-    const handleEl = event.currentTarget
-
-    try {
-      handleEl.setPointerCapture(event.pointerId)
-    } catch {
-      // Fall back to window listeners if pointer capture is unavailable (e.g. synthetic events).
-    }
-
-    dragRef.current = {
-      edge,
-      startX: event.clientX,
-      startY: event.clientY,
-      startWidth: frameRect.width,
-      startHeight: frameRect.height,
-      maxWidth: stageWidth,
-      pointerId: event.pointerId,
-      handleEl
-    }
-    setMeasuredWidth(Math.round(frameRect.width))
-    setMaxWidth(Math.round(stageWidth))
-    setActiveEdge(edge)
-  }, [])
-
-  useEffect(() => {
-    if (!isDragging) return
-
-    const onPointerMove = (event: PointerEvent) => {
-      const drag = dragRef.current
-      if (!drag) return
-
-      const dx = event.clientX - drag.startX
-      const dy = event.clientY - drag.startY
-
-      const horizontalSign =
-        drag.edge === 'right' || drag.edge === 'bottom-right'
-          ? 1
-          : drag.edge === 'left' || drag.edge === 'bottom-left'
-            ? -1
-            : 0
-      if (horizontalSign !== 0) {
-        const nextWidth = Math.round(
-          Math.min(drag.maxWidth, Math.max(MIN_WIDTH, drag.startWidth + horizontalSign * dx * 2))
-        )
-        setMeasuredWidth(nextWidth)
-        setCustomWidth(nextWidth >= drag.maxWidth - 4 ? null : nextWidth)
-      }
-
-      if (drag.edge === 'bottom' || drag.edge === 'bottom-left' || drag.edge === 'bottom-right') {
-        const nextHeight = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, drag.startHeight + dy)))
-        setCustomHeight(nextHeight)
-      }
-    }
-
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', endResize)
-    window.addEventListener('pointercancel', endResize)
-    window.addEventListener('blur', endResize)
-
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', endResize)
-      window.removeEventListener('pointercancel', endResize)
-      window.removeEventListener('blur', endResize)
-    }
-  }, [endResize, isDragging])
-
-  const isResized = customWidth !== null || customHeight !== DEFAULT_HEIGHT
-
-  const resetSize = useCallback(() => {
-    setCustomWidth(null)
-    setCustomHeight(DEFAULT_HEIGHT)
-    setMeasuredWidth(null)
-  }, [])
-
-  const handleResizeKeyDown = useCallback(
-    (edge: ResizeEdge, event: ReactKeyboardEvent<HTMLDivElement>) => {
-      const frameEl = frameRef.current
-      const stageEl = stageRef.current
-      if (!frameEl || !stageEl) return
-
-      if (event.key === 'Home') {
-        event.preventDefault()
-        resetSize()
-        return
-      }
-
-      const stageWidth = Math.round(stageEl.getBoundingClientRect().width)
-      const currentWidth = Math.round(frameEl.getBoundingClientRect().width)
-      const currentHeight = customHeight
-
-      const supportsWidth = edge !== 'bottom'
-      const supportsHeight = edge === 'bottom' || edge === 'bottom-left' || edge === 'bottom-right'
-
-      if (supportsWidth && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-        event.preventDefault()
-        const widenDir = edge === 'left' || edge === 'bottom-left' ? -1 : 1
-        const keyDir = event.key === 'ArrowRight' ? 1 : -1
-        const delta = widenDir * keyDir * KEYBOARD_RESIZE_STEP
-        const nextWidth = Math.round(Math.min(stageWidth, Math.max(MIN_WIDTH, currentWidth + delta)))
-        setMaxWidth(stageWidth)
-        setMeasuredWidth(nextWidth)
-        setCustomWidth(nextWidth >= stageWidth - 4 ? null : nextWidth)
-        return
-      }
-
-      if (supportsHeight && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-        event.preventDefault()
-        const delta = event.key === 'ArrowDown' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP
-        const nextHeight = Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, currentHeight + delta)))
-        setCustomHeight(nextHeight)
-      }
-    },
-    [customHeight, resetSize]
-  )
-
-  const displayedWidth = customWidth ?? measuredWidth
-  const ariaWidthValue = displayedWidth ?? maxWidth
-  const ariaWidthMax = maxWidth
 
   const barTrackClass = (edge: ResizeEdge) =>
     activeEdge === edge
@@ -499,7 +243,7 @@ export function LiveDemoSection() {
               aria-valuemax={bar.max}
               aria-valuenow={bar.now}
               onPointerDown={event => startResize(bar.edge, event)}
-              onLostPointerCapture={endResize}
+              onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(bar.edge, event)}
               className={`site-focus-ring group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(bar.edge)}`}
             >
@@ -537,7 +281,7 @@ export function LiveDemoSection() {
               tabIndex={0}
               aria-label="拖曳同时调整窗口宽高"
               onPointerDown={event => startResize(corner.edge, event)}
-              onLostPointerCapture={endResize}
+              onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(corner.edge, event)}
               className={`site-focus-ring group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
             >

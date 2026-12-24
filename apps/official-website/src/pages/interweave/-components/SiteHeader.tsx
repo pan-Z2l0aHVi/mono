@@ -3,9 +3,9 @@ import { lucideDownload, lucideLanguages, lucideMoon, lucideSun, octiconMarkGith
 import type { ChangeEvent } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'
+import { interweaveImageUrl } from '@/utils/media'
 import { useSiteTheme } from '@/utils/theme'
 
-import { interweaveImageUrl } from '../-utils/media'
 import { REPO_URL } from '../-utils/releases'
 
 const ZH_CN_LABEL = /* @wc-ignore */ '简体中文'

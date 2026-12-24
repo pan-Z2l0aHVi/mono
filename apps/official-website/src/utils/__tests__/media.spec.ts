@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { cdnAssetUrl, cdnImageUrl, DEFAULT_CDN_ORIGIN } from '../media'
+import { cdnAssetUrl, cdnImageUrl, DEFAULT_CDN_ORIGIN, interweaveAssetUrl, interweaveImageUrl } from '../media'
 
 describe('cdn media helpers', () => {
   afterEach(() => {
@@ -16,7 +16,7 @@ describe('cdn media helpers', () => {
     )
   })
 
-  it('builds Cloudflare Images URLs with WebP, quality 95, and DPR-aware width by default', () => {
+  it('inherits @greypan/asset-cdn defaults for Cloudflare Images URLs and forwards overrides', () => {
     expect(cdnImageUrl('official-website/interweave/logo.png', 20, { dpr: 2 })).toBe(
       `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
     )
@@ -34,5 +34,28 @@ describe('cdn media helpers', () => {
 
   it('keeps SVG assets on their original R2 URL', () => {
     expect(cdnImageUrl('folder/icon.svg', 800, { dpr: 2 })).toBe(`${DEFAULT_CDN_ORIGIN}/folder/icon.svg`)
+  })
+
+  it('builds scoped Interweave asset and image URLs', () => {
+    expect(interweaveAssetUrl('workbuddy.svg')).toBe(`${DEFAULT_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`)
+    expect(interweaveImageUrl('logo.png', 20, 2)).toBe(
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+    )
+  })
+
+  it.each([
+    '',
+    '   ',
+    '../secret.png',
+    'a/%2e%2e/b.png',
+    'a/%E0%A4%A/b.png',
+    '/leading',
+    'a\\b.png',
+    'https://evil.com/x.png'
+  ])('throws on invalid CDN asset key %j', badKey => {
+    expect(() => cdnAssetUrl(badKey)).toThrow('Invalid CDN asset key')
+    expect(() => cdnImageUrl(badKey, 100)).toThrow('Invalid CDN asset key')
+    expect(() => interweaveAssetUrl(badKey)).toThrow('Invalid CDN asset key')
+    expect(() => interweaveImageUrl(badKey, 100)).toThrow('Invalid CDN asset key')
   })
 })

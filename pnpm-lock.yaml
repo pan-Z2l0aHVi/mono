@@ -935,6 +935,9 @@ importers:
       '@greypan/asset-cdn':
         specifier: workspace:*
         version: link:../../packages/asset-cdn
+      '@greypan/browser-kit':
+        specifier: workspace:*
+        version: link:../../packages/browser-kit
       '@greypan/web-ui':
         specifier: workspace:*
         version: link:../../packages/web-ui

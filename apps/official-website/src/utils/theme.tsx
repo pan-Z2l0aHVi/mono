@@ -1,19 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
+import { siteStorage } from './storage'
+
 export type SiteTheme = 'dark' | 'light'
 
-const THEME_STORAGE_KEY = 'official-website:theme'
-const LEGACY_THEME_STORAGE_KEY = 'interweave-official:theme'
+const THEME_STORAGE_KEY = 'theme'
 
 function readStoredTheme(): SiteTheme | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const stored =
-      window.localStorage.getItem(THEME_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
-  } catch {
-    // Ignore storage unavailability.
-  }
+  const stored = siteStorage.get<unknown>(THEME_STORAGE_KEY)
+  if (stored === 'dark' || stored === 'light') return stored
   return null
 }
 
@@ -57,11 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((next: SiteTheme) => {
     setHasStoredTheme(true)
     setThemeState(next)
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // Ignore storage write failures.
-    }
+    siteStorage.set(THEME_STORAGE_KEY, next)
   }, [])
 
   const toggleTheme = useCallback(() => {

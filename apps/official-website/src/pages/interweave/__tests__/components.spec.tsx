@@ -5,6 +5,8 @@ import type { ReactElement } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { LocaleProvider, loadSiteLocale } from '@/i18n/locale'
+import { DEFAULT_CDN_ORIGIN } from '@/utils/media'
+import { siteStorage } from '@/utils/storage'
 import { ThemeProvider } from '@/utils/theme'
 
 import { DownloadSection } from '../-components/DownloadSection'
@@ -14,14 +16,7 @@ import { HeroSection } from '../-components/HeroSection'
 import { LiveDemoSection } from '../-components/LiveDemoSection'
 import { SiteFooter } from '../-components/SiteFooter'
 import { SiteHeader } from '../-components/SiteHeader'
-import { INTERWEAVE_MEDIA_CDN_ORIGIN } from '../-utils/media'
-import {
-  DEFAULT_R2_DOWNLOAD_BASE_URL,
-  RELEASES_FALLBACK_URL,
-  readCachedInterweaveRelease,
-  writeCachedInterweaveRelease,
-  type InterweaveReleaseInfo
-} from '../-utils/releases'
+import { DEFAULT_R2_DOWNLOAD_BASE_URL, RELEASES_FALLBACK_URL, type InterweaveReleaseInfo } from '../-utils/releases'
 
 const SAMPLE_RELEASE: InterweaveReleaseInfo = {
   version: 'v0.1.9',
@@ -73,18 +68,8 @@ describe('official-website Interweave components', () => {
     localStorage.clear()
   })
 
-  it('caches and expires latest release info in localStorage safely', () => {
-    const now = 1_700_000_000_000
-    writeCachedInterweaveRelease(SAMPLE_RELEASE, now)
-    expect(readCachedInterweaveRelease(now + 1000)).toEqual(SAMPLE_RELEASE)
-    expect(readCachedInterweaveRelease(now + 61 * 60 * 1000)).toBeNull()
-
-    localStorage.setItem('interweave:latest-release:v3', '{bad json')
-    expect(readCachedInterweaveRelease(now)).toBeNull()
-  })
-
   it('DownloadSection triggers direct download without target="_blank" when installer assets are available', () => {
-    writeCachedInterweaveRelease(SAMPLE_RELEASE)
+    siteStorage.set('interweave:latest-release:v4', SAMPLE_RELEASE)
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
 
     renderWithProviders(<DownloadSection />)
@@ -117,7 +102,7 @@ describe('official-website Interweave components', () => {
   })
 
   it('DownloadSection promotes detected platform to an enlarged full-width first row in the 1-2 column grid', () => {
-    writeCachedInterweaveRelease(SAMPLE_RELEASE)
+    siteStorage.set('interweave:latest-release:v4', SAMPLE_RELEASE)
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -267,40 +252,38 @@ describe('official-website Interweave components', () => {
       const link = screen.getByRole('link', { name })
       expect(link.querySelector('svg')).toBeNull()
       expect(link.querySelector('img')?.getAttribute('src')).toBe(
-        `${INTERWEAVE_MEDIA_CDN_ORIGIN}/official-website/interweave/${file}.svg`
+        `${DEFAULT_CDN_ORIGIN}/official-website/interweave/${file}.svg`
       )
     }
     expect(screen.getByRole('link', { name: 'OpenCode' }).querySelector('img')?.className).toContain('dark:invert')
 
     const workbuddy = screen.getByRole('link', { name: 'WorkBuddy' }).querySelector('img')
-    expect(workbuddy?.getAttribute('src')).toBe(
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`
-    )
+    expect(workbuddy?.getAttribute('src')).toBe(`${DEFAULT_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`)
 
     const qwen = screen.getByRole('link', { name: '千问办公' })
     const qwenSources = Array.from(qwen.querySelectorAll('img')).map(img => img.getAttribute('src'))
     expect(qwenSources).toEqual([
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-light.png`,
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-dark.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-light.png`,
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-dark.png`
     ])
     const doubao = screen.getByRole('link', { name: '豆包工作' }).querySelector('img')
     expect(doubao?.getAttribute('src')).toBe(
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/doubao-work.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/doubao-work.png`
     )
 
     cleanup()
     const header = renderWithProviders(<SiteHeader />)
     expect(header.container.querySelector('img')?.getAttribute('src')).toBe(
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
     )
     cleanup()
     const footer = renderWithProviders(<SiteFooter />)
     expect(footer.container.querySelector('img')?.getAttribute('src')).toBe(
-      `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
     )
 
     cleanup()
-    writeCachedInterweaveRelease(SAMPLE_RELEASE)
+    siteStorage.set('interweave:latest-release:v4', SAMPLE_RELEASE)
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
     const download = renderWithProviders(<DownloadSection />)
     const downloadLogos = Array.from(download.container.querySelectorAll('img')).map(img => img.getAttribute('src'))
@@ -309,7 +292,7 @@ describe('official-website Interweave components', () => {
       downloadLogos.every(
         src =>
           src ===
-          `${INTERWEAVE_MEDIA_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+          `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
       )
     ).toBe(true)
   })
