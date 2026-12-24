@@ -81,11 +81,11 @@ const jsonResponse = (payload, status = 200) => ({
 
 // 1. 常量与 5 级独立风险排序（apps/*-demo 排在 packages/* 与 apps/interweave 之后）
 {
-  assert.equal(DIRECT_MAX_PATHS, 250)
-  assert.equal(DIRECT_MAX_FILES, 150)
+  assert.equal(DIRECT_MAX_PATHS, 400)
+  assert.equal(DIRECT_MAX_FILES, 300)
   assert.equal(DIRECT_PER_FILE_BYTES, 128 * 1024)
   assert.equal(DIRECT_TOTAL_DIFF_BYTES, 1024 * 1024)
-  assert.equal(CONTEXT_MAX_REQUESTS, 24)
+  assert.equal(CONTEXT_MAX_REQUESTS, 48)
   assert.equal(CONTEXT_PER_ITEM_BYTES, 128 * 1024)
   assert.equal(CONTEXT_GIT_DIFF_PER_ITEM_BYTES, 256 * 1024)
   assert.equal(CONTEXT_TOTAL_BYTES, 768 * 1024)

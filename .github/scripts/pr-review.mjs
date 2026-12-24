@@ -45,13 +45,13 @@ export const SEVERITIES = Object.freeze(['Block', 'Should fix', 'Nit'])
 export const ADVISORY_AXES = Object.freeze(['standards', 'spec'])
 export const ADVISORY_MAX_ITEMS = 3
 export const SPEC_ISSUE_TIMEOUT_MS = 4000
-export const SPEC_PER_ITEM_BYTES = 4 * 1024
-export const SPEC_TOTAL_BYTES = 8 * 1024
+export const SPEC_PER_ITEM_BYTES = 6 * 1024
+export const SPEC_TOTAL_BYTES = 16 * 1024
 export const SPEC_ADR_READ_LIMIT_BYTES = 64 * 1024
-export const SPEC_MAX_ISSUES = 2
-export const SPEC_MAX_ADRS = 2
+export const SPEC_MAX_ISSUES = 3
+export const SPEC_MAX_ADRS = 3
 export const REPO_QUERY_TIMEOUT_MS = 10_000
-export const REPO_QUERY_MAX_PATHS = 200
+export const REPO_QUERY_MAX_PATHS = 300
 
 // 顺序即诊断输出顺序，与 CI 拓扑断言共用同一份名单。密钥只判「有没有」，值从不写进快照、日志或 PR 评论。
 export const CONFIG_ENV = PR_REVIEW_CONFIG_ENV
@@ -2354,7 +2354,7 @@ async function fetchSameRepoIssue(number, { repo, token, fetchImpl }) {
 /**
  * 在 commandRun 阶段按需采集 PR Spec（title/body、同仓协作者 Issue、PR base 白名单 ADR）。
  * - 增量模式零网络、零 git show，仅产出轻量 Spec 锚点；
- * - 全量模式只读抓取最多 2 条同仓 Issue（非协作者不注正文，失败静默降级）与最多 2 份 PR base ADR（64 KB 读取上限、4 KB 截断、8 KB 总预算）。
+ * - 全量模式只读抓取最多 3 条同仓 Issue（非协作者不注正文，失败静默降级）与最多 3 份 PR base ADR（64 KB 读取上限、6 KB 截断、16 KB 总预算）。
  */
 export async function collectReviewSpec({
   env = process.env,
