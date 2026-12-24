@@ -14,6 +14,7 @@ import { FaqSection } from '../-components/FaqSection'
 import { FeaturesSection } from '../-components/FeaturesSection'
 import { HeroSection } from '../-components/HeroSection'
 import { LiveDemoSection } from '../-components/LiveDemoSection'
+import { RoadmapSection } from '../-components/RoadmapSection'
 import { SiteFooter } from '../-components/SiteFooter'
 import { SiteHeader } from '../-components/SiteHeader'
 import { DEFAULT_R2_DOWNLOAD_BASE_URL, RELEASES_FALLBACK_URL, type InterweaveReleaseInfo } from '../-utils/releases'
@@ -365,5 +366,24 @@ describe('official-website Interweave components', () => {
 
     const openIndices = collapses.map((el, i) => (el.open ? i : -1)).filter(i => i >= 0)
     expect(openIndices).toEqual([3])
+  })
+
+  it('FeaturesSection showcases the Extensions Center with built-in plain-text editor and modular runtime', () => {
+    renderWithProviders(<FeaturesSection />)
+
+    expect(screen.getByRole('heading', { level: 3, name: '核心克制，能力无界' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 4, name: '纯文本编辑' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 4, name: '热插拔扩展底座' })).toBeTruthy()
+  })
+
+  it('RoadmapSection outlines upcoming format extensions, private cloud streaming, and feed subscriptions', () => {
+    renderWithProviders(<RoadmapSection />)
+
+    expect(screen.getByRole('heading', { level: 2, name: '以扩展之名，向更广阔处生长' })).toBeTruthy()
+    expect(screen.getByText('PDF 深度阅读与批注')).toBeTruthy()
+    expect(screen.getByText('EPUB / 电子书')).toBeTruthy()
+    expect(screen.getByText('WebDAV / SMB')).toBeTruthy()
+    expect(screen.getByText('私有云流媒体播放')).toBeTruthy()
+    expect(screen.getByText('RSS / Atom 订阅')).toBeTruthy()
   })
 })

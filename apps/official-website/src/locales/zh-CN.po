@@ -672,3 +672,175 @@ msgstr "源码公开，附 SHA-256 校验文件，完整性随时可验。"
 #: src/pages/interweave/-components/HeroSection.tsx
 msgid "离线优先 · 默认私密 · 原生流畅"
 msgstr "离线优先 · 默认私密 · 原生流畅"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "扩展中心能做什么？未来会支持 PDF、电子书或私有云吗？"
+msgstr "扩展中心能做什么？未来会支持 PDF、电子书或私有云吗？"
+
+#: src/pages/interweave/-components/FaqSection.tsx
+msgid "扩展中心用于按需装配专项格式能力与外部来源，目前内置纯文本编辑扩展。后续将以独立扩展的形式逐步支持 PDF 批注、EPUB 电子书、Office 文档，以及 WebDAV / SMB 私有云直连播放与 RSS 订阅，让你只开启所需功能、保持核心轻盈。"
+msgstr "扩展中心用于按需装配专项格式能力与外部来源，目前内置纯文本编辑扩展。后续将以独立扩展的形式逐步支持 PDF 批注、EPUB 电子书、Office 文档，以及 WebDAV / SMB 私有云直连播放与 RSS 订阅，让你只开启所需功能、保持核心轻盈。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "扩展中心"
+msgstr "扩展中心"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "核心克制，能力无界"
+msgstr "核心克制，能力无界"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "核心始终保持轻盈纯净，专项格式编辑与外延能力交由扩展中心按需装配。随用随启，关闭即静默回收，不需要的功能绝不打扰你。"
+msgstr "核心始终保持轻盈纯净，专项格式编辑与外延能力交由扩展中心按需装配。随用随启，关闭即静默回收，不需要的功能绝不打扰你。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "清晰标注内置 / 三方来源与离线 / 联网边界，能力边界一目了然。"
+msgstr "清晰标注内置 / 三方来源与离线 / 联网边界，能力边界一目了然。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "纯文本编辑"
+msgstr "纯文本编辑"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "已内置"
+msgstr "已内置"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "在预览抽屉直接编辑纯文本文件并自动保存，支持撤销重做与安全写回原件。"
+msgstr "在预览抽屉直接编辑纯文本文件并自动保存，支持撤销重做与安全写回原件。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "热插拔扩展底座"
+msgstr "热插拔扩展底座"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "持续演进"
+msgstr "持续演进"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "内置与第三方扩展共用统一清单与按需加载协议，轻松承接更多格式阅读器、私有云与订阅能力。"
+msgstr "内置与第三方扩展共用统一清单与按需加载协议，轻松承接更多格式阅读器、私有云与订阅能力。"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "本地离线"
+msgstr "本地离线"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "按需启停"
+msgstr "按需启停"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "热插拔架构"
+msgstr "热插拔架构"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "格式扩展"
+msgstr "格式扩展"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "更多专业格式与阅读器"
+msgstr "更多专业格式与阅读器"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "为深度阅读与创作格式提供原生级预览、批注与编辑能力，按需装配、各司其职。"
+msgstr "为深度阅读与创作格式提供原生级预览、批注与编辑能力，按需装配、各司其职。"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "PDF 深度阅读与批注"
+msgstr "PDF 深度阅读与批注"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "EPUB / 电子书"
+msgstr "EPUB / 电子书"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "Markdown 笔记"
+msgstr "Markdown 笔记"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "Office 文档"
+msgstr "Office 文档"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "设计稿与 3D 预览"
+msgstr "设计稿与 3D 预览"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "远端来源"
+msgstr "远端来源"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "私有云与流媒体直连"
+msgstr "私有云与流媒体直连"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "不止于本机硬盘。通过协议扩展直连私有存储与媒体库，不搬运文件即可同库检索与流畅播放。"
+msgstr "不止于本机硬盘。通过协议扩展直连私有存储与媒体库，不搬运文件即可同库检索与流畅播放。"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "NAS 私有云"
+msgstr "NAS 私有云"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "S3 / 对象存储"
+msgstr "S3 / 对象存储"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "私有云流媒体播放"
+msgstr "私有云流媒体播放"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "订阅与生态"
+msgstr "订阅与生态"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "信息订阅与开放生态"
+msgstr "信息订阅与开放生态"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "将持续更新的订阅源与社区灵感汇入同一座星图，并向开发者开放标准扩展协议。"
+msgstr "将持续更新的订阅源与社区灵感汇入同一座星图，并向开发者开放标准扩展协议。"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "RSS / Atom 订阅"
+msgstr "RSS / Atom 订阅"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "播客与稍后阅读"
+msgstr "播客与稍后阅读"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "第三方扩展包"
+msgstr "第三方扩展包"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "自定义工作流"
+msgstr "自定义工作流"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "开发计划"
+msgstr "开发计划"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "以扩展之名，向更广阔处生长"
+msgstr "以扩展之名，向更广阔处生长"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "更多专业格式、远端来源与内容订阅，都将以独立扩展的形式按需接入——核心始终轻快如初。"
+msgstr "更多专业格式、远端来源与内容订阅，都将以独立扩展的形式按需接入——核心始终轻快如初。"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "规划中"
+msgstr "规划中"
+
+#: src/pages/interweave/-components/SiteHeader.tsx
+msgid "路线"
+msgstr "路线"
+
+#: src/pages/interweave/-components/FeaturesSection.tsx
+msgid "等 11 种格式"
+msgstr "等 11 种格式"
+
+#: src/pages/interweave/-components/RoadmapSection.tsx
+msgid "以上方向将随版本迭代通过扩展中心陆续交付，均遵循按需启停并清晰标注离线或联网边界。"
+msgstr "以上方向将随版本迭代通过扩展中心陆续交付，均遵循按需启停并清晰标注离线或联网边界。"

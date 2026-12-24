@@ -726,6 +726,69 @@ export function FeaturesSection() {
             </div>
           </div>
         </article>
+
+        {/* Spotlight 4: Extensions Center (concentric: 40px = 24px + 16px) */}
+        <article className="grid grid-cols-1 items-center gap-6 rounded-[40px] bg-[var(--site-bg-elevated)] p-4 lg:col-span-12 lg:grid-cols-12 lg:gap-8">
+          <div className="p-2 sm:p-6 lg:col-span-6 lg:p-8">
+            <p className="text-xs font-semibold tracking-[0.06em] text-[var(--site-accent)]">扩展中心</p>
+            <h3 className="mt-3 text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--site-ink)] sm:text-[34px]">
+              核心克制，能力无界
+            </h3>
+            <p className="mt-5 text-[16px] leading-[1.85] text-[var(--site-ink-secondary)] sm:text-[17px]">
+              核心始终保持轻盈纯净，专项格式编辑与外延能力交由扩展中心按需装配。随用随启，关闭即静默回收，不需要的功能绝不打扰你。
+            </p>
+            <p className="mt-5 text-xs leading-[1.7] text-[var(--site-ink-muted)]">
+              清晰标注内置 / 三方来源与离线 / 联网边界，能力边界一目了然。
+            </p>
+          </div>
+
+          <div className="space-y-4 lg:col-span-6">
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">纯文本编辑</h4>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--site-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--site-accent)]">
+                    已内置
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-[1.7] text-[var(--site-ink-secondary)]">
+                  在预览抽屉直接编辑纯文本文件并自动保存，支持撤销重做与安全写回原件。
+                </p>
+              </div>
+              <div className="mt-3.5 flex flex-wrap gap-1.5 px-1 font-mono text-xs text-[var(--site-ink-secondary)]">
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.txt</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.log</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.csv</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.tsv</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.srt</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.vtt</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1">.tex</span>
+                <span className="rounded-md bg-[var(--site-bg-elevated)] px-2 py-1 font-sans text-[var(--site-ink-muted)]">
+                  等 11 种格式
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-[24px] bg-[var(--site-bg-subtle)] p-4 shadow-[0_2px_10px_rgb(0_0_0/0.04)] dark:shadow-none">
+              <div className="px-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[15px] font-semibold text-[var(--site-ink)]">热插拔扩展底座</h4>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--site-bg-elevated)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--site-ink-muted)] ring-1 ring-[var(--site-border)]">
+                    持续演进
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-[1.7] text-[var(--site-ink-secondary)]">
+                  内置与第三方扩展共用统一清单与按需加载协议，轻松承接更多格式阅读器、私有云与订阅能力。
+                </p>
+              </div>
+              <div className="mt-3.5 flex flex-wrap gap-2 px-1 text-xs font-medium text-[var(--site-ink-secondary)]">
+                <span className="rounded-full bg-[var(--site-bg-elevated)] px-3 py-1">本地离线</span>
+                <span className="rounded-full bg-[var(--site-bg-elevated)] px-3 py-1">按需启停</span>
+                <span className="rounded-full bg-[var(--site-bg-elevated)] px-3 py-1">热插拔架构</span>
+              </div>
+            </div>
+          </div>
+        </article>
       </div>
 
       {/* Quiet Local-First, Privacy, Performance & Offline Commitment Band */}
