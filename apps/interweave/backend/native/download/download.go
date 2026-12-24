@@ -41,11 +41,11 @@ type ProgressFunc func(Progress)
 // MetaStreamFetcher 按 URL 拉取远端响应流及响应头元数据，由调用方负责关闭。
 type MetaStreamFetcher func(ctx context.Context, url string) (io.ReadCloser, Meta, error)
 
-// URLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
+// URLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，并返回实际落盘路径。
 // 下载先写入同目录临时文件并设置常规可读权限，全部写完后再原子替换目标路径，避免失败时留下半截或损坏文件。
-func URLToPath(ctx context.Context, rawURL string, destinationPath string, fetcher StreamFetcher) error {
+func URLToPath(ctx context.Context, rawURL string, destinationPath string, fetcher StreamFetcher) (string, error) {
 	if fetcher == nil {
-		return errors.New("download stream fetcher is not configured")
+		return "", errors.New("download stream fetcher is not configured")
 	}
 	return URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, func(ctx context.Context, targetURL string) (io.ReadCloser, Meta, error) {
 		body, err := fetcher(ctx, targetURL)
@@ -53,37 +53,37 @@ func URLToPath(ctx context.Context, rawURL string, destinationPath string, fetch
 	}, nil)
 }
 
-// URLToPathWithMeta 将远端 http/https 链接流式下载到指定本地路径；
+// URLToPathWithMeta 将远端 http/https 链接流式下载到指定本地路径并返回实际落盘路径；
 // 当目标路径缺少已知文件扩展名或与实际二进制容器不符时自动补齐/修正扩展名。
-func URLToPathWithMeta(ctx context.Context, rawURL string, destinationPath string, fetcher MetaStreamFetcher) error {
+func URLToPathWithMeta(ctx context.Context, rawURL string, destinationPath string, fetcher MetaStreamFetcher) (string, error) {
 	return URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, fetcher, nil)
 }
 
-// URLToPathWithMetaAndProgress 在 URLToPathWithMeta 基础上支持通过 onProgress 回报实时下载字节进度。
+// URLToPathWithMetaAndProgress 在 URLToPathWithMeta 基础上支持通过 onProgress 回报实时下载字节进度，并返回实际落盘路径。
 func URLToPathWithMetaAndProgress(
 	ctx context.Context,
 	rawURL string,
 	destinationPath string,
 	fetcher MetaStreamFetcher,
 	onProgress ProgressFunc,
-) error {
+) (string, error) {
 	trimmedURL := strings.TrimSpace(rawURL)
 	if trimmedURL == "" {
-		return errors.New("download URL cannot be empty")
+		return "", errors.New("download URL cannot be empty")
 	}
 	parsed, err := url.Parse(trimmedURL)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return fmt.Errorf("download URL must be a valid http or https URL: %q", trimmedURL)
+		return "", fmt.Errorf("download URL must be a valid http or https URL: %q", trimmedURL)
 	}
 
 	trimmedDest := strings.TrimSpace(destinationPath)
 	if trimmedDest == "" {
-		return errors.New("destination path cannot be empty")
+		return "", errors.New("destination path cannot be empty")
 	}
 	cleanDest := filepath.Clean(trimmedDest)
 
 	if fetcher == nil {
-		return errors.New("download stream fetcher is not configured")
+		return "", errors.New("download stream fetcher is not configured")
 	}
 
 	if ctx == nil {
@@ -98,7 +98,7 @@ func URLToPathWithMetaAndProgress(
 
 	body, meta, err := fetcher(downloadCtx, trimmedURL)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer body.Close()
 
@@ -106,7 +106,7 @@ func URLToPathWithMetaAndProgress(
 	buf := make([]byte, 512)
 	n, readErr := io.ReadFull(body, buf)
 	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
-		return fmt.Errorf("read downloaded content: %w", readErr)
+		return "", fmt.Errorf("read downloaded content: %w", readErr)
 	}
 	sniffBuf := buf[:n]
 	reader := io.MultiReader(bytes.NewReader(sniffBuf), body)
@@ -121,19 +121,19 @@ func URLToPathWithMetaAndProgress(
 		expectedExt = urlHintExt
 	}
 	if isBinaryMediaExt(expectedExt) && isHTMLResponse(meta.ContentType, sniffBuf) {
-		return fmt.Errorf("remote server returned an HTML page instead of %s content", expectedExt)
+		return "", fmt.Errorf("remote server returned an HTML page instead of %s content", expectedExt)
 	}
 
-	finalDest := resolveFinalDest(cleanDest, destExt, parsed, meta, sniffBuf)
+	finalDest := filepath.Clean(resolveFinalDest(cleanDest, destExt, parsed, meta, sniffBuf))
 
 	dir := filepath.Dir(finalDest)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create destination directory: %w", err)
+		return "", fmt.Errorf("create destination directory: %w", err)
 	}
 
 	tmp, err := os.CreateTemp(dir, ".interweave-download-*")
 	if err != nil {
-		return fmt.Errorf("create temporary download file: %w", err)
+		return "", fmt.Errorf("create temporary download file: %w", err)
 	}
 	tmpPath := tmp.Name()
 	cleanupTemp := true
@@ -161,18 +161,34 @@ func URLToPathWithMetaAndProgress(
 
 	if _, err := io.Copy(dst, reader); err != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("write downloaded content: %w", err)
+		return "", fmt.Errorf("write downloaded content: %w", err)
 	}
 	if err := tmp.Chmod(0o644); err != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("set downloaded file permissions: %w", err)
+		return "", fmt.Errorf("set downloaded file permissions: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temporary download file: %w", err)
+		return "", fmt.Errorf("close temporary download file: %w", err)
 	}
 
-	if err := os.Rename(tmpPath, finalDest); err != nil {
-		return fmt.Errorf("finalize downloaded file: %w", err)
+	actualDest := finalDest
+	reservedPath := ""
+	if finalDest != cleanDest {
+		// 当扩展名补全或容器魔数修正改变了落盘路径时，绕过了系统保存框的覆盖确认，
+		// 通过原子排他占位自动避让同名文件，绝不静默覆盖已有磁盘文件。
+		reserved, reserveErr := reserveUniquePath(finalDest)
+		if reserveErr != nil {
+			return "", fmt.Errorf("reserve destination file: %w", reserveErr)
+		}
+		actualDest = reserved
+		reservedPath = reserved
+	}
+
+	if err := os.Rename(tmpPath, actualDest); err != nil {
+		if reservedPath != "" {
+			_ = os.Remove(reservedPath)
+		}
+		return "", fmt.Errorf("finalize downloaded file: %w", err)
 	}
 	cleanupTemp = false
 	if pw != nil {
@@ -182,7 +198,27 @@ func URLToPathWithMetaAndProgress(
 		}
 		onProgress(Progress{BytesWritten: pw.written, TotalBytes: finalTotal})
 	}
-	return nil
+	return filepath.Clean(actualDest), nil
+}
+
+func reserveUniquePath(target string) (string, error) {
+	ext := filepath.Ext(target)
+	stem := strings.TrimSuffix(target, ext)
+	for i := 0; i <= 999; i++ {
+		candidate := target
+		if i > 0 {
+			candidate = fmt.Sprintf("%s (%d)%s", stem, i, ext)
+		}
+		f, err := os.OpenFile(candidate, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			_ = f.Close()
+			return candidate, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+	}
+	return "", fmt.Errorf("failed to allocate unique destination path for %q", target)
 }
 
 type progressWriter struct {

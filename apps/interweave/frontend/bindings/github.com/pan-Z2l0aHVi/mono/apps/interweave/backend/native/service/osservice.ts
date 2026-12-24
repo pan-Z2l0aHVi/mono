@@ -42,16 +42,16 @@ export function DefaultOpenWithIcon(target: string): $CancellablePromise<string>
 }
 
 /**
- * DownloadResourceURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，并按 resourceID 推送实时下载进度。
+ * DownloadResourceURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，按 resourceID 推送实时下载进度，并返回实际落盘文件路径。
  */
-export function DownloadResourceURLToPath(resourceID: string, rawURL: string, destinationPath: string): $CancellablePromise<void> {
+export function DownloadResourceURLToPath(resourceID: string, rawURL: string, destinationPath: string): $CancellablePromise<string> {
     return $Call.ByID(381877393, resourceID, rawURL, destinationPath);
 }
 
 /**
- * DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
+ * DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，返回实际落盘文件路径。
  */
-export function DownloadURLToPath(rawURL: string, destinationPath: string): $CancellablePromise<void> {
+export function DownloadURLToPath(rawURL: string, destinationPath: string): $CancellablePromise<string> {
     return $Call.ByID(944779241, rawURL, destinationPath);
 }
 

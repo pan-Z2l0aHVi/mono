@@ -2,15 +2,25 @@ import { toast, type ToastAction } from '@greypan/web-ui/components/toast'
 import { computed, ref } from 'vue'
 
 import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/download-progress'
-import { createLibraryRuntime, type LibraryRuntime, type ReplaceSourceResultDTO } from '@/services/library'
+import {
+  createLibraryRuntime,
+  type LibraryRuntime,
+  type ReplaceSourceResultDTO,
+  type SourceLocationConflictDTO
+} from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
 import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
-import { downloadableUrlSource, primarySource, suggestedDownloadFilename } from '@/utils/library/presentation'
+import {
+  convertibleUrlSource,
+  downloadableUrlSource,
+  primarySource,
+  suggestedDownloadFilename
+} from '@/utils/library/presentation'
 import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import type { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { SourceType } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 export interface ResourceActionsSuccessOptions {
   duration?: number
@@ -33,6 +43,30 @@ export interface ResourceActionsOptions {
 export interface DeleteResourcesResult {
   deletedIds: string[]
   error?: unknown
+}
+
+export type ConvertToLocalFileResult =
+  | { status: 'converted'; resource: ResourceDTO; displacedResources: ResourceDTO[]; savedPath: string }
+  | {
+      status: 'conflict'
+      resource: ResourceView
+      source: ResourceSourceView
+      savedPath: string
+      conflicts: SourceLocationConflictDTO[]
+    }
+  | { status: 'cancelled' }
+  | { status: 'failed'; stage: 'download' | 'replace'; savedPath?: string }
+
+// 跨路由共享的下载/转换/替换互斥与禁用态（纯 Vue 响应式，零 Pinia 耦合）。
+const convertingResourceIds = ref<string[]>([])
+const activeDownloadResourceIds = new Set<string>()
+const activeReplacingSourceIds = new Set<string>()
+
+function setConverting(resourceId: string, converting: boolean) {
+  const ids = new Set(convertingResourceIds.value)
+  if (converting) ids.add(resourceId)
+  else ids.delete(resourceId)
+  convertingResourceIds.value = [...ids]
 }
 
 // mediaMetaIncomplete 判断直链是否仍缺后端可补齐的展示字段；web/未知类型不触发补探。
@@ -97,7 +131,10 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
 
   const isBusy = computed(
     () =>
-      pendingResourceIds.value.length > 0 || refreshingSourceIds.value.length > 0 || replacingSourceIds.value.length > 0
+      pendingResourceIds.value.length > 0 ||
+      refreshingSourceIds.value.length > 0 ||
+      replacingSourceIds.value.length > 0 ||
+      convertingResourceIds.value.length > 0
   )
 
   function setPending(resourceId: string, pending: boolean) {
@@ -195,6 +232,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     input: string,
     forceTakeover = false
   ): Promise<ReplaceSourceResultDTO> {
+    activeReplacingSourceIds.add(sourceId)
     replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
     try {
       const result = await runtime.sources.replaceResourceSource(sourceId, targetType, input, forceTakeover)
@@ -209,11 +247,13 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
       reportError(cause)
       throw cause
     } finally {
+      activeReplacingSourceIds.delete(sourceId)
       replacingSourceIds.value = replacingSourceIds.value.filter(id => id !== sourceId)
     }
   }
 
   async function replaceScannedFileSource(sourceId: string, path: string, snapshot: string): Promise<ResourceDTO> {
+    activeReplacingSourceIds.add(sourceId)
     replacingSourceIds.value = [...new Set([...replacingSourceIds.value, sourceId])]
     try {
       const updated = await runtime.sources.replaceScannedFile(sourceId, path, snapshot)
@@ -223,6 +263,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
       reportError(cause)
       throw cause
     } finally {
+      activeReplacingSourceIds.delete(sourceId)
       replacingSourceIds.value = replacingSourceIds.value.filter(id => id !== sourceId)
     }
   }
@@ -344,18 +385,14 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
-  async function downloadResource(resource: ResourceView): Promise<void> {
-    const source = downloadableUrlSource(resource)
-    if (!source) return
+  async function downloadUrlWithProgress(
+    resource: ResourceView,
+    source: ResourceSourceView,
+    destinationPath: string
+  ): Promise<string> {
     let stopListening: (() => void) | null = null
-    let tracking = false
+    setResourceDownloadProgress(resource.id, { bytesWritten: 0, totalBytes: -1, percent: null })
     try {
-      const destinationPath = await runtime.system.chooseSavePath({
-        filename: suggestedDownloadFilename(resource, source)
-      })
-      if (!destinationPath) return
-      tracking = true
-      setResourceDownloadProgress(resource.id, { bytesWritten: 0, totalBytes: -1, percent: null })
       stopListening =
         runtime.events.onDownloadProgress?.(event => {
           if (event.resource_id !== resource.id) return
@@ -369,22 +406,111 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
             percent: event.percent >= 0 ? Math.min(100, Math.max(0, Math.round(event.percent))) : null
           })
         }) ?? null
-      await runtime.system.downloadURLToPath(source.location, destinationPath, resource.id)
+      return await runtime.system.downloadURLToPath(source.location, destinationPath, resource.id)
+    } finally {
+      stopListening?.()
+      clearResourceDownloadProgress(resource.id)
+    }
+  }
+
+  async function downloadResource(resource: ResourceView): Promise<void> {
+    const source = downloadableUrlSource(resource)
+    if (!source || activeDownloadResourceIds.has(resource.id)) return
+    let destinationPath: string | null = null
+    try {
+      destinationPath = await runtime.system.chooseSavePath({
+        filename: suggestedDownloadFilename(resource, source)
+      })
+    } catch (cause) {
+      console.error('下载资源失败', cause)
+      notifier.warning('下载失败，请稍后重试')
+      return
+    }
+    if (!destinationPath || activeDownloadResourceIds.has(resource.id)) return
+    activeDownloadResourceIds.add(resource.id)
+    try {
+      const savedPath = await downloadUrlWithProgress(resource, source, destinationPath)
       notifier.success('下载完成', {
         duration: DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
         action: {
           label: '查看',
-          onClick: () => showPathInFileManager(destinationPath)
+          onClick: () => showPathInFileManager(savedPath)
         }
       })
     } catch (cause) {
       console.error('下载资源失败', cause)
       notifier.warning('下载失败，请稍后重试')
     } finally {
-      stopListening?.()
-      if (tracking) {
-        clearResourceDownloadProgress(resource.id)
+      activeDownloadResourceIds.delete(resource.id)
+    }
+  }
+
+  async function convertResourceToLocalFile(resource: ResourceView): Promise<ConvertToLocalFileResult> {
+    const source = convertibleUrlSource(resource)
+    if (!source) return { status: 'cancelled' }
+    const isBusyForTarget = () => activeDownloadResourceIds.has(resource.id) || activeReplacingSourceIds.has(source.id)
+    if (isBusyForTarget()) return { status: 'cancelled' }
+
+    let destinationPath: string | null = null
+    try {
+      destinationPath = await runtime.system.chooseSavePath({
+        title: '转换到本地文件',
+        filename: suggestedDownloadFilename(resource, source)
+      })
+    } catch (cause) {
+      console.error('转换到本地文件失败', cause)
+      notifier.warning('转换失败，请稍后重试')
+      return { status: 'failed', stage: 'download' }
+    }
+    if (!destinationPath || isBusyForTarget()) return { status: 'cancelled' }
+
+    activeDownloadResourceIds.add(resource.id)
+    setConverting(resource.id, true)
+    let savedPath = ''
+    try {
+      try {
+        savedPath = await downloadUrlWithProgress(resource, source, destinationPath)
+      } catch (cause) {
+        console.error('下载并转换到本地文件失败', cause)
+        notifier.warning('转换失败，请稍后重试')
+        return { status: 'failed', stage: 'download' }
       }
+
+      try {
+        const result = await replaceResourceSource(source.id, SourceType.SourceTypeFile, savedPath, false)
+        if (result.conflicts && result.conflicts.length > 0) {
+          return {
+            status: 'conflict',
+            resource,
+            source,
+            savedPath,
+            conflicts: result.conflicts
+          }
+        }
+        if (!result.resource) {
+          notifier.warning('转换失败，请稍后重试')
+          return { status: 'failed', stage: 'replace', savedPath }
+        }
+        notifier.success('已转换为本地文件', {
+          duration: DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
+          action: {
+            label: '查看',
+            onClick: () => showPathInFileManager(savedPath)
+          }
+        })
+        return {
+          status: 'converted',
+          resource: result.resource,
+          displacedResources: result.displaced_resources ?? [],
+          savedPath
+        }
+      } catch {
+        // replaceResourceSource 已通过 reportError 上报错误，保留已下载文件且不重复弹 toast。
+        return { status: 'failed', stage: 'replace', savedPath }
+      }
+    } finally {
+      activeDownloadResourceIds.delete(resource.id)
+      setConverting(resource.id, false)
     }
   }
 
@@ -439,6 +565,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     pendingResourceIds,
     refreshingSourceIds,
     replacingSourceIds,
+    convertingResourceIds,
     fileManagerIconUrl,
     reportError,
     renameResource,
@@ -460,6 +587,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     copyResource,
     copyLocation,
     downloadResource,
+    convertResourceToLocalFile,
     setWallpaper,
     probeURLSourceOnOpen,
     saveSourceThumbnail

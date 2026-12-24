@@ -29,6 +29,8 @@ const props = defineProps<{
   fileManagerIconUrl: string | null
   editingNameKey?: string | null
   editorRef?: (id: string) => NameEditorRef
+  convertingResourceIds?: string[]
+  replacingSourceIds?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -45,6 +47,7 @@ const emit = defineEmits<{
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
   download: [resource: ResourceView]
+  convertToLocal: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
   setWallpaper: [resource: ResourceView]
   detail: [resource: ResourceView]
@@ -367,11 +370,14 @@ useEditorFocusRestore(() => props.editingNameKey ?? null, {
       :default-open-with-name="defaultOpenWithName"
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
+      :converting-resource-ids="convertingResourceIds"
+      :replacing-source-ids="replacingSourceIds"
       @detail="resource => runSingleContextAction(() => emit('detail', resource))"
       @open-default="resource => runSingleContextAction(() => emit('openDefault', resource))"
       @show-in-file-manager="source => runSingleContextAction(() => emit('showInFileManager', source))"
       @copy="resource => runSingleContextAction(() => emit('copy', resource))"
       @download="resource => runSingleContextAction(() => emit('download', resource))"
+      @convert-to-local="resource => runSingleContextAction(() => emit('convertToLocal', resource))"
       @copy-location="source => runSingleContextAction(() => emit('copyLocation', source))"
       @set-wallpaper="resource => runSingleContextAction(() => emit('setWallpaper', resource))"
       @start-rename="resource => runSingleContextAction(() => emit('startRename', resource))"

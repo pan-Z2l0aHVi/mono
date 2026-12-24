@@ -131,7 +131,7 @@ function createRuntime(
         throw new Error('未使用')
       },
       chooseSavePath: async () => null,
-      downloadURLToPath: async () => {}
+      downloadURLToPath: async (_url, destinationPath) => destinationPath
     }
   }
 }

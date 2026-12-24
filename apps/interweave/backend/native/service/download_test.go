@@ -18,8 +18,12 @@ func TestOSService_DownloadURLToPath_DelegatesAndFallsBackToStreamFetcher(t *tes
 	svc := NewOSService(WithStreamFetcher(func(context.Context, string) (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader("from-stream-fetcher")), nil
 	}))
-	if err := svc.DownloadURLToPath(context.Background(), "https://example.com/a.txt", dest); err != nil {
+	savedPath, err := svc.DownloadURLToPath(context.Background(), "https://example.com/a.txt", dest)
+	if err != nil {
 		t.Fatalf("expected fallback to streamFetcher to succeed: %v", err)
+	}
+	if savedPath != dest {
+		t.Fatalf("expected savedPath %q, got %q", dest, savedPath)
 	}
 	got, err := os.ReadFile(dest)
 	if err != nil || string(got) != "from-stream-fetcher" {
@@ -34,8 +38,12 @@ func TestOSService_DownloadURLToPath_DelegatesAndFallsBackToStreamFetcher(t *tes
 			return io.NopCloser(strings.NewReader("dedicated")), nil
 		}),
 	)
-	if err := svcWithDedicated.DownloadURLToPath(context.Background(), "https://example.com/b.txt", dest); err != nil {
+	savedPath2, err := svcWithDedicated.DownloadURLToPath(context.Background(), "https://example.com/b.txt", dest)
+	if err != nil {
 		t.Fatalf("expected dedicated downloadFetcher to succeed: %v", err)
+	}
+	if savedPath2 != dest {
+		t.Fatalf("expected savedPath %q, got %q", dest, savedPath2)
 	}
 	got2, err := os.ReadFile(dest)
 	if err != nil || string(got2) != "dedicated" {
@@ -68,8 +76,12 @@ func TestOSService_DownloadResourceURLToPath_EmitsProgressEvents(t *testing.T) {
 		}),
 	)
 
-	if err := svc.DownloadResourceURLToPath(context.Background(), "res-123", "https://example.com/video.mp4", dest); err != nil {
+	savedPath, err := svc.DownloadResourceURLToPath(context.Background(), "res-123", "https://example.com/video.mp4", dest)
+	if err != nil {
 		t.Fatalf("DownloadResourceURLToPath failed: %v", err)
+	}
+	if savedPath != dest {
+		t.Fatalf("expected savedPath %q, got %q", dest, savedPath)
 	}
 	if len(events) < 2 {
 		t.Fatalf("expected at least 2 progress events, got %d", len(events))
@@ -80,5 +92,32 @@ func TestOSService_DownloadResourceURLToPath_EmitsProgressEvents(t *testing.T) {
 	last := events[len(events)-1]
 	if last.Status != "completed" || last.BytesWritten != int64(len(payload)) || last.TotalBytes != int64(len(payload)) || last.Percent != 100 {
 		t.Fatalf("unexpected final event: %+v", last)
+	}
+}
+
+func TestOSService_DownloadResourceURLToPath_ReturnsResolvedExtensionPath(t *testing.T) {
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "photo")
+	pngPayload := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+
+	svc := NewOSService(
+		WithDownloadMetaFetcher(func(context.Context, string) (io.ReadCloser, download.Meta, error) {
+			return io.NopCloser(strings.NewReader(string(pngPayload))), download.Meta{
+				ContentType:   "image/png",
+				ContentLength: int64(len(pngPayload)),
+			}, nil
+		}),
+	)
+
+	savedPath, err := svc.DownloadResourceURLToPath(context.Background(), "res-img", "https://example.com/media/1", dest)
+	if err != nil {
+		t.Fatalf("DownloadResourceURLToPath failed: %v", err)
+	}
+	want := dest + ".png"
+	if savedPath != want {
+		t.Fatalf("expected resolved savedPath %q, got %q", want, savedPath)
+	}
+	if _, statErr := os.Stat(want); statErr != nil {
+		t.Fatalf("expected file at %q: %v", want, statErr)
 	}
 }

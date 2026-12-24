@@ -12,7 +12,11 @@ import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import { hasEditableFocus } from '@/composables/plain-text-clipboard'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
-import { openReplaceResource, useReplaceResourceHost } from '@/composables/use-replace-resource-host'
+import {
+  openReplaceResource,
+  openConvertToLocalConflict,
+  useReplaceResourceHost
+} from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
 import MapCanvas from '@/pages/map/-components/map-canvas/index.vue'
@@ -48,6 +52,7 @@ const leftInsetPx = computed(() =>
 const rt = props.runtime ?? createLibraryRuntime()
 const actions = useResourceActions(rt)
 const {
+  convertingResourceIds,
   fileManagerIconUrl,
   openExternal,
   openWebPreview,
@@ -55,6 +60,7 @@ const {
   showInFileManager: handleShowInFileManager,
   copyResource: handleCopyResource,
   downloadResource: handleDownloadResource,
+  convertResourceToLocalFile,
   copyLocation: handleCopyLocation,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
@@ -78,6 +84,9 @@ const canvasViewState = ref({ canZoomOut: true, canZoomIn: true, canFitView: fal
 
 // ==================== 资源叠层与交互状态 ====================
 const replaceHost = useReplaceResourceHost()
+const combinedReplacingSourceIds = computed(() => [
+  ...new Set([...actions.replacingSourceIds.value, ...replaceHost.replacingSourceIds.value])
+])
 const previewResource = ref<ResourceView | null>(null)
 const previewOpen = ref(false)
 const detailResource = ref<ResourceView | null>(null)
@@ -312,6 +321,21 @@ async function handleCanvasContextMenuResource(resourceId: string, event: MouseE
 function syncUpdatedResourceToStore(saved: Parameters<typeof toResourceView>[0]) {
   if (store.hasLoaded) store.upsertResource(saved)
   syncUpdatedResourceLocally(toResourceView(saved))
+}
+
+async function handleConvertToLocalFile(resource: ResourceView) {
+  const result = await convertResourceToLocalFile(resource)
+  if (result.status === 'converted') {
+    syncUpdatedResourceToStore(result.resource)
+    for (const displaced of result.displacedResources) {
+      syncUpdatedResourceToStore(displaced)
+    }
+    void session.refreshAllSilent()
+    return
+  }
+  if (result.status === 'conflict') {
+    openConvertToLocalConflict(result)
+  }
 }
 
 function openDetail(resource: ResourceView) {
@@ -674,7 +698,8 @@ const noopEditorRef = () => {}
       :mobile="mobile"
       :editing-name-key="detailEditingKey"
       :editor-ref="noopEditorRef"
-      :replacing-source-ids="replaceHost.replacingSourceIds.value"
+      :replacing-source-ids="combinedReplacingSourceIds"
+      :converting-resource-ids="convertingResourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -691,6 +716,7 @@ const noopEditorRef = () => {}
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
       @download="handleDownloadResource"
+      @convert-to-local="handleConvertToLocalFile"
     />
 
     <!-- 叠层编辑标签弹窗 -->
@@ -724,6 +750,8 @@ const noopEditorRef = () => {}
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"
         :file-manager-icon-url="fileManagerIconUrl"
+        :converting-resource-ids="convertingResourceIds"
+        :replacing-source-ids="combinedReplacingSourceIds"
         :show-recover="false"
         tags-test-id="map-context-tags"
         @detail="res => runContextAction(() => openDetail(res))"
@@ -731,6 +759,7 @@ const noopEditorRef = () => {}
         @show-in-file-manager="source => runContextAction(() => handleShowInFileManager(source))"
         @copy="res => runContextAction(() => handleCopyResource(res))"
         @download="res => runContextAction(() => handleDownloadResource(res))"
+        @convert-to-local="res => runContextAction(() => handleConvertToLocalFile(res))"
         @copy-location="source => runContextAction(() => handleCopyLocation(source))"
         @set-wallpaper="res => handleSetWallpaperFromContext(res)"
         @start-rename="res => startRenameFromContext(res)"

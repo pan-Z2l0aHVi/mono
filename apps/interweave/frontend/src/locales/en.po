@@ -2010,6 +2010,7 @@ msgid "下载完成"
 msgstr "Download complete"
 
 #: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
 msgid "下载失败，请稍后重试"
 msgstr "Download failed. Please try again later"
 
@@ -2465,6 +2466,7 @@ msgid "1 项"
 msgstr "1 item"
 
 #: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
 msgid "查看"
 msgstr "Show"
 
@@ -2627,3 +2629,23 @@ msgstr "Start typing…"
 #: src/extensions/builtin.document-editor/preview.vue
 msgid "纯文本编辑器"
 msgstr "Plain text editor"
+
+#: src/components/detail-drawer/index.vue
+#: src/components/resource-context-menu-items/index.vue
+#: src/composables/use-resource-actions.ts
+msgid "转换到本地文件"
+msgstr "Convert to local file"
+
+#: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
+msgid "转换失败，请稍后重试"
+msgstr "Conversion failed. Please try again later"
+
+#: src/composables/use-resource-actions.ts
+msgid "已转换为本地文件"
+msgstr "Converted to local file"
+
+#: src/composables/use-replace-resource-host.ts
+msgid "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
+msgstr "File saved, but the target path is already used by another resource. Use Replace resource later to finish"

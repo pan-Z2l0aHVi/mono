@@ -394,11 +394,12 @@ class WailsLibraryRuntime implements LibraryRuntime {
       return selected ? selected : null
     },
     downloadURLToPath: async (url: string, destinationPath: string, resourceId?: string) => {
-      if (resourceId) {
-        await OSService.DownloadResourceURLToPath(resourceId, url, destinationPath)
-      } else {
-        await OSService.DownloadURLToPath(url, destinationPath)
-      }
+      const savedPath = resourceId
+        ? await OSService.DownloadResourceURLToPath(resourceId, url, destinationPath)
+        : await OSService.DownloadURLToPath(url, destinationPath)
+      const trimmed = typeof savedPath === 'string' ? savedPath.trim() : ''
+      if (!trimmed) throw new Error('下载未返回保存路径')
+      return trimmed
     }
   }
 }
