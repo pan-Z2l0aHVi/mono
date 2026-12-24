@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { lucideBoxes, lucidePlus } from '@greypan/web-ui/icons'
+import { lucidePlus, materialSymbolsExtensionOutlineSharp } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 
+import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import type { ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
@@ -12,6 +15,7 @@ definePage({
   meta: { keepAlive: true }
 })
 
+const router = useRouter()
 const extensionsStore = useExtensionsStore()
 const { items, loading, togglingIds } = storeToRefs(extensionsStore)
 
@@ -54,15 +58,30 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
 </script>
 
 <template>
-  <header slot="header" class="relative flex h-12 shrink-0 items-center justify-between px-4">
-    <div data-window-drag class="absolute inset-0 -z-10" />
-    <div class="flex items-center gap-2">
-      <web-ui-icon :icon="lucideBoxes" :size="18" class="text-(--wui-color-accent)" />
-      <h1 class="text-base font-semibold text-(--wui-color-text)">扩展中心</h1>
-    </div>
+  <header
+    slot="header"
+    class="relative isolate flex min-h-12 shrink-0 items-center gap-4 px-8 py-3 mobile:px-3 mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
+  >
+    <div data-window-drag aria-hidden="true" class="absolute inset-0 -z-10 select-none" />
+    <PageHistoryNav
+      class="mobile:hidden"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
+      @back="router.back()"
+      @forward="router.forward()"
+    />
   </header>
 
   <main class="@container h-full w-full overflow-y-auto px-4 pt-3 pb-8 @md:px-6">
+    <div class="mx-auto mb-6 flex min-w-0 max-w-5xl items-center gap-3">
+      <web-ui-icon :icon="materialSymbolsExtensionOutlineSharp" :size="30" class="shrink-0 text-(--wui-color-accent)" />
+      <h1
+        class="min-w-0 text-[26px] leading-tight font-bold tracking-[-0.025em] text-(--wui-color-text) @md:text-[34px]"
+      >
+        扩展中心
+      </h1>
+    </div>
+
     <div v-if="loading && items.length === 0" class="grid min-h-48 place-items-center">
       <web-ui-spinner :size="28" />
     </div>

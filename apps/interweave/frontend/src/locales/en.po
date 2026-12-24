@@ -2533,64 +2533,62 @@ msgstr "This extension was disabled. Copy your unsaved changes before leaving re
 msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
 msgstr "This extension has unsaved edits. Disabling it will switch to read-only salvage mode. Continue?"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "文件内容超过 512KB 上限，无法自动保存"
 msgstr "File exceeds the 512KB limit and cannot be auto-saved"
 
 #. 0: msg
 #. 0: msg
-#: src/extensions/builtin.document-editor/preview.vue
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "自动保存失败：{0}"
 msgstr "Auto-save failed: {0}"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "本地文件当前不可用，无法编辑。"
 msgstr "Local file is currently unavailable for editing."
 
-#: src/extensions/builtin.document-editor/preview.vue
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "撤销"
 msgstr "Undo"
 
-#: src/extensions/builtin.document-editor/preview.vue
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "重做"
 msgstr "Redo"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "保存中…"
 msgstr "Saving…"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "保存失败 · 重试"
 msgstr "Save failed · Retry"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "已保存"
 msgstr "Saved"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "撤销改动"
 msgstr "Revert changes"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
 msgstr "The file was modified externally. Auto-save is paused—reload the latest content."
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "重新加载"
 msgstr "Reload"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "正在加载文档…"
 msgstr "Loading document…"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "开始输入内容…"
 msgstr "Start typing…"
 
-#: src/extensions/builtin.document-editor/preview.vue
+#: src/extensions/text-editor/preview.vue
 msgid "纯文本编辑器"
 msgstr "Plain text editor"
 
@@ -2628,3 +2626,19 @@ msgstr "Click a tag to quickly toggle exclusion"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除无标签筛选"
 msgstr "Remove untagged filter"
+
+#: src/extensions/text-editor/preview.vue
+msgid "编辑历史"
+msgstr "Edit history"
+
+#: src/extensions/text-editor/preview.vue
+msgid "已暂停"
+msgstr "Paused"
+
+#: src/extensions/text-editor/preview.vue
+msgid "只读 · 未保存"
+msgstr "Read-only · Unsaved"
+
+#: src/extensions/text-editor/preview.vue
+msgid "未保存"
+msgstr "Unsaved"

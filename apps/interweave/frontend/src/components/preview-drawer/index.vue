@@ -6,7 +6,13 @@ import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
-import { createExtensionsRuntime, type ExtensionHost, type ExtensionsRuntime } from '@/services/extensions'
+import {
+  createExtensionsRuntime,
+  EXTENSION_THEME_TOKENS,
+  type ExtensionHost,
+  type ExtensionsRuntime
+} from '@/services/extensions'
+import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
 import { resolvePreviewExtension, useExtensionsStore, type MatchedExtensionSlot } from '@/stores/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import {
@@ -17,7 +23,7 @@ import {
   resolveMediaMemory,
   type MediaKind
 } from '@/stores/media-memory'
-import { useSettingsStore } from '@/stores/settings'
+import { onAccentFor, useSettingsStore } from '@/stores/settings'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
 import { createPreviewSession } from '@/utils/library/preview-session'
@@ -463,6 +469,11 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
   const rt = resolvedExtensionsRuntime.value
   const extId = active.extension.manifest.id
   const isReadonlySalvage = Boolean(salvagedExtension.value)
+  const hasCustomAccent = Boolean(
+    settingsStore && settingsStore.accent && settingsStore.accent !== PLACEHOLDER_SNAPSHOT.accent
+  )
+  const customAccent = hasCustomAccent ? settingsStore!.accent : ''
+  const customOnAccent = hasCustomAccent ? onAccentFor(settingsStore!.accent, settingsStore!.presets) : ''
   return {
     context: {
       slot: 'preview',
@@ -501,7 +512,14 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
         else if (type === 'error') toast.error(message)
         else toast.info(message)
       },
-      confirm: confirmExtensionAction
+      confirm: confirmExtensionAction,
+      theme: {
+        appearance: settingsStore?.appearance ?? 'system',
+        accent: customAccent,
+        onAccent: customOnAccent,
+        reducedMotion: Boolean(settingsStore?.reducedMotion),
+        tokens: EXTENSION_THEME_TOKENS
+      }
     },
     invoke: (action, payload) => rt.invoke(extId, action, payload),
     setDirty(dirty) {

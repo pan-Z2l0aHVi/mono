@@ -3,9 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
-import type { ExtensionsRuntime, ExtensionState } from '@/services/extensions'
+import {
+  EXTENSION_THEME_TOKENS,
+  type ExtensionHost,
+  type ExtensionsRuntime,
+  type ExtensionState
+} from '@/services/extensions'
+import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
 import { useExtensionsStore } from '@/stores/extensions'
 import type { ResourceView } from '@/stores/library'
+import { useSettingsStore } from '@/stores/settings'
 
 function makeMarkdownResource(): ResourceView {
   return {
@@ -411,6 +418,92 @@ describe('PreviewDrawer extension preview slot', () => {
     expect(flushSpy).toHaveBeenCalledTimes(1)
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(isOpen.value).toBe(false)
+    app.unmount()
+  })
+
+  it('exposes host.ui.theme reactively (default and custom accent) and calls update(nextHost) without remounting', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    const settingsStore = useSettingsStore()
+
+    const capturedHosts: ExtensionHost[] = []
+    let mountCount = 0
+    const draftValue = 'unsaved-local-draft'
+
+    const runtime: ExtensionsRuntime = {
+      isAvailable: true,
+      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
+      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+      invoke: vi.fn<(...args: any[]) => any>(),
+      readResourceText: vi.fn<(...args: any[]) => any>(),
+      writeResourceText: vi.fn<(...args: any[]) => any>(),
+      onEvent: () => () => {},
+      loadModule: vi.fn<(...args: any[]) => any>(async () => ({
+        mount(el: HTMLElement, host: ExtensionHost) {
+          mountCount += 1
+          capturedHosts.push(host)
+          const div = document.createElement('div')
+          div.dataset.draft = draftValue
+          el.appendChild(div)
+          return {
+            update(nextHost: ExtensionHost) {
+              capturedHosts.push(nextHost)
+            },
+            unmount() {
+              div.remove()
+            }
+          }
+        }
+      }))
+    }
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          resource: makeMarkdownResource(),
+          extensionsRuntime: runtime,
+          openExternal: async () => {}
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    expect(mountCount).toBe(1)
+    expect(capturedHosts.length).toBeGreaterThanOrEqual(1)
+    const initialTheme = capturedHosts[0]!.ui.theme
+    expect(initialTheme.appearance).toBe('system')
+    expect(initialTheme.accent).toBe('')
+    expect(initialTheme.onAccent).toBe('')
+    expect(initialTheme.reducedMotion).toBe(false)
+    expect(initialTheme.tokens).toEqual(EXTENSION_THEME_TOKENS)
+
+    // 切换为深色外观 + 自定义强调色，应通过 update(nextHost) 透传且不重挂载
+    settingsStore.applySnapshot({
+      ...PLACEHOLDER_SNAPSHOT,
+      appearance: 'dark',
+      accent: '#ff3b30',
+      reducedMotion: true,
+      presets: [{ label: 'Red', value: '#ff3b30', onAccent: '#ffffff' }]
+    })
+    await flush()
+
+    expect(mountCount).toBe(1)
+    const updatedTheme = capturedHosts[capturedHosts.length - 1]!.ui.theme
+    expect(updatedTheme.appearance).toBe('dark')
+    expect(updatedTheme.accent).toBe('#ff3b30')
+    expect(updatedTheme.onAccent).toBe('#ffffff')
+    expect(updatedTheme.reducedMotion).toBe(true)
+    expect(updatedTheme.tokens.accent).toBe('var(--wui-color-accent)')
+    expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(draftValue)
+
     app.unmount()
   })
 })

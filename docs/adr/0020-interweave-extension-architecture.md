@@ -9,12 +9,12 @@ Interweave 核心定位保持为「只引用外部内容而不接管」的桌面
 
 ## 2. 目录结构与热插拔规范
 
-每个扩展为内聚的独立目录，第三方 ZIP 包扩展与内置预编译 JS 扩展目录同构；内置 Vue SFC 扩展清单位于 `apps/interweave/extensions/<id>/manifest.json`，其前端组件位于 `apps/interweave/frontend/src/extensions/<id>/` 并以 `builtin:<slot>` 经 Vue `defineAsyncComponent` 按需懒加载：
+每个扩展为内聚的独立目录，第三方 ZIP 包扩展与内置预编译 JS 扩展目录同构；内置 Vue SFC 扩展清单位于 `apps/interweave/extensions/<dir>/manifest.json`（源码目录名可与 `manifest.id` 解耦，运行时状态仍以 `manifest.id` 为键），其前端组件位于 `apps/interweave/frontend/src/extensions/<dir>/` 并以 `builtin:<slot>` 经 Vue `defineAsyncComponent` 按需懒加载：
 
 ```text
 # 仓库内置扩展目录
 apps/interweave/extensions/
-  builtin.document-editor/
+  text-editor/
     manifest.json
     frontend/
       preview.ts            # 源码入口
@@ -45,7 +45,7 @@ apps/interweave/extensions/
   "id": "builtin.document-editor",
   "name": "纯文本编辑",
   "version": "0.2.0",
-  "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做",
+  "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log、.csv、.tsv、.tex、.srt、.vtt、.sub、.nfo、.asc",
   "connectivity": "offline",
   "frontend": {
     "preview": {
@@ -86,7 +86,7 @@ apps/interweave/extensions/
   1. `mount(container, host)`（或 `default` 为挂载函数），返回清理函数 `() => void` 或 `{ unmount, update? }`；
   2. `default` 为 Vue 组件，直接 `<component :is :host="host" />` 挂载；
   3. 纯函数接入点（面向后续非 UI 槽位）。
-- **统一 `ExtensionHost` 对象**：与 Go `HostService` 1:1 镜像，包含 `context`（`slot`、`resource`、`arg1`~`arg3`）、`fs`（`readText` / `writeText`）、`ui`（`toast` / `confirm`）、`invoke`、`setDirty`、`onSaved` 与 `signal`（`AbortSignal`）。
+- **统一 `ExtensionHost` 对象**：与 Go `HostService` 1:1 镜像，包含 `context`（`slot`、`resource`、`arg1`~`arg3`）、`fs`（`readText` / `writeText`）、`ui`（`toast` / `confirm` / `theme`）、`invoke`、`setDirty`、`onSaved` 与 `signal`（`AbortSignal`）。其中 `ui.theme` 响应式暴露 `appearance`、`accent` / `onAccent`（仅用户显式覆盖强调色时非空，默认态为空字符串 `''`）、`reducedMotion` 与始终非空的 CSS 变量映射 `tokens`（内置与第三方扩展的 DOM 样式一律优先消费 `tokens.*`）；框架无关扩展的 `update(nextHost)` 必须幂等，主题/语种/只读态变更均可能触发，仅在资源标识变更时重载文档。
 - **`preview` 槽位接管与回退**：单个资源预览采用单扩展接管模式，按文件后缀匹配已启用扩展（多扩展冲突时 `third-party` 优先，其次按 `id` 字典序）；支持未保存脏状态拦截（关闭抽屉、切换资源、禁用扩展）与异步禁用时的只读抢救提示；未启用、未匹配或加载失败时自动回退宿主只读预览。
 
 ## 6. 菜单与扩展中心界面

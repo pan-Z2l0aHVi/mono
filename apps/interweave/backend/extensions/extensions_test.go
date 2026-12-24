@@ -35,7 +35,7 @@ func (r *stubResolver) ResolveLocalFile(_ context.Context, resourceID string, so
 
 func sampleBuiltinFS() fstest.MapFS {
 	return fstest.MapFS{
-		"builtin.document-editor/manifest.json": &fstest.MapFile{
+		"text-editor/manifest.json": &fstest.MapFile{
 			Data: []byte(`{
 				"schemaVersion": 1,
 				"id": "builtin.document-editor",
