@@ -38,34 +38,40 @@ export function SiteHeader() {
           </span>
         </a>
 
-        <nav aria-label="主导航" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="主导航" className="hidden items-center md:flex md:gap-5 lg:gap-7">
           <a
             href="#demo"
-            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
             体验
           </a>
           <a
             href="#why"
-            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
             理念
           </a>
           <a
             href="#highlights"
-            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
             特性
           </a>
           <a
+            href="#roadmap"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+          >
+            路线
+          </a>
+          <a
             href="#download"
-            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
             下载
           </a>
           <a
             href="#faq"
-            className="site-focus-ring rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
           >
             问答
           </a>

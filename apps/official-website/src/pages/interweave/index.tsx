@@ -8,6 +8,7 @@ import { FaqSection } from './-components/FaqSection'
 import { FeaturesSection } from './-components/FeaturesSection'
 import { HeroSection } from './-components/HeroSection'
 import { LiveDemoSection } from './-components/LiveDemoSection'
+import { RoadmapSection } from './-components/RoadmapSection'
 import { SiteFooter } from './-components/SiteFooter'
 import { SiteHeader } from './-components/SiteHeader'
 import { WhyInterweaveSection } from './-components/WhyInterweaveSection'
@@ -28,6 +29,7 @@ export function InterweavePage() {
         <LiveDemoSection />
         <WhyInterweaveSection />
         <FeaturesSection />
+        <RoadmapSection />
         <DownloadSection />
         <FaqSection />
         <SiteFooter />

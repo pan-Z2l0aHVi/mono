@@ -155,7 +155,7 @@ describe('official-website file-based sub-routes', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
 
     const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
-    expect(collapses).toHaveLength(9)
+    expect(collapses).toHaveLength(10)
 
     await Promise.all(collapses.map(el => el.updateComplete))
     expect(collapses[0]!.open).toBe(true)
