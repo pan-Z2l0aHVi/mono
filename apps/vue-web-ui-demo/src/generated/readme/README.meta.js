@@ -251,7 +251,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-16', content: "Additional exports" },
+  { label: 'h2', id: 'section-16', content: "SSR" },
+  { label: 'p', content: "All JavaScript entry points (<code>@greypan/web-ui</code>, <code>@greypan/web-ui/components/*</code>, <code>@greypan/web-ui/icons</code>, and <code>@greypan/web-ui/vite</code>) are safe to import in a DOM-less Node.js ESM environment without throwing <code>ReferenceError</code>." },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>Imperative APIs on the server</strong>: Calls such as <code>toast(...)</code> and its helpers (<code>toast.success</code>, <code>toast.info</code>, <code>toast.warning</code>, <code>toast.error</code>, <code>toast.close</code>, <code>toast.clear</code>) safely no-op when <code>document</code> / <code>window</code> are unavailable." },
+    { label: 'li', content: "<strong>Custom element registration &amp; hydration</strong>: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the <code>&lt;web-ui-*></code> host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads." }
+    ]
+  },
+  { label: 'h2', id: 'section-17', content: "Additional exports" },
   {
     label: 'ul',
     children: [
@@ -259,7 +268,7 @@ const meta = [
     { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>: Exports <code>webUiOptimizeDeps</code> for Vite <code>optimizeDeps.include</code> and <code>webUiCodeSplittingGroups()</code> for Rolldown <code>output.codeSplitting.groups</code> on Vite 8+." }
     ]
   },
-  { label: 'h2', id: 'section-17', content: "License" },
+  { label: 'h2', id: 'section-18', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 
