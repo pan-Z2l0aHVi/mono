@@ -40,6 +40,22 @@ func (a remoteStreamAdapter) GetStreamWithMeta(ctx context.Context, targetURL st
 	return a.GetStreamConditional(ctx, targetURL, "", "")
 }
 
+func (a remoteStreamAdapter) GetDownloadStreamWithMeta(ctx context.Context, targetURL string) (assets.RemoteStreamResult, error) {
+	res, err := a.fetcher.GetDownloadStreamWithMeta(ctx, targetURL)
+	if err != nil {
+		return assets.RemoteStreamResult{}, err
+	}
+	return assets.RemoteStreamResult{
+		Body:          res.Body,
+		ContentType:   res.ContentType,
+		ContentLength: res.ContentLength,
+		StatusCode:    res.StatusCode,
+		ETag:          res.ETag,
+		LastModified:  res.LastModified,
+		CacheControl:  res.CacheControl,
+	}, nil
+}
+
 func (a remoteStreamAdapter) GetStreamConditional(ctx context.Context, targetURL string, ifNoneMatch string, ifModifiedSince string) (assets.RemoteStreamResult, error) {
 	res, err := a.fetcher.GetStreamConditional(ctx, targetURL, remote.ConditionalHeaders{
 		IfNoneMatch:     ifNoneMatch,
@@ -159,6 +175,7 @@ type Runtime struct {
 	watcher            *watch.Watcher
 	syncCoordinator    *SyncCoordinator
 	thumbs             *assets.ThumbnailStore
+	remoteImages       *assets.RemoteImageCache
 	media              *assets.Handler
 	localServer        *assets.LocalServer
 	urlBuilder         assets.URLBuilder
@@ -201,9 +218,11 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 
 	coreLib := core.NewLibrary(db, fetcher)
+	remoteImageCacheDir := ""
 	protectedDirs := []string{filepath.Dir(dbPath)}
 	if opts.DataDir != "" {
-		protectedDirs = append(protectedDirs, opts.DataDir, filepath.Join(opts.DataDir, "cache", "wallpapers"))
+		remoteImageCacheDir = filepath.Join(opts.DataDir, "cache", "remote-images")
+		protectedDirs = append(protectedDirs, opts.DataDir, filepath.Join(opts.DataDir, "cache", "wallpapers"), remoteImageCacheDir)
 	}
 	if thumbDir != "" {
 		protectedDirs = append(protectedDirs, thumbDir)
@@ -269,6 +288,17 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		coreLib.SetThumbnailInvalidator(thumbs.InvalidateSource)
 	}
 
+	var remoteImages *assets.RemoteImageCache
+	if remoteImageCacheDir != "" {
+		cache, cacheErr := assets.NewRemoteImageCache(remoteImageCacheDir)
+		if cacheErr != nil {
+			log.Printf("interweave: remote image cache unavailable: %v", cacheErr)
+		} else {
+			remoteImages = cache
+			coreLib.SetRemoteImageInvalidator(cache.InvalidateSource)
+		}
+	}
+
 	mediaHandler := assets.NewHandler(
 		storage.SourceStore{},
 		db.SqlDB(),
@@ -276,6 +306,8 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		thumbs,
 		media404Router{core: coreLib, gate: gate, syncCoord: syncCoordinator},
 	)
+	mediaHandler.SetRemoteImageCache(remoteImages)
+	mediaHandler.SetRemoteImageFetcher(remoteStreamAdapter{fetcher: fetcher})
 	mediaHandler.SetPendingURLKindResolver(coreLib.LookupProbedURLKind)
 	mediaHandler.SetMediaMetaReporter(coreLib.ReportSourceMediaMeta)
 	mediaHandler.SetURLUnavailableReporter(gate.ReportURLUnavailable)
@@ -308,6 +340,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		watcher:            watcher,
 		syncCoordinator:    syncCoordinator,
 		thumbs:             thumbs,
+		remoteImages:       remoteImages,
 		media:              mediaHandler,
 		localServer:        localServer,
 		urlBuilder:         urlBuilder,
@@ -450,6 +483,9 @@ func (r *Runtime) Close() error {
 			runCloseStage("localServer.Close", r.localServer.Close)
 		}
 		runCloseStage("media.Close", r.media.Close)
+		if r.remoteImages != nil {
+			runCloseStage("remoteImages.Close", r.remoteImages.Close)
+		}
 		r.previews.Clear()
 
 		// 再次确保 watcher 与 syncCoordinator 已停止，随后排空独立哈希回填与找回扫描。

@@ -472,6 +472,7 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 	}
 
 	// 外键 ON DELETE CASCADE 已连带删除该 Resource 的 Source，监听集合需要跟着收敛。
+	s.invalidateSourceRemoteImages(sourceIDs...)
 	for _, sourceID := range sourceIDs {
 		s.clearMediaProbeState(sourceID)
 	}
@@ -508,6 +509,7 @@ func (s *Library) DeleteAutoSyncedResource(ctx context.Context, resourceID strin
 	if err != nil {
 		return err
 	}
+	s.invalidateSourceRemoteImages(sourceIDs...)
 	for _, sourceID := range sourceIDs {
 		s.clearMediaProbeState(sourceID)
 	}

@@ -32,22 +32,45 @@ func TestSourceDTOOmitsMediaURLsForWebURLSources(t *testing.T) {
 	}
 }
 
-// 图片与视频直链 url Source 暴露 ThumbnailURL 供回填缓存读取，仍不暴露 MediaURL。
+// 远程图片直链 url Source 同时暴露 MediaURL（走流式代理缓存）与 ThumbnailURL；
+// 视频与音频直链 url Source 暴露 ThumbnailURL 供回填缓存读取，仍不暴露 MediaURL。
 func TestSourceDTOExposesThumbnailURLForMediaURLSources(t *testing.T) {
-	cases := []core.Source{
-		{ID: "url-img", Type: storage.SourceTypeURL, Location: "https://example.com/photo.webp"},
-		{ID: "url-vid", Type: storage.SourceTypeURL, Location: "https://example.com/clip.mp4"},
-		{ID: "url-vid-ct", Type: storage.SourceTypeURL, Location: "https://example.com/stream", MetadataJSON: `{"content_type":"video/mp4"}`},
-		{ID: "url-aud", Type: storage.SourceTypeURL, Location: "https://example.com/song.mp3"},
-		{ID: "url-aud-ct", Type: storage.SourceTypeURL, Location: "https://example.com/audio-stream", MetadataJSON: `{"content_type":"audio/ogg"}`},
+	cases := []struct {
+		src          core.Source
+		wantMediaURL string
+	}{
+		{
+			src:          core.Source{ID: "url-img", Type: storage.SourceTypeURL, Location: "https://example.com/photo.webp"},
+			wantMediaURL: assets.SourceMediaURL("url-img"),
+		},
+		{
+			src:          core.Source{ID: "url-img-ct", Type: storage.SourceTypeURL, Location: "https://example.com/raw", MetadataJSON: `{"content_type":"image/png"}`},
+			wantMediaURL: assets.SourceMediaURL("url-img-ct"),
+		},
+		{
+			src:          core.Source{ID: "url-vid", Type: storage.SourceTypeURL, Location: "https://example.com/clip.mp4"},
+			wantMediaURL: "",
+		},
+		{
+			src:          core.Source{ID: "url-vid-ct", Type: storage.SourceTypeURL, Location: "https://example.com/stream", MetadataJSON: `{"content_type":"video/mp4"}`},
+			wantMediaURL: "",
+		},
+		{
+			src:          core.Source{ID: "url-aud", Type: storage.SourceTypeURL, Location: "https://example.com/song.mp3"},
+			wantMediaURL: "",
+		},
+		{
+			src:          core.Source{ID: "url-aud-ct", Type: storage.SourceTypeURL, Location: "https://example.com/audio-stream", MetadataJSON: `{"content_type":"audio/ogg"}`},
+			wantMediaURL: "",
+		},
 	}
-	for _, src := range cases {
-		dto := sourceToDTO(src)
-		if dto.MediaURL != "" {
-			t.Errorf("%s: expected empty media url, got %q", src.ID, dto.MediaURL)
+	for _, tc := range cases {
+		dto := sourceToDTO(tc.src)
+		if dto.MediaURL != tc.wantMediaURL {
+			t.Errorf("%s: expected media url %q, got %q", tc.src.ID, tc.wantMediaURL, dto.MediaURL)
 		}
-		if dto.ThumbnailURL != assets.SourceThumbnailURL(src.ID) {
-			t.Errorf("%s: expected thumbnail url %q, got %q", src.ID, assets.SourceThumbnailURL(src.ID), dto.ThumbnailURL)
+		if dto.ThumbnailURL != assets.SourceThumbnailURL(tc.src.ID) {
+			t.Errorf("%s: expected thumbnail url %q, got %q", tc.src.ID, assets.SourceThumbnailURL(tc.src.ID), dto.ThumbnailURL)
 		}
 	}
 }

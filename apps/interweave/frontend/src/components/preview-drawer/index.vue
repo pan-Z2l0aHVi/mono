@@ -894,7 +894,10 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :key="state.mediaKey"
           :src="state.src"
           :alt="committedResource.title"
-          :class="{ invisible: state.status === 'loading' }"
+          :thumbnail-src="session.source.value?.thumbnailUrl ?? null"
+          :source-width="session.source.value?.width ?? null"
+          :source-height="session.source.value?.height ?? null"
+          :loading="state.status === 'loading'"
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
         />
@@ -911,11 +914,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         />
         <div
           v-if="state.status === 'loading'"
-          :class="previewLoadingScrimClass"
+          class="pointer-events-none absolute inset-0 z-[5] grid place-items-center"
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="40" />
+          <web-ui-spinner :size="32" />
         </div>
       </div>
 
@@ -1122,12 +1125,14 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"
         :file-manager-icon-url="fileManagerIconUrl"
+        :can-reload="state.kind === 'image' && session.source.value?.type === 'url'"
         @detail="emit('detail', $event)"
         @open-external="openExternal($event)"
         @show-in-file-manager="emit('showInFileManager', $event)"
         @copy="emit('copy', $event)"
         @download="emit('download', $event)"
         @copy-location="emit('copyLocation', $event)"
+        @reload="session.reload()"
       />
     </div>
   </web-ui-drawer>
