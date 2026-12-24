@@ -9,7 +9,7 @@
 }
 
 /*
- * 勾是 @/icons 的描边资产，颜色经 web-ui-icon 的 --wui-icon-color 传入并取 on-control 档：勾选后
+ * 勾是 @greypan/icons 的描边资产，颜色经 web-ui-icon 的 --wui-icon-color 传入并取 on-control 档：勾选后
  * indicator 底是 accent，勾留在继承的文字色就是深灰压深蓝。资产必须是 fill:none + stroke:currentColor，
  * 换成实心 icon 那条 dash 动画照跑但什么都看不见（判据见 checkbox.motion.browser.spec.ts）。
  * codex-check 的 24×24 viewBox 四周留白较大，默认画布比外框大 2px（仍完全落在框内），
