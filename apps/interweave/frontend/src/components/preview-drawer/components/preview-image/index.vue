@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
-defineProps<{ src: string; alt: string }>()
+const props = defineProps<{
+  src: string
+  alt: string
+  thumbnailSrc?: string | null
+  sourceWidth?: number | null
+  sourceHeight?: number | null
+  loading?: boolean
+}>()
 const emit = defineEmits<{ error: []; load: [] }>()
 const stage = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
 const natural = ref<{ width: number; height: number } | null>(null)
+const thumbNatural = ref<{ width: number; height: number } | null>(null)
+const thumbFailed = ref(false)
+let loadEmitted = false
 const rotate = ref(0)
 const scale = ref(1)
 const x = ref(0)
@@ -13,17 +23,37 @@ const y = ref(0)
 const pointers = new Map<number, { x: number; y: number }>()
 let gesture: { x: number; y: number; distance: number; scale: number; offsetX: number; offsetY: number } | null = null
 
+watch(
+  () => props.thumbnailSrc,
+  () => {
+    thumbFailed.value = false
+    thumbNatural.value = null
+  }
+)
+
 /** 缩放边界与手势路径共用同一常量，按钮与双指捏合不会出现两套上限。 */
 const MAX_SCALE = 5
 
 /*
  * 90°/270° 旋转把图块的视觉宽高对调：竖图转成横图后应改按宽度适配，
  * 否则旋转后的图会溢出舞台（overflow 只裁不缩，观感是「转完缺一角」）。
+ * 主图尚未解码完成前优先使用后端记录的 sourceWidth/sourceHeight 或缩略图尺寸推算方向，
+ * 避免加载阶段与完成瞬间发生横竖适配跳变。
  */
 const rotatedQuarter = computed(() => ((rotate.value % 180) + 180) % 180 !== 0)
+const effectiveNatural = computed(() => {
+  if (natural.value) return natural.value
+  if (props.sourceWidth && props.sourceHeight && props.sourceWidth > 0 && props.sourceHeight > 0) {
+    return { width: props.sourceWidth, height: props.sourceHeight }
+  }
+  return thumbNatural.value
+})
 const portrait = computed(
-  () => natural.value !== null && natural.value.height > natural.value.width !== rotatedQuarter.value
+  () =>
+    effectiveNatural.value !== null &&
+    effectiveNatural.value.height > effectiveNatural.value.width !== rotatedQuarter.value
 )
+const showThumbnailUnderlay = computed(() => Boolean(props.loading && props.thumbnailSrc && !thumbFailed.value))
 const transform = computed(
   () => `translate(-50%, -50%) translate(${x.value}px, ${y.value}px) rotate(${rotate.value}deg) scale(${scale.value})`
 )
@@ -141,11 +171,30 @@ defineExpose({
   reset
 })
 
-function loaded(event: Event) {
-  const image = event.target as HTMLImageElement
-  natural.value = { width: image.naturalWidth, height: image.naturalHeight }
+function emitLoaded(el: HTMLImageElement) {
+  if (loadEmitted) return
+  loadEmitted = true
+  natural.value = { width: el.naturalWidth, height: el.naturalHeight }
   emit('load')
 }
+
+function loaded(event: Event) {
+  emitLoaded(event.target as HTMLImageElement)
+}
+
+function thumbLoaded(event: Event) {
+  const el = event.target as HTMLImageElement
+  if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+    thumbNatural.value = { width: el.naturalWidth, height: el.naturalHeight }
+  }
+}
+
+onMounted(() => {
+  const el = image.value
+  if (el && el.complete && el.naturalWidth > 0) {
+    emitLoaded(el)
+  }
+})
 </script>
 
 <template>
@@ -161,7 +210,22 @@ function loaded(event: Event) {
     @dblclick="zoomAt(scale > 1 ? 1 : 2.5, 0, 0)"
   >
     <img
+      v-if="showThumbnailUnderlay"
+      data-preview-image-thumbnail
+      :src="thumbnailSrc!"
+      alt=""
+      aria-hidden="true"
+      referrerpolicy="no-referrer"
+      draggable="false"
+      class="pointer-events-none absolute top-1/2 left-1/2 max-w-none [-webkit-user-drag:none]"
+      :class="portrait ? 'h-full w-auto' : 'h-auto w-full'"
+      :style="{ transform }"
+      @load="thumbLoaded"
+      @error="thumbFailed = true"
+    />
+    <img
       ref="image"
+      data-preview-image-main
       :src="src"
       :alt="alt"
       referrerpolicy="no-referrer"

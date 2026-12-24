@@ -252,6 +252,96 @@ describe('createPreviewSession', () => {
     }
   })
 
+  it('远程 URL 图像忽略 resource.updatedAt 波动，reload() 仅对代理路径追加 refresh=1 且关闭/切换后归零', async () => {
+    const remoteLoc = 'https://' + 'example.test/pic.jpg?sig=abc'
+    const open = ref(true)
+    const remoteImg = ref<ResourceView | null>(
+      resourceOf(
+        {
+          ...fileSource({
+            id: 'url-img-1',
+            type: 'url',
+            location: remoteLoc,
+            mediaUrl: '/resource-media/url-img-1',
+            available: true
+          })
+        },
+        ResourceKind.ResourceKindImage
+      )
+    )
+    const session = createPreviewSession({ open: () => open.value, resource: () => remoteImg.value })
+    try {
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: '/resource-media/url-img-1',
+        status: 'loading'
+      })
+      const initialKey = session.state.value.kind === 'image' ? session.state.value.mediaKey : ''
+      session.onMediaLoaded(initialKey)
+      expect(session.state.value).toMatchObject({ status: 'ready' })
+
+      // 元数据/标签更新引起 updatedAt 变化，远程图像不应退回 loading
+      remoteImg.value = { ...remoteImg.value!, updatedAt: 9999 }
+      await nextTick()
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        mediaKey: initialKey,
+        src: '/resource-media/url-img-1',
+        status: 'ready'
+      })
+
+      // 手动 reload() 递增 epoch 并追加 refresh=1&r=1
+      session.reload()
+      await nextTick()
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: '/resource-media/url-img-1?refresh=1&r=1',
+        status: 'loading'
+      })
+      expect(session.state.value.kind === 'image' ? session.state.value.mediaKey : '').not.toBe(initialKey)
+
+      // 关闭再打开后 reloadEpoch 归零，重新命中缓存而不带 refresh=1
+      open.value = false
+      await nextTick()
+      open.value = true
+      await nextTick()
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: '/resource-media/url-img-1',
+        status: 'loading'
+      })
+
+      // LocalServer 绝对代理地址也识别 /s/<token>/resource-media/
+      const localProxyUrl = 'http://' + '127.0.0.1:43210/s/tok/resource-media/url-img-2'
+      remoteImg.value = resourceOf(
+        fileSource({ id: 'url-img-2', type: 'url', location: remoteLoc, mediaUrl: localProxyUrl }),
+        ResourceKind.ResourceKindImage
+      )
+      await nextTick()
+      session.reload()
+      await nextTick()
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: `${localProxyUrl}?refresh=1&r=1`
+      })
+
+      // 无后端回退到外链签名 URL 时，reload() 绝不篡改外部 query
+      remoteImg.value = resourceOf(
+        fileSource({ id: 'url-img-3', type: 'url', location: remoteLoc, mediaUrl: null }),
+        ResourceKind.ResourceKindImage
+      )
+      await nextTick()
+      session.reload()
+      await nextTick()
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: remoteLoc
+      })
+    } finally {
+      session.dispose()
+    }
+  })
+
   it('text 模式支持 ready、截断提示以及非 2xx 与网络错误失败态', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const resource = ref<ResourceView | null>(

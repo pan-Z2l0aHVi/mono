@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,20 @@ const PendingPathPrefix = "/pending-resource-media/"
 // unavailableQueueDepth 限制待回写的不可达 Source 数量。队列满时丢弃而不是阻塞响应：
 // 下一次媒体请求或目录监听会补上同一个结论。
 const unavailableQueueDepth = 256
+
+const (
+	remoteImageMaxConcurrency     = 6
+	remoteImageUpstreamTimeout    = 5 * time.Minute
+	remoteImageStreamChunkSize    = 32 * 1024
+	remoteImageSniffBaseBytes     = 512
+	remoteImageSniffMaxBytes      = 4096
+	svgImageContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+)
+
+// RemoteImageFetcher 抽象远端原图下载流抓取能力（无 10s 硬超时，由调用方 ctx 控制）。
+type RemoteImageFetcher interface {
+	GetDownloadStreamWithMeta(ctx context.Context, targetURL string) (RemoteStreamResult, error)
+}
 
 type sourceStore interface {
 	Get(ctx context.Context, q storage.Queryer, id string) (storage.SourceModel, error)
@@ -57,6 +72,9 @@ type Handler struct {
 	query                  storage.Queryer
 	previews               *PendingPreviewRegistry
 	thumbs                 *ThumbnailStore
+	remoteImages           *RemoteImageCache
+	remoteImageFetcher     RemoteImageFetcher
+	remoteImageSem         chan struct{}
 	reporter               AvailabilityReporter
 	urlUnavailableReporter func(ctx context.Context, sourceID string, location string, observedAt int64) (bool, error)
 	pendingURLKindResolver func(location string) (storage.ResourceKind, bool)
@@ -79,12 +97,23 @@ func NewHandler(sources sourceStore, query storage.Queryer, previews *PendingPre
 		query:          query,
 		previews:       previews,
 		thumbs:         thumbs,
+		remoteImageSem: make(chan struct{}, remoteImageMaxConcurrency),
 		reporter:       reporter,
 		unavailableCh:  make(chan unavailableReport, unavailableQueueDepth),
 		drainCompleted: make(chan struct{}),
 	}
 	go h.drainUnavailable()
 	return h
+}
+
+// SetRemoteImageCache 注入远程原图磁盘 LRU 缓存，由 library.NewRuntime 装配。
+func (h *Handler) SetRemoteImageCache(cache *RemoteImageCache) {
+	h.remoteImages = cache
+}
+
+// SetRemoteImageFetcher 注入远程原图流式回源抓取器（复用系统代理与连接池），由 library.NewRuntime 装配。
+func (h *Handler) SetRemoteImageFetcher(fetcher RemoteImageFetcher) {
+	h.remoteImageFetcher = fetcher
 }
 
 // SetPendingURLKindResolver 注入待预览无扩展名 URL 的探测缓存查询函数，使 servePendingThumbnail 复用 PrepareFilePreview 的探测结论。
@@ -206,7 +235,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	source, err := h.sources.Get(r.Context(), h.query, sourceID)
-	if err != nil || source.Type != storage.SourceTypeFile || !source.Available {
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if source.Type == storage.SourceTypeURL {
+		if core.ResourceKindForSource(source) != storage.ResourceKindImage {
+			http.NotFound(w, r)
+			return
+		}
+		h.serveRemoteImageForSource(w, r, source)
+		return
+	}
+	if source.Type != storage.SourceTypeFile || !source.Available {
 		// 库内已经是不可用（或已删除），无需回写：这条路径连指纹刷新也不会发生。
 		http.NotFound(w, r)
 		return
@@ -548,6 +589,265 @@ func (h *Handler) serveLocalFileForSource(w http.ResponseWriter, r *http.Request
 		w.Header().Set("Content-Type", contentType)
 	}
 	http.ServeContent(w, r, filepath.Base(location), info.ModTime(), file)
+}
+
+func isSVGContentType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return strings.EqualFold(strings.TrimSpace(contentType), "image/svg+xml")
+	}
+	return strings.EqualFold(strings.TrimSpace(mediaType), "image/svg+xml")
+}
+
+func readRemoteImageSniffPrefix(body io.Reader) ([]byte, bool, error) {
+	base := make([]byte, remoteImageSniffBaseBytes)
+	n, err := io.ReadFull(body, base)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, false, err
+	}
+	head := base[:n]
+	hitEOF := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+	if hitEOF || !needsExtendedSVGSniff(head) {
+		return head, hitEOF, nil
+	}
+	extra := make([]byte, remoteImageSniffMaxBytes-len(head))
+	m, err2 := io.ReadFull(body, extra)
+	if err2 != nil && !errors.Is(err2, io.EOF) && !errors.Is(err2, io.ErrUnexpectedEOF) {
+		return nil, false, err2
+	}
+	if m > 0 {
+		head = append(head, extra[:m]...)
+	}
+	hitEOF = errors.Is(err2, io.EOF) || errors.Is(err2, io.ErrUnexpectedEOF)
+	return head, hitEOF, nil
+}
+
+func (h *Handler) serveRemoteImageAsset(w http.ResponseWriter, r *http.Request, asset *RemoteImageAsset) {
+	defer asset.Close()
+	w.Header().Set("Content-Type", asset.ContentType)
+	if isSVGContentType(asset.ContentType) {
+		w.Header().Set("Content-Security-Policy", svgImageContentSecurityPolicy)
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", asset.ETag)
+	http.ServeContent(w, r, asset.Name, time.Time{}, asset.File)
+}
+
+// serveRemoteImageForSource 为远程图像 Source 提供流式代理与持久磁盘 LRU 缓存：
+// 命中缓存直接以不可变 ETag 响应；未命中或 ?refresh=1 时一边按 32 KiB 刷向 WebView（支持渐进渲染）
+// 一边写入临时文件，校验完整后原子落盘。available=false 不阻塞预览，以便已缓存或临时恢复的外链可正常打开。
+func (h *Handler) serveRemoteImageForSource(w http.ResponseWriter, r *http.Request, source storage.SourceModel) {
+	if !isHTTPURL(source.Location) {
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
+		return
+	}
+
+	refresh := r.URL.Query().Get("refresh") == "1"
+	if !refresh && h.remoteImages != nil {
+		if asset, ok := h.remoteImages.Open(source.ID, source.Location); ok {
+			h.serveRemoteImageAsset(w, r, asset)
+			return
+		}
+	}
+
+	if r.Method == http.MethodHead {
+		// HEAD 对远程原图采用纯缓存探测语义，未命中直接 404，不触发整图回源下载。
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
+		return
+	}
+
+	if h.remoteImageFetcher == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		return
+	}
+
+	if h.remoteImageSem != nil {
+		select {
+		case h.remoteImageSem <- struct{}{}:
+			defer func() { <-h.remoteImageSem }()
+		case <-r.Context().Done():
+			return
+		}
+	}
+
+	var gen, seq uint64
+	if h.remoteImages != nil {
+		gen = h.remoteImages.SourceGen(source.ID)
+		seq = h.remoteImages.NextSeq()
+	}
+
+	upstreamCtx, cancel := context.WithTimeout(r.Context(), remoteImageUpstreamTimeout)
+	defer cancel()
+
+	resp, err := h.remoteImageFetcher.GetDownloadStreamWithMeta(upstreamCtx, source.Location)
+	if err != nil {
+		if r.Context().Err() != nil {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		var statusErr interface{ HTTPStatus() int }
+		if errors.As(err, &statusErr) {
+			code := statusErr.HTTPStatus()
+			if code == http.StatusNotFound || code == http.StatusGone {
+				h.EnqueueURLUnavailable(source.ID, source.Location, time.Now().UnixMilli())
+				http.NotFound(w, r)
+				return
+			}
+		}
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	head, hitEOF, readErr := readRemoteImageSniffPrefix(resp.Body)
+	if readErr != nil {
+		if r.Context().Err() != nil {
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		return
+	}
+	if len(head) == 0 {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		return
+	}
+
+	contentType, valid := sniffRemoteImageContentType(resp.ContentType, head)
+	if !valid {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
+		return
+	}
+
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "no-store")
+	if isSVGContentType(contentType) {
+		w.Header().Set("Content-Security-Policy", svgImageContentSecurityPolicy)
+	}
+	if resp.ContentLength > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
+	}
+	w.WriteHeader(http.StatusOK)
+
+	flusher, _ := w.(http.Flusher)
+
+	var (
+		tmpFile    *os.File
+		tmpPath    string
+		maxSingle  int64
+		tempFailed bool
+		committed  bool
+	)
+	if h.remoteImages != nil {
+		maxSingle = h.remoteImages.MaxSingleBytes()
+		if resp.ContentLength <= 0 || resp.ContentLength <= maxSingle {
+			if f, p, tmpErr := h.remoteImages.CreateTempFile(); tmpErr == nil {
+				tmpFile = f
+				tmpPath = p
+			} else {
+				tempFailed = true
+				log.Printf("interweave: remote image cache create temp file failed: %v", tmpErr)
+			}
+		}
+	}
+	defer func() {
+		if tmpFile != nil {
+			_ = tmpFile.Close()
+		}
+		if !committed && tmpPath != "" {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	abortTemp := func() {
+		tempFailed = true
+		if tmpFile != nil {
+			_ = tmpFile.Close()
+			tmpFile = nil
+		}
+		if tmpPath != "" {
+			_ = os.Remove(tmpPath)
+			tmpPath = ""
+		}
+	}
+
+	var totalWritten int64
+	writeChunk := func(chunk []byte) bool {
+		if len(chunk) == 0 {
+			return true
+		}
+		if _, writeErr := w.Write(chunk); writeErr != nil {
+			return false
+		}
+		if flusher != nil {
+			flusher.Flush()
+		}
+		totalWritten += int64(len(chunk))
+		if tmpFile != nil && !tempFailed {
+			if maxSingle > 0 && totalWritten > maxSingle {
+				abortTemp()
+			} else if _, tmpWriteErr := tmpFile.Write(chunk); tmpWriteErr != nil {
+				log.Printf("interweave: remote image cache temp write failed: %v", tmpWriteErr)
+				abortTemp()
+			}
+		}
+		return true
+	}
+
+	if !writeChunk(head) {
+		return
+	}
+
+	streamComplete := hitEOF
+	if !hitEOF {
+		buf := make([]byte, remoteImageStreamChunkSize)
+		for {
+			n, chunkErr := resp.Body.Read(buf)
+			if n > 0 {
+				if !writeChunk(buf[:n]) {
+					return
+				}
+			}
+			if chunkErr == io.EOF {
+				streamComplete = true
+				break
+			}
+			if chunkErr != nil {
+				return
+			}
+		}
+	}
+
+	if !streamComplete || tmpFile == nil || tempFailed || r.Context().Err() != nil || totalWritten <= 0 || (maxSingle > 0 && totalWritten > maxSingle) {
+		return
+	}
+	if resp.ContentLength > 0 {
+		if totalWritten != resp.ContentLength {
+			return
+		}
+	} else if !validateRemoteImageComplete(contentType, head, tmpFile, totalWritten) {
+		log.Printf("interweave: remote image cache skipped incomplete unknown-length %s (%d bytes) for source %q", contentType, totalWritten, source.ID) //nolint:gosec // %q escapes control characters
+		return
+	}
+
+	if err := tmpFile.Close(); err != nil {
+		tmpFile = nil
+		return
+	}
+	tmpFile = nil
+
+	if err := h.remoteImages.Commit(source.ID, source.Location, tmpPath, contentType, totalWritten, gen, seq); err != nil {
+		if !errors.Is(err, errRemoteImageStaleCommit) && !errors.Is(err, errRemoteImageCacheClosed) {
+			log.Printf("interweave: remote image cache commit failed for source %q: %v", source.ID, err) //nolint:gosec // %q escapes control characters
+		}
+		return
+	}
+	committed = true
 }
 
 func (h *Handler) enqueueUnavailable(sourceID string) {
