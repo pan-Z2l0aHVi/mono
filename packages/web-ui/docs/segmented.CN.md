@@ -217,7 +217,7 @@ const lockedView = ref('list')
 纯图标 trigger 需各自提供 `aria-label` 以保证无障碍可访问性。
 
 ```tsx
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -255,7 +255,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { ref } from 'vue'
 
 const view = ref('grid')

@@ -2,11 +2,11 @@ import '..'
 import '@/components/icon'
 import '@/components/option'
 
+import { lucideUser } from '@greypan/icons'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiIcon } from '@/components/icon'
-import { lucideUser } from '@/icons'
 import { cleanupElement, flush, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
 import { resolveEffectiveVisibleCount } from '@/shared/token-selection'
 

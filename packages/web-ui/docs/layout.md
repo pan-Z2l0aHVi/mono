@@ -99,7 +99,7 @@ const open = ref(false)
 Set `no-sidebar` to omit the sidebar, toggles, and mobile drawer so the content column spans the full width.
 
 ```tsx
-import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -177,7 +177,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const tab = ref('home')

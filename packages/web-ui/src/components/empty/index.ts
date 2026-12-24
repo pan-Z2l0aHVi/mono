@@ -1,12 +1,12 @@
 import '@/components/icon'
 
+import { andrsrxnInbox } from '@greypan/icons'
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 
-import { andrsrxnInbox } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
@@ -31,7 +31,7 @@ const FALLBACK_ICON_SIZE = 48
  * 去读 computed style 再回写属性。样式因此全部落在 CSS 上，调用方换尺寸只写变量。
  *
  * 副作用导入 `@/components/icon` 保留：`icon` 插槽的既有写法只 import 图标数据
- * （`@greypan/web-ui/icons`），组件注册由这里提供。
+ * （`@greypan/icons`），组件注册由这里提供。
  */
 @customElement('web-ui-empty')
 export class WebUiEmpty extends LitElement {

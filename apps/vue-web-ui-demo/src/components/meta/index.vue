@@ -10,8 +10,6 @@ import {
   MDM_TABLE_GLOW_RIGHT_CLASSES,
   MDM_TABLE_SHELL_CLASS
 } from '@greypan/doc-demo-kit'
-import type { MetaNode } from '@greypan/md-to-meta'
-import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import {
   cooliconsHeading1Bulk,
   cooliconsHeading2Bulk,
@@ -19,7 +17,9 @@ import {
   cooliconsHeading4Bulk,
   cooliconsHeading5Bulk,
   cooliconsHeading6Bulk
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { MetaNode } from '@greypan/md-to-meta'
+import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
 import Codeblock from '../codeblock/index.vue'

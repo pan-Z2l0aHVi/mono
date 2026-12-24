@@ -3,6 +3,12 @@ import 'virtual:mdm-theme.css'
 
 import { DEFAULT_THEME_ACCENT, THEME_ACCENT_PRESETS } from '@greypan/doc-demo-kit'
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
+import {
+  icOutlineMotionPhotosOff,
+  lucidePalette,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
+} from '@greypan/icons'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import type {
   WebUiButton,
@@ -15,12 +21,6 @@ import type {
   WebUiSelect,
   WebUiTheme
 } from '@greypan/web-ui'
-import {
-  icOutlineMotionPhotosOff,
-  lucidePalette,
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/web-ui/icons'
 import { createHead } from '@unhead/vue/client'
 import { createPinia, disposePinia } from 'pinia'
 import { describe, expect, it } from 'vite-plus/test'

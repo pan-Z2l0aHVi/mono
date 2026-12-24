@@ -61,7 +61,7 @@ export default function Demo() {
 通过 `prefix` 与 `suffix` 插槽在输入区两侧放置图标或文字，空插槽自动收起不占间距。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -92,7 +92,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -125,7 +125,7 @@ export default function Demo() {
 `disabled` 禁用交互并降低透明度，`readonly` 保留选中复制但拒绝输入且隐藏清除按钮。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -152,7 +152,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -161,7 +161,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 通过 `variant` 切换 `glass`（默认）、`secondary`（浅灰填充）与 `ghost`（透明无边框）外观。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -190,7 +190,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 

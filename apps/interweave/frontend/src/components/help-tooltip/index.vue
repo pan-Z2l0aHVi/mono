@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideCircleQuestionMark } from '@greypan/web-ui/icons'
+import { lucideCircleQuestionMark } from '@greypan/icons'
 import { computed, type CSSProperties } from 'vue'
 
 export type HelpTooltipSide = 'right' | 'left'

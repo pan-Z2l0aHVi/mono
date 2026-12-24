@@ -6,8 +6,8 @@ import {
   type ThemeAccent,
   type ThemeAccentId
 } from '@greypan/doc-demo-kit'
+import { lucideChevronDown, lucidePalette } from '@greypan/icons'
 import type { WebUiDropdown, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown, lucidePalette } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const GRID_COLUMNS = 4

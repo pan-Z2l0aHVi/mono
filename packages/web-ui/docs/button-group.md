@@ -37,7 +37,7 @@ export default function Demo() {
 Members can be icon-only, text-only, or mixed with `prefix`/`suffix` icons at a unified `30px` height.
 
 ```tsx
-import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -130,7 +130,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight } from '@greypan/icons'
 </script>
 ```
 
@@ -139,7 +139,7 @@ import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
 Set `direction="vertical"` to stack members vertically with horizontal dividers between them.
 
 ```tsx
-import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -174,7 +174,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -239,7 +239,7 @@ export default function Demo() {
 Use `--wui-button-group-divider-length` (default `14px`) to control divider height in horizontal mode or width in vertical mode.
 
 ```tsx
-import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -296,7 +296,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus } from '@greypan/icons'
 </script>
 ```
 

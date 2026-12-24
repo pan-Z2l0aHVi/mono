@@ -252,7 +252,7 @@ const meta = [
     ]
   },
   { label: 'h2', id: 'section-16', content: "SSR" },
-  { label: 'p', content: "All JavaScript entry points (<code>@greypan/web-ui</code>, <code>@greypan/web-ui/components/*</code>, <code>@greypan/web-ui/icons</code>, and <code>@greypan/web-ui/vite</code>) are safe to import in a DOM-less Node.js ESM environment without throwing <code>ReferenceError</code>." },
+  { label: 'p', content: "All JavaScript entry points (<code>@greypan/web-ui</code>, <code>@greypan/web-ui/components/*</code>, and <code>@greypan/web-ui/vite</code>) are safe to import in a DOM-less Node.js ESM environment without throwing <code>ReferenceError</code>." },
   {
     label: 'ul',
     children: [
@@ -264,10 +264,10 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>: Named built-in icon definitions and <code>iconGallery</code> metadata for use with <code>&lt;web-ui-icon></code>." },
     { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>: Exports <code>webUiOptimizeDeps</code> for Vite <code>optimizeDeps.include</code> and <code>webUiCodeSplittingGroups()</code> for Rolldown <code>output.codeSplitting.groups</code> on Vite 8+." }
     ]
   },
+  { label: 'p', content: "For tree-shakeable built-in icon definitions to pass to <code>&lt;web-ui-icon></code>, install the standalone <code>@greypan/icons</code> package." },
   { label: 'h2', id: 'section-18', content: "License" },
   { label: 'p', content: "MIT" }
 ]

@@ -93,7 +93,7 @@ const open = ref(false)
 设置 `no-sidebar` 移除 sidebar、toggle 与移动端 drawer，让内容列占满整行。
 
 ```tsx
-import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -163,7 +163,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideHouse, lucideShoppingCart, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const tab = ref('home')

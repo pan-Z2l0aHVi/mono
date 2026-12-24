@@ -1,7 +1,7 @@
 import { createSearchController } from '@greypan/doc-demo-kit'
 import { WEB_UI_SEARCH_ITEMS } from '@greypan/doc-demo-kit/web-ui-catalog'
+import { lucideSearch } from '@greypan/icons'
 import type { WebUiInput, WebUiPopover } from '@greypan/web-ui'
-import { lucideSearch } from '@greypan/web-ui/icons'
 import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 

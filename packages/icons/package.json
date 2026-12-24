@@ -1,0 +1,108 @@
+{
+  "name": "@greypan/icons",
+  "version": "0.1.0",
+  "description": "Tree-shakeable Iconify icon data modules for @greypan/web-ui and monorepo apps",
+  "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://github.com/pan-Z2l0aHVi/mono/tree/main/packages/icons",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/icons"
+  },
+  "keywords": [
+    "icons",
+    "iconify",
+    "svg",
+    "typescript",
+    "esm",
+    "tree-shakeable"
+  ],
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch --clean=false",
+    "generate-icons": "node --experimental-strip-types scripts/generate-icons.ts"
+  },
+  "dependencies": {
+    "@iconify/types": "catalog:"
+  },
+  "devDependencies": {
+    "@greypan/tsconfig": "workspace:*",
+    "@iconify-json/akar-icons": "catalog:",
+    "@iconify-json/andrsrxn": "catalog:",
+    "@iconify-json/ant-design": "catalog:",
+    "@iconify-json/bi": "catalog:",
+    "@iconify-json/carbon": "catalog:",
+    "@iconify-json/catppuccin": "catalog:",
+    "@iconify-json/ci": "catalog:",
+    "@iconify-json/codex": "catalog:",
+    "@iconify-json/codicon": "catalog:",
+    "@iconify-json/coolicons": "catalog:",
+    "@iconify-json/emojione-monotone": "catalog:",
+    "@iconify-json/fluent": "catalog:",
+    "@iconify-json/gg": "catalog:",
+    "@iconify-json/gravity-ui": "catalog:",
+    "@iconify-json/heroicons": "catalog:",
+    "@iconify-json/hugeicons": "catalog:",
+    "@iconify-json/ic": "catalog:",
+    "@iconify-json/icon-park-outline": "catalog:",
+    "@iconify-json/icon-park-solid": "catalog:",
+    "@iconify-json/iconmind": "catalog:",
+    "@iconify-json/ix": "catalog:",
+    "@iconify-json/jam": "catalog:",
+    "@iconify-json/keyline-icons": "catalog:",
+    "@iconify-json/lucide": "catalog:",
+    "@iconify-json/material-symbols": "catalog:",
+    "@iconify-json/mdi": "catalog:",
+    "@iconify-json/octicon": "catalog:",
+    "@iconify-json/ooui": "catalog:",
+    "@iconify-json/pajamas": "catalog:",
+    "@iconify-json/pepicons-pop": "catalog:",
+    "@iconify-json/radix-icons": "catalog:",
+    "@iconify-json/skill-icons": "catalog:",
+    "@iconify-json/tabler": "catalog:",
+    "@iconify-json/thesvg-color": "catalog:",
+    "@iconify-json/uix": "catalog:",
+    "@iconify-json/uix-sharp": "catalog:",
+    "@iconify-json/vadivam": "catalog:",
+    "@iconify-json/vscode-icons": "catalog:",
+    "@iconify-json/withicons": "catalog:",
+    "@iconify-json/wordpress": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "browserslist": [
+    "Chrome >=111",
+    "Edge >=111",
+    "Safari >=16.4",
+    "iOS >=16.4",
+    "Firefox >=128",
+    "not dead"
+  ]
+}

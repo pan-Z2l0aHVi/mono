@@ -1,6 +1,14 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
+import {
+  lucideSunMoon,
+  lucideMoon,
+  lucidePalette,
+  lucideSun,
+  materialSymbolsMotionPhotosAutoOutlineRounded,
+  materialSymbolsMotionPhotosOnOutlineRounded
+} from '@greypan/icons'
 import type {
   WebUiButton,
   WebUiIcon,
@@ -11,14 +19,6 @@ import type {
   WebUiToast
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import {
-  lucideSunMoon,
-  lucideMoon,
-  lucidePalette,
-  lucideSun,
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/web-ui/icons'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { act } from 'react'

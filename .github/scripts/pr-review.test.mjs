@@ -690,7 +690,7 @@ for (const [label, value] of [
     ':(exclude,glob)**/routeTree.gen.ts',
     ':(exclude,glob)**/typed-router.d.ts',
     ':(exclude,glob)**/auto-imports.d.ts',
-    ':(exclude,glob)packages/web-ui/src/icons/index.ts'
+    ':(exclude,glob)packages/icons/src/index.ts'
   ]
   assert.deepEqual(calls, [
     ['git', 'cat-file', '-e', `${otherSha}^{commit}`],
@@ -2624,9 +2624,9 @@ exit 2
       pathspecs: ['**/typed-router.d.ts'],
       samples: ['apps/vue-web-ui-demo/typed-router.d.ts']
     },
-    'packages/web-ui/src/icons/**': {
-      pathspecs: ['**/generated/**', 'packages/web-ui/src/icons/index.ts'],
-      samples: ['packages/web-ui/src/icons/index.ts', 'packages/web-ui/src/icons/generated/gallery.ts']
+    'packages/icons/src/**': {
+      pathspecs: ['**/generated/**', 'packages/icons/src/index.ts'],
+      samples: ['packages/icons/src/index.ts', 'packages/icons/src/generated/lucide-check.ts']
     }
   }
   assert.deepEqual(
@@ -2715,12 +2715,12 @@ exit 2
     .filter(([, value]) => value === 'unset')
     .map(([filePath]) => filePath)
     .sort(compareStrings)
-  const expectedDiffUnsetFiles = matchedBy(['apps/*/src/generated/**', 'packages/web-ui/src/icons/generated/**'])
+  const expectedDiffUnsetFiles = matchedBy(['apps/*/src/generated/**', 'packages/icons/src/generated/**'])
   assert.ok(expectedDiffUnsetFiles.length > 0, 'expected diff-unset generated directories must match tracked files')
   assert.deepEqual(
     diffUnsetFiles,
     expectedDiffUnsetFiles,
-    '.gitattributes -diff (diff: unset) must only apply to apps/*/src/generated/** and packages/web-ui/src/icons/generated/**'
+    '.gitattributes -diff (diff: unset) must only apply to apps/*/src/generated/** and packages/icons/src/generated/**'
   )
 
   // 集合断言挡不住 glob 写错：把每条 deny 的样例路径与一个手写源码文件做成真实 diff，

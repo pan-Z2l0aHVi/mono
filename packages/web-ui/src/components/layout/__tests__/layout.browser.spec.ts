@@ -2,12 +2,12 @@ import '..'
 import '../../../classes/glow.css'
 import '../../theme'
 
+import { iconmindSidebarOutlineRegular } from '@greypan/icons'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiDrawer } from '@/components/drawer'
 import type { WebUiIcon } from '@/components/icon'
-import { iconmindSidebarOutlineRegular } from '@/icons'
 import { getDialog, pollUntil, query, queryA11y, waitForAnimationsToFinish, waitForFrame } from '@/shared/test-utils'
 import { scrollWindowTo, setViewport } from '@/shared/test-utils/viewport'
 

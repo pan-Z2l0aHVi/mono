@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight } from '@greypan/icons'
 
 defineProps<{
   canGoBack: boolean

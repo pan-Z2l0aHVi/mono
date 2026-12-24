@@ -20,8 +20,6 @@ import {
   NAV_SECTIONS,
   type NavSectionId
 } from '@greypan/doc-demo-kit/web-ui-catalog'
-import type { WebUiCollapse, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
   lucideChevronRight,
@@ -33,7 +31,9 @@ import {
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded,
   octiconMarkGithub24
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiCollapse, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   OverlayScrollbarsComponent,

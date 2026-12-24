@@ -11,7 +11,7 @@
 点击触发元素切换浮层卡片，点击外部区域或按 Escape 关闭。
 
 ```tsx
-import { lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideSparkles } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -70,7 +70,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideSparkles } from '@greypan/icons'
 </script>
 ```
 

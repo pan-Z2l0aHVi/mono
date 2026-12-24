@@ -79,7 +79,7 @@ export default function Demo() {
 Places `web-ui-button` controls inside the `prefix` and `suffix` slots—mixing icon vs. text buttons and `ghost` vs. `secondary` variants—as compact real-world micro-scenarios.
 
 ```tsx
-import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -368,7 +368,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/icons'
 import { ref } from 'vue'
 
 const prompt = ref('')

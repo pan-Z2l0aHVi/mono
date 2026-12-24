@@ -1,7 +1,7 @@
 /**
  * 消费方 Vite 配置里 `optimizeDeps.include` 要补的 web-ui 运行时依赖。
  *
- * web-ui 的组件从自己的 dist 里带出 `lit`、`@lit/context`、`@floating-ui/dom` 这些裸依赖。它们不在
+ * web-ui 的组件从自己的 dist 里带出 `@greypan/icons`、`lit`、`@lit/context`、`@floating-ui/dom` 这些裸依赖。它们不在
  * 应用的 dependencies 里，应用自己解析不到，写裸名会被 Vite 静默跳过，于是 Vite 直到请求模块时才
  * 发现它们并打印 `optimized dependencies changed. reloading`，那一次模块加载就失败了（症状是
  * `Failed to fetch dynamically imported module`）。条目里的 `>` 是 Vite 的「从某个包的角度解析」
@@ -26,6 +26,7 @@
  * 直接引用它，不要复制条目。
  */
 export const webUiOptimizeDeps: string[] = [
+  '@greypan/web-ui > @greypan/icons',
   '@greypan/web-ui > lit',
   '@greypan/web-ui > @lit/context',
   '@greypan/web-ui > @floating-ui/dom',
@@ -52,19 +53,24 @@ export interface WebUiCodeSplittingGroup {
 }
 
 const WEB_UI_DIST_PREFIX = String.raw`^(?!\0).*[\\/](?:packages[\\/]web-ui|@greypan[\\/]web-ui)[\\/]dist[\\/]`
+const ICONS_DIST_PREFIX = String.raw`^(?!\0).*[\\/](?:packages[\\/]icons|@greypan[\\/]icons)[\\/]dist[\\/]`
 const JS_MODULE_SUFFIX = String.raw`\.m?js(?:\?[^#]*)?$`
 
 function createWebUiDistMatcher(subpathPattern: string): RegExp {
   return new RegExp(`${WEB_UI_DIST_PREFIX}${subpathPattern}${JS_MODULE_SUFFIX}`)
 }
 
+function createIconsDistMatcher(subpathPattern: string): RegExp {
+  return new RegExp(`${ICONS_DIST_PREFIX}${subpathPattern}${JS_MODULE_SUFFIX}`)
+}
+
 /**
- * 适用于 Vite 8+（Rolldown）消费方的推荐分包分组，用于合并多路由按需引入 `@greypan/web-ui` 时
- * 首屏产生的细碎 Lit 运行时、图标、内部共享模块与首屏共享组件 chunk。
+ * 适用于 Vite 8+（Rolldown）消费方的推荐分包分组，用于合并多路由按需引入 `@greypan/web-ui` 与
+ * `@greypan/icons` 时首屏产生的细碎 Lit 运行时、图标、内部共享模块与首屏共享组件 chunk。
  *
  * 所有分组均限定 `tags: ['$initial']` 与 `includeDependenciesRecursively: false`，仅合并首屏入口
  * 静态依赖链中已引用的模块，绝不把懒加载路由的组件、图标或重型共享模块拉进首屏，也不吞并
- * `dist/icons/generated/gallery.js` 等大目录模块与 `dist/components/index.js` 根 barrel。
+ * `@greypan/icons` 根 barrel 与 `@greypan/web-ui` `dist/components/index.js` 根 barrel。
  *
  * ```ts
  * import { webUiCodeSplittingGroups } from '@greypan/web-ui/vite'
@@ -93,8 +99,7 @@ export function webUiCodeSplittingGroups(): WebUiCodeSplittingGroup[] {
     },
     {
       name: 'web-ui-icons',
-      // 排除 `dist/icons/gallery.js` 与 `dist/icons/.../gallery.js`，不误排 `lucide-gallery-vertical-end.js` 等真实图标。
-      test: createWebUiDistMatcher(String.raw`icons[\\/](?!(?:.*[\\/])?gallery\.m?js(?:\?|$)).*`),
+      test: createIconsDistMatcher(String.raw`generated[\\/].*`),
       priority: 25,
       tags: ['$initial'],
       includeDependenciesRecursively: false,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createSearchController } from '@greypan/doc-demo-kit'
+import { lucideSearch } from '@greypan/icons'
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
-import { lucideSearch } from '@greypan/web-ui/icons'
 import { computed, onMounted, onScopeDispose, onUpdated, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 

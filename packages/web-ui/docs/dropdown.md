@@ -11,7 +11,7 @@ A dropdown menu that pairs a `trigger` slot with menu items, dividers, group hea
 Place an interactive element in the `trigger` slot and render `<web-ui-dropdown-item>` and `<web-ui-dropdown-divider>` children as the menu.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -48,7 +48,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -57,7 +57,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Use `prefix` and `suffix` slots for icons and shortcut labels, and `<web-ui-dropdown-header>` to title a group.
 
 ```tsx
-import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -104,7 +104,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/icons'
 </script>
 ```
 
@@ -113,7 +113,7 @@ import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/ico
 Add `submenu` to a menu item and nest child items inside it to open cascading submenus on hover or with arrow keys.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -166,7 +166,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -175,7 +175,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Configure `trigger` with `click`, `hover`, `focus`, or `none` (space- or comma-separated) to control how gestures open the menu.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -224,7 +224,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -233,7 +233,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Set `placement` (default `bottom-start`) to position the panel, with automatic flipping and shifting when viewport space is tight.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -320,7 +320,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -329,7 +329,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Menus taller than the default `280px` maximum height scroll vertically inside the panel, while shorter menus size to fit.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 const timezones = [
   'UTC-08:00 Pacific Time',
@@ -401,7 +401,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 const timezones = [
   'UTC-08:00 Pacific Time',
@@ -427,8 +427,8 @@ const timezones = [
 Call `show()` and `hide()` on the element to open or close all menu levels programmatically, or set `disabled` to block opening.
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -504,8 +504,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const menu = useTemplateRef<WebUiDropdown>('menu')
@@ -517,8 +517,8 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 Bind `open` and sync it from `open-change` to control menu visibility from application state.
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdownItem } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useCallback, useState } from 'react'
 
 export default function Demo() {
@@ -593,7 +593,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(false)

@@ -1,6 +1,14 @@
 import '@/components/button'
 import '@/components/icon'
 
+import {
+  lucideChevronLeft,
+  lucideChevronRight,
+  lucideMinus,
+  lucidePlus,
+  oouiClose,
+  radixIconsReset
+} from '@greypan/icons'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
@@ -9,7 +17,6 @@ import { styleMap } from 'lit/directives/style-map.js'
 import modalSurface from '@/assets/modal-surface.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
-import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus, oouiClose, radixIconsReset } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineModalDialog } from '@/shared/overlay/modal-dialog'

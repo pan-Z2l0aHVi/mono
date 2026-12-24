@@ -43,7 +43,7 @@ export default function Demo() {
 使用 `size` 传入裸像素数字或 CSS 长度即可调整按钮高度（默认取 `--wui-control-size`，即 `36px`）。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -76,7 +76,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -135,7 +135,7 @@ export default function Demo() {
 通过 `prefix` 和 `suffix` 具名 slot 在标签两侧放置图标或辅助内容。
 
 ```tsx
-import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -190,7 +190,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -199,7 +199,7 @@ import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/we
 设置 `icon` 将按钮渲染为正方形图标按钮，并在默认插槽中放入图标同时提供 `aria-label`。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -262,7 +262,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -460,7 +460,7 @@ function onCancelledClick(event: MouseEvent) {
 直接在 `<web-ui-button>` 宿主上覆盖间距和颜色变量，即可自定义内边距、插槽间距与各状态配色。
 
 ```tsx
-import { lucideUpload } from '@greypan/web-ui/icons'
+import { lucideUpload } from '@greypan/icons'
 import type { CSSProperties } from 'react'
 
 const successOnly = {
@@ -506,7 +506,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideUpload } from '@greypan/web-ui/icons'
+import { lucideUpload } from '@greypan/icons'
 import type { CSSProperties } from 'vue'
 
 const successOnly = {

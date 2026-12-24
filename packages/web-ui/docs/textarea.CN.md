@@ -61,7 +61,7 @@ export default function Demo() {
 通过 `prefix` 与 `suffix` slot 在首行左右两侧放置 `web-ui-button`，自由组合图标按钮与文字按钮、`ghost` 与 `secondary` 变体，构建贴近真实业务的微场景。
 
 ```tsx
-import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -348,7 +348,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideArrowRight, lucideClipboardPaste, lucideCopy, lucidePlus, lucideSparkles } from '@greypan/icons'
 import { ref } from 'vue'
 
 const prompt = ref('')

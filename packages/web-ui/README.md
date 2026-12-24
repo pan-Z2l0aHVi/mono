@@ -335,15 +335,16 @@ import '@greypan/web-ui/classes.css'
 
 ## SSR
 
-All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, `@greypan/web-ui/icons`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
+All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
 
 - **Imperative APIs on the server**: Calls such as `toast(...)` and its helpers (`toast.success`, `toast.info`, `toast.warning`, `toast.error`, `toast.close`, `toast.clear`) safely no-op when `document` / `window` are unavailable.
 - **Custom element registration & hydration**: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the `<web-ui-*>` host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads.
 
 ## Additional exports
 
-- **`@greypan/web-ui/icons`**: Named built-in icon definitions and `iconGallery` metadata for use with `<web-ui-icon>`.
 - **`@greypan/web-ui/vite`**: Exports `webUiOptimizeDeps` for Vite `optimizeDeps.include` and `webUiCodeSplittingGroups()` for Rolldown `output.codeSplitting.groups` on Vite 8+.
+
+For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install the standalone `@greypan/icons` package.
 
 ## License
 

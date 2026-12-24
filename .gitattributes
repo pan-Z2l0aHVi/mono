@@ -10,10 +10,10 @@ go.mod text eol=lf
 
 # Massive hashed or directory-scoped generated artifacts: collapse on GitHub and treat as binary in local `git diff` (use `--text` to inspect).
 apps/*/src/generated/** linguist-generated=true -diff
-packages/web-ui/src/icons/generated/** linguist-generated=true -diff
+packages/icons/src/generated/** linguist-generated=true -diff
 
 # Generated declarations and bindings: collapse on GitHub while keeping local `git diff` readable for contract changes.
-packages/web-ui/src/icons/index.ts linguist-generated=true
+packages/icons/src/index.ts linguist-generated=true
 apps/*/frontend/bindings/** linguist-generated=true
 apps/*-server/internal/gen/** linguist-generated=true
 **/routeTree.gen.ts linguist-generated=true

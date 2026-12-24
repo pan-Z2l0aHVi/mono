@@ -37,7 +37,7 @@ export default function Demo() {
 Use the default slot for text when `label` is omitted, and place icons in `prefix` or `suffix`.
 
 ```tsx
-import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
+import { lucideImage, lucideStar } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -70,7 +70,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideImage, lucideStar } from '@greypan/web-ui/icons'
+import { lucideImage, lucideStar } from '@greypan/icons'
 </script>
 ```
 

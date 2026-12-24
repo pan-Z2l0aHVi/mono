@@ -16,7 +16,6 @@ import {
   type CodeblockVariant,
   type TsJsFlavor
 } from '@greypan/doc-demo-kit'
-import type { MetaNode } from '@greypan/md-to-meta'
 import {
   akarIconsCircleCheck,
   lucideChevronDown,
@@ -24,7 +23,8 @@ import {
   lucideCircleAlert,
   lucideCopy,
   lucideRotateCcw
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { MetaNode } from '@greypan/md-to-meta'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
 

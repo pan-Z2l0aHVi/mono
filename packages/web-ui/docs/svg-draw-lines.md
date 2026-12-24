@@ -421,8 +421,8 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 Animates geometry elements inside nested open shadow roots such as `<web-ui-icon>`.
 
 ```tsx
+import { lucideStar } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideStar } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -482,8 +482,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideStar } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideStar } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
@@ -495,8 +495,8 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 Uses `no-autoplay` to keep the SVG fully drawn on mount until `replay()` is called manually.
 
 ```tsx
+import { lucideCheck } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideCheck } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -528,8 +528,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideCheck } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideCheck } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const lines = useTemplateRef<WebUiSvgDrawLines>('lines')

@@ -335,15 +335,16 @@ import '@greypan/web-ui/classes.css'
 
 ## SSR（服务端渲染）
 
-本包所有 JavaScript 入口（`@greypan/web-ui`、`@greypan/web-ui/components/*`、`@greypan/web-ui/icons` 与 `@greypan/web-ui/vite`）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。
+本包所有 JavaScript 入口（`@greypan/web-ui`、`@greypan/web-ui/components/*` 与 `@greypan/web-ui/vite`）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。
 
 - **服务端命令式 API 行为**：`toast(...)` 及其辅助方法（`toast.success`、`toast.info`、`toast.warning`、`toast.error`、`toast.close`、`toast.clear`）在无 `document` / `window` 时自动降级为安全 no-op。
 - **Custom Element 注册与客户端水合**：组件元素注册仅在浏览器端模块求值时执行；SSR 阶段框架会正常输出 `<web-ui-*>` 宿主标签，待客户端脚本加载后由浏览器完成元素升级与水合。
 
 ## 其他导出入口
 
-- **`@greypan/web-ui/icons`**：导出内置图标定义与 `iconGallery` 元数据，供 `<web-ui-icon>` 使用。
 - **`@greypan/web-ui/vite`**：导出 Vite `optimizeDeps.include` 所需的 `webUiOptimizeDeps`，以及适用于 Vite 8+（Rolldown）`output.codeSplitting.groups` 的 `webUiCodeSplittingGroups()`。
+
+需要配合 `<web-ui-icon>` 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 `@greypan/icons`。
 
 ## License
 

@@ -221,7 +221,7 @@ const lockedView = ref('list')
 Provide an `aria-label` on each icon-only `<web-ui-segmented-trigger>` so every option remains accessible.
 
 ```tsx
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -259,7 +259,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { ref } from 'vue'
 
 const view = ref('grid')

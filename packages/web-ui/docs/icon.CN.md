@@ -8,10 +8,10 @@
 
 ### 基础用法
 
-从 `@greypan/web-ui/icons` 导入图标对象，并通过 `icon` property 传入。
+从 `@greypan/icons` 导入图标对象，并通过 `icon` property 传入。
 
 ```tsx
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -52,7 +52,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
 </script>
 ```
 
@@ -111,7 +111,7 @@ const clock = {
 通过 `size`（像素，默认 `16`）按资产自身 viewBox 等比缩放图标。
 
 ```tsx
-import { lucideStar } from '@greypan/web-ui/icons'
+import { lucideStar } from '@greypan/icons'
 
 const sizes = [14, 18, 24, 32]
 
@@ -140,7 +140,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideStar } from '@greypan/web-ui/icons'
+import { lucideStar } from '@greypan/icons'
 
 const sizes = [14, 18, 24, 32]
 </script>
@@ -151,7 +151,7 @@ const sizes = [14, 18, 24, 32]
 通过 `color` 属性、`--wui-icon-color` 变量或继承文字颜色来设置图标配色。
 
 ```tsx
-import { lucideHeart } from '@greypan/web-ui/icons'
+import { lucideHeart } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -182,7 +182,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideHeart } from '@greypan/web-ui/icons'
+import { lucideHeart } from '@greypan/icons'
 </script>
 ```
 
@@ -191,7 +191,7 @@ import { lucideHeart } from '@greypan/web-ui/icons'
 开启 `spin` 为图标添加无限循环旋转动画，常用于加载指示。
 
 ```tsx
-import { lucideLoaderCircle } from '@greypan/web-ui/icons'
+import { lucideLoaderCircle } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -217,7 +217,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLoaderCircle } from '@greypan/web-ui/icons'
+import { lucideLoaderCircle } from '@greypan/icons'
 import { ref } from 'vue'
 
 const spinning = ref(true)
@@ -229,7 +229,7 @@ const spinning = ref(true)
 在 `<web-ui-button>` 的 `prefix` / `suffix` 插槽中使用图标，或搭配 `aria-label` 构成纯图标按钮。
 
 ```tsx
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -268,47 +268,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
-</script>
-```
-
-### 图标列表
-
-遍历 `@greypan/web-ui/icons` 导出的 `iconGallery` 即可浏览全部内置图标及其 camelCase 导出名。
-
-```tsx
-import { iconGallery } from '@greypan/web-ui/icons'
-
-export default function Demo() {
-  return (
-    <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4">
-      {Object.entries(iconGallery).map(([name, icon]) => (
-        <span key={name} className="flex min-w-0 w-full flex-col items-center gap-2">
-          <web-ui-icon icon={icon}></web-ui-icon>
-          <span className="w-full break-words text-center text-xs leading-tight text-(--wui-color-text-secondary)">
-            {name}
-          </span>
-        </span>
-      ))}
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="grid w-full grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4">
-    <span v-for="(icon, name) in iconGallery" :key="name" class="flex min-w-0 w-full flex-col items-center gap-2">
-      <web-ui-icon :icon="icon"></web-ui-icon>
-      <span class="w-full break-words text-center text-xs leading-tight text-(--wui-color-text-secondary)">
-        {{ name }}
-      </span>
-    </span>
-  </div>
-</template>
-
-<script setup lang="ts">
-import { iconGallery } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
 </script>
 ```
 

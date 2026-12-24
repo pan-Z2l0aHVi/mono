@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideTriangleAlert } from '@greypan/web-ui/icons'
+import { lucideTriangleAlert } from '@greypan/icons'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useAdaptiveThumbnailUrl } from '@/composables/use-adaptive-thumbnail-url'

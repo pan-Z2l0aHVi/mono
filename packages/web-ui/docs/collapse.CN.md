@@ -11,7 +11,7 @@
 绑定 `open` 并在 `open-change` 中回写 `detail.open`，使页面状态与面板展开状态保持同步。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -69,7 +69,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(false)
@@ -81,7 +81,7 @@ const open = ref(false)
 不监听 `open-change` 时面板会自动切换状态，静态设置 `open` 可让面板初始即展开且不播放进场动画。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
@@ -171,7 +171,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -180,7 +180,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 在默认插槽中放置 `<button>` 或 `<web-ui-button>` 等可交互元素，以获得键盘激活与 `aria-expanded` 同步。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -278,7 +278,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -287,7 +287,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 设置 `disabled` 会拦截触发点击并向触发元素同步 `disabled`，同时不影响已展开的内容。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -381,7 +381,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const disabled = ref(true)
@@ -393,8 +393,8 @@ const disabled = ref(true)
 调用 `show()`、`close()` 或 `toggle()` 可程序式播放开合动画，且不会派发 `open-change` 事件。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useRef, useState } from 'react'
 
 export default function Demo() {
@@ -480,8 +480,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref, useTemplateRef } from 'vue'
 
 const panel = useTemplateRef<WebUiCollapse>('panel')
@@ -500,7 +500,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 添加 `keep-mounted` 可在关闭时保留内容挂载（不可交互），从而保持其内部滚动位置与尺寸。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 
@@ -600,7 +600,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 </script>
 ```
@@ -610,7 +610,7 @@ const rows = Array.from({ length: 20 }, (_, index) => `列表项 ${index + 1}`)
 将 `peek` 设为任意 CSS 长度，使面板关闭时露出一段不可交互的预览区域而不是完全收起。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
@@ -700,7 +700,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const longRows = Array.from(
   { length: 8 },
   (_, index) => `段落 ${index + 1}：关闭时只露出前 80px，露出的这一截也点不动。`
@@ -713,7 +713,7 @@ const longRows = Array.from(
 通过 `--wui-collapse-peek-edge-ratio` 调整 `peek` 露出区域边缘的渐隐与模糊占比。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
@@ -811,7 +811,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const derivedRows = Array.from(
   { length: 6 },
   (_, index) => `段落 ${index + 1}：末端那 80px（200px × 0.4）是渐隐加模糊的区域。`
@@ -828,7 +828,7 @@ const cappedRows = Array.from(
 通过 `--wui-collapse-peek-edge`、`--wui-collapse-peek-edge-color` 和 `--wui-collapse-peek-edge-blur` 自定义渐隐长度、起色与模糊半径。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import type { CSSProperties } from 'react'
 
 export default function Demo() {
@@ -945,7 +945,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const blurRows = Array.from(
   { length: 5 },
   (_, index) => `段落 ${index + 1}：渐隐区长度由 token 设为 28px，模糊半径为 10px。`
@@ -962,7 +962,7 @@ const edgeColorRows = Array.from(
 添加 `horizontal` 可将动画轴切换为宽度方向（在宿主上加 `flex` 即可单行排布触发器与内容）。
 
 ```tsx
-import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
+import { radixIconsPanelLeftMinimized } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -1027,7 +1027,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
+import { radixIconsPanelLeftMinimized } from '@greypan/icons'
 </script>
 ```
 
@@ -1036,7 +1036,7 @@ import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
 在 `slot="content"` 中嵌套子级 `<web-ui-collapse>` 时，外层 `open-change` 监听需通过 `event.target === event.currentTarget` 过滤。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -1137,8 +1137,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const outer = ref(false)
@@ -1156,7 +1156,7 @@ function onOuterChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 需要手风琴式互斥展开时，可在页面状态中统一协调多个独立的 `<web-ui-collapse>` 实例。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 const sections = [
@@ -1243,7 +1243,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const sections = [
@@ -1270,7 +1270,7 @@ function setAt(title: string, value: boolean) {
 面板展开后，内部插槽内容增删或高度变化时面板会自动跟随伸缩。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -1354,7 +1354,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(true)

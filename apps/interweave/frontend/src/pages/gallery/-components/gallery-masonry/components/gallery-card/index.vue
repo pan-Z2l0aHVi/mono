@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { lucideFilm, lucideMusic, tablerMovieOff, vadivamImage, vadivamImageOff } from '@greypan/icons'
 import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import { lucideFilm, lucideMusic, tablerMovieOff, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/adaptive-thumbnail-slots/index.vue'

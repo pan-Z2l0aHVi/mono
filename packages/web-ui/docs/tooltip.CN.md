@@ -11,7 +11,7 @@
 在默认 slot 放入触发元素并通过 `content` 提供纯文本提示；指针在相邻 tooltip 间移动时会立即切换。
 
 ```tsx
-import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -82,7 +82,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/icons'
 </script>
 ```
 
@@ -91,7 +91,7 @@ import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '
 通过直接子元素声明 `slot="content"`，用富文本结构替代纯文本 `content`。
 
 ```tsx
-import { lucideInfo } from '@greypan/web-ui/icons'
+import { lucideInfo } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -132,7 +132,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideInfo } from '@greypan/web-ui/icons'
+import { lucideInfo } from '@greypan/icons'
 </script>
 ```
 

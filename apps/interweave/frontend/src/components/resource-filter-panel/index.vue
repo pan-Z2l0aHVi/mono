@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { WebUiEvent, WebUiMultiSelect, WebUiSelect } from '@greypan/web-ui'
 import {
   cooliconsBox,
   heroiconsBarsArrowDown16Solid,
@@ -10,7 +9,8 @@ import {
   lucideTag,
   tablerClockPlus,
   tablerSortAscendingLetters
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiEvent, WebUiMultiSelect, WebUiSelect } from '@greypan/web-ui'
 import { computed } from 'vue'
 
 import ResourceTag from '@/components/resource-tag/index.vue'
