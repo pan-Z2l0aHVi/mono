@@ -11,13 +11,13 @@ export const DIRECT_RUNTIME_FILE = 'pr-review-runtime.json'
 export const DIRECT_ERROR_FILE = 'pr-review-engine-error.txt'
 export const DIRECT_UNUSABLE_FILE = 'pr-review-unusable-output.json'
 
-export const DIRECT_MAX_PATHS = 250
-export const DIRECT_MAX_FILES = 150
+export const DIRECT_MAX_PATHS = 400
+export const DIRECT_MAX_FILES = 300
 export const DIRECT_PER_FILE_BYTES = 128 * 1024
 export const DIRECT_PER_FILE_MAX_BYTES = 256 * 1024
 export const DIRECT_TOTAL_DIFF_BYTES = 1024 * 1024
 
-export const CONTEXT_MAX_REQUESTS = 24
+export const CONTEXT_MAX_REQUESTS = 48
 export const CONTEXT_PER_ITEM_BYTES = 128 * 1024
 export const CONTEXT_GIT_DIFF_PER_ITEM_BYTES = 256 * 1024
 export const CONTEXT_TOTAL_BYTES = 768 * 1024
@@ -715,7 +715,7 @@ export function buildDirectReviewPacket({
     for (const adr of referencedAdrs) {
       lines.push(
         '',
-        `### \`${adr.path}\`${adr.truncated ? '（已截断至 ≤ 4 KB）' : ''}`,
+        `### \`${adr.path}\`${adr.truncated ? '（已截断至 ≤ 6 KB）' : ''}`,
         '',
         wrapFence(adr.content, 'markdown')
       )
@@ -2151,7 +2151,7 @@ function serializeTurn1FetchContext(requests, maxBytes = 4096) {
 /**
  * 执行两段式直调 PR 审查主循环：
  * - empty_diff 时零 API 调用直接短路返回合法空结论；
- * - Turn 1 打包 1024 KB 高优 diff，支持直接收口或发起最多 24 条只读代查；
+ * - Turn 1 打包 1024 KB 高优 diff，支持直接收口或发起最多 48 条只读代查；
  * - Turn 2 物理锁死最终结论 Schema；
  * - 每轮内置最多 1 次自愈重试（覆盖瞬时 429/5xx/超时、incomplete 截断、坏 JSON 与 missing_coverage 空壳）。
  *
