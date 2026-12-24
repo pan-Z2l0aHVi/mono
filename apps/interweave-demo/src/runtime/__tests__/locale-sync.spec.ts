@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ResourceKind } from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { System } from '../../stubs/wails-runtime'
 import { createLibraryRuntime, resetDemoLibraryState } from '../library'
-import { createSettingsRuntime, disposeDemoEmbedListener } from '../settings'
+import { createSettingsRuntime, disposeDemoEmbedListener, resetDemoSettingsState } from '../settings'
 
 describe('interweave-demo bilingual runtime & web resource size', () => {
   afterEach(() => {
-    disposeDemoEmbedListener()
-    vi.unstubAllGlobals()
     resetDemoLibraryState()
+    resetDemoSettingsState()
+    vi.unstubAllGlobals()
   })
 
   it('uses null size_bytes for built-in webpage resources', async () => {

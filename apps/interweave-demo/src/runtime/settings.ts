@@ -260,6 +260,11 @@ export function disposeDemoEmbedListener(): void {
   embedMessageListener = null
 }
 
+export function resetDemoSettingsState(): void {
+  disposeDemoEmbedListener()
+  demoSettingsRuntime = null
+}
+
 import.meta.hot?.dispose(disposeDemoEmbedListener)
 
 export function getDemoSettingsSnapshotSync(): Snapshot {
