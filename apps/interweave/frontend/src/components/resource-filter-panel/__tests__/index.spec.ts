@@ -213,6 +213,7 @@ describe('ResourceFilterPanel', () => {
       const advBadge = advBtn.closest('web-ui-badge')!
       expect(advBadge).not.toBeNull()
       expect(advBadge.getAttribute('count')).toBe('3')
+      expect(advBtn.getAttribute('aria-label')).toBe('高级筛选，已应用 3 项')
       expect(advBtn.textContent?.trim()).toBe('高级筛选')
       advBtn.click()
       expect(onOpenAdvancedFilter).toHaveBeenCalledTimes(1)

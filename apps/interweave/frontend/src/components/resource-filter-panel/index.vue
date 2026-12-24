@@ -280,6 +280,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       >
         <web-ui-button
           :disabled="selectionMode"
+          :aria-label="advancedFilterCount > 0 ? `高级筛选，已应用 ${advancedFilterCount} 项` : undefined"
           :data-library-advanced-filter-trigger="scope === 'library' ? '' : undefined"
           :data-gallery-advanced-filter-trigger="scope === 'gallery' ? '' : undefined"
           @click="emit('openAdvancedFilter')"

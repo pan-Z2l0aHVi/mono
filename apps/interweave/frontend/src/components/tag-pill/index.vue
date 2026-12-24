@@ -187,9 +187,12 @@ const containerClass = computed(() => {
         d="M12 1.75c.62 5.42 4.83 9.63 10.25 10.25-5.42.62-9.63 4.83-10.25 10.25-.62-5.42-4.83-9.63-10.25-10.25C7.17 11.38 11.38 7.17 12 1.75Z"
       />
     </svg>
-    <span v-if="prefix" class="tag-pill-text shrink-0" :class="[prefixClass, ai ? 'ai-rainbow-text' : '']">{{
-      prefix
-    }}</span>
+    <span
+      v-if="prefix"
+      class="tag-pill-text shrink-0"
+      :class="[prefixClass, ai ? 'ai-rainbow-text bg-clip-text' : '']"
+      >{{ prefix }}</span
+    >
     <span class="inline-flex min-w-0 items-center gap-0.5">
       <web-ui-icon
         v-if="hash"
@@ -199,7 +202,7 @@ const containerClass = computed(() => {
         :class="resolvedHashClass"
         aria-hidden="true"
       />
-      <span :class="[labelClass, ai ? 'ai-rainbow-text' : '']">{{ label }}</span>
+      <span :class="[labelClass, ai ? 'ai-rainbow-text bg-clip-text' : '']">{{ label }}</span>
     </span>
     <span v-if="count !== undefined" class="tag-pill-text ml-0.5 shrink-0 opacity-55 tabular-nums">{{ count }}</span>
     <web-ui-button
@@ -243,7 +246,6 @@ const containerClass = computed(() => {
 .ai-rainbow-text {
   color: transparent;
   background-image: linear-gradient(95deg, #2563eb, #7c3aed 40%, #db2777 75%, #ea580c);
-  background-clip: text;
 }
 
 :global(web-ui-theme[resolved-appearance='dark']) .ai-rainbow-text {

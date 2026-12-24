@@ -2680,3 +2680,8 @@ msgstr "导入扩展包"
 #: src/pages/extensions/index.vue
 msgid "{0} 图标"
 msgstr "{0} 图标"
+
+#. 0: advancedFilterCount
+#: src/components/resource-filter-panel/index.vue
+msgid "高级筛选，已应用 {0} 项"
+msgstr "高级筛选，已应用 {0} 项"
