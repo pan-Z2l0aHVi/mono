@@ -1,7 +1,7 @@
 /**
  * 消费方 Vite 配置里 `optimizeDeps.include` 要补的 web-ui 运行时依赖。
  *
- * web-ui 的组件从自己的 dist 里带出 `lit`、`@lit/context`、`@floating-ui/dom` 这些裸依赖。它们不在
+ * web-ui 的组件从自己的 dist 里带出 `@greypan/icons`、`lit`、`@lit/context`、`@floating-ui/dom` 这些裸依赖。它们不在
  * 应用的 dependencies 里，应用自己解析不到，写裸名会被 Vite 静默跳过，于是 Vite 直到请求模块时才
  * 发现它们并打印 `optimized dependencies changed. reloading`，那一次模块加载就失败了（症状是
  * `Failed to fetch dynamically imported module`）。条目里的 `>` 是 Vite 的「从某个包的角度解析」
@@ -26,6 +26,7 @@
  * 直接引用它，不要复制条目。
  */
 export const webUiOptimizeDeps: string[] = [
+  '@greypan/web-ui > @greypan/icons',
   '@greypan/web-ui > lit',
   '@greypan/web-ui > @lit/context',
   '@greypan/web-ui > @floating-ui/dom',
