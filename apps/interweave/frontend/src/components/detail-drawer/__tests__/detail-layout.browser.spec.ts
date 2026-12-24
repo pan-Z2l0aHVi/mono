@@ -179,6 +179,55 @@ describe('资源详情抽屉', () => {
     }
   })
 
+  it('直链网络图片展示 4 个快捷操作按钮：前 3 个占第 1 行，第 4 个换行占满第 2 行', async () => {
+    const mediaUrlCase = await mountDetailDrawer({
+      sourceType: 'url',
+      location: 'https://example.com/poster.png',
+      available: true,
+      kind: ResourceKind.ResourceKindImage,
+      title: '远端海报',
+      sizeBytes: null
+    })
+    try {
+      const quickBar = mediaUrlCase.host.querySelector<HTMLElement>('.detail-quick')!
+      expect(getComputedStyle(quickBar).display).toBe('flex')
+      expect(getComputedStyle(quickBar).flexWrap).toBe('wrap')
+
+      const preview = [...mediaUrlCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('预览')
+      )!
+      const open = mediaUrlCase.host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
+      const download = [...mediaUrlCase.host.querySelectorAll('button')].find(
+        element => element.textContent?.trim() === '下载'
+      )!
+      const convert = [...mediaUrlCase.host.querySelectorAll('button')].find(element =>
+        element.textContent?.includes('转换到本地文件')
+      )!
+
+      const barRect = quickBar.getBoundingClientRect()
+      const previewRect = preview.getBoundingClientRect()
+      const openRect = open.getBoundingClientRect()
+      const downloadRect = download.getBoundingClientRect()
+      const convertRect = convert.getBoundingClientRect()
+
+      // 第 1 行 3 个按钮同行等宽且贴合左右边界
+      expect(Math.abs(openRect.top - previewRect.top)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.top - previewRect.top)).toBeLessThanOrEqual(1)
+      expect(Math.abs(openRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.width - previewRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(previewRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(downloadRect.right - barRect.right)).toBeLessThanOrEqual(1)
+
+      // 第 4 个按钮换至第 2 行，位于第 1 行下方且占满容器整行宽度
+      expect(convertRect.top).toBeGreaterThan(previewRect.bottom)
+      expect(Math.abs(convertRect.left - barRect.left)).toBeLessThanOrEqual(1)
+      expect(Math.abs(convertRect.right - barRect.right)).toBeLessThanOrEqual(1)
+      expect(Math.abs(convertRect.width - barRect.width)).toBeLessThanOrEqual(1)
+    } finally {
+      mediaUrlCase.cleanup()
+    }
+  })
+
   it('备注输入框隐藏焦点环时仍保留可见光标颜色', async () => {
     const previousAccent = document.documentElement.style.getPropertyValue('--wui-color-accent')
     let mounted: Awaited<ReturnType<typeof mountDetailDrawer>> | undefined

@@ -747,7 +747,9 @@ function createDemoLibraryRuntime(): LibraryRuntime {
       async chooseSavePath() {
         return null
       },
-      async downloadURLToPath() {}
+      async downloadURLToPath(_url, destinationPath) {
+        return destinationPath
+      }
     },
 
     map: {

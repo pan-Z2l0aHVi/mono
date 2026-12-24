@@ -397,6 +397,8 @@ watch(
     :source="replaceHost.target.value?.source ?? null"
     :busy="replaceHost.busy.value"
     :conflicts="replaceHost.conflicts.value"
+    :initial-target-type="replaceHost.initialState.value?.targetType"
+    :initial-location="replaceHost.initialState.value?.location"
     :choose-file-path="replaceHost.chooseFilePath"
     :read-clipboard-text="replaceHost.readClipboardText"
     :preview-lease="replaceHost.previewLease"

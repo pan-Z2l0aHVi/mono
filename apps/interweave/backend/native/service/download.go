@@ -44,13 +44,13 @@ func WithDownloadEventEmitter(emitter func(name string, data any)) OSServiceOpti
 	}
 }
 
-// DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径。
-func (s *OSService) DownloadURLToPath(ctx context.Context, rawURL string, destinationPath string) error {
+// DownloadURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，返回实际落盘文件路径。
+func (s *OSService) DownloadURLToPath(ctx context.Context, rawURL string, destinationPath string) (string, error) {
 	return s.DownloadResourceURLToPath(ctx, "", rawURL, destinationPath)
 }
 
-// DownloadResourceURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，并按 resourceID 推送实时下载进度。
-func (s *OSService) DownloadResourceURLToPath(ctx context.Context, resourceID string, rawURL string, destinationPath string) error {
+// DownloadResourceURLToPath 将远端 http/https 链接流式下载到用户指定的本地路径，按 resourceID 推送实时下载进度，并返回实际落盘文件路径。
+func (s *OSService) DownloadResourceURLToPath(ctx context.Context, resourceID string, rawURL string, destinationPath string) (string, error) {
 	resourceID = strings.TrimSpace(resourceID)
 	emit := func(bytesWritten int64, totalBytes int64, status string) {
 		if resourceID == "" || s.downloadEventEmitter == nil {
@@ -95,9 +95,12 @@ func (s *OSService) DownloadResourceURLToPath(ctx context.Context, resourceID st
 		emit(p.BytesWritten, p.TotalBytes, "downloading")
 	}
 
-	var err error
+	var (
+		savedPath string
+		err       error
+	)
 	if s.downloadMetaFetcher != nil {
-		err = download.URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, s.downloadMetaFetcher, onProgress)
+		savedPath, err = download.URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, s.downloadMetaFetcher, onProgress)
 	} else {
 		fetcher := s.downloadFetcher
 		if fetcher == nil {
@@ -110,16 +113,16 @@ func (s *OSService) DownloadResourceURLToPath(ctx context.Context, resourceID st
 				return body, download.Meta{ContentLength: -1}, fetchErr
 			}
 		}
-		err = download.URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, metaFetcher, onProgress)
+		savedPath, err = download.URLToPathWithMetaAndProgress(ctx, rawURL, destinationPath, metaFetcher, onProgress)
 	}
 
 	if err != nil {
 		emit(lastWritten, lastTotal, "failed")
-		return err
+		return "", err
 	}
 	if lastTotal <= 0 && lastWritten > 0 {
 		lastTotal = lastWritten
 	}
 	emit(lastWritten, lastTotal, "completed")
-	return nil
+	return savedPath, nil
 }

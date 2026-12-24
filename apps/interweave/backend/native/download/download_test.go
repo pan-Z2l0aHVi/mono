@@ -32,7 +32,7 @@ func TestURLToPath_SuccessOverwriteAndPermissions(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "sample.txt")
 
-	err := URLToPath(context.Background(), "https://example.com/sample.txt", dest, func(_ context.Context, rawURL string) (io.ReadCloser, error) {
+	savedPath, err := URLToPath(context.Background(), "https://example.com/sample.txt", dest, func(_ context.Context, rawURL string) (io.ReadCloser, error) {
 		if rawURL != "https://example.com/sample.txt" {
 			t.Fatalf("unexpected url: %s", rawURL)
 		}
@@ -40,6 +40,9 @@ func TestURLToPath_SuccessOverwriteAndPermissions(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("URLToPath failed: %v", err)
+	}
+	if savedPath != dest {
+		t.Fatalf("expected savedPath %q, got %q", dest, savedPath)
 	}
 
 	got, err := os.ReadFile(dest)
@@ -61,11 +64,14 @@ func TestURLToPath_SuccessOverwriteAndPermissions(t *testing.T) {
 	}
 
 	// Overwrite existing file atomically
-	err = URLToPath(context.Background(), "https://example.com/sample.txt", dest, func(context.Context, string) (io.ReadCloser, error) {
+	savedPath2, err := URLToPath(context.Background(), "https://example.com/sample.txt", dest, func(context.Context, string) (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader("updated payload")), nil
 	})
 	if err != nil {
 		t.Fatalf("second URLToPath failed: %v", err)
+	}
+	if savedPath2 != dest {
+		t.Fatalf("expected overwritten savedPath %q, got %q", dest, savedPath2)
 	}
 	got2, err := os.ReadFile(dest)
 	if err != nil {
@@ -83,7 +89,7 @@ func TestURLToPath_StreamErrorDoesNotClobberOrLeakTempFile(t *testing.T) {
 		t.Fatalf("seed existing file: %v", err)
 	}
 
-	err := URLToPath(context.Background(), "https://example.com/existing.bin", dest, func(context.Context, string) (io.ReadCloser, error) {
+	_, err := URLToPath(context.Background(), "https://example.com/existing.bin", dest, func(context.Context, string) (io.ReadCloser, error) {
 		return &errReadCloser{prefix: "partial", err: errors.New("connection reset")}, nil
 	})
 	if err == nil || !strings.Contains(err.Error(), "connection reset") {
@@ -114,16 +120,16 @@ func TestURLToPath_Guards(t *testing.T) {
 		return io.NopCloser(strings.NewReader("ok")), nil
 	}
 
-	if err := URLToPath(context.Background(), " ", dest, okFetcher); err == nil {
+	if _, err := URLToPath(context.Background(), " ", dest, okFetcher); err == nil {
 		t.Fatal("expected error for empty URL")
 	}
-	if err := URLToPath(context.Background(), "file:///etc/passwd", dest, okFetcher); err == nil {
+	if _, err := URLToPath(context.Background(), "file:///etc/passwd", dest, okFetcher); err == nil {
 		t.Fatal("expected error for non-http scheme")
 	}
-	if err := URLToPath(context.Background(), "https://example.com/a.bin", " ", okFetcher); err == nil {
+	if _, err := URLToPath(context.Background(), "https://example.com/a.bin", " ", okFetcher); err == nil {
 		t.Fatal("expected error for empty destination")
 	}
-	if err := URLToPath(context.Background(), "https://example.com/a.bin", dest, nil); err == nil {
+	if _, err := URLToPath(context.Background(), "https://example.com/a.bin", dest, nil); err == nil {
 		t.Fatal("expected error when fetcher is nil")
 	}
 }
@@ -132,11 +138,14 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 	t.Run("URL query param format", func(t *testing.T) {
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "photo")
-		err := URLToPathWithMeta(context.Background(), "https://pbs.twimg.com/media/abc?format=jpg&name=large", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+		savedPath, err := URLToPathWithMeta(context.Background(), "https://pbs.twimg.com/media/abc?format=jpg&name=large", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
 			return io.NopCloser(strings.NewReader("jpeg-bytes")), Meta{}, nil
 		})
 		if err != nil {
 			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		if savedPath != dest+".jpg" {
+			t.Fatalf("expected savedPath %q, got %q", dest+".jpg", savedPath)
 		}
 		if _, err := os.Stat(dest + ".jpg"); err != nil {
 			t.Fatalf("expected inferred .jpg file, stat err: %v", err)
@@ -146,13 +155,16 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 	t.Run("Content-Disposition filename", func(t *testing.T) {
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "report")
-		err := URLToPathWithMeta(context.Background(), "https://example.com/files/42", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+		savedPath, err := URLToPathWithMeta(context.Background(), "https://example.com/files/42", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
 			return io.NopCloser(strings.NewReader("doc-bytes")), Meta{
 				ContentDisposition: `attachment; filename="quarterly.pdf"`,
 			}, nil
 		})
 		if err != nil {
 			t.Fatalf("URLToPathWithMeta failed: %v", err)
+		}
+		if savedPath != dest+".pdf" {
+			t.Fatalf("expected savedPath %q, got %q", dest+".pdf", savedPath)
 		}
 		if _, err := os.Stat(dest + ".pdf"); err != nil {
 			t.Fatalf("expected inferred .pdf file, stat err: %v", err)
@@ -174,11 +186,14 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 		for _, tc := range cases {
 			dir := t.TempDir()
 			dest := filepath.Join(dir, tc.name)
-			err := URLToPathWithMeta(context.Background(), "https://example.com/blob", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+			savedPath, err := URLToPathWithMeta(context.Background(), "https://example.com/blob", dest, func(context.Context, string) (io.ReadCloser, Meta, error) {
 				return io.NopCloser(strings.NewReader("payload")), Meta{ContentType: tc.ct}, nil
 			})
 			if err != nil {
 				t.Fatalf("%s: URLToPathWithMeta failed: %v", tc.name, err)
+			}
+			if savedPath != dest+tc.want {
+				t.Fatalf("%s: expected savedPath %q, got %q", tc.name, dest+tc.want, savedPath)
 			}
 			if _, err := os.Stat(dest + tc.want); err != nil {
 				t.Fatalf("%s: expected %s file, stat err: %v", tc.name, tc.want, err)
@@ -190,11 +205,14 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 		dir := t.TempDir()
 		heicDest := filepath.Join(dir, "live")
 		heicPayload := append([]byte{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'x'}, make([]byte, 16)...)
-		err := URLToPathWithMeta(context.Background(), "https://example.com/media/1", heicDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+		heicSaved, err := URLToPathWithMeta(context.Background(), "https://example.com/media/1", heicDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
 			return io.NopCloser(strings.NewReader(string(heicPayload))), Meta{ContentType: "application/octet-stream"}, nil
 		})
 		if err != nil {
 			t.Fatalf("heix download failed: %v", err)
+		}
+		if heicSaved != heicDest+".heic" {
+			t.Fatalf("expected savedPath %q, got %q", heicDest+".heic", heicSaved)
 		}
 		if _, err := os.Stat(heicDest + ".heic"); err != nil {
 			t.Fatalf("expected .heic file, stat err: %v", err)
@@ -202,11 +220,14 @@ func TestURLToPathWithMeta_InfersMissingExtension(t *testing.T) {
 
 		pngDest := filepath.Join(dir, "img")
 		pngPayload := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
-		err = URLToPathWithMeta(context.Background(), "https://example.com/media/2", pngDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
+		pngSaved, err := URLToPathWithMeta(context.Background(), "https://example.com/media/2", pngDest, func(context.Context, string) (io.ReadCloser, Meta, error) {
 			return io.NopCloser(strings.NewReader(string(pngPayload))), Meta{}, nil
 		})
 		if err != nil {
 			t.Fatalf("png download failed: %v", err)
+		}
+		if pngSaved != pngDest+".png" {
+			t.Fatalf("expected savedPath %q, got %q", pngDest+".png", pngSaved)
 		}
 		if _, err := os.Stat(pngDest + ".png"); err != nil {
 			t.Fatalf("expected .png file, stat err: %v", err)
@@ -220,7 +241,7 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 	t.Run("domain-like destination (.com) gets real .mp4 extension", func(t *testing.T) {
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "video.example.com")
-		err := URLToPathWithMeta(
+		savedPath, err := URLToPathWithMeta(
 			context.Background(),
 			"https://video.example.com/get_file/58/hash/4775000/4775540/4775540_1080p.mp4/?v-acctoken=redacted&rnd=123",
 			dest,
@@ -231,6 +252,9 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 		if err != nil {
 			t.Fatalf("URLToPathWithMeta failed: %v", err)
 		}
+		if savedPath != dest+".mp4" {
+			t.Fatalf("expected savedPath %q, got %q", dest+".mp4", savedPath)
+		}
 		if _, err := os.Stat(dest + ".mp4"); err != nil {
 			t.Fatalf("expected .mp4 file appended to domain destination, stat err: %v", err)
 		}
@@ -240,7 +264,7 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "clip.mp4")
 		webmPayload := append([]byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 'w', 'e', 'b', 'm'}, make([]byte, 32)...)
-		err := URLToPathWithMeta(
+		savedPath, err := URLToPathWithMeta(
 			context.Background(),
 			"https://video.example.com/get_file/clip.mp4/?rnd=1",
 			dest,
@@ -252,6 +276,9 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 			t.Fatalf("URLToPathWithMeta failed: %v", err)
 		}
 		want := filepath.Join(dir, "clip.webm")
+		if savedPath != want {
+			t.Fatalf("expected savedPath %q, got %q", want, savedPath)
+		}
 		if _, err := os.Stat(want); err != nil {
 			t.Fatalf("expected corrected .webm file, stat err: %v", err)
 		}
@@ -260,7 +287,7 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 	t.Run("HTML error page rejected instead of saving unplayable .mp4", func(t *testing.T) {
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "clip.mp4")
-		err := URLToPathWithMeta(
+		_, err := URLToPathWithMeta(
 			context.Background(),
 			"https://video.example.com/get_file/4775540_1080p.mp4/?v-acctoken=expired",
 			dest,
@@ -280,7 +307,7 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 		dir := t.TempDir()
 		dest := filepath.Join(dir, "clip.mp4")
 		var events []Progress
-		err := URLToPathWithMetaAndProgress(
+		savedPath, err := URLToPathWithMetaAndProgress(
 			context.Background(),
 			"https://video.example.com/clip.mp4",
 			dest,
@@ -297,6 +324,9 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 		if err != nil {
 			t.Fatalf("URLToPathWithMetaAndProgress failed: %v", err)
 		}
+		if savedPath != dest {
+			t.Fatalf("expected savedPath %q, got %q", dest, savedPath)
+		}
 		if len(events) < 2 {
 			t.Fatalf("expected at least 2 progress callbacks, got %d", len(events))
 		}
@@ -305,4 +335,48 @@ func TestURLToPathWithMeta_VideoDomainDestTrailingSlashAndMagicSniff(t *testing.
 			t.Fatalf("unexpected final progress: %+v", last)
 		}
 	})
+}
+
+func TestURLToPathWithMeta_AvoidsSilentOverwriteWhenResolvedDestDiffers(t *testing.T) {
+	dir := t.TempDir()
+	existing := filepath.Join(dir, "clip.webm")
+	if err := os.WriteFile(existing, []byte("precious-existing-webm"), 0o644); err != nil {
+		t.Fatalf("seed existing file: %v", err)
+	}
+
+	dest := filepath.Join(dir, "clip.mp4")
+	webmPayload := append([]byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 'w', 'e', 'b', 'm'}, make([]byte, 32)...)
+	savedPath, err := URLToPathWithMeta(
+		context.Background(),
+		"https://video.example.com/get_file/clip.mp4",
+		dest,
+		func(context.Context, string) (io.ReadCloser, Meta, error) {
+			return io.NopCloser(strings.NewReader(string(webmPayload))), Meta{ContentType: "application/octet-stream"}, nil
+		},
+	)
+	if err != nil {
+		t.Fatalf("URLToPathWithMeta failed: %v", err)
+	}
+
+	want := filepath.Join(dir, "clip (1).webm")
+	if savedPath != want {
+		t.Fatalf("expected deduplicated savedPath %q, got %q", want, savedPath)
+	}
+
+	origBytes, err := os.ReadFile(existing)
+	if err != nil || string(origBytes) != "precious-existing-webm" {
+		t.Fatalf("existing file must remain untouched, got %q, err=%v", string(origBytes), err)
+	}
+
+	newBytes, err := os.ReadFile(want)
+	if err != nil || len(newBytes) != len(webmPayload) {
+		t.Fatalf("new deduplicated file mismatch: len=%d, err=%v", len(newBytes), err)
+	}
+}
+
+func TestReserveUniquePath_FailsFastOnNonExistError(t *testing.T) {
+	missingDirTarget := filepath.Join(t.TempDir(), "does-not-exist", "file.png")
+	if _, err := reserveUniquePath(missingDirTarget); err == nil || errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected non-ErrExist error for missing parent dir, got: %v", err)
+	}
 }

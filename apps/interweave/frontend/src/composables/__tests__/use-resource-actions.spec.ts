@@ -138,7 +138,7 @@ function createRuntime(
       showInFileManager: async () => {},
       setWallpaper: async () => {},
       chooseSavePath: async () => null,
-      downloadURLToPath: async () => {},
+      downloadURLToPath: async (_url, destinationPath) => destinationPath,
       ...overrides.system
     }
   }
@@ -400,7 +400,9 @@ describe('useResourceActions', () => {
 
   it('downloadResource：选择保存路径后下载远端链接并提示成功；取消保存时静默返回；失败时提示警告', async () => {
     const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>()
-    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(
+      async (_url, destinationPath) => destinationPath
+    )
     const showInFileManager = vi.fn<LibraryRuntime['system']['showInFileManager']>(async () => {})
     const notifier = createNotifier()
     const actions = useResourceActions(
@@ -481,8 +483,8 @@ describe('useResourceActions', () => {
     const listenerHolder: { fn: Parameters<NonNullable<LibraryRuntime['events']['onDownloadProgress']>>[0] | null } = {
       fn: null
     }
-    let resolveDownload!: () => void
-    const downloadPromise = new Promise<void>(resolve => {
+    let resolveDownload!: (savedPath: string) => void
+    const downloadPromise = new Promise<string>(resolve => {
       resolveDownload = resolve
     })
     const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>(async () => '/tmp/video.mp4')
@@ -547,9 +549,176 @@ describe('useResourceActions', () => {
       percent: 50
     })
 
-    resolveDownload()
+    resolveDownload('/tmp/video.mp4')
     await pending
     expect(getResourceDownloadProgress('res-dl-progress')).toBeNull()
     expect(listenerHolder.fn).toBeNull()
+  })
+
+  it('convertResourceToLocalFile：下载实际路径并替换为本地文件、冲突透传与异常隔离', async () => {
+    const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>()
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>()
+    const showInFileManager = vi.fn<LibraryRuntime['system']['showInFileManager']>(async () => {})
+    const replaceResourceSource = vi.fn<LibraryRuntime['sources']['replaceResourceSource']>()
+    const notifier = createNotifier()
+    const actions = useResourceActions(
+      createRuntime({
+        sources: { replaceResourceSource },
+        system: { chooseSavePath, downloadURLToPath, showInFileManager }
+      }),
+      { notifier }
+    )
+
+    const urlRes = toResourceView(
+      createResource({
+        id: 'res-convert-url',
+        title: '壁纸原图',
+        kind: ResourceKind.ResourceKindImage,
+        sources: [
+          {
+            id: 'src-convert-url',
+            resource_id: 'res-convert-url',
+            type: SourceType.SourceTypeURL,
+            location: 'https://cdn.example.com/images/hero',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+
+    // 1. 普通网页或不可用链接直接静默取消
+    const webRes = toResourceView(
+      createResource({
+        id: 'res-web-only',
+        title: '网页',
+        kind: ResourceKind.ResourceKindWeb,
+        sources: [
+          {
+            id: 'src-web-only',
+            resource_id: 'res-web-only',
+            type: SourceType.SourceTypeURL,
+            location: 'https://example.com/post',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            created_at: 0,
+            updated_at: 0,
+            metadata: null
+          }
+        ]
+      })
+    )
+    expect(await actions.convertResourceToLocalFile(webRes)).toEqual({ status: 'cancelled' })
+    expect(chooseSavePath).not.toHaveBeenCalled()
+
+    // 2. 用户取消保存对话框
+    chooseSavePath.mockResolvedValueOnce(null)
+    expect(await actions.convertResourceToLocalFile(urlRes)).toEqual({ status: 'cancelled' })
+    expect(chooseSavePath).toHaveBeenCalledWith({ title: '转换到本地文件', filename: '壁纸原图' })
+    expect(downloadURLToPath).not.toHaveBeenCalled()
+
+    // 3. 成功链路：使用后端补全扩展名后的实际落盘路径调用 ReplaceResourceSource
+    const convertedDto = createResource({
+      id: 'res-convert-url',
+      title: '壁纸原图',
+      kind: ResourceKind.ResourceKindImage,
+      sources: [
+        {
+          id: 'src-convert-url',
+          resource_id: 'res-convert-url',
+          type: SourceType.SourceTypeFile,
+          location: '/tmp/壁纸原图.webp',
+          available: true,
+          is_preferred: true,
+          order_index: 0,
+          created_at: 0,
+          updated_at: 0,
+          metadata: null
+        }
+      ]
+    })
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图')
+    downloadURLToPath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    replaceResourceSource.mockResolvedValueOnce({
+      resource: convertedDto,
+      conflicts: [],
+      displaced_resources: []
+    })
+
+    const converted = await actions.convertResourceToLocalFile(urlRes)
+    expect(converted).toEqual({
+      status: 'converted',
+      resource: convertedDto,
+      displacedResources: [],
+      savedPath: '/tmp/壁纸原图.webp'
+    })
+    expect(replaceResourceSource).toHaveBeenCalledWith(
+      'src-convert-url',
+      SourceType.SourceTypeFile,
+      '/tmp/壁纸原图.webp',
+      false
+    )
+    expect(actions.convertingResourceIds.value).toEqual([])
+    expect(notifier.success).toHaveBeenCalledExactlyOnceWith(
+      '已转换为本地文件',
+      expect.objectContaining({
+        duration: DOWNLOAD_SUCCESS_TOAST_DURATION_MS,
+        action: expect.objectContaining({ label: '查看', onClick: expect.any(Function) })
+      })
+    )
+    await notifier.success.mock.calls[0]?.[1]?.action?.onClick()
+    expect(showInFileManager).toHaveBeenCalledExactlyOnceWith('/tmp/壁纸原图.webp')
+    notifier.success.mockClear()
+
+    // 4. 目标路径冲突：返回 conflict 结果并释放 convertingResourceIds
+    const conflictItem = {
+      resource_id: 'res-other',
+      resource_title: '已存在图片',
+      source_id: 'src-other',
+      location: '/tmp/壁纸原图.webp'
+    }
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    downloadURLToPath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    replaceResourceSource.mockResolvedValueOnce({
+      resource: null,
+      conflicts: [conflictItem],
+      displaced_resources: []
+    })
+    const conflictResult = await actions.convertResourceToLocalFile(urlRes)
+    expect(conflictResult).toEqual({
+      status: 'conflict',
+      resource: urlRes,
+      source: urlRes.preferred,
+      savedPath: '/tmp/壁纸原图.webp',
+      conflicts: [conflictItem]
+    })
+    expect(notifier.success).not.toHaveBeenCalled()
+    expect(actions.convertingResourceIds.value).toEqual([])
+
+    // 5. 下载失败：提示警告，不调用 replaceResourceSource
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    downloadURLToPath.mockRejectedValueOnce(new Error('timeout'))
+    replaceResourceSource.mockClear()
+    const downloadFailed = await actions.convertResourceToLocalFile(urlRes)
+    expect(downloadFailed).toEqual({ status: 'failed', stage: 'download' })
+    expect(replaceResourceSource).not.toHaveBeenCalled()
+    expect(notifier.warning).toHaveBeenCalledWith('转换失败，请稍后重试')
+    consoleError.mockRestore()
+    notifier.warning.mockClear()
+
+    // 6. replace 阶段失败：由 replaceResourceSource 上报一次 error，不重复弹 warning
+    chooseSavePath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    downloadURLToPath.mockResolvedValueOnce('/tmp/壁纸原图.webp')
+    replaceResourceSource.mockRejectedValueOnce(new Error('db busy'))
+    const replaceFailed = await actions.convertResourceToLocalFile(urlRes)
+    expect(replaceFailed).toEqual({ status: 'failed', stage: 'replace', savedPath: '/tmp/壁纸原图.webp' })
+    expect(notifier.error).toHaveBeenCalledTimes(1)
+    expect(notifier.warning).not.toHaveBeenCalled()
   })
 })

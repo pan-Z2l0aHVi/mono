@@ -33,6 +33,7 @@ import { useConfirmQueue } from '@/composables/use-confirm-queue'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
+import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
@@ -122,6 +123,7 @@ const {
   runtime,
   pendingResourceIds,
   replacingSourceIds,
+  convertingResourceIds,
   fileManagerIconUrl,
   reportError,
   renameResource,
@@ -139,6 +141,7 @@ const {
   copyResource,
   copyLocation: copyResourceLocation,
   downloadResource,
+  convertResourceToLocalFile,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   probeURLSourceOnOpen
@@ -561,6 +564,20 @@ async function handleSaveTags(resourceId: string, tagNames: string[]) {
   }
 }
 
+async function handleConvertToLocalFile(resource: ResourceView) {
+  const result = await convertResourceToLocalFile(resource)
+  if (result.status === 'converted') {
+    store.upsertResource(result.resource)
+    for (const displaced of result.displacedResources) {
+      store.upsertResource(displaced)
+    }
+    return
+  }
+  if (result.status === 'conflict') {
+    openConvertToLocalConflict(result)
+  }
+}
+
 function handleBatchRestore() {
   if (!canRestore.value) return
   openBatchRestore(selectedResources.value)
@@ -684,10 +701,13 @@ onMounted(() => {
         :resolve-default-open-with="resolveDefaultOpenWith"
         :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
         :file-manager-icon-url="fileManagerIconUrl"
+        :converting-resource-ids="convertingResourceIds"
+        :replacing-source-ids="combinedReplacingSourceIds"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
         @download="downloadResource"
+        @convert-to-local="handleConvertToLocalFile"
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @select="selectResource"
@@ -717,6 +737,7 @@ onMounted(() => {
       :editing-name-key="editingNameKey"
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
       :replacing-source-ids="combinedReplacingSourceIds"
+      :converting-resource-ids="convertingResourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -725,6 +746,7 @@ onMounted(() => {
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
       @download="downloadResource"
+      @convert-to-local="handleConvertToLocalFile"
       @start-rename="startResourceRename($event, 'drawer')"
       @rename-change="handleResourceNameChange"
       @cancel-rename="stopResourceRename"

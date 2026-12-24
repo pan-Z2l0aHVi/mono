@@ -399,6 +399,18 @@ export function downloadableUrlSource(resource: ResourceView | null | undefined)
 }
 
 /**
+ * 判断资源是否支持「转换到本地文件」：
+ * 仅当资源正常可用、主可用来源为有效网络链接且非普通网页（即直链媒体与文件类网络链接）时返回该来源。
+ */
+export function convertibleUrlSource(resource: ResourceView | null | undefined): ResourceSourceView | null {
+  if (!resource || !resource.available) return null
+  if (resource.kind === StorageResourceKind.ResourceKindWeb) return null
+  const source = downloadableUrlSource(resource)
+  if (!source || !source.available) return null
+  return source
+}
+
+/**
  * 判断资源是否应展示「拷贝」动作：仅本地文件类可用资源展示；网络链接资源改用「下载」+「拷贝链接」。
  */
 export function canCopyResource(resource: ResourceView | null | undefined): boolean {
