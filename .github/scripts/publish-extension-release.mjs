@@ -58,7 +58,7 @@ export function createGhExtensionAdapter({
       ],
       { spawn, cwd, env }
     )
-    run('git', ['push', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { spawn, cwd, env })
+    run('git', ['push', '--no-verify', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { spawn, cwd, env })
   }
 
   const createRelease = ({ tag, title, notes, prerelease, assets = [] }) => {
