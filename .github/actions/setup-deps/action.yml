@@ -228,8 +228,13 @@ runs:
         PNPM_LOCK_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
       run: |
         set -euo pipefail
+        pnpm_store_path="$(pnpm store path)"
+        if [ -z "$pnpm_store_path" ]; then
+          echo "pnpm store path returned empty output" >&2
+          exit 1
+        fi
         {
-          echo "path=$(pnpm store path)"
+          echo "path=${pnpm_store_path}"
           echo "pnpm_key=${RUNNER_OS}-pnpm-${PNPM_LOCK_HASH}"
           echo "pnpm_restore_prefix=${RUNNER_OS}-pnpm-"
         } >> "$GITHUB_OUTPUT"
