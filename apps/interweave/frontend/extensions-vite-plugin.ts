@@ -55,15 +55,22 @@ function discoverBuiltinLogos(extensionsRoot: string): BuiltinExtensionLogo[] {
       continue
     }
 
-    const id = typeof manifest.id === 'string' && /^[a-z0-9][a-z0-9._-]*$/.test(manifest.id.trim())
-      ? manifest.id.trim()
-      : dirName
+    const id =
+      typeof manifest.id === 'string' && /^[a-z0-9][a-z0-9._-]*$/.test(manifest.id.trim())
+        ? manifest.id.trim()
+        : dirName
     const rawLogo = typeof manifest.logo === 'string' ? manifest.logo.trim() : ''
     if (!rawLogo || /^(?:https?:|data:|\/)/i.test(rawLogo)) continue
 
     const cleanPath = path.posix.normalize(rawLogo.replace(/^\.\/+/, ''))
     const contentType = logoContentType(cleanPath)
-    if (!contentType || !cleanPath || cleanPath.startsWith('/') || cleanPath.startsWith('..') || cleanPath.includes('/../')) {
+    if (
+      !contentType ||
+      !cleanPath ||
+      cleanPath.startsWith('/') ||
+      cleanPath.startsWith('..') ||
+      cleanPath.includes('/../')
+    ) {
       continue
     }
 
