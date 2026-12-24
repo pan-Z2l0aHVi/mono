@@ -9,12 +9,12 @@ Interweave 核心定位保持为「只引用外部内容而不接管」的桌面
 
 ## 2. 目录结构与热插拔规范
 
-每个扩展为内聚的独立目录，第三方 ZIP 包扩展与内置预编译 JS 扩展目录同构；内置 Vue SFC 扩展清单位于 `apps/interweave/extensions/<id>/manifest.json`，其前端组件位于 `apps/interweave/frontend/src/extensions/<id>/` 并以 `builtin:<slot>` 经 Vue `defineAsyncComponent` 按需懒加载：
+每个扩展为内聚的独立目录，第三方 ZIP 包扩展与内置预编译 JS 扩展目录同构；内置 Vue SFC 扩展清单位于 `apps/interweave/extensions/<dir>/manifest.json`（源码目录名可与 `manifest.id` 解耦，运行时状态仍以 `manifest.id` 为键），其前端组件位于 `apps/interweave/frontend/src/extensions/<dir>/` 并以 `builtin:<slot>` 经 Vue `defineAsyncComponent` 按需懒加载：
 
 ```text
 # 仓库内置扩展目录
 apps/interweave/extensions/
-  builtin.document-editor/
+  text-editor/
     manifest.json
     frontend/
       preview.ts            # 源码入口

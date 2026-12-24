@@ -142,8 +142,14 @@ func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionSta
 					log.Printf("interweave: extensions: parse builtin manifest %s failed: %v", dirName, err)
 					continue
 				}
-				if err := validateManifest(m, dirName); err != nil {
+				// 内置扩展源码目录名可与 manifest.id 解耦（如 text-editor/ 承载 builtin.document-editor），
+				// 运行时状态与资产仍统一以 manifest.id 为键。
+				if err := validateManifest(m, ""); err != nil {
 					log.Printf("interweave: extensions: invalid builtin manifest %s: %v", dirName, err)
+					continue
+				}
+				if _, exists := result[m.ID]; exists {
+					log.Printf("interweave: extensions: skipping duplicate builtin extension %s in %s", m.ID, dirName)
 					continue
 				}
 				result[m.ID] = ExtensionState{

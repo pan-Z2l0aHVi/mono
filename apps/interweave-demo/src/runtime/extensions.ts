@@ -1,4 +1,4 @@
-import documentEditorManifest from '../../../interweave/extensions/builtin.document-editor/manifest.json'
+import documentEditorManifest from '../../../interweave/extensions/text-editor/manifest.json'
 
 export type ExtensionSource = 'builtin' | 'third-party'
 export type ExtensionConnectivity = 'offline' | 'online'
@@ -249,7 +249,7 @@ const demoExtensionsRuntime: ExtensionsRuntime = {
   },
   async loadModule(extensionId: string, _entry: string): Promise<ExtensionModule> {
     if (extensionId === 'builtin.document-editor') {
-      return (await import('../../../interweave/frontend/src/extensions/builtin.document-editor/preview.vue')) as ExtensionModule
+      return (await import('../../../interweave/frontend/src/extensions/text-editor/preview.vue')) as ExtensionModule
     }
     throw new Error(`Unknown demo extension: ${extensionId}`)
   }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
-import PlainTextEditor from '@/extensions/builtin.document-editor/preview.vue'
+import PlainTextEditor from '@/extensions/text-editor/preview.vue'
 import {
   EXTENSION_THEME_TOKENS,
   type ExtensionHost,

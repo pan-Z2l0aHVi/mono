@@ -2,10 +2,10 @@ import { radixIconsReset } from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
-import PlainTextEditor from '@/extensions/builtin.document-editor/preview.vue'
+import PlainTextEditor from '@/extensions/text-editor/preview.vue'
 import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@/services/extensions'
 
-import documentEditorManifest from '../../../../../extensions/builtin.document-editor/manifest.json'
+import documentEditorManifest from '../../../../../extensions/text-editor/manifest.json'
 
 function makeHost(overrides: Partial<ExtensionHost> = {}): ExtensionHost {
   const controller = new AbortController()
