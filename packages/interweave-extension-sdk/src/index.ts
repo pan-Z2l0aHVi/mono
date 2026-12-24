@@ -113,8 +113,8 @@ export const HOST_SHARED_RUNTIME_MODULES: readonly HostSharedRuntimeModule[] = O
     peerRange: '>=0.1.0'
   }),
   Object.freeze({
-    specifier: '@greypan/web-ui/icons',
-    runtimePath: 'runtime/web-ui-icons.js',
+    specifier: '@greypan/icons',
+    runtimePath: 'runtime/icons.js',
     peerRange: '>=0.1.0'
   }),
   Object.freeze({

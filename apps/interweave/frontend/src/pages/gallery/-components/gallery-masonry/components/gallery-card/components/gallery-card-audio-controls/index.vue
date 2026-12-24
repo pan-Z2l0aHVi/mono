@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucidePlay } from '@greypan/web-ui/icons'
+import { lucidePlay } from '@greypan/icons'
 import { computed } from 'vue'
 
 import type { GalleryCardSize } from '@/stores/gallery'

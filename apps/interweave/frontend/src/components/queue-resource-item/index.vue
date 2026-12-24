@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { lucidePenLine, octiconTrash16, pepiconsPopHashCircle } from '@greypan/icons'
 import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import { lucidePenLine, octiconTrash16, pepiconsPopHashCircle } from '@greypan/web-ui/icons'
 import type { ComponentPublicInstance } from 'vue'
 
 import type { ResourceKind, ResourceSourceView, TagColor } from '@/stores/library'

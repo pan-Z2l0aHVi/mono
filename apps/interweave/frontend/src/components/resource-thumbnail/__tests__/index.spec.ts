@@ -1,4 +1,3 @@
-import type { WebUiIcon } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import {
   vadivamImageOff,
@@ -8,7 +7,8 @@ import {
   hugeiconsLicenseNo,
   hugeiconsNoInternet,
   tablerMovieOff
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiIcon } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 

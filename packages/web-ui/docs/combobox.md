@@ -11,7 +11,7 @@ An Apple HIG Token Field-inspired searchable multi-select combobox with single-l
 Selected items (`value: string[]`) and filter text (`inputValue: string`) are decoupled: `input`/`change` fire only when `value` changes, while typing emits `input-value-change` (in React 19, bind via `oninput-value-change`).
 
 ```tsx
-import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { lucideSearch, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -74,7 +74,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { lucideSearch, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const selected = ref<string[]>(['juan'])
@@ -219,7 +219,7 @@ const ghostVal = ref<string[]>(['frontend'])
 Limit visible tokens with `max-tags` and customize `--wui-token-*` variables; overrides are automatically forwarded to the portaled `+N` capsule popover.
 
 ```tsx
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -271,7 +271,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const members = ref<string[]>(['juan', 'design', 'eng'])

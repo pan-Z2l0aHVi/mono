@@ -43,7 +43,7 @@ export default function Demo() {
 Use the `prefix` and `suffix` slots for icons and shortcut labels, and set `pl` to align plain-text items with items that have a prefix icon.
 
 ```tsx
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideTrash2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -82,7 +82,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideTrash2 } from '@greypan/icons'
 </script>
 ```
 

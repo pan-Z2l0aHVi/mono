@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { copyToClipboard } from '@greypan/browser-kit'
+import { lucideTriangleAlert } from '@greypan/icons'
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
-import { lucideTriangleAlert } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, watch } from 'vue'
 

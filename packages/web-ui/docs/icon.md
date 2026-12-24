@@ -8,10 +8,10 @@ Renders an Iconify data object as an `aria-hidden="true"` `<svg>` with configura
 
 ### Basic
 
-Import icon objects from `@greypan/web-ui/icons` and pass them to the `icon` property.
+Import icon objects from `@greypan/icons` and pass them to the `icon` property.
 
 ```tsx
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -52,7 +52,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
 </script>
 ```
 
@@ -111,7 +111,7 @@ const clock = {
 Set `size` (in pixels, default `16`) to scale the icon proportionally using its viewBox.
 
 ```tsx
-import { lucideStar } from '@greypan/web-ui/icons'
+import { lucideStar } from '@greypan/icons'
 
 const sizes = [14, 18, 24, 32]
 
@@ -140,7 +140,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideStar } from '@greypan/web-ui/icons'
+import { lucideStar } from '@greypan/icons'
 
 const sizes = [14, 18, 24, 32]
 </script>
@@ -151,7 +151,7 @@ const sizes = [14, 18, 24, 32]
 Customize icon color via the `color` prop, `--wui-icon-color`, or inherited text color.
 
 ```tsx
-import { lucideHeart } from '@greypan/web-ui/icons'
+import { lucideHeart } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -182,7 +182,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideHeart } from '@greypan/web-ui/icons'
+import { lucideHeart } from '@greypan/icons'
 </script>
 ```
 
@@ -191,7 +191,7 @@ import { lucideHeart } from '@greypan/web-ui/icons'
 Enable `spin` to rotate the icon continuously, useful for loading indicators.
 
 ```tsx
-import { lucideLoaderCircle } from '@greypan/web-ui/icons'
+import { lucideLoaderCircle } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -217,7 +217,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLoaderCircle } from '@greypan/web-ui/icons'
+import { lucideLoaderCircle } from '@greypan/icons'
 import { ref } from 'vue'
 
 const spinning = ref(true)
@@ -229,7 +229,7 @@ const spinning = ref(true)
 Place icons in `<web-ui-button>` `prefix`/`suffix` slots or inside an icon-only button with an `aria-label`.
 
 ```tsx
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -268,47 +268,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/web-ui/icons'
-</script>
-```
-
-### Icon gallery
-
-Iterate `iconGallery` from `@greypan/web-ui/icons` to browse all bundled icons and their camelCase export names.
-
-```tsx
-import { iconGallery } from '@greypan/web-ui/icons'
-
-export default function Demo() {
-  return (
-    <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4">
-      {Object.entries(iconGallery).map(([name, icon]) => (
-        <span key={name} className="flex min-w-0 w-full flex-col items-center gap-2">
-          <web-ui-icon icon={icon}></web-ui-icon>
-          <span className="w-full break-words text-center text-xs leading-tight text-(--wui-color-text-secondary)">
-            {name}
-          </span>
-        </span>
-      ))}
-    </div>
-  )
-}
-```
-
-```vue
-<template>
-  <div class="grid w-full grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4">
-    <span v-for="(icon, name) in iconGallery" :key="name" class="flex min-w-0 w-full flex-col items-center gap-2">
-      <web-ui-icon :icon="icon"></web-ui-icon>
-      <span class="w-full break-words text-center text-xs leading-tight text-(--wui-color-text-secondary)">
-        {{ name }}
-      </span>
-    </span>
-  </div>
-</template>
-
-<script setup lang="ts">
-import { iconGallery } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
 </script>
 ```
 

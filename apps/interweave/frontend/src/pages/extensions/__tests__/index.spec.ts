@@ -1,4 +1,4 @@
-import { materialSymbolsExtensionOutlineSharp } from '@greypan/web-ui/icons'
+import { materialSymbolsExtensionOutlineSharp } from '@greypan/icons'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'

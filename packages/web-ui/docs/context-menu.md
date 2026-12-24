@@ -18,7 +18,7 @@ import {
   lucideImage,
   lucidePencil,
   lucideTrash2
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -110,7 +110,7 @@ import {
   lucideImage,
   lucidePencil,
   lucideTrash2
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 </script>
 ```
 
@@ -119,7 +119,7 @@ import {
 Enable `long-press` and configure `long-press-delay` to open the menu by holding on touch devices without affecting mouse right-click.
 
 ```tsx
-import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -174,7 +174,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/icons'
 </script>
 ```
 
@@ -183,7 +183,7 @@ import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icon
 Menus taller than the default `280px` maximum height scroll vertically inside the panel while shorter menus fit their content.
 
 ```tsx
-import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+import { lucideFile, lucideFolder } from '@greypan/icons'
 
 const actions = [
   'New File',
@@ -269,7 +269,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+import { lucideFile, lucideFolder } from '@greypan/icons'
 
 const actions = [
   'New File',

@@ -8,7 +8,8 @@
 | ---------------------------------------------------------------------------------- | ------------------------------------- | -------- | ------------------------------------------------------------------------ |
 | [`packages/js-kit`](packages/js-kit)                                               | `@greypan/js-kit`                     | 公开 npm | 平台无关运行时工具与 plugin system                                       |
 | [`packages/browser-kit`](packages/browser-kit)                                     | `@greypan/browser-kit`                | 公开 npm | 浏览器能力（DOM、storage、file、tracker、history-nav）                   |
-| [`packages/web-ui`](packages/web-ui)                                               | `@greypan/web-ui`                     | 公开 npm | Lit Web Components、tokens、icons、overlay、框架类型                     |
+| [`packages/icons`](packages/icons)                                                 | `@greypan/icons`                      | 公开 npm | 可按需 Tree Shaking 的 Iconify 图标数据模块                              |
+| [`packages/web-ui`](packages/web-ui)                                               | `@greypan/web-ui`                     | 公开 npm | Lit Web Components、tokens、overlay、框架类型                            |
 | [`packages/unplugin-web-components`](packages/unplugin-web-components)             | `@greypan/unplugin-web-components`    | 公开 npm | Vite/Webpack 模块转换与 Vite HTML 注入                                   |
 | [`packages/deps-reload`](packages/deps-reload)                                     | `@greypan/deps-reload`                | 公开 npm | 开发期 workspace `dist` watcher                                          |
 | [`packages/tsconfig`](packages/tsconfig)                                           | `@greypan/tsconfig`                   | 内部私有 | 共享 TypeScript profiles（无构建步骤）                                   |

@@ -9,7 +9,7 @@
       "Edit(./**/auto-imports.d.ts)",
       "Edit(./**/routeTree.gen.ts)",
       "Edit(./**/typed-router.d.ts)",
-      "Edit(./packages/web-ui/src/icons/**)"
+      "Edit(./packages/icons/src/**)"
     ]
   },
   "hooks": {

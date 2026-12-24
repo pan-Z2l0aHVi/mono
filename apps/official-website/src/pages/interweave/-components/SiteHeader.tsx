@@ -1,5 +1,5 @@
+import { lucideDownload, lucideLanguages, lucideMoon, lucideSun, octiconMarkGithub24 } from '@greypan/icons'
 import type { WebUiSelect } from '@greypan/web-ui'
-import { lucideDownload, lucideLanguages, lucideMoon, lucideSun, octiconMarkGithub24 } from '@greypan/web-ui/icons'
 import type { ChangeEvent } from 'react'
 
 import { useSiteLocale } from '@/i18n/locale'

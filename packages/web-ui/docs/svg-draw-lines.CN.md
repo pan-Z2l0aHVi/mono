@@ -421,8 +421,8 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 支持穿透并动画化嵌套开放 shadow root（如 `<web-ui-icon>`）中的几何元素。
 
 ```tsx
+import { lucideStar } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideStar } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -478,8 +478,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideStar } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideStar } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
@@ -491,8 +491,8 @@ const lines = useTemplateRef<WebUiSvgDrawLines>('lines')
 使用 `no-autoplay` 关闭首次自动播放，保持完整描边直到手动调用 `replay()`。
 
 ```tsx
+import { lucideCheck } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideCheck } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -524,8 +524,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideCheck } from '@greypan/icons'
 import type { WebUiSvgDrawLines } from '@greypan/web-ui'
-import { lucideCheck } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const lines = useTemplateRef<WebUiSvgDrawLines>('lines')

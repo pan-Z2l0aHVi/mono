@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { lucideShapes } from '@greypan/icons'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
-import { lucideShapes } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed } from 'vue'

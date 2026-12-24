@@ -11,7 +11,7 @@ Displays a notification count or status dot overlaid on a corner of the slotted 
 Wrap an element in the default slot with `count` to show a corner badge, and add `show-zero` when `0` should remain visible.
 
 ```tsx
-import { lucideBell } from '@greypan/web-ui/icons'
+import { lucideBell } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -58,7 +58,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideBell } from '@greypan/web-ui/icons'
+import { lucideBell } from '@greypan/icons'
 </script>
 ```
 

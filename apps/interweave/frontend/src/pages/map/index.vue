@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { lucideArrowRight } from '@greypan/icons'
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { lucideArrowRight } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'

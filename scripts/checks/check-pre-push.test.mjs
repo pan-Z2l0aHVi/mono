@@ -62,7 +62,7 @@ const ZERO_SHA = '0000000000000000000000000000000000000000'
   assert.equal(docsOnly.touchesDocs, true)
   assert.equal(docsOnly.touchesRootFullConfig, false)
 
-  const scriptChange = classifyChangedFiles(['packages/web-ui/scripts/generate-icons.mjs'], repoRoot, 'HEAD', 'HEAD')
+  const scriptChange = classifyChangedFiles(['packages/icons/scripts/generate-icons.ts'], repoRoot, 'HEAD', 'HEAD')
   assert.equal(scriptChange.touchesScripts, true)
   assert.equal(scriptChange.isDocsOnly, false)
 

@@ -61,7 +61,7 @@ export default function Demo() {
 Add icons or text on either side with the `prefix` and `suffix` slots; empty slots collapse without leaving gaps.
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -92,7 +92,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -125,7 +125,7 @@ export default function Demo() {
 `disabled` blocks editing and dims the control, while `readonly` allows selecting and copying but hides the clear button.
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -152,7 +152,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -161,7 +161,7 @@ import { lucideSearch } from '@greypan/web-ui/icons'
 Choose `variant` from `glass` (default), `secondary` (soft gray fill), or `ghost` (borderless transparent).
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -190,7 +190,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 

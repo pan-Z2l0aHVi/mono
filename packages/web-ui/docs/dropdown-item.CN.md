@@ -43,7 +43,7 @@ export default function Demo() {
 通过 `prefix` / `suffix` 插槽放置图标和快捷键文本，并用 `pl` 让纯文本项与带图标项左对齐。
 
 ```tsx
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideTrash2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -82,7 +82,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideTrash2 } from '@greypan/icons'
 </script>
 ```
 

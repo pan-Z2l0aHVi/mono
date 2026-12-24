@@ -43,7 +43,7 @@ export default function Demo() {
 Set `size` with a bare pixel number or CSS length to adjust the button height (default `36px` via `--wui-control-size`).
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -76,7 +76,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -135,7 +135,7 @@ export default function Demo() {
 Place icons or labels in the `prefix` and `suffix` slots on either side of the default label slot.
 
 ```tsx
-import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -190,7 +190,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -199,7 +199,7 @@ import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@greypan/we
 Set `icon` to render a square icon-only button with the icon in the default slot and a descriptive `aria-label`.
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -262,7 +262,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -464,7 +464,7 @@ function onCancelledClick(event: MouseEvent) {
 Override spacing and color tokens directly on `<web-ui-button>` to customize padding, slot gaps, and state colors.
 
 ```tsx
-import { lucideUpload } from '@greypan/web-ui/icons'
+import { lucideUpload } from '@greypan/icons'
 import type { CSSProperties } from 'react'
 
 const successOnly = {
@@ -510,7 +510,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideUpload } from '@greypan/web-ui/icons'
+import { lucideUpload } from '@greypan/icons'
 import type { CSSProperties } from 'vue'
 
 const successOnly = {

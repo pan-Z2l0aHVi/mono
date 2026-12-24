@@ -1,7 +1,7 @@
 import '@greypan/web-ui'
 
+import { radixIconsReset } from '@greypan/icons'
 import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@greypan/interweave-extension-sdk'
-import { radixIconsReset } from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 

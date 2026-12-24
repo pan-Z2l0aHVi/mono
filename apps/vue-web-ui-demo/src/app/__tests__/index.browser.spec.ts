@@ -1,8 +1,6 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import type { WebUiButton, WebUiIcon, WebUiProgress, WebUiSelect, WebUiTheme, WebUiToast } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideSunMoon,
   lucideLanguages,
@@ -11,7 +9,9 @@ import {
   lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiButton, WebUiIcon, WebUiProgress, WebUiSelect, WebUiTheme, WebUiToast } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'

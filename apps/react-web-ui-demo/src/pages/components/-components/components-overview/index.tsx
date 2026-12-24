@@ -1,21 +1,3 @@
-import type {
-  WebUiButton,
-  WebUiCheckboxGroup,
-  WebUiCombobox,
-  WebUiEditableText,
-  WebUiInput,
-  WebUiInputNumber,
-  WebUiMultiSelect,
-  WebUiRadioGroup,
-  WebUiSegmented,
-  WebUiSelect,
-  WebUiSlider,
-  WebUiSvgDrawLines,
-  WebUiSwitch
-} from '@greypan/web-ui'
-import { imagePreview } from '@greypan/web-ui/components/image-preview'
-import { shake } from '@greypan/web-ui/components/shake'
-import { toast } from '@greypan/web-ui/components/toast'
 import {
   lucideBell,
   lucideCheck,
@@ -41,7 +23,25 @@ import {
   lucideTag,
   lucideThumbsUp,
   lucideTrash2
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type {
+  WebUiButton,
+  WebUiCheckboxGroup,
+  WebUiCombobox,
+  WebUiEditableText,
+  WebUiInput,
+  WebUiInputNumber,
+  WebUiMultiSelect,
+  WebUiRadioGroup,
+  WebUiSegmented,
+  WebUiSelect,
+  WebUiSlider,
+  WebUiSvgDrawLines,
+  WebUiSwitch
+} from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
+import { shake } from '@greypan/web-ui/components/shake'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useRef, useState } from 'react'
 
 import { useUiStore } from '@/stores/ui'

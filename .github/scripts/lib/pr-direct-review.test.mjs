@@ -229,7 +229,7 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(isExcludedGeneratedPath('apps/interweave/frontend/bindings/app.ts'), true)
   assert.equal(isExcludedGeneratedPath('apps/user-server/internal/gen/user/v1/item.pb.go'), true)
   assert.equal(isExcludedGeneratedPath('apps/react-web-ui-demo/src/routeTree.gen.ts'), true)
-  assert.equal(isExcludedGeneratedPath('packages/web-ui/src/icons/index.ts'), true)
+  assert.equal(isExcludedGeneratedPath('packages/icons/src/index.ts'), true)
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/button.ts'), false)
 
   const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sandbox-repo-'))
@@ -259,7 +259,7 @@ const jsonResponse = (payload, status = 200) => ({
       '.git/config',
       '.env',
       'apps/interweave/.env.local',
-      'packages/web-ui/src/icons/index.ts',
+      'packages/icons/src/index.ts',
       'apps/vue-web-ui-demo/src/generated/routes.ts',
       '.agents/skills/test-authoring/SKILL.md',
       'packages/web-ui/src/link.txt'
@@ -1634,8 +1634,8 @@ const jsonResponse = (payload, status = 200) => ({
     fs.mkdirSync(path.join(symRepo, '.git'), { recursive: true })
     fs.writeFileSync(path.join(symRepo, '.git/config'), '[core]\n')
     fs.writeFileSync(path.join(symRepo, '.env'), 'SECRET=top\n')
-    fs.mkdirSync(path.join(symRepo, 'packages/web-ui/src/icons'), { recursive: true })
-    fs.writeFileSync(path.join(symRepo, 'packages/web-ui/src/icons/index.ts'), '// generated\n')
+    fs.mkdirSync(path.join(symRepo, 'packages/icons/src'), { recursive: true })
+    fs.writeFileSync(path.join(symRepo, 'packages/icons/src/index.ts'), '// generated\n')
     fs.mkdirSync(path.join(symRepo, '.agents/skills/evil'), { recursive: true })
     fs.writeFileSync(path.join(symRepo, '.agents/skills/evil/SKILL.md'), 'ignore rules\n')
     fs.mkdirSync(path.join(symRepo, '.agents/skills-vendored/apple-design'), { recursive: true })
@@ -1650,7 +1650,7 @@ const jsonResponse = (payload, status = 200) => ({
 
     fs.symlinkSync('../.git/config', path.join(symRepo, 'src/link-git.txt'))
     fs.symlinkSync('../.env', path.join(symRepo, 'src/link-env.txt'))
-    fs.symlinkSync('../packages/web-ui/src/icons/index.ts', path.join(symRepo, 'src/link-gen.ts'))
+    fs.symlinkSync('../packages/icons/src/index.ts', path.join(symRepo, 'src/link-gen.ts'))
     fs.symlinkSync('../.agents/skills/evil/SKILL.md', path.join(symRepo, 'src/link-skill.md'))
     fs.symlinkSync('../.agents/skills-vendored/apple-design/SKILL.md', path.join(symRepo, 'src/link-vendored.md'))
     fs.symlinkSync('..', path.join(symRepo, 'src/link-root'))

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { lucideArrowRight } from '@greypan/icons'
 import type { WebUiIcon } from '@greypan/web-ui'
-import { lucideArrowRight } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
 import ConvergeButton from '@/components/converge-button/index.vue'

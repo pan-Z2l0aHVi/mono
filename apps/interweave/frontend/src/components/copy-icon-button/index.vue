@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { akarIconsCircleCheck, icOutlineContentCopy } from '@greypan/web-ui/icons'
+import { akarIconsCircleCheck, icOutlineContentCopy } from '@greypan/icons'
 
 import PressDrawIcon from '@/components/press-draw-icon/index.vue'
 

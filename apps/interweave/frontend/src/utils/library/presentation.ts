@@ -1,4 +1,3 @@
-import { formatRelativeTime, timestampMilliseconds } from '@greypan/js-kit'
 import {
   cooliconsBoxOffRound,
   cooliconsBoxTaped,
@@ -19,7 +18,8 @@ import {
   lucideMusic,
   vadivamImage,
   vadivamImageOff
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import { formatRelativeTime, timestampMilliseconds } from '@greypan/js-kit'
 
 import { currentLocale } from '@/i18n'
 import type { ResourceKind, ResourceSourceView, ResourceView, TagColor } from '@/stores/library'

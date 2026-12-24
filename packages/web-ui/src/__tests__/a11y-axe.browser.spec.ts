@@ -40,6 +40,7 @@ import '@/components/textarea'
 import '@/components/theme'
 import '@/components/tooltip'
 
+import { lucideUser } from '@greypan/icons'
 import { assertNoA11yViolations, flushWebComponents } from '@greypan/monorepo-kit/a11y'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
@@ -62,7 +63,6 @@ import { WebUiSpinner } from '@/components/spinner'
 import type { WebUiTheme } from '@/components/theme'
 import { toast } from '@/components/toast'
 import type { WebUiTooltip } from '@/components/tooltip'
-import { lucideUser } from '@/icons'
 
 const SAMPLE_SVG_DATA_URI =
   'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2240%22%20height%3D%2240%22%3E%3C%2Fsvg%3E'

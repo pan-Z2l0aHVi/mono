@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lucideClipboardPaste, lucideFile, lucideFolderOpen, lucideLink, lucideTriangleAlert } from '@greypan/icons'
 import type {
   ImagePreviewHandle,
   WebUiDialog,
@@ -9,13 +10,6 @@ import type {
 } from '@greypan/web-ui'
 import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { toast } from '@greypan/web-ui/components/toast'
-import {
-  lucideClipboardPaste,
-  lucideFile,
-  lucideFolderOpen,
-  lucideLink,
-  lucideTriangleAlert
-} from '@greypan/web-ui/icons'
 import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
 
 import HelpTooltip from '@/components/help-tooltip/index.vue'

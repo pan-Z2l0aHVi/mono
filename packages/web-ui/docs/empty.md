@@ -111,7 +111,7 @@ export default function Demo() {
 Replace the graphic, title, description, and action areas with custom markup using the `icon`, default, `description`, and `action` slots.
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -142,7 +142,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 

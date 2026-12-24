@@ -1,0 +1,4 @@
+{
+  "extends": "@greypan/tsconfig/node.json",
+  "include": ["vite.config.*", "scripts/**/*"]
+}

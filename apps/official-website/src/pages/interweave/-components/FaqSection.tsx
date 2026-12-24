@@ -1,5 +1,5 @@
+import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/icons'
 import type { WebUiCollapse } from '@greypan/web-ui'
-import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/web-ui/icons'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { isReducedMotionPreferred } from '@/utils/reduced-motion'

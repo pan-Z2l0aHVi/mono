@@ -1,5 +1,6 @@
 import '@/components/icon'
 
+import { lucideMinus, lucidePlus } from '@greypan/icons'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
@@ -7,7 +8,6 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
-import { lucideMinus, lucidePlus } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { FormAssociated, FormAssociationController, forwardInputValidity } from '@/shared/form-association'

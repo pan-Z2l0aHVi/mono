@@ -37,7 +37,7 @@ describe('web-ui SSR / 纯 Node 环境安全', () => {
     expect(() => toast._reset()).not.toThrow()
   })
 
-  it('纯 Node ESM 进程导入 dist 全部入口（主入口、全部组件、icons、vite）及调用 toast 零抛错', async ctx => {
+  it('纯 Node ESM 进程导入 dist 全部入口（主入口、全部组件、vite）及调用 toast 零抛错', async ctx => {
     if (!existsSync(distComponentsIndex)) {
       if (process.env.CI) {
         throw new Error(`Missing built artifact in CI: ${distComponentsIndex}. Run @greypan/web-ui build before test.`)
@@ -55,7 +55,6 @@ describe('web-ui SSR / 纯 Node 环境安全', () => {
 
     const allUrls = [
       pathToFileURL(distComponentsIndex).href,
-      pathToFileURL(resolve(packageRoot, 'dist/icons/index.js')).href,
       pathToFileURL(resolve(packageRoot, 'dist/vite/index.js')).href,
       ...componentUrls
     ]

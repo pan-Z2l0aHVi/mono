@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { lucideListRestart, uixHashtagSearch } from '@greypan/icons'
 import type { WebUiCombobox, WebUiDrawer, WebUiEvent, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
-import { lucideListRestart, uixHashtagSearch } from '@greypan/web-ui/icons'
 import { computed, ref, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/icons'
 import type { WebUiButton, WebUiSwitch } from '@greypan/web-ui'
-import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import SyncFoldersExclusionsDialog from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue'

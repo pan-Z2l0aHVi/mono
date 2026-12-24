@@ -37,7 +37,7 @@ export default function Demo() {
 成员可以是纯图标、纯文字或带 `prefix`/`suffix` 图标的按钮，统一按 `30px` 高度居中对齐。
 
 ```tsx
-import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -130,7 +130,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
+import { lucideChevronLeft, lucideChevronRight } from '@greypan/icons'
 </script>
 ```
 
@@ -139,7 +139,7 @@ import { lucideChevronLeft, lucideChevronRight } from '@greypan/web-ui/icons'
 设置 `direction="vertical"` 可将成员改为纵向排列并在成员间绘制水平分隔线。
 
 ```tsx
-import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -174,7 +174,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus, lucideSearch } from '@greypan/icons'
 </script>
 ```
 
@@ -237,7 +237,7 @@ export default function Demo() {
 通过 `--wui-button-group-divider-length`（默认 `14px`）可控制横排分隔线高度或竖排分隔线宽度。
 
 ```tsx
-import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -294,7 +294,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideMinus, lucidePlus } from '@greypan/web-ui/icons'
+import { lucideMinus, lucidePlus } from '@greypan/icons'
 </script>
 ```
 

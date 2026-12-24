@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { lucideRefreshCw } from '@greypan/icons'
 import type {
   WebUiDialog,
   WebUiEvent,
@@ -10,7 +11,6 @@ import type {
   WebUiSwitch
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { lucideRefreshCw } from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'

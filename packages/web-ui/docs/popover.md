@@ -11,7 +11,7 @@ A floating panel anchored to a `trigger` element, supporting `click`, `hover`, `
 Click the trigger to toggle a rich floating card, and dismiss it by clicking outside or pressing Escape.
 
 ```tsx
-import { lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideSparkles } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -70,7 +70,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSparkles } from '@greypan/web-ui/icons'
+import { lucideSparkles } from '@greypan/icons'
 </script>
 ```
 

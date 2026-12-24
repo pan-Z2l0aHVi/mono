@@ -11,7 +11,7 @@ Packs a trigger in the default slot and collapsible content in the `content` slo
 Bind `open` and write back `detail.open` from `open-change` to keep page state synchronized with the panel.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -69,7 +69,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(false)
@@ -81,7 +81,7 @@ const open = ref(false)
 Omit `open-change` to let the panel toggle itself, or pass a static `open` attribute to start expanded without an enter animation.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
@@ -177,7 +177,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -186,7 +186,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Place an interactive element such as `<button>` or `<web-ui-button>` in the default slot for keyboard activation and `aria-expanded` syncing.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -298,7 +298,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -307,7 +307,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 Set `disabled` to block trigger toggles and propagate `disabled` to the trigger element without closing already-expanded content.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -411,7 +411,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const disabled = ref(true)
@@ -423,8 +423,8 @@ const disabled = ref(true)
 Call `show()`, `close()`, or `toggle()` to animate the panel programmatically without dispatching `open-change`.
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useRef, useState } from 'react'
 
 export default function Demo() {
@@ -512,8 +512,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref, useTemplateRef } from 'vue'
 
 const panel = useTemplateRef<WebUiCollapse>('panel')
@@ -532,7 +532,7 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 Add `keep-mounted` to keep closed content mounted (non-interactive) so its internal scroll position and dimensions are preserved.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   const rows = Array.from({ length: 20 }, (_, index) => `List item ${index + 1}`)
 
@@ -632,7 +632,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const rows = Array.from({ length: 20 }, (_, index) => `List item ${index + 1}`)
 </script>
 ```
@@ -642,7 +642,7 @@ const rows = Array.from({ length: 20 }, (_, index) => `List item ${index + 1}`)
 Set `peek` to a CSS length so the closed panel exposes a non-interactive preview strip instead of collapsing to zero.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
@@ -738,7 +738,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const longRows = Array.from(
   { length: 8 },
   (_, index) => `Paragraph ${index + 1}: when closed only the first 80px shows, and that strip is not clickable either.`
@@ -751,7 +751,7 @@ const longRows = Array.from(
 Adjust `--wui-collapse-peek-edge-ratio` to control how much of the `peek` strip fades and blurs into the background.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 export default function Demo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
@@ -849,7 +849,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const derivedRows = Array.from(
   { length: 6 },
   (_, index) => `Paragraph ${index + 1}: the last 80px (200px × 0.4) is the fade and blur area.`
@@ -866,7 +866,7 @@ const cappedRows = Array.from(
 Customize the fade length, color, and blur radius with `--wui-collapse-peek-edge`, `--wui-collapse-peek-edge-color`, and `--wui-collapse-peek-edge-blur`.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import type { CSSProperties } from 'react'
 
 export default function Demo() {
@@ -984,7 +984,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 const blurRows = Array.from(
   { length: 5 },
   (_, index) => `Paragraph ${index + 1}: the token sets the fade length to 28px and the blur radius to 10px.`
@@ -1002,7 +1002,7 @@ const edgeColorRows = Array.from(
 Add `horizontal` to animate along the width axis instead of height (pair with `flex` on the host for single-row layout).
 
 ```tsx
-import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
+import { radixIconsPanelLeftMinimized } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -1075,7 +1075,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
+import { radixIconsPanelLeftMinimized } from '@greypan/icons'
 </script>
 ```
 
@@ -1084,7 +1084,7 @@ import { radixIconsPanelLeftMinimized } from '@greypan/web-ui/icons'
 Place a child `<web-ui-collapse>` inside `slot="content"` and check `event.target === event.currentTarget` on outer `open-change` handlers.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -1189,8 +1189,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { ref } from 'vue'
 
 const outer = ref(false)
@@ -1208,7 +1208,7 @@ function onOuterChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
 Coordinate multiple independent panels from page state when you need accordion-style single-open exclusivity.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 const sections = [
@@ -1297,7 +1297,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const sections = [
@@ -1324,7 +1324,7 @@ function setAt(title: string, value: boolean) {
 While expanded, the panel automatically grows or shrinks whenever its slotted content changes height.
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -1408,7 +1408,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(true)

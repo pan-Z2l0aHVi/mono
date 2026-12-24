@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { lucideInfo } from '@greypan/icons'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { lucideInfo } from '@greypan/web-ui/icons'
 import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 

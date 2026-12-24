@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import type { ImagePreviewHandle, WebUiDialog, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
-import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import {
   akarIconsCircleCheck,
   andrsrxnCheckBadge,
@@ -9,7 +7,9 @@ import {
   lucideChevronRight,
   lucideFile,
   wordpressDashboard
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { ImagePreviewHandle, WebUiDialog, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
+import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'

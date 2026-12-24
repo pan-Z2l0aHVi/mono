@@ -13,6 +13,7 @@
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/asset-cdn": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
+    "@greypan/icons": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "lit": "catalog:",

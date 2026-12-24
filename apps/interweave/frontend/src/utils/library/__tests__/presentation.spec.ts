@@ -10,7 +10,7 @@ import {
   tablerMovieOff,
   vadivamImage,
   vadivamImageOff
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import {
   cooliconsHash,
   akarIconsPause,
@@ -8,7 +7,8 @@ import {
   lucideZoomIn,
   lucideZoomOut,
   materialSymbolsMotionSensorActiveRounded
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
