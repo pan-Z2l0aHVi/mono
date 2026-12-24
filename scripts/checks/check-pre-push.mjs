@@ -454,6 +454,20 @@ function getAffectedPackages(cwd, incBase, localSha, nativeInterweave) {
   }
 }
 
+function discoverExtensionGoModules(repoRoot) {
+  const extensionsDir = path.join(repoRoot, 'apps/interweave/extensions')
+  if (!fs.existsSync(extensionsDir)) return []
+  const modules = []
+  for (const entry of fs.readdirSync(extensionsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const backendDir = path.join(extensionsDir, entry.name, 'backend')
+    if (fs.existsSync(path.join(backendDir, 'go.mod'))) {
+      modules.push(path.relative(repoRoot, backendDir).split(path.sep).join('/'))
+    }
+  }
+  return modules.sort()
+}
+
 function main() {
   const repoRoot = path.resolve(import.meta.dirname, '../..')
   const cliArgs = process.argv.slice(2).filter(arg => arg !== '--')
@@ -617,9 +631,12 @@ function main() {
       // check-go discovers all go.mod directories (interweave, user-server, analytics-server)
       mustRun('pnpm', ['run', 'check-go'], { cwd: repoRoot })
     } else {
-      // non-native hosts skip apps/interweave; vet pure-Go services explicitly
+      // non-native hosts skip apps/interweave; vet pure-Go services and extension backends explicitly
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/user-server') })
       mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
+      for (const extMod of discoverExtensionGoModules(repoRoot)) {
+        mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, extMod) })
+      }
     }
     mustRun('pnpm', ['run', 'check-pack'], { cwd: repoRoot })
     mustRun('pnpm', buildTurboTestArgs({ affected: false, nativeInterweave }), { cwd: repoRoot })
@@ -646,7 +663,12 @@ function main() {
       if (routing.goFiles.some(f => f.startsWith('apps/analytics-server/'))) {
         mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/analytics-server') })
       }
-      if (routing.goFiles.some(f => f.startsWith('apps/interweave/'))) {
+      for (const extMod of discoverExtensionGoModules(repoRoot)) {
+        if (routing.goFiles.some(f => f.startsWith(`${extMod}/`))) {
+          mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, extMod) })
+        }
+      }
+      if (routing.goFiles.some(f => f.startsWith('apps/interweave/') && !f.startsWith('apps/interweave/extensions/'))) {
         const distExists = fs.existsSync(path.join(repoRoot, 'apps/interweave/frontend/dist'))
         if (nativeInterweave && distExists) {
           mustRun('go', ['vet', './...'], { cwd: path.join(repoRoot, 'apps/interweave') })

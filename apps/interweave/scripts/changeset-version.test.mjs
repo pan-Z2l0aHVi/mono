@@ -23,6 +23,7 @@ writeShim('node', '#!/bin/sh\nprintf \'node %s\\n\' "$*" >> "$CALLS"\nexit 0\n')
 writeShim(
   'git',
   '#!/bin/sh\nprintf \'git %s\\n\' "$*" >> "$CALLS"\ncase "$*" in\n' +
+    '  *apps/interweave/extensions/*/package.json*) exit ${GIT_EXT_DIFF_STATUS:-0} ;;\n' +
     '  *packages/web-ui/CHANGELOG.md*) exit ${GIT_CHANGELOG_STATUS:-0} ;;\n' +
     '  *packages/js-kit/CHANGELOG.md*packages/codeblock-sandbox/CHANGELOG.md*packages/deps-reload/CHANGELOG.md*packages/unplugin-web-components/CHANGELOG.md*) exit ${GIT_DEV_KIT_CHANGELOG_STATUS:-0} ;;\n' +
     '  *) exit ${GIT_DIFF_STATUS:-0} ;;\n' +
@@ -30,11 +31,13 @@ writeShim(
 )
 
 const changed = ['pnpm exec changeset version', 'git diff --quiet -- apps/interweave/package.json']
+const extCheck = 'git diff --quiet -- apps/interweave/extensions/*/package.json'
+const extSync = 'node apps/interweave/scripts/sync-extension-versions.mjs'
 const webUiCheck = 'git diff --quiet -- packages/web-ui/CHANGELOG.md'
 const devKitCheck =
   'git diff --quiet -- packages/js-kit/CHANGELOG.md packages/browser-kit/CHANGELOG.md packages/codeblock-sandbox/CHANGELOG.md packages/deps-reload/CHANGELOG.md packages/unplugin-web-components/CHANGELOG.md'
-const checked = [...changed, webUiCheck, devKitCheck]
-const synced = [...changed, 'pnpm --filter @greypan/interweave run sync:version', webUiCheck, devKitCheck]
+const checked = [...changed, extCheck, webUiCheck, devKitCheck]
+const synced = [...changed, 'pnpm --filter @greypan/interweave run sync:version', extCheck, webUiCheck, devKitCheck]
 const webUiRegenerate = [
   'pnpm exec turbo run build --filter=@greypan/react-web-ui-demo^... --filter=@greypan/vue-web-ui-demo^...',
   'node scripts/generate/regenerate-md-to-meta-artifacts.mjs apps/react-web-ui-demo apps/vue-web-ui-demo'
@@ -44,13 +47,14 @@ const devKitRegenerate = [
   'node scripts/generate/regenerate-md-to-meta-artifacts.mjs apps/dev-kit-demo'
 ]
 
-function run(diffStatus, changelogStatus = '0', devKitChangelogStatus = '0') {
+function run(diffStatus, changelogStatus = '0', devKitChangelogStatus = '0', extDiffStatus = '0') {
   return execFileSync('sh', [script], {
     env: {
       ...process.env,
       PATH: `${shim}${path.delimiter}${process.env.PATH ?? ''}`,
       CALLS: calls,
       GIT_DIFF_STATUS: diffStatus,
+      GIT_EXT_DIFF_STATUS: extDiffStatus,
       GIT_CHANGELOG_STATUS: changelogStatus,
       GIT_DEV_KIT_CHANGELOG_STATUS: devKitChangelogStatus
     },
@@ -63,9 +67,9 @@ function callsText() {
   return fs.readFileSync(calls, 'utf8').trim().split('\n')
 }
 
-function runExpectingFailure(diffStatus, changelogStatus = '0', devKitChangelogStatus = '0') {
+function runExpectingFailure(diffStatus, changelogStatus = '0', devKitChangelogStatus = '0', extDiffStatus = '0') {
   try {
-    run(diffStatus, changelogStatus, devKitChangelogStatus)
+    run(diffStatus, changelogStatus, devKitChangelogStatus, extDiffStatus)
   } catch (error) {
     return error
   }
@@ -74,17 +78,32 @@ function runExpectingFailure(diffStatus, changelogStatus = '0', devKitChangelogS
 
 try {
   run('0')
-  assert.deepEqual(callsText(), checked, 'unchanged app and changelogs must not regenerate or sync')
+  assert.deepEqual(callsText(), checked, 'unchanged app, extensions, and changelogs must not regenerate or sync')
 
   fs.rmSync(calls)
   run('1')
   assert.deepEqual(callsText(), synced, 'a changed app version must run sync:version only')
 
   fs.rmSync(calls)
+  run('0', '0', '0', '1')
+  assert.deepEqual(
+    callsText(),
+    [...changed, extCheck, extSync, webUiCheck, devKitCheck],
+    'a changed extension package.json must run sync-extension-versions.mjs'
+  )
+
+  fs.rmSync(calls)
   run('1', '1', '0')
   assert.deepEqual(
     callsText(),
-    [...changed, 'pnpm --filter @greypan/interweave run sync:version', webUiCheck, ...webUiRegenerate, devKitCheck],
+    [
+      ...changed,
+      'pnpm --filter @greypan/interweave run sync:version',
+      extCheck,
+      webUiCheck,
+      ...webUiRegenerate,
+      devKitCheck
+    ],
     'app version + web-ui changelog must sync and regenerate web-ui demos'
   )
 
@@ -92,7 +111,7 @@ try {
   run('0', '1', '0')
   assert.deepEqual(
     callsText(),
-    [...changed, webUiCheck, ...webUiRegenerate, devKitCheck],
+    [...changed, extCheck, webUiCheck, ...webUiRegenerate, devKitCheck],
     'a changed web-ui changelog without an app version bump must still regenerate web-ui demo artifacts'
   )
 
@@ -100,21 +119,30 @@ try {
   run('0', '0', '1')
   assert.deepEqual(
     callsText(),
-    [...changed, webUiCheck, devKitCheck, ...devKitRegenerate],
+    [...changed, extCheck, webUiCheck, devKitCheck, ...devKitRegenerate],
     'a changed dev-kit public package changelog (including codeblock-sandbox) must regenerate dev-kit-demo artifacts'
   )
 
   fs.rmSync(calls)
   const appFailure = runExpectingFailure('3')
   assert.equal(appFailure.status, 3)
-  assert.deepEqual(callsText(), changed, 'an unexpected app git status must abort before the changelog checks')
+  assert.deepEqual(callsText(), changed, 'an unexpected app git status must abort before extension/changelog checks')
+
+  fs.rmSync(calls)
+  const extFailure = runExpectingFailure('0', '0', '0', '3')
+  assert.equal(extFailure.status, 3)
+  assert.deepEqual(
+    callsText(),
+    [...changed, extCheck],
+    'an unexpected extension git status must abort before changelog checks'
+  )
 
   fs.rmSync(calls)
   const changelogFailure = runExpectingFailure('0', '3', '0')
   assert.equal(changelogFailure.status, 3)
   assert.deepEqual(
     callsText(),
-    [...changed, webUiCheck],
+    [...changed, extCheck, webUiCheck],
     'an unexpected web-ui changelog git status must abort the release version step'
   )
 

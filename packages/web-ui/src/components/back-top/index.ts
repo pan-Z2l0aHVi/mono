@@ -3,10 +3,11 @@ import '@/components/icon'
 
 import { getRootScrollTop } from '@greypan/browser-kit'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import { lucideArrowUpToLine } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { prefersReducedMotion } from '@/shared/theme/reduced-motion'

@@ -3,7 +3,7 @@ import '@/components/drawer'
 import '@/components/icon'
 
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
@@ -12,6 +12,7 @@ import glass from '@/classes/glass.css?inline'
 import glow from '@/classes/glow.css?inline'
 import selection from '@/classes/selection.css?inline'
 import { iconmindSidebarOutlineRegular } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 import { resolveBuiltinLabelSet } from '@/shared/locale/builtin-labels'
 import { defineVisibleAreaTracker, VisibleAreaController } from '@/shared/visible-area'
 

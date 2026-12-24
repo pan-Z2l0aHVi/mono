@@ -1,7 +1,8 @@
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
+import { customElement } from '@/shared/custom-element'
 import { defineProgressController } from '@/shared/progress'
 
 import style from './style.css?inline'

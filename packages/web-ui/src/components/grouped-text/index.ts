@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 
 import {
   groupedRuns,
@@ -10,6 +10,8 @@ import {
 } from './grouping'
 
 export type { GroupedTextPreset, GroupedTextGroups, GroupedTextGroupsInput } from './grouping'
+
+import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
 

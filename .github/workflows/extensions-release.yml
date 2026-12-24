@@ -1,0 +1,156 @@
+name: Extensions Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/interweave/extensions/*/package.json'
+      - 'apps/interweave/extensions/*/manifest.json'
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: 'Optional extension directory name under apps/interweave/extensions (empty = detect changed)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Detect Interweave extension releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      extensions: ${{ steps.detect.outputs.extensions }}
+      has-extensions: ${{ steps.detect.outputs.has-extensions }}
+      merge-sha: ${{ steps.meta.outputs.merge-sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - id: meta
+        name: Resolve merge commit SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          MERGE_SHA="$(git rev-parse HEAD)"
+          BASE_SHA="$(git rev-parse HEAD^1 2>/dev/null || echo "")"
+          {
+            echo "merge-sha=${MERGE_SHA}"
+            echo "base-sha=${BASE_SHA}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify extension version sync
+        shell: bash
+        run: node apps/interweave/scripts/sync-extension-versions.mjs --check
+
+      - id: detect
+        name: Detect bumped or targeted extensions
+        env:
+          BASE_SHA: ${{ steps.meta.outputs.base-sha }}
+          TARGET_EXTENSION: ${{ github.event.inputs.extension || '' }}
+        shell: bash
+        run: node .github/scripts/detect-changed-extensions.mjs
+
+  publish:
+    name: Release ext/${{ matrix.manifestId }} v${{ matrix.version }}
+    needs: prepare
+    if: needs.prepare.outputs.has-extensions == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.extensions) }}
+    concurrency:
+      group: extensions-release-${{ matrix.dirName }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.merge-sha }}
+          fetch-depth: 1
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: ${{ matrix.hasBackend && 'node go' || 'node' }}
+          go-cache: ${{ matrix.hasBackend && 'true' || 'false' }}
+
+      - name: Build extension SDK and target extension
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ matrix.packageName }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @greypan/interweave-extension-sdk build
+          pnpm --filter "$PACKAGE_NAME" build
+
+      - name: Build cross-platform Go backend binaries
+        if: matrix.hasBackend == true
+        shell: bash
+        env:
+          EXT_DIR: apps/interweave/extensions/${{ matrix.dirName }}
+          BACKEND_ENTRY: ${{ matrix.backendEntry }}
+        run: |
+          set -euo pipefail
+          PLATFORMS=("darwin/arm64" "darwin/amd64" "linux/amd64" "linux/arm64" "windows/amd64")
+          for pair in "${PLATFORMS[@]}"; do
+            GOOS="${pair%/*}"
+            GOARCH="${pair#*/}"
+            PLATFORM="${GOOS}-${GOARCH}"
+            BIN_NAME="${BACKEND_ENTRY}"
+            if [ "$GOOS" = "windows" ]; then
+              BIN_NAME="${BACKEND_ENTRY}.exe"
+            fi
+            OUT_DIR="$(pwd)/${EXT_DIR}/bin/${PLATFORM}"
+            mkdir -p "$OUT_DIR"
+            (
+              cd "${EXT_DIR}/backend"
+              CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "${OUT_DIR}/${BIN_NAME}" .
+            )
+          done
+
+      - name: Pack extension release archives
+        shell: bash
+        env:
+          EXT_DIR: apps/interweave/extensions/${{ matrix.dirName }}
+          HAS_BACKEND: ${{ matrix.hasBackend }}
+        run: |
+          set -euo pipefail
+          OUT_DIR="${EXT_DIR}/release"
+          rm -rf "$OUT_DIR"
+          if [ "$HAS_BACKEND" = "true" ]; then
+            for platform in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64 windows-amd64; do
+              node apps/interweave/scripts/pack-extension-zip.mjs "$EXT_DIR" --out "$OUT_DIR" --platform "$platform"
+            done
+          else
+            node apps/interweave/scripts/pack-extension-zip.mjs "$EXT_DIR" --out "$OUT_DIR"
+          fi
+
+      - name: Publish GitHub tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MANIFEST_ID: ${{ matrix.manifestId }}
+          EXTENSION_DIR: ${{ matrix.dirName }}
+          EXTENSION_VERSION: ${{ matrix.version }}
+          MERGE_SHA: ${{ needs.prepare.outputs.merge-sha }}
+          EXT_DIR: apps/interweave/extensions/${{ matrix.dirName }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET_ARGS=()
+          for file in "${EXT_DIR}/release"/*.zip; do
+            [ -f "$file" ] || continue
+            ASSET_ARGS+=(--asset "$file")
+          done
+          node .github/scripts/publish-extension-release.mjs "${ASSET_ARGS[@]}"

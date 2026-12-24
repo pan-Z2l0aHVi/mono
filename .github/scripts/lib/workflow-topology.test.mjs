@@ -373,6 +373,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     'cspell.json',
     'apps/*/go.mod',
     'apps/*/go.sum',
+    'apps/interweave/extensions/*/backend/go.mod',
+    'apps/interweave/extensions/*/backend/go.sum',
     'apps/interweave/build/**/Taskfile.yml',
     '.github/actions/setup-deps/action.yml',
     '.github/workflows/ci.yml',
@@ -434,7 +436,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.match(cacheWarmup, /playwright install chromium/)
   assert.match(
     cacheWarmup,
-    /apps\/interweave\/frontend\/dist\/\.keep[\s\S]*go vet \.\/\.\.\.[\s\S]*find apps -maxdepth 2 -name go\.mod/
+    /apps\/interweave\/frontend\/dist\/\.keep[\s\S]*go vet \.\/\.\.\.[\s\S]*find apps -name go\.mod -not -path '\*\/node_modules\/\*' -not -path '\*\/dist\/\*'/
   )
   const warmCspellCache = namedStep(cacheWarmup, 'Cache cspell results')
   assert.match(warmCspellCache, /uses: actions\/cache@v5/)
@@ -544,7 +546,12 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushWorkflows = Object.entries(parsed)
     .filter(([, workflow]) => workflow.triggers.some(trigger => trigger.on === 'push'))
     .map(([file]) => file)
-  assert.deepEqual(pushWorkflows, ['changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
+  assert.deepEqual(pushWorkflows, [
+    'changeset-version.yml',
+    'ci.yml',
+    'extensions-release.yml',
+    'pr-auto-update-queue.yml'
+  ])
   assert.deepEqual(parsed['ci.yml'].triggers.map(trigger => trigger.on).sort(compareStrings), [
     'pull_request',
     'push',
@@ -2074,7 +2081,7 @@ function matrixEntries(text) {
   assert.match(wailsVerifyFrontend, /TURBO_CACHE: local:rw,remote:r/)
   assert.equal((wailsVerify.match(/TURBO_TOKEN:/g) ?? []).length, 1)
 
-  for (const releaseFile of ['wails-release.yml', 'npm-publish.yml', 'deploy-pages.yml']) {
+  for (const releaseFile of ['wails-release.yml', 'npm-publish.yml', 'deploy-pages.yml', 'extensions-release.yml']) {
     assert.doesNotMatch(
       workflowText[releaseFile],
       /TURBO_TOKEN/,
@@ -2113,7 +2120,10 @@ function matrixEntries(text) {
   assert.match(setup, /go env GOVERSION/)
   // 键与前缀同构且不含镜像段、github.sha 或 **/*.go：避免每次改 Go 文件滚存 170MB 挤压 10GB 缓存配额。
   assert.doesNotMatch(setup, /ImageOS|ImageVersion|\$\{\{[^}]*github\.sha|apps\/interweave\/\*\*\/\*\.go|%Y-W%V/)
-  assert.match(setup, /GO_MOD_HASH: \$\{\{ hashFiles\('apps\/\*\/go\.mod', 'apps\/\*\/go\.sum'\) \}\}/)
+  assert.match(
+    setup,
+    /GO_MOD_HASH: \$\{\{ hashFiles\('apps\/\*\/go\.mod', 'apps\/\*\/go\.sum', 'apps\/interweave\/extensions\/\*\/backend\/go\.mod', 'apps\/interweave\/extensions\/\*\/backend\/go\.sum'\) \}\}/
+  )
   assert.match(setup, /TASKFILE_HASH: \$\{\{ hashFiles\('apps\/interweave\/build\/\*\*\/Taskfile\.yml'\) \}\}/)
   assert.match(setup, /week_slot="w\$\(\( \$\(date -u \+%s\) \/ 604800 \)\)"/)
   assert.match(setup, /gomod_key=\$\{RUNNER_OS\}-\$\{RUNNER_ARCH\}-gomod-\$\{goversion\}-\$\{GO_MOD_HASH\}/)
@@ -2899,6 +2909,17 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     'has-work=true',
     'pre.json fails closed'
   )
+}
+
+{
+  const extRelease = workflowText['extensions-release.yml']
+  assert.ok(extRelease, 'extensions-release.yml must exist')
+  assert.match(extRelease, /apps\/interweave\/extensions\/\*\/package\.json/)
+  assert.match(extRelease, /apps\/interweave\/extensions\/\*\/manifest\.json/)
+  assert.match(extRelease, /sync-extension-versions\.mjs --check/)
+  assert.match(extRelease, /detect-changed-extensions\.mjs/)
+  assert.match(extRelease, /publish-extension-release\.mjs/)
+  assert.doesNotMatch(extRelease, /TURBO_TOKEN/)
 }
 
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')

@@ -1,8 +1,9 @@
 import { computePosition, flip, shift } from '@floating-ui/dom'
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
+import { customElement } from '@/shared/custom-element'
 import { UserChangeController } from '@/shared/events/user-change'
 import {
   createMenuPortalOverlay,

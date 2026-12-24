@@ -1,10 +1,11 @@
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 
 import selectionControl from '@/assets/selection-control.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
+import { customElement } from '@/shared/custom-element'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import {

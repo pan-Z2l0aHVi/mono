@@ -93,6 +93,7 @@ export default {
       'codeblock-sandbox',
       'deps-reload',
       'doc-demo-kit',
+      'interweave-extension-sdk',
       'js-kit',
       'md-to-meta',
       'monorepo-kit',

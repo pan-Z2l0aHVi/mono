@@ -2,11 +2,12 @@ import '@/components/icon'
 
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 
 import { andrsrxnInbox } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
 

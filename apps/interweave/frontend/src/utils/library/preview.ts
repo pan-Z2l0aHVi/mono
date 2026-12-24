@@ -1,3 +1,5 @@
+import { MAX_TEXT_FILE_BYTES } from '@greypan/interweave-extension-sdk'
+
 import type { ResourceKind, ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { fileExtension, primarySource } from './presentation'
@@ -92,7 +94,7 @@ const TEXT_EXTENSIONS = new Set(['ASC', 'CSV', 'LOG', 'NFO', 'SRT', 'SUB', 'TEX'
 export const PREVIEW_LANGUAGES = [...new Set(Object.values(CODE_LANGUAGE_BY_EXTENSION))]
 
 /** 单次文本预览读取的字节上限；超出部分不再下载，drawer 显式标注已截断。 */
-export const TEXT_PREVIEW_BYTE_LIMIT = 512 * 1024
+export const TEXT_PREVIEW_BYTE_LIMIT = MAX_TEXT_FILE_BYTES
 
 function filePreviewMode(kind: ResourceKind, extension: string): PreviewMode {
   if (kind === 'image') return 'image'

@@ -1,11 +1,12 @@
+import '@greypan/web-ui'
+
+import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { radixIconsReset } from '@greypan/web-ui/icons'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
-import PlainTextEditor from '@/extensions/text-editor/preview.vue'
-import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@/services/extensions'
-
-import documentEditorManifest from '../../../../../extensions/text-editor/manifest.json'
+import documentEditorManifest from '../../manifest.json'
+import PlainTextEditor from '../preview.vue'
 
 function makeHost(overrides: Partial<ExtensionHost> = {}): ExtensionHost {
   const controller = new AbortController()
