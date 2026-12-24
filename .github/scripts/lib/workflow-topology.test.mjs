@@ -546,12 +546,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const pushWorkflows = Object.entries(parsed)
     .filter(([, workflow]) => workflow.triggers.some(trigger => trigger.on === 'push'))
     .map(([file]) => file)
-  assert.deepEqual(pushWorkflows, [
-    'changeset-version.yml',
-    'ci.yml',
-    'extensions-release.yml',
-    'pr-auto-update-queue.yml'
-  ])
+  assert.deepEqual(pushWorkflows, ['changeset-version.yml', 'ci.yml', 'pr-auto-update-queue.yml'])
   assert.deepEqual(parsed['ci.yml'].triggers.map(trigger => trigger.on).sort(compareStrings), [
     'pull_request',
     'push',
@@ -2914,6 +2909,25 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
 {
   const extRelease = workflowText['extensions-release.yml']
   assert.ok(extRelease, 'extensions-release.yml must exist')
+  const extParsed = parsed['extensions-release.yml']
+  const extPrTrigger = extParsed.triggers.find(item => item.on === 'pull_request')
+  assert.ok(extPrTrigger, 'extensions-release.yml must trigger on pull_request')
+  assert.deepEqual(extPrTrigger.types, ['closed'])
+  assert.deepEqual(extPrTrigger.branches, ['main'])
+  assert.ok(
+    extParsed.triggers.some(item => item.on === 'workflow_dispatch'),
+    'extensions-release.yml must retain workflow_dispatch for manual recovery'
+  )
+  assert.equal(
+    extParsed.jobs.prepare.if,
+    "(github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')",
+    'extensions-release.yml prepare must run only for merged same-repo changeset PRs or main workflow_dispatch'
+  )
+  assertCheckoutRef(
+    extRelease,
+    'prepare',
+    "${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}"
+  )
   assert.match(extRelease, /apps\/interweave\/extensions\/\*\/package\.json/)
   assert.match(extRelease, /apps\/interweave\/extensions\/\*\/manifest\.json/)
   assert.match(extRelease, /sync-extension-versions\.mjs --check/)

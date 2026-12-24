@@ -1,8 +1,9 @@
 name: Extensions Release
 
 on:
-  push:
+  pull_request:
     branches: [main]
+    types: [closed]
     paths:
       - 'apps/interweave/extensions/*/package.json'
       - 'apps/interweave/extensions/*/manifest.json'
@@ -19,6 +20,7 @@ permissions:
 jobs:
   prepare:
     name: Detect Interweave extension releases
+    if: (github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -28,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
           fetch-depth: 2
 
       - uses: ./.github/actions/setup-deps
