@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "dist/**",
+    ".wuchale-locales/**",
+    "../interweave/frontend/src/**/__tests__/**/*",
+    "../interweave/frontend/src/services/library/wails.ts",
+    "../interweave/frontend/src/services/library/index.ts",
+    "../interweave/frontend/src/services/settings/index.ts"
+  ],
+  "include": [
+    "src/**/__tests__/**/*",
+    "../interweave/frontend/src/shims-vue.d.ts",
+    "../interweave/frontend/auto-imports.d.ts",
+    "../interweave/frontend/typed-router.d.ts"
+  ],
+  "compilerOptions": {
+    "types": ["node", "jsdom", "vite/client"]
+  }
+}

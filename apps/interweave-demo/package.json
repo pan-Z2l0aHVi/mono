@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/sync-locales.mjs && vp dev",
-    "build": "node scripts/sync-locales.mjs && vue-tsc --noEmit && vp build --mode build",
+    "build": "node scripts/sync-locales.mjs && vue-tsc --noEmit && vue-tsc -p tsconfig.vitest.json --noEmit && vp build --mode build",
     "preview": "vp preview",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit && vue-tsc -p tsconfig.vitest.json --noEmit",
     "test": "node scripts/sync-locales.mjs && vp test run"
   },
   "dependencies": {
