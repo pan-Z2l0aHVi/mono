@@ -72,8 +72,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/env</code>" },
-      { label: 'td', content: "<code>env</code>" },
-      { label: 'td', content: "惰性 UA 与特性检测：系统、浏览器、WebView、微信/支付宝/钉钉、iframe、PWA 与 SSR" },
+      { label: 'td', content: "<code>env</code>、<code>canUseDOM</code>、<code>isBrowserOrWorker</code>" },
+      { label: 'td', content: "动态 DOM/Worker 运行时守卫与惰性 UA/特性检测（系统、浏览器、WebView、iframe、PWA 与 SSR）" },
       { label: 'td', content: "<a href=\"./docs/env.CN.md\"><code>docs/env.CN.md</code></a>" }
       ]
     },

@@ -63,7 +63,7 @@ describe('倾斜启用条件', () => {
     expect(tiltEnabled(true)).toBe(false)
   })
 
-  it('以 window 作为接收者调用 matchMedia，避免真实浏览器抛出 Illegal invocation', () => {
+  it('matchMedia 必须以 window 为接收者调用', () => {
     const win = {
       matchMedia(this: unknown, query: string) {
         if (this !== win) {
