@@ -42,8 +42,9 @@ describe('resource thumbnail utilities', () => {
 
   it('selectThumbnailSizeTier 正确按宽高、DPR 分桶并包含降档迟滞', () => {
     expect(selectThumbnailSizeTier(0, 0, 1)).toBe(320)
-    expect(selectThumbnailSizeTier(40, 40, 1)).toBe(160)
-    expect(selectThumbnailSizeTier(40, 40, 2)).toBe(160)
+    expect(selectThumbnailSizeTier(40, 40, 1)).toBe(80)
+    expect(selectThumbnailSizeTier(40, 40, 2)).toBe(80)
+    expect(selectThumbnailSizeTier(41, 41, 2)).toBe(160)
     expect(selectThumbnailSizeTier(96, 96, 2)).toBe(320)
     expect(selectThumbnailSizeTier(340, 200, 2)).toBe(960)
     expect(selectThumbnailSizeTier(800, 800, 2)).toBe(1280)

@@ -2,7 +2,7 @@ import { selectSizeTier } from './tier'
 
 export const DEFAULT_CDN_ORIGIN = 'https://cdn.greypan.com'
 
-export const CLOUDFLARE_IMAGE_WIDTHS = [160, 240, 320, 480, 640, 800, 960, 1280, 1600, 1920, 2560] as const
+export const CLOUDFLARE_IMAGE_WIDTHS = [80, 160, 240, 320, 480, 640, 800, 960, 1280, 1600, 1920, 2560] as const
 
 export const DEFAULT_CLOUDFLARE_IMAGE_QUALITY = 95
 

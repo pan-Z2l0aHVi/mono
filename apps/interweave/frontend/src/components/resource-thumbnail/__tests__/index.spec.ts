@@ -76,7 +76,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const img = mounted.host.querySelector('img')
-      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1?size=160')
+      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/vid-1?size=80')
       expect(img?.getAttribute('loading')).toBe('lazy')
 
       expect(img).toBeTruthy()
@@ -109,7 +109,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const img = mounted.host.querySelector('img')
-      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=160')
+      expect(img?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=80')
 
       // 模拟初次 404 回退到图标。
       expect(img).toBeTruthy()
@@ -128,7 +128,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       expect(isThumbnailKnownFailed(source.id, source.location)).toBe(false)
 
       const reloaded = mounted.host.querySelector('img')
-      expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=160&v=1')
+      expect(reloaded?.getAttribute('src')).toBe('/resource-thumbnail/url-vid-1?size=80&v=1')
       expect(reloaded).toBeTruthy()
       reloaded!.dispatchEvent(new Event('load'))
       await nextTick()
@@ -153,7 +153,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const thumbImg = mounted.host.querySelector('img')
-      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/img-webp?size=160')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/img-webp?size=80')
       expect(thumbImg).toBeTruthy()
       thumbImg!.dispatchEvent(new Event('error'))
       await nextTick()
@@ -384,7 +384,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       })
       try {
         const img = mounted.host.querySelector('img')
-        expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}?size=160`)
+        expect(img?.getAttribute('src')).toBe(`/resource-thumbnail/audio-src-${detail}?size=${detail ? 160 : 80}`)
 
         expect(img).toBeTruthy()
         img!.dispatchEvent(new Event('error'))
@@ -413,7 +413,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const thumbImg = svgMounted.host.querySelector('img')
-      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/svg-1?size=160')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/svg-1?size=80')
       thumbImg?.dispatchEvent(new Event('error'))
       await nextTick()
       expect(svgMounted.host.querySelector('img')?.getAttribute('src')).toBe('/resource-media/svg-1')
@@ -549,7 +549,7 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
     })
     try {
       const thumbImg = mounted.host.querySelector('img')
-      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/web-1?size=160')
+      expect(thumbImg?.getAttribute('src')).toBe('/resource-thumbnail/web-1?size=80')
       thumbImg?.dispatchEvent(new Event('error'))
       await nextTick()
       expect(mounted.host.querySelector('img')?.getAttribute('src')).toBe('https://example.com/fallback.png')

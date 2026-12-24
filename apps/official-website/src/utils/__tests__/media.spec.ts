@@ -18,6 +18,9 @@ describe('cdn media helpers', () => {
 
   it('inherits @greypan/asset-cdn defaults for Cloudflare Images URLs and forwards overrides', () => {
     expect(cdnImageUrl('official-website/interweave/logo.png', 20, { dpr: 2 })).toBe(
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/logo.png`
+    )
+    expect(cdnImageUrl('official-website/interweave/logo.png', 44, { dpr: 2 })).toBe(
       `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
     )
     expect(
@@ -39,7 +42,7 @@ describe('cdn media helpers', () => {
   it('builds scoped Interweave asset and image URLs', () => {
     expect(interweaveAssetUrl('workbuddy.svg')).toBe(`${DEFAULT_CDN_ORIGIN}/official-website/interweave/workbuddy.svg`)
     expect(interweaveImageUrl('logo.png', 20, 2)).toBe(
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/logo.png`
     )
   })
 

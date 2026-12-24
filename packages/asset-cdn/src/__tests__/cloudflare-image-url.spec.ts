@@ -18,6 +18,11 @@ describe('cloudflare image url utilities', () => {
 
   it('selects physical width tiers with dpr, epsilon boundaries and downgrade hysteresis', () => {
     expect(selectCloudflareImageWidth(0, { dpr: 1 })).toBe(0)
+    expect(selectCloudflareImageWidth(40, { dpr: 1 })).toBe(80)
+    expect(selectCloudflareImageWidth(40, { dpr: 2 })).toBe(80)
+    expect(selectCloudflareImageWidth(41, { dpr: 2 })).toBe(160)
+    expect(selectCloudflareImageWidth(64, { dpr: 1, currentWidth: 160 })).toBe(80)
+    expect(selectCloudflareImageWidth(65, { dpr: 1, currentWidth: 160 })).toBe(160)
     expect(selectCloudflareImageWidth(400, { dpr: 2 })).toBe(800)
     expect(selectCloudflareImageWidth(400, { dpr: 3 })).toBe(1280)
     expect(selectCloudflareImageWidth(400.00000000000006, { dpr: 1 })).toBe(480)
@@ -44,6 +49,12 @@ describe('cloudflare image url utilities', () => {
     )
     expect(buildCloudflareImageUrl(KEY, { origin: ORIGIN, width: 800, quality: 10, format: 'auto' })).toBe(
       `${ORIGIN}/cdn-cgi/image/width=800,quality=40,format=auto/${KEY}`
+    )
+    expect(buildCloudflareImageUrl(KEY, { origin: ORIGIN, width: 40 })).toBe(
+      `${ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/${KEY}`
+    )
+    expect(buildCloudflareImageUrl(KEY, { origin: ORIGIN, width: 81 })).toBe(
+      `${ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/${KEY}`
     )
     expect(buildCloudflareImageUrl(KEY, { origin: ORIGIN, width: 0 })).toBe(`${ORIGIN}/${KEY}`)
   })

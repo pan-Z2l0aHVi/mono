@@ -65,7 +65,7 @@ const maxThumbnailEdge = 16384
 const defaultThumbnailSize = thumbnailMaxEdge
 
 // thumbnailSizeTiers 定义后端动态压缩图的预设最长边分桶档位（升序）。
-var thumbnailSizeTiers = [5]int{160, 320, 640, 960, 1280}
+var thumbnailSizeTiers = [6]int{80, 160, 320, 640, 960, 1280}
 
 // normalizeThumbnailSize 将任意请求尺寸向上对齐到最近档位；非法或 <=0 返回默认 320，超 1280 钳制到 1280。
 func normalizeThumbnailSize(size int) int {
