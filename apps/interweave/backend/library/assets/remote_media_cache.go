@@ -765,7 +765,7 @@ func needsExtendedSVGSniff(head []byte) bool {
 
 // sniffRemoteImageContentType 结合首块魔数判定合法图像 Content-Type。
 // 拦截 HTML/JSON/纯文本等伪装为 image/* 的错误页，仅放行魔数确认的图像类型（含 WebP/AVIF/HEIC/HEIF/JXL/TIFF/SVG）。
-func sniffRemoteImageContentType(_ string, head []byte) (string, bool) {
+func sniffRemoteImageContentType(head []byte) (string, bool) {
 	if len(head) == 0 || looksLikeHTMLPayload(head) {
 		return "", false
 	}

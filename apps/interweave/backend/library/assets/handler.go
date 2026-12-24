@@ -717,7 +717,7 @@ func (h *Handler) serveRemoteImageForSource(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	contentType, valid := sniffRemoteImageContentType(resp.ContentType, head)
+	contentType, valid := sniffRemoteImageContentType(head)
 	if !valid {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)

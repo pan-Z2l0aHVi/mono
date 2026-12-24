@@ -24,6 +24,14 @@ const pointers = new Map<number, { x: number; y: number }>()
 let gesture: { x: number; y: number; distance: number; scale: number; offsetX: number; offsetY: number } | null = null
 
 watch(
+  () => props.src,
+  () => {
+    loadEmitted = false
+    natural.value = null
+  }
+)
+
+watch(
   () => props.thumbnailSrc,
   () => {
     thumbFailed.value = false

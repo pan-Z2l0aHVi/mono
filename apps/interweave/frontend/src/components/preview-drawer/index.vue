@@ -1125,7 +1125,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         :default-open-with-name="defaultOpenWithName"
         :default-open-with-icon-url="defaultOpenWithIconUrl"
         :file-manager-icon-url="fileManagerIconUrl"
-        :can-reload="state.kind === 'image'"
+        :can-reload="state.kind === 'image' && session.source.value?.type === 'url'"
         @detail="emit('detail', $event)"
         @open-external="openExternal($event)"
         @show-in-file-manager="emit('showInFileManager', $event)"

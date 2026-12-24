@@ -326,29 +326,28 @@ func TestRemoteImageCacheStartupCleansOrphansAndDuplicates(t *testing.T) {
 
 func TestSniffRemoteImageContentType(t *testing.T) {
 	cases := []struct {
-		name     string
-		headerCT string
-		head     []byte
-		wantCT   string
-		wantOK   bool
+		name   string
+		head   []byte
+		wantCT string
+		wantOK bool
 	}{
-		{"jpeg", "application/octet-stream", sampleJPEG(16), "image/jpeg", true},
-		{"png", "", samplePNG(16), "image/png", true},
-		{"webp", "", sampleWebP(16), "image/webp", true},
-		{"avif", "", sampleISOBMFF("avif", 16, false), "image/avif", true},
-		{"heic", "", sampleISOBMFF("heic", 16, false), "image/heic", true},
-		{"svg-xml", "text/plain", []byte("<?xml version=\"1.0\"?><svg viewBox=\"0 0 1 1\"></svg>"), "image/svg+xml", true},
-		{"tiff-le", "", []byte{'I', 'I', 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00}, "image/tiff", true},
-		{"html-disguised", "image/jpeg", []byte("<!DOCTYPE html><html><body>403</body></html>"), "", false},
-		{"json-disguised", "image/jpeg", []byte(`{"error":"forbidden"}`), "", false},
-		{"plain-text-disguised", "image/svg+xml", []byte("Access Denied"), "", false},
-		{"plain-text", "text/plain", []byte("hello world"), "", false},
-		{"empty", "image/png", nil, "", false},
+		{"jpeg", sampleJPEG(16), "image/jpeg", true},
+		{"png", samplePNG(16), "image/png", true},
+		{"webp", sampleWebP(16), "image/webp", true},
+		{"avif", sampleISOBMFF("avif", 16, false), "image/avif", true},
+		{"heic", sampleISOBMFF("heic", 16, false), "image/heic", true},
+		{"svg-xml", []byte("<?xml version=\"1.0\"?><svg viewBox=\"0 0 1 1\"></svg>"), "image/svg+xml", true},
+		{"tiff-le", []byte{'I', 'I', 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00}, "image/tiff", true},
+		{"html-disguised", []byte("<!DOCTYPE html><html><body>403</body></html>"), "", false},
+		{"json-disguised", []byte(`{"error":"forbidden"}`), "", false},
+		{"plain-text-disguised", []byte("Access Denied"), "", false},
+		{"plain-text", []byte("hello world"), "", false},
+		{"empty", nil, "", false},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ct, ok := sniffRemoteImageContentType(tc.headerCT, tc.head)
+			ct, ok := sniffRemoteImageContentType(tc.head)
 			if ok != tc.wantOK || ct != tc.wantCT {
 				t.Fatalf("got (%q, %v), want (%q, %v)", ct, ok, tc.wantCT, tc.wantOK)
 			}

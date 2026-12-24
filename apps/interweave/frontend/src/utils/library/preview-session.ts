@@ -239,7 +239,10 @@ export function createPreviewSession(
   const currentMediaKey = scope.run(() =>
     computed(() => {
       const source = target.value.source
-      const locationPart = source?.type === 'file' ? `|${source.location}` : ''
+      const locationPart =
+        source?.type === 'file' || (source?.type === 'url' && source.location !== effectiveSrc.value)
+          ? `|${source.location}`
+          : ''
       const reloadPart = reloadEpoch.value > 0 ? `|r${reloadEpoch.value}` : ''
       return `${source?.id ?? ''}|${source?.type ?? ''}|${updatedAtKey.value}|${effectiveSrc.value}${locationPart}${reloadPart}`
     })

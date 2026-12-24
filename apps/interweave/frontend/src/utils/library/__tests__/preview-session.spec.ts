@@ -290,6 +290,29 @@ describe('createPreviewSession', () => {
         status: 'ready'
       })
 
+      // ReplaceSource 保留 source.id 与 mediaUrl 但更换 location 时，mediaKey 必须变化以触发重挂载加载新图
+      const replacedLoc = 'https://' + 'example.test/pic-v2.jpg?sig=def'
+      remoteImg.value = resourceOf(
+        fileSource({
+          id: 'url-img-1',
+          type: 'url',
+          location: replacedLoc,
+          mediaUrl: '/resource-media/url-img-1',
+          available: true
+        }),
+        ResourceKind.ResourceKindImage
+      )
+      await nextTick()
+      const replacedKey = session.state.value.kind === 'image' ? session.state.value.mediaKey : ''
+      expect(replacedKey).not.toBe(initialKey)
+      expect(session.state.value).toMatchObject({
+        kind: 'image',
+        src: '/resource-media/url-img-1',
+        status: 'loading'
+      })
+      session.onMediaLoaded(replacedKey)
+      expect(session.state.value).toMatchObject({ status: 'ready' })
+
       // 手动 reload() 递增 epoch 并追加 refresh=1&r=1
       session.reload()
       await nextTick()
