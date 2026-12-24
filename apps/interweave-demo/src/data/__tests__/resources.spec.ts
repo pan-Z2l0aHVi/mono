@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ResourceKind } from '../../stubs/bindings'
+import { ResourceKind } from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { createInitialDemoResources } from '../resources'
 
 const ORIGIN = 'https://cdn.greypan.com'
