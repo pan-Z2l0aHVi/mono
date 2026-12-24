@@ -410,11 +410,20 @@ describe('resolveLatestInterweaveRelease', () => {
     expect(formatFileSize(0)).toBe('')
   })
 
-  it('persists valid releases through default siteStorage cache adapter', async () => {
+  it('persists valid releases through default siteStorage cache adapter with a 1-hour TTL', async () => {
+    const baseNow = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(baseNow)
+    const setSpy = vi.spyOn(siteStorage, 'set')
     const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(createJsonResponse(VALID_R2_RELEASE))
 
     const result = await resolveLatestInterweaveRelease({ fetch: fetchMock })
     expect(result).toEqual(VALID_R2_RELEASE)
+    expect(setSpy).toHaveBeenCalledWith('interweave:latest-release:v4', VALID_R2_RELEASE, 60 * 60 * 1000)
+
+    nowSpy.mockReturnValue(baseNow + 30 * 60 * 1000)
     expect(siteStorage.get('interweave:latest-release:v4')).toEqual(VALID_R2_RELEASE)
+
+    nowSpy.mockReturnValue(baseNow + 61 * 60 * 1000)
+    expect(siteStorage.get('interweave:latest-release:v4')).toBeNull()
   })
 })
