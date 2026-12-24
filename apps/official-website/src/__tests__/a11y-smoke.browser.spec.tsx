@@ -140,6 +140,17 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     await userEvent.keyboard('{Enter}')
     await expect.poll(() => collapses[1]!.open).toBe(false)
 
+    // 3b. FAQ 独立复制链接按钮支持键盘触发、具名无障碍属性且不误触折叠
+    const copyBtn = container.querySelector<WebUiButton>('#faq-2 web-ui-button[data-faq-copy-index="2"]')!
+    expect(copyBtn).not.toBeNull()
+    expect(copyBtn.closest('web-ui-collapse')).toBeNull()
+    const innerCopyBtn = copyBtn.shadowRoot?.querySelector('button')
+    expect(innerCopyBtn?.getAttribute('aria-label')).toBe('复制第 2 题链接')
+    innerCopyBtn?.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => container.querySelector('#faq [role="status"]')?.textContent ?? '').not.toBe('')
+    expect(collapses[1]!.open).toBe(false)
+
     // 4. LiveDemo 调尺寸条键盘操作（左边缘条按 ArrowRight 向内收缩 + Home 恢复默认）
     const widthSeparator = container.querySelector<HTMLElement>(
       '#demo [role="separator"][aria-orientation="vertical"]'

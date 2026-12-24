@@ -36,8 +36,11 @@ describe('official-website file-based sub-routes', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     cleanup()
+    window.location.hash = ''
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('provides index.tsx in every route directory under src/pages', () => {
@@ -179,6 +182,158 @@ describe('official-website file-based sub-routes', () => {
       expect(collapses[1]!.open).toBe(false)
       expect(secondTrigger.getAttribute('aria-expanded')).toBe('false')
     })
+  })
+
+  it('expands and scrolls to initial FAQ deep link and handles hashchange without breaking unmatched hash fallback', async () => {
+    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView
+    })
+
+    window.location.hash = '#faq-3'
+    const router = createTestRouter('/interweave/')
+    await router.load()
+    const { container, unmount } = renderWithRouter(router)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+
+    const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+    expect(collapses).toHaveLength(10)
+    await Promise.all(collapses.map(el => el.updateComplete))
+    expect(collapses[0]!.open).toBe(false)
+    expect(collapses[2]!.open).toBe(true)
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalled()
+    })
+    expect(container.querySelector('#faq-3')).toBeTruthy()
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(container.querySelector('#faq-3'))
+
+    const callsAfterInitial = scrollIntoView.mock.calls.length
+
+    // Unmatched hash does not throw or collapse current item
+    window.location.hash = '#unknown-section'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(collapses[2]!.open).toBe(true)
+    expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterInitial)
+
+    // Valid hashchange switches open item and scrolls
+    window.location.hash = '#faq-7'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    await waitFor(() => {
+      expect(collapses[2]!.open).toBe(false)
+      expect(collapses[6]!.open).toBe(true)
+      expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterInitial + 1)
+    })
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(container.querySelector('#faq-7'))
+    unmount()
+
+    // Fresh load with unmatched hash keeps default first item expanded
+    window.location.hash = '#does-not-exist'
+    const fallbackRouter = createTestRouter('/interweave/')
+    await fallbackRouter.load()
+    const fallback = renderWithRouter(fallbackRouter)
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+    const fallbackCollapses = Array.from(fallback.container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+    await Promise.all(fallbackCollapses.map(el => el.updateComplete))
+    expect(fallbackCollapses[0]!.open).toBe(true)
+    expect(fallbackCollapses[1]!.open).toBe(false)
+  })
+
+  it('copies FAQ link URL with feedback, avoids toggling collapse, and cleans up timer on unmount', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText }
+    })
+
+    try {
+      const router = createTestRouter('/interweave/')
+      await router.load()
+      const { container, unmount } = renderWithRouter(router)
+      expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+
+      const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+      await Promise.all(collapses.map(el => el.updateComplete))
+
+      const secondCopyBtn = container.querySelector<HTMLElement>('#faq-2 web-ui-button[data-faq-copy-index="2"]')!
+      expect(secondCopyBtn).toBeTruthy()
+      // Ensure copy button is NOT nested inside web-ui-collapse or its trigger button
+      expect(secondCopyBtn.closest('web-ui-collapse')).toBeNull()
+      expect(secondCopyBtn.getAttribute('aria-label')).toBe('复制第 2 题链接')
+
+      const status = container.querySelector('#faq [role="status"]')!
+      expect(status.getAttribute('aria-live')).toBe('polite')
+
+      fireEvent.click(secondCopyBtn)
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledTimes(1)
+        expect(writeText.mock.calls[0]?.[0]).toMatch(/#faq-2$/)
+        expect(status.textContent).toBe('已复制第 2 题链接')
+      })
+      // Must not toggle collapse state
+      expect(collapses[0]!.open).toBe(true)
+      expect(collapses[1]!.open).toBe(false)
+
+      // Failure path shows failure message and does not toggle collapse
+      writeText.mockRejectedValueOnce(new Error('denied'))
+      const thirdCopyBtn = container.querySelector<HTMLElement>('#faq-3 web-ui-button[data-faq-copy-index="3"]')!
+      fireEvent.click(thirdCopyBtn)
+      await waitFor(() => {
+        expect(status.textContent).toBe('复制第 3 题链接失败，请手动复制地址栏链接')
+      })
+      expect(collapses[0]!.open).toBe(true)
+      expect(collapses[2]!.open).toBe(false)
+
+      // Verify 2s reset clears status text in the DOM
+      const setTimeoutSpy = vi.spyOn(window, 'setTimeout')
+      const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout')
+      writeText.mockResolvedValueOnce(undefined)
+      fireEvent.click(secondCopyBtn)
+      await waitFor(() => {
+        expect(status.textContent).toBe('已复制第 2 题链接')
+      })
+      await waitFor(
+        () => {
+          expect(status.textContent).toBe('')
+        },
+        { timeout: 3000 }
+      )
+
+      // Schedule a fresh pending 2s reset timer and verify unmount clears it
+      writeText.mockResolvedValueOnce(undefined)
+      const callsBeforePending = setTimeoutSpy.mock.calls.length
+      fireEvent.click(secondCopyBtn)
+      await waitFor(() => {
+        expect(status.textContent).toBe('已复制第 2 题链接')
+      })
+      const pendingResetOffset = setTimeoutSpy.mock.calls.slice(callsBeforePending).findIndex(call => call[1] === 2000)
+      expect(pendingResetOffset).toBeGreaterThanOrEqual(0)
+      const pendingResetTimerId = setTimeoutSpy.mock.results[callsBeforePending + pendingResetOffset]?.value
+      expect(pendingResetTimerId).toBeDefined()
+
+      // Late clipboard resolution after unmount must not schedule a new reset timer
+      let resolveLate!: () => void
+      writeText.mockReturnValueOnce(
+        new Promise<void>(resolve => {
+          resolveLate = resolve
+        })
+      )
+      const setTimeoutCountBeforeUnmount = setTimeoutSpy.mock.calls.length
+      fireEvent.click(secondCopyBtn)
+      unmount()
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(pendingResetTimerId)
+      resolveLate()
+      await Promise.resolve()
+      await new Promise(resolve => window.setTimeout(resolve, 0))
+      expect(setTimeoutSpy.mock.calls.length).toBe(setTimeoutCountBeforeUnmount + 1)
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboard)
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard')
+      }
+    }
   })
 
   it('shows SVG skeleton and web-ui-spinner until demo iframe finishes loading, with accessible resize bars', async () => {

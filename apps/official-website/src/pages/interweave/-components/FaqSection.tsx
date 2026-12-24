@@ -1,12 +1,51 @@
 import type { WebUiCollapse } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/web-ui/icons'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+import { isReducedMotionPreferred } from '@/utils/reduced-motion'
+
+import { buildFaqShareUrl, copyTextToClipboard, getFaqAnchorId, parseFaqHash } from '../-utils/faq-link'
 
 const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
+const COPY_FEEDBACK_RESET_MS = 2000
+const FAQ_COUNT = 10
+
+type CopyFeedbackStatus = 'copied' | 'failed'
 
 export function FaqSection() {
-  const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>({ index: 0, seq: 0 })
+  const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>(() => ({
+    index: typeof window === 'undefined' ? 0 : (parseFaqHash(window.location.hash, FAQ_COUNT) ?? 0),
+    seq: 0
+  }))
+  const [copyState, setCopyState] = useState<{ index: number; status: CopyFeedbackStatus } | null>(null)
   const collapseRefs = useRef<(WebUiCollapse | null)[]>([])
+  const copyTimerRef = useRef<number | null>(null)
+  const copyRunIdRef = useRef(0)
+  const scrollFrameRef = useRef<number | null>(null)
+
+  const clearCopyTimer = useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = null
+    }
+  }, [])
+
+  const scrollToFaqAnchor = useCallback((anchorId: string) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return
+    if (scrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(scrollFrameRef.current)
+      scrollFrameRef.current = null
+    }
+    scrollFrameRef.current = window.requestAnimationFrame(() => {
+      scrollFrameRef.current = null
+      const el = document.getElementById(anchorId)
+      if (!el || typeof el.scrollIntoView !== 'function') return
+      el.scrollIntoView({
+        behavior: isReducedMotionPreferred(el) ? 'auto' : 'smooth',
+        block: 'start'
+      })
+    })
+  }, [])
 
   useLayoutEffect(() => {
     for (let i = 0; i < collapseRefs.current.length; i++) {
@@ -15,6 +54,56 @@ export function FaqSection() {
       if (el && el.open !== expected) el.open = expected
     }
   }, [accordion])
+
+  useEffect(() => {
+    const initialMatch = parseFaqHash(window.location.hash, FAQ_COUNT)
+    if (initialMatch !== null) {
+      scrollToFaqAnchor(getFaqAnchorId(initialMatch))
+    }
+
+    const handleHashChange = () => {
+      const matched = parseFaqHash(window.location.hash, FAQ_COUNT)
+      if (matched === null) return
+      setAccordion(prev => ({ index: matched, seq: prev.seq + 1 }))
+      scrollToFaqAnchor(getFaqAnchorId(matched))
+    }
+
+    window.addEventListener('hashchange', handleHashChange)
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange)
+      copyRunIdRef.current += 1
+      clearCopyTimer()
+      if (scrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(scrollFrameRef.current)
+        scrollFrameRef.current = null
+      }
+    }
+  }, [clearCopyTimer, scrollToFaqAnchor])
+
+  const handleCopyLink = useCallback(
+    async (index: number) => {
+      const runId = ++copyRunIdRef.current
+      clearCopyTimer()
+      const anchorId = getFaqAnchorId(index)
+      const shareUrl = buildFaqShareUrl(window.location.href, anchorId)
+
+      let status: CopyFeedbackStatus = 'copied'
+      try {
+        await copyTextToClipboard(shareUrl)
+      } catch {
+        status = 'failed'
+      }
+
+      if (copyRunIdRef.current !== runId) return
+      setCopyState({ index, status })
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null
+        if (copyRunIdRef.current !== runId) return
+        setCopyState(null)
+      }, COPY_FEEDBACK_RESET_MS)
+    },
+    [clearCopyTimer]
+  )
 
   const items = [
     {
@@ -66,6 +155,13 @@ export function FaqSection() {
     }
   ]
 
+  const statusMessage =
+    copyState === null
+      ? ''
+      : copyState.status === 'copied'
+        ? `已复制第 ${copyState.index + 1} 题链接`
+        : `复制第 ${copyState.index + 1} 题链接失败，请手动复制地址栏链接`
+
   return (
     <section id="faq" className="scroll-mt-20 mx-auto max-w-[820px] px-5 py-24 sm:px-8 sm:py-36">
       <div>
@@ -73,47 +169,80 @@ export function FaqSection() {
         <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">你可能想了解</h2>
       </div>
 
+      <span role="status" aria-live="polite" className="sr-only">
+        {statusMessage}
+      </span>
+
       <div className="mt-12 divide-y divide-[var(--site-border)] border-y border-[var(--site-border)]">
         {items.map((item, index) => {
           const isOpen = accordion.index === index
+          const anchorId = getFaqAnchorId(index)
+          const itemCopyStatus = copyState?.index === index ? copyState.status : null
+          const copyIcon =
+            itemCopyStatus === 'copied' ? lucideCheck : itemCopyStatus === 'failed' ? lucideCircleAlert : lucideLink
           return (
-            <web-ui-collapse
-              key={item.question}
-              ref={el => {
-                collapseRefs.current[index] = el
-              }}
-              className="block py-4"
-              open={isOpen}
-              onopen-change={event => {
-                if (event.target !== event.currentTarget) return
-                setAccordion(prev => ({ index: event.detail.open ? index : null, seq: prev.seq + 1 }))
-              }}
-            >
-              <web-ui-button
-                full
-                variant="ghost"
-                className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
+            <div key={anchorId} id={anchorId} className="flex scroll-mt-24 items-start gap-2 py-4">
+              <web-ui-collapse
+                ref={el => {
+                  collapseRefs.current[index] = el
+                }}
+                className="block min-w-0 flex-1"
+                open={isOpen}
+                onopen-change={event => {
+                  if (event.target !== event.currentTarget) return
+                  setAccordion(prev => ({ index: event.detail.open ? index : null, seq: prev.seq + 1 }))
+                }}
               >
-                <span className="text-[17px] font-semibold leading-[1.45] tracking-[-0.015em] text-[var(--site-ink)]">
-                  {item.question}
-                </span>
-                <web-ui-icon
-                  slot="suffix"
-                  icon={lucideChevronDown}
-                  size={18}
-                  aria-hidden="true"
-                  className={`shrink-0 text-[var(--site-ink-muted)] transition-transform duration-150 ${
-                    isOpen ? 'rotate-180' : ''
-                  }`}
-                ></web-ui-icon>
-              </web-ui-button>
+                <web-ui-button
+                  full
+                  variant="ghost"
+                  className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
+                >
+                  <span className="text-[17px] font-semibold leading-[1.45] tracking-[-0.015em] text-[var(--site-ink)]">
+                    {item.question}
+                  </span>
+                  <web-ui-icon
+                    slot="suffix"
+                    icon={lucideChevronDown}
+                    size={18}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[var(--site-ink-muted)] transition-transform duration-150 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  ></web-ui-icon>
+                </web-ui-button>
 
-              <div slot="content">
-                <div className="py-3 pr-8 pl-2 text-[15px] leading-[1.85] text-[var(--site-ink-secondary)]">
-                  {item.answer}
+                <div slot="content">
+                  <div className="py-3 pr-8 pl-2 text-[15px] leading-[1.85] text-[var(--site-ink-secondary)]">
+                    {item.answer}
+                  </div>
                 </div>
+              </web-ui-collapse>
+
+              <div className="shrink-0 pt-1">
+                <web-ui-button
+                  icon
+                  variant="ghost"
+                  data-faq-copy-index={index + 1}
+                  aria-label={`复制第 ${index + 1} 题链接`}
+                  className="[--wui-button-cursor:pointer] text-[var(--site-ink-muted)] hover:text-[var(--site-ink)]"
+                  onClick={() => void handleCopyLink(index)}
+                >
+                  <web-ui-icon
+                    icon={copyIcon}
+                    size={16}
+                    aria-hidden="true"
+                    className={
+                      itemCopyStatus === 'copied'
+                        ? 'text-[var(--site-accent)]'
+                        : itemCopyStatus === 'failed'
+                          ? 'text-red-600 dark:text-red-400'
+                          : undefined
+                    }
+                  ></web-ui-icon>
+                </web-ui-button>
               </div>
-            </web-ui-collapse>
+            </div>
           )
         })}
       </div>
