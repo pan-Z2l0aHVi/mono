@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useElementSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -25,6 +26,7 @@ import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
+import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
 import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
@@ -64,6 +66,7 @@ const runtime = props.runtime ?? createLibraryRuntime()
 const {
   pendingResourceIds,
   replacingSourceIds,
+  convertingResourceIds,
   fileManagerIconUrl,
   openExternal,
   openWebPreview,
@@ -72,6 +75,7 @@ const {
   copyResource,
   copyLocation: copyResourceLocation,
   downloadResource,
+  convertResourceToLocalFile,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
   resolveDefaultOpenWith,
@@ -419,6 +423,20 @@ const { restoreSession, combinedReplacingSourceIds, handleReplaceSource, handleR
   reportError
 })
 
+async function handleConvertToLocalFile(resource: ResourceView) {
+  const result = await convertResourceToLocalFile(resource)
+  if (result.status === 'converted') {
+    libraryStore.upsertResource(result.resource)
+    for (const displaced of result.displacedResources) {
+      libraryStore.upsertResource(displaced)
+    }
+    return
+  }
+  if (result.status === 'conflict') {
+    openConvertToLocalConflict(result)
+  }
+}
+
 // ==================== 删除确认队列 ====================
 const confirmQueue = useConfirmQueue({ reportError })
 const { open: confirmOpen, busy: confirmBusy, request: confirmRequest, buttonLabel: confirmButtonLabel } = confirmQueue
@@ -588,6 +606,8 @@ function goForward() {
         :file-manager-icon-url="fileManagerIconUrl"
         :editing-name-key="editingNameKey"
         :editor-ref="setNameEditorRef"
+        :converting-resource-ids="convertingResourceIds"
+        :replacing-source-ids="combinedReplacingSourceIds"
         @open-preview="openPreview"
         @toggle-checked="handleToggleChecked"
         @set-checked="setResourceChecked"
@@ -603,6 +623,7 @@ function goForward() {
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
         @download="downloadResource"
+        @convert-to-local="handleConvertToLocalFile"
         @copy-location="copyResourceLocation"
         @set-wallpaper="setWallpaperFor"
         @detail="openResourceDetail"
@@ -647,6 +668,7 @@ function goForward() {
       :editing-name-key="editingNameKey"
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
       :replacing-source-ids="combinedReplacingSourceIds"
+      :converting-resource-ids="convertingResourceIds"
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -655,6 +677,7 @@ function goForward() {
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
       @download="downloadResource"
+      @convert-to-local="handleConvertToLocalFile"
       @start-rename="resource => startResourceRename(resource, 'drawer')"
       @rename-change="(resource, event) => handleResourceNameChange(resource, event, 'drawer')"
       @cancel-rename="stopResourceRename"

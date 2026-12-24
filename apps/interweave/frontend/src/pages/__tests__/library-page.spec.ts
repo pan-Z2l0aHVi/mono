@@ -294,7 +294,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       openExternal: async () => {},
       setWallpaper: async () => {},
       chooseSavePath: async () => null,
-      downloadURLToPath: async () => {},
+      downloadURLToPath: async (_url, destinationPath) => destinationPath,
       ...overrides.system
     }
   }
@@ -1674,7 +1674,9 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       ]
     })
     const chooseSavePath = vi.fn<LibraryRuntime['system']['chooseSavePath']>(async () => '/tmp/docs.html')
-    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(async () => {})
+    const downloadURLToPath = vi.fn<LibraryRuntime['system']['downloadURLToPath']>(
+      async (_url, destinationPath) => destinationPath
+    )
     runtimeStub.current = createRuntime({
       resources: { list: async () => [fileRes, urlRes] },
       system: { writeClipboardFilePath, writeClipboardText, chooseSavePath, downloadURLToPath }
@@ -1692,12 +1694,14 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       await openContextMenuAction(mounted.host, 'res-url', '下载')
       expect(chooseSavePath).toHaveBeenCalledWith({ filename: '参考文档.html' })
       expect(downloadURLToPath).toHaveBeenCalledWith('https://example.com/docs', '/tmp/docs.html', 'res-url')
-      expect(toastSuccess).toHaveBeenCalledWith('下载完成', {
-        position: 'top-center',
-        duration: 6000,
-        action: expect.objectContaining({
-          label: '查看',
-          onClick: expect.any(Function)
+      await vi.waitFor(() => {
+        expect(toastSuccess).toHaveBeenCalledWith('下载完成', {
+          position: 'top-center',
+          duration: 6000,
+          action: expect.objectContaining({
+            label: '查看',
+            onClick: expect.any(Function)
+          })
         })
       })
 

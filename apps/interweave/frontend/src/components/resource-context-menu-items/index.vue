@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   icOutlineContentCopy,
+  lucideArrowDownToLine,
   lucideDownload,
   lucideExternalLink,
   lucideImage,
@@ -17,6 +18,7 @@ import { arrowUpRight } from '@/utils/library/icons'
 import {
   availableFileSource,
   canCopyResource,
+  convertibleUrlSource,
   copyableSource,
   copyLocationLabel,
   downloadableUrlSource,
@@ -39,12 +41,16 @@ const props = withDefaults(
     copyShortcutHint?: string
     showRecover?: boolean
     tagsTestId?: string
+    convertingResourceIds?: string[]
+    replacingSourceIds?: string[]
   }>(),
   {
     batchCount: 0,
     copyShortcutHint: undefined,
     showRecover: true,
-    tagsTestId: undefined
+    tagsTestId: undefined,
+    convertingResourceIds: () => [],
+    replacingSourceIds: () => []
   }
 )
 
@@ -54,6 +60,7 @@ const emit = defineEmits<{
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
   download: [resource: ResourceView]
+  convertToLocal: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
   setWallpaper: [resource: ResourceView]
   startRename: [resource: ResourceView]
@@ -71,6 +78,13 @@ const deleteMenuLabel = computed(() => (isBatch.value ? '批量删除' : '删除
 const copySource = computed(() => copyableSource(props.resource))
 const canCopy = computed(() => canCopyResource(props.resource))
 const downloadSource = computed(() => downloadableUrlSource(props.resource))
+const convertToLocalSource = computed(() => convertibleUrlSource(props.resource))
+const isConvertDisabled = computed(
+  () =>
+    isBatch.value ||
+    Boolean(props.resource && props.convertingResourceIds.includes(props.resource.id)) ||
+    Boolean(convertToLocalSource.value && props.replacingSourceIds.includes(convertToLocalSource.value.id))
+)
 const fileSource = computed(() => availableFileSource(props.resource))
 const primarySrc = computed(() => (props.resource ? primarySource(props.resource) : null))
 const unavailableSource = computed(() => (props.showRecover ? unavailableResourceSource(props.resource) : null))
@@ -118,6 +132,14 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
     <web-ui-dropdown-item v-if="downloadSource" :disabled="isBatch" @click="!isBatch && emit('download', resource!)">
       <web-ui-icon slot="prefix" :icon="lucideDownload" :size="14" />
       下载
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item
+      v-if="convertToLocalSource"
+      :disabled="isConvertDisabled"
+      @click="!isConvertDisabled && emit('convertToLocal', resource!)"
+    >
+      <web-ui-icon slot="prefix" :icon="lucideArrowDownToLine" :size="14" />
+      转换到本地文件
     </web-ui-dropdown-item>
     <web-ui-dropdown-item v-if="copySource" :disabled="isBatch" @click="!isBatch && emit('copyLocation', copySource)">
       <web-ui-icon slot="prefix" :icon="icOutlineContentCopy" :size="14" />

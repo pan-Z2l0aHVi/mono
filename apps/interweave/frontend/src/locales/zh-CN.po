@@ -2010,6 +2010,7 @@ msgid "下载完成"
 msgstr "下载完成"
 
 #: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
 msgid "下载失败，请稍后重试"
 msgstr "下载失败，请稍后重试"
 
@@ -2465,6 +2466,7 @@ msgid "1 项"
 msgstr "1 项"
 
 #: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
 msgid "查看"
 msgstr "查看"
 
@@ -2627,3 +2629,23 @@ msgstr "开始输入内容…"
 #: src/extensions/builtin.document-editor/preview.vue
 msgid "纯文本编辑器"
 msgstr "纯文本编辑器"
+
+#: src/components/detail-drawer/index.vue
+#: src/components/resource-context-menu-items/index.vue
+#: src/composables/use-resource-actions.ts
+msgid "转换到本地文件"
+msgstr "转换到本地文件"
+
+#: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-actions.ts
+msgid "转换失败，请稍后重试"
+msgstr "转换失败，请稍后重试"
+
+#: src/composables/use-resource-actions.ts
+msgid "已转换为本地文件"
+msgstr "已转换为本地文件"
+
+#: src/composables/use-replace-resource-host.ts
+msgid "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
+msgstr "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"

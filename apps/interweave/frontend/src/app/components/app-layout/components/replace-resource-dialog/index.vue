@@ -47,6 +47,8 @@ const props = withDefaults(
     source: ResourceSourceView | null
     busy: boolean
     conflicts: SourceLocationConflictDTO[]
+    initialTargetType?: SourceType
+    initialLocation?: string
     chooseFilePath: () => Promise<string | null>
     readClipboardText?: () => Promise<string>
     previewLease?: PreviewLease
@@ -54,6 +56,8 @@ const props = withDefaults(
     tagColors?: Record<string, TagColor>
   }>(),
   {
+    initialTargetType: undefined,
+    initialLocation: undefined,
     readClipboardText: undefined,
     previewLease: undefined,
     allTagNames: () => [],
@@ -117,9 +121,12 @@ watch(
       return
     }
     const src = props.source
-    targetType.value = src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
-    filePath.value = ''
-    urlDraft.value = ''
+    const resolvedType =
+      props.initialTargetType ?? (src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile)
+    targetType.value = resolvedType
+    const prefilled = props.initialLocation?.trim() ?? ''
+    filePath.value = resolvedType === SourceType.SourceTypeFile ? prefilled : ''
+    urlDraft.value = resolvedType === SourceType.SourceTypeURL ? prefilled : ''
     titleDraft.value = props.resource?.title ?? ''
     tagsDraft.value = (props.resource?.tags ?? []).map(tag => tag.name)
     editingTitle.value = false

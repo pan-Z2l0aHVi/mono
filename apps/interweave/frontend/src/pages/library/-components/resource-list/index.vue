@@ -30,6 +30,8 @@ const props = defineProps<{
   resolveDefaultOpenWithIcon: (resource: ResourceView | null) => Promise<string | null>
   /** 系统文件管理器的真实图标（PNG data URL）；null 时回落抽象图标。 */
   fileManagerIconUrl: string | null
+  convertingResourceIds?: string[]
+  replacingSourceIds?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -57,6 +59,8 @@ const emit = defineEmits<{
   copy: [resource: ResourceView]
   /** 将网络链接资源下载到本地文件。 */
   download: [resource: ResourceView]
+  /** 将网络链接资源下载并转换为本地文件来源。 */
+  convertToLocal: [resource: ResourceView]
   /** 把首选可用来源的文件路径或链接地址文本复制到剪贴板。 */
   copyLocation: [source: ResourceSourceView]
   /** 设为桌面壁纸；由父级经 runtime 交后端（URL 先下载缓存）。 */
@@ -129,6 +133,7 @@ const interactions = useResourceListInteractions({
   onShowInFileManager: source => emit('showInFileManager', source),
   onCopy: resource => emit('copy', resource),
   onDownload: resource => emit('download', resource),
+  onConvertToLocal: resource => emit('convertToLocal', resource),
   onCopyLocation: source => emit('copyLocation', source),
   onSetWallpaper: resource => emit('setWallpaper', resource),
   onStartRename: resource => emit('startRename', resource),
@@ -157,6 +162,7 @@ const {
   handleShowInFileManager,
   handleCopy,
   handleDownload,
+  handleConvertToLocal,
   handleCopyLocation,
   handleSetWallpaper,
   handleStartRename,
@@ -273,11 +279,14 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
       :copy-shortcut-hint="copyShortcutHint"
+      :converting-resource-ids="convertingResourceIds"
+      :replacing-source-ids="replacingSourceIds"
       @detail="handleDetail"
       @open-default="handleOpenDefault"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopy"
       @download="handleDownload"
+      @convert-to-local="handleConvertToLocal"
       @copy-location="handleCopyLocation"
       @set-wallpaper="handleSetWallpaper"
       @start-rename="handleStartRename"

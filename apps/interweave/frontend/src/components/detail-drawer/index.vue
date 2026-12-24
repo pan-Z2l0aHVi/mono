@@ -5,6 +5,7 @@ import {
   akarIconsPlay,
   codiconEye,
   icOutlineContentCopy,
+  lucideArrowDownToLine,
   lucideDownload,
   lucideExternalLink,
   lucidePenLine,
@@ -24,6 +25,7 @@ import { useDefaultOpenWith } from '@/utils/library/open-with'
 import {
   availableFileSource,
   canCopyResource,
+  convertibleUrlSource,
   downloadableUrlSource,
   fileManagerIcon,
   fileManagerLabel,
@@ -50,6 +52,7 @@ const props = withDefaults(
     editingNameKey: string | null
     editorRef: NameEditorRef
     replacingSourceIds: string[]
+    convertingResourceIds?: string[]
     resolveDefaultOpenWith: (resource: ResourceView) => Promise<string>
     /** 「打开方式」菜单项的真实应用图标（PNG data URL）；null 时回落抽象图标。 */
     resolveDefaultOpenWithIcon: (resource: ResourceView) => Promise<string | null>
@@ -59,6 +62,7 @@ const props = withDefaults(
     showRecover?: boolean
   }>(),
   {
+    convertingResourceIds: () => [],
     showRecover: true
   }
 )
@@ -79,6 +83,7 @@ const emit = defineEmits<{
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
   download: [resource: ResourceView]
+  convertToLocal: [resource: ResourceView]
 }>()
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const renderedResource = useLingering(() => props.resource)
@@ -88,6 +93,12 @@ const allSourcesEmpty = computed(() => {
   return sources.length > 0 && sources.every(source => isEmptySource(source))
 })
 const primaryResourceSource = computed(() => (renderedResource.value ? primarySource(renderedResource.value) : null))
+const convertToLocalSource = computed(() => convertibleUrlSource(renderedResource.value))
+const isConvertDisabled = computed(
+  () =>
+    Boolean(renderedResource.value && props.convertingResourceIds.includes(renderedResource.value.id)) ||
+    Boolean(convertToLocalSource.value && props.replacingSourceIds.includes(convertToLocalSource.value.id))
+)
 const editingTitle = computed(() => props.editingNameKey === DRAWER_TITLE_EDITOR_KEY)
 const renameButtonRef = ref<HTMLElement>()
 const openWithDropdownRef = ref<WebUiDropdown | null>(null)
@@ -183,8 +194,10 @@ function copyLocation(location: string) {
   markCopied(location)
 }
 
+// .detail-quick 保持 flex 换行布局，一行最多 3 个快捷操作项（gap-2.5 = 10px，3 列间总间距 20px）。
+const quickItemClass = 'min-w-0 flex-1 basis-[calc((100%_-_20px)/3_-_1px)]'
 const quickButtonClass =
-  'detail-quick-button grid h-16 min-w-0 w-full flex-1 box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
+  'detail-quick-button grid h-16 min-w-0 w-full box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
 </script>
 
 <template>
@@ -248,9 +261,13 @@ const quickButtonClass =
             </web-ui-button>
           </div>
         </div>
-        <div class="detail-quick mb-3 flex gap-2.5">
+        <div class="detail-quick mb-3 flex flex-wrap gap-2.5">
           <template v-if="renderedResource.available">
-            <button type="button" :class="quickButtonClass" @click="emit('preview', renderedResource)">
+            <button
+              type="button"
+              :class="[quickItemClass, quickButtonClass]"
+              @click="emit('preview', renderedResource)"
+            >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
                 <web-ui-icon
                   :icon="
@@ -261,7 +278,7 @@ const quickButtonClass =
               </span>
               <span>预览</span>
             </button>
-            <web-ui-dropdown ref="openWithDropdownRef" class="detail-quick-dropdown min-w-0 flex-1">
+            <web-ui-dropdown ref="openWithDropdownRef" class="detail-quick-dropdown block" :class="quickItemClass">
               <button slot="trigger" type="button" :class="quickButtonClass">
                 <span class="grid size-[22px] place-items-center" aria-hidden="true">
                   <web-ui-icon :icon="arrowUpRight" :size="17" />
@@ -282,7 +299,7 @@ const quickButtonClass =
             <button
               v-if="downloadableUrlSource(renderedResource)"
               type="button"
-              :class="quickButtonClass"
+              :class="[quickItemClass, quickButtonClass]"
               @click="emit('download', renderedResource)"
             >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
@@ -293,7 +310,7 @@ const quickButtonClass =
             <button
               v-else-if="canCopyResource(renderedResource)"
               type="button"
-              :class="quickButtonClass"
+              :class="[quickItemClass, quickButtonClass]"
               @click="emit('copy', renderedResource)"
             >
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
@@ -301,11 +318,23 @@ const quickButtonClass =
               </span>
               <span>拷贝</span>
             </button>
+            <button
+              v-if="convertToLocalSource"
+              type="button"
+              :class="[quickItemClass, quickButtonClass]"
+              :disabled="isConvertDisabled"
+              @click="emit('convertToLocal', renderedResource)"
+            >
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideArrowDownToLine" :size="17" />
+              </span>
+              <span>转换到本地文件</span>
+            </button>
           </template>
           <button
             v-else-if="allSourcesEmpty || showRecover === false"
             type="button"
-            :class="quickButtonClass"
+            :class="[quickItemClass, quickButtonClass]"
             :disabled="!primaryResourceSource || replacingSourceIds.includes(primaryResourceSource?.id ?? '')"
             @click="replacePrimarySource"
           >
@@ -317,7 +346,7 @@ const quickButtonClass =
           <button
             v-else
             type="button"
-            :class="quickButtonClass"
+            :class="[quickItemClass, quickButtonClass]"
             :disabled="!unavailableSource || replacingSourceIds.includes(unavailableSource?.id ?? '')"
             @click="restoreResource"
           >
