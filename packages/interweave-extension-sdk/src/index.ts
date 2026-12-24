@@ -19,6 +19,7 @@ export interface ExtensionManifest {
   name: string
   version: string
   description: string
+  logo?: string
   connectivity: ExtensionConnectivity
   frontend?: Record<string, FrontendSlotConfig>
   backend?: ExtensionBackendConfig | null

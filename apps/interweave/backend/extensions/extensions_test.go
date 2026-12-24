@@ -336,6 +336,9 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 		"builtin.document-editor/frontend/dist/preview.js": &fstest.MapFile{
 			Data: []byte("export function mount() {}\n"),
 		},
+		"builtin.document-editor/logo.svg": &fstest.MapFile{
+			Data: []byte("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\n"),
+		},
 	}
 
 	fallbackCalled := false
@@ -357,6 +360,20 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 	}
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("unexpected security headers: %v", rec.Header())
+	}
+
+	// 1b. 正常内置 SVG logo 资产，必须带 CSP sandbox 与 nosniff。
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.document-editor/logo.svg", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("builtin svg logo status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "image/svg+xml") {
+		t.Fatalf("svg Content-Type = %q, want image/svg+xml", ct)
+	}
+	if rec.Header().Get("Content-Security-Policy") != "sandbox" {
+		t.Fatalf("svg Content-Security-Policy = %q, want sandbox", rec.Header().Get("Content-Security-Policy"))
 	}
 
 	// 2. 正常第三方资产。

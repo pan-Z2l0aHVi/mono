@@ -53,6 +53,7 @@ type Manifest struct {
 	Name          string                        `json:"name"`
 	Version       string                        `json:"version"`
 	Description   string                        `json:"description"`
+	Logo          string                        `json:"logo,omitempty"`
 	Connectivity  Connectivity                  `json:"connectivity"`
 	Frontend      map[string]FrontendSlotConfig `json:"frontend,omitempty"`
 	Backend       *BackendConfig                `json:"backend,omitempty"`

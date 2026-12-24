@@ -210,7 +210,11 @@ describe('ResourceFilterPanel', () => {
     })
     try {
       const advBtn = mounted.host.querySelector<HTMLElement>('[data-library-advanced-filter-trigger]')!
-      expect(advBtn.textContent).toContain('(3)')
+      const advBadge = advBtn.closest('web-ui-badge')!
+      expect(advBadge).not.toBeNull()
+      expect(advBadge.getAttribute('count')).toBe('3')
+      expect(advBtn.getAttribute('aria-label')).toBe('高级筛选，已应用 3 项')
+      expect(advBtn.textContent?.trim()).toBe('高级筛选')
       advBtn.click()
       expect(onOpenAdvancedFilter).toHaveBeenCalledTimes(1)
 
@@ -274,6 +278,8 @@ describe('ResourceFilterPanel', () => {
       expect(chipsRow).not.toBeNull()
       const aiChip = chipsRow.querySelector<HTMLElement>('[data-ai-filter-chip]')!
       expect(aiChip).not.toBeNull()
+      expect(aiChip.querySelector('[data-ai-filter-icon]')).not.toBeNull()
+      expect(aiChip.classList.contains('ai-filter-pill')).toBe(true)
       expect(aiChip.textContent).toContain('AI 筛选')
       expect(aiChip.textContent).toContain('这个人的所有图片')
       expect(aiChip.textContent).toContain('0')

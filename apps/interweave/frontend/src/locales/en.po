@@ -1869,11 +1869,6 @@ msgstr "Search title, tags, notes, or path"
 msgid "按来源筛选"
 msgstr "Filter by source"
 
-#. 0: advancedFilterCount > 0 ? ` (${advancedFilterCount})` \\: ''
-#: src/components/resource-filter-panel/index.vue
-msgid "高级筛选{0}"
-msgstr "Filters{0}"
-
 #. 0: searchQuery.trim()
 #: src/components/resource-filter-panel/index.vue
 msgid "关键词: {0}"
@@ -1947,6 +1942,7 @@ msgstr "No media matches the current filters"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "高级筛选"
 msgstr "Filters"
 
@@ -2577,6 +2573,7 @@ msgid "文件已被外部修改，自动保存已暂停，请重新加载最新�
 msgstr "The file was modified externally. Auto-save is paused—reload the latest content."
 
 #: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-more-menu/index.vue
 msgid "重新加载"
 msgstr "Reload"
 
@@ -2665,3 +2662,26 @@ msgstr "AI Filter"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除 AI 筛选"
 msgstr "Remove AI filter"
+
+#. 0: advancedFilterCount
+#: src/components/resource-filter-panel/index.vue
+msgid "已应用 {0} 项高级筛选"
+msgstr "{0} filter(s) applied"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展包功能即将支持"
+msgstr "Importing extension packages is coming soon"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展包"
+msgstr "Import extension"
+
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
+msgid "{0} 图标"
+msgstr "{0} icon"
+
+#. 0: advancedFilterCount
+#: src/components/resource-filter-panel/index.vue
+msgid "高级筛选，已应用 {0} 项"
+msgstr "Filters, {0} applied"

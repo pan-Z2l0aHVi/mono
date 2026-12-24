@@ -273,20 +273,22 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         </web-ui-select>
       </label>
 
-      <web-ui-button
-        :disabled="selectionMode"
-        :class="advancedFilterCount > 0 ? '[--wui-button-color:var(--wui-color-accent)]' : ''"
-        :data-library-advanced-filter-trigger="scope === 'library' ? '' : undefined"
-        :data-gallery-advanced-filter-trigger="scope === 'gallery' ? '' : undefined"
-        @click="emit('openAdvancedFilter')"
+      <web-ui-badge
+        :count="advancedFilterCount"
+        placement="top-right"
+        :aria-label="advancedFilterCount > 0 ? `已应用 ${advancedFilterCount} 项高级筛选` : undefined"
       >
-        <web-ui-icon
-          slot="prefix"
-          :icon="keylineIconsFilter"
-          :class="advancedFilterCount > 0 ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-        />
-        <span>高级筛选{{ advancedFilterCount > 0 ? ` (${advancedFilterCount})` : '' }}</span>
-      </web-ui-button>
+        <web-ui-button
+          :disabled="selectionMode"
+          :aria-label="advancedFilterCount > 0 ? `高级筛选，已应用 ${advancedFilterCount} 项` : undefined"
+          :data-library-advanced-filter-trigger="scope === 'library' ? '' : undefined"
+          :data-gallery-advanced-filter-trigger="scope === 'gallery' ? '' : undefined"
+          @click="emit('openAdvancedFilter')"
+        >
+          <web-ui-icon slot="prefix" :icon="keylineIconsFilter" />
+          <span>高级筛选</span>
+        </web-ui-button>
+      </web-ui-badge>
     </div>
   </web-ui-collapse>
 
@@ -300,7 +302,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       v-if="aiFilter"
       data-ai-filter-chip
       class="max-w-72"
-      state="include"
+      ai
       :prefix="aiFilter.label ? 'AI 筛选' : undefined"
       :label="aiFilter.label || 'AI 筛选'"
       :count="visibleCount"

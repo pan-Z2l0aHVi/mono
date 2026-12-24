@@ -1,4 +1,4 @@
-import { materialSymbolsExtensionOutlineSharp } from '@greypan/icons'
+import { toast } from '@greypan/web-ui/components/toast'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -77,6 +77,7 @@ describe('ExtensionsPage (/extensions)', () => {
           name: '纯文本编辑',
           version: '0.2.0',
           description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log',
+          logo: './logo.svg',
           connectivity: 'offline'
         },
         source: 'builtin',
@@ -136,13 +137,19 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(backSpy).toHaveBeenCalledTimes(1)
     expect(forwardSpy).toHaveBeenCalledTimes(1)
 
-    // 主内容区顶部包含大字标题与统一扩展图标
+    // 顶栏右侧包含「导入扩展包」按钮，点击弹出提示
+    const toastSpy = vi.spyOn(toast, 'info').mockImplementation(() => '' as any)
+    const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
+    expect(importBtn).not.toBeNull()
+    expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
+    importBtn?.click()
+    expect(toastSpy).toHaveBeenCalledTimes(1)
+
+    // 主内容区顶部仅保留大字标题（已移除标题 icon）
     const main = container.querySelector('main')
     const heading = main?.querySelector('h1')
     expect(heading?.textContent?.trim()).toBe('扩展中心')
-    const titleIcon = heading?.previousElementSibling as (HTMLElement & { icon?: unknown }) | null
-    expect(titleIcon?.tagName.toLowerCase()).toBe('web-ui-icon')
-    expect(titleIcon?.icon).toBe(materialSymbolsExtensionOutlineSharp)
+    expect(heading?.previousElementSibling).toBeNull()
 
     // 极简页面：无搜索框、无筛选控件
     expect(container.querySelector('input[type="search"]')).toBeNull()
@@ -151,6 +158,9 @@ describe('ExtensionsPage (/extensions)', () => {
     const cards = container.querySelectorAll('[data-extension-card]')
     expect(cards).toHaveLength(1)
     expect(cards[0]!.textContent).toContain('纯文本编辑')
+    const logoImg = cards[0]!.querySelector('[data-extension-logo]') as HTMLImageElement | null
+    expect(logoImg).not.toBeNull()
+    expect(logoImg?.getAttribute('src')).toBe('/extensions-assets/builtin.document-editor/logo.svg')
     expect(cards[0]!.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
     expect(cards[0]!.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
     expect(cards[0]!.querySelector('[data-extension-status]')?.textContent?.trim()).toBe('未启用')

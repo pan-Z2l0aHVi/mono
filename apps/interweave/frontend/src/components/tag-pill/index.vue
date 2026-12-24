@@ -13,6 +13,7 @@ const props = withDefaults(
     hash?: boolean
     hashClass?: string | null
     mono?: boolean
+    ai?: boolean
     count?: number
     closable?: boolean
     disabled?: boolean
@@ -30,6 +31,7 @@ const props = withDefaults(
     hash: false,
     hashClass: null,
     mono: false,
+    ai: false,
     count: undefined,
     closable: false,
     disabled: false,
@@ -102,6 +104,12 @@ const surfaceClass = computed(() => {
       : 'bg-transparent text-(--wui-color-text-secondary)'
   }
 
+  if (props.ai) {
+    return props.interactive
+      ? 'ai-filter-pill text-(--wui-color-text) hover:opacity-90 active:opacity-80'
+      : 'ai-filter-pill text-(--wui-color-text)'
+  }
+
   if (props.state === 'include') {
     return props.interactive
       ? 'bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,transparent)] text-(--wui-color-accent) hover:bg-[color-mix(in_srgb,var(--wui-color-accent)_15%,transparent)] active:opacity-80'
@@ -143,7 +151,8 @@ const containerClass = computed(() => {
         : 'pl-2.5'
   const trailingPad = usePillPad ? 'pr-2' : isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
   return [
-    'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full border-0 text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
+    'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
+    props.ai ? '' : 'border-0',
     leadingPad,
     trailingPad,
     surfaceClass.value
@@ -164,7 +173,26 @@ const containerClass = computed(() => {
     @click="interactive && emit('click', $event)"
     @contextmenu="interactive && emit('contextmenu', $event)"
   >
-    <span v-if="prefix" class="tag-pill-text shrink-0" :class="prefixClass">{{ prefix }}</span>
+    <svg v-if="ai" data-ai-filter-icon viewBox="0 0 24 24" class="size-3.5 shrink-0" aria-hidden="true">
+      <defs>
+        <linearGradient id="interweave-ai-sparkle" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#4285F4" />
+          <stop offset="38%" stop-color="#8B5CF6" />
+          <stop offset="72%" stop-color="#EC4899" />
+          <stop offset="100%" stop-color="#F59E0B" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#interweave-ai-sparkle)"
+        d="M12 1.75c.62 5.42 4.83 9.63 10.25 10.25-5.42.62-9.63 4.83-10.25 10.25-.62-5.42-4.83-9.63-10.25-10.25C7.17 11.38 11.38 7.17 12 1.75Z"
+      />
+    </svg>
+    <span
+      v-if="prefix"
+      class="tag-pill-text shrink-0"
+      :class="[prefixClass, ai ? 'ai-rainbow-text bg-clip-text' : '']"
+      >{{ prefix }}</span
+    >
     <span class="inline-flex min-w-0 items-center gap-0.5">
       <web-ui-icon
         v-if="hash"
@@ -174,7 +202,7 @@ const containerClass = computed(() => {
         :class="resolvedHashClass"
         aria-hidden="true"
       />
-      <span :class="labelClass">{{ label }}</span>
+      <span :class="[labelClass, ai ? 'ai-rainbow-text bg-clip-text' : '']">{{ label }}</span>
     </span>
     <span v-if="count !== undefined" class="tag-pill-text ml-0.5 shrink-0 opacity-55 tabular-nums">{{ count }}</span>
     <web-ui-button
@@ -205,6 +233,23 @@ const containerClass = computed(() => {
 
   text-box-edge: cap alphabetic;
   text-box-trim: trim-both;
+}
+
+.ai-filter-pill {
+  position: relative;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--wui-color-surface-secondary), var(--wui-color-surface-secondary)) padding-box,
+    linear-gradient(120deg, #4285f4, #8b5cf6, #ec4899, #f59e0b, #14b8a6) border-box;
+}
+
+.ai-rainbow-text {
+  color: transparent;
+  background-image: linear-gradient(95deg, #2563eb, #7c3aed 40%, #db2777 75%, #ea580c);
+}
+
+:global(web-ui-theme[resolved-appearance='dark']) .ai-rainbow-text {
+  background-image: linear-gradient(95deg, #60a5fa, #c084fc 40%, #f472b6 75%, #fbbf24);
 }
 
 @media (forced-colors: active) {

@@ -185,10 +185,6 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
         class="gallery-toolbar-right pointer-events-none [&>*]:pointer-events-auto flex min-w-0 gap-3 items-center justify-end mobile:pl-[calc(var(--wui-layout-mobile-toggle-left,8px)+44px)]"
       >
         <template v-if="!selectionMode">
-          <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
-            选择
-          </web-ui-button>
-
           <web-ui-select
             v-if="!(searchOpen && mobile)"
             icon
@@ -202,6 +198,10 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
             <web-ui-option value="medium" label="标准">标准</web-ui-option>
             <web-ui-option value="large" label="大">大</web-ui-option>
           </web-ui-select>
+
+          <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
+            选择
+          </web-ui-button>
 
           <web-ui-tooltip v-if="!(searchOpen && mobile)" content="筛选和排序" portal>
             <web-ui-button

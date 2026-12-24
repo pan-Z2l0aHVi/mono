@@ -13,7 +13,7 @@ import (
 )
 
 // NewAssetMiddleware 返回拦截 /extensions-assets/<id>/<entry> 的只读 HTTP 中间件。
-// 仅允许 GET/HEAD 与 .js/.mjs 模块资产，严格校验扩展 ID 与路径边界防止目录穿越。
+// 仅允许 GET/HEAD 与安全的模块/图标资产（.js/.mjs/.svg/.png/.jpg/.jpeg/.webp），严格校验扩展 ID 与路径边界防止目录穿越。
 func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,14 +77,36 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 				return
 			}
 
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			contentType, isSVG := assetContentType(cleanEntry)
+			w.Header().Set("Content-Type", contentType)
 			w.Header().Set("X-Content-Type-Options", "nosniff")
+			if isSVG {
+				// 隔离 SVG 内嵌脚本执行风险，防止第三方扩展 logo 触发宿主同源脚本执行。
+				w.Header().Set("Content-Security-Policy", "sandbox")
+			}
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusOK)
 			if r.Method == http.MethodGet {
 				_, _ = w.Write(data)
 			}
 		})
+	}
+}
+
+func assetContentType(cleanEntry string) (string, bool) {
+	switch strings.ToLower(path.Ext(cleanEntry)) {
+	case ".js", ".mjs":
+		return "text/javascript; charset=utf-8", false
+	case ".svg":
+		return "image/svg+xml; charset=utf-8", true
+	case ".png":
+		return "image/png", false
+	case ".jpg", ".jpeg":
+		return "image/jpeg", false
+	case ".webp":
+		return "image/webp", false
+	default:
+		return "application/octet-stream", false
 	}
 }
 
@@ -105,11 +127,12 @@ func sanitizeAssetEntry(raw string) (string, error) {
 	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
 		return "", ErrPathTraversal
 	}
-	ext := strings.ToLower(path.Ext(cleaned))
-	if ext != ".js" && ext != ".mjs" {
+	switch strings.ToLower(path.Ext(cleaned)) {
+	case ".js", ".mjs", ".svg", ".png", ".jpg", ".jpeg", ".webp":
+		return cleaned, nil
+	default:
 		return "", ErrPathTraversal
 	}
-	return cleaned, nil
 }
 
 func readBuiltinAsset(builtinAssetsFS fs.FS, id, cleanEntry string) ([]byte, error) {

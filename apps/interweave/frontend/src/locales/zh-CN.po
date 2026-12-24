@@ -1869,11 +1869,6 @@ msgstr "搜索标题、标签、备注或路径"
 msgid "按来源筛选"
 msgstr "按来源筛选"
 
-#. 0: advancedFilterCount > 0 ? ` (${advancedFilterCount})` \\: ''
-#: src/components/resource-filter-panel/index.vue
-msgid "高级筛选{0}"
-msgstr "高级筛选{0}"
-
 #. 0: searchQuery.trim()
 #: src/components/resource-filter-panel/index.vue
 msgid "关键词: {0}"
@@ -1947,6 +1942,7 @@ msgstr "没有符合当前筛选条件的媒体"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "高级筛选"
 msgstr "高级筛选"
 
@@ -2577,6 +2573,7 @@ msgid "文件已被外部修改，自动保存已暂停，请重新加载最新�
 msgstr "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
 
 #: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-more-menu/index.vue
 msgid "重新加载"
 msgstr "重新加载"
 
@@ -2665,3 +2662,26 @@ msgstr "AI 筛选"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除 AI 筛选"
 msgstr "移除 AI 筛选"
+
+#. 0: advancedFilterCount
+#: src/components/resource-filter-panel/index.vue
+msgid "已应用 {0} 项高级筛选"
+msgstr "已应用 {0} 项高级筛选"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展包功能即将支持"
+msgstr "导入扩展包功能即将支持"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展包"
+msgstr "导入扩展包"
+
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
+msgid "{0} 图标"
+msgstr "{0} 图标"
+
+#. 0: advancedFilterCount
+#: src/components/resource-filter-panel/index.vue
+msgid "高级筛选，已应用 {0} 项"
+msgstr "高级筛选，已应用 {0} 项"
