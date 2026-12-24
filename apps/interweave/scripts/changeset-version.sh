@@ -1,8 +1,9 @@
 #!/bin/sh
 # 版本 PR 编排入口（changeset-version.yml 的 version-script）：必须以仓库根为 cwd 运行。
 # 先 `changeset version` 升级全部 workspace；本 app 版本被升级时（privatePackages.version: true）
-# 调用同目录 sync:version 把新版本追平进 Wails 构建产物；各公开包的 CHANGELOG.md 是 demo 文档
-# meta 的输入，被改写时要重生成对应 demo 的 `src/generated/**`，否则版本 PR 的 CI 校验会红。
+# 调用同目录 sync:version 把新版本追平进 Wails 构建产物；独立扩展包版本变更时同步至对应 manifest.json；
+# 各公开包的 CHANGELOG.md 是 demo 文档 meta 的输入，被改写时要重生成对应 demo 的 `src/generated/**`，
+# 否则版本 PR 的 CI 校验会红。
 set -eu
 
 pnpm exec changeset version
@@ -14,6 +15,15 @@ if [ "$status" -eq 1 ]; then
   pnpm --filter @greypan/interweave run sync:version
 elif [ "$status" -ne 0 ]; then
   exit "$status"
+fi
+
+ext_status=0
+git diff --quiet -- 'apps/interweave/extensions/*/package.json' || ext_status=$?
+
+if [ "$ext_status" -eq 1 ]; then
+  node apps/interweave/scripts/sync-extension-versions.mjs
+elif [ "$ext_status" -ne 0 ]; then
+  exit "$ext_status"
 fi
 
 web_ui_changelog=0

@@ -49,6 +49,50 @@ it('accepts a workspace where all private packages except allowedPrivateVersione
   assert.ok((await run(root, ['@scope/desktop'])).ok)
 })
 
+it('supports trailing prefix wildcards for private extension packages without matching public SDKs', async () => {
+  const root = makeWorkspace(
+    'prefix-valid',
+    {
+      'packages/extension-sdk': { name: '@scope/interweave-extension-sdk' },
+      'apps/ext-text': { name: '@scope/interweave-ext-text-editor', private: true },
+      'apps/priv': { name: '@scope/priv', private: true }
+    },
+    ['@scope/priv']
+  )
+  assert.ok((await run(root, ['@scope/interweave-ext-*'])).ok)
+})
+
+it('rejects prefix wildcards that match zero packages, match public packages, or overlap ignore', async () => {
+  const stalePrefix = makeWorkspace('prefix-stale', { 'packages/pub': { name: '@scope/pub' } }, [])
+  const r1 = await run(stalePrefix, ['@scope/interweave-ext-*'])
+  assert.equal(r1.ok, false)
+  if (!r1.ok) assert.match(r1.error, /allowedPrivateVersioned pattern @scope\/interweave-ext-\* does not match/)
+
+  const matchesPublic = makeWorkspace(
+    'prefix-public',
+    {
+      'packages/sdk': { name: '@scope/interweave-extension-sdk' },
+      'apps/ext': { name: '@scope/interweave-ext-text-editor', private: true }
+    },
+    []
+  )
+  const r2 = await run(matchesPublic, ['@scope/interweave-*'])
+  assert.equal(r2.ok, false)
+  if (!r2.ok) assert.match(r2.error, /must not match public package @scope\/interweave-extension-sdk/)
+
+  const prefixAlsoIgnored = makeWorkspace(
+    'prefix-ignored',
+    {
+      'apps/ext': { name: '@scope/interweave-ext-text-editor', private: true }
+    },
+    ['@scope/interweave-ext-text-editor']
+  )
+  const r3 = await run(prefixAlsoIgnored, ['@scope/interweave-ext-*'])
+  assert.equal(r3.ok, false)
+  if (!r3.ok)
+    assert.match(r3.error, /allowed private deliverable @scope\/interweave-ext-text-editor must not be listed/)
+})
+
 it('rejects unignored private packages, ignored public packages, and stale ignore entries', async () => {
   const unignoredPrivate = makeWorkspace(
     'unignored-private',

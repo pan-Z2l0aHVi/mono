@@ -1,10 +1,11 @@
 import '@/components/icon'
 
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import { lucideChevronRight } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
 

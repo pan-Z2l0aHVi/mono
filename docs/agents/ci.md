@@ -6,7 +6,7 @@ workflow 的触发面、权限、job 拓扑与矩阵直接以 `.github/workflows
 - **CI 两段式并行拓扑**：`check` 是 ruleset 注册的唯一测试类 required context，须对前置 `fast-check` 保持 fail-closed（`fast-check` 失败时 `check` 必须标红而非被 GitHub 计为 skipped 放行），不可擅自改为纯 `needs` 默认跳过语义。
 - **CI 测试并发上限**：`ci.yml` 的 `turbo test --concurrency=2` 用于避免 runner CPU 争抢导致等待超时，勿轻易调高。
 - **GitHub Actions 缓存单写多读与自动裁剪**：仅 `ci.yml` 预热 job 写共享缓存基线（含 Go 双模式 `GOCACHE` 预热），其余 PR、验证与发布 workflow 保持只读；冗余缓存裁剪由独立低频工作流 [`.github/workflows/cache-prune.yml`](../../.github/workflows/cache-prune.yml) 调用 [`.github/scripts/prune-caches.mjs`](../../.github/scripts/prune-caches.mjs) 执行，以隔离 `actions: write` 权限维持 `ci.yml` 全文件只读。冷缓存超时时先在 `main` 触发 `workflow_dispatch`（`warm_only: true`）预热，或将大依赖 / `.mise.toml` 升级拆独立小 PR 合入 `main` 预热。
-- **发布流禁用未签名 Remote Cache**：`wails-release.yml`、`npm-publish.yml` 与 `deploy-pages.yml` 不得接入共享 Vercel Remote Cache，始终从源码干净构建。
+- **发布流禁用未签名 Remote Cache**：`wails-release.yml`、`npm-publish.yml`、`deploy-pages.yml` 与 `extensions-release.yml` 不得接入共享 Vercel Remote Cache，始终从源码干净构建。
 - **Pages 深层链接契约**：Pages demo 的 History 路由深层链接依赖 404 回退，应用须在建路由器前恢复 `redirect`。
 - **npm Trusted Publishing 路径绑定**：[`npm-publish.yml`](../../.github/workflows/npm-publish.yml) 与 npm 侧 Trusted Publishing 绑定了 workflow 文件路径，重命名须同步更新 npm 侧注册。
 - **PR 元数据重跑成本**：编辑 PR 标题或元数据会触发完整 CI 重跑；修改 PR 标题或合并/发布操作须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。PR 审查判据见 [`review.md`](./review.md)、[ADR-0011](../adr/0011-codex-review-gate.md) 与 [`.github/pr-review/README.md`](../../.github/pr-review/README.md)。

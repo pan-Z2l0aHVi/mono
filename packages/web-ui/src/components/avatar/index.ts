@@ -4,12 +4,13 @@
 import '@/components/icon'
 
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property, state } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
 import glass from '@/classes/glass.css?inline'
 import { lucideUser } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 import { normalizeLiteral } from '@/shared/normalize'
 
 import style from './style.css?inline'

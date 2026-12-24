@@ -1,5 +1,6 @@
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement } from 'lit/decorators.js'
+
+import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
 

@@ -4,32 +4,34 @@
 
 ## Workspace 索引
 
-| 路径                                                                   | 包名                               | 发布面   | 角色                                                                     |
-| ---------------------------------------------------------------------- | ---------------------------------- | -------- | ------------------------------------------------------------------------ |
-| [`packages/js-kit`](packages/js-kit)                                   | `@greypan/js-kit`                  | 公开 npm | 平台无关运行时工具与 plugin system                                       |
-| [`packages/browser-kit`](packages/browser-kit)                         | `@greypan/browser-kit`             | 公开 npm | 浏览器能力（DOM、storage、file、tracker、history-nav）                   |
-| [`packages/web-ui`](packages/web-ui)                                   | `@greypan/web-ui`                  | 公开 npm | Lit Web Components、tokens、icons、overlay、框架类型                     |
-| [`packages/unplugin-web-components`](packages/unplugin-web-components) | `@greypan/unplugin-web-components` | 公开 npm | Vite/Webpack 模块转换与 Vite HTML 注入                                   |
-| [`packages/deps-reload`](packages/deps-reload)                         | `@greypan/deps-reload`             | 公开 npm | 开发期 workspace `dist` watcher                                          |
-| [`packages/tsconfig`](packages/tsconfig)                               | `@greypan/tsconfig`                | 内部私有 | 共享 TypeScript profiles（无构建步骤）                                   |
-| [`packages/app-scrollbars`](packages/app-scrollbars)                   | `@greypan/app-scrollbars`          | 内部私有 | app 级 OverlayScrollbars 配置与 macOS 主题（与 `web-ui` 并列、互不依赖） |
-| [`packages/asset-cdn`](packages/asset-cdn)                             | `@greypan/asset-cdn`               | 内部私有 | 应用共享资产 CDN URL 拼装、安全校验与响应式分桶选档工具                  |
-| [`packages/md-to-meta`](packages/md-to-meta)                           | `@greypan/md-to-meta`              | 内部私有 | 通用 markdown 结构化引擎、Vite 插件与 headless CLI                       |
-| [`packages/wuchale-vue`](packages/wuchale-vue)                         | `@greypan/wuchale-vue`             | 内部私有 | wuchale Vue SFC 国际化编译器适配                                         |
-| [`packages/doc-demo-kit`](packages/doc-demo-kit)                       | `@greypan/doc-demo-kit`            | 内部私有 | 文档站共享状态机、语料契约与导航纯逻辑                                   |
-| [`packages/codeblock-sandbox`](packages/codeblock-sandbox)             | `@greypan/codeblock-sandbox`       | 公开 npm | 框架无关同源 iframe 代码块沙箱（Host 状态机、Guest 引导与 Vite 插件）    |
-| [`packages/route-progress`](packages/route-progress)                   | `@greypan/route-progress`          | 内部私有 | 框架无关路由跳转进度状态机                                               |
-| [`packages/monorepo-kit`](packages/monorepo-kit)                       | `@greypan/monorepo-kit`            | 内部私有 | 门禁原子实现与仓库编排（`vp pack` 产出 `dist/` 供根脚本与 Vite 消费）    |
-| [`packages/pi-rex-orchestrator`](packages/pi-rex-orchestrator)         | `@greypan/pi-rex-orchestrator`     | 内部私有 | Pi 扩展，由 Pi 的 jiti 直接加载 `src/`                                   |
-| [`apps/react-web-ui-demo`](apps/react-web-ui-demo)                     | `@greypan/react-web-ui-demo`       | 私有应用 | `web-ui` React 文档与集成预览站                                          |
-| [`apps/vue-web-ui-demo`](apps/vue-web-ui-demo)                         | `@greypan/vue-web-ui-demo`         | 私有应用 | `web-ui` Vue 文档与集成预览站                                            |
-| [`apps/dev-kit-demo`](apps/dev-kit-demo)                               | `@greypan/dev-kit-demo`            | 私有应用 | 非 `web-ui` 公开包文档与交互示例站                                       |
-| [`apps/interweave`](apps/interweave)                                   | `@greypan/interweave`              | 私有应用 | Wails 3 桌面应用 Go host                                                 |
-| [`apps/interweave/frontend`](apps/interweave/frontend)                 | `@greypan/interweave-frontend`     | 私有应用 | Interweave Vue WebView 前端                                              |
-| [`apps/interweave-demo`](apps/interweave-demo)                         | `@greypan/interweave-demo`         | 私有应用 | Interweave 纯浏览器交互演示站（GitHub Pages / iframe 嵌入）              |
-| [`apps/official-website`](apps/official-website)                       | `@greypan/official-website`        | 私有应用 | Interweave 产品官网（GitHub Pages 部署，内嵌 `interweave-demo` 体验）    |
-| [`apps/user-server`](apps/user-server)                                 | `@greypan/user-server`             | 私有后端 | 生态级用户与认证中心（Gin HTTP、gRPC、PostgreSQL）                       |
-| [`apps/analytics-server`](apps/analytics-server)                       | `@greypan/analytics-server`        | 私有后端 | 产品分析采集、清洗、聚合与查询服务（Gin HTTP、PostgreSQL）               |
+| 路径                                                                               | 包名                                  | 发布面   | 角色                                                                     |
+| ---------------------------------------------------------------------------------- | ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| [`packages/js-kit`](packages/js-kit)                                               | `@greypan/js-kit`                     | 公开 npm | 平台无关运行时工具与 plugin system                                       |
+| [`packages/browser-kit`](packages/browser-kit)                                     | `@greypan/browser-kit`                | 公开 npm | 浏览器能力（DOM、storage、file、tracker、history-nav）                   |
+| [`packages/web-ui`](packages/web-ui)                                               | `@greypan/web-ui`                     | 公开 npm | Lit Web Components、tokens、icons、overlay、框架类型                     |
+| [`packages/unplugin-web-components`](packages/unplugin-web-components)             | `@greypan/unplugin-web-components`    | 公开 npm | Vite/Webpack 模块转换与 Vite HTML 注入                                   |
+| [`packages/deps-reload`](packages/deps-reload)                                     | `@greypan/deps-reload`                | 公开 npm | 开发期 workspace `dist` watcher                                          |
+| [`packages/tsconfig`](packages/tsconfig)                                           | `@greypan/tsconfig`                   | 内部私有 | 共享 TypeScript profiles（无构建步骤）                                   |
+| [`packages/app-scrollbars`](packages/app-scrollbars)                               | `@greypan/app-scrollbars`             | 内部私有 | app 级 OverlayScrollbars 配置与 macOS 主题（与 `web-ui` 并列、互不依赖） |
+| [`packages/asset-cdn`](packages/asset-cdn)                                         | `@greypan/asset-cdn`                  | 内部私有 | 应用共享资产 CDN URL 拼装、安全校验与响应式分桶选档工具                  |
+| [`packages/md-to-meta`](packages/md-to-meta)                                       | `@greypan/md-to-meta`                 | 内部私有 | 通用 markdown 结构化引擎、Vite 插件与 headless CLI                       |
+| [`packages/wuchale-vue`](packages/wuchale-vue)                                     | `@greypan/wuchale-vue`                | 内部私有 | wuchale Vue SFC 国际化编译器适配                                         |
+| [`packages/doc-demo-kit`](packages/doc-demo-kit)                                   | `@greypan/doc-demo-kit`               | 内部私有 | 文档站共享状态机、语料契约与导航纯逻辑                                   |
+| [`packages/codeblock-sandbox`](packages/codeblock-sandbox)                         | `@greypan/codeblock-sandbox`          | 公开 npm | 框架无关同源 iframe 代码块沙箱（Host 状态机、Guest 引导与 Vite 插件）    |
+| [`packages/route-progress`](packages/route-progress)                               | `@greypan/route-progress`             | 内部私有 | 框架无关路由跳转进度状态机                                               |
+| [`packages/monorepo-kit`](packages/monorepo-kit)                                   | `@greypan/monorepo-kit`               | 内部私有 | 门禁原子实现与仓库编排（`vp pack` 产出 `dist/` 供根脚本与 Vite 消费）    |
+| [`packages/pi-rex-orchestrator`](packages/pi-rex-orchestrator)                     | `@greypan/pi-rex-orchestrator`        | 内部私有 | Pi 扩展，由 Pi 的 jiti 直接加载 `src/`                                   |
+| [`packages/interweave-extension-sdk`](packages/interweave-extension-sdk)           | `@greypan/interweave-extension-sdk`   | 公开 npm | Interweave 扩展开发契约、主题令牌与宿主共享运行时白名单                  |
+| [`apps/react-web-ui-demo`](apps/react-web-ui-demo)                                 | `@greypan/react-web-ui-demo`          | 私有应用 | `web-ui` React 文档与集成预览站                                          |
+| [`apps/vue-web-ui-demo`](apps/vue-web-ui-demo)                                     | `@greypan/vue-web-ui-demo`            | 私有应用 | `web-ui` Vue 文档与集成预览站                                            |
+| [`apps/dev-kit-demo`](apps/dev-kit-demo)                                           | `@greypan/dev-kit-demo`               | 私有应用 | 非 `web-ui` 公开包文档与交互示例站                                       |
+| [`apps/interweave`](apps/interweave)                                               | `@greypan/interweave`                 | 私有应用 | Wails 3 桌面应用 Go host                                                 |
+| [`apps/interweave/frontend`](apps/interweave/frontend)                             | `@greypan/interweave-frontend`        | 私有应用 | Interweave Vue WebView 前端                                              |
+| [`apps/interweave/extensions/text-editor`](apps/interweave/extensions/text-editor) | `@greypan/interweave-ext-text-editor` | 私有扩展 | Interweave 内置纯文本编辑器独立扩展包（`builtin.document-editor`）       |
+| [`apps/interweave-demo`](apps/interweave-demo)                                     | `@greypan/interweave-demo`            | 私有应用 | Interweave 纯浏览器交互演示站（GitHub Pages / iframe 嵌入）              |
+| [`apps/official-website`](apps/official-website)                                   | `@greypan/official-website`           | 私有应用 | Interweave 产品官网（GitHub Pages 部署，内嵌 `interweave-demo` 体验）    |
+| [`apps/user-server`](apps/user-server)                                             | `@greypan/user-server`                | 私有后端 | 生态级用户与认证中心（Gin HTTP、gRPC、PostgreSQL）                       |
+| [`apps/analytics-server`](apps/analytics-server)                                   | `@greypan/analytics-server`           | 私有后端 | 产品分析采集、清洗、聚合与查询服务（Gin HTTP、PostgreSQL）               |
 
 ## 边界分工
 

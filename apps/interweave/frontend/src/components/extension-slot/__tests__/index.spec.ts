@@ -1,8 +1,8 @@
+import PlainTextEditor from '@greypan/interweave-ext-text-editor/preview'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
-import PlainTextEditor from '@/extensions/text-editor/preview.vue'
 import {
   EXTENSION_THEME_TOKENS,
   type ExtensionHost,
@@ -142,10 +142,58 @@ describe('ExtensionSlot', () => {
     const host2 = makeHost()
     hostRef.value = host2
     await flush()
-    expect(updateSpy).toHaveBeenCalledWith(host2)
+    expect(updateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: host2.context,
+        ui: expect.objectContaining({ reportError: expect.any(Function) })
+      })
+    )
 
     app.unmount()
     expect(unmountSpy).toHaveBeenCalledTimes(1)
+  })
+  it('calls mountHandle.flush() and guards host.ui.reportError() by active mount session', async () => {
+    const flushSpy = vi.fn<() => Promise<void>>(async () => {})
+    let capturedReportError: ((err: unknown) => void) | undefined
+    const runtime = makeRuntime(async () => ({
+      mount(_el, host) {
+        capturedReportError = host.ui.reportError
+        return {
+          unmount() {},
+          flush: flushSpy
+        }
+      }
+    }))
+
+    const errorSpy = vi.fn<(err: unknown) => void>()
+    const slotRef = ref<{ flush?: () => Promise<void> } | null>(null)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          ref: slotRef,
+          extension: makeExtensionState('third.imperative'),
+          slotName: 'preview',
+          host: makeHost(),
+          runtime,
+          onError: errorSpy
+        })
+    })
+    app.mount(container)
+    await flush()
+
+    await slotRef.value?.flush?.()
+    expect(flushSpy).toHaveBeenCalledTimes(1)
+
+    expect(typeof capturedReportError).toBe('function')
+    capturedReportError?.(new Error('async boom'))
+    expect(errorSpy).toHaveBeenCalledTimes(1)
+
+    // After unmount, stale reportError calls must be ignored
+    app.unmount()
+    capturedReportError?.(new Error('stale boom'))
+    expect(errorSpy).toHaveBeenCalledTimes(1)
   })
 
   it('supports Vue component default exports and captures runtime render errors', async () => {

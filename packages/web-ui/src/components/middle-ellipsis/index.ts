@@ -1,7 +1,8 @@
 import { html, LitElement, unsafeCSS, type PropertyValues } from 'lit'
-import { customElement, property, query } from 'lit/decorators.js'
+import { property, query } from 'lit/decorators.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 
+import { customElement } from '@/shared/custom-element'
 import { ElementWidthController } from '@/shared/element-width'
 import { normalizeNumber } from '@/shared/normalize'
 import { observeResize } from '@/shared/resize-observer'

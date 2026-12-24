@@ -16,7 +16,7 @@ import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
 import { wuchale } from 'wuchale/vite'
 
-import { interweaveBuiltinExtensionsPlugin } from './extensions-vite-plugin'
+import { interweaveExtensionsRuntimePlugin } from './extensions-vite-plugin'
 
 // 从本包 manifest 派生所有外部运行时依赖：排除 workspace 内部包（由源码/dist 直接解析）与
 // Wails runtime（自带虚拟模块插件），避免每次新增第三方依赖都在 CI 冷缓存的 browser test
@@ -55,7 +55,8 @@ export default defineConfig(({ command, mode }) => ({
     }
   },
   resolve: {
-    tsconfigPaths: true
+    tsconfigPaths: true,
+    dedupe: ['vue']
   },
   optimizeDeps: {
     // file-based 路由把 `src/pages/**` 折进 `vue-router/vite` 生成的虚拟模块，且 browser test
@@ -183,9 +184,12 @@ export default defineConfig(({ command, mode }) => ({
       { name: '@greypan/route-progress', path: '../../../packages/route-progress', extensions: ['.mjs'] },
       { name: '@greypan/web-ui', path: '../../../packages/web-ui' },
       { name: '@greypan/js-kit', path: '../../../packages/js-kit' },
-      { name: '@greypan/browser-kit', path: '../../../packages/browser-kit' }
+      { name: '@greypan/browser-kit', path: '../../../packages/browser-kit' },
+      { name: '@greypan/interweave-extension-sdk', path: '../../../packages/interweave-extension-sdk' }
     ]),
-    interweaveBuiltinExtensionsPlugin(fileURLToPath(new URL('../extensions', import.meta.url))),
+    interweaveExtensionsRuntimePlugin({
+      extensionsRoot: fileURLToPath(new URL('../extensions', import.meta.url))
+    }),
     tailwindcss()
   ],
   css: {

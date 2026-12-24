@@ -1,10 +1,11 @@
 import type { Placement } from '@floating-ui/dom'
 import { html, LitElement, nothing, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 
 import overlayMotion from '@/assets/overlay-motion.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
+import { customElement } from '@/shared/custom-element'
 import { findFocusTarget } from '@/shared/focus/tabbable'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
 import { hasOverlayContent } from '@/shared/overlay/content-presence'

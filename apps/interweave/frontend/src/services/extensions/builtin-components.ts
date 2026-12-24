@@ -3,7 +3,7 @@ import { defineAsyncComponent, type Component } from 'vue'
 type BuiltinVueModuleLoader = () => Promise<{ default: Component }>
 
 const BUILTIN_VUE_SLOT_LOADERS: Record<string, BuiltinVueModuleLoader> = {
-  'builtin.document-editor:preview': () => import('@/extensions/text-editor/preview.vue')
+  'builtin.document-editor:preview': () => import('@greypan/interweave-ext-text-editor/preview')
 }
 
 export function resolveBuiltinAsyncComponent(

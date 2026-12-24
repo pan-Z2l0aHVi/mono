@@ -16,6 +16,8 @@ interface FlushableExtensionInstance {
   flush?: () => Promise<void>
 }
 
+const FLUSH_TIMEOUT_MS = 5000
+
 const props = defineProps<{
   extension: ExtensionState
   slotName: string
@@ -33,9 +35,32 @@ const vueComponent = shallowRef<Component | null>(null)
 const vueInstanceRef = ref<FlushableExtensionInstance | null>(null)
 
 let mountHandle: ExtensionMountHandle | null = null
-let loadSeq = 0
+const loadSeq = ref(0)
 
 const slotEntry = computed(() => props.extension.manifest.frontend?.[props.slotName]?.entry ?? '')
+
+function normalizeError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err))
+}
+
+function createScopedHost(baseHost: ExtensionHost, seq: number): ExtensionHost {
+  const upstreamReport = baseHost.ui.reportError
+  return {
+    ...baseHost,
+    ui: {
+      ...baseHost.ui,
+      reportError(err: unknown) {
+        if (seq !== loadSeq.value || baseHost.signal.aborted) return
+        const normalized = normalizeError(err)
+        upstreamReport?.(normalized)
+        cleanupMounted()
+        emit('error', normalized)
+      }
+    }
+  }
+}
+
+const scopedVueHost = computed(() => createScopedHost(props.host, loadSeq.value))
 
 function isVueComponentExport(candidate: unknown): candidate is Component {
   if (!candidate || typeof candidate !== 'object') return false
@@ -64,15 +89,43 @@ function cleanupMounted() {
   }
 }
 
+async function runWithTimeout(task: () => Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    await Promise.race([
+      task(),
+      new Promise<void>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`Extension flush timed out after ${FLUSH_TIMEOUT_MS}ms`))
+        }, FLUSH_TIMEOUT_MS)
+      })
+    ])
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
+}
+
 async function flush(): Promise<void> {
-  const fn = vueInstanceRef.value?.flush
-  if (typeof fn === 'function') {
-    await fn()
+  const tasks: Array<() => Promise<void>> = []
+  const vueInstance = vueInstanceRef.value
+  if (typeof vueInstance?.flush === 'function') {
+    tasks.push(() => vueInstance.flush!())
+  }
+  const currentMountHandle = mountHandle
+  if (typeof currentMountHandle?.flush === 'function') {
+    tasks.push(() => currentMountHandle.flush!())
+  }
+  for (const task of tasks) {
+    try {
+      await runWithTimeout(task)
+    } catch (err) {
+      emit('error', normalizeError(err))
+    }
   }
 }
 
 async function mountExtension() {
-  const seq = ++loadSeq
+  const seq = ++loadSeq.value
   cleanupMounted()
 
   const entry = slotEntry.value
@@ -85,11 +138,11 @@ async function mountExtension() {
   if (!props.runtime) {
     const asyncComp = resolveBuiltinAsyncComponent(props.extension.manifest.id, props.slotName, {
       onLoaded() {
-        if (seq !== loadSeq) return
+        if (seq !== loadSeq.value) return
         emit('loaded')
       },
       onError(err) {
-        if (seq !== loadSeq) return
+        if (seq !== loadSeq.value) return
         cleanupMounted()
         emit('error', err)
       }
@@ -102,8 +155,12 @@ async function mountExtension() {
 
   const rt = props.runtime ?? createExtensionsRuntime()
   try {
-    const mod: ExtensionModule = await rt.loadModule(props.extension.manifest.id, entry)
-    if (seq !== loadSeq) return
+    const mod: ExtensionModule = await rt.loadModule(
+      props.extension.manifest.id,
+      entry,
+      props.extension.manifest.version
+    )
+    if (seq !== loadSeq.value) return
 
     // 2. Vue 组件导出形态：直接交给宿主 Vue 渲染树挂载。
     if (isVueComponentExport(mod.default)) {
@@ -112,7 +169,7 @@ async function mountExtension() {
       return
     }
 
-    // 3. 框架无关挂载函数形态：优先命名导出 mount，其次 default 函数。
+    // 3. 跨框架 / 原生命令式挂载形态：优先具名导出 mount，其次 default 函数。
     const mountFn: ExtensionMountFn | null =
       typeof mod.mount === 'function'
         ? mod.mount
@@ -124,10 +181,16 @@ async function mountExtension() {
       throw new Error(`Extension ${props.extension.manifest.id} exported no valid mount function or Vue component`)
     }
 
-    const container = containerRef.value
-    if (!container) return
+    const hostContainer = containerRef.value
+    if (!hostContainer) return
 
-    const returned = mountFn(container, props.host)
+    // 为每次挂载创建独立子容器，避免异步卸载竞态下旧扩展向新扩展容器写入脏 DOM。
+    const mountRoot = document.createElement('div')
+    mountRoot.className = 'h-full w-full min-h-0'
+    hostContainer.replaceChildren(mountRoot)
+
+    const scopedHost = createScopedHost(props.host, seq)
+    const returned = mountFn(mountRoot, scopedHost)
     if (typeof returned === 'function') {
       mountHandle = { unmount: returned }
     } else if (returned && typeof returned === 'object' && typeof returned.unmount === 'function') {
@@ -135,21 +198,21 @@ async function mountExtension() {
     } else {
       mountHandle = {
         unmount() {
-          container.replaceChildren()
+          mountRoot.replaceChildren()
         }
       }
     }
     emit('loaded')
   } catch (err) {
-    if (seq !== loadSeq) return
+    if (seq !== loadSeq.value) return
     cleanupMounted()
-    emit('error', err instanceof Error ? err : new Error(String(err)))
+    emit('error', normalizeError(err))
   }
 }
 
 onErrorCaptured(err => {
   cleanupMounted()
-  emit('error', err instanceof Error ? err : new Error(String(err)))
+  emit('error', normalizeError(err))
   return false
 })
 
@@ -167,16 +230,16 @@ watch(
   nextHost => {
     if (mountHandle?.update) {
       try {
-        mountHandle.update(nextHost)
+        mountHandle.update(createScopedHost(nextHost, loadSeq.value))
       } catch (err) {
-        emit('error', err instanceof Error ? err : new Error(String(err)))
+        emit('error', normalizeError(err))
       }
     }
   }
 )
 
 onBeforeUnmount(() => {
-  loadSeq++
+  loadSeq.value++
   cleanupMounted()
 })
 
@@ -191,7 +254,7 @@ defineExpose({
     :data-extension-slot="slotName"
     :data-extension-id="extension.manifest.id"
   >
-    <component :is="vueComponent" v-if="vueComponent" ref="vueInstanceRef" :host="host" />
+    <component :is="vueComponent" v-if="vueComponent" ref="vueInstanceRef" :host="scopedVueHost" />
     <div v-show="!vueComponent" ref="containerRef" class="h-full w-full min-h-0" />
   </div>
 </template>

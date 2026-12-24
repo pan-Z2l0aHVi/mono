@@ -1,8 +1,9 @@
 import type { Placement } from '@floating-ui/dom'
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
+import { customElement } from '@/shared/custom-element'
 import {
   createMenuPortalOverlay,
   createMenuSession,

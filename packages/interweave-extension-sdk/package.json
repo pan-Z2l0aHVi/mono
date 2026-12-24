@@ -1,0 +1,65 @@
+{
+  "name": "@greypan/interweave-extension-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK, host contracts, and shared runtime constants for Interweave extensions",
+  "license": "MIT",
+  "author": {
+    "name": "grey",
+    "email": "qq1350210100@gmail.com",
+    "url": "https://github.com/pan-Z2l0aHVi"
+  },
+  "homepage": "https://github.com/pan-Z2l0aHVi/mono/tree/main/packages/interweave-extension-sdk",
+  "bugs": {
+    "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pan-Z2l0aHVi/mono.git",
+    "directory": "packages/interweave-extension-sdk"
+  },
+  "keywords": [
+    "interweave",
+    "extension",
+    "plugin",
+    "sdk",
+    "typescript",
+    "esm"
+  ],
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run",
+    "dev": "vp pack --watch --clean=false"
+  },
+  "devDependencies": {
+    "@greypan/tsconfig": "workspace:*",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "browserslist": [
+    "Chrome >=111",
+    "Edge >=111",
+    "Safari >=16.4",
+    "iOS >=16.4",
+    "Firefox >=128",
+    "not dead"
+  ]
+}

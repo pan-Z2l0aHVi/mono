@@ -17,6 +17,8 @@ on:
       - 'cspell.json'
       - 'apps/*/go.mod'
       - 'apps/*/go.sum'
+      - 'apps/interweave/extensions/*/backend/go.mod'
+      - 'apps/interweave/extensions/*/backend/go.sum'
       - 'apps/interweave/build/**/Taskfile.yml'
       - '.github/actions/setup-deps/action.yml'
       - '.github/workflows/ci.yml'
@@ -140,7 +142,7 @@ jobs:
           while IFS= read -r mod_file; do
             mod_dir="$(dirname "$mod_file")"
             (cd "$mod_dir" && go vet ./...)
-          done < <(find apps -maxdepth 2 -name go.mod | sort)
+          done < <(find apps -name go.mod -not -path '*/node_modules/*' -not -path '*/dist/*' | sort)
           (
             cd "$repo_root/apps/interweave"
             GOOS=linux GOARCH=amd64 CGO_ENABLED=1 \
@@ -359,11 +361,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for mod in apps/user-server apps/analytics-server apps/interweave; do
+          repo_root="$(pwd)"
+          while IFS= read -r mod_file; do
+            mod="$(dirname "$mod_file")"
             echo "::group::golangci-lint ($mod)"
-            (cd "$mod" && golangci-lint run -c ../../.golangci.yml ./...)
+            (cd "$mod" && golangci-lint run -c "$repo_root/.golangci.yml" ./...)
             echo "::endgroup::"
-          done
+          done < <(find apps -name go.mod -not -path '*/node_modules/*' -not -path '*/dist/*' | sort)
 
       # 片段类型检查依赖 workspace 包的 dist，必须排在 Build 之后。
       - name: Check generated codeblocks

@@ -1,9 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { styleMap } from 'lit/directives/style-map.js'
 
 import type { WebUiTheme } from '@/components/theme'
+import { customElement } from '@/shared/custom-element'
 import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
 import { findRootTheme } from '@/shared/overlay/theme-overlay-scope'
 

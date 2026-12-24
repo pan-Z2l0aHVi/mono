@@ -4,7 +4,7 @@ import '@/components/icon'
 
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
@@ -15,6 +15,7 @@ import {
   heroiconsXMark16Solid,
   heroiconsCheck16Solid
 } from '@/icons'
+import { customElement } from '@/shared/custom-element'
 import { getTransitionDuration } from '@/shared/overlay/presence'
 
 import style from './style.css?inline'

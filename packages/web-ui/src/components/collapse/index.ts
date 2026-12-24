@@ -1,9 +1,10 @@
 import { html, LitElement, unsafeCSS } from 'lit'
-import { customElement, property, query } from 'lit/decorators.js'
+import { property, query } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import glow from '@/classes/glow.css?inline'
+import { customElement } from '@/shared/custom-element'
 import { UserChangeController } from '@/shared/events/user-change'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
 import { getTransitionDuration } from '@/shared/overlay/presence'

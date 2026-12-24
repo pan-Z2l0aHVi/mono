@@ -1,10 +1,8 @@
 <script setup lang="ts">
+import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { lucideRedo2, lucideUndo2, radixIconsReset } from '@greypan/web-ui/icons'
 import { useRefHistory } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-
-import type { ExtensionHost } from '@/services/extensions'
-import { TEXT_PREVIEW_BYTE_LIMIT } from '@/utils/library/preview'
 
 const AUTOSAVE_DEBOUNCE_MS = 300
 const SAVING_INDICATOR_DELAY_MS = 180
@@ -150,7 +148,7 @@ function captureCurrentSnapshot(): SaveSnapshot | null {
 async function runWrite(snapshot: SaveSnapshot): Promise<void> {
   const isCurrentSession = () => !unmounted && snapshot.session === sessionSeq
   const byteLength = computeEncodedByteLength(snapshot.content, snapshot.lineEnding, snapshot.hasBOM)
-  if (byteLength > TEXT_PREVIEW_BYTE_LIMIT) {
+  if (byteLength > MAX_TEXT_FILE_BYTES) {
     const msg = '文件内容超过 512KB 上限，无法自动保存'
     if (isCurrentSession()) {
       saveError.value = msg

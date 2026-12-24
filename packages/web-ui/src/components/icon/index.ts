@@ -1,8 +1,10 @@
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, nothing, unsafeCSS } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+
+import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'
 

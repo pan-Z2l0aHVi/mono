@@ -13,6 +13,8 @@ import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
 import { wuchale } from 'wuchale/vite'
 
+import { interweaveExtensionsRuntimePlugin } from '../interweave/frontend/extensions-vite-plugin'
+
 const demoDir = path.dirname(fileURLToPath(import.meta.url))
 const upstreamFrontendDir = path.resolve(demoDir, '../interweave/frontend')
 const upstreamSrcDir = path.resolve(upstreamFrontendDir, 'src')
@@ -91,6 +93,7 @@ export default defineConfig(({ command, mode }) => ({
   },
   resolve: {
     tsconfigPaths: false,
+    dedupe: ['vue'],
     alias: [
       {
         find: /^@\/locales\/(.*)$/,
@@ -159,6 +162,7 @@ export default defineConfig(({ command, mode }) => ({
       packageName: '@greypan/web-ui',
       sideEffects: true
     }),
+    interweaveExtensionsRuntimePlugin(),
     tailwindcss()
   ],
   css: {

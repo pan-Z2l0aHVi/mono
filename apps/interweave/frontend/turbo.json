@@ -8,6 +8,7 @@
         "package.json",
         "$TURBO_ROOT$/apps/interweave/**/*.go",
         "!$TURBO_ROOT$/apps/interweave/**/*_test.go",
+        "!$TURBO_ROOT$/apps/interweave/extensions/**",
         "$TURBO_ROOT$/apps/interweave/go.mod",
         "$TURBO_ROOT$/apps/interweave/go.sum",
         "$TURBO_ROOT$/apps/interweave/scripts/generate-bindings.mjs"
@@ -20,6 +21,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/interweave/extensions/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/backend/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/dist/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/node_modules/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/**/*.md",
         "!**/bindings/**",
         "!auto-imports.d.ts",
         "!typed-router.d.ts",
@@ -44,6 +49,10 @@
         "!**/*.md",
         "$TURBO_ROOT$/apps/interweave/**/*.go",
         "!$TURBO_ROOT$/apps/interweave/**/*_test.go",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/backend/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/dist/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/*/node_modules/**",
+        "!$TURBO_ROOT$/apps/interweave/extensions/**/*.md",
         "$TURBO_ROOT$/apps/interweave/go.mod",
         "$TURBO_ROOT$/apps/interweave/go.sum",
         "$TURBO_ROOT$/apps/interweave/scripts/generate-bindings.mjs"
