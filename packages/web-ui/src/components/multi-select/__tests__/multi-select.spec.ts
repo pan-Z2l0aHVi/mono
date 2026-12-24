@@ -2,12 +2,13 @@ import '..'
 import '@/components/icon'
 import '@/components/option'
 
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiIcon } from '@/components/icon'
 import { lucideUser } from '@/icons'
 import { cleanupElement, flush, query, spyEvents, waitForUpdate } from '@/shared/test-utils'
+import { resolveEffectiveVisibleCount } from '@/shared/token-selection'
 
 import type { WebUiMultiSelect } from '..'
 
@@ -307,6 +308,77 @@ describe('WebUiMultiSelect 组件', () => {
       expect(query(el.shadowRoot, '.token-overflow').textContent?.trim()).toBe('+1')
 
       cleanupElement(el)
+    })
+  })
+
+  describe('边界回归：滚动跟随、maxTags 上限与 Portal 迁移', () => {
+    it('resolveEffectiveVisibleCount 在已有测量值或负数 maxTags 下仍严格遵守 maxTags 上限', () => {
+      expect(resolveEffectiveVisibleCount(5, 4, 2)).toBe(2)
+      expect(resolveEffectiveVisibleCount(5, 1, 2)).toBe(1)
+      expect(resolveEffectiveVisibleCount(5, 4, -1)).toBe(0)
+      expect(resolveEffectiveVisibleCount(5, 4, 0)).toBe(0)
+      expect(resolveEffectiveVisibleCount(5, 4, undefined)).toBe(4)
+    })
+
+    it('键盘导航到视口上下方选项时自动滚动列表使激活项可见', async () => {
+      const el = createMultiSelect()
+      try {
+        await waitForUpdate(el)
+
+        el.show({ instant: true })
+        await waitForUpdate(el)
+
+        const scroll = query<HTMLElement>(el.shadowRoot, '.multi-select-scroll')
+        const apple = query<HTMLElement>(el, 'web-ui-option[value="apple"]')
+        const cherry = query<HTMLElement>(el, 'web-ui-option[value="cherry"]')
+
+        Object.defineProperty(scroll, 'clientHeight', { configurable: true, value: 80 })
+        Object.defineProperty(scroll, 'clientTop', { configurable: true, value: 0 })
+        scroll.getBoundingClientRect = () => fromPartial<DOMRect>({ top: 100, bottom: 180, width: 200, height: 80 })
+        cherry.getBoundingClientRect = () => fromPartial<DOMRect>({ top: 210, bottom: 246, width: 200, height: 36 })
+        apple.getBoundingClientRect = () => fromPartial<DOMRect>({ top: 40, bottom: 76, width: 200, height: 36 })
+
+        // 向下导航至视口下方项
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+        await waitForUpdate(el)
+
+        expect(cherry.hasAttribute('active')).toBe(true)
+        const scrolledDown = scroll.scrollTop
+        expect(scrolledDown).toBeGreaterThan(0)
+
+        // 向上导航至视口上方项
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+        await waitForUpdate(el)
+
+        expect(apple.hasAttribute('active')).toBe(true)
+        expect(scroll.scrollTop).toBeLessThan(scrolledDown)
+      } finally {
+        cleanupElement(el)
+      }
+    })
+
+    it('portal 模式下动态插入的非 option 子元素也会迁入 portal 内容容器', async () => {
+      const el = createMultiSelect(OPTIONS_HTML, { portal: '' })
+      try {
+        await waitForUpdate(el)
+
+        el.show({ instant: true })
+        await flush()
+        await waitForUpdate(el)
+
+        const divider = document.createElement('div')
+        divider.className = 'custom-group-header'
+        divider.textContent = 'Group'
+        el.append(divider)
+        await flush()
+        await waitForUpdate(el)
+
+        expect(el.contains(divider)).toBe(false)
+        expect(divider.isConnected).toBe(true)
+        expect(divider.closest('.multi-select-content')).not.toBeNull()
+      } finally {
+        cleanupElement(el)
+      }
     })
   })
 })
