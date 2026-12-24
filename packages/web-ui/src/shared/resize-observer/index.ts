@@ -28,7 +28,9 @@ function invokeSafely(callback: ResizeCallback, entry: ResizeObserverEntry): voi
   try {
     callback(entry)
   } catch (error) {
-    if (import.meta.env.DEV) console.error('[web-ui] ResizeObserver callback error:', error)
+    if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) {
+      console.error('[web-ui] ResizeObserver callback error:', error)
+    }
   }
 }
 

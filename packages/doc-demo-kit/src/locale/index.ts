@@ -259,13 +259,30 @@ export function createBrowserLocaleDependencies({
   'readPreference' | 'writePreference' | 'languages' | 'setDocumentLanguage'
 > {
   return {
-    readPreference: () => localStorage.getItem(storageKey),
-    writePreference: locale => {
-      localStorage.setItem(storageKey, locale)
+    readPreference: () => {
+      if (typeof window === 'undefined') return null
+      try {
+        return typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
+      } catch {
+        return null
+      }
     },
-    languages: () => (navigator.languages?.length ? navigator.languages : [navigator.language]),
+    writePreference: locale => {
+      if (typeof window === 'undefined') return
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, locale)
+      } catch {
+        // 隐私模式或受限上下文下忽略写入失败
+      }
+    },
+    languages: () => {
+      if (typeof window === 'undefined' || typeof navigator === 'undefined') return []
+      return navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : []
+    },
     setDocumentLanguage: locale => {
-      document.documentElement.lang = locale
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.lang = locale
+      }
     }
   }
 }

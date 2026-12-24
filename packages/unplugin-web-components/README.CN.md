@@ -87,12 +87,23 @@ function App() {
 
 ### `unpluginWebComponents(options)`
 
-| 参数                  | 类型      | 默认值  | 说明                                                                          |
-| --------------------- | --------- | ------- | ----------------------------------------------------------------------------- |
-| `options.tagPrefix`   | `string`  | -       | 组件标签前缀，例如 `'web-ui'`（内部自动转义正则元字符）。                     |
-| `options.packageName` | `string`  | -       | 目标 npm 包名，例如 `'@greypan/web-ui'`。                                     |
-| `options.sideEffects` | `boolean` | `false` | 为 `true` 时生成副作用导入（`import 'pkg/components/x'`），否则生成命名导入。 |
-| `options.withStyle`   | `string`  | -       | 可选，随每个组件一并导入的样式文件名（`pkg/components/x/<file>`）。           |
+| 参数                  | 类型      | 默认值  | 说明                                                                             |
+| --------------------- | --------- | ------- | -------------------------------------------------------------------------------- |
+| `options.tagPrefix`   | `string`  | -       | 组件标签前缀，例如 `'web-ui'`（内部自动转义正则元字符）。                        |
+| `options.packageName` | `string`  | -       | 目标 npm 包名，例如 `'@greypan/web-ui'`。                                        |
+| `options.sideEffects` | `boolean` | `false` | 为 `true` 时生成副作用导入（`import 'pkg/components/x'`），否则生成命名导入。    |
+| `options.withStyle`   | `string`  | -       | 可选，随每个组件一并导入的样式文件名（`pkg/components/x/<file>`）。              |
+| `options.ssr`         | `boolean` | `true`  | 是否在 SSR 构建阶段继续注入组件导入；设为 `false` 时在服务端构建中跳过自动注入。 |
+
+### SSR
+
+默认 `ssr: true` 会在客户端与服务端构建中均注入组件导入，避免 React/Vue SSR 中 PascalCase 标签缺少标识符绑定。
+
+若目标 Web Components 库尚未适配 SSR，可设置 `ssr: false` 在服务端构建阶段跳过模块注入：
+
+- **Vite 6+**：当 `environment.config.consumer === 'server'` 时跳过。
+- **Vite 5**：当 `transform` 收到 `options.ssr === true` 时跳过。
+- **Webpack**：当 `target` 包含纯 Node 目标（`'node'`、`'async-node'` 及带版本号变体如 `'node18.12'` / `'async-node20'`，含数组形式）时跳过；浏览器或混合目标（`'web'`、`false`、`'node-webkit'`）仍正常注入。
 
 ### 支持的打包器
 

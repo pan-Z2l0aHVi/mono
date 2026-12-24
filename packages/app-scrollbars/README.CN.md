@@ -50,3 +50,10 @@ OverlayScrollbars 的 `PartialOptions`。它应用随包的滚动条样式，滚
 ### `shouldUseNativeScrollbars`
 
 返回主指针是否匹配 `(pointer: coarse)`。没有 `matchMedia` 的环境返回 `false`。默认导出在模块求值时调用一次。
+
+## SSR 说明
+
+本包按约束保持单入口并在入口内 `import './style.css'`，以确保随包样式与配置对象始终成对加载。
+
+- **带 CSS 处理能力的 SSR Bundler（Vite / Next.js / Nuxt）**：支持在 SSR 阶段导入，只需将 `@greypan/app-scrollbars` 加入对应的转译/打包白名单（例如 Vite 的 `ssr.noExternal` 或 Next.js 的 `transpilePackages`）。在无 `window` / `matchMedia` 环境下，`shouldUseNativeScrollbars()` 会安全回退返回 `false`。
+- **纯 Node.js 原生 ESM 直接 `import`**：不支持（Node.js 原生无法解析 `.css` 模块导入），请确保仅在经过 bundler 处理的代码路径或客户端动态导入中使用。

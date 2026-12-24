@@ -198,7 +198,7 @@ declare global {
   var __openOverlayLayerCount: () => number
 }
 
-if (import.meta.env.DEV) {
+if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) {
   globalThis.__openOverlayLayerCount = () => layers.size
 }
 

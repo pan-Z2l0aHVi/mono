@@ -75,10 +75,30 @@ const meta = [
       { label: 'td', content: "" },
       { label: 'td', content: "Optional stylesheet filename imported alongside each component (<code>pkg/components/x/&lt;file></code>)." }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>options.ssr</code>" },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>true</code>" },
+      { label: 'td', content: "Keep injecting component imports during SSR builds. Set to <code>false</code> to skip server builds." }
+      ]
     }
     ]
   },
-  { label: 'h3', id: 'section-8', content: "Supported bundlers" },
+  { label: 'h3', id: 'section-8', content: "SSR" },
+  { label: 'p', content: "By default (<code>ssr: true</code>), component imports are injected in both client and server builds so PascalCase tags in React/Vue SSR do not lose identifier bindings." },
+  { label: 'p', content: "If you are using a third-party Web Components library that is not yet SSR-safe, set <code>ssr: false</code> to skip module transform injection during server builds:" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>Vite 6+</strong>: skips when <code>environment.config.consumer === 'server'</code>." },
+    { label: 'li', content: "<strong>Vite 5</strong>: skips when <code>transform</code> receives <code>options.ssr === true</code>." },
+    { label: 'li', content: "<strong>Webpack</strong>: skips for pure Node targets (<code>'node'</code>, <code>'async-node'</code>, and versioned variants such as <code>'node18.12'</code> or <code>'async-node20'</code>, including array targets); browser or hybrid targets (<code>'web'</code>, <code>false</code>, <code>'node-webkit'</code>) still receive injection." }
+    ]
+  },
+  { label: 'h3', id: 'section-9', content: "Supported bundlers" },
   { label: 'p', content: "Only <code>/vite</code> and <code>/webpack</code> subpath exports are published:" },
   {
     label: 'table',
@@ -109,7 +129,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "Documentation" },
+  { label: 'h2', id: 'section-10', content: "Documentation" },
   {
     label: 'ul',
     children: [
@@ -117,7 +137,7 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/html-injection.md\">HTML Injection</a> — Vite <code>transformIndexHtml</code> rules, ignored regions, and boundaries" }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "License" },
+  { label: 'h2', id: 'section-11', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

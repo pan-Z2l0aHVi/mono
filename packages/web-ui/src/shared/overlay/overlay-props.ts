@@ -45,7 +45,7 @@ export type OverlayTriggerMode = (typeof OVERLAY_TRIGGER_MODES)[number]
 const warnedValues = new Set<string>()
 
 function warn(message: string) {
-  if (import.meta.env.DEV) console.warn(`[web-ui] ${message}`)
+  if (typeof import.meta.env !== 'undefined' && import.meta.env.DEV) console.warn(`[web-ui] ${message}`)
 }
 
 function isTriggerMode(value: string): value is OverlayTriggerMode {

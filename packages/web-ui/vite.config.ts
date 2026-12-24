@@ -110,11 +110,19 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: 'node',
+          environment: 'node',
+          include: ['src/**/*.node.spec.ts']
+        }
+      },
+      {
+        extends: true,
+        test: {
           name: 'jsdom',
           environment: 'jsdom',
           setupFiles: ['./src/__tests__/setup.ts'],
           include: ['src/**/*.spec.ts'],
-          exclude: ['src/**/*.browser.spec.ts']
+          exclude: ['src/**/*.browser.spec.ts', 'src/**/*.node.spec.ts']
         }
       },
       {

@@ -333,6 +333,13 @@ import '@greypan/web-ui/classes.css'
 | `--wui-glow-fade`               | Total blur fade length in directional mode (should be `>= --wui-glow-overhang`)                           | `56px`                                                             |
 | `--wui-glow-opacity`            | Overall opacity of the glow layer                                                                         | `1`                                                                |
 
+## SSR
+
+All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, `@greypan/web-ui/icons`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
+
+- **Imperative APIs on the server**: Calls such as `toast(...)` and its helpers (`toast.success`, `toast.info`, `toast.warning`, `toast.error`, `toast.close`, `toast.clear`) safely no-op when `document` / `window` are unavailable.
+- **Custom element registration & hydration**: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the `<web-ui-*>` host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads.
+
 ## Additional exports
 
 - **`@greypan/web-ui/icons`**: Named built-in icon definitions and `iconGallery` metadata for use with `<web-ui-icon>`.
