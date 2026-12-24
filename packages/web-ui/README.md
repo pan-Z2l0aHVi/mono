@@ -335,7 +335,7 @@ import '@greypan/web-ui/classes.css'
 
 ## SSR
 
-All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, `@greypan/web-ui/icons`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
+All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
 
 - **Imperative APIs on the server**: Calls such as `toast(...)` and its helpers (`toast.success`, `toast.info`, `toast.warning`, `toast.error`, `toast.close`, `toast.clear`) safely no-op when `document` / `window` are unavailable.
 - **Custom element registration & hydration**: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the `<web-ui-*>` host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads.

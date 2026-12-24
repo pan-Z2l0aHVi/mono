@@ -252,7 +252,7 @@ const meta = [
     ]
   },
   { label: 'h2', id: 'section-16', content: "SSR（服务端渲染）" },
-  { label: 'p', content: "本包所有 JavaScript 入口（<code>@greypan/web-ui</code>、<code>@greypan/web-ui/components/*</code>、<code>@greypan/web-ui/icons</code> 与 <code>@greypan/web-ui/vite</code>）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。" },
+  { label: 'p', content: "本包所有 JavaScript 入口（<code>@greypan/web-ui</code>、<code>@greypan/web-ui/components/*</code> 与 <code>@greypan/web-ui/vite</code>）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。" },
   {
     label: 'ul',
     children: [
@@ -264,10 +264,10 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong><code>@greypan/web-ui/icons</code></strong>：导出内置图标定义与 <code>iconGallery</code> 元数据，供 <code>&lt;web-ui-icon></code> 使用。" },
     { label: 'li', content: "<strong><code>@greypan/web-ui/vite</code></strong>：导出 Vite <code>optimizeDeps.include</code> 所需的 <code>webUiOptimizeDeps</code>，以及适用于 Vite 8+（Rolldown）<code>output.codeSplitting.groups</code> 的 <code>webUiCodeSplittingGroups()</code>。" }
     ]
   },
+  { label: 'p', content: "需要配合 <code>&lt;web-ui-icon></code> 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 <code>@greypan/icons</code>。" },
   { label: 'h2', id: 'section-18', content: "License" },
   { label: 'p', content: "MIT" }
 ]
