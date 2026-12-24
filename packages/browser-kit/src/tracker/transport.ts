@@ -3,7 +3,9 @@
  * 自定义 `transport` option 会整体替换该适配器；默认行为之外不应有第二个副本。
  */
 export async function beaconTransport(url: string, data: object): Promise<void> {
-  if (typeof window === 'undefined') return
+  // 纯 Node/SSR 环境无 window 与 WorkerGlobalScope（self），直接跳过；
+  // 保留浏览器主线程与 Web Worker（存在 self）的 sendBeacon / fetch 降级路径。
+  if (typeof window === 'undefined' && typeof self === 'undefined') return
   const body = JSON.stringify(data)
   try {
     // 保持字符串载荷以使用 CORS-safelisted 的 text/plain，避免跨域采集端触发预检。

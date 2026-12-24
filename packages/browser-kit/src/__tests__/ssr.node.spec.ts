@@ -6,6 +6,7 @@ import { beaconTransport } from '../tracker/transport'
 describe('browser-kit SSR / 纯 Node 环境安全', () => {
   it('在无 DOM 的 Node 环境中运行', () => {
     expect(typeof window).toBe('undefined')
+    expect(typeof self).toBe('undefined')
     expect(typeof document).toBe('undefined')
     expect(typeof FileReader).toBe('undefined')
   })
