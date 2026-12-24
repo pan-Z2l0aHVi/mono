@@ -70,9 +70,10 @@ export function resolveEffectiveVisibleCount(
   measuredVisibleCount: number,
   maxTags: number | undefined
 ): number {
-  if (total <= 0 || maxTags === 0) return 0
-  if (measuredVisibleCount > 0) return Math.min(measuredVisibleCount, total)
+  if (total <= 0) return 0
   const cap = typeof maxTags === 'number' && Number.isFinite(maxTags) ? Math.max(0, Math.floor(maxTags)) : total
+  if (cap === 0) return 0
+  if (measuredVisibleCount > 0) return Math.min(measuredVisibleCount, total, cap)
   return Math.min(total, cap)
 }
 

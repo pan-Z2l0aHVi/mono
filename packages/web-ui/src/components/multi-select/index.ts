@@ -19,6 +19,7 @@ import { type ComboboxSessionApi, defineComboboxSession } from '@/shared/combobo
 import { type FieldVariant, setFieldVariant } from '@/shared/field-variant'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
+import { getLayoutScale } from '@/shared/gesture/physics'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { normalizeLiteral } from '@/shared/normalize'
 import {
@@ -234,7 +235,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
       moveInitialContent: (portal, content) => {
         portal.moveContent(Array.from(this.children), content)
       },
-      getMigratableNodes: () => [...this.querySelectorAll<WebUiOption>('web-ui-option')]
+      getMigratableNodes: () => Array.from(this.children)
     },
     navigation: {
       isEnabled: option => !option.disabled && this._isLive(option),
@@ -271,9 +272,15 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     onActiveChange: index => {
       this._activeIndex = index
     },
+    onAfterOverlayOpen: () => {
+      this._session.syncActiveOption()
+    },
     onOpenStateChange: open => {
       if (open) this._hideOverflowPopover()
       this._isOpen = open
+    },
+    onAfterActiveSync: () => {
+      if (this._isOpen) this._scrollActiveOptionIntoView()
     },
     isOptionActive: (option, index, activeIndex) => index === activeIndex && this._isLive(option)
   })
@@ -488,6 +495,22 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
 
   private _getEffectiveVisibleCount(): number {
     return resolveEffectiveVisibleCount(this._value.length, this._visibleCount, this.maxTags)
+  }
+
+  private _scrollActiveOptionIntoView() {
+    const activeOption = this._session.getOptions()[this._activeIndex]
+    const scroll = this._session.getPanel()?.querySelector<HTMLElement>('.multi-select-scroll')
+    if (!activeOption || !scroll?.clientHeight) return
+
+    const optionRect = activeOption.getBoundingClientRect()
+    const scrollRect = scroll.getBoundingClientRect()
+    const scaleY = getLayoutScale(scroll, scrollRect).y
+    if (!scaleY) return
+
+    const visibleTop = scrollRect.top + scroll.clientTop * scaleY
+    const visibleBottom = visibleTop + scroll.clientHeight * scaleY
+    if (optionRect.top < visibleTop) scroll.scrollTop -= (visibleTop - optionRect.top) / scaleY
+    else if (optionRect.bottom > visibleBottom) scroll.scrollTop += (optionRect.bottom - visibleBottom) / scaleY
   }
 
   private _handlePanelPointerDown = (e: PointerEvent) => {

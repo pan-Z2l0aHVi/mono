@@ -176,7 +176,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           :max-tags="2"
           .value="filterKinds"
           .ariaLabels="webUiTokenSelectionAriaLabels()"
-          class="min-w-40 max-w-70 [--wui-input-width:auto] [--wui-multi-select-max-width:280px]"
+          class="min-w-40 max-w-70 [--wui-input-width:auto] [--wui-multi-select-max-width:280px] [--wui-color-text-placeholder:var(--wui-color-text)]"
           @change="handleKindsChange"
         >
           <web-ui-option v-for="opt in RESOURCE_KIND_OPTIONS" :key="opt.value" :value="opt.value" :label="opt.label">
