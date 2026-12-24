@@ -69,6 +69,7 @@ function normalizeState(dto: ExtensionStateDTO): ExtensionState {
       name: dto.manifest.name,
       version: dto.manifest.version,
       description: dto.manifest.description,
+      logo: dto.manifest.logo || undefined,
       connectivity,
       frontend: dto.manifest.frontend
         ? Object.fromEntries(
@@ -93,6 +94,19 @@ export function buildExtensionAssetUrl(extensionId: string, entry: string, versi
     return `${baseUrl}?v=${encodeURIComponent(version.trim())}`
   }
   return baseUrl
+}
+
+/**
+ * 解析扩展 manifest.logo：支持 http(s)/data 绝对 URL 或扩展目录内相对路径。
+ */
+export function resolveExtensionLogoUrl(extensionId: string, logo?: string): string | null {
+  const trimmed = logo?.trim()
+  if (!trimmed) return null
+  if (/^(?:https?:|data:)/i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/')) return null
+  const normalized = trimmed.replace(/^\.\/+/, '')
+  if (!normalized || normalized.startsWith('..') || normalized.includes('/../')) return null
+  return buildExtensionAssetUrl(extensionId, normalized)
 }
 
 class WailsExtensionsRuntime implements ExtensionsRuntime {

@@ -210,12 +210,14 @@ describe('Toolbar：高级筛选入口、文件大小排序与激活条件标签
       const sizeOption = host.querySelector<HTMLElement>('web-ui-option[value="sizeBytes"]')
       expect(sizeOption).not.toBeNull()
 
-      // 高级筛选按钮展示计数并触发事件
-      const advBtn = [...host.querySelectorAll<HTMLElement>('button, web-ui-button')].find(
-        btn => btn.textContent?.includes('筛选') && btn.textContent?.includes('3')
-      )
-      expect(advBtn).toBeDefined()
-      advBtn!.click()
+      // 高级筛选按钮通过右上角 web-ui-badge 展示计数并触发事件
+      const advBtn = host.querySelector<HTMLElement>('[data-library-advanced-filter-trigger]')!
+      expect(advBtn).not.toBeNull()
+      const advBadge = advBtn.closest('web-ui-badge')!
+      expect(advBadge).not.toBeNull()
+      expect(advBadge.getAttribute('count')).toBe('3')
+      expect(advBtn.textContent?.trim()).toBe('高级筛选')
+      advBtn.click()
       expect(opened).toBe(1)
 
       // 展示「由 Agent 应用」标识与格式/排除标签芯片

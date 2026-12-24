@@ -9,7 +9,75 @@ const DEV_RUNTIME_URL_PREFIX = '/__interweave-runtime/'
 
 interface ExtensionManifestLite {
   id?: string
+  logo?: string
   frontend?: Record<string, { entry?: string }>
+}
+
+interface BuiltinExtensionLogo {
+  id: string
+  cleanPath: string
+  urlPath: string
+  sourceAbs: string
+  contentType: string
+}
+
+function logoContentType(filePath: string): string | null {
+  switch (path.posix.extname(filePath).toLowerCase()) {
+    case '.svg':
+      return 'image/svg+xml; charset=utf-8'
+    case '.png':
+      return 'image/png'
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg'
+    case '.webp':
+      return 'image/webp'
+    default:
+      return null
+  }
+}
+
+function discoverBuiltinLogos(extensionsRoot: string): BuiltinExtensionLogo[] {
+  const logos: BuiltinExtensionLogo[] = []
+  if (!existsSync(extensionsRoot)) return logos
+  for (const dirEntry of readdirSync(extensionsRoot, { withFileTypes: true })) {
+    if (!dirEntry.isDirectory()) continue
+    const dirName = dirEntry.name
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(dirName)) continue
+    const extRoot = path.join(extensionsRoot, dirName)
+    const manifestPath = path.join(extRoot, 'manifest.json')
+    if (!existsSync(manifestPath)) continue
+
+    let manifest: ExtensionManifestLite
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ExtensionManifestLite
+    } catch {
+      continue
+    }
+
+    const id = typeof manifest.id === 'string' && /^[a-z0-9][a-z0-9._-]*$/.test(manifest.id.trim())
+      ? manifest.id.trim()
+      : dirName
+    const rawLogo = typeof manifest.logo === 'string' ? manifest.logo.trim() : ''
+    if (!rawLogo || /^(?:https?:|data:|\/)/i.test(rawLogo)) continue
+
+    const cleanPath = path.posix.normalize(rawLogo.replace(/^\.\/+/, ''))
+    const contentType = logoContentType(cleanPath)
+    if (!contentType || !cleanPath || cleanPath.startsWith('/') || cleanPath.startsWith('..') || cleanPath.includes('/../')) {
+      continue
+    }
+
+    const sourceAbs = path.join(extRoot, cleanPath)
+    if (!existsSync(sourceAbs)) continue
+    logos.push({
+      id,
+      cleanPath,
+      urlPath: `/extensions-assets/${id}/${cleanPath}`,
+      sourceAbs,
+      contentType
+    })
+  }
+  return logos
 }
 
 function normalizeRuntimeBase(base: string): string {
@@ -41,6 +109,11 @@ function copyDistAssetsRecursive(srcDir: string, destDir: string): void {
 
 function copyBuiltinPrebuiltAssets(extensionsRoot: string, outDir: string): void {
   if (!existsSync(extensionsRoot)) return
+  for (const logo of discoverBuiltinLogos(extensionsRoot)) {
+    const targetAbs = path.resolve(outDir, 'extensions-assets', logo.id, logo.cleanPath)
+    mkdirSync(path.dirname(targetAbs), { recursive: true })
+    copyFileSync(logo.sourceAbs, targetAbs)
+  }
   for (const dirEntry of readdirSync(extensionsRoot, { withFileTypes: true })) {
     if (!dirEntry.isDirectory()) continue
     const extRoot = path.join(extensionsRoot, dirEntry.name)
@@ -67,7 +140,7 @@ function copyBuiltinPrebuiltAssets(extensionsRoot: string, outDir: string): void
 }
 
 export interface InterweaveExtensionsRuntimePluginOptions {
-  /** 可选：指向 `apps/interweave/extensions` 目录，构建完成后同步预编译 ESM 资产 */
+  /** 可选：指向 `apps/interweave/extensions` 目录，构建完成后同步预编译 ESM 资产与 logo */
   extensionsRoot?: string
 }
 
@@ -75,8 +148,8 @@ export interface InterweaveExtensionsRuntimePluginOptions {
  * Interweave 扩展共享运行时插件（供 `interweave-frontend` 与 `interweave-demo` 共用）：
  * 1. 构建期通过 Rolldown `emitFile` 生成与宿主共享底层单例 chunk 的 ESM facade（`runtime/*.js`）；
  * 2. 通过 `transformIndexHtml` 在首个 `<script type="module">` 之前注入 base-aware `<script type="importmap">`；
- * 3. 开发期通过 dev middleware 代理同白名单模块，保持 dev/build 一致；
- * 4. 构建完成后按 `manifest.id` 将各独立扩展包的 `dist/*.{js,mjs,css}` 同步至 `extensions-assets/<manifest.id>/dist/`。
+ * 3. 开发期通过 dev middleware 代理同白名单模块与相对路径 `manifest.logo` 图标，保持 dev/build 一致；
+ * 4. 构建完成后按 `manifest.id` 将各独立扩展包的 `dist/*.{js,mjs,css}` 及相对路径 `logo` 同步至 `extensions-assets/<manifest.id>/`。
  */
 export function interweaveExtensionsRuntimePlugin(options: InterweaveExtensionsRuntimePluginOptions = {}): Plugin {
   const { extensionsRoot } = options
@@ -140,8 +213,22 @@ export function interweaveExtensionsRuntimePlugin(options: InterweaveExtensionsR
       ]
     },
     configureServer(server) {
+      const logosByUrl = new Map(
+        (extensionsRoot ? discoverBuiltinLogos(extensionsRoot) : []).map(item => [item.urlPath, item])
+      )
       server.middlewares.use((req, res, next) => {
         const rawUrl = (req.url ?? '').split('?')[0] ?? ''
+        const logoMatch = logosByUrl.get(rawUrl)
+        if (logoMatch) {
+          res.setHeader('Content-Type', logoMatch.contentType)
+          res.setHeader('X-Content-Type-Options', 'nosniff')
+          if (logoMatch.contentType.startsWith('image/svg+xml')) {
+            res.setHeader('Content-Security-Policy', 'sandbox')
+          }
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(readFileSync(logoMatch.sourceAbs))
+          return
+        }
         const item = byDevUrl.get(rawUrl)
         if (!item) {
           next()

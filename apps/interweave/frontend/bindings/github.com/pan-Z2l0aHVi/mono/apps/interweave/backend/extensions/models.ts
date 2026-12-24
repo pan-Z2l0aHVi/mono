@@ -146,6 +146,7 @@ export class Manifest {
     "name": string;
     "version": string;
     "description": string;
+    "logo"?: string;
     "connectivity": Connectivity;
     "frontend"?: { [_ in string]?: FrontendSlotConfig };
     "backend"?: BackendConfig | null;
@@ -178,14 +179,14 @@ export class Manifest {
      * Creates a new Manifest instance from a string or object.
      */
     static createFrom($$source: any = {}): Manifest {
-        const $$createField6_0 = $$createType2;
-        const $$createField7_0 = $$createType4;
+        const $$createField7_0 = $$createType2;
+        const $$createField8_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("frontend" in $$parsedSource) {
-            $$parsedSource["frontend"] = $$createField6_0($$parsedSource["frontend"]);
+            $$parsedSource["frontend"] = $$createField7_0($$parsedSource["frontend"]);
         }
         if ("backend" in $$parsedSource) {
-            $$parsedSource["backend"] = $$createField7_0($$parsedSource["backend"]);
+            $$parsedSource["backend"] = $$createField8_0($$parsedSource["backend"]);
         }
         return new Manifest($$parsedSource as Partial<Manifest>);
     }

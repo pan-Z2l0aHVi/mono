@@ -269,7 +269,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       '已选标签过渡至灰底胶囊与主文字色'
     )
     expect(photoTagBtn.offsetWidth).toBe(widthBeforeSelect)
-    expect(advancedFilterBtn?.textContent).toContain('(1)')
+    expect(advancedFilterBtn?.closest('web-ui-badge')?.getAttribute('count')).toBe('1')
+    expect(advancedFilterBtn?.textContent?.trim()).toBe('高级筛选')
     expect(
       filterToggleBtn?.querySelector('web-ui-icon')?.classList.contains('[--wui-icon-color:var(--wui-color-accent)]')
     ).toBe(true)
