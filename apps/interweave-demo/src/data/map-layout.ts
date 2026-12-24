@@ -1,11 +1,3 @@
-import { solveKeplerEccentricAnomaly } from '../../../interweave/frontend/src/utils/map-engine/kinematics'
-import {
-  SPIRAL_ARMS,
-  SPIRAL_R0,
-  spiralRadius,
-  spiralTForRadius
-} from '../../../interweave/frontend/src/utils/map-engine/metrics'
-import { ResourceKind, TagColor } from '../stubs/bindings'
 import type {
   BridgeResourcesDTO,
   CometDTO,
@@ -18,7 +10,18 @@ import type {
   StarSystemDTO,
   TagDTO,
   UniverseDTO
-} from '../stubs/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+} from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import {
+  ResourceKind,
+  TagColor
+} from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { solveKeplerEccentricAnomaly } from '../../../interweave/frontend/src/utils/map-engine/kinematics'
+import {
+  SPIRAL_ARMS,
+  SPIRAL_R0,
+  spiralRadius,
+  spiralTForRadius
+} from '../../../interweave/frontend/src/utils/map-engine/metrics'
 
 const PLANET_RADIUS = 7.5
 const SHARED_PLANET_RADIUS = 8.0

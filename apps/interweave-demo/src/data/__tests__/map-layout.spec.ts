@@ -24,7 +24,9 @@ describe('map-layout', () => {
     // Topology hash must be deterministic for identical input and change when tag topology changes.
     const repeatedDto = buildUniverseDTO(createInitialDemoResources())
     expect(dto.topology_hash).toBe(repeatedDto.topology_hash)
-    const mutatedResources = createInitialDemoResources().map((res, idx) => (idx === 0 ? { ...res, tags: [] } : res))
+    const mutatedResources = createInitialDemoResources().map((res, idx) =>
+      idx === 0 ? Object.assign({}, res, { tags: [] }) : res
+    )
     const mutatedDto = buildUniverseDTO(mutatedResources)
     expect(mutatedDto.topology_hash).not.toBe(dto.topology_hash)
 

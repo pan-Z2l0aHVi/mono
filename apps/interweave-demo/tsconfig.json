@@ -2,14 +2,11 @@
   "extends": "@greypan/tsconfig/vue.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDirs": ["../interweave/frontend", "./src/stubs"],
+    "rootDirs": ["../interweave/frontend"],
     "paths": {
       "@/services/library": ["./src/runtime/library.ts"],
       "@/services/settings": ["./src/runtime/settings.ts"],
       "@/services/runtime": ["./src/runtime/runtime.ts"],
-      "@/services/menu": ["./src/runtime/menu.ts"],
-      "@/services/menu/state": ["./src/runtime/menu.ts"],
-      "@/services/menu/tree": ["./src/runtime/menu.ts"],
       "@wailsio/runtime": ["./src/stubs/wails-runtime.ts"],
       "@/*": ["../interweave/frontend/src/*"]
     }
@@ -28,7 +25,6 @@
     "../interweave/frontend/src/**/__tests__/**/*",
     "../interweave/frontend/src/services/library/wails.ts",
     "../interweave/frontend/src/services/library/index.ts",
-    "../interweave/frontend/src/services/settings/index.ts",
-    "../interweave/frontend/src/services/menu/**/*"
+    "../interweave/frontend/src/services/settings/index.ts"
   ]
 }

@@ -18,7 +18,9 @@ const upstreamFrontendDir = path.resolve(demoDir, '../interweave/frontend')
 const upstreamSrcDir = path.resolve(upstreamFrontendDir, 'src')
 const upstreamRuntimeFile = path.resolve(upstreamSrcDir, 'services/runtime.ts').replaceAll('\\', '/')
 const demoRuntimeFile = path.resolve(demoDir, 'src/runtime/runtime.ts').replaceAll('\\', '/')
-const demoBindingsStubFile = path.resolve(demoDir, 'src/stubs/bindings.ts').replaceAll('\\', '/')
+
+const EMPTY_EVENTCREATE_VIRTUAL_ID = '\0demo-empty-eventcreate'
+const EVENTCREATE_SUFFIX_RE = /\/wails\/v3\/internal\/eventcreate(?:\.(?:js|ts))?$/
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
@@ -34,12 +36,13 @@ function demoVirtualInterceptPlugin(): Plugin {
     resolveId(source, importer) {
       const normalizedSource = normalizePath(source)
 
-      // 拦截所有 Wails 生成的 Go bindings 引用，转发到纯 JS stub
-      if (normalizedSource.includes('/bindings/') || normalizedSource.endsWith('/bindings')) {
-        return demoBindingsStubFile
+      // 仅拦截 Wails 事件工厂副作用（bindings/events/index.ts -> eventcreate.js），
+      // 避免无意义拉入 ~91.7KB 未使用的 models.ts createFrom 工厂代码。
+      if (EVENTCREATE_SUFFIX_RE.test(normalizedSource)) {
+        return EMPTY_EVENTCREATE_VIRTUAL_ID
       }
 
-      // 拦截上游相对路径导入的 services/runtime（如 services/menu/* 中的 '../runtime'），
+      // 拦截上游相对路径导入的 services/runtime（如 services/extensions、services/menu/* 中的 '../runtime'），
       // 同时豁免 demo 自身 runtime.ts 对上游 runtime.ts 的 re-export，避免自循环。
       if (importer) {
         const normalizedImporter = normalizePath(importer)
@@ -51,6 +54,12 @@ function demoVirtualInterceptPlugin(): Plugin {
         }
       }
 
+      return null
+    },
+    load(id) {
+      if (id === EMPTY_EVENTCREATE_VIRTUAL_ID) {
+        return 'export {}'
+      }
       return null
     }
   }
@@ -96,16 +105,8 @@ export default defineConfig(({ command, mode }) => ({
         replacement: path.resolve(demoDir, 'src/runtime/settings.ts')
       },
       {
-        find: /^@\/services\/extensions$/,
-        replacement: path.resolve(demoDir, 'src/runtime/extensions.ts')
-      },
-      {
         find: /^@\/services\/runtime$/,
         replacement: demoRuntimeFile
-      },
-      {
-        find: /^@\/services\/menu(?:\/(state|tree))?$/,
-        replacement: path.resolve(demoDir, 'src/runtime/menu.ts')
       },
       {
         find: '@wailsio/runtime',
