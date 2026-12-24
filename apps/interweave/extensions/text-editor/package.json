@@ -16,7 +16,7 @@
     "./manifest.json": "./manifest.json"
   },
   "scripts": {
-    "build": "vp build",
+    "build": "vue-tsc --build && vp build",
     "test": "vp test run",
     "pack:zip": "node ../../scripts/pack-extension-zip.mjs ."
   },
