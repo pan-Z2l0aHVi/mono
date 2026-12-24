@@ -1,4 +1,5 @@
 import type { Placement } from '@floating-ui/dom'
+import { canUseDOM } from '@greypan/browser-kit/env'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 
@@ -228,7 +229,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
         this._capSyncMutations.push(mutation)
       }
     }
-    if (typeof window !== 'undefined') {
+    if (canUseDOM()) {
       this._capSyncOnResize = () => this._syncPanelScrollClass()
       window.addEventListener('resize', this._capSyncOnResize)
     }

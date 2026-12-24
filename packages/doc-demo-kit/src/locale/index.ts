@@ -1,3 +1,5 @@
+import { canUseDOM } from '@greypan/browser-kit/env'
+
 import type { DemoLocale, MetaDocs } from '../content/loader'
 
 import { detectLocale, type LocaleDetectDependencies } from './detect'
@@ -260,7 +262,7 @@ export function createBrowserLocaleDependencies({
 > {
   return {
     readPreference: () => {
-      if (typeof window === 'undefined') return null
+      if (!canUseDOM()) return null
       try {
         return typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
       } catch {
@@ -268,7 +270,7 @@ export function createBrowserLocaleDependencies({
       }
     },
     writePreference: locale => {
-      if (typeof window === 'undefined') return
+      if (!canUseDOM()) return
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, locale)
       } catch {
@@ -276,11 +278,11 @@ export function createBrowserLocaleDependencies({
       }
     },
     languages: () => {
-      if (typeof window === 'undefined' || typeof navigator === 'undefined') return []
+      if (!canUseDOM() || typeof navigator === 'undefined') return []
       return navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : []
     },
     setDocumentLanguage: locale => {
-      if (typeof document !== 'undefined' && document.documentElement) {
+      if (canUseDOM() && document.documentElement) {
         document.documentElement.lang = locale
       }
     }

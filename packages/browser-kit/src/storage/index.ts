@@ -1,5 +1,7 @@
 import { definePlugin, type PluginMade } from '@greypan/js-kit'
 
+import { canUseDOM } from '../env'
+
 import { createStorageCore, type StorageLike } from './core'
 
 export type StorageType = 'local' | 'session'
@@ -9,7 +11,7 @@ export interface StorageOptions {
 }
 
 function resolveBrowserStorage(type: StorageType): StorageLike | null {
-  if (typeof window === 'undefined') return null
+  if (!canUseDOM()) return null
   try {
     return window[`${type}Storage`] ?? null
   } catch {
@@ -25,7 +27,7 @@ function resolveBrowserStorage(type: StorageType): StorageLike | null {
 export function defineStorage(type: StorageType, options: StorageOptions = {}) {
   return definePlugin(() => {
     const store = resolveBrowserStorage(type)
-    const watchTarget = typeof window !== 'undefined' ? window : null
+    const watchTarget = canUseDOM() ? window : null
     return createStorageCore(store, options.namespace, watchTarget)
   })
 }

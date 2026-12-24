@@ -1,3 +1,5 @@
+import { canUseDOM } from '@greypan/browser-kit/env'
+
 import { getTopModalLayer, subscribeModalLayer } from '@/shared/overlay/modal-layer-stack'
 import {
   applyOverlayRootStyles,
@@ -267,7 +269,7 @@ function relocateToast(el: WebUiToast, position: ToastPosition, destination?: HT
 
 function createToast(options: ToastInstanceOptions): string {
   const id = options.id || generateId()
-  if (typeof document === 'undefined') return id
+  if (!canUseDOM()) return id
 
   const mounted = visibleToasts.get(id)
   if (mounted) {

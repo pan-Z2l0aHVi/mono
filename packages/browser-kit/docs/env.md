@@ -38,3 +38,10 @@ document.body.append(out)
 - **OS**: `isAndroid`, `isIos`, `isIpadOs`
 - **Browser**: `isChrome`, `isSafari`, `isFirefox`
 - **Super-app containers**: `isWeChat`, `isAlipay`, `isDingTalk`
+
+## Runtime guards
+
+For dynamic checks evaluated on every call (returning `false` in SSR or pure Node, and compatible with `vi.stubGlobal` in tests):
+
+- `canUseDOM()`: returns `typeof window !== 'undefined' && typeof document !== 'undefined'`
+- `isBrowserOrWorker()`: returns `typeof window !== 'undefined' || typeof self !== 'undefined'`

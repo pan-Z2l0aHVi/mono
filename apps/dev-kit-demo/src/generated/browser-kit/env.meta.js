@@ -19,6 +19,15 @@ const meta = [
     { label: 'li', content: "<strong>Browser</strong>: <code>isChrome</code>, <code>isSafari</code>, <code>isFirefox</code>" },
     { label: 'li', content: "<strong>Super-app containers</strong>: <code>isWeChat</code>, <code>isAlipay</code>, <code>isDingTalk</code>" }
     ]
+  },
+  { label: 'h2', id: 'section-4', content: "Runtime guards" },
+  { label: 'p', content: "For dynamic checks evaluated on every call (returning <code>false</code> in SSR or pure Node, and compatible with <code>vi.stubGlobal</code> in tests):" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<code>canUseDOM()</code>: returns <code>typeof window !== 'undefined' &amp;&amp; typeof document !== 'undefined'</code>" },
+    { label: 'li', content: "<code>isBrowserOrWorker()</code>: returns <code>typeof window !== 'undefined' || typeof self !== 'undefined'</code>" }
+    ]
   }
 ]
 

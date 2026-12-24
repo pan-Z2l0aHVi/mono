@@ -38,3 +38,10 @@ document.body.append(out)
 - **操作系统**：`isAndroid`、`isIos`、`isIpadOs`
 - **浏览器**：`isChrome`、`isSafari`、`isFirefox`
 - **宿主容器**：`isWeChat`、`isAlipay`、`isDingTalk`
+
+## 运行时守卫函数
+
+以下函数每次调用动态求值（在 SSR 或纯 Node 环境下返回 `false`，并兼容测试中的 `vi.stubGlobal`）：
+
+- `canUseDOM()`：返回 `typeof window !== 'undefined' && typeof document !== 'undefined'`
+- `isBrowserOrWorker()`：返回 `typeof window !== 'undefined' || typeof self !== 'undefined'`

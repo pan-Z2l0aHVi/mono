@@ -1,4 +1,5 @@
 import { bindExpandingField } from '@greypan/browser-kit'
+import { canUseDOM } from '@greypan/browser-kit/env'
 
 import { createNavSearchItems, searchNavigation, type SearchItem } from './items'
 import { navigatePopoverLinks } from './link-navigation'
@@ -227,7 +228,7 @@ export function createSearchController(options: SearchControllerOptions): Search
             if (!isCurrent() || typeof requestAnimationFrame !== 'function') return
             pendingPanelRafId = requestAnimationFrame(() => {
               pendingPanelRafId = null
-              if (!isCurrent() || typeof document === 'undefined') return
+              if (!isCurrent() || !canUseDOM()) return
               if (document.activeElement === activeInput) {
                 activeResults?.querySelector<HTMLAnchorElement>('a[href]')?.focus()
               }

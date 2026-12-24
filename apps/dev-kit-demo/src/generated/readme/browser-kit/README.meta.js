@@ -72,8 +72,8 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/env</code>" },
-      { label: 'td', content: "<code>env</code>" },
-      { label: 'td', content: "Lazy UA and feature flags for OS, browser, WebView, WeChat/Alipay/DingTalk, iframe, PWA, and SSR" },
+      { label: 'td', content: "<code>env</code>, <code>canUseDOM</code>, <code>isBrowserOrWorker</code>" },
+      { label: 'td', content: "Dynamic DOM/worker runtime guards and lazy UA/feature flags (OS, browser, WebView, iframe, PWA, SSR)" },
       { label: 'td', content: "<a href=\"./docs/env.md\"><code>docs/env.md</code></a>" }
       ]
     },
