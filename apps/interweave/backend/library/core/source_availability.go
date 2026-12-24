@@ -233,6 +233,53 @@ func (s *Library) ApplyFileAvailability(ctx context.Context, sourceID string, av
 	return change, nil
 }
 
+// ApplyURLAvailability 是远程 URL 确定性失效/恢复（如缩略图拉取命中 404/410）共用的可用性写入口。
+// 事务内校验类型、位置未发生漂移且 observedAt 未落后于最新写入，防止异步回写覆盖较新的可用状态；
+// 仅在可用性真的翻转时写库并返回载荷（nil 表示无变化）。
+func (s *Library) ApplyURLAvailability(ctx context.Context, sourceID string, expectedLocation string, observedAt int64, available bool) (*AvailabilityChange, error) {
+	now := time.Now().UnixMilli()
+	var change *AvailabilityChange
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		src, err := s.sources.Get(ctx, tx, sourceID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+		if src.Type != storage.SourceTypeURL {
+			return ErrOnlyURLSourceRefreshable
+		}
+		if src.Location == "" {
+			return nil
+		}
+		if expectedLocation != "" && src.Location != expectedLocation {
+			return nil
+		}
+		if observedAt > 0 && src.UpdatedAt > observedAt {
+			return nil
+		}
+		if src.Available == available {
+			return nil
+		}
+		if err := s.sources.UpdateAvailability(ctx, tx, sourceID, available, src.MetadataJSON, now); err != nil {
+			return mapNotFound(err)
+		}
+		change = &AvailabilityChange{
+			SourceID:   src.ID,
+			ResourceID: src.ResourceID,
+			Type:       src.Type,
+			Available:  available,
+			ChangedAt:  now,
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrSourceNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return change, nil
+}
+
 // FileServability 是「文件入口此刻能否服务」的三态结论。
 // 纳入探测、目录监听、媒体读取、视图装配与 pending 预览共用这一口径。
 type FileServability int

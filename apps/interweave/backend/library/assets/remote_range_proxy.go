@@ -125,6 +125,15 @@ func (s *RangeProxySession) PersistentFailure() bool {
 	return s.state.persistentFailure.Load()
 }
 
+// UpstreamNotFoundOrGone 报告该会话是否在从未收到成功响应（200/206）的前提下明确收到上游 404 或 410；
+// 200 text/html 挑战页、HLS/DASH MIME、魔数不匹配、403 或预算耗尽均不置位，避免误标可用链接失效。
+func (s *RangeProxySession) UpstreamNotFoundOrGone() bool {
+	if s == nil || s.state == nil {
+		return false
+	}
+	return s.state.upstreamNotFoundOrGone.Load() && !s.state.gotSuccess.Load()
+}
+
 // RangeUnsupported 报告上游源是否声明不支持字节 Range 请求（如 Accept-Ranges: none 或非零 Range 返回 200）。
 func (s *RangeProxySession) RangeUnsupported() bool {
 	if s == nil || s.state == nil {
@@ -169,12 +178,14 @@ type rangeProxySessionState struct {
 	remainingRequests atomic.Int64
 	localHits         atomic.Int64
 
-	deterministicFailure atomic.Bool
-	persistentFailure    atomic.Bool
-	rangeUnsupported     atomic.Bool
-	budgetExhausted      atomic.Bool
-	lastUpstreamStatus   atomic.Int32
-	lastUpstreamErr      atomic.Value // string
+	deterministicFailure   atomic.Bool
+	persistentFailure      atomic.Bool
+	upstreamNotFoundOrGone atomic.Bool
+	gotSuccess             atomic.Bool
+	rangeUnsupported       atomic.Bool
+	budgetExhausted        atomic.Bool
+	lastUpstreamStatus     atomic.Int32
+	lastUpstreamErr        atomic.Value // string
 
 	resolvedMu  sync.RWMutex
 	resolvedURL string
@@ -498,6 +509,9 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	// 绝不透传上游 3xx Location 给本机原生客户端；超过跳数上限或非白名单状态统一拦截。
 	switch upResp.StatusCode {
 	case http.StatusOK, http.StatusPartialContent, http.StatusRequestedRangeNotSatisfiable:
+		if upResp.StatusCode == http.StatusOK || upResp.StatusCode == http.StatusPartialContent {
+			sess.gotSuccess.Store(true)
+		}
 		if upResp.Request != nil && upResp.Request.URL != nil {
 			sess.cacheResolvedURL(upResp.Request.URL.String())
 		}
@@ -508,6 +522,7 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.StatusNotFound, http.StatusGone:
 		sess.deterministicFailure.Store(true)
 		sess.persistentFailure.Store(true)
+		sess.upstreamNotFoundOrGone.Store(true)
 		http.Error(w, http.StatusText(upResp.StatusCode), upResp.StatusCode)
 		return
 	default:

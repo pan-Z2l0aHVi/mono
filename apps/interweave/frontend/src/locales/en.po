@@ -882,7 +882,6 @@ msgid "找回资源"
 msgstr "Restore Resource"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "来源"
 msgstr "Source"
@@ -1875,12 +1874,6 @@ msgstr "Filter by source"
 msgid "高级筛选{0}"
 msgstr "Filters{0}"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
-msgid "仅未打标"
-msgstr "Untagged only"
-
 #. 0: searchQuery.trim()
 #: src/components/resource-filter-panel/index.vue
 msgid "关键词: {0}"
@@ -2073,26 +2066,9 @@ msgstr "Tag {0} (excluded)"
 msgid "标签 {0}（未选中）"
 msgstr "Tag {0} (unselected)"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "来源筛选"
-msgstr "Filter by Source"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "全部"
 msgstr "All"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "本地"
-msgstr "Local"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "链接"
-msgstr "Link"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "仅看未打标"
-msgstr "Untagged only"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "匹配方式"
@@ -2124,10 +2100,6 @@ msgstr "Filter tags"
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "没有匹配的标签"
 msgstr "No matching tags"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "右键点击标签可快速切换排除"
-msgstr "Right-click a tag to quickly toggle exclusion"
 
 #. 0: selectedFormats.length
 #: src/components/resource-advanced-filter-drawer/index.vue
@@ -2354,10 +2326,6 @@ msgid "音频播放进度"
 msgstr "Audio playback progress"
 
 #: src/components/resource-filter-panel/index.vue
-msgid "移除仅未打标筛选"
-msgstr "Remove untagged filter"
-
-#: src/components/resource-filter-panel/index.vue
 msgid "移除来源筛选"
 msgstr "Remove source filter"
 
@@ -2369,10 +2337,6 @@ msgstr "Remove .{0} format filter"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除关键词筛选"
 msgstr "Remove keyword filter"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "资源来源"
-msgstr "Source"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "切换下方「包含 / 排除」后点选标签"
@@ -2649,3 +2613,18 @@ msgstr "Converted to local file"
 #: src/composables/use-replace-resource-host.ts
 msgid "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
 msgstr "File saved, but the target path is already used by another resource. Use Replace resource later to finish"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "无标签"
+msgstr "Untagged"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "点选标签可快速切换排除"
+msgstr "Click a tag to quickly toggle exclusion"
+
+#: src/components/resource-filter-panel/index.vue
+msgid "移除无标签筛选"
+msgstr "Remove untagged filter"

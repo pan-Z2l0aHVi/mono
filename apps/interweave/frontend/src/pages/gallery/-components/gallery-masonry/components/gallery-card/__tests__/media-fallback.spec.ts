@@ -1,3 +1,4 @@
+import { lucideFilm, tablerMovieOff } from '@greypan/web-ui/icons'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -278,5 +279,157 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
     } finally {
       audioMounted.unmount()
     }
+  })
+
+  it('视频卡片不可用或悬停播放失败时切换为 tablerMovieOff，非解码错误派发 mediaPlaybackError，且回退图标尺寸与音乐卡片一致并随档位递增', async () => {
+    const iconProp = (host: HTMLElement) =>
+      host.querySelector<HTMLElement & { icon?: unknown; size?: number }>('[data-gallery-fallback-icon]')
+
+    // 1. 可用无缩略图视频保持 lucideFilm，不可用视频展示 tablerMovieOff
+    const okVideo = makeResource(ResourceKind.ResourceKindVideo, {
+      id: 'vid-ok-no-thumb',
+      thumbnailUrl: null
+    })
+    const okMounted = mountCard(okVideo, 'medium')
+    try {
+      expect(iconProp(okMounted.host)?.icon).toEqual(lucideFilm)
+    } finally {
+      okMounted.unmount()
+    }
+
+    const deadVideo: ResourceView = {
+      ...makeResource(ResourceKind.ResourceKindVideo, {
+        id: 'vid-dead-no-thumb',
+        available: false,
+        thumbnailUrl: null
+      }),
+      available: false
+    }
+    const deadMounted = mountCard(deadVideo, 'medium')
+    try {
+      expect(iconProp(deadMounted.host)?.icon).toEqual(tablerMovieOff)
+    } finally {
+      deadMounted.unmount()
+    }
+
+    // 2. 悬停视频播放触发非解码错误：切换 tablerMovieOff，上报 mediaPlaybackError + hoverLeave
+    const playbackErrors: ResourceView[] = []
+    const hoverLeaves: string[] = []
+    const hoverVideo = makeResource(ResourceKind.ResourceKindVideo, {
+      id: 'vid-hover-fail',
+      location: 'https://cdn.example.com/404.mp4',
+      thumbnailUrl: null
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(GalleryCard, {
+          resource: hoverVideo,
+          cardSize: 'medium',
+          selectionMode: false,
+          checked: false,
+          hoverVideoActive: true,
+          audioPlaying: false,
+          audioActive: false,
+          audioProgress: 0,
+          onMediaPlaybackError: (res: ResourceView) => playbackErrors.push(res),
+          onHoverLeave: (id: string) => hoverLeaves.push(id)
+        })
+    })
+    app.mount(host)
+    try {
+      await nextTick()
+      const video = host.querySelector('video')!
+      expect(video).not.toBeNull()
+      video.dispatchEvent(new Event('error'))
+      await nextTick()
+
+      expect(iconProp(host)?.icon).toEqual(tablerMovieOff)
+      expect(playbackErrors).toHaveLength(1)
+      expect(hoverLeaves).toContain(hoverVideo.id)
+      expect(host.querySelector('video')).toBeNull()
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+
+    // 2b. 悬停视频触发纯解码错误（MEDIA_ERR_DECODE=3）：本地切换 tablerMovieOff，但不派发 mediaPlaybackError
+    const decodeErrors: ResourceView[] = []
+    const decodeHost = document.createElement('div')
+    document.body.append(decodeHost)
+    const decodeApp = createApp({
+      render: () =>
+        h(GalleryCard, {
+          resource: makeResource(ResourceKind.ResourceKindVideo, {
+            id: 'vid-decode-fail',
+            location: 'https://cdn.example.com/hevc.mp4',
+            thumbnailUrl: null
+          }),
+          cardSize: 'medium',
+          selectionMode: false,
+          checked: false,
+          hoverVideoActive: true,
+          audioPlaying: false,
+          audioActive: false,
+          audioProgress: 0,
+          onMediaPlaybackError: (res: ResourceView) => decodeErrors.push(res)
+        })
+    })
+    decodeApp.mount(decodeHost)
+    try {
+      await nextTick()
+      const video = decodeHost.querySelector('video')!
+      Object.defineProperty(video, 'error', { value: { code: 3 }, configurable: true })
+      video.dispatchEvent(new Event('error'))
+      await nextTick()
+
+      expect(iconProp(decodeHost)?.icon).toEqual(tablerMovieOff)
+      expect(decodeErrors).toHaveLength(0)
+    } finally {
+      decodeApp.unmount()
+      decodeHost.remove()
+    }
+
+    // 3. 回退图标尺寸与音乐卡片在各档位严格一致，且满足 small < medium < large（不硬编码像素值）
+    const sizes = ['small', 'medium', 'large'] as const
+    const observedBySize: Record<(typeof sizes)[number], number> = { small: 0, medium: 0, large: 0 }
+    for (const cardSize of sizes) {
+      const audioMounted = mountCard(
+        makeResource(ResourceKind.ResourceKindAudio, { id: `a-${cardSize}`, thumbnailUrl: null }),
+        cardSize
+      )
+      const videoMounted = mountCard(
+        makeResource(ResourceKind.ResourceKindVideo, { id: `v-${cardSize}`, thumbnailUrl: null }),
+        cardSize
+      )
+      const imageMounted = mountCard(
+        {
+          ...makeResource(ResourceKind.ResourceKindImage, {
+            id: `i-${cardSize}`,
+            available: false,
+            thumbnailUrl: null,
+            location: ''
+          }),
+          available: false
+        },
+        cardSize
+      )
+      try {
+        const audioSize = iconProp(audioMounted.host)?.size ?? 0
+        const videoSize = iconProp(videoMounted.host)?.size ?? 0
+        const imageSize = iconProp(imageMounted.host)?.size ?? 0
+        expect(audioSize).toBeGreaterThan(0)
+        expect(videoSize).toBe(audioSize)
+        expect(imageSize).toBe(audioSize)
+        observedBySize[cardSize] = videoSize
+      } finally {
+        audioMounted.unmount()
+        videoMounted.unmount()
+        imageMounted.unmount()
+      }
+    }
+    expect(observedBySize.small).toBeLessThan(observedBySize.medium)
+    expect(observedBySize.medium).toBeLessThan(observedBySize.large)
   })
 })

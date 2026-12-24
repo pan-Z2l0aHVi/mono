@@ -144,7 +144,8 @@ const {
   convertResourceToLocalFile,
   setWallpaper: setWallpaperFor,
   saveSourceThumbnail,
-  probeURLSourceOnOpen
+  probeURLSourceOnOpen,
+  probeURLSourceOnPlaybackError
 } = useResourceActions()
 
 const eventSync = createLibraryEventSync(runtime, store, { reportError })
@@ -356,6 +357,12 @@ function openResourceDetail(resource: ResourceView) {
   }
   detailOpen.value = true
   void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+    if (updated) store.upsertResource(updated)
+  })
+}
+
+function handleMediaPlaybackError(resource: ResourceView) {
+  void probeURLSourceOnPlaybackError(resource.preferred).then(updated => {
     if (updated) store.upsertResource(updated)
   })
 }
@@ -773,12 +780,12 @@ onMounted(() => {
       @copy="copyResource"
       @download="downloadResource"
       @copy-location="copyResourceLocation"
+      @media-playback-error="handleMediaPlaybackError"
     />
     <ResourceAdvancedFilterDrawer
       v-model:open="advancedFilterOpen"
       scope="library"
       :mobile="mobile"
-      :filter-source="store.filterSource"
       :include-tags="store.filterTags"
       :exclude-tags="store.excludeTags"
       :tag-match-mode="store.tagMatchMode"
@@ -788,7 +795,6 @@ onMounted(() => {
       :tag-colors="store.tagColors"
       :available-formats="store.availableFormats"
       :has-active-filter="store.hasActiveFilter"
-      @update:filter-source="(store.markUserFilterChange(), (store.filterSource = $event))"
       @update:tag-match-mode="(store.markUserFilterChange(), (store.tagMatchMode = $event))"
       @update:untagged-only="store.setUntaggedOnly($event)"
       @toggle-include-tag="store.toggleIncludeTag($event)"

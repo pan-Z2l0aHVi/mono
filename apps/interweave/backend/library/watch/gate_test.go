@@ -101,3 +101,46 @@ func TestAvailabilityGateReportFileUnavailable(t *testing.T) {
 		t.Fatalf("expected exactly one apply call, got %v", sink.calls)
 	}
 }
+
+type fakeURLGateSink struct {
+	fakeGateSink
+	lastLocation   string
+	lastObservedAt int64
+	lastAvailable  bool
+}
+
+func (s *fakeURLGateSink) ApplyURLAvailability(_ context.Context, _ string, expectedLocation string, observedAt int64, available bool) (*core.AvailabilityChange, error) {
+	s.calls = append(s.calls, "apply-url")
+	s.lastLocation = expectedLocation
+	s.lastObservedAt = observedAt
+	s.lastAvailable = available
+	return s.change, s.applyErr
+}
+
+func TestAvailabilityGateReportURLUnavailable(t *testing.T) {
+	sink := &fakeURLGateSink{
+		fakeGateSink: fakeGateSink{change: &core.AvailabilityChange{SourceID: "u1", Available: false}},
+	}
+	gate := NewAvailabilityGate(sink)
+	emitted := 0
+	gate.SetEmitter(func(c core.AvailabilityChange) {
+		sink.calls = append(sink.calls, "emit")
+		if c.SourceID == "u1" && !c.Available {
+			emitted++
+		}
+	})
+
+	flipped, err := gate.ReportURLUnavailable(context.Background(), "u1", "https://example.com/dead.mp4", 12345)
+	if err != nil || !flipped {
+		t.Fatalf("expected flip, got flipped=%v err=%v", flipped, err)
+	}
+	if emitted != 1 {
+		t.Fatalf("expected 1 emit, got %d", emitted)
+	}
+	if sink.lastLocation != "https://example.com/dead.mp4" || sink.lastObservedAt != 12345 || sink.lastAvailable {
+		t.Fatalf("unexpected sink args: loc=%q observedAt=%d avail=%v", sink.lastLocation, sink.lastObservedAt, sink.lastAvailable)
+	}
+	if len(sink.calls) != 2 || sink.calls[0] != "apply-url" || sink.calls[1] != "emit" {
+		t.Fatalf("expected apply-url before emit, got %v", sink.calls)
+	}
+}

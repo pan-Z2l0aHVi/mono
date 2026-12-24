@@ -14,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   metaObserved: [width: number, height: number, durationMs: number]
   playbackChange: [payload: { playing: boolean; currentTimeSec: number; durationSec: number }]
+  playbackError: [payload: { isDecodeError: boolean }]
 }>()
 
 const videoElRef = ref<HTMLVideoElement | null>(null)
@@ -21,6 +22,7 @@ const videoProgress = ref(0)
 const videoCurrentTimeSec = ref(0)
 const videoDurationSec = ref(0)
 const videoPlaying = ref(false)
+const videoError = ref(false)
 const scrubHovering = ref(false)
 const scrubPreviewRatio = ref(0)
 let scrubDebounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -71,6 +73,16 @@ function handleVideoPlaying() {
 function handleVideoWaiting() {
   videoPlaying.value = false
   emitPlayback()
+}
+
+function handleVideoError(event: Event) {
+  videoPlaying.value = false
+  videoError.value = true
+  const video = event.target as HTMLVideoElement | null
+  const decodeCode = typeof MediaError !== 'undefined' ? MediaError.MEDIA_ERR_DECODE : 3
+  const isDecodeError = video?.error?.code === decodeCode
+  emitPlayback()
+  emit('playbackError', { isDecodeError })
 }
 
 function handleVideoTimeUpdate(event: Event) {
@@ -133,8 +145,16 @@ function resetScrub() {
 defineExpose({ resetScrub })
 
 watch(
+  () => props.src,
+  () => {
+    videoError.value = false
+  }
+)
+
+watch(
   () => props.active,
   active => {
+    videoError.value = false
     if (!active) {
       scrubHovering.value = false
       videoPlaying.value = false
@@ -175,11 +195,12 @@ onBeforeUnmount(() => {
     @playing="handleVideoPlaying"
     @waiting="handleVideoWaiting"
     @timeupdate="handleVideoTimeUpdate"
+    @error="handleVideoError"
   />
 
   <!-- 视频悬停预加载/缓冲中遮罩 -->
   <div
-    v-if="active && !videoPlaying"
+    v-if="active && !videoPlaying && !videoError"
     aria-hidden="true"
     class="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none"
   >

@@ -45,18 +45,26 @@ type AvailabilityReporter interface {
 	ReportFileUnavailable(ctx context.Context, sourceID string) (bool, error)
 }
 
+type unavailableReport struct {
+	sourceID   string
+	location   string
+	observedAt int64
+	isURL      bool
+}
+
 type Handler struct {
 	sources                sourceStore
 	query                  storage.Queryer
 	previews               *PendingPreviewRegistry
 	thumbs                 *ThumbnailStore
 	reporter               AvailabilityReporter
+	urlUnavailableReporter func(ctx context.Context, sourceID string, location string, observedAt int64) (bool, error)
 	pendingURLKindResolver func(location string) (storage.ResourceKind, bool)
 	mediaMetaReporter      func(ctx context.Context, sourceID string, location string, width int, height int, durationMs int64) error
 
 	unavailableMu     sync.Mutex
 	unavailableClosed bool
-	unavailableCh     chan string
+	unavailableCh     chan unavailableReport
 	closeOnce         sync.Once
 	drainCompleted    chan struct{}
 }
@@ -72,7 +80,7 @@ func NewHandler(sources sourceStore, query storage.Queryer, previews *PendingPre
 		previews:       previews,
 		thumbs:         thumbs,
 		reporter:       reporter,
-		unavailableCh:  make(chan string, unavailableQueueDepth),
+		unavailableCh:  make(chan unavailableReport, unavailableQueueDepth),
 		drainCompleted: make(chan struct{}),
 	}
 	go h.drainUnavailable()
@@ -89,32 +97,51 @@ func (h *Handler) SetMediaMetaReporter(reporter func(ctx context.Context, source
 	h.mediaMetaReporter = reporter
 }
 
+// SetURLUnavailableReporter 注入远程 URL 确定性 404/410 的异步不可用回写器（watch.AvailabilityGate.ReportURLUnavailable）。
+func (h *Handler) SetURLUnavailableReporter(reporter func(ctx context.Context, sourceID string, location string, observedAt int64) (bool, error)) {
+	h.unavailableMu.Lock()
+	h.urlUnavailableReporter = reporter
+	h.unavailableMu.Unlock()
+}
+
 // Close 关闭回写队列并等待在途回写结束，避免应用退出时丢结论；同时关停缩略图存储，
 // 排空在途构建与启动期 Prune。main.go 的 defer 是 LIFO：本方法先于 db.Close() 执行，
 // 因此排空严格发生在数据库关闭之前。
 func (h *Handler) Close() {
 	h.closeOnce.Do(func() {
+		if h.thumbs != nil {
+			h.thumbs.Close()
+		}
 		h.unavailableMu.Lock()
 		h.unavailableClosed = true
 		close(h.unavailableCh)
 		h.unavailableMu.Unlock()
 	})
 	<-h.drainCompleted
-	if h.thumbs != nil {
-		h.thumbs.Close()
-	}
 }
 
 // 单 worker 串行回写：缩略图列表里一个坏文件会同时打出十几个 404，
 // 逐请求起 goroutine 只会把同一个结论写很多遍。
 func (h *Handler) drainUnavailable() {
 	defer close(h.drainCompleted)
-	for sourceID := range h.unavailableCh {
+	for item := range h.unavailableCh {
+		if item.isURL {
+			h.unavailableMu.Lock()
+			urlReporter := h.urlUnavailableReporter
+			h.unavailableMu.Unlock()
+			if urlReporter == nil {
+				continue
+			}
+			if _, err := urlReporter(context.Background(), item.sourceID, item.location, item.observedAt); err != nil {
+				log.Printf("interweave: report unavailable url source %s failed: %v", item.sourceID, err)
+			}
+			continue
+		}
 		if h.reporter == nil {
 			continue
 		}
-		if _, err := h.reporter.ReportFileUnavailable(context.Background(), sourceID); err != nil {
-			log.Printf("interweave: report unavailable source %s failed: %v", sourceID, err)
+		if _, err := h.reporter.ReportFileUnavailable(context.Background(), item.sourceID); err != nil {
+			log.Printf("interweave: report unavailable source %s failed: %v", item.sourceID, err)
 		}
 	}
 }
@@ -350,6 +377,25 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 	if isRemotePDF {
 		kind = storage.ResourceKindDocument
 	}
+	size := parseThumbnailSize(r)
+	if !source.Available {
+		if r.Method == http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		asset, err := h.thumbs.OpenCachedURLThumbnailForKindWithSize(source.ID, source.Location, kind, size)
+		if err != nil {
+			h.writeCachedThumbnailError(w, r, err)
+			return
+		}
+		if r.Method == http.MethodHead && asset.Fallback {
+			_ = asset.Close()
+			http.NotFound(w, r)
+			return
+		}
+		h.serveThumbnailAsset(w, r, asset)
+		return
+	}
 	if r.Method == http.MethodPost {
 		if !core.ThumbnailUploadAllowed(kind) {
 			http.NotFound(w, r)
@@ -366,7 +412,6 @@ func (h *Handler) serveURLThumbnailRoute(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	size := parseThumbnailSize(r)
 	if r.Method == http.MethodHead {
 		asset, err := h.thumbs.OpenURLThumbnailForKindWithSize(source.ID, source.Location, kind, size)
 		if err != nil {
@@ -506,18 +551,33 @@ func (h *Handler) serveLocalFileForSource(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) enqueueUnavailable(sourceID string) {
-	if h.reporter == nil {
+	if h == nil || h.reporter == nil || sourceID == "" {
 		return
 	}
+	h.enqueueUnavailableReport(unavailableReport{sourceID: sourceID}, "source")
+}
+
+// EnqueueURLUnavailable 将远程 URL 的确定性 404/410 不可用结论非阻塞投递至异步单 worker 回写队列。
+func (h *Handler) EnqueueURLUnavailable(sourceID string, location string, observedAt int64) {
+	if h == nil || sourceID == "" || location == "" {
+		return
+	}
+	h.enqueueUnavailableReport(unavailableReport{sourceID: sourceID, location: location, observedAt: observedAt, isURL: true}, "url source")
+}
+
+func (h *Handler) enqueueUnavailableReport(item unavailableReport, kindLabel string) {
 	h.unavailableMu.Lock()
 	defer h.unavailableMu.Unlock()
 	if h.unavailableClosed {
 		return
 	}
+	if item.isURL && h.urlUnavailableReporter == nil {
+		return
+	}
 	select {
-	case h.unavailableCh <- sourceID:
+	case h.unavailableCh <- item:
 	default:
-		log.Printf("interweave: unavailable report queue full, dropping source %q", sourceID) //nolint:gosec // %q escapes control characters and newlines
+		log.Printf("interweave: unavailable report queue full, dropping %s %q", kindLabel, item.sourceID) //nolint:gosec // %q escapes control characters and newlines
 	}
 }
 

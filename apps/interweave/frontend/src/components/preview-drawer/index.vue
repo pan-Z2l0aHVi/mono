@@ -74,6 +74,7 @@ const emit = defineEmits<{
   copy: [resource: ResourceView]
   download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
+  mediaPlaybackError: [resource: ResourceView]
 }>()
 
 const committedOpen = ref(props.open)
@@ -216,6 +217,17 @@ function handleMediaProgressUpdate(event: Event) {
   const element = event.target
   if (!(element instanceof HTMLMediaElement) || !activeMedia || !canSaveMediaProgress(activeMedia, element)) return
   mediaMemory.setCurrentTime(activeMedia.key, element.currentTime)
+}
+
+function handleMediaElementError(mediaKey: string, event: Event) {
+  session.onMediaError(mediaKey)
+  const resource = committedResource.value
+  const source = session.source.value
+  if (!resource || !source || source.type !== 'url' || !source.available) return
+  const media = event.target as HTMLMediaElement | null
+  const decodeCode = typeof MediaError !== 'undefined' ? MediaError.MEDIA_ERR_DECODE : 3
+  if (media?.error?.code === decodeCode) return
+  emit('mediaPlaybackError', resource)
 }
 
 function handleMediaEnded(event: Event) {
@@ -946,7 +958,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             @seeking="handleMediaPlay($event)"
             @pause="handleMediaProgressUpdate($event)"
             @ended="handleMediaEnded($event)"
-            @error="session.onMediaError(state.mediaKey)"
+            @error="handleMediaElementError(state.mediaKey, $event)"
           ></video>
           <div
             v-if="state.status === 'ready'"
@@ -1021,7 +1033,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             @seeking="handleMediaPlay($event)"
             @pause="handleMediaProgressUpdate($event)"
             @ended="handleMediaEnded($event)"
-            @error="session.onMediaError(state.mediaKey)"
+            @error="handleMediaElementError(state.mediaKey, $event)"
           ></audio>
         </div>
         <div

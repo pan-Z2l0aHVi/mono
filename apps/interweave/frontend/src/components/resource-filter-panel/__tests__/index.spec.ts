@@ -115,8 +115,11 @@ describe('ResourceFilterPanel', () => {
       await nextTick()
       expect(emittedKinds).toEqual([['video', 'audio']])
 
-      // 状态筛选存在
-      expect(panel.querySelector('web-ui-select[aria-label="按状态筛选"]')).not.toBeNull()
+      // 顶部三个筛选下拉顺序：全部类型 -> 全部状态 -> 全部来源
+      const filterControls = [
+        ...panel.querySelectorAll('web-ui-multi-select[aria-label], web-ui-select[aria-label]')
+      ].map(el => el.getAttribute('aria-label'))
+      expect(filterControls.slice(0, 3)).toEqual(['资源类型', '按状态筛选', '按来源筛选'])
 
       // 排序统一 5 项（含标签排序）
       const sortSelect = panel.querySelector('web-ui-select[aria-label="排序"]')!
@@ -198,6 +201,22 @@ describe('ResourceFilterPanel', () => {
       expect(resetBtn).toBeTruthy()
       resetBtn.click()
       expect(onReset).toHaveBeenCalledTimes(1)
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('untaggedOnly 激活时展示「无标签」Chip 与对应移除无障碍文案', async () => {
+    const mounted = await mountPanel({
+      scope: 'library',
+      untaggedOnly: true,
+      hasActiveFilter: true
+    })
+    try {
+      const chipsRow = mounted.host.querySelector('[data-library-active-filters]')!
+      expect(chipsRow.textContent).toContain('无标签')
+      expect(chipsRow.textContent).not.toContain('仅未打标')
+      expect(chipsRow.querySelector('[aria-label="移除无标签筛选"]')).not.toBeNull()
     } finally {
       mounted.unmount()
     }

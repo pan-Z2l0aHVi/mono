@@ -495,3 +495,59 @@ func TestRefreshSource_NetworkErrorPreservesAvailabilityAndRecoversViaProxy(t *t
 		t.Fatalf("expected source location untouched after 301 redirect, got %q", recovered.Resource.Sources[0].Location)
 	}
 }
+
+func TestApplyURLAvailabilityReportsFlipAndGuards(t *testing.T) {
+	db := openAvailabilityDB(t)
+	seedSource(t, db, "url-flip", storage.SourceTypeURL, "https://example.com/video.mp4", true, true, "")
+	svc := NewLibrary(db, remote.NewFetcher())
+	ctx := context.Background()
+
+	// 1. 位置漂移保护：expectedLocation 不匹配时静默 no-op
+	change, err := svc.ApplyURLAvailability(ctx, "url-flip", "https://example.com/old.mp4", time.Now().UnixMilli(), false)
+	if err != nil || change != nil {
+		t.Fatalf("expected no-op on drifted location, got change=%+v err=%v", change, err)
+	}
+	if !readSource(t, db, "url-flip").Available {
+		t.Fatal("expected availability unchanged after location drift")
+	}
+
+	// 2. 时序防回退保护：observedAt 早于库内 updated_at 时静默 no-op
+	storedBefore := readSource(t, db, "url-flip")
+	change, err = svc.ApplyURLAvailability(ctx, "url-flip", "https://example.com/video.mp4", storedBefore.UpdatedAt-1, false)
+	if err != nil || change != nil {
+		t.Fatalf("expected no-op on stale observedAt, got change=%+v err=%v", change, err)
+	}
+	if !readSource(t, db, "url-flip").Available {
+		t.Fatal("expected availability unchanged after stale observedAt")
+	}
+
+	// 3. 合法翻转：落库为 false 并返回 URL 变更载荷（SizeBytes 为 nil）
+	change, err = svc.ApplyURLAvailability(ctx, "url-flip", "https://example.com/video.mp4", storedBefore.UpdatedAt, false)
+	if err != nil || change == nil {
+		t.Fatalf("expected real flip, got change=%+v err=%v", change, err)
+	}
+	if change.Type != storage.SourceTypeURL || change.Available || change.SizeBytes != nil {
+		t.Fatalf("unexpected url availability change: %+v", change)
+	}
+	if readSource(t, db, "url-flip").Available {
+		t.Fatal("expected persisted available=false")
+	}
+
+	// 4. 幂等：重复写入相同状态返回 nil, nil
+	change, err = svc.ApplyURLAvailability(ctx, "url-flip", "https://example.com/video.mp4", time.Now().UnixMilli(), false)
+	if err != nil || change != nil {
+		t.Fatalf("expected idempotent no-op, got change=%+v err=%v", change, err)
+	}
+
+	// 5. 不存在的源静默返回 nil, nil
+	change, err = svc.ApplyURLAvailability(ctx, "url-missing", "https://example.com/x.mp4", time.Now().UnixMilli(), false)
+	if err != nil || change != nil {
+		t.Fatalf("expected nil for missing url source, got change=%+v err=%v", change, err)
+	}
+
+	// 6. 非 URL 源返回 ErrOnlyURLSourceRefreshable
+	seedSource(t, db, "file-src", storage.SourceTypeFile, filepath.Join(t.TempDir(), "a.mp4"), true, true, "")
+	if _, err := svc.ApplyURLAvailability(ctx, "file-src", "", 0, false); !errors.Is(err, ErrOnlyURLSourceRefreshable) {
+		t.Fatalf("expected ErrOnlyURLSourceRefreshable, got %v", err)
+	}
+}

@@ -278,6 +278,10 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	)
 	mediaHandler.SetPendingURLKindResolver(coreLib.LookupProbedURLKind)
 	mediaHandler.SetMediaMetaReporter(coreLib.ReportSourceMediaMeta)
+	mediaHandler.SetURLUnavailableReporter(gate.ReportURLUnavailable)
+	if thumbs != nil {
+		thumbs.SetURLUnavailableCallback(mediaHandler.EnqueueURLUnavailable)
+	}
 
 	var localServer *assets.LocalServer
 	var urlBuilder assets.URLBuilder

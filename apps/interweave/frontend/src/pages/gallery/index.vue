@@ -86,6 +86,8 @@ const {
   deleteResources,
   replaceResourceSource,
   replaceScannedFileSource,
+  probeURLSourceOnOpen,
+  probeURLSourceOnPlaybackError,
   reportError
 } = useResourceActions(runtime)
 
@@ -337,6 +339,15 @@ function openResourceDetail(resource: ResourceView) {
   previewOpen.value = false
   advancedFilterOpen.value = false
   detailOpen.value = true
+  void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+    if (updated) libraryStore.upsertResource(updated)
+  })
+}
+
+function handleMediaPlaybackError(resource: ResourceView) {
+  void probeURLSourceOnPlaybackError(resource.preferred).then(updated => {
+    if (updated) libraryStore.upsertResource(updated)
+  })
 }
 
 function openAdvancedFilter() {
@@ -619,6 +630,7 @@ function goForward() {
           (resource, ratio) => resource.id === audioController.playingAudioId.value && audioController.seek(ratio)
         "
         @media-meta-observed="handleMediaMetaObserved"
+        @media-playback-error="handleMediaPlaybackError"
         @open-default="openResource"
         @show-in-file-manager="showInFileManager"
         @copy="copyResource"
@@ -642,7 +654,6 @@ function goForward() {
       v-model:open="advancedFilterOpen"
       scope="gallery"
       :mobile="mobile"
-      :filter-source="galleryStore.filterSource"
       :include-tags="galleryStore.includeTags"
       :exclude-tags="galleryStore.excludeTags"
       :tag-match-mode="galleryStore.tagMatchMode"
@@ -652,7 +663,6 @@ function goForward() {
       :tag-colors="libraryStore.tagColors"
       :available-formats="availableFormats"
       :has-active-filter="galleryStore.hasActiveFilter"
-      @update:filter-source="(galleryStore.markUserFilterChange(), (galleryStore.filterSource = $event))"
       @update:tag-match-mode="(galleryStore.markUserFilterChange(), (galleryStore.tagMatchMode = $event))"
       @update:untagged-only="galleryStore.setUntaggedOnly($event)"
       @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
@@ -705,6 +715,7 @@ function goForward() {
       @copy="copyResource"
       @download="downloadResource"
       @copy-location="copyResourceLocation"
+      @media-playback-error="handleMediaPlaybackError"
     />
 
     <EditTagsDialog
