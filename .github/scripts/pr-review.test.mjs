@@ -5378,9 +5378,10 @@ exit 2
     refs.issues,
     [
       { number: 12, relation: 'closes' },
-      { number: 34, relation: 'reference_only' }
+      { number: 34, relation: 'reference_only' },
+      { number: 56, relation: 'closes' }
     ],
-    'must deduplicate (closes wins over reference_only), skip cross-repo, and cap at 2 issues'
+    'must deduplicate (closes wins over reference_only), skip cross-repo, and cap at 3 issues'
   )
   assert.deepEqual(
     refs.adrPaths,
@@ -5416,15 +5417,15 @@ exit 2
   assert.deepEqual(backfillSpec.modified_adr_paths, ['docs/adr/0001-mod-a.md', 'docs/adr/0002-mod-b.md'])
   assert.deepEqual(
     backfillSpec.referenced_adrs.map(a => a.path),
-    ['docs/adr/0003-base-c.md', 'docs/adr/0004-base-d.md'],
-    'must skip modified ADRs and still read up to 2 unmodified base ADRs'
+    ['docs/adr/0003-base-c.md', 'docs/adr/0004-base-d.md', 'docs/adr/0005-base-e.md'],
+    'must skip modified ADRs and still read up to 3 unmodified base ADRs'
   )
 }
 
 {
   // P1：collectReviewSpec 全量模式（协作者 Issue 正文注入、非协作者仅标题、跳过 PR、超时降级、PR base ADR 读取与修改分流）与增量模式（零 API/git 调用）。
   const baseSha = 'c'.repeat(40)
-  const bigAdrBody = `${'A'.repeat(6000)}\nEND_MARKER`
+  const bigAdrBody = `${'A'.repeat(6200)}\nEND_MARKER`
   const fetchedUrls = []
   const spawnedCmds = []
 
@@ -5493,8 +5494,8 @@ exit 2
   assert.equal(fullSpec.linked_issues[1].body, undefined, 'non-collaborator issue body must be omitted')
   assert.equal(fullSpec.referenced_adrs.length, 1)
   assert.equal(fullSpec.referenced_adrs[0].path, 'docs/adr/0011-codex-review-gate.md')
-  assert.equal(fullSpec.referenced_adrs[0].truncated, true, 'ADR > 4KB must be truncated')
-  assert.ok(Buffer.byteLength(fullSpec.referenced_adrs[0].content, 'utf8') <= 4096)
+  assert.equal(fullSpec.referenced_adrs[0].truncated, true, 'ADR > 6KB must be truncated')
+  assert.ok(Buffer.byteLength(fullSpec.referenced_adrs[0].content, 'utf8') <= 6144)
   assert.deepEqual(
     fullSpec.modified_adr_paths,
     ['docs/adr/0012-agent-context-architecture.md'],
