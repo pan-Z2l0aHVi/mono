@@ -75,7 +75,7 @@ const framework = ref('vue')
 Adds icons or annotations via `<web-ui-option>`'s `prefix` / `suffix` slots and disables individual options with `disabled`.
 
 ```tsx
-import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFilm, lucideImage } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -122,7 +122,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFilm, lucideImage } from '@greypan/icons'
 </script>
 ```
 
@@ -131,7 +131,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 Replaces the default trigger label using the `trigger` slot while keeping the built-in arrow and open/close behavior.
 
 ```tsx
-import { lucideGlobe } from '@greypan/web-ui/icons'
+import { lucideGlobe } from '@greypan/icons'
 import { useState } from 'react'
 
 const LABELS: Record<string, string> = { zh: '中文', en: 'English', ja: '日本語' }
@@ -167,7 +167,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideGlobe } from '@greypan/web-ui/icons'
+import { lucideGlobe } from '@greypan/icons'
 import { ref } from 'vue'
 
 const LABELS: Record<string, string> = { zh: '中文', en: 'English', ja: '日本語' }
@@ -311,7 +311,7 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 Uses the `icon` attribute to render an icon-only trigger paired with the dropdown arrow.
 
 ```tsx
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { useState } from 'react'
 
 const ICONS = { grid: lucideLayoutGrid, list: lucideList, settings: lucideSettings } as const
@@ -350,7 +350,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { ref } from 'vue'
 
 const ICONS = { grid: lucideLayoutGrid, list: lucideList, settings: lucideSettings }

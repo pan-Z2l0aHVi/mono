@@ -69,7 +69,7 @@ export const REVIEW_EXCLUDE_PATHSPECS = Object.freeze([
   ':(exclude,glob)**/routeTree.gen.ts',
   ':(exclude,glob)**/typed-router.d.ts',
   ':(exclude,glob)**/auto-imports.d.ts',
-  ':(exclude,glob)packages/web-ui/src/icons/index.ts'
+  ':(exclude,glob)packages/icons/src/index.ts'
 ])
 
 const FINDING_FIELDS = Object.freeze(['severity', 'file', 'line', 'problem', 'suggestion'])

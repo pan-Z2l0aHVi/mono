@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
+import { lucideRefreshCw } from '@greypan/icons'
 import type { WebUiButton, WebUiDropdownItem, WebUiIcon, WebUiTextarea } from '@greypan/web-ui'
-import { lucideRefreshCw } from '@greypan/web-ui/icons'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 

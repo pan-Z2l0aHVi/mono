@@ -342,8 +342,9 @@ All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, 
 
 ## Additional exports
 
-- **`@greypan/web-ui/icons`**: Named built-in icon definitions and `iconGallery` metadata for use with `<web-ui-icon>`.
 - **`@greypan/web-ui/vite`**: Exports `webUiOptimizeDeps` for Vite `optimizeDeps.include` and `webUiCodeSplittingGroups()` for Rolldown `output.codeSplitting.groups` on Vite 8+.
+
+For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install the standalone `@greypan/icons` package.
 
 ## License
 

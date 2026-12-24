@@ -11,7 +11,7 @@ A floating tooltip triggered by hover by default, supporting plain-text `content
 Wrap triggers in `<web-ui-tooltip>` with plain-text `content`. Moving the pointer between adjacent tooltips switches immediately.
 
 ```tsx
-import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -82,7 +82,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/web-ui/icons'
+import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '@greypan/icons'
 </script>
 ```
 
@@ -91,7 +91,7 @@ import { lucideCopy, lucideLink, lucideRedo2, lucideTrash2, lucideUndo2 } from '
 Replaces plain text with formatted markup via a direct child using `slot="content"`.
 
 ```tsx
-import { lucideInfo } from '@greypan/web-ui/icons'
+import { lucideInfo } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -134,7 +134,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideInfo } from '@greypan/web-ui/icons'
+import { lucideInfo } from '@greypan/icons'
 </script>
 ```
 

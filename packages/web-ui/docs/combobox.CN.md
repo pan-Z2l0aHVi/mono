@@ -11,7 +11,7 @@
 已选值（`value: string[]`）与过滤输入文本（`inputValue: string`）完全解耦：`input`/`change` 仅在 `value` 实质变化时派发；键入过滤文本统一派发 `input-value-change`（React 19 绑定名为 `oninput-value-change`）。
 
 ```tsx
-import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { lucideSearch, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -74,7 +74,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch, lucideUser } from '@greypan/web-ui/icons'
+import { lucideSearch, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const selected = ref<string[]>(['juan'])
@@ -219,7 +219,7 @@ const ghostVal = ref<string[]>(['frontend'])
 通过 `max-tags` 控制可见胶囊上限，并在宿主上覆写 `--wui-token-*` 自定义胶囊视觉；变量会自动透传至 Portal 渲染的 `+N` 胶囊弹出层。
 
 ```tsx
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -271,7 +271,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const members = ref<string[]>(['juan', 'design', 'eng'])

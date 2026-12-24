@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { WebUiDropdown } from '@greypan/web-ui'
 import {
   akarIconsMoreHorizontal,
   icOutlineContentCopy,
@@ -7,7 +6,8 @@ import {
   lucideExternalLink,
   lucideInfo,
   lucideRotateCw
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiDropdown } from '@greypan/web-ui'
 import { computed, ref } from 'vue'
 
 import SystemAppIcon from '@/components/system-app-icon/index.vue'

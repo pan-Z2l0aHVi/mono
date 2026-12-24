@@ -3,7 +3,7 @@ import {
   thesvgColorVue,
   vscodeIconsFileTypeJsOfficial,
   vscodeIconsFileTypeTypescriptOfficial
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 import type { IconifyIcon } from '@iconify/types'
 
 /** 示例页的工具条在 React 与 Vue 两份源码之间切换：`tsx` 围栏属于 React，`vue` 围栏属于 Vue。 */
@@ -21,7 +21,7 @@ export function flavorOf(lang: string | undefined): Flavor | null {
 }
 
 /**
- * 框架切换器的品牌图标，统一来自 `@greypan/web-ui/icons` 的 Iconify 资产：
+ * 框架切换器的品牌图标，统一来自 `@greypan/icons` 的 Iconify 资产：
  * - React 使用 `catppuccin:typescript-react`
  * - Vue 使用 `thesvg-color:vue`
  */

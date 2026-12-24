@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { lucidePlus, materialSymbolsExtensionOutlineSharp } from '@greypan/icons'
 import type { WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { lucidePlus, materialSymbolsExtensionOutlineSharp } from '@greypan/web-ui/icons'
 import { storeToRefs } from 'pinia'
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'

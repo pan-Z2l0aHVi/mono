@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { isComponentGroupActive, isNavActive, type NavItem } from '@greypan/doc-demo-kit'
 import { findComponentRoute } from '@greypan/doc-demo-kit/web-ui-catalog'
+import { lucideChevronRight } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
-import { lucideChevronRight } from '@greypan/web-ui/icons'
 import { computed } from 'vue'
 
 import AppRouterLink from '../app-router-link/index.vue'

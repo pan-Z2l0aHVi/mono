@@ -1,4 +1,4 @@
-import { lucideFilm, tablerMovieOff } from '@greypan/web-ui/icons'
+import { lucideFilm, tablerMovieOff } from '@greypan/icons'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'

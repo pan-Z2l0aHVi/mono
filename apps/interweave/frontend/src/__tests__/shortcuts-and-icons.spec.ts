@@ -6,7 +6,7 @@ import {
   cooliconsHash,
   lucideGalleryHorizontalEnd,
   pepiconsPopHashCircle
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 

@@ -24,11 +24,13 @@
     "@vueuse/core": "catalog:"
   },
   "peerDependencies": {
+    "@greypan/icons": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "vue": "^3.5.0"
   },
   "devDependencies": {
+    "@greypan/icons": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/web-ui": "workspace:*",

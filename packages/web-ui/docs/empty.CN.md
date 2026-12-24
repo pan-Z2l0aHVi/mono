@@ -111,7 +111,7 @@ export default function Demo() {
 使用 `icon`、默认插槽、`description` 与 `action` 插槽自定义整组空态内容。
 
 ```tsx
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -142,7 +142,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideSearch } from '@greypan/web-ui/icons'
+import { lucideSearch } from '@greypan/icons'
 </script>
 ```
 

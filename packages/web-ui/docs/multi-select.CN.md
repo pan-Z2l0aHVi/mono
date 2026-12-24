@@ -77,7 +77,7 @@ const frameworks = ref<string[]>(['vue', 'react'])
 自动复用 `<web-ui-option>` 的 `slot="prefix"` 图标渲染在已选 Token 左侧（保证 `<web-ui-icon>` 与继承 `currentColor` 的内联 `<svg>` 跨 Shadow 正常渲染；外部 scoped/Tailwind class 不跨 Shadow 穿透，且原地改写已有 `<web-ui-icon>` 的 `.icon` property 不会自动触发 `slotchange`）。超出单行宽度的 Token 自动折叠为 `+N` 胶囊，悬停、点击或聚焦后按 `Enter` / `Space` / `ArrowDown` 会弹出内置 Popover，以胶囊标签展示全部已选并支持直接点击 `×` 移除。
 
 ```tsx
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -129,7 +129,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const selected = ref<string[]>(['juan', 'design', 'eng'])

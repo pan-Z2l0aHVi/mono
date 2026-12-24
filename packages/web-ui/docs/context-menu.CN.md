@@ -18,7 +18,7 @@ import {
   lucideImage,
   lucidePencil,
   lucideTrash2
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -108,7 +108,7 @@ import {
   lucideImage,
   lucidePencil,
   lucideTrash2
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 </script>
 ```
 
@@ -117,7 +117,7 @@ import {
 开启 `long-press` 并配置 `long-press-delay`，在触屏设备上按住即可打开菜单，不影响鼠标右键。
 
 ```tsx
-import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -168,7 +168,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/icons'
 </script>
 ```
 
@@ -177,7 +177,7 @@ import { lucideFileText, lucideFolder, lucidePencil } from '@greypan/web-ui/icon
 菜单高度超过默认 `280px` 上限时在面板内纵向滚动，短菜单保持自然贴合内容高度。
 
 ```tsx
-import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+import { lucideFile, lucideFolder } from '@greypan/icons'
 
 const actions = [
   '新建文件',
@@ -263,7 +263,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFile, lucideFolder } from '@greypan/web-ui/icons'
+import { lucideFile, lucideFolder } from '@greypan/icons'
 
 const actions = [
   '新建文件',

@@ -11,7 +11,7 @@ dropdown 菜单，将 `trigger` 插槽与 overlay panel 内的菜单项、分隔
 在 `trigger` slot 中放置交互元素，并以 `<web-ui-dropdown-item>` 和 `<web-ui-dropdown-divider>` 组成菜单内容。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -48,7 +48,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -57,7 +57,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 通过 `prefix` 和 `suffix` slot 放置图标与快捷键提示，使用 `<web-ui-dropdown-header>` 为菜单分组。
 
 ```tsx
-import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -104,7 +104,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/icons'
+import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/icons'
 </script>
 ```
 
@@ -113,7 +113,7 @@ import { lucideChevronDown, lucideCopy, lucideTrash2 } from '@greypan/web-ui/ico
 给菜单项加上 `submenu` 并在内部嵌套子项，悬停或方向键即可展开级联子菜单。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -166,7 +166,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -175,7 +175,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 通过 `trigger` 配置 `click`、`hover`、`focus` 或 `none`（空格或逗号分隔），控制打开菜单的手势组合。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -224,7 +224,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -233,7 +233,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 通过 `placement`（默认 `bottom-start`）控制面板展开方向，空间不足时自动翻转与偏移。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -320,7 +320,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 </script>
 ```
 
@@ -329,7 +329,7 @@ import { lucideChevronDown } from '@greypan/web-ui/icons'
 高度超过默认 `280px` 上限的菜单会在面板内纵向滚动，短菜单则自然贴合内容高度。
 
 ```tsx
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 const timezones = [
   'UTC-08:00 太平洋时间',
@@ -401,7 +401,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 
 const timezones = [
   'UTC-08:00 太平洋时间',
@@ -427,8 +427,8 @@ const timezones = [
 调用实例的 `show()` / `hide()` 以代码展开或收起全部层级，或设置 `disabled` 阻止打开。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useRef } from 'react'
 
 export default function Demo() {
@@ -504,8 +504,8 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdown } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useTemplateRef } from 'vue'
 
 const menu = useTemplateRef<WebUiDropdown>('menu')
@@ -517,8 +517,8 @@ const menu = useTemplateRef<WebUiDropdown>('menu')
 绑定 `open` 并监听 `open-change`，由应用状态控制菜单展开与收起。
 
 ```tsx
+import { lucideChevronDown } from '@greypan/icons'
 import type { WebUiDropdownItem } from '@greypan/web-ui'
-import { lucideChevronDown } from '@greypan/web-ui/icons'
 import { useCallback, useState } from 'react'
 
 export default function Demo() {
@@ -593,7 +593,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronDown } from '@greypan/web-ui/icons'
+import { lucideChevronDown } from '@greypan/icons'
 import { ref } from 'vue'
 
 const open = ref(false)

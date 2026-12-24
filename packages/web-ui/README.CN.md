@@ -342,8 +342,9 @@ import '@greypan/web-ui/classes.css'
 
 ## 其他导出入口
 
-- **`@greypan/web-ui/icons`**：导出内置图标定义与 `iconGallery` 元数据，供 `<web-ui-icon>` 使用。
 - **`@greypan/web-ui/vite`**：导出 Vite `optimizeDeps.include` 所需的 `webUiOptimizeDeps`，以及适用于 Vite 8+（Rolldown）`output.codeSplitting.groups` 的 `webUiCodeSplittingGroups()`。
+
+需要配合 `<web-ui-icon>` 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 `@greypan/icons`。
 
 ## License
 

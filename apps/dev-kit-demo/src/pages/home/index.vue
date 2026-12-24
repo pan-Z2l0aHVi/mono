@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideBoxes, lucideCode, lucideLayoutGrid, lucidePackage, tablerBrandTypescript } from '@greypan/web-ui/icons'
+import { lucideBoxes, lucideCode, lucideLayoutGrid, lucidePackage, tablerBrandTypescript } from '@greypan/icons'
 import { useHead } from '@unhead/vue'
 import { useRouter } from 'vue-router'
 

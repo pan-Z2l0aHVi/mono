@@ -17,7 +17,7 @@ describe('@greypan/interweave-extension-sdk', () => {
   it('lists host-shared importmap runtime modules with deterministic paths', () => {
     expect(Object.isFrozen(HOST_SHARED_RUNTIME_MODULES)).toBe(true)
     const specifiers = HOST_SHARED_RUNTIME_MODULES.map(item => item.specifier)
-    expect(specifiers).toEqual(['vue', '@greypan/web-ui', '@greypan/web-ui/icons', '@greypan/interweave-extension-sdk'])
+    expect(specifiers).toEqual(['vue', '@greypan/web-ui', '@greypan/icons', '@greypan/interweave-extension-sdk'])
     for (const item of HOST_SHARED_RUNTIME_MODULES) {
       expect(Object.isFrozen(item)).toBe(true)
       expect(item.runtimePath).toMatch(/^runtime\/[a-z0-9-]+\.js$/)

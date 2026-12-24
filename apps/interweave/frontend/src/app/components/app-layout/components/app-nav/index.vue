@@ -5,7 +5,7 @@ import {
   lucideGalleryVerticalEnd,
   lucideGraphStar,
   withiconsShapes
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

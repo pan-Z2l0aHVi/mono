@@ -73,29 +73,27 @@ describe('webUiCodeSplittingGroups', () => {
     ).toEqual([])
   })
 
-  it('web-ui-icons 分组匹配图标模块并排除 gallery.js、非 JS 与虚拟模块', () => {
+  it('web-ui-icons 分组匹配 @greypan/icons 生成模块并排除根 barrel、非 JS 与虚拟模块', () => {
     const iconsGroup = webUiCodeSplittingGroups().find(group => group.name === 'web-ui-icons')!
 
     expect(
       collectMismatches(iconsGroup, {
         shouldMatch: [
-          '/repo/packages/web-ui/dist/icons/generated/lucide/check.js',
-          '/repo/packages/web-ui/dist/icons/generated/lucide/lucide-gallery-vertical-end.js',
-          '/repo/node_modules/.pnpm/@greypan+web-ui@16.3.0/node_modules/@greypan/web-ui/dist/icons/generated/lucide/x.mjs',
-          'C:\\repo\\packages\\web-ui\\dist\\icons\\generated\\lucide\\chevron-down.js',
-          '/repo/packages/web-ui/dist/icons/generated/lucide/search.js?import'
+          '/repo/packages/icons/dist/generated/lucide-check.js',
+          '/repo/packages/icons/dist/generated/lucide-gallery-vertical-end.js',
+          '/repo/node_modules/.pnpm/@greypan+icons@0.1.0/node_modules/@greypan/icons/dist/generated/lucide-x.mjs',
+          'C:\\repo\\packages\\icons\\dist\\generated\\lucide-chevron-down.js',
+          '/repo/packages/icons/dist/generated/lucide-search.js?import'
         ],
         shouldNotMatch: [
-          '/repo/packages/web-ui/dist/icons/gallery.js',
-          '/repo/packages/web-ui/dist/icons/gallery.mjs?v=1',
-          '/repo/packages/web-ui/dist/icons/generated/gallery.js',
-          '/repo/packages/web-ui/dist/icons/generated/gallery.mjs',
-          'C:\\repo\\packages\\web-ui\\dist\\icons\\generated\\gallery.js',
-          '/repo/node_modules/@greypan/web-ui/dist/icons/generated/gallery.js?v=1',
+          '/repo/packages/icons/dist/index.js',
+          '/repo/packages/icons/dist/index.mjs?v=1',
+          '/repo/node_modules/@greypan/icons/dist/index.js',
+          '/repo/packages/icons/dist/generated/lucide-check.d.ts',
           '/repo/packages/web-ui/dist/components/icon/index.js',
           '/repo/packages/web-ui/dist/classes/style.css',
-          '\0@greypan/web-ui/dist/icons/generated/lucide/check.js',
-          '\0/repo/packages/web-ui/dist/icons/generated/lucide/check.js'
+          '\0@greypan/icons/dist/generated/lucide-check.js',
+          '\0/repo/packages/icons/dist/generated/lucide-check.js'
         ]
       })
     ).toEqual([])

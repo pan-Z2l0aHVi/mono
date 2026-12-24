@@ -10,7 +10,7 @@ import {
   pepiconsPopHashCircle,
   lucideRefreshCw,
   octiconTrash16
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
 import { computed } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'

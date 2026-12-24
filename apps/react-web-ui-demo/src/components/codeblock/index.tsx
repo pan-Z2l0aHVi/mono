@@ -15,14 +15,8 @@ import {
   type DemoThunk,
   type Flavor
 } from '@greypan/doc-demo-kit'
+import { akarIconsCircleCheck, lucideChevronDown, lucideChevronUp, lucideCircleAlert, lucideCopy } from '@greypan/icons'
 import type { MetaNode } from '@greypan/md-to-meta'
-import {
-  akarIconsCircleCheck,
-  lucideChevronDown,
-  lucideChevronUp,
-  lucideCircleAlert,
-  lucideCopy
-} from '@greypan/web-ui/icons'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react'
 import { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 

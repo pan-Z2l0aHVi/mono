@@ -1,10 +1,10 @@
 import '@/components/icon'
 
+import { lucideChevronRight } from '@greypan/icons'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
-import { lucideChevronRight } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 
 import style from './style.css?inline'

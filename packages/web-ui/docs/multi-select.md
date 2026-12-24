@@ -77,7 +77,7 @@ const frameworks = ref<string[]>(['vue', 'react'])
 Automatically reuses `<web-ui-option>`'s `slot="prefix"` icon inside selected tokens (supports `<web-ui-icon>` and inline `<svg>` inheriting `currentColor`; external scoped/Tailwind classes do not pierce Shadow DOM, and mutating `.icon` in-place on an existing `<web-ui-icon>` does not trigger `slotchange`). Overflow tokens collapse into a `+N` badge with a built-in popover (`trigger="hover,click"`, also keyboard-openable via `Enter` / `Space` / `ArrowDown` when focused) rendering all selected items as interactive capsule tokens.
 
 ```tsx
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -129,7 +129,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideCode, lucidePalette, lucideUser } from '@greypan/web-ui/icons'
+import { lucideCode, lucidePalette, lucideUser } from '@greypan/icons'
 import { ref } from 'vue'
 
 const selected = ref<string[]>(['juan', 'design', 'eng'])

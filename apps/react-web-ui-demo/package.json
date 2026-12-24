@@ -13,6 +13,7 @@
   "dependencies": {
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/doc-demo-kit": "workspace:*",
+    "@greypan/icons": "workspace:*",
     "@greypan/md-to-meta": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",

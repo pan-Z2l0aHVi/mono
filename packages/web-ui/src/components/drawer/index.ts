@@ -1,13 +1,13 @@
 import '@/components/button'
 import '@/components/icon'
 
+import { oouiClose } from '@greypan/icons'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 
 import modalSurface from '@/assets/modal-surface.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
-import { oouiClose } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 import { UserChangeController } from '@/shared/events/user-change'
 import { isNestedDialogEvent, trapNestedDialogTabKey } from '@/shared/focus/tabbable'

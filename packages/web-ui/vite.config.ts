@@ -4,8 +4,6 @@ import { testPorts } from '@greypan/monorepo-kit/vite'
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-import { generateIcons } from './scripts/generate-icons'
-
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
@@ -48,7 +46,6 @@ export default defineConfig({
     entry: {
       'components/index': resolve(import.meta.dirname, 'src/components/index.ts'),
       'classes/style': resolve(import.meta.dirname, 'src/classes/style.css'),
-      'icons/index': resolve(import.meta.dirname, 'src/icons/index.ts'),
       'vite/index': resolve(import.meta.dirname, 'src/vite/index.ts'),
       // `./types/*` 是对外类型入口，这些文件不在 JS 图里，必须显式列为入口才会产出 `.d.ts`。
       'types/iconify': resolve(import.meta.dirname, 'src/types/iconify.ts'),
@@ -83,16 +80,7 @@ export default defineConfig({
       // `types/iconify.ts` 只是 `export type *`，打包会让 rolldown 把依赖里的
       // `@iconify/types` 声明文件按 node_modules 路径写进产物。
       neverBundle: ['@iconify/types']
-    },
-    plugins: [
-      {
-        name: 'generate-icons',
-        async buildStart() {
-          const count = await generateIcons(import.meta.dirname)
-          this.info(`generated ${count} icons`)
-        }
-      }
-    ]
+    }
   },
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],

@@ -1,6 +1,4 @@
 import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
-import type { WebUiEditableText, WebUiInput, WebUiSegmented, WebUiSelect, WebUiSwitch } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui/components/toast'
 import {
   codexSidebar,
   icBaselinePhonelink,
@@ -23,7 +21,9 @@ import {
   lucideSun,
   lucideThumbsUp,
   tablerBrandTypescript
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiEditableText, WebUiInput, WebUiSegmented, WebUiSelect, WebUiSwitch } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useNavigate } from '@tanstack/react-router'
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 

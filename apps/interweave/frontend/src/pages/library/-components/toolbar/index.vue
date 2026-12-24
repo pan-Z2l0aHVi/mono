@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { WebUiEvent, WebUiInput } from '@greypan/web-ui'
 import {
   lucideChevronUp,
   lucideListFilter,
@@ -7,7 +6,8 @@ import {
   lucideSearch,
   lucideUndo2,
   octiconTrash16
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiEvent, WebUiInput } from '@greypan/web-ui'
 import { computed, nextTick, ref } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'

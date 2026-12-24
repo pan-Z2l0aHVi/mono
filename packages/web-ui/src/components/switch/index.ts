@@ -1,5 +1,6 @@
 import '@/components/icon'
 
+import { lucideLoaderCircle } from '@greypan/icons'
 import { html, LitElement, unsafeCSS, type PropertyValues } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
@@ -7,7 +8,6 @@ import { styleMap } from 'lit/directives/style-map.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
-import { lucideLoaderCircle } from '@/icons'
 import { customElement } from '@/shared/custom-element'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'

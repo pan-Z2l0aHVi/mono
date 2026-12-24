@@ -15,8 +15,6 @@ import {
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
-import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
-import { toast } from '@greypan/web-ui/components/toast'
 import {
   icOutlineMotionPhotosOff,
   lucideSunMoon,
@@ -27,7 +25,9 @@ import {
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded,
   octiconMarkGithub24
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { useHead } from '@unhead/vue'
 import {
   OverlayScrollbarsComponent,

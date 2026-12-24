@@ -11,7 +11,7 @@
 在默认插槽中包裹目标元素并传入 `count` 即可显示角标，需要展示 `0` 时添加 `show-zero`。
 
 ```tsx
-import { lucideBell } from '@greypan/web-ui/icons'
+import { lucideBell } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -58,7 +58,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideBell } from '@greypan/web-ui/icons'
+import { lucideBell } from '@greypan/icons'
 </script>
 ```
 

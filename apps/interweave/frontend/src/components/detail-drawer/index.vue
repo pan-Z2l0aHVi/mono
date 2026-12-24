@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { copyToClipboard } from '@greypan/browser-kit'
-import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import {
   akarIconsPlay,
   codiconEye,
@@ -12,7 +11,8 @@ import {
   pepiconsPopHashCircle,
   lucideRefreshCw,
   lucideTriangleAlert
-} from '@greypan/web-ui/icons'
+} from '@greypan/icons'
+import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'

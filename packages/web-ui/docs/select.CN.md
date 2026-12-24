@@ -75,7 +75,7 @@ const framework = ref('vue')
 通过 `<web-ui-option>` 的 `prefix` / `suffix` slot 添加图标与说明，并用 `disabled` 禁用单个选项。
 
 ```tsx
-import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFilm, lucideImage } from '@greypan/icons'
 
 export default function Demo() {
   return (
@@ -122,7 +122,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
+import { lucideFileText, lucideFilm, lucideImage } from '@greypan/icons'
 </script>
 ```
 
@@ -131,7 +131,7 @@ import { lucideFileText, lucideFilm, lucideImage } from '@greypan/web-ui/icons'
 使用 `trigger` slot 替换默认 trigger 文本，同时保留内置箭头与开合行为。
 
 ```tsx
-import { lucideGlobe } from '@greypan/web-ui/icons'
+import { lucideGlobe } from '@greypan/icons'
 import { useState } from 'react'
 
 const LABELS: Record<string, string> = { zh: '中文', en: 'English', ja: '日本語' }
@@ -167,7 +167,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideGlobe } from '@greypan/web-ui/icons'
+import { lucideGlobe } from '@greypan/icons'
 import { ref } from 'vue'
 
 const LABELS: Record<string, string> = { zh: '中文', en: 'English', ja: '日本語' }
@@ -307,7 +307,7 @@ function onOpenChange(event: WebUiEvent<WebUiSelect, 'open-change'>) {
 通过 `icon` 属性渲染仅含图标与右侧箭头的紧凑 trigger。
 
 ```tsx
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { useState } from 'react'
 
 const ICONS = { grid: lucideLayoutGrid, list: lucideList, settings: lucideSettings } as const
@@ -346,7 +346,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/web-ui/icons'
+import { lucideLayoutGrid, lucideList, lucideSettings } from '@greypan/icons'
 import { ref } from 'vue'
 
 const ICONS = { grid: lucideLayoutGrid, list: lucideList, settings: lucideSettings }
