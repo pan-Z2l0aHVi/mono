@@ -290,7 +290,11 @@ describe('PreviewDrawer', () => {
     const cfImage = await mountDrawer(
       resourceOf(fileSource({ mediaUrl: original, thumbnailUrl: cloudflareThumb }), ResourceKind.ResourceKindImage)
     )
-    expect(cfImage.host.querySelector('img')?.getAttribute('src')).toBe(original)
+    expect(cfImage.host.querySelector('img[data-preview-image-thumbnail]')?.getAttribute('src')).toBe(cloudflareThumb)
+    expect(cfImage.host.querySelector('img[data-preview-image-main]')?.getAttribute('src')).toBe(original)
+    query(cfImage.host, 'img[data-preview-image-main]').dispatchEvent(new Event('load'))
+    await nextTick()
+    expect(cfImage.host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
 
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
@@ -570,33 +574,45 @@ describe('PreviewDrawer', () => {
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
   })
 
-  it('图片加载中显示 40px spinner 与主题自适应遮罩层，且隐藏底部图片缩放控制栏，加载完成后显示控制栏', async () => {
+  it('图片渐进加载期间保留主图可见、展示缩略图底层与去遮罩居中 spinner，加载完成后卸载缩略图并显示控制栏', async () => {
     const image = resourceOf(
       fileSource({
         id: 'src-img-load',
         location: '/tmp/photo.png',
         available: true,
-        mediaUrl: '/resource-media/src-img-load'
+        mediaUrl: '/resource-media/src-img-load',
+        thumbnailUrl: '/resource-thumbnail/src-img-load'
       }),
       ResourceKind.ResourceKindImage
     )
     const { host } = await mountDrawer(image)
     await nextTick()
 
+    const videoLoading = await mountDrawer(
+      resourceOf(fileSource({ id: 'src-vid-load', location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
+    )
+    const videoSpinnerSize = Number(videoLoading.host.querySelector('web-ui-spinner')?.getAttribute('size'))
+
     const spinner = host.querySelector('web-ui-spinner')
     expect(spinner).not.toBeNull()
-    expect(spinner?.getAttribute('size')).toBe('40')
+    expect(Number(spinner?.getAttribute('size'))).toBeGreaterThan(0)
+    expect(Number(spinner?.getAttribute('size'))).toBeLessThan(videoSpinnerSize)
     expect(spinner?.parentElement?.className).toContain('z-[5]')
-    expect(spinner?.parentElement?.className).toContain('bg-[color-mix(in_srgb,var(--wui-color-page)_72%,transparent)]')
-    expect(spinner?.parentElement?.className).toContain('backdrop-blur-[4px]')
+    expect(spinner?.parentElement?.className).toContain('pointer-events-none')
+    expect(spinner?.parentElement?.className).not.toContain('backdrop-blur')
     expect(host.querySelector('[data-preview-controls]')).toBeNull()
 
-    const img = host.querySelector('img')
+    const thumb = host.querySelector('img[data-preview-image-thumbnail]')
+    expect(thumb?.getAttribute('src')).toBe('/resource-thumbnail/src-img-load')
+
+    const img = host.querySelector('img[data-preview-image-main]')
     expect(img).not.toBeNull()
+    expect(img?.closest('.invisible')).toBeNull()
     img!.dispatchEvent(new Event('load'))
     await nextTick()
 
     expect(host.querySelector('web-ui-spinner')).toBeNull()
+    expect(host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
     expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
   })
 

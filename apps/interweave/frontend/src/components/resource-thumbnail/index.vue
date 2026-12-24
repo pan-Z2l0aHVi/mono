@@ -89,13 +89,14 @@ const adaptive = useAdaptiveThumbnailUrl({
 })
 
 // 图像兜底地址：仅在图像且服务端缩略图缺席/失败/静态跳过（如 SVG）时启用纯 <img> 展示。
+// 远程 url 来源始终使用原始 location 兜底，避免列表滚动打穿原图流式代理缓存。
 const displayImageFallbackUrl = computed(() => {
   if (props.kind !== 'image') return null
+  if (props.source?.type === 'url') {
+    return props.source.location || null
+  }
   if (props.mediaUrl) {
     return props.source?.type === 'file' ? (props.source.available ? props.mediaUrl : null) : props.mediaUrl
-  }
-  if (props.source?.type === 'url' && props.source.location) {
-    return props.source.location
   }
   return null
 })

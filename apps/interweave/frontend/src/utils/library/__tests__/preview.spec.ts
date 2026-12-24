@@ -60,6 +60,36 @@ function streamResponse(chunks: Uint8Array[]): TextPreviewBody & { cancelled: ()
 }
 
 describe('resolvePreviewTarget', () => {
+  it('远程 URL 图片优先使用后端流式代理 mediaUrl，无 mediaUrl 时回落原始 location', () => {
+    const remoteLocation = 'https://' + 'example.test/photo.webp'
+    const proxied = source({
+      id: 'url-img-1',
+      type: 'url',
+      location: remoteLocation,
+      available: false
+    })
+    proxied.mediaUrl = '/resource-media/url-img-1'
+    expect(resolvePreviewTarget(resource({ kind: ResourceKind.ResourceKindImage, preferred: proxied }))).toMatchObject({
+      mode: 'image',
+      mediaUrl: '/resource-media/url-img-1',
+      externalTarget: remoteLocation
+    })
+
+    const fallback = source({
+      id: 'url-img-2',
+      type: 'url',
+      location: remoteLocation,
+      available: false
+    })
+    expect(resolvePreviewTarget(resource({ kind: ResourceKind.ResourceKindImage, preferred: fallback }))).toMatchObject(
+      {
+        mode: 'image',
+        mediaUrl: remoteLocation,
+        externalTarget: remoteLocation
+      }
+    )
+  })
+
   it('图片与视频按 kind 直连后端给的媒体地址并保留系统外跳目标', () => {
     expect(
       resolvePreviewTarget(

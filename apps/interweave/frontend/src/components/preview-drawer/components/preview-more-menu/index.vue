@@ -5,7 +5,8 @@ import {
   icOutlineContentCopy,
   lucideDownload,
   lucideExternalLink,
-  lucideInfo
+  lucideInfo,
+  lucideRotateCw
 } from '@greypan/web-ui/icons'
 import { computed, ref } from 'vue'
 
@@ -27,6 +28,7 @@ const props = defineProps<{
   defaultOpenWithName: string
   defaultOpenWithIconUrl: string | null
   fileManagerIconUrl?: string | null
+  canReload?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -36,6 +38,7 @@ const emit = defineEmits<{
   copy: [resource: ResourceView]
   download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
+  reload: []
 }>()
 
 const openWithMenuLabel = computed(() => '打开方式')
@@ -74,6 +77,11 @@ function handleCopyLocation() {
   moreDropdownRef.value?.hide?.()
   emit('copyLocation', props.source)
 }
+
+function handleReload() {
+  moreDropdownRef.value?.hide?.()
+  emit('reload')
+}
 </script>
 
 <template>
@@ -85,6 +93,10 @@ function handleCopyLocation() {
       <web-ui-dropdown-item @click="handleDetail">
         <web-ui-icon slot="prefix" :icon="lucideInfo" :size="14" />
         详情
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item v-if="canReload" @click="handleReload">
+        <web-ui-icon slot="prefix" :icon="lucideRotateCw" :size="14" />
+        重新加载
       </web-ui-dropdown-item>
       <web-ui-dropdown-item submenu>
         <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />

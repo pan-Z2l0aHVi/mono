@@ -156,7 +156,14 @@ export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarg
     // url 分支刻意排在 available 检查之前：available 只反映上次抓取元数据是否成功，
     // 不代表直链此刻是否可访问；网页页面资源由调用方经 resolveWebPreviewTarget 另开原生窗口。
     if (resource.kind === 'image') {
-      return { mode: 'image', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }
+      // 远程图像优先走 Go 后端流式代理与持久磁盘 LRU 缓存；无后端环境（如 demo）回落直链。
+      return {
+        mode: 'image',
+        source,
+        mediaUrl: source.mediaUrl || source.location,
+        externalTarget: source.location,
+        emptyReason: null
+      }
     }
     if (resource.kind === 'video') {
       return { mode: 'video', source, mediaUrl: source.location, externalTarget: source.location, emptyReason: null }

@@ -58,7 +58,7 @@ export function createGhExtensionAdapter({
       ],
       { spawn, cwd, env }
     )
-    run('git', ['push', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { spawn, cwd, env })
+    run('git', ['push', '--no-verify', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { spawn, cwd, env })
   }
 
   const createRelease = ({ tag, title, notes, prerelease, assets = [] }) => {
@@ -93,6 +93,23 @@ async function readChangelogIfPresent(changelogPath) {
   }
 }
 
+const DEFAULT_RESOLVE_TAG_ATTEMPTS = 5
+const DEFAULT_RESOLVE_TAG_DELAY_MS = 1000
+
+const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+async function resolveTagAfterPush(adapter, tag, { maxAttempts, baseDelayMs, sleep }) {
+  const attempts = Math.max(1, maxAttempts)
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const state = await adapter.resolveTag(tag)
+    if (state) return state
+    if (attempt < attempts && baseDelayMs > 0) {
+      await sleep(baseDelayMs * 2 ** (attempt - 1))
+    }
+  }
+  return null
+}
+
 export async function publishExtensionRelease({
   repository,
   manifestId,
@@ -101,7 +118,10 @@ export async function publishExtensionRelease({
   mergeSha,
   assets = [],
   changelogPath,
-  adapter
+  adapter,
+  resolveTagMaxAttempts = DEFAULT_RESOLVE_TAG_ATTEMPTS,
+  resolveTagDelayMs = DEFAULT_RESOLVE_TAG_DELAY_MS,
+  sleep = defaultSleep
 }) {
   validateReleaseIdentity({ repository, manifestId, version, mergeSha })
   const tag = `ext/${manifestId}/v${version}`
@@ -118,7 +138,11 @@ export async function publishExtensionRelease({
     }
   } else {
     await adapter.createAnnotatedTag(tag, mergeSha)
-    tagState = await adapter.resolveTag(tag)
+    tagState = await resolveTagAfterPush(adapter, tag, {
+      maxAttempts: resolveTagMaxAttempts,
+      baseDelayMs: resolveTagDelayMs,
+      sleep
+    })
     if (!tagState || !tagState.annotated || tagState.sha !== mergeSha) {
       throw new Error(`annotated tag ${tag} does not point to ${mergeSha}`)
     }

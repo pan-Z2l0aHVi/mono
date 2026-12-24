@@ -95,6 +95,27 @@ const DEFAULT_HIGHLIGHT_BYTE_LIMIT = 128 * 1024
 const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
 const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>(['unsupported-kind', 'media-unavailable'])
 
+function isRemoteImageProxyPathname(pathname: string): boolean {
+  return pathname.startsWith('/resource-media/') || /^\/s\/[^/]+\/resource-media\//.test(pathname)
+}
+
+function buildImagePreviewSrc(mediaUrl: string, reloadEpoch: number): string {
+  if (!mediaUrl || reloadEpoch <= 0) return mediaUrl
+  const isRelative = mediaUrl.startsWith('/')
+  const base = typeof window !== 'undefined' && window.location?.href ? window.location.href : 'http://localhost'
+  try {
+    const parsed = new URL(mediaUrl, base)
+    if (!isRemoteImageProxyPathname(parsed.pathname)) {
+      return mediaUrl
+    }
+    parsed.searchParams.set('refresh', '1')
+    parsed.searchParams.set('r', String(reloadEpoch))
+    return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString()
+  } catch {
+    return mediaUrl
+  }
+}
+
 function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description: string } {
   const map: Record<PreviewEmptyReason, { title: string; description: string }> = {
     'no-source': { title: '暂无可用来源', description: '该资源未关联有效文件或链接，请在详情中检查或删除此条目。' },
@@ -208,11 +229,22 @@ export function createPreviewSession(
 
   const target = scope.run(() => computed(() => resolvePreviewTarget(input.resource())))!
   const effectiveSrc = scope.run(() => computed(() => target.value.mediaUrl ?? target.value.externalTarget ?? ''))!
+  const isRemoteUrlImage = scope.run(() =>
+    computed(() => target.value.source?.type === 'url' && target.value.mode === 'image')
+  )!
+  // 远程图像仅按 source 身份/地址与手动 reloadEpoch 变更；元数据/标签/标题刷新引起的 updatedAt 变化不重建 <img>。
+  const updatedAtKey = scope.run(() =>
+    computed(() => (isRemoteUrlImage.value ? 0 : (input.resource()?.updatedAt ?? 0)))
+  )!
   const currentMediaKey = scope.run(() =>
     computed(() => {
       const source = target.value.source
-      const locationPart = source?.type === 'file' ? `|${source.location}` : ''
-      return `${source?.id ?? ''}|${source?.type ?? ''}|${input.resource()?.updatedAt ?? 0}|${effectiveSrc.value}${locationPart}`
+      const locationPart =
+        source?.type === 'file' || (source?.type === 'url' && source.location !== effectiveSrc.value)
+          ? `|${source.location}`
+          : ''
+      const reloadPart = reloadEpoch.value > 0 ? `|r${reloadEpoch.value}` : ''
+      return `${source?.id ?? ''}|${source?.type ?? ''}|${updatedAtKey.value}|${effectiveSrc.value}${locationPart}${reloadPart}`
     })
   )!
   const state = scope.run(() => computed(() => currentState.value))!
@@ -318,20 +350,29 @@ export function createPreviewSession(
 
   scope.run(() => {
     watch(
-      () =>
-        [
-          input.open(),
-          input.resource()?.id ?? null,
-          target.value.mode,
-          effectiveSrc.value,
-          target.value.source?.id ?? null,
-          target.value.source?.type ?? null,
-          target.value.source?.location ?? '',
-          input.resource()?.updatedAt ?? 0,
-          target.value.emptyReason ?? null,
-          target.value.language ?? '',
-          reloadEpoch.value
-        ] as const,
+      [() => input.open(), () => target.value.source?.id ?? null, () => target.value.source?.location ?? ''],
+      () => {
+        if (reloadEpoch.value !== 0) {
+          reloadEpoch.value = 0
+        }
+      },
+      { flush: 'sync' }
+    )
+
+    watch(
+      [
+        () => input.open(),
+        () => input.resource()?.id ?? null,
+        () => target.value.mode,
+        () => effectiveSrc.value,
+        () => target.value.source?.id ?? null,
+        () => target.value.source?.type ?? null,
+        () => target.value.source?.location ?? '',
+        () => updatedAtKey.value,
+        () => target.value.emptyReason ?? null,
+        () => target.value.language ?? '',
+        () => reloadEpoch.value
+      ],
       ([open]) => {
         const request = cancelInFlight()
         if (!open) {
@@ -358,7 +399,7 @@ export function createPreviewSession(
           currentState.value = {
             kind: 'image',
             mediaKey: currentMediaKey.value,
-            src: resolved.mediaUrl ?? '',
+            src: buildImagePreviewSrc(resolved.mediaUrl ?? '', reloadEpoch.value),
             status: 'loading'
           }
           return

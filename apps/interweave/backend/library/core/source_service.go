@@ -99,6 +99,7 @@ func (s *Library) AddSource(
 		writeReq.sourceID = emptyOnlySourceID
 		writeReq.afterCommit = func(ingestResult) {
 			s.invalidateSourceThumbnails(emptyOnlySourceID)
+			s.invalidateSourceRemoteImages(emptyOnlySourceID)
 			s.clearMediaProbeState(emptyOnlySourceID)
 		}
 	}
@@ -287,6 +288,7 @@ func (s *Library) ReplaceSourceWithOptions(
 		afterCommit: func(ingestResult) {
 			affectedSources := append([]string{sourceID}, displacedSourceIDs...)
 			s.invalidateSourceThumbnails(affectedSources...)
+			s.invalidateSourceRemoteImages(affectedSources...)
 			for _, sid := range affectedSources {
 				s.clearMediaProbeState(sid)
 			}
@@ -507,6 +509,7 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 		return nil, err
 	}
 
+	s.invalidateSourceRemoteImages(sourceID)
 	s.clearMediaProbeState(sourceID)
 	s.resyncIndex()
 	if affectedFolderID != "" {

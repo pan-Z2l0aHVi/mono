@@ -128,12 +128,13 @@ type Library struct {
 	mapQueries storage.MapStore
 	sync       storage.SyncStore
 	// indexSync、previews、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
-	indexSync            SourceIndexSync
-	previews             PendingPreviewStore
-	onLibraryChanged     func(LibraryChangeEvent)
-	thumbnailInvalidator func(sourceID string)
-	safeFetcher          *remote.Fetcher
-	protectedDirs        []string
+	indexSync              SourceIndexSync
+	previews               PendingPreviewStore
+	onLibraryChanged       func(LibraryChangeEvent)
+	thumbnailInvalidator   func(sourceID string)
+	remoteImageInvalidator func(sourceID string)
+	safeFetcher            *remote.Fetcher
+	protectedDirs          []string
 	// recovery 拥有找回扫描的会话状态机；扫描算法是本服务的 ScanRecovery。
 	recovery *RecoveryScanRunner
 	// hashBackfill 是独立可取消的低优先级增量哈希回填协程。
@@ -199,8 +200,13 @@ func (s *Library) SetThumbnailInvalidator(fn func(sourceID string)) {
 	s.thumbnailInvalidator = fn
 }
 
-func (s *Library) invalidateSourceThumbnails(sourceIDs ...string) {
-	if s == nil || s.thumbnailInvalidator == nil {
+// SetRemoteImageInvalidator 注入源级远程原图预览缓存失效回调（assets.RemoteImageCache.InvalidateSource），由 runtime.go 装配。
+func (s *Library) SetRemoteImageInvalidator(fn func(sourceID string)) {
+	s.remoteImageInvalidator = fn
+}
+
+func invokeSourceInvalidator(fn func(sourceID string), sourceIDs ...string) {
+	if fn == nil {
 		return
 	}
 	seen := make(map[string]struct{}, len(sourceIDs))
@@ -212,8 +218,22 @@ func (s *Library) invalidateSourceThumbnails(sourceIDs ...string) {
 			continue
 		}
 		seen[sid] = struct{}{}
-		s.thumbnailInvalidator(sid)
+		fn(sid)
 	}
+}
+
+func (s *Library) invalidateSourceThumbnails(sourceIDs ...string) {
+	if s == nil {
+		return
+	}
+	invokeSourceInvalidator(s.thumbnailInvalidator, sourceIDs...)
+}
+
+func (s *Library) invalidateSourceRemoteImages(sourceIDs ...string) {
+	if s == nil {
+		return
+	}
+	invokeSourceInvalidator(s.remoteImageInvalidator, sourceIDs...)
 }
 
 // SetURLHeaderProber 替换待预览无扩展名 URL 的响应头探测器（默认在 NewLibrary 中使用 fetcher；供测试注入）。
