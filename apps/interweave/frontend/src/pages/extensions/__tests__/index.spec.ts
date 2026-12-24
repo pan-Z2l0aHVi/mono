@@ -1,10 +1,40 @@
+import { materialSymbolsExtensionOutlineSharp } from '@greypan/web-ui/icons'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-import ExtensionsPage from '@/pages/extensions/index.vue'
 import type { ExtensionsRuntime, ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
+
+const { mockCanGoBack, mockCanGoForward } = vi.hoisted(() => ({
+  mockCanGoBack: { value: false },
+  mockCanGoForward: { value: false }
+}))
+
+vi.mock('@/composables/use-history-nav', async () => {
+  const { ref: vueRef } = await import('vue')
+  const backRef = vueRef(false)
+  const forwardRef = vueRef(false)
+  Object.defineProperty(mockCanGoBack, 'value', {
+    get: () => backRef.value,
+    set: (v: boolean) => {
+      backRef.value = v
+    }
+  })
+  Object.defineProperty(mockCanGoForward, 'value', {
+    get: () => forwardRef.value,
+    set: (v: boolean) => {
+      forwardRef.value = v
+    }
+  })
+  return {
+    canGoBack: backRef,
+    canGoForward: forwardRef
+  }
+})
+
+import ExtensionsPage from '@/pages/extensions/index.vue'
 
 async function flush() {
   await Promise.resolve()
@@ -13,11 +43,24 @@ async function flush() {
   await nextTick()
 }
 
+function makeTestRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/extensions', component: ExtensionsPage }
+    ]
+  })
+}
+
 let container: HTMLElement | null = null
 
 afterEach(() => {
   container?.remove()
   container = null
+  mockCanGoBack.value = false
+  mockCanGoForward.value = false
+  vi.restoreAllMocks()
 })
 
 describe('ExtensionsPage (/extensions)', () => {
@@ -25,15 +68,15 @@ describe('ExtensionsPage (/extensions)', () => {
     setActivePinia(createPinia())
   })
 
-  it('renders minimalist extension cards and one placeholder card without search or filters', async () => {
+  it('renders header PageHistoryNav, large title with extension icon, minimalist cards, and placeholder card', async () => {
     const items: ExtensionState[] = [
       {
         manifest: {
           schemaVersion: 1,
           id: 'builtin.document-editor',
-          name: '文档编辑',
-          version: '0.1.0',
-          description: '在预览中直接编辑纯文本与 Markdown 文档',
+          name: '纯文本编辑',
+          version: '0.2.0',
+          description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log',
           connectivity: 'offline'
         },
         source: 'builtin',
@@ -57,12 +100,49 @@ describe('ExtensionsPage (/extensions)', () => {
     const store = useExtensionsStore()
     store.setRuntimeForTest(rt)
 
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+    const backSpy = vi.spyOn(router, 'back').mockImplementation(() => {})
+    const forwardSpy = vi.spyOn(router, 'forward').mockImplementation(() => {})
+
     container = document.createElement('div')
     document.body.appendChild(container)
     const app = createApp({ render: () => h(ExtensionsPage) })
     app.use(pinia)
+    app.use(router)
     app.mount(container)
     await flush()
+
+    // 顶栏包含同级底层 data-window-drag 与页面前进/后退导航
+    const header = container.querySelector('header[slot="header"]')
+    expect(header).not.toBeNull()
+    expect(header?.querySelector(':scope > [data-window-drag]')).not.toBeNull()
+    const navGroup = header?.querySelector('web-ui-button-group[aria-label="页面导航"]')
+    expect(navGroup).not.toBeNull()
+
+    const backBtn = navGroup?.querySelector('web-ui-button[aria-label="后退"]') as HTMLElement
+    const forwardBtn = navGroup?.querySelector('web-ui-button[aria-label="前进"]') as HTMLElement
+    expect(backBtn.hasAttribute('disabled')).toBe(true)
+    expect(forwardBtn.hasAttribute('disabled')).toBe(true)
+
+    mockCanGoBack.value = true
+    mockCanGoForward.value = true
+    await flush()
+    expect(backBtn.hasAttribute('disabled')).toBe(false)
+    expect(forwardBtn.hasAttribute('disabled')).toBe(false)
+    backBtn.click()
+    forwardBtn.click()
+    expect(backSpy).toHaveBeenCalledTimes(1)
+    expect(forwardSpy).toHaveBeenCalledTimes(1)
+
+    // 主内容区顶部包含大字标题与统一扩展图标
+    const main = container.querySelector('main')
+    const heading = main?.querySelector('h1')
+    expect(heading?.textContent?.trim()).toBe('扩展中心')
+    const titleIcon = heading?.previousElementSibling as (HTMLElement & { icon?: unknown }) | null
+    expect(titleIcon?.tagName.toLowerCase()).toBe('web-ui-icon')
+    expect(titleIcon?.icon).toBe(materialSymbolsExtensionOutlineSharp)
 
     // 极简页面：无搜索框、无筛选控件
     expect(container.querySelector('input[type="search"]')).toBeNull()
@@ -70,7 +150,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     const cards = container.querySelectorAll('[data-extension-card]')
     expect(cards).toHaveLength(1)
-    expect(cards[0]!.textContent).toContain('文档编辑')
+    expect(cards[0]!.textContent).toContain('纯文本编辑')
     expect(cards[0]!.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
     expect(cards[0]!.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
     expect(cards[0]!.querySelector('[data-extension-status]')?.textContent?.trim()).toBe('未启用')

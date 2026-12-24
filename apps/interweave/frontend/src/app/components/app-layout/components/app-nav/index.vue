@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   ciSettingsFuture,
-  lucideBoxes,
+  materialSymbolsExtensionOutlineSharp,
   lucideGalleryVerticalEnd,
   lucideGraphStar,
   withiconsShapes
@@ -31,7 +31,7 @@ const navItems = computed(
       { key: 'library', label: '资源库', path: '/library', icon: withiconsShapes },
       { key: 'gallery', label: '画廊', path: '/gallery', icon: lucideGalleryVerticalEnd },
       { key: 'map', label: '星图', path: '/map', icon: lucideGraphStar },
-      { key: 'extensions', label: '扩展中心', path: '/extensions', icon: lucideBoxes }
+      { key: 'extensions', label: '扩展中心', path: '/extensions', icon: materialSymbolsExtensionOutlineSharp }
     ] as const
 )
 

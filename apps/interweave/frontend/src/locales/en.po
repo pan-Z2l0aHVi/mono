@@ -2549,11 +2549,9 @@ msgid "本地文件当前不可用，无法编辑。"
 msgstr "Local file is currently unavailable for editing."
 
 #: src/extensions/builtin.document-editor/preview.vue
-#: src/extensions/builtin.document-editor/preview.vue
 msgid "撤销"
 msgstr "Undo"
 
-#: src/extensions/builtin.document-editor/preview.vue
 #: src/extensions/builtin.document-editor/preview.vue
 msgid "重做"
 msgstr "Redo"
@@ -2628,3 +2626,19 @@ msgstr "Click a tag to quickly toggle exclusion"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除无标签筛选"
 msgstr "Remove untagged filter"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "编辑历史"
+msgstr "Edit history"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "已暂停"
+msgstr "Paused"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "只读 · 未保存"
+msgstr "Read-only · Unsaved"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "未保存"
+msgstr "Unsaved"

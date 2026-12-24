@@ -66,6 +66,44 @@ export interface ExtensionResourceContext {
   available: boolean
 }
 
+export interface ExtensionThemeTokens {
+  readonly accent: string
+  readonly onAccent: string
+  readonly surface: string
+  readonly text: string
+  readonly textSecondary: string
+  readonly border: string
+  readonly danger: string
+}
+
+export const EXTENSION_THEME_TOKENS: ExtensionThemeTokens = Object.freeze({
+  accent: 'var(--wui-color-accent)',
+  onAccent: 'var(--wui-color-on-accent)',
+  surface: 'var(--wui-color-surface)',
+  text: 'var(--wui-color-text)',
+  textSecondary: 'var(--wui-color-text-secondary)',
+  border: 'var(--wui-color-border)',
+  danger: 'var(--wui-color-danger)'
+})
+
+export interface ExtensionTheme {
+  /** 用户外观偏好：跟随系统 / 浅色 / 深色 */
+  readonly appearance: 'system' | 'light' | 'dark'
+  /**
+   * 用户显式覆盖的强调色值（如十六进制色值）；
+   * 未覆盖（跟随宿主默认浅/深色分档）时为空字符串 `''`，DOM 样式一律优先消费 `tokens.accent`。
+   */
+  readonly accent: string
+  /**
+   * 与 `accent` 配套的前景色；未覆盖强调色时为空字符串 `''`，DOM 样式一律优先消费 `tokens.onAccent`。
+   */
+  readonly onAccent: string
+  /** 是否启用减弱动效 */
+  readonly reducedMotion: boolean
+  /** 宿主统一暴露的 CSS 变量表达式（始终非空），为内置与第三方扩展的首选样式消费入口 */
+  readonly tokens: ExtensionThemeTokens
+}
+
 export interface ExtensionHost {
   context: {
     slot: string
@@ -90,6 +128,7 @@ export interface ExtensionHost {
   ui: {
     toast(message: string, type?: 'info' | 'success' | 'error'): void
     confirm(options: { title: string; message: string }): Promise<boolean>
+    theme: ExtensionTheme
   }
   invoke<T = unknown>(action: string, payload?: unknown): Promise<T>
   setDirty(dirty: boolean): void
@@ -100,6 +139,10 @@ export interface ExtensionHost {
 
 export interface ExtensionMountHandle {
   unmount(): void
+  /**
+   * 宿主状态更新回调（必须幂等）：除资源切换外，主题、语种或只读态变更也会触发本回调，
+   * 扩展应仅在 `nextHost.context.resource` 标识变化时重载文档，不得因主题切换冲掉草稿。
+   */
   update?(nextHost: ExtensionHost): void
 }
 

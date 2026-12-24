@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideRedo2, lucideRotateCcw, lucideUndo2 } from '@greypan/web-ui/icons'
+import { lucideRedo2, lucideUndo2, radixIconsReset } from '@greypan/web-ui/icons'
 import { useRefHistory } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -7,6 +7,7 @@ import type { ExtensionHost } from '@/services/extensions'
 import { TEXT_PREVIEW_BYTE_LIMIT } from '@/utils/library/preview'
 
 const AUTOSAVE_DEBOUNCE_MS = 300
+const SAVING_INDICATOR_DELAY_MS = 180
 
 const props = defineProps<{
   host: ExtensionHost
@@ -25,10 +26,12 @@ const loadError = ref('')
 const saveError = ref('')
 const conflictError = ref(false)
 const isComposing = ref(false)
+const showSavingStatus = ref(false)
 
 let loadSeq = 0
 let sessionSeq = 0
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let savingIndicatorTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSave = false
 let inFlightSavePromise: Promise<void> | null = null
 let lastToastedError = ''
@@ -54,6 +57,10 @@ const revertDisabled = computed(() => !isInteractive.value || !isModifiedFromIni
 // wuchale-vue 会跳过 <textarea> 等保留空白元素上的静态属性文案，放在 script 中确保提取并响应语种切换。
 const editorPlaceholder = computed(() => '开始输入内容…')
 const editorAriaLabel = computed(() => '纯文本编辑器')
+const historyGroupAriaLabel = computed(() => '编辑历史')
+const undoLabel = computed(() => '撤销')
+const redoLabel = computed(() => '重做')
+const editorCaretColor = computed(() => props.host.ui.theme.tokens.accent)
 
 const textEncoder = new TextEncoder()
 
@@ -80,6 +87,13 @@ function clearDebounceTimer() {
   if (debounceTimer !== null) {
     clearTimeout(debounceTimer)
     debounceTimer = null
+  }
+}
+
+function clearSavingIndicatorTimer() {
+  if (savingIndicatorTimer !== null) {
+    clearTimeout(savingIndicatorTimer)
+    savingIndicatorTimer = null
   }
 }
 
@@ -430,8 +444,23 @@ watch(
   }
 )
 
+watch([saving, saveError, conflictError, isReadonly], ([isSaving, hasError, hasConflict, readonly]) => {
+  clearSavingIndicatorTimer()
+  if (!isSaving || hasError || hasConflict || readonly) {
+    showSavingStatus.value = false
+    return
+  }
+  savingIndicatorTimer = setTimeout(() => {
+    savingIndicatorTimer = null
+    if (saving.value && !saveError.value && !conflictError.value && !isReadonly.value) {
+      showSavingStatus.value = true
+    }
+  }, SAVING_INDICATOR_DELAY_MS)
+})
+
 onBeforeUnmount(() => {
   clearDebounceTimer()
+  clearSavingIndicatorTimer()
   // 若 signal 已被宿主 abort，说明用户已确认放弃未保存修改，跳过卸载回写。
   const snapshot = !props.host.signal.aborted && canAutoSave() ? captureCurrentSnapshot() : null
   unmounted = true
@@ -448,56 +477,68 @@ defineExpose({
 </script>
 
 <template>
-  <div
-    class="flex h-full min-h-0 w-full flex-col bg-(--wui-color-surface) text-(--wui-color-text)"
-    data-extension-id="builtin.document-editor"
-  >
+  <div class="flex h-full min-h-0 w-full flex-col text-(--wui-color-text)" data-extension-id="builtin.document-editor">
     <div class="flex shrink-0 items-center justify-between gap-3 border-b border-(--interweave-divider) px-4 py-2.5">
-      <div class="flex min-w-0 items-center gap-1.5">
-        <web-ui-button
-          variant="ghost"
-          size="28"
-          :disabled="undoDisabled"
-          aria-label="撤销"
-          data-action="undo"
-          @click="handleUndo"
-        >
-          <web-ui-icon slot="prefix" :icon="lucideUndo2" :size="15" />
-          撤销
-        </web-ui-button>
-        <web-ui-button
-          variant="ghost"
-          size="28"
-          :disabled="redoDisabled"
-          aria-label="重做"
-          data-action="redo"
-          @click="handleRedo"
-        >
-          <web-ui-icon slot="prefix" :icon="lucideRedo2" :size="15" />
-          重做
-        </web-ui-button>
+      <div class="flex min-w-0 items-center">
+        <web-ui-button-group :aria-label="historyGroupAriaLabel">
+          <web-ui-tooltip :content="undoLabel" portal>
+            <web-ui-button icon :disabled="undoDisabled" :aria-label="undoLabel" data-action="undo" @click="handleUndo">
+              <web-ui-icon :icon="lucideUndo2" :size="16" />
+            </web-ui-button>
+          </web-ui-tooltip>
+          <web-ui-tooltip :content="redoLabel" portal>
+            <web-ui-button icon :disabled="redoDisabled" :aria-label="redoLabel" data-action="redo" @click="handleRedo">
+              <web-ui-icon :icon="lucideRedo2" :size="16" />
+            </web-ui-button>
+          </web-ui-tooltip>
+        </web-ui-button-group>
       </div>
 
       <div class="flex min-w-0 items-center gap-2">
-        <span v-if="saving" class="text-xs text-(--wui-color-text-secondary)" data-save-status="saving"> 保存中… </span>
-        <web-ui-button
-          v-else-if="saveError"
-          variant="ghost"
-          size="24"
-          class="text-(--wui-color-danger)"
-          :disabled="isReadonly"
-          data-action="retry-save"
-          @click="handleRetrySave"
-        >
-          保存失败 · 重试
-        </web-ui-button>
-        <span
-          v-else-if="!loading && !loadError && !conflictError && !hasUnsavedChanges"
-          class="text-xs text-(--wui-color-text-secondary)"
-          data-save-status="saved"
-        >
-          已保存
-        </span>
+        <div class="inline-flex min-w-16 shrink-0 items-center justify-end whitespace-nowrap" data-save-status-slot>
+          <web-ui-button
+            v-if="saveError"
+            variant="ghost"
+            size="24"
+            class="text-(--wui-color-danger)"
+            :disabled="isReadonly"
+            data-action="retry-save"
+            @click="handleRetrySave"
+          >
+            保存失败 · 重试
+          </web-ui-button>
+          <span v-else-if="conflictError" class="text-xs text-(--wui-color-danger)" data-save-status="conflict">
+            已暂停
+          </span>
+          <span
+            v-else-if="isReadonly && hasUnsavedChanges"
+            class="text-xs text-(--wui-color-text-secondary)"
+            data-save-status="readonly-unsaved"
+          >
+            只读 · 未保存
+          </span>
+          <span
+            v-else-if="showSavingStatus"
+            class="text-xs text-(--wui-color-text-secondary)"
+            data-save-status="saving"
+          >
+            保存中…
+          </span>
+          <span
+            v-else-if="!loading && !loadError && hasUnsavedChanges"
+            class="text-xs text-(--wui-color-text-tertiary)"
+            data-save-status="unsaved"
+          >
+            未保存
+          </span>
+          <span
+            v-else-if="!loading && !loadError"
+            class="text-xs text-(--wui-color-text-secondary)"
+            data-save-status="saved"
+          >
+            已保存
+          </span>
+        </div>
 
         <web-ui-button
           variant="secondary"
@@ -506,7 +547,7 @@ defineExpose({
           data-action="revert"
           @click="handleRevertToInitial"
         >
-          <web-ui-icon slot="prefix" :icon="lucideRotateCcw" :size="14" />
+          <web-ui-icon slot="prefix" :icon="radixIconsReset" :size="14" />
           撤销改动
         </web-ui-button>
       </div>
@@ -541,6 +582,7 @@ defineExpose({
         spellcheck="false"
         :placeholder="editorPlaceholder"
         :aria-label="editorAriaLabel"
+        :style="{ caretColor: editorCaretColor }"
         class="box-border min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-6 pt-5 pb-16 font-mono text-[13px] leading-[1.7] text-inherit outline-none"
         @input="onInput"
         @compositionstart="onCompositionStart"

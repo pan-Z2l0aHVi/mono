@@ -2549,11 +2549,9 @@ msgid "本地文件当前不可用，无法编辑。"
 msgstr "本地文件当前不可用，无法编辑。"
 
 #: src/extensions/builtin.document-editor/preview.vue
-#: src/extensions/builtin.document-editor/preview.vue
 msgid "撤销"
 msgstr "撤销"
 
-#: src/extensions/builtin.document-editor/preview.vue
 #: src/extensions/builtin.document-editor/preview.vue
 msgid "重做"
 msgstr "重做"
@@ -2628,3 +2626,19 @@ msgstr "点选标签可快速切换排除"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除无标签筛选"
 msgstr "移除无标签筛选"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "编辑历史"
+msgstr "编辑历史"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "已暂停"
+msgstr "已暂停"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "只读 · 未保存"
+msgstr "只读 · 未保存"
+
+#: src/extensions/builtin.document-editor/preview.vue
+msgid "未保存"
+msgstr "未保存"

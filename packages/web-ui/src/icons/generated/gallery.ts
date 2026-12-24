@@ -143,6 +143,7 @@ import lucideWrench from './lucide-wrench'
 import lucideX from './lucide-x'
 import lucideZoomIn from './lucide-zoom-in'
 import lucideZoomOut from './lucide-zoom-out'
+import materialSymbolsExtensionOutlineSharp from './material-symbols-extension-outline-sharp'
 import materialSymbolsMotionPhotosAutoOutlineRounded from './material-symbols-motion-photos-auto-outline-rounded'
 import materialSymbolsMotionPhotosOnOutlineRounded from './material-symbols-motion-photos-on-outline-rounded'
 import materialSymbolsMotionSensorActiveRounded from './material-symbols-motion-sensor-active-rounded'
@@ -322,6 +323,7 @@ export const iconGallery: Record<string, IconifyIcon> = {
   lucideX,
   lucideZoomIn,
   lucideZoomOut,
+  materialSymbolsExtensionOutlineSharp,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded,
   materialSymbolsMotionSensorActiveRounded,

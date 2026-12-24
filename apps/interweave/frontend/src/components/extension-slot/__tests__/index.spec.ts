@@ -3,7 +3,12 @@ import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
 import PlainTextEditor from '@/extensions/builtin.document-editor/preview.vue'
-import type { ExtensionHost, ExtensionsRuntime, ExtensionState } from '@/services/extensions'
+import {
+  EXTENSION_THEME_TOKENS,
+  type ExtensionHost,
+  type ExtensionsRuntime,
+  type ExtensionState
+} from '@/services/extensions'
 
 function makeExtensionState(id = 'builtin.document-editor'): ExtensionState {
   return {
@@ -55,7 +60,14 @@ function makeHost(overrides: Partial<ExtensionHost> = {}): ExtensionHost {
     },
     ui: {
       toast: vi.fn<(...args: any[]) => any>(),
-      confirm: vi.fn<(...args: any[]) => any>(async () => true)
+      confirm: vi.fn<(...args: any[]) => any>(async () => true),
+      theme: {
+        appearance: 'system',
+        accent: '',
+        onAccent: '',
+        reducedMotion: false,
+        tokens: EXTENSION_THEME_TOKENS
+      }
     },
     invoke: vi.fn<(...args: any[]) => any>(),
     setDirty: vi.fn<(...args: any[]) => any>(),
