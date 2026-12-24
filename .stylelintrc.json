@@ -18,7 +18,8 @@
     "no-empty-source": null,
     "declaration-empty-line-before": null,
     "custom-property-empty-line-before": null,
-    "import-notation": "string"
+    "import-notation": "string",
+    "unit-disallowed-list": ["rem"]
   },
   "overrides": [
     {
@@ -36,6 +37,12 @@
             "ignoreAtRules": ["theme", "utility", "custom-variant", "source"]
           }
         ]
+      }
+    },
+    {
+      "files": ["packages/app-scrollbars/**/*.{css,scss,less,vue}"],
+      "rules": {
+        "selector-pseudo-element-disallowed-list": ["/^-webkit-scrollbar/"]
       }
     }
   ]

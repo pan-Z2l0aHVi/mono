@@ -4,7 +4,7 @@
 
 ## 运行时与依赖边界
 
-- **零运行时外部依赖**：只用 Node 内置模块与 Pi 扩展 API，不引入 `workspace:*` 或第三方运行时包，不写仅构建期注入的语法（如 `import.meta.env`）。
+- **零运行时外部依赖**（由 `check-policy` 强制）：由 Pi jiti 直接加载不经打包，仅用 Node 内置模块与相对导入。
 - **Pi 宿主类型**：声明维护在 [`src/pi-types.ts`](./src/pi-types.ts)（对照真实宿主 `dist/core/extensions/types.d.ts`），不安装 `@earendil-works/pi-coding-agent`（会拖入 provider 闭包并污染根 `allowBuilds`）。
 - **脚本落点与退出序**：`scripts/run-headless.mjs` 须保持纯 JS 零外部依赖；放在 `scripts/` 而非 `bin/`（根 `.gitignore` 排除了 `bin/`）；子进程 `close` 真实退出码优先于信号合成码，且必须等 `eventsStream.end()` flush 回调后再 `process.exit`（否则截断末尾 JSONL 丢 `session_id`）。
 
