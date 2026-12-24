@@ -263,23 +263,23 @@ describe('official-website Interweave components', () => {
     const qwen = screen.getByRole('link', { name: '千问办公' })
     const qwenSources = Array.from(qwen.querySelectorAll('img')).map(img => img.getAttribute('src'))
     expect(qwenSources).toEqual([
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-light.png`,
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/qianwen-dark.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/qianwen-light.png`,
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/qianwen-dark.png`
     ])
     const doubao = screen.getByRole('link', { name: '豆包工作' }).querySelector('img')
     expect(doubao?.getAttribute('src')).toBe(
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/doubao-work.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/doubao-work.png`
     )
 
     cleanup()
     const header = renderWithProviders(<SiteHeader />)
     expect(header.container.querySelector('img')?.getAttribute('src')).toBe(
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/logo.png`
     )
     cleanup()
     const footer = renderWithProviders(<SiteFooter />)
     expect(footer.container.querySelector('img')?.getAttribute('src')).toBe(
-      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+      `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/logo.png`
     )
 
     cleanup()
@@ -292,7 +292,7 @@ describe('official-website Interweave components', () => {
       downloadLogos.every(
         src =>
           src ===
-          `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=160,quality=95,format=webp/official-website/interweave/logo.png`
+          `${DEFAULT_CDN_ORIGIN}/cdn-cgi/image/width=80,quality=95,format=webp/official-website/interweave/logo.png`
       )
     ).toBe(true)
   })

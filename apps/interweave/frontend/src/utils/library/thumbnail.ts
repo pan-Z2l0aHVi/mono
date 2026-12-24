@@ -11,7 +11,7 @@ export const THUMBNAIL_MAX_EDGE = 320
 export const THUMBNAIL_JPEG_QUALITY = 0.82
 
 /** 后端动态压缩图预设分桶档位（物理像素最长边，升序）。 */
-export const THUMBNAIL_SIZE_TIERS = [160, 320, 640, 960, 1280] as const
+export const THUMBNAIL_SIZE_TIERS = [80, 160, 320, 640, 960, 1280] as const
 export const DEFAULT_THUMBNAIL_SIZE = 320
 
 /** 黑帧采样画布边长：32×32 足以判定平均亮度，避免在原尺寸画布上频繁 getImageData。 */
@@ -78,7 +78,7 @@ export function appendQueryParam(url: string, key: string, value: string): strin
 }
 
 /**
- * 根据 CSS 宽高与设备像素比选择后端缩略图档位（160 / 320 / 640 / 960 / 1280）。
+ * 根据 CSS 宽高与设备像素比选择后端缩略图档位（80 / 160 / 320 / 640 / 960 / 1280）。
  * 非正或非法尺寸回退 `currentTier ?? DEFAULT_THUMBNAIL_SIZE`；正尺寸委托 `selectSizeTier`
  * （含 `1e-6` 浮点容差，仅当 `currentTier` 为预设档位时应用 `0.92` / `16px` 滞后降档）。
  */

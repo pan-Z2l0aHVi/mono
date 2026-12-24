@@ -54,7 +54,9 @@ func TestParseThumbnailSizeTiersAndClamp(t *testing.T) {
 		{"abc", 320},
 		{"0", 320},
 		{"-100", 320},
-		{"80", 160},
+		{"40", 80},
+		{"80", 80},
+		{"81", 160},
 		{"160", 160},
 		{"161", 320},
 		{"320", 320},
@@ -370,7 +372,8 @@ func TestRemoteBufferCapSharedSingleflightWaiters(t *testing.T) {
 		},
 	})
 
-	const n = 5
+	tiers := []string{"80", "160", "320", "640", "960", "1280"}
+	n := len(tiers)
 	for i := 0; i < n; i++ {
 		id := "url-big-" + string(rune('a'+i))
 		if _, err := db.SqlDB().Exec(`INSERT INTO resources (id, title, note, created_at, updated_at) VALUES (?, 'big', '', 1, 1)`, "res-"+id); err != nil {
@@ -389,7 +392,6 @@ func TestRemoteBufferCapSharedSingleflightWaiters(t *testing.T) {
 
 	var wg sync.WaitGroup
 	recs := make([]*httptest.ResponseRecorder, n)
-	tiers := []string{"160", "320", "640", "960", "1280"}
 	for i := 0; i < n; i++ {
 		recs[i] = httptest.NewRecorder()
 		idx := i
