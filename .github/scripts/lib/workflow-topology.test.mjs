@@ -2919,7 +2919,19 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   assert.match(extRelease, /sync-extension-versions\.mjs --check/)
   assert.match(extRelease, /detect-changed-extensions\.mjs/)
   assert.match(extRelease, /publish-extension-release\.mjs/)
+  assert.match(
+    workflowJob(extRelease, 'publish'),
+    /mise-install: \$\{\{ matrix\.hasBackend && 'node pnpm go' \|\| 'node pnpm' \}\}/,
+    'extensions-release publish job runs pnpm install/build and must install pnpm via mise'
+  )
   assert.doesNotMatch(extRelease, /TURBO_TOKEN/)
+
+  const setupDepsAction = fs.readFileSync(path.join(repoRoot, '.github/actions/setup-deps/action.yml'), 'utf8')
+  assert.match(
+    setupDepsAction,
+    /pnpm_store_path="\$\(pnpm store path\)"[\s\S]*if \[ -z "\$pnpm_store_path" \]; then[\s\S]*echo "path=\$\{pnpm_store_path\}"/,
+    'setup-deps must capture and validate pnpm store path outside echo so missing pnpm fails immediately'
+  )
 }
 
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')

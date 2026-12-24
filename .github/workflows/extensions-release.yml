@@ -82,7 +82,7 @@ jobs:
 
       - uses: ./.github/actions/setup-deps
         with:
-          mise-install: ${{ matrix.hasBackend && 'node go' || 'node' }}
+          mise-install: ${{ matrix.hasBackend && 'node pnpm go' || 'node pnpm' }}
           go-cache: ${{ matrix.hasBackend && 'true' || 'false' }}
 
       - name: Build extension SDK and target extension
