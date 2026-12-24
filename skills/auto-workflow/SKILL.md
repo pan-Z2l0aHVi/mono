@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 - **单点真相在仓库**：按仓库自身的 `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、CI 配置、审查机器人与合并门禁规则执行。
 - **Brief（硬阻塞升级）**：仅在遇到不可调和的约束冲突、超出授权的高危不可逆决策、权限/凭据缺失、外部基础设施故障，或阶段 5 的非收敛终止状态时暂停。暂停时输出紧凑 `Brief`（已完成阶段、精确阻塞点、带推荐项的可选方案、产物/PR 链接）；选项有界时用交互式弹窗问答呈现。
-- **子技能委派**：按规范名调用本仓内置的 [`adversarial-plan-review`](../adversarial-plan-review/SKILL.md)，以及客户端已安装的 `grill-me`、`research`、`code-review`、`pr`。若当前运行时受限于显式调用门禁或未安装某子技能，优先按本阶段目标与完成标准直接内联执行；仅当缺失能力导致该阶段无法闭环时，输出 `Brief` 提示用户补充触发。
+- **子技能委派**：按规范名调用本仓内置的 [`adversarial-plan-review`](../adversarial-plan-review/SKILL.md)，以及客户端已安装的 `grill-me`、`research`、`code-review`、`pr`。若其他子技能受限于显式调用门禁或未安装，优先按本阶段目标与完成标准直接内联执行；唯独阶段 5 的 `adversarial-plan-review` 须保持上下文隔离，不可内联自审，无法调用时直接输出 `Brief` 提示用户补充触发。
 
 ## 阶段 0：断点定阶与进度清单
 
