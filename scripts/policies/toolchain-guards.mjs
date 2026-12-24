@@ -73,12 +73,16 @@ function checkVueAppsRunVueTsc(root, vueApps) {
 
 async function checkVueNotIgnoredInViteConfig(root, loadViteConfig) {
   const configPath = path.join(root, 'vite.config.ts')
-  if (!fs.existsSync(configPath)) return []
+  if (!fs.existsSync(configPath)) {
+    return ['vue-lint-not-ignored: missing root vite.config.ts']
+  }
   const config = loadViteConfig
     ? await loadViteConfig(configPath)
     : (await import(`${pathToFileURL(configPath).href}?t=${Date.now()}`)).default
   const patterns = config?.lint?.ignorePatterns
-  if (!Array.isArray(patterns)) return []
+  if (!Array.isArray(patterns)) {
+    return ['vue-lint-not-ignored: unable to resolve lint.ignorePatterns array from vite.config.ts']
+  }
 
   const errors = []
   for (const probe of VUE_PROBE_PATHS) {

@@ -19,7 +19,7 @@ async function withTempRepo(files, runTest) {
   }
 }
 
-// 1. Clean fixture passes (root .npmrc allowed, peer in dev, comments/strings with "from" do not trigger false positives)
+// 1. Clean fixture passes (root .npmrc allowed, peer in dev, vendored skills ignored, comments/strings do not trigger false positives)
 await withTempRepo(
   {
     '.npmrc': 'registry=https://registry.npmmirror.com\n',
@@ -41,7 +41,12 @@ await withTempRepo(
       'export { fs, ok }'
     ].join('\n'),
     'packages/pi-rex-orchestrator/src/__tests__/index.spec.ts':
-      "import { expect } from 'vite-plus/test'\nexport { expect }\n"
+      "import { expect } from 'vite-plus/test'\nexport { expect }\n",
+    'skills/third-party/.npmrc': 'shamefully-hoist=true\n',
+    '.agents/skills-vendored/ext/package.json': JSON.stringify({
+      name: 'vendored-skill',
+      peerDependencies: { react: '^19.0.0' }
+    })
   },
   async root => {
     const result = await defineWorkspaceHygiene().make({ root, env: {} }).run()

@@ -103,4 +103,23 @@ await withTempRepo(
   }
 )
 
+// 3. Fails closed when vite.config.ts is missing or lint.ignorePatterns is not an array
+await withTempRepo({}, async root => {
+  const missingResult = await defineToolchainGuards({ vueApps: [], typeFixtureApps: [] }).make({ root, env: {} }).run()
+  assert.equal(missingResult.ok, false)
+  assert.match(missingResult.error, /vue-lint-not-ignored:.*missing root vite\.config\.ts/)
+})
+
+await withTempRepo({ 'vite.config.ts': 'export default {}\n' }, async root => {
+  const invalidResult = await defineToolchainGuards({
+    vueApps: [],
+    typeFixtureApps: [],
+    loadViteConfig: async () => ({ lint: {} })
+  })
+    .make({ root, env: {} })
+    .run()
+  assert.equal(invalidResult.ok, false)
+  assert.match(invalidResult.error, /vue-lint-not-ignored:.*unable to resolve lint\.ignorePatterns/)
+})
+
 console.log('scripts/policies/toolchain-guards.test.mjs: all assertions passed')
