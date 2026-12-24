@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
-import { lucideFilm, lucideMusic, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
+import { lucideFilm, lucideMusic, tablerMovieOff, vadivamImage, vadivamImageOff } from '@greypan/web-ui/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import AdaptiveThumbnailSlots from '@/components/adaptive-thumbnail-slots/index.vue'
@@ -48,6 +48,7 @@ const emit = defineEmits<{
   toggleAudio: [resource: ResourceView]
   seekAudio: [resource: ResourceView, ratio: number]
   mediaMetaObserved: [sourceId: string, width: number, height: number, durationMs: number]
+  mediaPlaybackError: [resource: ResourceView]
   cardContextMenu: [resource: ResourceView, event: MouseEvent]
   renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
   cancelRename: []
@@ -65,6 +66,7 @@ const fallbackFailed = ref(false)
 const videoCurrentTimeSec = ref(0)
 const videoDurationSec = ref(0)
 const videoPlaying = ref(false)
+const videoPlaybackFailed = ref(false)
 const localDimensions = ref<{ width: number; height: number } | null>(null)
 const localDurationMs = ref(0)
 
@@ -158,12 +160,20 @@ const imageFallbackActive = computed(() => Boolean(imageFallbackSrc.value) && !f
 
 const imgFallbackReferrerPolicy = computed(() => (preferredSource.value?.type === 'url' ? 'no-referrer' : undefined))
 
+watch(
+  [() => props.resource.id, () => props.resource.preferred?.id, originalMediaUrl, () => props.resource.available],
+  () => {
+    videoPlaybackFailed.value = false
+  }
+)
+
 const canPlayHoverVideo = computed(
   () =>
     !props.selectionMode &&
     props.hoverVideoActive &&
     isVideo.value &&
     props.resource.available &&
+    !videoPlaybackFailed.value &&
     Boolean(originalMediaUrl.value)
 )
 
@@ -241,13 +251,14 @@ const mediaAspectStyle = computed(() => {
 })
 
 const fallbackIcon = computed(() => {
-  if (props.resource.kind === 'video') return lucideFilm
+  if (props.resource.kind === 'video') {
+    return !props.resource.available || videoPlaybackFailed.value ? tablerMovieOff : lucideFilm
+  }
   if (props.resource.kind === 'audio') return lucideMusic
   return !props.resource.available || fallbackFailed.value ? vadivamImageOff : vadivamImage
 })
 
 const fallbackIconSize = computed(() => {
-  if (!isAudio.value) return 32
   if (props.cardSize === 'small') return 36
   if (props.cardSize === 'large') return 58
   return 46
@@ -300,6 +311,7 @@ function handlePointerEnter(event: PointerEvent) {
     !props.selectionMode &&
     isVideo.value &&
     props.resource.available &&
+    !videoPlaybackFailed.value &&
     originalMediaUrl.value
   ) {
     emit('hoverEnter', props.resource.id)
@@ -347,6 +359,14 @@ function handleVideoPlaybackChange(payload: { playing: boolean; currentTimeSec: 
   videoPlaying.value = payload.playing
   videoCurrentTimeSec.value = payload.currentTimeSec
   videoDurationSec.value = payload.durationSec
+}
+
+function handleVideoPlaybackError(payload: { isDecodeError: boolean }) {
+  videoPlaybackFailed.value = true
+  emit('hoverLeave', props.resource.id)
+  if (!payload.isDecodeError) {
+    emit('mediaPlaybackError', props.resource)
+  }
 }
 
 const downloadOverlayVariant = computed<GalleryDownloadOverlayVariant>(() => {
@@ -429,6 +449,7 @@ const mediaBadgeClass =
           />
           <web-ui-icon
             v-else
+            data-gallery-fallback-icon
             :icon="fallbackIcon"
             :size="fallbackIconSize"
             class="[--wui-icon-color:var(--wui-color-accent)]"
@@ -486,7 +507,7 @@ const mediaBadgeClass =
         />
 
         <div v-else class="flex flex-col items-center justify-center gap-2 p-4 text-(--wui-color-text-secondary)">
-          <web-ui-icon :icon="fallbackIcon" :size="fallbackIconSize" />
+          <web-ui-icon data-gallery-fallback-icon :icon="fallbackIcon" :size="fallbackIconSize" />
         </div>
       </template>
 
@@ -497,6 +518,7 @@ const mediaBadgeClass =
         :effective-duration-ms="effectiveDurationMs"
         @meta-observed="handleVideoMetaObserved"
         @playback-change="handleVideoPlaybackChange"
+        @playback-error="handleVideoPlaybackError"
       />
 
       <!-- 视频右上角常驻深色磨砂时长徽章（top=8px, right=8px；hover 预览时展示 当前进度 / 总时长） -->

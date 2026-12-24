@@ -56,6 +56,39 @@ func (g *AvailabilityGate) Report(ctx context.Context, sourceID string, availabl
 	return true, nil
 }
 
+type urlAvailabilitySink interface {
+	ApplyURLAvailability(ctx context.Context, sourceID string, expectedLocation string, observedAt int64, available bool) (*core.AvailabilityChange, error)
+}
+
+// ReportURLAvailability 落库一次远程 URL 可用性结论，只在真的翻转且事件出口已接线时发事件。
+func (g *AvailabilityGate) ReportURLAvailability(ctx context.Context, sourceID string, expectedLocation string, observedAt int64, available bool) (bool, error) {
+	urlSink, ok := g.sink.(urlAvailabilitySink)
+	if !ok {
+		return false, nil
+	}
+	change, err := urlSink.ApplyURLAvailability(ctx, sourceID, expectedLocation, observedAt, available)
+	if err != nil {
+		log.Printf("interweave: apply url availability for %s failed: %v", sourceID, err)
+		return false, err
+	}
+	if change == nil {
+		return false, nil
+	}
+	g.emitMu.Lock()
+	emit := g.emit
+	g.emitMu.Unlock()
+	if emit == nil {
+		return true, nil
+	}
+	emit(*change)
+	return true, nil
+}
+
+// ReportURLUnavailable 供媒体缩略图确定性 404/410 兜底回写远程 URL 不可用状态。
+func (g *AvailabilityGate) ReportURLUnavailable(ctx context.Context, sourceID string, expectedLocation string, observedAt int64) (bool, error) {
+	return g.ReportURLAvailability(ctx, sourceID, expectedLocation, observedAt, false)
+}
+
 // ReportFileUnavailable 满足 media.AvailabilityReporter：媒体 404 兜底与目录监听
 // 共用同一个写入口与发射出口。
 func (g *AvailabilityGate) ReportFileUnavailable(ctx context.Context, sourceID string) (bool, error) {

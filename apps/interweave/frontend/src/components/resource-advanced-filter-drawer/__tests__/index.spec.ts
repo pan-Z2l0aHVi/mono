@@ -24,7 +24,6 @@ async function mountDrawer(scope: 'library' | 'gallery', overrides: Record<strin
         scope,
         open: true,
         mobile: false,
-        filterSource: 'all',
         includeTags: ['design'],
         excludeTags: [],
         tagMatchMode: 'and',
@@ -71,10 +70,15 @@ describe('ResourceAdvancedFilterDrawer', () => {
         expect(tagCard).not.toBeNull()
 
         const segmentedList = [...mounted.host.querySelectorAll('web-ui-segmented')]
-        expect(segmentedList).toHaveLength(3)
+        expect(segmentedList).toHaveLength(2)
         for (const seg of segmentedList) {
           expect(seg.getAttribute('variant')).toBe('raised')
         }
+        // 高级筛选抽屉已统一移除来源区块，并更新桌面端排除提示文案
+        expect(mounted.host.querySelector('web-ui-segmented[aria-label="来源筛选"]')).toBeNull()
+        expect(mounted.host.textContent).not.toContain('资源来源')
+        expect(mounted.host.textContent).toContain('点选标签可快速切换排除')
+        expect(mounted.host.textContent).not.toContain('右键点击标签可快速切换排除')
       } finally {
         mounted.unmount()
       }
@@ -107,7 +111,7 @@ describe('ResourceAdvancedFilterDrawer', () => {
   )
 
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域在 untaggedOnly=true 时折叠标签筛选区并保留「仅未打标」开关行',
+    '%s 作用域在 untaggedOnly=true 时折叠标签筛选区并保留「无标签」开关行',
     async scope => {
       const mounted = await mountDrawer(scope, {
         untaggedOnly: true,
@@ -120,9 +124,11 @@ describe('ResourceAdvancedFilterDrawer', () => {
         expect(collapse.open).toBe(false)
         expect(collapse.hasAttribute('open')).toBe(false)
 
-        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="仅未打标"]')
+        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="无标签"]')
         expect(untaggedSwitch).not.toBeNull()
-        expect(mounted.host.textContent).toContain('仅未打标')
+        expect(mounted.host.textContent).toContain('无标签')
+        expect(mounted.host.textContent).not.toContain('仅看未打标')
+        expect(mounted.host.textContent).not.toContain('仅未打标')
       } finally {
         mounted.unmount()
       }

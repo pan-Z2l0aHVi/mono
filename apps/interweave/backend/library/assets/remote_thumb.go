@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"mime"
+	"net/http"
 	"net/url"
 	"os"
 	"path"
@@ -130,6 +131,42 @@ func (t *ThumbnailStore) getRemoteFetcher() RemoteStreamFetcher {
 	return t.remoteFetcher
 }
 
+// SetURLUnavailableCallback 注入远程缩略图遇到确定性 404/410 时的异步失效上报回调（应在装配阶段调用）。
+func (t *ThumbnailStore) SetURLUnavailableCallback(fn func(sourceID string, location string, observedAt int64)) {
+	t.ensureInit()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.onURLUnavailable = fn
+}
+
+func (t *ThumbnailStore) reportURLUnavailableIfGenMatches(sourceID string, expectedGen uint64, location string) {
+	if sourceID == "" || strings.HasPrefix(sourceID, "pending-url-") || location == "" {
+		return
+	}
+	if t.currentURLGen(sourceID) != expectedGen {
+		return
+	}
+	t.mu.Lock()
+	cb := t.onURLUnavailable
+	t.mu.Unlock()
+	if cb == nil {
+		return
+	}
+	cb(sourceID, location, time.Now().UnixMilli())
+}
+
+func isHTTPNotFoundOrGone(err error) bool {
+	if err == nil {
+		return false
+	}
+	var statusErr interface{ HTTPStatus() int }
+	if errors.As(err, &statusErr) {
+		code := statusErr.HTTPStatus()
+		return code == http.StatusNotFound || code == http.StatusGone
+	}
+	return false
+}
+
 func (t *ThumbnailStore) currentURLGen(sourceID string) uint64 {
 	t.ensureInit()
 	t.urlGenMu.Lock()
@@ -229,6 +266,33 @@ func (t *ThumbnailStore) OpenURLThumbnailForKindWithSize(sourceID string, locati
 	return t.openURLThumbnailFor(sourceID, location, kind, size, t.videoRandomFrame.Load())
 }
 
+// OpenCachedURLThumbnailForKindWithSize 仅从本地磁盘读取已落盘的 URL 缩略图（精确档位优先，否则降序回退最高档位并标记 Fallback），
+// 绝不触发远程抓取；供 !source.Available 离线只读分支复用，与本地文件 OpenCachedThumbnailWithSize 语义对称。
+func (t *ThumbnailStore) OpenCachedURLThumbnailForKindWithSize(sourceID string, location string, kind storage.ResourceKind, size int) (*ThumbnailAsset, error) {
+	tier := normalizeThumbnailSize(size)
+	randomFrame := t.videoRandomFrame.Load()
+	if asset, err := t.openURLThumbnailFor(sourceID, location, kind, tier, randomFrame); err == nil {
+		if t.cacheIdx != nil {
+			t.cacheIdx.TouchAccess(asset.Name)
+		}
+		return asset, nil
+	}
+	if fallbackPath, isArt, actualTier, ok := t.findHighestURLCacheFor(sourceID, location, kind, 0, false, randomFrame); ok {
+		baseVer := urlThumbnailVersionFor(location, kind, randomFrame)
+		if isArt {
+			baseVer = urlArtworkVersion(location)
+		}
+		if asset, err := t.openURLFile(fallbackPath, baseVer, actualTier); err == nil {
+			if t.cacheIdx != nil {
+				t.cacheIdx.TouchAccess(asset.Name)
+			}
+			asset.Fallback = actualTier != tier
+			return asset, nil
+		}
+	}
+	return nil, os.ErrNotExist
+}
+
 func (t *ThumbnailStore) openURLThumbnailFor(sourceID string, location string, kind storage.ResourceKind, size int, randomFrame bool) (*ThumbnailAsset, error) {
 	tier := normalizeThumbnailSize(size)
 	if asset, err := t.openURLFile(t.urlArtworkPathWithTier(sourceID, location, tier), urlArtworkVersion(location), tier); err == nil {
@@ -301,6 +365,9 @@ func (t *ThumbnailStore) GetOrBuildURLThumbnail(ctx context.Context, sourceID st
 				gen := t.currentURLGen(sourceID)
 				startSeq := t.nextURLWriteSeq()
 				raw, fetchMeta, releaseRemote, fetchErr := t.awaitRemoteFetch(ctx, locHash, location, fetcher)
+				if isHTTPNotFoundOrGone(fetchErr) {
+					t.reportURLUnavailableIfGenMatches(sourceID, gen, location)
+				}
 				if fetchErr == nil && len(raw) > 0 {
 					defer releaseRemote()
 					sfKey := "url-build|" + sourceID + "|" + locHash + "|s" + strconv.Itoa(tier)
@@ -938,6 +1005,9 @@ func (t *ThumbnailStore) getOrBuildRemoteVideoThumbnail(
 			}
 			log.Printf("interweave: remote video thumb failed for %s (hits=%d upstreamStatus=%d upstreamErr=%q deterministic=%v persistent=%v): %v",
 				sourceID, sess.LocalHits(), sess.LastUpstreamStatus(), sess.LastUpstreamErr(), sess.DeterministicFailure(), sess.PersistentFailure(), extErr)
+			if sess.LocalHits() > 0 && sess.UpstreamNotFoundOrGone() {
+				t.reportURLUnavailableIfGenMatches(sourceID, gen, location)
+			}
 			if sess.PersistentFailure() {
 				// 仅 404/410/非视频 MIME 或魔数写入跨重启 1h 持久化负缓存。
 				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
@@ -991,6 +1061,9 @@ func (t *ThumbnailStore) getOrBuildRemotePDFThumbnail(
 
 		res, fetchErr := fetcher.GetStreamWithMeta(flightCtx, location)
 		if fetchErr != nil {
+			if isHTTPNotFoundOrGone(fetchErr) {
+				t.reportURLUnavailableIfGenMatches(sourceID, gen, location)
+			}
 			if isDeterministicRemoteError(fetchErr) {
 				t.recordRemoteNegCacheIfGenMatches(sourceID, gen, locHash)
 			}

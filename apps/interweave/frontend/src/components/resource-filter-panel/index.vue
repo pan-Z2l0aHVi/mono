@@ -166,21 +166,6 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       :aria-label="panelAriaLabel"
       class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
     >
-      <label :class="filterLabelClass">
-        <web-ui-select
-          portal
-          :value="filterSource"
-          :disabled="selectionMode"
-          aria-label="按来源筛选"
-          class="[--wui-input-width:128px]"
-          @change="handleSourceChange"
-        >
-          <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
-          <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
-          <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
-        </web-ui-select>
-      </label>
-
       <label v-if="showKindFilter" :class="[filterLabelClass, 'min-w-0 max-w-full']">
         <web-ui-multi-select
           portal
@@ -212,6 +197,21 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           <web-ui-option value="all" label="全部状态">全部状态</web-ui-option>
           <web-ui-option value="available" label="正常">正常</web-ui-option>
           <web-ui-option value="unavailable" label="已失效">已失效</web-ui-option>
+        </web-ui-select>
+      </label>
+
+      <label :class="filterLabelClass">
+        <web-ui-select
+          portal
+          :value="filterSource"
+          :disabled="selectionMode"
+          aria-label="按来源筛选"
+          class="[--wui-input-width:128px]"
+          @change="handleSourceChange"
+        >
+          <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
+          <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
+          <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
         </web-ui-select>
       </label>
 
@@ -279,9 +279,9 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
 
     <TagPill
       v-if="untaggedOnly"
-      label="仅未打标"
+      label="无标签"
       closable
-      close-aria-label="移除仅未打标筛选"
+      close-aria-label="移除无标签筛选"
       @close="emit('update:untaggedOnly', false)"
     />
 

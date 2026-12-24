@@ -43,6 +43,7 @@ const emit = defineEmits<{
   toggleAudio: [resource: ResourceView]
   seekAudio: [resource: ResourceView, ratio: number]
   mediaMetaObserved: [sourceId: string, width: number, height: number, durationMs: number]
+  mediaPlaybackError: [resource: ResourceView]
   openDefault: [resource: ResourceView]
   showInFileManager: [source: ResourceSourceView]
   copy: [resource: ResourceView]
@@ -356,6 +357,7 @@ useEditorFocusRestore(() => props.editingNameKey ?? null, {
             @toggle-audio="emit('toggleAudio', $event)"
             @seek-audio="(res, ratio) => emit('seekAudio', res, ratio)"
             @media-meta-observed="(sid, w, h, dur) => emit('mediaMetaObserved', sid, w, h, dur)"
+            @media-playback-error="emit('mediaPlaybackError', $event)"
             @card-context-menu="handleCardContextMenu"
             @rename-change="handleRenameChange"
             @cancel-rename="emit('cancelRename')"

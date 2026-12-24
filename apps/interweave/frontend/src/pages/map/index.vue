@@ -351,6 +351,12 @@ function openDetail(resource: ResourceView) {
   detailOpen.value = true
 }
 
+function handleMediaPlaybackError(resource: ResourceView) {
+  void actions.probeURLSourceOnPlaybackError(resource.preferred).then(updated => {
+    if (updated) syncUpdatedResourceToStore(updated)
+  })
+}
+
 function openEditTags(resource: ResourceView) {
   editTagsTarget.value = resource
   editTagsOpen.value = true
@@ -689,6 +695,7 @@ const noopEditorRef = () => {}
       @copy="handleCopyResource"
       @download="handleDownloadResource"
       @copy-location="handleCopyLocation"
+      @media-playback-error="handleMediaPlaybackError"
     />
 
     <!-- 叠层详情抽屉 -->

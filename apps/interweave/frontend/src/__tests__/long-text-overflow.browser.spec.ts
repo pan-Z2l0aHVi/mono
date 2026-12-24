@@ -261,7 +261,6 @@ describe('Interweave 超长可变文本防溢出回归', () => {
             open: true,
             mobile: false,
             scope: 'gallery',
-            filterSource: 'all',
             includeTags: [LONG_TAG],
             excludeTags: [],
             tagMatchMode: 'and',

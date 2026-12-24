@@ -7,7 +7,7 @@ import { MonoDigits } from '@/components/mono-digits'
 import ResourceTag from '@/components/resource-tag/index.vue'
 import TagPill from '@/components/tag-pill/index.vue'
 import { webUiClearLabel } from '@/i18n'
-import type { SourceType, TagColor, TagMatchMode } from '@/stores/library'
+import type { TagColor, TagMatchMode } from '@/stores/library'
 
 type TagClickAction = 'include' | 'exclude'
 
@@ -15,7 +15,6 @@ const props = defineProps<{
   scope: 'library' | 'gallery'
   open: boolean
   mobile: boolean
-  filterSource: SourceType | 'all'
   includeTags: string[]
   excludeTags: string[]
   tagMatchMode: TagMatchMode
@@ -29,7 +28,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  'update:filterSource': [value: SourceType | 'all']
   'update:tagMatchMode': [value: TagMatchMode]
   'update:untaggedOnly': [value: boolean]
   toggleIncludeTag: [tag: string]
@@ -81,7 +79,7 @@ const filteredTagNames = computed(() => {
 const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.length > 0 || props.excludeTags.length > 0)
 
 const tagStatusSummary = computed(() => {
-  if (props.untaggedOnly) return '仅未打标'
+  if (props.untaggedOnly) return '无标签'
   const parts: string[] = []
   if (props.includeTags.length > 0) parts.push(`包含 ${props.includeTags.length}`)
   if (props.excludeTags.length > 0) parts.push(`排除 ${props.excludeTags.length}`)
@@ -114,10 +112,6 @@ function tagAriaLabel(tag: string): string {
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   if (event.target !== event.currentTarget) return
   emit('update:open', event.detail.open)
-}
-
-function handleSourceChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
-  emit('update:filterSource', event.target.value as SourceType | 'all')
 }
 
 function handleUntaggedChange(event: Event) {
@@ -252,7 +246,7 @@ function handleTagClick(tag: string) {
                 <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用标签</span>
 
                 <p v-if="allTagNames.length > 0" class="mt-2.5 mb-0 text-xs text-(--wui-color-text-tertiary)">
-                  {{ mobile ? '切换下方「包含 / 排除」后点选标签' : '右键点击标签可快速切换排除' }}
+                  {{ mobile ? '切换下方「包含 / 排除」后点选标签' : '点选标签可快速切换排除' }}
                 </p>
               </div>
 
@@ -290,8 +284,8 @@ function handleTagClick(tag: string) {
               !untaggedOnly ? 'filter-row-divider-top' : ''
             ]"
           >
-            <span class="text-sm text-(--wui-color-text)">仅看未打标</span>
-            <web-ui-switch :checked="untaggedOnly" aria-label="仅未打标" @change="handleUntaggedChange" />
+            <span class="text-sm text-(--wui-color-text)">无标签</span>
+            <web-ui-switch :checked="untaggedOnly" aria-label="无标签" @change="handleUntaggedChange" />
           </div>
         </div>
 
@@ -316,20 +310,6 @@ function handleTagClick(tag: string) {
             />
           </div>
           <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
-        </div>
-
-        <p :class="sectionHeaderClass">
-          <span>来源</span>
-        </p>
-        <div :class="cardGroupClass">
-          <div class="box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2">
-            <span class="text-sm text-(--wui-color-text)">资源来源</span>
-            <web-ui-segmented variant="raised" aria-label="来源筛选" :value="filterSource" @change="handleSourceChange">
-              <web-ui-segmented-trigger value="all">全部</web-ui-segmented-trigger>
-              <web-ui-segmented-trigger value="file">本地</web-ui-segmented-trigger>
-              <web-ui-segmented-trigger value="url">链接</web-ui-segmented-trigger>
-            </web-ui-segmented>
-          </div>
         </div>
 
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">

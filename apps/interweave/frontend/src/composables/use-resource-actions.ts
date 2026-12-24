@@ -35,6 +35,8 @@ export interface ResourceActionsNotifier {
 }
 
 export const DOWNLOAD_SUCCESS_TOAST_DURATION_MS = 6000
+const PLAYBACK_PROBE_INCONCLUSIVE_COOLDOWN_MS = 5000
+const PLAYBACK_PROBE_DEFINITIVE_COOLDOWN_MS = 60_000
 
 export interface ResourceActionsOptions {
   notifier?: ResourceActionsNotifier
@@ -543,6 +545,53 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     }
   }
 
+  const playbackErrorProbes = new Map<string, Promise<ResourceDTO | null>>()
+  const playbackErrorProbeCooldownUntil = new Map<string, number>()
+
+  /**
+   * 媒体播放失败时的静默 URL 复检：
+   * - 仅对当前仍标记为 available 的 URL 来源触发；
+   * - 同源在途并发合并，并按结果区分冷却（inconclusive 5s / 确定结果 60s），避免反复悬停产生请求风暴；
+   * - 失败或 inconclusive 静默返回 null，状态更新时返回最新 ResourceDTO 供调用页同步。
+   */
+  function probeURLSourceOnPlaybackError(preferred: ResourceSourceView | null): Promise<ResourceDTO | null> {
+    if (!runtime.isAvailable) return Promise.resolve(null)
+    if (!preferred || preferred.type !== 'url' || !preferred.available) return Promise.resolve(null)
+
+    const key = `${preferred.id}:${preferred.location}`
+    const inFlight = playbackErrorProbes.get(key)
+    if (inFlight) return inFlight
+
+    const now = Date.now()
+    for (const [entryKey, until] of playbackErrorProbeCooldownUntil) {
+      if (until <= now) playbackErrorProbeCooldownUntil.delete(entryKey)
+    }
+    const cooldownUntil = playbackErrorProbeCooldownUntil.get(key)
+    if (cooldownUntil !== undefined && now < cooldownUntil) {
+      return Promise.resolve(null)
+    }
+
+    const probe = runtime.sources
+      .probeOnOpen(preferred.id)
+      .then(result => {
+        if (result.outcome === SourceProbeOutcome.SourceProbeOutcomeInconclusive) {
+          playbackErrorProbeCooldownUntil.set(key, Date.now() + PLAYBACK_PROBE_INCONCLUSIVE_COOLDOWN_MS)
+          return null
+        }
+        playbackErrorProbeCooldownUntil.set(key, Date.now() + PLAYBACK_PROBE_DEFINITIVE_COOLDOWN_MS)
+        return result.resource ?? null
+      })
+      .catch(() => {
+        playbackErrorProbeCooldownUntil.set(key, Date.now() + PLAYBACK_PROBE_INCONCLUSIVE_COOLDOWN_MS)
+        return null
+      })
+      .finally(() => {
+        playbackErrorProbes.delete(key)
+      })
+    playbackErrorProbes.set(key, probe)
+    return probe
+  }
+
   const thumbnailSaves = new Map<string, Promise<boolean>>()
 
   function saveSourceThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<boolean> {
@@ -590,6 +639,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     convertResourceToLocalFile,
     setWallpaper,
     probeURLSourceOnOpen,
+    probeURLSourceOnPlaybackError,
     saveSourceThumbnail
   }
 }

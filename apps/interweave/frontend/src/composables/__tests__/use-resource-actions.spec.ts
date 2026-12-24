@@ -262,6 +262,83 @@ describe('useResourceActions', () => {
     expect(notifier.error).toHaveBeenCalledTimes(1)
   })
 
+  it('probeURLSourceOnPlaybackError：并发合并、按结论区分短/长冷却且静默不弹错', async () => {
+    vi.useFakeTimers()
+    try {
+      const markedDead = createResource({ id: 'res-video-dead' })
+      let resolveProbe: ((value: SourceProbeResultDTO) => void) | null = null
+      const probeOnOpen = vi.fn<LibraryRuntime['sources']['probeOnOpen']>()
+      const notifier = createNotifier()
+      const actions = useResourceActions(createRuntime({ sources: { probeOnOpen } }), { notifier })
+
+      const baseSrc = toResourceView(createResource()).preferred!
+      const fileSrc: ResourceSourceView = { ...baseSrc, id: 's-file', type: 'file', available: true }
+      const deadUrlSrc: ResourceSourceView = {
+        ...baseSrc,
+        id: 's-url-dead',
+        type: 'url',
+        location: 'https://cdn.example.com/dead.mp4',
+        available: false
+      }
+      const okUrlSrc: ResourceSourceView = {
+        ...deadUrlSrc,
+        id: 's-url-live',
+        location: 'https://cdn.example.com/live.mp4',
+        available: true
+      }
+
+      // 非 URL 或已标记不可用不重复触发
+      expect(await actions.probeURLSourceOnPlaybackError(null)).toBeNull()
+      expect(await actions.probeURLSourceOnPlaybackError(fileSrc)).toBeNull()
+      expect(await actions.probeURLSourceOnPlaybackError(deadUrlSrc)).toBeNull()
+      expect(probeOnOpen).not.toHaveBeenCalled()
+
+      // 并发调用同一来源应复用在途 Promise；inconclusive 静默并进入 5s 短冷却
+      probeOnOpen.mockImplementationOnce(
+        () =>
+          new Promise<SourceProbeResultDTO>(resolve => {
+            resolveProbe = resolve
+          })
+      )
+      const p1 = actions.probeURLSourceOnPlaybackError(okUrlSrc)
+      const p2 = actions.probeURLSourceOnPlaybackError(okUrlSrc)
+      expect(probeOnOpen).toHaveBeenCalledTimes(1)
+      resolveProbe!(
+        SourceProbeResultDTO.createFrom({
+          outcome: SourceProbeOutcome.SourceProbeOutcomeInconclusive,
+          message: 'timeout'
+        })
+      )
+      expect(await p1).toBeNull()
+      expect(await p2).toBeNull()
+      expect(notifier.error).not.toHaveBeenCalled()
+
+      // 5s 内冷却命中，不发起新请求
+      vi.advanceTimersByTime(4000)
+      expect(await actions.probeURLSourceOnPlaybackError(okUrlSrc)).toBeNull()
+      expect(probeOnOpen).toHaveBeenCalledTimes(1)
+
+      // 超过 5s 后允许重试；确定性结论返回最新 DTO 并进入 60s 长冷却
+      vi.advanceTimersByTime(1500)
+      probeOnOpen.mockResolvedValueOnce(
+        SourceProbeResultDTO.createFrom({
+          outcome: SourceProbeOutcome.SourceProbeOutcomeUnavailable,
+          message: '',
+          resource: markedDead
+        })
+      )
+      expect(await actions.probeURLSourceOnPlaybackError(okUrlSrc)).toEqual(markedDead)
+      expect(probeOnOpen).toHaveBeenCalledTimes(2)
+
+      vi.advanceTimersByTime(30_000)
+      expect(await actions.probeURLSourceOnPlaybackError(okUrlSrc)).toBeNull()
+      expect(probeOnOpen).toHaveBeenCalledTimes(2)
+      expect(notifier.error).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('renameResource / updateResourceNote / saveTags：维护在途簿记并返回最新 ResourceDTO', async () => {
     let pendingDuringCall: string[] = []
     const renamed = createResource({ id: 'resource-inline', title: 'Renamed' })

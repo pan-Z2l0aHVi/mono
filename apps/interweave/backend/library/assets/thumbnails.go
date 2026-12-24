@@ -200,18 +200,19 @@ type ThumbnailStore struct {
 	pendingCapMu sync.Mutex
 	urlSaveMu    sync.Mutex
 
-	remoteFetcher   RemoteStreamFetcher
-	rangeProxy      *RemoteRangeProxy
-	remoteSem       chan struct{}
-	remoteVideoSem  chan struct{}
-	remoteDocSem    chan struct{}
-	remoteInflights map[string]*remoteFetchCall
-	remoteMasters   map[string]*remoteMasterCall
-	remoteNegCache  map[string]remoteNegEntry
-	remoteBufMu     sync.Mutex
-	remoteBufBytes  int64
-	urlGenMu        sync.Mutex
-	urlGen          map[string]uint64
+	remoteFetcher    RemoteStreamFetcher
+	rangeProxy       *RemoteRangeProxy
+	onURLUnavailable func(sourceID string, location string, observedAt int64)
+	remoteSem        chan struct{}
+	remoteVideoSem   chan struct{}
+	remoteDocSem     chan struct{}
+	remoteInflights  map[string]*remoteFetchCall
+	remoteMasters    map[string]*remoteMasterCall
+	remoteNegCache   map[string]remoteNegEntry
+	remoteBufMu      sync.Mutex
+	remoteBufBytes   int64
+	urlGenMu         sync.Mutex
+	urlGen           map[string]uint64
 
 	// 独立 cache.db 索引与乐观 SWR 调度器（损坏降级或零值构造时可为 nil，自动回退纯磁盘模式）
 	cacheIdx      *cacheIndex
