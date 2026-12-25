@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -523,46 +524,48 @@ func TestWatcherMoveRetryStaleCallbackIgnoredAfterClear(t *testing.T) {
 	moveRetryBaseDelay = 20 * time.Millisecond
 	maxMoveRetries = 1
 
-	sink := &stubMoveSink{
-		locations: map[string]string{
-			"src-recover": "/tmp/recover.txt",
-		},
-	}
-	gate := NewAvailabilityGate(sink)
-	w, err := NewWatcher(gate)
-	if err != nil {
-		t.Fatalf("NewWatcher: %v", err)
-	}
-	w.SetMoveFollower(stubMoveFollower{
-		fn: func(context.Context, string, []string) (bool, error) {
-			return false, nil
-		},
+	synctest.Test(t, func(t *testing.T) {
+		sink := &stubMoveSink{
+			locations: map[string]string{
+				"src-recover": "/tmp/recover.txt",
+			},
+		}
+		gate := NewAvailabilityGate(sink)
+		w, err := NewWatcher(gate)
+		if err != nil {
+			t.Fatalf("NewWatcher: %v", err)
+		}
+		w.SetMoveFollower(stubMoveFollower{
+			fn: func(context.Context, string, []string) (bool, error) {
+				return false, nil
+			},
+		})
+		defer w.Stop()
+
+		// 预先填满 moveQ，确保若旧回调未被 cur.gen != gen 拦截则会直接命中 maxMoveRetries 并触发降级标失效。
+		w.moveQ <- moveCheckTask{sourceID: "blocker", oldPath: "/tmp/blocker.txt"}
+
+		// 持锁构造「旧 timer 正在等待 pendMu，此时同 sourceID 已被新一代重试条目替换」的并发窗口。
+		w.scheduleMoveRetry(context.Background(), moveCheckTask{sourceID: "src-recover", oldPath: "/tmp/recover.txt"})
+		w.pendMu.Lock()
+		// 推进虚拟时钟触发旧 timer（持锁期间不调 synctest.Wait，避免 Mutex.Lock 非 durable 阻塞导致死锁）。
+		time.Sleep(moveRetryBaseDelay)
+		cur := w.moveRetries["src-recover"]
+		cur.gen++
+		cur.timer = nil
+		w.moveRetries["src-recover"] = cur
+		w.pendMu.Unlock()
+
+		// 等待陈旧回调完成退出后断言：既不会标失效，也不会破坏新一代条目。
+		synctest.Wait()
+		if ids := sink.unavailableIDs(); len(ids) != 0 {
+			t.Fatalf("expected stale move retry callback to be ignored on gen mismatch, got unavailable=%v", ids)
+		}
+		w.pendMu.Lock()
+		got, ok := w.moveRetries["src-recover"]
+		w.pendMu.Unlock()
+		if !ok || got.gen != cur.gen {
+			t.Fatalf("expected newer generation entry (gen=%d) to remain intact, got ok=%v gen=%d", cur.gen, ok, got.gen)
+		}
 	})
-	defer w.Stop()
-
-	// 预先填满 moveQ，确保若旧回调未被 cur.gen != gen 拦截则会直接命中 maxMoveRetries 并触发降级标失效。
-	w.moveQ <- moveCheckTask{sourceID: "blocker", oldPath: "/tmp/blocker.txt"}
-
-	// 持锁构造「旧 timer 正在等待 pendMu，此时同 sourceID 已被新一代重试条目替换」的并发窗口。
-	w.scheduleMoveRetry(context.Background(), moveCheckTask{sourceID: "src-recover", oldPath: "/tmp/recover.txt"})
-	w.pendMu.Lock()
-	// 等待足够长让旧 timer 触发并阻塞在 pendMu 上。
-	time.Sleep(40 * time.Millisecond)
-	cur := w.moveRetries["src-recover"]
-	cur.gen++
-	cur.timer = nil
-	w.moveRetries["src-recover"] = cur
-	w.pendMu.Unlock()
-
-	// 给陈旧回调足够时间跑完并确认被 cur.gen != gen 拦截：既不会标失效，也不会破坏新一代条目。
-	time.Sleep(40 * time.Millisecond)
-	if ids := sink.unavailableIDs(); len(ids) != 0 {
-		t.Fatalf("expected stale move retry callback to be ignored on gen mismatch, got unavailable=%v", ids)
-	}
-	w.pendMu.Lock()
-	got, ok := w.moveRetries["src-recover"]
-	w.pendMu.Unlock()
-	if !ok || got.gen != cur.gen {
-		t.Fatalf("expected newer generation entry (gen=%d) to remain intact, got ok=%v gen=%d", cur.gen, ok, got.gen)
-	}
 }

@@ -237,18 +237,28 @@ func TestPendingURLProberTransientFailureCaches30sAndCancelDoesNotCache(t *testi
 
 func TestPendingURLProberSingleflightAndTwoLevelConcurrencyLimits(t *testing.T) {
 	// 1. singleflight：8 个并发调用同一 URL 只触发 1 次上游请求
+	const sfConcurrency = 8
 	var sfCalls atomic.Int32
+	started := make(chan struct{}, 1)
 	gate := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(gate) }) }
 	sfProber := newPendingURLProber(&stubURLHeaderProber{
 		fn: func(_ context.Context, _ string) (remote.StreamResult, error) {
 			sfCalls.Add(1)
+			select {
+			case started <- struct{}{}:
+			default:
+			}
 			<-gate
 			return remote.StreamResult{Body: &trackingBody{}, ContentType: "image/png", StatusCode: http.StatusOK}, nil
 		},
 	})
 
 	var wg sync.WaitGroup
-	for range 8 {
+	defer wg.Wait()
+	defer release()
+	for range sfConcurrency {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -258,8 +268,32 @@ func TestPendingURLProberSingleflightAndTwoLevelConcurrencyLimits(t *testing.T) 
 			}
 		}()
 	}
-	time.Sleep(20 * time.Millisecond)
-	close(gate)
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for singleflight leader probe to start")
+	}
+	startWait := time.Now()
+	deadline := startWait.Add(2 * time.Second)
+	var lastWaiters int
+	for time.Now().Before(deadline) {
+		sfProber.mu.Lock()
+		lastWaiters = 0
+		for _, call := range sfProber.inflight {
+			if call.waiters > lastWaiters {
+				lastWaiters = call.waiters
+			}
+		}
+		sfProber.mu.Unlock()
+		if lastWaiters >= sfConcurrency {
+			break
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	if lastWaiters < sfConcurrency {
+		t.Fatalf("timed out waiting for %d singleflight waiters (elapsed=%v, lastWaiters=%d)", sfConcurrency, time.Since(startWait), lastWaiters)
+	}
+	release()
 	wg.Wait()
 	if sfCalls.Load() != 1 {
 		t.Fatalf("singleflight upstream calls=%d, want 1", sfCalls.Load())

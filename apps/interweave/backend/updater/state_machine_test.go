@@ -221,7 +221,13 @@ func TestControllerFullFlowAndLaterCacheReuse(t *testing.T) {
 
 	// 4. 点击「稍后」保留暂存包，再次点击菜单直接回到「就绪待重启」而不重复下载。
 	ui.emit(UIEvent{SessionID: ready.SessionID, Kind: EventLater})
-	time.Sleep(50 * time.Millisecond)
+	laterDeadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(laterDeadline) && ctrl.State() != StateIdle {
+		time.Sleep(2 * time.Millisecond)
+	}
+	if got := ctrl.State(); got != StateIdle {
+		t.Fatalf("expected controller state %q after EventLater, got %q", StateIdle, got)
+	}
 	ctrl.TriggerCheck()
 	ready2 := ui.waitState(t, StateReadyToInstall)
 
