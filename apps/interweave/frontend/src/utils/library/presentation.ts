@@ -244,8 +244,7 @@ export function resourceIcon(kind: ResourceKind) {
   return KIND_ICONS[kind] ?? KIND_ICONS.file
 }
 
-export function unavailableResourceIcon(kind: ResourceKind, source?: ResourceSourceView | null) {
-  if (source?.type === 'url' || kind === 'web') return hugeiconsNoInternet
+export function unavailableResourceIcon(kind: ResourceKind) {
   switch (kind) {
     case 'image':
       return vadivamImageOff
@@ -257,6 +256,8 @@ export function unavailableResourceIcon(kind: ResourceKind, source?: ResourceSou
       return hugeiconsLicenseNo
     case 'archive':
       return cooliconsBoxOffRound
+    case 'web':
+      return hugeiconsNoInternet
     default:
       return hugeiconsFileNotFound
   }

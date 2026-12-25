@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import type { WebUiButton, WebUiDrawer, WebUiDropdown } from '@greypan/web-ui'
+import { fluentMusicNoteOff220Regular, tablerMovieOff, vadivamImageOff } from '@greypan/icons'
+import type { WebUiButton, WebUiDrawer, WebUiDropdown, WebUiIcon } from '@greypan/web-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
@@ -572,6 +573,62 @@ describe('PreviewDrawer', () => {
     expect(failAction).toBeTruthy()
     failAction!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(openExternal).toHaveBeenCalledWith('/tmp/bad.mp4')
+  })
+
+  it('网络链接的图像/视频/音频预览失败时按资源类型展示对应 no-* 图标与网络链接副标题', async () => {
+    const cases = [
+      {
+        kind: ResourceKind.ResourceKindImage,
+        selector: 'img',
+        location: 'https://example.com/demo.jpg',
+        expectedTitle: '无法显示这张图像',
+        expectedDescription: '链接可能已失效、受访问限制或格式不受支持，可在默认应用中打开。',
+        expectedIcon: vadivamImageOff
+      },
+      {
+        kind: ResourceKind.ResourceKindVideo,
+        selector: 'video',
+        location: 'https://example.com/clip.mp4',
+        expectedTitle: '无法播放这个视频',
+        expectedDescription: '链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。',
+        expectedIcon: tablerMovieOff
+      },
+      {
+        kind: ResourceKind.ResourceKindAudio,
+        selector: 'audio',
+        location: 'https://example.com/track.mp3',
+        expectedTitle: '无法播放这段音频',
+        expectedDescription: '链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。',
+        expectedIcon: fluentMusicNoteOff220Regular
+      }
+    ] as const
+
+    for (const item of cases) {
+      const source = fileSource({
+        id: `url-${item.kind}`,
+        type: 'url',
+        location: item.location,
+        available: true,
+        mediaUrl: null
+      })
+      const { host } = await mountDrawer(resourceOf(source, item.kind))
+      query(host, item.selector).dispatchEvent(new Event('error'))
+      await nextTick()
+
+      const empty = query(host, 'web-ui-empty')
+      expect(empty.getAttribute('title')).toBe(item.expectedTitle)
+      expect(empty.getAttribute('description')).toBe(item.expectedDescription)
+      const iconEl = query<WebUiIcon>(host, 'web-ui-empty web-ui-icon[slot="icon"]')
+      expect(iconEl.icon).toBe(item.expectedIcon)
+    }
+
+    // 本地文件失败时仍保留本地文件找回口径
+    const localImg = await mountDrawer(resourceOf(fileSource(), ResourceKind.ResourceKindImage))
+    query(localImg.host, 'img').dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(query(localImg.host, 'web-ui-empty').getAttribute('description')).toBe(
+      '文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。'
+    )
   })
 
   it('图片渐进加载期间保留主图可见、展示缩略图底层与去遮罩居中 spinner，加载完成后卸载缩略图并显示控制栏', async () => {

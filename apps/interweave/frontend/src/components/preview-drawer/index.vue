@@ -557,6 +557,17 @@ const isDocumentMode = computed(
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
+const isUrlSource = computed(() => session.source.value?.type === 'url')
+const imageFailedDescription = computed(() =>
+  isUrlSource.value
+    ? '链接可能已失效、受访问限制或格式不受支持，可在默认应用中打开。'
+    : '文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。'
+)
+const mediaFailedDescription = computed(() =>
+  isUrlSource.value
+    ? '链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。'
+    : '文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。'
+)
 const moreMenuSource = computed(() => {
   if (!committedResource.value || state.value.kind === 'closed') return null
   if (state.value.kind === 'empty' && !state.value.canOpenExternal) return null
@@ -871,7 +882,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :description="state.description"
           :icon="
             !committedResource.available || state.reason === 'source-unavailable'
-              ? unavailableResourceIcon(committedResource.kind, state.source)
+              ? unavailableResourceIcon(committedResource.kind)
               : resourceIcon(committedResource.kind)
           "
           :action-label="emptyStateAction?.label"
@@ -883,8 +894,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <PreviewEmptyState
           v-if="state.status === 'failed'"
           title="无法显示这张图像"
-          description="文件可能已被移动、损坏或格式不受支持，可尝试找回或在默认应用中打开。"
-          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
+          :description="imageFailedDescription"
+          :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -930,8 +941,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <PreviewEmptyState
           v-if="state.status === 'failed'"
           title="无法播放这个视频"
-          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
+          :description="mediaFailedDescription"
+          :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -1002,8 +1013,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <PreviewEmptyState
           v-if="state.status === 'failed'"
           title="无法播放这段音频"
-          description="文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
-          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
+          :description="mediaFailedDescription"
+          :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />
@@ -1088,7 +1099,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           fill="document"
           title="无法读取这个文件"
           :description="state.error"
-          :icon="unavailableResourceIcon(committedResource.kind, session.source.value)"
+          :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
           @action="failedPreviewAction?.run()"
         />

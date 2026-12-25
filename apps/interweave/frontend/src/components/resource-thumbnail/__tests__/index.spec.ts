@@ -197,9 +197,8 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       [ResourceKind.ResourceKindJSON]: hugeiconsFileNotFound,
       [ResourceKind.ResourceKindFile]: hugeiconsFileNotFound
     }
-    for (const [kind, fileIcon] of Object.entries(expectedFileIcons) as [ResourceKind, unknown][]) {
+    for (const [kind, expected] of Object.entries(expectedFileIcons) as [ResourceKind, unknown][]) {
       for (const sourceType of ['file', 'url'] as const) {
-        const expected = sourceType === 'url' ? hugeiconsNoInternet : fileIcon
         for (const detail of [false, true]) {
           const source = fileSource({
             id: `${kind}-${sourceType}-${detail}`,
