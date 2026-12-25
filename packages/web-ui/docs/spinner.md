@@ -14,7 +14,7 @@ Renders inline spinners with custom pixel dimensions via `size` and custom color
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <span class="flex flex-col items-center gap-2">
+      <span className="flex flex-col items-center gap-2">
         <web-ui-spinner size={16}></web-ui-spinner>
         <span className="text-xs text-(--wui-color-text-secondary)">16</span>
       </span>
@@ -260,7 +260,7 @@ export default function Demo() {
       <web-ui-spinner :size="32" class="[--wui-duration-spinner:400ms]"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">400ms</span>
     </span>
-    <span className="flex flex-col items-center gap-2">
+    <span class="flex flex-col items-center gap-2">
       <web-ui-spinner :size="32" class="[--wui-duration-spinner:1600ms]"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">1600ms</span>
     </span>

@@ -79,6 +79,8 @@ describe('WebUiSpinner 组件', () => {
       el.removeAttribute('variant')
       await waitForUpdate(el)
 
+      // Lit suppresses property-to-attribute reflection during attributeChangedCallback,
+      // so removing the attribute falls back to 'icon' while keeping the attribute absent.
       expect(el.variant).toBe('icon')
       expect(el.hasAttribute('variant')).toBe(false)
       cleanupElement(el)

@@ -1,7 +1,7 @@
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <span class="flex flex-col items-center gap-2">
+      <span className="flex flex-col items-center gap-2">
         <web-ui-spinner size={16}></web-ui-spinner>
         <span className="text-xs text-(--wui-color-text-secondary)">16</span>
       </span>
