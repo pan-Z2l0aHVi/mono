@@ -278,6 +278,7 @@ func TestApplyInPlaceMoveSkipsOccupiedLocationWithoutDeletingExclusion(t *testin
 		},
 		diskEntry{relPath: "taken.txt", absPath: dstPath},
 		fileFingerprint{},
+		nil,
 	)
 	if err != nil {
 		t.Fatalf("applyInPlaceMove: %v", err)

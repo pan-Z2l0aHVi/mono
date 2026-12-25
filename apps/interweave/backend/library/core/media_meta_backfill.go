@@ -219,15 +219,22 @@ dispatchLoop:
 		return
 	}
 
-	// 先核对库内当前 Source 未被并发更换或清空，再落盘远程封面。
+	// 先批量核对库内当前 Source 未被并发更换或清空，再落盘远程封面（消除 N+1）。
 	var savedArtwork []probedResult
-	for _, item := range artworkResults {
-		cur, err := s.sources.Get(ctx, s.db.SqlDB(), item.sourceID)
-		if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
-			continue
+	if len(artworkResults) > 0 {
+		artIDs := make([]string, len(artworkResults))
+		for i, item := range artworkResults {
+			artIDs[i] = item.sourceID
 		}
-		if s.saveURLArtwork(cur, item.artwork) {
-			savedArtwork = append(savedArtwork, item)
+		currentByID, _ := s.sources.GetByIDs(ctx, s.db.SqlDB(), artIDs)
+		for _, item := range artworkResults {
+			cur, ok := currentByID[item.sourceID]
+			if !ok || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+				continue
+			}
+			if s.saveURLArtwork(cur, item.artwork) {
+				savedArtwork = append(savedArtwork, item)
+			}
 		}
 	}
 	if len(collected) == 0 && len(savedArtwork) == 0 {
@@ -237,9 +244,20 @@ dispatchLoop:
 	now := time.Now().UnixMilli()
 	updatedResourceIDs := make([]string, 0, len(collected)+len(savedArtwork))
 	if err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		checkIDs := make([]string, 0, len(collected)+len(savedArtwork))
 		for _, item := range collected {
-			cur, err := s.sources.Get(ctx, tx, item.sourceID)
-			if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+			checkIDs = append(checkIDs, item.sourceID)
+		}
+		for _, item := range savedArtwork {
+			checkIDs = append(checkIDs, item.sourceID)
+		}
+		currentByID, err := s.sources.GetByIDs(ctx, tx, checkIDs)
+		if err != nil {
+			return err
+		}
+		for _, item := range collected {
+			cur, ok := currentByID[item.sourceID]
+			if !ok || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
 				continue
 			}
 			if err := s.sources.UpsertMediaMeta(ctx, tx, item.sourceID, item.meta.Width, item.meta.Height, item.meta.DurationMs, now); err != nil {
@@ -248,8 +266,8 @@ dispatchLoop:
 			updatedResourceIDs = append(updatedResourceIDs, item.resourceID)
 		}
 		for _, item := range savedArtwork {
-			cur, err := s.sources.Get(ctx, tx, item.sourceID)
-			if err != nil || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
+			cur, ok := currentByID[item.sourceID]
+			if !ok || cur.Location == "" || cur.Location != item.location || cur.Type != item.sourceType {
 				continue
 			}
 			if err := s.sources.TouchUpdatedAt(ctx, tx, item.sourceID, now); err != nil {

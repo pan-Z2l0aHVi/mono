@@ -208,39 +208,85 @@ func (FingerprintStore) ListMissingHashes(ctx context.Context, q Queryer) ([]Mis
 
 // ListSizesBySourceIDs 批量读取指定文件 Source 的已索引大小（仅匹配仍指向同位置的 file Source），
 // 供按 size_bytes 排序在纯数据库层零磁盘 I/O 读取；缺失或非本地文件不在返回 map 中。
-func (FingerprintStore) ListSizesBySourceIDs(ctx context.Context, q Queryer, sourceIDs []string) (map[string]int64, error) {
+// GetBySourceIDs 按 Source ID 批量分块读取当前位置匹配的指纹状态，供找回扫描消除 N+1 点查。
+func (FingerprintStore) GetBySourceIDs(ctx context.Context, q Queryer, sourceIDs []string) (map[string]FingerprintState, error) {
+	result := make(map[string]FingerprintState, len(sourceIDs))
 	if len(sourceIDs) == 0 {
-		return map[string]int64{}, nil
+		return result, nil
 	}
-	ph := placeholders(len(sourceIDs))
-	args := make([]any, len(sourceIDs))
-	for i, id := range sourceIDs {
-		args[i] = id
+	type fpRow struct {
+		id    string
+		state FingerprintState
 	}
-	rows, err := q.QueryContext(ctx, `
-		SELECT f.source_id, f.size
-		FROM source_fingerprints f
-		INNER JOIN sources s ON s.id = f.source_id
-		WHERE f.source_id IN (`+ph+`)
-		  AND s.type = 'file'
-		  AND s.location = f.location
-	`, args...)
+	items, err := queryChunks(sourceIDs, func(chunk []string) ([]fpRow, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, qErr := q.QueryContext(ctx, `
+			SELECT f.source_id, f.size, f.modified, f.identity, f.changed, f.hash
+			FROM source_fingerprints f
+			INNER JOIN sources s ON s.id = f.source_id
+			WHERE f.source_id IN (`+placeholders(len(chunk))+`)
+			  AND s.type = 'file'
+			  AND s.location = f.location
+		`, args...)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, func(sc rowScanner) (fpRow, error) {
+			var r fpRow
+			err := sc.Scan(&r.id, &r.state.Size, &r.state.Modified, &r.state.Identity, &r.state.Changed, &r.state.Hash)
+			return r, err
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	result := make(map[string]int64, len(sourceIDs))
-	for rows.Next() {
-		var id string
-		var size int64
-		if err := rows.Scan(&id, &size); err != nil {
-			return nil, err
-		}
-		result[id] = size
+	for _, item := range items {
+		result[item.id] = item.state
 	}
-	if err := rows.Err(); err != nil {
+	return result, nil
+}
+
+func (FingerprintStore) ListSizesBySourceIDs(ctx context.Context, q Queryer, sourceIDs []string) (map[string]int64, error) {
+	result := make(map[string]int64, len(sourceIDs))
+	if len(sourceIDs) == 0 {
+		return result, nil
+	}
+	type sizeRow struct {
+		id   string
+		size int64
+	}
+	items, err := queryChunks(sourceIDs, func(chunk []string) ([]sizeRow, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, qErr := q.QueryContext(ctx, `
+			SELECT f.source_id, f.size
+			FROM source_fingerprints f
+			INNER JOIN sources s ON s.id = f.source_id
+			WHERE f.source_id IN (`+placeholders(len(chunk))+`)
+			  AND s.type = 'file'
+			  AND s.location = f.location
+		`, args...)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, func(sc rowScanner) (sizeRow, error) {
+			var r sizeRow
+			err := sc.Scan(&r.id, &r.size)
+			return r, err
+		})
+	})
+	if err != nil {
 		return nil, err
+	}
+	for _, item := range items {
+		result[item.id] = item.size
 	}
 	return result, nil
 }

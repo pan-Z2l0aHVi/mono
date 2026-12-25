@@ -72,5 +72,21 @@ func execAffected(ctx context.Context, q Queryer, notFound error, query string, 
 	return nil
 }
 
+// queryChunks 按 locationQueryBatch 分批执行 IN (...) 查询并合并结果，避免超量参数触发 SQLite 变量上限。
+func queryChunks[T any](values []string, fn func(chunk []string) ([]T, error)) ([]T, error) {
+	if len(values) == 0 {
+		return []T{}, nil
+	}
+	out := make([]T, 0, len(values))
+	for _, chunk := range chunkValues(values, locationQueryBatch) {
+		part, err := fn(chunk)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, part...)
+	}
+	return out, nil
+}
+
 var _ Queryer = (*sql.DB)(nil)
 var _ Queryer = (*sql.Tx)(nil)

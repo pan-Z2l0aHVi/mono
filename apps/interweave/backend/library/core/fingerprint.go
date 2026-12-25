@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"runtime"
@@ -58,7 +59,16 @@ var hashBufs = sync.Pool{New: func() any { b := make([]byte, 128*1024); return &
 var errCloudPlaceholder = errors.New("cloud placeholder file")
 
 func hashFile(ctx context.Context, path string) (string, error) {
-	if info, err := os.Stat(path); err == nil && IsCloudPlaceholder(info) {
+	return hashFileWithInfo(ctx, path, nil)
+}
+
+func hashFileWithInfo(ctx context.Context, path string, info fs.FileInfo) (string, error) {
+	if info == nil {
+		if st, err := os.Stat(path); err == nil {
+			info = st
+		}
+	}
+	if info != nil && IsCloudPlaceholder(info) {
 		return "", errCloudPlaceholder
 	}
 	f, err := os.Open(path)
@@ -233,7 +243,16 @@ func (r *FingerprintRecorder) hashIfStillCurrent(ctx context.Context, sourceID, 
 // 通过单次事务批量写回，替代逐条 WithTx。
 const backfillBatchSize = 32
 
-// backfillTask 是一条通过预过滤、需要回填的文件 Source。
+// backfillCandidate 是一条待 worker 并行 stat + 预过滤 + 哈希的候选文件 Source。
+type backfillCandidate struct {
+	sourceID        string
+	location        string
+	hadRecord       bool
+	old             storage.FingerprintRecord
+	skipIfUnchanged bool
+}
+
+// backfillTask 是一条已通过 stat 的回填任务。
 type backfillTask struct {
 	sourceID  string
 	location  string
@@ -275,33 +294,26 @@ func (r *FingerprintRecorder) Backfill(ctx context.Context) {
 		byID[rec.SourceID] = rec
 	}
 
-	var tasks []backfillTask
+	candidates := make([]backfillCandidate, 0, len(sources))
 	for _, src := range sources {
-		if ctx.Err() != nil {
-			return
-		}
 		if !src.Available {
 			continue
 		}
-		info, err := os.Stat(src.Location)
-		if ClassifyFileStat(err, info) != FileServable || IsCloudPlaceholder(info) {
-			continue
+		cand := backfillCandidate{
+			sourceID:        src.ID,
+			location:        src.Location,
+			skipIfUnchanged: true,
 		}
-		state := fingerprintInfo(src.Location, info)
-		if rec, ok := byID[src.ID]; ok && rec.Location == src.Location && sameFileState(rec.State, state) && rec.State.Hash != "" {
-			continue
-		}
-		task := backfillTask{sourceID: src.ID, location: src.Location, state: state}
 		if rec, ok := byID[src.ID]; ok {
-			task.hadRecord = true
-			task.old = rec
+			cand.hadRecord = true
+			cand.old = rec
 		}
-		tasks = append(tasks, task)
+		candidates = append(candidates, cand)
 	}
-	if len(tasks) == 0 {
+	if len(candidates) == 0 {
 		return
 	}
-	r.runBackfillTasks(ctx, tasks)
+	r.runBackfillCandidates(ctx, candidates)
 }
 
 // sendBackfillResult 以 ctx 守卫发送单个回填结果；取消时静默丢弃。
@@ -346,44 +358,50 @@ func (r *FingerprintRecorder) BackfillMissingHashes(ctx context.Context) {
 		return
 	}
 
-	var tasks []backfillTask
-	for _, c := range candidates {
-		if ctx.Err() != nil {
-			return
-		}
-		info, err := os.Stat(c.Location)
-		if ClassifyFileStat(err, info) != FileServable || IsCloudPlaceholder(info) {
-			continue
-		}
-		state := fingerprintInfo(c.Location, info)
-		tasks = append(tasks, backfillTask{
+	items := make([]backfillCandidate, len(candidates))
+	for i, c := range candidates {
+		items[i] = backfillCandidate{
 			sourceID:  c.SourceID,
 			location:  c.Location,
-			state:     state,
 			hadRecord: c.HadRecord,
 			old:       c.Old,
-		})
+		}
 	}
-	if len(tasks) == 0 {
-		return
-	}
-	r.runBackfillTasks(ctx, tasks)
+	r.runBackfillCandidates(ctx, items)
 }
 
-func (r *FingerprintRecorder) runBackfillTasks(ctx context.Context, tasks []backfillTask) {
-	hashWorkers := min(2, max(1, runtime.GOMAXPROCS(0)/2))
-	taskCh := make(chan backfillTask)
-	resultCh := make(chan backfillResult)
+func (r *FingerprintRecorder) runBackfillCandidates(ctx context.Context, candidates []backfillCandidate) {
+	hashWorkers := min(8, max(4, runtime.GOMAXPROCS(0)))
+	if len(candidates) < hashWorkers {
+		hashWorkers = len(candidates)
+	}
+	candCh := make(chan backfillCandidate, hashWorkers*2)
+	resultCh := make(chan backfillResult, hashWorkers*2)
 	var workerWg sync.WaitGroup
 	for range hashWorkers {
 		workerWg.Add(1)
 		go func() {
 			defer workerWg.Done()
-			for task := range taskCh {
+			for cand := range candCh {
 				if ctx.Err() != nil {
 					continue
 				}
-				hash, err := hashFile(ctx, task.location)
+				info, err := os.Stat(cand.location)
+				if ClassifyFileStat(err, info) != FileServable || IsCloudPlaceholder(info) {
+					continue
+				}
+				state := fingerprintInfo(cand.location, info)
+				if cand.skipIfUnchanged && cand.hadRecord && cand.old.Location == cand.location && sameFileState(cand.old.State, state) && cand.old.State.Hash != "" {
+					continue
+				}
+				task := backfillTask{
+					sourceID:  cand.sourceID,
+					location:  cand.location,
+					state:     state,
+					hadRecord: cand.hadRecord,
+					old:       cand.old,
+				}
+				hash, err := hashFileWithInfo(ctx, task.location, info)
 				if err != nil {
 					if ctx.Err() != nil {
 						continue
@@ -402,10 +420,10 @@ func (r *FingerprintRecorder) runBackfillTasks(ctx context.Context, tasks []back
 		}()
 	}
 	go func() {
-		defer close(taskCh)
-		for _, task := range tasks {
+		defer close(candCh)
+		for _, cand := range candidates {
 			select {
-			case taskCh <- task:
+			case candCh <- cand:
 			case <-ctx.Done():
 				return
 			}

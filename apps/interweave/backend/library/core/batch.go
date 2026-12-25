@@ -2,8 +2,10 @@ package core
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/normalize"
@@ -215,10 +217,40 @@ func (s *Library) CreateResourcesBounded(
 		}
 	}()
 
-	cfg := createConfig{
-		origin:                origin,
-		enforceUniqueLocation: true,
+	// Phase 1: 并行执行无 DB 写副作用的归一化与可用性/媒体探测（按 DefaultCreateConcurrency=8 有界并发）。
+	type preparedEntry struct {
+		location string
+		outcome  probeOutcome
+		err      error
 	}
+	prepared := make([]preparedEntry, len(expanded))
+	workers := min(DefaultCreateConcurrency, len(expanded))
+	jobs := make(chan int, len(expanded))
+	for i := range expanded {
+		jobs <- i
+	}
+	close(jobs)
+
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				if err := ctx.Err(); err != nil {
+					prepared[idx] = preparedEntry{err: err}
+					continue
+				}
+				loc, outcome, err := s.prepareSourceInput(ctx, expanded[idx].Location, expanded[idx].Kind, origin, sourceInputOptions{
+					requireServableFile: false,
+				})
+				prepared[idx] = preparedEntry{location: loc, outcome: outcome, err: err}
+			}
+		}()
+	}
+	wg.Wait()
+
+	// Phase 2: 按输入确定性顺序独立事务落库（保证同批重复位置、返回顺序与既有契约完全一致）。
 	for idx, entry := range expanded {
 		if err := ctx.Err(); err != nil {
 			summary.Failed = append(summary.Failed, BatchFailedItem{
@@ -228,7 +260,38 @@ func (s *Library) CreateResourcesBounded(
 			})
 			continue
 		}
-		view, err := s.createResourceNoNotify(ctx, entry, cfg)
+		prep := prepared[idx]
+		if prep.err != nil {
+			summary.Failed = append(summary.Failed, BatchFailedItem{
+				Index:    idx,
+				Location: entry.Location,
+				Err:      prep.err,
+			})
+			continue
+		}
+		defaultTitle := prep.outcome.defaultTitle
+		if trimmed := strings.TrimSpace(entry.InitialTitle); trimmed != "" {
+			defaultTitle = trimmed
+		}
+		res, err := s.ingest.write(ctx, ingestWrite{
+			mode:         ingestNewResource,
+			defaultTitle: defaultTitle,
+			note:         entry.Note,
+			srcType:      entry.Kind,
+			location:     prep.location,
+			probe:        prep.outcome,
+			tagNames:     entry.Tags,
+			beforeTx: func(tx *sql.Tx) error {
+				conflicts, findErr := s.findConflictingSourcesTx(ctx, tx, entry.Kind, prep.location, "")
+				if findErr != nil {
+					return findErr
+				}
+				if len(conflicts) > 0 {
+					return s.buildLocationConflictErrorTx(ctx, tx, prep.location, conflicts)
+				}
+				return nil
+			},
+		})
 		if err != nil {
 			var conflictErr *LocationConflictError
 			if errors.As(err, &conflictErr) {
@@ -240,6 +303,15 @@ func (s *Library) CreateResourcesBounded(
 				})
 				continue
 			}
+			summary.Failed = append(summary.Failed, BatchFailedItem{
+				Index:    idx,
+				Location: entry.Location,
+				Err:      err,
+			})
+			continue
+		}
+		view, err := s.GetResource(ctx, res.resourceID)
+		if err != nil {
 			summary.Failed = append(summary.Failed, BatchFailedItem{
 				Index:    idx,
 				Location: entry.Location,

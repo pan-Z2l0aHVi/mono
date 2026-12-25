@@ -35,25 +35,23 @@ func (ResourceStore) Get(ctx context.Context, q Queryer, id string) (ResourceMod
 
 // 以稳定身份批量读取 Resource；结果顺序与传入顺序无关，由调用方负责重排。
 func (ResourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) ([]ResourceModel, error) {
-	if len(ids) == 0 {
-		return []ResourceModel{}, nil
-	}
-
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
-	rows, err := q.QueryContext(ctx, `
-		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
-		FROM resources r
-		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
-		WHERE r.id IN (`+placeholders(len(ids))+`)
-	`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return collectRows(rows, scanResource)
+	return queryChunks(ids, func(chunk []string) ([]ResourceModel, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, err := q.QueryContext(ctx, `
+			SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
+			FROM resources r
+			LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+			WHERE r.id IN (`+placeholders(len(chunk))+`)
+		`, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return collectRows(rows, scanResource)
+	})
 }
 
 // 以最近纳入优先的顺序读取全部 Resource。

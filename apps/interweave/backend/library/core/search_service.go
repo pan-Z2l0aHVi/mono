@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -63,11 +64,13 @@ type SearchResourcesResult struct {
 	Total int
 }
 
-// ListTagsQuery 描述语义标签分页与前缀过滤条件。
+// ListTagsQuery 描述语义标签分页、前缀与关联资源计数范围过滤条件。
 type ListTagsQuery struct {
-	Prefix string
-	Limit  int
-	Offset int
+	Prefix           string
+	MinResourceCount *int
+	MaxResourceCount *int
+	Limit            int
+	Offset           int
 }
 
 // TagWithCount 表示语义标签及其当前关联的资源数。
@@ -516,195 +519,195 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 		sqlSortCol = "created_at"
 	}
 
-	candidates, _, err := s.resources.Search(ctx, s.db.SqlDB(), storage.ResourceSearchFilter{
-		KeywordLike:             keywordLike,
-		TagNames:                normalizedTags,
-		TagMatchMode:            tagMatchMode,
-		ExcludeTagNames:         normalizedExcludeTags,
-		UntaggedOnly:            query.UntaggedOnly,
-		SourceType:              query.SourceType,
-		SourceTypePreferredOnly: query.SourceTypePreferredOnly,
-		Available:               sqlAvailable,
-		SortColumn:              sqlSortCol,
-		SortDesc:                sortDesc,
-		NoLimit:                 true,
+	var result SearchResourcesResult
+	err = s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		candidates, _, err := s.resources.Search(ctx, tx, storage.ResourceSearchFilter{
+			KeywordLike:             keywordLike,
+			TagNames:                normalizedTags,
+			TagMatchMode:            tagMatchMode,
+			ExcludeTagNames:         normalizedExcludeTags,
+			UntaggedOnly:            query.UntaggedOnly,
+			SourceType:              query.SourceType,
+			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
+			Available:               sqlAvailable,
+			SortColumn:              sqlSortCol,
+			SortDesc:                sortDesc,
+			NoLimit:                 true,
+		})
+		if err != nil {
+			return err
+		}
+		if len(candidates) == 0 {
+			result = SearchResourcesResult{Items: []ResourceView{}, Total: 0}
+			return nil
+		}
+
+		var kindSet map[string]struct{}
+		if len(normalizedKinds) > 0 {
+			kindSet = make(map[string]struct{}, len(normalizedKinds))
+			for _, k := range normalizedKinds {
+				kindSet[k] = struct{}{}
+			}
+		}
+
+		var formatSet map[string]struct{}
+		if len(normalizedFormats) > 0 {
+			formatSet = make(map[string]struct{}, len(normalizedFormats))
+			for _, f := range normalizedFormats {
+				formatSet[f] = struct{}{}
+			}
+		}
+
+		var idRank map[string]int
+		if len(norm.ResourceIDs) > 0 {
+			idRank = make(map[string]int, len(norm.ResourceIDs))
+			for idx, id := range norm.ResourceIDs {
+				idRank[id] = idx
+			}
+		}
+
+		candidateIDs := make([]string, len(candidates))
+		for i, c := range candidates {
+			candidateIDs[i] = c.ID
+		}
+		sourcesByResource, err := s.sources.ListByResources(ctx, tx, candidateIDs)
+		if err != nil {
+			return err
+		}
+
+		type matchedCandidate struct {
+			model     storage.ResourceModel
+			preferred *storage.SourceModel
+		}
+		matched := make([]matchedCandidate, 0, len(candidates))
+		for _, c := range candidates {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			sources := sourcesByResource[c.ID]
+			pref := selectPreferredSource(sources)
+			var kind storage.ResourceKind
+			if pref != nil {
+				kind = ResourceKindForSource(*pref)
+			} else {
+				kind = storage.ResourceKindFile
+			}
+
+			if idRank != nil {
+				if _, ok := idRank[c.ID]; !ok {
+					continue
+				}
+			}
+			if query.GalleryOnly && !isGalleryRenderable(kind, sources) {
+				continue
+			}
+			if kindSet != nil {
+				if _, ok := kindSet[string(kind)]; !ok {
+					continue
+				}
+			}
+			if formatSet != nil {
+				if pref == nil {
+					continue
+				}
+				fmtStr := ExtractSourceFormat(*pref)
+				if fmtStr == "" {
+					continue
+				}
+				if _, ok := formatSet[fmtStr]; !ok {
+					continue
+				}
+			}
+			matched = append(matched, matchedCandidate{model: c, preferred: pref})
+		}
+
+		total := len(matched)
+		if query.NoItems || total == 0 || query.Offset >= total {
+			result = SearchResourcesResult{Items: []ResourceView{}, Total: total}
+			return nil
+		}
+
+		if query.PreserveResourceIDOrder && idRank != nil {
+			sort.SliceStable(matched, func(i, j int) bool {
+				return idRank[matched[i].model.ID] < idRank[matched[j].model.ID]
+			})
+		} else if sortBy == "size_bytes" {
+			fileSourceIDs := make([]string, 0, len(matched))
+			for _, m := range matched {
+				if m.preferred != nil && m.preferred.Type == storage.SourceTypeFile && m.preferred.Available {
+					fileSourceIDs = append(fileSourceIDs, m.preferred.ID)
+				}
+			}
+			fpStore := storage.FingerprintStore{}
+			sizeBySourceID, err := fpStore.ListSizesBySourceIDs(ctx, tx, fileSourceIDs)
+			if err != nil {
+				return err
+			}
+
+			sizeOf := func(m matchedCandidate) int64 {
+				if m.preferred == nil || m.preferred.Type != storage.SourceTypeFile || !m.preferred.Available {
+					return -1
+				}
+				if sz, ok := sizeBySourceID[m.preferred.ID]; ok {
+					return sz
+				}
+				return -1
+			}
+
+			sort.SliceStable(matched, func(i, j int) bool {
+				sa, sb := sizeOf(matched[i]), sizeOf(matched[j])
+				var cmp int
+				if sa < sb {
+					cmp = -1
+				} else if sa > sb {
+					cmp = 1
+				} else {
+					ta := strings.ToLower(matched[i].model.Title)
+					tb := strings.ToLower(matched[j].model.Title)
+					cmp = strings.Compare(ta, tb)
+				}
+				if cmp == 0 {
+					return matched[i].model.ID < matched[j].model.ID
+				}
+				if sortDesc {
+					return cmp > 0
+				}
+				return cmp < 0
+			})
+		}
+
+		end := min(query.Offset+limit, total)
+		pageModels := make([]storage.ResourceModel, end-query.Offset)
+		for i, m := range matched[query.Offset:end] {
+			pageModels[i] = m.model
+		}
+
+		views, err := s.views.assembleManyWithSources(ctx, tx, pageModels, sourcesByResource)
+		if err != nil {
+			return err
+		}
+		result = SearchResourcesResult{Items: views, Total: total}
+		return nil
 	})
 	if err != nil {
 		return SearchResourcesResult{}, err
 	}
-	if len(candidates) == 0 {
-		return SearchResourcesResult{Items: []ResourceView{}, Total: 0}, nil
-	}
-
-	var kindSet map[string]struct{}
-	if len(normalizedKinds) > 0 {
-		kindSet = make(map[string]struct{}, len(normalizedKinds))
-		for _, k := range normalizedKinds {
-			kindSet[k] = struct{}{}
-		}
-	}
-
-	var formatSet map[string]struct{}
-	if len(normalizedFormats) > 0 {
-		formatSet = make(map[string]struct{}, len(normalizedFormats))
-		for _, f := range normalizedFormats {
-			formatSet[f] = struct{}{}
-		}
-	}
-
-	var idRank map[string]int
-	if len(norm.ResourceIDs) > 0 {
-		idRank = make(map[string]int, len(norm.ResourceIDs))
-		for idx, id := range norm.ResourceIDs {
-			idRank[id] = idx
-		}
-	}
-
-	candidateIDs := make([]string, len(candidates))
-	for i, c := range candidates {
-		candidateIDs[i] = c.ID
-	}
-	sourcesByResource := make(map[string][]storage.SourceModel, len(candidates))
-	for _, chunk := range chunkIDs(candidateIDs, inQueryBatch) {
-		if err := ctx.Err(); err != nil {
-			return SearchResourcesResult{}, err
-		}
-		batchSources, err := s.sources.ListByResources(ctx, s.db.SqlDB(), chunk)
-		if err != nil {
-			return SearchResourcesResult{}, err
-		}
-		for id, rows := range batchSources {
-			sourcesByResource[id] = rows
-		}
-	}
-
-	type matchedCandidate struct {
-		model     storage.ResourceModel
-		preferred *storage.SourceModel
-	}
-	matched := make([]matchedCandidate, 0, len(candidates))
-	for _, c := range candidates {
-		if err := ctx.Err(); err != nil {
-			return SearchResourcesResult{}, err
-		}
-		sources := sourcesByResource[c.ID]
-		pref := selectPreferredSource(sources)
-		var kind storage.ResourceKind
-		if pref != nil {
-			kind = ResourceKindForSource(*pref)
-		} else {
-			kind = storage.ResourceKindFile
-		}
-
-		if idRank != nil {
-			if _, ok := idRank[c.ID]; !ok {
-				continue
-			}
-		}
-		if query.GalleryOnly && !isGalleryRenderable(kind, sources) {
-			continue
-		}
-		if kindSet != nil {
-			if _, ok := kindSet[string(kind)]; !ok {
-				continue
-			}
-		}
-		if formatSet != nil {
-			if pref == nil {
-				continue
-			}
-			fmtStr := ExtractSourceFormat(*pref)
-			if fmtStr == "" {
-				continue
-			}
-			if _, ok := formatSet[fmtStr]; !ok {
-				continue
-			}
-		}
-		matched = append(matched, matchedCandidate{model: c, preferred: pref})
-	}
-
-	total := len(matched)
-	if query.NoItems || total == 0 || query.Offset >= total {
-		return SearchResourcesResult{Items: []ResourceView{}, Total: total}, nil
-	}
-
-	if query.PreserveResourceIDOrder && idRank != nil {
-		sort.SliceStable(matched, func(i, j int) bool {
-			return idRank[matched[i].model.ID] < idRank[matched[j].model.ID]
-		})
-	} else if sortBy == "size_bytes" {
-		// 仅从 source_fingerprints 批量读取已索引大小（零磁盘 I/O）；缺失或非本地文件视作 -1。
-		fileSourceIDs := make([]string, 0, len(matched))
-		for _, m := range matched {
-			if m.preferred != nil && m.preferred.Type == storage.SourceTypeFile && m.preferred.Available {
-				fileSourceIDs = append(fileSourceIDs, m.preferred.ID)
-			}
-		}
-		sizeBySourceID := make(map[string]int64, len(fileSourceIDs))
-		fpStore := storage.FingerprintStore{}
-		for _, chunk := range chunkIDs(fileSourceIDs, inQueryBatch) {
-			if err := ctx.Err(); err != nil {
-				return SearchResourcesResult{}, err
-			}
-			sizes, err := fpStore.ListSizesBySourceIDs(ctx, s.db.SqlDB(), chunk)
-			if err != nil {
-				return SearchResourcesResult{}, err
-			}
-			for id, sz := range sizes {
-				sizeBySourceID[id] = sz
-			}
-		}
-
-		sizeOf := func(m matchedCandidate) int64 {
-			if m.preferred == nil || m.preferred.Type != storage.SourceTypeFile || !m.preferred.Available {
-				return -1
-			}
-			if sz, ok := sizeBySourceID[m.preferred.ID]; ok {
-				return sz
-			}
-			return -1
-		}
-
-		sort.SliceStable(matched, func(i, j int) bool {
-			sa, sb := sizeOf(matched[i]), sizeOf(matched[j])
-			var cmp int
-			if sa < sb {
-				cmp = -1
-			} else if sa > sb {
-				cmp = 1
-			} else {
-				ta := strings.ToLower(matched[i].model.Title)
-				tb := strings.ToLower(matched[j].model.Title)
-				cmp = strings.Compare(ta, tb)
-			}
-			if cmp == 0 {
-				return matched[i].model.ID < matched[j].model.ID
-			}
-			if sortDesc {
-				return cmp > 0
-			}
-			return cmp < 0
-		})
-	}
-
-	end := min(query.Offset+limit, total)
-	pageModels := make([]storage.ResourceModel, end-query.Offset)
-	for i, m := range matched[query.Offset:end] {
-		pageModels[i] = m.model
-	}
-
-	views, err := s.views.assembleMany(ctx, s.db.SqlDB(), pageModels)
-	if err != nil {
-		return SearchResourcesResult{}, err
-	}
-	return SearchResourcesResult{Items: views, Total: total}, nil
+	return result, nil
 }
 
 // ListTags 分页返回语义标签及关联资源计数，支持前缀过滤。
 func (s *Library) ListTags(ctx context.Context, query ListTagsQuery) (ListTagsResult, error) {
 	if query.Limit < 0 || query.Offset < 0 {
 		return ListTagsResult{}, fmt.Errorf("%w: limit and offset must be non-negative", ErrInvalidQuery)
+	}
+	if query.MinResourceCount != nil && *query.MinResourceCount < 0 {
+		return ListTagsResult{}, fmt.Errorf("%w: minResourceCount must be non-negative", ErrInvalidQuery)
+	}
+	if query.MaxResourceCount != nil && *query.MaxResourceCount < 0 {
+		return ListTagsResult{}, fmt.Errorf("%w: maxResourceCount must be non-negative", ErrInvalidQuery)
+	}
+	if query.MinResourceCount != nil && query.MaxResourceCount != nil && *query.MinResourceCount > *query.MaxResourceCount {
+		return ListTagsResult{}, fmt.Errorf("%w: minResourceCount cannot exceed maxResourceCount", ErrInvalidQuery)
 	}
 	limit := query.Limit
 	if limit == 0 {
@@ -730,7 +733,7 @@ func (s *Library) ListTags(ctx context.Context, query ListTagsQuery) (ListTagsRe
 		return ListTagsResult{}, err
 	}
 
-	rows, total, err := s.tags.ListWithCounts(ctx, s.db.SqlDB(), prefixLike, limit, query.Offset)
+	rows, total, err := s.tags.ListWithCountsFiltered(ctx, s.db.SqlDB(), prefixLike, query.MinResourceCount, query.MaxResourceCount, limit, query.Offset)
 	if err != nil {
 		return ListTagsResult{}, err
 	}
@@ -766,60 +769,68 @@ func (s *Library) GetGlobalMapBounded(ctx context.Context, opts GlobalMapOptions
 		return nil, err
 	}
 
-	totalResources, err := s.resources.Count(ctx, s.db.SqlDB())
+	var out *BoundedGlobalMap
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		totalResources, err := s.resources.Count(ctx, tx)
+		if err != nil {
+			return err
+		}
+		unconnected, err := s.mapQueries.CountUnconnected(ctx, tx)
+		if err != nil {
+			return err
+		}
+
+		rawNodes, err := s.mapQueries.TagNodesBounded(ctx, tx, maxNodes+1)
+		if err != nil {
+			return err
+		}
+		truncated := false
+		nodes := rawNodes
+		if len(nodes) > maxNodes {
+			truncated = true
+			nodes = nodes[:maxNodes]
+		}
+		if nodes == nil {
+			nodes = []TagAggregate{}
+		}
+
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		nodeIDs := make([]string, len(nodes))
+		for i, n := range nodes {
+			nodeIDs[i] = n.TagID
+		}
+
+		rawEdges, err := s.mapQueries.TagEdgesForNodes(ctx, tx, nodeIDs, maxEdges+1)
+		if err != nil {
+			return err
+		}
+		edges := rawEdges
+		if len(edges) > maxEdges {
+			truncated = true
+			edges = edges[:maxEdges]
+		}
+		if edges == nil {
+			edges = []TagEdge{}
+		}
+
+		out = &BoundedGlobalMap{
+			GlobalMap: GlobalMap{
+				TagNodes:           nodes,
+				TagEdges:           edges,
+				UnconnectedCount:   unconnected,
+				TotalResourceCount: totalResources,
+			},
+			Truncated: truncated,
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	unconnected, err := s.mapQueries.CountUnconnected(ctx, s.db.SqlDB())
-	if err != nil {
-		return nil, err
-	}
-
-	rawNodes, err := s.mapQueries.TagNodesBounded(ctx, s.db.SqlDB(), maxNodes+1)
-	if err != nil {
-		return nil, err
-	}
-	truncated := false
-	nodes := rawNodes
-	if len(nodes) > maxNodes {
-		truncated = true
-		nodes = nodes[:maxNodes]
-	}
-	if nodes == nil {
-		nodes = []TagAggregate{}
-	}
-
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	nodeIDs := make([]string, len(nodes))
-	for i, n := range nodes {
-		nodeIDs[i] = n.TagID
-	}
-
-	rawEdges, err := s.mapQueries.TagEdgesForNodes(ctx, s.db.SqlDB(), nodeIDs, maxEdges+1)
-	if err != nil {
-		return nil, err
-	}
-	edges := rawEdges
-	if len(edges) > maxEdges {
-		truncated = true
-		edges = edges[:maxEdges]
-	}
-	if edges == nil {
-		edges = []TagEdge{}
-	}
-
-	return &BoundedGlobalMap{
-		GlobalMap: GlobalMap{
-			TagNodes:           nodes,
-			TagEdges:           edges,
-			UnconnectedCount:   unconnected,
-			TotalResourceCount: totalResources,
-		},
-		Truncated: truncated,
-	}, nil
+	return out, nil
 }
 
 // GetLocalMapBounded 返回确定性截断后的局部标签探索视图（相邻标签与关联资源均在 SQL 层截断）。
@@ -847,53 +858,61 @@ func (s *Library) GetLocalMapBounded(ctx context.Context, tagID string, opts Loc
 		return nil, err
 	}
 
-	focused, err := s.tags.Get(ctx, s.db.SqlDB(), tagID)
-	if err != nil {
-		return nil, mapNotFound(err)
-	}
+	var out *BoundedLocalMap
+	err := s.db.WithReadTx(ctx, func(tx *sql.Tx) error {
+		focused, err := s.tags.Get(ctx, tx, tagID)
+		if err != nil {
+			return mapNotFound(err)
+		}
 
-	rawResIDs, err := s.mapQueries.ResourceIDsByTagBounded(ctx, s.db.SqlDB(), tagID, maxResources+1)
+		rawResIDs, err := s.mapQueries.ResourceIDsByTagBounded(ctx, tx, tagID, maxResources+1)
+		if err != nil {
+			return err
+		}
+		truncated := false
+		resIDs := rawResIDs
+		if len(resIDs) > maxResources {
+			truncated = true
+			resIDs = resIDs[:maxResources]
+		}
+
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		resList, err := s.views.assembleByIDs(ctx, tx, resIDs)
+		if err != nil {
+			return err
+		}
+		if resList == nil {
+			resList = []ResourceView{}
+		}
+
+		rawCooccurring, err := s.mapQueries.CooccurringTagsBounded(ctx, tx, tagID, maxNodes+1)
+		if err != nil {
+			return err
+		}
+		cooccurring := rawCooccurring
+		if len(cooccurring) > maxNodes {
+			truncated = true
+			cooccurring = cooccurring[:maxNodes]
+		}
+		if cooccurring == nil {
+			cooccurring = []TagAggregate{}
+		}
+
+		out = &BoundedLocalMap{
+			LocalMap: LocalMap{
+				FocusedTag:      focused,
+				Resources:       resList,
+				CooccurringTags: cooccurring,
+			},
+			Truncated: truncated,
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	truncated := false
-	resIDs := rawResIDs
-	if len(resIDs) > maxResources {
-		truncated = true
-		resIDs = resIDs[:maxResources]
-	}
-
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	resList, err := s.views.assembleByIDs(ctx, s.db.SqlDB(), resIDs)
-	if err != nil {
-		return nil, err
-	}
-	if resList == nil {
-		resList = []ResourceView{}
-	}
-
-	rawCooccurring, err := s.mapQueries.CooccurringTagsBounded(ctx, s.db.SqlDB(), tagID, maxNodes+1)
-	if err != nil {
-		return nil, err
-	}
-	cooccurring := rawCooccurring
-	if len(cooccurring) > maxNodes {
-		truncated = true
-		cooccurring = cooccurring[:maxNodes]
-	}
-	if cooccurring == nil {
-		cooccurring = []TagAggregate{}
-	}
-
-	return &BoundedLocalMap{
-		LocalMap: LocalMap{
-			FocusedTag:      focused,
-			Resources:       resList,
-			CooccurringTags: cooccurring,
-		},
-		Truncated: truncated,
-	}, nil
+	return out, nil
 }

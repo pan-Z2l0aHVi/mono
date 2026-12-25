@@ -24,7 +24,8 @@ func (TaggingStore) Delete(ctx context.Context, q Queryer, resourceID string, ta
 }
 
 // DeleteExcept 解除单个 Resource 上不在 keepIDs 里的全部归属；keepIDs 为空时清空。
-// 单条 SQL 在服务层事务内完成差集删除，不逐条往返。
+// keepIDs <= locationQueryBatch 时走单条 SQL 快路径；超限时在调用方写事务内查询现存标签、
+// Go 层计算差集并分块 DELETE IN (...)，无 TEMP TABLE 残留风险且不受 SQLite 参数上限约束。
 func (TaggingStore) DeleteExcept(ctx context.Context, q Queryer, resourceID string, keepIDs []string) error {
 	if len(keepIDs) == 0 {
 		_, err := q.ExecContext(ctx, `
@@ -32,14 +33,58 @@ func (TaggingStore) DeleteExcept(ctx context.Context, q Queryer, resourceID stri
 		`, resourceID)
 		return err
 	}
-	args := make([]any, 0, len(keepIDs)+1)
-	args = append(args, resourceID)
-	for _, id := range keepIDs {
-		args = append(args, id)
+	if len(keepIDs) <= locationQueryBatch {
+		args := make([]any, 0, len(keepIDs)+1)
+		args = append(args, resourceID)
+		for _, id := range keepIDs {
+			args = append(args, id)
+		}
+		_, err := q.ExecContext(ctx, `
+			DELETE FROM taggings
+			WHERE resource_id = ? AND tag_id NOT IN (`+placeholders(len(keepIDs))+`)
+		`, args...)
+		return err
 	}
-	_, err := q.ExecContext(ctx, `
-		DELETE FROM taggings
-		WHERE resource_id = ? AND tag_id NOT IN (`+placeholders(len(keepIDs))+`)
-	`, args...)
-	return err
+
+	existingIDs, err := func() ([]string, error) {
+		rows, qErr := q.QueryContext(ctx, `SELECT tag_id FROM taggings WHERE resource_id = ?`, resourceID)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, scanString)
+	}()
+	if err != nil {
+		return err
+	}
+	if len(existingIDs) == 0 {
+		return nil
+	}
+	keepSet := make(map[string]struct{}, len(keepIDs))
+	for _, id := range keepIDs {
+		keepSet[id] = struct{}{}
+	}
+	toDelete := make([]string, 0)
+	for _, id := range existingIDs {
+		if _, ok := keepSet[id]; !ok {
+			toDelete = append(toDelete, id)
+		}
+	}
+	if len(toDelete) == 0 {
+		return nil
+	}
+	for _, chunk := range chunkValues(toDelete, locationQueryBatch) {
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, resourceID)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		if _, err := q.ExecContext(ctx, `
+			DELETE FROM taggings
+			WHERE resource_id = ? AND tag_id IN (`+placeholders(len(chunk))+`)
+		`, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -21,7 +21,7 @@ type ResourceService struct {
 	reportUIViewState func(UIViewStateDTO)
 
 	batchesMu sync.Mutex
-	batches   map[string]context.CancelFunc
+	batches   map[string]*batchEntry
 }
 
 // ResourceServiceOption 装配批量纳入与媒体地址的可选项；并发度、事件出口与 URL 构造器只在装配期注入。
@@ -63,7 +63,7 @@ func NewResourceService(c *core.Library, options ...ResourceServiceOption) *Reso
 		core:             c,
 		urls:             resolveServiceConfig().urls,
 		batchConcurrency: core.DefaultCreateConcurrency,
-		batches:          make(map[string]context.CancelFunc),
+		batches:          make(map[string]*batchEntry),
 	}
 	for _, option := range options {
 		option(service)
