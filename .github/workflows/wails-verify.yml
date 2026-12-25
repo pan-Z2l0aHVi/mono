@@ -17,7 +17,7 @@ on:
       - 'pnpm-workspace.yaml'
       - 'turbo.json'
       # 仅覆盖原生/Go/构建层、bindings 与桌面端发版（apps/interweave/package.json、build/**）；
-      # 纯前端源码/静态资源与上游前端 packages/* 由 ci.yml 全量覆盖构建与测试，跨平台 Vite 插件回归由桌面发版 PR 兜底。
+      # 纯前端源码/静态资源与上游前端 packages/* 由 ci.yml 全量覆盖构建与测试，三端原生打包复用 Linux 单次构建的 frontend/dist。
       - 'apps/interweave/**'
       # 全局非构建产物排除（须位于全部正向路径之后，按 GitHub Actions 顺序求值覆盖）：
       # 与 turbo.json tasks.build.inputs 保持同源契约，文档与 JS/TS 单测由 ci.yml 覆盖；
@@ -53,17 +53,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup-deps
         with:
-          mise-install: 'node'
-          skip-install: 'true'
+          persist-credentials: false
 
       - name: Validate Wails version metadata
         run: node apps/interweave/scripts/sync-version.mjs --check
 
       - name: Validate shared build tasks are host-neutral
         run: node apps/interweave/scripts/check-taskfile-paths.mjs
+
+      - name: Verify extension manifest versions
+        run: node apps/interweave/scripts/sync-extension-versions.mjs --check
 
       - name: Resolve Wails build scope
         id: scope
@@ -73,9 +73,65 @@ jobs:
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: node .github/scripts/resolve-wails-verify.mjs
 
+  build-linux:
+    name: Linux x64 DEB
+    needs: metadata
+    if: ${{ needs.metadata.outputs.should_build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          wails: 'true'
+          go-cache: 'true'
+
+      - name: Build WebView frontend and dependencies
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+          TURBO_CACHE: local:rw,remote:r
+        run: pnpm exec turbo build --filter=@greypan/interweave-frontend
+
+      - name: Upload shared WebView frontend dist
+        uses: actions/upload-artifact@v6
+        with:
+          name: interweave-frontend-dist
+          path: apps/interweave/frontend/dist
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+      - name: Build native artifact
+        shell: bash
+        env:
+          SKIP_FRONTEND: '1'
+          BUILD_COMMAND: build:linux
+        run: pnpm --dir apps/interweave run "$BUILD_COMMAND"
+
+      - name: Test Go data directory variants
+        shell: bash
+        working-directory: apps/interweave
+        run: |
+          go test -trimpath -buildvcs=false -count=1 .
+          go test -tags production -trimpath -buildvcs=false -count=1 .
+
+      - name: Upload verification artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: interweave-linux-amd64
+          path: apps/interweave/bin/interweave.deb
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
   build:
     name: ${{ matrix.name }}
-    needs: metadata
+    needs: [metadata, build-linux]
     if: ${{ needs.metadata.outputs.should_build != 'false' }}
     # 仅同仓 PR 或 main 手动触发允许按 WAILS_USE_SELF_HOSTED_MACOS=true 切至本机 Apple Silicon runner，外部 fork PR 恒定回落托管 macos-26。
     runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
@@ -94,34 +150,30 @@ jobs:
             command: build:windows
             artifact-name: interweave-windows-amd64
             artifact-path: apps/interweave/bin/interweave.exe
-          - name: Linux x64 DEB
-            runner: ubuntu-latest
-            command: build:linux
-            artifact-name: interweave-linux-amd64
-            artifact-path: apps/interweave/bin/interweave.deb
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
+      - name: Download shared WebView frontend dist
+        uses: actions/download-artifact@v7
+        with:
+          name: interweave-frontend-dist
+          path: apps/interweave/frontend/dist
+
+      # 复用 Linux 产出的 frontend/dist，macOS/Windows 跳过 pnpm install 与 pnpm store 缓存。
       - uses: ./.github/actions/setup-deps
         with:
-          wails: 'true'
           go-cache: 'true'
-
-      - name: Verify extension manifest versions
-        run: node apps/interweave/scripts/sync-extension-versions.mjs --check
-
-      - name: Build WebView frontend and dependencies
-        env:
-          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-          TURBO_CACHE: local:rw,remote:r
-        run: pnpm exec turbo build --filter=@greypan/interweave-frontend
+          skip-install: 'true'
 
       - name: Build native artifact
+        shell: bash
         env:
           SKIP_FRONTEND: '1'
-        run: pnpm --filter @greypan/interweave run ${{ matrix.command }}
+          BUILD_COMMAND: ${{ matrix.command }}
+        run: pnpm --dir apps/interweave run "$BUILD_COMMAND"
 
       - name: Check linked macOS SDK
         if: runner.os == 'macOS'
@@ -130,6 +182,7 @@ jobs:
 
       - name: Test Go data directory variants
         shell: bash
+        working-directory: apps/interweave
         run: |
           if [ "$RUNNER_OS" = 'macOS' ]; then
             export CGO_ENABLED=1
@@ -139,8 +192,8 @@ jobs:
           elif [ "$RUNNER_OS" = 'Windows' ]; then
             export CGO_ENABLED=0
           fi
-          pnpm --filter @greypan/interweave exec go test -trimpath -buildvcs=false -count=1 .
-          pnpm --filter @greypan/interweave exec go test -tags production -trimpath -buildvcs=false -count=1 .
+          go test -trimpath -buildvcs=false -count=1 .
+          go test -tags production -trimpath -buildvcs=false -count=1 .
 
       - name: Upload verification artifact
         uses: actions/upload-artifact@v6
@@ -149,3 +202,4 @@ jobs:
           path: ${{ matrix.artifact-path }}
           if-no-files-found: error
           retention-days: 3
+          overwrite: true

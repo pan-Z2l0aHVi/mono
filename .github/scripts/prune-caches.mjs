@@ -1,6 +1,6 @@
 // cspell:ignore gobuild gomod
 // Prunes redundant GitHub Actions caches on refs/heads/main by keeping the most recently
-// accessed entries per managed bucket. Pure Node ESM with zero external dependencies.
+// created entries per managed bucket (keep: 0 for obsolete buckets). Pure Node ESM with zero external dependencies.
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,10 +11,27 @@ export const MAIN_REF = 'refs/heads/main'
 export const DEFAULT_KEEP_PER_BUCKET = 2
 export const DEFAULT_MIN_AGE_MS = 15 * 60 * 1000
 
-const MANAGED_BUCKET_PATTERNS = [
+// 已退役的缓存分桶（keep: 0）：排在 MANAGED_BUCKET_PATTERNS 之前求值，确保历史僵尸缓存被主动清零。
+// - macOS/Windows pnpm store：Wails 原生构建已改为复用 Linux 产出的 frontend/dist 并设 skip-install: true，不再写入；
+// - self-hosted macOS mise 缓存：setup-deps 在 self-hosted runner 上已跳过远端 Actions Cache 读写。
+const OBSOLETE_BUCKET_PATTERNS = [
   {
-    pattern: /^(Linux|macOS|Windows)-pnpm-/i,
-    bucket: match => `pnpm:${match[1].toLowerCase()}`
+    pattern: /^(macOS|Windows)-pnpm-/i,
+    bucket: match => `obsolete:pnpm:${match[1].toLowerCase()}`,
+    keep: 0
+  },
+  {
+    pattern: /^mise-v\d+-(macos|darwin)-([a-z0-9_]+)-self-hosted-/i,
+    bucket: match => `obsolete:mise:${match[1].toLowerCase()}:${match[2].toLowerCase()}:self-hosted`,
+    keep: 0
+  }
+]
+
+const MANAGED_BUCKET_PATTERNS = [
+  ...OBSOLETE_BUCKET_PATTERNS,
+  {
+    pattern: /^Linux-pnpm-/i,
+    bucket: () => 'pnpm:linux'
   },
   {
     pattern: /^wails-apt-([a-z0-9._-]+-[a-z0-9_]+)-[0-9a-f]{64}$/i,
@@ -49,18 +66,28 @@ const MANAGED_BUCKET_PATTERNS = [
 ]
 
 /**
+ * 将缓存 key 映射到受管分桶规则；未识别的 key 返回 null（永不删除）。
+ *
+ * @param {string | null | undefined} key
+ * @returns {{ name: string, keep?: number } | null}
+ */
+function matchCacheRule(key) {
+  if (typeof key !== 'string' || !key) return null
+  for (const rule of MANAGED_BUCKET_PATTERNS) {
+    const match = key.match(rule.pattern)
+    if (match) return { name: rule.bucket(match), keep: rule.keep }
+  }
+  return null
+}
+
+/**
  * 将缓存 key 映射到受管分桶键；未识别的 key 返回 null（永不删除）。
  *
  * @param {string | null | undefined} key
  * @returns {string | null}
  */
 export function classifyCacheKey(key) {
-  if (typeof key !== 'string' || !key) return null
-  for (const rule of MANAGED_BUCKET_PATTERNS) {
-    const match = key.match(rule.pattern)
-    if (match) return rule.bucket(match)
-  }
-  return null
+  return matchCacheRule(key)?.name ?? null
 }
 
 function parseTimestamp(value) {
@@ -70,20 +97,21 @@ function parseTimestamp(value) {
 }
 
 /**
- * 按 last_accessed_at 降序、created_at 降序、id 降序排序，确保活跃基线永远排在前面。
+ * 按 created_at 降序、last_accessed_at 降序、id 降序排序，确保刚预热的最新基线永远排在前面，
+ * 不被旧 PR 刚访问过的过期缓存挤出保留槽位。
  *
  * @param {object} a
  * @param {object} b
  * @returns {number}
  */
 export function compareCachesDesc(a, b) {
-  const accessA = parseTimestamp(a?.last_accessed_at) ?? parseTimestamp(a?.created_at) ?? 0
-  const accessB = parseTimestamp(b?.last_accessed_at) ?? parseTimestamp(b?.created_at) ?? 0
-  if (accessB !== accessA) return accessB - accessA
-
   const createdA = parseTimestamp(a?.created_at) ?? 0
   const createdB = parseTimestamp(b?.created_at) ?? 0
   if (createdB !== createdA) return createdB - createdA
+
+  const accessA = parseTimestamp(a?.last_accessed_at) ?? createdA
+  const accessB = parseTimestamp(b?.last_accessed_at) ?? createdB
+  if (accessB !== accessA) return accessB - accessA
 
   const idA = Number(a?.id) || 0
   const idB = Number(b?.id) || 0
@@ -121,9 +149,13 @@ function formatMiB(bytes) {
 }
 
 /**
+ * @typedef {{ id?: number | string, key?: string, ref?: string, created_at?: string, last_accessed_at?: string, size_in_bytes?: number }} CacheEntry
+ */
+
+/**
  * 根据分桶策略与 15 分钟创建保护窗口计算裁剪计划。
  *
- * @param {Array<Record<string, unknown>>} caches
+ * @param {Array<CacheEntry>} caches
  * @param {object} [options]
  * @param {number} [options.nowMs]
  * @param {number} [options.keepPerBucket]
@@ -135,7 +167,7 @@ export function planCachePrune(
 ) {
   const nonMain = []
   const unmanaged = []
-  /** @type {Map<string, Array<Record<string, unknown>>>} */
+  /** @type {Map<string, { entries: Array<CacheEntry>, keep: number }>} */
   const grouped = new Map()
 
   for (const entry of caches) {
@@ -143,16 +175,19 @@ export function planCachePrune(
       nonMain.push(entry)
       continue
     }
-    const bucket = classifyCacheKey(entry?.key)
-    if (!bucket) {
+    const matched = matchCacheRule(entry?.key)
+    if (!matched) {
       unmanaged.push(entry)
       continue
     }
-    const list = grouped.get(bucket)
-    if (list) {
-      list.push(entry)
+    const group = grouped.get(matched.name)
+    if (group) {
+      group.entries.push(entry)
     } else {
-      grouped.set(bucket, [entry])
+      grouped.set(matched.name, {
+        entries: [entry],
+        keep: typeof matched.keep === 'number' ? matched.keep : keepPerBucket
+      })
     }
   }
 
@@ -163,9 +198,10 @@ export function planCachePrune(
 
   const sortedBucketNames = [...grouped.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   for (const name of sortedBucketNames) {
-    const entries = [...grouped.get(name)].sort(compareCachesDesc)
-    const bucketKept = entries.slice(0, keepPerBucket)
-    const overflow = entries.slice(keepPerBucket)
+    const group = grouped.get(name)
+    const entries = [...group.entries].sort(compareCachesDesc)
+    const bucketKept = entries.slice(0, group.keep)
+    const overflow = entries.slice(group.keep)
     const bucketProtected = []
     const bucketDelete = []
 
@@ -302,26 +338,27 @@ export function pruneCaches({
 
   if (dryRun) {
     for (const entry of plan.toDelete) {
-      runtime.log(
-        `[dry-run] would delete cache #${entry.id} (${formatMiB(Number(entry.size_in_bytes) || 0)}): ${entry.key}`
-      )
+      const id = String(entry.id ?? '')
+      const key = String(entry.key ?? '')
+      runtime.log(`[dry-run] would delete cache #${id} (${formatMiB(Number(entry.size_in_bytes) || 0)}): ${key}`)
     }
   } else {
     for (const entry of plan.toDelete) {
-      const id = entry.id
+      const id = String(entry.id ?? '')
+      const key = String(entry.key ?? '')
       try {
         execGh(['api', '-X', 'DELETE', `repos/${repo}/actions/caches/${id}`], { env: runtime.env })
         deleted.push(entry)
-        runtime.log(`Deleted cache #${id} (${formatMiB(Number(entry.size_in_bytes) || 0)}): ${entry.key}`)
+        runtime.log(`Deleted cache #${id} (${formatMiB(Number(entry.size_in_bytes) || 0)}): ${key}`)
       } catch (err) {
         if (isNotFoundError(err)) {
           alreadyEvicted.push(entry)
-          runtime.log(`Cache #${id} already evicted (404): ${entry.key}`)
+          runtime.log(`Cache #${id} already evicted (404): ${key}`)
         } else {
           const reason = oneLine(err?.stderr?.toString?.() || err?.message || String(err), 200)
           failed.push({ entry, reason })
-          runtime.warn(`Failed to delete cache #${id} (${entry.key}): ${reason}`)
-          runtime.annotate('warning', 'Cache prune delete failed', `Cache #${id} (${entry.key}): ${reason}`)
+          runtime.warn(`Failed to delete cache #${id} (${key}): ${reason}`)
+          runtime.annotate('warning', 'Cache prune delete failed', `Cache #${id} (${key}): ${reason}`)
         }
       }
     }

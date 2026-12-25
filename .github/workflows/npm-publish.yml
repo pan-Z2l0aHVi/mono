@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm Trusted Publishing
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}
@@ -19,7 +18,7 @@ concurrency:
 jobs:
   prepare:
     name: Detect public package release
-    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main'
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -34,6 +33,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:
@@ -61,6 +61,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.merge-sha }}
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:
@@ -87,7 +88,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ needs.prepare.outputs.merge-sha }}
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:

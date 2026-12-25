@@ -16,11 +16,16 @@ const HEX64_B = 'b'.repeat(64)
 const HEX64_C = 'c'.repeat(64)
 const NOW = Date.parse('2026-12-16T12:00:00Z')
 
-// 1. classifyCacheKey: all managed buckets, case-insensitivity, underscore arch, gobuild-v2, mise scoped vs full
+// 1. classifyCacheKey: all managed & obsolete buckets, case-insensitivity, underscore arch, gobuild-v2, mise scoped vs full
 {
   assert.equal(classifyCacheKey(`Linux-pnpm-${HEX64_A}`), 'pnpm:linux')
-  assert.equal(classifyCacheKey(`macOS-pnpm-${HEX64_A}`), 'pnpm:macos')
-  assert.equal(classifyCacheKey(`windows-pnpm-${HEX64_A}`), 'pnpm:windows')
+  assert.equal(classifyCacheKey(`macOS-pnpm-${HEX64_A}`), 'obsolete:pnpm:macos')
+  assert.equal(classifyCacheKey(`windows-pnpm-${HEX64_A}`), 'obsolete:pnpm:windows')
+  assert.equal(classifyCacheKey(`mise-v1-macos-arm64-self-hosted-${HEX64_A}`), 'obsolete:mise:macos:arm64:self-hosted')
+  assert.equal(
+    classifyCacheKey(`mise-v1-darwin-arm64-self-hosted-${HEX64_A}`),
+    'obsolete:mise:darwin:arm64:self-hosted'
+  )
 
   assert.equal(classifyCacheKey(`wails-apt-ubuntu-24.04-amd64-${HEX64_A}`), 'wails-apt:ubuntu-24.04-amd64')
   assert.equal(classifyCacheKey(`wails-apt-ubuntu-24.04-arm64_v8-${HEX64_A}`), 'wails-apt:ubuntu-24.04-arm64_v8')
@@ -60,7 +65,7 @@ const NOW = Date.parse('2026-12-16T12:00:00Z')
   assert.equal(flattened[122].id, 123)
 }
 
-// 3. compareCachesDesc prioritizes last_accessed_at, then created_at, then id
+// 3. compareCachesDesc prioritizes created_at, then last_accessed_at, then id
 {
   const olderCreatedButHot = {
     id: 10,
@@ -72,27 +77,35 @@ const NOW = Date.parse('2026-12-16T12:00:00Z')
     created_at: '2026-12-16T10:00:00Z',
     last_accessed_at: '2026-12-16T10:00:00Z'
   }
-  const tieSameAccessHigherId = {
+  const tieSameCreatedHotter = {
+    id: 25,
+    created_at: '2026-12-16T10:00:00Z',
+    last_accessed_at: '2026-12-16T11:30:00Z'
+  }
+  const tieSameCreatedAndAccessHigherId = {
     id: 30,
     created_at: '2026-12-16T10:00:00Z',
     last_accessed_at: '2026-12-16T10:00:00Z'
   }
-  const sorted = [newerCreatedButCold, tieSameAccessHigherId, olderCreatedButHot].sort(compareCachesDesc)
+  const sorted = [newerCreatedButCold, tieSameCreatedAndAccessHigherId, olderCreatedButHot, tieSameCreatedHotter].sort(
+    compareCachesDesc
+  )
   assert.deepEqual(
     sorted.map(c => c.id),
-    [10, 30, 20]
+    [25, 30, 20, 10]
   )
 }
 
-// 4. planCachePrune: keeps 2 per bucket, respects 15-minute creation protection window, preserves non-main & unmanaged
+// 4. planCachePrune: keeps 2 per active bucket (newest created_at first), keeps 0 for obsolete buckets,
+//    respects 15-minute creation protection window, preserves non-main & unmanaged
 {
   const caches = [
-    // pnpm:linux bucket (4 entries: 2 kept, 1 protected <15m, 1 deleted)
+    // pnpm:linux bucket (4 entries: newest 2 created kept, 1 overflow <15m protected, 1 oldest deleted)
     {
       id: 1,
       ref: MAIN_REF,
       key: `Linux-pnpm-${HEX64_A}`,
-      created_at: '2026-12-15T00:00:00Z',
+      created_at: '2026-12-16T11:55:00Z',
       last_accessed_at: '2026-12-16T11:55:00Z',
       size_in_bytes: 300 * 1024 * 1024
     },
@@ -100,26 +113,26 @@ const NOW = Date.parse('2026-12-16T12:00:00Z')
       id: 2,
       ref: MAIN_REF,
       key: `Linux-pnpm-${HEX64_B}`,
-      created_at: '2026-12-15T01:00:00Z',
-      last_accessed_at: '2026-12-16T11:40:00Z',
+      created_at: '2026-12-16T11:54:00Z',
+      last_accessed_at: '2026-12-16T11:54:00Z',
       size_in_bytes: 300 * 1024 * 1024
     },
     {
-      // Created 5 minutes ago -> protected even if ranked 3rd
+      // Created 10 minutes ago -> ranked 3rd (overflow) and protected by 15m window
       id: 3,
       ref: MAIN_REF,
       key: `Linux-pnpm-${HEX64_C}`,
-      created_at: '2026-12-16T11:55:00Z',
-      last_accessed_at: '2026-12-16T11:30:00Z',
+      created_at: '2026-12-16T11:50:00Z',
+      last_accessed_at: '2026-12-16T11:50:00Z',
       size_in_bytes: 300 * 1024 * 1024
     },
     {
-      // Old entry -> delete
+      // Old entry -> delete even if recently accessed
       id: 4,
       ref: MAIN_REF,
       key: 'Linux-pnpm-old',
       created_at: '2026-12-14T00:00:00Z',
-      last_accessed_at: '2026-12-14T00:00:00Z',
+      last_accessed_at: '2026-12-16T11:59:00Z',
       size_in_bytes: 250 * 1024 * 1024
     },
     // Non-main ref -> never delete
@@ -162,6 +175,55 @@ const NOW = Date.parse('2026-12-16T12:00:00Z')
   assert.deepEqual(
     plan.unmanaged.map(c => c.id),
     [6]
+  )
+}
+
+// 4b. Obsolete buckets (keep: 0) prune all aged entries while preserving hosted macOS mise caches
+{
+  const obsoleteCaches = [
+    {
+      id: 301,
+      ref: MAIN_REF,
+      key: `macOS-pnpm-${HEX64_A}`,
+      created_at: '2026-12-15T00:00:00Z',
+      last_accessed_at: '2026-12-16T11:55:00Z',
+      size_in_bytes: 2000 * 1024 * 1024
+    },
+    {
+      id: 302,
+      ref: MAIN_REF,
+      key: `Windows-pnpm-${HEX64_A}`,
+      created_at: '2026-12-15T00:00:00Z',
+      last_accessed_at: '2026-12-16T11:55:00Z',
+      size_in_bytes: 248 * 1024 * 1024
+    },
+    {
+      id: 303,
+      ref: MAIN_REF,
+      key: `mise-v1-macos-arm64-self-hosted-${HEX64_A}`,
+      created_at: '2026-12-15T00:00:00Z',
+      last_accessed_at: '2026-12-16T11:55:00Z',
+      size_in_bytes: 658 * 1024 * 1024
+    },
+    {
+      // Hosted macOS mise cache (no self-hosted segment) must be kept
+      id: 304,
+      ref: MAIN_REF,
+      key: `mise-v1-macos-arm64-macos26-${HEX64_A}`,
+      created_at: '2026-12-15T00:00:00Z',
+      last_accessed_at: '2026-12-16T11:55:00Z',
+      size_in_bytes: 200 * 1024 * 1024
+    }
+  ]
+
+  const plan = planCachePrune(obsoleteCaches, { nowMs: NOW })
+  assert.deepEqual(
+    plan.kept.map(c => c.id),
+    [304]
+  )
+  assert.deepEqual(
+    plan.toDelete.map(c => c.id).sort((a, b) => a - b),
+    [301, 302, 303]
   )
 }
 

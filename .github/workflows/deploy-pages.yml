@@ -18,7 +18,18 @@ jobs:
       DEMO_APPS: react-web-ui-demo vue-web-ui-demo dev-kit-demo interweave-demo official-website
 
     steps:
+      - name: Enforce main branch deployment guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Deploy to GitHub Pages may only run from refs/heads/main (got '${GITHUB_REF}')"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Pages 部署只需要 JavaScript 工具链，避免在 Ubuntu 部署 runner 上
       # 编译 Wails 平台专属 CLI。

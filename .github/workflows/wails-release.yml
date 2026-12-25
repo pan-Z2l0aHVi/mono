@@ -30,6 +30,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:
@@ -41,6 +42,9 @@ jobs:
 
       - name: Validate shared build tasks are host-neutral
         run: node apps/interweave/scripts/check-taskfile-paths.mjs
+
+      - name: Verify extension manifest versions
+        run: node apps/interweave/scripts/sync-extension-versions.mjs --check
 
       - id: release
         name: Detect a new desktop version
@@ -71,9 +75,55 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
         run: node .github/scripts/publish-wails-release.mjs inspect
 
+  build-linux:
+    name: Linux x64 DEB
+    needs: prepare
+    if: needs.prepare.outputs.should-release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.merge-sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          wails: 'true'
+          go-cache: 'true'
+
+      - name: Build WebView frontend and dependencies
+        run: pnpm exec turbo build --filter=@greypan/interweave-frontend
+
+      - name: Upload shared WebView frontend dist
+        uses: actions/upload-artifact@v6
+        with:
+          name: interweave-frontend-dist
+          path: apps/interweave/frontend/dist
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Build native artifact
+        shell: bash
+        env:
+          SKIP_FRONTEND: '1'
+          BUILD_COMMAND: build:linux
+        run: pnpm --dir apps/interweave run "$BUILD_COMMAND"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: interweave-linux-amd64
+          path: apps/interweave/bin/interweave.deb
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
   build:
     name: ${{ matrix.name }}
-    needs: prepare
+    needs: [prepare, build-linux]
     if: needs.prepare.outputs.should-release == 'true'
     # 托管 macos-26 容量不足时可通过布尔变量 WAILS_USE_SELF_HOSTED_MACOS=true 切至本机 Apple Silicon runner，未启用自动回落 macos-26。
     runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
@@ -92,29 +142,41 @@ jobs:
             command: build:windows
             artifact-name: interweave-windows-amd64
             artifact-path: apps/interweave/bin/interweave.exe
-          - name: Linux x64 DEB
-            runner: ubuntu-latest
-            command: build:linux
-            artifact-name: interweave-linux-amd64
-            artifact-path: apps/interweave/bin/interweave.deb
 
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.merge-sha }}
+          persist-credentials: false
 
+      - name: Download shared WebView frontend dist
+        uses: actions/download-artifact@v7
+        with:
+          name: interweave-frontend-dist
+          path: apps/interweave/frontend/dist
+
+      # 复用 Linux 干净构建产出的 frontend/dist，macOS/Windows 跳过 pnpm install 与 pnpm store 缓存。
       - uses: ./.github/actions/setup-deps
         with:
-          wails: 'true'
           go-cache: 'true'
+          skip-install: 'true'
 
-      - name: Build WebView frontend and dependencies
-        run: pnpm exec turbo build --filter=@greypan/interweave-frontend
+      # 发布流在 self-hosted runner 上校验本机 GOMODCACHE 并隔离 GOCACHE，防止 PR/宿主机缓存对象污染正式发布包。
+      - name: Verify Go modules and isolate GOCACHE on self-hosted runner
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        working-directory: apps/interweave
+        run: |
+          set -euo pipefail
+          go mod verify
+          echo "GOCACHE=${RUNNER_TEMP}/go-build-release" >> "$GITHUB_ENV"
 
       - name: Build native artifact
+        shell: bash
         env:
           SKIP_FRONTEND: '1'
-        run: pnpm --filter @greypan/interweave run ${{ matrix.command }}
+          BUILD_COMMAND: ${{ matrix.command }}
+        run: pnpm --dir apps/interweave run "$BUILD_COMMAND"
 
       - name: Check linked macOS SDK
         if: runner.os == 'macOS'
@@ -132,7 +194,7 @@ jobs:
 
   publish:
     name: Publish desktop release
-    needs: [prepare, build]
+    needs: [prepare, build-linux, build]
     if: needs.prepare.outputs.should-release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -179,11 +179,11 @@ export function selectNextPrToUpdate(
     gateRun: resolveRequiredCheck(checkStatusBySha, pr.head.sha, PR_REVIEW_GATE_JOB_NAME)
   }))
 
-  // 只要队列中已有非 dirty 且未被排除的 PR 在跑 fast-check / required check / 审查链任一环，立即停在 noop——behind 也算：
+  // 只要队列中已有非 dirty 且未被排除的 PR 在跑 required check / 审查链（及历史过渡期 fast-check）任一环，立即停在 noop——behind 也算：
   // update-branch 会以新 head 取代该 head，正在进行的检查或审查随之被取消、白跑一轮。等它跑完再推进。
   for (const { pr, fastCheckRun, checkRun, reviewRun, gateRun } of entries) {
     if (excludedNumbers.has(pr.number)) continue
-    const runningRun = [fastCheckRun, checkRun, reviewRun, gateRun].find(run =>
+    const runningRun = [checkRun, reviewRun, gateRun, fastCheckRun].find(run =>
       RUNNING_CHECK_STATUSES.includes(run?.status)
     )
     if (pr.mergeable_state !== 'dirty' && runningRun) {

@@ -34,14 +34,18 @@ runs:
         BASE_REF: ${{ inputs.base-ref }}
       run: |
         set -euo pipefail
+        use_workspace_fast_path=false
         if [[ -n "${BASE_REF:-}" ]]; then
           if ! git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"; then
             echo "Failed to fetch latest trusted base ref: ${BASE_REF}" >&2
             exit 1
           fi
           source_ref="$(git rev-parse "refs/remotes/origin/${BASE_REF}^{commit}")"
+        elif [[ -n "${BASE_SHA:-}" ]]; then
+          source_ref="${BASE_SHA}"
         else
-          source_ref="${BASE_SHA:-$(git rev-parse HEAD)}"
+          source_ref="$(git rev-parse HEAD)"
+          use_workspace_fast_path=true
         fi
         if [[ ! "$source_ref" =~ ^[[:xdigit:]]{40,64}$ ]]; then
           echo "PR review input source is not a commit SHA: $source_ref" >&2
@@ -68,7 +72,15 @@ runs:
           .agents/skills-vendored/apple-design/SKILL.md; do
           target="$RUNNER_TEMP/trusted/${tracked#.github/}"
           mkdir -p "$(dirname "$target")"
-          if git cat-file -e "$source_ref:$tracked" 2>/dev/null; then
+          if [[ "$use_workspace_fast_path" == "true" ]]; then
+            # 默认分支可信检出快路径：直接复制常规文件（! -L 规避 symlink 越界读取），省去 30+ 次 git show 子进程。
+            if [[ -f "$tracked" && ! -L "$tracked" ]]; then
+              cp "$tracked" "$target"
+            else
+              echo "Trusted workspace file missing or symlink: $tracked" >&2
+              exit 1
+            fi
+          elif git cat-file -e "$source_ref:$tracked" 2>/dev/null; then
             git show "$source_ref:$tracked" > "$target"
           else
             # 首次落地时 base 里还没有这些文件：退回工作区副本，从下一个 PR 起就固定到 base。
@@ -77,11 +89,26 @@ runs:
           fi
         done
         # 额外整目录提取可信基线中的 .github/scripts/**/*.mjs 与可选白名单，防重构新增 helper 时漏提。
-        while IFS= read -r extra_path; do
-          [[ -z "$extra_path" ]] && continue
-          target="$RUNNER_TEMP/trusted/${extra_path#.github/}"
-          mkdir -p "$(dirname "$target")"
-          git show "$source_ref:$extra_path" > "$target"
-        done < <(git ls-tree -r --name-only "$source_ref" -- .github/scripts .github/pr-review/override-maintainers.json 2>/dev/null | grep -E '(\.mjs|override-maintainers\.json)$' || true)
+        if [[ "$use_workspace_fast_path" == "true" ]]; then
+          while IFS= read -r extra_path; do
+            [[ -z "$extra_path" ]] && continue
+            extra_path="${extra_path#./}"
+            [[ -f "$extra_path" && ! -L "$extra_path" ]] || continue
+            target="$RUNNER_TEMP/trusted/${extra_path#.github/}"
+            mkdir -p "$(dirname "$target")"
+            cp "$extra_path" "$target"
+          done < <(find .github/scripts -type f -name '*.mjs' | LC_ALL=C sort)
+          if [[ -f .github/pr-review/override-maintainers.json && ! -L .github/pr-review/override-maintainers.json ]]; then
+            mkdir -p "$RUNNER_TEMP/trusted/pr-review"
+            cp .github/pr-review/override-maintainers.json "$RUNNER_TEMP/trusted/pr-review/override-maintainers.json"
+          fi
+        else
+          while IFS= read -r extra_path; do
+            [[ -z "$extra_path" ]] && continue
+            target="$RUNNER_TEMP/trusted/${extra_path#.github/}"
+            mkdir -p "$(dirname "$target")"
+            git show "$source_ref:$extra_path" > "$target"
+          done < <(git ls-tree -r --name-only "$source_ref" -- .github/scripts .github/pr-review/override-maintainers.json 2>/dev/null | grep -E '(\.mjs|override-maintainers\.json)$' || true)
+        fi
         echo "trusted_base_sha=$source_ref" >> "$GITHUB_OUTPUT"
         echo "PR review inputs staged from $source_ref"
