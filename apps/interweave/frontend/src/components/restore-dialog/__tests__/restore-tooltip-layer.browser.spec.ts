@@ -71,7 +71,7 @@ describe('RestoreDialog tooltip 层级', () => {
     app.mount(host)
 
     await nextTick()
-    const dialogHost = host.querySelector<WebUiDialog>('web-ui-dialog')!
+    const dialogHost = query<WebUiDialog>(host, 'web-ui-dialog')
     await dialogHost.updateComplete
     const nativeDialog = query(dialogHost.shadowRoot, 'dialog')
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -79,7 +79,7 @@ describe('RestoreDialog tooltip 层级', () => {
     const rows = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')]
     expect(rows).toHaveLength(2)
 
-    const firstTooltip = rows[0]!.querySelector<WebUiTooltip>('web-ui-tooltip')!
+    const firstTooltip = query<WebUiTooltip>(rows[0]!, 'web-ui-tooltip')
     expect(firstTooltip.hasAttribute('portal')).toBe(true)
 
     firstTooltip.show({ instant: true })
@@ -90,7 +90,7 @@ describe('RestoreDialog tooltip 层级', () => {
     const portalHosts = [...nativeDialog.children].filter(el => el.shadowRoot?.querySelector('.tooltip-panel.portal'))
     expect(portalHosts).toHaveLength(1)
     const portalHost = portalHosts[0]!
-    const dialogBody = nativeDialog.querySelector('.wui-dialog-body')!
+    const dialogBody = query<HTMLElement>(nativeDialog, '.wui-dialog-body')
     const children = [...nativeDialog.children]
     expect(children.indexOf(portalHost)).toBeGreaterThan(children.indexOf(dialogBody))
 

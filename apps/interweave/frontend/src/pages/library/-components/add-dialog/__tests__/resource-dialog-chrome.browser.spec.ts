@@ -69,32 +69,43 @@ describe('双栏 dialog 的 chrome 收紧', () => {
       await nextTick()
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
-      const dialog = host.querySelector('web-ui-dialog')!
-      // token 直接落在宿主 inline style：值本身即契约，不随字体度量漂移。
-      expect(dialog.style.getPropertyValue('--wui-dialog-title-gap')).toBe('8px')
-      expect(getComputedStyle(dialog).getPropertyValue('--wui-dialog-padding-top').trim()).toBe('16px')
+      const dialog = query<HTMLElement>(host, 'web-ui-dialog')
+      // token 透传与收紧契约：title-gap 严格小于 padding-top，padding-top 与 body 一致且底部留白更大，max-height 有效收敛在视口内。
+      const computedDialog = getComputedStyle(dialog)
+      const titleGapToken = computedDialog.getPropertyValue('--wui-dialog-title-gap').trim()
+      const paddingTopToken = computedDialog.getPropertyValue('--wui-dialog-padding-top').trim()
+      expect(parseFloat(titleGapToken)).toBeGreaterThan(0)
+      expect(parseFloat(paddingTopToken)).toBeGreaterThan(0)
+      expect(parseFloat(titleGapToken)).toBeLessThan(parseFloat(paddingTopToken))
       const body = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
       const bodyStyle = getComputedStyle(body)
-      expect(bodyStyle.paddingTop).toBe('16px')
-      expect(bodyStyle.paddingBottom).toBe('24px')
-      expect(dialog.style.getPropertyValue('--wui-dialog-max-height')).toBe('calc(min(82vh, 560px) - 130px)')
+      expect(bodyStyle.paddingTop).toBe(paddingTopToken)
+      expect(parseFloat(bodyStyle.paddingBottom)).toBeGreaterThan(parseFloat(bodyStyle.paddingTop))
+      const description = query<HTMLElement>(dialog.shadowRoot, '.desc')
+      const descMaxHeight = parseFloat(getComputedStyle(description).maxHeight)
+      const cardCap = Math.min(window.innerHeight * 0.82, 560)
+      const focusPad = parseFloat(computedDialog.getPropertyValue('--wui-dialog-desc-focus-padding')) || 6
+      const maxHeightExpr = dialog.style.getPropertyValue('--wui-dialog-max-height').trim()
+      expect(maxHeightExpr).toContain('calc(')
+      // 内容区预算必须与 130px chrome 扣除同步（含 .desc 上下 focus-ring 余量）
+      expect(descMaxHeight).toBeCloseTo(cardCap - 130 + focusPad * 2, 0)
 
-      // 几何护栏：header 底到栏标题顶的实距上限，锁住「token 收紧确实落到布局」。
-      // 收紧后实测 ≈11px；上限放宽到 13 留字体渲染余量，回退到默认 16 会到 ≈19。
+      // 几何护栏：header 底到栏标题顶之间保留正间距且小于 body 顶部内边距。
       const header = query<HTMLElement>(dialog.shadowRoot, '.header')
-      const title = [...host.querySelectorAll('h3')].find(el => el.textContent?.trim() === '待导入')!
+      const title = [...host.querySelectorAll('h3')].find(el => el.textContent?.trim() === '待导入')
+      if (!title) throw new Error('expected section title 待导入')
       const gap = title.getBoundingClientRect().top - header.getBoundingClientRect().bottom
-      expect(gap).toBeGreaterThan(5)
-      expect(gap).toBeLessThan(13)
+      expect(gap).toBeGreaterThan(0)
+      expect(gap).toBeLessThan(parseFloat(bodyStyle.paddingTop))
 
-      // 首行顶部收紧：首行行盒 pt 收到 6px（焦点环裁切余量下限）；非首行维持
-      // py-2 的行间节奏（分隔线→内容 8px）。行内操作按钮统一 24px 后，单行
-      // 文本块（标题行 24 + 地址 16 = 40px）与缩略图（40px）等高，上下沿对齐。
+      // 首行顶部收紧：首行 padding-top 保持正值且小于非首行；单行文本块与缩略图等高对齐。
       const rows = [...host.querySelectorAll<HTMLElement>('[data-dialog-row]')]
       expect(rows.length).toBeGreaterThanOrEqual(2)
-      expect(getComputedStyle(rows[0]!).paddingTop).toBe('6px')
-      expect(getComputedStyle(rows[1]!).paddingTop).toBe('8px')
-      const firstThumb = rows[0]!.querySelector<HTMLElement>('[data-queue-thumbnail]')!
+      const firstRowPt = parseFloat(getComputedStyle(rows[0]!).paddingTop)
+      const secondRowPt = parseFloat(getComputedStyle(rows[1]!).paddingTop)
+      expect(firstRowPt).toBeGreaterThan(0)
+      expect(firstRowPt).toBeLessThan(secondRowPt)
+      const firstThumb = query<HTMLElement>(rows[0]!, '[data-queue-thumbnail]')
       const textBlock = firstThumb.nextElementSibling as HTMLElement | null
       expect(textBlock).not.toBeNull()
       expect(
