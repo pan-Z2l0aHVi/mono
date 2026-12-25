@@ -1538,15 +1538,14 @@ func (s *Library) applyInPlaceMove(
 			if len(pathIdx.Conflicts(disk.absPath, src.SourceID)) > 0 {
 				return nil
 			}
-			// 事务内叠加走索引的精确路径查重，防并发外部写入穿透内存索引。
-			exactHits, listErr := s.sources.ListSourcesByLocations(ctx, tx, storage.SourceTypeFile, []string{disk.absPath})
+			// 事务内对照最新全量 file Source 执行规范化查重（已入索引且未变更条目 O(1) 跳过，
+			// 仅对并发新增或变更路径走同一 PlatformPathKey + symlink 归一化口径），防大小写/symlink 并发穿透。
+			liveFiles, listErr := s.sources.ListFileSources(ctx, tx)
 			if listErr != nil {
 				return listErr
 			}
-			for _, hit := range exactHits {
-				if hit.ID != src.SourceID && !hit.IsEmpty() {
-					return nil
-				}
+			if pathIdx.HasNormalizedConflictAgainst(disk.absPath, src.SourceID, liveFiles) {
+				return nil
 			}
 		} else {
 			conflicts, err := s.findConflictingSourcesTx(ctx, tx, storage.SourceTypeFile, disk.absPath, src.SourceID)

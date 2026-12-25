@@ -140,14 +140,7 @@ func collectImportFiles(
 			return nil
 		}
 		if !entryType.IsRegular() {
-			// 仅当文件系统未提供 d_type（entryType == 0）时回退 lstat；已确认非普通文件直接跳过。
-			if entryType != 0 {
-				return nil
-			}
-			fileInfo, err := entry.Info()
-			if err != nil || !fileInfo.Mode().IsRegular() {
-				return nil
-			}
+			return nil
 		}
 		clean := filepath.Clean(path)
 		if !seen[clean] {

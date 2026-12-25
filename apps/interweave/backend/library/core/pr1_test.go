@@ -50,6 +50,22 @@ func TestPR1FilePathIndexCaseOnlySelfRename(t *testing.T) {
 	if conflicts := idx.Conflicts(newPath, "src-1"); len(conflicts) != 0 {
 		t.Fatalf("expected zero self-conflicts after UpdateMove, got %+v", conflicts)
 	}
+
+	// Verify HasNormalizedConflictAgainst catches concurrently inserted sources (including symlink aliases)
+	// that were not present in the initial filePathIndex snapshot.
+	symlinkPath := filepath.Join(dir, "alias-photo.jpg")
+	if err := os.Symlink(oldPath, symlinkPath); err == nil {
+		live := []Source{
+			{ID: "src-1", ResourceID: "res-1", Type: storage.SourceTypeFile, Location: newPath},
+			{ID: "src-concurrent", ResourceID: "res-2", Type: storage.SourceTypeFile, Location: symlinkPath},
+		}
+		if !idx.HasNormalizedConflictAgainst(oldPath, "src-1", live) {
+			t.Fatalf("expected HasNormalizedConflictAgainst to detect concurrent symlink conflict")
+		}
+		if idx.HasNormalizedConflictAgainst(oldPath, "src-concurrent", []Source{{ID: "src-concurrent", ResourceID: "res-2", Type: storage.SourceTypeFile, Location: symlinkPath}}) {
+			t.Fatalf("expected excludeSourceID to be excluded from live conflict check")
+		}
+	}
 }
 
 func TestPR1ListTagsCountFilterValidation(t *testing.T) {

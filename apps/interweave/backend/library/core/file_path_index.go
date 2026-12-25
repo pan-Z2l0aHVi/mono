@@ -12,14 +12,16 @@ import (
 // 并维护规范化 PlatformPathKey -> []Source 映射用于冲突判定与原位移动更新。
 // 严禁跨操作长期持有，防止外部文件系统变更导致 symlink 缓存失真。
 type filePathIndex struct {
-	dirCache map[string]string
-	byKey    map[string][]Source
+	dirCache     map[string]string
+	byKey        map[string][]Source
+	knownLocByID map[string]string
 }
 
 func newFilePathIndex(sources []Source) *filePathIndex {
 	idx := &filePathIndex{
-		dirCache: make(map[string]string, 16),
-		byKey:    make(map[string][]Source, len(sources)),
+		dirCache:     make(map[string]string, 16),
+		byKey:        make(map[string][]Source, len(sources)),
+		knownLocByID: make(map[string]string, len(sources)),
 	}
 	for _, src := range sources {
 		if src.IsEmpty() {
@@ -27,6 +29,9 @@ func newFilePathIndex(sources []Source) *filePathIndex {
 		}
 		key := idx.Key(src.Location)
 		idx.byKey[key] = append(idx.byKey[key], src)
+		if src.ID != "" {
+			idx.knownLocByID[src.ID] = src.Location
+		}
 	}
 	return idx
 }
@@ -128,9 +133,35 @@ func (idx *filePathIndex) Conflicts(raw string, excludeSourceID string) []Source
 	return conflicts
 }
 
+// HasNormalizedConflictAgainst 在复用目录级 symlink 缓存的前提下，对照事务内最新全量 file Source
+// 校验是否存在与 targetPath 同一规范化 key 的外部并发写入冲突。
+// 已被索引追踪且 location 未变化的条目直接 O(1) 跳过（已在 Conflicts 预检中覆盖），
+// 仅对快照之后新增或 location 发生变更的条目计算规范化 key。
+func (idx *filePathIndex) HasNormalizedConflictAgainst(targetPath, excludeSourceID string, liveSources []Source) bool {
+	targetKey := idx.Key(targetPath)
+	for _, live := range liveSources {
+		if live.ID == excludeSourceID || live.IsEmpty() {
+			continue
+		}
+		if prevLoc, known := idx.knownLocByID[live.ID]; known && prevLoc == live.Location {
+			continue
+		}
+		if idx.Key(live.Location) == targetKey {
+			return true
+		}
+	}
+	return false
+}
+
 // UpdateMove 仅在 OS 移动与 DB 事务均提交成功后增量更新索引；
 // 显式豁免 oldKey == newKey 的大小写自重命名（仅原位刷新 Location）。
 func (idx *filePathIndex) UpdateMove(oldPath, newPath string, sourceID string) {
+	if sourceID != "" {
+		if idx.knownLocByID == nil {
+			idx.knownLocByID = make(map[string]string)
+		}
+		idx.knownLocByID[sourceID] = newPath
+	}
 	oldKey := idx.Key(oldPath)
 	newKey := idx.Key(newPath)
 	if oldKey == newKey {
