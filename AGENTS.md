@@ -35,4 +35,4 @@ pnpm + Turborepo monorepo（包与应用索引见 [`ARCHITECTURE.md`](ARCHITECTU
 | 新增/修改 `.changeset/*.md`、判断 `major`/`minor`/`patch` 定级、首次发版或发布 | [release.md](docs/agents/release.md) |
 | Worktree 初始化、mise/缓存、依赖放置与脚本/根命令规范 | [environment.md](docs/agents/environment.md)、[scripts-and-commands.md](docs/agents/scripts-and-commands.md) |
 
-作用域规则（Claude Code 按 `paths:` 自动注入，Codex 按需读取）：[ui-style.md](.agents/rules/ui-style.md)、[docs-style.md](.agents/rules/docs-style.md)。
+作用域规则（Claude Code 按 `paths:` 自动注入，Codex 按需读取）：[ui-style.md](.agents/rules/ui-style.md)、[docs-style.md](.agents/rules/docs-style.md)、[testing.md](.agents/rules/testing.md)。
