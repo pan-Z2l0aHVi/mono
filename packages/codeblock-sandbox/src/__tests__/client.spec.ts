@@ -399,8 +399,9 @@ describe('client/core & mountSandboxClient', () => {
     const lateEl = document.createElement('div')
     lateEl.textContent = 'late-node'
     document.body.append(lateEl)
-    await new Promise(r => setTimeout(r, 20))
-    expect(lateEl.parentElement).toBe(preRoot)
+    await vi.waitFor(() => {
+      expect(lateEl.parentElement).toBe(preRoot)
+    })
 
     handle.dispose()
   })
