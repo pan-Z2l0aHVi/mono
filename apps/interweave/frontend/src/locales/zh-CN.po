@@ -827,9 +827,6 @@ msgstr "标签"
 msgid "添加标签"
 msgstr "添加标签"
 
-#~ msgid "选择或输入标签"
-#~ msgstr "选择或输入标签"
-
 #: src/components/edit-tags-dialog/index.vue
 msgid "更新标签"
 msgstr "更新标签"
@@ -926,9 +923,6 @@ msgstr "编辑"
 #: src/components/detail-drawer/index.vue
 msgid "备注"
 msgstr "备注"
-
-#~ msgid "添加备注"
-#~ msgstr "添加备注"
 
 #: src/components/detail-drawer/index.vue
 msgid "删除资源"
@@ -1058,9 +1052,6 @@ msgstr "新资源链接"
 #: src/components/resource-link-dialog/index.vue
 msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
 msgstr "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
-
-#~ msgid "https://example.com/page 或其他包含链接的文字"
-#~ msgstr "https://example.com/page 或其他包含链接的文字"
 
 #. 0: candidates.value.length
 #: src/components/resource-link-dialog/index.vue
@@ -1816,9 +1807,6 @@ msgstr "大"
 msgid "完成选择"
 msgstr "完成选择"
 
-#~ msgid "搜索标题、标签、备注或路径"
-#~ msgstr "搜索标题、标签、备注或路径"
-
 #: src/components/resource-filter-panel/index.vue
 msgid "按来源筛选"
 msgstr "按来源筛选"
@@ -2150,9 +2138,6 @@ msgstr "原路径：{0}"
 msgid "选择文件后，将自动识别类型并更新预览"
 msgstr "选择文件后，将自动识别类型并更新预览"
 
-#~ msgid "输入或粘贴 http:// 或 https:// 链接"
-#~ msgstr "输入或粘贴 http:// 或 https:// 链接"
-
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
 msgstr "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
@@ -2185,9 +2170,6 @@ msgstr "仍要替换并接管"
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "重新选择文件"
 msgstr "重新选择文件"
-
-#~ msgid "输入或选择新的本地文件路径…"
-#~ msgstr "输入或选择新的本地文件路径…"
 
 #: src/composables/use-replace-resource-host.ts
 msgid "来源已替换，但名称或标签更新失败"
@@ -2374,9 +2356,6 @@ msgstr "已由 Agent 清空筛选条件"
 msgid "由 Agent 应用"
 msgstr "由 Agent 应用"
 
-#~ msgid "状态"
-#~ msgstr "状态"
-
 #: src/components/resource-filter-panel/index.vue
 msgid "移除状态筛选"
 msgstr "移除状态筛选"
@@ -2439,12 +2418,6 @@ msgstr "切换扩展状态失败：{0}"
 #: src/pages/extensions/index.vue
 msgid "扩展中心"
 msgstr "扩展中心"
-
-#~ msgid "更多扩展即将到来"
-#~ msgstr "更多扩展即将到来"
-
-#~ msgid "支持内置与第三方扩展按需接入"
-#~ msgstr "支持内置与第三方扩展按需接入"
 
 #: src/components/preview-drawer/index.vue
 msgid "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
