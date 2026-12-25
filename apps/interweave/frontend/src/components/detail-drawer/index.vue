@@ -194,8 +194,8 @@ function copyLocation(location: string) {
   markCopied(location)
 }
 
-// .detail-quick 保持 flex 换行布局，一行最多 3 个快捷操作项（gap-2.5 = 10px，3 列间总间距 20px）。
-const quickItemClass = 'min-w-0 flex-1 basis-[calc((100%_-_20px)/3_-_1px)]'
+// .detail-quick 使用 3 列等宽网格，多行时每列按钮宽度严格一致（gap-2.5 = 10px）。
+const quickItemClass = 'min-w-0'
 const quickButtonClass =
   'detail-quick-button grid h-16 min-w-0 w-full box-border content-center justify-items-center gap-[3px] rounded-[18px] border-0 bg-(--wui-color-surface) py-2 text-(--wui-color-accent) [font:inherit] disabled:cursor-default disabled:opacity-40 enabled:hover:bg-[color-mix(in_srgb,var(--wui-color-text)_5%,var(--wui-color-surface))] enabled:active:bg-[color-mix(in_srgb,var(--wui-color-text)_10%,var(--wui-color-surface))]'
 </script>
@@ -261,7 +261,7 @@ const quickButtonClass =
             </web-ui-button>
           </div>
         </div>
-        <div class="detail-quick mb-3 flex flex-wrap gap-2.5">
+        <div class="detail-quick mb-3 grid grid-cols-3 gap-2.5">
           <template v-if="renderedResource.available">
             <button
               type="button"
@@ -478,18 +478,10 @@ const quickButtonClass =
             /></small>
           </div>
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">标签</p>
-        <div
-          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) detail-tags flex min-h-10 box-border items-center gap-1.5 px-4 py-1.5"
-        >
-          <div class="detail-tags-list flex min-w-0 flex-1 flex-wrap gap-1.5">
-            <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
-              >暂未添加标签</span
-            >
-            <ResourceTag v-for="tag in renderedResource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
-          </div>
+        <div class="mx-3.5 mt-4 mb-1.5 flex items-center justify-between gap-2">
+          <p class="detail-caption m-0 text-xs text-(--wui-color-text-secondary)">标签</p>
           <web-ui-button
-            class="detail-edit-tags -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:14px]"
+            class="detail-edit-tags -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
             variant="ghost"
             size="24"
             aria-label="编辑标签"
@@ -497,6 +489,16 @@ const quickButtonClass =
           >
             <web-ui-icon slot="prefix" :icon="pepiconsPopHashCircle" :size="14" />编辑
           </web-ui-button>
+        </div>
+        <div
+          class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) detail-tags flex min-h-10 box-border items-center px-4 py-2.5"
+        >
+          <div class="detail-tags-list flex min-w-0 flex-1 flex-wrap gap-x-2.5 gap-y-1.5">
+            <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
+              >暂未添加标签</span
+            >
+            <ResourceTag v-for="tag in renderedResource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
+          </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>
         <web-ui-textarea
@@ -506,7 +508,7 @@ const quickButtonClass =
           :rows="2"
           autosize
           full
-          placeholder="添加备注"
+          placeholder="添加备注…"
           aria-label="备注"
           @input="handleNoteInput($event)"
           @change="handleNoteChange($event)"

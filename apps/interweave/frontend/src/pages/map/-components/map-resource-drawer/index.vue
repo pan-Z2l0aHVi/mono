@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { lucideShapes } from '@greypan/icons'
+import { iconParkOutlineGamePs } from '@greypan/icons'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
@@ -92,7 +92,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
             data-testid="map-drawer-open-library"
             @click="emit('openInLibrary', mode.tagName)"
           >
-            <web-ui-icon :icon="lucideShapes" />
+            <web-ui-icon :icon="iconParkOutlineGamePs" />
           </web-ui-button>
         </web-ui-tooltip>
       </template>

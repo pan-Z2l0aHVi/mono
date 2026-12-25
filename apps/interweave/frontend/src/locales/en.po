@@ -828,10 +828,6 @@ msgid "添加标签"
 msgstr "Add Tag"
 
 #: src/components/edit-tags-dialog/index.vue
-msgid "选择或输入标签"
-msgstr "Select or enter tags"
-
-#: src/components/edit-tags-dialog/index.vue
 msgid "更新标签"
 msgstr "Update Tags"
 
@@ -878,7 +874,6 @@ msgid "找回资源"
 msgstr "Restore Resource"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
 msgid "来源"
 msgstr "Source"
 
@@ -901,7 +896,6 @@ msgid "详细信息"
 msgstr "Information"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
 msgid "类型"
 msgstr "Type"
 
@@ -929,10 +923,6 @@ msgstr "Edit"
 #: src/components/detail-drawer/index.vue
 msgid "备注"
 msgstr "Notes"
-
-#: src/components/detail-drawer/index.vue
-msgid "添加备注"
-msgstr "Add note"
 
 #: src/components/detail-drawer/index.vue
 msgid "删除资源"
@@ -1062,10 +1052,6 @@ msgstr "New Resource Links"
 #: src/components/resource-link-dialog/index.vue
 msgid "粘贴一段文字即可提取其中的全部链接，每行一条也可以"
 msgstr "Paste any text to extract all links, or enter one URL per line"
-
-#: src/components/resource-link-dialog/index.vue
-msgid "https://example.com/page 或其他包含链接的文字"
-msgstr "https://example.com/page or any text containing links"
 
 #. 0: candidates.value.length
 #: src/components/resource-link-dialog/index.vue
@@ -1821,11 +1807,6 @@ msgstr "Large"
 msgid "完成选择"
 msgstr "Done"
 
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
-msgid "搜索标题、标签、备注或路径"
-msgstr "Search title, tags, notes, or path"
-
 #: src/components/resource-filter-panel/index.vue
 msgid "按来源筛选"
 msgstr "Filter by source"
@@ -2027,7 +2008,6 @@ msgid "排除"
 msgstr "Exclude"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "筛选标签"
 msgstr "Filter tags"
 
@@ -2159,10 +2139,6 @@ msgid "选择文件后，将自动识别类型并更新预览"
 msgstr "File type and preview update automatically"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-msgid "输入或粘贴 http:// 或 https:// 链接"
-msgstr "Enter or paste an http:// or https:// link"
-
-#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "支持 http:// 与 https:// 链接，替换后自动更新类型与预览"
 msgstr "Supports http:// and https:// links; type and preview update automatically"
 
@@ -2194,10 +2170,6 @@ msgstr "Take Over & Replace"
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "重新选择文件"
 msgstr "Choose another file"
-
-#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-msgid "输入或选择新的本地文件路径…"
-msgstr "Enter or choose a new local file path…"
 
 #: src/composables/use-replace-resource-host.ts
 msgid "来源已替换，但名称或标签更新失败"
@@ -2385,10 +2357,6 @@ msgid "由 Agent 应用"
 msgstr "Applied by Agent"
 
 #: src/components/resource-filter-panel/index.vue
-msgid "状态"
-msgstr "Status"
-
-#: src/components/resource-filter-panel/index.vue
 msgid "移除状态筛选"
 msgstr "Remove status filter"
 
@@ -2450,14 +2418,6 @@ msgstr "Failed to toggle extension: {0}"
 #: src/pages/extensions/index.vue
 msgid "扩展中心"
 msgstr "Extensions"
-
-#: src/pages/extensions/index.vue
-msgid "更多扩展即将到来"
-msgstr "More extensions coming soon"
-
-#: src/pages/extensions/index.vue
-msgid "支持内置与第三方扩展按需接入"
-msgstr "Supports built-in and third-party extensions on demand"
 
 #: src/components/preview-drawer/index.vue
 msgid "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
@@ -2603,7 +2563,11 @@ msgid "移除 AI 筛选"
 msgstr "Remove AI filter"
 
 #. 0: advancedFilterCount
+#. 0: advancedFilterCount
+#. 0: advancedFilterCount
 #: src/components/resource-filter-panel/index.vue
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
 msgid "已应用 {0} 项高级筛选"
 msgstr "{0} filter(s) applied"
 
@@ -2616,6 +2580,8 @@ msgid "导入扩展包"
 msgstr "Import extension"
 
 #. 0: item.manifest.name
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "{0} 图标"
 msgstr "{0} icon"
@@ -2647,3 +2613,97 @@ msgstr "Deleted {0} resources"
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 msgid "已移除排除项「{0}」"
 msgstr "Removed exclusion \"{0}\""
+#: src/components/detail-drawer/index.vue
+msgid "添加备注…"
+msgstr "Add a note…"
+
+#: src/components/edit-tags-dialog/index.vue
+msgid "添加标签…"
+msgstr "Add tags…"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "筛选标签…"
+msgstr "Filter tags…"
+
+#: src/components/resource-link-dialog/index.vue
+msgid "粘贴链接或包含链接的文本…"
+msgstr "Paste links or text containing links…"
+
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已安装「{0}」"
+msgstr "Installed “{0}”"
+
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
+msgid "「{0}」检查更新功能即将支持"
+msgstr "Checking updates for “{0}” is coming soon"
+
+#. 0: item.manifest.name
+#: src/pages/extensions/index.vue
+msgid "「{0}」导出扩展包功能即将支持"
+msgstr "Exporting package for “{0}” is coming soon"
+
+#. 0: target.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已卸载「{0}」"
+msgstr "Uninstalled “{0}”"
+
+#. 0: target.manifest.name
+#: src/pages/extensions/index.vue
+msgid "「{0}」卸载功能即将支持"
+msgstr "Uninstalling “{0}” is coming soon"
+
+#: src/pages/extensions/index.vue
+msgid "已安装"
+msgstr "Installed"
+
+#: src/pages/extensions/index.vue
+msgid "未安装"
+msgstr "Available"
+
+#: src/pages/extensions/index.vue
+msgid "安装"
+msgstr "Install"
+
+#: src/pages/extensions/index.vue
+msgid "更多扩展即将上线"
+msgstr "More extensions coming soon"
+
+#: src/pages/extensions/index.vue
+msgid "将陆续支持更多格式与工具能力"
+msgstr "More formats and tools will be available on demand"
+
+#: src/pages/extensions/index.vue
+msgid "更新"
+msgstr "Update"
+
+#: src/pages/extensions/index.vue
+msgid "导出"
+msgstr "Export"
+
+#: src/pages/extensions/index.vue
+#: src/pages/extensions/index.vue
+msgid "卸载"
+msgstr "Uninstall"
+
+#. 0: uninstallTarget?.manifest.name ?? ''
+#: src/pages/extensions/index.vue
+msgid "卸载「{0}」？"
+msgstr "Uninstall “{0}”?"
+
+#: src/pages/extensions/index.vue
+msgid "卸载后将无法继续使用该扩展，相关数据可能被清理，是否继续？"
+msgstr "This extension will no longer be available and related data may be removed. Continue?"
+
+#: src/pages/library/-components/toolbar/index.vue
+msgid "搜索资源…"
+msgstr "Search resources…"
+
+#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
+msgid "文件路径…"
+msgstr "File path…"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+msgid "搜索媒体…"
+msgstr "Search media…"

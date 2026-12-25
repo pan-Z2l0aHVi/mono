@@ -2,6 +2,8 @@
 import type { WebUiIcon, WebUiSvgDrawLines } from '@greypan/web-ui'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+const props = defineProps<{ noDraw?: boolean }>()
+
 const lines = ref<WebUiSvgDrawLines | null>(null)
 let trigger: Element | null = null
 let animation: Animation | undefined
@@ -40,7 +42,7 @@ function release() {
       { duration: 420, easing: 'cubic-bezier(.23,1,.32,1)' }
     )
   }
-  replayNextFrame(el)
+  if (!props.noDraw) replayNextFrame(el)
 }
 onMounted(() => {
   trigger = lines.value?.closest('button,web-ui-button') ?? null

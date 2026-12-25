@@ -179,20 +179,29 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
             @click="handleSelectionToggle"
             >选择</web-ui-button
           >
-          <web-ui-tooltip v-if="!(searchOpen && mobile)" content="筛选和排序" portal>
-            <web-ui-button
-              icon
-              aria-label="筛选和排序"
-              aria-controls="library-filter-panel"
-              :aria-expanded="filterOpen"
-              @click="emit('update:filterOpen', !filterOpen)"
-            >
-              <web-ui-icon
-                :class="hasPanelFilter ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-                :icon="filterOpen ? lucideChevronUp : lucideListFilter"
-              />
-            </web-ui-button>
-          </web-ui-tooltip>
+          <web-ui-badge
+            v-if="!(searchOpen && mobile)"
+            :count="filterOpen ? 0 : advancedFilterCount"
+            placement="top-right"
+            :aria-label="
+              !filterOpen && advancedFilterCount > 0 ? `已应用 ${advancedFilterCount} 项高级筛选` : undefined
+            "
+          >
+            <web-ui-tooltip content="筛选和排序" portal>
+              <web-ui-button
+                icon
+                aria-label="筛选和排序"
+                aria-controls="library-filter-panel"
+                :aria-expanded="filterOpen"
+                @click="emit('update:filterOpen', !filterOpen)"
+              >
+                <web-ui-icon
+                  :class="hasPanelFilter ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
+                  :icon="filterOpen ? lucideChevronUp : lucideListFilter"
+                />
+              </web-ui-button>
+            </web-ui-tooltip>
+          </web-ui-badge>
           <web-ui-tooltip v-if="!searchOpen" content="搜索" portal>
             <web-ui-button ref="searchButtonRef" icon aria-label="搜索" @click="emit('update:searchOpen', true)">
               <web-ui-icon :icon="lucideSearch" />
@@ -242,7 +251,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
           :value="searchQuery"
           clearable
           .ariaClearLabel="webUiClearLabel()"
-          placeholder="搜索标题、标签、备注或路径"
+          placeholder="搜索资源…"
           aria-label="搜索资源"
           class="min-w-0 w-60 [--wui-input-width:100%]"
           @input="handleSearchInput"

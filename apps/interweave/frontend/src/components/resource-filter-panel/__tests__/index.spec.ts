@@ -145,11 +145,12 @@ describe('ResourceFilterPanel', () => {
       const sortValues = [...sortSelect.querySelectorAll('web-ui-option')].map(el => el.getAttribute('value'))
       expect(sortValues).toEqual(['createdAt', 'updatedAt', 'name', 'tagName', 'sizeBytes'])
 
-      // 已激活筛选 Chips 逐项展示所选类型并支持单项移除
+      // 已激活筛选 Chips 逐项展示所选类型（不外显「类型」前缀）并支持单项移除
       const chipsRow = mounted.host.querySelector('[data-library-active-filters]')!
       expect(chipsRow).not.toBeNull()
       expect(chipsRow.textContent).toContain('图像')
       expect(chipsRow.textContent).toContain('文档')
+      expect(chipsRow.textContent).not.toContain('类型')
       const removeImageBtn = chipsRow.querySelector<HTMLElement>('[aria-label="移除类型 图像 筛选"]')
       expect(removeImageBtn).not.toBeNull()
       removeImageBtn!.click()
@@ -196,11 +197,13 @@ describe('ResourceFilterPanel', () => {
     }
   })
 
-  it('正确展示高级筛选计数并在点击高级筛选与重置按钮时派发事件', async () => {
+  it('状态与来源筛选 Chip 不外显前缀，高级筛选位于排序之前，Chips 与重置筛选均归属筛选/排序栏', async () => {
     const onOpenAdvancedFilter = vi.fn<() => void>()
     const onReset = vi.fn<() => void>()
     const mounted = await mountPanel({
       scope: 'library',
+      filterSource: 'file',
+      filterAvailability: 'available',
       includeTags: ['design'],
       excludeTags: ['old'],
       selectedFormats: ['pdf'],
@@ -209,21 +212,62 @@ describe('ResourceFilterPanel', () => {
       onReset
     })
     try {
-      const advBtn = mounted.host.querySelector<HTMLElement>('[data-library-advanced-filter-trigger]')!
+      const panel = mounted.host.querySelector('#library-filter-panel')!
+      const advBtn = panel.querySelector<HTMLElement>('[data-library-advanced-filter-trigger]')!
       const advBadge = advBtn.closest('web-ui-badge')!
       expect(advBadge).not.toBeNull()
       expect(advBadge.getAttribute('count')).toBe('3')
       expect(advBtn.getAttribute('aria-label')).toBe('高级筛选，已应用 3 项')
       expect(advBtn.textContent?.trim()).toBe('高级筛选')
+
+      // 高级筛选位于来源筛选之后、排序之前
+      const sourceSelect = panel.querySelector('web-ui-select[aria-label="按来源筛选"]')!
+      const sortSelect = panel.querySelector('web-ui-select[aria-label="排序"]')!
+      expect(sourceSelect.compareDocumentPosition(advBadge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(advBadge.compareDocumentPosition(sortSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
       advBtn.click()
       expect(onOpenAdvancedFilter).toHaveBeenCalledTimes(1)
 
-      const resetBtn = Array.from(mounted.host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
+      // 重置筛选按钮与普通筛选 Chips 行均位于筛选/排序栏内
+      const resetBtn = Array.from(panel.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
         btn.textContent?.includes('重置筛选')
       )!
       expect(resetBtn).toBeTruthy()
+      const chipsRow = panel.querySelector('[data-library-active-filters]')!
+      expect(chipsRow).not.toBeNull()
+      expect(chipsRow.textContent).not.toContain('重置筛选')
+      expect(chipsRow.textContent).toContain('正常')
+      expect(chipsRow.textContent).not.toContain('状态')
+      expect(chipsRow.textContent).toContain('本地文件')
+      expect(chipsRow.textContent).not.toContain('来源')
       resetBtn.click()
       expect(onReset).toHaveBeenCalledTimes(1)
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('选择态时筛选芯片与关闭按钮均为禁用状态', async () => {
+    const mounted = await mountPanel({
+      scope: 'gallery',
+      panelId: 'gallery-filter-panel',
+      showKindFilter: false,
+      showAvailabilityFilter: false,
+      selectionMode: true,
+      filterSource: 'file',
+      includeTags: ['山川自然'],
+      hasActiveFilter: true
+    })
+    try {
+      const chipsRow = mounted.host.querySelector('[data-gallery-active-filters]')!
+      const pills = Array.from(chipsRow.querySelectorAll<HTMLElement>('[data-tag-pill]'))
+      expect(pills.length).toBeGreaterThanOrEqual(2)
+      for (const pill of pills) {
+        expect(pill.getAttribute('aria-disabled')).toBe('true')
+        const closeBtn = pill.querySelector<HTMLElement>('web-ui-button')
+        expect(closeBtn?.hasAttribute('disabled')).toBe(true)
+      }
     } finally {
       mounted.unmount()
     }

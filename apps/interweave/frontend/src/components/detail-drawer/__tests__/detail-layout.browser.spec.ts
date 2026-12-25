@@ -78,7 +78,7 @@ async function mountDetailDrawer(options: MountOptions) {
 }
 
 describe('资源详情抽屉', () => {
-  it('无标签时提示和编辑按钮同处标签区域，主要操作并列显示', async () => {
+  it('无标签时编辑按钮位于标签标题行右侧，主要操作使用三列等宽网格', async () => {
     const { host, cleanup } = await mountDetailDrawer({
       sourceType: 'file',
       location: '/tmp/example.png',
@@ -88,18 +88,21 @@ describe('资源详情抽屉', () => {
       sizeBytes: 1024
     })
     try {
+      const caption = [...host.querySelectorAll('p')].find(element => element.textContent?.trim() === '标签')!
       const empty = [...host.querySelectorAll('span')].find(element => element.textContent === '暂未添加标签')!
       const edit = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
-      const a = empty.getBoundingClientRect()
-      const b = edit.getBoundingClientRect()
-      expect(a.width).toBeGreaterThan(0)
-      expect(b.left).toBeGreaterThan(a.right)
-      expect(Math.abs((a.top + a.bottom - b.top - b.bottom) / 2)).toBeLessThan(3)
+      const captionRect = caption.getBoundingClientRect()
+      const emptyRect = empty.getBoundingClientRect()
+      const editRect = edit.getBoundingClientRect()
+      expect(emptyRect.width).toBeGreaterThan(0)
+      expect(editRect.left).toBeGreaterThan(captionRect.right)
+      expect(Math.abs((captionRect.top + captionRect.bottom - editRect.top - editRect.bottom) / 2)).toBeLessThan(3)
+      expect(emptyRect.top).toBeGreaterThan(editRect.bottom - 1)
       const preview = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('预览'))!
       const open = host.querySelector<HTMLElement>('web-ui-dropdown button[slot="trigger"]')!
       expect(open.getBoundingClientRect().left).toBeGreaterThan(preview.getBoundingClientRect().right)
       const quickBar = host.querySelector<HTMLElement>('.detail-quick')!
-      expect(getComputedStyle(quickBar).display).toBe('flex')
+      expect(getComputedStyle(quickBar).display).toBe('grid')
       const copy = [...host.querySelectorAll('button')].find(element => element.textContent?.includes('拷贝'))!
       const previewRect = preview.getBoundingClientRect()
       const openRect = open.getBoundingClientRect()
@@ -125,7 +128,7 @@ describe('资源详情抽屉', () => {
     }
   })
 
-  it('网络链接三按钮（预览/打开/下载）与不可用单按钮均通过 flex 均匀占满整行', async () => {
+  it('网络链接三按钮（预览/打开/下载）与不可用单按钮均按三列等宽网格排布', async () => {
     const webCase = await mountDetailDrawer({
       sourceType: 'url',
       location: 'https://example.com',
@@ -171,15 +174,14 @@ describe('资源详情抽屉', () => {
       const barRect = quickBar.getBoundingClientRect()
       const btnRect = actionButton.getBoundingClientRect()
 
-      expect(Math.abs(btnRect.width - barRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(btnRect.width - (barRect.width - 20) / 3)).toBeLessThanOrEqual(1)
       expect(Math.abs(btnRect.left - barRect.left)).toBeLessThanOrEqual(1)
-      expect(Math.abs(btnRect.right - barRect.right)).toBeLessThanOrEqual(1)
     } finally {
       unavailableCase.cleanup()
     }
   })
 
-  it('直链网络图片展示 4 个快捷操作按钮：前 3 个占第 1 行，第 4 个换行占满第 2 行', async () => {
+  it('直链网络图片展示 4 个快捷操作按钮：前 3 个占第 1 行，第 4 个换行与首列等宽', async () => {
     const mediaUrlCase = await mountDetailDrawer({
       sourceType: 'url',
       location: 'https://example.com/poster.png',
@@ -190,8 +192,7 @@ describe('资源详情抽屉', () => {
     })
     try {
       const quickBar = mediaUrlCase.host.querySelector<HTMLElement>('.detail-quick')!
-      expect(getComputedStyle(quickBar).display).toBe('flex')
-      expect(getComputedStyle(quickBar).flexWrap).toBe('wrap')
+      expect(getComputedStyle(quickBar).display).toBe('grid')
 
       const preview = [...mediaUrlCase.host.querySelectorAll('button')].find(element =>
         element.textContent?.includes('预览')
@@ -218,11 +219,10 @@ describe('资源详情抽屉', () => {
       expect(Math.abs(previewRect.left - barRect.left)).toBeLessThanOrEqual(1)
       expect(Math.abs(downloadRect.right - barRect.right)).toBeLessThanOrEqual(1)
 
-      // 第 4 个按钮换至第 2 行，位于第 1 行下方且占满容器整行宽度
+      // 第 4 个按钮换至第 2 行，位于第 1 行下方且与首列等宽
       expect(convertRect.top).toBeGreaterThan(previewRect.bottom)
       expect(Math.abs(convertRect.left - barRect.left)).toBeLessThanOrEqual(1)
-      expect(Math.abs(convertRect.right - barRect.right)).toBeLessThanOrEqual(1)
-      expect(Math.abs(convertRect.width - barRect.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(convertRect.width - previewRect.width)).toBeLessThanOrEqual(1)
     } finally {
       mediaUrlCase.cleanup()
     }

@@ -80,7 +80,7 @@ describe('双栏 dialog 的 chrome 收紧', () => {
       const body = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
       const bodyStyle = getComputedStyle(body)
       expect(bodyStyle.paddingTop).toBe(paddingTopToken)
-      expect(parseFloat(bodyStyle.paddingBottom)).toBeGreaterThan(parseFloat(bodyStyle.paddingTop))
+      expect(bodyStyle.paddingBottom).toBe(paddingTopToken)
       const description = query<HTMLElement>(dialog.shadowRoot, '.desc')
       const descMaxHeight = parseFloat(getComputedStyle(description).maxHeight)
       const cardCap = Math.min(window.innerHeight * 0.82, 560)

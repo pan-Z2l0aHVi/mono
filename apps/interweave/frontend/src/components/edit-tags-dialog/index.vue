@@ -144,7 +144,7 @@ function commit() {
         portal
         clearable
         :disabled="busy"
-        placeholder="选择或输入标签"
+        placeholder="添加标签…"
         aria-label="添加标签"
         class="block w-full min-w-0 [--wui-combobox-max-width:100%] [--wui-input-width:100%]"
         @change="handleTagsChange"

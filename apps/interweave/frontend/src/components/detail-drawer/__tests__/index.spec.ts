@@ -338,7 +338,7 @@ describe('DetailDrawer', () => {
     }
   })
 
-  it('备注占位文案为“添加备注”，失效资源仍可编辑标签与备注，且不残留硬编码蓝色 #007aff', async () => {
+  it('备注占位文案为“添加备注…”，失效资源仍可编辑标签与备注，且不残留硬编码蓝色 #007aff', async () => {
     const source = {
       id: 'source-1',
       type: 'file' as const,
@@ -359,7 +359,7 @@ describe('DetailDrawer', () => {
       expect(mounted.host.innerHTML).not.toContain('#007aff')
 
       const editor = noteEditor(mounted.host)
-      expect(editor.getAttribute('placeholder')).toBe('添加备注')
+      expect(editor.getAttribute('placeholder')).toBe('添加备注…')
       expect(editor.hasAttribute('disabled')).toBe(false)
 
       const tagsButton = button(mounted.host, '编辑标签')

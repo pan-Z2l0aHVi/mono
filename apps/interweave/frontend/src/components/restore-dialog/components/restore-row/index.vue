@@ -126,7 +126,7 @@ const previewedImage = computed(() => {
       <span
         v-if="active"
         role="status"
-        class="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[color-mix(in_srgb,var(--wui-color-accent)_10%,var(--wui-color-surface-raised))] px-2 text-xs font-medium text-(--wui-color-accent)"
+        class="absolute inset-y-0 right-0 inline-flex items-center justify-end gap-1.5 whitespace-nowrap text-xs font-medium text-(--wui-color-accent)"
       >
         <web-ui-spinner :size="12" />
         <span>找回中</span>
