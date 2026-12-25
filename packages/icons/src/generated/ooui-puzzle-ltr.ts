@@ -1,7 +1,0 @@
-import type { IconifyIcon } from '@iconify/types'
-
-export default {
-  body: '<path fill="currentColor" d="M8 3a1 1 0 0 0 2 0V1h7v6a3 3 0 1 1 0 6v6H1V1h7zM3 17h12v-6h2a1 1 0 1 0 0-2h-2V3h-3a3 3 0 1 1-6 0H3z"/>',
-  width: 20,
-  height: 20
-} satisfies IconifyIcon
