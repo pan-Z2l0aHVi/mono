@@ -373,7 +373,7 @@ func (f *Fetcher) doDownloadStreamRequest(ctx context.Context, client *http.Clie
 }
 
 // GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；
-// 非 2xx/3xx 响应会关闭 Body 并返回 *HTTPStatusError。
+// 仅 2xx（及条件请求下的 304）视为成功，其余非 2xx（含未自动跳转的 3xx）会关闭 Body 并返回 *HTTPStatusError。
 func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
 	return f.GetStreamConditional(ctx, targetURL, ConditionalHeaders{})
 }

@@ -40,6 +40,8 @@ func probeImageReader(r io.ReadSeeker) (int, int, bool) {
 }
 
 // JPEGOrientation 解析 JPEG APP1 EXIF 中的 Orientation (tag 0x0112)，失败返回 1。
+// 内部使用 4 KiB bufio.Reader 减少逐字节系统调用，可能向底层 Reader 预读至多 4 KiB；
+// 若调用方后续需复用同一底层 io.ReadSeeker，调用后必须显式 Seek 重置偏移。
 func JPEGOrientation(r io.Reader) uint16 {
 	br, ok := r.(*bufio.Reader)
 	if !ok {
