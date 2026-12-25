@@ -13,6 +13,7 @@ export default defineConfig({
       index: resolve(import.meta.dirname, 'src/index.ts')
     },
     platform: 'neutral',
+    target: ['chrome111', 'edge111', 'safari16.4', 'ios16.4', 'firefox128'],
     fixedExtension: false,
     sourcemap: !isCI,
     dts: {

@@ -2,7 +2,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
-import { vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import {
+  baseTestConfig,
+  resolveAppLogLevel,
+  resolveBuildEnv,
+  vendorCodeSplittingGroups
+} from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -24,8 +29,7 @@ const demoRuntimeFile = path.resolve(demoDir, 'src/runtime/runtime.ts').replaceA
 const EMPTY_EVENTCREATE_VIRTUAL_ID = '\0demo-empty-eventcreate'
 const EVENTCREATE_SUFFIX_RE = /\/wails\/v3\/internal\/eventcreate(?:\.(?:js|ts))?$/
 
-const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const { isCI, isVerbose } = resolveBuildEnv()
 
 function normalizePath(id: string): string {
   return id.split('?')[0].replaceAll('\\', '/')
@@ -72,7 +76,7 @@ export default defineConfig(({ command, mode }) => ({
   base: process.env.GITHUB_BASE_PATH ?? './',
   cacheDir: path.resolve(demoDir, 'node_modules/.vite'),
   publicDir: path.resolve(demoDir, 'public'),
-  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
+  logLevel: resolveAppLogLevel(command, mode),
   build: {
     outDir: path.resolve(demoDir, 'dist'),
     emptyOutDir: true,
@@ -122,11 +126,10 @@ export default defineConfig(({ command, mode }) => ({
     ]
   },
   test: {
+    ...baseTestConfig(),
     root: demoDir,
     include: ['src/**/*.spec.ts'],
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
-    maxWorkers: isCI ? 2 : 1
+    maxWorkers: isCI ? 2 : undefined
   },
   server: {
     fs: {

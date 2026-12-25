@@ -3,7 +3,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import {
+  baseTestConfig,
+  resolveAppLogLevel,
+  resolveBuildEnv,
+  testPorts,
+  vendorCodeSplittingGroups
+} from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -13,8 +19,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
 
-const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const { isCI, isVerbose } = resolveBuildEnv()
 const appDir = path.dirname(fileURLToPath(import.meta.url))
 
 interface SiblingDemoMount {
@@ -125,7 +130,7 @@ function siblingDemoStaticMountPlugin(mounts: SiblingDemoMount[]): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
+  logLevel: resolveAppLogLevel(command, mode),
   resolve: {
     tsconfigPaths: true
   },
@@ -162,11 +167,8 @@ export default defineConfig(({ command, mode }) => ({
     ]
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    ...baseTestConfig(),
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: isCI ? 'true' : '' },
-    attachmentsDir: '.vitest-attachments',
     projects: [
       {
         extends: true,

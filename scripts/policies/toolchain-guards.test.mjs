@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { BROWSER_LIST, BROWSER_TARGET } from '@greypan/monorepo-kit/vite'
+
 import { defineToolchainGuards } from './toolchain-guards.mjs'
 
 async function withTempRepo(files, runTest) {
@@ -19,7 +21,8 @@ async function withTempRepo(files, runTest) {
   }
 }
 
-// 1. Clean fixture passes: pnpm run indirection, vue-tsc --noEmit, JSONC comments, array extends -> types: []
+// 1. Clean fixture passes: pnpm run indirection, vue-tsc --noEmit, JSONC comments, array extends -> types: [],
+//    browserslist/pack.target parity, and valid browser Vitest config (both baseTestConfig spread and explicit props).
 await withTempRepo(
   {
     'package.json': JSON.stringify({
@@ -28,17 +31,65 @@ await withTempRepo(
     }),
     'apps/interweave/frontend/package.json': JSON.stringify({
       name: '@greypan/interweave-frontend',
+      private: true,
+      browserslist: [...BROWSER_LIST],
       scripts: {
         build: 'pnpm run build:bundle',
         'build:bundle': 'vue-tsc --build && vp build --mode production'
       }
     }),
+    'apps/interweave/frontend/vite.config.ts': `
+      import { baseTestConfig, testPorts } from '@greypan/monorepo-kit/vite'
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig(() => ({
+        plugins: [testPorts({ project: 'demo', testName: 'browser' })],
+        test: {
+          ...baseTestConfig(),
+          projects: [
+            { test: { name: 'jsdom' } },
+            { test: { name: 'browser', browser: { enabled: true } } }
+          ]
+        }
+      }))
+    `,
+    'packages/explicit-browser/package.json': JSON.stringify({
+      name: '@greypan/explicit-browser',
+      private: true
+    }),
+    'packages/explicit-browser/vite.config.ts': `
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({
+        test: {
+          attachmentsDir: '.vitest-attachments',
+          env: { CI: process.env.CI ?? '' },
+          browser: { enabled: true }
+        }
+      })
+    `,
     'apps/interweave-demo/package.json': JSON.stringify({
       name: '@greypan/interweave-demo',
+      private: true,
       scripts: {
         build: 'node scripts/sync.mjs && vue-tsc --noEmit && vp build --mode build'
       }
     }),
+    'packages/pub-a/package.json': JSON.stringify({
+      name: '@greypan/pub-a',
+      browserslist: [...BROWSER_LIST]
+    }),
+    'packages/pub-a/vite.config.ts': `
+      import { BROWSER_TARGET } from '@greypan/monorepo-kit/vite'
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({ pack: { target: [...BROWSER_TARGET] } })
+    `,
+    'packages/pub-b/package.json': JSON.stringify({
+      name: '@greypan/pub-b',
+      browserslist: [...BROWSER_LIST]
+    }),
+    'packages/pub-b/vite.config.ts': `
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({ pack: { target: ${JSON.stringify(BROWSER_TARGET)} } })
+    `,
     'vite.config.ts': 'export default {}\n',
     'base-dom.json': JSON.stringify({ compilerOptions: { types: [] } }),
     'base-vue.json': JSON.stringify({ extends: ['./base-dom.json'] }),
@@ -62,7 +113,8 @@ await withTempRepo(
   }
 )
 
-// 2. Detects turbo watch, echo/late/missing vue-tsc, ignored .vue, non-empty types, missing refs/exclude/files
+// 2. Detects turbo watch, echo/late/missing vue-tsc, ignored .vue, non-empty types, missing refs/exclude/files,
+//    browserslist drift, missing pack.target, missing testName in multi-project testPorts, and overwritten attachmentsDir/env.CI.
 await withTempRepo(
   {
     'package.json': JSON.stringify({
@@ -71,12 +123,82 @@ await withTempRepo(
     }),
     'apps/vue-web-ui-demo/package.json': JSON.stringify({
       name: '@greypan/vue-web-ui-demo',
+      private: true,
+      browserslist: ['Chrome >=100'],
       scripts: { build: 'vp build --mode build && vue-tsc --build' }
     }),
     'apps/dev-kit-demo/package.json': JSON.stringify({
       name: '@greypan/dev-kit-demo',
+      private: true,
       scripts: { build: 'echo vue-tsc && vp build' }
     }),
+    'packages/bad-pub/package.json': JSON.stringify({
+      name: '@greypan/bad-pub',
+      browserslist: [...BROWSER_LIST]
+    }),
+    'packages/bad-pub/vite.config.ts': `
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({ pack: { platform: 'neutral' } })
+    `,
+    'packages/bad-browser/package.json': JSON.stringify({
+      name: '@greypan/bad-browser',
+      private: true
+    }),
+    'packages/bad-browser/vite.config.ts': `
+      import { baseTestConfig, testPorts } from '@greypan/monorepo-kit/vite'
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({
+        plugins: [testPorts({ project: 'bad-browser' })],
+        test: {
+          ...baseTestConfig(),
+          attachmentsDir: '.wrong-dir',
+          env: { FOO: 'bar' },
+          projects: [
+            { test: { name: 'node' } },
+            { test: { name: 'browser', browser: { enabled: true } } }
+          ]
+        }
+      })
+    `,
+    'packages/bad-shorthand/package.json': JSON.stringify({
+      name: '@greypan/bad-shorthand',
+      private: true
+    }),
+    'packages/bad-shorthand/vite.config.ts': `
+      import { baseTestConfig, testPorts } from '@greypan/monorepo-kit/vite'
+      import { defineConfig } from 'vite-plus'
+      const env = {}
+      export default defineConfig({
+        plugins: [testPorts({ project: 'bad-shorthand', testName: undefined })],
+        test: {
+          ...baseTestConfig(),
+          env,
+          projects: [
+            { test: { name: 'node' } },
+            { test: { name: 'browser', browser: { enabled: true } } }
+          ]
+        }
+      })
+    `,
+    'packages/bad-ci-undef/package.json': JSON.stringify({
+      name: '@greypan/bad-ci-undef',
+      private: true
+    }),
+    'packages/bad-ci-undef/vite.config.ts': `
+      import { baseTestConfig, testPorts } from '@greypan/monorepo-kit/vite'
+      import { defineConfig } from 'vite-plus'
+      export default defineConfig({
+        plugins: [testPorts({ project: 'bad-ci-undef', testName: '' })],
+        test: {
+          ...baseTestConfig(),
+          env: { ...baseTestConfig().env, CI: undefined },
+          projects: [
+            { test: { name: 'node' } },
+            { test: { name: 'browser', browser: { enabled: true } } }
+          ]
+        }
+      })
+    `,
     'vite.config.ts': 'export default {}\n',
     'apps/react-web-ui-demo/tsconfig.type-fixtures.json': JSON.stringify({
       compilerOptions: { types: ['node'] }
@@ -100,6 +222,15 @@ await withTempRepo(
     assert.match(result.error, /type-fixtures:.*must resolve to types: \[\]/)
     assert.match(result.error, /type-fixtures:.*references must include/)
     assert.match(result.error, /type-fixtures:.*must exclude type-fixtures/)
+    assert.match(result.error, /browserslist-parity:.*vue-web-ui-demo/)
+    assert.match(result.error, /pack-target-parity:.*packages\/bad-pub\/vite\.config\.ts/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-browser.*testName/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-browser.*attachmentsDir/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-browser.*test\.env\.CI/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-shorthand.*testName/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-shorthand.*test\.env\.CI/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-ci-undef.*testName/)
+    assert.match(result.error, /vitest-browser-guard:.*bad-ci-undef.*test\.env\.CI/)
   }
 )
 

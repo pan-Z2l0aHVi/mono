@@ -13,7 +13,8 @@
       "types": "./src/preview.d.ts",
       "import": "./src/preview.vue"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "vue-tsc --build && vp build",

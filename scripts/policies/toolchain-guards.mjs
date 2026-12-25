@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { BROWSER_LIST, BROWSER_TARGET } from '@greypan/monorepo-kit/vite'
 import ts from 'typescript'
 
 import { readJson, walkFiles } from './policy-fs.mjs'
@@ -15,6 +16,7 @@ const DEFAULT_VUE_APPS = [
 const DEFAULT_TYPE_FIXTURE_APPS = ['apps/react-web-ui-demo', 'apps/vue-web-ui-demo']
 const VUE_PROBE_PATHS = ['apps/vue-web-ui-demo/src/App.vue', 'packages/web-ui/src/foo.vue']
 const TS_NO_INPUTS_FOUND = 18003
+const ATTACHMENTS_DIR = '.vitest-attachments'
 
 function checkNoTurboWatch(root) {
   const errors = []
@@ -177,8 +179,284 @@ function checkTypeFixturesTsconfig(root, typeFixtureApps) {
   return errors
 }
 
+function unwrapExpression(expr) {
+  let current = expr
+  while (
+    current &&
+    (ts.isParenthesizedExpression(current) || ts.isSatisfiesExpression(current) || ts.isAsExpression(current))
+  ) {
+    current = current.expression
+  }
+  return current
+}
+
+function getPropertyNameText(name) {
+  if (!name) return undefined
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
+  return undefined
+}
+
+function getObjectProperty(obj, key) {
+  for (const prop of obj.properties) {
+    if (
+      (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) &&
+      getPropertyNameText(prop.name) === key
+    ) {
+      return prop
+    }
+  }
+  return undefined
+}
+
+function extractConfigObjectLiteral(sourceFile) {
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isExportAssignment(stmt) || stmt.isExportEquals) continue
+    let expr = unwrapExpression(stmt.expression)
+    if (
+      ts.isCallExpression(expr) &&
+      ts.isIdentifier(expr.expression) &&
+      expr.expression.text === 'defineConfig' &&
+      expr.arguments.length > 0
+    ) {
+      expr = unwrapExpression(expr.arguments[0])
+    }
+    if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
+      if (ts.isBlock(expr.body)) {
+        for (const bodyStmt of expr.body.statements) {
+          if (ts.isReturnStatement(bodyStmt) && bodyStmt.expression) {
+            const ret = unwrapExpression(bodyStmt.expression)
+            if (ts.isObjectLiteralExpression(ret)) return ret
+          }
+        }
+      } else {
+        const ret = unwrapExpression(expr.body)
+        if (ts.isObjectLiteralExpression(ret)) return ret
+      }
+    } else if (ts.isObjectLiteralExpression(expr)) {
+      return expr
+    }
+  }
+  return undefined
+}
+
+function isMatchingBrowserTargetExpr(expr) {
+  const unwrapped = unwrapExpression(expr)
+  if (!unwrapped) return false
+  if (ts.isIdentifier(unwrapped) && unwrapped.text === 'BROWSER_TARGET') return true
+  if (ts.isArrayLiteralExpression(unwrapped)) {
+    if (
+      unwrapped.elements.length === 1 &&
+      ts.isSpreadElement(unwrapped.elements[0]) &&
+      ts.isIdentifier(unwrapped.elements[0].expression) &&
+      unwrapped.elements[0].expression.text === 'BROWSER_TARGET'
+    ) {
+      return true
+    }
+    const literals = []
+    for (const el of unwrapped.elements) {
+      if (!ts.isStringLiteral(el)) return false
+      literals.push(el.text)
+    }
+    return literals.length === BROWSER_TARGET.length && literals.every((item, idx) => item === BROWSER_TARGET[idx])
+  }
+  return false
+}
+
+function checkBrowserslistAndPackTarget(root) {
+  const errors = []
+  for (const rel of walkFiles(root, root)) {
+    if (rel !== 'package.json' && !rel.endsWith('/package.json')) continue
+    const pkg = readJson(path.join(root, rel))
+    if (pkg.browserslist === undefined) continue
+
+    const matchesList =
+      Array.isArray(pkg.browserslist) &&
+      pkg.browserslist.length === BROWSER_LIST.length &&
+      pkg.browserslist.every((item, idx) => item === BROWSER_LIST[idx])
+    if (!matchesList) {
+      errors.push(`browserslist-parity: ${rel} browserslist must match BROWSER_LIST (${JSON.stringify(BROWSER_LIST)})`)
+    }
+
+    if (pkg.private === true) continue
+    const dirRel = path.posix.dirname(rel)
+    const viteRel = dirRel === '.' ? 'vite.config.ts' : `${dirRel}/vite.config.ts`
+    const viteAbs = path.join(root, viteRel)
+    if (!fs.existsSync(viteAbs)) continue
+
+    const source = fs.readFileSync(viteAbs, 'utf8')
+    const sf = ts.createSourceFile(viteAbs, source, ts.ScriptTarget.Latest, true)
+    const configObj = extractConfigObjectLiteral(sf)
+    const packProp = configObj ? getObjectProperty(configObj, 'pack') : undefined
+    const packObj = packProp && ts.isPropertyAssignment(packProp) ? unwrapExpression(packProp.initializer) : undefined
+    if (!packObj || !ts.isObjectLiteralExpression(packObj)) {
+      errors.push(
+        `pack-target-parity: ${viteRel} public browser package must define pack.target matching BROWSER_TARGET`
+      )
+      continue
+    }
+    const targetProp = getObjectProperty(packObj, 'target')
+    const validTarget =
+      targetProp && ts.isPropertyAssignment(targetProp) && isMatchingBrowserTargetExpr(targetProp.initializer)
+    if (!validTarget) {
+      errors.push(
+        `pack-target-parity: ${viteRel} pack.target must use BROWSER_TARGET or match ${JSON.stringify(BROWSER_TARGET)}`
+      )
+    }
+  }
+  return errors
+}
+
+function hasBrowserEnabledTrue(node) {
+  let found = false
+  function visit(n) {
+    if (found) return
+    if (ts.isPropertyAssignment(n) && getPropertyNameText(n.name) === 'browser') {
+      const init = unwrapExpression(n.initializer)
+      if (init && ts.isObjectLiteralExpression(init)) {
+        const enabledProp = getObjectProperty(init, 'enabled')
+        if (
+          enabledProp &&
+          ts.isPropertyAssignment(enabledProp) &&
+          unwrapExpression(enabledProp.initializer)?.kind === ts.SyntaxKind.TrueKeyword
+        ) {
+          found = true
+          return
+        }
+      }
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(node)
+  return found
+}
+
+function isBaseTestConfigCall(expr) {
+  const unwrapped = unwrapExpression(expr)
+  return (
+    Boolean(unwrapped) &&
+    ts.isCallExpression(unwrapped) &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === 'baseTestConfig'
+  )
+}
+
+function envObjectPreservesCI(envObj) {
+  let hasCI = false
+  for (const prop of envObj.properties) {
+    if (ts.isSpreadAssignment(prop)) {
+      const spreadExpr = unwrapExpression(prop.expression)
+      if (
+        spreadExpr &&
+        ts.isPropertyAccessExpression(spreadExpr) &&
+        spreadExpr.name.text === 'env' &&
+        isBaseTestConfigCall(spreadExpr.expression)
+      ) {
+        hasCI = true
+      }
+    } else if (ts.isShorthandPropertyAssignment(prop) && getPropertyNameText(prop.name) === 'CI') {
+      hasCI = true
+    } else if (ts.isPropertyAssignment(prop) && getPropertyNameText(prop.name) === 'CI') {
+      const init = unwrapExpression(prop.initializer)
+      const isExplicitUndefined =
+        !init || init.kind === ts.SyntaxKind.UndefinedKeyword || (ts.isIdentifier(init) && init.text === 'undefined')
+      hasCI = !isExplicitUndefined
+    }
+  }
+  return hasCI
+}
+
+function collectTestPortsCalls(node) {
+  const calls = []
+  function visit(n) {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'testPorts') {
+      calls.push(n)
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(node)
+  return calls
+}
+
+function checkVitestBrowserConfigs(root) {
+  const errors = []
+  for (const rel of walkFiles(root, root)) {
+    if (rel !== 'vite.config.ts' && !rel.endsWith('/vite.config.ts')) continue
+    const abs = path.join(root, rel)
+    const source = fs.readFileSync(abs, 'utf8')
+    const sf = ts.createSourceFile(abs, source, ts.ScriptTarget.Latest, true)
+    const configObj = extractConfigObjectLiteral(sf)
+    if (!configObj) continue
+
+    const testProp = getObjectProperty(configObj, 'test')
+    const testObj = testProp && ts.isPropertyAssignment(testProp) ? unwrapExpression(testProp.initializer) : undefined
+    if (!testObj || !ts.isObjectLiteralExpression(testObj)) continue
+    if (!hasBrowserEnabledTrue(testObj)) continue
+
+    // 1. Multi-project configs with browser tests must pass explicit testName to every testPorts(...) call
+    const projectsProp = getObjectProperty(testObj, 'projects')
+    const projectsArr =
+      projectsProp && ts.isPropertyAssignment(projectsProp) ? unwrapExpression(projectsProp.initializer) : undefined
+    if (projectsArr && ts.isArrayLiteralExpression(projectsArr) && projectsArr.elements.length >= 2) {
+      const calls = collectTestPortsCalls(configObj)
+      for (const call of calls) {
+        const arg0 = call.arguments[0] ? unwrapExpression(call.arguments[0]) : undefined
+        const testNameProp =
+          arg0 && ts.isObjectLiteralExpression(arg0) ? getObjectProperty(arg0, 'testName') : undefined
+        const testNameInit =
+          testNameProp && ts.isPropertyAssignment(testNameProp) ? unwrapExpression(testNameProp.initializer) : undefined
+        const isInvalidTestName =
+          testNameProp &&
+          ts.isPropertyAssignment(testNameProp) &&
+          (!testNameInit ||
+            testNameInit.kind === ts.SyntaxKind.UndefinedKeyword ||
+            (ts.isIdentifier(testNameInit) && testNameInit.text === 'undefined') ||
+            (ts.isStringLiteral(testNameInit) && testNameInit.text === ''))
+        const hasTestName = Boolean(testNameProp) && !isInvalidTestName
+        if (!hasTestName) {
+          errors.push(`vitest-browser-guard: ${rel} testPorts() in multi-project config must explicitly pass testName`)
+        }
+      }
+    }
+
+    // 2. test config must preserve attachmentsDir: '.vitest-attachments' and env.CI
+    let hasAttachmentsDir = false
+    let hasEnvCI = false
+    for (const prop of testObj.properties) {
+      if (ts.isSpreadAssignment(prop) && isBaseTestConfigCall(prop.expression)) {
+        hasAttachmentsDir = true
+        hasEnvCI = true
+      } else if (ts.isShorthandPropertyAssignment(prop)) {
+        const key = getPropertyNameText(prop.name)
+        if (key === 'attachmentsDir') hasAttachmentsDir = false
+        else if (key === 'env') hasEnvCI = false
+      } else if (ts.isPropertyAssignment(prop)) {
+        const key = getPropertyNameText(prop.name)
+        const init = unwrapExpression(prop.initializer)
+        if (key === 'attachmentsDir') {
+          hasAttachmentsDir = Boolean(init && ts.isStringLiteral(init) && init.text === ATTACHMENTS_DIR)
+        } else if (key === 'env') {
+          hasEnvCI = Boolean(init && ts.isObjectLiteralExpression(init) && envObjectPreservesCI(init))
+        }
+      }
+    }
+
+    if (!hasAttachmentsDir) {
+      errors.push(
+        `vitest-browser-guard: ${rel} browser test config must set attachmentsDir to "${ATTACHMENTS_DIR}" (via ...baseTestConfig() or explicit property)`
+      )
+    }
+    if (!hasEnvCI) {
+      errors.push(
+        `vitest-browser-guard: ${rel} browser test config must preserve test.env.CI (via ...baseTestConfig() or explicit env.CI)`
+      )
+    }
+  }
+  return errors
+}
+
 /**
- * 校验工具链配置不变量：禁止 turbo watch、Vue 应用在 vp build 前执行 vue-tsc、vite.config.ts 不忽略 .vue、type-fixtures tsconfig 保持 types: [] 及接线完整。
+ * 校验工具链配置不变量：禁止 turbo watch、Vue 应用在 vp build 前执行 vue-tsc、vite.config.ts 不忽略 .vue、
+ * type-fixtures tsconfig 保持 types: [] 及接线完整、browserslist/pack.target 对齐、浏览器 Vitest 端口与证据配置不变量。
  *
  * @param {{
  *   vueApps?: readonly string[],
@@ -197,7 +475,9 @@ export function defineToolchainGuards(options = {}) {
           ...checkNoTurboWatch(ctx.root),
           ...checkVueAppsRunVueTsc(ctx.root, vueApps),
           ...(await checkVueNotIgnoredInViteConfig(ctx.root, options.loadViteConfig)),
-          ...checkTypeFixturesTsconfig(ctx.root, typeFixtureApps)
+          ...checkTypeFixturesTsconfig(ctx.root, typeFixtureApps),
+          ...checkBrowserslistAndPackTarget(ctx.root),
+          ...checkVitestBrowserConfigs(ctx.root)
         ]
         return errors.length > 0 ? { ok: false, error: errors.join('\n') } : { ok: true }
       }

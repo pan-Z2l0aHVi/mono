@@ -1,11 +1,10 @@
 import { resolve } from 'node:path'
 
-import { testPorts } from '@greypan/monorepo-kit/vite'
+import { BROWSER_TARGET, baseTestConfig, resolveBuildEnv, testPorts } from '@greypan/monorepo-kit/vite'
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const { isCI, isVerbose } = resolveBuildEnv()
 
 export default defineConfig({
   resolve: {
@@ -65,7 +64,7 @@ export default defineConfig({
     fixedExtension: false,
     // 与 package.json 的 `browserslist` 同一组下限。顶层 target 同时驱动 JS 语法降级和
     // CSS 的 lightningcss 前缀/特性降级，`classes/style.css` 因此与 Vite 管线逐字节一致。
-    target: ['chrome111', 'edge111', 'safari16.4', 'ios16.4', 'firefox128'],
+    target: [...BROWSER_TARGET],
     css: {
       minify: true
     },
@@ -83,17 +82,10 @@ export default defineConfig({
     }
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    ...baseTestConfig(),
     // CI 以 turbo --concurrency=2 跑在 4 vCPU 上；限制单包 worker 上限为 2（2 × 2 = 4），
     // 避免多 project 并发 Chromium + jsdom 把宿主 CPU 过载，拉长定时与 IPC 延迟。
     maxWorkers: isCI ? 2 : undefined,
-    // browser runtime 没有 process.env；顶层 test.env 经 extends: true 透传到全部 project 的
-    // import.meta.env，供需要在 CI 区分环境的 spec 统一读取。
-    env: { CI: isCI ? 'true' : '' },
-    // 仓库把测试证据路径固定为 `.vitest-attachments`（`.gitignore` 与 docs/agents
-    // 登记的就是它）；Vitest 5 的默认目录是 `.vitest/attachments`，这里显式钉住。
-    attachmentsDir: '.vitest-attachments',
     projects: [
       {
         extends: true,

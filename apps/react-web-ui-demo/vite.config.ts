@@ -1,10 +1,16 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
-import { devHttpsPlugin, preloadChunksPlugin, testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import {
+  baseTestConfig,
+  devHttpsPlugin,
+  preloadChunksPlugin,
+  resolveAppLogLevel,
+  resolveBuildEnv,
+  testPorts,
+  vendorCodeSplittingGroups
+} from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -13,9 +19,6 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
-
-// 证书按机器共享：同一台机器的所有 worktree 读同一份，不随 checkout 复制，也不入库。
-const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 
 // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
@@ -38,11 +41,10 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const { isCI, isVerbose } = resolveBuildEnv()
 
 export default defineConfig(({ command, mode }) => ({
-  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
+  logLevel: resolveAppLogLevel(command, mode),
   resolve: {
     tsconfigPaths: true
   },
@@ -93,13 +95,8 @@ export default defineConfig(({ command, mode }) => ({
     ]
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    ...baseTestConfig(),
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: isCI ? 'true' : '' },
-    // Vitest 5 把默认附件目录从 `.vitest-attachments` 改成 `.vitest/attachments`；
-    // 仓库在 `.gitignore` 与 docs/agents 里把测试证据路径固定为前者，这里跟着钉住。
-    attachmentsDir: '.vitest-attachments',
     projects: [
       {
         extends: true,
@@ -214,7 +211,7 @@ export default defineConfig(({ command, mode }) => ({
     preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
     // dev/preview 用本机 mkcert 证书提供 HTTPS；测试档在证书存在时沿用同一份配置，
     // CI 没有本机证书时才回退 HTTP。准备步骤见 docs/agents/environment.md。
-    devHttpsPlugin({ certDir: devCertDir })
+    devHttpsPlugin()
     // 这里没有 `@vitejs/plugin-legacy`：它在本 app 只做 modern polyfill 注入（`renderLegacyChunks`
     // 从来是关的），而注入的那批 core-js 模块是 babel usage 检测在打包后的第三方代码与文档字符串上
     // 的误报——产物里调用点为 0，`browserslist` 基线原生覆盖全部实际用到的 API。不装它顺带把 Babel

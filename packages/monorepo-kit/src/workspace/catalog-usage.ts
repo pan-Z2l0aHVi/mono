@@ -43,6 +43,12 @@ function isDefaultCatalogRef(value: unknown): boolean {
   return trimmed === 'catalog:' || trimmed === 'catalog:default'
 }
 
+function isAllowedWorkspaceSpec(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const trimmed = value.trim()
+  return trimmed.startsWith('catalog:') || trimmed.startsWith('workspace:')
+}
+
 /**
  * 从 pnpm `overrides` 键提取目标包名：
  * 先按 `>` 取选择器末段，再剥离包名后的 `@version`（保留 scoped 包的首 `@`）。
@@ -67,6 +73,7 @@ function parseWorkspaceYamlCatalogAndOverrides(content: string): {
 } {
   const lines = content.split(/\r?\n/)
   const catalogKeys: string[] = []
+  const seenCatalogKeys = new Set<string>()
   const overrideCatalogRefs = new Set<string>()
   const parseErrors: string[] = []
 
@@ -88,6 +95,11 @@ function parseWorkspaceYamlCatalogAndOverrides(content: string): {
         parseErrors.push(`${WORKSPACE_FILE}:${index + 1} invalid catalog entry`)
         continue
       }
+      if (seenCatalogKeys.has(entry.key)) {
+        parseErrors.push(`${WORKSPACE_FILE}:${index + 1} duplicate catalog entry "${entry.key}"`)
+        continue
+      }
+      seenCatalogKeys.add(entry.key)
       catalogKeys.push(entry.key)
     } else if (section === 'overrides') {
       const entry = parseYamlMappingLine(line)
@@ -106,8 +118,9 @@ function parseWorkspaceYamlCatalogAndOverrides(content: string): {
 }
 
 /**
- * 校验 `pnpm-workspace.yaml` 顶层 `catalog:` 中的每个依赖在根 `package.json`、
- * 全部 workspace `package.json` 或 `pnpm-workspace.yaml` 的 `overrides:` 中至少被引用一次。
+ * 校验 `pnpm-workspace.yaml` 顶层 `catalog:` 无重复键且每个依赖至少被引用一次，
+ * 同时校验根与全部 workspace `package.json` 的 `dependencies` / `devDependencies` / `optionalDependencies`
+ * 均使用 `catalog:` 或 `workspace:` 协议（`peerDependencies` 豁免）。
  */
 export const defineCatalogUsage = (): Chain =>
   defineRunner()
@@ -123,21 +136,33 @@ export const defineCatalogUsage = (): Chain =>
             const { catalogKeys, overrideCatalogRefs, parseErrors } = parseWorkspaceYamlCatalogAndOverrides(yamlContent)
 
             if (parseErrors.length > 0) return err(`deps: ${parseErrors.join('\ndeps: ')}`)
-            if (catalogKeys.length === 0) return ok(undefined)
 
             const referenced = new Set<string>(overrideCatalogRefs)
             const manifestPaths = ['package.json', ...ctx.manifests()]
+            const protocolErrors: string[] = []
 
             for (const manifestPath of manifestPaths) {
               const manifest = ctx.readManifest<PackageManifest>(manifestPath)
               for (const field of DEPENDENCY_FIELDS) {
                 const deps = manifest[field]
                 if (!deps) continue
+                const enforceProtocol = field !== 'peerDependencies'
                 for (const [depName, spec] of Object.entries(deps)) {
                   if (isDefaultCatalogRef(spec)) referenced.add(depName)
+                  if (enforceProtocol && !isAllowedWorkspaceSpec(spec)) {
+                    protocolErrors.push(
+                      `${manifestPath} ${field}.${depName} must use catalog: or workspace: protocol (got "${String(spec)}")`
+                    )
+                  }
                 }
               }
             }
+
+            if (protocolErrors.length > 0) {
+              return err(`deps: ${protocolErrors.join('\ndeps: ')}`)
+            }
+
+            if (catalogKeys.length === 0) return ok(undefined)
 
             const unused = [...new Set(catalogKeys)].filter(name => !referenced.has(name)).sort(byCodeUnit)
             if (unused.length > 0) {
