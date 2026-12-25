@@ -1010,7 +1010,6 @@ msgid "无法播放这个视频"
 msgstr "无法播放这个视频"
 
 #: src/components/preview-drawer/index.vue
-#: src/components/preview-drawer/index.vue
 msgid "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
 msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
 
@@ -2685,3 +2684,11 @@ msgstr "{0} 图标"
 #: src/components/resource-filter-panel/index.vue
 msgid "高级筛选，已应用 {0} 项"
 msgstr "高级筛选，已应用 {0} 项"
+
+#: src/components/preview-drawer/index.vue
+msgid "链接可能已失效、受访问限制或格式不受支持，可在默认应用中打开。"
+msgstr "链接可能已失效、受访问限制或格式不受支持，可在默认应用中打开。"
+
+#: src/components/preview-drawer/index.vue
+msgid "链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。"
+msgstr "链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。"
