@@ -5,6 +5,8 @@ import { lucideChevronRight } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
 import { computed } from 'vue'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
+
 import AppRouterLink from '../app-router-link/index.vue'
 import SidebarNavLink from '../sidebar-nav-link/index.vue'
 
@@ -58,7 +60,10 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
     <div :class="rowClass" :data-active="isRowActive">
       <AppRouterLink
         :to="item.path"
-        class="demo-nav-link flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)"
+        :class="[
+          DEMO_FOCUS_RING_INSET_CLASS,
+          'flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)'
+        ]"
         :aria-current="isLinkActive ? 'page' : undefined"
         :aria-label="item.label"
         @click="emit('navigate')"
@@ -67,7 +72,10 @@ function onOpenChange(event: WebUiEvent<WebUiCollapse, 'open-change'>) {
       </AppRouterLink>
       <button
         type="button"
-        class="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)"
+        :class="[
+          DEMO_FOCUS_RING_INSET_CLASS,
+          'flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)'
+        ]"
         :aria-expanded="expanded"
         :aria-label="expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`"
         @click="emit('toggle', item.path, !expanded)"

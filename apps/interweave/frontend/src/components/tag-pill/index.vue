@@ -78,6 +78,18 @@ const isFramelessTag = computed(() => props.hash && !showClose.value && !props.p
 
 const SOFT_FILTER_PILL_BG = 'bg-[color-mix(in_srgb,var(--wui-color-surface-secondary)_55%,transparent)]'
 
+/*
+ * 修剪字体上/下行距与基线下方留白，使中英文、等宽大写（如 .PNG）与左侧 # 图标、右侧关闭图标
+ * 在 26px 胶囊内按字形视觉中心垂直对齐；外扩 ±3px padding/margin 防止 truncate 的 overflow:hidden 裁切降部或汉字笔画。
+ */
+const TAG_PILL_TEXT_CLASS = '-my-[3px] py-[3px] leading-none [text-box-edge:cap_alphabetic] [text-box-trim:trim-both]'
+
+const AI_FILTER_PILL_CLASS =
+  'relative border border-transparent [background:linear-gradient(var(--wui-color-surface-secondary),var(--wui-color-surface-secondary))_padding-box,linear-gradient(120deg,#4285f4,#8b5cf6,#ec4899,#f59e0b,#14b8a6)_border-box]'
+
+const AI_RAINBOW_TEXT_CLASS =
+  'bg-clip-text text-transparent forced-colors:text-[CanvasText] bg-[linear-gradient(95deg,#2563eb,#7c3aed_40%,#db2777_75%,#ea580c)] dark:bg-[linear-gradient(95deg,#60a5fa,#c084fc_40%,#f472b6_75%,#fbbf24)]'
+
 const surfaceClass = computed(() => {
   if (isFramelessTag.value) {
     if (props.interactive && props.ghostHover) {
@@ -106,8 +118,8 @@ const surfaceClass = computed(() => {
 
   if (props.ai) {
     return props.interactive
-      ? 'ai-filter-pill text-(--wui-color-text) hover:opacity-90 active:opacity-80'
-      : 'ai-filter-pill text-(--wui-color-text)'
+      ? `${AI_FILTER_PILL_CLASS} text-(--wui-color-text) hover:opacity-90 active:opacity-80`
+      : `${AI_FILTER_PILL_CLASS} text-(--wui-color-text)`
   }
 
   if (props.state === 'include') {
@@ -135,7 +147,8 @@ const resolvedHashClass = computed(() => {
 })
 
 const labelClass = computed(() => [
-  'tag-pill-text min-w-0 truncate',
+  TAG_PILL_TEXT_CLASS,
+  'min-w-0 truncate',
   props.mono ? 'font-mono uppercase' : '',
   props.state === 'exclude' ? 'line-through decoration-current/50' : ''
 ])
@@ -151,7 +164,7 @@ const containerClass = computed(() => {
         : 'pl-2.5'
   const trailingPad = usePillPad ? 'pr-2' : isFramelessTag.value ? 'pr-1' : showClose.value ? 'pr-1' : 'pr-2.5'
   return [
-    'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150',
+    'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150 forced-colors:aria-[pressed=true]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=true]:-outline-offset-2! forced-colors:aria-[pressed=mixed]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=mixed]:-outline-offset-2!',
     props.ai ? '' : 'border-0',
     leadingPad,
     trailingPad,
@@ -166,6 +179,7 @@ const containerClass = computed(() => {
     :type="interactive ? 'button' : undefined"
     :class="containerClass"
     :data-tag-pill="hash ? 'tag' : 'chip'"
+    :data-ai-filter-pill="ai ? '' : undefined"
     :disabled="interactive ? disabled : undefined"
     :aria-pressed="interactive ? ariaPressed : undefined"
     :aria-label="interactive ? ariaLabel : undefined"
@@ -187,12 +201,9 @@ const containerClass = computed(() => {
         d="M12 1.75c.62 5.42 4.83 9.63 10.25 10.25-5.42.62-9.63 4.83-10.25 10.25-.62-5.42-4.83-9.63-10.25-10.25C7.17 11.38 11.38 7.17 12 1.75Z"
       />
     </svg>
-    <span
-      v-if="prefix"
-      class="tag-pill-text shrink-0"
-      :class="[prefixClass, ai ? 'ai-rainbow-text bg-clip-text' : '']"
-      >{{ prefix }}</span
-    >
+    <span v-if="prefix" class="shrink-0" :class="[TAG_PILL_TEXT_CLASS, prefixClass, ai ? AI_RAINBOW_TEXT_CLASS : '']">{{
+      prefix
+    }}</span>
     <span class="inline-flex min-w-0 items-center gap-0.5">
       <web-ui-icon
         v-if="hash"
@@ -202,9 +213,11 @@ const containerClass = computed(() => {
         :class="resolvedHashClass"
         aria-hidden="true"
       />
-      <span :class="[labelClass, ai ? 'ai-rainbow-text bg-clip-text' : '']">{{ label }}</span>
+      <span :class="[labelClass, ai ? AI_RAINBOW_TEXT_CLASS : '']">{{ label }}</span>
     </span>
-    <span v-if="count !== undefined" class="tag-pill-text ml-0.5 shrink-0 opacity-55 tabular-nums">{{ count }}</span>
+    <span v-if="count !== undefined" class="ml-0.5 shrink-0 opacity-55 tabular-nums" :class="TAG_PILL_TEXT_CLASS">{{
+      count
+    }}</span>
     <web-ui-button
       v-if="showClose"
       class="shrink-0 opacity-65 transition-opacity hover:opacity-100 [--wui-button-color:currentColor]"
@@ -219,44 +232,3 @@ const containerClass = computed(() => {
     </web-ui-button>
   </component>
 </template>
-
-<style scoped>
-/*
- * 修剪字体上/下行距与基线下方留白，使中英文、等宽大写（如 .PNG）与左侧 # 图标、右侧关闭图标
- * 在 26px 胶囊内按字形视觉中心垂直对齐；外扩 ±3px padding/margin 防止 truncate 的 overflow:hidden 裁切降部或汉字笔画。
- */
-.tag-pill-text {
-  margin-block: -3px;
-  padding-block: 3px;
-
-  line-height: 1;
-
-  text-box-edge: cap alphabetic;
-  text-box-trim: trim-both;
-}
-
-.ai-filter-pill {
-  position: relative;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--wui-color-surface-secondary), var(--wui-color-surface-secondary)) padding-box,
-    linear-gradient(120deg, #4285f4, #8b5cf6, #ec4899, #f59e0b, #14b8a6) border-box;
-}
-
-.ai-rainbow-text {
-  color: transparent;
-  background-image: linear-gradient(95deg, #2563eb, #7c3aed 40%, #db2777 75%, #ea580c);
-}
-
-:global(web-ui-theme[resolved-appearance='dark']) .ai-rainbow-text {
-  background-image: linear-gradient(95deg, #60a5fa, #c084fc 40%, #f472b6 75%, #fbbf24);
-}
-
-@media (forced-colors: active) {
-  [aria-pressed='true'],
-  [aria-pressed='mixed'] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
-</style>

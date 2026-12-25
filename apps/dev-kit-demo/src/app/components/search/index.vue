@@ -5,6 +5,7 @@ import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import { computed, onMounted, onScopeDispose, onUpdated, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
 import { currentLocale } from '@/i18n/locale'
 import { getSearchItemsFromRoutes } from '@/router/meta'
 
@@ -111,7 +112,7 @@ function onInput(event: WebUiEvent<WebUiInput, 'input'>) {
       trigger="none"
       placement="bottom-end"
       :open="snapshot.popoverOpen"
-      class="demo-search-popover"
+      class="[--demo-search-radius:18px] [--demo-search-padding:8px] [--wui-radius-menu:calc(var(--demo-search-radius)+var(--demo-search-padding))] [--wui-popover-padding:0px]"
     >
       <web-ui-input
         slot="trigger"
@@ -126,30 +127,47 @@ function onInput(event: WebUiEvent<WebUiInput, 'input'>) {
       >
         <web-ui-icon slot="prefix" :icon="lucideSearch" />
       </web-ui-input>
-      <div ref="results" class="demo-search-results" aria-label="搜索结果" aria-live="polite">
+      <div
+        ref="results"
+        class="overflow-auto w-60 max-w-[80vw] max-h-80 p-(--demo-search-padding) [scrollbar-width:thin] [scrollbar-color:var(--wui-scrollbar-handle,rgb(0_0_0/0.39))_transparent]"
+        aria-label="搜索结果"
+        aria-live="polite"
+      >
         <template v-if="displayMatches.length">
           <RouterLink
             v-for="result in displayMatches"
             :key="result.path"
             :to="result.path"
             :tabindex="-1"
-            class="demo-search-link text-sm hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover)"
+            data-search-link
+            :class="[
+              'block rounded-(--demo-search-radius) px-3 py-2 text-sm [overflow-wrap:anywhere] hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover)',
+              DEMO_FOCUS_RING_INSET_CLASS
+            ]"
             @click="controller.handleResultClick"
           >
-            <span class="demo-search-label block">
+            <span data-search-label class="block">
               <template v-for="(segment, segmentIndex) in result.segments" :key="segmentIndex">
-                <mark v-if="segment.match" class="demo-search-highlight">{{ segment.text }}</mark>
+                <mark
+                  v-if="segment.match"
+                  data-search-highlight
+                  class="bg-transparent text-(--wui-color-accent,#0088fe)"
+                  >{{ segment.text }}</mark
+                >
                 <template v-else>{{ segment.text }}</template>
               </template>
             </span>
             <span
               v-if="result.group"
-              class="demo-search-group mt-0.5 block text-xs text-(--wui-color-text-secondary)"
+              data-search-group
+              class="mt-0.5 block text-xs text-(--wui-color-text-secondary)"
               >{{ result.group }}</span
             >
           </RouterLink>
         </template>
-        <div v-else class="demo-search-empty"><web-ui-empty title="没有匹配结果" /></div>
+        <div v-else class="grid min-h-30 place-items-center [--wui-empty-min-height:0px] [--wui-empty-padding:12px]">
+          <web-ui-empty title="没有匹配结果" />
+        </div>
       </div>
     </web-ui-popover>
   </div>

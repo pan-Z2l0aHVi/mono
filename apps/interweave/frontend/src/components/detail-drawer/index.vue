@@ -440,7 +440,10 @@ const quickButtonClass =
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>
         <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
+          <div
+            data-detail-row
+            class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
+          >
             <span class="flex-1 text-sm text-(--wui-color-text)">类型</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
               resourceKindLabel(renderedResource.kind)
@@ -448,20 +451,27 @@ const quickButtonClass =
           </div>
           <div
             v-if="renderedResource.sizeBytes !== null"
-            class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs"
+            data-detail-row
+            class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">大小</span
             ><small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
+          <div
+            data-detail-row
+            class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
+          >
             <span class="flex-1 text-sm text-(--wui-color-text)">创建于</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.createdAt)"
             /></small>
           </div>
-          <div class="detail-row relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs">
+          <div
+            data-detail-row
+            class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
+          >
             <span class="flex-1 text-sm text-(--wui-color-text)">最后修改于</span
             ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
               ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
@@ -514,18 +524,3 @@ const quickButtonClass =
     </div>
   </web-ui-drawer>
 </template>
-
-<style scoped>
-.detail-row + .detail-row::before {
-  content: '';
-
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: 16px;
-
-  height: 1px;
-
-  background: var(--interweave-divider);
-}
-</style>

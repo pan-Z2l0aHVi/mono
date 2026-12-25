@@ -36,8 +36,8 @@ function getDemoHandles() {
 }
 
 function getFrameAndStage(container: HTMLElement) {
-  const frame = container.querySelector<HTMLDivElement>('.iw-demo-frame')
-  if (!frame) throw new Error('Expected .iw-demo-frame element')
+  const frame = container.querySelector<HTMLDivElement>('[data-demo-frame]')
+  if (!frame) throw new Error('Expected [data-demo-frame] element')
   const stage = frame.parentElement
   if (!(stage instanceof HTMLDivElement)) throw new Error('Expected stage HTMLDivElement')
   return { frame, stage }

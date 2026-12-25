@@ -53,18 +53,18 @@ describe('dev-kit-demo 全局搜索', () => {
     unmountCurrent = () => wrapper.unmount()
     await typeQuery(root, 'short')
 
-    const links = [...root.querySelectorAll<HTMLAnchorElement>('a.demo-search-link')]
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('a[data-search-link]')]
     expect(links.map(link => new URL(link.href, window.location.origin).pathname)).toEqual([
       '/js-kit/shortcut',
       '/browser-kit/shortcut'
     ])
 
     for (const link of links) {
-      expect(link.querySelector('.demo-search-label')?.textContent).toBe('shortcut')
-      const highlights = [...link.querySelectorAll('mark.demo-search-highlight')]
+      expect(link.querySelector('[data-search-label]')?.textContent).toBe('shortcut')
+      const highlights = [...link.querySelectorAll('mark[data-search-highlight]')]
       expect(highlights.map(mark => mark.textContent)).toEqual(['short'])
     }
-    expect(links.map(link => link.querySelector('.demo-search-group')?.textContent?.trim())).toEqual([
+    expect(links.map(link => link.querySelector('[data-search-group]')?.textContent?.trim())).toEqual([
       '@greypan/js-kit',
       '@greypan/browser-kit'
     ])
@@ -75,8 +75,8 @@ describe('dev-kit-demo 全局搜索', () => {
     unmountCurrent = () => wrapper.unmount()
     await typeQuery(root, 'storage')
 
-    const links = [...root.querySelectorAll<HTMLAnchorElement>('a.demo-search-link')]
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('a[data-search-link]')]
     expect(links).toHaveLength(1)
-    expect(links[0].querySelector('.demo-search-group')).toBeNull()
+    expect(links[0].querySelector('[data-search-group]')).toBeNull()
   })
 })

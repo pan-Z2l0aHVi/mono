@@ -46,6 +46,7 @@ import RouteProgressBar from './components/route-progress-bar/index.vue'
 import Search from './components/search/index.vue'
 import SidebarComponentItem from './components/sidebar-component-item/index.vue'
 import SidebarNavLink from './components/sidebar-nav-link/index.vue'
+import { DEMO_FOCUS_RING_INSET_CLASS } from './focus-ring'
 
 const ZH_LABEL = '简体中文'
 const EN_LABEL = 'English'
@@ -354,7 +355,7 @@ onUnmounted(() => {
               <RouterLink
                 to="/home"
                 data-brand-masthead
-                class="demo-nav-link flex w-9 items-center rounded-xl px-2 py-2"
+                :class="[DEMO_FOCUS_RING_INSET_CLASS, 'flex w-9 items-center rounded-xl px-2 py-2']"
                 aria-label="Web UI · Vue"
                 @click="closeSidebar"
               >
@@ -365,7 +366,10 @@ onUnmounted(() => {
               v-else
               to="/home"
               data-brand-masthead
-              class="demo-nav-link flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)"
+              :class="[
+                DEMO_FOCUS_RING_INSET_CLASS,
+                'flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)'
+              ]"
               @click="closeSidebar"
             >
               <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />

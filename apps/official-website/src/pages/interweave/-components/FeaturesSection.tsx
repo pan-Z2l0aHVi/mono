@@ -1,6 +1,7 @@
 // cspell:words doubao qianwen qwenwork
 import { interweaveAssetUrl, interweaveImageUrl } from '@/utils/media'
 
+import { IW_SECTION_HEADING_CLASS, SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { useElementParallax } from '../-utils/use-scroll-motion'
 
 const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
@@ -228,7 +229,7 @@ export function FeaturesSection() {
     <section id="highlights" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
       <div className="max-w-[54ch]">
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">核心体验</p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">克制于形，周全于心</h2>
+        <h2 className={`${IW_SECTION_HEADING_CLASS} mt-3 text-[var(--site-ink)]`}>克制于形，周全于心</h2>
         <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
           不打扰你的文件，也不打扰你的专注。
         </p>
@@ -651,7 +652,7 @@ export function FeaturesSection() {
                     href={agent.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="site-focus-ring inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] no-underline shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] transition-colors duration-150 hover:bg-[var(--site-bg)] hover:ring-[var(--site-accent)]/40 dark:shadow-none"
+                    className={`${SITE_FOCUS_RING_CLASS} inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] no-underline shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] transition-colors duration-150 hover:bg-[var(--site-bg)] hover:ring-[var(--site-accent)]/40 dark:shadow-none`}
                   >
                     <span className="flex shrink-0 items-center">{agent.icon}</span>
                     <span>{localizedAgentNames[agent.id] ?? agent.name}</span>

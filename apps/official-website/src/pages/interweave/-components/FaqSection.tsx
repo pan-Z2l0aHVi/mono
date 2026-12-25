@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { isReducedMotionPreferred } from '@/utils/reduced-motion'
 
+import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
 import { buildFaqShareUrl, copyTextToClipboard, getFaqAnchorId, parseFaqHash } from '../-utils/faq-link'
 
 const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
@@ -166,7 +167,7 @@ export function FaqSection() {
     <section id="faq" className="scroll-mt-20 mx-auto max-w-[820px] px-5 py-24 sm:px-8 sm:py-36">
       <div>
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">常见问题</p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">你可能想了解</h2>
+        <h2 className={`${IW_SECTION_HEADING_CLASS} mt-3 text-[var(--site-ink)]`}>你可能想了解</h2>
       </div>
 
       <span role="status" aria-live="polite" className="sr-only">

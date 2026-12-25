@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import { usePageHead } from '@/app/page-head'
+import { SITE_FOCUS_RING_CLASS } from '@/styles/classes'
 
 export function NotFound() {
   const notFoundTitle = '页面未找到'
@@ -16,7 +17,7 @@ export function NotFound() {
       <p className="mb-8 text-sm leading-relaxed text-[var(--site-ink-secondary)]">
         你要找的页面不存在，可能已被移动或链接有误。
       </p>
-      <Link to="/" aria-label="返回首页" className="site-focus-ring inline-flex rounded-full no-underline">
+      <Link to="/" aria-label="返回首页" className={`${SITE_FOCUS_RING_CLASS} inline-flex rounded-full no-underline`}>
         <web-ui-button
           variant="primary"
           size="40"

@@ -89,7 +89,9 @@ const tagStatusSummary = computed(() => {
 const cardGroupClass = 'overflow-hidden rounded-[20px] bg-(--wui-color-surface) shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 const sectionHeaderClass =
   'mx-3.5 mt-5 mb-2 flex items-center justify-between gap-2 text-xs font-medium text-(--wui-color-text-secondary)'
-const cardRowClass = 'filter-card-row relative box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2'
+const rowTopDividerClass =
+  "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
+const cardRowClass = `relative box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2 ${rowTopDividerClass}`
 
 function tagState(tag: string): 'default' | 'include' | 'exclude' {
   if (props.includeTags.includes(tag)) return 'include'
@@ -281,7 +283,7 @@ function handleTagClick(tag: string) {
           <div
             :class="[
               'relative box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2',
-              !untaggedOnly ? 'filter-row-divider-top' : ''
+              !untaggedOnly ? rowTopDividerClass : ''
             ]"
           >
             <span class="text-sm text-(--wui-color-text)">无标签</span>
@@ -326,19 +328,3 @@ function handleTagClick(tag: string) {
     </div>
   </web-ui-drawer>
 </template>
-
-<style scoped>
-.filter-card-row::before,
-.filter-row-divider-top::before {
-  content: '';
-
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: 16px;
-
-  height: 1px;
-
-  background: var(--interweave-divider);
-}
-</style>

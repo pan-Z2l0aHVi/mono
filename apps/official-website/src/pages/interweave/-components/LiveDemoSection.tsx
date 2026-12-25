@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSiteLocale } from '@/i18n/locale'
 import { useSiteTheme } from '@/utils/theme'
 
+import { SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '../-utils/demo-url'
 import { MAX_HEIGHT, MIN_HEIGHT, MIN_WIDTH, type ResizeEdge, useResizableFrame } from '../-utils/use-resizable-frame'
 
@@ -121,7 +122,7 @@ export function LiveDemoSection() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isResized && displayedWidth !== null && (
-            <span className="iw-tabular hidden text-sm text-[var(--site-ink-muted)] sm:inline">
+            <span className="tabular-nums hidden text-sm text-[var(--site-ink-muted)] sm:inline">
               {`${displayedWidth} × ${customHeight}`}
             </span>
           )}
@@ -150,7 +151,8 @@ export function LiveDemoSection() {
               '--demo-h': `${customHeight}px`
             } as CSSProperties
           }
-          className={`iw-demo-frame relative h-[var(--demo-h)] w-[var(--demo-w)] max-w-full rounded-[32px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)] ${
+          data-demo-frame
+          className={`shadow-(--iw-window-shadow) relative h-[var(--demo-h)] w-[var(--demo-w)] max-w-full rounded-[32px] border border-[var(--site-border-strong)] bg-[var(--site-bg-elevated)] ${
             isDragging ? 'select-none' : 'transition-[width,height] duration-200 ease-out'
           }`}
         >
@@ -245,7 +247,7 @@ export function LiveDemoSection() {
               onPointerDown={event => startResize(bar.edge, event)}
               onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(bar.edge, event)}
-              className={`site-focus-ring group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(bar.edge)}`}
+              className={`${SITE_FOCUS_RING_CLASS} group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(bar.edge)}`}
             >
               <span className={bar.gripWrap} aria-hidden="true">
                 <span className={bar.gripLine} />
@@ -283,7 +285,7 @@ export function LiveDemoSection() {
               onPointerDown={event => startResize(corner.edge, event)}
               onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(corner.edge, event)}
-              className={`site-focus-ring group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
+              className={`${SITE_FOCUS_RING_CLASS} group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
             >
               <svg
                 width="12"

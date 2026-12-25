@@ -1,3 +1,4 @@
+import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
 export function WhyInterweaveSection() {
   const pillars = [
     {
@@ -76,7 +77,7 @@ export function WhyInterweaveSection() {
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">
           为什么是 Interweave
         </p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">超出文件管理器界限</h2>
+        <h2 className={`${IW_SECTION_HEADING_CLASS} mt-3 text-[var(--site-ink)]`}>超出文件管理器界限</h2>
         <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
           不是传统文件管理器。文件夹决定文件放在哪，Interweave 决定它们与什么相连。
         </p>

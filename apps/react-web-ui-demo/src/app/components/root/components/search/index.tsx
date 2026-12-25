@@ -5,6 +5,7 @@ import type { WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
 import { useLocale } from '@/i18n/locale'
 
 export function Search({
@@ -74,7 +75,7 @@ export function Search({
           trigger="none"
           placement="bottom-end"
           open={snapshot.popoverOpen}
-          className="demo-search-popover"
+          className="[--demo-search-radius:18px] [--demo-search-padding:8px] [--wui-radius-menu:calc(var(--demo-search-radius)+var(--demo-search-padding))] [--wui-popover-padding:0px]"
           onKeyDown={event => controller.handleKeydown(event.nativeEvent)}
         >
           <web-ui-input
@@ -90,21 +91,26 @@ export function Search({
           >
             <web-ui-icon slot="prefix" icon={lucideSearch} />
           </web-ui-input>
-          <div ref={setResultsRef} className="demo-search-results" aria-label="搜索结果" aria-live="polite">
+          <div
+            ref={setResultsRef}
+            className="overflow-auto w-60 max-w-[80vw] max-h-80 p-(--demo-search-padding) [scrollbar-width:thin] [scrollbar-color:var(--wui-scrollbar-handle,rgb(0_0_0/0.39))_transparent]"
+            aria-label="搜索结果"
+            aria-live="polite"
+          >
             {snapshot.matches.length ? (
               snapshot.matches.map(item => (
                 <Link
                   key={item.path}
                   to={item.path}
                   tabIndex={-1}
-                  className="demo-search-link text-sm hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover)"
+                  className={`block rounded-(--demo-search-radius) px-3 py-2 text-sm [overflow-wrap:anywhere] hover:bg-(--wui-color-state-layer-hover) focus:bg-(--wui-color-state-layer-hover) ${DEMO_FOCUS_RING_INSET_CLASS}`}
                   onClick={event => controller.handleResultClick(event.nativeEvent)}
                 >
                   {locale === 'zh-CN' ? item.zh : item.en}
                 </Link>
               ))
             ) : (
-              <div className="demo-search-empty">
+              <div className="grid min-h-30 place-items-center [--wui-empty-min-height:0px] [--wui-empty-padding:12px]">
                 <web-ui-empty title="没有匹配结果" />
               </div>
             )}

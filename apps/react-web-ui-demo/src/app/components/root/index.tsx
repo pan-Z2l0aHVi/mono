@@ -44,6 +44,7 @@ import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { ErrorBoundary } from 'react-error-boundary'
 import { useShallow } from 'zustand/react/shallow'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
 import { useLocale } from '@/i18n/locale'
 import { useUiStore } from '@/stores/ui'
 
@@ -91,7 +92,7 @@ function SidebarNavLink({ to, label, title, active, collapsed, className, onNavi
       to={to}
       className={
         NAV_ITEM_CLASS +
-        ' demo-nav-link' +
+        ` ${DEMO_FOCUS_RING_INSET_CLASS}` +
         (active ? '' : ' hover:bg-(--wui-color-state-layer-hover)') +
         (collapsed ? ' w-9 justify-center' : ' w-full') +
         (className ? ` ${className}` : '')
@@ -172,7 +173,7 @@ function SidebarComponentItem({
       >
         <Link
           to={item.path}
-          className="demo-nav-link flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)"
+          className={`${DEMO_FOCUS_RING_INSET_CLASS} flex min-w-0 flex-1 items-center min-h-9 text-left text-(--wui-color-text)`}
           aria-current={isLinkActive ? 'page' : undefined}
           aria-label={item.label}
           onClick={onNavigate}
@@ -181,7 +182,7 @@ function SidebarComponentItem({
         </Link>
         <button
           type="button"
-          className="demo-nav-link flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)"
+          className={`${DEMO_FOCUS_RING_INSET_CLASS} flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-(--wui-color-text-secondary) hover:bg-(--wui-color-state-layer-active)`}
           aria-expanded={expanded}
           aria-label={expanded ? `收起 ${item.label} 子菜单` : `展开 ${item.label} 子菜单`}
           onClick={() => onToggle(item.path, !expanded)}
@@ -544,7 +545,7 @@ export function Root() {
                     <Link
                       to="/home"
                       data-brand-masthead=""
-                      className="demo-nav-link flex w-9 items-center rounded-xl px-2 py-2"
+                      className={`${DEMO_FOCUS_RING_INSET_CLASS} flex w-9 items-center rounded-xl px-2 py-2`}
                       aria-label={/* @wc-ignore */ 'Web UI · React'}
                       onClick={closeSidebar}
                     >
@@ -555,7 +556,7 @@ export function Root() {
                   <Link
                     to="/home"
                     data-brand-masthead=""
-                    className="demo-nav-link flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)"
+                    className={`${DEMO_FOCUS_RING_INSET_CLASS} flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)`}
                     onClick={closeSidebar}
                   >
                     <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />

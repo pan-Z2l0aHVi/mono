@@ -51,8 +51,11 @@ const {
 } = storeToRefs(settings)
 const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) last:mb-0'
 const settingsCaptionClass = 'mx-3.5 mt-3 mb-1.5 text-xs text-(--wui-color-text-secondary) first:mt-1'
-const settingsRowClass =
-  'settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1'
+const settingsRowDividerClass =
+  "not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
+const settingsCollapseRowDividerClass =
+  "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
+const settingsRowClass = `relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1 ${settingsRowDividerClass}`
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 
@@ -311,7 +314,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
           <div v-if="activeTab === 'general'" class="flex flex-col">
             <p :class="settingsCaptionClass">通用</p>
             <div :class="settingsGroupClass">
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">语言</span>
                 <web-ui-select
                   portal
@@ -329,7 +332,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 </web-ui-select>
               </div>
 
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">关闭时最小化到托盘</span>
                 <web-ui-switch
                   :checked="minimizeToTrayOnClose"
@@ -338,7 +341,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 />
               </div>
 
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <HelpTooltip
                   content="在 macOS 和 Windows 开机登录后自动启动应用；若已开启「关闭时最小化到托盘」，将以轻量模式在托盘后台启动，不打开主窗口"
                   label="开机自启说明"
@@ -348,7 +351,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 <web-ui-switch :checked="autoLaunch" aria-label="开机自启" @change="handleAutoLaunchChange" />
               </div>
 
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <HelpTooltip content="仅在每次启动应用后自动检查是否存在新版本" label="自动检查更新说明">
                   <span class="text-sm text-(--wui-color-text)">自动检查更新</span>
                 </HelpTooltip>
@@ -362,7 +365,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
             <p :class="settingsCaptionClass">MCP 服务</p>
             <div :class="settingsGroupClass">
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <HelpTooltip
                   content="允许外部 AI 客户端通过本地 MCP 协议连接本 APP。仅建议在受信任的环境开启"
                   label="启用 MCP 服务说明"
@@ -375,7 +378,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               <web-ui-collapse :open="mcpEnabled">
                 <div slot="content" class="text-xs">
                   <div
-                    class="settings-card-row relative box-border flex min-h-10 min-w-0 flex-col justify-center gap-1.5 px-4 py-1.5"
+                    data-settings-card-row
+                    :class="[
+                      'relative box-border flex min-h-10 min-w-0 flex-col justify-center gap-1.5 px-4 py-1.5',
+                      settingsCollapseRowDividerClass
+                    ]"
                   >
                     <div class="flex min-w-0 items-center justify-between gap-3">
                       <span class="text-sm text-(--wui-color-text)">服务状态</span>
@@ -413,7 +420,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                   </div>
 
                   <div
-                    class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1"
+                    data-settings-card-row
+                    :class="[
+                      'relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1',
+                      settingsCollapseRowDividerClass
+                    ]"
                   >
                     <span class="text-sm text-(--wui-color-text)">监听端口</span>
                     <web-ui-input-number
@@ -430,7 +441,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
                   <div
                     v-if="mcpEndpointUrl"
-                    class="settings-card-row relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1"
+                    data-settings-card-row
+                    :class="[
+                      'relative box-border flex min-h-10 min-w-0 items-center justify-between gap-3 px-4 py-1',
+                      settingsCollapseRowDividerClass
+                    ]"
                   >
                     <span class="shrink-0 text-sm text-(--wui-color-text)">服务地址</span>
                     <div class="flex min-w-0 items-center gap-1">
@@ -458,7 +473,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
         -->
             <p :class="settingsCaptionClass">显示</p>
             <div :class="settingsGroupClass">
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">主题</span>
                 <web-ui-segmented
                   :value="appearance"
@@ -473,7 +488,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
 
               <fieldset
-                class="settings-card-row relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-4 py-1"
+                data-settings-card-row
+                :class="[
+                  'relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-4 py-1',
+                  settingsRowDividerClass
+                ]"
               >
                 <legend class="sr-only">颜色</legend>
                 <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
@@ -509,7 +528,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             只写档位名，悬停时不显示文本光标。
           -->
               <div
-                class="settings-card-row relative box-border flex min-h-10 items-center justify-between gap-4 px-4 pt-2 pb-7"
+                data-settings-card-row
+                :class="[
+                  'relative box-border flex min-h-10 items-center justify-between gap-4 px-4 pt-2 pb-7',
+                  settingsRowDividerClass
+                ]"
               >
                 <span class="text-sm text-(--wui-color-text)">界面缩放</span>
                 <div class="relative mr-2.5 w-56 shrink-0">
@@ -540,7 +563,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
             <p :class="settingsCaptionClass">缩略图</p>
             <div :class="settingsGroupClass">
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <HelpTooltip
                   content="开启后，视频缩略图将从视频中随机截取一帧作为预览缓存；关闭时默认截取开头画面"
                   label="视频缩略图随机截帧说明"
@@ -557,7 +580,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
 
             <p :class="settingsCaptionClass">无障碍</p>
             <div :class="settingsGroupClass">
-              <div :class="settingsRowClass">
+              <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">减少动画</span>
                 <web-ui-switch :checked="reducedMotion" aria-label="减少动画" @change="handleReducedMotionChange" />
               </div>
@@ -570,19 +593,3 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     </div>
   </web-ui-dialog>
 </template>
-
-<style scoped>
-web-ui-collapse .settings-card-row::before,
-.settings-card-row + .settings-card-row::before {
-  content: '';
-
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: 16px;
-
-  height: 1px;
-
-  background: var(--interweave-divider);
-}
-</style>

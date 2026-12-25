@@ -1,3 +1,4 @@
+import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
 // cspell:words webdav epub
 export function RoadmapSection() {
   const tracks = [
@@ -77,7 +78,7 @@ export function RoadmapSection() {
     <section id="roadmap" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 py-24 sm:px-8 sm:py-36">
       <div className="max-w-[56ch]">
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">开发计划</p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">以扩展之名，向更广阔处生长</h2>
+        <h2 className={`${IW_SECTION_HEADING_CLASS} mt-3 text-[var(--site-ink)]`}>以扩展之名，向更广阔处生长</h2>
         <p className="mt-5 text-[18px] leading-[1.75] text-[var(--site-ink-secondary)] sm:text-[20px] sm:leading-[1.7]">
           更多专业格式、远端来源与内容订阅，都将以独立扩展的形式按需接入——核心始终轻快如初。
         </p>

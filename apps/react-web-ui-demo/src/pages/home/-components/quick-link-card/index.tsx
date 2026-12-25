@@ -99,7 +99,7 @@ export default function QuickLinkCard({
 
   return (
     <article
-      className="demo-quick-link-card group relative block h-full rounded-3xl text-left"
+      className="group relative block h-full rounded-3xl text-left"
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -107,7 +107,7 @@ export default function QuickLinkCard({
       <div
         ref={visualRef}
         className={[
-          'wui-glass flex h-full min-h-60 flex-col justify-between rounded-3xl p-6',
+          'wui-glass isolate flex h-full min-h-60 flex-col justify-between rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none]',
           'transition-[transform,box-shadow]',
           easingClass,
           '[--wui-glass-corner-radius:24px]'
