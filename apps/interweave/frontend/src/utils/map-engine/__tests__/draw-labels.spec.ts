@@ -20,19 +20,21 @@ interface DrawnText {
 
 function createMockCtx(): { ctx: CanvasRenderingContext2D; drawn: DrawnText[] } {
   const drawn: DrawnText[] = []
-  const ctx = {
+  const ctx = fromPartial<CanvasRenderingContext2D>({
     textAlign: 'center',
     textBaseline: 'middle',
     font: '',
     fillStyle: '',
     globalAlpha: 1,
-    measureText: vi.fn<(text: string) => TextMetrics>((text: string) => ({ width: text.length * 10 }) as TextMetrics),
+    measureText: vi.fn<(text: string) => TextMetrics>((text: string) =>
+      fromPartial<TextMetrics>({ width: text.length * 10 })
+    ),
     fillText: vi.fn<(text: string, x: number, y: number) => void>((text: string, x: number, y: number) => {
       drawn.push({ text, x, y })
     }),
     save: vi.fn<() => void>(),
     restore: vi.fn<() => void>()
-  } as unknown as CanvasRenderingContext2D
+  })
   return { ctx, drawn }
 }
 

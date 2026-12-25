@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
@@ -32,7 +33,7 @@ function createTestRouter(initialPath = '/library') {
 function createRuntimeStub() {
   let commandHandler: ((cmd: UIFilterCommandDTO) => void) | null = null
   const reportViewState = vi.fn<(state: UIViewStateDTO) => Promise<void>>().mockResolvedValue(undefined)
-  const runtime = {
+  const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     events: {
       onUIFilterCommand: vi.fn<(cb: (cmd: UIFilterCommandDTO) => void) => () => void>(cb => {
@@ -45,7 +46,7 @@ function createRuntimeStub() {
     ui: {
       reportViewState
     }
-  } as unknown as LibraryRuntime
+  })
 
   return {
     runtime,
