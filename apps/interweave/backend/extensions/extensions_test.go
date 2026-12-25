@@ -413,3 +413,94 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 		t.Fatal("expected non-extension route to fall through to next handler")
 	}
 }
+
+func TestAssetMiddlewareETagAndCachePolicy(t *testing.T) {
+	userDir := t.TempDir()
+	thirdDir := filepath.Join(userDir, "third.cache")
+	if err := os.MkdirAll(thirdDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "third.cache",
+		"name": "Third Cache",
+		"version": "0.1.0",
+		"description": "Cache test",
+		"connectivity": "offline",
+		"frontend": { "preview": { "entry": "./entry.js" } }
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svgPath := filepath.Join(thirdDir, "logo.svg")
+	if err := os.WriteFile(svgPath, []byte(`<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	jsPath := filepath.Join(thirdDir, "entry.js")
+	if err := os.WriteFile(jsPath, []byte("export const v = 1;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(ServiceOptions{
+		BuiltinManifestFS: sampleBuiltinFS(),
+		UserDir:           userDir,
+	})
+	handler := NewAssetMiddleware(svc, nil, userDir)(http.NotFoundHandler())
+
+	// 静态 SVG 首次请求返回 200、ETag、no-cache、nosniff 与 sandbox CSP。
+	req := httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/logo.svg", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("svg first GET = %d, want 200", rec.Code)
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("expected ETag on static SVG asset")
+	}
+	if rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("svg Cache-Control = %q, want no-cache", rec.Header().Get("Cache-Control"))
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Content-Security-Policy") != "sandbox" {
+		t.Fatalf("unexpected svg headers: %v", rec.Header())
+	}
+
+	// 携带匹配 If-None-Match 返回 304 且仍保留 nosniff 与 sandbox CSP。
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/logo.svg", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("svg conditional GET = %d, want 304", rec.Code)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Content-Security-Policy") != "sandbox" {
+		t.Fatalf("304 response missing security headers: %v", rec.Header())
+	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("304 response should have empty body, got %d bytes", rec.Body.Len())
+	}
+
+	// .js 严禁缓存并强制 no-store，修改后立即返回新内容。
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/entry.js", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("ETag") != "" {
+		t.Fatalf("js response headers unexpected: code=%d headers=%v", rec.Code, rec.Header())
+	}
+	if err := os.WriteFile(jsPath, []byte("export const v = 2;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/entry.js", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), "v = 2") {
+		t.Fatalf("expected updated js content without caching, got %q", rec.Body.String())
+	}
+
+	// 4xx 错误响应也必须带 nosniff（ADR-0020）。
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/missing.svg", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("404 response missing nosniff: code=%d headers=%v", rec.Code, rec.Header())
+	}
+}

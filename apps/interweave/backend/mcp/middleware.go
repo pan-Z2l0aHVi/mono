@@ -18,8 +18,32 @@ import (
 const (
 	mcpEndpointPath     = "/mcp"
 	maxRequestBodyBytes = 1 << 20 // 1 MiB
+	maxPooledBodyBufCap = 64 << 10
 	semQueueTimeout     = 2 * time.Second
 )
+
+var mcpBodyBufPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, 4096))
+	},
+}
+
+func getMCPBodyBuf() *bytes.Buffer {
+	buf, _ := mcpBodyBufPool.Get().(*bytes.Buffer)
+	if buf == nil {
+		return bytes.NewBuffer(make([]byte, 0, 4096))
+	}
+	buf.Reset()
+	return buf
+}
+
+func putMCPBodyBuf(buf *bytes.Buffer) {
+	if buf == nil || buf.Cap() > maxPooledBodyBufCap {
+		return
+	}
+	buf.Reset()
+	mcpBodyBufPool.Put(buf)
+}
 
 // inFlightGate 保护单实例的在途请求计数：在 markClosing 后拒绝新的 enter，
 // 从根源消除 WaitGroup Add 与 Wait 的并发竞态。
@@ -108,18 +132,23 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 
 		// 4. 进程内并发信号量限流（短排队保护内存、桌面 GUI 与 SQLite 连接池余量）
 		if cfg.sem != nil {
-			timer := time.NewTimer(semQueueTimeout)
 			select {
 			case cfg.sem <- struct{}{}:
-				timer.Stop()
 				defer func() { <-cfg.sem }()
-			case <-timer.C:
-				w.Header().Set("Retry-After", "1")
-				writeJSONRPCError(w, http.StatusTooManyRequests, nil, -32000, "too many concurrent requests; retry shortly")
-				return
-			case <-r.Context().Done():
-				timer.Stop()
-				return
+			default:
+				timer := time.NewTimer(semQueueTimeout)
+				select {
+				case cfg.sem <- struct{}{}:
+					timer.Stop()
+					defer func() { <-cfg.sem }()
+				case <-timer.C:
+					w.Header().Set("Retry-After", "1")
+					writeJSONRPCError(w, http.StatusTooManyRequests, nil, -32000, "too many concurrent requests; retry shortly")
+					return
+				case <-r.Context().Done():
+					timer.Stop()
+					return
+				}
 			}
 		}
 
@@ -133,8 +162,9 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			defer cfg.gate.leave()
 		}
 
-		bodyBytes, err := io.ReadAll(r.Body)
-		if err != nil {
+		bodyBuf := getMCPBodyBuf()
+		defer putMCPBodyBuf(bodyBuf)
+		if _, err := bodyBuf.ReadFrom(r.Body); err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
 				writePlainError(w, http.StatusRequestEntityTooLarge, "request body too large")
@@ -143,6 +173,7 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			writePlainError(w, http.StatusBadRequest, "failed to read request body")
 			return
 		}
+		bodyBytes := bodyBuf.Bytes()
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 		rpcID := extractRequestID(bodyBytes)
 
@@ -247,15 +278,16 @@ func extractRequestID(body []byte) json.RawMessage {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil
 	}
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(trimmed, &obj); err != nil {
+	var envelope struct {
+		ID json.RawMessage `json:"id"`
+	}
+	if err := json.Unmarshal(trimmed, &envelope); err != nil {
 		return nil
 	}
-	rawID, hasID := obj["id"]
-	if !hasID || len(rawID) == 0 || string(bytes.TrimSpace(rawID)) == "null" {
+	if len(envelope.ID) == 0 || bytes.Equal(bytes.TrimSpace(envelope.ID), []byte("null")) {
 		return nil
 	}
-	return rawID
+	return envelope.ID
 }
 
 func hasRequiredAcceptHeader(values []string) bool {
