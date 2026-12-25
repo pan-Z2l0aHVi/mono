@@ -320,17 +320,33 @@ if (command === 'contract') {
 
   const manifest = manifests.find(({ manifest }) => manifest.name === contractTarget).manifest
   const directConsumers = [...new Set(dependentsByDependency.get(contractTarget) ?? [])].sort(compareText)
+  const transitiveSet = new Set()
+  const consumerQueue = [...directConsumers]
+  while (consumerQueue.length > 0) {
+    const current = consumerQueue.shift()
+    for (const dependent of dependentsByDependency.get(current) ?? []) {
+      if (dependent === contractTarget || directConsumers.includes(dependent) || transitiveSet.has(dependent)) continue
+      transitiveSet.add(dependent)
+      consumerQueue.push(dependent)
+    }
+  }
+  const transitiveConsumers = [...transitiveSet].sort(compareText)
+  const version = typeof manifest.version === 'string' ? manifest.version : ''
+  const preMajor = isPreMajorVersion(version)
   const rootScripts = readJson(path.join(root, 'package.json')).scripts ?? {}
   const result = {
     command,
     package: {
       name: workspace.name,
+      version,
+      preMajor,
       root: workspace.root,
       exports: manifest.exports ?? {},
       peerDependencies: manifest.peerDependencies ?? {},
       sideEffects: manifest.sideEffects ?? false
     },
     directConsumers,
+    transitiveConsumers,
     readFirst: [
       'AGENTS.md',
       `${workspace.root}/AGENTS.md`,
@@ -348,8 +364,10 @@ if (command === 'contract') {
   if (options.json) console.log(JSON.stringify(result, null, 2))
   else {
     console.log(`contract report: ${result.package.name}`)
+    console.log(`version: ${result.package.version || '(unset)'}${result.package.preMajor ? ' (0.x pre-GA)' : ''}`)
     console.log(`root: ${result.package.root}`)
     console.log(`direct consumers: ${result.directConsumers.join(', ') || '(none)'}`)
+    console.log(`transitive consumers: ${result.transitiveConsumers.join(', ') || '(none)'}`)
     console.log(`read first: ${result.readFirst.join(', ')}`)
     console.log('exports:')
     console.log(JSON.stringify(result.package.exports, null, 2))
@@ -382,6 +400,10 @@ function objectKeys(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : []
 }
 
+function isPreMajorVersion(version) {
+  return /^0\./.test(version)
+}
+
 function classifyContractChange(name, previous = {}, current = {}) {
   const previousExports = objectKeys(previous.exports)
   const currentExports = objectKeys(current.exports)
@@ -394,8 +416,13 @@ function classifyContractChange(name, previous = {}, current = {}) {
     field => !isEqual(previous[field], current[field])
   )
 
+  const version = typeof current.version === 'string' ? current.version : typeof previous.version === 'string' ? previous.version : ''
+  const preMajor = isPreMajorVersion(version)
+
   return {
     name,
+    version,
+    preMajor,
     added: !previous.name,
     removed: !current.name,
     removedExports,
@@ -475,7 +502,7 @@ if (command === 'contract-diff') {
     changes,
     requiresSemverReview: changes.some(change => change.semverReview.breakingCandidates.length > 0),
     guidance:
-      '结果只识别 manifest-level public contract 候选；API 类型和运行时语义仍需结合 diff、测试与 Changeset 人工判断。'
+      '结果只识别 manifest-level public contract 候选（无输出不代表源码级 API 无破坏性变更）；API 类型与运行时语义须结合 diff、测试与 Changeset 判定；0.x 测试版破坏性变更用 minor + BREAKING:，非经显式授权不升 major。'
   }
 
   if (options.json) console.log(JSON.stringify(result, null, 2))
@@ -483,7 +510,8 @@ if (command === 'contract-diff') {
     console.log(`contract-diff report: ${options.base}...worktree`)
     if (result.changes.length === 0) console.log('No published package manifest contract changes.')
     for (const change of result.changes) {
-      console.log(`- ${change.name}`)
+      const versionTag = change.version ? ` (${change.version}${change.preMajor ? ', 0.x pre-GA' : ''})` : ''
+      console.log(`- ${change.name}${versionTag}`)
       for (const item of change.semverReview.breakingCandidates) console.log(`  - [semver review] ${item}`)
       for (const item of change.semverReview.additiveCandidates) console.log(`  - [additive candidate] ${item}`)
     }
