@@ -54,15 +54,8 @@ func (s *Library) findConflictingSourcesTx(
 		if listErr != nil {
 			return nil, listErr
 		}
-		targetKey := PlatformPathKey(ResolvePathForSyncComparison(location))
-		for _, src := range allFiles {
-			if src.ID == excludeSourceID || src.IsEmpty() {
-				continue
-			}
-			if src.Location == location || PlatformPathKey(ResolvePathForSyncComparison(src.Location)) == targetKey {
-				candidates = append(candidates, src)
-			}
-		}
+		idx := newFilePathIndex(allFiles)
+		return idx.Conflicts(location, excludeSourceID), nil
 	} else {
 		existing, listErr := s.sources.ListSourcesByLocations(ctx, q, srcType, []string{location})
 		if listErr != nil {
@@ -94,19 +87,25 @@ func (s *Library) buildLocationConflictErrorTx(
 	if len(conflicts) == 0 {
 		return nil
 	}
-	titleByRes := make(map[string]string, len(conflicts))
+	resIDs := make([]string, 0, len(conflicts))
+	seenRes := make(map[string]struct{}, len(conflicts))
+	for _, src := range conflicts {
+		if _, dup := seenRes[src.ResourceID]; !dup {
+			seenRes[src.ResourceID] = struct{}{}
+			resIDs = append(resIDs, src.ResourceID)
+		}
+	}
+	titleByRes := make(map[string]string, len(resIDs))
+	if rows, err := s.resources.GetByIDs(ctx, q, resIDs); err == nil {
+		for _, res := range rows {
+			titleByRes[res.ID] = res.Title
+		}
+	}
 	items := make([]SourceLocationConflict, 0, len(conflicts))
 	for _, src := range conflicts {
-		title, ok := titleByRes[src.ResourceID]
-		if !ok {
-			if res, err := s.resources.Get(ctx, q, src.ResourceID); err == nil {
-				title = res.Title
-			}
-			titleByRes[src.ResourceID] = title
-		}
 		items = append(items, SourceLocationConflict{
 			ResourceID:    src.ResourceID,
-			ResourceTitle: title,
+			ResourceTitle: titleByRes[src.ResourceID],
 			SourceID:      src.ID,
 			Location:      src.Location,
 		})
@@ -124,12 +123,13 @@ func (s *Library) loadOccupiedFilePathKeys(ctx context.Context, q storage.Querye
 	if err != nil {
 		return nil, err
 	}
+	idx := newFilePathIndex(files)
 	occupied := make(map[string]struct{}, len(files))
 	for _, src := range files {
 		if src.ID == excludeSourceID || src.IsEmpty() {
 			continue
 		}
-		occupied[PlatformPathKey(ResolvePathForSyncComparison(src.Location))] = struct{}{}
+		occupied[idx.Key(src.Location)] = struct{}{}
 	}
 	return occupied, nil
 }

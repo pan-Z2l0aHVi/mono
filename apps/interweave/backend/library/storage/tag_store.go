@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 )
 
 // 收敛 tags 表的读写与行扫描，向服务层隐藏 SQL 细节。
@@ -124,43 +125,138 @@ func (TagStore) SearchByName(ctx context.Context, q Queryer, likePattern string,
 	return collectRows(rows, scanTag)
 }
 
+// TagCountModel 表示标签及其当前关联的资源总数。
+type TagCountModel struct {
+	Tag           TagModel
+	ResourceCount int
+}
+
 // 批量读取多个 Resource 的标签并按资源分组，各自保持归属时间顺序；
-// 供批量视图装配避免逐资源查询。
+// 内部按 locationQueryBatch 分块，供批量视图装配避免逐资源查询。
 func (TagStore) TagsByResources(ctx context.Context, q Queryer, resourceIDs []string) (map[string][]TagModel, error) {
 	result := make(map[string][]TagModel, len(resourceIDs))
 	if len(resourceIDs) == 0 {
 		return result, nil
 	}
-
-	args := make([]any, len(resourceIDs))
-	for i, id := range resourceIDs {
-		args[i] = id
+	type tagRow struct {
+		resourceID string
+		tag        TagModel
 	}
-	rows, err := q.QueryContext(ctx, `
-		SELECT tg.resource_id, t.id, t.name, COALESCE(c.color, ''), t.created_at
-		FROM tags t
-		INNER JOIN taggings tg ON tg.tag_id = t.id
-		LEFT JOIN tag_colors c ON c.name = t.name
-		WHERE tg.resource_id IN (`+placeholders(len(resourceIDs))+`)
-		ORDER BY tg.resource_id ASC, tg.created_at ASC, t.id ASC
-	`, args...)
+	items, err := queryChunks(resourceIDs, func(chunk []string) ([]tagRow, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, qErr := q.QueryContext(ctx, `
+			SELECT tg.resource_id, t.id, t.name, COALESCE(c.color, ''), t.created_at
+			FROM tags t
+			INNER JOIN taggings tg ON tg.tag_id = t.id
+			LEFT JOIN tag_colors c ON c.name = t.name
+			WHERE tg.resource_id IN (`+placeholders(len(chunk))+`)
+			ORDER BY tg.resource_id ASC, tg.created_at ASC, t.id ASC
+		`, args...)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, func(sc rowScanner) (tagRow, error) {
+			var r tagRow
+			err := sc.Scan(&r.resourceID, &r.tag.ID, &r.tag.Name, &r.tag.Color, &r.tag.CreatedAt)
+			return r, err
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var resourceID string
-		var tag TagModel
-		if err := rows.Scan(&resourceID, &tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt); err != nil {
-			return nil, err
-		}
-		result[resourceID] = append(result[resourceID], tag)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, item := range items {
+		result[item.resourceID] = append(result[item.resourceID], item.tag)
 	}
 	return result, nil
+}
+
+// ListWithCounts 分页返回标签及关联资源数，支持前缀过滤，按引用数降序 + 名称升序确定性排列。
+func (s TagStore) ListWithCounts(ctx context.Context, q Queryer, prefixLike string, limit int, offset int) ([]TagCountModel, int, error) {
+	return s.ListWithCountsFiltered(ctx, q, prefixLike, nil, nil, limit, offset)
+}
+
+// ListWithCountsFiltered 分页返回标签及关联资源数，支持前缀过滤与 SQL HAVING 计数范围下推（minCount/maxCount 均为闭区间）。
+func (TagStore) ListWithCountsFiltered(ctx context.Context, q Queryer, prefixLike string, minCount *int, maxCount *int, limit int, offset int) ([]TagCountModel, int, error) {
+	whereClause := ""
+	var whereArgs []any
+	if prefixLike != "" {
+		whereClause = ` WHERE t.name LIKE ? ESCAPE '\'`
+		whereArgs = append(whereArgs, prefixLike)
+	}
+
+	var havingConditions []string
+	var havingArgs []any
+	if minCount != nil {
+		havingConditions = append(havingConditions, `COUNT(tg.resource_id) >= ?`)
+		havingArgs = append(havingArgs, *minCount)
+	}
+	if maxCount != nil {
+		havingConditions = append(havingConditions, `COUNT(tg.resource_id) <= ?`)
+		havingArgs = append(havingArgs, *maxCount)
+	}
+	havingClause := ""
+	if len(havingConditions) > 0 {
+		havingClause = " HAVING " + strings.Join(havingConditions, " AND ")
+	}
+
+	var total int
+	if len(havingConditions) == 0 {
+		if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM tags t"+whereClause, whereArgs...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	} else {
+		countSQL := `
+			SELECT COUNT(*) FROM (
+				SELECT t.id
+				FROM tags t
+				LEFT JOIN taggings tg ON tg.tag_id = t.id` + whereClause + `
+				GROUP BY t.id` + havingClause + `
+			)
+		`
+		countArgs := append(append([]any{}, whereArgs...), havingArgs...)
+		if err := q.QueryRowContext(ctx, countSQL, countArgs...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	}
+	if total == 0 || offset >= total {
+		return []TagCountModel{}, total, nil
+	}
+
+	querySQL := `
+		SELECT t.id, t.name, COALESCE(c.color, ''), t.created_at, COUNT(tg.resource_id) AS res_count
+		FROM tags t
+		LEFT JOIN tag_colors c ON c.name = t.name
+		LEFT JOIN taggings tg ON tg.tag_id = t.id` + whereClause + `
+		GROUP BY t.id, t.name, c.color, t.created_at` + havingClause + `
+		ORDER BY res_count DESC, t.name ASC, t.id ASC
+		LIMIT ? OFFSET ?
+	`
+	queryArgs := make([]any, 0, len(whereArgs)+len(havingArgs)+2)
+	queryArgs = append(queryArgs, whereArgs...)
+	queryArgs = append(queryArgs, havingArgs...)
+	queryArgs = append(queryArgs, limit, offset)
+	rows, err := q.QueryContext(ctx, querySQL, queryArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	items := make([]TagCountModel, 0)
+	for rows.Next() {
+		var item TagCountModel
+		if err := rows.Scan(&item.Tag.ID, &item.Tag.Name, &item.Tag.Color, &item.Tag.CreatedAt, &item.ResourceCount); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func scanTag(sc rowScanner) (TagModel, error) {

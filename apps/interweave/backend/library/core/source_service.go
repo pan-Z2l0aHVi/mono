@@ -314,9 +314,12 @@ func (s *Library) ReplaceSourceWithOptions(
 		return nil, err
 	}
 	displacedViews := make([]*ResourceView, 0, len(uniqueDisplacedIDs))
-	for _, rid := range uniqueDisplacedIDs {
-		if v, gErr := s.GetResource(ctx, rid); gErr == nil && v != nil {
-			displacedViews = append(displacedViews, v)
+	if len(uniqueDisplacedIDs) > 0 {
+		if views, gErr := s.GetResourcesByIDs(ctx, uniqueDisplacedIDs); gErr == nil {
+			for i := range views {
+				v := views[i]
+				displacedViews = append(displacedViews, &v)
+			}
 		}
 	}
 	return &ReplaceSourceOutcome{

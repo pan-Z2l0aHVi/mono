@@ -53,12 +53,13 @@ func (s *ResourceService) CreateResources(
 		return nil, errors.New("batch id is required")
 	}
 	batchCtx, cancel := context.WithCancel(ctx)
+	entry := &batchEntry{cancel: cancel}
 	s.batchesMu.Lock()
-	s.batches[batchID] = cancel
+	s.batches[batchID] = entry
 	s.batchesMu.Unlock()
 	defer func() {
 		s.batchesMu.Lock()
-		if current, ok := s.batches[batchID]; ok && current != nil {
+		if s.batches[batchID] == entry {
 			delete(s.batches, batchID)
 		}
 		s.batchesMu.Unlock()
@@ -90,13 +91,17 @@ func (s *ResourceService) CreateResources(
 	return out, nil
 }
 
+type batchEntry struct {
+	cancel context.CancelFunc
+}
+
 // CancelResourceBatch 请求停止后续项；已在途的项按各自结果结算，不会被强杀。
 func (s *ResourceService) CancelResourceBatch(batchID string) error {
 	s.batchesMu.Lock()
-	cancel := s.batches[batchID]
+	entry := s.batches[batchID]
 	s.batchesMu.Unlock()
-	if cancel != nil {
-		cancel()
+	if entry != nil && entry.cancel != nil {
+		entry.cancel()
 	}
 	return nil
 }

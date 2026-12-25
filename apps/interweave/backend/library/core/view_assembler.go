@@ -60,28 +60,46 @@ func (a viewAssembler) assembleByIDs(ctx context.Context, q storage.Queryer, ids
 
 // assembleMany 为已取出的 Resource 行批量装配视图：来源与标签按批 IN 查询后跨批合并。
 func (a viewAssembler) assembleMany(ctx context.Context, q storage.Queryer, resources []Resource) ([]ResourceView, error) {
+	return a.assembleManyWithSources(ctx, q, resources, nil)
+}
+
+// assembleManyWithSources 允许调用方复用已预加载的 sourcesByResource，避免重复 ListByResources 查询。
+func (a viewAssembler) assembleManyWithSources(
+	ctx context.Context,
+	q storage.Queryer,
+	resources []Resource,
+	preloadedSources map[string][]Source,
+) ([]ResourceView, error) {
+	if len(resources) == 0 {
+		return []ResourceView{}, nil
+	}
 	ids := make([]string, len(resources))
 	for i, res := range resources {
 		ids[i] = res.ID
 	}
 
-	// 同一 Resource 的 ID 只会落在一个分片内，跨批合并不需要去重。
-	sourcesByResource := make(map[string][]Source)
-	tagsByResource := make(map[string][]Tag)
-	for _, chunk := range chunkIDs(ids, inQueryBatch) {
-		sources, err := a.sources.ListByResources(ctx, q, chunk)
+	chunks := chunkIDs(ids, inQueryBatch)
+	sourcesByResource := preloadedSources
+	if sourcesByResource == nil {
+		sourcesByResource = make(map[string][]Source, len(ids))
+		for _, chunk := range chunks {
+			part, err := a.sources.ListByResources(ctx, q, chunk)
+			if err != nil {
+				return nil, err
+			}
+			for id, list := range part {
+				sourcesByResource[id] = list
+			}
+		}
+	}
+	tagsByResource := make(map[string][]Tag, len(ids))
+	for _, chunk := range chunks {
+		part, err := a.tags.TagsByResources(ctx, q, chunk)
 		if err != nil {
 			return nil, err
 		}
-		for id, rows := range sources {
-			sourcesByResource[id] = rows
-		}
-		tags, err := a.tags.TagsByResources(ctx, q, chunk)
-		if err != nil {
-			return nil, err
-		}
-		for id, rows := range tags {
-			tagsByResource[id] = rows
+		for id, list := range part {
+			tagsByResource[id] = list
 		}
 	}
 

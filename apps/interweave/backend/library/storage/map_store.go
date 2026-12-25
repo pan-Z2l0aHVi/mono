@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"sort"
 )
 
 // 收敛 Map 推导所需的聚合查询，保持派生逻辑与业务层解耦。
@@ -303,4 +304,150 @@ func scanResourceTopologyRow(sc rowScanner) (ResourceTopologyRow, error) {
 	row.PreferredSourceType = SourceType(sourceType)
 	row.Available = available != 0
 	return row, err
+}
+
+// TagNodesBounded 按关联资源数降序 + tagID 升序返回前 limit 个非零引用标签节点。
+func (MapStore) TagNodesBounded(ctx context.Context, q Queryer, limit int) ([]TagAggregate, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(tg.resource_id) AS res_count
+		FROM tags t
+		INNER JOIN taggings tg ON tg.tag_id = t.id
+		LEFT JOIN tag_colors tc ON tc.name = t.name
+		GROUP BY t.id, t.name, tc.color
+		HAVING res_count > 0
+		ORDER BY res_count DESC, t.id ASC
+		LIMIT ?
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanTagAggregate)
+}
+
+// TagEdgesForNodes 返回两端均位于 allowedTagIDs 内的共现边，按权重降序 + 端点升序最多返回 limit 条，
+// 从 SQL 层保证零悬空边与确定性截断；当 allowedTagIDs 超过半批上限时自动分块防参数溢出。
+func (MapStore) TagEdgesForNodes(ctx context.Context, q Queryer, allowedTagIDs []string, limit int) ([]TagEdgeAggregate, error) {
+	if len(allowedTagIDs) == 0 || limit <= 0 {
+		return []TagEdgeAggregate{}, nil
+	}
+	halfBatch := max(1, locationQueryBatch/2)
+	if len(allowedTagIDs) <= halfBatch {
+		ph := placeholders(len(allowedTagIDs))
+		args := make([]any, 0, len(allowedTagIDs)*2+1)
+		for _, id := range allowedTagIDs {
+			args = append(args, id)
+		}
+		for _, id := range allowedTagIDs {
+			args = append(args, id)
+		}
+		args = append(args, limit)
+
+		rows, err := q.QueryContext(ctx, `
+			SELECT tg1.tag_id, tg2.tag_id, COUNT(*) AS weight
+			FROM taggings tg1
+			INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id AND tg1.tag_id < tg2.tag_id
+			WHERE tg1.tag_id IN (`+ph+`) AND tg2.tag_id IN (`+ph+`)
+			GROUP BY tg1.tag_id, tg2.tag_id
+			ORDER BY weight DESC, tg1.tag_id ASC, tg2.tag_id ASC
+			LIMIT ?
+		`, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return collectRows(rows, scanTagEdge)
+	}
+
+	// 去重并按 tg1.tag_id 分块：tg1.tag_id < tg2.tag_id 确保每条无向边仅归属唯一分块，零重复。
+	allowedSet := make(map[string]struct{}, len(allowedTagIDs))
+	uniqueIDs := make([]string, 0, len(allowedTagIDs))
+	for _, id := range allowedTagIDs {
+		if _, dup := allowedSet[id]; !dup {
+			allowedSet[id] = struct{}{}
+			uniqueIDs = append(uniqueIDs, id)
+		}
+	}
+	var allEdges []TagEdgeAggregate
+	for _, chunk := range chunkValues(uniqueIDs, locationQueryBatch) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		part, err := func() ([]TagEdgeAggregate, error) {
+			rows, qErr := q.QueryContext(ctx, `
+				SELECT tg1.tag_id, tg2.tag_id, COUNT(*) AS weight
+				FROM taggings tg1
+				INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id AND tg1.tag_id < tg2.tag_id
+				WHERE tg1.tag_id IN (`+placeholders(len(chunk))+`)
+				GROUP BY tg1.tag_id, tg2.tag_id
+			`, args...)
+			if qErr != nil {
+				return nil, qErr
+			}
+			defer rows.Close()
+			return collectRows(rows, scanTagEdge)
+		}()
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range part {
+			if _, ok := allowedSet[e.TargetTagID]; ok {
+				allEdges = append(allEdges, e)
+			}
+		}
+	}
+	sort.Slice(allEdges, func(i, j int) bool {
+		if allEdges[i].Weight != allEdges[j].Weight {
+			return allEdges[i].Weight > allEdges[j].Weight
+		}
+		if allEdges[i].SourceTagID != allEdges[j].SourceTagID {
+			return allEdges[i].SourceTagID < allEdges[j].SourceTagID
+		}
+		return allEdges[i].TargetTagID < allEdges[j].TargetTagID
+	})
+	if len(allEdges) > limit {
+		allEdges = allEdges[:limit]
+	}
+	if allEdges == nil {
+		return []TagEdgeAggregate{}, nil
+	}
+	return allEdges, nil
+}
+
+// ResourceIDsByTagBounded 按纳入时间降序 + id 降序返回拥有指定标签的前 limit 个 Resource ID（与 ResourceIDsByTagPage 一致）。
+func (MapStore) ResourceIDsByTagBounded(ctx context.Context, q Queryer, tagID string, limit int) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT r.id
+		FROM resources r
+		INNER JOIN taggings tg ON tg.resource_id = r.id
+		WHERE tg.tag_id = ?
+		ORDER BY r.created_at DESC, r.id DESC
+		LIMIT ?
+	`, tagID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanString)
+}
+
+// CooccurringTagsBounded 按共现权重降序 + tagID 升序返回前 limit 个相邻标签。
+func (MapStore) CooccurringTagsBounded(ctx context.Context, q Queryer, tagID string, limit int) ([]TagAggregate, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT t.id, t.name, COALESCE(tc.color, '') AS color, COUNT(*) AS weight
+		FROM taggings tg1
+		INNER JOIN taggings tg2 ON tg1.resource_id = tg2.resource_id
+		INNER JOIN tags t ON t.id = tg2.tag_id
+		LEFT JOIN tag_colors tc ON tc.name = t.name
+		WHERE tg1.tag_id = ? AND tg2.tag_id != ?
+		GROUP BY t.id, t.name, tc.color
+		ORDER BY weight DESC, t.id ASC
+		LIMIT ?
+	`, tagID, tagID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, scanTagAggregate)
 }

@@ -210,12 +210,13 @@ func (s *Library) ListSyncFolders(ctx context.Context) ([]SyncFolderView, error)
 		exclByFolder[e.FolderID] = append(exclByFolder[e.FolderID], e)
 	}
 
+	countsByFolder, err := s.sync.CountSourceLinksByFolders(ctx, s.db.SqlDB())
+	if err != nil {
+		return nil, err
+	}
+
 	views := make([]SyncFolderView, 0, len(folders))
 	for _, f := range folders {
-		count, err := s.sync.CountSourceLinksByFolder(ctx, s.db.SqlDB(), f.ID)
-		if err != nil {
-			return nil, err
-		}
 		excl := exclByFolder[f.ID]
 		if excl == nil {
 			excl = []storage.SyncExclusionModel{}
@@ -223,7 +224,7 @@ func (s *Library) ListSyncFolders(ctx context.Context) ([]SyncFolderView, error)
 		snap, _ := s.syncState.getBreaker(f.ID)
 		views = append(views, SyncFolderView{
 			SyncFolderModel:     f,
-			SyncedCount:         count,
+			SyncedCount:         countsByFolder[f.ID],
 			Exclusions:          excl,
 			BreakerMissingCount: snap.missingCount,
 			BreakerGeneration:   snap.generation,
@@ -281,10 +282,11 @@ func (s *Library) PrescanSyncFolder(ctx context.Context, rawPath string, exclusi
 		return SyncPrescanResult{}, ErrSyncRootOverlapsExisting
 	}
 
-	existingFileKeys, err := s.existingFileSourceKeySet(ctx, s.db.SqlDB())
+	existingLocs, err := s.sources.ListFileSourceLocations(ctx, s.db.SqlDB())
 	if err != nil {
 		return SyncPrescanResult{}, err
 	}
+	pathIdx := newFilePathIndexFromLocations(existingLocs)
 
 	// 仅统计一级子目录的文件数（直观且无嵌套重复扣减问题），供前端弹窗一键排除子目录时精确算术扣减。
 	topSubdirCounts := make(map[string]int)
@@ -332,7 +334,7 @@ func (s *Library) PrescanSyncFolder(ctx context.Context, rawPath string, exclusi
 		if infoErr != nil || !info.Mode().IsRegular() {
 			return nil
 		}
-		if existingFileKeys[PlatformPathKey(ResolvePathForSyncComparison(p))] {
+		if pathIdx.HasKeyRegular(filepath.Clean(p)) {
 			return nil
 		}
 		totalFiles++
@@ -951,6 +953,11 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 	if err != nil {
 		return ReconcileResult{}, err
 	}
+	allFileSources, err := s.sources.ListFileSources(ctx, s.db.SqlDB())
+	if err != nil {
+		return ReconcileResult{}, err
+	}
+	pathIdx := newFilePathIndex(allFileSources)
 
 	// 2. 扫描磁盘（仅采 path + size + mtime，不调 fileIdentity）
 	walkRoot := folder.RootPath
@@ -1027,9 +1034,10 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 			if !info.Mode().IsRegular() {
 				return nil
 			}
-			key := PlatformPathKey(ResolvePathForSyncComparison(p))
+			cleanP := filepath.Clean(p)
+			key := pathIdx.KeyRegular(cleanP)
 			diskByKey[key] = diskEntry{
-				absPath:  filepath.Clean(p),
+				absPath:  cleanP,
 				relPath:  rel,
 				size:     info.Size(),
 				modified: info.ModTime().UnixNano(),
@@ -1058,7 +1066,7 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 			}
 		}
 		scopeLinked = append(scopeLinked, item)
-		key := PlatformPathKey(ResolvePathForSyncComparison(item.Location))
+		key := pathIdx.Key(item.Location)
 		dbByKey[key] = append(dbByKey[key], item)
 	}
 
@@ -1069,7 +1077,7 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 	var missingItems []storage.SyncLinkedSource
 	missingSet := make(map[string]bool)
 	for _, item := range scopeLinked {
-		key := PlatformPathKey(ResolvePathForSyncComparison(item.Location))
+		key := pathIdx.Key(item.Location)
 		disk, exists := diskByKey[key]
 		if exists {
 			if !item.Available {
@@ -1135,7 +1143,7 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 			if fp.Identity != "" {
 				if candidates := byIdentity[fp.Identity]; len(candidates) > 0 {
 					if matched, ok := pickIdentityMoveCandidate(candidates, matchedMissingSourceIDs, fp); ok {
-						if moved, moveErr := s.applyInPlaceMove(ctx, folder, matched, disk, fp); moveErr == nil && moved {
+						if moved, moveErr := s.applyInPlaceMove(ctx, folder, matched, disk, fp, pathIdx); moveErr == nil && moved {
 							matchedMissingSourceIDs[matched.SourceID] = true
 							result.UpdatedIDs = append(result.UpdatedIDs, matched.ResourceID)
 							continue
@@ -1192,16 +1200,12 @@ func (s *Library) ReconcileSyncFolder(ctx context.Context, folderID string, opts
 
 	// 7. 批量入库未配对新增项（校验 deleted_file 与库内任意既有 file Source 查重）
 	if len(unmatchedNew) > 0 {
-		existingKeys, err := s.existingFileSourceKeySet(ctx, s.db.SqlDB())
-		if err != nil {
-			return result, err
-		}
 		toCreate := make([]diskEntry, 0, len(unmatchedNew))
 		for _, disk := range unmatchedNew {
 			if _, deleted := MatchDeletedFileExclusions(exclusions, disk.relPath); deleted {
 				continue
 			}
-			if existingKeys[PlatformPathKey(ResolvePathForSyncComparison(disk.absPath))] {
+			if pathIdx.HasKeyRegular(disk.absPath) {
 				continue
 			}
 			toCreate = append(toCreate, disk)
@@ -1520,6 +1524,7 @@ func (s *Library) applyInPlaceMove(
 	src storage.SyncLinkedSource,
 	disk diskEntry,
 	fp fileFingerprint,
+	pathIdx *filePathIndex,
 ) (bool, error) {
 	now := time.Now().UnixMilli()
 	moved := false
@@ -1529,12 +1534,27 @@ func (s *Library) applyInPlaceMove(
 			return err
 		}
 		// 全局唯一约束：若目标路径已被其他资源占用，直接跳过且不删除既有 deleted_file 排除项。
-		conflicts, err := s.findConflictingSourcesTx(ctx, tx, storage.SourceTypeFile, disk.absPath, src.SourceID)
-		if err != nil {
-			return err
-		}
-		if len(conflicts) > 0 {
-			return nil
+		if pathIdx != nil {
+			if len(pathIdx.Conflicts(disk.absPath, src.SourceID)) > 0 {
+				return nil
+			}
+			// 事务内对照最新全量 file Source 执行规范化查重（已入索引且未变更条目 O(1) 跳过，
+			// 仅对并发新增或变更路径走同一 PlatformPathKey + symlink 归一化口径），防大小写/symlink 并发穿透。
+			liveFiles, listErr := s.sources.ListFileSources(ctx, tx)
+			if listErr != nil {
+				return listErr
+			}
+			if pathIdx.HasNormalizedConflictAgainst(disk.absPath, src.SourceID, liveFiles) {
+				return nil
+			}
+		} else {
+			conflicts, err := s.findConflictingSourcesTx(ctx, tx, storage.SourceTypeFile, disk.absPath, src.SourceID)
+			if err != nil {
+				return err
+			}
+			if len(conflicts) > 0 {
+				return nil
+			}
 		}
 		// 清除目标路径上的 deleted_file（以用户本地主动重命名为准），仅二次校验 dir/glob。
 		if delExcl, matched := MatchDeletedFileExclusions(exclusions, disk.relPath); matched {
@@ -1567,9 +1587,16 @@ func (s *Library) applyInPlaceMove(
 		moved = true
 		return nil
 	})
-	if err == nil && moved && !src.Available {
-		// 可用性翻转严格经 AvailabilityGate 落库并派发事件。
-		s.reportSyncAvailability(ctx, src.SourceID, true)
+	if err == nil && moved {
+		if pathIdx != nil {
+			pathIdx.UpdateMove(src.Location, disk.absPath, src.SourceID)
+		}
+		if !src.Available {
+			// 可用性翻转严格经 AvailabilityGate 落库并派发事件。
+			s.reportSyncAvailability(ctx, src.SourceID, true)
+		}
+	} else if err != nil && pathIdx != nil {
+		pathIdx.Invalidate(disk.absPath)
 	}
 	return moved, err
 }
@@ -1682,9 +1709,10 @@ func (s *Library) existingFileSourceKeySet(ctx context.Context, q storage.Querye
 	if err != nil {
 		return nil, err
 	}
-	keys := make(map[string]bool, len(locs))
-	for _, loc := range locs {
-		keys[PlatformPathKey(ResolvePathForSyncComparison(loc))] = true
+	idx := newFilePathIndexFromLocations(locs)
+	keys := make(map[string]bool, len(idx.byKey))
+	for k := range idx.byKey {
+		keys[k] = true
 	}
 	return keys, nil
 }

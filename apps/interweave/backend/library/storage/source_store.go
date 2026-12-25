@@ -35,33 +35,57 @@ func (SourceStore) Get(ctx context.Context, q Queryer, id string) (SourceModel, 
 	return src, err
 }
 
+// GetByIDs 按 Source ID 批量分块读取 Source，返回 id -> SourceModel 映射，供找回与回填消除 N+1 点查。
+func (SourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) (map[string]SourceModel, error) {
+	result := make(map[string]SourceModel, len(ids))
+	if len(ids) == 0 {
+		return result, nil
+	}
+	items, err := queryChunks(ids, func(chunk []string) ([]SourceModel, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, qErr := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.id IN (`+placeholders(len(chunk))+`)`, args...)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, scanSource)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		result[item.ID] = item
+	}
+	return result, nil
+}
+
 // 批量读取多个 Resource 的全部 Source 并按资源分组，各自保持添加顺位；
-// 供批量视图装配避免逐资源查询。
+// 内部按 locationQueryBatch 分块，供批量视图装配避免逐资源查询。
 func (SourceStore) ListByResources(ctx context.Context, q Queryer, resourceIDs []string) (map[string][]SourceModel, error) {
 	result := make(map[string][]SourceModel, len(resourceIDs))
 	if len(resourceIDs) == 0 {
 		return result, nil
 	}
-
-	args := make([]any, len(resourceIDs))
-	for i, id := range resourceIDs {
-		args[i] = id
-	}
-	rows, err := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.resource_id IN (`+placeholders(len(resourceIDs))+`) ORDER BY s.resource_id ASC, s.order_index ASC`, args...)
+	items, err := queryChunks(resourceIDs, func(chunk []string) ([]SourceModel, error) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		rows, qErr := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.resource_id IN (`+placeholders(len(chunk))+`) ORDER BY s.resource_id ASC, s.order_index ASC`, args...)
+		if qErr != nil {
+			return nil, qErr
+		}
+		defer rows.Close()
+		return collectRows(rows, scanSource)
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	for rows.Next() {
-		src, err := scanSource(rows)
-		if err != nil {
-			return nil, err
-		}
+	for _, src := range items {
 		result[src.ResourceID] = append(result[src.ResourceID], src)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return result, nil
 }

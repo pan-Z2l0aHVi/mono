@@ -35,7 +35,7 @@ func Open(dsn string) (*DB, error) {
 
 	// WAL 允许读写并行，写路径由 WithTx 的互斥锁串行化，busy_timeout 兜底瞬时锁竞争；
 	// 因此放宽连接上限支持并发读，并保留等量空闲连接避免反复重建连接重放 pragma。
-	maxConns := max(4, runtime.NumCPU())
+	maxConns := min(max(4, runtime.NumCPU()), 8)
 	db.SetMaxOpenConns(maxConns)
 	db.SetMaxIdleConns(maxConns)
 
@@ -61,7 +61,11 @@ func withConnPragmas(dsn string) string {
 	if strings.Contains(dsn, "?") {
 		separator = "&"
 	}
-	return dsn + separator + "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	// cspell:ignore txlock
+	// WAL 下启用 synchronous(NORMAL)（应用崩溃安全；极端断电最多丢失未 checkpoint 末尾提交）、
+	// temp_store(MEMORY)、单连接 8 MiB cache_size（配合 MaxOpenConns <= 8 封顶总缓存 <= 64 MiB）、
+	// journal_size_limit(64 MiB) 与 _txlock=immediate（防多连接 WAL 读升级写绕过 busy_timeout）。
+	return dsn + separator + "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8192)&_pragma=journal_size_limit(67108864)&_txlock=immediate"
 }
 
 // 让应用退出时有序释放本地资源。
@@ -123,12 +127,17 @@ func (d *DB) initSchema() error {
 	);
 
 	CREATE INDEX IF NOT EXISTS idx_sources_resource_id ON sources(resource_id);
-	CREATE INDEX IF NOT EXISTS idx_taggings_resource_id ON taggings(resource_id);
+	-- taggings 主键为 (resource_id, tag_id)，已天然覆盖 resource_id 前缀查询与级联删除，移除冗余索引减少写放大。
+	DROP INDEX IF EXISTS idx_taggings_resource_id;
 	CREATE INDEX IF NOT EXISTS idx_taggings_tag_resource ON taggings(tag_id, resource_id);
 	DROP INDEX IF EXISTS idx_taggings_tag_id;
 	-- (type, location) 服务两类热路径：按位置反查 Source（watcher 事件解析、按路径去重
 	-- 添加）从全表扫描转为索引查找；文件 Source 位置全量列表转为覆盖索引扫描。
 	CREATE INDEX IF NOT EXISTS idx_sources_type_location ON sources(type, location);
+	CREATE INDEX IF NOT EXISTS idx_resources_created_at ON resources(created_at);
+	CREATE INDEX IF NOT EXISTS idx_resources_updated_at ON resources(updated_at);
+	CREATE INDEX IF NOT EXISTS idx_sources_resource_pref_order ON sources(resource_id, is_preferred, order_index);
+	CREATE INDEX IF NOT EXISTS idx_sources_type_available ON sources(type, available);
 
 	-- 本地同步文件夹与伴生表：沿用独立建表约定，不修改 resources 既有列。
 	CREATE TABLE IF NOT EXISTS sync_folders (

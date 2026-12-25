@@ -135,11 +135,11 @@ func collectImportFiles(
 			return nil
 		}
 		// 符号链接不跟进也不纳入：目录链会成环，文件链的可用性归监听与探测口径。
-		if entry.Type()&os.ModeSymlink != 0 {
+		entryType := entry.Type()
+		if entryType&os.ModeSymlink != 0 {
 			return nil
 		}
-		fileInfo, err := entry.Info()
-		if err != nil || !fileInfo.Mode().IsRegular() {
+		if !entryType.IsRegular() {
 			return nil
 		}
 		clean := filepath.Clean(path)

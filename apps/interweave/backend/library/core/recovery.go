@@ -36,25 +36,37 @@ type RecoveryProgress struct {
 }
 
 func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, directory string, report func(RecoveryProgress, *RecoveryCandidate)) error {
-	targets := make([]recoveryTarget, 0, len(sourceIDs))
-	seen := map[string]bool{}
+	uniqueIDs := make([]string, 0, len(sourceIDs))
+	seen := make(map[string]bool, len(sourceIDs))
 	for _, id := range sourceIDs {
 		if seen[id] {
 			continue
 		}
 		seen[id] = true
-		src, err := s.sources.Get(ctx, s.db.SqlDB(), id)
-		if err != nil {
-			return err
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	sourcesByID, err := s.sources.GetByIDs(ctx, s.db.SqlDB(), uniqueIDs)
+	if err != nil {
+		return err
+	}
+	eligibleIDs := make([]string, 0, len(uniqueIDs))
+	for _, id := range uniqueIDs {
+		src, ok := sourcesByID[id]
+		if !ok {
+			return storage.ErrSourceNotFound
 		}
 		if src.Type != storage.SourceTypeFile || src.Available || src.Location == "" {
 			continue
 		}
-		fp, err := s.ingest.fingerprints.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		targets = append(targets, recoveryTarget{src, fp})
+		eligibleIDs = append(eligibleIDs, id)
+	}
+	fpsByID, err := (storage.FingerprintStore{}).GetBySourceIDs(ctx, s.db.SqlDB(), eligibleIDs)
+	if err != nil {
+		return fmt.Errorf("read fingerprint: %w", err)
+	}
+	targets := make([]recoveryTarget, 0, len(eligibleIDs))
+	for _, id := range eligibleIDs {
+		targets = append(targets, recoveryTarget{sourcesByID[id], fpsByID[id]})
 	}
 	if len(targets) == 0 {
 		return nil
@@ -67,12 +79,13 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 	for _, t := range targets {
 		targetIDs[t.source.ID] = true
 	}
+	pathIdx := newFilePathIndex(allFiles)
 	occupiedOwners := make(map[string]string, len(allFiles))
 	for _, f := range allFiles {
 		if f.Location == "" {
 			continue
 		}
-		key := PlatformPathKey(ResolvePathForSyncComparison(f.Location))
+		key := pathIdx.Key(f.Location)
 		if prev, exists := occupiedOwners[key]; exists && prev != f.ID {
 			occupiedOwners[key] = ""
 		} else {
@@ -176,7 +189,7 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 				return nil
 			}
 			visitedPaths[path] = true
-			if owner, taken := occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(path))]; taken && !targetIDs[owner] {
+			if owner, taken := occupiedOwners[pathIdx.KeyRegular(path)]; taken && !targetIDs[owner] {
 				return nil
 			}
 			state := fingerprintInfo(path, info)
@@ -297,6 +310,7 @@ type scanAggregator struct {
 	byHash         map[string][]int
 	byName         map[string][]int
 	occupiedOwners map[string]string
+	pathIdx        *filePathIndex
 
 	progress     RecoveryProgress
 	visitedFiles map[string]bool
@@ -312,6 +326,7 @@ type scanAggregator struct {
 func newScanAggregator(ctx context.Context, targets []recoveryTarget, byIdentity, byHash, byName map[string][]int, occupiedOwners map[string]string, report func(RecoveryProgress, *RecoveryCandidate)) *scanAggregator {
 	return &scanAggregator{
 		ctx: ctx, targets: targets, byIdentity: byIdentity, byHash: byHash, byName: byName, occupiedOwners: occupiedOwners,
+		pathIdx:      newFilePathIndex(nil),
 		visitedFiles: map[string]bool{},
 		matched:      map[string]map[string]bool{},
 		resolved:     map[string]hashOutcome{},
@@ -417,7 +432,7 @@ func (a *scanAggregator) evaluatePrechecked(item scanItem, hash string, statOK b
 func (a *scanAggregator) collectReasons(item scanItem, hash string) []recoveryHit {
 	var hits []recoveryHit
 	pos := map[int]int{}
-	pathOwner, pathTaken := a.occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(item.path))]
+	pathOwner, pathTaken := a.occupiedOwners[a.pathIdx.Key(item.path)]
 	add := func(i int, reason string) {
 		if pathTaken && pathOwner != a.targets[i].source.ID {
 			return
