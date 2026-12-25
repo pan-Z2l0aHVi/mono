@@ -87,7 +87,11 @@ async function waitFor<T>(fn: () => T | null | undefined, timeout = 5000): Promi
     if (val) return val
     await new Promise(r => setTimeout(r, 30))
   }
-  throw new Error('Timed out waiting for condition')
+  throw new Error(`Timed out waiting for condition after ${Date.now() - start}ms`)
+}
+
+function waitForPaintFrame(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()))
 }
 
 describe('dev-kit-demo 浏览器端冒烟测试', () => {
@@ -218,14 +222,16 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       // 收起态下 tooltip 的 open-change 冒泡不得改变子菜单展开状态，仅 click 可切换
       const tooltip = collapsedTrigger.closest('web-ui-tooltip')!
       tooltip.dispatchEvent(new CustomEvent('open-change', { detail: { open: false }, bubbles: true, composed: true }))
-      await new Promise(r => setTimeout(r, 50))
+      await waitForPaintFrame()
+      await waitForPaintFrame()
       expect(jsCollapse.open).toBe(true)
 
       collapsedTrigger.click()
       await waitFor(() => (!jsCollapse.open ? true : null))
 
       tooltip.dispatchEvent(new CustomEvent('open-change', { detail: { open: true }, bubbles: true, composed: true }))
-      await new Promise(r => setTimeout(r, 50))
+      await waitForPaintFrame()
+      await waitForPaintFrame()
       expect(jsCollapse.open).toBe(false)
 
       collapsedTrigger.click()
@@ -269,7 +275,8 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await waitFor(() => (frame.getBoundingClientRect().height >= 48 ? true : null))
 
       ;(triggers[1] as HTMLElement).click()
-      await new Promise(r => setTimeout(r, 50))
+      await waitForPaintFrame()
+      await waitForPaintFrame()
       expect(codeblock.querySelector<HTMLIFrameElement>('iframe')).toBe(frame)
       expect(frame.contentDocument?.querySelector<HTMLElement>('web-ui-input')?.dataset.marker).toBe('same-instance')
 
@@ -700,12 +707,15 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       await waitFor(() =>
         firstFrame.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
       )
-      await new Promise(r => setTimeout(r, 150))
+      await waitFor(() => (firstFrame.getBoundingClientRect().height > 0 ? true : null))
+      await waitForPaintFrame()
+      await waitForPaintFrame()
 
       const blockHeights: number[] = []
       const visibleFrameHeights: number[] = []
       let blankFrames = 0
       let running = true
+      let rafId = 0
 
       const sample = () => {
         blockHeights.push(Math.round(codeblock.getBoundingClientRect().height))
@@ -718,37 +728,44 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         } else {
           blankFrames += 1
         }
-        if (running) requestAnimationFrame(sample)
+        if (running) rafId = requestAnimationFrame(sample)
       }
 
       const ro = new ResizeObserver(() => {
         blockHeights.push(Math.round(codeblock.getBoundingClientRect().height))
       })
-      ro.observe(codeblock)
-      requestAnimationFrame(sample)
-
-      const reloadBtn = await waitFor(() => codeblock.querySelector<HTMLElement>('[data-reload-sandbox]'))
-      const reloadDrawLines = reloadBtn.querySelector<HTMLElement & { replay: () => Promise<void> }>(
-        'web-ui-svg-draw-lines'
-      )!
+      let nextFrameEl: HTMLIFrameElement
+      let reloadBtn: HTMLElement
       const replayLabels: (string | null)[] = []
-      const origReplay = reloadDrawLines.replay.bind(reloadDrawLines)
-      reloadDrawLines.replay = () => {
-        replayLabels.push(reloadBtn.getAttribute('aria-label'))
-        return origReplay()
-      }
-      reloadBtn.click()
+      ro.observe(codeblock)
+      rafId = requestAnimationFrame(sample)
+      try {
+        reloadBtn = await waitFor(() => codeblock.querySelector<HTMLElement>('[data-reload-sandbox]'))
+        const reloadDrawLines = reloadBtn.querySelector<HTMLElement & { replay: () => Promise<void> }>(
+          'web-ui-svg-draw-lines'
+        )!
+        const origReplay = reloadDrawLines.replay.bind(reloadDrawLines)
+        reloadDrawLines.replay = () => {
+          replayLabels.push(reloadBtn.getAttribute('aria-label'))
+          return origReplay()
+        }
+        reloadBtn.click()
 
-      const nextFrame = await waitFor(() => {
-        const frames = Array.from(codeblock.querySelectorAll<HTMLIFrameElement>('iframe'))
-        return frames.length === 1 && frames[0] !== firstFrame ? frames[0] : null
-      })
-      await waitFor(() =>
-        nextFrame.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
-      )
-      await new Promise(r => setTimeout(r, 100))
-      running = false
-      ro.disconnect()
+        nextFrameEl = await waitFor(() => {
+          const frames = Array.from(codeblock.querySelectorAll<HTMLIFrameElement>('iframe'))
+          return frames.length === 1 && frames[0] !== firstFrame ? frames[0] : null
+        })
+        await waitFor(() =>
+          nextFrameEl.contentDocument?.querySelector('pre')?.textContent?.includes('[init]') ? true : null
+        )
+        await waitForPaintFrame()
+        await waitForPaintFrame()
+      } finally {
+        running = false
+        cancelAnimationFrame(rafId)
+        ro.disconnect()
+      }
+      const nextFrame = nextFrameEl
 
       expect(blankFrames, '重载期间不应出现空白帧').toBe(0)
       expect(Math.max(...blockHeights) - Math.min(...blockHeights), '重载期间代码块高度不应跳变').toBeLessThanOrEqual(2)

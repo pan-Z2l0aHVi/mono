@@ -19,11 +19,10 @@ import {
 } from '../-utils/releases'
 
 function createJsonResponse(body: unknown, ok = true, status = 200): Response {
-  return {
-    ok,
-    status,
-    json: async () => body
-  } as Response
+  return new Response(JSON.stringify(body), {
+    status: ok ? status : status >= 400 ? status : 500,
+    headers: { 'content-type': 'application/json' }
+  })
 }
 
 function createMemoryCache(initial: InterweaveReleaseInfo | null = null): ReleaseCacheAdapter & {

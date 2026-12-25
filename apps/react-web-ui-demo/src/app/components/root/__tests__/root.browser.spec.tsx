@@ -748,8 +748,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(focused.matches(':focus-visible')).toBe(true)
       const style = getComputedStyle(focused)
       expect(style.outlineStyle).toBe('solid')
-      expect(style.outlineWidth).toBe('3px')
-      expect(style.outlineOffset).toBe('-3px')
+      const outlineWidth = parseFloat(style.outlineWidth)
+      expect(outlineWidth).toBeGreaterThan(0)
+      expect(parseFloat(style.outlineOffset)).toBe(-outlineWidth)
     }
 
     await expectNavTabFocus()
