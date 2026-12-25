@@ -152,11 +152,11 @@ const displayItems = computed<ExtensionState[]>(() => {
       enabled: mockEnabledMap[item.manifest.id] ?? item.enabled
     }))
 })
-const availableItems = computed<ExtensionState[]>(() => {
-  if (items.value.length > 0)
-    return AVAILABLE_MOCK_EXTENSIONS.filter(item => !installedMockIds.value.includes(item.manifest.id))
-  return AVAILABLE_MOCK_EXTENSIONS.filter(item => !installedMockIds.value.includes(item.manifest.id))
-})
+const availableItems = computed<ExtensionState[]>(() =>
+  isShowingMock.value
+    ? AVAILABLE_MOCK_EXTENSIONS.filter(item => !installedMockIds.value.includes(item.manifest.id))
+    : []
+)
 
 function handleInstallExtension(item: ExtensionState) {
   const id = item.manifest.id
@@ -243,7 +243,12 @@ function confirmUninstall() {
   uninstallConfirmOpen.value = false
   if (!target) return
   if (isShowingMock.value) {
-    removedMockIds.value = [...removedMockIds.value, target.manifest.id]
+    const id = target.manifest.id
+    if (AVAILABLE_MOCK_EXTENSIONS.some(item => item.manifest.id === id)) {
+      installedMockIds.value = installedMockIds.value.filter(installedId => installedId !== id)
+    } else {
+      removedMockIds.value = [...removedMockIds.value, id]
+    }
     toast.info(`已卸载「${target.manifest.name}」`)
     return
   }

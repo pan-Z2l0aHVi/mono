@@ -210,13 +210,10 @@ describe('ExtensionsPage (/extensions)', () => {
     // 1 张虚线占位卡
     expect(container.querySelectorAll('[data-extension-placeholder-card]')).toHaveLength(1)
 
-    // 已安装 / 未安装 小标题与未安装卡片安装按钮（无右键菜单）
+    // 已安装 / 未安装 小标题（真实扩展模式下不展示 mock 未安装卡片）
     expect(main?.querySelector('#extensions-installed-heading')?.textContent?.trim()).toBe('已安装')
     expect(main?.querySelector('#extensions-available-heading')?.textContent?.trim()).toBe('未安装')
-    const availableCards = container.querySelectorAll('[data-extension-available-card]')
-    expect(availableCards).toHaveLength(2)
-    const installBtn = availableCards[0]!.querySelector('[data-extension-install-button]') as HTMLElement | null
-    expect(installBtn?.textContent?.trim()).toBe('安装')
+    expect(container.querySelectorAll('[data-extension-available-card]')).toHaveLength(0)
 
     // 切换开关触发 setEnabled 并更新状态文案
     const sw = cards[0]!.querySelector('web-ui-switch') as HTMLElement & { checked: boolean }
@@ -227,5 +224,76 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(setEnabled).toHaveBeenCalledWith('builtin.document-editor', true)
     expect(cards[0]!.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
     app.unmount()
+  })
+
+  it('mock 模式下从「未安装」安装后再卸载会回到「未安装」列表而不是彻底消失', async () => {
+    vi.useFakeTimers()
+    const toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest({
+      isAvailable: true,
+      list: vi.fn<(...args: any[]) => any>(async () => []),
+      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+      invoke: vi.fn<(...args: any[]) => any>(),
+      readResourceText: vi.fn<(...args: any[]) => any>(),
+      writeResourceText: vi.fn<(...args: any[]) => any>(),
+      onEvent: () => () => {},
+      loadModule: vi.fn<(...args: any[]) => any>()
+    })
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+
+    try {
+      const ebookCard = container.querySelector(
+        '[data-extension-available-card][data-extension-id="mock.ebook-reader"]'
+      )
+      expect(ebookCard).not.toBeNull()
+      const installBtn = ebookCard!.querySelector('[data-extension-install-button]') as HTMLElement
+      installBtn.click()
+      await vi.advanceTimersByTimeAsync(2000)
+      await nextTick()
+
+      // 安装完成后进入「已安装」，「未安装」减少 1 张
+      expect(container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')).not.toBeNull()
+      expect(
+        container.querySelector('[data-extension-available-card][data-extension-id="mock.ebook-reader"]')
+      ).toBeNull()
+
+      // 右键卸载确认后回到「未安装」
+      const installedEbook = container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')!
+      installedEbook.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 80 })
+      )
+      await nextTick()
+      const uninstallItem = container.querySelector('[data-extension-action="uninstall"]') as HTMLElement
+      uninstallItem.click()
+      await nextTick()
+      const confirmBtn = container.querySelector('web-ui-dialog web-ui-button[variant="danger"]') as HTMLElement
+      confirmBtn.click()
+      await nextTick()
+
+      expect(container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')).toBeNull()
+      expect(
+        container.querySelector('[data-extension-available-card][data-extension-id="mock.ebook-reader"]')
+      ).not.toBeNull()
+    } finally {
+      toastSpy.mockRestore()
+      vi.useRealTimers()
+      app.unmount()
+    }
   })
 })
