@@ -497,6 +497,7 @@ try {
   const restored = runCliIn(linkedRepo, ['--restore', '--json'])
   assert.equal(restored.status, 0, restored.stderr)
   const restoreReport = JSON.parse(restored.stdout)
+  assert.equal(restoreReport.worktree, 'linked')
   assert.equal(restoreReport.sparse, false)
   assert.deepEqual(restoreReport.previousCone, expectedReact)
   assert.equal(restoreReport.dependencies.status, 'synced')
@@ -510,7 +511,9 @@ try {
   // 已全树时再次 --restore 是幂等 no-op，不再重复 install。
   const noopRestore = runCliIn(linkedRepo, ['--restore', '--json'])
   assert.equal(noopRestore.status, 0, noopRestore.stderr)
-  assert.deepEqual(JSON.parse(noopRestore.stdout).previousCone, [])
+  const noopRestoreReport = JSON.parse(noopRestore.stdout)
+  assert.equal(noopRestoreReport.worktree, 'linked')
+  assert.deepEqual(noopRestoreReport.previousCone, [])
   assert.equal(fs.readFileSync(pnpmMarker, 'utf8').trim().split('\n').length, allInstalls.length)
 
   // 2) staged 修改在 cone 外：默认阻断。
@@ -621,6 +624,20 @@ try {
   })
   assert.equal(setEmptyNonCone.status, 0, setEmptyNonCone.stderr)
   assert.deepEqual(readRawSparseListIn(linkedRepo), [])
+  assert.equal(fs.existsSync(path.join(linkedRepo, 'pnpm-workspace.yaml')), false)
+
+  // 空 non-cone 隐藏根级 pnpm-workspace.yaml 时，--dry-run 仍应预测 would-sync 并包含 pnpm 命令。
+  const dryFromEmptyNonCone = runCliIn(linkedRepo, ['--app', 'react-web-ui-demo', '--dry-run', '--json'], {
+    script: mainScriptPath
+  })
+  assert.equal(dryFromEmptyNonCone.status, 0, dryFromEmptyNonCone.stderr)
+  const dryFromEmptyNonConeReport = JSON.parse(dryFromEmptyNonCone.stdout)
+  assert.equal(dryFromEmptyNonConeReport.dependencies.status, 'would-sync')
+  assert.equal(
+    dryFromEmptyNonConeReport.commands.some(cmd => cmd[0] === 'pnpm' && cmd.includes('--frozen-lockfile')),
+    true
+  )
+
   env.FAKE_PNPM_FAIL_INSTALL = '1'
   const failFromEmptyNonCone = runCliIn(linkedRepo, ['--app', 'react-web-ui-demo'], { script: mainScriptPath })
   assert.equal(failFromEmptyNonCone.status, 1)

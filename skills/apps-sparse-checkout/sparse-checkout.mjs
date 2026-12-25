@@ -397,8 +397,10 @@ function applyNonCone(root, patterns) {
     .filter(line => line.startsWith('warning:'))
 }
 
-function resolveDependencyPlan(root) {
-  const hasWorkspaceFile = fs.existsSync(path.join(root, 'pnpm-workspace.yaml'))
+function resolveDependencyPlan(root, { checkHeadWhenHidden = false } = {}) {
+  const hasWorkspaceFile =
+    fs.existsSync(path.join(root, 'pnpm-workspace.yaml')) ||
+    (checkHeadWhenHidden && runGit(root, ['cat-file', '-e', 'HEAD:pnpm-workspace.yaml']).status === 0)
   if (!hasWorkspaceFile) return dependencySyncPlan({ hasWorkspaceFile, pnpmAvailable: false })
   return dependencySyncPlan({
     hasWorkspaceFile,
@@ -554,9 +556,10 @@ function printStatus(root, json) {
 }
 
 function restore(root, json) {
+  const worktree = readWorktreeKind(root)
   const previousCone = readSparseCone(root)
   if (!previousCone) {
-    writeReport({ action: 'restore', sparse: false, previousCone: [] }, json)
+    writeReport({ action: 'restore', worktree, sparse: false, previousCone: [] }, json)
     return EXIT_OK
   }
   disableSparse(root)
@@ -578,7 +581,7 @@ function restore(root, json) {
       `dependencies were not synced (${dependencies.reason}); run pnpm install --frozen-lockfile before pnpm scripts or hooks`
     )
   }
-  writeReport({ action: 'restore', sparse: false, previousCone, dependencies, warnings }, json)
+  writeReport({ action: 'restore', worktree, sparse: false, previousCone, dependencies, warnings }, json)
   return EXIT_OK
 }
 
@@ -613,7 +616,9 @@ function applyApps(root, options) {
   const previousConeMode = previousCone ? (readConeMode(root) === false ? 'non-cone' : 'cone') : 'full'
   const hiddenApps = listHiddenApps(knownApps, selectedApps)
   const dirtyOutsideCone = listDirtyOutsideCone(readDirtyFiles(root), targetCone)
-  const dependencyPlan = resolveDependencyPlan(root)
+  const dependencyPlan = resolveDependencyPlan(root, {
+    checkHeadWhenHidden: previousConeMode === 'non-cone'
+  })
   const warnings = []
   if (worktree === 'main' && options.dryRun) {
     warnings.push(
