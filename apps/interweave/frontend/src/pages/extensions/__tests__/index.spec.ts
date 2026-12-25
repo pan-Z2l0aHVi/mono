@@ -227,37 +227,39 @@ describe('ExtensionsPage (/extensions)', () => {
   })
 
   it('mock 模式下从「未安装」安装后再卸载会回到「未安装」列表而不是彻底消失', async () => {
-    vi.useFakeTimers()
-    const toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    const store = useExtensionsStore()
-    store.setRuntimeForTest({
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => []),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
-      loadModule: vi.fn<(...args: any[]) => any>()
-    })
-
-    const router = makeTestRouter()
-    await router.push('/extensions')
-    await router.isReady()
-
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    const app = createApp({ render: () => h(ExtensionsPage) })
-    app.use(pinia)
-    app.use(router)
-    app.mount(container)
-    await nextTick()
-    await vi.advanceTimersByTimeAsync(0)
-    await nextTick()
-
+    let app: ReturnType<typeof createApp> | null = null
+    let toastSpy: { mockRestore: () => void } | null = null
     try {
+      vi.useFakeTimers()
+      toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const store = useExtensionsStore()
+      store.setRuntimeForTest({
+        isAvailable: true,
+        list: vi.fn<(...args: any[]) => any>(async () => []),
+        setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+        invoke: vi.fn<(...args: any[]) => any>(),
+        readResourceText: vi.fn<(...args: any[]) => any>(),
+        writeResourceText: vi.fn<(...args: any[]) => any>(),
+        onEvent: () => () => {},
+        loadModule: vi.fn<(...args: any[]) => any>()
+      })
+
+      const router = makeTestRouter()
+      await router.push('/extensions')
+      await router.isReady()
+
+      container = document.createElement('div')
+      document.body.appendChild(container)
+      app = createApp({ render: () => h(ExtensionsPage) })
+      app.use(pinia)
+      app.use(router)
+      app.mount(container)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(0)
+      await nextTick()
+
       const ebookCard = container.querySelector(
         '[data-extension-available-card][data-extension-id="mock.ebook-reader"]'
       )
@@ -291,9 +293,9 @@ describe('ExtensionsPage (/extensions)', () => {
         container.querySelector('[data-extension-available-card][data-extension-id="mock.ebook-reader"]')
       ).not.toBeNull()
     } finally {
-      toastSpy.mockRestore()
+      app?.unmount()
+      toastSpy?.mockRestore()
       vi.useRealTimers()
-      app.unmount()
     }
   })
 })
