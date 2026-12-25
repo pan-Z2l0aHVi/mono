@@ -87,6 +87,9 @@ func TestPR1PragmasAndIndexes(t *testing.T) {
 		}
 		planLines = append(planLines, detail)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("EXPLAIN rows.Err: %v", err)
+	}
 	plan := strings.Join(planLines, " | ")
 	if !strings.Contains(strings.ToUpper(plan), "SEARCH") || !strings.Contains(plan, "sqlite_autoindex_taggings_1") {
 		t.Fatalf("expected taggings lookup to use PK prefix index, got plan: %s", plan)
