@@ -76,42 +76,50 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
 
   it('accepts parent postMessage updates, ignores foreign sources, and cleans up listeners cleanly', async () => {
     const listeners = new Set<(event: MessageEvent) => void>()
-    const fakeParent = {} as Window
-    const fakeWindow = {
-      location: { search: '' },
-      parent: fakeParent,
-      addEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
-        if (type === 'message') listeners.add(fn)
-      }),
-      removeEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
-        if (type === 'message') listeners.delete(fn)
-      })
+    const channel = new MessageChannel()
+    const fakeParent = channel.port1
+    const foreignSource = channel.port2
+    try {
+      const fakeWindow = {
+        location: { search: '' },
+        parent: fakeParent,
+        addEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
+          if (type === 'message') listeners.add(fn)
+        }),
+        removeEventListener: vi.fn<(type: string, fn: (event: MessageEvent) => void) => void>((type, fn) => {
+          if (type === 'message') listeners.delete(fn)
+        })
+      }
+      vi.stubGlobal('window', fakeWindow)
+
+      const settings = createSettingsRuntime()
+      // Repeated calls must not duplicate listeners
+      createSettingsRuntime()
+      expect(listeners.size).toBe(1)
+
+      const dispatch = (source: MessageEventSource | null, data: unknown) => {
+        const event = new MessageEvent('message', { source, data })
+        for (const fn of listeners) fn(event)
+      }
+
+      // Foreign source must be ignored
+      dispatch(foreignSource, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
+      expect((await settings.get()).appearance).not.toBe('dark')
+
+      // Valid parent source updates appearance & locale
+      dispatch(fakeParent, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
+      const updated = await settings.get()
+      expect(updated.appearance).toBe('dark')
+      expect(updated.resolvedLocale).toBe('en')
+
+      // Disposing removes listener and allows idempotent re-attachment
+      disposeDemoEmbedListener()
+      expect(listeners.size).toBe(0)
+      createSettingsRuntime()
+      expect(listeners.size).toBe(1)
+    } finally {
+      channel.port1.close()
+      channel.port2.close()
     }
-    vi.stubGlobal('window', fakeWindow)
-
-    const settings = createSettingsRuntime()
-    // Repeated calls must not duplicate listeners
-    createSettingsRuntime()
-    expect(listeners.size).toBe(1)
-
-    const dispatch = (source: unknown, data: unknown) => {
-      for (const fn of listeners) fn({ source, data } as MessageEvent)
-    }
-
-    // Foreign source must be ignored
-    dispatch({}, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
-    expect((await settings.get()).appearance).not.toBe('dark')
-
-    // Valid parent source updates appearance & locale
-    dispatch(fakeParent, { type: 'interweave-demo:settings', theme: 'dark', lang: 'en' })
-    const updated = await settings.get()
-    expect(updated.appearance).toBe('dark')
-    expect(updated.resolvedLocale).toBe('en')
-
-    // Disposing removes listener and allows idempotent re-attachment
-    disposeDemoEmbedListener()
-    expect(listeners.size).toBe(0)
-    createSettingsRuntime()
-    expect(listeners.size).toBe(1)
   })
 })
