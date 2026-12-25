@@ -2,7 +2,6 @@
 package assets
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -20,6 +19,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 )
 
 const (
@@ -893,51 +894,7 @@ func responseStartsAtZero(statusCode int, contentRange string) bool {
 	return strings.HasPrefix(strings.ToLower(s), "bytes 0-")
 }
 
-// isAllowedProgressiveVideoMagic 执行偏移 0 首包渐进式视频容器魔数白名单校验。
+// isAllowedProgressiveVideoMagic 委托至 internal/formatprobe.IsProgressiveVideoMagic（ADR-0015）。
 func isAllowedProgressiveVideoMagic(b []byte) bool {
-	if len(b) < 4 {
-		return false
-	}
-	// ISO BMFF (MP4 / MOV / M4V / 3GP)
-	if len(b) >= 8 {
-		box := string(b[4:8])
-		switch box {
-		case "ftyp", "moov", "mdat", "wide", "free", "skip", "pnot":
-			return true
-		}
-	}
-	// EBML (MKV / WebM)
-	if b[0] == 0x1a && b[1] == 0x45 && b[2] == 0xdf && b[3] == 0xa3 {
-		return true
-	}
-	// AVI: RIFF....AVI
-	if len(b) >= 12 && bytes.Equal(b[0:4], []byte("RIFF")) && bytes.Equal(b[8:12], []byte("AVI ")) {
-		return true
-	}
-	// Ogg
-	if bytes.Equal(b[0:4], []byte("OggS")) {
-		return true
-	}
-	// MPEG-PS pack start code
-	if b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x01 && b[3] == 0xba {
-		return true
-	}
-	// FLV
-	if bytes.Equal(b[0:4], []byte{'F', 'L', 'V', 0x01}) {
-		return true
-	}
-	// ASF / WMV
-	if len(b) >= 8 && bytes.Equal(b[0:8], []byte{0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11}) {
-		return true
-	}
-	// MPEG-TS：防 ASCII 'G'（0x47）文本误判，校验至少 2~3 个 188 字节同步间隔
-	if b[0] == 0x47 {
-		if len(b) >= 377 && b[188] == 0x47 && b[376] == 0x47 {
-			return true
-		}
-		if len(b) < 377 && len(b) >= 189 && b[188] == 0x47 {
-			return true
-		}
-	}
-	return false
+	return formatprobe.IsProgressiveVideoMagic(b)
 }

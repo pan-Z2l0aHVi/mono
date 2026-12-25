@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
@@ -20,9 +21,102 @@ import (
 var ErrSSRFBlocked = errors.New("outbound request blocked by SSRF policy")
 
 const (
-	maxSSRFRedirects       = 8
-	maxRangeProxyRedirects = 8
+	maxSSRFRedirects          = 8
+	maxRangeProxyRedirects    = 8
+	defaultDNSCacheTTL        = 15 * time.Second
+	defaultDNSCacheMaxEntries = 512
 )
+
+type dnsCacheEntry struct {
+	addrs     []net.IPAddr
+	expiresAt time.Time
+}
+
+// boundedDNSCache 为出站 Transport 提供有界短 TTL 的正结果 DNS 缓存：
+//   - 仅缓存非空正结果，绝不缓存错误/空结果（避免瞬时 DNS 故障被黏住）；
+//   - 容量上限 maxEntries，满时先清过期项再逐出最早过期项；
+//   - 命中缓存的 IP 仍由调用方每次执行 SSRF 策略校验，不绕过任何安全检查。
+type boundedDNSCache struct {
+	mu         sync.RWMutex
+	ttl        time.Duration
+	maxEntries int
+	now        func() time.Time
+	entries    map[string]dnsCacheEntry
+}
+
+func newBoundedDNSCache(ttl time.Duration, maxEntries int) *boundedDNSCache {
+	if ttl <= 0 {
+		ttl = defaultDNSCacheTTL
+	}
+	if maxEntries <= 0 {
+		maxEntries = defaultDNSCacheMaxEntries
+	}
+	return &boundedDNSCache{
+		ttl:        ttl,
+		maxEntries: maxEntries,
+		now:        time.Now,
+		entries:    make(map[string]dnsCacheEntry),
+	}
+}
+
+func (c *boundedDNSCache) lookup(ctx context.Context, host string, base ipLookupFunc) ([]net.IPAddr, error) {
+	if c == nil {
+		return base(ctx, host)
+	}
+	key := strings.ToLower(strings.TrimSpace(host))
+	now := c.now()
+
+	c.mu.RLock()
+	if entry, ok := c.entries[key]; ok && now.Before(entry.expiresAt) {
+		c.mu.RUnlock()
+		return entry.addrs, nil
+	}
+	c.mu.RUnlock()
+
+	addrs, err := base(ctx, host)
+	if err != nil || len(addrs) == 0 {
+		return addrs, err
+	}
+
+	cloned := make([]net.IPAddr, len(addrs))
+	copy(cloned, addrs)
+
+	c.mu.Lock()
+	now = c.now()
+	if len(c.entries) >= c.maxEntries {
+		var oldestKey string
+		var oldestExp time.Time
+		for k, v := range c.entries {
+			if !now.Before(v.expiresAt) {
+				delete(c.entries, k)
+				continue
+			}
+			if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+				oldestKey = k
+				oldestExp = v.expiresAt
+			}
+		}
+		if len(c.entries) >= c.maxEntries && oldestKey != "" {
+			delete(c.entries, oldestKey)
+		}
+	}
+	c.entries[key] = dnsCacheEntry{
+		addrs:     cloned,
+		expiresAt: now.Add(c.ttl),
+	}
+	c.mu.Unlock()
+	return cloned, nil
+}
+
+func (c *boundedDNSCache) evict(host string) {
+	if c == nil {
+		return
+	}
+	key := strings.ToLower(strings.TrimSpace(host))
+	c.mu.Lock()
+	delete(c.entries, key)
+	c.mu.Unlock()
+}
 
 // tunFakeIPPrefix 对应 RFC 2544 网段，桌面端 Clash/Mihomo/Surge/Sing-box 等 TUN Fake-IP 模式普遍使用该网段映射域名。
 var tunFakeIPPrefix = netip.MustParsePrefix("198.18.0.0/15")
@@ -100,6 +194,24 @@ func isDisallowedLocalHost(host string) bool {
 	return h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local")
 }
 
+// stripSensitiveRedirectHeaders 在跨源重定向时剥离敏感认证与会话请求头，防止凭据泄露至第三方源。
+func stripSensitiveRedirectHeaders(req *http.Request, via []*http.Request) {
+	if req == nil || len(via) == 0 {
+		return
+	}
+	prev := via[len(via)-1]
+	if prev == nil || prev.URL == nil || req.URL == nil {
+		return
+	}
+	sameOrigin := strings.EqualFold(prev.URL.Scheme, req.URL.Scheme) &&
+		strings.EqualFold(prev.URL.Host, req.URL.Host)
+	if !sameOrigin {
+		req.Header.Del("Authorization")
+		req.Header.Del("Proxy-Authorization")
+		req.Header.Del("Cookie")
+	}
+}
+
 func newSSRFCheckRedirect(maxRedirects int) func(*http.Request, []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) > maxRedirects {
@@ -109,6 +221,7 @@ func newSSRFCheckRedirect(maxRedirects int) func(*http.Request, []*http.Request)
 		if scheme != "http" && scheme != "https" {
 			return fmt.Errorf("%w: disallowed redirect scheme %q", ErrSSRFBlocked, req.URL.Scheme)
 		}
+		stripSensitiveRedirectHeaders(req, via)
 		return nil
 	}
 }
@@ -118,9 +231,14 @@ func newSSRFDirectTransport(
 	dialer *net.Dialer,
 	disableCompression bool,
 	resolvedIPValidator func(net.IP) error,
+	dnsCache *boundedDNSCache,
 ) *http.Transport {
-	if lookup == nil {
-		lookup = net.DefaultResolver.LookupIPAddr
+	baseLookup := lookup
+	if baseLookup == nil {
+		baseLookup = net.DefaultResolver.LookupIPAddr
+		if dnsCache == nil {
+			dnsCache = newBoundedDNSCache(defaultDNSCacheTTL, defaultDNSCacheMaxEntries)
+		}
 	}
 	if dialer == nil {
 		dialer = &net.Dialer{
@@ -136,7 +254,8 @@ func newSSRFDirectTransport(
 		Proxy:                 nil, // 显式禁止环境变量代理穿透内网拦截
 		DisableCompression:    disableCompression,
 		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          16,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   16,
 		IdleConnTimeout:       30 * time.Second,
 		TLSHandshakeTimeout:   5 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
@@ -150,13 +269,20 @@ func newSSRFDirectTransport(
 			}
 			// 字面量 IP 始终走 ValidatePublicIP；域名先解析再按策略校验全部返回的 IP。
 			var validIPs []net.IP
+			usedCache := false
 			if parsed := net.ParseIP(host); parsed != nil {
 				if err := ValidatePublicIP(parsed); err != nil {
 					return nil, err
 				}
 				validIPs = []net.IP{parsed}
 			} else {
-				addrs, err := lookup(ctx, host)
+				var addrs []net.IPAddr
+				if dnsCache != nil {
+					usedCache = true
+					addrs, err = dnsCache.lookup(ctx, host, baseLookup)
+				} else {
+					addrs, err = baseLookup(ctx, host)
+				}
 				if err != nil {
 					return nil, err
 				}
@@ -180,6 +306,9 @@ func newSSRFDirectTransport(
 				}
 				lastErr = err
 			}
+			if usedCache {
+				dnsCache.evict(host)
+			}
 			return nil, lastErr
 		},
 	}
@@ -195,7 +324,7 @@ func newSSRFSafeClientWithLookup(
 	}
 	return &http.Client{
 		Timeout:       timeout,
-		Transport:     newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP),
+		Transport:     newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP, nil),
 		CheckRedirect: newSSRFCheckRedirect(maxSSRFRedirects),
 	}
 }
@@ -218,7 +347,11 @@ func newSSRFSafeClientWithProxyAndLookup(
 	if timeout <= 0 {
 		timeout = 8 * time.Second
 	}
-	directTransport := newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP)
+	var sharedDNSCache *boundedDNSCache
+	if lookup == nil {
+		sharedDNSCache = newBoundedDNSCache(defaultDNSCacheTTL, defaultDNSCacheMaxEntries)
+	}
+	directTransport := newSSRFDirectTransport(lookup, dialer, false, ValidatePublicIP, sharedDNSCache)
 
 	var rt http.RoundTripper = directTransport
 	if proxy != nil {
@@ -232,17 +365,19 @@ func newSSRFSafeClientWithProxyAndLookup(
 		rawProxyTransport := &http.Transport{
 			Proxy:                 proxy,
 			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          16,
+			MaxIdleConns:          32,
+			MaxIdleConnsPerHost:   16,
 			IdleConnTimeout:       30 * time.Second,
 			TLSHandshakeTimeout:   5 * time.Second,
 			ExpectContinueTimeout: 1 * time.Second,
 			DialContext:           proxyDialer.DialContext,
 		}
 		rt = &ssrfProxyPrecheckTransport{
-			proxied: proxyfallback.New(rawProxyTransport, directTransport),
-			direct:  directTransport,
-			proxy:   proxy,
-			lookup:  lookup,
+			proxied:  proxyfallback.New(rawProxyTransport, directTransport),
+			direct:   directTransport,
+			proxy:    proxy,
+			lookup:   lookup,
+			dnsCache: sharedDNSCache,
 		}
 	}
 
@@ -371,10 +506,11 @@ func validateTargetURLWithLookup(ctx context.Context, rawURL *url.URL, lookup ip
 }
 
 type ssrfProxyPrecheckTransport struct {
-	proxied http.RoundTripper
-	direct  http.RoundTripper
-	proxy   ProxyFunc
-	lookup  ipLookupFunc
+	proxied  http.RoundTripper
+	direct   http.RoundTripper
+	proxy    ProxyFunc
+	lookup   ipLookupFunc
+	dnsCache *boundedDNSCache
 }
 
 func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -394,7 +530,14 @@ func (t *ssrfProxyPrecheckTransport) RoundTrip(req *http.Request) (*http.Respons
 				if lookup == nil {
 					lookup = net.DefaultResolver.LookupIPAddr
 				}
-				if addrs, lookupErr := lookup(req.Context(), host); lookupErr == nil {
+				var addrs []net.IPAddr
+				var lookupErr error
+				if t.dnsCache != nil && t.lookup == nil {
+					addrs, lookupErr = t.dnsCache.lookup(req.Context(), host, lookup)
+				} else {
+					addrs, lookupErr = lookup(req.Context(), host)
+				}
+				if lookupErr == nil {
 					for _, ipAddr := range addrs {
 						if err := validateProxyPrecheckIP(ipAddr.IP); err != nil {
 							return nil, err
@@ -436,7 +579,11 @@ func newSSRFSafeRangeClientWithLookup(
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
-	directTransport := newSSRFDirectTransport(lookup, dialer, true, validateRangeResolvedIP)
+	var sharedDNSCache *boundedDNSCache
+	if lookup == nil {
+		sharedDNSCache = newBoundedDNSCache(defaultDNSCacheTTL, defaultDNSCacheMaxEntries)
+	}
+	directTransport := newSSRFDirectTransport(lookup, dialer, true, validateRangeResolvedIP, sharedDNSCache)
 
 	var rt http.RoundTripper = directTransport
 	if proxy != nil {
@@ -451,17 +598,19 @@ func newSSRFSafeRangeClientWithLookup(
 			Proxy:                 proxy,
 			DisableCompression:    true,
 			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          16,
+			MaxIdleConns:          32,
+			MaxIdleConnsPerHost:   16,
 			IdleConnTimeout:       30 * time.Second,
 			TLSHandshakeTimeout:   5 * time.Second,
 			ExpectContinueTimeout: 1 * time.Second,
 			DialContext:           proxyDialer.DialContext,
 		}
 		rt = &ssrfProxyPrecheckTransport{
-			proxied: proxyfallback.New(rawProxyTransport, directTransport),
-			direct:  directTransport,
-			proxy:   proxy,
-			lookup:  lookup,
+			proxied:  proxyfallback.New(rawProxyTransport, directTransport),
+			direct:   directTransport,
+			proxy:    proxy,
+			lookup:   lookup,
+			dnsCache: sharedDNSCache,
 		}
 	}
 

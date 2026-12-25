@@ -25,75 +25,61 @@ func isISOBMFFHeader(boxType []byte) bool {
 	}
 }
 
-const maxMoovBytes = 24 * 1024 * 1024
+func readBoxPrefix(r io.ReadSeeker, box isobmffBox, maxBytes int64) ([]byte, bool) {
+	payloadLen := box.End - box.PayloadStart
+	if payloadLen <= 0 {
+		return nil, false
+	}
+	readLen := min(payloadLen, maxBytes)
+	if _, err := r.Seek(box.PayloadStart, io.SeekStart); err != nil {
+		return nil, false
+	}
+	buf := make([]byte, readLen)
+	if _, err := io.ReadFull(r, buf); err != nil {
+		return nil, false
+	}
+	return buf, true
+}
 
 func probeISOBMFF(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
 	if totalSize <= 0 {
 		return videoMeta{}, false
 	}
 	var offset int64
-	var header [16]byte
-
-	for offset+8 <= totalSize {
-		if _, err := r.Seek(offset, io.SeekStart); err != nil {
+	steps := 0
+	for offset+8 <= totalSize && steps < maxContainerSteps {
+		box, ok := nextISOBMFFBox(r, offset, totalSize)
+		if !ok {
 			return videoMeta{}, false
 		}
-		if _, err := io.ReadFull(r, header[:8]); err != nil {
-			return videoMeta{}, false
+		steps++
+		if box.Type == "moov" {
+			return parseMoovStream(r, box.PayloadStart, box.End, &steps)
 		}
-		boxSize := int64(binary.BigEndian.Uint32(header[0:4]))
-		boxType := string(header[4:8])
-		hdrLen := int64(8)
-
-		if boxSize == 1 {
-			if offset+16 > totalSize {
-				return videoMeta{}, false
-			}
-			if _, err := io.ReadFull(r, header[8:16]); err != nil {
-				return videoMeta{}, false
-			}
-			extSize := binary.BigEndian.Uint64(header[8:16])
-			if extSize < 16 || extSize > uint64(totalSize-offset) {
-				return videoMeta{}, false
-			}
-			boxSize = int64(extSize)
-			hdrLen = 16
-		} else if boxSize == 0 {
-			boxSize = totalSize - offset
-		}
-
-		if boxSize < hdrLen {
-			return videoMeta{}, false
-		}
-
-		if boxType == "moov" {
-			payloadSize := boxSize - hdrLen
-			if payloadSize <= 0 || payloadSize > maxMoovBytes || offset+boxSize > totalSize {
-				return videoMeta{}, false
-			}
-			buf := make([]byte, payloadSize)
-			if _, err := io.ReadFull(r, buf); err != nil {
-				return videoMeta{}, false
-			}
-			return parseMoov(buf)
-		}
-
-		offset += boxSize
+		offset = box.End
 	}
 	return videoMeta{}, false
 }
 
-func parseMoov(moov []byte) (videoMeta, bool) {
+func parseMoovStream(r io.ReadSeeker, start, end int64, steps *int) (videoMeta, bool) {
 	var out videoMeta
 	var trackDuration int64
-	walkBoxes(moov, func(boxType string, payload []byte) {
-		switch boxType {
+	offset := start
+	for offset+8 <= end && *steps < maxContainerSteps {
+		box, ok := nextISOBMFFBox(r, offset, end)
+		if !ok {
+			break
+		}
+		*steps++
+		switch box.Type {
 		case "mvhd":
-			if dur := parseTimescaleDurationMs(payload); dur > 0 {
-				out.DurationMs = dur
+			if payload, ok := readBoxPrefix(r, box, 32); ok {
+				if dur := parseTimescaleDurationMs(payload); dur > 0 {
+					out.DurationMs = dur
+				}
 			}
 		case "trak":
-			w, h, track, dur := parseTrakVideo(payload)
+			w, h, track, dur := parseTrakVideoStream(r, box.PayloadStart, box.End, steps)
 			if trackDuration == 0 && dur > 0 {
 				trackDuration = dur
 			}
@@ -107,39 +93,13 @@ func parseMoov(moov []byte) (videoMeta, bool) {
 				out.Height = h
 			}
 		}
-	})
+		offset = box.End
+	}
 	// mvhd 为 0 的 fragmented/部分 M4A 回退首个 mdhd 时长。
 	if out.DurationMs == 0 {
 		out.DurationMs = trackDuration
 	}
 	return out, out.Width > 0 || out.Height > 0 || out.DurationMs > 0 || out.VideoTrack != VideoTrackUnknown
-}
-
-func walkBoxes(data []byte, fn func(boxType string, payload []byte)) {
-	offset := 0
-	for offset+8 <= len(data) {
-		boxSize := int(binary.BigEndian.Uint32(data[offset : offset+4]))
-		boxType := string(data[offset+4 : offset+8])
-		hdrLen := 8
-		if boxSize == 1 {
-			if offset+16 > len(data) {
-				return
-			}
-			ext := binary.BigEndian.Uint64(data[offset+8 : offset+16])
-			if ext < 16 || ext > uint64(len(data)-offset) {
-				return
-			}
-			boxSize = int(ext)
-			hdrLen = 16
-		} else if boxSize == 0 {
-			boxSize = len(data) - offset
-		}
-		if boxSize < hdrLen || offset+boxSize > len(data) {
-			return
-		}
-		fn(boxType, data[offset+hdrLen:offset+boxSize])
-		offset += boxSize
-	}
 }
 
 func parseTimescaleDurationMs(payload []byte) int64 {
@@ -172,48 +132,60 @@ func parseTimescaleDurationMs(payload []byte) int64 {
 	return clampDuration(int64(duration*1000) / int64(timescale))
 }
 
-func parseTrakVideo(trak []byte) (int, int, VideoTrack, int64) {
+func parseTrakVideoStream(r io.ReadSeeker, start, end int64, steps *int) (int, int, VideoTrack, int64) {
 	var tkhdW, tkhdH int
 	var rotated90 bool
 	var hdlrSeen, isVideo bool
 	var stsdW, stsdH int
 	var durationMs int64
 
-	walkBoxes(trak, func(boxType string, payload []byte) {
-		switch boxType {
+	offset := start
+	for offset+8 <= end && *steps < maxContainerSteps {
+		box, ok := nextISOBMFFBox(r, offset, end)
+		if !ok {
+			break
+		}
+		*steps++
+		switch box.Type {
 		case "tkhd":
-			w, h, rot := parseTkhd(payload)
-			if w > 0 && h > 0 {
-				tkhdW, tkhdH, rotated90 = w, h, rot
+			if payload, ok := readBoxPrefix(r, box, 96); ok {
+				w, h, rot := parseTkhd(payload)
+				if w > 0 && h > 0 {
+					tkhdW, tkhdH, rotated90 = w, h, rot
+				}
 			}
 		case "mdia":
-			walkBoxes(payload, func(mType string, mPayload []byte) {
-				switch mType {
+			mOff := box.PayloadStart
+			for mOff+8 <= box.End && *steps < maxContainerSteps {
+				mBox, ok := nextISOBMFFBox(r, mOff, box.End)
+				if !ok {
+					break
+				}
+				*steps++
+				switch mBox.Type {
 				case "hdlr":
-					if len(mPayload) >= 12 {
+					if payload, ok := readBoxPrefix(r, mBox, 16); ok && len(payload) >= 12 {
 						hdlrSeen = true
-						if string(mPayload[8:12]) == "vide" {
+						if string(payload[8:12]) == "vide" {
 							isVideo = true
 						}
 					}
 				case "mdhd":
 					if durationMs == 0 {
-						durationMs = parseTimescaleDurationMs(mPayload)
+						if payload, ok := readBoxPrefix(r, mBox, 32); ok {
+							durationMs = parseTimescaleDurationMs(payload)
+						}
 					}
 				case "minf":
-					walkBoxes(mPayload, func(minfType string, minfPayload []byte) {
-						if minfType == "stbl" {
-							walkBoxes(minfPayload, func(stblType string, stblPayload []byte) {
-								if stblType == "stsd" {
-									stsdW, stsdH = parseStsdVideoDimensions(stblPayload)
-								}
-							})
-						}
-					})
+					if tkhdW <= 0 || tkhdH <= 0 {
+						stsdW, stsdH = parseMinfStsdStream(r, mBox.PayloadStart, mBox.End, steps)
+					}
 				}
-			})
+				mOff = mBox.End
+			}
 		}
-	})
+		offset = box.End
+	}
 
 	track := VideoTrackUnknown
 	if isVideo || stsdW > 0 || tkhdW > 0 || tkhdH > 0 {
@@ -233,6 +205,37 @@ func parseTrakVideo(trak []byte) (int, int, VideoTrack, int64) {
 		return 0, 0, track, durationMs
 	}
 	return w, h, track, durationMs
+}
+
+func parseMinfStsdStream(r io.ReadSeeker, start, end int64, steps *int) (int, int) {
+	offset := start
+	for offset+8 <= end && *steps < maxContainerSteps {
+		box, ok := nextISOBMFFBox(r, offset, end)
+		if !ok {
+			break
+		}
+		*steps++
+		if box.Type == "stbl" {
+			sOff := box.PayloadStart
+			for sOff+8 <= box.End && *steps < maxContainerSteps {
+				sBox, ok := nextISOBMFFBox(r, sOff, box.End)
+				if !ok {
+					break
+				}
+				*steps++
+				if sBox.Type == "stsd" {
+					if payload, ok := readBoxPrefix(r, sBox, 64); ok {
+						return parseStsdVideoDimensions(payload)
+					}
+					return 0, 0
+				}
+				sOff = sBox.End
+			}
+			return 0, 0
+		}
+		offset = box.End
+	}
+	return 0, 0
 }
 
 func parseTkhd(payload []byte) (int, int, bool) {
@@ -286,53 +289,68 @@ func parseStsdVideoDimensions(payload []byte) (int, int) {
 
 // ==================== EBML (WebM / MKV) ====================
 
-const maxEBMLReadBytes = 2 * 1024 * 1024
+const (
+	maxEBMLReadBytes   = 2 * 1024 * 1024
+	maxEBMLInfoBytes   = 64 * 1024
+	maxEBMLTracksBytes = 256 * 1024
+)
+
+func readEBMLVintAt(r io.ReadSeeker, offset, limit int64, keepMarker bool) (uint64, int64, bool) {
+	if offset < 0 || offset >= limit {
+		return 0, 0, false
+	}
+	if _, err := r.Seek(offset, io.SeekStart); err != nil {
+		return 0, 0, false
+	}
+	var buf [8]byte
+	avail := int(min(int64(len(buf)), limit-offset))
+	n, err := io.ReadFull(r, buf[:avail])
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return 0, 0, false
+	}
+	val, length := readEBMLVint(buf[:n], keepMarker)
+	if length == 0 {
+		return 0, 0, false
+	}
+	return val, int64(length), true
+}
 
 func probeEBML(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
 	if totalSize <= 0 {
 		return videoMeta{}, false
 	}
-	readLen := min(totalSize, maxEBMLReadBytes)
-	if _, err := r.Seek(0, io.SeekStart); err != nil {
-		return videoMeta{}, false
-	}
-	buf := make([]byte, readLen)
-	n, err := io.ReadFull(r, buf)
-	if err != nil && err != io.ErrUnexpectedEOF {
-		return videoMeta{}, false
-	}
-	buf = buf[:n]
-
+	scanLimit := min(totalSize, maxEBMLReadBytes)
 	var out videoMeta
 	timecodeScale := uint64(1_000_000) // default 1ms in ns
 	var durationFloat float64
 
-	pos := 0
-	for pos < len(buf) {
-		id, idLen := readEBMLVint(buf[pos:], true)
-		if idLen == 0 {
+	var pos int64
+	steps := 0
+	for pos < scanLimit && steps < maxContainerSteps {
+		id, idLen, ok := readEBMLVintAt(r, pos, scanLimit, true)
+		if !ok {
 			break
 		}
 		pos += idLen
-		size, sizeLen := readEBMLVint(buf[pos:], false)
-		if sizeLen == 0 {
+		size, sizeLen, ok := readEBMLVintAt(r, pos, scanLimit, false)
+		if !ok {
 			break
 		}
 		pos += sizeLen
+		steps++
 
-		// Unknown/streaming size: scan children directly.
 		if id == 0x18538067 { // Segment
-			segEnd := len(buf)
-			if size > 0 && pos+int(size) < segEnd {
-				segEnd = pos + int(size)
+			segEnd := scanLimit
+			if size > 0 && size < uint64(scanLimit-pos) {
+				segEnd = pos + int64(size)
 			}
-			parseEBMLSegment(buf[pos:segEnd], &out, &timecodeScale, &durationFloat)
+			parseEBMLSegmentStream(r, pos, segEnd, &out, &timecodeScale, &durationFloat, &steps)
 			break
 		}
-		if size > uint64(len(buf)-pos) {
+		if size > uint64(scanLimit-pos) {
 			break
 		}
-		pos += int(size)
+		pos += int64(size)
 	}
 
 	if dur := safeFloat(durationFloat); dur > 0 && timecodeScale > 0 {
@@ -341,35 +359,60 @@ func probeEBML(r io.ReadSeeker, totalSize int64) (videoMeta, bool) {
 	return out, out.Width > 0 || out.Height > 0 || out.DurationMs > 0 || out.VideoTrack != VideoTrackUnknown
 }
 
-func parseEBMLSegment(seg []byte, out *videoMeta, timecodeScale *uint64, durationFloat *float64) {
-	pos := 0
-	for pos < len(seg) {
-		id, idLen := readEBMLVint(seg[pos:], true)
-		if idLen == 0 {
+func parseEBMLSegmentStream(
+	r io.ReadSeeker,
+	start, end int64,
+	out *videoMeta,
+	timecodeScale *uint64,
+	durationFloat *float64,
+	steps *int,
+) {
+	pos := start
+	for pos < end && *steps < maxContainerSteps {
+		id, idLen, ok := readEBMLVintAt(r, pos, end, true)
+		if !ok {
 			return
 		}
 		pos += idLen
-		size, sizeLen := readEBMLVint(seg[pos:], false)
-		if sizeLen == 0 {
+		size, sizeLen, ok := readEBMLVintAt(r, pos, end, false)
+		if !ok {
 			return
 		}
 		pos += sizeLen
-		end := len(seg)
-		if size > 0 && pos+int(size) < end {
-			end = pos + int(size)
+		*steps++
+
+		elemEnd := end
+		if size > 0 && size < uint64(end-pos) {
+			elemEnd = pos + int64(size)
 		}
+		payloadLen := elemEnd - pos
+
 		switch id {
 		case 0x1549A966: // Info
-			parseEBMLInfo(seg[pos:end], timecodeScale, durationFloat)
+			if payloadLen > 0 {
+				buf := make([]byte, min(payloadLen, maxEBMLInfoBytes))
+				if _, err := r.Seek(pos, io.SeekStart); err == nil {
+					if n, err := io.ReadFull(r, buf); err == nil || err == io.ErrUnexpectedEOF {
+						parseEBMLInfo(buf[:n], timecodeScale, durationFloat)
+					}
+				}
+			}
 		case 0x1654AE6B: // Tracks
-			parseEBMLTracks(seg[pos:end], out)
-		case 0x1F43B675: // Cluster -> stop scanning headers
+			if payloadLen > 0 {
+				buf := make([]byte, min(payloadLen, maxEBMLTracksBytes))
+				if _, err := r.Seek(pos, io.SeekStart); err == nil {
+					if n, err := io.ReadFull(r, buf); err == nil || err == io.ErrUnexpectedEOF {
+						parseEBMLTracks(buf[:n], out)
+					}
+				}
+			}
+		case 0x1F43B675: // Cluster -> stop scanning headers immediately
 			return
 		}
-		if size == 0 || end <= pos {
+		if size == 0 || elemEnd <= pos {
 			return
 		}
-		pos = end
+		pos = elemEnd
 	}
 }
 

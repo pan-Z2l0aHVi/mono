@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/http/httpproxy"
@@ -60,7 +61,7 @@ func (e *HTTPStatusError) HTTPStatus() int {
 	return e.StatusCode
 }
 
-const defaultMaxIdleConnsPerHost = 6
+const defaultMaxIdleConnsPerHost = 16
 
 func newPooledTransport(proxy ProxyFunc) *http.Transport {
 	var tr *http.Transport
@@ -102,13 +103,46 @@ const (
 	maxProbeRedirects = 10
 )
 
-// DynamicEnvProxy 按请求动态读取 HTTP_PROXY / HTTPS_PROXY / NO_PROXY，
-// 避免标准库 http.ProxyFromEnvironment 的 sync.Once 缓存导致运行时变更不生效。
+type envProxySnapshot struct {
+	httpProxy       string
+	httpProxyLower  string
+	httpsProxy      string
+	httpsProxyLower string
+	noProxy         string
+	noProxyLower    string
+}
+
+type cachedEnvProxyEntry struct {
+	snap envProxySnapshot
+	fn   func(*url.URL) (*url.URL, error)
+}
+
+var cachedEnvProxy atomic.Pointer[cachedEnvProxyEntry]
+
+func readEnvProxySnapshot() envProxySnapshot {
+	return envProxySnapshot{
+		httpProxy:       os.Getenv("HTTP_PROXY"),
+		httpProxyLower:  os.Getenv("http_proxy"),
+		httpsProxy:      os.Getenv("HTTPS_PROXY"),
+		httpsProxyLower: os.Getenv("https_proxy"),
+		noProxy:         os.Getenv("NO_PROXY"),
+		noProxyLower:    os.Getenv("no_proxy"),
+	}
+}
+
+// DynamicEnvProxy 按请求动态感知 HTTP_PROXY / HTTPS_PROXY / NO_PROXY 变更，
+// 同时缓存已编译的 httpproxy.ProxyFunc，避免每请求重复解析代理 URL 与 NO_PROXY 规则。
 func DynamicEnvProxy(req *http.Request) (*url.URL, error) {
 	if req == nil || req.URL == nil {
 		return nil, nil
 	}
-	return httpproxy.FromEnvironment().ProxyFunc()(req.URL)
+	snap := readEnvProxySnapshot()
+	if entry := cachedEnvProxy.Load(); entry != nil && entry.snap == snap {
+		return entry.fn(req.URL)
+	}
+	fn := httpproxy.FromEnvironment().ProxyFunc()
+	cachedEnvProxy.Store(&cachedEnvProxyEntry{snap: snap, fn: fn})
+	return fn(req.URL)
 }
 
 // ProbeProxyEnabledFromEnv 读取环境变量开关，默认开启代理。
@@ -153,6 +187,7 @@ func newDefaultCheckRedirect(maxRedirects int) func(*http.Request, []*http.Reque
 		if scheme != "http" && scheme != "https" {
 			return fmt.Errorf("%w %q", errDisallowedRedirectScheme, req.URL.Scheme)
 		}
+		stripSensitiveRedirectHeaders(req, via)
 		return nil
 	}
 }
@@ -276,11 +311,12 @@ func originRefererForDownload(originURL, targetURL string) string {
 // 并附带与浏览器一致的 Accept / Accept-Language / Referer 请求头（跨重定向遵循 strict-origin-when-cross-origin），
 // 避免防盗链媒体 CDN 返回 403 或 HTML 拦截页。
 func (f *Fetcher) GetDownloadStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
+	baseCheck := newDefaultCheckRedirect(maxProbeRedirects)
 	client := &http.Client{
 		Transport: f.client.Transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 10 {
-				return fmt.Errorf("%w (max 10)", errTooManyRedirects)
+			if err := baseCheck(req, via); err != nil {
+				return err
 			}
 			req.Header.Set("User-Agent", DefaultUserAgent)
 			req.Header.Set("Accept", "*/*")
@@ -337,15 +373,16 @@ func (f *Fetcher) doDownloadStreamRequest(ctx context.Context, client *http.Clie
 }
 
 // GetStreamWithMeta 发起一次 GET 并返回响应体、Content-Type、Content-Length、缓存验证头与状态码；
-// 非 2xx/3xx 响应会关闭 Body 并返回 *HTTPStatusError。
+// 仅 2xx（及条件请求下的 304）视为成功，其余非 2xx（含未自动跳转的 3xx）会关闭 Body 并返回 *HTTPStatusError。
 func (f *Fetcher) GetStreamWithMeta(ctx context.Context, targetURL string) (StreamResult, error) {
 	return f.GetStreamConditional(ctx, targetURL, ConditionalHeaders{})
 }
 
 // GetStreamConditional 发起带可选条件请求头（If-None-Match / If-Modified-Since）的 GET 请求。
-// 若上游返回 304 Not Modified，立即关闭响应体并返回 Body=nil 与最新响应头（ETag / Last-Modified / Cache-Control）。
+// 若上游返回 304 Not Modified，立即关闭响应体并返回 Body=nil 与最新响应头（ETag / Last-Modified / Cache-Control）；
+// 其余非 2xx（含未自动跳转的 3xx 如 300/302）一律返回 *HTTPStatusError。
 func (f *Fetcher) GetStreamConditional(ctx context.Context, targetURL string, cond ConditionalHeaders) (StreamResult, error) {
-	return f.doStreamRequest(ctx, f.client, targetURL, cond, http.StatusBadRequest)
+	return f.doStreamRequest(ctx, f.client, targetURL, cond, http.StatusMultipleChoices, true)
 }
 
 func (f *Fetcher) doStreamRequest(
@@ -354,6 +391,7 @@ func (f *Fetcher) doStreamRequest(
 	targetURL string,
 	cond ConditionalHeaders,
 	maxSuccessExclusive int,
+	allowNotModified bool,
 ) (StreamResult, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
@@ -370,7 +408,7 @@ func (f *Fetcher) doStreamRequest(
 	if err != nil {
 		return StreamResult{}, err
 	}
-	if maxSuccessExclusive > http.StatusNotModified && resp.StatusCode == http.StatusNotModified {
+	if allowNotModified && resp.StatusCode == http.StatusNotModified {
 		_ = resp.Body.Close()
 		return StreamResult{
 			Body:         nil,

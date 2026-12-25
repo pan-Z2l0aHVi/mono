@@ -79,6 +79,19 @@ func extractEmbeddedAudioCover(rs io.ReadSeeker) ([]byte, bool) {
 
 // --- ID3v2 (MP3 / AIFF / FLAC-with-ID3) ---
 
+func skipBytes(r io.Reader, n int64) error {
+	if n <= 0 {
+		return nil
+	}
+	if rs, ok := r.(io.Seeker); ok {
+		if _, err := rs.Seek(n, io.SeekCurrent); err == nil {
+			return nil
+		}
+	}
+	_, err := io.CopyN(io.Discard, r, n)
+	return err
+}
+
 func extractID3v2Cover(r io.Reader) ([]byte, bool) {
 	var header [10]byte
 	if _, err := io.ReadFull(r, header[:]); err != nil {
@@ -97,14 +110,152 @@ func extractID3v2Cover(r io.Reader) ([]byte, bool) {
 		return nil, false
 	}
 
-	tagData := make([]byte, tagSize)
-	if _, err := io.ReadFull(r, tagData); err != nil {
-		return nil, false
-	}
+	// 标签级 unsync（ID3v2.2 / v2.3 flags&0x80）会改变全标签帧边界，回退整块读取还原。
 	if major <= 3 && (flags&0x80) != 0 {
+		tagData := make([]byte, tagSize)
+		if _, err := io.ReadFull(r, tagData); err != nil {
+			return nil, false
+		}
 		tagData = undoUnsync(tagData)
+		return extractID3v2CoverFromSlice(tagData, major, flags)
 	}
 
+	return extractID3v2CoverStream(r, major, flags, int64(tagSize))
+}
+
+func extractID3v2CoverStream(r io.Reader, major, flags byte, tagSize int64) ([]byte, bool) {
+	remaining := tagSize
+	if (flags & 0x40) != 0 {
+		if remaining < 4 {
+			return nil, false
+		}
+		var extHdr [4]byte
+		if _, err := io.ReadFull(r, extHdr[:]); err != nil {
+			return nil, false
+		}
+		remaining -= 4
+		var skipExt int64
+		if major == 3 {
+			skipExt = int64(binary.BigEndian.Uint32(extHdr[:]))
+		} else if major == 4 {
+			extSize := int64(decodeSynchsafe32(extHdr[:]))
+			if extSize >= 4 {
+				skipExt = extSize - 4
+			}
+		}
+		if skipExt < 0 || skipExt > remaining {
+			return nil, false
+		}
+		if err := skipBytes(r, skipExt); err != nil {
+			return nil, false
+		}
+		remaining -= skipExt
+	}
+
+	var fallback []byte
+	for steps := 0; remaining > 0 && steps < maxContainerSteps; steps++ {
+		if major == 2 {
+			if remaining < 6 {
+				break
+			}
+			var fHdr [6]byte
+			if _, err := io.ReadFull(r, fHdr[:]); err != nil {
+				break
+			}
+			remaining -= 6
+			if fHdr[0] == 0 {
+				break
+			}
+			frameID := string(fHdr[0:3])
+			frameSize := int64((int(fHdr[3]) << 16) | (int(fHdr[4]) << 8) | int(fHdr[5]))
+			if frameSize <= 0 || frameSize > remaining {
+				break
+			}
+			remaining -= frameSize
+			if frameID != "PIC" || frameSize > maxArtworkBytes {
+				if err := skipBytes(r, frameSize); err != nil {
+					break
+				}
+				continue
+			}
+			frame := make([]byte, frameSize)
+			if _, err := io.ReadFull(r, frame); err != nil {
+				break
+			}
+			picType, imgData := parseID3v22PIC(frame)
+			if len(imgData) > 0 {
+				if picType == 3 {
+					return imgData, true
+				}
+				if fallback == nil {
+					fallback = imgData
+				}
+			}
+			continue
+		}
+
+		if remaining < 10 {
+			break
+		}
+		var fHdr [10]byte
+		if _, err := io.ReadFull(r, fHdr[:]); err != nil {
+			break
+		}
+		remaining -= 10
+		if fHdr[0] == 0 {
+			break
+		}
+		frameID := string(fHdr[0:4])
+		var frameSize int64
+		if major == 4 {
+			frameSize = int64(decodeSynchsafe32(fHdr[4:8]))
+		} else {
+			frameSize = int64(binary.BigEndian.Uint32(fHdr[4:8]))
+		}
+		frameFlags := binary.BigEndian.Uint16(fHdr[8:10])
+		if frameSize <= 0 || frameSize > remaining {
+			break
+		}
+		remaining -= frameSize
+		if frameID != "APIC" || frameSize > maxArtworkBytes {
+			if err := skipBytes(r, frameSize); err != nil {
+				break
+			}
+			continue
+		}
+		frame := make([]byte, frameSize)
+		if _, err := io.ReadFull(r, frame); err != nil {
+			break
+		}
+		if major == 4 {
+			if (frameFlags & 0x0002) != 0 {
+				frame = undoUnsync(frame)
+			}
+			if (frameFlags & 0x0001) != 0 {
+				if len(frame) <= 4 {
+					continue
+				}
+				frame = frame[4:]
+			}
+		}
+		picType, imgData := parseID3APIC(frame)
+		if len(imgData) > 0 {
+			if picType == 3 {
+				return imgData, true
+			}
+			if fallback == nil {
+				fallback = imgData
+			}
+		}
+	}
+
+	if len(fallback) > 0 {
+		return fallback, true
+	}
+	return nil, false
+}
+
+func extractID3v2CoverFromSlice(tagData []byte, major, flags byte) ([]byte, bool) {
 	pos := 0
 	if (flags & 0x40) != 0 {
 		if major == 3 && len(tagData) >= 4 {
@@ -121,7 +272,7 @@ func extractID3v2Cover(r io.Reader) ([]byte, bool) {
 	}
 
 	var fallback []byte
-	for pos < len(tagData) {
+	for steps := 0; pos < len(tagData) && steps < maxContainerSteps; steps++ {
 		if tagData[pos] == 0 {
 			break
 		}
@@ -450,69 +601,50 @@ func extractMP4Cover(rs io.ReadSeeker) ([]byte, bool) {
 	if _, err := rs.Seek(0, io.SeekStart); err != nil {
 		return nil, false
 	}
-	cover, ok := findMP4AtomCover(rs, 0, fileSize, []string{"moov", "udta", "meta", "ilst", "covr", "data"})
+	steps := 0
+	cover, ok := findMP4AtomCover(rs, 0, fileSize, []string{"moov", "udta", "meta", "ilst", "covr", "data"}, &steps)
 	if !ok || len(cover) == 0 {
 		return nil, false
 	}
 	return cover, true
 }
 
-func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string) ([]byte, bool) {
+func findMP4AtomCover(rs io.ReadSeeker, start, end int64, path []string, steps *int) ([]byte, bool) {
 	if len(path) == 0 || start >= end {
 		return nil, false
 	}
 	target := path[0]
 	pos := start
-	for pos+8 <= end {
-		if _, err := rs.Seek(pos, io.SeekStart); err != nil {
-			return nil, false
-		}
-		var hdr [8]byte
-		if _, err := io.ReadFull(rs, hdr[:]); err != nil {
-			return nil, false
-		}
-		size := int64(binary.BigEndian.Uint32(hdr[0:4]))
-		atomType := string(hdr[4:8])
-		headerLen := int64(8)
-		if size == 1 {
-			var ext [8]byte
-			if _, err := io.ReadFull(rs, ext[:]); err != nil {
-				return nil, false
-			}
-			size = int64(binary.BigEndian.Uint64(ext[:]))
-			headerLen = 16
-		} else if size == 0 {
-			size = end - pos
-		}
-		if size < headerLen || pos+size > end {
+	for pos+8 <= end && *steps < maxContainerSteps {
+		box, ok := nextISOBMFFBox(rs, pos, end)
+		if !ok {
 			break
 		}
-		payloadStart := pos + headerLen
-		payloadEnd := pos + size
-
-		if atomType == target {
+		*steps++
+		if box.Type == target {
 			if len(path) == 1 {
-				if payloadEnd-payloadStart <= 8 || payloadEnd-payloadStart-8 > maxArtworkBytes {
+				dataLen := box.End - box.PayloadStart - 8
+				if dataLen <= 0 || dataLen > maxArtworkBytes {
 					return nil, false
 				}
-				if _, err := rs.Seek(payloadStart+8, io.SeekStart); err != nil {
+				if _, err := rs.Seek(box.PayloadStart+8, io.SeekStart); err != nil {
 					return nil, false
 				}
-				data := make([]byte, payloadEnd-payloadStart-8)
+				data := make([]byte, dataLen)
 				if _, err := io.ReadFull(rs, data); err != nil {
 					return nil, false
 				}
 				return data, true
 			}
-			nextStart := payloadStart
-			if atomType == "meta" {
+			nextStart := box.PayloadStart
+			if box.Type == "meta" {
 				nextStart += 4
 			}
-			if found, ok := findMP4AtomCover(rs, nextStart, payloadEnd, path[1:]); ok {
+			if found, ok := findMP4AtomCover(rs, nextStart, box.End, path[1:], steps); ok {
 				return found, true
 			}
 		}
-		pos += size
+		pos = box.End
 	}
 	return nil, false
 }
