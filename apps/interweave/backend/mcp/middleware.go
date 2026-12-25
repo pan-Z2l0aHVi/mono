@@ -173,7 +173,7 @@ func buildHTTPHandler(inner http.Handler, cfg middlewareConfig) http.Handler {
 			writePlainError(w, http.StatusBadRequest, "failed to read request body")
 			return
 		}
-		bodyBytes := bodyBuf.Bytes()
+		bodyBytes := append([]byte(nil), bodyBuf.Bytes()...)
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 		rpcID := extractRequestID(bodyBytes)
 

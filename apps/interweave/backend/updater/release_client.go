@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
@@ -720,33 +721,9 @@ func (c *ReleaseClient) streamDownloadAndHash(
 	defer out.Close()
 
 	hasher := sha256.New()
-	limited := io.LimitReader(resp.Body, maxInstallerBytes+1)
-	buf := make([]byte, 32*1024)
-	var downloaded int64
-	lastReport := time.Time{}
-
-	for {
-		n, readErr := readWithIdleTimeout(ctx, limited, buf, downloadIdleTimeout)
-		if n > 0 {
-			downloaded += int64(n)
-			if downloaded > maxInstallerBytes {
-				return errors.New("安装包体积超出 512 MB 安全上限，已中止下载")
-			}
-			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
-				return fmt.Errorf("写入安装包失败: %w", writeErr)
-			}
-			_, _ = hasher.Write(buf[:n])
-			if onProgress != nil && (time.Since(lastReport) >= 100*time.Millisecond || (total > 0 && downloaded >= total)) {
-				lastReport = time.Now()
-				onProgress(DownloadProgress{Downloaded: downloaded, Total: total})
-			}
-		}
-		if readErr != nil {
-			if errors.Is(readErr, io.EOF) {
-				break
-			}
-			return fmt.Errorf("下载中断: %w", readErr)
-		}
+	downloaded, err := streamWithIdleTimeout(ctx, resp.Body, out, hasher, total, downloadIdleTimeout, onProgress)
+	if err != nil {
+		return err
 	}
 
 	if err := out.Sync(); err != nil {
@@ -763,28 +740,69 @@ func (c *ReleaseClient) streamDownloadAndHash(
 	return nil
 }
 
-func readWithIdleTimeout(ctx context.Context, r io.Reader, buf []byte, idleTimeout time.Duration) (int, error) {
-	type readResult struct {
-		n   int
-		err error
-	}
-	ch := make(chan readResult, 1)
-	go func() {
-		n, err := r.Read(buf)
-		ch <- readResult{n: n, err: err}
-	}()
+var errDownloadIdleTimeout = errors.New("下载连接长时间无响应（超时）")
 
-	timer := time.NewTimer(idleTimeout)
-	defer timer.Stop()
+func streamWithIdleTimeout(
+	ctx context.Context,
+	body io.ReadCloser,
+	out io.Writer,
+	hasher io.Writer,
+	total int64,
+	idleTimeout time.Duration,
+	onProgress func(DownloadProgress),
+) (int64, error) {
+	// 通过单个空闲定时器与 context.AfterFunc 关闭底层 resp.Body 来中断阻塞 Read，
+	// 避免每次 32 KiB 分块读取都创建 goroutine、channel 和 time.Timer。
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = body.Close()
+	})
+	defer stopCancel()
 
-	select {
-	case <-ctx.Done():
-		return 0, ctx.Err()
-	case <-timer.C:
-		return 0, errors.New("下载连接长时间无响应（超时）")
-	case res := <-ch:
-		return res.n, res.err
+	var idleTimedOut atomic.Bool
+	idleTimer := time.AfterFunc(idleTimeout, func() {
+		idleTimedOut.Store(true)
+		_ = body.Close()
+	})
+	defer idleTimer.Stop()
+
+	limited := io.LimitReader(body, maxInstallerBytes+1)
+	buf := make([]byte, 32*1024)
+	var downloaded int64
+	lastReport := time.Time{}
+
+	for {
+		n, readErr := limited.Read(buf)
+		if n > 0 {
+			if !idleTimedOut.Load() {
+				idleTimer.Reset(idleTimeout)
+			}
+			downloaded += int64(n)
+			if downloaded > maxInstallerBytes {
+				return downloaded, errors.New("安装包体积超出 512 MB 安全上限，已中止下载")
+			}
+			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
+				return downloaded, fmt.Errorf("写入安装包失败: %w", writeErr)
+			}
+			_, _ = hasher.Write(buf[:n])
+			if onProgress != nil && (time.Since(lastReport) >= 100*time.Millisecond || (total > 0 && downloaded >= total)) {
+				lastReport = time.Now()
+				onProgress(DownloadProgress{Downloaded: downloaded, Total: total})
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			if ctx.Err() != nil {
+				return downloaded, fmt.Errorf("下载中断: %w", ctx.Err())
+			}
+			if idleTimedOut.Load() {
+				return downloaded, fmt.Errorf("下载中断: %w", errDownloadIdleTimeout)
+			}
+			return downloaded, fmt.Errorf("下载中断: %w", readErr)
+		}
 	}
+	return downloaded, nil
 }
 
 // ParseChecksumForFile 按行严格解析 checksums.txt，规范化 "./" 前缀后要求目标文件名精确唯一命中。

@@ -1,12 +1,14 @@
 package updater
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +18,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestParseChecksumForFile(t *testing.T) {
@@ -420,5 +423,33 @@ func TestExtractAtomReleaseTagWithSlashFallback(t *testing.T) {
 	wantURL := "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.4.0"
 	if htmlURL != wantURL {
 		t.Fatalf("expected htmlURL %q, got %q", wantURL, htmlURL)
+	}
+}
+
+func TestStreamWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pw.Close()
+
+	var out, hasher bytes.Buffer
+	_, err := streamWithIdleTimeout(context.Background(), pr, &out, &hasher, 0, 40*time.Millisecond, nil)
+	if !errors.Is(err, errDownloadIdleTimeout) {
+		t.Fatalf("expected errDownloadIdleTimeout, got %v", err)
+	}
+}
+
+func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pw.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(25 * time.Millisecond)
+		cancel()
+	}()
+
+	var out, hasher bytes.Buffer
+	_, err := streamWithIdleTimeout(ctx, pr, &out, &hasher, 0, 2*time.Second, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

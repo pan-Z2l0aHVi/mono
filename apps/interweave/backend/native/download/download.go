@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
-const defaultDownloadTimeout = 10 * time.Minute
+const (
+	defaultDownloadTimeout         = 10 * time.Minute
+	downloadProgressReportInterval = 60 * time.Millisecond
+)
 
 // StreamFetcher 按 URL 拉取远端响应流，由调用方负责关闭。
 type StreamFetcher func(ctx context.Context, url string) (io.ReadCloser, error)
@@ -225,6 +228,7 @@ type progressWriter struct {
 	w          io.Writer
 	written    int64
 	totalBytes int64
+	lastReport time.Time
 	onProgress ProgressFunc
 }
 
@@ -232,10 +236,16 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	n, err := p.w.Write(b)
 	if n > 0 {
 		p.written += int64(n)
-		p.onProgress(Progress{
-			BytesWritten: p.written,
-			TotalBytes:   p.totalBytes,
-		})
+		now := time.Now()
+		// 底层回调本身节流至 60ms（与 Wails 服务层节流间隔对齐），减少高频 32 KiB 写入对上层回调的开销；
+		// 下载完成时的终态进度由调用方在 rename 后显式补发。
+		if p.lastReport.IsZero() || now.Sub(p.lastReport) >= downloadProgressReportInterval || (p.totalBytes > 0 && p.written >= p.totalBytes) {
+			p.lastReport = now
+			p.onProgress(Progress{
+				BytesWritten: p.written,
+				TotalBytes:   p.totalBytes,
+			})
+		}
 	}
 	return n, err
 }
