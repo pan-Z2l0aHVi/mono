@@ -22,6 +22,7 @@ type serialDispatcher struct {
 	mu     sync.Mutex
 	cond   *sync.Cond
 	queue  []func()
+	head   int
 	closed bool
 	done   chan struct{}
 }
@@ -50,16 +51,31 @@ func (d *serialDispatcher) run() {
 	defer close(d.done)
 	for {
 		d.mu.Lock()
-		for len(d.queue) == 0 && !d.closed {
+		for d.head >= len(d.queue) && !d.closed {
 			d.cond.Wait()
 		}
-		if d.closed && len(d.queue) == 0 {
+		if d.closed && d.head >= len(d.queue) {
+			d.queue = nil
+			d.head = 0
 			d.mu.Unlock()
 			return
 		}
-		fn := d.queue[0]
-		d.queue[0] = nil
-		d.queue = d.queue[1:]
+		fn := d.queue[d.head]
+		d.queue[d.head] = nil
+		d.head++
+		if d.head >= len(d.queue) {
+			if cap(d.queue) > 64 {
+				d.queue = nil
+			} else {
+				d.queue = d.queue[:0]
+			}
+			d.head = 0
+		} else if d.head >= 32 && d.head*2 >= len(d.queue) {
+			remaining := copy(d.queue, d.queue[d.head:])
+			clear(d.queue[remaining:])
+			d.queue = d.queue[:remaining]
+			d.head = 0
+		}
 		d.mu.Unlock()
 		fn()
 	}

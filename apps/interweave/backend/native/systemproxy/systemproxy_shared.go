@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/internal/xdg"
@@ -32,11 +33,18 @@ type gsettingsEndpoint struct {
 // gsettingsDesktops 是会走 gsettings 的桌面集合（归一后的名字）；其余桌面直接回落环境变量。
 var gsettingsDesktops = map[string]bool{"GNOME": true, "UNITY": true, "CINNAMON": true, "MATE": true}
 
+type gsettingsSnapshot struct {
+	at      time.Time
+	absent  bool
+	entries map[string]gsettingsEndpoint
+}
+
 /*
  * linuxGSettingsProxy 封装 GNOME 系桌面的 gsettings 静态代理读取与 5 秒读缓存。
  *
  * 并发与容错不变量：
  *   - 入口先检查 req.Context().Err()，已取消请求不触发刷新；
+ *   - 缓存命中走 atomic.Pointer 不可变快照无锁快路径，高并发请求不争抢刷新锁；
  *   - 单次刷新共享同一份 timeout 预算（默认 2s），5 次读取总持锁时间严格封顶；
  *   - 遇 exec.ErrNotFound 永久标记 absent，进程期不再重复 fork；
  *   - 瞬时错误或超时不覆盖既有缓存，防止单次 D-Bus 抖动毒化全进程代理 5 秒。
@@ -48,6 +56,7 @@ type linuxGSettingsProxy struct {
 	ttl     time.Duration
 	timeout time.Duration
 
+	snap       atomic.Pointer[gsettingsSnapshot]
 	sem        chan struct{}
 	onLockWait func() // 仅单测用于确定性观察等锁入口，生产为 nil
 	at         time.Time
@@ -125,7 +134,27 @@ func (p *linuxGSettingsProxy) unlock() {
 	<-p.sem
 }
 
+func (p *linuxGSettingsProxy) publishSnapshotLocked() {
+	p.snap.Store(&gsettingsSnapshot{
+		at:      p.at,
+		absent:  p.absent,
+		entries: p.entries,
+	})
+}
+
 func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string) (gsettingsEndpoint, error) {
+	if err := reqCtx.Err(); err != nil {
+		return gsettingsEndpoint{}, err
+	}
+	if snap := p.snap.Load(); snap != nil {
+		if snap.absent {
+			return gsettingsEndpoint{}, nil
+		}
+		if !snap.at.IsZero() && p.now().Sub(snap.at) < p.ttl {
+			return snap.entries[scheme], nil
+		}
+	}
+
 	if err := p.lock(reqCtx); err != nil {
 		return gsettingsEndpoint{}, err
 	}
@@ -151,6 +180,7 @@ func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string)
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
 			p.absent = true
+			p.publishSnapshotLocked()
 			return gsettingsEndpoint{}, nil
 		}
 		return gsettingsEndpoint{}, err
@@ -158,6 +188,7 @@ func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string)
 	if parseGSettingsValue(rawMode) != "manual" {
 		p.entries = map[string]gsettingsEndpoint{}
 		p.at = p.now()
+		p.publishSnapshotLocked()
 		return gsettingsEndpoint{}, nil
 	}
 
@@ -167,6 +198,7 @@ func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string)
 		if hostErr != nil {
 			if errors.Is(hostErr, exec.ErrNotFound) {
 				p.absent = true
+				p.publishSnapshotLocked()
 				return gsettingsEndpoint{}, nil
 			}
 			return gsettingsEndpoint{}, hostErr
@@ -175,6 +207,7 @@ func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string)
 		if portErr != nil {
 			if errors.Is(portErr, exec.ErrNotFound) {
 				p.absent = true
+				p.publishSnapshotLocked()
 				return gsettingsEndpoint{}, nil
 			}
 			return gsettingsEndpoint{}, portErr
@@ -191,6 +224,7 @@ func (p *linuxGSettingsProxy) endpointFor(reqCtx context.Context, scheme string)
 	}
 	p.entries = next
 	p.at = p.now()
+	p.publishSnapshotLocked()
 	return p.entries[scheme], nil
 }
 

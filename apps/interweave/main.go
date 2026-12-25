@@ -261,7 +261,15 @@ func main() {
 	}
 }
 
+type shutdownStage struct {
+	name string
+	fn   func()
+}
+
 func runShutdownStage(stage string, fn func()) {
+	if fn == nil {
+		return
+	}
 	start := time.Now()
 	watchdog := time.AfterFunc(2*time.Second, func() {
 		log.Printf("interweave: shutdown stage %q still running after 2s", stage)
@@ -271,6 +279,22 @@ func runShutdownStage(stage string, fn func()) {
 	if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
 		log.Printf("interweave: shutdown stage %q finished in %s", stage, elapsed.Round(time.Millisecond))
 	}
+}
+
+// runParallelShutdownStages 并发执行互无依赖的收尾阶段，降低退出总等待时长。
+func runParallelShutdownStages(stages ...shutdownStage) {
+	var wg sync.WaitGroup
+	for _, st := range stages {
+		if st.fn == nil {
+			continue
+		}
+		wg.Add(1)
+		go func(s shutdownStage) {
+			defer wg.Done()
+			runShutdownStage(s.name, s.fn)
+		}(st)
+	}
+	wg.Wait()
 }
 
 func run() error {
@@ -717,10 +741,17 @@ func run() error {
 	}
 	app.OnShutdown(func() {
 		runShutdownStage("webPreviews.Shutdown", webPreviews.ShutdownOnUI)
-		runShutdownStage("updaterCtrl.Shutdown", updaterCtrl.Shutdown)
-		if mcpServer != nil {
-			runShutdownStage("mcpServer.Close", mcpServer.Close)
+		// updater 与 MCP 彼此独立且均需在关闭库运行时前排空，并发收尾以缩短退出延迟。
+		parallelStages := []shutdownStage{
+			{name: "updaterCtrl.Shutdown", fn: updaterCtrl.Shutdown},
 		}
+		if mcpServer != nil {
+			parallelStages = append(parallelStages, shutdownStage{
+				name: "mcpServer.Close",
+				fn:   mcpServer.Close,
+			})
+		}
+		runParallelShutdownStages(parallelStages...)
 		runShutdownStage("rt.Close", func() {
 			if err := rt.Close(); err != nil {
 				log.Printf("interweave: close library runtime failed: %v", err)
