@@ -27,10 +27,19 @@ func TestPR1FilePathIndexCaseOnlySelfRename(t *testing.T) {
 	if conflicts := idx.Conflicts(newPath, "src-1"); len(conflicts) != 0 {
 		t.Fatalf("expected zero conflicts for self-rename, got %+v", conflicts)
 	}
-	// Another source targeting the same path on case-insensitive FS MUST conflict.
+	// Another source targeting the exact same path must always conflict on every OS.
+	if conflicts := idx.Conflicts(oldPath, "src-other"); len(conflicts) != 1 {
+		t.Fatalf("expected 1 conflict for other source on exact path, got %d", len(conflicts))
+	}
+	// Case-variant conflict only applies on case-insensitive platforms (darwin/windows),
+	// where PlatformPathKey folds case; on Linux paths are case-sensitive so Photo.JPG != photo.jpg.
 	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		if conflicts := idx.Conflicts(newPath, "src-other"); len(conflicts) != 1 {
 			t.Fatalf("expected 1 conflict for other source on case-insensitive FS, got %d", len(conflicts))
+		}
+	} else {
+		if conflicts := idx.Conflicts(newPath, "src-other"); len(conflicts) != 0 {
+			t.Fatalf("expected 0 conflicts for different-case path on case-sensitive FS, got %d", len(conflicts))
 		}
 	}
 
