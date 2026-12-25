@@ -173,7 +173,9 @@ func TestFullHTTPAuthAndUserLifecycle(t *testing.T) {
 		t.Fatalf("expected 200 refresh, got %d: %s", refRec.Code, refRec.Body.String())
 	}
 	var refResp authTokensResponse
-	_ = json.Unmarshal(refRec.Body.Bytes(), &refResp)
+	if err := json.Unmarshal(refRec.Body.Bytes(), &refResp); err != nil {
+		t.Fatalf("unmarshal refresh response: %v", err)
+	}
 
 	replayRec := doJSON(t, router, http.MethodPost, "/v1/auth/refresh", "", map[string]any{
 		"refresh_token": regResp.RefreshToken,
@@ -192,13 +194,23 @@ func TestFullHTTPAuthAndUserLifecycle(t *testing.T) {
 		"email":    "alice@example.com",
 		"password": "StrongPass123!",
 	})
+	if l1Rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 login 1, got %d: %s", l1Rec.Code, l1Rec.Body.String())
+	}
 	l2Rec := doJSON(t, router, http.MethodPost, "/v1/auth/login", "", map[string]any{
 		"email":    "alice@example.com",
 		"password": "StrongPass123!",
 	})
+	if l2Rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 login 2, got %d: %s", l2Rec.Code, l2Rec.Body.String())
+	}
 	var l1, l2 authTokensResponse
-	_ = json.Unmarshal(l1Rec.Body.Bytes(), &l1)
-	_ = json.Unmarshal(l2Rec.Body.Bytes(), &l2)
+	if err := json.Unmarshal(l1Rec.Body.Bytes(), &l1); err != nil {
+		t.Fatalf("unmarshal login 1 response: %v", err)
+	}
+	if err := json.Unmarshal(l2Rec.Body.Bytes(), &l2); err != nil {
+		t.Fatalf("unmarshal login 2 response: %v", err)
+	}
 
 	sessionsRec := doJSON(t, router, http.MethodGet, "/v1/users/me/sessions", l1.AccessToken, nil)
 	if sessionsRec.Code != http.StatusOK {
@@ -207,7 +219,9 @@ func TestFullHTTPAuthAndUserLifecycle(t *testing.T) {
 	var sessionsBody struct {
 		Sessions []sessionResponse `json:"sessions"`
 	}
-	_ = json.Unmarshal(sessionsRec.Body.Bytes(), &sessionsBody)
+	if err := json.Unmarshal(sessionsRec.Body.Bytes(), &sessionsBody); err != nil {
+		t.Fatalf("unmarshal sessions response: %v", err)
+	}
 	if len(sessionsBody.Sessions) != 2 {
 		t.Fatalf("expected 2 active sessions, got %d", len(sessionsBody.Sessions))
 	}
@@ -270,10 +284,20 @@ func TestDisabledUserHTTPStatus(t *testing.T) {
 		"email":    "dis@example.com",
 		"password": "StrongPass123!",
 	})
+	if regRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 register, got %d: %s", regRec.Code, regRec.Body.String())
+	}
 	var regResp authTokensResponse
-	_ = json.Unmarshal(regRec.Body.Bytes(), &regResp)
-	uid, _ := uuid.Parse(regResp.User.ID)
-	_ = store.SetUserStatus(uid, domain.UserStatusDisabled)
+	if err := json.Unmarshal(regRec.Body.Bytes(), &regResp); err != nil {
+		t.Fatalf("unmarshal register response: %v", err)
+	}
+	uid, err := uuid.Parse(regResp.User.ID)
+	if err != nil {
+		t.Fatalf("parse user id %q: %v", regResp.User.ID, err)
+	}
+	if err := store.SetUserStatus(uid, domain.UserStatusDisabled); err != nil {
+		t.Fatalf("set user status disabled: %v", err)
+	}
 
 	if rec := doJSON(t, router, http.MethodGet, "/v1/users/me", regResp.AccessToken, nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 for disabled user, got %d", rec.Code)
@@ -310,7 +334,9 @@ func TestLogoutAllEndpoint(t *testing.T) {
 		t.Fatalf("expected 201 register, got %d", rec.Code)
 	}
 	var first authTokensResponse
-	_ = json.Unmarshal(rec.Body.Bytes(), &first)
+	if err := json.Unmarshal(rec.Body.Bytes(), &first); err != nil {
+		t.Fatalf("unmarshal first auth response: %v", err)
+	}
 
 	rec = doJSON(t, router, http.MethodPost, "/v1/auth/login", "", map[string]any{
 		"email":    "logoutall@example.com",
@@ -320,7 +346,9 @@ func TestLogoutAllEndpoint(t *testing.T) {
 		t.Fatalf("expected 200 login, got %d", rec.Code)
 	}
 	var second authTokensResponse
-	_ = json.Unmarshal(rec.Body.Bytes(), &second)
+	if err := json.Unmarshal(rec.Body.Bytes(), &second); err != nil {
+		t.Fatalf("unmarshal second auth response: %v", err)
+	}
 
 	if rec := doJSON(t, router, http.MethodGet, "/v1/users/me", first.AccessToken, nil); rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on first session before logout-all, got %d body=%s", rec.Code, rec.Body.String())

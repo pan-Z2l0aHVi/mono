@@ -170,22 +170,33 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 		return ch, stop, markExited
 	}
 
-	_, stopW1, _ := startWorker(w1)
+	done1, stopW1, markW1Exited := startWorker(w1)
 
 	// Wait for w1 to become leader and process rows.
-	deadline := time.Now().Add(5 * time.Second)
+	start := time.Now()
+	deadline := start.Add(5 * time.Second)
+	var lastClean, lastDLQ int
+	var lastErr error
 	for time.Now().Before(deadline) {
+		select {
+		case err := <-done1:
+			markW1Exited()
+			t.Fatalf("w1 exited before processing rows (elapsed=%v, role=%q, healthy=%v, err=%v)", time.Since(start), w1.Role(), w1.Healthy(), err)
+		default:
+		}
 		var cleanCount, dlqCount int
-		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM cleaned_events`).Scan(&cleanCount)
-		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM raw_event_dead_letters`).Scan(&dlqCount)
-		if w1.Role() == worker.RoleLeader && cleanCount == 2 && dlqCount == 1 {
+		cleanErr := pool.QueryRow(ctx, `SELECT COUNT(*) FROM cleaned_events`).Scan(&cleanCount)
+		dlqErr := pool.QueryRow(ctx, `SELECT COUNT(*) FROM raw_event_dead_letters`).Scan(&dlqCount)
+		lastClean, lastDLQ = cleanCount, dlqCount
+		lastErr = errors.Join(cleanErr, dlqErr)
+		if lastErr == nil && w1.Role() == worker.RoleLeader && cleanCount == 2 && dlqCount == 1 {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	if w1.Role() != worker.RoleLeader || !w1.Healthy() {
-		t.Fatalf("w1 state: role=%q healthy=%v, want leader/true", w1.Role(), w1.Healthy())
+	if w1.Role() != worker.RoleLeader || !w1.Healthy() || lastClean != 2 || lastDLQ != 1 || lastErr != nil {
+		t.Fatalf("w1 state (elapsed=%v): role=%q healthy=%v clean=%d dlq=%d lastErr=%v, want leader/true clean=2 dlq=1 err=nil", time.Since(start), w1.Role(), w1.Healthy(), lastClean, lastDLQ, lastErr)
 	}
 
 	// Start w2 while w1 is leader -> w2 must stay standby and healthy.

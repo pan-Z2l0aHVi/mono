@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -179,12 +180,23 @@ func TestInflightLimitIsolatesHealthProbes(t *testing.T) {
 	router := NewRouter(RouterDeps{Logger: testLogger(), HTTP: httpCfg, StorePing: store.Ping, Ingest: svc, Ready: &ready})
 
 	done := make(chan int, 1)
+	var releaseOnce sync.Once
+	release := func() {
+		releaseOnce.Do(func() { close(store.release) })
+	}
+	var drained atomic.Bool
 	go func() {
 		req := httptest.NewRequest(http.MethodPost, "/v1/ingest", bytes.NewBufferString(`{"event":"pv","timestamp":1765274758000,"payload":{}}`))
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		done <- rec.Code
 	}()
+	t.Cleanup(func() {
+		release()
+		if !drained.Load() {
+			<-done
+		}
+	})
 
 	<-store.started
 
@@ -206,8 +218,10 @@ func TestInflightLimitIsolatesHealthProbes(t *testing.T) {
 		}
 	}
 
-	close(store.release)
-	if code := <-done; code != http.StatusAccepted {
+	release()
+	code := <-done
+	drained.Store(true)
+	if code != http.StatusAccepted {
 		t.Fatalf("first ingest status=%d, want 202", code)
 	}
 }
