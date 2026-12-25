@@ -3,18 +3,23 @@ import type { UserConfig } from 'vite-plus'
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
-const INTERWEAVE_SRC_FILES = ['apps/interweave/frontend/src/**/*.{js,ts,jsx,tsx,vue}']
+const INTERWEAVE_SRC_FILES = ['apps/interweave/frontend/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}']
 const APP_SRC_FILES = [
-  'apps/vue-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
-  'apps/react-web-ui-demo/src/**/*.{js,ts,jsx,tsx,vue}',
-  'apps/dev-kit-demo/src/**/*.{js,ts,jsx,tsx,vue}',
+  'apps/vue-web-ui-demo/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
+  'apps/react-web-ui-demo/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
+  'apps/dev-kit-demo/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
+  'apps/interweave-demo/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
+  'apps/official-website/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
+  'apps/interweave/extensions/text-editor/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
   ...INTERWEAVE_SRC_FILES
 ]
 const TEST_FILES = ['**/*.{test,spec}.{js,ts,jsx,tsx}']
 const APP_WEB_UI_EXEMPT_FILES = [
   ...TEST_FILES,
   // codeblock-sandbox 的 iframe 运行时入口需要向沙箱全量注册 web-ui 自定义元素。
-  'apps/dev-kit-demo/src/sandbox-client.ts'
+  'apps/dev-kit-demo/src/sandbox-client.ts',
+  // text-editor 扩展通过宿主 import-map 外部化共享运行时模块 `@greypan/web-ui`。
+  'apps/interweave/extensions/text-editor/src/index.ts'
 ]
 const INTERWEAVE_WAILS_RUNTIME_ALLOWLIST = [
   'apps/interweave/frontend/src/app/index.vue',
@@ -431,6 +436,8 @@ export default {
   },
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only'
+    silent: isVerbose ? false : 'passed-only',
+    env: { CI: isCI ? 'true' : '' },
+    attachmentsDir: '.vitest-attachments'
   }
 } satisfies UserConfig

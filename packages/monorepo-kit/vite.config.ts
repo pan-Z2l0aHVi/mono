@@ -13,9 +13,9 @@ const sharedPack = {
   root: resolve(import.meta.dirname, 'src'),
   // pack 在 node 平台默认输出 `.mjs` / `.d.mts`，而 exports 指向 `.js` / `.d.ts`。
   fixedExtension: false,
-  sourcemap: true,
+  sourcemap: !isCI,
   dts: {
-    sourcemap: true
+    sourcemap: !isCI
   }
 } as const
 
@@ -51,6 +51,8 @@ export default {
   test: {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
+    env: { CI: isCI ? 'true' : '' },
+    attachmentsDir: '.vitest-attachments',
     // git 夹具（git-hooks-status / changeset-required）每个用例都要 spawn
     // 几十次 git 子进程，默认逐用例 5s 超时；与同包其它文件并行时会因 CPU 抢占超时，
     // 串行执行换取稳定。

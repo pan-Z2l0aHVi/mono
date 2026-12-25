@@ -1,8 +1,17 @@
-// Vite 配置文件的适配面：dev 证书、浏览器测试的 API 端口与全仓统一的 Rolldown vendor 分包
+// Vite 配置文件的适配面：dev 证书、浏览器测试的 API 端口、通用构建/测试默认值与全仓统一的 Rolldown vendor 分包
 // helper 都在 `vite.config.ts` 求值时生效，不是提交边界上的判定，所以是 Vite 子入口而不是主入口。
 // 主入口不导出它们：入口的消费者是 Node 脚本，不该为了这些配置符号把 Vite 的类型面摊给每个 import。
 
-export { devHttpsPlugin, type DevHttpsOptions } from './dev-https'
+export {
+  BROWSER_LIST,
+  BROWSER_TARGET,
+  baseTestConfig,
+  resolveAppLogLevel,
+  resolveBuildEnv,
+  type BaseTestConfig,
+  type BuildEnv
+} from './defaults'
+export { devHttpsPlugin, resolveDevCertDir, type DevHttpsOptions } from './dev-https'
 export { testPorts, type TestPortsPluginOptions } from './ports'
 export { preloadChunksPlugin, type PreloadChunksOptions } from './preload-chunks'
 export {
