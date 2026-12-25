@@ -11,7 +11,7 @@ import {
   SourceType,
   TagColor
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { filterAndSort, toResourceView, useLibraryStore } from '../library'
+import { filterAndSort, onPendingDeleteCommitted, toResourceView, useLibraryStore } from '../library'
 
 type ResourceDTOOverride = Omit<Partial<ResourceDTO>, 'sources'> & { sources?: Array<Partial<SourceDTO>> }
 
@@ -616,5 +616,40 @@ describe('useLibraryStore（Pinia 集成）', () => {
     expect(store.aiFilter).toBeNull()
     expect(store.useAiOrder).toBe(false)
     expect(store.hasActiveFilter).toBe(false)
+  })
+
+  it('pendingDeleteIds 驱动 activeResources 过滤，commitPendingDelete 原子移除并向订阅者广播', () => {
+    const store = useLibraryStore()
+    store.setResources([dto({ id: 'r1' }), dto({ id: 'r2', title: 'Two' }), dto({ id: 'r3', title: 'Three' })])
+
+    const committedBatches: string[][] = []
+    const unsubscribe = onPendingDeleteCommitted(ids => {
+      committedBatches.push([...ids])
+    })
+
+    try {
+      store.markPendingDelete(['r1', 'r2'])
+      expect(store.activeResources.map(r => r.id)).toEqual(['r3'])
+      expect(store.filteredResources.map(r => r.id)).toEqual(['r3'])
+
+      // 后台全量刷新 setResources 时，pendingDeleteIds 中的条目保持隐藏不闪回
+      store.setResources([dto({ id: 'r1' }), dto({ id: 'r2', title: 'Two' }), dto({ id: 'r3', title: 'Three' })])
+      expect(store.activeResources.map(r => r.id)).toEqual(['r3'])
+
+      // 撤销恢复 r2
+      store.restorePendingDelete(['r2'])
+      expect(store.activeResources.map(r => r.id)).toEqual(['r2', 'r3'])
+
+      // 同 tick 连续提交两个不同批次：每次广播独立携带该批次 id 且 resources 已同步清理
+      store.markPendingDelete(['r3'])
+      store.commitPendingDelete(['r1'])
+      store.commitPendingDelete(['r3'])
+
+      expect(store.resources.map(r => r.id)).toEqual(['r2'])
+      expect(store.pendingDeleteIdSet.size).toBe(0)
+      expect(committedBatches).toEqual([['r1'], ['r3']])
+    } finally {
+      unsubscribe()
+    }
   })
 })

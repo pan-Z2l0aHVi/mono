@@ -386,4 +386,164 @@ describe('map/mapSession', () => {
     session.dispose()
     scope.stop()
   })
+
+  it('hiddenResourceIds 乐观过滤画布、恒星计数、搜索候选与抽屉，并自动清空命中的 focusedTarget', async () => {
+    const h = createHarness()
+    h.getLocalMapPage.mockResolvedValueOnce(
+      fromPartial<LocalMapDTO>({
+        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+        resources: [
+          {
+            id: 'res-1',
+            title: 'Shared Spec',
+            note: '',
+            kind: 'document' as ResourceKind,
+            created_at: 1,
+            updated_at: 1,
+            sources: [],
+            tags: []
+          },
+          {
+            id: 'res-2',
+            title: 'Other Spec',
+            note: '',
+            kind: 'document' as ResourceKind,
+            created_at: 2,
+            updated_at: 2,
+            sources: [],
+            tags: []
+          }
+        ],
+        total: 2,
+        has_more: false,
+        cooccurring_tags: []
+      })
+    )
+    const hidden = ref<ReadonlySet<string>>(new Set())
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useMapSession(h.runtime, {
+        hasOpenOverlays: () => false,
+        hiddenResourceIds: () => hidden.value,
+        reportError: vi.fn<(cause: unknown, fallback: string) => void>()
+      })
+    )!
+
+    await session.loadUniverse()
+    session.focusTarget({ kind: 'planet', id: 'res-1' })
+    session.openStarDrawer('tag-a')
+    await Promise.resolve()
+
+    expect(session.drawerResources.value.map(r => r.id)).toEqual(['res-1', 'res-2'])
+    expect(session.drawerTotal.value).toBe(2)
+
+    // 标记 res-1 乐观隐藏
+    hidden.value = new Set(['res-1'])
+    await nextTick()
+
+    expect(session.renderUniverse.value.planets).toHaveLength(0)
+    expect(session.renderUniverse.value.stars.find(s => s.id === 'tag-a')?.resourceCount).toBe(1)
+    expect(session.renderUniverse.value.stars.find(s => s.id === 'tag-b')?.resourceCount).toBe(0)
+    expect(session.totalResourceCount.value).toBe(1)
+    expect(session.searchCandidates.value.some(c => c.id === 'res-1')).toBe(false)
+    expect(session.drawerResources.value.map(r => r.id)).toEqual(['res-2'])
+    expect(session.drawerTotal.value).toBe(1)
+    expect(session.focusedTarget.value).toBeNull()
+
+    // 撤销恢复：重新可见
+    hidden.value = new Set()
+    await nextTick()
+    expect(session.renderUniverse.value.planets).toHaveLength(1)
+    expect(session.totalResourceCount.value).toBe(2)
+    expect(session.drawerResources.value.map(r => r.id)).toEqual(['res-1', 'res-2'])
+    expect(session.drawerTotal.value).toBe(2)
+
+    session.dispose()
+    scope.stop()
+  })
+
+  it('pruneCommittedResources 扣减抽屉总数并作废在途抽屉请求，避免旧响应复活已删资源', async () => {
+    const h = createHarness()
+    let resolveInFlight!: (dto: LocalMapDTO) => void
+    const res1Dto = {
+      id: 'res-1',
+      title: 'Shared Spec',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 1,
+      updated_at: 1,
+      sources: [],
+      tags: []
+    }
+    const res2Dto = {
+      id: 'res-2',
+      title: 'Other Spec',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 2,
+      updated_at: 2,
+      sources: [],
+      tags: []
+    }
+    h.getLocalMapPage
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [res1Dto, res2Dto],
+          total: 2,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveInFlight = resolve
+          })
+      )
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [res2Dto],
+          total: 1,
+          has_more: false,
+          cooccurring_tags: []
+        })
+      )
+
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useMapSession(h.runtime, {
+        hasOpenOverlays: () => false,
+        reportError: vi.fn<(cause: unknown, fallback: string) => void>()
+      })
+    )!
+
+    await session.loadUniverse()
+    session.openStarDrawer('tag-a')
+    await Promise.resolve()
+
+    // 发起抽屉刷新，在途期间 res-1 提交删除
+    const inFlightRefresh = session.refreshOpenDrawer()
+    session.pruneCommittedResources(['res-1'])
+
+    // 旧在途响应返回含 res-1 的列表，应被 seq 校验丢弃
+    resolveInFlight(
+      fromPartial<LocalMapDTO>({
+        focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+        resources: [res1Dto, res2Dto],
+        total: 2,
+        has_more: false,
+        cooccurring_tags: []
+      })
+    )
+    await inFlightRefresh
+    await Promise.resolve()
+
+    expect(session.drawerResources.value.map(r => r.id)).toEqual(['res-2'])
+    expect(session.drawerTotal.value).toBe(1)
+
+    session.dispose()
+    scope.stop()
+  })
 })

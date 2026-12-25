@@ -21,7 +21,7 @@ import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
-import { useConfirmQueue } from '@/composables/use-confirm-queue'
+import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
@@ -52,7 +52,6 @@ const props = defineProps<{
   runtime?: LibraryRuntime
 }>()
 
-const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-dialog/index.vue'))
 const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
@@ -155,10 +154,10 @@ const {
 })
 
 const selectedResource = computed(
-  () => libraryStore.resources.find(resource => resource.id === activeResourceId.value) ?? null
+  () => libraryStore.activeResources.find(resource => resource.id === activeResourceId.value) ?? null
 )
 const activeTagTarget = computed(
-  () => libraryStore.resources.find(resource => resource.id === tagTargetId.value) ?? null
+  () => libraryStore.activeResources.find(resource => resource.id === tagTargetId.value) ?? null
 )
 
 // ==================== 多媒体播放与悬停控制器 ====================
@@ -171,7 +170,7 @@ const audioController = useGalleryAudioController({
 })
 
 function handleMediaMetaObserved(sourceId: string, width: number, height: number, durationMs: number) {
-  const source = libraryStore.resources.flatMap(item => item.sources).find(item => item.id === sourceId)
+  const source = libraryStore.activeResources.flatMap(item => item.sources).find(item => item.id === sourceId)
   const needsBackfill =
     Boolean(source) &&
     ((width > 0 && (source?.width ?? 0) <= 0) ||
@@ -224,7 +223,7 @@ watch(selectionMode, entering => {
 })
 
 watch(
-  () => libraryStore.resources,
+  () => libraryStore.activeResources,
   resources => {
     const idSet = new Set(resources.map(item => item.id))
     if (activeResourceId.value && !idSet.has(activeResourceId.value)) {
@@ -417,7 +416,7 @@ function editResourceTags(resource: ResourceView) {
 }
 
 async function handleSaveTags(resourceId: string, names: string[]) {
-  const target = libraryStore.resources.find(item => item.id === resourceId)
+  const target = libraryStore.activeResources.find(item => item.id === resourceId)
   if (!target) return
   const updated = await saveTags(target.id, names)
   if (updated) {
@@ -448,54 +447,32 @@ async function handleConvertToLocalFile(resource: ResourceView) {
   }
 }
 
-// ==================== 删除确认队列 ====================
-const confirmQueue = useConfirmQueue({ reportError })
-const { open: confirmOpen, busy: confirmBusy, request: confirmRequest, buttonLabel: confirmButtonLabel } = confirmQueue
+// ==================== 延迟删除与撤销 ====================
+const { scheduleDeleteResources } = useDeferredResourceDelete({ deleteResources })
+
+function finishDelete(acceptedIds: string[]) {
+  if (activeResourceId.value && acceptedIds.includes(activeResourceId.value)) {
+    detailOpen.value = false
+    previewOpen.value = false
+    activeResourceId.value = null
+  }
+}
 
 function requestDeleteResource(resource: ResourceView) {
-  confirmQueue.openDialog({
-    title: `移除「${resource.title}」？`,
-    busyTitle: '正在移除…',
-    message: '仅从资源库移除记录，不会删除本地原文件。',
-    confirmLabel: '移除',
-    danger: true,
-    compact: true,
-    action: async () => {
-      const { deletedIds } = await deleteResources([resource.id])
-      if (deletedIds.length > 0) {
-        libraryStore.removeResources(deletedIds)
-        if (activeResourceId.value && deletedIds.includes(activeResourceId.value)) {
-          detailOpen.value = false
-          previewOpen.value = false
-          activeResourceId.value = null
-        }
-      }
-    }
+  scheduleDeleteResources({
+    resources: [resource],
+    onAfterHide: finishDelete
   })
 }
 
 function requestDeleteSelected() {
   if (selectedResources.value.length === 0) return
   const targets = [...selectedResources.value]
-  confirmQueue.openDialog({
-    title: `移除选中的 ${targets.length} 项媒体？`,
-    busyTitle: '正在批量移除…',
-    message: '仅从资源库移除记录，不会删除本地原文件。',
-    confirmLabel: '移除',
-    danger: true,
-    compact: true,
-    action: async () => {
-      const ids = targets.map(item => item.id)
-      const { deletedIds } = await deleteResources(ids)
-      if (deletedIds.length > 0) {
-        libraryStore.removeResources(deletedIds)
-        if (activeResourceId.value && deletedIds.includes(activeResourceId.value)) {
-          detailOpen.value = false
-          previewOpen.value = false
-          activeResourceId.value = null
-        }
-        exitSelectionMode()
-      }
+  scheduleDeleteResources({
+    resources: targets,
+    onAfterHide: acceptedIds => {
+      finishDelete(acceptedIds)
+      exitSelectionMode()
     }
   })
 }
@@ -728,19 +705,6 @@ function goForward() {
       :tag-colors="libraryStore.tagColors"
       :busy="pendingResourceIds.includes(activeTagTarget?.id ?? '')"
       @save="handleSaveTags"
-    />
-
-    <ConfirmDialog
-      :open="confirmOpen"
-      :title="confirmRequest?.title ?? ''"
-      :busy-title="confirmRequest?.busyTitle"
-      :message="confirmRequest?.message ?? ''"
-      :confirm-label="confirmButtonLabel"
-      :danger="confirmRequest?.danger ?? false"
-      :busy="confirmBusy"
-      :compact="confirmRequest?.compact ?? false"
-      @confirm="confirmQueue.confirm()"
-      @cancel="confirmQueue.cancel()"
     />
 
     <RestoreDialog

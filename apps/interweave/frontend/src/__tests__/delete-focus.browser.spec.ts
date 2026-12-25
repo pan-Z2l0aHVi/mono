@@ -1,31 +1,31 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import { describe, expect, it } from 'vite-plus/test'
-import { userEvent } from 'vite-plus/test/browser'
+import { toast } from '@greypan/web-ui/components/toast'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
-import { query } from '@/__tests__/test-utils'
-import type { ResourceView } from '@/stores/library'
+import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
+import { __resetUndoToastManagerForTest } from '@/composables/use-undo-toast'
+import { useLibraryStore } from '@/stores/library'
 
+import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import ConfirmDialog from '../components/confirm-dialog/index.vue'
 import ResourceList from '../pages/library/-components/resource-list/index.vue'
 
-function resource(id: string): ResourceView {
+function resourceDto(id: string): ResourceDTO {
   return {
     id,
     title: id,
     note: '',
-    createdAt: 1,
-    updatedAt: 1,
-    sources: [],
-    preferred: null,
-    tags: [],
-    tagNames: [],
-    available: true,
     kind: ResourceKind.ResourceKindImage,
-    sizeBytes: 0
+    size_bytes: 0,
+    manual: true,
+    created_at: 1,
+    updated_at: 1,
+    sources: [],
+    tags: []
   }
 }
 
@@ -37,19 +37,36 @@ async function waitFor(condition: () => boolean, label: string) {
   throw new Error(label)
 }
 
-describe('删除确认后的焦点恢复', () => {
-  it('对话框关闭后聚焦最邻近的剩余资源', async () => {
+describe('延迟删除后的焦点恢复', () => {
+  beforeEach(() => {
+    __resetUndoToastManagerForTest()
+    toast._reset()
+  })
+
+  afterEach(() => {
+    __resetUndoToastManagerForTest()
+    toast._reset()
+  })
+
+  it('直接乐观隐藏并弹撤销提示后聚焦最邻近的剩余资源', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useLibraryStore()
+    store.setResources([resourceDto('first'), resourceDto('second')])
+
     const host = document.createElement('div')
     document.body.append(host)
-    const resources = ref([resource('first'), resource('second')])
-    const open = ref(false)
     const list = ref<{ focusNearest(index: number): void }>()
+    const { scheduleDeleteResources } = useDeferredResourceDelete({
+      deleteResources: async ids => ({ deletedIds: ids, failedIds: [] })
+    })
+
     const app = createApp({
       setup: () => () =>
         h('div', [
           h(ResourceList, {
             ref: list,
-            resources: resources.value,
+            resources: store.activeResources,
             activeResourceId: null,
             checkedIds: [],
             selectionMode: false,
@@ -61,43 +78,27 @@ describe('删除确认后的焦点恢复', () => {
             resolveDefaultOpenWith: async () => '',
             resolveDefaultOpenWithIcon: () => Promise.resolve(null),
             fileManagerIconUrl: null
-          }),
-          h(ConfirmDialog, {
-            open: open.value,
-            title: '删除资源',
-            message: '确认删除',
-            confirmLabel: '删除',
-            busy: false,
-            danger: true,
-            compact: false,
-            onConfirm: () => {
-              resources.value = resources.value.slice(1)
-              open.value = false
-            },
-            onClosed: () => {
-              void nextTick(() => list.value?.focusNearest(0))
-            }
           })
         ])
     })
+    app.use(pinia)
+
     try {
       app.mount(host)
       await waitFor(() => Boolean(host.querySelector('[data-resource-id="first"]')), '列表未渲染')
       const first = host.querySelector<HTMLElement>('[data-resource-id="first"]')!
       first.focus()
-      open.value = true
-      await nextTick()
-      const dialog = host.querySelector('web-ui-dialog')!
-      await dialog.updateComplete
-      await waitFor(
-        () => Boolean(dialog.shadowRoot?.querySelector<HTMLDialogElement>('dialog')?.open),
-        '确认对话框未打开'
-      )
-      const confirm = [...host.querySelectorAll('web-ui-button')].find(button => button.textContent?.trim() === '删除')!
-      await userEvent.click(query(confirm.shadowRoot, 'button'))
+      const target = store.activeResources[0]!
+      scheduleDeleteResources({
+        resources: [target],
+        onAfterHide: () => {
+          void nextTick(() => list.value?.focusNearest(0))
+        }
+      })
+
       await waitFor(
         () => document.activeElement?.getAttribute('data-resource-id') === 'second',
-        '关闭后焦点未到剩余资源'
+        '乐观隐藏后焦点未到剩余资源'
       )
       expect(document.activeElement?.getAttribute('data-resource-id')).toBe('second')
     } finally {

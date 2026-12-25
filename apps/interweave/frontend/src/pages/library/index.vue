@@ -30,6 +30,7 @@ import {
   onMenuAction
 } from '@/composables/menu-actions'
 import { useConfirmQueue } from '@/composables/use-confirm-queue'
+import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
@@ -207,8 +208,8 @@ const {
   previewLease
 })
 
+const { scheduleDeleteResources } = useDeferredResourceDelete({ deleteResources })
 const resourceListRef = ref<InstanceType<typeof ResourceList>>()
-let pendingDeleteFocus: number | null = null
 const AddDialog = defineAsyncComponent(() => import('@/pages/library/-components/add-dialog/index.vue'))
 const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-dialog/index.vue'))
 const DuplicateConfirmDialog = defineAsyncComponent(
@@ -266,7 +267,7 @@ onScopeDispose(() => {
 
 const visibleResources = computed(() => store.filteredResources)
 const selectedResource = computed(
-  () => store.resources.find(resource => resource.id === activeResourceId.value) ?? null
+  () => store.activeResources.find(resource => resource.id === activeResourceId.value) ?? null
 )
 const {
   selectionMode,
@@ -283,7 +284,7 @@ const {
   selectAll
 } = useLibrarySelection({
   visibleResources,
-  resources: computed(() => store.resources),
+  resources: computed(() => store.activeResources),
   detailOpen: detailOpenView,
   stopResourceRename
 })
@@ -442,20 +443,15 @@ function setDetailOpen(open: boolean) {
 }
 
 function requestDeleteResource(resource: ResourceView) {
-  confirmQueue.openDialog({
-    title: '删除资源',
-    message: `删除「${resource.title}」后无法恢复。`,
-    confirmLabel: '删除',
-    danger: true,
-    action: async () => {
-      const index = visibleResources.value.findIndex(item => item.id === resource.id)
-      const { deletedIds, error } = await deleteResources([resource.id])
-      if (deletedIds.length) {
-        store.removeResources(deletedIds)
-        if (deletedIds.includes(resource.id) && !detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
-        finishDelete(deletedIds)
+  const index = visibleResources.value.findIndex(item => item.id === resource.id)
+  scheduleDeleteResources({
+    resources: [resource],
+    onAfterHide: acceptedIds => {
+      const shouldFocus = !detailOpen.value
+      finishDelete(acceptedIds)
+      if (shouldFocus) {
+        void nextTick(() => resourceListRef.value?.focusNearest(Math.max(index, 0)))
       }
-      if (error) throw error
     }
   })
 }
@@ -463,24 +459,19 @@ function requestDeleteResource(resource: ResourceView) {
 function requestDeleteSelected() {
   const ids = [...checkedIds.value]
   if (!ids.length) return
-  confirmQueue.openDialog({
-    title: '删除资源',
-    message: `删除选中的 ${ids.length} 个资源后无法恢复。`,
-    confirmLabel: '删除',
-    danger: true,
-    action: async () => {
-      const index = visibleResources.value.findIndex(item => ids.includes(item.id))
-      const { deletedIds, error } = await deleteResources(ids)
-      if (deletedIds.length) {
-        store.removeResources(deletedIds)
-        if (!detailOpen.value) pendingDeleteFocus = Math.max(index, 0)
-        finishDelete(deletedIds)
+  const idSet = new Set(ids)
+  const targets = store.activeResources.filter(item => idSet.has(item.id))
+  if (!targets.length) return
+  const index = visibleResources.value.findIndex(item => idSet.has(item.id))
+  scheduleDeleteResources({
+    resources: targets,
+    onAfterHide: acceptedIds => {
+      const shouldFocus = !detailOpen.value
+      finishDelete(acceptedIds)
+      exitSelectionMode()
+      if (shouldFocus) {
+        void nextTick(() => resourceListRef.value?.focusNearest(Math.max(index, 0)))
       }
-      if (deletedIds.length === ids.length) {
-        selectionMode.value = false
-        checkedIds.value = []
-      }
-      if (error) throw error
     }
   })
 }
@@ -492,13 +483,6 @@ function finishDelete(deletedIds: string[]) {
     setDetailOpen(false)
     previewOpen.value = false
   }
-}
-
-function restoreDeletedFocus() {
-  if (pendingDeleteFocus === null) return
-  const index = pendingDeleteFocus
-  pendingDeleteFocus = null
-  void nextTick(() => resourceListRef.value?.focusNearest(index))
 }
 
 /*
@@ -870,7 +854,6 @@ onMounted(() => {
     :compact="confirmRequest?.compact ?? false"
     @confirm="confirmQueue.confirm()"
     @cancel="confirmQueue.cancel()"
-    @closed="restoreDeletedFocus"
   />
 
   <web-ui-back-top />

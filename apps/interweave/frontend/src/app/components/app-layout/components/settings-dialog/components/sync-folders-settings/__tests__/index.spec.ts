@@ -9,11 +9,13 @@ import type {
   WebUiSegmented,
   WebUiSwitch
 } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import { findByAriaDialogLabel } from '@/__tests__/test-utils'
+import { __resetUndoToastManagerForTest } from '@/composables/use-undo-toast'
 import { SyncExclusionKind, SyncFolderStatus, type LibraryRuntime, type SyncFolderDTO } from '@/services/library'
 
 import SyncFoldersSettings from '../index.vue'
@@ -108,6 +110,11 @@ async function flushPromises() {
 }
 
 describe('SyncFoldersSettings', () => {
+  afterEach(() => {
+    __resetUndoToastManagerForTest()
+    vi.restoreAllMocks()
+  })
+
   it('大目录预扫 (>20) 弹出确认框，取消勾选子目录时零 IPC 算术扣减预计文件数', async () => {
     const prescanFolder = vi.fn<LibraryRuntime['sync']['prescanFolder']>(async () => ({
       root_path: '/Users/demo/Big',
@@ -302,7 +309,9 @@ describe('SyncFoldersSettings', () => {
     }
   })
 
-  it('过滤规则支持双分段切换、通过限定目录选择器添加排除项、二次确认删除及关闭动画期内容留存', async () => {
+  it('过滤规则支持双分段切换、通过限定目录选择器添加排除项、toast 撤销移除及关闭动画期内容留存', async () => {
+    const toastInfo = vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    const toastClose = vi.spyOn(toast, 'close').mockImplementation(() => {})
     const chooseExclusionPaths = vi.fn<NonNullable<LibraryRuntime['sync']['chooseExclusionPaths']>>(async () => [
       '/Users/demo/Docs/sub/clip.mp4'
     ])
@@ -422,7 +431,7 @@ describe('SyncFoldersSettings', () => {
       expect(filterDialog.innerHTML).toContain('from-[#4aa8ff]')
       expect(filterDialog.innerHTML).toContain('bg-purple-100')
 
-      // 点击垃圾桶移除按钮：先弹出二次确认弹窗，未确认前不直接删除
+      // 点击垃圾桶移除按钮：不弹确认弹窗，立即隐藏并弹出撤销 toast
       const removeExclBtn = filterDialog.querySelector<HTMLElement>(
         'web-ui-button[aria-label="移除排除项 sub/clip.mp4"]'
       )!
@@ -430,16 +439,29 @@ describe('SyncFoldersSettings', () => {
       removeExclBtn.click()
       await nextTick()
       expect(removeExclusion).not.toHaveBeenCalled()
+      expect(findByAriaDialogLabel<WebUiDialog>(document.body, 'web-ui-dialog', '确认移除排除项')).toBeUndefined()
+      expect(middleEllipsisTexts(filterDialog)).not.toContain('sub/clip.mp4')
+      expect(toastInfo).toHaveBeenCalledTimes(1)
+      expect(toastInfo.mock.calls[0]![0]).toBe('已移除排除项「sub/clip.mp4」')
 
-      const confirmExclDialog = findByAriaDialogLabel<WebUiDialog>(document.body, 'web-ui-dialog', '确认移除排除项')!
-      expect(confirmExclDialog.open).toBe(true)
-      const confirmBtn = Array.from(confirmExclDialog.querySelectorAll<WebUiButton>('web-ui-button')).find(
-        btn => btn.textContent?.trim() === '移除'
+      // 点击撤销：排除项恢复，不调用后端 removeExclusion
+      const firstOptions = toastInfo.mock.calls[0]![1]
+      await firstOptions?.action?.onClick()
+      await nextTick()
+      expect(toastClose).toHaveBeenCalledTimes(1)
+      expect(middleEllipsisTexts(filterDialog)).toContain('sub/clip.mp4')
+      expect(removeExclusion).not.toHaveBeenCalled()
+
+      // 再次点击移除并等待 toast 到期（触发 onClose）：提交后端删除
+      const removeExclBtnAgain = filterDialog.querySelector<HTMLElement>(
+        'web-ui-button[aria-label="移除排除项 sub/clip.mp4"]'
       )!
-      confirmBtn.click()
+      removeExclBtnAgain.click()
+      await nextTick()
+      const secondOptions = toastInfo.mock.calls[1]![1]
+      secondOptions?.onClose?.('auto')
       await flushPromises()
       expect(removeExclusion).toHaveBeenCalledWith('ex-manual')
-      expect(confirmExclDialog.open).toBe(false)
 
       // 切换到「已删忽略」分段，可见防回流记录并复用 ResourceThumbnail 的类型底色图标
       const segmented = filterDialog.querySelector<WebUiSegmented>('web-ui-segmented')!
@@ -454,6 +476,137 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       expect(filterDialog.open).toBe(false)
       expect(middleEllipsisTexts(filterDialog)).toContain('removed.mp4')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('先关闭过滤规则弹窗后 toast 到期仍可正常提交并更新父级状态', async () => {
+    const toastInfo = vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    const removeExclusion = vi.fn<LibraryRuntime['sync']['removeExclusion']>(async () =>
+      makeFolder({
+        id: 'f-1',
+        root_path: '/Users/demo/Docs',
+        exclusions: []
+      })
+    )
+    const runtime = makeRuntime({
+      sync: {
+        listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
+          makeFolder({
+            id: 'f-1',
+            root_path: '/Users/demo/Docs',
+            exclusions: [
+              {
+                id: 'ex-close-first',
+                folder_id: 'f-1',
+                kind: SyncExclusionKind.SyncExclusionKindFile,
+                pattern: 'late.mp4',
+                created_at: 1000
+              }
+            ]
+          })
+        ]),
+        removeExclusion
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({ render: () => h(SyncFoldersSettings, { runtime }) })
+    app.mount(host)
+    try {
+      await flushPromises()
+      host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!.click()
+      await nextTick()
+      const filterDialog = findByAriaDialogLabel<WebUiDialog>(host, 'web-ui-dialog', '过滤规则')!
+      filterDialog.querySelector<HTMLElement>('web-ui-button[aria-label="移除排除项 late.mp4"]')!.click()
+      await nextTick()
+
+      // 先关闭弹窗，再触发到期 onClose
+      filterDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+      await nextTick()
+      expect(filterDialog.open).toBe(false)
+
+      toastInfo.mock.calls[0]![1]?.onClose?.('auto')
+      await flushPromises()
+      expect(removeExclusion).toHaveBeenCalledWith('ex-close-first')
+
+      // 重新打开弹窗确认父级 folders 已更新（late.mp4 已彻底移除）
+      host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!.click()
+      await nextTick()
+      expect(filterDialog.querySelector('web-ui-empty')?.getAttribute('title')).toBe('暂无排除项')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+
+  it('排除项移除提交遇到 not found 视为幂等成功，其他错误恢复显示并弹错', async () => {
+    const toastInfo = vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    const toastError = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    const removeExclusion = vi
+      .fn<LibraryRuntime['sync']['removeExclusion']>()
+      .mockRejectedValueOnce(new Error('exclusion not found'))
+      .mockRejectedValueOnce(new Error('database is locked'))
+    const runtime = makeRuntime({
+      sync: {
+        listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
+          makeFolder({
+            id: 'f-1',
+            root_path: '/Users/demo/Docs',
+            exclusions: [
+              {
+                id: 'ex-gone',
+                folder_id: 'f-1',
+                kind: SyncExclusionKind.SyncExclusionKindFile,
+                pattern: 'gone.mp4',
+                created_at: 1000
+              },
+              {
+                id: 'ex-locked',
+                folder_id: 'f-1',
+                kind: SyncExclusionKind.SyncExclusionKindFile,
+                pattern: 'locked.mp4',
+                created_at: 2000
+              }
+            ]
+          })
+        ]),
+        removeExclusion
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({ render: () => h(SyncFoldersSettings, { runtime }) })
+    app.mount(host)
+    try {
+      await flushPromises()
+      host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!.click()
+      await nextTick()
+      const filterDialog = findByAriaDialogLabel<WebUiDialog>(host, 'web-ui-dialog', '过滤规则')!
+      const texts = () =>
+        [...filterDialog.querySelectorAll<WebUiMiddleEllipsis>('web-ui-middle-ellipsis')].map(
+          el => el.text ?? el.getAttribute('text') ?? ''
+        )
+
+      // 1) not found → 静默剪除，不报错
+      filterDialog.querySelector<HTMLElement>('web-ui-button[aria-label="移除排除项 gone.mp4"]')!.click()
+      await nextTick()
+      toastInfo.mock.calls[0]![1]?.onClose?.('auto')
+      await flushPromises()
+      expect(toastError).not.toHaveBeenCalled()
+      expect(texts()).not.toContain('gone.mp4')
+
+      // 2) 非 not-found 错误 → 恢复可见并提示错误
+      filterDialog.querySelector<HTMLElement>('web-ui-button[aria-label="移除排除项 locked.mp4"]')!.click()
+      await nextTick()
+      toastInfo.mock.calls[1]![1]?.onClose?.('auto')
+      await flushPromises()
+      expect(toastError).toHaveBeenCalledWith('database is locked', { position: 'top-center' })
+      expect(texts()).toContain('locked.mp4')
     } finally {
       app.unmount()
       host.remove()

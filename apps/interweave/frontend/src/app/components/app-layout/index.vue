@@ -24,11 +24,13 @@ import {
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useMcpUiFilterSync } from '@/composables/use-mcp-ui-filter-sync'
 import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
+import { commitAllPending, hasPendingUndo, undoLatest, type UndoToastScope } from '@/composables/use-undo-toast'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
 import { webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
+import { isPrimaryModifier } from '@/services/runtime'
 import { useExtensionsStore } from '@/stores/extensions'
 import { useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
@@ -224,12 +226,35 @@ function handleEditFocusOut() {
   queueMicrotask(refreshEditMenuFlags)
 }
 
+function handleGlobalUndoKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.shiftKey || !isPrimaryModifier(event) || event.key.toLowerCase() !== 'z') {
+    return
+  }
+  if (hasEditableFocus()) return
+  let allowedScopes: readonly UndoToastScope[] | null = null
+  if (!hasBlockingModal.value) {
+    allowedScopes = ['global', 'settings-exclusions']
+  } else if (settingsOpen.value && !replaceHost.open.value) {
+    allowedScopes = ['settings-exclusions']
+  }
+  if (!allowedScopes || !hasPendingUndo(allowedScopes)) return
+  event.preventDefault()
+  undoLatest(allowedScopes)
+}
+
+function handleWindowUnload() {
+  commitAllPending()
+}
+
 document.addEventListener('selectionchange', refreshEditMenuFlags)
 document.addEventListener('focusin', refreshEditMenuFlags)
 document.addEventListener('focusout', handleEditFocusOut)
 document.addEventListener('select', refreshEditMenuFlags, { capture: true })
 document.addEventListener('keyup', refreshEditMenuFlags, { capture: true })
 document.addEventListener('mouseup', refreshEditMenuFlags, { capture: true })
+window.addEventListener('keydown', handleGlobalUndoKeydown)
+window.addEventListener('beforeunload', handleWindowUnload)
+window.addEventListener('pagehide', handleWindowUnload)
 onScopeDispose(() => {
   editMenuDisposed = true
   document.removeEventListener('selectionchange', refreshEditMenuFlags)
@@ -238,6 +263,9 @@ onScopeDispose(() => {
   document.removeEventListener('select', refreshEditMenuFlags, { capture: true })
   document.removeEventListener('keyup', refreshEditMenuFlags, { capture: true })
   document.removeEventListener('mouseup', refreshEditMenuFlags, { capture: true })
+  window.removeEventListener('keydown', handleGlobalUndoKeydown)
+  window.removeEventListener('beforeunload', handleWindowUnload)
+  window.removeEventListener('pagehide', handleWindowUnload)
 })
 
 onScopeDispose(

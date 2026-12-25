@@ -64,6 +64,17 @@ function upsertFolder(next: SyncFolderDTO) {
   }
 }
 
+function pruneFolderExclusion(folderId: string, exclusionId: string) {
+  const idx = folders.value.findIndex(item => item.id === folderId)
+  if (idx === -1) return
+  const current = folders.value[idx]!
+  const nextExclusions = current.exclusions.filter(item => item.id !== exclusionId)
+  if (nextExclusions.length === current.exclusions.length) return
+  const copy = [...folders.value]
+  copy[idx] = { ...current, exclusions: nextExclusions }
+  folders.value = copy
+}
+
 async function loadFolders() {
   if (!rt.isAvailable) return
   loading.value = true
@@ -536,6 +547,8 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         :folder="exclusionsFolder"
         :runtime="rt"
         :busy="busy"
+        :on-folder-updated="upsertFolder"
+        :on-exclusion-pruned="pruneFolderExclusion"
         @close="exclusionsFolderId = null"
         @folder-updated="upsertFolder"
         @update:busy="busy = $event"

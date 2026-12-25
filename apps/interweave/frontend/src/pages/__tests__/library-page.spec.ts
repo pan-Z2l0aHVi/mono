@@ -15,6 +15,7 @@ import { createApp, nextTick, ref } from 'vue'
 import { stubLayout } from '@/__tests__/fixtures/virtual-layout'
 import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
 import { MENU_FOCUS_SEARCH_EVENT, MENU_IMPORT_FROM_LINK_EVENT } from '@/composables/menu-actions'
+import { __resetUndoToastManagerForTest } from '@/composables/use-undo-toast'
 import {
   pendingWindowFileDrops,
   pendingWindowURLDrops,
@@ -63,9 +64,30 @@ vi.mock('@/services/library', () => ({
 const toastSuccess = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => void>())
 const toastWarning = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => void>())
 const toastError = vi.hoisted(() => vi.fn<(message: string, options: { position: string }) => void>())
+const toastInfo = vi.hoisted(() =>
+  vi.fn<
+    (
+      heading: string,
+      options?: {
+        id?: string
+        position?: string
+        duration?: number
+        action?: { label: string; onClick: () => void }
+        onClose?: () => void
+      }
+    ) => string
+  >((_heading, options) => options?.id ?? 'mock-toast')
+)
+const toastClose = vi.hoisted(() => vi.fn<(id: string) => void>())
 
 vi.mock('@greypan/web-ui/components/toast', () => ({
-  toast: { success: toastSuccess, warning: toastWarning, error: toastError }
+  toast: {
+    success: toastSuccess,
+    warning: toastWarning,
+    error: toastError,
+    info: toastInfo,
+    close: toastClose
+  }
 }))
 
 type ImagePreviewMockOptions = { images: Array<{ src: string; alt?: string }>; index?: number }
@@ -700,11 +722,14 @@ describe('LibraryPage：可用性感知接线', () => {
  * 派生，一并从 320px 跳回 360px。dialog 的退场动画有 260ms，期间弹窗一直可见，所以这段
  * 期间的内容与宽度必须原样保留。
  */
-describe('LibraryPage：确认弹窗退场', () => {
+describe('LibraryPage：确认弹窗退场与延迟删除撤销', () => {
   beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
+    __resetUndoToastManagerForTest()
     toastError.mockClear()
+    toastInfo.mockClear()
+    toastClose.mockClear()
     route.value = { path: '/library' }
     runtimeStub.droppedFilesListener = null
     runtimeStub.availabilityListener = null
@@ -713,24 +738,30 @@ describe('LibraryPage：确认弹窗退场', () => {
   })
 
   afterEach(() => {
+    __resetUndoToastManagerForTest()
     runtimeStub.current = null
   })
 
-  it('取消后弹窗进入关闭态但内容保持原样，不再塌成空串', async () => {
+  it('批量导入确认弹窗取消后进入关闭态但内容保持原样，不再塌成空串', async () => {
+    const files = Array.from({ length: 21 }, (_, index) => `/tmp/cancel-check/file-${index}.png`)
+    runtimeStub.current = createRuntime({
+      resources: { expandImportEntries: async () => ({ files, folders: 0 }) }
+    })
     const mounted = await mountPage()
 
     try {
-      await openContextMenuAction(mounted.host, 'resource-1', '删除')
-      const dialog = confirmDialog(mounted.host, '删除')
+      queueWindowFileDrop(['/tmp/cancel-check'])
+      await flush()
+      const dialog = confirmDialog(mounted.host, '导入 21 个文件')
       expect(dialog.open).toBe(true)
-      expect(dialog.textContent).toContain('删除「失效链接」后无法恢复。')
+      expect(dialog.textContent).toContain('共 21 个文件将加入待导入列表。')
 
       button(dialog, '取消').click()
       await nextTick()
 
       expect(dialog.open).toBe(false)
       // 关闭状态回写后保留内容；实际退场的可见性和时序由浏览器用例验证。
-      expect(dialog.textContent).toContain('删除「失效链接」后无法恢复。')
+      expect(dialog.textContent).toContain('共 21 个文件将加入待导入列表。')
       expect(dialog.querySelector('[role="alert"]')).toBeNull()
     } finally {
       await mounted.close()
@@ -767,7 +798,32 @@ describe('LibraryPage：确认弹窗退场', () => {
     }
   })
 
-  it('确认失败时弹窗保持打开、错误由 toast 呈现且可再次点击确认', async () => {
+  it('右键删除资源不弹确认框、立即隐藏并弹出撤销 toast，点击撤销恢复列表且不调用后端 remove', async () => {
+    const remove = vi.fn<LibraryRuntime['resources']['remove']>(async () => {})
+    runtimeStub.current = createRuntime({ resources: { remove } })
+    const mounted = await mountPage()
+
+    try {
+      await openContextMenuAction(mounted.host, 'resource-1', '删除')
+      await nextTick()
+
+      expect(remove).not.toHaveBeenCalled()
+      expect(useLibraryStore().filteredResources).toHaveLength(0)
+      expect(toastInfo).toHaveBeenCalledTimes(1)
+      const [heading, options] = toastInfo.mock.calls[0]!
+      expect(heading).toBe('已删除「失效链接」')
+      expect(options?.action?.label).toBe('撤销')
+
+      options!.action!.onClick()
+      await nextTick()
+      expect(useLibraryStore().filteredResources).toHaveLength(1)
+      expect(remove).not.toHaveBeenCalled()
+    } finally {
+      await mounted.close()
+    }
+  })
+
+  it('删除窗口到期提交失败时恢复资源、错误由 toast 呈现且可再次删除', async () => {
     const remove = vi
       .fn<LibraryRuntime['resources']['remove']>()
       .mockRejectedValueOnce(new Error('资源正在被使用'))
@@ -777,21 +833,24 @@ describe('LibraryPage：确认弹窗退场', () => {
 
     try {
       await openContextMenuAction(mounted.host, 'resource-1', '删除')
-      const dialog = confirmDialog(mounted.host, '删除')
-
-      button(dialog, '删除').click()
       await nextTick()
+      expect(useLibraryStore().filteredResources).toHaveLength(0)
+
+      const firstToastOptions = toastInfo.mock.calls[0]![1]!
+      firstToastOptions.onClose!()
       await flush()
 
-      expect(dialog.open).toBe(true)
       expect(toastError).toHaveBeenCalledWith('资源正在被使用', { position: 'top-center' })
+      expect(useLibraryStore().filteredResources).toHaveLength(1)
       expect(useLibraryStore().resources).toHaveLength(1)
 
-      button(dialog, '删除').click()
+      await openContextMenuAction(mounted.host, 'resource-1', '删除')
+      await nextTick()
+      const secondToastOptions = toastInfo.mock.calls[1]![1]!
+      secondToastOptions.onClose!()
       await flush()
 
       expect(remove).toHaveBeenCalledTimes(2)
-      expect(dialog.open).toBe(false)
       expect(useLibraryStore().resources).toHaveLength(0)
     } finally {
       await mounted.close()

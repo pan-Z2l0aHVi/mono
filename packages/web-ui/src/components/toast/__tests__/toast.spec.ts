@@ -1273,4 +1273,132 @@ describe('toast 命令式 API', () => {
       expect(el.dismissing).toBe(true)
     })
   })
+
+  describe('onClose 回调生命周期', () => {
+    it('自动到期、手动关闭与点击 action 均精确触发一次 onClose 并携带正确 reason', async () => {
+      const autoClose = vi.fn<(reason: string) => void>()
+      toast.info('自动关闭', { duration: 1000, onClose: autoClose })
+      await waitForToastMounted()
+      await vi.advanceTimersByTimeAsync(1000 + EXIT_FALLBACK_WINDOW_MS)
+      expect(autoClose).toHaveBeenCalledTimes(1)
+      expect(autoClose).toHaveBeenCalledWith('auto')
+
+      const manualClose = vi.fn<(reason: string) => void>()
+      toast.info('手动关闭', { duration: 5000, onClose: manualClose })
+      await waitForToastMounted()
+      const manualEl = mountedToasts()[0]!
+      await manualEl.updateComplete
+      manualEl.shadowRoot?.querySelector<HTMLElement>('.toast-close-btn')?.click()
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+      expect(manualClose).toHaveBeenCalledTimes(1)
+      expect(manualClose).toHaveBeenCalledWith('manual')
+
+      const actionClose = vi.fn<(reason: string) => void>()
+      const onAction = vi.fn<() => void>()
+      toast.info('撤销关闭', {
+        duration: 5000,
+        action: { label: '撤销', onClick: onAction },
+        onClose: actionClose
+      })
+      await waitForToastMounted()
+      const actionEl = mountedToasts()[0]!
+      await actionEl.updateComplete
+      actionEl.shadowRoot?.querySelector<HTMLElement>('.toast-action-btn')?.click()
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+      expect(onAction).toHaveBeenCalledTimes(1)
+      expect(actionClose).toHaveBeenCalledTimes(1)
+      expect(actionClose).toHaveBeenCalledWith('manual')
+    })
+
+    it('悬停暂停期间不触发 onClose，移开后到期触发', async () => {
+      const onClose = vi.fn<(reason: string) => void>()
+      toast.info('悬停测试', { duration: 1000, onClose })
+      await waitForToastMounted()
+      const el = mountedToasts()[0]!
+
+      el.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(onClose).not.toHaveBeenCalled()
+
+      el.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(1000 + EXIT_FALLBACK_WINDOW_MS)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledWith('auto')
+    })
+
+    it('pendingBatch 未挂载即被 close/clear 取消时仍触发对应 reason 的 onClose', async () => {
+      const closeCb = vi.fn<(reason: string) => void>()
+      const id = toast.info('队列取消', { id: 'q-close', onClose: closeCb })
+      toast.close(id)
+      expect(closeCb).toHaveBeenCalledTimes(1)
+      expect(closeCb).toHaveBeenCalledWith('programmatic')
+
+      const clearCb = vi.fn<(reason: string) => void>()
+      toast.info('队列清空', { id: 'q-clear', onClose: clearCb })
+      toast.clear()
+      expect(clearCb).toHaveBeenCalledTimes(1)
+      expect(clearCb).toHaveBeenCalledWith('clear')
+      await waitForToastMounted()
+      expect(mountedToasts()).toHaveLength(0)
+    })
+
+    it('退场窗口内同 id upsert 新建元素不串扰旧元素与新元素的 onClose', async () => {
+      const firstClose = vi.fn<(reason: string) => void>()
+      const secondClose = vi.fn<(reason: string) => void>()
+      const id = toast.info('第一条', { id: 'shared-id', duration: 0, onClose: firstClose })
+      await waitForToastMounted()
+
+      toast.close(id)
+      toast.info('第二条', { id, duration: 0, onClose: secondClose })
+      await waitForToastMounted()
+
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+      expect(firstClose).toHaveBeenCalledTimes(1)
+      expect(firstClose).toHaveBeenCalledWith('programmatic')
+      expect(secondClose).not.toHaveBeenCalled()
+
+      toast.close(id)
+      await vi.advanceTimersByTimeAsync(EXIT_FALLBACK_WINDOW_MS)
+      expect(secondClose).toHaveBeenCalledTimes(1)
+      expect(secondClose).toHaveBeenCalledWith('programmatic')
+    })
+
+    it('非 moveBefore 降级迁移不提前触发 onClose 且保留剩余计时，真断连时兜底触发一次', async () => {
+      const onClose = vi.fn<(reason: string) => void>()
+      const id = toast.info('迁移测试', { id: 'relocate-cb', position: 'top-right', duration: 1000, onClose })
+      await waitForToastMounted()
+
+      await vi.advanceTimersByTimeAsync(400)
+      toast.info('迁移测试', { id, position: 'bottom-left' })
+      await Promise.resolve()
+      expect(onClose).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(600 + EXIT_FALLBACK_WINDOW_MS)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledWith('auto')
+
+      const disconnectedClose = vi.fn<(reason: string) => void>()
+      toast.info('真断连', { duration: 5000, onClose: disconnectedClose })
+      await waitForToastMounted()
+      mountedToasts()[0]!.remove()
+      await Promise.resolve()
+      expect(disconnectedClose).toHaveBeenCalledTimes(1)
+      expect(disconnectedClose).toHaveBeenCalledWith('programmatic')
+    })
+
+    it('toast._reset() 清理已挂载和待挂载条目时不泄漏触发 onClose', async () => {
+      const mountedClose = vi.fn<(reason: string) => void>()
+      const queuedClose = vi.fn<(reason: string) => void>()
+      toast.info('已挂载', { duration: 5000, onClose: mountedClose })
+      await waitForToastMounted()
+      toast.info('待挂载', { duration: 5000, onClose: queuedClose })
+
+      toast._reset()
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(6000)
+
+      expect(mountedClose).not.toHaveBeenCalled()
+      expect(queuedClose).not.toHaveBeenCalled()
+    })
+  })
 })

@@ -29,6 +29,8 @@ export interface ToastOptions {
   target?: Element
   // 显式挂载容器，优先级高于 target 和主题作用域。
   container?: HTMLElement
+  /** 关闭回调：toast 退场、被手动/程序关闭、或未挂载即被取消时触发一次。 */
+  onClose?: (reason: ToastCloseReason) => void
 }
 
 export interface ToastInstanceOptions extends ToastOptions {

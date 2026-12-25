@@ -11,10 +11,15 @@ import {
   joinSyncPath,
   notifySyncError
 } from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils'
+import {
+  isExclusionNotFoundError,
+  pendingRemovedExclusionIds
+} from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils/pending-exclusions'
 import FolderTileIcon from '@/components/folder-tile-icon/index.vue'
 import HelpTooltip from '@/components/help-tooltip/index.vue'
 import ResourceThumbnail from '@/components/resource-thumbnail/index.vue'
 import { useLingering } from '@/composables/use-lingering'
+import { scheduleUndoable } from '@/composables/use-undo-toast'
 import { webUiCloseLabel } from '@/i18n'
 import type { LibraryRuntime, SyncExclusionDTO, SyncFolderDTO } from '@/services/library'
 import { supportsMixedFileDirectoryPicker } from '@/services/runtime'
@@ -27,6 +32,8 @@ const props = defineProps<{
   folder: SyncFolderDTO | null
   runtime: LibraryRuntime
   busy: boolean
+  onFolderUpdated?: (folder: SyncFolderDTO) => void
+  onExclusionPruned?: (folderId: string, exclusionId: string) => void
 }>()
 
 const emit = defineEmits<{
@@ -43,27 +50,21 @@ const usesSeparatedPicker = computed(() => !supportsMixedFileDirectoryPicker())
 
 const renderedExclusionsFolder = useLingering(toRef(props, 'folder'))
 
-const manualExclusions = computed((): SyncExclusionDTO[] =>
-  (renderedExclusionsFolder.value?.exclusions ?? []).filter(item => item.kind !== 'deleted_file')
-)
+const manualExclusions = computed((): SyncExclusionDTO[] => {
+  const hidden = new Set(pendingRemovedExclusionIds.value)
+  return (renderedExclusionsFolder.value?.exclusions ?? []).filter(
+    item => item.kind !== 'deleted_file' && !hidden.has(item.id)
+  )
+})
 const deletedFileExclusions = computed((): SyncExclusionDTO[] =>
   (renderedExclusionsFolder.value?.exclusions ?? []).filter(item => item.kind === 'deleted_file')
 )
-
-const removingExclusionId = ref<string | null>(null)
-const removingExclusion = computed(
-  () => manualExclusions.value.find(item => item.id === removingExclusionId.value) ?? null
-)
-const renderedRemovingExclusion = useLingering(removingExclusion)
 
 watch(
   () => props.folder?.id,
   (nextId, prevId) => {
     if (nextId && nextId !== prevId) {
       exclusionsTab.value = 'manual'
-    }
-    if (!nextId) {
-      removingExclusionId.value = null
     }
   }
 )
@@ -192,24 +193,38 @@ function handlePickExclusionFiles() {
   pickExclusions('file', true)
 }
 
-function openRemoveExclusionDialog(item: SyncExclusionDTO) {
-  removingExclusionId.value = item.id
-}
+function requestRemoveManualExclusion(item: SyncExclusionDTO) {
+  const folderId = props.folder?.id
+  if (!folderId || props.busy) return
+  if (pendingRemovedExclusionIds.value.includes(item.id)) return
+  pendingRemovedExclusionIds.value = [...pendingRemovedExclusionIds.value, item.id]
+  const label = item.kind === 'glob' ? `规则：${item.pattern}` : item.pattern
+  const runtime = props.runtime
+  const onFolderUpdated = props.onFolderUpdated
+  const onExclusionPruned = props.onExclusionPruned
 
-function closeRemoveExclusionDialog() {
-  removingExclusionId.value = null
-}
-
-function handleRemoveExclusionOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
-  if (event.target !== event.currentTarget) return
-  if (!event.detail.open) closeRemoveExclusionDialog()
-}
-
-async function confirmRemoveExclusion() {
-  const target = removingExclusion.value
-  if (!target || props.busy) return
-  const ok = await handleRemoveExclusion(target.id)
-  if (ok) closeRemoveExclusionDialog()
+  scheduleUndoable({
+    scope: 'settings-exclusions',
+    heading: `已移除排除项「${label}」`,
+    onUndo: () => {
+      pendingRemovedExclusionIds.value = pendingRemovedExclusionIds.value.filter(id => id !== item.id)
+    },
+    onCommit: async () => {
+      try {
+        const updated = await runtime.sync.removeExclusion(item.id)
+        if (onFolderUpdated) onFolderUpdated(updated)
+        else emit('folder-updated', updated)
+      } catch (err) {
+        if (isExclusionNotFoundError(err)) {
+          onExclusionPruned?.(folderId, item.id)
+          return
+        }
+        notifySyncError(err)
+      } finally {
+        pendingRemovedExclusionIds.value = pendingRemovedExclusionIds.value.filter(id => id !== item.id)
+      }
+    }
+  })
 }
 
 async function handleRemoveExclusion(exclusionId: string): Promise<boolean> {
@@ -340,7 +355,7 @@ async function handleClearDeletedFiles() {
               class="[--wui-button-color:var(--wui-color-danger)]"
               :aria-label="`移除排除项 ${item.pattern}`"
               :disabled="busy"
-              @click="openRemoveExclusionDialog(item)"
+              @click="requestRemoveManualExclusion(item)"
             >
               <web-ui-icon :icon="octiconTrash16" />
             </web-ui-button>
@@ -444,28 +459,4 @@ async function handleClearDeletedFiles() {
   </web-ui-dialog>
 
   <slot name="before-confirm" />
-
-  <!-- 移除单条手动排除项确认弹窗 -->
-  <web-ui-dialog
-    :open="Boolean(removingExclusion)"
-    controlled
-    .ariaDialogLabel="'确认移除排除项'"
-    class="[--wui-dialog-desc-focus-padding:6px] [--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(90vw,420px)]"
-    @open-change="handleRemoveExclusionOpenChange"
-  >
-    <span slot="header">移除排除项</span>
-
-    <p v-if="renderedRemovingExclusion" class="m-0 min-w-0 wrap-anywhere text-sm text-(--wui-color-text-secondary)">
-      移除后，「{{
-        renderedRemovingExclusion.kind === 'glob'
-          ? `规则：${renderedRemovingExclusion.pattern}`
-          : renderedRemovingExclusion.pattern
-      }}」将重新参与自动同步。
-    </p>
-
-    <div slot="footer" class="flex gap-3">
-      <web-ui-button full variant="secondary" @click="closeRemoveExclusionDialog">取消</web-ui-button>
-      <web-ui-button full variant="danger" :disabled="busy" @click="confirmRemoveExclusion">移除</web-ui-button>
-    </div>
-  </web-ui-dialog>
 </template>

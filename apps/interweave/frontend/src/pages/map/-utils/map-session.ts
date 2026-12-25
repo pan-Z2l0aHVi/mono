@@ -31,6 +31,8 @@ export interface MapSessionPorts {
   reportError: (cause: unknown, fallback: string) => void
   /** 拉取到最新快照时通知页面，便于检查打开中的预览/详情抽屉是否对应已删资源 */
   onSnapshotFetched?: (snapshot: UniverseDTO) => void
+  /** 待删除（可撤销窗口内）的资源 ID 集合，用于派生层乐观隐藏 */
+  hiddenResourceIds?: () => ReadonlySet<string>
   /** 背景事件刷新防抖时长（毫秒），默认 200ms */
   debounceMs?: number
 }
@@ -48,8 +50,8 @@ export interface MapSession {
   drawerOpen: Ref<boolean>
   drawerMode: Ref<MapDrawerMode | null>
   drawerLoading: Ref<boolean>
-  drawerResources: Ref<ResourceView[]>
-  drawerTotal: Ref<number>
+  drawerResources: ComputedRef<ResourceView[]>
+  drawerTotal: ComputedRef<number>
   drawerCooccurring: Ref<CooccurringTagDTO[]>
   focusTarget(target: UniverseFocusTarget | null): void
   clearFocus(): void
@@ -61,6 +63,7 @@ export interface MapSession {
   openGravityLinkDrawer(sourceId: string, targetId: string): void
   patchDrawerResource(updated: ResourceView): void
   removeDrawerResource(resourceId: string): void
+  pruneCommittedResources(ids: readonly string[]): void
   start(): void
   dispose(): void
 }
@@ -196,6 +199,68 @@ function reconcileFocusTarget(target: UniverseFocusTarget | null, snapshot: Univ
   return null
 }
 
+const EMPTY_ID_SET: ReadonlySet<string> = new Set()
+
+function filterUniverseByExcludedIds(dto: UniverseDTO | null, excludedIds: ReadonlySet<string>): UniverseDTO | null {
+  if (!dto || excludedIds.size === 0) return dto
+  const hiddenByStar = new Map<string, number>()
+  let hiddenCount = 0
+  const planets = dto.planets.filter(planet => {
+    if (excludedIds.has(planet.resource_id)) {
+      hiddenCount += 1
+      for (const starId of planet.star_ids) {
+        hiddenByStar.set(starId, (hiddenByStar.get(starId) ?? 0) + 1)
+      }
+      return false
+    }
+    return true
+  })
+  const comets = dto.comets.filter(comet => {
+    if (excludedIds.has(comet.resource_id)) {
+      hiddenCount += 1
+      return false
+    }
+    return true
+  })
+  if (hiddenCount === 0) return dto
+  const stars: StarDTO[] =
+    hiddenByStar.size === 0
+      ? dto.stars
+      : dto.stars.map(star => {
+          const decrement = hiddenByStar.get(star.tag_id)
+          if (!decrement) return star
+          return {
+            tag_id: star.tag_id,
+            name: star.name,
+            color: star.color,
+            system_id: star.system_id,
+            x: star.x,
+            y: star.y,
+            local_x: star.local_x,
+            local_y: star.local_y,
+            radius: star.radius,
+            envelope_radius: star.envelope_radius,
+            tilt_angle: star.tilt_angle,
+            degree: star.degree,
+            resource_count: Math.max(0, star.resource_count - decrement),
+            top_priority: star.top_priority
+          }
+        })
+  return {
+    systems: dto.systems,
+    stars,
+    planets,
+    comets,
+    gravity_links: dto.gravity_links,
+    systems_envelope_radius: dto.systems_envelope_radius,
+    max_spiral_t: dto.max_spiral_t,
+    galactic_angular_speed: dto.galactic_angular_speed,
+    total_resource_count: Math.max(0, dto.total_resource_count - hiddenCount),
+    bounds: dto.bounds,
+    topology_hash: dto.topology_hash
+  }
+}
+
 /**
  * 星系图谱会话：集中管理 GetUniverse 加载序列、叠层打开期间 pendingUniverse 暂存、
  * 焦点存续校验、统一搜索候选构建、探索抽屉刷新与双轨 200ms 防抖后台事件订阅。
@@ -209,12 +274,17 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   const pendingUniverse = ref<UniverseDTO | null>(null)
   const focusedTarget = ref<UniverseFocusTarget | null>(null)
 
-  const stars = computed<StarDTO[]>(() => universe.value?.stars ?? [])
-  const totalResourceCount = computed(() => universe.value?.total_resource_count ?? 0)
-  const renderUniverse = computed<RenderUniverse>(() => toRenderUniverse(universe.value))
+  const hiddenIds = computed<ReadonlySet<string>>(() => ports.hiddenResourceIds?.() ?? EMPTY_ID_SET)
+  const visibleUniverse = computed<UniverseDTO | null>(() =>
+    filterUniverseByExcludedIds(universe.value, hiddenIds.value)
+  )
+
+  const stars = computed<StarDTO[]>(() => visibleUniverse.value?.stars ?? [])
+  const totalResourceCount = computed(() => visibleUniverse.value?.total_resource_count ?? 0)
+  const renderUniverse = computed<RenderUniverse>(() => toRenderUniverse(visibleUniverse.value))
 
   const searchCandidates = computed<MapSearchCandidate[]>(() => {
-    const dto = universe.value
+    const dto = visibleUniverse.value
     if (!dto) return []
     const items: MapSearchCandidate[] = []
     for (const s of dto.stars) {
@@ -249,9 +319,25 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   const drawerOpen = ref(false)
   const drawerMode = ref<MapDrawerMode | null>(null)
   const drawerLoading = ref(false)
-  const drawerResources = ref<ResourceView[]>([])
-  const drawerTotal = ref(0)
+  const rawDrawerResources = ref<ResourceView[]>([])
+  const rawDrawerTotal = ref(0)
   const drawerCooccurring = ref<CooccurringTagDTO[]>([])
+
+  const drawerResources = computed<ResourceView[]>(() => {
+    const hidden = hiddenIds.value
+    if (hidden.size === 0) return rawDrawerResources.value
+    return rawDrawerResources.value.filter(item => !hidden.has(item.id))
+  })
+
+  const drawerTotal = computed<number>(() => {
+    const hidden = hiddenIds.value
+    if (hidden.size === 0) return rawDrawerTotal.value
+    let hiddenInDrawer = 0
+    for (const item of rawDrawerResources.value) {
+      if (hidden.has(item.id)) hiddenInDrawer += 1
+    }
+    return Math.max(0, rawDrawerTotal.value - hiddenInDrawer)
+  })
 
   const internal: {
     universeReqSeq: number
@@ -288,6 +374,13 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       }
     }
   )
+
+  const stopHiddenWatch = watch(hiddenIds, hidden => {
+    const current = focusedTarget.value
+    if (current && (current.kind === 'planet' || current.kind === 'comet') && hidden.has(current.id)) {
+      clearFocus()
+    }
+  })
 
   function focusTarget(target: UniverseFocusTarget | null) {
     focusedTarget.value = target
@@ -339,8 +432,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   function clearDrawerToEmptyState() {
     ++internal.drawerReqSeq
     drawerLoading.value = false
-    drawerResources.value = []
-    drawerTotal.value = 0
+    rawDrawerResources.value = []
+    rawDrawerTotal.value = 0
     drawerCooccurring.value = []
   }
 
@@ -353,14 +446,14 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       if (mode.kind === 'tag') {
         const res = await runtime.map.getLocalMapPage(mode.tagId, MAP_DRAWER_FETCH_ALL_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
-        drawerResources.value = res.resources.map(toResourceView)
-        drawerTotal.value = res.total
+        rawDrawerResources.value = res.resources.map(toResourceView)
+        rawDrawerTotal.value = res.total
         drawerCooccurring.value = res.cooccurring_tags
       } else {
         const res = await runtime.map.getBridgeResources(mode.tagAId, mode.tagBId, MAP_DRAWER_FETCH_ALL_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
-        drawerResources.value = res.resources.map(toResourceView)
-        drawerTotal.value = res.total
+        rawDrawerResources.value = res.resources.map(toResourceView)
+        rawDrawerTotal.value = res.total
         drawerCooccurring.value = []
       }
     } catch (cause) {
@@ -413,9 +506,9 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagColor: star.color
     }
     drawerMode.value = mode
-    drawerResources.value = []
+    rawDrawerResources.value = []
     drawerCooccurring.value = []
-    drawerTotal.value = star.resource_count
+    rawDrawerTotal.value = star.resource_count
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }
@@ -435,20 +528,44 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagBColor: b.color
     }
     drawerMode.value = mode
-    drawerResources.value = []
+    rawDrawerResources.value = []
     drawerCooccurring.value = []
-    drawerTotal.value = 0
+    rawDrawerTotal.value = 0
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }
 
   function patchDrawerResource(updated: ResourceView) {
-    drawerResources.value = drawerResources.value.map(item => (item.id === updated.id ? updated : item))
+    rawDrawerResources.value = rawDrawerResources.value.map(item => (item.id === updated.id ? updated : item))
   }
 
   function removeDrawerResource(resourceId: string) {
-    drawerResources.value = drawerResources.value.filter(item => item.id !== resourceId)
-    drawerTotal.value = Math.max(0, drawerTotal.value - 1)
+    const before = rawDrawerResources.value.length
+    rawDrawerResources.value = rawDrawerResources.value.filter(item => item.id !== resourceId)
+    if (rawDrawerResources.value.length < before) {
+      rawDrawerTotal.value = Math.max(0, rawDrawerTotal.value - 1)
+    }
+  }
+
+  function pruneCommittedResources(ids: readonly string[]) {
+    if (internal.disposed || ids.length === 0) return
+    const idSet = new Set(ids)
+    internal.universeReqSeq += 1
+    internal.drawerReqSeq += 1
+    universe.value = filterUniverseByExcludedIds(universe.value, idSet)
+    pendingUniverse.value = filterUniverseByExcludedIds(pendingUniverse.value, idSet)
+    if (universe.value) {
+      focusedTarget.value = reconcileFocusTarget(focusedTarget.value, universe.value)
+    }
+    const beforeDrawer = rawDrawerResources.value.length
+    if (beforeDrawer > 0) {
+      rawDrawerResources.value = rawDrawerResources.value.filter(item => !idSet.has(item.id))
+      const removedDrawerCount = beforeDrawer - rawDrawerResources.value.length
+      if (removedDrawerCount > 0) {
+        rawDrawerTotal.value = Math.max(0, rawDrawerTotal.value - removedDrawerCount)
+      }
+    }
+    void refreshAllSilent()
   }
 
   function start() {
@@ -470,6 +587,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   function dispose() {
     internal.disposed = true
     stopOverlayWatch()
+    stopHiddenWatch()
     internal.stopSyncBatch?.()
     internal.stopSyncBatch = null
     internal.stopAvailability?.()
@@ -508,6 +626,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     openGravityLinkDrawer,
     patchDrawerResource,
     removeDrawerResource,
+    pruneCommittedResources,
     start,
     dispose
   }
