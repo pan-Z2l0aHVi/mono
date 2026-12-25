@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { IndexHtmlTransformContext, IndexHtmlTransformResult, ResolvedConfig } from 'vite'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -7,11 +8,11 @@ type Bundle = NonNullable<IndexHtmlTransformContext['bundle']>
 type BundleItem = Bundle[string]
 
 function makeChunk(fileName: string): BundleItem {
-  return { type: 'chunk', fileName } as BundleItem
+  return fromPartial<BundleItem>({ type: 'chunk', fileName })
 }
 
 function makeAsset(fileName: string): BundleItem {
-  return { type: 'asset', fileName } as BundleItem
+  return fromPartial<BundleItem>({ type: 'asset', fileName })
 }
 
 function invokeTransform(
@@ -20,7 +21,7 @@ function invokeTransform(
 ): IndexHtmlTransformResult {
   const plugin = preloadChunksPlugin(options)
   if (input.base !== undefined && typeof plugin.configResolved === 'function') {
-    void Reflect.apply(plugin.configResolved, undefined, [{ base: input.base } as ResolvedConfig])
+    void Reflect.apply(plugin.configResolved, undefined, [fromPartial<ResolvedConfig>({ base: input.base })])
   }
   const hook = plugin.transformIndexHtml
   if (!hook || typeof hook === 'function') {
@@ -28,11 +29,11 @@ function invokeTransform(
   }
   return Reflect.apply(hook.handler, undefined, [
     input.html ?? '<html><head></head></html>',
-    {
+    fromPartial<IndexHtmlTransformContext>({
       path: '/index.html',
       filename: '/index.html',
       bundle: input.bundle
-    } as IndexHtmlTransformContext
+    })
   ]) as IndexHtmlTransformResult
 }
 
