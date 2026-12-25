@@ -91,11 +91,11 @@ func (s *ResourceService) CreateResources(
 	return out, nil
 }
 
-// CancelResourceBatch 请求停止后续项；已在途的项按各自结果结算，不会被强杀。
 type batchEntry struct {
 	cancel context.CancelFunc
 }
 
+// CancelResourceBatch 请求停止后续项；已在途的项按各自结果结算，不会被强杀。
 func (s *ResourceService) CancelResourceBatch(batchID string) error {
 	s.batchesMu.Lock()
 	entry := s.batches[batchID]
