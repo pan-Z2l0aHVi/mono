@@ -17,7 +17,7 @@
     },
     "build": {
       "dependsOn": ["^build", "generate:bindings"],
-      "env": ["RUNNER_OS"],
+      "env": ["$TURBO_EXTENDS$", "RUNNER_OS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/interweave/extensions/**",

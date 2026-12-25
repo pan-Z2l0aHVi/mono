@@ -24,7 +24,7 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "passThroughEnv": ["GREYPAN_TEST_PORT_OFFSET", "GREYPAN_DEV_CERT_DIR"],
+      "passThroughEnv": ["CI", "GREYPAN_TEST_PORT_OFFSET", "GREYPAN_DEV_CERT_DIR"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": [],
       "outputLogs": "new-only"

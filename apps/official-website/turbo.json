@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["GITHUB_BASE_PATH", "VITE_INTERWEAVE_DEMO_URL"],
+      "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH", "VITE_INTERWEAVE_DEMO_URL"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",

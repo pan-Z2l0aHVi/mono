@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["EXTRA_TAGS"],
+      "env": ["$TURBO_EXTENDS$", "EXTRA_TAGS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!frontend/bindings/**",

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import type { ConfigEnv, Plugin, UserConfig } from 'vite'
@@ -6,10 +7,16 @@ import type { ConfigEnv, Plugin, UserConfig } from 'vite'
 import { errorMessage } from '../shared/errors'
 
 export interface DevHttpsOptions {
-  /** 证书目录；调用方负责给出本机与多 worktree 共用的路径。 */
-  readonly certDir: string
+  /** 证书目录；省略时回退 `resolveDevCertDir()`（`$GREYPAN_DEV_CERT_DIR` 或 `~/.config/greypan/dev-certs`）。 */
+  readonly certDir?: string
   /** 测试档（`mode === 'test'`）缺证书时是否回退 HTTP；默认 `true`。 */
   readonly optionalInTest?: boolean
+}
+
+/** 解析本地 dev HTTPS 证书目录：优先非空 `GREYPAN_DEV_CERT_DIR`，默认 `~/.config/greypan/dev-certs`。 */
+export function resolveDevCertDir(env: Record<string, string | undefined> = process.env): string {
+  const configured = env.GREYPAN_DEV_CERT_DIR?.trim()
+  return configured || path.join(os.homedir(), '.config', 'greypan', 'dev-certs')
 }
 
 interface DevHttps {
@@ -53,19 +60,20 @@ function setupHint(certDir: string): string {
  * 构建档不读证书，CI 的 `vp build` 因此不需要本机证书；测试档在证书存在时与 dev 同源，
  * CI 没有证书时回退 HTTP（Playwright 自身忽略证书错误），不按 `VITEST` 分叉。
  */
-export function devHttpsConfig(env: ConfigEnv, options: DevHttpsOptions): UserConfig | undefined {
+export function devHttpsConfig(env: ConfigEnv, options: DevHttpsOptions = {}): UserConfig | undefined {
   if (env.command !== 'serve') return
 
-  const https = readDevHttps(options.certDir)
+  const certDir = options.certDir ?? resolveDevCertDir()
+  const https = readDevHttps(certDir)
   if (!https) {
     if (env.mode === 'test' && options.optionalInTest !== false) return
-    throw new Error(setupHint(options.certDir))
+    throw new Error(setupHint(certDir))
   }
 
   return { server: { https }, preview: { https } }
 }
 
-export function devHttpsPlugin(options: DevHttpsOptions): Plugin {
+export function devHttpsPlugin(options: DevHttpsOptions = {}): Plugin {
   return {
     name: 'greypan:dev-https',
     config: (_config, env) => devHttpsConfig(env, options)

@@ -50,7 +50,26 @@ async function fails(turbo: unknown, pattern: RegExp): Promise<void> {
   assert.match(await failure(turbo), pattern)
 }
 
-it('turbo-cache-invariant', async () => {
+function setupWorkspace(pkgTurbo?: { dir: string; turbo: unknown }): string {
+  const root = config()
+  const validRoot = {
+    tasks: {
+      test: { dependsOn: ['^build'], inputs: ['$TURBO_DEFAULT$', '!**/*.md'] },
+      build: { env: ['CI'], outputs: ['dist/**', 'bin/**'] }
+    }
+  }
+  fs.writeFileSync(path.join(root, 'turbo.json'), JSON.stringify(validRoot, null, 2) + '\n')
+  fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages:\n  - "apps/*"\n  - "packages/*"\n')
+  if (pkgTurbo) {
+    const pkgDir = path.join(root, pkgTurbo.dir)
+    fs.mkdirSync(pkgDir, { recursive: true })
+    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: `@test/${path.basename(pkgDir)}` }))
+    fs.writeFileSync(path.join(pkgDir, 'turbo.json'), JSON.stringify(pkgTurbo.turbo, null, 2) + '\n')
+  }
+  return root
+}
+
+it('turbo-cache-invariant (root)', async () => {
   const valid = {
     tasks: {
       test: { dependsOn: ['^build'], inputs: ['$TURBO_DEFAULT$', '!**/*.md'] },
@@ -103,6 +122,98 @@ it('turbo-cache-invariant', async () => {
   const malformed = config()
   fs.writeFileSync(path.join(malformed, 'turbo.json'), '{ nope\n')
   assert.match(await failureAt(malformed), /^throw: cannot parse /)
+})
+
+it('turbo-cache-invariant (package-level overrides)', async () => {
+  // 合法：build.env 首位使用 $TURBO_EXTENDS$，dependsOn 含带冒号和跨包 # 任务名，test.inputs 显式排除散文 .md
+  const okRoot = setupWorkspace({
+    dir: 'packages/web-ui',
+    turbo: {
+      extends: ['//'],
+      tasks: {
+        build: {
+          dependsOn: ['^build', 'generate:bindings', '@greypan/interweave-demo#build'],
+          env: ['$TURBO_EXTENDS$', 'GITHUB_BASE_PATH']
+        },
+        test: { inputs: ['$TURBO_DEFAULT$', '!README.md', '!CHANGELOG.md'] }
+      }
+    }
+  })
+  assert.ok((await kit(okRoot).run()).ok)
+
+  // 非法：build.env 丢弃 CI 且不含 $TURBO_EXTENDS$
+  const droppedCI = setupWorkspace({
+    dir: 'apps/demo',
+    turbo: {
+      extends: ['//'],
+      tasks: { build: { env: ['GITHUB_BASE_PATH'] } }
+    }
+  })
+  assert.match(await failureAt(droppedCI), /apps\/demo\/turbo\.json tasks\.build\.env overrides root env/)
+
+  // 非法：$TURBO_EXTENDS$ 不在数组首位或重复出现
+  const misplacedExtends = setupWorkspace({
+    dir: 'apps/demo',
+    turbo: {
+      extends: ['//'],
+      tasks: { build: { env: ['GITHUB_BASE_PATH', '$TURBO_EXTENDS$'] } }
+    }
+  })
+  assert.match(await failureAt(misplacedExtends), /"\$TURBO_EXTENDS\$" must only appear as the first element/)
+
+  const duplicateExtends = setupWorkspace({
+    dir: 'apps/demo',
+    turbo: {
+      extends: ['//'],
+      tasks: { build: { env: ['$TURBO_EXTENDS$', 'GITHUB_BASE_PATH', '$TURBO_EXTENDS$'] } }
+    }
+  })
+  assert.match(await failureAt(duplicateExtends), /"\$TURBO_EXTENDS\$" must only appear as the first element/)
+
+  // 非法：test.dependsOn 丢弃 ^build
+  const droppedBuildDep = setupWorkspace({
+    dir: 'apps/demo',
+    turbo: {
+      extends: ['//'],
+      tasks: { test: { dependsOn: ['build'] } }
+    }
+  })
+  assert.match(
+    await failureAt(droppedBuildDep),
+    /tasks\.test\.dependsOn must start with "\$TURBO_EXTENDS\$" or include "\^build"/
+  )
+
+  // 非法：包级 test.inputs 正向匹配 dist/**
+  const pkgDistInput = setupWorkspace({
+    dir: 'packages/foo',
+    turbo: {
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_EXTENDS$', 'dist/**'] } }
+    }
+  })
+  assert.match(
+    await failureAt(pkgDistInput),
+    /packages\/foo\/turbo\.json tasks\.test\.inputs: positive pattern "dist\/\*\*"/
+  )
+
+  // 非法：test.inputs 退化为裸 ["$TURBO_DEFAULT$"] 或仅排除无关非 .md 文件
+  const bareDefault = setupWorkspace({
+    dir: 'packages/foo',
+    turbo: {
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_DEFAULT$'] } }
+    }
+  })
+  assert.match(await failureAt(bareDefault), /tasks\.test\.inputs overrides root inputs without/)
+
+  const nonMdBypass = setupWorkspace({
+    dir: 'packages/foo',
+    turbo: {
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_DEFAULT$', '!unrelated.txt'] } }
+    }
+  })
+  assert.match(await failureAt(nonMdBypass), /tasks\.test\.inputs overrides root inputs without/)
 })
 
 afterAll(() => {

@@ -3,7 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["GITHUB_BASE_PATH"],
+      "dependsOn": ["$TURBO_EXTENDS$", "@greypan/interweave-frontend#generate:bindings"],
+      "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
@@ -22,6 +23,7 @@
       ]
     },
     "test": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@greypan/interweave-frontend#generate:bindings"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",

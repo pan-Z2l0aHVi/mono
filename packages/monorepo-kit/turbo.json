@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$"]
+      "dependsOn": ["$TURBO_EXTENDS$", "build"]
     }
   }
 }
