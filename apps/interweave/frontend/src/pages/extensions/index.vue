@@ -10,7 +10,7 @@ import {
 import type { WebUiContextMenu, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import aiAssistantIcon from '@/assets/mock-extensions/ai-assistant.svg'
@@ -114,6 +114,33 @@ const MOCK_EXTENSION_LOGOS: Record<string, string> = {
 
 const removedMockIds = ref<string[]>([])
 const installedMockIds = ref<string[]>([])
+const installProgressMap = reactive<Record<string, number>>({})
+const installTimers = new Map<string, ReturnType<typeof setInterval>>()
+
+const MOCK_PACKAGE_SIZES_MB: Record<string, number> = {
+  'mock.ebook-reader': 3.4,
+  'mock.ai-assistant': 12.8
+}
+
+function formatInstallProgress(id: string, percent: number): string {
+  const total = MOCK_PACKAGE_SIZES_MB[id] ?? 4.0
+  const downloaded = ((total * percent) / 100).toFixed(1)
+  return `${downloaded} / ${total.toFixed(1)} MB`
+}
+
+function clearInstallTimer(id: string) {
+  const timer = installTimers.get(id)
+  if (timer !== undefined) {
+    clearInterval(timer)
+    installTimers.delete(id)
+  }
+}
+
+onBeforeUnmount(() => {
+  for (const timer of installTimers.values()) clearInterval(timer)
+  installTimers.clear()
+})
+
 const isShowingMock = computed(() => items.value.length === 0)
 const displayItems = computed<ExtensionState[]>(() => {
   if (items.value.length > 0) return items.value
@@ -132,12 +159,25 @@ const availableItems = computed<ExtensionState[]>(() => {
 })
 
 function handleInstallExtension(item: ExtensionState) {
-  if (!installedMockIds.value.includes(item.manifest.id)) {
-    installedMockIds.value = [...installedMockIds.value, item.manifest.id]
-  }
-  removedMockIds.value = removedMockIds.value.filter(id => id !== item.manifest.id)
-  mockEnabledMap[item.manifest.id] = true
-  toast.info(`已安装「${item.manifest.name}」`)
+  const id = item.manifest.id
+  if (id in installProgressMap) return
+  installProgressMap[id] = 0
+  clearInstallTimer(id)
+  const timer = setInterval(() => {
+    const next = Math.min((installProgressMap[id] ?? 0) + 12, 100)
+    installProgressMap[id] = next
+    if (next >= 100) {
+      clearInstallTimer(id)
+      delete installProgressMap[id]
+      if (!installedMockIds.value.includes(id)) {
+        installedMockIds.value = [...installedMockIds.value, id]
+      }
+      removedMockIds.value = removedMockIds.value.filter(removedId => removedId !== id)
+      mockEnabledMap[id] = true
+      toast.info(`已安装「${item.manifest.name}」`)
+    }
+  }, 180)
+  installTimers.set(id, timer)
 }
 
 onMounted(() => {
@@ -283,10 +323,13 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
 
       <template v-else>
         <section aria-labelledby="extensions-installed-heading">
-          <h2 id="extensions-installed-heading" class="mb-3.5 text-xs font-medium text-(--wui-color-text-secondary)">
+          <h2
+            id="extensions-installed-heading"
+            class="mb-3.5 text-[12px] leading-4 font-medium text-(--wui-color-text-secondary)"
+          >
             已安装
           </h2>
-          <div class="grid grid-cols-1 gap-7 @md:grid-cols-2" data-extensions-grid>
+          <div class="grid auto-rows-fr grid-cols-1 gap-7 @md:grid-cols-2" data-extensions-grid>
             <article
               v-for="item in displayItems"
               :key="item.manifest.id"
@@ -367,16 +410,19 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
         </section>
 
         <section class="mt-9" aria-labelledby="extensions-available-heading">
-          <h2 id="extensions-available-heading" class="mb-3.5 text-xs font-medium text-(--wui-color-text-secondary)">
+          <h2
+            id="extensions-available-heading"
+            class="mb-3.5 text-[12px] leading-4 font-medium text-(--wui-color-text-secondary)"
+          >
             未安装
           </h2>
-          <div class="grid grid-cols-1 gap-7 @md:grid-cols-2" data-extensions-available-grid>
+          <div class="grid auto-rows-fr grid-cols-1 gap-7 @md:grid-cols-2" data-extensions-available-grid>
             <article
               v-for="item in availableItems"
               :key="item.manifest.id"
               data-extension-available-card
               :data-extension-id="item.manifest.id"
-              class="wui-glass flex flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
+              class="wui-glass flex h-full flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
             >
               <div class="flex items-start gap-4">
                 <div
@@ -423,7 +469,23 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                 >
                   {{ connectivityLabel(item) }}
                 </span>
+                <div
+                  v-if="item.manifest.id in installProgressMap"
+                  data-extension-install-progress
+                  class="ml-auto inline-flex h-6 shrink-0 items-center"
+                >
+                  <web-ui-progress-circle
+                    variant="ring"
+                    value-placement="left"
+                    :value="installProgressMap[item.manifest.id] ?? 0"
+                    :max="100"
+                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
+                  >
+                    {{ formatInstallProgress(item.manifest.id, installProgressMap[item.manifest.id] ?? 0) }}
+                  </web-ui-progress-circle>
+                </div>
                 <web-ui-button
+                  v-else
                   class="ml-auto shrink-0 [--wui-button-color:var(--wui-color-accent)]"
                   variant="secondary"
                   size="24"
@@ -437,7 +499,7 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
 
             <article
               data-extension-placeholder-card
-              class="flex min-h-36 flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-(--wui-color-border) bg-(--wui-color-surface)/40 p-5 text-center text-(--wui-color-text-tertiary)"
+              class="flex h-full min-h-36 flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-(--wui-color-border) bg-(--wui-color-surface)/40 p-5 text-center text-(--wui-color-text-tertiary)"
             >
               <web-ui-icon :icon="lucidePlus" :size="20" />
               <p class="text-sm font-medium text-(--wui-color-text-secondary)">更多扩展即将上线</p>

@@ -28,10 +28,10 @@ const router = useRouter()
 const navItems = computed(
   () =>
     [
-      { key: 'library', label: '资源库', path: '/library', icon: iconParkOutlineGamePs },
-      { key: 'gallery', label: '画廊', path: '/gallery', icon: lucideGalleryVerticalEnd },
-      { key: 'map', label: '星图', path: '/map', icon: lucideGraphStar },
-      { key: 'extensions', label: '扩展中心', path: '/extensions', icon: iconParkOutlinePuzzle }
+      { key: 'library', label: '资源库', path: '/library', icon: iconParkOutlineGamePs, noDraw: true },
+      { key: 'gallery', label: '画廊', path: '/gallery', icon: lucideGalleryVerticalEnd, noDraw: false },
+      { key: 'map', label: '星图', path: '/map', icon: lucideGraphStar, noDraw: false },
+      { key: 'extensions', label: '扩展中心', path: '/extensions', icon: iconParkOutlinePuzzle, noDraw: false }
     ] as const
 )
 
@@ -82,7 +82,7 @@ function prefetchNav(path: string) {
         @touchstart.passive="prefetchNav(item.path)"
       >
         <web-ui-tooltip portal placement="right" :content="collapsed ? item.label : ''" :disabled="!collapsed">
-          <PressDrawIcon>
+          <PressDrawIcon :no-draw="item.noDraw">
             <web-ui-icon :icon="item.icon" :size="18" />
           </PressDrawIcon>
         </web-ui-tooltip>
