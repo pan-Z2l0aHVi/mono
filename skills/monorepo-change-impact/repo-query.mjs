@@ -662,6 +662,9 @@ const hasDocsStyleChange = normalizedPaths.some(
     file.startsWith('packages/web-ui/') ||
     /^apps\/[^/]+-web-ui-demo\//.test(file)
 )
+const hasTestingRuleChange = normalizedPaths.some(
+  file => /(?:^|\/)__tests__\//.test(file) || /\.spec\.[^/]+$/.test(file)
+)
 // host policy：浏览器运行时与生成物路径。
 const hasBrowserRuntimeChange = normalizedPaths.some(
   file =>
@@ -688,6 +691,7 @@ if (normalizedPaths.length > 0) addContext(context, 'AGENTS.md')
 for (const workspace of directlyChanged) addContext(context, `${workspace.root}/AGENTS.md`)
 if (hasUiStyleChange) addContext(context, '.agents/rules/ui-style.md')
 if (hasDocsStyleChange) addContext(context, '.agents/rules/docs-style.md')
+if (hasTestingRuleChange) addContext(context, '.agents/rules/testing.md')
 if (hasContextChange) {
   addContext(context, 'docs/adr/0012-agent-context-architecture.md')
   addContext(context, 'ARCHITECTURE.md')

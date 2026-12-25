@@ -250,6 +250,16 @@ assert.ok(testAuthoringPlan.context.includes('docs/adr/0012-agent-context-archit
 assert.ok(testAuthoringPlan.verification.some(item => item.command === 'pnpm run check-context'))
 assert.ok(testAuthoringPlan.verification.some(item => item.command === 'pnpm run test-scripts'))
 
+// TS/Vitest 测试与 __tests__ 目录变更须命中 .agents/rules/testing.md；脚本 *.test.mjs 与 Go *_test.go 刻意排除。
+const specPlan = JSON.parse(run('verify', '--json', 'packages/web-ui/src/components/button/button.spec.ts'))
+assert.ok(specPlan.context.includes('.agents/rules/testing.md'))
+const fixturePlan = JSON.parse(run('verify', '--json', 'apps/vue-web-ui-demo/src/__tests__/type-fixtures/event-typing.vue'))
+assert.ok(fixturePlan.context.includes('.agents/rules/testing.md'))
+const scriptTestPlan = JSON.parse(run('verify', '--json', 'skills/monorepo-change-impact/repo-query.test.mjs'))
+assert.equal(scriptTestPlan.context.includes('.agents/rules/testing.md'), false)
+const goTestPlan = JSON.parse(run('verify', '--json', 'apps/interweave/backend/library/service/library_test.go'))
+assert.equal(goTestPlan.context.includes('.agents/rules/testing.md'), false)
+
 // 修改测试运行器本身必须触发 test-scripts；否则改坏「哪些测试会被跑」不会有任何自检。
 for (const runnerPath of ['scripts/checks/test-scripts.mjs', 'packages/monorepo-kit/src/exec/script-tests.ts']) {
   const runnerPlan = JSON.parse(run('verify', '--json', runnerPath))
