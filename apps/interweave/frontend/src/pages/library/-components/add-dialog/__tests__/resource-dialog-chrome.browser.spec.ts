@@ -70,15 +70,22 @@ describe('双栏 dialog 的 chrome 收紧', () => {
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
       const dialog = query<HTMLElement>(host, 'web-ui-dialog')
-      // token 透传契约：宿主注入的 padding-top 与 body 计算样式一致，底部留白大于顶部。
-      expect(dialog.style.getPropertyValue('--wui-dialog-title-gap').trim()).not.toBe('')
-      const paddingTopToken = getComputedStyle(dialog).getPropertyValue('--wui-dialog-padding-top').trim()
+      // token 透传与收紧契约：title-gap 严格小于 padding-top，padding-top 与 body 一致且底部留白更大，max-height 有效收敛在视口内。
+      const computedDialog = getComputedStyle(dialog)
+      const titleGapToken = computedDialog.getPropertyValue('--wui-dialog-title-gap').trim()
+      const paddingTopToken = computedDialog.getPropertyValue('--wui-dialog-padding-top').trim()
+      expect(parseFloat(titleGapToken)).toBeGreaterThan(0)
       expect(parseFloat(paddingTopToken)).toBeGreaterThan(0)
+      expect(parseFloat(titleGapToken)).toBeLessThan(parseFloat(paddingTopToken))
       const body = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
       const bodyStyle = getComputedStyle(body)
       expect(bodyStyle.paddingTop).toBe(paddingTopToken)
       expect(parseFloat(bodyStyle.paddingBottom)).toBeGreaterThan(parseFloat(bodyStyle.paddingTop))
-      expect(dialog.style.getPropertyValue('--wui-dialog-max-height').trim()).not.toBe('')
+      const description = query<HTMLElement>(dialog.shadowRoot, '.desc')
+      const descMaxHeight = parseFloat(getComputedStyle(description).maxHeight)
+      expect(dialog.style.getPropertyValue('--wui-dialog-max-height').trim()).toContain('calc(')
+      expect(descMaxHeight).toBeGreaterThan(0)
+      expect(descMaxHeight).toBeLessThan(window.innerHeight)
 
       // 几何护栏：header 底到栏标题顶之间保留正间距且小于 body 顶部内边距。
       const header = query<HTMLElement>(dialog.shadowRoot, '.header')
