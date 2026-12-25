@@ -4351,10 +4351,11 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
   let validAckIds = new Set()
   let clearance = { state: 'success', requiresAck: false, cleared: true, reason: '' }
   if (pull.state === 'open') {
+    const uncoveredList = meta?.coverage?.uncovered ?? status.coverage?.uncovered
     const shouldScanAck =
       triggerMode === 'issue_comment' ||
       (status.counts?.['Should fix'] ?? 0) > 0 ||
-      (Array.isArray(meta?.coverage?.uncovered) && meta.coverage.uncovered.length > 0)
+      (Array.isArray(uncoveredList) && uncoveredList.length > 0)
     try {
       if (shouldScanAck) {
         const validAcks = listValidAckComments({

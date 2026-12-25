@@ -7202,6 +7202,75 @@ exit 2
     } finally {
       fs.rmSync(dirMissingCov, { recursive: true, force: true })
     }
+
+    // 12e. workflow_run 路径下仅含 findings.coverage.uncovered（Block=0、Should fix=0、meta 无 coverage）时，
+    //      仍必须扫描合法 /pr-review-ack 并保持 PR review clearance = success（防止重算覆盖回红）
+    const dirUncoveredAck = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-uncovered-ack-'))
+    try {
+      fs.writeFileSync(
+        path.join(dirUncoveredAck, 'review-meta.json'),
+        JSON.stringify({ status: 'reviewed', head_sha: sha1, generated_at: '2026-12-25T00:00:00Z' })
+      )
+      fs.writeFileSync(
+        path.join(dirUncoveredAck, 'review-findings.json'),
+        JSON.stringify({
+          findings: [],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: ['apps/foo.ts'] },
+          prior_resolutions: [],
+          summary: 'partial coverage'
+        })
+      )
+      const statuses = []
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '81',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        WORKFLOW_RUN_ID: '1007',
+        PR_REVIEW_CONCLUSION_DIR: dirUncoveredAck
+      })
+      const res = commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 81,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/uncovered', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1, type: 'User' } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({
+            comments: [
+              {
+                id: 'IC_kwDOAck1',
+                databaseId: 778899,
+                author: { __typename: 'User', databaseId: 1, login: 'pan-Z2l0aHVi' },
+                authorAssociation: 'OWNER',
+                createdAt: '2026-12-25T00:05:00Z',
+                url: 'https://github.com/pan-Z2l0aHVi/mono/pull/81#issuecomment-778899',
+                body: `/pr-review-ack ${sha1} 人工逐行复核 apps/foo.ts 确认安全无回归`
+              }
+            ],
+            repoOwner: { __typename: 'User', databaseId: 1 }
+          }),
+          listComments: () => [],
+          updateComment: () => {},
+          createComment: () => 990011,
+          createCommitStatus: (_sha, payload) => statuses.push(payload)
+        }
+      })
+      assert.equal(res.clearance, 'success')
+      assert.ok(
+        statuses.some(item => item.context === 'PR review clearance' && item.state === 'success'),
+        'uncovered-only PR with valid /pr-review-ack must clear PR review clearance on workflow_run'
+      )
+    } finally {
+      fs.rmSync(dirUncoveredAck, { recursive: true, force: true })
+    }
   }
 
   // 13. commandResolveGateDecision 非短路分支：Block > 0 或本地产物损坏必须调用远端 API 定位决策 artifact
