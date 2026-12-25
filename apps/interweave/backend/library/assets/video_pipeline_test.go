@@ -172,6 +172,10 @@ func TestPendingThumbnailHandoffAndUnifiedSingleflight(t *testing.T) {
 	src := storage.SourceModel{ID: "src-imported", Type: storage.SourceTypeFile, Location: videoPath, Available: true}
 	h := NewHandler(stubSourceStore{sources: map[string]storage.SourceModel{src.ID: src}}, nil, previews, store, nil)
 	defer h.Close()
+	var releaseOnce sync.Once
+	releaseGate := func() { releaseOnce.Do(func() { close(release) }) }
+	// 注册在 defer h.Close() 之后（LIFO 先放行通道再关闭 handler，防止异常提前退出时 h.Close 死锁）。
+	defer releaseGate()
 
 	// 非媒体 pending token 必须返回 404。
 	txtRec := httptest.NewRecorder()
@@ -189,13 +193,17 @@ func TestPendingThumbnailHandoffAndUnifiedSingleflight(t *testing.T) {
 		defer wg.Done()
 		h.ServeHTTP(pendingRec, httptest.NewRequest(http.MethodGet, PendingThumbnailPathPrefix+vidTok, nil))
 	}()
-	<-entered
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for pending thumbnail extraction to enter")
+	}
 	go func() {
 		defer wg.Done()
 		h.ServeHTTP(formalRec, httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+src.ID, nil))
 	}()
-	time.Sleep(25 * time.Millisecond)
-	close(release)
+	waitForThumbWaiters(t, h.thumbs, 2, 2*time.Second)
+	releaseGate()
 	wg.Wait()
 
 	if pendingRec.Code != http.StatusOK || formalRec.Code != http.StatusOK {

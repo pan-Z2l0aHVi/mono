@@ -64,13 +64,21 @@ func TestRecoveryRunnerPollConsumesCandidatesAndDeletesWhenDone(t *testing.T) {
 	var first RecoveryScanUpdate
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) && len(first.Candidates) == 0 {
-		first, _ = r.Poll(id)
+		var pollErr error
+		first, pollErr = r.Poll(id)
+		if pollErr != nil {
+			t.Fatalf("Poll(%q) failed while waiting for candidates: %v", id, pollErr)
+		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	if len(first.Candidates) != 1 || first.Checked != 1 {
 		t.Fatalf("expected the reported candidate, got %+v", first)
 	}
-	if again, _ := r.Poll(id); len(again.Candidates) != 0 {
+	again, err := r.Poll(id)
+	if err != nil {
+		t.Fatalf("second Poll(%q) failed: %v", id, err)
+	}
+	if len(again.Candidates) != 0 {
 		t.Fatalf("candidates must be consumed by poll, got %+v", again)
 	}
 

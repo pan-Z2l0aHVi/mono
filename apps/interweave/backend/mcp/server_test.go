@@ -421,9 +421,14 @@ func TestReconcileListenBeforeStopRetryAndPermanentClose(t *testing.T) {
 	}
 
 	srv.Reconcile(true, portA)
-	time.Sleep(50 * time.Millisecond)
 	if st := srv.Status(); st.State != interweaveMCP.StateStopped {
 		t.Fatalf("expected permanently closed server to ignore Reconcile, got %+v", st)
+	}
+	eventsMu.Lock()
+	countAfterReconcile := len(statusEvents)
+	eventsMu.Unlock()
+	if countAfterReconcile != countAfterClose {
+		t.Fatalf("expected closed server Reconcile to emit no status events (before=%d after=%d)", countAfterClose, countAfterReconcile)
 	}
 }
 

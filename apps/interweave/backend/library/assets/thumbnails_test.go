@@ -861,10 +861,7 @@ func TestServeThumbnailDedupsConcurrentBuildsToSingleBuild(t *testing.T) {
 			httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"source-dedup", nil))
 	}
 	waitForSignal(t, started, "first build start")
-	// 挂载窗口：其余请求要么挂上同一 call，要么晚到命中缓存——两条路径都必须
-	// 拿到有效缩略图。窗口只加强覆盖（否则可能全走缓存路径而测不到去重），
-	// 断言本身在任何交错下都成立。
-	time.Sleep(50 * time.Millisecond)
+	waitForThumbWaiters(t, handler.thumbs, requests, 2*time.Second)
 	releaseBuilds()
 
 	for _, done := range responses {
@@ -904,7 +901,7 @@ func TestCancelledFirstRequestDoesNotPoisonSameKeyRequests(t *testing.T) {
 	thirdDone := requestThumbnailAsync(handler,
 		httptest.NewRequest(http.MethodGet, ThumbnailPathPrefix+"source-poison", nil))
 	waitForSignal(t, started, "rebuild start")
-	time.Sleep(30 * time.Millisecond)
+	waitForThumbWaiters(t, handler.thumbs, 2, 2*time.Second)
 	releaseBuilds()
 
 	requireServedThumbnail(t, <-secondDone)
@@ -1150,4 +1147,32 @@ func TestThumbnailStorePureOpenAndBuildAPI(t *testing.T) {
 	if urlAsset.ETag == "" || urlAsset.File == nil {
 		t.Fatalf("expected valid URL asset, got %+v", urlAsset)
 	}
+}
+
+// waitForThumbWaiters 轮询缩略图服务 inflight 表，等待任意在途构建汇聚到至少 want 个等待者。
+func waitForThumbWaiters(t *testing.T, svc *ThumbnailStore, want int, timeout time.Duration) {
+	t.Helper()
+	start := time.Now()
+	deadline := start.Add(timeout)
+	var lastKeys []string
+	var lastWaiters map[string]int
+	for time.Now().Before(deadline) {
+		svc.mu.Lock()
+		lastKeys = lastKeys[:0]
+		lastWaiters = make(map[string]int, len(svc.inflight))
+		matched := false
+		for k, call := range svc.inflight {
+			lastKeys = append(lastKeys, k)
+			lastWaiters[k] = call.waiters
+			if call.waiters >= want {
+				matched = true
+			}
+		}
+		svc.mu.Unlock()
+		if matched {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %d thumbnail inflight waiters (elapsed=%v, keys=%v, waiters=%v)", want, time.Since(start), lastKeys, lastWaiters)
 }
