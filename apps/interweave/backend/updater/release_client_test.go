@@ -1,12 +1,14 @@
 package updater
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +18,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestParseChecksumForFile(t *testing.T) {
@@ -420,5 +423,77 @@ func TestExtractAtomReleaseTagWithSlashFallback(t *testing.T) {
 	wantURL := "https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.4.0"
 	if htmlURL != wantURL {
 		t.Fatalf("expected htmlURL %q, got %q", wantURL, htmlURL)
+	}
+}
+
+func TestStreamWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pw.Close()
+
+	var out, hasher bytes.Buffer
+	_, err := streamWithIdleTimeout(context.Background(), pr, &out, &hasher, 0, 40*time.Millisecond, nil)
+	if !errors.Is(err, errDownloadIdleTimeout) {
+		t.Fatalf("expected errDownloadIdleTimeout, got %v", err)
+	}
+}
+
+func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pw.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(25 * time.Millisecond)
+		cancel()
+	}()
+
+	var out, hasher bytes.Buffer
+	_, err := streamWithIdleTimeout(ctx, pr, &out, &hasher, 0, 2*time.Second, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer pr.Close()
+	chunks := [][]byte{
+		[]byte("chunk-1-"),
+		[]byte("chunk-2-"),
+		[]byte("chunk-3-"),
+		[]byte("chunk-4-"),
+		[]byte("chunk-5"),
+	}
+	want := bytes.Join(chunks, nil)
+	wantHash := sha256.Sum256(want)
+	wantDigest := hex.EncodeToString(wantHash[:])
+
+	go func() {
+		defer pw.Close()
+		for i, chunk := range chunks {
+			if i > 0 {
+				time.Sleep(60 * time.Millisecond)
+			}
+			if _, err := pw.Write(chunk); err != nil {
+				return
+			}
+		}
+	}()
+
+	var out bytes.Buffer
+	hasher := sha256.New()
+	// 总耗时约 240ms（大于 200ms 空闲超时），但每次分块间隔 60ms < 200ms，留足调度裕量且必须正常完成。
+	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 200*time.Millisecond, nil)
+	if err != nil {
+		t.Fatalf("expected nil error for active stream, got %v", err)
+	}
+	if downloaded != int64(len(want)) {
+		t.Fatalf("downloaded = %d, want %d", downloaded, len(want))
+	}
+	if !bytes.Equal(out.Bytes(), want) {
+		t.Fatalf("output mismatch: got %q, want %q", out.String(), string(want))
+	}
+	if gotDigest := hex.EncodeToString(hasher.Sum(nil)); gotDigest != wantDigest {
+		t.Fatalf("sha256 mismatch: got %s, want %s", gotDigest, wantDigest)
 	}
 }

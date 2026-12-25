@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 type stubResolver struct {
@@ -477,6 +478,30 @@ func TestAssetMiddlewareETagAndCachePolicy(t *testing.T) {
 	}
 	if rec.Body.Len() != 0 {
 		t.Fatalf("304 response should have empty body, got %d bytes", rec.Body.Len())
+	}
+
+	// 修改 SVG 内容与 mtime 后，携带旧 If-None-Match 必须失效缓存并返回 200 及新 ETag。
+	updatedSVG := "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"4\"/></svg>"
+	if err := os.WriteFile(svgPath, []byte(updatedSVG), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nextMod := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(svgPath, nextMod, nextMod); err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.cache/logo.svg", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("svg GET after rewrite = %d, want 200", rec.Code)
+	}
+	newETag := rec.Header().Get("ETag")
+	if newETag == "" || newETag == etag {
+		t.Fatalf("expected updated ETag after rewrite, old=%q new=%q", etag, newETag)
+	}
+	if rec.Body.String() != updatedSVG {
+		t.Fatalf("expected updated svg body %q, got %q", updatedSVG, rec.Body.String())
 	}
 
 	// .js 严禁缓存并强制 no-store，修改后立即返回新内容。
