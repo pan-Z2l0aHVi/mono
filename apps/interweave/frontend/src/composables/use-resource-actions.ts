@@ -44,7 +44,13 @@ export interface ResourceActionsOptions {
 
 export interface DeleteResourcesResult {
   deletedIds: string[]
+  failedIds: string[]
   error?: unknown
+}
+
+export function isResourceNotFoundError(cause: unknown): boolean {
+  const raw = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
+  return raw.toLowerCase().includes('resource not found')
 }
 
 export type ConvertToLocalFileResult =
@@ -195,21 +201,42 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
   }
 
   /**
-   * 批量删除返回结构化结果 `{ deletedIds, error? }`：中途失败时保留已删除 ID 列表供调用方落库，
-   * 同时经 `reportError` 上报一次错误，由调用方决定是否继续抛错以保持确认弹窗打开。
+   * 批量删除并发派发并返回结构化结果 `{ deletedIds, failedIds, error? }`：
+   * - 首个 await 前同步将全部 remove 请求压入 IPC 队列，提升关窗冲刷送达率；
+   * - 后端返回 `resource not found` 时按幂等已删除处理，不弹错误 toast；
+   * - 遇到真实错误时不中断剩余项，结束后统一上报首个真实错误一次。
    */
   async function deleteResources(resourceIds: string[]): Promise<DeleteResourcesResult> {
+    if (resourceIds.length === 0) return { deletedIds: [], failedIds: [] }
     const deletedIds: string[] = []
+    const failedIds: string[] = []
+    let firstError: unknown
     resourceIds.forEach(id => setPending(id, true))
     try {
-      for (const resourceId of resourceIds) {
-        await runtime.resources.remove(resourceId)
-        deletedIds.push(resourceId)
+      const settled = await Promise.allSettled(
+        resourceIds.map(async resourceId => {
+          await runtime.resources.remove(resourceId)
+          return resourceId
+        })
+      )
+      settled.forEach((result, index) => {
+        const resourceId = resourceIds[index]!
+        if (result.status === 'fulfilled') {
+          deletedIds.push(resourceId)
+          return
+        }
+        if (isResourceNotFoundError(result.reason)) {
+          deletedIds.push(resourceId)
+          return
+        }
+        failedIds.push(resourceId)
+        if (firstError === undefined) firstError = result.reason
+      })
+      if (firstError !== undefined) {
+        reportError(firstError)
+        return { deletedIds, failedIds, error: firstError }
       }
-      return { deletedIds }
-    } catch (cause) {
-      reportError(cause)
-      return { deletedIds, error: cause }
+      return { deletedIds, failedIds }
     } finally {
       resourceIds.forEach(id => setPending(id, false))
     }

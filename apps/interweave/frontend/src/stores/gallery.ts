@@ -169,7 +169,9 @@ export const useGalleryStore = defineStore('gallery', () => {
     { flush: 'sync' }
   )
 
-  const allGalleryResources = computed<ResourceView[]>(() => library.resources.filter(isGalleryRenderableResource))
+  const allGalleryResources = computed<ResourceView[]>(() =>
+    library.activeResources.filter(isGalleryRenderableResource)
+  )
 
   const allMediaTagNames = computed<string[]>(() => {
     const names = new Set<string>()

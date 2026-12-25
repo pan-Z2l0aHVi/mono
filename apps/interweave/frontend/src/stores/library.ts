@@ -31,6 +31,29 @@ import type { TagColor as TagColorDTO } from '../../bindings/github.com/pan-Z2l0
 export { compareByTagName }
 export type { AiFilterState }
 
+type PendingDeleteCommittedListener = (ids: readonly string[]) => void
+const pendingDeleteCommitListeners = new Set<PendingDeleteCommittedListener>()
+
+/** 订阅延迟删除真正落库后的同步广播（同 tick 多批提交不丢批次）。 */
+export function onPendingDeleteCommitted(listener: PendingDeleteCommittedListener): () => void {
+  pendingDeleteCommitListeners.add(listener)
+  return () => {
+    pendingDeleteCommitListeners.delete(listener)
+  }
+}
+
+function notifyPendingDeleteCommitted(ids: readonly string[]) {
+  if (ids.length === 0) return
+  const snapshot = [...ids]
+  for (const listener of Array.from(pendingDeleteCommitListeners)) {
+    try {
+      listener(snapshot)
+    } catch (err) {
+      console.error('[library-store] onPendingDeleteCommitted listener threw:', err)
+    }
+  }
+}
+
 export type SourceType = 'file' | 'url'
 
 /** 生成闭集之外的旧客户端或异常值统一降级为 unknown。 */
@@ -232,6 +255,7 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
 
 interface LibraryState {
   resources: ResourceView[]
+  pendingDeleteIds: string[]
   hasLoaded: boolean
   searchQuery: string
   filterSource: SourceType | 'all'
@@ -253,6 +277,7 @@ interface LibraryState {
 export const useLibraryStore = defineStore('library', {
   state: (): LibraryState => ({
     resources: [],
+    pendingDeleteIds: [],
     hasLoaded: false,
     searchQuery: '',
     filterSource: 'all',
@@ -271,12 +296,20 @@ export const useLibraryStore = defineStore('library', {
     scrollY: 0
   }),
   getters: {
-    allTagNames(state): string[] {
-      return [...new Set(state.resources.flatMap(resource => resource.tagNames))].sort()
+    pendingDeleteIdSet(state): ReadonlySet<string> {
+      return new Set(state.pendingDeleteIds)
     },
-    availableFormats(state): string[] {
+    activeResources(state): ResourceView[] {
+      if (state.pendingDeleteIds.length === 0) return state.resources
+      const hidden = new Set(state.pendingDeleteIds)
+      return state.resources.filter(resource => !hidden.has(resource.id))
+    },
+    allTagNames(): string[] {
+      return [...new Set(this.activeResources.flatMap(resource => resource.tagNames))].sort()
+    },
+    availableFormats(): string[] {
       const formats = new Set<string>()
-      for (const resource of state.resources) {
+      for (const resource of this.activeResources) {
         const fmt = extractSourceFormat(resource)
         if (fmt) formats.add(fmt)
       }
@@ -297,9 +330,9 @@ export const useLibraryStore = defineStore('library', {
      * 它们要显示已存在标签的颜色只能按名回查。不在这张表里的名称就是尚未创建，
      * 展示中性档。
      */
-    tagColors(state): Record<string, TagColor> {
+    tagColors(): Record<string, TagColor> {
       const colors: Record<string, TagColor> = {}
-      for (const resource of state.resources) {
+      for (const resource of this.activeResources) {
         for (const tag of resource.tags) colors[tag.name] = tag.color
       }
       return colors
@@ -318,7 +351,7 @@ export const useLibraryStore = defineStore('library', {
       )
     },
     filteredResources(state): ResourceView[] {
-      return filterAndSort(state.resources, {
+      return filterAndSort(this.activeResources, {
         searchQuery: state.searchQuery,
         filterSource: state.filterSource,
         filterKinds: state.filterKinds,
@@ -377,6 +410,37 @@ export const useLibraryStore = defineStore('library', {
     removeResources(ids: string[]) {
       const removedIds = new Set(ids)
       this.resources = this.resources.filter(resource => !removedIds.has(resource.id))
+    },
+    /** 标记待延迟删除的资源 ID；返回本次新标记的去重 ID 列表。 */
+    markPendingDelete(ids: string[]): string[] {
+      if (ids.length === 0) return []
+      const existing = new Set(this.pendingDeleteIds)
+      const accepted: string[] = []
+      for (const id of ids) {
+        if (existing.has(id)) continue
+        existing.add(id)
+        accepted.push(id)
+      }
+      if (accepted.length > 0) {
+        this.pendingDeleteIds = [...this.pendingDeleteIds, ...accepted]
+      }
+      return accepted
+    },
+    /** 撤销或提交失败回滚时恢复可见。 */
+    restorePendingDelete(ids: string[]) {
+      if (ids.length === 0 || this.pendingDeleteIds.length === 0) return
+      const restored = new Set(ids)
+      this.pendingDeleteIds = this.pendingDeleteIds.filter(id => !restored.has(id))
+    },
+    /** 延迟删除真正落库后原子移除资源、清除待删集合并同步广播通知。 */
+    commitPendingDelete(ids: string[]) {
+      if (ids.length === 0) return
+      const committed = new Set(ids)
+      this.resources = this.resources.filter(resource => !committed.has(resource.id))
+      if (this.pendingDeleteIds.length > 0) {
+        this.pendingDeleteIds = this.pendingDeleteIds.filter(id => !committed.has(id))
+      }
+      notifyPendingDeleteCommitted(ids)
     },
     updateSourceMediaMeta(sourceId: string, width: number, height: number, durationMs: number) {
       if (width <= 0 && height <= 0 && durationMs <= 0) return

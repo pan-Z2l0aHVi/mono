@@ -11,6 +11,7 @@ import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import { hasEditableFocus } from '@/composables/plain-text-clipboard'
+import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import {
   openReplaceResource,
@@ -27,14 +28,19 @@ import { useReducedMotion } from '@/pages/map/-utils/use-reduced-motion'
 import { createLibraryRuntime, type LibraryRuntime, type UniverseDTO } from '@/services/library'
 import { userMessage as userErrorMessage } from '@/services/library/user-message'
 import { isPrimaryModifier } from '@/services/runtime'
-import { toResourceView, useLibraryStore, type ResourceView, type TagColor } from '@/stores/library'
+import {
+  onPendingDeleteCommitted,
+  toResourceView,
+  useLibraryStore,
+  type ResourceView,
+  type TagColor
+} from '@/stores/library'
 import { SIDEBAR_COLLAPSED_WIDTH, useUiStore } from '@/stores/ui'
 import { wallpaperCapableResource } from '@/utils/library/presentation'
 import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/utils/library/rename'
 import type { UniverseFocusTarget } from '@/utils/map-engine'
 
-const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-dialog/index.vue'))
 const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 
 const goToLibraryLabel = computed(() => '前往资源库导入')
@@ -94,9 +100,11 @@ const detailResource = ref<ResourceView | null>(null)
 watch(
   () => ({
     preview: previewResource.value
-      ? (store.resources.find(item => item.id === previewResource.value?.id) ?? null)
+      ? (store.activeResources.find(item => item.id === previewResource.value?.id) ?? null)
       : null,
-    detail: detailResource.value ? (store.resources.find(item => item.id === detailResource.value?.id) ?? null) : null
+    detail: detailResource.value
+      ? (store.activeResources.find(item => item.id === detailResource.value?.id) ?? null)
+      : null
   }),
   ({ preview, detail }) => {
     if (preview && preview !== previewResource.value) previewResource.value = preview
@@ -109,10 +117,6 @@ const editTagsTarget = ref<ResourceView | null>(null)
 const editTagsOpen = ref(false)
 const editTagsBusy = ref(false)
 
-const deleteTarget = ref<ResourceView | null>(null)
-const deleteDialogOpen = ref(false)
-const deleteBusy = ref(false)
-
 const selectedResourceId = ref<string | null>(null)
 const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextResource = ref<ResourceView | null>(null)
@@ -120,9 +124,7 @@ const defaultOpenWithName = ref<string | null>(null)
 const defaultOpenWithIconUrl = ref<string | null>(null)
 let contextMenuOpenVersion = 0
 
-const hasExternalModalOpen = computed(
-  () => deleteDialogOpen.value || editTagsOpen.value || detailOpen.value || previewOpen.value
-)
+const hasExternalModalOpen = computed(() => editTagsOpen.value || detailOpen.value || previewOpen.value)
 
 function snapshotContainsResource(snapshot: UniverseDTO, resourceId: string): boolean {
   return (
@@ -132,6 +134,7 @@ function snapshotContainsResource(snapshot: UniverseDTO, resourceId: string): bo
 
 const session = useMapSession(rt, {
   hasOpenOverlays: () => hasExternalModalOpen.value,
+  hiddenResourceIds: () => store.pendingDeleteIdSet,
   reportError: (cause, fallback) => {
     toast.error(userErrorMessage(cause, fallback))
   },
@@ -149,6 +152,7 @@ const session = useMapSession(rt, {
     }
   }
 })
+const { scheduleDeleteResources } = useDeferredResourceDelete({ deleteResources: actions.deleteResources })
 
 const {
   loading,
@@ -231,7 +235,7 @@ watch([previewOpen, detailOpen], ([pOpen, dOpen], [prevPOpen, prevDOpen]) => {
  * 解析完整 ResourceView：优先命中前端 libraryStore，未命中再调用 ResourceService.GetResource 懒加载。
  */
 async function resolveResourceView(resourceId: string): Promise<ResourceView | null> {
-  const fromStore = store.resources.find(r => r.id === resourceId)
+  const fromStore = store.activeResources.find(r => r.id === resourceId)
   if (fromStore) return fromStore
   const fromDrawer = drawerResources.value.find(r => r.id === resourceId)
   if (fromDrawer) return fromDrawer
@@ -362,9 +366,21 @@ function openEditTags(resource: ResourceView) {
   editTagsOpen.value = true
 }
 
-function openDeleteConfirm(resource: ResourceView) {
-  deleteTarget.value = resource
-  deleteDialogOpen.value = true
+function requestDeleteResource(resource: ResourceView) {
+  scheduleDeleteResources({
+    resources: [resource],
+    onAfterHide: acceptedIds => {
+      const accepted = new Set(acceptedIds)
+      if (previewResource.value && accepted.has(previewResource.value.id)) {
+        previewOpen.value = false
+        previewResource.value = null
+      }
+      if (detailResource.value && accepted.has(detailResource.value.id)) {
+        detailOpen.value = false
+        detailResource.value = null
+      }
+    }
+  })
 }
 
 function closeContextMenu() {
@@ -476,26 +492,6 @@ async function handleNoteChange(resource: ResourceView, note: string, editor: We
   }
 }
 
-async function handleConfirmDelete() {
-  const target = deleteTarget.value
-  if (!target) return
-  deleteBusy.value = true
-  try {
-    const { deletedIds, error } = await actions.deleteResources([target.id])
-    if (deletedIds.length) {
-      store.removeResources(deletedIds)
-      session.removeDrawerResource(target.id)
-      if (previewResource.value?.id === target.id) previewOpen.value = false
-      if (detailResource.value?.id === target.id) detailOpen.value = false
-      deleteDialogOpen.value = false
-      await session.refreshAllSilent()
-    }
-    if (error) return
-  } finally {
-    deleteBusy.value = false
-  }
-}
-
 async function handleSaveThumbnail(thumbnailUrl: string, jpeg: Blob) {
   await saveSourceThumbnail(thumbnailUrl, jpeg)
   thumbVersion.value += 1
@@ -540,6 +536,9 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 let headerObserver: ResizeObserver | null = null
+const stopPendingDeleteCommitted = onPendingDeleteCommitted(ids => {
+  session.pruneCommittedResources(ids)
+})
 
 onMounted(() => {
   session.start()
@@ -557,6 +556,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopPendingDeleteCommitted()
   window.removeEventListener('keydown', handleWindowKeydown)
   headerObserver?.disconnect()
   session.dispose()
@@ -717,7 +717,7 @@ const noopEditorRef = () => {}
       @cancel-rename="detailEditingKey = null"
       @note-change="handleNoteChange"
       @edit-tags="openEditTags"
-      @delete="openDeleteConfirm"
+      @delete="requestDeleteResource"
       @preview="openPreview"
       @open-default="handleOpenDefault"
       @show-in-file-manager="handleShowInFileManager"
@@ -734,20 +734,6 @@ const noopEditorRef = () => {}
       :tag-colors="tagColorsMap"
       :busy="editTagsBusy"
       @save="handleSaveTags"
-    />
-
-    <!-- 删除确认弹窗 -->
-    <ConfirmDialog
-      :open="deleteDialogOpen"
-      title="删除资源"
-      :message="deleteTarget ? `确定删除「${deleteTarget.title}」吗？此操作无法撤销。` : ''"
-      confirm-label="删除"
-      :busy="deleteBusy"
-      :danger="true"
-      :compact="true"
-      @confirm="handleConfirmDelete"
-      @cancel="deleteDialogOpen = false"
-      @closed="deleteTarget = null"
     />
 
     <!-- 资源右键菜单（行星/彗星与抽屉列表统一复用 ResourceContextMenuItems） -->
@@ -774,7 +760,7 @@ const noopEditorRef = () => {}
           source => contextResource && runContextAction(() => openReplaceResource(contextResource!, source))
         "
         @edit-tags="res => runContextAction(() => openEditTags(res))"
-        @delete="res => res && runContextAction(() => openDeleteConfirm(res))"
+        @delete="res => res && runContextAction(() => requestDeleteResource(res))"
       />
     </web-ui-context-menu>
   </div>

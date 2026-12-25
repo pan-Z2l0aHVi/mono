@@ -1,6 +1,7 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import { toast } from '@greypan/web-ui/components/toast'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -10,6 +11,7 @@ import { createApp, defineComponent, h, nextTick, onScopeDispose } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import { findByAriaDialogLabel, query } from '@/__tests__/test-utils'
+import { __resetUndoToastManagerForTest } from '@/composables/use-undo-toast'
 import type { LibraryRuntime } from '@/services/library'
 import { useUiStore } from '@/stores/ui'
 
@@ -125,7 +127,8 @@ function makeRuntime(initialResources: ResourceDTO[]): LibraryRuntime {
   return fromPartial<LibraryRuntime>({
     isAvailable: true,
     resources: {
-      list: vi.fn<() => Promise<ResourceDTO[]>>(async () => [...resources])
+      list: vi.fn<() => Promise<ResourceDTO[]>>(async () => [...resources]),
+      remove: vi.fn<LibraryRuntime['resources']['remove']>(async () => {})
     },
     system: {
       defaultOpenWith: vi.fn<() => Promise<string>>(async () => '系统默认'),
@@ -154,6 +157,8 @@ async function waitFor(predicate: () => boolean, description: string, timeoutMs 
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
+  __resetUndoToastManagerForTest()
+  toast.clear()
   window.localStorage.clear()
   for (const fn of cleanups.splice(0)) fn()
 })
@@ -345,7 +350,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     )
   })
 
-  it('移动端视口 segmented 独占一行无重叠、长文件名正常换行且无水平溢出，支持选择态批量删除确认', async () => {
+  it('移动端视口 segmented 独占一行无重叠、长文件名正常换行且无水平溢出，支持选择态批量删除与 toast 撤销', async () => {
     const resources = makeResources()
     resources[0].title = 'maintaining_a_consistent_skin_tone_728899001_upscale_3x_standard_4x'
     const runtime = makeRuntime(resources)
@@ -420,14 +425,29 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       '点击取消全选后恢复为全选'
     )
 
-    // 勾选第一张卡片并点击批量删除按钮验证确认弹窗打开
+    // 勾选第一张卡片并点击批量删除按钮：不弹确认框，立即隐藏并弹出撤销 toast，点击撤销可恢复
     const firstCard = host.querySelector('article')!
     firstCard.click()
     const deleteBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="删除"]')
     expect(deleteBtn).toBeTruthy()
     await waitFor(() => !deleteBtn!.hasAttribute('disabled'), '勾选后删除按钮可用')
     deleteBtn!.click()
-    await waitFor(() => Boolean(host.querySelector('web-ui-dialog[open]')), '打开批量删除确认弹窗')
+    await waitFor(() => host.querySelectorAll('article').length === 2, '批量删除后卡片立即隐藏')
+    expect(host.querySelector('web-ui-dialog[open]')).toBeNull()
+    const findUndoToast = () =>
+      Array.from(document.querySelectorAll('web-ui-theme'))
+        .map(t => t.shadowRoot?.querySelector<HTMLElement>('web-ui-toast'))
+        .find(Boolean) ??
+      document.querySelector('[data-wui-overlay-root]')?.shadowRoot?.querySelector<HTMLElement>('web-ui-toast') ??
+      document.querySelector<HTMLElement>('web-ui-toast')
+    await waitFor(() => Boolean(findUndoToast()), '弹出撤销 toast')
+    const toastEl = findUndoToast()!
+    const undoBtn = toastEl.shadowRoot?.querySelector<HTMLElement>('web-ui-button.toast-action-btn')
+    expect(undoBtn).toBeTruthy()
+    expect(undoBtn!.textContent?.trim()).toBe('撤销')
+    undoBtn!.click()
+    await waitFor(() => host.querySelectorAll('article').length === 3, '点击撤销后恢复 3 张卡片')
+    expect(runtime.resources.remove).not.toHaveBeenCalled()
   })
 
   it('大图模式走高档位动态压缩图、右上角胶囊距顶/右均为 8px、多选右键仅启用批量删除', async () => {

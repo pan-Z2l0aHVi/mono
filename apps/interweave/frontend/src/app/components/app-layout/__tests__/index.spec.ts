@@ -9,6 +9,7 @@ import { createApp, defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/menu-actions'
+import { __resetUndoToastManagerForTest, scheduleUndoable } from '@/composables/use-undo-toast'
 import { pendingWindowFileDrops } from '@/composables/window-file-drop'
 import type * as menuStateModule from '@/services/menu/state'
 import { useSettingsStore } from '@/stores/settings'
@@ -564,6 +565,14 @@ describe('AppLayout：菜单命令', () => {
     writeClipboardText.mockClear()
   })
 
+  afterEach(() => {
+    app?.unmount()
+    host?.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    reportDisabled.mockClear()
+  })
+
   it('「设置…」打开设置 dialog', async () => {
     await mountLayout()
     const dialog = host.querySelector<WebUiDialog>('web-ui-dialog')!
@@ -760,5 +769,128 @@ describe('AppLayout：菜单命令', () => {
       selection.removeAllRanges()
       paragraph.remove()
     }
+  })
+})
+
+describe('AppLayout：全局撤销快捷键与退出冲刷', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', matchMediaStub)
+    __resetUndoToastManagerForTest()
+    setActivePinia(createPinia())
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', redirect: '/library' },
+        { path: '/library', component: LibraryPageStub },
+        { path: '/map', component: MapPageStub }
+      ]
+    })
+  })
+
+  afterEach(() => {
+    __resetUndoToastManagerForTest()
+    app?.unmount()
+    host?.remove()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('Cmd+Z 按作用域隔离撤销：设置打开时只撤 settings-exclusions，关闭后可按 LIFO 撤销 global', async () => {
+    vi.stubGlobal('_wails', { environment: { OS: 'darwin' } })
+    vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    vi.spyOn(toast, 'close').mockImplementation(() => {})
+    await mountLayout()
+
+    const events: string[] = []
+    scheduleUndoable({
+      heading: '删除资源',
+      scope: 'global',
+      onUndo: () => {
+        events.push('undo-global')
+      },
+      onCommit: () => {
+        events.push('commit-global')
+      }
+    })
+    scheduleUndoable({
+      heading: '移除排除项',
+      scope: 'settings-exclusions',
+      onUndo: () => {
+        events.push('undo-exclusions')
+      },
+      onCommit: () => {
+        events.push('commit-exclusions')
+      }
+    })
+
+    // 打开设置弹窗时按 Cmd+Z：只撤销 settings-exclusions
+    const trigger = host.querySelector<HTMLElement>('button[aria-label="设置"]')!
+    trigger.click()
+    await flushUntil(() => (host.querySelector('web-ui-dialog') as WebUiDialog).open, '设置弹窗未打开')
+
+    const ev1 = new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true })
+    window.dispatchEvent(ev1)
+    expect(ev1.defaultPrevented).toBe(true)
+    expect(events).toEqual(['undo-exclusions'])
+
+    // 设置弹窗仍打开时再按 Cmd+Z：不误触底层的 global 撤销
+    const ev2 = new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true })
+    window.dispatchEvent(ev2)
+    expect(ev2.defaultPrevented).toBe(false)
+    expect(events).toEqual(['undo-exclusions'])
+
+    // 关闭设置弹窗后再按 Cmd+Z：撤销 global
+    const dialog = host.querySelector('web-ui-dialog') as WebUiDialog
+    dialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flushUntil(() => !dialog.open, '设置弹窗未关闭')
+
+    const ev3 = new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true })
+    window.dispatchEvent(ev3)
+    expect(ev3.defaultPrevented).toBe(true)
+    expect(events).toEqual(['undo-exclusions', 'undo-global'])
+  })
+
+  it('焦点位于原生或 Shadow DOM 输入框时放行 Cmd/Ctrl+Z 原生文本撤销', async () => {
+    vi.stubGlobal('_wails', { environment: { OS: 'darwin' } })
+    vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    vi.spyOn(toast, 'close').mockImplementation(() => {})
+    await mountLayout()
+
+    const onUndo = vi.fn<() => void>()
+    scheduleUndoable({ heading: '删除资源', scope: 'global', onUndo, onCommit: () => {} })
+
+    const shadowHost = document.createElement('div')
+    const shadow = shadowHost.attachShadow({ mode: 'open' })
+    const shadowInput = document.createElement('input')
+    shadow.append(shadowInput)
+    document.body.append(shadowHost)
+    try {
+      shadowInput.focus()
+      const ev = new KeyboardEvent('keydown', {
+        key: 'z',
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true
+      })
+      shadowInput.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(false)
+      expect(onUndo).not.toHaveBeenCalled()
+    } finally {
+      shadowHost.remove()
+    }
+  })
+
+  it('beforeunload 与 pagehide 幂等冲刷所有待提交操作', async () => {
+    vi.spyOn(toast, 'info').mockImplementation((_heading, options) => options?.id ?? 'mock-toast')
+    vi.spyOn(toast, 'close').mockImplementation(() => {})
+    await mountLayout()
+
+    const onCommit = vi.fn<() => void>()
+    scheduleUndoable({ heading: '删除资源', scope: 'global', onUndo: () => {}, onCommit })
+
+    window.dispatchEvent(new Event('beforeunload'))
+    window.dispatchEvent(new Event('pagehide'))
+    expect(onCommit).toHaveBeenCalledTimes(1)
   })
 })

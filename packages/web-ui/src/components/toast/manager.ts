@@ -9,14 +9,17 @@ import {
 } from '@/shared/overlay/overlay-root'
 import { syncRootScrollbarWidth } from '@/shared/scrollbar'
 
-import type { WebUiToast } from './toast'
-import type { ToastInstanceOptions, ToastOptions, ToastPosition } from './types'
+import { disconnectHooks, relocatingToasts, type WebUiToast } from './toast'
+import type { ToastCloseReason, ToastInstanceOptions, ToastOptions, ToastPosition } from './types'
 
 let toastIdCounter = 0
 
 const toastContainers = new Set<HTMLElement>()
 const visibleToasts = new Map<string, WebUiToast>()
 const automaticRoots = new Map<WebUiToast, HTMLElement>()
+const closeCallbacks = new WeakMap<WebUiToast, (reason: ToastCloseReason) => void>()
+const settledToasts = new WeakSet<WebUiToast>()
+
 interface ModalRoot {
   root: HTMLElement
   dispose(): void
@@ -32,6 +35,23 @@ type ToastShortcutOptions = Omit<ToastOptions, 'heading' | 'type'> & Pick<ToastI
 
 // moveBefore 尚未进入 Baseline，DOM lib 未必声明；按能力探测调用，缺失时走降级分支。
 type MaybeMoveBefore = HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
+
+function invokeCloseCallback(callback: ((reason: ToastCloseReason) => void) | undefined, reason: ToastCloseReason) {
+  if (!callback) return
+  try {
+    callback(reason)
+  } catch (err) {
+    console.error('[web-ui-toast] onClose callback threw:', err)
+  }
+}
+
+function settleCloseCallback(el: WebUiToast, reason: ToastCloseReason) {
+  if (settledToasts.has(el)) return
+  settledToasts.add(el)
+  const callback = closeCallbacks.get(el)
+  closeCallbacks.delete(el)
+  invokeCloseCallback(callback, reason)
+}
 
 function generateId(): string {
   return `toast-${++toastIdCounter}`
@@ -116,7 +136,15 @@ function disposeStaleModalRoots(topModal: HTMLDialogElement | undefined) {
       continue
     }
     for (const entry of Array.from(roots.values())) {
-      if (entry.root.children.length === 0 || !dialog.isConnected) entry.dispose()
+      if (entry.root.children.length === 0 || !dialog.isConnected) {
+        const strays = Array.from(entry.root.querySelectorAll<WebUiToast>('web-ui-toast'))
+        entry.dispose()
+        for (const el of strays) {
+          automaticRoots.delete(el)
+          if (visibleToasts.get(el.toastId) === el) visibleToasts.delete(el.toastId)
+          settleCloseCallback(el, 'programmatic')
+        }
+      }
     }
   }
 }
@@ -221,6 +249,7 @@ function mergePatch(base: ToastInstanceOptions, patch: ToastInstanceOptions): To
     showTimestamp: patch.showTimestamp ?? base.showTimestamp,
     action: patch.action !== undefined ? patch.action : base.action,
     position: patch.position ?? base.position,
+    onClose: patch.onClose !== undefined ? patch.onClose : base.onClose,
     container: base.container,
     target: base.target
   }
@@ -233,6 +262,7 @@ function applyPatch(el: WebUiToast, options: ToastInstanceOptions) {
   if (options.closable !== undefined) el.noCloseButton = !options.closable
   if (options.showTimestamp !== undefined) el.showTimestamp = options.showTimestamp
   if (options.action !== undefined) el.action = options.action
+  if (options.onClose !== undefined) closeCallbacks.set(el, options.onClose)
   // duration 只有显式传入才重启计时；message/heading/type 都是 Lit 属性，赋值不碰 _closeTimer。
   // 悬停暂停期间交给元素自己裁决：setDuration() 只记新值不点火，否则鼠标还压在 toast 上
   // 时倒计时就被重启，「悬停暂停」在这条路径上会静默失效。
@@ -247,7 +277,12 @@ function relocateTo(el: WebUiToast, next: HTMLElement) {
     movable.moveBefore(el, null)
   } else {
     el.pauseAutoClose()
-    next.appendChild(el)
+    relocatingToasts.add(el)
+    try {
+      next.appendChild(el)
+    } finally {
+      relocatingToasts.delete(el)
+    }
     el.resumeAutoClose()
   }
 }
@@ -313,8 +348,18 @@ function mountToast(id: string, options: ToastInstanceOptions, container: HTMLEl
   el.noCloseButton = options.closable === false
   el.showTimestamp = options.showTimestamp === true
   el.action = options.action ?? null
+  if (options.onClose) closeCallbacks.set(el, options.onClose)
+  disconnectHooks.set(el, () => {
+    automaticRoots.delete(el)
+    if (visibleToasts.get(el.toastId) === el) visibleToasts.delete(el.toastId)
+    settleCloseCallback(el, 'programmatic')
+  })
 
-  el.addEventListener('toast-close', () => removeToastElement(el))
+  el.addEventListener('toast-close', event => {
+    const reason = (event as CustomEvent<{ id: string; reason: ToastCloseReason }>).detail?.reason ?? 'programmatic'
+    removeToastElement(el)
+    settleCloseCallback(el, reason)
+  })
 
   container.appendChild(el)
   visibleToasts.set(id, el)
@@ -343,16 +388,21 @@ function removeToastElement(el: WebUiToast) {
 /**
  * id 不在 Map 里时仍要清掉同 id 的残留节点：按 id 删除的路径若在这里直接 return，
  * 重复挂载留下的孤儿 toast 就连自关闭、close() 和 clear() 都收不走，会永久留在
- * role="log" 容器里。强删不派发 `toast-close`，但对不可从管理器触达的元素来说没有消费方状态可言。
+ * role="log" 容器里。
  */
 function removeStray(id: string) {
+  const removed: WebUiToast[] = []
   for (const container of toastContainers) {
     for (const child of Array.from(container.children)) {
       if (child.tagName !== 'WEB-UI-TOAST') continue
-      if ((child as Partial<WebUiToast>).toastId === id) child.remove()
+      if ((child as Partial<WebUiToast>).toastId === id) {
+        removed.push(child as WebUiToast)
+        child.remove()
+      }
     }
   }
   for (const container of Array.from(toastContainers)) pruneContainer(container)
+  for (const el of removed) settleCloseCallback(el, 'programmatic')
 }
 
 /**
@@ -369,7 +419,8 @@ function close(id: string) {
   if (queued) {
     const index = queued.findIndex(item => item.id === id)
     if (index >= 0) {
-      queued.splice(index, 1)
+      const [removed] = queued.splice(index, 1)
+      invokeCloseCallback(removed?.options.onClose, 'programmatic')
       return
     }
   }
@@ -387,8 +438,12 @@ function close(id: string) {
  * 「clear() 之后仍冒出一条」成为唯一的例外 —— 与 close() 的可用范围对齐。
  */
 function clear() {
+  const queued = pendingBatch
   pendingBatch = undefined
-  for (const el of visibleToasts.values()) el.dismiss('clear')
+  if (queued) {
+    for (const item of queued) invokeCloseCallback(item.options.onClose, 'clear')
+  }
+  for (const el of Array.from(visibleToasts.values())) el.dismiss('clear')
 }
 
 /**
@@ -414,10 +469,22 @@ toast.clear = clear
 toast._reset = () => {
   pendingBatch = undefined
   isBatchScheduled = false
-  for (const el of visibleToasts.values()) el.remove()
+  for (const el of visibleToasts.values()) {
+    settledToasts.add(el)
+    closeCallbacks.delete(el)
+    disconnectHooks.delete(el)
+    el.remove()
+  }
   visibleToasts.clear()
   automaticRoots.clear()
   for (const container of Array.from(toastContainers)) {
+    for (const child of Array.from(container.children)) {
+      if (child.tagName === 'WEB-UI-TOAST') {
+        settledToasts.add(child as WebUiToast)
+        closeCallbacks.delete(child as WebUiToast)
+        disconnectHooks.delete(child as WebUiToast)
+      }
+    }
     container.replaceChildren()
     pruneContainer(container)
   }

@@ -594,7 +594,6 @@ msgid "{0} 个文件"
 msgstr "{0} 个文件"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue
 #: src/components/confirm-dialog/index.vue
@@ -620,7 +619,7 @@ msgstr "过滤规则"
 
 #. 0: item.pattern
 #. 0: item.pattern
-#. 0: renderedRemovingExclusion.pattern
+#. 0: item.pattern
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
@@ -651,10 +650,7 @@ msgstr "移除后将停止监听「{0}」。默认保留已同步的资源，且
 msgid "同时移除此目录自动导入且未编辑的资源"
 msgstr "同时移除此目录自动导入且未编辑的资源"
 
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue
-#: src/pages/gallery/index.vue
-#: src/pages/gallery/index.vue
 msgid "移除"
 msgstr "移除"
 
@@ -939,9 +935,6 @@ msgid "添加备注"
 msgstr "添加备注"
 
 #: src/components/detail-drawer/index.vue
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
-#: src/pages/map/index.vue
 msgid "删除资源"
 msgstr "删除资源"
 
@@ -1045,9 +1038,6 @@ msgstr "设为桌面壁纸"
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 #: src/pages/library/-components/toolbar/index.vue
 #: src/pages/library/-components/toolbar/index.vue
-#: src/pages/library/index.vue
-#: src/pages/library/index.vue
-#: src/pages/map/index.vue
 msgid "删除"
 msgstr "删除"
 
@@ -1327,16 +1317,6 @@ msgstr "已设为桌面壁纸"
 msgid "无法设置桌面壁纸，请稍后重试"
 msgstr "无法设置桌面壁纸，请稍后重试"
 
-#. 0: resource.title
-#: src/pages/library/index.vue
-msgid "删除「{0}」后无法恢复。"
-msgstr "删除「{0}」后无法恢复。"
-
-#. 0: ids.length
-#: src/pages/library/index.vue
-msgid "删除选中的 {0} 个资源后无法恢复。"
-msgstr "删除选中的 {0} 个资源后无法恢复。"
-
 #: src/components/page-history-nav/index.vue
 msgid "页面导航"
 msgstr "页面导航"
@@ -1570,11 +1550,6 @@ msgstr "正在加载资源…"
 msgid "加载资源列表失败"
 msgstr "加载资源列表失败"
 
-#. 0: deleteTarget.title
-#: src/pages/map/index.vue
-msgid "确定删除「{0}」吗？此操作无法撤销。"
-msgstr "确定删除「{0}」吗？此操作无法撤销。"
-
 #. 0: res.skipped_outside_count
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 msgid "已跳过 {0} 项不在当前同步文件夹内的路径"
@@ -1629,19 +1604,6 @@ msgstr "拷贝文件路径"
 #: src/utils/library/presentation.ts
 msgid "拷贝链接"
 msgstr "拷贝链接"
-
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
-msgid "确认移除排除项"
-msgstr "确认移除排除项"
-
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
-msgid "移除排除项"
-msgstr "移除排除项"
-
-#. 0: renderedRemovingExclusion.kind === 'glob' ? `规则：${renderedRemovingExclusion.pattern}` \\: renderedRemovingExclusion.pattern
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
-msgid "移除后，「{0}」将重新参与自动同步。"
-msgstr "移除后，「{0}」将重新参与自动同步。"
 
 #. 0: defaultOpenWithName.value
 #: src/components/preview-drawer/index.vue
@@ -1907,29 +1869,6 @@ msgstr "共享"
 #: src/pages/map/-components/map-header/index.vue
 msgid "未找到匹配的标签或资源"
 msgstr "未找到匹配的标签或资源"
-
-#. 0: resource.title
-#: src/pages/gallery/index.vue
-msgid "移除「{0}」？"
-msgstr "移除「{0}」？"
-
-#: src/pages/gallery/index.vue
-msgid "正在移除…"
-msgstr "正在移除…"
-
-#: src/pages/gallery/index.vue
-#: src/pages/gallery/index.vue
-msgid "仅从资源库移除记录，不会删除本地原文件。"
-msgstr "仅从资源库移除记录，不会删除本地原文件。"
-
-#. 0: targets.length
-#: src/pages/gallery/index.vue
-msgid "移除选中的 {0} 项媒体？"
-msgstr "移除选中的 {0} 项媒体？"
-
-#: src/pages/gallery/index.vue
-msgid "正在批量移除…"
-msgstr "正在批量移除…"
 
 #: src/pages/gallery/index.vue
 msgid "前往资源库添加"
@@ -2544,6 +2483,7 @@ msgid "本地文件当前不可用，无法编辑。"
 msgstr "本地文件当前不可用，无法编辑。"
 
 #: ../extensions/text-editor/src/preview.vue
+#: src/composables/use-undo-toast.ts
 msgid "撤销"
 msgstr "撤销"
 
@@ -2692,3 +2632,18 @@ msgstr "链接可能已失效、受访问限制或格式不受支持，可在默
 #: src/components/preview-drawer/index.vue
 msgid "链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。"
 msgstr "链接可能已失效、受访问限制或编码不受支持，可在默认应用中播放。"
+
+#. 0: acceptedResources[0]?.title ?? ''
+#: src/composables/use-deferred-resource-delete.ts
+msgid "已删除「{0}」"
+msgstr "已删除「{0}」"
+
+#. 0: acceptedIds.length
+#: src/composables/use-deferred-resource-delete.ts
+msgid "已删除 {0} 个资源"
+msgstr "已删除 {0} 个资源"
+
+#. 0: label
+#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
+msgid "已移除排除项「{0}」"
+msgstr "已移除排除项「{0}」"

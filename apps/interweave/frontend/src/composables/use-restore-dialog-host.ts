@@ -39,7 +39,7 @@ export function useRestoreDialogHost(options: RestoreDialogHostOptions) {
   const restoreSession: RestoreSession = createRestoreSession(
     {
       allUnavailableFiles: () =>
-        store.resources.flatMap(resource =>
+        store.activeResources.flatMap(resource =>
           resource.sources
             .filter(source => source.type === 'file' && !source.available && !isEmptySource(source))
             .map(source => createLibraryRestoreQueueItem(resource, source))
@@ -76,13 +76,13 @@ export function useRestoreDialogHost(options: RestoreDialogHostOptions) {
   ])
 
   function handleReplaceSource(source: ResourceSourceView) {
-    const resource = store.resources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
+    const resource = store.activeResources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
     if (!resource) return
     openReplaceResource(resource, source)
   }
 
   function handleRecoverSource(source: ResourceSourceView) {
-    const resource = store.resources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
+    const resource = store.activeResources.find(item => item.sources.some(itemSource => itemSource.id === source.id))
     if (!resource) return
     restoreSession.openWith([createLibraryRestoreQueueItem(resource, source)])
   }

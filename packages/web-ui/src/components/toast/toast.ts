@@ -28,6 +28,11 @@ const TYPE_ICONS: Record<ToastType, IconifyIcon> = {
   error: lucideCircleAlert
 }
 
+/** 内部共享集合：标记正在执行非 moveBefore 降级迁移的 toast，避免 disconnectedCallback 误判为真销毁。 */
+export const relocatingToasts = new WeakSet<WebUiToast>()
+/** 内部共享映射：由 manager 注册真断连兜底回调，不向外部伪造 toast-close 事件。 */
+export const disconnectHooks = new WeakMap<WebUiToast, () => void>()
+
 function _formatTime(): string {
   const now = new Date()
   const h = now.getHours().toString().padStart(2, '0')
@@ -64,6 +69,7 @@ export class WebUiToast extends LitElement {
   /** 键盘焦点停在 toast 内：计时处于焦点暂停态，离开焦点且无悬停后才续跑。 */
   private _focusPaused = false
   private _dismissing = false
+  private _closeDispatched = false
 
   /**
    * 退场已开始、`toast-close` 尚未派发。这段窗口内元素仍连接在 DOM、也仍被 manager 的映射
@@ -113,10 +119,14 @@ export class WebUiToast extends LitElement {
     this.removeEventListener('focusin', this._onFocusIn)
     this.removeEventListener('focusout', this._onFocusOut)
     this._detachHoverFallback()
+    if (relocatingToasts.has(this)) return
     this.pauseAutoClose()
-    // 模态宿主断连可能紧接着触发同步迁移；迁移完成前保留退场，真正移除后再清理。
+    // 模态宿主断连可能紧接着触发同步迁移；迁移完成前保留退场，真正移除后再清理并通知 manager 兜底结算。
     queueMicrotask(() => {
-      if (!this.isConnected) this._cancelDismiss?.()
+      if (!this.isConnected) {
+        this._cancelDismiss?.()
+        disconnectHooks.get(this)?.()
+      }
     })
   }
 
@@ -373,6 +383,8 @@ export class WebUiToast extends LitElement {
   }
 
   private _dispatchClose(reason: ToastCloseReason) {
+    if (this._closeDispatched) return
+    this._closeDispatched = true
     this.dispatchEvent(
       new CustomEvent('toast-close', {
         detail: { id: this.toastId, reason },

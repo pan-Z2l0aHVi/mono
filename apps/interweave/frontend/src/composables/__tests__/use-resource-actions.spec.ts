@@ -379,7 +379,8 @@ describe('useResourceActions', () => {
 
     const result = await actions.deleteResources(['r-1', 'r-2', 'r-3'])
 
-    expect(result.deletedIds).toEqual(['r-1'])
+    expect(result.deletedIds).toEqual(['r-1', 'r-3'])
+    expect(result.failedIds).toEqual(['r-2'])
     expect(result.error).toBeInstanceOf(Error)
     expect((result.error as Error).message).toBe('第二条删除失败')
     expect(notifier.error).toHaveBeenCalledTimes(1)
@@ -388,6 +389,22 @@ describe('useResourceActions', () => {
     // 同一 error 对象经外层重复调用 reportError 时去重不二次弹窗。
     actions.reportError(result.error)
     expect(notifier.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('deleteResources 遇到 resource not found 视为幂等成功，不中断后续删除且不弹错', async () => {
+    const remove = vi.fn<LibraryRuntime['resources']['remove']>()
+    remove.mockRejectedValueOnce(new Error('resource not found'))
+    remove.mockResolvedValueOnce(undefined)
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ resources: { remove } }), { notifier })
+
+    const result = await actions.deleteResources(['r-gone', 'r-alive'])
+
+    expect(result.deletedIds).toEqual(['r-gone', 'r-alive'])
+    expect(result.failedIds).toEqual([])
+    expect(result.error).toBeUndefined()
+    expect(notifier.error).not.toHaveBeenCalled()
+    expect(actions.pendingResourceIds.value).toEqual([])
   })
 
   it('refreshSource / replaceResourceSource / replaceScannedFileSource：维护在途簿记并在替换成功后清理缩略图缓存', async () => {
