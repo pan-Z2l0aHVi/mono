@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,8 +32,6 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	addrCh := make(chan string, 1)
 	doneCh := make(chan error, 1)
 
@@ -42,6 +41,16 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 			addrCh <- addr
 		})
 	}()
+	var doneOnce sync.Once
+	var exitErr error
+	waitExit := func() error {
+		doneOnce.Do(func() {
+			cancel()
+			exitErr = <-doneCh
+		})
+		return exitErr
+	}
+	t.Cleanup(func() { _ = waitExit() })
 
 	addr := <-addrCh
 	baseURL := "http://" + addr
@@ -71,17 +80,44 @@ func TestRunStartupIngestAndGracefulShutdown(t *testing.T) {
 
 	// 3. Cancel context -> readiness flips to 503 during ShutdownDrainDelay, then clean exit.
 	cancel()
-	time.Sleep(30 * time.Millisecond)
-	readyResp, err := client.Get(baseURL + "/health/ready")
-	if err != nil {
-		t.Fatalf("GET /health/ready during drain failed: %v", err)
+	drainStart := time.Now()
+	drainDeadline := drainStart.Add(cfg.ShutdownTimeout)
+	var lastStatus int
+	var lastErr error
+	gotUnavailable := false
+	for time.Now().Before(drainDeadline) {
+		select {
+		case err := <-doneCh:
+			doneOnce.Do(func() { exitErr = err })
+			t.Fatalf("run() exited before /health/ready observed 503 (elapsed=%v, lastStatus=%d, lastErr=%v, exitErr=%v)", time.Since(drainStart), lastStatus, lastErr, err)
+		default:
+		}
+		readyResp, err := client.Get(baseURL + "/health/ready")
+		if err != nil {
+			lastErr = err
+			select {
+			case runErr := <-doneCh:
+				doneOnce.Do(func() { exitErr = runErr })
+				t.Fatalf("GET /health/ready failed after run() exited during drain (elapsed=%v, getErr=%v, exitErr=%v)", time.Since(drainStart), err, runErr)
+			default:
+			}
+			time.Sleep(5 * time.Millisecond)
+			continue
+		}
+		lastStatus = readyResp.StatusCode
+		lastErr = nil
+		_ = readyResp.Body.Close()
+		if readyResp.StatusCode == http.StatusServiceUnavailable {
+			gotUnavailable = true
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
-	_ = readyResp.Body.Close()
-	if readyResp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("GET /health/ready during drain status=%d, want 503", readyResp.StatusCode)
+	if !gotUnavailable {
+		t.Fatalf("timed out waiting for /health/ready 503 during drain (elapsed=%v, lastStatus=%d, lastErr=%v)", time.Since(drainStart), lastStatus, lastErr)
 	}
 
-	if err := <-doneCh; err != nil {
+	if err := waitExit(); err != nil {
 		t.Fatalf("run() returned error on graceful shutdown: %v", err)
 	}
 }

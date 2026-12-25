@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -150,9 +151,26 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	w1 := worker.NewCleanWorker(pool, cln, wCfg, nil)
 	w2 := worker.NewCleanWorker(pool, cln, wCfg, nil)
 
-	ctx1, cancel1 := context.WithCancel(ctx)
-	done1 := make(chan error, 1)
-	go func() { done1 <- w1.Run(ctx1) }()
+	startWorker := func(w *worker.CleanWorker) (done <-chan error, stop func(), markExited func()) {
+		wCtx, cancel := context.WithCancel(ctx)
+		ch := make(chan error, 1)
+		go func() { ch <- w.Run(wCtx) }()
+		var once sync.Once
+		stop = func() {
+			once.Do(func() {
+				cancel()
+				<-ch
+			})
+		}
+		// Consume the sync.Once when ch was already drained so t.Cleanup won't block.
+		markExited = func() {
+			once.Do(func() { cancel() })
+		}
+		t.Cleanup(stop)
+		return ch, stop, markExited
+	}
+
+	_, stopW1, _ := startWorker(w1)
 
 	// Wait for w1 to become leader and process rows.
 	deadline := time.Now().Add(5 * time.Second)
@@ -167,23 +185,28 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	}
 
 	if w1.Role() != worker.RoleLeader || !w1.Healthy() {
-		cancel1()
-		<-done1
 		t.Fatalf("w1 state: role=%q healthy=%v, want leader/true", w1.Role(), w1.Healthy())
 	}
 
 	// Start w2 while w1 is leader -> w2 must stay standby and healthy.
-	ctx2, cancel2 := context.WithCancel(ctx)
-	done2 := make(chan error, 1)
-	go func() { done2 <- w2.Run(ctx2) }()
+	done2, stopW2, markW2Exited := startWorker(w2)
 
-	time.Sleep(150 * time.Millisecond)
+	standbyStart := time.Now()
+	standbyDeadline := standbyStart.Add(5 * time.Second)
+	for time.Now().Before(standbyDeadline) {
+		select {
+		case err := <-done2:
+			markW2Exited()
+			t.Fatalf("w2 exited before reaching healthy standby (elapsed=%v, role=%q, healthy=%v, err=%v)", time.Since(standbyStart), w2.Role(), w2.Healthy(), err)
+		default:
+		}
+		if w2.Healthy() {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if w2.Role() != worker.RoleStandby || !w2.Healthy() {
-		cancel1()
-		cancel2()
-		<-done1
-		<-done2
-		t.Fatalf("w2 state while w1 active: role=%q healthy=%v, want standby/true", w2.Role(), w2.Healthy())
+		t.Fatalf("w2 state while w1 active (elapsed=%v): role=%q healthy=%v, want standby/true", time.Since(standbyStart), w2.Role(), w2.Healthy())
 	}
 
 	// Verify replay and rebuild-rollups fail fast while leader holds lock.
@@ -198,16 +221,11 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 	}, nil)
 	conn.Release()
 	if !errors.Is(replayErr, worker.ErrWorkerLeaderActive) || !errors.Is(rebuildErr, worker.ErrWorkerLeaderActive) {
-		cancel1()
-		cancel2()
-		<-done1
-		<-done2
 		t.Fatalf("expected ErrWorkerLeaderActive, got replay=%v rebuild=%v", replayErr, rebuildErr)
 	}
 
 	// Stop w1 -> w2 must take over as leader.
-	cancel1()
-	<-done1
+	stopW1()
 
 	failoverDeadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(failoverDeadline) {
@@ -217,13 +235,10 @@ func TestCleanWorkerDedupeRollupsDeadLetterAndLeaderFailover(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if w2.Role() != worker.RoleLeader {
-		cancel2()
-		<-done2
 		t.Fatalf("w2 failed to take over leadership, role=%q", w2.Role())
 	}
 
-	cancel2()
-	<-done2
+	stopW2()
 
 	// Verify cleaned_events contents (1 deduplicated page_view + 1 clock_skewed mobile event).
 	var cleanCount, skewedCount, dlqCount int
