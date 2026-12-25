@@ -54,9 +54,11 @@ func TestFlightGroupDedupCancelAndRetry(t *testing.T) {
 	<-started
 
 	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancelWaiterDone := make(chan struct{})
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		defer close(cancelWaiterDone)
 		results[2], errs[2] = fg.Do(cancelCtx, "k1", 5*time.Second, func(ctx context.Context) (string, error) {
 			runs.Add(1)
 			return "unexpected", nil
@@ -68,6 +70,13 @@ func TestFlightGroupDedupCancelAndRetry(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	cancel()
+	// Wait for the canceled waiter to observe ctx.Done() before releasing the flight,
+	// avoiding a select race between ctx.Done() and call.done.
+	select {
+	case <-cancelWaiterDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for canceled waiter to exit")
+	}
 
 	close(release)
 	wg.Wait()

@@ -813,9 +813,10 @@ func (w *Watcher) scheduleMoveRetryLocked(ctx context.Context, task moveCheckTas
 	return false
 }
 
-// onMoveRetryTimer 先无锁读取 MoveFollower 存在性（避免 pendMu → moveMu 嵌套），再在 pendMu 锁内
+// onMoveRetryTimer 先读取 MoveFollower 存在性（避免 pendMu → moveMu 嵌套），再在 pendMu 锁内
 // 原子完成代数校验、非阻塞入队与下一次退避排期，消除解锁到派发之间的 TOCTOU 窗口；
-// 若入队后 MoveFollower 并发被清空，handleMoveCheck 会再次检查并经 AvailabilityGate 降级置失效。
+// 若入队后 MoveFollower 并发被清空，handleMoveCheck 会再次检查并经 AvailabilityGate 降级置失效；
+// 若加锁前读到 nil 且并发刚注入 MoveFollower，解锁降级前再复核一次并改走 dispatchMoveCheck。
 func (w *Watcher) onMoveRetryTimer(ctx context.Context, task moveCheckTask, gen uint64) {
 	hasHandler := w.hasMoveFollower()
 	w.pendMu.Lock()
@@ -842,6 +843,10 @@ func (w *Watcher) onMoveRetryTimer(ctx context.Context, task moveCheckTask, gen 
 		w.wg.Add(1)
 		w.pendMu.Unlock()
 		defer w.wg.Done()
+		if w.hasMoveFollower() {
+			w.dispatchMoveCheck(ctx, task)
+			return
+		}
 		w.applyAvailability(ctx, task.sourceID, false)
 		return
 	}
