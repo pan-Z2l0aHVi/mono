@@ -23,10 +23,10 @@ mkcert -cert-file ~/.config/greypan/dev-certs/localhost.pem -key-file ~/.config/
 ## 客户端权限与生命周期 Hooks
 
 - [`.codex/config.toml`](../../.codex/config.toml) 与 [`.claude/settings.json`](../../.claude/settings.json) 为仓库级配置；实际权限以当前会话工具返回为准，**沙箱放行不等于用户授权**。改动客户端共享配置须遵守 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进)。
-- **生命周期护栏与 Hooks**：仓库级确定性拦截脚本集中在 `.agents/hooks/`（零 `@greypan/monorepo-kit` 依赖由 oxlint 强制，受保护路径单一事实源见 `.agents/hooks/policy.json`），由 `.claude/settings.json`、`.codex/hooks.json`、`.agents/hooks.json` 与 `.vite-hooks/` 统一挂接。新 worktree 缺失 git hook dispatcher 时运行 `node scripts/maintenance/install-git-hooks.mjs`。
+- **生命周期护栏与 Hooks**：仓库级确定性拦截脚本集中在 `.agents/hooks/`（受保护路径单一事实源见 `.agents/hooks/policy.json`），由 `.claude/settings.json`、`.codex/hooks.json`、`.agents/hooks.json` 与 `.vite-hooks/` 统一挂接。新 worktree 缺失 git hook dispatcher 时运行 `node scripts/maintenance/install-git-hooks.mjs`。
 
 ## 依赖放置与 pnpm 策略
 
 - 变更依赖或 pnpm 策略须按 [`workflow.md`](./workflow.md#授权边界与-pr-自动跟进) 取得用户授权。
-- **放置位置**：共享工具链/构建插件/测试基建放根 `devDependencies`；框架专属测试与类型工具放所属包 `devDependencies`；运行时依赖放所属包 `dependencies`；消费者提供的依赖同时放 `peerDependencies` 与 `devDependencies`（确保本包构建/类型检查与消费者契约一致，由 `check-policy` 强制；可选 peer 标 `peerDependenciesMeta.optional: true`）。
-- **版本与配置**：统一用 `catalog:` 管理版本；公开包面向消费者的 `peerDependencies` 声明显式 semver 范围（不走 `catalog:`），公开包间的内部 `dependencies` / `optionalDependencies` 使用 `workspace:^`；跨发布流依赖（如 Wails Go 与 npm runtime）锁定到经验证的同一版本；pnpm 依赖策略统一写在 [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml)，`.npmrc` 只放根级 auth 与 registry（禁包级 `.npmrc` 由 `check-policy` 强制，避免局部命令与根配置分裂）。
+- **放置位置**：共享工具链/构建插件/测试基建放根 `devDependencies`；框架专属测试与类型工具放所属包 `devDependencies`；运行时依赖放所属包 `dependencies`；消费者提供的依赖放 `peerDependencies`（可选 peer 标 `peerDependenciesMeta.optional: true`）。
+- **版本与配置**：统一用 `catalog:` 管理版本；公开包面向消费者的 `peerDependencies` 声明显式 semver 范围（不走 `catalog:`），公开包间的内部 `dependencies` / `optionalDependencies` 使用 `workspace:^`；跨发布流依赖（如 Wails Go 与 npm runtime）锁定到经验证的同一版本；pnpm 依赖策略统一写在 [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml)，auth 与 registry 仅放根 `.npmrc`。

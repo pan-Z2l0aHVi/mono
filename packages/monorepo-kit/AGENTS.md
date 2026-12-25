@@ -1,6 +1,6 @@
 # monorepo-kit
 
-仓库门禁与构建编排实现包；消费方经包名读 `dist/`（禁跨包引 `src/` 由 oxlint 强制）。绕过 `check-pre-commit` 直接跑 `check-policy` 会读到旧 `dist`，改本包后须跑本包 `build` + `test` 及根 `check-pre-commit`、`check-policy`。
+仓库门禁与构建编排实现包；消费方经包名读 `dist/`。绕过 `check-pre-commit` 直接跑 `check-policy` 会读到旧 `dist`，改本包后须跑本包 `build` + `test` 及根 `check-pre-commit`、`check-policy`。
 
 - **入口分流**：`.` 给 Node 脚本，`./vite` 给 Vite 配置求值期插件，`./a11y` 给浏览器端无障碍回归测试辅助；包内引用用相对路径指到具体文件（写成包名会绕回入口成环，也不用目录 barrel）。
 - **链协议**：跨插件仅 `run` 可重名且同签名，其余上下文键不得重名（`use` 合并会静默覆盖）；装配期参数走 `defineXxx(options)`，仓库事实经 `.make({ root, env })` 注入（见 [ADR-0005](../../docs/adr/0005-monorepo-tooling-and-scripts.md)）。

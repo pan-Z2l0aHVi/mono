@@ -20,7 +20,7 @@ function checkNoPackageNpmrc(files) {
     if (rel === '.npmrc') continue
     if (rel.endsWith('/.npmrc')) {
       errors.push(
-        `no-package-npmrc: forbidden package-level .npmrc found at ${rel} (use root .npmrc and pnpm-workspace.yaml)`
+        `no-package-npmrc: forbidden package-level .npmrc found at ${rel} (keep auth/registry in root .npmrc and pnpm settings in pnpm-workspace.yaml to prevent split behavior between root and package commands)`
       )
     }
   }
@@ -37,7 +37,9 @@ function checkPeerDepsInDevDeps(root, files) {
     const devs = pkg.devDependencies && typeof pkg.devDependencies === 'object' ? pkg.devDependencies : {}
     for (const key of Object.keys(peers)) {
       if (!Object.hasOwn(devs, key)) {
-        errors.push(`peer-in-dev-deps: ${rel} declares peerDependency "${key}" missing from devDependencies`)
+        errors.push(
+          `peer-in-dev-deps: ${rel} declares peerDependency "${key}" missing from devDependencies (mirror peerDependencies in devDependencies so local builds and type-checks match the consumer contract)`
+        )
       }
     }
   }
@@ -101,7 +103,7 @@ function checkZeroRuntimeDepPackages(root, packageDirs) {
       const keys = Array.isArray(value) ? value : Object.keys(value)
       if (keys.length > 0) {
         errors.push(
-          `zero-runtime-deps: ${pkgRel}/package.json must have zero runtime dependencies; found ${field}: [${keys.join(', ')}]`
+          `zero-runtime-deps: ${pkgRel}/package.json must have zero runtime dependencies (loaded directly via jiti/node without bundling); found ${field}: [${keys.join(', ')}]`
         )
       }
     }

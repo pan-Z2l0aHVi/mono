@@ -25,7 +25,9 @@ function checkNoTurboWatch(root) {
     if (!scripts || typeof scripts !== 'object') continue
     for (const [name, cmd] of Object.entries(scripts)) {
       if (typeof cmd === 'string' && /\bturbo\s+watch\b/.test(cmd)) {
-        errors.push(`no-turbo-watch: ${rel} scripts.${name} must not use "turbo watch"`)
+        errors.push(
+          `no-turbo-watch: ${rel} scripts.${name} must not use "turbo watch" (dev tasks already use built-in watchers/depsReload, and turbo watch triggers spurious restarts on git control files in linked worktrees)`
+        )
       }
     }
   }
@@ -65,7 +67,9 @@ function checkVueAppsRunVueTsc(root, vueApps) {
     const vueTscIdx = segments.findIndex(seg => /^vue-tsc(?:\s|$)/.test(seg))
     const vpBuildIdx = segments.findIndex(seg => /^vp\s+build(?:\s|$)/.test(seg))
     if (vueTscIdx === -1 || vpBuildIdx === -1 || vueTscIdx > vpBuildIdx) {
-      errors.push(`vue-tsc-before-build: ${appRel}/package.json build pipeline must run vue-tsc before vp build`)
+      errors.push(
+        `vue-tsc-before-build: ${appRel}/package.json build pipeline must run vue-tsc before vp build (vp check does not type-check .vue templates)`
+      )
     }
   }
   return errors
@@ -88,7 +92,7 @@ async function checkVueNotIgnoredInViteConfig(root, loadViteConfig) {
   for (const probe of VUE_PROBE_PATHS) {
     if (patterns.some(pattern => path.matchesGlob(probe, pattern))) {
       errors.push(
-        `vue-lint-not-ignored: vite.config.ts lint.ignorePatterns must not ignore .vue files (matched probe "${probe}")`
+        `vue-lint-not-ignored: vite.config.ts lint.ignorePatterns must not ignore .vue files (matched probe "${probe}"; ignoring .vue drops <script> block lint coverage)`
       )
     }
   }
@@ -128,7 +132,7 @@ function checkTypeFixturesTsconfig(root, typeFixtureApps) {
     const types = parsedFixtures.options.types
     if (!Array.isArray(types) || types.length > 0) {
       errors.push(
-        `type-fixtures: ${appRel}/tsconfig.type-fixtures.json must resolve to types: [] (got ${JSON.stringify(types)})`
+        `type-fixtures: ${appRel}/tsconfig.type-fixtures.json must resolve to types: [] to isolate production consumer types from global test types (got ${JSON.stringify(types)})`
       )
     }
 
