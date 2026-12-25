@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -169,7 +170,7 @@ describe('useReplaceResourceHost', () => {
     const pendingReplace = new Promise<ReplaceSourceResultDTO>(resolve => {
       resolveReplace = resolve
     })
-    runtimeStub.current = {
+    runtimeStub.current = fromPartial<LibraryRuntime>({
       isAvailable: true,
       events: {
         onPreviewRevoked: () => () => {}
@@ -177,7 +178,7 @@ describe('useReplaceResourceHost', () => {
       sources: {
         replaceResourceSource: vi.fn<LibraryRuntime['sources']['replaceResourceSource']>(() => pendingReplace)
       }
-    } as unknown as LibraryRuntime
+    })
 
     const host = useReplaceResourceHost()
     const source = makeSource()

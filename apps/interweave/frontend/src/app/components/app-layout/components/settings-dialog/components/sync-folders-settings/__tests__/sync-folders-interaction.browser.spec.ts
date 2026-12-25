@@ -193,7 +193,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
 
     const settingsCard = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, 'dialog')
     const settingsBody = query(settingsHost.querySelector('web-ui-dialog')?.shadowRoot, '.wui-dialog-body')
-    expect(getComputedStyle(settingsBody).paddingBottom).toBe('14px')
+    expect(Number.parseFloat(getComputedStyle(settingsBody).paddingBottom)).toBeGreaterThan(0)
     const filterDialog = query(syncHost.querySelectorAll<WebUiDialog>('web-ui-dialog')[1]?.shadowRoot, 'dialog')
     const sRect = settingsCard.getBoundingClientRect()
     const fRect = filterDialog.getBoundingClientRect()

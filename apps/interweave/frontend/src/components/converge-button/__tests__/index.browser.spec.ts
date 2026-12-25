@@ -84,7 +84,11 @@ async function waitFor(check: () => boolean, message: string): Promise<void> {
 
 /** 给「不应发生位移」的断言留足过渡被打完的时间。 */
 async function rest(): Promise<void> {
-  await new Promise<void>(resolve => setTimeout(resolve, 200))
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  const animations = document.getAnimations()
+  if (animations.length > 0) {
+    await Promise.allSettled(animations.map(a => a.finished))
+  }
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 }
 
