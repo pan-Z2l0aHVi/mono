@@ -1,21 +1,13 @@
 package assets
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
-	_ "image/gif" // 注册 gif 解码器，image.Decode 按 magic 分派
-	"image/jpeg"
-	_ "image/png" // 注册 png 解码器
-	"io"
 	"log"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,11 +18,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	_ "golang.org/x/image/bmp" // 注册 bmp 解码器
-	"golang.org/x/image/draw"
-	_ "golang.org/x/image/tiff" // 注册 tiff 解码器
-	_ "golang.org/x/image/webp" // 注册 webp 解码器
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
@@ -185,7 +172,6 @@ type ThumbnailStore struct {
 	pendingMaxBytes       int64
 
 	mu          sync.Mutex
-	inflight    map[string]*thumbCall
 	negCache    map[string]time.Time
 	buildSem    chan struct{}
 	videoSem    chan struct{}
@@ -197,6 +183,10 @@ type ThumbnailStore struct {
 	closeCancel context.CancelFunc // 由 Close 调用，取消 closeCtx 派生的全部工作
 	wg          sync.WaitGroup
 
+	buildFlight        *flightGroup[[]byte]
+	remoteFetchFlight  *flightGroup[remoteFetchPayload]
+	remoteMasterFlight *flightGroup[[]byte]
+
 	pendingCapMu sync.Mutex
 	urlSaveMu    sync.Mutex
 
@@ -206,8 +196,6 @@ type ThumbnailStore struct {
 	remoteSem        chan struct{}
 	remoteVideoSem   chan struct{}
 	remoteDocSem     chan struct{}
-	remoteInflights  map[string]*remoteFetchCall
-	remoteMasters    map[string]*remoteMasterCall
 	remoteNegCache   map[string]remoteNegEntry
 	remoteBufMu      sync.Mutex
 	remoteBufBytes   int64
@@ -219,12 +207,11 @@ type ThumbnailStore struct {
 	swr           *swrScheduler
 	offlineLister OfflineSourceLister
 
-	sourceLockMu     sync.Mutex
-	sourceLocks      map[string]*sync.Mutex
-	urlWriteSeq      atomic.Uint64
-	videoRandomFrame atomic.Bool
-	postSeqMu        sync.Mutex
-	lastPostSeq      map[string]uint64
+	sourceLockStripes [sourceLockStripeCount]sync.Mutex
+	urlWriteSeq       atomic.Uint64
+	videoRandomFrame  atomic.Bool
+	postSeqMu         sync.Mutex
+	lastPostSeq       map[string]uint64
 
 	// 离线索引，由 indexMu 保护。indexed 为 false 时 latestBySource 只是零散登记，
 	// 不可作为查询依据；ensureOfflineIndex 建立后才是权威。
@@ -248,23 +235,10 @@ type cachedThumbGroup struct {
 	tiers       map[int]cachedThumb
 }
 
-// thumbCall 是同文件指纹构建的共享状态。done 关闭即构建终结（data/err 已定），
-// waiters 由 mu 保护，减到零说明再无人需要结果，立即取消构建并从 inflight 摘除。
-type thumbCall struct {
-	done    chan struct{}
-	cancel  context.CancelFunc
-	waiters int
-	data    []byte
-	err     error
-}
-
 // ensureInit 惰性建立并发状态，使零值构造的字面量（含既有单测）保持可用。
 func (t *ThumbnailStore) ensureInit() {
 	t.initOnce.Do(func() {
-		t.inflight = make(map[string]*thumbCall)
 		t.negCache = make(map[string]time.Time)
-		t.remoteInflights = make(map[string]*remoteFetchCall)
-		t.remoteMasters = make(map[string]*remoteMasterCall)
 		t.remoteNegCache = make(map[string]remoteNegEntry)
 		t.urlGen = make(map[string]uint64)
 		t.buildSem = make(chan struct{}, buildConcurrency())
@@ -279,6 +253,9 @@ func (t *ThumbnailStore) ensureInit() {
 		t.artworkSem = make(chan struct{}, 2)
 		t.closeCh = make(chan struct{})
 		t.closeCtx, t.closeCancel = context.WithCancel(context.Background())
+		t.buildFlight = newFlightGroup[[]byte](t.closeCtx, t.closeCh, &t.wg, errThumbnailClosed)
+		t.remoteFetchFlight = newFlightGroup[remoteFetchPayload](t.closeCtx, t.closeCh, &t.wg, errThumbnailClosed)
+		t.remoteMasterFlight = newFlightGroup[[]byte](t.closeCtx, t.closeCh, &t.wg, errThumbnailClosed)
 	})
 }
 
@@ -355,15 +332,11 @@ func (t *ThumbnailStore) Close() {
 	}
 	t.closed = true
 	close(t.closeCh)
-	for _, call := range t.inflight {
-		call.cancel()
-	}
-	t.inflight = make(map[string]*thumbCall)
-	for _, call := range t.remoteInflights {
-		call.cancel()
-	}
-	t.remoteInflights = make(map[string]*remoteFetchCall)
 	t.mu.Unlock()
+
+	t.buildFlight.Close()
+	t.remoteFetchFlight.Close()
+	t.remoteMasterFlight.Close()
 
 	t.closeCancel()
 	if proxy := t.getRemoteRangeProxy(); proxy != nil {
@@ -901,53 +874,7 @@ func (t *ThumbnailStore) awaitFuncBuild(ctx context.Context, key string, fn func
 
 func (t *ThumbnailStore) awaitSingleflight(ctx context.Context, key string, work func(context.Context) ([]byte, error)) ([]byte, error) {
 	t.ensureInit()
-
-	t.mu.Lock()
-	if t.closed {
-		t.mu.Unlock()
-		return nil, errThumbnailClosed
-	}
-	call, joined := t.inflight[key]
-	if joined {
-		call.waiters++
-	} else {
-		buildCtx, cancel := context.WithCancel(t.closeCtx)
-		call = &thumbCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
-		t.inflight[key] = call
-		t.wg.Add(1)
-		go func() {
-			defer t.wg.Done()
-			defer call.cancel()
-			data, err := work(buildCtx)
-			t.finishCall(key, call, data, err)
-		}()
-	}
-	t.mu.Unlock()
-
-	select {
-	case <-call.done:
-		return call.data, call.err
-	case <-ctx.Done():
-		t.abandonCall(key, call)
-		return nil, ctx.Err()
-	case <-t.closeCh:
-		return nil, errThumbnailClosed
-	}
-}
-
-// abandonCall 处理单个等待者中途离开：仅当它是最后一个等待者时取消构建，并在同一
-// 临界区内按指针身份从 inflight 摘除，防止后续活跃请求挂载到已取消的调用上。
-func (t *ThumbnailStore) abandonCall(key string, call *thumbCall) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	call.waiters--
-	if call.waiters > 0 {
-		return
-	}
-	call.cancel()
-	if t.inflight[key] == call {
-		delete(t.inflight, key)
-	}
+	return t.buildFlight.Do(ctx, key, 0, work)
 }
 
 // buildFileThumbnail 按默认 320px 构造本地文件缩略图。
@@ -1064,18 +991,6 @@ func nativeThumbnailWithSizeFor(ctx context.Context, originalPath string, mode n
 		return nil, ErrUnsupportedThumbnail
 	}
 	return data, nil
-}
-
-// finishCall 终结一次构建：按指针身份摘除 inflight，定格结果并关闭 done 唤醒全部等待者。
-func (t *ThumbnailStore) finishCall(key string, call *thumbCall, data []byte, err error) {
-	t.mu.Lock()
-	if t.inflight[key] == call {
-		delete(t.inflight, key)
-	}
-	call.data = data
-	call.err = err
-	t.mu.Unlock()
-	close(call.done)
 }
 
 // enforcePendingCap 约束 pending-thumbnails 目录的文件数与总字节数，超限时按 ModTime 淘汰最旧条目。
@@ -1402,28 +1317,6 @@ func (t *ThumbnailStore) forgetCachedThumbCAS(sourceID, targetName string) {
 	if len(g.tiers) == 0 {
 		delete(t.latestBySource, sourceID)
 	}
-}
-
-// validateThumbnailJPEG 严格校验前端回填载荷：
-// 1. 字节大小在 (0, 512KB]；
-// 2. 先用 jpeg.DecodeConfig 校验合法宽高 <= 4*thumbnailMaxEdge，拦截超大尺寸炸弹；
-// 3. 再用 jpeg.Decode 完整解码，拦截截断或伪造头部的损坏载荷。
-func validateThumbnailJPEG(data []byte) bool {
-	if len(data) == 0 || len(data) > maxThumbnailUploadBytes {
-		return false
-	}
-	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return false
-	}
-	if config.Width <= 0 || config.Height <= 0 ||
-		config.Width > 4*thumbnailMaxEdge || config.Height > 4*thumbnailMaxEdge {
-		return false
-	}
-	if _, err := jpeg.Decode(bytes.NewReader(data)); err != nil {
-		return false
-	}
-	return true
 }
 
 // isClosed 报告存储是否已关停；关停后所有写盘入口都必须拒绝。
@@ -1755,145 +1648,3 @@ var buildThumbnailFn = buildThumbnail
 // readDirFn 是 os.ReadDir 的注入点：单测用它计数目录扫描次数，验证离线索引
 // 消除了重复遍历。生产代码不得在运行期改写。
 var readDirFn = os.ReadDir
-
-// buildThumbnail 解码原文件并产出默认 320px 缩略图字节。格式不受支持时返回 ErrUnsupportedThumbnail。
-func buildThumbnail(originalPath string) ([]byte, error) {
-	return buildThumbnailWithSize(originalPath, defaultThumbnailSize)
-}
-
-func buildThumbnailWithSize(originalPath string, maxEdge int) ([]byte, error) {
-	file, err := os.Open(originalPath)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	return buildThumbnailFromReaderWithSize(file, maxEdge)
-}
-
-// buildThumbnailFromBytes 把内嵌封面原始字节解码为默认 320px 缩略图；调用方负责并发闸门。
-func buildThumbnailFromBytes(raw []byte) ([]byte, error) {
-	return buildThumbnailFromBytesWithSize(raw, defaultThumbnailSize)
-}
-
-func buildThumbnailFromBytesWithSize(raw []byte, maxEdge int) ([]byte, error) {
-	if len(raw) == 0 {
-		return nil, ErrUnsupportedThumbnail
-	}
-	return buildThumbnailFromReaderWithSize(bytes.NewReader(raw), maxEdge)
-}
-
-// buildThumbnailFromReader 是文件与内嵌封面共用的解码、定向、缩放与编码路径（默认 320px）。
-func buildThumbnailFromReader(reader io.ReadSeeker) ([]byte, error) {
-	return buildThumbnailFromReaderWithSize(reader, defaultThumbnailSize)
-}
-
-func buildThumbnailFromReaderWithSize(reader io.ReadSeeker, maxEdge int) ([]byte, error) {
-	maxEdge = normalizeThumbnailSize(maxEdge)
-	config, format, err := image.DecodeConfig(reader)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-	if err := checkImagePixels(config); err != nil {
-		return nil, err
-	}
-
-	orientation := uint16(1)
-	if format == "jpeg" {
-		if _, err := reader.Seek(0, io.SeekStart); err == nil {
-			orientation = formatprobe.JPEGOrientation(reader)
-		}
-	}
-	if _, err := reader.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	decoded, _, err := image.Decode(reader)
-	if err != nil {
-		if errors.Is(err, image.ErrFormat) {
-			return nil, ErrUnsupportedThumbnail
-		}
-		return nil, err
-	}
-
-	scaled := fitThumbnailWithSize(decoded, maxEdge)
-	if scaled == nil {
-		return nil, ErrUnsupportedThumbnail
-	}
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, applyOrientation(scaled, orientation), &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
-}
-
-// checkImagePixels 在 Decode 之前拒绝超大像素图或单边超限图，避免解码期内存尖峰。
-func checkImagePixels(config image.Config) error {
-	if config.Width <= 0 || config.Height <= 0 {
-		return errors.New("thumbnail: empty image")
-	}
-	if config.Width > maxThumbnailEdge || config.Height > maxThumbnailEdge {
-		return ErrUnsupportedThumbnail
-	}
-	if int64(config.Width)*int64(config.Height) > maxThumbnailPixels {
-		return ErrUnsupportedThumbnail
-	}
-	return nil
-}
-
-// fitThumbnail 等比缩到最长边不超过 thumbnailMaxEdge，只缩小不放大。
-func fitThumbnail(src image.Image) *image.RGBA {
-	return fitThumbnailWithSize(src, defaultThumbnailSize)
-}
-
-func fitThumbnailWithSize(src image.Image, maxEdge int) *image.RGBA {
-	maxEdge = normalizeThumbnailSize(maxEdge)
-	bounds := src.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	if width <= 0 || height <= 0 {
-		return nil
-	}
-	scale := math.Min(1, float64(maxEdge)/math.Max(float64(width), float64(height)))
-	targetW := max(1, int(math.Round(float64(width)*scale)))
-	targetH := max(1, int(math.Round(float64(height)*scale)))
-	dst := image.NewRGBA(image.Rect(0, 0, targetW, targetH))
-	draw.BiLinear.Scale(dst, dst.Bounds(), src, bounds, draw.Over, nil)
-	return dst
-}
-
-// applyOrientation 按 EXIF 方向变换缩放后的小图。
-func applyOrientation(src *image.RGBA, orientation uint16) image.Image {
-	if orientation <= 1 || orientation > 8 {
-		return src
-	}
-	bounds := src.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	outW, outH := width, height
-	if orientation >= 5 {
-		outW, outH = height, width
-	}
-	dst := image.NewRGBA(image.Rect(0, 0, outW, outH))
-	at := func(x, y int) color.RGBA { return src.RGBAAt(bounds.Min.X+x, bounds.Min.Y+y) }
-	for y := 0; y < outH; y++ {
-		for x := 0; x < outW; x++ {
-			switch orientation {
-			case 2:
-				dst.SetRGBA(x, y, at(width-1-x, y))
-			case 3:
-				dst.SetRGBA(x, y, at(width-1-x, height-1-y))
-			case 4:
-				dst.SetRGBA(x, y, at(x, height-1-y))
-			case 5:
-				dst.SetRGBA(x, y, at(y, x))
-			case 6:
-				dst.SetRGBA(x, y, at(y, height-1-x))
-			case 7:
-				dst.SetRGBA(x, y, at(width-1-y, height-1-x))
-			case 8:
-				dst.SetRGBA(x, y, at(width-1-y, x))
-			}
-		}
-	}
-	return dst
-}

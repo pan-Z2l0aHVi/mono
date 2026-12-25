@@ -35,7 +35,6 @@ const unavailableQueueDepth = 256
 const (
 	remoteImageMaxConcurrency     = 6
 	remoteImageUpstreamTimeout    = 5 * time.Minute
-	remoteImageStreamChunkSize    = 32 * 1024
 	remoteImageSniffBaseBytes     = 512
 	remoteImageSniffMaxBytes      = 4096
 	svgImageContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -805,7 +804,9 @@ func (h *Handler) serveRemoteImageForSource(w http.ResponseWriter, r *http.Reque
 
 	streamComplete := hitEOF
 	if !hitEOF {
-		buf := make([]byte, remoteImageStreamChunkSize)
+		bufPtr := getCopyBuf32K()
+		defer putCopyBuf32K(bufPtr)
+		buf := *bufPtr
 		for {
 			n, chunkErr := resp.Body.Read(buf)
 			if n > 0 {

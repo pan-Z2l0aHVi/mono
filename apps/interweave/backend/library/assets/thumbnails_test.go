@@ -1051,9 +1051,7 @@ func TestCancelledSlotStarvedBuildDoesNotDeadlockClose(t *testing.T) {
 
 	registered := false
 	for deadline := time.Now().Add(2 * time.Second); !registered; {
-		handler.thumbs.mu.Lock()
-		registered = handler.thumbs.inflight[waiterKey] != nil
-		handler.thumbs.mu.Unlock()
+		registered = handler.thumbs.buildFlight.has(waiterKey)
 		if registered {
 			break
 		}
@@ -1157,18 +1155,16 @@ func waitForThumbWaiters(t *testing.T, svc *ThumbnailStore, want int, timeout ti
 	var lastKeys []string
 	var lastWaiters map[string]int
 	for time.Now().Before(deadline) {
-		svc.mu.Lock()
+		snap := svc.buildFlight.snapshotWaiters()
 		lastKeys = lastKeys[:0]
-		lastWaiters = make(map[string]int, len(svc.inflight))
+		lastWaiters = snap
 		matched := false
-		for k, call := range svc.inflight {
+		for k, waiters := range snap {
 			lastKeys = append(lastKeys, k)
-			lastWaiters[k] = call.waiters
-			if call.waiters >= want {
+			if waiters >= want {
 				matched = true
 			}
 		}
-		svc.mu.Unlock()
 		if matched {
 			return
 		}

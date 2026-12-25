@@ -1,18 +1,14 @@
 package assets
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -40,20 +36,11 @@ type LocalServerOptions struct {
 // 用于在 Windows 端绕开 Wails v3 AssetServer 的全量内存缓冲与 UI 主线程同步拷贝。
 //
 // 生命周期归属 library.Runtime，不注册为 Wails Service。
-// 关闭时通过 closingMu + closing 门控避免 activeHandlers.Add(1) 与 Wait() 的并发竞态。
 type LocalServer struct {
-	server       *http.Server
-	listener     net.Listener
+	loopback     *loopbackServer
 	sessionToken string
 	baseURL      string
 	isProduction bool
-	logf         func(format string, args ...any)
-
-	cancelBase     context.CancelFunc
-	closingMu      sync.RWMutex
-	closing        bool
-	activeHandlers sync.WaitGroup
-	closeOnce      sync.Once
 }
 
 // NewLocalServer 启动监听 127.0.0.1:0 的本地流式媒体服务。
@@ -65,41 +52,32 @@ func NewLocalServer(opts LocalServerOptions) (*LocalServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generate media session token: %w", err)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, fmt.Errorf("listen local media server: %w", err)
-	}
-
-	logf := opts.Logger
-	if logf == nil {
-		logf = log.Printf
-	}
-	baseCtx, cancelBase := context.WithCancel(context.Background())
 
 	s := &LocalServer{
-		listener:     ln,
 		sessionToken: token,
-		baseURL:      fmt.Sprintf("http://%s%s%s", ln.Addr().String(), sessionPathPrefix, token),
 		isProduction: opts.IsProduction,
-		logf:         logf,
-		cancelBase:   cancelBase,
 	}
 
-	s.server = &http.Server{
-		Handler:           s.buildHandler(opts.Handler),
+	lb, err := startLoopbackServer(loopbackServerConfig{
+		Name:              "local media server",
 		ReadHeaderTimeout: localServerReadHeaderTimeout,
 		IdleTimeout:       localServerIdleTimeout,
-		BaseContext: func(net.Listener) context.Context {
-			return baseCtx
+		ShutdownTimeout:   localServerShutdownTimeout,
+		DrainTimeout:      localServerDrainTimeout,
+		Logger:            opts.Logger,
+		OnClosing: func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Vary", "Origin")
+			http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 		},
+	}, func(*loopbackServer) http.Handler {
+		return s.buildHandler(opts.Handler)
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	go func() {
-		if err := s.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			s.logf("interweave: local media server exited unexpectedly: %v", err)
-		}
-	}()
-
+	s.loopback = lb
+	s.baseURL = fmt.Sprintf("http://%s%s%s", lb.Addr(), sessionPathPrefix, token)
 	return s, nil
 }
 
@@ -121,55 +99,16 @@ func (s *LocalServer) RedactURL(raw string) string {
 	return strings.ReplaceAll(raw, sessionPathPrefix+s.sessionToken+"/", sessionPathPrefix+"[redacted]/")
 }
 
-// Close 幂等且有界地关停本地媒体服务：
-// 1. 置 closing 门控拒绝新请求（避免 activeHandlers.Add 与 Wait 并发竞态）；
-// 2. 取消 BaseContext；
-// 3. 300ms 短超时 Shutdown 排空短请求；
-// 4. 超时或出错则显式 Close() 强断残留视频流连接；
-// 5. 带 1.5s 兜底超时等待在途 handler 退出。
+// Close 幂等且有界地关停本地媒体服务。
 func (s *LocalServer) Close() {
-	s.closeOnce.Do(func() {
-		s.closingMu.Lock()
-		s.closing = true
-		s.closingMu.Unlock()
-
-		s.cancelBase()
-
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), localServerShutdownTimeout)
-		err := s.server.Shutdown(shutdownCtx)
-		cancel()
-		if err != nil {
-			_ = s.server.Close()
-		}
-
-		drained := make(chan struct{})
-		go func() {
-			s.activeHandlers.Wait()
-			close(drained)
-		}()
-		timer := time.NewTimer(localServerDrainTimeout)
-		defer timer.Stop()
-		select {
-		case <-drained:
-		case <-timer.C:
-			s.logf("interweave: local media server drain timed out after %s", localServerDrainTimeout)
-		}
-	})
+	if s == nil || s.loopback == nil {
+		return
+	}
+	s.loopback.Close(nil)
 }
 
 func (s *LocalServer) buildHandler(inner http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.closingMu.RLock()
-		if s.closing {
-			s.closingMu.RUnlock()
-			w.Header().Set("Vary", "Origin")
-			http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
-			return
-		}
-		s.activeHandlers.Add(1)
-		s.closingMu.RUnlock()
-		defer s.activeHandlers.Done()
-
 		// CORS 中间件位于最外层（覆盖 200/206/304/403/404/405）且无条件附带 Vary: Origin，
 		// 防止无 crossorigin 与 crossorigin="anonymous" 请求混用缓存导致 CORS 投毒。
 		w.Header().Set("Vary", "Origin")

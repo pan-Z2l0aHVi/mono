@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -74,23 +73,30 @@ func (t *ThumbnailStore) lastPostSeqFor(sourceID string) uint64 {
 	return t.lastPostSeq[sourceID]
 }
 
-// withSourceLock 对单个 sourceID 加细粒度互斥锁，协调 SWR、POST SaveURL、LRU 与 pendingDeletes。
+const sourceLockStripeCount = 64
+
+// fnv32aString 计算字符串的无分配 FNV-1a 32 位哈希，用于将 sourceID 映射到固定条带锁。
+func fnv32aString(s string) uint32 {
+	const (
+		offset32 uint32 = 2166136261
+		prime32  uint32 = 16777619
+	)
+	h := offset32
+	for i := 0; i < len(s); i++ {
+		h ^= uint32(s[i])
+		h *= prime32
+	}
+	return h
+}
+
+// withSourceLock 对单个 sourceID 加固定 64 路条带互斥锁，协调 SWR、POST SaveURL、LRU 与 pendingDeletes。
+// 使用固定条带数组替代无界 map，消除长期运行时的内存增长与全局 sourceLockMu 争用。
 func (t *ThumbnailStore) withSourceLock(sourceID string, fn func()) {
 	if sourceID == "" {
 		fn()
 		return
 	}
-	t.sourceLockMu.Lock()
-	if t.sourceLocks == nil {
-		t.sourceLocks = make(map[string]*sync.Mutex)
-	}
-	mu := t.sourceLocks[sourceID]
-	if mu == nil {
-		mu = &sync.Mutex{}
-		t.sourceLocks[sourceID] = mu
-	}
-	t.sourceLockMu.Unlock()
-
+	mu := &t.sourceLockStripes[fnv32aString(sourceID)&(sourceLockStripeCount-1)]
 	mu.Lock()
 	defer mu.Unlock()
 	fn()

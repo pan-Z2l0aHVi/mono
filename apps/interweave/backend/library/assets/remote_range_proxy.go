@@ -4,12 +4,12 @@ package assets
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -34,7 +34,6 @@ const (
 	rangeProxyShutdownTimeout    = 300 * time.Millisecond
 	rangeProxyDrainTimeout       = 1500 * time.Millisecond
 	rangeProxyMagicPeekBytes     = 512
-	rangeProxyCopyChunkBytes     = 32 << 10
 	// 使用 Safari UA，避免伪装 Chrome 且缺少 Sec-CH-UA 头时触发 Cloudflare 403 challenge。
 	rangeProxyUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15"
 )
@@ -200,36 +199,22 @@ type rangeProxySessionState struct {
 // RemoteRangeProxy 在 127.0.0.1:0 上提供受控的一次性 Token HTTP Range 代理，
 // 将三端原生媒体框架的远程视频抽帧流量 100% 收口到 Go 侧受控出站客户端（SSRF + proxyfallback + 硬预算）。
 type RemoteRangeProxy struct {
-	server      *http.Server
-	listener    net.Listener
+	loopback    *loopbackServer
 	addr        string
 	client      *http.Client
 	userAgent   string
 	maxBytes    int64
 	maxRequests int64
 	timeout     time.Duration
-	logf        func(format string, args ...any)
 
-	baseCtx    context.Context
-	cancelBase context.CancelFunc
-
-	sessionsMu sync.Mutex
-	sessions   map[string]*rangeProxySessionState
-
-	closingMu      sync.RWMutex
-	closing        bool
-	activeHandlers sync.WaitGroup
-	closeOnce      sync.Once
+	sessionsMu sync.RWMutex
+	sessions   map[[sha256.Size]byte]*rangeProxySessionState
 }
 
 // NewRemoteRangeProxy 启动监听 127.0.0.1:0 的受控 Range 代理。
 func NewRemoteRangeProxy(opts RemoteRangeProxyOptions) (*RemoteRangeProxy, error) {
 	if opts.Client == nil {
 		return nil, errors.New("remote range proxy requires non-nil http client")
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, fmt.Errorf("listen remote range proxy: %w", err)
 	}
 	maxBytes := opts.MaxBytes
 	if maxBytes <= 0 {
@@ -243,71 +228,60 @@ func NewRemoteRangeProxy(opts RemoteRangeProxyOptions) (*RemoteRangeProxy, error
 	if timeout <= 0 {
 		timeout = rangeProxyDefaultTimeout
 	}
-	logf := opts.Logger
-	if logf == nil {
-		logf = log.Printf
-	}
 	ua := strings.TrimSpace(opts.UserAgent)
 	if ua == "" {
 		ua = rangeProxyUserAgent
 	}
 
-	baseCtx, cancelBase := context.WithCancel(context.Background())
 	p := &RemoteRangeProxy{
-		listener:    ln,
-		addr:        ln.Addr().String(),
 		client:      opts.Client,
 		userAgent:   ua,
 		maxBytes:    maxBytes,
 		maxRequests: maxReq,
 		timeout:     timeout,
-		logf:        logf,
-		baseCtx:     baseCtx,
-		cancelBase:  cancelBase,
-		sessions:    make(map[string]*rangeProxySessionState),
-	}
-	p.server = &http.Server{
-		Handler:           http.HandlerFunc(p.serveHTTP),
-		ReadHeaderTimeout: rangeProxyReadHeaderTimeout,
-		IdleTimeout:       rangeProxyIdleTimeout,
-		BaseContext: func(net.Listener) context.Context {
-			return baseCtx
-		},
+		sessions:    make(map[[sha256.Size]byte]*rangeProxySessionState),
 	}
 
-	go func() {
-		if err := p.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			p.logf("interweave: remote range proxy exited unexpectedly: %v", err)
-		}
-	}()
+	lb, err := startLoopbackServer(loopbackServerConfig{
+		Name:              "remote range proxy",
+		ReadHeaderTimeout: rangeProxyReadHeaderTimeout,
+		IdleTimeout:       rangeProxyIdleTimeout,
+		ShutdownTimeout:   rangeProxyShutdownTimeout,
+		DrainTimeout:      rangeProxyDrainTimeout,
+		Logger:            opts.Logger,
+	}, func(*loopbackServer) http.Handler {
+		return http.HandlerFunc(p.serveHTTP)
+	})
+	if err != nil {
+		return nil, err
+	}
+	p.loopback = lb
+	p.addr = lb.Addr()
 
 	return p, nil
 }
 
 // Acquire 为单个远程视频 URL 注册一次性 Loopback Range 端点，返回后调用方须确保 defer sess.Release()。
 func (p *RemoteRangeProxy) Acquire(ctx context.Context, targetURL string, extHint string) (*RangeProxySession, error) {
-	if p == nil {
+	if p == nil || p.loopback == nil {
 		return nil, errRangeProxyClosed
 	}
 	if !isHTTPURL(targetURL) {
 		return nil, fmt.Errorf("range proxy: unsupported target url scheme")
 	}
-
-	p.closingMu.RLock()
-	if p.closing {
-		p.closingMu.RUnlock()
+	if p.loopback.IsClosing() {
 		return nil, errRangeProxyClosed
 	}
-	p.closingMu.RUnlock()
 
 	token, err := generateRangeProxyToken()
 	if err != nil {
 		return nil, err
 	}
+	tokHash := sha256.Sum256([]byte(token))
 	safeExt := sanitizeRangeProxyExt(extHint)
 
 	sessCtx, sessCancel := context.WithTimeout(ctx, p.timeout)
-	stopBase := context.AfterFunc(p.baseCtx, sessCancel)
+	stopBase := context.AfterFunc(p.loopback.BaseContext(), sessCancel)
 
 	state := &rangeProxySessionState{
 		token:     token,
@@ -318,17 +292,15 @@ func (p *RemoteRangeProxy) Acquire(ctx context.Context, targetURL string, extHin
 	state.remainingBytes.Store(p.maxBytes)
 	state.remainingRequests.Store(p.maxRequests)
 
-	p.closingMu.RLock()
-	if p.closing {
-		p.closingMu.RUnlock()
+	if !p.loopback.RunWhileOpen(func() {
+		p.sessionsMu.Lock()
+		p.sessions[tokHash] = state
+		p.sessionsMu.Unlock()
+	}) {
 		stopBase()
 		sessCancel()
 		return nil, errRangeProxyClosed
 	}
-	p.sessionsMu.Lock()
-	p.sessions[token] = state
-	p.sessionsMu.Unlock()
-	p.closingMu.RUnlock()
 
 	var releaseOnce sync.Once
 	release := func() {
@@ -336,7 +308,7 @@ func (p *RemoteRangeProxy) Acquire(ctx context.Context, targetURL string, extHin
 			stopBase()
 			sessCancel()
 			p.sessionsMu.Lock()
-			delete(p.sessions, token)
+			delete(p.sessions, tokHash)
 			p.sessionsMu.Unlock()
 		})
 	}
@@ -350,56 +322,20 @@ func (p *RemoteRangeProxy) Acquire(ctx context.Context, targetURL string, extHin
 
 // Close 幂等且有界地关停 Range 代理，拒绝新 Session 并排空在途请求。
 func (p *RemoteRangeProxy) Close() {
-	if p == nil {
+	if p == nil || p.loopback == nil {
 		return
 	}
-	p.closeOnce.Do(func() {
-		p.closingMu.Lock()
-		p.closing = true
-		p.closingMu.Unlock()
-
+	p.loopback.Close(func() {
 		p.sessionsMu.Lock()
-		for tok, st := range p.sessions {
+		for tokHash, st := range p.sessions {
 			st.cancel()
-			delete(p.sessions, tok)
+			delete(p.sessions, tokHash)
 		}
 		p.sessionsMu.Unlock()
-
-		p.cancelBase()
-
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), rangeProxyShutdownTimeout)
-		err := p.server.Shutdown(shutdownCtx)
-		cancel()
-		if err != nil {
-			_ = p.server.Close()
-		}
-
-		drained := make(chan struct{})
-		go func() {
-			p.activeHandlers.Wait()
-			close(drained)
-		}()
-		timer := time.NewTimer(rangeProxyDrainTimeout)
-		defer timer.Stop()
-		select {
-		case <-drained:
-		case <-timer.C:
-			p.logf("interweave: remote range proxy drain timed out after %s", rangeProxyDrainTimeout)
-		}
 	})
 }
 
 func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
-	p.closingMu.RLock()
-	if p.closing {
-		p.closingMu.RUnlock()
-		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
-		return
-	}
-	p.activeHandlers.Add(1)
-	p.closingMu.RUnlock()
-	defer p.activeHandlers.Done()
-
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
@@ -649,7 +585,9 @@ func (p *RemoteRangeProxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	chunk := make([]byte, rangeProxyCopyChunkBytes)
+	bufPtr := getCopyBuf32K()
+	defer putCopyBuf32K(bufPtr)
+	chunk := *bufPtr
 	for {
 		n, readErr := upResp.Body.Read(chunk)
 		if n > 0 {
@@ -676,15 +614,14 @@ func (p *RemoteRangeProxy) lookupSessionConstantTime(token string) *rangeProxySe
 	if len(token) != rangeProxyTokenBytes*2 {
 		return nil
 	}
-	p.sessionsMu.Lock()
-	defer p.sessionsMu.Unlock()
-	var matched *rangeProxySessionState
-	for tok, st := range p.sessions {
-		if len(tok) == len(token) && subtle.ConstantTimeCompare([]byte(tok), []byte(token)) == 1 {
-			matched = st
-		}
+	tokHash := sha256.Sum256([]byte(token))
+	p.sessionsMu.RLock()
+	st := p.sessions[tokHash]
+	p.sessionsMu.RUnlock()
+	if st == nil || len(st.token) != len(token) || subtle.ConstantTimeCompare([]byte(st.token), []byte(token)) != 1 {
+		return nil
 	}
-	return matched
+	return st
 }
 
 func (s *rangeProxySessionState) currentUpstreamURL() (string, bool) {

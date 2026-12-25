@@ -132,10 +132,9 @@ type cacheIndex struct {
 
 	totalBytes atomic.Int64
 
-	// 读路径热缓存（避免 GET 热路径访问 SQLite）
-	hotMu     sync.RWMutex
-	hotOrigin map[originCacheKey]cachedOriginEntry
-	hotRemote map[string]cachedRemoteEntry
+	// 读路径热缓存（避免 GET 热路径访问 SQLite；满载按 20% LRU 淘汰）
+	hotOrigin *hotLRU[originCacheKey, cachedOriginEntry]
+	hotRemote *hotLRU[string, cachedRemoteEntry]
 
 	// 异步 last_accessed_at 双缓冲
 	accessMu      sync.Mutex
@@ -247,8 +246,8 @@ func openCacheIndex(dir string, opts cacheIndexOptions) (*cacheIndex, bool, erro
 		lruCoolDown:       opts.lruCoolDown,
 		pendingDeletesCap: opts.pendingDeletesCap,
 		nowFn:             opts.nowFn,
-		hotOrigin:         make(map[originCacheKey]cachedOriginEntry),
-		hotRemote:         make(map[string]cachedRemoteEntry),
+		hotOrigin:         newHotLRU[originCacheKey, cachedOriginEntry](defaultHotCacheMaxEntries),
+		hotRemote:         newHotLRU[string, cachedRemoteEntry](defaultHotCacheMaxEntries),
 		pendingAccess:     make(map[string]int64),
 		accessWakeCh:      make(chan struct{}, 1),
 		pendingDeletes:    make(map[string]*pendingDeleteItem),
@@ -626,13 +625,9 @@ func (c *cacheIndex) DeleteSourceState(ctx context.Context, sourceID string) err
 	if removedBytes > 0 {
 		c.totalBytes.Add(-removedBytes)
 	}
-	c.hotMu.Lock()
-	for k := range c.hotOrigin {
-		if k.sourceID == sourceID {
-			delete(c.hotOrigin, k)
-		}
-	}
-	c.hotMu.Unlock()
+	c.hotOrigin.DeleteFunc(func(k originCacheKey) bool {
+		return k.sourceID == sourceID
+	})
 	return nil
 }
 
@@ -770,9 +765,7 @@ INSERT OR IGNORE INTO url_source_state(source_id, location_hash, origin) VALUES 
 `, sourceID, locHash, origin)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n > 0 {
-			c.hotMu.Lock()
-			c.hotOrigin[originCacheKey{sourceID: sourceID, locHash: locHash}] = cachedOriginEntry{origin: origin, found: true}
-			c.hotMu.Unlock()
+			c.hotOrigin.Set(originCacheKey{sourceID: sourceID, locHash: locHash}, cachedOriginEntry{origin: origin, found: true})
 		}
 	}
 }
@@ -791,9 +784,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, '')
 `, row.LocationHash, row.UpstreamETag, row.LastModified, row.ContentHash, row.CheckedAt, row.NextCheckAt, row.BackoffSec)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n > 0 {
-			c.hotMu.Lock()
-			c.hotRemote[row.LocationHash] = cachedRemoteEntry{row: row, found: true}
-			c.hotMu.Unlock()
+			c.hotRemote.Set(row.LocationHash, cachedRemoteEntry{row: row, found: true})
 		}
 	}
 }
@@ -821,9 +812,7 @@ ON CONFLICT(source_id, location_hash) DO UPDATE SET origin = excluded.origin
 		return err
 	}
 
-	c.hotMu.Lock()
-	c.hotOrigin[originCacheKey{sourceID: sourceID, locHash: locHash}] = cachedOriginEntry{origin: origin, found: true}
-	c.hotMu.Unlock()
+	c.hotOrigin.Set(originCacheKey{sourceID: sourceID, locHash: locHash}, cachedOriginEntry{origin: origin, found: true})
 	return nil
 }
 
@@ -833,12 +822,9 @@ func (c *cacheIndex) GetURLSourceOrigin(sourceID, locHash string) (string, bool)
 		return "", false
 	}
 	key := originCacheKey{sourceID: sourceID, locHash: locHash}
-	c.hotMu.RLock()
-	if entry, ok := c.hotOrigin[key]; ok {
-		c.hotMu.RUnlock()
+	if entry, ok := c.hotOrigin.Get(key); ok {
 		return entry.origin, entry.found
 	}
-	c.hotMu.RUnlock()
 
 	var origin string
 	err := c.readDB.QueryRow(`SELECT origin FROM url_source_state WHERE source_id = ? AND location_hash = ?`, sourceID, locHash).Scan(&origin)
@@ -846,12 +832,7 @@ func (c *cacheIndex) GetURLSourceOrigin(sourceID, locHash string) (string, bool)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", false
 	}
-	c.hotMu.Lock()
-	if len(c.hotOrigin) >= 16384 {
-		c.hotOrigin = make(map[originCacheKey]cachedOriginEntry)
-	}
-	c.hotOrigin[key] = cachedOriginEntry{origin: origin, found: found}
-	c.hotMu.Unlock()
+	c.hotOrigin.Set(key, cachedOriginEntry{origin: origin, found: found})
 	return origin, found
 }
 
@@ -882,12 +863,9 @@ func (c *cacheIndex) GetURLRemoteState(locHash string) (urlRemoteStateRow, bool)
 	if c == nil || locHash == "" {
 		return urlRemoteStateRow{}, false
 	}
-	c.hotMu.RLock()
-	if entry, ok := c.hotRemote[locHash]; ok {
-		c.hotMu.RUnlock()
+	if entry, ok := c.hotRemote.Get(locHash); ok {
 		return entry.row, entry.found
 	}
-	c.hotMu.RUnlock()
 
 	var row urlRemoteStateRow
 	var disabled int
@@ -903,12 +881,7 @@ FROM url_remote_state WHERE location_hash = ?
 		return urlRemoteStateRow{}, false
 	}
 	row.SWRDisabled = disabled != 0
-	c.hotMu.Lock()
-	if len(c.hotRemote) >= 16384 {
-		c.hotRemote = make(map[string]cachedRemoteEntry)
-	}
-	c.hotRemote[locHash] = cachedRemoteEntry{row: row, found: found}
-	c.hotMu.Unlock()
+	c.hotRemote.Set(locHash, cachedRemoteEntry{row: row, found: found})
 	return row, found
 }
 
@@ -949,9 +922,7 @@ ON CONFLICT(location_hash) DO UPDATE SET
 		return err
 	}
 
-	c.hotMu.Lock()
-	c.hotRemote[row.LocationHash] = cachedRemoteEntry{row: row, found: true}
-	c.hotMu.Unlock()
+	c.hotRemote.Set(row.LocationHash, cachedRemoteEntry{row: row, found: true})
 	return nil
 }
 
@@ -1001,9 +972,7 @@ func (c *cacheIndex) ClearAllRemoteNeg(ctx context.Context) error {
 	if _, err := c.writeDB.ExecContext(ctx, `UPDATE url_remote_state SET neg_until = 0, fail_reason = '' WHERE neg_until != 0 OR fail_reason != ''`); err != nil {
 		return err
 	}
-	c.hotMu.Lock()
-	c.hotRemote = make(map[string]cachedRemoteEntry)
-	c.hotMu.Unlock()
+	c.hotRemote.Clear()
 	return nil
 }
 
@@ -1072,9 +1041,7 @@ func (c *cacheIndex) ClearRemoteNegIfVersionChanged(ctx context.Context, appVers
 		return versionSyncResult{}, err
 	}
 
-	c.hotMu.Lock()
-	c.hotRemote = make(map[string]cachedRemoteEntry)
-	c.hotMu.Unlock()
+	c.hotRemote.Clear()
 
 	if clearedNeg > 0 || resetSWR > 0 {
 		log.Printf("interweave: cleared %d remote negative cache and reset %d SWR error backoff entries on app version change (%q -> %q)", clearedNeg, resetSWR, prev, version)
@@ -1606,11 +1573,9 @@ func (c *cacheIndex) pruneURLMetaTables(ctx context.Context, byID map[string]thu
 				if commitErr := tx.Commit(); commitErr != nil {
 					log.Printf("interweave: prune url_source_state commit failed: %v", commitErr)
 				} else {
-					c.hotMu.Lock()
 					for _, k := range deadKeys {
-						delete(c.hotOrigin, k)
+						c.hotOrigin.Delete(k)
 					}
-					c.hotMu.Unlock()
 				}
 			} else {
 				_ = tx.Rollback()
@@ -1662,11 +1627,9 @@ func (c *cacheIndex) pruneURLMetaTables(ctx context.Context, byID map[string]thu
 				if commitErr := tx.Commit(); commitErr != nil {
 					log.Printf("interweave: prune url_remote_state commit failed: %v", commitErr)
 				} else {
-					c.hotMu.Lock()
 					for _, lh := range deadHashes {
-						delete(c.hotRemote, lh)
+						c.hotRemote.Delete(lh)
 					}
-					c.hotMu.Unlock()
 				}
 			} else {
 				_ = tx.Rollback()
