@@ -13,7 +13,7 @@ const EXIT_USAGE = 2
 const DEPENDENCY_SYNC = ['install', '--frozen-lockfile']
 const PNPM_BIN = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 const USAGE = `Usage:
-  node sparse-checkout.mjs --app <dir-name>... [--dry-run] [--json]
+  node sparse-checkout.mjs --app <dir-name>... [--allow-dirty] [--dry-run] [--json]
   node sparse-checkout.mjs --app <dir-name>... --check [--json]
   node sparse-checkout.mjs --status [--json]
   node sparse-checkout.mjs --restore [--json]
@@ -21,6 +21,7 @@ const USAGE = `Usage:
 
 Actions:
   --app <dir-name>...  keep only the named apps/<dir-name> subtree(s); packages/ and all root dirs remain full
+  --allow-dirty        allow --app to proceed when uncommitted files exist outside the target cone
   --check              compare the current cone against the cone required by --app; read-only
   --status             read-only: show current sparse cone, visible/hidden apps, and reminders
   --restore            disable sparse checkout, materialize the full worktree, and sync dependencies
@@ -28,7 +29,7 @@ Actions:
   --json               machine-readable output on stdout
   -h, --help           show this help message
 
-Exit codes: 0 success, 1 environment/git/pnpm failure or --check mismatch, 2 usage or target error.
+Exit codes: 0 success, 1 environment/git/pnpm/guard failure or --check mismatch, 2 usage or target error.
 `
 
 export class ScopeError extends Error {
@@ -49,6 +50,8 @@ export function parseArgs(argv) {
       flags.add('help')
     } else if (token === '--dry-run') {
       flags.add('dry-run')
+    } else if (token === '--allow-dirty') {
+      flags.add('allow-dirty')
     } else if (token === '--restore') {
       flags.add('restore')
     } else if (token === '--status') {
@@ -101,6 +104,9 @@ export function parseArgs(argv) {
     if (flags.has('dry-run')) {
       throw new ScopeError(`--dry-run cannot be combined with --${singleton}`, EXIT_USAGE, USAGE)
     }
+    if (flags.has('allow-dirty')) {
+      throw new ScopeError(`--allow-dirty cannot be combined with --${singleton}`, EXIT_USAGE, USAGE)
+    }
     return { action: singleton, json }
   }
 
@@ -111,17 +117,26 @@ export function parseArgs(argv) {
     if (flags.has('dry-run')) {
       throw new ScopeError('--dry-run cannot be combined with --check', EXIT_USAGE, USAGE)
     }
-    return { action: 'check', json, dryRun: false, apps }
+    if (flags.has('allow-dirty')) {
+      throw new ScopeError('--allow-dirty cannot be combined with --check', EXIT_USAGE, USAGE)
+    }
+    return { action: 'check', json, dryRun: false, allowDirty: false, apps }
   }
 
   if (!flags.has('app')) {
     throw new ScopeError('missing action: pass --app <dir-name>..., --status, or --restore', EXIT_USAGE, USAGE)
   }
 
-  return { action: 'app', json, dryRun: flags.has('dry-run'), apps }
+  return { action: 'app', json, dryRun: flags.has('dry-run'), allowDirty: flags.has('allow-dirty'), apps }
 }
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+export function isMainWorktreeDirs(gitDir, commonDir) {
+  const normalizedGitDir = path.resolve(String(gitDir).trim())
+  const normalizedCommonDir = path.resolve(String(commonDir).trim())
+  return normalizedGitDir === normalizedCommonDir
+}
 
 export function normalizeConePath(value) {
   const raw = String(value).trim()
@@ -211,24 +226,40 @@ export function compareCone(current, expected) {
   }
 }
 
+export function isDirInCone(dir, cone) {
+  const normalized = normalizeConePath(dir)
+  return cone.some(entry => normalized === entry || normalized.startsWith(`${entry}/`))
+}
+
 export function isPathInCone(file, cone) {
   const normalized = normalizeConePath(file)
   // Cone mode always materializes root-level files; only directories can be absent.
   if (!normalized.includes('/')) return true
-  return cone.some(dir => normalized === dir || normalized.startsWith(`${dir}/`))
+  return isDirInCone(normalized, cone)
 }
 
 export function parsePorcelainZ(output) {
   const tokens = output.split('\0')
   const files = []
+  const seen = new Set()
+  const pushUnique = value => {
+    if (value && !seen.has(value)) {
+      seen.add(value)
+      files.push(value)
+    }
+  }
   for (let index = 0; index < tokens.length; index += 1) {
     const entry = tokens[index]
-    if (!entry) continue
+    if (!entry || entry.length < 4) continue
     const status = entry.slice(0, 2)
     const file = entry.slice(3)
+    pushUnique(file)
     // -z puts the new path first and the original path in the next token for renames/copies.
-    if (status.includes('R') || status.includes('C')) index += 1
-    if (file) files.push(file)
+    if (status.includes('R') || status.includes('C')) {
+      index += 1
+      const origFile = tokens[index]
+      if (origFile) pushUnique(origFile)
+    }
   }
   return files
 }
@@ -253,8 +284,8 @@ function preview(text) {
   return trimmed.length > 500 ? `${trimmed.slice(0, 500)}...` : trimmed
 }
 
-function runGit(root, args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+function runGit(root, args, extraOptions = {}) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', ...extraOptions })
   if (result.error) throw new ScopeError(`cannot run git: ${result.error.message}`, EXIT_FAILURE)
   return result
 }
@@ -262,7 +293,8 @@ function runGit(root, args) {
 function gitOrThrow(root, args, description) {
   const result = runGit(root, args)
   if (result.status !== 0) {
-    throw new ScopeError(`${description} failed (exit ${result.status})`, EXIT_FAILURE, preview(result.stderr))
+    const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`
+    throw new ScopeError(`${description} failed (${reason})`, EXIT_FAILURE, preview(result.stderr))
   }
   return result.stdout
 }
@@ -272,6 +304,14 @@ function resolveRoot() {
   if (result.error) throw new ScopeError(`cannot run git: ${result.error.message}`, EXIT_FAILURE)
   if (result.status !== 0) throw new ScopeError('not inside a Git worktree', EXIT_FAILURE, preview(result.stderr))
   return fs.realpathSync(result.stdout.trim())
+}
+
+function readWorktreeKind(root) {
+  const gitDirRaw = gitOrThrow(root, ['rev-parse', '--git-dir'], 'git rev-parse --git-dir').trim()
+  const commonDirRaw = gitOrThrow(root, ['rev-parse', '--git-common-dir'], 'git rev-parse --git-common-dir').trim()
+  const gitDir = fs.realpathSync(path.resolve(root, gitDirRaw))
+  const commonDir = fs.realpathSync(path.resolve(root, commonDirRaw))
+  return isMainWorktreeDirs(gitDir, commonDir) ? 'main' : 'linked'
 }
 
 function listRootDirs(root) {
@@ -343,6 +383,20 @@ function applyCone(root, cone) {
     .filter(line => line.startsWith('warning:'))
 }
 
+function applyNonCone(root, patterns) {
+  gitOrThrow(root, ['sparse-checkout', 'init', '--no-cone'], 'git sparse-checkout init --no-cone')
+  const input = patterns.length > 0 ? `${patterns.join('\n')}\n` : ''
+  const result = runGit(root, ['sparse-checkout', 'set', '--no-cone', '--stdin'], { input })
+  if (result.status !== 0) {
+    const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`
+    throw new ScopeError(`git sparse-checkout set --no-cone failed (${reason})`, EXIT_FAILURE, preview(result.stderr))
+  }
+  return result.stderr
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.startsWith('warning:'))
+}
+
 function resolveDependencyPlan(root) {
   const hasWorkspaceFile = fs.existsSync(path.join(root, 'pnpm-workspace.yaml'))
   if (!hasWorkspaceFile) return dependencySyncPlan({ hasWorkspaceFile, pnpmAvailable: false })
@@ -368,13 +422,16 @@ function syncDependencies(root, plan) {
   return { status: 'synced' }
 }
 
-function restorePreviousState(root, previousCone, { applied, synced }, error) {
+function restorePreviousState(root, previousState, { applied, synced }, error) {
   if (!applied) return
   try {
     const notes = []
-    if (previousCone) {
-      const warnings = applyCone(root, previousCone)
+    if (previousState.mode === 'cone') {
+      const warnings = applyCone(root, previousState.cone ?? [])
       notes.push('note: previous sparse cone restored', ...warnings)
+    } else if (previousState.mode === 'non-cone') {
+      const warnings = applyNonCone(root, previousState.cone ?? [])
+      notes.push('note: previous non-cone sparse rules restored', ...warnings)
     } else {
       disableSparse(root)
       notes.push('note: sparse checkout disabled; the worktree is full')
@@ -396,7 +453,9 @@ function writeReport(report, json) {
   }
   const order = [
     'action',
+    'worktree',
     'dryRun',
+    'allowDirty',
     'sparse',
     'coneMode',
     'matches',
@@ -441,6 +500,7 @@ function writeReport(report, json) {
 }
 
 function printStatus(root, json) {
+  const worktree = readWorktreeKind(root)
   const sparseCone = readSparseCone(root)
   const coneMode = sparseCone ? (readConeMode(root) === false ? 'non-cone' : 'cone') : 'full'
   const rootDirs = listRootDirs(root)
@@ -456,12 +516,14 @@ function printStatus(root, json) {
       ? listHiddenApps(knownApps, visibleApps)
       : knownApps
     : []
-  const dirty = sparseCone ? listDirtyOutsideCone(readDirtyFiles(root), sparseCone) : []
+  const dirty = sparseCone && coneMode === 'cone' ? listDirtyOutsideCone(readDirtyFiles(root), sparseCone) : []
   const warnings = []
   if (coneMode === 'non-cone') {
-    warnings.push('worktree is in non-cone sparse mode; re-apply with --app or run --restore')
+    warnings.push(
+      'worktree is in non-cone sparse mode (dirtyOutsideCone is not evaluated in non-cone mode); re-apply with --app or run --restore'
+    )
   }
-  if (sparseCone && coneMode === 'cone' && rootDirs.includes('packages') && !isPathInCone('packages', sparseCone)) {
+  if (sparseCone && coneMode === 'cone' && rootDirs.includes('packages') && !isDirInCone('packages', sparseCone)) {
     warnings.push('packages/ is hidden by the current sparse cone; re-apply with --app or run --restore')
   }
   if (dirty.length > 0) {
@@ -471,6 +533,7 @@ function printStatus(root, json) {
   }
   const report = {
     action: 'status',
+    worktree,
     sparse: Boolean(sparseCone),
     coneMode,
     cone: sparseCone ?? [],
@@ -496,8 +559,8 @@ function restore(root, json) {
     writeReport({ action: 'restore', sparse: false, previousCone: [] }, json)
     return EXIT_OK
   }
-  const dependencyPlan = resolveDependencyPlan(root)
   disableSparse(root)
+  const dependencyPlan = resolveDependencyPlan(root)
   let dependencies
   try {
     dependencies = syncDependencies(root, dependencyPlan)
@@ -520,8 +583,7 @@ function restore(root, json) {
 }
 
 function applyApps(root, options) {
-  const previousCone = readSparseCone(root)
-  const previousConeMode = previousCone ? (readConeMode(root) === false ? 'non-cone' : 'cone') : 'full'
+  const worktree = readWorktreeKind(root)
   const rootDirs = listRootDirs(root)
   const keepRootDirs = filterKeptRootDirs(rootDirs)
   const knownApps = listAppDirs(root)
@@ -534,14 +596,30 @@ function applyApps(root, options) {
     .join('/')
   const skillInsideRepo =
     skillDir !== '' && skillDir !== '..' && !skillDir.startsWith('../') && !path.isAbsolute(skillDir)
-  if (skillInsideRepo && !isPathInCone(skillDir, targetCone)) {
+  if (skillInsideRepo && !isDirInCone(skillDir, targetCone)) {
     throw new ScopeError(`the computed cone would hide this skill (${skillDir})`, EXIT_FAILURE)
   }
 
+  // 第一道写拦截：共享主 worktree 严禁启用稀疏检出，在任何 git 写操作及脏文件扫描前直接拒绝。
+  if (options.action === 'app' && !options.dryRun && worktree === 'main') {
+    throw new ScopeError(
+      'refusing to enable sparse checkout in the shared main worktree',
+      EXIT_FAILURE,
+      'Create an isolated linked worktree first (`git worktree add ...`), or use --status / --check / --dry-run / --restore.'
+    )
+  }
+
+  const previousCone = readSparseCone(root)
+  const previousConeMode = previousCone ? (readConeMode(root) === false ? 'non-cone' : 'cone') : 'full'
   const hiddenApps = listHiddenApps(knownApps, selectedApps)
   const dirtyOutsideCone = listDirtyOutsideCone(readDirtyFiles(root), targetCone)
   const dependencyPlan = resolveDependencyPlan(root)
   const warnings = []
+  if (worktree === 'main' && options.dryRun) {
+    warnings.push(
+      'current worktree is the shared main worktree; running --app without --dry-run will be refused (create a linked worktree first)'
+    )
+  }
   if (dirtyOutsideCone.length > 0) {
     warnings.push(
       `${dirtyOutsideCone.length} uncommitted file(s) outside the cone are no longer part of the cone; staged changes may leave the worktree until --restore`
@@ -559,6 +637,7 @@ function applyApps(root, options) {
 
   const report = {
     action: options.action,
+    worktree,
     apps: selectedApps,
     knownApps,
     hiddenApps,
@@ -613,16 +692,39 @@ function applyApps(root, options) {
   }
 
   if (options.dryRun) {
-    writeReport({ ...report, dryRun: true, sparse: Boolean(previousCone), coneMode: previousConeMode }, options.json)
+    writeReport(
+      {
+        ...report,
+        dryRun: true,
+        allowDirty: Boolean(options.allowDirty),
+        sparse: Boolean(previousCone),
+        coneMode: previousConeMode
+      },
+      options.json
+    )
     return EXIT_OK
   }
 
+  // 第二道写拦截：cone 外存在未提交改动时默认拒绝执行，除非显式传 --allow-dirty。
+  if (dirtyOutsideCone.length > 0 && !options.allowDirty) {
+    throw new ScopeError(
+      `refusing to narrow sparse checkout: ${dirtyOutsideCone.length} uncommitted file(s) outside the target cone`,
+      EXIT_FAILURE,
+      `${dirtyOutsideCone.map(file => `  ${file}`).join('\n')}\nHandle these uncommitted changes first, or pass --allow-dirty after explicit user approval.`
+    )
+  }
+
+  const previousState = { mode: previousConeMode, cone: previousCone }
   let applied = false
   let synced = false
   try {
     applied = true
     warnings.push(...applyCone(root, targetCone))
-    const dependencies = syncDependencies(root, dependencyPlan)
+    const runtimeDependencyPlan = resolveDependencyPlan(root)
+    if (runtimeDependencyPlan.mode === 'sync' && dependencyPlan.mode !== 'sync') {
+      commands.push([PNPM_BIN, ...DEPENDENCY_SYNC])
+    }
+    const dependencies = syncDependencies(root, runtimeDependencyPlan)
     synced = dependencies.status === 'synced'
     if (dependencies.status === 'skipped') {
       warnings.push(
@@ -633,6 +735,7 @@ function applyApps(root, options) {
     writeReport(
       {
         ...report,
+        allowDirty: Boolean(options.allowDirty),
         sparse: true,
         coneMode: 'cone',
         cone: finalCone,
@@ -648,7 +751,7 @@ function applyApps(root, options) {
     )
     return EXIT_OK
   } catch (error) {
-    restorePreviousState(root, previousCone, { applied, synced }, error)
+    restorePreviousState(root, previousState, { applied, synced }, error)
     throw error
   }
 }
