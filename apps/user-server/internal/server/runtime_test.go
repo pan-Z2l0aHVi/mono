@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -12,6 +13,26 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )
+
+func startTestRuntime(t *testing.T, rt *Runtime) (cancel context.CancelFunc, runDone <-chan error, markExited func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	runDoneCh := make(chan error, 1)
+	go func() {
+		runDoneCh <- rt.Run(ctx)
+	}()
+	var once sync.Once
+	t.Cleanup(func() {
+		once.Do(func() {
+			cancel()
+			<-runDoneCh
+		})
+	})
+	markExited = func() {
+		once.Do(func() { cancel() })
+	}
+	return cancel, runDoneCh, markExited
+}
 
 func TestIsNonLoopbackAddr(t *testing.T) {
 	cases := []struct {
@@ -58,11 +79,7 @@ func TestRuntimeGracefulShutdownNormalAndDrainDelay(t *testing.T) {
 		t.Fatalf("NewRuntime failed: %v", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	runDone := make(chan error, 1)
-	go func() {
-		runDone <- rt.Run(ctx)
-	}()
+	cancel, runDone, markExited := startTestRuntime(t, rt)
 
 	// Verify gRPC health is serving before shutdown.
 	conn, err := grpc.NewClient(rt.GRPCAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -79,7 +96,9 @@ func TestRuntimeGracefulShutdownNormalAndDrainDelay(t *testing.T) {
 
 	started := time.Now()
 	cancel()
-	if err := <-runDone; err != nil {
+	err = <-runDone
+	markExited()
+	if err != nil {
 		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	elapsed := time.Since(started)
@@ -115,11 +134,7 @@ func TestRuntimeGracefulShutdownTimeoutForcesGRPCStop(t *testing.T) {
 		t.Fatalf("NewRuntime failed: %v", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	runDone := make(chan error, 1)
-	go func() {
-		runDone <- rt.Run(ctx)
-	}()
+	cancel, runDone, markExited := startTestRuntime(t, rt)
 
 	// Open an active server-streaming Watch RPC so GracefulStop blocks until Stop() is forced.
 	conn, err := grpc.NewClient(rt.GRPCAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -142,6 +157,7 @@ func TestRuntimeGracefulShutdownTimeoutForcesGRPCStop(t *testing.T) {
 	cancel()
 	select {
 	case err := <-runDone:
+		markExited()
 		if err != nil {
 			t.Fatalf("Run returned unexpected error: %v", err)
 		}
