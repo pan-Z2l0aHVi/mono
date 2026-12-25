@@ -13,8 +13,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -24,6 +22,7 @@ import (
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/formatprobe"
 )
 
 const (
@@ -740,96 +739,14 @@ func randomHexBytes(n int) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// looksLikeHTMLPayload 检查响应首块是否为明显 HTML 页面（防盗链/登录拦截页），即使上游伪报 image/* 也拦截。
-func looksLikeHTMLPayload(head []byte) bool {
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF}))
-	if len(trimmed) == 0 {
-		return false
-	}
-	lower := strings.ToLower(string(trimmed[:min(len(trimmed), 64)]))
-	return strings.HasPrefix(lower, "<!doctype html") ||
-		strings.HasPrefix(lower, "<html") ||
-		strings.HasPrefix(lower, "<head") ||
-		strings.HasPrefix(lower, "<body")
-}
-
-// needsExtendedSVGSniff 判断首块是否可能为带前导 BOM/XML 声明/注释的 SVG，需扩大首块嗅探窗口。
+// needsExtendedSVGSniff 委托至 internal/formatprobe（ADR-0015）。
 func needsExtendedSVGSniff(head []byte) bool {
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF}))
-	if len(trimmed) == 0 {
-		return false
-	}
-	lower := strings.ToLower(string(trimmed[:min(len(trimmed), 64)]))
-	return strings.HasPrefix(lower, "<?xml") || strings.HasPrefix(lower, "<!--") || strings.HasPrefix(lower, "<!doctype svg")
+	return formatprobe.NeedsExtendedSVGSniff(head)
 }
 
-// sniffRemoteImageContentType 结合首块魔数判定合法图像 Content-Type。
-// 拦截 HTML/JSON/纯文本等伪装为 image/* 的错误页，仅放行魔数确认的图像类型（含 WebP/AVIF/HEIC/HEIF/JXL/TIFF/SVG）。
+// sniffRemoteImageContentType 委托至 internal/formatprobe（ADR-0015）。
 func sniffRemoteImageContentType(head []byte) (string, bool) {
-	if len(head) == 0 || looksLikeHTMLPayload(head) {
-		return "", false
-	}
-
-	if magicCT := detectExtendedImageMagic(head); magicCT != "" {
-		return magicCT, true
-	}
-
-	detected := http.DetectContentType(head)
-	if mediaType, _, err := mime.ParseMediaType(detected); err == nil && strings.HasPrefix(strings.ToLower(mediaType), "image/") {
-		return strings.ToLower(mediaType), true
-	}
-
-	return "", false
-}
-
-func detectExtendedImageMagic(head []byte) string {
-	// WebP: RIFF....WEBP
-	if len(head) >= 12 && bytes.Equal(head[0:4], []byte("RIFF")) && bytes.Equal(head[8:12], []byte("WEBP")) {
-		return "image/webp"
-	}
-	// TIFF: II*\x00 or MM\x00*
-	if len(head) >= 4 && ((head[0] == 'I' && head[1] == 'I' && head[2] == 0x2A && head[3] == 0x00) ||
-		(head[0] == 'M' && head[1] == 'M' && head[2] == 0x00 && head[3] == 0x2A)) {
-		return "image/tiff"
-	}
-	// JPEG XL: naked codestream (FF 0A) or ISOBMFF container
-	if (len(head) >= 2 && head[0] == 0xFF && head[1] == 0x0A) ||
-		(len(head) >= 12 && bytes.Equal(head[0:12], []byte{0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A})) {
-		return "image/jxl"
-	}
-	// ISOBMFF: AVIF / HEIC / HEIF (ftyp box at offset 4)
-	if len(head) >= 12 && bytes.Equal(head[4:8], []byte("ftyp")) {
-		brand := string(head[8:12])
-		switch brand {
-		case "avif", "avis":
-			return "image/avif"
-		case "heic", "heix", "hevc", "hevx":
-			return "image/heic"
-		case "mif1", "msf1", "heif":
-			// 进一步在兼容品牌中区分 avif 与 heif
-			boxLen := int(binary.BigEndian.Uint32(head[0:4]))
-			limit := min(len(head), boxLen)
-			for off := 16; off+4 <= limit; off += 4 {
-				compat := string(head[off : off+4])
-				if compat == "avif" || compat == "avis" {
-					return "image/avif"
-				}
-				if compat == "heic" || compat == "heix" {
-					return "image/heic"
-				}
-			}
-			return "image/heif"
-		}
-	}
-	// SVG: <svg 标签（允许前导 BOM、空白、XML 声明或注释）
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF}))
-	if len(trimmed) > 0 && trimmed[0] == '<' {
-		lower := strings.ToLower(string(trimmed))
-		if strings.Contains(lower, "<svg") && !looksLikeHTMLPayload(trimmed) {
-			return "image/svg+xml"
-		}
-	}
-	return ""
+	return formatprobe.SniffImageContentType(head)
 }
 
 // validateRemoteImageComplete 在未知 Content-Length（chunked 或透明 gzip）场景下校验图片尾部/容器完整性，
@@ -902,51 +819,7 @@ func trimTrailingPadding(b []byte) []byte {
 	return b[:end]
 }
 
-// validateISOBMFFTopLevelBoxes 遍历顶层 ISOBMFF box 长度链，要求全部 box 闭合且精确等于 totalSize。
-// boxSize == 0（延至 EOF）在无 Content-Length 场景下无法判定是否截断，显式判为不完整。
+// validateISOBMFFTopLevelBoxes 委托至 internal/formatprobe.ValidateISOBMFFTopLevelBoxes（ADR-0015）。
 func validateISOBMFFTopLevelBoxes(f *os.File, totalSize int64) bool {
-	var offset int64
-	var header [16]byte
-	boxes := 0
-	for offset < totalSize {
-		if totalSize-offset < 8 {
-			return false
-		}
-		if _, err := f.ReadAt(header[:8], offset); err != nil {
-			return false
-		}
-		size32 := binary.BigEndian.Uint32(header[0:4])
-		var boxSize int64
-		switch size32 {
-		case 0:
-			// 延至 EOF 的 box 在 chunked 流下无法证明未被截断。
-			return false
-		case 1:
-			if totalSize-offset < 16 {
-				return false
-			}
-			if _, err := f.ReadAt(header[8:16], offset+8); err != nil {
-				return false
-			}
-			size64 := binary.BigEndian.Uint64(header[8:16])
-			if size64 < 16 || size64 > uint64(totalSize-offset) {
-				return false
-			}
-			boxSize = int64(size64)
-		default:
-			if size32 < 8 {
-				return false
-			}
-			boxSize = int64(size32)
-		}
-		if boxSize > totalSize-offset {
-			return false
-		}
-		offset += boxSize
-		boxes++
-		if boxes > 10000 {
-			return false
-		}
-	}
-	return offset == totalSize && boxes > 0
+	return formatprobe.ValidateISOBMFFTopLevelBoxes(f, totalSize)
 }

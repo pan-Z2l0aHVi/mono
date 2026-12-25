@@ -1,6 +1,7 @@
 package formatprobe
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/binary"
 	"image"
@@ -40,26 +41,33 @@ func probeImageReader(r io.ReadSeeker) (int, int, bool) {
 
 // JPEGOrientation 解析 JPEG APP1 EXIF 中的 Orientation (tag 0x0112)，失败返回 1。
 func JPEGOrientation(r io.Reader) uint16 {
+	br, ok := r.(*bufio.Reader)
+	if !ok {
+		br = bufio.NewReaderSize(r, 4096)
+	}
 	var soi [2]byte
-	if _, err := io.ReadFull(r, soi[:]); err != nil || soi[0] != 0xFF || soi[1] != 0xD8 {
+	if _, err := io.ReadFull(br, soi[:]); err != nil || soi[0] != 0xFF || soi[1] != 0xD8 {
 		return 1
 	}
-	for {
-		var b [1]byte
+	for steps := 0; steps < maxContainerSteps; steps++ {
+		var b byte
+		var err error
 		for {
-			if _, err := io.ReadFull(r, b[:]); err != nil {
+			b, err = br.ReadByte()
+			if err != nil {
 				return 1
 			}
-			if b[0] == 0xFF {
+			if b == 0xFF {
 				break
 			}
 		}
-		for b[0] == 0xFF {
-			if _, err := io.ReadFull(r, b[:]); err != nil {
+		for b == 0xFF {
+			b, err = br.ReadByte()
+			if err != nil {
 				return 1
 			}
 		}
-		marker := b[0]
+		marker := b
 		if marker == 0xD9 || marker == 0xDA || marker == 0x00 {
 			return 1
 		}
@@ -67,7 +75,7 @@ func JPEGOrientation(r io.Reader) uint16 {
 			continue
 		}
 		var lenBuf [2]byte
-		if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
+		if _, err := io.ReadFull(br, lenBuf[:]); err != nil {
 			return 1
 		}
 		segLen := int(binary.BigEndian.Uint16(lenBuf[:]))
@@ -77,7 +85,7 @@ func JPEGOrientation(r io.Reader) uint16 {
 		payloadLen := segLen - 2
 		if marker == 0xE1 && payloadLen <= 256*1024 {
 			payload := make([]byte, payloadLen)
-			if _, err := io.ReadFull(r, payload); err != nil {
+			if _, err := io.ReadFull(br, payload); err != nil {
 				return 1
 			}
 			if orient := parseEXIFOrientation(payload); orient >= 1 && orient <= 8 {
@@ -85,10 +93,11 @@ func JPEGOrientation(r io.Reader) uint16 {
 			}
 			continue
 		}
-		if _, err := io.CopyN(io.Discard, r, int64(payloadLen)); err != nil {
+		if _, err := br.Discard(payloadLen); err != nil {
 			return 1
 		}
 	}
+	return 1
 }
 
 func parseEXIFOrientation(payload []byte) uint16 {

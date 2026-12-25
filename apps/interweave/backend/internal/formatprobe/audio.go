@@ -40,7 +40,7 @@ func probeMP3(r io.ReadSeeker, size int64) (Descriptor, bool) {
 	}
 	if bytes.Equal(header[:3], []byte("ID3")) {
 		tagSize := int64(decodeSynchsafe32(header[6:10]))
-		if tagSize <= 0 || tagSize > maxAudioDurationScanBytes {
+		if tagSize <= 0 || tagSize > maxArtworkScanBytes {
 			return Descriptor{}, false
 		}
 		offset = 10 + tagSize
@@ -48,7 +48,7 @@ func probeMP3(r io.ReadSeeker, size int64) (Descriptor, bool) {
 			offset += 10
 		}
 	}
-	if offset >= size || offset > maxAudioDurationScanBytes {
+	if offset >= size || offset > maxArtworkScanBytes {
 		return Descriptor{}, false
 	}
 	if _, err := r.Seek(offset, io.SeekStart); err != nil {

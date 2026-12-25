@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/html"
@@ -80,17 +81,12 @@ func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, 
 
 	candidates, finalURL, pageTransientErr := f.discoverFaviconCandidates(ctx, parsedPage)
 	firstTransientErr := pageTransientErr
-	for _, cand := range candidates {
-		if ctx.Err() != nil {
-			return nil, "", ctx.Err()
-		}
-		data, ok, candErr := f.fetchFaviconBytes(ctx, cand)
-		if ok {
-			return data, cand, nil
-		}
-		if candErr != nil && firstTransientErr == nil {
-			firstTransientErr = candErr
-		}
+	if data, iconURL, candErr, ok := f.probeFaviconCandidatesParallel(ctx, candidates); ok {
+		return data, iconURL, nil
+	} else if ctx.Err() != nil {
+		return nil, "", ctx.Err()
+	} else if candErr != nil && firstTransientErr == nil {
+		firstTransientErr = candErr
 	}
 
 	// 直连网页与同源 /favicon.ico 均未命中时（例如 Cloudflare 403 challenge 拦截了 npmjs.com），
@@ -113,6 +109,75 @@ func (f *Fetcher) FetchWebFavicon(ctx context.Context, pageURL string) ([]byte, 
 		return nil, "", fmt.Errorf("%w: %w", ErrFaviconFetchTransient, firstTransientErr)
 	}
 	return nil, "", ErrFaviconNotFound
+}
+
+type faviconProbeResult struct {
+	idx  int
+	data []byte
+	ok   bool
+	err  error
+}
+
+// probeFaviconCandidatesParallel 并发探测最多 maxFaviconCandidates 个候选图标，
+// 同时严格保持优先级序（apple-touch-icon > 大尺寸光栅 icon > .ico > /favicon.ico）：
+// 当高优先级前缀全部失败且当前最高优先级候选成功时立即 cancel 其余低优先级请求并返回。
+func (f *Fetcher) probeFaviconCandidatesParallel(ctx context.Context, candidates []string) ([]byte, string, error, bool) {
+	n := len(candidates)
+	if n == 0 {
+		return nil, "", nil, false
+	}
+	if ctx.Err() != nil {
+		return nil, "", ctx.Err(), false
+	}
+	if n == 1 {
+		data, ok, err := f.fetchFaviconBytes(ctx, candidates[0])
+		return data, candidates[0], err, ok
+	}
+
+	probeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	ch := make(chan faviconProbeResult, n)
+	var wg sync.WaitGroup
+	for i, cand := range candidates {
+		wg.Add(1)
+		go func(idx int, target string) {
+			defer wg.Done()
+			data, ok, err := f.fetchFaviconBytes(probeCtx, target)
+			ch <- faviconProbeResult{idx: idx, data: data, ok: ok, err: err}
+		}(i, cand)
+	}
+
+	results := make([]faviconProbeResult, n)
+	done := make([]bool, n)
+	nextPriority := 0
+	completed := 0
+
+	for completed < n {
+		r := <-ch
+		results[r.idx] = r
+		done[r.idx] = true
+		completed++
+
+		for nextPriority < n && done[nextPriority] {
+			if results[nextPriority].ok {
+				cancel()
+				wg.Wait()
+				return results[nextPriority].data, candidates[nextPriority], nil, true
+			}
+			nextPriority++
+		}
+	}
+
+	wg.Wait()
+	var firstErr error
+	for i := 0; i < n; i++ {
+		if results[i].err != nil {
+			firstErr = results[i].err
+			break
+		}
+	}
+	return nil, "", firstErr, false
 }
 
 func isTransientFaviconStatus(code int) bool {

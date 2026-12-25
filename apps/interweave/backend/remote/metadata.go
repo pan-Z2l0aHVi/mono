@@ -347,6 +347,9 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 			t := z.Token()
 			tagName := strings.ToLower(t.Data)
 
+			if tagName == "body" {
+				return
+			}
 			if tagName == "title" {
 				inTitle = true
 			} else if tagName == "meta" {
@@ -398,8 +401,11 @@ func parseHTMLMetadata(r io.Reader, baseURLStr string, meta *URLMetadata) {
 			}
 		case html.EndTagToken:
 			t := z.Token()
-			if strings.ToLower(t.Data) == "title" {
+			endTag := strings.ToLower(t.Data)
+			if endTag == "title" {
 				inTitle = false
+			} else if endTag == "head" {
+				return
 			}
 		}
 	}

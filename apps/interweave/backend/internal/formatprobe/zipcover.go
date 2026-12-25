@@ -80,8 +80,12 @@ func zipLimitsOK(r io.ReaderAt, size int64) bool {
 }
 
 func readZipEntry(zr *zip.Reader, name string) ([]byte, bool) {
+	return readZipEntryWithLimit(zr, name, maxArtworkBytes)
+}
+
+func readZipEntryWithLimit(zr *zip.Reader, name string, limit int64) ([]byte, bool) {
 	clean := path.Clean(strings.TrimPrefix(name, "/"))
-	if clean == "." || strings.HasPrefix(clean, "../") {
+	if clean == "." || strings.HasPrefix(clean, "../") || limit <= 0 {
 		return nil, false
 	}
 	for _, f := range zr.File {
@@ -91,7 +95,7 @@ func readZipEntry(zr *zip.Reader, name string) ([]byte, bool) {
 		if f.FileInfo().IsDir() || f.Flags&0x1 != 0 {
 			return nil, false
 		}
-		if f.UncompressedSize64 == 0 || f.UncompressedSize64 > maxArtworkBytes {
+		if f.UncompressedSize64 == 0 || f.UncompressedSize64 > uint64(limit) {
 			return nil, false
 		}
 		rc, err := f.Open()
@@ -99,8 +103,16 @@ func readZipEntry(zr *zip.Reader, name string) ([]byte, bool) {
 			return nil, false
 		}
 		defer rc.Close()
-		data, err := io.ReadAll(io.LimitReader(rc, maxArtworkBytes+1))
-		if err != nil || len(data) == 0 || len(data) > maxArtworkBytes {
+		initialCap := min(int64(f.UncompressedSize64), limit)
+		var buf bytes.Buffer
+		if initialCap > 0 && initialCap <= 2<<20 {
+			buf.Grow(int(initialCap))
+		}
+		if _, err := buf.ReadFrom(io.LimitReader(rc, limit+1)); err != nil {
+			return nil, false
+		}
+		data := buf.Bytes()
+		if len(data) == 0 || int64(len(data)) > limit {
 			return nil, false
 		}
 		return data, true
@@ -131,7 +143,7 @@ type epubPackage struct {
 }
 
 func epubCover(zr *zip.Reader) ([]byte, bool) {
-	containerXML, ok := readZipEntryLimit(zr, "META-INF/container.xml", maxZipXMLBytes)
+	containerXML, ok := readZipEntryWithLimit(zr, "META-INF/container.xml", maxZipXMLBytes)
 	if !ok {
 		return nil, false
 	}
@@ -143,7 +155,7 @@ func epubCover(zr *zip.Reader) ([]byte, bool) {
 	if opfPath == "." || strings.HasPrefix(opfPath, "../") {
 		return nil, false
 	}
-	opfXML, ok := readZipEntryLimit(zr, opfPath, maxZipXMLBytes)
+	opfXML, ok := readZipEntryWithLimit(zr, opfPath, maxZipXMLBytes)
 	if !ok {
 		return nil, false
 	}
@@ -184,26 +196,4 @@ func epubCover(zr *zip.Reader) ([]byte, bool) {
 		return nil, false
 	}
 	return readZipEntry(zr, coverPath)
-}
-
-func readZipEntryLimit(zr *zip.Reader, name string, limit int64) ([]byte, bool) {
-	for _, f := range zr.File {
-		if path.Clean(f.Name) != path.Clean(strings.TrimPrefix(name, "/")) {
-			continue
-		}
-		if f.FileInfo().IsDir() || f.Flags&0x1 != 0 || f.UncompressedSize64 == 0 || f.UncompressedSize64 > uint64(limit) {
-			return nil, false
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, false
-		}
-		defer rc.Close()
-		data, err := io.ReadAll(io.LimitReader(rc, limit+1))
-		if err != nil || len(data) == 0 || int64(len(data)) > limit {
-			return nil, false
-		}
-		return data, true
-	}
-	return nil, false
 }
