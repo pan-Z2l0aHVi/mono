@@ -138,12 +138,16 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(forwardSpy).toHaveBeenCalledTimes(1)
 
     // 顶栏右侧包含「导入扩展包」按钮，点击弹出提示
-    const toastSpy = vi.spyOn(toast, 'info').mockImplementation(() => '' as any)
-    const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
-    expect(importBtn).not.toBeNull()
-    expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
-    importBtn?.click()
-    expect(toastSpy).toHaveBeenCalledTimes(1)
+    const toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+    try {
+      const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
+      expect(importBtn).not.toBeNull()
+      expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
+      importBtn?.click()
+      expect(toastSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      toastSpy.mockRestore()
+    }
 
     // 主内容区顶部仅保留大字标题（已移除标题 icon）
     const main = container.querySelector('main')

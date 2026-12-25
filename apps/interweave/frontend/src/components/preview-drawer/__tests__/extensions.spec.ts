@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -15,10 +16,10 @@ import type { ResourceView } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 
 function makeMarkdownResource(): ResourceView {
-  return {
+  return fromPartial<ResourceView>({
     id: 'res-md-1',
     title: 'readme.txt',
-    kind: 'document',
+    kind: 'document' as ResourceView['kind'],
     note: '',
     available: true,
     manual: true,
@@ -29,7 +30,6 @@ function makeMarkdownResource(): ResourceView {
     sources: [
       {
         id: 'src-md-1',
-        resourceId: 'res-md-1',
         type: 'file',
         location: '/tmp/readme.txt',
         available: true,
@@ -39,12 +39,10 @@ function makeMarkdownResource(): ResourceView {
         thumbnailUrl: '',
         width: 0,
         height: 0,
-        durationMs: 0,
-        createdAt: 1,
-        updatedAt: 1
+        durationMs: 0
       }
     ]
-  } as unknown as ResourceView
+  })
 }
 
 function makeBuiltinDocEditor(enabled: boolean): ExtensionState {

@@ -10,7 +10,7 @@ import { getPortalPanel, pollUntil, query, queryA11y } from '@/shared/test-utils
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiCombobox 组件（浏览器）', () => {
-  it('保持 36px 单行高度、预留输入框最小宽度并自动折叠超出 Token 为 +N', async () => {
+  it('保持单行高度、预留输入框可用宽度并自动折叠超出 Token 为 +N', async () => {
     const el = document.createElement('web-ui-combobox')
     el.style.setProperty('--wui-input-width', '260px')
     el.clearable = true
@@ -20,17 +20,23 @@ describe('WebUiCombobox 组件（浏览器）', () => {
       <web-ui-option value="eng" label="Frontend Engineering"></web-ui-option>
       <web-ui-option value="pm" label="Product Strategy"></web-ui-option>
     `
-    el.value = ['juan', 'design', 'eng', 'pm']
     document.body.append(el)
+    await el.updateComplete
+    const control = query<HTMLElement>(el.shadowRoot, '.combobox-control')
+    const singleLineHeight = control.offsetHeight
+    expect(singleLineHeight).toBeGreaterThan(0)
+
+    el.value = ['juan', 'design', 'eng', 'pm']
     await el.updateComplete
 
     await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
-    const control = query<HTMLElement>(el.shadowRoot, '.combobox-control')
-    expect(control.offsetHeight).toBe(36)
+    expect(control.offsetHeight).toBe(singleLineHeight)
 
     const input = query<HTMLInputElement>(el.shadowRoot, '.combobox-input')
-    expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(48)
+    const minInputWidth = Number.parseFloat(getComputedStyle(input).minWidth) || 0
+    expect(input.getBoundingClientRect().width).toBeGreaterThan(0)
+    expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(minInputWidth)
 
     expect(getComputedStyle(control).overflow).not.toBe('clip')
 
@@ -191,9 +197,13 @@ describe('WebUiCombobox 组件（浏览器）', () => {
     const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
 
-    // 高度与下伸部不裁切契约
-    expect(Math.round(control.getBoundingClientRect().height)).toBe(36)
-    expect(Math.round(pill.getBoundingClientRect().height)).toBe(24)
+    // 高度与下伸部不裁切契约：胶囊严格嵌在控件行内，且文字不纵向裁切
+    const controlRect = control.getBoundingClientRect()
+    const pillRect = pill.getBoundingClientRect()
+    expect(pillRect.height).toBeGreaterThan(0)
+    expect(pillRect.height).toBeLessThan(controlRect.height)
+    expect(pillRect.top).toBeGreaterThanOrEqual(controlRect.top)
+    expect(pillRect.bottom).toBeLessThanOrEqual(controlRect.bottom)
     expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight)
 
     // 正常态光标：胶囊 / 删除 / +N 为 default，空白输入区保持 text

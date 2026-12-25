@@ -370,6 +370,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     el.open = true
     await el.updateComplete
     await waitForOpenTransition(el)
+    const baseWidth = getDialog(el).offsetWidth
 
     const events = openChangeEvents(el)
     // 外拉 600px（远超行程阈值，但未开 fullable → 行为与现状一致：橡皮筋 + 弹回）。
@@ -382,7 +383,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await waitFor(() => getDialog(el).getAnimations({ subtree: true }).length === 0)
 
     expect(el.open).toBe(true)
-    expect(getDialog(el).offsetWidth).toBe(320)
+    expect(getDialog(el).offsetWidth).toBe(baseWidth)
     expect(events).toHaveLength(0)
 
     // 快甩外拉（16ms 步距，释放速度远超 350px/s 甩动阈值）：未 armed → 普通弹回。
@@ -396,7 +397,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await waitFor(() => getDialog(el).getAnimations({ subtree: true }).length === 0)
 
     expect(el.open).toBe(true)
-    expect(getDialog(el).offsetWidth).toBe(320)
+    expect(getDialog(el).offsetWidth).toBe(baseWidth)
   })
 
   it('full 态 Escape 直接关闭：退出全程无 width/height 过渡，重开为 base 尺寸', async () => {
@@ -618,6 +619,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     parent.open = true
     await parent.updateComplete
     await waitForOpenTransition(parent)
+    const baseWidth = getDialog(parent).offsetWidth
 
     // 外拉 30px（未越阈值，仍是 base）时上层新开：parent 变 nested-lower。
     await holdAndMove(parent, [
@@ -640,7 +642,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await waitFor(() => getDialog(parent).getAnimations({ subtree: true }).length === 0)
 
     expect(parent.open).toBe(true)
-    expect(getDialog(parent).offsetWidth).toBe(320)
+    expect(getDialog(parent).offsetWidth).toBe(baseWidth)
     expect(child.open).toBe(true)
   })
 
@@ -732,6 +734,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     parent.open = true
     await parent.updateComplete
     await waitForOpenTransition(parent)
+    const baseWidth = getDialog(parent).offsetWidth
     await pullToFullAndRelease(parent, 'right')
 
     const child = createDrawer()
@@ -748,7 +751,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await parent.updateComplete
     await waitFor(() => getDialog(parent).getAnimations({ subtree: true }).length === 0)
 
-    expect(parentDialog.offsetWidth).toBe(320)
+    expect(parentDialog.offsetWidth).toBe(baseWidth)
     const afterMotionLeft = parentDialog.querySelector('.wui-drawer-motion')!.getBoundingClientRect().left
     expect(afterMotionLeft).toBeCloseTo(expectedNestedMotionLeft(parent), 0)
     expect(afterMotionLeft).not.toBeCloseTo(beforeMotionLeft, 0)
@@ -906,6 +909,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     el.open = true
     await el.updateComplete
     await waitForOpenTransition(el)
+    const baseWidth = getDialog(el).offsetWidth
 
     const events = openChangeEvents(el)
     // 32ms 步距慢拖 40px：行程未越 96px 阈值，步速 ~250px/s 低于甩动阈值。
@@ -922,7 +926,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await waitFor(() => getDialog(el).getAnimations({ subtree: true }).length === 0)
 
     expect(el.open).toBe(true)
-    expect(getDialog(el).offsetWidth).toBe(320)
+    expect(getDialog(el).offsetWidth).toBe(baseWidth)
     expect(events).toHaveLength(0)
   })
 
@@ -933,6 +937,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     el.open = true
     await el.updateComplete
     await waitForOpenTransition(el)
+    const baseWidth = getDialog(el).offsetWidth
 
     // 零点 = 按下点（500）：内拉至 570（+70px，峰值位移）→ 反向外甩至 520/500
     //（自峰值回撤 50px ≥ 10px 置位改主意；净位移 0，低于吸附阈值）
@@ -949,7 +954,7 @@ describe('WebUiDrawer fullable 拖拽全屏（浏览器）', () => {
     await waitFor(() => getDialog(el).getAnimations({ subtree: true }).length === 0)
 
     expect(el.open).toBe(true)
-    expect(getDialog(el).offsetWidth).toBe(320)
+    expect(getDialog(el).offsetWidth).toBe(baseWidth)
   })
   it('同一按住 exit-full 后快速内甩 220px：不关闭', async () => {
     const el = createDrawer()

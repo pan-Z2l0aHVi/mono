@@ -737,11 +737,32 @@ func TestWebPreviewShutdownOnUIIsAbsorbingState(t *testing.T) {
 	}
 }
 
+type trackedPreviewTimer struct {
+	t    *time.Timer
+	done func()
+}
+
+func (tt *trackedPreviewTimer) Stop() bool {
+	if tt.t.Stop() {
+		tt.done()
+		return true
+	}
+	return false
+}
+
 func TestWebPreviewManagerConcurrentRaceSafety(t *testing.T) {
 	h := newPreviewTestHarness("linux")
 	h.mgr.idleTTL = 5 * time.Millisecond
+	var asyncWG sync.WaitGroup
 	h.mgr.afterFunc = func(d time.Duration, fn func()) previewTimer {
-		return time.AfterFunc(d, fn)
+		var once sync.Once
+		done := func() { once.Do(asyncWG.Done) }
+		asyncWG.Add(1)
+		timer := time.AfterFunc(d, func() {
+			defer done()
+			fn()
+		})
+		return &trackedPreviewTimer{t: timer, done: done}
 	}
 	var uiMu sync.Mutex
 	h.mgr.invokeSync = func(fn func()) {
@@ -750,7 +771,9 @@ func TestWebPreviewManagerConcurrentRaceSafety(t *testing.T) {
 		fn()
 	}
 	h.mgr.invokeAsync = func(fn func()) {
+		asyncWG.Add(1)
 		go func() {
+			defer asyncWG.Done()
 			uiMu.Lock()
 			defer uiMu.Unlock()
 			fn()
@@ -758,6 +781,11 @@ func TestWebPreviewManagerConcurrentRaceSafety(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
+	t.Cleanup(func() {
+		wg.Wait()
+		h.mgr.runSync(h.mgr.DestroyOnUI)
+		asyncWG.Wait()
+	})
 	for i := range 8 {
 		wg.Add(1)
 		go func(id int) {
@@ -775,8 +803,8 @@ func TestWebPreviewManagerConcurrentRaceSafety(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	time.Sleep(15 * time.Millisecond)
 	h.mgr.runSync(h.mgr.DestroyOnUI)
+	asyncWG.Wait()
 }
 
 func TestWebPreviewWindowClosingDefensiveHideAndFullscreenDestroyWhileHidden(t *testing.T) {

@@ -5,13 +5,13 @@ import '@/components/dropdown-item'
 import '@/components/editable-text'
 import '@/components/popover'
 
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiPopover } from '@/components/popover'
 import { getMenuChildren, getMovableMenuSubtrees } from '@/shared/menu-session'
-import { getMenuPanels, getPortalPanels, pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getMenuPanels, getPortalPanels, pollUntil, query, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiContextMenu } from '..'
 
@@ -118,10 +118,15 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await userEvent.keyboard('[Space]')
     await pollUntil(() => trigger.scrollTop > 0, 'Expected Space to scroll the trigger')
     nested.focus()
-    await userEvent.keyboard('[Space>]')
-    await new Promise(resolve => setTimeout(resolve, 550))
-    expect(menu.isOpen).toBe(false)
-    await userEvent.keyboard('[/Space]')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await userEvent.keyboard('[Space>]')
+      await vi.advanceTimersByTimeAsync(550)
+      expect(menu.isOpen).toBe(false)
+      await userEvent.keyboard('[/Space]')
+    } finally {
+      vi.useRealTimers()
+    }
     expect(clicks).toBe(1)
   })
 
@@ -588,7 +593,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     const itemScrim = document.querySelector<HTMLDialogElement>('dialog[data-wui-menu-scrim]')
     expect(itemScrim?.matches(':modal')).toBe(true)
 
-    getMenuPanels('Context menu')[0]!.querySelector('web-ui-dropdown-item')!.click()
+    query<HTMLElement>(getMenuPanels('Context menu')[0], 'web-ui-dropdown-item').click()
     // close() 在同一次调用里同步决定是否提前出顶层；用 updateComplete 而不是 waitForFrame，
     // 避免高负载 CI 上单帧耗时跨过整个退场动画导致 scrim 已摘除的假红。
     await itemMenu.updateComplete
@@ -639,7 +644,7 @@ describe('WebUiContextMenu 组件（浏览器）', () => {
     await waitForMenuFocus()
 
     // 与 interweave 的勾选型条目同构：条目自己吞掉冒泡，panel 收不到，menu 不关。
-    const item = getMenuPanels('Context menu')[0]!.querySelector('web-ui-dropdown-item')!
+    const item = query<HTMLElement>(getMenuPanels('Context menu')[0], 'web-ui-dropdown-item')
     item.addEventListener('click', event => event.stopPropagation())
     await userEvent.click(item)
     await waitForFrame()

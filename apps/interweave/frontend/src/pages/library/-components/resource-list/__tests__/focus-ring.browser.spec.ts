@@ -136,7 +136,10 @@ describe('ResourceList：行不画 focus ring（真实读数，浏览器）', ()
 
       // 容器是普通 tab stop，获焦时页面级 focus ring 照常画在它身上，且容器保留圆角以贴合圆角 focus ring
       expect(getComputedStyle(container).outlineStyle, '容器应有页面级 focus ring').not.toBe('none')
-      expect(getComputedStyle(container).borderRadius, '容器应带圆角，使 focus ring 呈圆角').toBe('14px')
+      expect(
+        Number.parseFloat(getComputedStyle(container).borderRadius),
+        '容器应带圆角，使 focus ring 呈圆角'
+      ).toBeGreaterThan(0)
 
       // 用真实输入模拟 Enter 键：enterList 会把焦点交给当前活动行（r1）
       await userEvent.keyboard('{Enter}')

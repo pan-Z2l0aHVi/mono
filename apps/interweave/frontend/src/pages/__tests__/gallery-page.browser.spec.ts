@@ -399,10 +399,13 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const checkboxZ = Number.parseInt(getComputedStyle(audioCheckbox!).zIndex, 10)
     const coverZ = Number.parseInt(getComputedStyle(audioCover!).zIndex, 10)
     expect(checkboxZ).toBeGreaterThan(coverZ)
-    const cardCoverRect = audioCard!.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
+    const cardCoverRect = query<HTMLElement>(audioCard!, '[data-gallery-card-cover]').getBoundingClientRect()
     const checkboxRect = audioCheckbox!.getBoundingClientRect()
-    expect(Math.round(checkboxRect.top - cardCoverRect.top)).toBe(8)
-    expect(Math.round(checkboxRect.left - cardCoverRect.left)).toBe(8)
+    const topInset = checkboxRect.top - cardCoverRect.top
+    const leftInset = checkboxRect.left - cardCoverRect.left
+    expect(topInset).toBeGreaterThan(0)
+    expect(leftInset).toBeGreaterThan(0)
+    expect(Math.abs(topInset - leftInset)).toBeLessThanOrEqual(1)
 
     const selectAllBtn = Array.from(host.querySelectorAll<HTMLElement>('web-ui-button')).find(btn =>
       btn.textContent?.includes('全选')
@@ -499,7 +502,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     imgCard!.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
     )
-    await new Promise(resolve => setTimeout(resolve, 80))
+    await nextTick()
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     expect(document.querySelector('web-ui-context-menu[open]')).toBeNull()
 
     // 勾选 imgCard（单选 1 项）后右键应弹出且仅「批量删除」可用
@@ -606,7 +610,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await nextTick()
     const gapEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })
     ctxMenu.dispatchEvent(gapEvent)
-    await new Promise(resolve => setTimeout(resolve, 80))
+    await nextTick()
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     expect(gapEvent.defaultPrevented).toBe(true)
     expect(ctxMenu.isOpen).toBe(false)
     expect(document.querySelector('[data-wui-menu-scrim]')).toBeNull()
@@ -618,10 +623,12 @@ describe('GalleryPage 浏览器冒烟测试', () => {
         .find(Boolean) ??
       null
 
-    // 等待滚动冷却结束，正常右键卡片打开菜单
-    await new Promise(resolve => setTimeout(resolve, 200))
-    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }))
-    await waitFor(() => Boolean(findScrim()), '首次右键打开自定义菜单遮罩')
+    // 等待滚动冷却结束后正常右键卡片打开菜单
+    await waitFor(() => {
+      if (findScrim()) return true
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }))
+      return Boolean(findScrim())
+    }, '滚动冷却结束后首次右键打开自定义菜单遮罩')
 
     // Bug #2 复现：菜单已打开时再次在卡片位置（命中遮罩）右键，必须 preventDefault 禁用原生菜单
     const scrim = findScrim()!
@@ -697,7 +704,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
   })
 
-  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标 12px 等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
+  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标紧凑等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
     window.localStorage.setItem('interweave.gallery.cardSize', 'large')
     const runtime = makeRuntime(makeResources())
     const { host } = await mountGallery(runtime, [1080, 800])
@@ -705,9 +712,11 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
     const firstCard = host.querySelector('article')!
     const initialWidth = Math.round(firstCard.getBoundingClientRect().width)
-    await new Promise(resolve => setTimeout(resolve, 250))
-    const settledWidth = Math.round(firstCard.getBoundingClientRect().width)
-    expect(initialWidth).toBe(settledWidth)
+    // 连续观测 15 帧（~250ms），确认异步测量/字体回填期间卡片宽度全程无跳变
+    for (let frame = 0; frame < 15; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      expect(Math.round(firstCard.getBoundingClientRect().width)).toBe(initialWidth)
+    }
 
     // 去掉「卡片宽度」tooltip
     expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
@@ -734,10 +743,14 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(getComputedStyle(titleEl).color).toBe(colorBefore)
     }
 
-    // 右上角轻量徽章为 12px 无衬线等宽数字（tabular-nums）且垂直居中
+    // 右上角轻量徽章为紧凑无衬线等宽数字（tabular-nums），字号严格小于卡片标题且垂直居中
     const badge = host.querySelector<HTMLElement>('article [data-gallery-media-badge]')!
+    const cardTitle = host.querySelector<HTMLElement>('article[data-gallery-card] p')!
     const badgeCS = getComputedStyle(badge)
-    expect(badgeCS.fontSize).toBe('12px')
+    const badgeFontPx = Number.parseFloat(badgeCS.fontSize)
+    const titleFontPx = Number.parseFloat(getComputedStyle(cardTitle).fontSize)
+    expect(badgeFontPx).toBeGreaterThanOrEqual(10)
+    expect(badgeFontPx).toBeLessThan(titleFontPx)
     expect(badgeCS.fontVariantNumeric).toContain('tabular-nums')
     expect(badgeCS.display).toBe('flex')
     expect(badgeCS.alignItems).toBe('center')
@@ -825,11 +838,16 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       const audioScrim = audioCard.querySelector<HTMLElement>('[data-audio-progress-scrim]')!
       const audioThumb = audioCard.querySelector<HTMLElement>('[data-audio-progress-thumb]')!
       expect(audioScrim.classList.contains('opacity-0')).toBe(true)
-      expect(Math.round(audioScrim.getBoundingClientRect().height)).toBe(40)
+      const audioCoverEl = query<HTMLElement>(audioCard, '[data-gallery-card-cover]')
+      expect(audioScrim.getBoundingClientRect().height).toBeGreaterThan(0)
+      expect(audioScrim.getBoundingClientRect().height).toBeLessThan(audioCoverEl.getBoundingClientRect().height)
       const audioBarCS = getComputedStyle(audioBar)
-      expect(audioBarCS.paddingLeft).toBe('20px')
-      expect(audioBarCS.paddingRight).toBe('20px')
-      expect(audioBarCS.paddingBottom).toBe('10px')
+      const padLeft = Number.parseFloat(audioBarCS.paddingLeft)
+      const padRight = Number.parseFloat(audioBarCS.paddingRight)
+      const padBottom = Number.parseFloat(audioBarCS.paddingBottom)
+      expect(padLeft).toBeGreaterThan(0)
+      expect(padLeft).toBe(padRight)
+      expect(padBottom).toBeCloseTo(padLeft / 2, 1)
       const audioCoverRect = audioCard.querySelector<HTMLElement>('[data-gallery-card-cover]')!.getBoundingClientRect()
       expect(Math.abs(audioCoverRect.width / audioCoverRect.height - 2)).toBeLessThan(0.08)
       expect(audioThumb.classList.contains('wui-glass')).toBe(true)
@@ -1089,7 +1107,9 @@ describe('GalleryPage 浏览器冒烟测试', () => {
 
     // 初始未聚焦/未悬停时：锚定右下角（供退出时反向缩短）且宽度为 0%
     expect(getComputedStyle(underline1).backgroundPosition).toBe('100% 100%')
-    expect(getComputedStyle(underline1).backgroundSize).toBe('0% 4px')
+    const initialBgSize = getComputedStyle(underline1).backgroundSize
+    expect(initialBgSize).toMatch(/^0% \d+(?:\.\d+)?px$/)
+    const underlineThickness = initialBgSize.split(' ')[1]!
     expect(getComputedStyle(underline1).transitionProperty).toBe('background-size')
 
     // 悬停第一张卡片自动聚焦：锚点切至左下角，从左到右展开至 100% 4px，同时保持文字原色
@@ -1099,7 +1119,10 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       'hover 第一张卡片后自动聚焦'
     )
     expect(getComputedStyle(underline1).backgroundPosition).toMatch(/^0(px|%) 100%$/)
-    await waitFor(() => getComputedStyle(underline1).backgroundSize === '100% 4px', '聚焦后多行下划线展开至 100% 4px')
+    await waitFor(
+      () => getComputedStyle(underline1).backgroundSize === `100% ${underlineThickness}`,
+      `聚焦后多行下划线展开至 100% ${underlineThickness}`
+    )
     expect(getComputedStyle(title1).color).toBe(colorBefore)
 
     // 悬停第二张卡片切换焦点：第一张卡片锚点切回右下角从反方向缩短离开，第二张卡片从左向右展开

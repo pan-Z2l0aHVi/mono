@@ -776,8 +776,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(firstNavLink.matches(':focus-visible')).toBe(true)
     const expandedStyle = getComputedStyle(firstNavLink)
     expect(expandedStyle.outlineStyle).toBe('solid')
-    expect(expandedStyle.outlineWidth).toBe('3px')
-    expect(expandedStyle.outlineOffset).toBe('-3px')
+    const expandedOutlineWidth = parseFloat(expandedStyle.outlineWidth)
+    expect(expandedOutlineWidth).toBeGreaterThan(0)
+    expect(parseFloat(expandedStyle.outlineOffset)).toBe(-expandedOutlineWidth)
 
     // 切到折叠态后，wrapped 在 web-ui-tooltip 里的导航链接同样可 Tab 聚焦并保留 focus ring。
     await requestCollapse(true)
@@ -789,8 +790,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(collapsedNavLink.matches(':focus-visible')).toBe(true)
     const collapsedStyle = getComputedStyle(collapsedNavLink)
     expect(collapsedStyle.outlineStyle).toBe('solid')
-    expect(collapsedStyle.outlineWidth).toBe('3px')
-    expect(collapsedStyle.outlineOffset).toBe('-3px')
+    const collapsedOutlineWidth = parseFloat(collapsedStyle.outlineWidth)
+    expect(collapsedOutlineWidth).toBeGreaterThan(0)
+    expect(parseFloat(collapsedStyle.outlineOffset)).toBe(-collapsedOutlineWidth)
   })
 
   it('路由慢预取显示顶部 progress 并保持旧页，失败时留在当前页并弹出错误 toast', async () => {

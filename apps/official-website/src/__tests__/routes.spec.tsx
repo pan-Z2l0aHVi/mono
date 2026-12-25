@@ -164,8 +164,9 @@ describe('official-website file-based sub-routes', () => {
     expect(collapses[0]!.open).toBe(true)
     expect(collapses[1]!.open).toBe(false)
 
-    const firstTrigger = collapses[0]!.querySelector<HTMLElement>('web-ui-button')!
-    const secondTrigger = collapses[1]!.querySelector<HTMLElement>('web-ui-button')!
+    const firstTrigger = collapses[0]!.querySelector<HTMLElement>('web-ui-button')
+    const secondTrigger = collapses[1]!.querySelector<HTMLElement>('web-ui-button')
+    if (!firstTrigger || !secondTrigger) throw new Error('expected FAQ collapse trigger buttons')
     expect(firstTrigger.getAttribute('aria-expanded')).toBe('true')
     expect(secondTrigger.getAttribute('aria-expanded')).toBe('false')
 

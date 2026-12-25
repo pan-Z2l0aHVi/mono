@@ -4,7 +4,7 @@ import '@/components/radio'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 
-import { waitForUpdate } from '@/shared/test-utils'
+import { drainResizeObserver, pollUntil, waitForUpdate } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 afterEach(() => document.body.replaceChildren())
@@ -466,7 +466,11 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
       await waitForUpdate(host)
       const radios = [...host.querySelectorAll<Updatable>('web-ui-radio')]
       await Promise.all(radios.map(radio => radio.updateComplete))
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      await drainResizeObserver([container, host])
+      await pollUntil(
+        () => container.getBoundingClientRect().width > 500 && getComputedStyle(radios[0]!).visibility === 'visible',
+        'Expected container > 500px and first radio visible'
+      )
 
       expect(container.getBoundingClientRect().width).toBeGreaterThan(500)
       expect(getComputedStyle(radios[0]!).visibility).toBe('visible')
@@ -474,7 +478,14 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
 
       spacer.remove()
       wrapper.append(largerSpacer)
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      await drainResizeObserver([container, host])
+      await pollUntil(
+        () =>
+          container.getBoundingClientRect().width <= 500 &&
+          getComputedStyle(radios[0]!).visibility === 'hidden' &&
+          radios[1]?.shadowRoot?.querySelector('[role="radio"]')?.getAttribute('tabindex') === '0',
+        'Expected container <= 500px and tab stop moved to second radio'
+      )
       await Promise.all(radios.map(radio => radio.updateComplete))
 
       expect(container.getBoundingClientRect().width).toBeLessThanOrEqual(500)

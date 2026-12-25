@@ -2,7 +2,7 @@ import '..'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getDialog, query } from '@/shared/test-utils'
+import { getDialog, pollUntil, query } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '..'
 
@@ -30,15 +30,7 @@ function observeTransformTransition(dialog: HTMLDialogElement) {
 }
 
 function waitFor(condition: () => boolean, message: string, timeoutMs = 5000): Promise<void> {
-  const start = performance.now()
-  return new Promise((resolve, reject) => {
-    const tick = () => {
-      if (condition()) return resolve()
-      if (performance.now() - start > timeoutMs) return reject(new Error(message))
-      setTimeout(tick, 25)
-    }
-    tick()
-  })
+  return pollUntil(condition, message, timeoutMs)
 }
 
 function createDrawer(): WebUiDrawer {
