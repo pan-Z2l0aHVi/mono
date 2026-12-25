@@ -71,7 +71,7 @@ func TestNextISOBMFFBox_SizeOverflowAndBounds(t *testing.T) {
 }
 
 func TestValidateISOBMFFTopLevelBoxes(t *testing.T) {
-	valid := append(makeBox("ftyp", []byte("isom\x00\x00\x00")), makeBox("mdat", []byte("abcd"))...)
+	valid := append(makeBox("ftyp", []byte("isom\x00\x00\x02\x00")), makeBox("mdat", []byte("abcd"))...)
 	if !ValidateISOBMFFTopLevelBoxes(bytes.NewReader(valid), int64(len(valid))) {
 		t.Fatal("expected valid ISOBMFF top-level boxes to pass")
 	}
@@ -199,7 +199,7 @@ func TestProbeISOBMFF_StreamingSkipsLargeStbl(t *testing.T) {
 	mdia := makeBox("mdia", append(hdlr, minf...))
 	trak := makeBox("trak", append(tkhd, mdia...))
 	moov := makeBox("moov", append(mvhd, trak...))
-	ftyp := makeBox("ftyp", []byte("isom\x00\x00\x00isom"))
+	ftyp := makeBox("ftyp", []byte("isom\x00\x00\x02\x00isom"))
 	file := append(ftyp, moov...)
 
 	meta, ok := probeISOBMFF(bytes.NewReader(file), int64(len(file)))
