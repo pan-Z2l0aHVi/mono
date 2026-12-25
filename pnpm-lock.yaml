@@ -281,9 +281,6 @@ catalogs:
     '@iconify-json/thesvg-color':
       specifier: ^1.2.36
       version: 1.2.36
-    '@iconify-json/uil':
-      specifier: ^1.2.4
-      version: 1.2.4
     '@iconify-json/uix':
       specifier: ^1.2.0
       version: 1.2.0
@@ -1529,9 +1526,6 @@ importers:
       '@iconify-json/thesvg-color':
         specifier: 'catalog:'
         version: 1.2.36
-      '@iconify-json/uil':
-        specifier: 'catalog:'
-        version: 1.2.4
       '@iconify-json/uix':
         specifier: 'catalog:'
         version: 1.2.0
@@ -2461,9 +2455,6 @@ packages:
 
   '@iconify-json/thesvg-color@1.2.36':
     resolution: {integrity: sha512-kiXC7gilfHziCl3kMysVqjCQPmvM8lfT25ljW3nNUvD4EuLWYxQDiQTkir2I+qS7Xh+kEDnWrsX97Uuq9ohetQ==}
-
-  '@iconify-json/uil@1.2.4':
-    resolution: {integrity: sha512-XhkAphoEn8kEfXCF8w0c5+8XvVMOxu88FCf4aL+Tqjn6iu2KDg0BL8mgs6Di/V6OWAcFpEIfZi3hQ1CHmfhRxw==}
 
   '@iconify-json/uix-sharp@1.2.0':
     resolution: {integrity: sha512-Dh9Hxoekfv59qnCb5vrEGSqIw93VzcjOrNa3p3XsGOxTtYo/hNzUx+Fr9qJZZpcvSLJpfTfHTNJftmMfBHmAhw==, tarball: https://registry.npmjs.org/@iconify-json/uix-sharp/-/uix-sharp-1.2.0.tgz}
@@ -7437,10 +7428,6 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/thesvg-color@1.2.36':
-    dependencies:
-      '@iconify/types': 2.0.0
-
-  '@iconify-json/uil@1.2.4':
     dependencies:
       '@iconify/types': 2.0.0
 
