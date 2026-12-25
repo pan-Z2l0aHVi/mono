@@ -127,6 +127,23 @@ func TestPR1BoundedMapSnapshotAndCreateBoundedOrder(t *testing.T) {
 		}
 	}
 
+	// Verify CreateResourcesBounded preserves createResourceNoNotify semantics (requireServableFile=false):
+	// missing local files are persisted as unavailable rather than rejected with ErrFileNotServable.
+	missingPath := filepath.Join(dir, "does-not-exist.txt")
+	missingSummary, err := lib.CreateResourcesBounded(ctx, []CreateResourceInput{
+		{Kind: storage.SourceTypeFile, Location: missingPath},
+	}, 50)
+	if err != nil {
+		t.Fatalf("CreateResourcesBounded missing file: %v", err)
+	}
+	if len(missingSummary.Created) != 1 || len(missingSummary.Failed) != 0 {
+		t.Fatalf("expected missing file to be created as unavailable, got created=%d failed=%+v", len(missingSummary.Created), missingSummary.Failed)
+	}
+	missingView := missingSummary.Created[0].View
+	if missingView == nil || len(missingView.Sources) != 1 || missingView.Sources[0].Available {
+		t.Fatalf("expected persisted source available=false, got %+v", missingView)
+	}
+
 	// Concurrent reads of GetGlobalMapBounded + writes under -race.
 	var wg sync.WaitGroup
 	for g := 0; g < 4; g++ {

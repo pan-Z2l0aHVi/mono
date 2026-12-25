@@ -241,6 +241,7 @@ func (s *Library) CreateResourcesBounded(
 					prepared[idx] = preparedEntry{err: err}
 					continue
 				}
+				// 与 createResourceNoNotify 保持一致：创建允许缺失本地文件落库为 available=false，而非返回 ErrFileNotServable。
 				loc, outcome, err := s.prepareSourceInput(ctx, expanded[idx].Location, expanded[idx].Kind, origin, sourceInputOptions{
 					requireServableFile: false,
 				})
