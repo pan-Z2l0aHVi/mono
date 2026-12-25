@@ -83,9 +83,12 @@ describe('双栏 dialog 的 chrome 收紧', () => {
       expect(parseFloat(bodyStyle.paddingBottom)).toBeGreaterThan(parseFloat(bodyStyle.paddingTop))
       const description = query<HTMLElement>(dialog.shadowRoot, '.desc')
       const descMaxHeight = parseFloat(getComputedStyle(description).maxHeight)
-      expect(dialog.style.getPropertyValue('--wui-dialog-max-height').trim()).toContain('calc(')
-      expect(descMaxHeight).toBeGreaterThan(0)
-      expect(descMaxHeight).toBeLessThan(window.innerHeight)
+      const cardCap = Math.min(window.innerHeight * 0.82, 560)
+      const focusPad = parseFloat(computedDialog.getPropertyValue('--wui-dialog-desc-focus-padding')) || 6
+      const maxHeightExpr = dialog.style.getPropertyValue('--wui-dialog-max-height').trim()
+      expect(maxHeightExpr).toContain('calc(')
+      // 内容区预算必须与 130px chrome 扣除同步（含 .desc 上下 focus-ring 余量）
+      expect(descMaxHeight).toBeCloseTo(cardCap - 130 + focusPad * 2, 0)
 
       // 几何护栏：header 底到栏标题顶之间保留正间距且小于 body 顶部内边距。
       const header = query<HTMLElement>(dialog.shadowRoot, '.header')

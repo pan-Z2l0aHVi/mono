@@ -82,12 +82,24 @@ async function waitFor(check: () => boolean, message: string): Promise<void> {
   throw new Error(`300 帧内未满足：${message}`)
 }
 
-/** 给「不应发生位移」的断言留足过渡被打完的时间。 */
-async function rest(): Promise<void> {
+/** 给「不应发生位移」的断言留足有限过渡被打完的时间（限定在目标子树且过滤无限动画、设超时上限）。 */
+async function rest(target: Element): Promise<void> {
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-  const animations = document.getAnimations()
-  if (animations.length > 0) {
-    await Promise.allSettled(animations.map(a => a.finished))
+  const finiteAnimations = target
+    .getAnimations({ subtree: true })
+    .filter(a => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+  if (finiteAnimations.length > 0) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([
+        Promise.allSettled(finiteAnimations.map(a => a.finished)),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('rest(): 有限动画在 2000ms 内未完成')), 2000)
+        })
+      ])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 }
@@ -152,7 +164,7 @@ describe('ConvergeButton', () => {
         const initial = view.positions()
         await userEvent.hover(view.button)
         expect(view.button.matches(':hover')).toBe(true)
-        await rest()
+        await rest(view.button)
         const current = view.positions()
         expect(Math.abs(current.label - initial.label)).toBeLessThan(0.5)
         expect(Math.abs(current.prefix - initial.prefix)).toBeLessThan(0.5)
@@ -172,7 +184,7 @@ describe('ConvergeButton', () => {
       const initial = view.positions()
       await userEvent.hover(view.button)
       expect(view.button.matches(':hover')).toBe(true)
-      await rest()
+      await rest(view.button)
       const current = view.positions()
       expect(Math.abs(current.label - initial.label)).toBeLessThan(0.5)
       expect(Math.abs(current.prefix - initial.prefix)).toBeLessThan(0.5)

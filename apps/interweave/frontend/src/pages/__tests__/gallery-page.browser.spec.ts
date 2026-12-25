@@ -704,7 +704,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => router.currentRoute.value.path === '/library', '跳转到 /library')
   })
 
-  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标 12px 等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
+  it('刷新保持持久化卡片宽度不跳变、卡片无 focus ring、角标紧凑等宽居中、无卡片宽度 tooltip 且 header-glow 模糊半径为 8px', async () => {
     window.localStorage.setItem('interweave.gallery.cardSize', 'large')
     const runtime = makeRuntime(makeResources())
     const { host } = await mountGallery(runtime, [1080, 800])
@@ -712,11 +712,11 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     await waitFor(() => host.querySelectorAll('article').length === 3, '渲染 3 张卡片')
     const firstCard = host.querySelector('article')!
     const initialWidth = Math.round(firstCard.getBoundingClientRect().width)
-    await new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    )
-    const settledWidth = Math.round(firstCard.getBoundingClientRect().width)
-    expect(initialWidth).toBe(settledWidth)
+    // 连续观测 15 帧（~250ms），确认异步测量/字体回填期间卡片宽度全程无跳变
+    for (let frame = 0; frame < 15; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      expect(Math.round(firstCard.getBoundingClientRect().width)).toBe(initialWidth)
+    }
 
     // 去掉「卡片宽度」tooltip
     expect(host.querySelector('web-ui-tooltip[content="卡片宽度"]')).toBeNull()
@@ -743,12 +743,14 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       expect(getComputedStyle(titleEl).color).toBe(colorBefore)
     }
 
-    // 右上角轻量徽章为 12px 无衬线等宽数字（tabular-nums）且垂直居中
+    // 右上角轻量徽章为紧凑无衬线等宽数字（tabular-nums），字号严格小于卡片标题且垂直居中
     const badge = host.querySelector<HTMLElement>('article [data-gallery-media-badge]')!
+    const cardTitle = host.querySelector<HTMLElement>('article[data-gallery-card] p')!
     const badgeCS = getComputedStyle(badge)
     const badgeFontPx = Number.parseFloat(badgeCS.fontSize)
-    expect(badgeFontPx).toBeGreaterThan(0)
-    expect(badgeFontPx).toBeLessThan(Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+    const titleFontPx = Number.parseFloat(getComputedStyle(cardTitle).fontSize)
+    expect(badgeFontPx).toBeGreaterThanOrEqual(10)
+    expect(badgeFontPx).toBeLessThan(titleFontPx)
     expect(badgeCS.fontVariantNumeric).toContain('tabular-nums')
     expect(badgeCS.display).toBe('flex')
     expect(badgeCS.alignItems).toBe('center')
