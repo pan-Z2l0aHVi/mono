@@ -20,14 +20,12 @@ import {
   sanitizeDirectError
 } from './lib/pr-direct-review.mjs'
 import {
-  FAST_CHECK_JOB_NAME,
   PR_REVIEW_CONFIG_ENV,
   PR_REVIEW_GATE_JOB_NAME,
   PR_REVIEW_JOB_NAME,
   PR_REVIEW_REPORTED_STATUS_CONTEXT,
   PR_REVIEW_CLEARANCE_STATUS_CONTEXT,
-  RELEASE_BRANCH,
-  REQUIRED_CONTEXT
+  RELEASE_BRANCH
 } from './lib/workflow-topology.mjs'
 
 const BASE_BRANCH = 'main'
@@ -112,12 +110,25 @@ export function normalizeAutoRetryState(value) {
  * 结论评论最终用哪一档恢复状态。
  * 兜底判定放在脚本里而不是写成 `state || (outcome == 'failure' && 'failed') || 'none'`：
  * 后者依赖 Actions 表达式「&& / || 返回操作数」这一未明文记录的语义，脚本内判定可做求值级单测。
+ * 当 `auto-retry-empty-review` 因 `attempt >= 2` 被 workflow `if:` 跳过时，由无副作用纯函数补算 `'exhausted'`。
  */
-export function resolveAutoRetryState(env = process.env) {
+export function resolveAutoRetryState(env = process.env, { meta = null, triggerMode = '' } = {}) {
   const state = normalizeAutoRetryState(env.PR_REVIEW_AUTO_RETRY_STATE)
   if (state !== 'none') return state
-  // 进程级崩溃导致 output 没写出来时，失败步骤的 outcome 仍是 failure；被跳过的步骤是 skipped。
-  return env.PR_REVIEW_AUTO_RETRY_OUTCOME === 'failure' ? 'failed' : 'none'
+  // job 级崩溃（未执行到 auto_retry 步骤）或进程级崩溃导致 output 缺失时均归入 failed。
+  if (env.PR_REVIEW_AUTO_RETRY_JOB_RESULT === 'failure' || env.PR_REVIEW_AUTO_RETRY_OUTCOME === 'failure') {
+    return 'failed'
+  }
+  if (triggerMode === 'workflow_run' && meta) {
+    const decision = autoRetryDecision({
+      meta,
+      runAttempt: env.WORKFLOW_RUN_ATTEMPT,
+      runConclusion: env.PR_REVIEW_RUN_CONCLUSION,
+      reportAttempt: env.WORKFLOW_REPORT_ATTEMPT
+    })
+    if (decision.state === 'exhausted') return 'exhausted'
+  }
+  return 'none'
 }
 
 function emptyCounts() {
@@ -1568,14 +1579,10 @@ export function createGhReviewAdapter({ repository, spawn = spawnSync, cwd = pro
   }
 }
 
-/** 校验一次 CI run 是否具备可信审查前置（fast-check 或历史单段 check）且 PR review 成功。 */
-function hasPassedReviewPrecheckAndModel(jobs) {
+/** 校验一次 CI run 中的 PR review job 是否成功产出结论（独立于并行 check 单测成败）。 */
+function hasPassedReviewJob(jobs) {
   if (!Array.isArray(jobs)) return false
-  const reviewOk = jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
-  const precheckOk = jobs.some(
-    job => (job?.name === FAST_CHECK_JOB_NAME || job?.name === REQUIRED_CONTEXT) && job?.conclusion === 'success'
-  )
-  return reviewOk && precheckOk
+  return jobs.some(job => job?.name === REVIEW_JOB_NAME && job?.conclusion === 'success')
 }
 
 /** 同 head 已有可信结论时复用，避免标题编辑、单测偶发失败重跑与手动重跑重复消耗模型调用。 */
@@ -1596,7 +1603,7 @@ export function findReusableRun({ adapter, headSha, currentRunId }) {
     if (!gatePassed) {
       if (typeof adapter.runJobs !== 'function') continue
       const jobs = adapter.runJobs(entry.id)
-      if (!hasPassedReviewPrecheckAndModel(jobs)) continue
+      if (!hasPassedReviewJob(jobs)) continue
       gatePassed = jobs.some(job => job?.name === GATE_JOB_NAME && job?.conclusion === 'success')
     }
     const artifact = (adapter.artifacts(entry.id) ?? []).find(item => item?.name === FINDINGS_ARTIFACT)
@@ -1633,7 +1640,7 @@ export function findPriorReviewRun({ adapter, pullNumber, headSha, currentRunId 
       .sort((a, b) => Number(b.id) - Number(a.id))
     for (const entry of runs) {
       const jobs = adapter.runJobs(entry.id)
-      if (!hasPassedReviewPrecheckAndModel(jobs)) continue
+      if (!hasPassedReviewJob(jobs)) continue
       const hasArtifact = (adapter.artifacts(entry.id) ?? []).some(item => item?.name === FINDINGS_ARTIFACT)
       if (hasArtifact) return { runId: String(entry.id), headSha: priorHead }
     }
@@ -3719,10 +3726,27 @@ export function commandVerifyNoAutomerge({ runtime, env, adapter } = {}) {
   return { ok: true }
 }
 
-/** 写回侧前置核查：仅当当前 CI run 中 PR review gate 结论为 success 时，定位最新有效决策 artifact 名称。 */
+/** 写回侧前置核查：本地结论无 Block 时 0 API 短路；仅当存在 Block 且 PR review gate 为 success 时定位决策 artifact。 */
 export function commandResolveGateDecision({ runtime, env, adapter } = {}) {
   const rt = resolveRuntime(runtime, env)
   const required = rt.requireEnv(['GITHUB_REPOSITORY', 'WORKFLOW_RUN_ID'])
+  if (rt.env.PR_REVIEW_CONCLUSION_DIR) {
+    try {
+      const local = readConclusion(rt.env.PR_REVIEW_CONCLUSION_DIR)
+      if (local?.meta) {
+        const blockCount = Number(local.findings?.counts?.Block ?? 0)
+        if (local.meta.status !== 'reviewed' || blockCount === 0) {
+          rt.writeOutputs({ decision_artifact_name: '' })
+          rt.log(
+            `resolve-gate-decision: local conclusion (${local.meta.status}, Block ${blockCount}) needs no override decision; skipping API calls`
+          )
+          return null
+        }
+      }
+    } catch {
+      // 本地产物不可解析时保守回落到远端 API 查询，绝不漏判合法 override。
+    }
+  }
   const gh = adapter ?? createGhReviewAdapter({ repository: required.GITHUB_REPOSITORY, cwd: rt.cwd, env: rt.env })
   const jobs = gh.runJobs(required.WORKFLOW_RUN_ID) ?? []
   const gateJob = jobs.find(job => job?.name === GATE_JOB_NAME)
@@ -3763,9 +3787,11 @@ export function withPermissionDiagnosis(number) {
 
 // 写回 workflow 的绿色必须能读懂：同一个 success，既可能是「发了评论」，也可能是「什么都没发」。
 // 所以每条返回路径都往运行页写一行结果，把「没发」的原因留在 Summary 里而不是只留在日志。
-function appendReportSummary({ number, status, meta, outcome, runtime }) {
+function appendReportSummary({ number, status, meta, outcome, runtime, autoRetry }) {
   const counts = status?.counts
-  const autoRetry = resolveAutoRetryState(runtime.env)
+  const resolvedAutoRetry =
+    autoRetry ??
+    resolveAutoRetryState(runtime.env, { meta, triggerMode: String(runtime.env.PR_REVIEW_TRIGGER_MODE ?? '').trim() })
   runtime.appendSummary([
     '## PR 审查结论写回',
     '',
@@ -3778,7 +3804,7 @@ function appendReportSummary({ number, status, meta, outcome, runtime }) {
           `- 审查快照：\`${meta?.head_sha ?? '无'}\``
         ]
       : []),
-    ...(autoRetry === 'none' ? [] : [`- 自动恢复：\`${plainText(autoRetry)}\``]),
+    ...(resolvedAutoRetry === 'none' ? [] : [`- 自动恢复：\`${plainText(resolvedAutoRetry)}\``]),
     `- 本运行只写回既有结论；是否拦合并由 CI run 的 \`${GATE_JOB_NAME}\` 判定。`
   ])
 }
@@ -4292,28 +4318,57 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
     return { skipped: true, reason }
   }
 
-  const autoRetry = resolveAutoRetryState(rt.env)
+  const autoRetry = resolveAutoRetryState(rt.env, { meta, triggerMode })
   const trustedRoot = rt.env.RUNNER_TEMP ? path.join(rt.env.RUNNER_TEMP, 'trusted') : ''
   const maintainersConfig = loadOverrideMaintainers(trustedRoot)
+
+  const resolveCommentNumericId = comment => {
+    for (const raw of [comment?.databaseId, comment?.id]) {
+      if (raw === undefined || raw === null || raw === '') continue
+      const parsed = typeof raw === 'number' ? raw : Number(raw)
+      if (Number.isSafeInteger(parsed) && parsed > 0) return parsed
+    }
+    return null
+  }
+
+  const findExistingConclusionComment = comments => {
+    const matches = []
+    for (const comment of Array.isArray(comments) ? comments : []) {
+      if (!CONCLUSION_MARKERS.some(marker => (comment?.body ?? '').includes(marker))) continue
+      const numericId = resolveCommentNumericId(comment)
+      if (numericId !== null) matches.push({ comment, numericId })
+    }
+    matches.sort((left, right) => left.numericId - right.numericId)
+    return matches[0] ?? null
+  }
+
+  const commentPage =
+    typeof gh.listPrCommentsReverse === 'function'
+      ? call(() => gh.listPrCommentsReverse(number))
+      : { comments: call(() => gh.listComments(number)), repoOwner: pull?.base?.repo?.owner ?? null }
 
   let clearanceAck = null
   let validAckIds = new Set()
   let clearance = { state: 'success', requiresAck: false, cleared: true, reason: '' }
   if (pull.state === 'open') {
-    const commentPage =
-      typeof gh.listPrCommentsReverse === 'function'
-        ? call(() => gh.listPrCommentsReverse(number))
-        : { comments: call(() => gh.listComments(number)), repoOwner: pull?.base?.repo?.owner ?? null }
+    const uncoveredList = meta?.coverage?.uncovered ?? status.coverage?.uncovered
+    const shouldScanAck =
+      triggerMode === 'issue_comment' ||
+      (status.counts?.['Should fix'] ?? 0) > 0 ||
+      (Array.isArray(uncoveredList) && uncoveredList.length > 0)
     try {
-      const validAcks = listValidAckComments({
-        comments: commentPage.comments,
-        livePull: pull,
-        repoOwner: commentPage.repoOwner,
-        maintainersConfig,
-        reviewGeneratedAt: meta?.generated_at ?? ''
-      })
-      validAckIds = new Set(validAcks.map(item => String(item.comment_id)))
-      clearanceAck = validAcks.at(-1) ?? null
+      if (shouldScanAck) {
+        const validAcks = listValidAckComments({
+          comments: commentPage.comments,
+          livePull: pull,
+          repoOwner: commentPage.repoOwner,
+          maintainersConfig,
+          reviewGeneratedAt: meta?.generated_at ?? ''
+        })
+        validAckIds = new Set(validAcks.map(item => String(item.comment_id)))
+        clearanceAck = validAcks.at(-1) ?? null
+      }
+      // 对所有 open PR 无条件执行 evaluateClearance，防止非 reviewed / 缺 coverage 漏判 failure。
       clearance = evaluateClearance({ conclusion: status, meta, ack: clearanceAck })
     } catch (error) {
       // 重算异常：先强制 fail-closed 上报 clearance = failure。
@@ -4327,9 +4382,13 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
     }
   }
 
-  const existing = call(() => gh.listComments(number)).find(comment =>
-    CONCLUSION_MARKERS.some(marker => (comment.body ?? '').includes(marker))
-  )
+  let existingMatch = findExistingConclusionComment(commentPage.comments)
+  // 超长 PR（>1,000 条评论）且最新 1,000 条中未命中既有结论评论时，回退一次 REST listComments 查找早期持久评论。
+  if (!existingMatch && commentPage.truncated && typeof gh.listComments === 'function') {
+    existingMatch = findExistingConclusionComment(call(() => gh.listComments(number)))
+  }
+  const existing = existingMatch?.comment ?? null
+  const existingId = existingMatch?.numericId ?? null
   const extras = conclusionRenderExtras({ adapter: gh, status, meta, existing, autoRetry, env: rt.env })
   const autoMergeEligibility =
     pull.state === 'open'
@@ -4372,20 +4431,41 @@ export function commandReconcileReport({ runtime, env, adapter } = {}) {
   })
 
   const writeConclusionComment = () => {
-    if (existing?.body === body) {
-      rt.log(`conclusion comment ${existing.id} already current`)
-      appendReportSummary({ number, status, meta, outcome: `结论评论 #${existing.id} 已是最新，未改动`, runtime: rt })
+    if (existing && existing.body === body) {
+      rt.log(`conclusion comment ${existingId} already current`)
+      appendReportSummary({
+        number,
+        status,
+        meta,
+        outcome: `结论评论 #${existingId} 已是最新，未改动`,
+        runtime: rt,
+        autoRetry
+      })
       return
     }
-    if (existing) {
-      call(() => gh.updateComment(existing.id, body))
-      rt.log(`updated conclusion comment ${existing.id} (${status.status})`)
-      appendReportSummary({ number, status, meta, outcome: `已更新结论评论 #${existing.id}`, runtime: rt })
+    if (existing && existingId !== null) {
+      call(() => gh.updateComment(existingId, body))
+      rt.log(`updated conclusion comment ${existingId} (${status.status})`)
+      appendReportSummary({
+        number,
+        status,
+        meta,
+        outcome: `已更新结论评论 #${existingId}`,
+        runtime: rt,
+        autoRetry
+      })
       return
     }
     const created = call(() => gh.createComment(number, body))
     rt.log(`created conclusion comment ${created.id} (${status.status})`)
-    appendReportSummary({ number, status, meta, outcome: `已创建结论评论 #${created.id}`, runtime: rt })
+    appendReportSummary({
+      number,
+      status,
+      meta,
+      outcome: `已创建结论评论 #${created.id}`,
+      runtime: rt,
+      autoRetry
+    })
   }
 
   // 已合入 PR 仅补写结论评论，不覆写已合入提交的 commit status。

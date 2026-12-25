@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: .github
 
       - name: Check GitHub App credentials
         id: app_config
@@ -55,12 +56,6 @@ jobs:
             exit 0
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
-
-      - uses: ./.github/actions/setup-deps
-        if: steps.app_config.outputs.configured == 'true'
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
 
       - name: Resolve latest CI run for PR head
         id: latest_ci
@@ -122,6 +117,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: .github
 
       - name: Check GitHub App credentials
         id: app_config
@@ -143,12 +139,6 @@ jobs:
             exit 0
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
-
-      - uses: ./.github/actions/setup-deps
-        if: steps.app_config.outputs.configured == 'true'
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
 
       - name: Create GitHub App token
         id: app_token

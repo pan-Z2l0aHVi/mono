@@ -675,7 +675,9 @@ export function buildDirectReviewPacket({
       ? [
           '- 前置检查：`fast-check`（构建、类型检查、lint、Go vet、policy、changeset、脚本单测）已在当前 head 实测通过（`check` 单测与集成测试并行执行中）'
         ]
-      : [])
+      : [
+          '- 并行机检：CI `check`（PR 标题、构建、类型检查、lint、Go vet、policy、changeset、脚本单测与全量测试）正与本审查并行执行'
+        ])
   ]
 
   const untrustedSpecText = formatUntrustedSpecBody(reviewSpec, { isIncremental, truncate })

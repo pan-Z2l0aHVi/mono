@@ -69,7 +69,7 @@ runs:
         sudo apt-get update
 
     - name: Resolve Wails Linux package cache key
-      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
+      if: inputs.wails == 'true' && runner.os == 'Linux' && runner.environment != 'self-hosted' && steps.wails-apt-precheck.outputs.installed != 'true'
       id: wails-apt-cache
       shell: bash
       run: |
@@ -94,7 +94,7 @@ runs:
         echo "scope=${cache_scope}" >> "$GITHUB_OUTPUT"
 
     - name: Restore Wails Linux package archives
-      if: inputs.wails == 'true' && runner.os == 'Linux' && steps.wails-apt-precheck.outputs.installed != 'true'
+      if: inputs.wails == 'true' && runner.os == 'Linux' && runner.environment != 'self-hosted' && steps.wails-apt-precheck.outputs.installed != 'true'
       id: wails-apt-restore
       uses: actions/cache/restore@v5
       with:
@@ -130,6 +130,7 @@ runs:
     - name: Prepare Wails Linux package archives for caching
       if: >-
         inputs.wails == 'true' && runner.os == 'Linux' &&
+        runner.environment != 'self-hosted' &&
         steps.wails-apt-precheck.outputs.installed != 'true' &&
         inputs.cache-save == 'true' &&
         steps.wails-apt-install.outcome == 'success'
@@ -141,6 +142,7 @@ runs:
     - name: Save Wails Linux package archives
       if: >-
         inputs.wails == 'true' && runner.os == 'Linux' &&
+        runner.environment != 'self-hosted' &&
         steps.wails-apt-precheck.outputs.installed != 'true' &&
         inputs.cache-save == 'true' &&
         steps.wails-apt-cache.outputs.key != '' &&
@@ -157,10 +159,11 @@ runs:
       with:
         install: 'true'
         install_args: ${{ inputs.mise-install }}
-        cache_save: ${{ inputs.cache-save }}
+        cache: ${{ runner.environment != 'self-hosted' }}
+        cache_save: ${{ inputs.cache-save == 'true' && runner.environment != 'self-hosted' }}
 
     - name: Resolve Go cache paths
-      if: inputs.go-cache == 'true'
+      if: inputs.go-cache == 'true' && runner.environment != 'self-hosted'
       id: go-cache-paths
       shell: bash
       env:
@@ -186,7 +189,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Cache Go modules
-      if: inputs.go-cache == 'true' && inputs.cache-save == 'true'
+      if: inputs.go-cache == 'true' && inputs.cache-save == 'true' && runner.environment != 'self-hosted'
       uses: actions/cache@v5
       with:
         path: ${{ steps.go-cache-paths.outputs.gomodcache }}
@@ -196,7 +199,7 @@ runs:
           ${{ steps.go-cache-paths.outputs.gomod_restore_prefix }}
 
     - name: Restore Go modules
-      if: inputs.go-cache == 'true' && inputs.cache-save != 'true'
+      if: inputs.go-cache == 'true' && inputs.cache-save != 'true' && runner.environment != 'self-hosted'
       uses: actions/cache/restore@v5
       with:
         path: ${{ steps.go-cache-paths.outputs.gomodcache }}
@@ -205,7 +208,7 @@ runs:
           ${{ steps.go-cache-paths.outputs.gomod_restore_prefix }}
 
     - name: Cache Go build artifacts
-      if: inputs.go-cache == 'true' && inputs.cache-save == 'true'
+      if: inputs.go-cache == 'true' && inputs.cache-save == 'true' && runner.environment != 'self-hosted'
       uses: actions/cache@v5
       with:
         path: ${{ steps.go-cache-paths.outputs.gocache }}
@@ -218,7 +221,7 @@ runs:
           ${{ steps.go-cache-paths.outputs.gobuild_restore_go }}
 
     - name: Restore Go build artifacts
-      if: inputs.go-cache == 'true' && inputs.cache-save != 'true'
+      if: inputs.go-cache == 'true' && inputs.cache-save != 'true' && runner.environment != 'self-hosted'
       uses: actions/cache/restore@v5
       with:
         path: ${{ steps.go-cache-paths.outputs.gocache }}
@@ -229,7 +232,7 @@ runs:
           ${{ steps.go-cache-paths.outputs.gobuild_restore_go }}
 
     - name: Resolve pnpm store path
-      if: inputs.skip-install != 'true'
+      if: inputs.skip-install != 'true' && runner.environment != 'self-hosted'
       id: pnpm-store
       shell: bash
       env:
@@ -248,7 +251,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Cache pnpm store
-      if: inputs.skip-install != 'true' && inputs.cache-save == 'true'
+      if: inputs.skip-install != 'true' && inputs.cache-save == 'true' && runner.environment != 'self-hosted'
       uses: actions/cache@v5
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
@@ -257,7 +260,7 @@ runs:
           ${{ steps.pnpm-store.outputs.pnpm_restore_prefix }}
 
     - name: Restore pnpm store
-      if: inputs.skip-install != 'true' && inputs.cache-save != 'true'
+      if: inputs.skip-install != 'true' && inputs.cache-save != 'true' && runner.environment != 'self-hosted'
       uses: actions/cache/restore@v5
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
@@ -273,7 +276,7 @@ runs:
       run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
 
     - name: Prune orphaned pnpm store entries
-      if: inputs.skip-install != 'true' && inputs.cache-save == 'true'
+      if: inputs.skip-install != 'true' && inputs.cache-save == 'true' && runner.environment != 'self-hosted'
       shell: bash
-      # 仅在 warm 写回缓存前清理历史孤立包，避免跨 lockfile 变更持续膨胀。
+      # 仅在托管 runner 的 warm 写回缓存前清理历史孤立包，避免跨 lockfile 变更持续膨胀，且不碰 self-hosted 宿主机共享 store。
       run: pnpm store prune

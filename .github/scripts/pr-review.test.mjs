@@ -6863,6 +6863,512 @@ exit 2
     assert.deepEqual(repoAdapter.repoInfo(), { owner: { type: 'User', id: 43576003 } })
     assert.deepEqual(seenEndpoints, ['repos/pan-Z2l0aHVi/mono'])
   }
+
+  // 10. resolveAutoRetryState 覆盖 job 级失败与 attempt >= 2 跳过 auto-retry 时的 exhausted 纯函数补算
+  {
+    assert.equal(
+      resolveAutoRetryState({
+        PR_REVIEW_AUTO_RETRY_STATE: '',
+        PR_REVIEW_AUTO_RETRY_OUTCOME: '',
+        PR_REVIEW_AUTO_RETRY_JOB_RESULT: 'failure'
+      }),
+      'failed'
+    )
+    const emptyMeta = { status: 'unreviewed', error_code: 'missing_coverage' }
+    assert.equal(
+      resolveAutoRetryState(
+        {
+          PR_REVIEW_AUTO_RETRY_STATE: '',
+          PR_REVIEW_AUTO_RETRY_OUTCOME: '',
+          PR_REVIEW_AUTO_RETRY_JOB_RESULT: 'skipped',
+          WORKFLOW_RUN_ATTEMPT: '2',
+          WORKFLOW_REPORT_ATTEMPT: '1',
+          PR_REVIEW_RUN_CONCLUSION: 'failure'
+        },
+        { meta: emptyMeta, triggerMode: 'workflow_run' }
+      ),
+      'exhausted'
+    )
+    // attempt=1 时 autoRetryDecision 返回 triggered（非 exhausted），纯函数补算严禁将其伪装成 triggered
+    assert.equal(
+      resolveAutoRetryState(
+        {
+          PR_REVIEW_AUTO_RETRY_STATE: '',
+          PR_REVIEW_AUTO_RETRY_OUTCOME: '',
+          WORKFLOW_RUN_ATTEMPT: '1',
+          WORKFLOW_REPORT_ATTEMPT: '1',
+          PR_REVIEW_RUN_CONCLUSION: 'failure'
+        },
+        { meta: emptyMeta, triggerMode: 'workflow_run' }
+      ),
+      'none'
+    )
+  }
+
+  // 11. commandResolveGateDecision 本地 Block == 0 时 0 API 短路
+  {
+    const sha1 = '1'.repeat(40)
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gate-shortcut-'))
+    try {
+      fs.writeFileSync(path.join(dir, 'review-meta.json'), JSON.stringify({ status: 'reviewed', head_sha: sha1 }))
+      fs.writeFileSync(
+        path.join(dir, 'review-findings.json'),
+        JSON.stringify({
+          findings: [],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'ok'
+        })
+      )
+      let apiCalls = 0
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        WORKFLOW_RUN_ID: '999',
+        PR_REVIEW_CONCLUSION_DIR: dir
+      })
+      const picked = commandResolveGateDecision({
+        runtime: rt,
+        adapter: {
+          runJobs: () => {
+            apiCalls += 1
+            return []
+          },
+          artifacts: () => {
+            apiCalls += 1
+            return []
+          }
+        }
+      })
+      assert.equal(picked, null)
+      assert.equal(apiCalls, 0)
+      assert.equal(rt.outputs.decision_artifact_name, '')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  // 12. commandReconcileReport: GraphQL databaseId 归一更新既有结论评论（零 listComments）、
+  //     非 reviewed 态无条件执行 evaluateClearance 防 fail-open、以及 truncated 时回退 listComments
+  {
+    const sha1 = '1'.repeat(40)
+    const writeArtifacts = (dir, { meta, findings }) => {
+      fs.writeFileSync(path.join(dir, 'review-meta.json'), JSON.stringify(meta))
+      fs.writeFileSync(path.join(dir, 'review-findings.json'), JSON.stringify(findings))
+    }
+
+    // 12a. 仅返回 databaseId（无 id）的 GraphQL 节点正确调用 updateComment(databaseId, body) 且零 listComments
+    const dirGql = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gql-reuse-'))
+    try {
+      writeArtifacts(dirGql, {
+        meta: { status: 'reviewed', head_sha: sha1, generated_at: '2026-12-25T00:00:00Z' },
+        findings: {
+          findings: [],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'clean'
+        }
+      })
+      const updated = []
+      const statuses = []
+      let listCommentsCalls = 0
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '77',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        WORKFLOW_RUN_ID: '1001',
+        PR_REVIEW_CONCLUSION_DIR: dirGql
+      })
+      const result = commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 77,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/x', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1 } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({
+            comments: [
+              {
+                databaseId: 884422,
+                body: `<!-- ${CONCLUSION_MARKER} sha=${sha2} status=reviewed -->\nold`
+              }
+            ],
+            repoOwner: { __typename: 'User', databaseId: 1 }
+          }),
+          listComments: () => {
+            listCommentsCalls += 1
+            return []
+          },
+          updateComment: (id, body) => updated.push({ id, body }),
+          createComment: () => {
+            throw new Error('must update existing comment, not create duplicate')
+          },
+          createCommitStatus: (_sha, payload) => statuses.push(payload)
+        }
+      })
+      assert.equal(result.reported, 'success')
+      assert.equal(result.clearance, 'success')
+      assert.equal(listCommentsCalls, 0)
+      assert.equal(updated.length, 1)
+      assert.equal(updated[0].id, 884422)
+      assert.ok(rt.summaries.join('\n').includes('#884422'))
+    } finally {
+      fs.rmSync(dirGql, { recursive: true, force: true })
+    }
+
+    // 12b. unreviewed 且 Should fix == 0 时无条件执行 evaluateClearance，严禁 fail-open
+    const dirUnreviewed = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-unreviewed-clearance-'))
+    try {
+      writeArtifacts(dirUnreviewed, {
+        meta: {
+          status: 'unreviewed',
+          error_code: 'missing_coverage',
+          error: 'empty',
+          head_sha: sha1,
+          generated_at: '2026-12-25T00:00:00Z'
+        },
+        findings: {
+          findings: [],
+          advisory: [],
+          coverage: { inspected: [], uncovered: [] },
+          prior_resolutions: [],
+          summary: ''
+        }
+      })
+      const statuses = []
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '78',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'failure',
+        WORKFLOW_RUN_ID: '1002',
+        WORKFLOW_RUN_ATTEMPT: '2',
+        WORKFLOW_REPORT_ATTEMPT: '1',
+        PR_REVIEW_CONCLUSION_DIR: dirUnreviewed
+      })
+      const result = commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 78,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/y', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1 } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({ comments: [], repoOwner: { __typename: 'User', databaseId: 1 } }),
+          listComments: () => [],
+          createComment: (_n, body) => ({ id: 9001, body }),
+          createCommitStatus: (_sha, payload) => statuses.push(payload)
+        }
+      })
+      assert.equal(result.clearance, 'failure')
+      assert.ok(
+        statuses.some(item => item.context === 'PR review clearance' && item.state === 'failure'),
+        'unreviewed conclusion with 0 Should fix must still fail clearance closed'
+      )
+      assert.ok(rt.summaries.join('\n').includes('exhausted'), 'skipped attempt=2 auto-retry must synthesize exhausted')
+    } finally {
+      fs.rmSync(dirUnreviewed, { recursive: true, force: true })
+    }
+
+    // 12c. truncated=true 且最新页未命中既有评论时回退 listComments 查找早期持久评论
+    const dirTruncated = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-truncated-fallback-'))
+    try {
+      writeArtifacts(dirTruncated, {
+        meta: { status: 'reviewed', head_sha: sha1, generated_at: '2026-12-25T00:00:00Z' },
+        findings: {
+          findings: [],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'clean'
+        }
+      })
+      const updated = []
+      let listCommentsCalls = 0
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '79',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        WORKFLOW_RUN_ID: '1003',
+        PR_REVIEW_CONCLUSION_DIR: dirTruncated
+      })
+      commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 79,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/z', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1 } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({
+            comments: [{ databaseId: 2000, body: 'regular comment' }],
+            repoOwner: { __typename: 'User', databaseId: 1 },
+            truncated: true
+          }),
+          listComments: () => {
+            listCommentsCalls += 1
+            return [{ id: 12, body: `<!-- ${CONCLUSION_MARKER} sha=${sha2} status=reviewed -->\nearly` }]
+          },
+          updateComment: (id, body) => updated.push({ id, body }),
+          createComment: () => {
+            throw new Error('must update early comment found via truncated fallback')
+          },
+          createCommitStatus: () => {}
+        }
+      })
+      assert.equal(listCommentsCalls, 1)
+      assert.equal(updated.length, 1)
+      assert.equal(updated[0].id, 12)
+    } finally {
+      fs.rmSync(dirTruncated, { recursive: true, force: true })
+    }
+
+    // 12d. GraphQL 节点同时含字符串 id（如 IC_kwDO...）与数字 databaseId 时必须优先取 databaseId；
+    //      以及 workflow_run 下 status=reviewed 但缺 coverage 时无条件执行 evaluateClearance 判 failure
+    const dirMissingCov = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-missing-cov-'))
+    try {
+      fs.writeFileSync(
+        path.join(dirMissingCov, 'review-meta.json'),
+        JSON.stringify({ status: 'reviewed', head_sha: sha1, generated_at: '2026-12-25T00:00:00Z' })
+      )
+      fs.writeFileSync(
+        path.join(dirMissingCov, 'review-findings.json'),
+        JSON.stringify({ findings: [], advisory: [], prior_resolutions: [], summary: 'ok' })
+      )
+      const updated = []
+      const statuses = []
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '80',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        WORKFLOW_RUN_ID: '1004',
+        PR_REVIEW_CONCLUSION_DIR: dirMissingCov
+      })
+      const res = commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 80,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/w', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1 } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({
+            comments: [
+              {
+                id: 'IC_kwDOFakeNodeId',
+                databaseId: 551122,
+                body: `<!-- ${CONCLUSION_MARKER} sha=${sha2} status=reviewed -->\nold`
+              }
+            ],
+            repoOwner: { __typename: 'User', databaseId: 1 }
+          }),
+          listComments: () => [],
+          updateComment: (id, body) => updated.push({ id, body }),
+          createComment: () => {
+            throw new Error('must update existing comment by databaseId')
+          },
+          createCommitStatus: (_sha, payload) => statuses.push(payload)
+        }
+      })
+      assert.equal(res.clearance, 'failure')
+      assert.equal(updated.length, 1)
+      assert.equal(updated[0].id, 551122)
+      assert.ok(statuses.some(item => item.context === 'PR review clearance' && item.state === 'failure'))
+    } finally {
+      fs.rmSync(dirMissingCov, { recursive: true, force: true })
+    }
+
+    // 12e. workflow_run 路径下仅含 findings.coverage.uncovered（Block=0、Should fix=0、meta 无 coverage）时，
+    //      仍必须扫描合法 /pr-review-ack 并保持 PR review clearance = success（防止重算覆盖回红）
+    const dirUncoveredAck = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-uncovered-ack-'))
+    try {
+      fs.writeFileSync(
+        path.join(dirUncoveredAck, 'review-meta.json'),
+        JSON.stringify({ status: 'reviewed', head_sha: sha1, generated_at: '2026-12-25T00:00:00Z' })
+      )
+      fs.writeFileSync(
+        path.join(dirUncoveredAck, 'review-findings.json'),
+        JSON.stringify({
+          findings: [],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: ['apps/foo.ts'] },
+          prior_resolutions: [],
+          summary: 'partial coverage'
+        })
+      )
+      const statuses = []
+      const rt = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        PR_REVIEW_PULL_NUMBER: '81',
+        PR_REVIEW_TRIGGER_MODE: 'workflow_run',
+        PR_REVIEW_FINDINGS_OUTCOME: 'success',
+        PR_REVIEW_RUN_CONCLUSION: 'success',
+        WORKFLOW_RUN_ID: '1007',
+        PR_REVIEW_CONCLUSION_DIR: dirUncoveredAck
+      })
+      const res = commandReconcileReport({
+        runtime: rt,
+        adapter: {
+          pull: () => ({
+            number: 81,
+            state: 'open',
+            draft: false,
+            head: { sha: sha1, ref: 'feat/uncovered', repo: { full_name: 'pan-Z2l0aHVi/mono' } },
+            base: { ref: 'main', repo: { full_name: 'pan-Z2l0aHVi/mono', owner: { id: 1, type: 'User' } } },
+            labels: [],
+            auto_merge: null
+          }),
+          listPrCommentsReverse: () => ({
+            comments: [
+              {
+                id: 'IC_kwDOAck1',
+                databaseId: 778899,
+                author: { __typename: 'User', databaseId: 1, login: 'pan-Z2l0aHVi' },
+                authorAssociation: 'OWNER',
+                createdAt: '2026-12-25T00:05:00Z',
+                url: 'https://github.com/pan-Z2l0aHVi/mono/pull/81#issuecomment-778899',
+                body: `/pr-review-ack ${sha1} 人工逐行复核 apps/foo.ts 确认安全无回归`
+              }
+            ],
+            repoOwner: { __typename: 'User', databaseId: 1 }
+          }),
+          listComments: () => [],
+          updateComment: () => {},
+          createComment: () => 990011,
+          createCommitStatus: (_sha, payload) => statuses.push(payload)
+        }
+      })
+      assert.equal(res.clearance, 'success')
+      assert.ok(
+        statuses.some(item => item.context === 'PR review clearance' && item.state === 'success'),
+        'uncovered-only PR with valid /pr-review-ack must clear PR review clearance on workflow_run'
+      )
+    } finally {
+      fs.rmSync(dirUncoveredAck, { recursive: true, force: true })
+    }
+  }
+
+  // 13. commandResolveGateDecision 非短路分支：Block > 0 或本地产物损坏必须调用远端 API 定位决策 artifact
+  {
+    const sha1 = '1'.repeat(40)
+    const dirBlock = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gate-block-'))
+    const dirBroken = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-review-gate-broken-'))
+    try {
+      fs.writeFileSync(path.join(dirBlock, 'review-meta.json'), JSON.stringify({ status: 'reviewed', head_sha: sha1 }))
+      fs.writeFileSync(
+        path.join(dirBlock, 'review-findings.json'),
+        JSON.stringify({
+          findings: [{ severity: 'Block', file: 'a.ts', line: 1, problem: 'p', suggestion: 's' }],
+          advisory: [],
+          coverage: { inspected: ['a.ts'], uncovered: [] },
+          prior_resolutions: [],
+          summary: 'blocked'
+        })
+      )
+      const rtBlock = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        WORKFLOW_RUN_ID: '1005',
+        WORKFLOW_RUN_ATTEMPT: '2',
+        PR_REVIEW_CONCLUSION_DIR: dirBlock
+      })
+      const pickedBlock = commandResolveGateDecision({
+        runtime: rtBlock,
+        adapter: {
+          runJobs: () => [{ name: 'PR review gate', conclusion: 'success' }],
+          artifacts: () => [{ name: 'pr-review-gate-decision-attempt-2', id: 77 }]
+        }
+      })
+      assert.equal(pickedBlock?.name, 'pr-review-gate-decision-attempt-2')
+      assert.equal(rtBlock.outputs.decision_artifact_name, 'pr-review-gate-decision-attempt-2')
+
+      // 本地 JSON 损坏时必须回落远端 API
+      fs.writeFileSync(path.join(dirBroken, 'review-meta.json'), '{broken json')
+      const rtBroken = makeRuntime({
+        GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+        WORKFLOW_RUN_ID: '1006',
+        WORKFLOW_RUN_ATTEMPT: '1',
+        PR_REVIEW_CONCLUSION_DIR: dirBroken
+      })
+      const pickedBroken = commandResolveGateDecision({
+        runtime: rtBroken,
+        adapter: {
+          runJobs: () => [{ name: 'PR review gate', conclusion: 'success' }],
+          artifacts: () => [{ name: 'pr-review-gate-decision-attempt-1', id: 78 }]
+        }
+      })
+      assert.equal(pickedBroken?.name, 'pr-review-gate-decision-attempt-1')
+    } finally {
+      fs.rmSync(dirBlock, { recursive: true, force: true })
+      fs.rmSync(dirBroken, { recursive: true, force: true })
+    }
+  }
+
+  // 14. 单段并行 CI 拓扑（无 fast-check、check=failure + PR review=success）下 findReusableRun 与 findPriorReviewRun 正常复用
+  {
+    const headSha = 'c'.repeat(40)
+    const priorSha = 'd'.repeat(40)
+    const reusable = findReusableRun({
+      headSha,
+      currentRunId: '2002',
+      adapter: {
+        runs: () => [{ id: 2001, name: 'CI', head_sha: headSha, conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'check', conclusion: 'failure' },
+          { name: 'PR review', conclusion: 'success' },
+          { name: 'PR review gate', conclusion: 'success' }
+        ],
+        artifacts: () => [{ id: 501, name: FINDINGS_ARTIFACT }]
+      }
+    })
+    assert.deepEqual(reusable, { runId: '2001', artifactId: 501 })
+
+    const prior = findPriorReviewRun({
+      pullNumber: 88,
+      headSha,
+      currentRunId: '2003',
+      adapter: {
+        listComments: () => [
+          {
+            user: { login: 'github-actions[bot]' },
+            body: `<!-- ${CONCLUSION_MARKER} sha=${priorSha} status=reviewed -->`
+          }
+        ],
+        pulls: () => [{ number: 88 }],
+        runs: () => [{ id: 2000, name: 'CI', head_sha: priorSha, conclusion: 'failure' }],
+        runJobs: () => [
+          { name: 'check', conclusion: 'failure' },
+          { name: 'PR review', conclusion: 'success' }
+        ],
+        artifacts: () => [{ id: 500, name: FINDINGS_ARTIFACT }]
+      }
+    })
+    assert.deepEqual(prior, { runId: '2000', headSha: priorSha })
+  }
 }
 
 console.log('.github/scripts/pr-review.test.mjs: all assertions passed')

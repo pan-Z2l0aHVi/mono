@@ -1,8 +1,13 @@
 // cspell:ignore govulncheck purego stdlib uncalled vulncheck
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 import {
+  GO_MODULES,
   classifyGovulncheckOutput,
+  discoverGoModules,
   evaluateGovulncheckResult,
   formatSummaryMarkdown,
   parseConcatenatedJsonObjects
@@ -140,6 +145,54 @@ import {
     () => evaluateGovulncheckResult({ status: null, signal: 'SIGKILL', stdout: '', stderr: 'oom' }, 'apps/demo'),
     /status null \(signal SIGKILL\)/
   )
+}
+
+// 5. discoverGoModules 动态发现 apps/**/go.mod、保留 apps/interweave 特例、忽略 node_modules/dist/bin，且 0 模块 fail-closed
+{
+  const interweave = GO_MODULES.find(m => m.dir === 'apps/interweave')
+  assert.ok(interweave, 'repository discovery must include apps/interweave')
+  assert.deepEqual(interweave.args, ['-json', '-tags=purego', './...'])
+  assert.deepEqual(interweave.env, { CGO_ENABLED: '0' })
+  assert.ok(
+    GO_MODULES.some(m => m.dir === 'apps/user-server'),
+    'repository discovery must include apps/user-server'
+  )
+  assert.ok(
+    GO_MODULES.some(m => m.dir === 'apps/analytics-server'),
+    'repository discovery must include apps/analytics-server'
+  )
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'go-vulncheck-discover-'))
+  try {
+    for (const rel of [
+      'apps/interweave/go.mod',
+      'apps/interweave/extensions/demo/backend/go.mod',
+      'apps/interweave/frontend/node_modules/fake/go.mod',
+      'apps/interweave/frontend/dist/fake/go.mod',
+      'apps/interweave/bin/fake/go.mod'
+    ]) {
+      const full = path.join(tmpDir, rel)
+      fs.mkdirSync(path.dirname(full), { recursive: true })
+      fs.writeFileSync(full, 'module example.com/test\n')
+    }
+    const discovered = discoverGoModules(tmpDir)
+    assert.deepEqual(
+      discovered.map(m => m.dir),
+      ['apps/interweave', 'apps/interweave/extensions/demo/backend']
+    )
+    assert.deepEqual(discovered[0].args, ['-json', '-tags=purego', './...'])
+    assert.deepEqual(discovered[1].args, ['-json', './...'])
+
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'go-vulncheck-empty-'))
+    try {
+      fs.mkdirSync(path.join(emptyDir, 'apps'), { recursive: true })
+      assert.throws(() => discoverGoModules(emptyDir), /no Go modules/)
+    } finally {
+      fs.rmSync(emptyDir, { recursive: true, force: true })
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
 }
 
 console.log('.github/scripts/run-go-vulncheck.test.mjs: all assertions passed')

@@ -27,6 +27,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:

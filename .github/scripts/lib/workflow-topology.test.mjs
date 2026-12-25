@@ -17,7 +17,9 @@ import {
 } from '../pr-review.mjs'
 
 import {
+  ALLOWED_TAGGED_ACTIONS,
   AUTO_MERGE_TRIGGER_WORKFLOW_PATHS,
+  PERSIST_CREDENTIALS_ALLOWLIST,
   PR_REVIEW_CONFIG_ENV,
   PR_REVIEW_DIRECT_REVIEW_ENV,
   PR_REVIEW_GATE_JOB_NAME,
@@ -28,14 +30,20 @@ import {
   BACKEND_VERIFY_NON_BUILD_EXCLUSIONS,
   TURBO_BUILD_NON_INPUT_EXCLUSIONS,
   WAILS_VERIFY_NON_BUILD_EXCLUSIONS,
+  checkoutPersistCredentialsViolations,
   prReviewDirectEnvViolations,
   crossRunArtifactViolations,
   ghTokenStepViolations,
   jobEnvContextViolations,
   localActionBootstrapViolations,
   matchesWorkflowTriggerPaths,
+  missingTimeoutViolations,
+  nodeLtsApiViolations,
   parseWorkflow,
-  requiredPolicyStep
+  requiredPolicyStep,
+  shellExpressionInjectionViolations,
+  sparseCheckoutPathViolations,
+  unpinnedActionViolations
 } from './workflow-topology.mjs'
 
 // 显式码元比较，既满足 require-array-sort-compare，也保持 `.sort()` 默认的排序结果。
@@ -96,85 +104,50 @@ function runTexts(block) {
     .filter(Boolean)
 }
 
-const EXPECTED_FAST_CHECK_IF =
-  "${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}"
 const EXPECTED_CHECK_IF =
-  "${{ always() && github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}"
+  "${{ github.event_name != 'push' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.warm_only) && !cancelled() }}"
 
-function assertRequiredCheckRequiresFastCheck(text) {
+function assertRequiredCheckContract(text) {
   const workflow = parseWorkflow(text)
-  const fastCheck = workflow.jobs[FAST_CHECK_JOB_NAME]
   const requiredCheck = workflow.jobs[REQUIRED_CONTEXT]
-  assert.ok(fastCheck, 'fast-check job must exist')
-  assert.deepEqual(fastCheck.needs, [], 'fast-check must run first with no upstream needs')
-  assert.equal(
-    fastCheck.if,
-    EXPECTED_FAST_CHECK_IF,
-    'fast-check must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
-  )
-  assert.equal(fastCheck.continueOnError, undefined, 'fast-check must propagate failures')
-  assert.ok(
-    fastCheck.name === undefined || fastCheck.name === FAST_CHECK_JOB_NAME,
-    'fast-check display name must stay equal to FAST_CHECK_JOB_NAME for queue busy detection'
-  )
-  assert.deepEqual(fastCheck.permissions, {}, 'fast-check must not elevate PR permissions')
-
-  assert.deepEqual(
-    requiredCheck.needs,
-    [FAST_CHECK_JOB_NAME],
-    'required check must depend on fast-check so fast-check is transitively required'
-  )
+  assert.ok(requiredCheck, 'required check job must exist')
+  assert.equal(workflow.jobs[FAST_CHECK_JOB_NAME], undefined, 'fast-check must stay merged into single-stage check')
+  assert.deepEqual(requiredCheck.needs, [], 'required check must run directly with no upstream needs')
   assert.equal(
     requiredCheck.if,
     EXPECTED_CHECK_IF,
-    'required check must use always() so fast-check failures fail check closed instead of marking it skipped'
+    'required check must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
   )
   assert.equal(requiredCheck.continueOnError, undefined, 'required check must propagate failures')
-
-  const checkBlock = workflowJob(text, REQUIRED_CONTEXT)
-  const guardName = 'Require fast-check'
-  const guardStep = namedStep(checkBlock, guardName)
-  assert.equal(workflow.stepJobs[guardName], REQUIRED_CONTEXT)
-  assert.equal(workflow.steps[guardName], "needs.fast-check.result != 'success'")
-  assert.equal(workflow.stepShells[guardName], 'bash')
-  assert.equal(workflow.stepContinueOnError[guardName], undefined)
-  assert.ok(runTexts(guardStep).includes('exit 1'), 'Require fast-check must exit non-zero')
-  const stepsStart = checkBlock.indexOf('\n    steps:\n')
-  assert.notEqual(stepsStart, -1, 'check job must declare steps')
-  const firstStepIdx = checkBlock.indexOf('      - ', stepsStart)
-  assert.equal(
-    checkBlock.indexOf(`      - name: ${guardName}\n`, stepsStart),
-    firstStepIdx,
-    'Require fast-check must be the very first step of check'
+  assert.ok(
+    requiredCheck.name === undefined || requiredCheck.name === REQUIRED_CONTEXT,
+    'required check display name must stay equal to REQUIRED_CONTEXT'
   )
+  assert.deepEqual(requiredCheck.permissions, {}, 'required check must not elevate PR permissions')
 }
 
 function assertPolicyStepContract(text) {
   const workflow = parseWorkflow(text)
   const policy = requiredPolicyStep
-  assert.equal(workflow.stepJobs[policy.name], policy.job, 'policy step must belong to fast-check')
+  assert.equal(workflow.stepJobs[policy.name], policy.job, 'policy step must belong to check')
   assert.equal(workflow.stepShells[policy.name], policy.shell, 'policy step must use fail-fast Bash')
   assert.equal(workflow.steps[policy.name], undefined, 'policy step must always run')
   assert.equal(workflow.stepContinueOnError[policy.name], undefined, 'policy errors must fail the step')
   assert.equal(
     workflow.jobs[policy.job]?.if,
-    EXPECTED_FAST_CHECK_IF,
-    'fast-check job must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
+    EXPECTED_CHECK_IF,
+    'check job must skip cache-only pushes, schedules, and warm-only dispatches while honoring cancellation'
   )
-  assert.equal(workflow.jobs[policy.job]?.continueOnError, undefined, 'fast-check job must propagate failures')
+  assert.equal(workflow.jobs[policy.job]?.continueOnError, undefined, 'check job must propagate failures')
   assert.deepEqual(runTexts(namedStep(text, policy.name)), policy.runs)
-  assertRequiredCheckRequiresFastCheck(text)
+  assertRequiredCheckContract(text)
 }
 
 function assertChangesetStepContract(text) {
   const workflow = parseWorkflow(text)
   const name = 'Check changesets'
   const step = namedStep(text, name)
-  assert.equal(
-    workflow.stepJobs[name],
-    FAST_CHECK_JOB_NAME,
-    'changeset validation must run in fast-check (transitively required by check)'
-  )
+  assert.equal(workflow.stepJobs[name], REQUIRED_CONTEXT, 'changeset validation must run in required check')
   assert.equal(
     workflow.steps[name],
     `github.event_name == 'pull_request' && github.head_ref != '${RELEASE_BRANCH}'`,
@@ -188,20 +161,16 @@ function assertChangesetStepContract(text) {
 
 function assertPrTitleStepContract(text) {
   const workflow = parseWorkflow(text)
-  const fastCheckJob = workflowJob(text, FAST_CHECK_JOB_NAME)
+  const checkJob = workflowJob(text, REQUIRED_CONTEXT)
   const readerName = 'Read PR title'
-  const reader = namedStep(fastCheckJob, readerName)
+  const reader = namedStep(checkJob, readerName)
   const prepareName = 'Prepare base PR title rule'
-  const prepare = namedStep(fastCheckJob, prepareName)
+  const prepare = namedStep(checkJob, prepareName)
   const checkerName = 'Check PR title'
-  const checker = namedStep(fastCheckJob, checkerName)
-  const setup = fastCheckJob.indexOf('      - uses: ./.github/actions/setup-deps\n')
+  const checker = namedStep(checkJob, checkerName)
+  const setup = checkJob.indexOf('      - uses: ./.github/actions/setup-deps\n')
 
-  assert.equal(
-    workflow.stepJobs[readerName],
-    FAST_CHECK_JOB_NAME,
-    'PR title lookup must belong to fast-check (transitively required by check)'
-  )
+  assert.equal(workflow.stepJobs[readerName], REQUIRED_CONTEXT, 'PR title lookup must belong to required check')
   assert.equal(workflow.steps[readerName], "github.event_name == 'pull_request'", 'title lookup must run only for PRs')
   assert.equal(workflow.permissions['pull-requests'], 'read', 'title lookup must have read-only PR permission')
   assert.ok(reader.includes('.pull_request.base.sha // empty'), 'title lookup must read the PR base SHA')
@@ -219,8 +188,8 @@ function assertPrTitleStepContract(text) {
 
   assert.equal(
     workflow.stepJobs[prepareName],
-    FAST_CHECK_JOB_NAME,
-    'trusted checker preparation must belong to fast-check'
+    REQUIRED_CONTEXT,
+    'trusted checker preparation must belong to required check'
   )
   assert.equal(
     workflow.steps[prepareName],
@@ -237,22 +206,19 @@ function assertPrTitleStepContract(text) {
     prepare.includes('cp .github/scripts/check-pr-title.mjs "$RUNNER_TEMP/check-pr-title.mjs"'),
     'the first rollout must be able to introduce its checker'
   )
-  assert.equal(workflow.stepJobs[checkerName], FAST_CHECK_JOB_NAME, 'PR title check must belong to fast-check')
+  assert.equal(workflow.stepJobs[checkerName], REQUIRED_CONTEXT, 'PR title check must belong to required check')
   assert.equal(workflow.steps[checkerName], "github.event_name == 'pull_request'", 'title check must run only for PRs')
   assert.ok(checker.includes('COMMITLINT_CONFIG_PATH: ${{ runner.temp }}/commitlint.config.mjs'))
   assert.deepEqual(runTexts(checker), ['node "$RUNNER_TEMP/check-pr-title.mjs"'])
   assert.ok(
-    setup > -1 && fastCheckJob.indexOf(`      - name: ${readerName}\n`) < setup,
+    setup > -1 && checkJob.indexOf(`      - name: ${readerName}\n`) < setup,
     'title lookup must run before dependency setup'
   )
   assert.ok(
-    fastCheckJob.indexOf(`      - name: ${prepareName}\n`) < setup,
+    checkJob.indexOf(`      - name: ${prepareName}\n`) < setup,
     'trusted checker preparation must run before dependency setup'
   )
-  assert.ok(
-    fastCheckJob.indexOf(`      - name: ${checkerName}\n`) < setup,
-    'title check must run before dependency setup'
-  )
+  assert.ok(checkJob.indexOf(`      - name: ${checkerName}\n`) < setup, 'title check must run before dependency setup')
 
   const trigger = workflow.triggers.find(item => item.on === 'pull_request')
   assert.deepEqual(
@@ -327,10 +293,9 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const prepareWarm = workflowJob(ci, 'prepare-warm')
   const cacheWarmup = workflowJob(ci, 'warm-ci-caches')
   const wailsWarmup = workflowJob(ci, 'warm-wails-caches')
-  assert.deepEqual(ciWorkflow.jobs[FAST_CHECK_JOB_NAME].needs, [])
-  assert.deepEqual(ciWorkflow.jobs.check.needs, [FAST_CHECK_JOB_NAME])
-  assert.deepEqual(ciWorkflow.jobs['pr-review'].needs, [FAST_CHECK_JOB_NAME])
-  assert.deepEqual(ciWorkflow.jobs['pr-review-gate'].needs, [FAST_CHECK_JOB_NAME, REQUIRED_CONTEXT, 'pr-review'])
+  assert.deepEqual(ciWorkflow.jobs.check.needs, [])
+  assert.deepEqual(ciWorkflow.jobs['pr-review'].needs, [])
+  assert.deepEqual(ciWorkflow.jobs['pr-review-gate'].needs, ['pr-review'])
   assert.equal(ciWorkflow.jobs['prepare-warm'].if, expectedWarmIf)
   assert.equal(ciWorkflow.jobs['warm-ci-caches'].if, expectedWarmIf)
   assert.deepEqual(ciWorkflow.jobs['warm-wails-caches'].needs, ['prepare-warm'])
@@ -340,11 +305,11 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     "${{ matrix.target == 'macOS' && github.event_name != 'workflow_dispatch' }}",
     'only automated macOS cache warmups should be non-blocking'
   )
-  assert.equal(ciWorkflow.jobs[FAST_CHECK_JOB_NAME].if, EXPECTED_FAST_CHECK_IF)
   assert.equal(ciWorkflow.jobs.check.if, EXPECTED_CHECK_IF)
   assert.match(prepareWarm, /timeout-minutes: 5/)
   assert.match(cacheWarmup, /timeout-minutes: 35/)
   assert.match(wailsWarmup, /timeout-minutes: 25/)
+  assert.match(workflowJob(ci, REQUIRED_CONTEXT), /timeout-minutes: 25/)
   const assertWarmOnlyMainGuard = block => {
     const guardStep = namedStep(block, 'Require main ref for warm_only dispatch')
     assert.match(
@@ -391,7 +356,6 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   const scopeStep = namedStep(prepareWarm, 'Determine Wails warmup scope')
   for (const wailsPath of [
     '.mise.toml',
-    'pnpm-lock.yaml',
     'apps/interweave/go.mod',
     'apps/interweave/go.sum',
     '.github/actions/setup-deps/action.yml',
@@ -417,6 +381,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     assert.ok(scopeRegex.test(shouldMatch), `prepare-warm Wails scope regex must match ${shouldMatch}`)
   }
   for (const shouldNotMatch of [
+    'pnpm-lock.yaml',
     'apps/interweave/build/config.yml',
     'apps/interweave/build/darwin/Info.plist',
     'apps/interweave/build/windows/info.json',
@@ -438,12 +403,16 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     cacheWarmup,
     /apps\/interweave\/frontend\/dist\/\.keep[\s\S]*go vet \.\/\.\.\.[\s\S]*find apps -name go\.mod -not -path '\*\/node_modules\/\*' -not -path '\*\/dist\/\*'/
   )
+  const warmCspellSlot = namedStep(cacheWarmup, 'Resolve cspell cache week slot')
+  assert.match(warmCspellSlot, /id: cspell-slot/)
+  assert.match(warmCspellSlot, /week_slot=w\$\(\( \$\(date -u \+%s\) \/ 604800 \)\)/)
   const warmCspellCache = namedStep(cacheWarmup, 'Cache cspell results')
   assert.match(warmCspellCache, /uses: actions\/cache@v5/)
   assert.match(
     warmCspellCache,
-    /key: \$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\$\{\{ github\.run_id \}\}/
+    /key: \$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\$\{\{ steps\.cspell-slot\.outputs\.week_slot \}\}/
   )
+  assert.doesNotMatch(warmCspellCache, /github\.run_id/, 'cspell cache key must use weekly slot instead of run_id')
   assert.deepEqual(runTexts(namedStep(cacheWarmup, 'Warm cspell cache')), ['pnpm run check-cspell'])
   assert.match(wailsWarmup, /runner: macos-26/)
   assert.match(
@@ -452,6 +421,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.match(wailsWarmup, /runner: windows-latest/)
   assert.match(wailsWarmup, /go-cache: 'true'/)
+  assert.match(wailsWarmup, /skip-install: 'true'/, 'warm-wails-caches must skip pnpm install on macOS/Windows')
   assert.match(wailsWarmup, /cache-save: 'true'/)
   assert.match(wailsWarmup, /go mod download/)
   assert.doesNotMatch(wailsWarmup, /go vet/)
@@ -510,21 +480,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.throws(() =>
     assertPolicyStepContract(mutateOnce(ci, marker, `${marker}        id: repository-policies\n        if: false\n`))
   )
-  assert.throws(() =>
-    assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_FAST_CHECK_IF}\n`, '    if: false\n'))
-  )
-  assert.throws(() =>
-    assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_CHECK_IF}\n`, `    if: ${EXPECTED_FAST_CHECK_IF}\n`))
-  )
-  assert.throws(() =>
-    assertPolicyStepContract(mutateOnce(ci, '  fast-check:\n', '  fast-check:\n    continue-on-error: true\n'))
-  )
+  assert.throws(() => assertPolicyStepContract(mutateOnce(ci, `    if: ${EXPECTED_CHECK_IF}\n`, '    if: false\n')))
   assert.throws(() => assertPolicyStepContract(mutateOnce(ci, '  check:\n', '  check:\n    continue-on-error: true\n')))
-  assert.throws(() =>
-    assertRequiredCheckRequiresFastCheck(
-      mutateOnce(ci, "        if: needs.fast-check.result != 'success'\n", '        if: false\n')
-    )
-  )
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-policy-fail-fast-'))
   try {
@@ -772,7 +729,8 @@ function assertPullRequestValidationIsReadOnly(workflow) {
         ),
       `${file} must reject workflow-level write access`
     )
-    const jobIds = file === 'ci.yml' ? [FAST_CHECK_JOB_NAME, REQUIRED_CONTEXT] : ['build']
+    const jobIds =
+      file === 'ci.yml' ? [REQUIRED_CONTEXT] : file === 'wails-verify.yml' ? ['build-linux', 'build'] : ['build']
     for (const jobId of jobIds) {
       assert.throws(
         () =>
@@ -833,10 +791,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       contents: 'read',
       actions: 'write'
     })
-    assert.match(
+    assert.equal(
       report.jobs['auto-retry-empty-review'].if,
-      /github\.event_name == 'workflow_run'/,
-      'auto-retry-empty-review must stay strictly workflow_run-only so issue_comment never holds actions: write'
+      "${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 && github.run_attempt == 1 && needs.resolve-target.outputs.pull_number != '' }}",
+      'auto-retry-empty-review must stay strictly workflow_run-only and short-circuit non-failure / attempt>1 runs'
     )
     assert.deepEqual(report.jobs['reconcile-report-and-status'].permissions, {
       contents: 'read',
@@ -919,6 +877,18 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       commentStep,
       /PR_REVIEW_AUTO_RETRY_OUTCOME: \$\{\{ needs\.auto-retry-empty-review\.outputs\.outcome \}\}/,
       'a crashed retry job without an output must still be reported'
+    )
+    assert.match(
+      commentStep,
+      /PR_REVIEW_AUTO_RETRY_JOB_RESULT: \$\{\{ needs\.auto-retry-empty-review\.result \}\}/,
+      'job-level auto-retry failure before step execution must still be visible to reconcile'
+    )
+    assert.match(commentStep, /WORKFLOW_RUN_ATTEMPT: \$\{\{ steps\.ci_run\.outputs\.run_attempt \}\}/)
+    assert.match(commentStep, /WORKFLOW_REPORT_ATTEMPT: \$\{\{ github\.run_attempt \}\}/)
+    assert.match(
+      namedStep(workflowJob(reportText, 'reconcile-report-and-status'), 'Resolve gate override decision'),
+      /PR_REVIEW_CONCLUSION_DIR: \$\{\{ runner\.temp \}\}\/pr-review/,
+      'resolve-gate-decision must receive local conclusion dir for Block==0 zero-API shortcut'
     )
     const stateLine = commentStep.split('\n').find(line => line.includes('PR_REVIEW_AUTO_RETRY_STATE:'))
     assert.ok(
@@ -1183,23 +1153,22 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     const assertNotApplicableIsDerived = text =>
       assert.match(
         namedStep(text, 'Apply review gate'),
-        /PR_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.pr-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && \(github\.head_ref == 'changeset-release\/main' \|\| needs\.fast-check\.result != 'success'\) \}\}/,
-        'not-applicable must be derived from the review job result and narrowed to same-repo legitimate skips, never hardcoded'
+        /PR_REVIEW_NOT_APPLICABLE: \$\{\{ needs\.pr-review\.result == 'skipped' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.head_ref == 'changeset-release\/main' \}\}/,
+        'not-applicable must be derived from the review job result and narrowed to same-repo release branch skips, never hardcoded'
       )
     assertNotApplicableIsDerived(ci)
     const derivedNotApplicable =
-      "PR_REVIEW_NOT_APPLICABLE: ${{ needs.pr-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'changeset-release/main' || needs.fast-check.result != 'success') }}"
+      "PR_REVIEW_NOT_APPLICABLE: ${{ needs.pr-review.result == 'skipped' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'changeset-release/main' }}"
     assert.equal(
       ci.split(derivedNotApplicable).length - 1,
       1,
       'the derived not-applicable assignment must exist exactly once'
     )
     // fork 的 review skip 不得落入 not_applicable：skipped 的 required check 会被 GitHub 计为通过，
-    // 放宽就是 fail-open。同仓前提与两个合法 skip 分支都不可删。
+    // 放宽就是 fail-open。同仓前提与版本分支条件都不可删。
     for (const fragment of [
       'github.event.pull_request.head.repo.full_name == github.repository && ',
-      "github.head_ref == 'changeset-release/main' || ",
-      " || needs.fast-check.result != 'success'"
+      " && github.head_ref == 'changeset-release/main'"
     ]) {
       assert.throws(
         () =>
@@ -1216,11 +1185,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
       )
     }
 
-    // 写 job：403 的定位信息、收敛条件与 smoke 步骤都得在定义里，不能只靠运行时报错。
-    assert.match(
-      namedStep(reportText, 'Probe comment permission'),
-      /continue-on-error: true/,
-      'the best-effort probe must not suppress the conclusion step'
+    // 写回 job：已移除冗余 Probe comment permission，reconcile 步骤须在 findings 成功或 issue_comment 时无条件运行。
+    assert.ok(
+      !reportText.includes('Probe comment permission'),
+      'pr-review-report.yml must not keep the redundant Probe comment permission step'
     )
     const assertReportIsUnconditional = text =>
       assert.match(
@@ -1607,11 +1575,15 @@ function assertPullRequestValidationIsReadOnly(workflow) {
 
   const expectedPrepareGuard = `github.event.pull_request.merged == true && github.event.pull_request.head.ref == '${RELEASE_BRANCH}'`
   const expectedSameRepoPrepareGuard = `${expectedPrepareGuard} && github.event.pull_request.head.repo.full_name == github.repository`
-  function assertPrepareGuard(text, file, expected = expectedPrepareGuard) {
-    assert.equal(parseWorkflow(text).jobs.prepare.if, expected, `${file} must publish only merged version PRs`)
+  function assertPrepareGuard(text, file, expected = expectedSameRepoPrepareGuard) {
+    assert.equal(
+      parseWorkflow(text).jobs.prepare.if,
+      expected,
+      `${file} must publish only merged same-repo version PRs`
+    )
   }
   for (const [file, jobId, expected] of [
-    ['npm-publish.yml', 'prepare', expectedPrepareGuard],
+    ['npm-publish.yml', 'prepare', expectedSameRepoPrepareGuard],
     ['wails-release.yml', 'prepare', expectedSameRepoPrepareGuard]
   ]) {
     const workflow = parsed[file]
@@ -1622,7 +1594,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   }
   assert.throws(() =>
     assertPrepareGuard(
-      workflowText['npm-publish.yml'].replace(expectedPrepareGuard, `${expectedPrepareGuard} || true`),
+      workflowText['npm-publish.yml'].replace(expectedSameRepoPrepareGuard, `${expectedSameRepoPrepareGuard} || true`),
       'npm-publish.yml'
     )
   )
@@ -1644,8 +1616,11 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   assert.ok(!fs.existsSync(path.join(repoRoot, '.github/scripts/npm-release-receipt.test.mjs')))
   assert.deepEqual(parsed['npm-publish.yml'].jobs['release-notes'].permissions, { contents: 'write' })
   assert.deepEqual(parsed['npm-publish.yml'].jobs.publish.permissions, { contents: 'read', 'id-token': 'write' })
-  assert.equal(parsed['npm-publish.yml'].permissions.contents, 'read')
-  assert.equal(parsed['npm-publish.yml'].permissions['id-token'], 'write')
+  assert.deepEqual(
+    parsed['npm-publish.yml'].permissions,
+    { contents: 'read' },
+    'npm-publish.yml top-level permissions must remain read-only (id-token: write scoped to publish job)'
+  )
   assert.throws(() =>
     assert.equal(
       parseWorkflow(npmText.replace(expectedNotesGuard, `${expectedNotesGuard} || true`)).jobs['release-notes'].if,
@@ -1654,7 +1629,7 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assertCheckoutRef(npmText, 'prepare', '${{ github.event.pull_request.merge_commit_sha }}')
   assertCheckoutRef(npmText, 'publish', '${{ needs.prepare.outputs.merge-sha }}')
-  assertCheckoutRef(npmText, 'release-notes', '${{ github.event.pull_request.merge_commit_sha }}')
+  assertCheckoutRef(npmText, 'release-notes', '${{ needs.prepare.outputs.merge-sha }}')
   assert.throws(() =>
     assertCheckoutRef(
       npmText.replace('ref: ${{ needs.prepare.outputs.merge-sha }}', 'ref: main'),
@@ -1664,16 +1639,22 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
 
   const wailsText = workflowText['wails-release.yml']
-  assert.deepEqual(parsed['wails-release.yml'].jobs.build.needs, ['prepare'])
-  assert.deepEqual(parsed['wails-release.yml'].jobs.publish.needs, ['prepare', 'build'])
+  assert.deepEqual(parsed['wails-release.yml'].jobs['build-linux'].needs, ['prepare'])
+  assert.deepEqual(parsed['wails-release.yml'].jobs.build.needs, ['prepare', 'build-linux'])
+  assert.deepEqual(parsed['wails-release.yml'].jobs.publish.needs, ['prepare', 'build-linux', 'build'])
+  assert.equal(parsed['wails-release.yml'].jobs['build-linux'].if, "needs.prepare.outputs.should-release == 'true'")
   assert.equal(parsed['wails-release.yml'].jobs.build.if, "needs.prepare.outputs.should-release == 'true'")
   assert.equal(parsed['wails-release.yml'].jobs.publish.if, "needs.prepare.outputs.should-release == 'true'")
   assert.deepEqual(parsed['wails-release.yml'].jobs.publish.permissions, { contents: 'write' })
   assert.deepEqual(parsed['wails-release.yml'].permissions, { contents: 'read' })
+  assert.ok(
+    workflowJob(wailsText, 'prepare').includes('node apps/interweave/scripts/sync-extension-versions.mjs --check')
+  )
   assert.ok(workflowJob(wailsText, 'prepare').includes('node .github/scripts/publish-wails-release.mjs inspect'))
   assert.ok(workflowJob(wailsText, 'publish').includes('node .github/scripts/publish-wails-release.mjs'))
   assert.ok(!/GITHUB_RUN_ID|ownership marker|createDraft|deleteDraft|uploadAssets|receipt|skip-build/i.test(wailsText))
   assertCheckoutRef(wailsText, 'prepare', '${{ github.event.pull_request.merge_commit_sha }}')
+  assertCheckoutRef(wailsText, 'build-linux', '${{ needs.prepare.outputs.merge-sha }}')
   assertCheckoutRef(wailsText, 'build', '${{ needs.prepare.outputs.merge-sha }}')
   assertCheckoutRef(wailsText, 'publish', '${{ needs.prepare.outputs.merge-sha }}')
   assert.throws(() =>
@@ -1776,18 +1757,28 @@ for (const [file, workflow] of Object.entries(parsed)) {
     )
   }
 
-  // wails-verify.yml 轻量语义门禁：metadata 输出 should_build、build 按 != 'false' fail-closed 门控，
+  // wails-verify.yml 轻量语义门禁：metadata 输出 should_build、build-linux 与 build 均按 != 'false' fail-closed 门控，
   // 且 resolve-wails-verify.mjs 及其全部本地相对导入模块都必须位于正向触发路径内。
   {
     const wailsWf = parsed['wails-verify.yml']
     const wailsText = workflowText['wails-verify.yml']
-    assert.deepEqual(wailsWf.jobs.build.needs, ['metadata'])
+    assert.deepEqual(wailsWf.jobs['build-linux'].needs, ['metadata'])
+    assert.equal(
+      wailsWf.jobs['build-linux'].if,
+      "${{ needs.metadata.outputs.should_build != 'false' }}",
+      'wails-verify.yml build-linux job must fail-closed on metadata should_build output'
+    )
+    assert.deepEqual(wailsWf.jobs.build.needs, ['metadata', 'build-linux'])
     assert.equal(
       wailsWf.jobs.build.if,
       "${{ needs.metadata.outputs.should_build != 'false' }}",
       'wails-verify.yml build job must fail-closed on metadata should_build output'
     )
     const metaJobText = workflowJob(wailsText, 'metadata')
+    assert.ok(
+      metaJobText.includes('node apps/interweave/scripts/sync-extension-versions.mjs --check'),
+      'wails-verify.yml metadata must check extension manifest versions once'
+    )
     assert.match(
       metaJobText,
       /outputs:\n {6}should_build: \$\{\{ steps\.scope\.outputs\.should_build \}\}/,
@@ -1950,11 +1941,36 @@ for (const [file, workflow] of Object.entries(parsed)) {
   }
 }
 
-// Verification and release use the same native matrix. Keep one comparison, not a third copy of every field.
-function matrixEntries(text) {
-  const block = text.match(/^ {8}include:\n((?: {10}- .*\n| {12}.*\n)+)/m)
-  assert.ok(block, 'native job must define a matrix include list')
-  const entries = []
+// Verification and release share the same 3 native targets (build-linux + macOS/Windows matrix).
+function nativeTargets(text) {
+  const linuxBlock = workflowJob(text, 'build-linux')
+  const linuxName = linuxBlock.match(/^ {4}name:\s*(.+)$/m)?.[1]?.trim()
+  const linuxRunner = linuxBlock.match(/^ {4}runs-on:\s*(.+)$/m)?.[1]?.trim()
+  const linuxCommand = namedStep(linuxBlock, 'Build native artifact')
+    .match(/BUILD_COMMAND:\s*(\S+)/)?.[1]
+    ?.trim()
+  const linuxUpload = linuxBlock.includes('Upload verification artifact')
+    ? namedStep(linuxBlock, 'Upload verification artifact')
+    : namedStep(linuxBlock, 'Upload release artifact')
+  const linuxArtifactName = linuxUpload.match(/^ {10}name:\s*(\S+)$/m)?.[1]?.trim()
+  const linuxArtifactPath = linuxUpload.match(/^ {10}path:\s*(\S+)$/m)?.[1]?.trim()
+  assert.ok(
+    linuxName && linuxRunner && linuxCommand && linuxArtifactName && linuxArtifactPath,
+    'build-linux must declare complete native target metadata'
+  )
+
+  const buildBlock = workflowJob(text, 'build')
+  const block = buildBlock.match(/^ {8}include:\n((?: {10}- .*\n| {12}.*\n)+)/m)
+  assert.ok(block, 'native build job must define a matrix include list')
+  const entries = [
+    {
+      name: linuxName,
+      runner: linuxRunner,
+      command: linuxCommand,
+      'artifact-name': linuxArtifactName,
+      'artifact-path': linuxArtifactPath
+    }
+  ]
   for (const line of block[1].trimEnd().split('\n')) {
     const first = line.match(/^ {10}- ([^:]+): (.*)$/)
     if (first) {
@@ -1968,12 +1984,12 @@ function matrixEntries(text) {
 }
 
 {
-  const verify = matrixEntries(workflowText['wails-verify.yml'])
-  const release = matrixEntries(workflowText['wails-release.yml'])
+  const verify = nativeTargets(workflowText['wails-verify.yml'])
+  const release = nativeTargets(workflowText['wails-release.yml'])
   for (const entry of release) {
     assert.ok(
       verify.some(candidate => JSON.stringify(candidate) === JSON.stringify(entry)),
-      `every release matrix entry must be verified by wails-verify.yml (${entry.name})`
+      `every release native target must be verified by wails-verify.yml (${entry.name})`
     )
   }
   assert.equal(verify.length, 3)
@@ -1994,16 +2010,23 @@ function matrixEntries(text) {
       entry =>
         entry.runner.startsWith('ubuntu-') &&
         entry.command === 'build:linux' &&
+        entry['artifact-name'] === 'interweave-linux-amd64' &&
         entry['artifact-path'] === 'apps/interweave/bin/interweave.deb'
     )
   )
-  assert.match(workflowJob(workflowText['wails-verify.yml'], 'build'), /wails: 'true'/)
+  assert.match(workflowJob(workflowText['wails-verify.yml'], 'build-linux'), /wails: 'true'/)
   assert.match(
     namedStep(workflowJob(workflowText['ci.yml'], 'warm-ci-caches'), 'Warm Go module and build caches'),
     /GOOS=linux GOARCH=amd64 CGO_ENABLED=1[\s\S]*go build -tags production/
   )
-  assert.match(namedStep(workflowText['wails-verify.yml'], 'Upload verification artifact'), /if-no-files-found: error/)
-  assert.match(namedStep(workflowText['wails-release.yml'], 'Upload release artifact'), /overwrite: true/)
+  for (const jobId of ['build-linux', 'build']) {
+    const verifyUpload = namedStep(workflowJob(workflowText['wails-verify.yml'], jobId), 'Upload verification artifact')
+    assert.match(verifyUpload, /if-no-files-found: error/)
+    assert.match(verifyUpload, /overwrite: true/, `wails-verify.yml:${jobId} upload must set overwrite: true`)
+    const releaseUpload = namedStep(workflowJob(workflowText['wails-release.yml'], jobId), 'Upload release artifact')
+    assert.match(releaseUpload, /if-no-files-found: error/)
+    assert.match(releaseUpload, /overwrite: true/, `wails-release.yml:${jobId} upload must set overwrite: true`)
+  }
   assert.match(
     workflowJob(workflowText['wails-verify.yml'], 'build'),
     /\(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\) \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u,
@@ -2043,15 +2066,11 @@ function matrixEntries(text) {
 // Keep the shared cache inputs that reduce repeated package/native work; do not make tests mirror all YAML fields.
 {
   const ci = workflowText['ci.yml']
-  const fastCheckJob = workflowJob(ci, FAST_CHECK_JOB_NAME)
   const checkJob = workflowJob(ci, REQUIRED_CONTEXT)
   assert.doesNotMatch(ci, /uses: actions\/cache@v5[\s\S]*?path: \.turbo/)
 
   // Remote Cache 凭据只注入执行 turbo 的步骤，严禁放进 job 级 env，也不得进入发布/部署流。
-  const ciTurboJobs = [
-    [fastCheckJob, ['Check generated artifacts', 'Check generated parity', 'Build']],
-    [checkJob, ['Test']]
-  ]
+  const ciTurboJobs = [[checkJob, ['Check generated artifacts', 'Check generated parity', 'Build', 'Test']]]
   let ciTurboStepCount = 0
   for (const [jobBlock, turboSteps] of ciTurboJobs) {
     const jobHeader = jobBlock.slice(0, jobBlock.indexOf('\n    steps:\n'))
@@ -2070,13 +2089,23 @@ function matrixEntries(text) {
   )
 
   const wailsVerify = workflowText['wails-verify.yml']
-  const wailsVerifyFrontend = namedStep(wailsVerify, 'Build WebView frontend and dependencies')
+  const wailsVerifyFrontend = namedStep(
+    workflowJob(wailsVerify, 'build-linux'),
+    'Build WebView frontend and dependencies'
+  )
   assert.match(wailsVerifyFrontend, /TURBO_TOKEN: \$\{\{ secrets\.TURBO_TOKEN \}\}/)
   assert.match(wailsVerifyFrontend, /TURBO_TEAM: \$\{\{ vars\.TURBO_TEAM \}\}/)
   assert.match(wailsVerifyFrontend, /TURBO_CACHE: local:rw,remote:r/)
   assert.equal((wailsVerify.match(/TURBO_TOKEN:/g) ?? []).length, 1)
 
-  for (const releaseFile of ['wails-release.yml', 'npm-publish.yml', 'deploy-pages.yml', 'extensions-release.yml']) {
+  for (const releaseFile of [
+    'wails-release.yml',
+    'npm-publish.yml',
+    'deploy-pages.yml',
+    'extensions-release.yml',
+    'backend-images.yml',
+    'backend-deploy.yml'
+  ]) {
     assert.doesNotMatch(
       workflowText[releaseFile],
       /TURBO_TOKEN/,
@@ -2141,9 +2170,36 @@ function matrixEntries(text) {
   assert.match(
     setup,
     new RegExp(
-      `uses: ${miseActionPin}\\n\\s+if: inputs\\.skip-mise != 'true'[\\s\\S]*?cache_save: \\$\\{\\{ inputs\\.cache-save \\}\\}`
-    )
+      `uses: ${miseActionPin}\\n\\s+if: inputs\\.skip-mise != 'true'[\\s\\S]*?cache: \\$\\{\\{ runner\\.environment != 'self-hosted' \\}\\}\\n\\s+cache_save: \\$\\{\\{ inputs\\.cache-save == 'true' && runner\\.environment != 'self-hosted' \\}\\}`
+    ),
+    'setup-deps must disable mise remote cache read/write on self-hosted runners'
   )
+  // self-hosted runner 直用本机持久化缓存，禁止下载/上传远端 Actions Cache 或 prune 本机共享 pnpm store。
+  for (const stepName of [
+    'Resolve Wails Linux package cache key',
+    'Restore Wails Linux package archives',
+    'Prepare Wails Linux package archives for caching',
+    'Save Wails Linux package archives',
+    'Resolve Go cache paths',
+    'Cache Go modules',
+    'Restore Go modules',
+    'Cache Go build artifacts',
+    'Restore Go build artifacts',
+    'Resolve pnpm store path',
+    'Cache pnpm store',
+    'Restore pnpm store',
+    'Prune orphaned pnpm store entries'
+  ]) {
+    const start = setup.indexOf(`    - name: ${stepName}\n`)
+    assert.ok(start >= 0, `setup-deps must define ${stepName}`)
+    const next = setup.indexOf('\n    - ', start + 1)
+    const block = next === -1 ? setup.slice(start) : setup.slice(start, next)
+    assert.match(
+      block,
+      /runner\.environment != 'self-hosted'/,
+      `setup-deps step "${stepName}" must skip remote cache/prune on self-hosted runners`
+    )
+  }
   // 读写双步骤共用同一组 outputs，且严格由 inputs.cache-save 互斥分流。
   for (const { saveName, restoreName, keyOut, restoreOuts } of [
     {
@@ -2228,15 +2284,15 @@ function matrixEntries(text) {
   assert.doesNotMatch(setup, /if: always\(\)[^\n]*wails-apt/)
   assert.match(setup, /uses: actions\/cache\/restore@v5[\s\S]*uses: actions\/cache\/save@v5/)
 
-  // fast-check 与 check 只读恢复 cspell 与 Playwright 缓存；cspell 仅恢复同 cspell.json 哈希前缀，词典变更时不跨哈希复用旧缓存。
-  const fastCheckCspellRestore = namedStep(fastCheckJob, 'Restore cspell results')
-  assert.match(fastCheckCspellRestore, /uses: actions\/cache\/restore@v5/)
+  // check 只读恢复 cspell 与 Playwright 缓存；cspell 仅恢复同 cspell.json 哈希前缀，词典变更时不跨哈希复用旧缓存。
+  const checkCspellRestore = namedStep(checkJob, 'Restore cspell results')
+  assert.match(checkCspellRestore, /uses: actions\/cache\/restore@v5/)
   assert.match(
-    fastCheckCspellRestore,
+    checkCspellRestore,
     /key: \$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\$\{\{ github\.sha \}\}/
   )
   assert.match(
-    fastCheckCspellRestore,
+    checkCspellRestore,
     /restore-keys: \|\n\s+\$\{\{ runner\.os \}\}-cspell-\$\{\{ hashFiles\('cspell\.json'\) \}\}-\s*$/
   )
   const checkPlaywrightRestore = namedStep(checkJob, 'Restore Playwright browsers')
@@ -2327,8 +2383,10 @@ assert.doesNotMatch(
   'ci.yml warm-wails-caches must not target a runner whose default SDK is < 16'
 )
 for (const file of ['wails-verify.yml', 'wails-release.yml']) {
+  const linuxJob = workflowJob(workflowText[file], 'build-linux')
+  const nativeJob = workflowJob(workflowText[file], 'build')
   assert.match(
-    workflowText[file],
+    nativeJob,
     /^ {12}runner: macos-26$/mu,
     `${file} must build on the arm64 macOS runner whose default SDK is >= 16`
   )
@@ -2339,54 +2397,105 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     `${file} must not target a runner whose default SDK is < 16`
   )
   assert.match(
-    workflowJob(workflowText[file], 'build'),
+    nativeJob,
     /^ {4}runs-on: \$\{\{ matrix\.runner == 'macos-26' && vars\.WAILS_USE_SELF_HOSTED_MACOS == 'true'[^\n]*fromJSON\('\["self-hosted","macOS","ARM64"\]'\) \|\| matrix\.runner \}\}$/mu,
     `${file} must gate self-hosted macOS ARM64 routing behind boolean vars.WAILS_USE_SELF_HOSTED_MACOS with macos-26 fallback`
   )
-  const gate = namedStep(workflowText[file], 'Check linked macOS SDK')
+  // 共享前端产物同源校验：build-linux 构建并上传 interweave-frontend-dist，build 下载并跳过 pnpm install。
+  const frontendUpload = namedStep(linuxJob, 'Upload shared WebView frontend dist')
+  assert.match(frontendUpload, /name: interweave-frontend-dist/)
+  assert.match(frontendUpload, /path: apps\/interweave\/frontend\/dist/)
+  assert.match(frontendUpload, /if-no-files-found: error/)
+  assert.match(frontendUpload, /overwrite: true/)
+  const frontendDownload = namedStep(nativeJob, 'Download shared WebView frontend dist')
+  assert.match(frontendDownload, /name: interweave-frontend-dist/)
+  assert.match(frontendDownload, /path: apps\/interweave\/frontend\/dist/)
+  assert.match(
+    nativeJob,
+    /skip-install: 'true'/,
+    `${file}:build must skip pnpm install after downloading frontend dist`
+  )
+
+  const linuxDepsAt = linuxJob.indexOf('      - name: Build WebView frontend and dependencies\n')
+  const linuxUploadDistAt = linuxJob.indexOf('      - name: Upload shared WebView frontend dist\n')
+  const linuxBuildAt = linuxJob.indexOf('      - name: Build native artifact\n')
+  assert.ok(
+    linuxDepsAt >= 0 && linuxUploadDistAt > linuxDepsAt && linuxBuildAt > linuxUploadDistAt,
+    `${file}:build-linux must build frontend, upload dist, then build Linux native artifact`
+  )
+  assert.deepEqual(
+    runTexts(namedStep(linuxJob, 'Build WebView frontend and dependencies')),
+    ['pnpm exec turbo build --filter=@greypan/interweave-frontend'],
+    `${file} must build @greypan/interweave-frontend itself so its dist can be reused`
+  )
+
+  for (const [jobName, jobText] of [
+    ['build-linux', linuxJob],
+    ['build', nativeJob]
+  ]) {
+    const nativeBuildStep = namedStep(jobText, 'Build native artifact')
+    assert.match(nativeBuildStep, /shell: bash/, `${file}:${jobName} Build native artifact must use shell: bash`)
+    assert.match(nativeBuildStep, /SKIP_FRONTEND: '1'/, `${file}:${jobName} native build must set SKIP_FRONTEND: '1'`)
+    assert.match(
+      nativeBuildStep,
+      /pnpm --dir apps\/interweave run "\$BUILD_COMMAND"/,
+      `${file}:${jobName} native build must pass BUILD_COMMAND via env`
+    )
+  }
+
+  const gate = namedStep(nativeJob, 'Check linked macOS SDK')
   assert.match(gate, /if: runner\.os == 'macOS'/u, `${file} SDK gate must stay macOS-only`)
   assert.match(gate, /shell: bash/u, `${file} SDK gate must run in bash, not the Windows default shell`)
   assert.match(gate, /check-macos-sdk\.sh/u, `${file} SDK gate must call the shared check script`)
   // 门禁读的是构建产物：放在 Build native artifact 之前会在二进制还不存在时失败。
-  const buildAt = workflowText[file].indexOf('      - name: Build native artifact\n')
-  const gateAt = workflowText[file].indexOf('      - name: Check linked macOS SDK\n')
-  const uploadAt = workflowText[file].indexOf('      - name: Upload ')
+  const buildAt = nativeJob.indexOf('      - name: Build native artifact\n')
+  const gateAt = nativeJob.indexOf('      - name: Check linked macOS SDK\n')
+  const uploadAt = nativeJob.indexOf('      - name: Upload ')
   assert.ok(
     buildAt >= 0 && uploadAt >= 0 && buildAt < gateAt && gateAt < uploadAt,
-    `${file} SDK gate must run between the native build and the artifact upload`
+    `${file}:build SDK gate must run between the native build and the artifact upload`
   )
+}
 
-  // SKIP_FRONTEND 只在 dist 已存在时让 Taskfile 跳过 bundle：前置步骤必须真的构建 frontend 本体，
-  // 只构建它的依赖（^...）会让信号成为死开关，原生构建仍会重复 bundle。
-  const depsAt = workflowText[file].indexOf('      - name: Build WebView frontend and dependencies\n')
-  assert.ok(depsAt >= 0 && depsAt < buildAt, `${file} frontend build must precede the native artifact build`)
-  assert.deepEqual(
-    runTexts(namedStep(workflowText[file], 'Build WebView frontend and dependencies')),
-    ['pnpm exec turbo build --filter=@greypan/interweave-frontend'],
-    `${file} must build @greypan/interweave-frontend itself so its dist can be reused`
-  )
-  assert.match(
-    namedStep(workflowText[file], 'Build native artifact'),
-    /SKIP_FRONTEND: '1'/,
-    `${file} native build must consume the turbo-built frontend dist`
-  )
+// wails-release.yml 在 self-hosted macOS runner 上必须先校验 GOMODCACHE 并隔离 GOCACHE。
+{
+  const releaseNativeJob = workflowJob(workflowText['wails-release.yml'], 'build')
+  const selfHostedGuard = namedStep(releaseNativeJob, 'Verify Go modules and isolate GOCACHE on self-hosted runner')
+  assert.match(selfHostedGuard, /if: runner\.environment == 'self-hosted'/)
+  assert.match(selfHostedGuard, /shell: bash/)
+  assert.match(selfHostedGuard, /working-directory: apps\/interweave/)
+  assert.match(selfHostedGuard, /go mod verify/)
+  assert.match(selfHostedGuard, /GOCACHE=\$\{RUNNER_TEMP\}\/go-build-release/)
 }
 
 // wails-verify.yml 的 Go data directory variants 测试必须与各平台 Taskfile 的编译参数保持一致，
 // 才能复用前置原生构建已经预热好的 GOCACHE，不触发 macOS CGO / Windows CGO 重复编译。
 {
-  const verifyTestStep = namedStep(workflowText['wails-verify.yml'], 'Test Go data directory variants')
-  assert.match(verifyTestStep, /shell: bash/, 'Test Go data directory variants must use shell: bash')
-  assert.match(
-    verifyTestStep,
-    /pnpm --filter @greypan\/interweave exec go test -trimpath -buildvcs=false -count=1 \./,
-    'wails-verify dev variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  const linuxTestStep = namedStep(
+    workflowJob(workflowText['wails-verify.yml'], 'build-linux'),
+    'Test Go data directory variants'
   )
-  assert.match(
-    verifyTestStep,
-    /pnpm --filter @greypan\/interweave exec go test -tags production -trimpath -buildvcs=false -count=1 \./,
-    'wails-verify production variant test must pass -trimpath -buildvcs=false to reuse GOCACHE'
+  const verifyTestStep = namedStep(
+    workflowJob(workflowText['wails-verify.yml'], 'build'),
+    'Test Go data directory variants'
   )
+  for (const [label, step] of [
+    ['build-linux', linuxTestStep],
+    ['build', verifyTestStep]
+  ]) {
+    assert.match(step, /shell: bash/, `${label} Test Go data directory variants must use shell: bash`)
+    assert.match(step, /working-directory: apps\/interweave/, `${label} must set working-directory: apps/interweave`)
+    assert.match(
+      step,
+      /go test -trimpath -buildvcs=false -count=1 \./,
+      `wails-verify ${label} dev variant test must pass -trimpath -buildvcs=false to reuse GOCACHE`
+    )
+    assert.match(
+      step,
+      /go test -tags production -trimpath -buildvcs=false -count=1 \./,
+      `wails-verify ${label} production variant test must pass -trimpath -buildvcs=false to reuse GOCACHE`
+    )
+  }
 
   const darwinTaskfile = fs.readFileSync(path.join(repoRoot, 'apps/interweave/build/darwin/Taskfile.yml'), 'utf8')
   const darwinMinVerMatch = darwinTaskfile.match(/MACOSX_DEPLOYMENT_TARGET:\s*'([^']+)'/)
@@ -2537,10 +2646,24 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     { contents: 'read', actions: 'write' },
     'cache-prune.yml prune job must scope write permission strictly to actions: write'
   )
+  assert.deepEqual(
+    pruneWorkflow.triggers.find(item => item.on === 'workflow_run')?.branches,
+    ['main'],
+    'cache-prune.yml workflow_run must restrict branches to [main] to prevent PR skipped run noise'
+  )
+  assert.ok(
+    pruneWorkflow.triggers.some(item => item.on === 'schedule'),
+    'cache-prune.yml must include a staggered schedule fallback'
+  )
+  assert.match(
+    pruneText,
+    /cron: '0 6 \*\/4 \* \*'/,
+    'cache-prune.yml schedule must be staggered 2h after ci.yml warmup'
+  )
   assert.equal(
     pruneJob.if,
-    "${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}",
-    'cache-prune.yml prune job if must stay single-line and restrict workflow_run to main ci.yml non-cancelled runs'
+    "${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'skipped' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}",
+    'cache-prune.yml prune job if must stay single-line and allow schedule + non-skipped main ci.yml runs (including cancelled)'
   )
   assert.match(pruneText, /concurrency:\n {2}group: cache-prune\n {2}cancel-in-progress: false/)
   assert.match(pruneText, /timeout-minutes: 10/)
@@ -2638,7 +2761,7 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
 }
 
 // cspell:ignore golangci
-// ci.yml: check 按需启动 postgres:17-alpine（无顶层 services）、Playwright 缓存命中跳过、双模式 go test -c 预热、fast-check golangci-lint SHA 锁定与只读缓存。
+// ci.yml: check 按需启动 postgres:17-alpine（无顶层 services）、Playwright 缓存命中跳过、双模式 go test -c 预热、check golangci-lint SHA 锁定与只读缓存。
 {
   const checkBlock = workflowJob(workflowText['ci.yml'], REQUIRED_CONTEXT)
   assert.doesNotMatch(
@@ -2663,14 +2786,14 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   assert.match(pgStep, /if \[ "\$pg_ready" != "true" \]; then/)
   assert.match(pgStep, /postgres:17-alpine/, 'analytics-server integration postgres container must track PG 17')
 
-  const golangciInstall = namedStep(workflowJob(workflowText['ci.yml'], FAST_CHECK_JOB_NAME), 'Install golangci-lint')
+  const golangciInstall = namedStep(checkBlock, 'Install golangci-lint')
   assert.match(
     golangciInstall,
     /uses: golangci\/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a/,
     'Install golangci-lint must pin golangci-lint-action to a 40-char commit SHA'
   )
   assert.match(golangciInstall, /install-only: 'true'/, 'Install golangci-lint must use install-only mode')
-  assert.match(golangciInstall, /skip-cache: 'true'/, 'PR fast-check must not write to GitHub Actions cache')
+  assert.match(golangciInstall, /skip-cache: 'true'/, 'PR check must not write to GitHub Actions cache')
 
   const pwRestore = namedStep(checkBlock, 'Restore Playwright browsers')
   const pwInstall = namedStep(checkBlock, 'Install Playwright browsers')
@@ -2938,7 +3061,34 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     /mise-install: \$\{\{ matrix\.hasBackend && 'node pnpm go' \|\| 'node pnpm' \}\}/,
     'extensions-release publish job runs pnpm install/build and must install pnpm via mise'
   )
+  assert.match(
+    workflowJob(extRelease, 'publish'),
+    /pnpm exec turbo build --filter="\$PACKAGE_NAME"/,
+    'extensions-release publish job must build full workspace dependency graph via turbo'
+  )
+  assert.match(
+    workflowJob(extRelease, 'publish'),
+    /go build -trimpath -buildvcs=false/,
+    'extensions-release Go build must pass -buildvcs=false'
+  )
   assert.doesNotMatch(extRelease, /TURBO_TOKEN/)
+
+  const deployPagesBuild = workflowJob(workflowText['deploy-pages.yml'], 'build')
+  assert.match(
+    namedStep(deployPagesBuild, 'Enforce main branch deployment guard'),
+    /GITHUB_REF.*refs\/heads\/main/,
+    'deploy-pages.yml must enforce refs/heads/main guard'
+  )
+
+  assert.deepEqual(
+    parsed['changeset-version.yml'].permissions,
+    { contents: 'read' },
+    'changeset-version.yml top-level permissions must remain read-only'
+  )
+  assert.deepEqual(parsed['changeset-version.yml'].jobs.version.permissions, {
+    contents: 'write',
+    'pull-requests': 'write'
+  })
 
   const setupDepsAction = fs.readFileSync(path.join(repoRoot, '.github/actions/setup-deps/action.yml'), 'utf8')
   assert.match(
@@ -2946,6 +3096,428 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
     /pnpm_store_path="\$\(pnpm store path\)"[\s\S]*if \[ -z "\$pnpm_store_path" \]; then[\s\S]*echo "path=\$\{pnpm_store_path\}"/,
     'setup-deps must capture and validate pnpm store path outside echo so missing pnpm fails immediately'
   )
+}
+
+// ============================================================================
+// 全仓通用 6 项静态安全门禁（覆盖全部 workflows/*.yml + 复合 actions/*/action.yml）
+// ============================================================================
+{
+  const actionDirs = fs
+    .readdirSync(path.join(repoRoot, '.github/actions'), { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
+    .sort(compareStrings)
+  const actionFiles = Object.fromEntries(
+    actionDirs.map(name => [
+      `.github/actions/${name}/action.yml`,
+      fs.readFileSync(path.join(repoRoot, '.github/actions', name, 'action.yml'), 'utf8')
+    ])
+  )
+  const allYamlTargets = {
+    ...Object.fromEntries(Object.entries(workflowText).map(([file, text]) => [`.github/workflows/${file}`, text])),
+    ...actionFiles
+  }
+
+  // 1. 解析器加固单测：单行 permissions: write-all 必须判红、宽字符 job ID 必须识别
+  assert.throws(() =>
+    assertPullRequestValidationIsReadOnly(
+      parseWorkflow(
+        'name: Bad\non:\n  pull_request:\n    branches: [main]\npermissions: write-all\njobs:\n  a:\n    runs-on: ubuntu-latest\n'
+      )
+    )
+  )
+  assert.throws(() =>
+    assertPullRequestValidationIsReadOnly(
+      parseWorkflow(
+        'name: Bad\non:\n  pull_request:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  Bad_Job:\n    permissions: write-all\n    runs-on: ubuntu-latest\n'
+      )
+    )
+  )
+
+  // 2. 全局 SHA Pinning 门禁（显式最小 actions/* 白名单 + major tag 校验 + 覆盖全部 docker/* 与复合 action）
+  assert.ok(
+    !ALLOWED_TAGGED_ACTIONS.includes('actions/create-github-app-token'),
+    'actions/create-github-app-token must never be in the tagged action allowlist'
+  )
+  for (const [label, text] of Object.entries(allYamlTargets)) {
+    assert.deepEqual(
+      unpinnedActionViolations(text),
+      [],
+      `${label} contains actions or docker images not pinned to a 40-char SHA / sha256 digest`
+    )
+  }
+  assert.equal(unpinnedActionViolations('    steps:\n      - uses: docker/setup-buildx-action@v4\n').length, 1)
+  assert.equal(unpinnedActionViolations('    steps:\n      - uses: actions/create-github-app-token@v3\n').length, 1)
+  assert.equal(unpinnedActionViolations('    steps:\n      - uses: actions/checkout@main\n').length, 1)
+  assert.equal(unpinnedActionViolations('    steps:\n      - uses: docker://alpine:3.20\n').length, 1)
+  assert.equal(
+    unpinnedActionViolations('  steps:\n    - uses: jdx/mise-action@v4\n').length,
+    1,
+    'SHA pinning must catch 4-space composite action steps'
+  )
+
+  // 3. 全局 job timeout-minutes 门禁
+  for (const [file, text] of Object.entries(workflowText)) {
+    assert.deepEqual(missingTimeoutViolations(text), [], `${file} has jobs without explicit timeout-minutes`)
+  }
+  assert.equal(
+    missingTimeoutViolations('name: T\non: workflow_dispatch\njobs:\n  no_timeout:\n    runs-on: ubuntu-latest\n')
+      .length,
+    1
+  )
+
+  // 4. 全局防 Shell 表达式注入门禁（覆盖 6 格 workflow 与 4 格 action，含 |2- 与多行 plain scalar，绝不跳过 run: 内 # 行）
+  for (const [label, text] of Object.entries(allYamlTargets)) {
+    assert.deepEqual(
+      shellExpressionInjectionViolations(text),
+      [],
+      `${label} must pass dynamic expressions via env: instead of interpolating \${{ ... }} in run:`
+    )
+  }
+  assert.equal(
+    shellExpressionInjectionViolations(
+      'jobs:\n  a:\n    steps:\n      - run: |\n          # PR: ${{ github.event.pull_request.title }}\n          echo ok\n'
+    ).length,
+    1,
+    'shell injection gate must reject ${{ ... }} even inside # lines of run: block scalars'
+  )
+  assert.equal(
+    shellExpressionInjectionViolations(
+      'jobs:\n  a:\n    steps:\n      - run: |2-\n          echo ${{ github.event.pull_request.title }}\n'
+    ).length,
+    1,
+    'shell injection gate must handle YAML 1.2 indent-first block scalar headers like |2-'
+  )
+  assert.equal(
+    shellExpressionInjectionViolations(
+      'jobs:\n  a:\n    steps:\n      - run: echo a\n          ${{ github.event.pull_request.title }}\n'
+    ).length,
+    1,
+    'shell injection gate must catch multiline plain scalar run: continuations'
+  )
+  assert.equal(
+    shellExpressionInjectionViolations('runs:\n  using: composite\n  steps:\n    - run: echo ${{ inputs.foo }}\n')
+      .length,
+    1,
+    'shell injection gate must catch inline run: inside 4-space composite actions'
+  )
+  assert.deepEqual(
+    shellExpressionInjectionViolations(
+      'jobs:\n  a:\n    steps:\n      # comment: ${{ github.event.pull_request.title }}\n      - run: echo safe\n'
+    ),
+    [],
+    'YAML comments outside run: must not false-positive'
+  )
+
+  // 5. 全局 persist-credentials: false 门禁（覆盖 workflow 与复合 action，并校验白名单 3 个 job 真实存在）
+  for (const [file, allowedJobs] of Object.entries(PERSIST_CREDENTIALS_ALLOWLIST)) {
+    assert.ok(parsed[file], `persist-credentials allowlist workflow ${file} must exist`)
+    for (const jobId of allowedJobs) {
+      assert.ok(parsed[file].jobs[jobId], `persist-credentials allowlist job ${file}:${jobId} must exist`)
+    }
+  }
+  for (const [label, text] of Object.entries(allYamlTargets)) {
+    const wfFile = label.startsWith('.github/workflows/') ? path.basename(label) : ''
+    const allowPersistJobs = wfFile ? (PERSIST_CREDENTIALS_ALLOWLIST[wfFile] ?? []) : []
+    assert.deepEqual(
+      checkoutPersistCredentialsViolations(text, { allowPersistJobs }),
+      [],
+      `${label} has actions/checkout without persist-credentials: false`
+    )
+  }
+  assert.equal(
+    checkoutPersistCredentialsViolations('jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n').length,
+    1
+  )
+  assert.equal(
+    checkoutPersistCredentialsViolations('runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@v7\n')
+      .length,
+    1,
+    'persist-credentials gate must catch 4-space composite action checkouts'
+  )
+
+  // 6. 全局 sparse-checkout cone mode 目录校验（覆盖 workflow 与复合 action）+ pr-review-report tracked 覆盖断言
+  for (const [label, text] of Object.entries(allYamlTargets)) {
+    assert.deepEqual(
+      sparseCheckoutPathViolations(text, repoRoot),
+      [],
+      `${label} sparse-checkout cone mode entries must all be existing repository directories`
+    )
+  }
+  assert.equal(
+    sparseCheckoutPathViolations(
+      'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          sparse-checkout: |\n            .claude/settings.json\n',
+      repoRoot
+    ).length,
+    1,
+    'passing a file path to cone-mode sparse-checkout must fail validation'
+  )
+  assert.equal(
+    sparseCheckoutPathViolations(
+      'runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@v7\n      with:\n        sparse-checkout: .claude/settings.json\n',
+      repoRoot
+    ).length,
+    1,
+    'sparse-checkout cone mode gate must catch 4-space composite actions'
+  )
+  {
+    const stageActionText = actionFiles['.github/actions/stage-pr-review-inputs/action.yml']
+    const trackedBlock = stageActionText.match(/for tracked in([\s\S]*?); do/u)?.[1] ?? ''
+    const trackedFiles = trackedBlock
+      .split(/\s+/)
+      .map(item => item.replace(/\\$/, '').trim())
+      .filter(Boolean)
+    assert.ok(trackedFiles.length > 0, 'stage-pr-review-inputs must declare tracked files')
+    const reportText = workflowText['pr-review-report.yml']
+    for (const jobId of Object.keys(parsed['pr-review-report.yml'].jobs)) {
+      const jobBlock = workflowJob(reportText, jobId)
+      if (!jobBlock.includes('./.github/actions/stage-pr-review-inputs')) continue
+      const sparseMatch = jobBlock.match(/sparse-checkout: \|\n((?: {12}\S+\n)+)/)
+      assert.ok(sparseMatch, `pr-review-report.yml:${jobId} must declare block sparse-checkout directories`)
+      const sparseDirs = sparseMatch[1]
+        .trim()
+        .split('\n')
+        .map(line => line.trim().replace(/\/+$/, ''))
+      for (const requiredPath of [...trackedFiles, '.github/scripts/pr-review.mjs']) {
+        const covered = sparseDirs.some(dir => requiredPath === dir || requiredPath.startsWith(`${dir}/`))
+        assert.ok(
+          covered,
+          `pr-review-report.yml:${jobId} sparse-checkout [${sparseDirs.join(', ')}] must cover tracked path ${requiredPath}`
+        )
+      }
+    }
+  }
+
+  // 7. 脱离 mise 的 CI 生产脚本 Node 20 LTS 兼容守卫（排除 *.test.mjs，保留模板插值代码并识别关键字后正则）
+  const collectProductionScripts = dir => {
+    const out = []
+    const walk = current => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (entry.name === 'node_modules' || entry.name === 'dist') continue
+          walk(path.join(current, entry.name))
+        } else if (entry.isFile() && entry.name.endsWith('.mjs') && !entry.name.endsWith('.test.mjs')) {
+          out.push(path.join(current, entry.name))
+        }
+      }
+    }
+    walk(dir)
+    return out
+  }
+  const node20Targets = [
+    ...collectProductionScripts(path.join(repoRoot, '.github/scripts')),
+    ...collectProductionScripts(path.join(repoRoot, 'apps/interweave/scripts')),
+    path.join(repoRoot, 'skills/monorepo-change-impact/repo-query.mjs'),
+    path.join(repoRoot, 'commitlint.config.js')
+  ]
+  for (const filePath of node20Targets) {
+    const source = fs.readFileSync(filePath, 'utf8')
+    assert.deepEqual(
+      nodeLtsApiViolations(source),
+      [],
+      `${path.relative(repoRoot, filePath)} must stay compatible with Node 20.11+ LTS (runner preinstalled Node)`
+    )
+  }
+  assert.deepEqual(
+    nodeLtsApiViolations(
+      '// comment mentioning import.meta.main and RegExp.escape\n/* Object.groupBy */\nexport const x = 1\n'
+    ),
+    [],
+    'JS comments mentioning Node 22/24 APIs must not trigger false positives'
+  )
+  assert.equal(nodeLtsApiViolations('if (import.meta.main) console.log(1)\n').length, 1)
+  assert.equal(nodeLtsApiViolations('const s = a.union(b)\n').length, 1)
+  assert.equal(
+    nodeLtsApiViolations('const s = `${RegExp.escape(x)}`\n').length,
+    1,
+    'template literal ${...} expressions must still be scanned for Node 22+ APIs'
+  )
+  assert.equal(
+    nodeLtsApiViolations("function f(s) { return /'/.test(s) }\nObject.groupBy([], x => x)\n").length,
+    1,
+    'regex literal after return keyword containing quote must not blind subsequent code'
+  )
+  assert.equal(
+    nodeLtsApiViolations("const db = require('node:sqlite')\n").length,
+    1,
+    'require("node:sqlite") must be rejected'
+  )
+  assert.equal(
+    nodeLtsApiViolations("import 'node:sqlite'\n").length,
+    1,
+    'side-effect import "node:sqlite" must be rejected'
+  )
+  assert.equal(
+    sparseCheckoutPathViolations(
+      [
+        'jobs:',
+        '  bad:',
+        '    steps:',
+        '      - with:',
+        '          sparse-checkout: |',
+        '            ..',
+        '            /tmp',
+        '        uses: actions/checkout@v7'
+      ].join('\n'),
+      repoRoot
+    ).length,
+    2,
+    'sparse-checkout with `- with:` first-line syntax, parent traversal (`..`), or absolute path must be rejected'
+  )
+  assert.deepEqual(
+    checkoutPersistCredentialsViolations(
+      [
+        'jobs:',
+        '  ok:',
+        '    steps:',
+        '      - with:',
+        '          persist-credentials: false',
+        '        uses: actions/checkout@v7'
+      ].join('\n')
+    ),
+    [],
+    'checkout step starting with `- with:` and `persist-credentials: false` must be accepted'
+  )
+
+  // 8. stage-pr-review-inputs 真实 bash 单测：覆盖默认分支工作区快路径、symlink 拒绝与 BASE_REF 浅克隆提取路径
+  const stageActionText = actionFiles['.github/actions/stage-pr-review-inputs/action.yml']
+  const stageRunMatch = stageActionText.match(/ {6}run: \|\n([\s\S]+)$/)
+  assert.ok(stageRunMatch, 'stage-pr-review-inputs action must contain a block bash script')
+  const stageScript = stageRunMatch[1]
+    .split('\n')
+    .map(line => line.replace(/^ {8}/, ''))
+    .join('\n')
+
+  // 8a. 默认分支工作区快路径
+  const tmpRunner = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-pr-review-fastpath-'))
+  const tmpOutput = path.join(tmpRunner, 'github-output.txt')
+  try {
+    const stageRes = spawnSync('bash', ['--noprofile', '--norc', '-c', stageScript], {
+      cwd: repoRoot,
+      env: {
+        ...process.env,
+        BASH_ENV: '',
+        ENV: '',
+        BASE_SHA: '',
+        BASE_REF: '',
+        RUNNER_TEMP: tmpRunner,
+        GITHUB_OUTPUT: tmpOutput
+      },
+      encoding: 'utf8'
+    })
+    assert.equal(stageRes.status, 0, `stage-pr-review-inputs fast path failed: ${stageRes.stderr}`)
+    assert.ok(
+      fs.existsSync(path.join(tmpRunner, 'trusted/scripts/pr-review.mjs')),
+      'fast path must stage .github/scripts/pr-review.mjs'
+    )
+    assert.ok(
+      fs.existsSync(path.join(tmpRunner, 'trusted/.claude/settings.json')),
+      'fast path must stage .claude/settings.json'
+    )
+    assert.ok(
+      fs.existsSync(path.join(tmpRunner, 'trusted/pr-review/prompts/review-direct.md')),
+      'fast path must stage review-direct.md'
+    )
+    const outText = fs.readFileSync(tmpOutput, 'utf8')
+    assert.match(outText, /^trusted_base_sha=[0-9a-f]{40}$/m, 'fast path must emit trusted_base_sha')
+  } finally {
+    fs.rmSync(tmpRunner, { recursive: true, force: true })
+  }
+
+  // 8b. BASE_REF 路径（模拟 pr-review-gate 浅克隆 PR head + 拉取可信 origin/main 拒绝工作区篡改）与快路径 symlink 拒绝
+  const tmpFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-pr-review-baseref-'))
+  try {
+    const bareOrigin = path.join(tmpFixture, 'origin.git')
+    const seedRepo = path.join(tmpFixture, 'seed')
+    const shallowHead = path.join(tmpFixture, 'shallow-head')
+    const runnerTemp = path.join(tmpFixture, 'runner-temp')
+    const ghOut = path.join(tmpFixture, 'gh-output.txt')
+    fs.mkdirSync(runnerTemp, { recursive: true })
+
+    const runGit = (cwd, args) => {
+      const res = spawnSync('git', args, {
+        cwd,
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test',
+          GIT_AUTHOR_EMAIL: 'test@example.com',
+          GIT_COMMITTER_NAME: 'Test',
+          GIT_COMMITTER_EMAIL: 'test@example.com'
+        },
+        encoding: 'utf8'
+      })
+      assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`)
+      return res.stdout.trim()
+    }
+
+    runGit(tmpFixture, ['init', '--bare', bareOrigin])
+    runGit(tmpFixture, ['init', '-b', 'main', seedRepo])
+    const trackedList = (stageActionText.match(/for tracked in([\s\S]*?); do/u)?.[1] ?? '')
+      .split(/\s+/)
+      .map(item => item.replace(/\\$/, '').trim())
+      .filter(Boolean)
+    for (const rel of trackedList) {
+      const full = path.join(seedRepo, rel)
+      fs.mkdirSync(path.dirname(full), { recursive: true })
+      fs.writeFileSync(full, `TRUSTED_MAIN:${rel}\n`)
+    }
+    runGit(seedRepo, ['add', '.'])
+    runGit(seedRepo, ['commit', '-m', 'base main'])
+    const mainSha = runGit(seedRepo, ['rev-parse', 'HEAD'])
+    runGit(seedRepo, ['remote', 'add', 'origin', bareOrigin])
+    runGit(seedRepo, ['push', 'origin', 'main'])
+
+    // PR 分支篡改 pr-review.mjs
+    runGit(seedRepo, ['checkout', '-b', 'feat/tamper'])
+    fs.writeFileSync(path.join(seedRepo, '.github/scripts/pr-review.mjs'), 'TAMPERED_HEAD\n')
+    runGit(seedRepo, ['add', '.github/scripts/pr-review.mjs'])
+    runGit(seedRepo, ['commit', '-m', 'tamper pr head'])
+    runGit(seedRepo, ['push', 'origin', 'feat/tamper'])
+
+    // 模拟 pr-review-gate: 仅 depth=1 浅克隆 PR head 分支（本地没有 main 历史）
+    runGit(tmpFixture, ['clone', '--depth=1', '--branch', 'feat/tamper', `file://${bareOrigin}`, shallowHead])
+    const baseRefRes = spawnSync('bash', ['--noprofile', '--norc', '-c', stageScript], {
+      cwd: shallowHead,
+      env: {
+        ...process.env,
+        BASH_ENV: '',
+        ENV: '',
+        BASE_SHA: mainSha,
+        BASE_REF: 'main',
+        RUNNER_TEMP: runnerTemp,
+        GITHUB_OUTPUT: ghOut
+      },
+      encoding: 'utf8'
+    })
+    assert.equal(baseRefRes.status, 0, `BASE_REF staging failed: ${baseRefRes.stderr}`)
+    assert.equal(
+      fs.readFileSync(path.join(runnerTemp, 'trusted/scripts/pr-review.mjs'), 'utf8'),
+      'TRUSTED_MAIN:.github/scripts/pr-review.mjs\n',
+      'BASE_REF path must stage trusted origin/main file rather than tampered PR head copy'
+    )
+    assert.match(fs.readFileSync(ghOut, 'utf8'), new RegExp(`^trusted_base_sha=${mainSha}$`, 'm'))
+
+    // 快路径遇 symlink 必须 fail-closed 拒绝
+    const symlinkTarget = path.join(shallowHead, '.claude/settings.json')
+    fs.unlinkSync(symlinkTarget)
+    fs.symlinkSync('/etc/hosts', symlinkTarget)
+    const symlinkRes = spawnSync('bash', ['--noprofile', '--norc', '-c', stageScript], {
+      cwd: shallowHead,
+      env: {
+        ...process.env,
+        BASH_ENV: '',
+        ENV: '',
+        BASE_SHA: '',
+        BASE_REF: '',
+        RUNNER_TEMP: path.join(tmpFixture, 'runner-symlink'),
+        GITHUB_OUTPUT: path.join(tmpFixture, 'gh-symlink.txt')
+      },
+      encoding: 'utf8'
+    })
+    assert.notEqual(symlinkRes.status, 0, 'fast path must reject symlinked tracked files')
+  } finally {
+    fs.rmSync(tmpFixture, { recursive: true, force: true })
+  }
 }
 
 console.log('.github/scripts/lib/workflow-topology.test.mjs: all assertions passed')

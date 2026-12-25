@@ -4,26 +4,56 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const GO_MODULES = [
-  {
-    name: 'apps/analytics-server',
-    dir: 'apps/analytics-server',
-    args: ['-json', './...'],
-    env: {}
-  },
-  {
-    name: 'apps/user-server',
-    dir: 'apps/user-server',
-    args: ['-json', './...'],
-    env: {}
-  },
-  {
-    name: 'apps/interweave',
-    dir: 'apps/interweave',
+const IGNORED_SCAN_DIRS = new Set(['node_modules', 'dist', 'bin', '.git'])
+
+const MODULE_OVERRIDES = {
+  'apps/interweave': {
     args: ['-json', '-tags=purego', './...'],
     env: { CGO_ENABLED: '0' }
   }
-]
+}
+
+/**
+ * 动态发现仓库 `apps/` 下全部 Go 模块（排除 node_modules/dist/bin），
+ * 保留 `apps/interweave` 的 `-tags=purego` + `CGO_ENABLED=0` 特例；发现 0 个模块时 fail-closed 抛错。
+ *
+ * @param {string} repoRoot
+ */
+export function discoverGoModules(repoRoot) {
+  const appsDir = path.join(repoRoot, 'apps')
+  if (!fs.existsSync(appsDir)) {
+    throw new Error(`apps directory not found under ${repoRoot}`)
+  }
+  const found = []
+  const walk = currentDir => {
+    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) continue
+      if (entry.isDirectory()) {
+        if (IGNORED_SCAN_DIRS.has(entry.name)) continue
+        walk(path.join(currentDir, entry.name))
+      } else if (entry.isFile() && entry.name === 'go.mod') {
+        const relDir = path.relative(repoRoot, currentDir).split(path.sep).join('/')
+        found.push(relDir)
+      }
+    }
+  }
+  walk(appsDir)
+  found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  if (found.length === 0) {
+    throw new Error(`no Go modules (go.mod) found under ${appsDir}`)
+  }
+  return found.map(dir => {
+    const override = MODULE_OVERRIDES[dir]
+    return {
+      name: dir,
+      dir,
+      args: override?.args ?? ['-json', './...'],
+      env: override?.env ?? {}
+    }
+  })
+}
+
+export const GO_MODULES = discoverGoModules(path.resolve(import.meta.dirname, '../..'))
 
 /**
  * 解析 `govulncheck -json` 输出的连续多行 JSON 对象流。
@@ -228,10 +258,11 @@ export function formatSummaryMarkdown(results) {
 }
 
 function runAll(repoRoot) {
+  const modules = discoverGoModules(repoRoot)
   const results = []
   let hasBlocking = false
 
-  for (const mod of GO_MODULES) {
+  for (const mod of modules) {
     const cwd = path.join(repoRoot, mod.dir)
     const proc = spawnSync('govulncheck', mod.args, {
       cwd,

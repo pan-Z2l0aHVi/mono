@@ -32,6 +32,7 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
           fetch-depth: 2
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-deps
         with:
@@ -88,14 +89,13 @@ jobs:
           mise-install: ${{ matrix.hasBackend && 'node pnpm go' || 'node pnpm' }}
           go-cache: ${{ matrix.hasBackend && 'true' || 'false' }}
 
-      - name: Build extension SDK and target extension
+      - name: Build target extension and workspace dependencies
         shell: bash
         env:
           PACKAGE_NAME: ${{ matrix.packageName }}
         run: |
           set -euo pipefail
-          pnpm --filter @greypan/interweave-extension-sdk build
-          pnpm --filter "$PACKAGE_NAME" build
+          pnpm exec turbo build --filter="$PACKAGE_NAME"
 
       - name: Build cross-platform Go backend binaries
         if: matrix.hasBackend == true
@@ -118,7 +118,7 @@ jobs:
             mkdir -p "$OUT_DIR"
             (
               cd "${EXT_DIR}/backend"
-              CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags="-s -w" -o "${OUT_DIR}/${BIN_NAME}" .
+              CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -buildvcs=false -ldflags="-s -w" -o "${OUT_DIR}/${BIN_NAME}" .
             )
           done
 

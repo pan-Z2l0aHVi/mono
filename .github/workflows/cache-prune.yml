@@ -1,11 +1,15 @@
 name: Prune Actions Caches
 
-# 在 main 预热缓存完成后裁剪默认分支受管冗余缓存，将仓库活跃缓存压回 10 GB 配额安全线内。
+# 在 main 预热缓存完成后及每 4 天错峰兜底裁剪默认分支受管冗余缓存，将仓库活跃缓存压回 10 GB 配额安全线内。
 # 独立成低频写权限 workflow，确保 ci.yml 保持全文件只读不变量（ADR-0011）。
 on:
   workflow_run:
     workflows: [CI]
+    branches: [main]
     types: [completed]
+  schedule:
+    # 与 ci.yml 0 4 */4 * * 错开 2 小时，清理上次因 15m 创建保护窗跳过的滞留缓存。
+    - cron: '0 6 */4 * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -28,7 +32,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'skipped' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) }}
 
     steps:
       - name: Require main ref for workflow_dispatch
@@ -42,11 +46,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-deps
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
+          sparse-checkout: .github
 
       - name: Prune redundant Actions caches
         env:

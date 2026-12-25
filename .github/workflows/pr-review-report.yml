@@ -37,11 +37,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-deps
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
+          sparse-checkout: |
+            .github
+            .claude
+            skills
+            .agents/skills-vendored
 
       - uses: ./.github/actions/stage-pr-review-inputs
 
@@ -64,8 +64,9 @@ jobs:
   auto-retry-empty-review:
     name: Auto-rerun empty review output
     # 独立 workflow_run-only job：隔离 actions: write，避免 issue_comment 路径触及动作写权限。
+    # 仅在首轮 attempt 的失败 CI 上触发，95%+ 绿灯 CI 与重跑后 attempt 直接 0s 跳过（attempt>=2 的 exhausted 状态由 reconcile-report 纯函数补算）。
     needs: [resolve-target]
-    if: ${{ github.event_name == 'workflow_run' && needs.resolve-target.outputs.pull_number != '' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 && github.run_attempt == 1 && needs.resolve-target.outputs.pull_number != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -79,11 +80,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-deps
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
+          sparse-checkout: |
+            .github
+            .claude
+            skills
+            .agents/skills-vendored
 
       - uses: ./.github/actions/stage-pr-review-inputs
 
@@ -131,11 +132,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-deps
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
+          sparse-checkout: |
+            .github
+            .claude
+            skills
+            .agents/skills-vendored
 
       - uses: ./.github/actions/stage-pr-review-inputs
 
@@ -169,6 +170,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           WORKFLOW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
           PULL_STATE: ${{ needs.resolve-target.outputs.pull_state }}
@@ -205,12 +207,12 @@ jobs:
               echo '- 这不是「没有结论」，是写回 job 自己的故障：先看 `Download review findings` 的 error 注释。'
             } >> "$GITHUB_STEP_SUMMARY"
             if [[ "${PULL_STATE:-}" == "open" ]]; then
-              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${WORKFLOW_RUN_HEAD_SHA}" \
                 -f state=failure \
                 -f context='PR review reported' \
                 -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
                 -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID" >/dev/null || true
-              gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.workflow_run.head_sha }}" \
+              gh api "repos/$GITHUB_REPOSITORY/statuses/${WORKFLOW_RUN_HEAD_SHA}" \
                 -f state=failure \
                 -f context='PR review clearance' \
                 -f description="Review artifacts unreadable for PR #$PULL_NUMBER" \
@@ -224,22 +226,11 @@ jobs:
             echo ''
             echo "触发 run [#$WORKFLOW_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$WORKFLOW_RUN_ID) 没有审查产物，因此本次没有任何结论可写回（run 结论：\`$WORKFLOW_RUN_CONCLUSION\`）。"
             echo ''
-            echo '- 常见原因：`fast-check` 先失败，`PR review` 没有运行；或审查 job 自己没跑成。'
+            echo '- 常见原因：审查 job 自身未运行或执行失败。'
             echo '- 结论是否拦合并由该 CI run 里的 `PR review gate` 判定，与本运行的颜色无关。'
             echo '- 排查顺序见 `.github/pr-review/README.md` 的「排查顺序」。'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=PR review report skipped::run $WORKFLOW_RUN_ID has no review findings artifact, so there is no conclusion to write back"
-
-      - name: Probe comment permission
-        if: success() && steps.findings.outcome == 'success'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PULL_NUMBER: ${{ needs.resolve-target.outputs.pull_number }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PULL_NUMBER/comments?per_page=1" >/dev/null
-          echo "comment API is reachable; the reconcile step reports any write denial with a permission checklist"
 
       - name: Resolve gate override decision
         id: gate_decision
@@ -249,6 +240,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_RUN_ID: ${{ steps.ci_run.outputs.run_id }}
           WORKFLOW_RUN_ATTEMPT: ${{ steps.ci_run.outputs.run_attempt }}
+          PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
         run: node "$RUNNER_TEMP/trusted/scripts/pr-review.mjs" resolve-gate-decision
 
       - name: Download gate override decision
@@ -274,8 +266,11 @@ jobs:
           PR_REVIEW_SKIP_REASON: ${{ steps.ci_run.outputs.skip_reason }}
           PR_REVIEW_RUN_CONCLUSION: ${{ steps.ci_run.outputs.run_conclusion }}
           WORKFLOW_RUN_ID: ${{ steps.ci_run.outputs.run_id }}
+          WORKFLOW_RUN_ATTEMPT: ${{ steps.ci_run.outputs.run_attempt }}
+          WORKFLOW_REPORT_ATTEMPT: ${{ github.run_attempt }}
           PR_REVIEW_AUTO_RETRY_STATE: ${{ needs.auto-retry-empty-review.outputs.state }}
           PR_REVIEW_AUTO_RETRY_OUTCOME: ${{ needs.auto-retry-empty-review.outputs.outcome }}
+          PR_REVIEW_AUTO_RETRY_JOB_RESULT: ${{ needs.auto-retry-empty-review.result }}
           PR_REVIEW_CONCLUSION_DIR: ${{ runner.temp }}/pr-review
           PR_REVIEW_DECISION_DIR: ${{ runner.temp }}/pr-review-gate-decision
           PR_REVIEW_COMMENT_ID: ${{ github.event.comment.id }}
@@ -299,11 +294,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-deps
-        with:
-          mise-install: 'node'
-          skip-install: 'true'
+          sparse-checkout: |
+            .github
+            .claude
+            skills
+            .agents/skills-vendored
 
       - uses: ./.github/actions/stage-pr-review-inputs
 
