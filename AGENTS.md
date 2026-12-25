@@ -7,7 +7,6 @@ pnpm + Turborepo monorepo（包与应用索引见 [`ARCHITECTURE.md`](ARCHITECTU
 - **禁止手写或手改入库生成物**：只允许运行对应 generator 产生 diff；清单与重生入口见 [`generated-artifacts.md`](docs/agents/generated-artifacts.md)。
 - **禁止改动工具链与敏感配置**：不得读写 `.env*`/凭证，不得改写 `.npmrc`、`.mise.toml` 的 registry/mirror 或任何 Git 配置（`apps-sparse-checkout` 管理 worktree sparse config 除外）。
 - **任务 worktree 隔离**：一个可变任务对应一个独立 worktree；不得在共享主工作区执行 `git switch`、`git checkout`、`git stash`、`git reset` 或 `git clean`。
-- **测试证据默认不入库**：`**/__screenshots__/` 与 `**/.vitest-attachments/` 已由 `.gitignore` 忽略，仅在明确要求更新视觉基线时例外（勿随意 `git add -f`）。
 - **指令文档语言**：根与包级 `AGENTS.md`、`docs/adr/`、`docs/agents/`、`.agents/rules/` 与自撰 skill 用中文；技术术语、命令、路径与包名保留英文。第三方 `.agents/skills-vendored/` 保持上游原文，冲突时以本仓为准。
 - **工具链外壳**：未激活 mise 的 shell 中，执行 turbo 或调用被钉工具（node/pnpm/go/wails3）须用 `mise exec --` 包装（例外见 [environment.md](docs/agents/environment.md#mise-exec缓存与排障)）。
 

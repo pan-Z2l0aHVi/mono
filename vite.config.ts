@@ -37,7 +37,8 @@ const RESTRICT_MONOREPO_KIT_SRC = {
   patterns: [
     {
       group: ['@greypan/monorepo-kit/src', '@greypan/monorepo-kit/src/**'],
-      message: '消费方只能经包名读取 dist/，禁止跨包引用 @greypan/monorepo-kit/src。'
+      message:
+        '消费方只能经包名读取 dist/，禁止跨包引用 @greypan/monorepo-kit/src（避免绕过构建产物与 exports 边界，且纯 Node 脚本无法直接加载未编译的 .ts 源码）。'
     }
   ]
 }
@@ -45,13 +46,15 @@ const RESTRICT_MONOREPO_KIT_ALL = {
   paths: [
     {
       name: '@greypan/monorepo-kit',
-      message: 'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖，仅使用 Node 内置模块与同目录相对导入。'
+      message:
+        'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖（需由系统 node 直接执行且不依赖构建产物），仅使用 Node 内置模块与同目录相对导入。'
     }
   ],
   patterns: [
     {
       group: ['@greypan/monorepo-kit/**'],
-      message: 'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖，仅使用 Node 内置模块与同目录相对导入。'
+      message:
+        'hooks 与 pre-push 启动层必须保持零 @greypan/monorepo-kit 依赖（需由系统 node 直接执行且不依赖构建产物），仅使用 Node 内置模块与同目录相对导入。'
     }
   ]
 }

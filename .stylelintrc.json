@@ -19,7 +19,12 @@
     "declaration-empty-line-before": null,
     "custom-property-empty-line-before": null,
     "import-notation": "string",
-    "unit-disallowed-list": ["rem"]
+    "unit-disallowed-list": [
+      ["rem"],
+      {
+        "message": "Use px instead of rem so component sizing stays independent of host root font-size."
+      }
+    ]
   },
   "overrides": [
     {
@@ -42,7 +47,12 @@
     {
       "files": ["packages/app-scrollbars/**/*.{css,scss,less,vue}"],
       "rules": {
-        "selector-pseudo-element-disallowed-list": ["/^-webkit-scrollbar/"]
+        "selector-pseudo-element-disallowed-list": [
+          ["/^-webkit-scrollbar/"],
+          {
+            "message": "Do not style ::-webkit-scrollbar; it disables native overlay scrollbars and reserves fixed layout width."
+          }
+        ]
       }
     }
   ]
