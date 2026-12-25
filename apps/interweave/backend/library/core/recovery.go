@@ -189,7 +189,7 @@ func (s *Library) ScanRecovery(ctx context.Context, sourceIDs []string, director
 				return nil
 			}
 			visitedPaths[path] = true
-			if owner, taken := occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(path))]; taken && !targetIDs[owner] {
+			if owner, taken := occupiedOwners[pathIdx.KeyRegular(path)]; taken && !targetIDs[owner] {
 				return nil
 			}
 			state := fingerprintInfo(path, info)
@@ -310,6 +310,7 @@ type scanAggregator struct {
 	byHash         map[string][]int
 	byName         map[string][]int
 	occupiedOwners map[string]string
+	pathIdx        *filePathIndex
 
 	progress     RecoveryProgress
 	visitedFiles map[string]bool
@@ -325,6 +326,7 @@ type scanAggregator struct {
 func newScanAggregator(ctx context.Context, targets []recoveryTarget, byIdentity, byHash, byName map[string][]int, occupiedOwners map[string]string, report func(RecoveryProgress, *RecoveryCandidate)) *scanAggregator {
 	return &scanAggregator{
 		ctx: ctx, targets: targets, byIdentity: byIdentity, byHash: byHash, byName: byName, occupiedOwners: occupiedOwners,
+		pathIdx:      newFilePathIndex(nil),
 		visitedFiles: map[string]bool{},
 		matched:      map[string]map[string]bool{},
 		resolved:     map[string]hashOutcome{},
@@ -430,7 +432,7 @@ func (a *scanAggregator) evaluatePrechecked(item scanItem, hash string, statOK b
 func (a *scanAggregator) collectReasons(item scanItem, hash string) []recoveryHit {
 	var hits []recoveryHit
 	pos := map[int]int{}
-	pathOwner, pathTaken := a.occupiedOwners[PlatformPathKey(ResolvePathForSyncComparison(item.path))]
+	pathOwner, pathTaken := a.occupiedOwners[a.pathIdx.Key(item.path)]
 	add := func(i int, reason string) {
 		if pathTaken && pathOwner != a.targets[i].source.ID {
 			return

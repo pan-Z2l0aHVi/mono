@@ -184,7 +184,7 @@ func (TagStore) ListWithCountsFiltered(ctx context.Context, q Queryer, prefixLik
 	whereClause := ""
 	var whereArgs []any
 	if prefixLike != "" {
-		whereClause = ` WHERE t.name LIKE ? ESCAPE ''`
+		whereClause = ` WHERE t.name LIKE ? ESCAPE '\'`
 		whereArgs = append(whereArgs, prefixLike)
 	}
 

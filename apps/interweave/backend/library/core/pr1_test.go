@@ -140,5 +140,16 @@ func TestPR1BoundedMapSnapshotAndCreateBoundedOrder(t *testing.T) {
 			}
 		}()
 	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for k := 0; k < 5; k++ {
+			fp := filepath.Join(dir, string(rune('m'+k))+".txt")
+			_ = os.WriteFile(fp, []byte("w"), 0o644)
+			if _, err := lib.CreateResourcesBounded(ctx, []CreateResourceInput{{Kind: storage.SourceTypeFile, Location: fp}}, 50); err != nil {
+				t.Errorf("concurrent CreateResourcesBounded: %v", err)
+			}
+		}
+	}()
 	wg.Wait()
 }

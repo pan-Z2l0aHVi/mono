@@ -35,7 +35,7 @@ func withHash(state fileFingerprint, hash string) fileFingerprint {
 }
 
 // 哈希读缓冲池：128KB 在 read() 系统调用次数与常驻内存之间取平衡。
-// 恢复扫描（≤ 4 worker）与回填（≤ 2 worker）可并发，全池峰值约 6 × 128KB ≈ 768KB。
+// 恢复扫描（≤ 4 worker）与回填（4~8 worker，按 GOMAXPROCS 缩放）可并发，全池峰值约 12 × 128KB ≈ 1.5MB。
 const defaultBackfillStopTimeout = 2 * time.Second
 
 func waitDoneWithTimeout(done <-chan struct{}, timeout time.Duration, label string) {
@@ -272,8 +272,8 @@ type backfillResult struct {
 
 // Backfill 为库内已可用的文件 Source 补齐指纹，由装配层在启动时调度。
 // 先用 7 列全量只读查询做预过滤：位置未变、属性一致且已有 hash 的文件直接跳过，
-// 冷启动未变更时只有一次只读查询、零写事务；需要哈希的文件以低并发计算
-// （不与首屏缩略图抢 I/O），主控协程攒满一批经单次事务条件 CAS 写回，
+// 冷启动未变更时只有一次只读查询、零写事务；需要哈希的文件按有界并发（4~8 worker）计算，
+// 主控协程攒满一批经单次事务条件 CAS 写回，
 // 滞留批次不会覆盖前台 RefreshSource / Watcher 并发写入的新指纹。
 // 哈希失败（读错误或 TOCTOU 失配）的文件仍回写属性快照（hash 留空），
 // 与旧行为一致：identity 匹配不依赖 hash 成功。

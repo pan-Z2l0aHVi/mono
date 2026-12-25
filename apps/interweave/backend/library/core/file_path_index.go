@@ -167,15 +167,6 @@ func (idx *filePathIndex) UpdateMove(oldPath, newPath string, sourceID string) {
 	idx.byKey[newKey] = append(idx.byKey[newKey], moved)
 }
 
-// RecordNew 在新文件 Source 事务提交后登记到操作级索引。
-func (idx *filePathIndex) RecordNew(src Source) {
-	if src.IsEmpty() {
-		return
-	}
-	key := idx.Key(src.Location)
-	idx.byKey[key] = append(idx.byKey[key], src)
-}
-
 // Invalidate 在事务失败时使指定路径及其目录缓存失效，防止后续误判。
 func (idx *filePathIndex) Invalidate(raw string) {
 	clean := filepath.Clean(strings.TrimSpace(raw))

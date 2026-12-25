@@ -277,3 +277,43 @@ func TestWithReadTxConcurrentSnapshotDoesNotSerialize(t *testing.T) {
 		}
 	}
 }
+
+func TestTagStoreListWithCountsFilteredPrefixEscape(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "prefix.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+
+	now := time.Now().UnixMilli()
+	if _, err := db.SqlDB().ExecContext(ctx, `INSERT INTO resources (id, title, note, created_at, updated_at) VALUES ('r-1', 'r-1', '', ?, ?)`, now, now); err != nil {
+		t.Fatalf("insert resource: %v", err)
+	}
+	for i, name := range []string{"100%_real", "100x_fake", "foo_bar", "foo-bar"} {
+		tid := fmt.Sprintf("t-%d", i)
+		if _, err := db.SqlDB().ExecContext(ctx, `INSERT INTO tags (id, name, created_at) VALUES (?, ?, ?)`, tid, name, now); err != nil {
+			t.Fatalf("insert tag %s: %v", name, err)
+		}
+		if _, err := db.SqlDB().ExecContext(ctx, `INSERT INTO taggings (resource_id, tag_id, created_at) VALUES ('r-1', ?, ?)`, tid, now); err != nil {
+			t.Fatalf("insert tagging %s: %v", name, err)
+		}
+	}
+
+	tagStore := TagStore{}
+	items, total, err := tagStore.ListWithCountsFiltered(ctx, db.SqlDB(), `100\%\_%`, nil, nil, 50, 0)
+	if err != nil {
+		t.Fatalf("ListWithCountsFiltered escaped prefix: %v", err)
+	}
+	if total != 1 || len(items) != 1 || items[0].Tag.Name != "100%_real" {
+		t.Fatalf("expected only 100%%_real, got total=%d items=%+v", total, items)
+	}
+
+	items2, total2, err := tagStore.ListWithCountsFiltered(ctx, db.SqlDB(), `foo\_%`, nil, nil, 50, 0)
+	if err != nil {
+		t.Fatalf("ListWithCountsFiltered underscore prefix: %v", err)
+	}
+	if total2 != 1 || len(items2) != 1 || items2[0].Tag.Name != "foo_bar" {
+		t.Fatalf("expected only foo_bar, got total=%d items=%+v", total2, items2)
+	}
+}
