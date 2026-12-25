@@ -453,3 +453,46 @@ func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }
+
+func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
+	pr, pw := io.Pipe()
+	chunks := [][]byte{
+		[]byte("chunk-1-"),
+		[]byte("chunk-2-"),
+		[]byte("chunk-3-"),
+		[]byte("chunk-4-"),
+		[]byte("chunk-5"),
+	}
+	want := bytes.Join(chunks, nil)
+	wantHash := sha256.Sum256(want)
+	wantDigest := hex.EncodeToString(wantHash[:])
+
+	go func() {
+		defer pw.Close()
+		for i, chunk := range chunks {
+			if i > 0 {
+				time.Sleep(20 * time.Millisecond)
+			}
+			if _, err := pw.Write(chunk); err != nil {
+				return
+			}
+		}
+	}()
+
+	var out bytes.Buffer
+	hasher := sha256.New()
+	// 总耗时约 80ms（大于 50ms 空闲超时），但每次分块间隔 20ms < 50ms，必须正常完成。
+	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 50*time.Millisecond, nil)
+	if err != nil {
+		t.Fatalf("expected nil error for active stream, got %v", err)
+	}
+	if downloaded != int64(len(want)) {
+		t.Fatalf("downloaded = %d, want %d", downloaded, len(want))
+	}
+	if !bytes.Equal(out.Bytes(), want) {
+		t.Fatalf("output mismatch: got %q, want %q", out.String(), string(want))
+	}
+	if gotDigest := hex.EncodeToString(hasher.Sum(nil)); gotDigest != wantDigest {
+		t.Fatalf("sha256 mismatch: got %s, want %s", gotDigest, wantDigest)
+	}
+}

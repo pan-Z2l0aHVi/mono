@@ -17,7 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/proxyfallback"
@@ -758,12 +758,34 @@ func streamWithIdleTimeout(
 	})
 	defer stopCancel()
 
-	var idleTimedOut atomic.Bool
-	idleTimer := time.AfterFunc(idleTimeout, func() {
-		idleTimedOut.Store(true)
+	var (
+		mu           sync.Mutex
+		finished     bool
+		idleTimedOut bool
+		lastActivity = time.Now()
+		idleTimer    *time.Timer
+	)
+	idleTimer = time.AfterFunc(idleTimeout, func() {
+		mu.Lock()
+		if finished {
+			mu.Unlock()
+			return
+		}
+		if elapsed := time.Since(lastActivity); elapsed < idleTimeout {
+			idleTimer.Reset(idleTimeout - elapsed)
+			mu.Unlock()
+			return
+		}
+		idleTimedOut = true
+		mu.Unlock()
 		_ = body.Close()
 	})
-	defer idleTimer.Stop()
+	defer func() {
+		mu.Lock()
+		finished = true
+		idleTimer.Stop()
+		mu.Unlock()
+	}()
 
 	limited := io.LimitReader(body, maxInstallerBytes+1)
 	buf := make([]byte, 32*1024)
@@ -773,9 +795,12 @@ func streamWithIdleTimeout(
 	for {
 		n, readErr := limited.Read(buf)
 		if n > 0 {
-			if !idleTimedOut.Load() {
+			mu.Lock()
+			if !idleTimedOut {
+				lastActivity = time.Now()
 				idleTimer.Reset(idleTimeout)
 			}
+			mu.Unlock()
 			downloaded += int64(n)
 			if downloaded > maxInstallerBytes {
 				return downloaded, errors.New("安装包体积超出 512 MB 安全上限，已中止下载")
@@ -796,7 +821,10 @@ func streamWithIdleTimeout(
 			if ctx.Err() != nil {
 				return downloaded, fmt.Errorf("下载中断: %w", ctx.Err())
 			}
-			if idleTimedOut.Load() {
+			mu.Lock()
+			timedOut := idleTimedOut
+			mu.Unlock()
+			if timedOut {
 				return downloaded, fmt.Errorf("下载中断: %w", errDownloadIdleTimeout)
 			}
 			return downloaded, fmt.Errorf("下载中断: %w", readErr)
