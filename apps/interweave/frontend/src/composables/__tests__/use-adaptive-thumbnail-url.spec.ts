@@ -325,4 +325,65 @@ describe('useAdaptiveThumbnailUrl', () => {
       host.remove()
     }
   })
+
+  it('暴露 effectiveSize 并在 targetRef 切换时立即同步新容器尺寸或回退到 fallback', async () => {
+    let api!: ReturnType<typeof useAdaptiveThumbnailUrl>
+    const elRef = ref<HTMLElement | null>(null)
+    const fallbackW = ref(200)
+    const fallbackH = ref(160)
+
+    const Comp = defineComponent({
+      setup() {
+        api = useAdaptiveThumbnailUrl({
+          targetRef: elRef,
+          baseUrl: '/resource-thumbnail/src-effective',
+          fallbackWidth: fallbackW,
+          fallbackHeight: fallbackH,
+          debounceMs: 100
+        })
+        return () => h('div')
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(Comp)
+    app.mount(host)
+
+    const firstEl = document.createElement('div')
+    const secondEl = document.createElement('div')
+    const thirdEl = document.createElement('div')
+    Object.defineProperty(secondEl, 'clientWidth', { configurable: true, value: 360 })
+    Object.defineProperty(secondEl, 'clientHeight', { configurable: true, value: 480 })
+    host.append(firstEl, secondEl, thirdEl)
+
+    try {
+      // 1. 未测量前使用 fallback 尺寸
+      expect(api.effectiveSize.value).toEqual({ width: 200, height: 160 })
+
+      // 2. 绑定 firstEl 并通过 ResizeObserver 上报新尺寸
+      elRef.value = firstEl
+      await nextTick()
+      const ro = MockResizeObserver.instances[0]!
+      ro.trigger(firstEl, 320, 240)
+      vi.advanceTimersByTime(100)
+      await nextTick()
+      expect(api.effectiveSize.value).toEqual({ width: 320, height: 240 })
+
+      // 3. 切换到已布局的 secondEl：立即同步新元素 clientWidth/clientHeight，不残留旧尺寸
+      elRef.value = secondEl
+      await nextTick()
+      expect(api.effectiveSize.value).toEqual({ width: 360, height: 480 })
+
+      // 4. 切换到未布局（0x0）的 thirdEl：清空旧测量值并回退到当前 fallback
+      fallbackW.value = 260
+      fallbackH.value = 200
+      elRef.value = thirdEl
+      await nextTick()
+      expect(api.effectiveSize.value).toEqual({ width: 260, height: 200 })
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

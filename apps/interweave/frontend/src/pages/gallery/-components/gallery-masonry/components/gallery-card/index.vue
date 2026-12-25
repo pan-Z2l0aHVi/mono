@@ -7,6 +7,7 @@ import AdaptiveThumbnailSlots from '@/components/adaptive-thumbnail-slots/index.
 import type { ResourceDownloadProgress } from '@/composables/download-progress'
 import { hasEditableFocus } from '@/composables/plain-text-clipboard'
 import { useAdaptiveThumbnailUrl } from '@/composables/use-adaptive-thumbnail-url'
+import { computeGallerySpinnerSize } from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/utils/spinner-size'
 import { useDelayedLoading } from '@/pages/gallery/-components/gallery-masonry/components/gallery-card/utils/use-delayed-loading'
 import { formatMediaDuration, GALLERY_CARD_SIZE_WIDTH, type GalleryCardSize } from '@/stores/gallery'
 import type { ResourceView } from '@/stores/library'
@@ -264,6 +265,10 @@ const fallbackIconSize = computed(() => {
   return 46
 })
 
+const loadingSpinnerSize = computed(() =>
+  computeGallerySpinnerSize(adaptive.effectiveSize.value.width, adaptive.effectiveSize.value.height)
+)
+
 function handleCardClick() {
   if (props.editingName) return
   if (props.selectionMode) {
@@ -433,7 +438,7 @@ const mediaBadgeClass =
             class="absolute inset-0 flex items-center justify-center pointer-events-none"
           >
             <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
-            <web-ui-spinner :size="18" class="relative z-[1]" />
+            <web-ui-spinner :size="loadingSpinnerSize" class="relative z-[1]" />
           </div>
           <AdaptiveThumbnailSlots
             v-if="serverThumbActive"
@@ -475,7 +480,7 @@ const mediaBadgeClass =
           class="absolute inset-0 flex items-center justify-center pointer-events-none"
         >
           <div class="absolute inset-0 bg-black/8 dark:bg-white/10 animate-pulse" />
-          <web-ui-spinner :size="20" class="relative z-[1]" />
+          <web-ui-spinner :size="loadingSpinnerSize" class="relative z-[1]" />
         </div>
 
         <AdaptiveThumbnailSlots
@@ -516,6 +521,7 @@ const mediaBadgeClass =
         :active="canPlayHoverVideo"
         :src="originalMediaUrl"
         :effective-duration-ms="effectiveDurationMs"
+        :spinner-size="loadingSpinnerSize"
         @meta-observed="handleVideoMetaObserved"
         @playback-change="handleVideoPlaybackChange"
         @playback-error="handleVideoPlaybackError"
