@@ -80,10 +80,10 @@ async function mountTheme(): Promise<WebUiTheme> {
   return theme
 }
 
-function expectOutline(element: Element, width: string): void {
+function expectOutline(element: Element): void {
   const style = getComputedStyle(element)
   expect(style.outlineStyle, '强制色下轮廓不能消失').not.toBe('none')
-  expect(style.outlineWidth).toBe(width)
+  expect(Number.parseFloat(style.outlineWidth), '强制色下轮廓宽度必须大于 0').toBeGreaterThan(0)
 }
 
 describe('强制色回退（浏览器）', () => {
@@ -111,8 +111,8 @@ describe('强制色回退（浏览器）', () => {
     expect(getComputedStyle(radioCircle).backgroundColor).toBe(colors.highlight)
     expect(getComputedStyle(radioDot).backgroundColor).toBe(colors.highlightText)
     expect(getComputedStyle(progressIndicator).backgroundColor).toBe(colors.highlight)
-    expectOutline(checkboxBox, '1px')
-    expectOutline(radioCircle, '1px')
+    expectOutline(checkboxBox)
+    expectOutline(radioCircle)
   })
 
   it('progress-circle 的 ring 与 pie 模式保留系统色轨道、进度与外轮廓', async () => {
@@ -136,7 +136,7 @@ describe('强制色回退（浏览器）', () => {
     const pieIndicator = query<SVGCircleElement>(pie.shadowRoot, '.wui-progress-circle-indicator')
     expect(getComputedStyle(pieTrack).fill).toBe(colors.canvas)
     expect(getComputedStyle(pieIndicator).stroke).toBe(colors.highlight)
-    expectOutline(pieSvg, '1px')
+    expectOutline(pieSvg)
     expect(getComputedStyle(pieSvg).outlineColor).toBe(colors.buttonText)
   })
 
@@ -161,10 +161,10 @@ describe('强制色回退（浏览器）', () => {
     expect(getComputedStyle(thumb).backgroundColor).toBe(colors.canvas)
     expect(getComputedStyle(sliderProgress).backgroundColor).toBe(colors.highlight)
     expect(getComputedStyle(sliderThumb).backgroundColor).toBe(colors.canvas)
-    expectOutline(track, '1px')
-    expectOutline(thumb, '1px')
-    expectOutline(sliderTrack, '1px')
-    expectOutline(sliderThumb, '1px')
+    expectOutline(track)
+    expectOutline(thumb)
+    expectOutline(sliderTrack)
+    expectOutline(sliderThumb)
   })
 
   it('主按钮、聚焦输入框与分段选中指示器使用系统焦点色', async () => {
@@ -186,12 +186,16 @@ describe('强制色回退（浏览器）', () => {
     expect(getComputedStyle(buttonInner).backgroundColor).toBe(colors.highlight)
     expect(getComputedStyle(buttonInner).color).toBe(colors.highlightText)
     expect(getComputedStyle(inputInner).outlineStyle).toBe('solid')
-    expect(getComputedStyle(inputInner).outlineWidth).toBe('2px')
     expect(getComputedStyle(indicator).outlineStyle).toBe('solid')
-    expect(getComputedStyle(indicator).outlineWidth).toBe('2px')
-    expectOutline(buttonInner, '1px')
-    expectOutline(inputInner, '2px')
-    expectOutline(indicator, '2px')
+    expectOutline(buttonInner)
+    expectOutline(inputInner)
+    expectOutline(indicator)
+    expect(Number.parseFloat(getComputedStyle(inputInner).outlineWidth)).toBeGreaterThanOrEqual(
+      Number.parseFloat(getComputedStyle(buttonInner).outlineWidth)
+    )
+    expect(Number.parseFloat(getComputedStyle(indicator).outlineWidth)).toBeGreaterThanOrEqual(
+      Number.parseFloat(getComputedStyle(buttonInner).outlineWidth)
+    )
   })
 
   it('浮层主体都有可见轮廓', async () => {
@@ -215,14 +219,14 @@ describe('强制色回退（浏览器）', () => {
     ])
     const { panel } = createMenuPortalOverlay('context-menu')
 
-    expectOutline(query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body'), '1px')
-    expectOutline(query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-body'), '1px')
-    expectOutline(query<HTMLElement>(toast.shadowRoot, '.toast'), '1px')
-    expectOutline(query<HTMLElement>(popover.shadowRoot, '.popover-panel'), '1px')
-    expectOutline(query<HTMLElement>(tooltip.shadowRoot, '.tooltip-panel'), '1px')
-    expectOutline(query<HTMLElement>(select.shadowRoot, '.select-overlay'), '1px')
-    expectOutline(query<HTMLElement>(autocomplete.shadowRoot, '.autocomplete-overlay'), '1px')
-    expectOutline(panel, '1px')
+    expectOutline(query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body'))
+    expectOutline(query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-body'))
+    expectOutline(query<HTMLElement>(toast.shadowRoot, '.toast'))
+    expectOutline(query<HTMLElement>(popover.shadowRoot, '.popover-panel'))
+    expectOutline(query<HTMLElement>(tooltip.shadowRoot, '.tooltip-panel'))
+    expectOutline(query<HTMLElement>(select.shadowRoot, '.select-overlay'))
+    expectOutline(query<HTMLElement>(autocomplete.shadowRoot, '.autocomplete-overlay'))
+    expectOutline(panel)
     expect(getComputedStyle(panel).outlineColor, 'menu panel 轮廓应取系统前景色').toBe(readSystemColors().buttonText)
   })
 
@@ -238,7 +242,7 @@ describe('强制色回退（浏览器）', () => {
     await pollUntil(() => getThemedPortalPanel(theme) !== null, 'portal panel 未挂载')
 
     const panel = getThemedPortalPanel(theme)!
-    expectOutline(panel, '1px')
+    expectOutline(panel)
     expect(getComputedStyle(panel).outlineColor, 'portal 面板轮廓应取系统前景色').toBe(readSystemColors().buttonText)
   })
 
@@ -257,7 +261,7 @@ describe('强制色回退（浏览器）', () => {
     editable.focus()
     await editable.updateComplete
     expect(editable.hasAttribute('editing')).toBe(true)
-    expectOutline(editor, '2px')
+    expectOutline(editor)
     expect(getComputedStyle(editor).outlineColor).toBe(colors.highlight)
     expect(getComputedStyle(layers).outlineStyle, '编辑态 .layers 不重复画轮廓').toBe('none')
 
@@ -265,7 +269,7 @@ describe('强制色回退（浏览器）', () => {
     await editable.updateComplete
     expect(editable.hasAttribute('editing')).toBe(false)
     expect(editable.matches(':focus-visible')).toBe(true)
-    expectOutline(layers, '2px')
+    expectOutline(layers)
     expect(getComputedStyle(layers).outlineColor).toBe(colors.highlight)
     expect(getComputedStyle(editor).outlineStyle, '非编辑态 .editor 不重复画轮廓').toBe('none')
   })

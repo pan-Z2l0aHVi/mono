@@ -2,7 +2,7 @@ import '../../../components/drawer'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { getDialog } from '@/shared/test-utils'
+import { getDialog, pollUntil } from '@/shared/test-utils'
 
 import type { WebUiDrawer } from '../../../components/drawer'
 
@@ -17,15 +17,7 @@ function createDrawer(): WebUiDrawer {
 }
 
 function waitFor(condition: () => boolean, message: string, timeout = 5000): Promise<void> {
-  const deadline = performance.now() + timeout
-  return new Promise((resolve, reject) => {
-    const poll = () => {
-      if (condition()) return resolve()
-      if (performance.now() >= deadline) return reject(new Error(message))
-      setTimeout(poll, 25)
-    }
-    poll()
-  })
+  return pollUntil(condition, message, timeout)
 }
 
 afterEach(() => document.body.replaceChildren())

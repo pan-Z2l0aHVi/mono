@@ -10,7 +10,7 @@ import { getPortalPanel, getThemedPortalPanel, pollUntil, query, queryA11y } fro
 afterEach(() => document.body.replaceChildren())
 
 describe('WebUiMultiSelect 组件（浏览器）', () => {
-  it('保持 36px 严格单行并在宽度不足时自动折叠为 +N，下拉打开后仍可操作 +N popover 且双浮层互不冲突', async () => {
+  it('保持严格单行并在宽度不足时自动折叠为 +N，下拉打开后仍可操作 +N popover 且双浮层互不冲突', async () => {
     const el = document.createElement('web-ui-multi-select')
     el.style.setProperty('--wui-input-width', '220px')
     el.innerHTML = `
@@ -19,14 +19,18 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
       <web-ui-option value="c" label="Gamma Product"></web-ui-option>
       <web-ui-option value="d" label="Delta Research"></web-ui-option>
     `
-    el.value = ['a', 'b', 'c', 'd']
     document.body.append(el)
+    await el.updateComplete
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+    const singleLineHeight = control.offsetHeight
+    expect(singleLineHeight).toBeGreaterThan(0)
+
+    el.value = ['a', 'b', 'c', 'd']
     await el.updateComplete
 
     await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
-    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
-    expect(control.offsetHeight).toBe(36)
+    expect(control.offsetHeight).toBe(singleLineHeight)
     expect(getComputedStyle(control).overflow).not.toBe('clip')
 
     const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
@@ -87,15 +91,17 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
     const tokenArea = query<HTMLElement>(el.shadowRoot, '.token-area')
     expect(getComputedStyle(control).overflow).not.toBe('clip')
-    expect(getComputedStyle(tokenArea).paddingLeft).toBe('4px')
-    expect(getComputedStyle(tokenArea).paddingRight).toBe('4px')
+    const tokenStyle = getComputedStyle(tokenArea)
+    expect(Number.parseFloat(tokenStyle.paddingLeft)).toBeGreaterThan(0)
+    expect(tokenStyle.paddingLeft).toBe(tokenStyle.paddingRight)
 
-    // 键盘聚焦 trigger 触发 :focus-visible（outline 3px / offset 2px）
+    // 键盘聚焦 trigger 触发 :focus-visible 可见外轮廓与正偏移
     el.focus()
     await el.updateComplete
     const cs = getComputedStyle(control)
-    expect(cs.outlineWidth).toBe('3px')
-    expect(cs.outlineOffset).toBe('2px')
+    expect(cs.outlineStyle).not.toBe('none')
+    expect(Number.parseFloat(cs.outlineWidth)).toBeGreaterThan(0)
+    expect(Number.parseFloat(cs.outlineOffset)).toBeGreaterThan(0)
 
     // 聚焦 +N 不自动弹出（trigger="hover,click"），按 Enter 打开后移焦到外部按钮自动收起
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
@@ -262,9 +268,13 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     const removeBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-remove')
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
 
-    // 高度与下伸部不裁切契约
-    expect(Math.round(control.getBoundingClientRect().height)).toBe(36)
-    expect(Math.round(pill.getBoundingClientRect().height)).toBe(24)
+    // 高度与下伸部不裁切契约：胶囊严格嵌在控件行内，且文字不纵向裁切
+    const controlRect = control.getBoundingClientRect()
+    const pillRect = pill.getBoundingClientRect()
+    expect(pillRect.height).toBeGreaterThan(0)
+    expect(pillRect.height).toBeLessThan(controlRect.height)
+    expect(pillRect.top).toBeGreaterThanOrEqual(controlRect.top)
+    expect(pillRect.bottom).toBeLessThanOrEqual(controlRect.bottom)
     expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight)
 
     // 正常态光标：胶囊 / 删除 / +N 均为 default

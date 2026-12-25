@@ -1,7 +1,7 @@
 import '@/components/theme'
 
 import type { LitElement } from 'lit'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
@@ -706,13 +706,17 @@ describe('imagePreview 命令式 API（浏览器）', () => {
    * 进入 pending settle 的驱动路径。先证明 track 已启动过渡，避免下面取消用例
    * 只测到「settle 从未开始」的空集。
    */
-  async function startPendingSwipeSettle() {
+  async function startPendingSwipeSettle(options: { fakeSettleTimer?: boolean } = {}) {
     const { handle, host } = await openPreview({ swipe: true })
     const image = currentImage(host)
     await pollUntil(() => image.complete && image.offsetWidth > 0, 'image did not load')
     const stage = stageOf(image)
     await waitForStageSettled(stage)
 
+    if (options.fakeSettleTimer) {
+      // 只接管 320ms 兜底 setTimeout，不干预 rAF、CSS 动画和 pollUntil。
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    }
     stage.dispatchEvent(timedPointer('pointerdown', { clientX: 400, clientY: 300, timeStamp: 0 }))
     stage.dispatchEvent(timedPointer('pointermove', { clientX: 100, clientY: 300, timeStamp: 300 }))
     stage.dispatchEvent(timedPointer('pointerup', { clientX: 100, clientY: 300, timeStamp: 600 }))
@@ -728,51 +732,57 @@ describe('imagePreview 命令式 API（浏览器）', () => {
     return { handle, host, image, stage, track }
   }
 
-  // 观察窗口覆盖 320ms 兜底 timer；等待的目的是给「未取消的旧收尾」留出可失败边界。
-  async function waitPastSettleFallback() {
-    await new Promise(resolve => setTimeout(resolve, 400))
+  // 推进超过 320ms 兜底 timer；给「未取消的旧收尾」留出确定性可失败边界。
+  async function advancePastSettleFallback() {
+    await vi.advanceTimersByTimeAsync(400)
   }
 
   it('settle 途中 next() 只前进一张并取消旧收尾', async () => {
-    const { handle, host } = await startPendingSwipeSettle()
+    const { handle, host } = await startPendingSwipeSettle({ fakeSettleTimer: true })
+    try {
+      handle.next()
+      await host.updateComplete
+      expect(handle.index).toBe(1)
 
-    handle.next()
-    await host.updateComplete
-    expect(handle.index).toBe(1)
-
-    await waitPastSettleFallback()
-    expect(handle.index).toBe(1)
-
-    handle.close()
-    await handle.closed
+      await advancePastSettleFallback()
+      expect(handle.index).toBe(1)
+    } finally {
+      vi.useRealTimers()
+      handle.close()
+      await handle.closed
+    }
   })
 
   it('settle 途中 ArrowRight 只前进一张并取消旧收尾', async () => {
-    const { handle, host } = await startPendingSwipeSettle()
+    const { handle, host } = await startPendingSwipeSettle({ fakeSettleTimer: true })
+    try {
+      dialogElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await host.updateComplete
+      expect(handle.index).toBe(1)
 
-    dialogElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-    await host.updateComplete
-    expect(handle.index).toBe(1)
-
-    await waitPastSettleFallback()
-    expect(handle.index).toBe(1)
-
-    handle.close()
-    await handle.closed
+      await advancePastSettleFallback()
+      expect(handle.index).toBe(1)
+    } finally {
+      vi.useRealTimers()
+      handle.close()
+      await handle.closed
+    }
   })
 
   it('goTo(current) 取消带 pending commit 的收尾', async () => {
-    const { handle, host } = await startPendingSwipeSettle()
+    const { handle, host } = await startPendingSwipeSettle({ fakeSettleTimer: true })
+    try {
+      handle.goTo(0)
+      await host.updateComplete
+      expect(handle.index).toBe(0)
 
-    handle.goTo(0)
-    await host.updateComplete
-    expect(handle.index).toBe(0)
-
-    await waitPastSettleFallback()
-    expect(handle.index).toBe(0)
-
-    handle.close()
-    await handle.closed
+      await advancePastSettleFallback()
+      expect(handle.index).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      handle.close()
+      await handle.closed
+    }
   })
 
   it('settle 中当前图冒泡的 transform transitionend 不提前提交', async () => {
