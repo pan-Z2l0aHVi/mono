@@ -29,7 +29,8 @@
       "types": "./dist/testing/viewport.d.mts",
       "import": "./dist/testing/viewport.mjs"
     },
-    "./styles/markdown.css": "./dist/styles/markdown.css"
+    "./styles/markdown.css": "./dist/styles/markdown.css",
+    "./package.json": "./package.json"
   },
   "sideEffects": [
     "./dist/styles/markdown.css"

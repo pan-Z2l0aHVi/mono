@@ -20,7 +20,8 @@
     "./a11y": {
       "types": "./dist/a11y/index.d.ts",
       "import": "./dist/a11y/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "vp pack",

@@ -1,12 +1,18 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
 import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
-import { devHttpsPlugin, preloadChunksPlugin, testPorts, vendorCodeSplittingGroups } from '@greypan/monorepo-kit/vite'
+import {
+  baseTestConfig,
+  devHttpsPlugin,
+  preloadChunksPlugin,
+  resolveAppLogLevel,
+  resolveBuildEnv,
+  testPorts,
+  vendorCodeSplittingGroups
+} from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -18,7 +24,6 @@ import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
 import { wuchale } from 'wuchale/vite'
 
-const devCertDir = process.env.GREYPAN_DEV_CERT_DIR ?? join(homedir(), '.config', 'greypan', 'dev-certs')
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
 
 export const mdToMetaOptions: MdToMetaOptions[] = [
@@ -71,11 +76,10 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const { isCI, isVerbose } = resolveBuildEnv()
 
 export default defineConfig(({ command, mode }) => ({
-  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
+  logLevel: resolveAppLogLevel(command, mode),
   resolve: {
     tsconfigPaths: true
   },
@@ -113,11 +117,8 @@ export default defineConfig(({ command, mode }) => ({
     }
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    ...baseTestConfig(),
     maxWorkers: isCI ? 2 : undefined,
-    env: { CI: isCI ? 'true' : '' },
-    attachmentsDir: '.vitest-attachments',
     projects: [
       {
         extends: true,
@@ -215,7 +216,7 @@ export default defineConfig(({ command, mode }) => ({
     ]),
     tailwindcss(),
     preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
-    devHttpsPlugin({ certDir: devCertDir })
+    devHttpsPlugin()
   ],
   base: process.env.GITHUB_BASE_PATH || '/',
   css: {

@@ -28,7 +28,8 @@
     "./vite": {
       "types": "./dist/vite.d.mts",
       "import": "./dist/vite.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
     "md-to-meta": "./dist/cli-exec.mjs"

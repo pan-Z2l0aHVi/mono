@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('defineCatalogUsage', () => {
-  it('passes when every catalog entry is referenced by root, workspace, or overrides', async () => {
+  it('passes when every catalog entry is referenced and non-peer deps use catalog:/workspace:', async () => {
     const root = makeFixture({
       'pnpm-workspace.yaml': [
         'packages:',
@@ -48,7 +48,8 @@ describe('defineCatalogUsage', () => {
       }),
       'packages/a/package.json': JSON.stringify({
         name: '@test/a',
-        dependencies: { 'pkg-c': 'catalog:default' }
+        dependencies: { 'pkg-c': 'catalog:default', '@test/b': 'workspace:*' },
+        peerDependencies: { vue: '>=3.5.0' }
       })
     })
 
@@ -78,6 +79,53 @@ describe('defineCatalogUsage', () => {
     assert.equal(result.ok, false)
     if (!result.ok) {
       assert.match(result.error, /^deps: unused pnpm-workspace\.yaml catalog entries: @iconify-json\/si, browserslist$/)
+    }
+  })
+
+  it('fails closed when catalog contains duplicate keys', async () => {
+    const root = makeFixture({
+      'pnpm-workspace.yaml': ['packages:', '  - packages/*', '', 'catalog:', '  vite: ^8.0.0', "  'vite': ^8.1.0"].join(
+        '\n'
+      ),
+      'package.json': JSON.stringify({ name: 'root', devDependencies: { vite: 'catalog:' } }),
+      'packages/a/package.json': JSON.stringify({ name: '@test/a' })
+    })
+
+    const result = await defineCatalogUsage().make({ root, env: {} }).run()
+    assert.equal(result.ok, false)
+    if (!result.ok) {
+      assert.match(result.error, /^deps: pnpm-workspace\.yaml:6 duplicate catalog entry "vite"$/)
+    }
+  })
+
+  it('fails when dependencies, devDependencies, or optionalDependencies bypass catalog:/workspace:', async () => {
+    const root = makeFixture({
+      'pnpm-workspace.yaml': ['packages:', '  - packages/*', '', 'catalog:', '  used-pkg: ^1.0.0'].join('\n'),
+      'package.json': JSON.stringify({
+        name: 'root',
+        devDependencies: { 'used-pkg': 'catalog:', rogue: '^1.2.3' }
+      }),
+      'packages/a/package.json': JSON.stringify({
+        name: '@test/a',
+        dependencies: { direct: '2.0.0' },
+        optionalDependencies: { opt: '^0.5.0' },
+        peerDependencies: { react: '>=19.0.0' }
+      })
+    })
+
+    const result = await defineCatalogUsage().make({ root, env: {} }).run()
+    assert.equal(result.ok, false)
+    if (!result.ok) {
+      assert.match(result.error, /package\.json devDependencies\.rogue must use catalog: or workspace: protocol/)
+      assert.match(
+        result.error,
+        /packages\/a\/package\.json dependencies\.direct must use catalog: or workspace: protocol/
+      )
+      assert.match(
+        result.error,
+        /packages\/a\/package\.json optionalDependencies\.opt must use catalog: or workspace: protocol/
+      )
+      assert.doesNotMatch(result.error, /peerDependencies\.react/)
     }
   })
 

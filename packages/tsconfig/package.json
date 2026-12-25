@@ -1,6 +1,7 @@
 {
   "name": "@greypan/tsconfig",
   "version": "0.0.0",
+  "type": "module",
   "description": "Shared TypeScript configuration profiles for the monorepo",
   "license": "MIT",
   "repository": {

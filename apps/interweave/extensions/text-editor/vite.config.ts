@@ -9,8 +9,8 @@ const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
 
 const HOST_SHARED_EXTERNALS = HOST_SHARED_RUNTIME_MODULES.map(item => item.specifier)
 
-export default defineConfig({
-  logLevel: isVerbose ? 'info' : 'warn',
+export default defineConfig(({ command, mode }) => ({
+  logLevel: (command === 'serve' && mode !== 'test') || isVerbose ? 'info' : 'warn',
   plugins: [
     vue({
       template: {
@@ -40,4 +40,4 @@ export default defineConfig({
     env: { CI: isCI ? 'true' : '' },
     include: ['src/**/*.spec.ts']
   }
-})
+}))
