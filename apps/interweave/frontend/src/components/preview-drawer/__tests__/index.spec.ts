@@ -648,10 +648,13 @@ describe('PreviewDrawer', () => {
     const videoLoading = await mountDrawer(
       resourceOf(fileSource({ id: 'src-vid-load', location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
     )
-    const videoSpinnerSize = Number(videoLoading.host.querySelector('web-ui-spinner')?.getAttribute('size'))
+    const videoSpinner = videoLoading.host.querySelector('web-ui-spinner')
+    const videoSpinnerSize = Number(videoSpinner?.getAttribute('size'))
+    expect(videoSpinner?.getAttribute('variant')).toBe('box')
 
     const spinner = host.querySelector('web-ui-spinner')
     expect(spinner).not.toBeNull()
+    expect(spinner?.getAttribute('variant')).toBe('box')
     expect(Number(spinner?.getAttribute('size'))).toBeGreaterThan(0)
     expect(Number(spinner?.getAttribute('size'))).toBeLessThan(videoSpinnerSize)
     expect(spinner?.parentElement?.className).toContain('z-[5]')
@@ -671,6 +674,18 @@ describe('PreviewDrawer', () => {
     expect(host.querySelector('web-ui-spinner')).toBeNull()
     expect(host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
     expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+  })
+
+  it('音频与文本预览加载态 spinner 统一使用 box 变体', async () => {
+    const audioLoading = await mountDrawer(
+      resourceOf(fileSource({ id: 'src-aud-load', location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
+    )
+    expect(audioLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
+
+    const textLoading = await mountDrawer(
+      resourceOf(fileSource({ id: 'src-txt-load', location: '/tmp/notes.txt' }), ResourceKind.ResourceKindDocument)
+    )
+    expect(textLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
   })
 
   it('关闭抽屉、切换媒体或卸载时立即停止 video 与 audio 播放并清空 src', async () => {
