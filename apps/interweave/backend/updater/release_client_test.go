@@ -456,6 +456,7 @@ func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 
 func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	pr, pw := io.Pipe()
+	defer pr.Close()
 	chunks := [][]byte{
 		[]byte("chunk-1-"),
 		[]byte("chunk-2-"),
@@ -471,7 +472,7 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 		defer pw.Close()
 		for i, chunk := range chunks {
 			if i > 0 {
-				time.Sleep(20 * time.Millisecond)
+				time.Sleep(60 * time.Millisecond)
 			}
 			if _, err := pw.Write(chunk); err != nil {
 				return
@@ -481,8 +482,8 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 
 	var out bytes.Buffer
 	hasher := sha256.New()
-	// 总耗时约 80ms（大于 50ms 空闲超时），但每次分块间隔 20ms < 50ms，必须正常完成。
-	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 50*time.Millisecond, nil)
+	// 总耗时约 240ms（大于 200ms 空闲超时），但每次分块间隔 60ms < 200ms，留足调度裕量且必须正常完成。
+	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 200*time.Millisecond, nil)
 	if err != nil {
 		t.Fatalf("expected nil error for active stream, got %v", err)
 	}

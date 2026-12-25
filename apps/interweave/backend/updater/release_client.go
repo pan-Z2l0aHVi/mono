@@ -765,6 +765,7 @@ func streamWithIdleTimeout(
 		lastActivity = time.Now()
 		idleTimer    *time.Timer
 	)
+	mu.Lock()
 	idleTimer = time.AfterFunc(idleTimeout, func() {
 		mu.Lock()
 		if finished {
@@ -780,6 +781,7 @@ func streamWithIdleTimeout(
 		mu.Unlock()
 		_ = body.Close()
 	})
+	mu.Unlock()
 	defer func() {
 		mu.Lock()
 		finished = true
