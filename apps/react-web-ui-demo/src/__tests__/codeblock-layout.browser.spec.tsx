@@ -72,9 +72,16 @@ describe('代码卡布局（浏览器）', () => {
     await setViewport(1280, VIEWPORT_HEIGHT)
     await mountExampleDoc('progress')
 
-    const style = getComputedStyle(previewRoot('progress'))
-    // 5 档间距：本站 `--spacing` 为 4px。限宽类生效时 max-width 不再是 `none`。
-    expect(style.rowGap).toBe('20px')
+    const root = previewRoot('progress')
+    const style = getComputedStyle(root)
+    const spacingToken = getComputedStyle(document.documentElement).getPropertyValue('--spacing').trim()
+    const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const spacingUnitPx = spacingToken.endsWith('rem')
+      ? parseFloat(spacingToken) * rootFontSize
+      : parseFloat(spacingToken)
+    expect(spacingUnitPx).toBeGreaterThan(0)
+    // 5 档间距：按根 `--spacing` 令牌计算相对值，不硬编码像素；限宽类生效时 max-width 不再是 `none`。
+    expect(parseFloat(style.rowGap)).toBeCloseTo(5 * spacingUnitPx, 1)
     expect(style.maxWidth).not.toBe('none')
     expect(parseFloat(style.maxWidth)).toBeGreaterThan(0)
   })

@@ -131,7 +131,8 @@ describe('official-website 无障碍、键盘焦点与视口冒烟（浏览器�
     expect(collapses[0]!.open).toBe(true)
     expect(collapses[1]!.open).toBe(false)
 
-    const secondTrigger = collapses[1]!.querySelector<WebUiButton>('web-ui-button')!
+    const secondTrigger = collapses[1]!.querySelector<WebUiButton>('web-ui-button')
+    if (!secondTrigger) throw new Error('expected second FAQ collapse button')
     secondTrigger.shadowRoot?.querySelector('button')?.focus()
     await userEvent.keyboard('{Enter}')
     await expect.poll(() => collapses[1]!.open).toBe(true)
