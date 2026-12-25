@@ -1,9 +1,6 @@
 ---
-'@greypan/icons': minor
 '@greypan/interweave': patch
 ---
-
-Add `icon-park-outline:game-ps`, `icon-park-outline:puzzle`, and `lucide:package-open` icon exports to `@greypan/icons` (with `@iconify-json/uil` added to the catalog).
 
 Polish Interweave UI across extensions center, library/gallery filter panels, detail drawer, preview drawer, and dialogs:
 
