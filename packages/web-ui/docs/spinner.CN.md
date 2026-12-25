@@ -50,6 +50,80 @@ export default function Demo() {
 </template>
 ```
 
+### 视觉变体
+
+默认 `variant="icon"` 只渲染旋转图标；`variant="box"` 为图标增加类似 iOS HUD 风格的深色半透明圆角矩形背景与白色前景，叠加在图像或复杂内容区上方时依旧清晰可见。
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="icon"></web-ui-spinner>
+      </div>
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="box"></web-ui-spinner>
+      </div>
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="box" description="正在加载图像"></web-ui-spinner>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-6">
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="icon"></web-ui-spinner>
+    </div>
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="box"></web-ui-spinner>
+    </div>
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="box" description="正在加载图像"></web-ui-spinner>
+    </div>
+  </div>
+</template>
+```
+
 ### 描述文本
 
 通过 `description` 属性或 `description` slot 添加加载说明文本。
@@ -82,7 +156,7 @@ export default function Demo() {
 
 ### 全屏实例
 
-通过 `WebUiSpinner.show()` 挂载不阻塞交互的全屏 spinner，并通过 `duration` 或 `WebUiSpinner.hide()` 关闭。
+通过 `WebUiSpinner.show()` 挂载不阻塞交互的全屏 spinner，并通过 `duration` 或 `WebUiSpinner.hide()` 关闭；传入 `variant: 'box'` 可在全屏居中展示带深色半透明圆角背景的 HUD。
 
 ```tsx
 import { WebUiSpinner } from '@greypan/web-ui'
@@ -97,6 +171,11 @@ export default function Demo() {
       <web-ui-button onClick={() => WebUiSpinner.show({ description: '正在同步云端文件，约 10 秒', duration: 10000 })}>
         带说明，10 秒
       </web-ui-button>
+      <web-ui-button
+        onClick={() => WebUiSpinner.show({ variant: 'box', size: 32, description: '正在处理中', duration: 2000 })}
+      >
+        box 变体（2 秒）
+      </web-ui-button>
     </div>
   )
 }
@@ -110,6 +189,7 @@ export default function Demo() {
     <web-ui-button @click="showSmall">小（16px）</web-ui-button>
     <web-ui-button @click="showLarge">大（64px）</web-ui-button>
     <web-ui-button @click="showWithDescription">带说明，10 秒</web-ui-button>
+    <web-ui-button @click="showBox">box 变体（2 秒）</web-ui-button>
   </div>
 </template>
 
@@ -134,6 +214,10 @@ function showLarge() {
 
 function showWithDescription() {
   WebUiSpinner.show({ description: '正在同步云端文件，约 10 秒', duration: 10000 })
+}
+
+function showBox() {
+  WebUiSpinner.show({ variant: 'box', size: 32, description: '正在处理中', duration: 2000 })
 }
 </script>
 ```
@@ -186,26 +270,28 @@ export default function Demo() {
 
 ### 属性
 
-| 名称          | 说明                                                     | 类型     | 默认值 |
-| ------------- | -------------------------------------------------------- | -------- | ------ |
-| `size`        | 旋转器像素尺寸。                                         | `number` | `24`   |
-| `description` | 说明文字，由组件排版（次要色、居中、最大 240px）。       | `string` | `''`   |
-| `color`       | indicator 颜色，CSS 颜色值；为空时跟随主题的次要文本色。 | `string` | `''`   |
+| 名称          | 说明                                                                                                    | 类型              | 默认值   |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ----------------- | -------- |
+| `size`        | 旋转器像素尺寸。                                                                                        | `number`          | `24`     |
+| `variant`     | 视觉变体：`icon` 仅渲染图标，`box` 增加深色半透明圆角矩形背景与垂直居中布局；非法值回退为 `'icon'`。    | `'icon' \| 'box'` | `'icon'` |
+| `description` | 说明文字，由组件排版（居中、最大 240px；`icon` 下取次要文本色，`box` 下取 `--wui-spinner-box-color`）。 | `string`          | `''`     |
+| `color`       | indicator 颜色，CSS 颜色值；为空时默认跟随当前 `variant` 的前景色。                                     | `string`          | `''`     |
 
 ### Slot
 
-| 名称          | 说明                                                         |
-| ------------- | ------------------------------------------------------------ |
-| `description` | 说明的第二条通道：内容原样交给你排版，与属性同时给就画两行。 |
+| 名称          | 说明                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `description` | 说明的第二条通道：内容原样交给你排版，与属性同时给就画两行；`variant="box"` 下默认继承浅色前景并居中。 |
 
 ### 选项
 
-| 名称          | 说明                                                               | 类型     | 默认值 |
-| ------------- | ------------------------------------------------------------------ | -------- | ------ |
-| `size`        | 实例尺寸；只在为真值时写入实例的 `size`，`0` 被忽略而留默认 `24`。 | `number` | `24`   |
-| `description` | 实例说明文字，使用属性这条通道；空串等于不设置。                   | `string` | `''`   |
-| `color`       | 实例 indicator 颜色，CSS 颜色值；空串等于不设置。                  | `string` | `''`   |
-| `duration`    | 大于 `0` 时到期自动 `hide()`；不传或 `0` 时实例一直存在。          | `number` | -      |
+| 名称          | 说明                                                               | 类型              | 默认值   |
+| ------------- | ------------------------------------------------------------------ | ----------------- | -------- |
+| `size`        | 实例尺寸；只在为真值时写入实例的 `size`，`0` 被忽略而留默认 `24`。 | `number`          | `24`     |
+| `variant`     | 实例视觉变体；支持 `'icon'` 与 `'box'`，非法值回退为 `'icon'`。    | `'icon' \| 'box'` | `'icon'` |
+| `description` | 实例说明文字，使用属性这条通道；空串等于不设置。                   | `string`          | `''`     |
+| `color`       | 实例 indicator 颜色，CSS 颜色值；空串等于不设置。                  | `string`          | `''`     |
+| `duration`    | 大于 `0` 时到期自动 `hide()`；不传或 `0` 时实例一直存在。          | `number`          | -        |
 
 ### 方法
 
@@ -226,23 +312,25 @@ export default function Demo() {
 
 ### 颜色
 
-indicator 颜色默认取宿主的 `--wui-color-text-secondary`，`color` 属性给任意 CSS 颜色值即可覆盖（声明式的属性和 `show()` 的 `color` 选项都使用它）。
+`variant="icon"` 下，indicator 与说明文字默认取宿主的 `--wui-color-text-secondary`；`variant="box"` 下，组件统一使用深色半透明背景（`--wui-spinner-box-bg`）与白色前景（`--wui-spinner-box-color`），不随浅/深色主题反转，以保证覆盖在亮色或暗色图像内容区上时保持高对比度。
 
-说明文字使用 `--wui-color-text-secondary`。
+`color` 属性给任意 CSS 颜色值即可覆盖 indicator 颜色（声明式属性和 `show()` 的 `color` 选项均生效），不影响 `description` 文本颜色。使用 `description` slot 且在 `variant="box"` 下自行指定文字色时，需确保与深色半透明底保持足够对比度。
 
 ### CSS 自定义属性
 
-| 名称                     | 说明                                              | 默认值  |
-| ------------------------ | ------------------------------------------------- | ------- |
-| `--wui-spinner-size`     | 旋转器宽高；覆盖无效，尺寸由 `size` 决定          | `24px`  |
-| `--wui-duration-spinner` | 旋转动画周期；减少动效时放慢到 `1600ms`，不会停止 | `800ms` |
-| `--wui-layer-loading`    | 命令式 overlay 的 `z-index`，属主题的层级 token   | `3000`  |
+| 名称                      | 说明                                              | 默认值                 |
+| ------------------------- | ------------------------------------------------- | ---------------------- |
+| `--wui-spinner-size`      | 旋转器宽高；覆盖无效，尺寸由 `size` 决定          | `24px`                 |
+| `--wui-spinner-box-bg`    | `variant="box"` 的半透明背景色                    | `rgb(28 28 30 / 0.78)` |
+| `--wui-spinner-box-color` | `variant="box"` 的默认 indicator 与说明文字颜色   | `#fff`                 |
+| `--wui-duration-spinner`  | 旋转动画周期；减少动效时放慢到 `1600ms`，不会停止 | `800ms`                |
+| `--wui-layer-loading`     | 命令式 overlay 的 `z-index`，属主题的层级 token   | `3000`                 |
 
 ## FAQ
 
 ### description 属性与 description slot 有什么区别？
 
-`description` 属性由组件排版并渲染默认样式文本，`description` slot 则交由调用方自行排版；两者不互斥，同时提供会渲染两行。声明式实例将说明排在 spinner 右侧，全屏实例排在下方。
+`description` 属性由组件排版并渲染默认样式文本，`description` slot 则交由调用方自行排版；两者不互斥，同时提供会渲染两行。`variant="icon"` 下声明式实例将说明排在 spinner 右侧、全屏实例排在下方；`variant="box"` 下无论声明式还是全屏实例均在框内垂直居中排在下方。
 
 ### WebUiSpinner.show() 会阻塞页面交互或叠层吗？
 

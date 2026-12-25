@@ -386,6 +386,7 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
     const theme = await mountTheme()
     theme.innerHTML = `
       <web-ui-spinner description="Loading items"></web-ui-spinner>
+      <web-ui-spinner variant="box" description="Loading media"></web-ui-spinner>
       <web-ui-svg-draw-lines no-autoplay>
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
           <path d="M2 12 L22 12" stroke="currentColor" fill="none" />
@@ -396,6 +397,11 @@ describe('web-ui axe-core 自动化无障碍冒烟（浏览器）', () => {
     await expect(assertNoA11yViolations(theme, { profile: 'component' })).resolves.toBeUndefined()
 
     WebUiSpinner.show({ description: 'Saving...' })
+    await flushWebComponents(document.body)
+    await expect(assertNoA11yViolations(document.body, { profile: 'component' })).resolves.toBeUndefined()
+    WebUiSpinner.hide()
+
+    WebUiSpinner.show({ variant: 'box', description: 'Uploading...' })
     await flushWebComponents(document.body)
     await expect(assertNoA11yViolations(document.body, { profile: 'component' })).resolves.toBeUndefined()
     WebUiSpinner.hide()

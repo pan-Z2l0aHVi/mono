@@ -619,6 +619,7 @@ export function ComponentsOverview() {
       <web-ui-spinner data-overview-component="spinner" size={16}></web-ui-spinner>
       <web-ui-spinner size={24}></web-ui-spinner>
       <web-ui-spinner size={32}></web-ui-spinner>
+      <web-ui-spinner variant="box" size={24}></web-ui-spinner>
 
       <web-ui-progress
         data-overview-component="progress"

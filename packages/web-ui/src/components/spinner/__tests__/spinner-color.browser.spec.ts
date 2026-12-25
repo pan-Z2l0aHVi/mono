@@ -65,6 +65,43 @@ describe('spinner 色彩（浏览器）', () => {
     expect(renderedSpinnerColor(spinner)).toBe('rgb(0, 0, 170)')
   })
 
+  it('variant="box" 在浅色与深色主题下保持一致的白色前景，且显式 color 仅覆盖叶片颜色', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.appearance = 'light'
+    theme.motion = 'reduced'
+    document.body.append(theme)
+    await theme.updateComplete
+
+    const spinner = document.createElement('web-ui-spinner')
+    spinner.variant = 'box'
+    spinner.description = 'Loading'
+    const slotDesc = document.createElement('span')
+    slotDesc.slot = 'description'
+    slotDesc.textContent = 'Slot hint'
+    spinner.append(slotDesc)
+    theme.append(spinner)
+    await spinner.updateComplete
+
+    const lightLeafColor = renderedSpinnerColor(spinner)
+    const lightDescColor = renderedDescriptionColor(spinner)
+    const lightSlotColor = getComputedStyle(slotDesc).color
+    expect(lightLeafColor).toBe('rgb(255, 255, 255)')
+    expect(lightDescColor).toBe('rgb(255, 255, 255)')
+    expect(lightSlotColor).toBe('rgb(255, 255, 255)')
+
+    theme.appearance = 'dark'
+    await theme.updateComplete
+
+    expect(renderedSpinnerColor(spinner)).toBe(lightLeafColor)
+    expect(renderedDescriptionColor(spinner)).toBe(lightDescColor)
+
+    spinner.color = '#38bdf8'
+    await spinner.updateComplete
+
+    expect(renderedSpinnerColor(spinner)).toBe('rgb(56, 189, 248)')
+    expect(renderedDescriptionColor(spinner)).toBe('rgb(255, 255, 255)')
+  })
+
   it('命令式实例继承当前主题的颜色', async () => {
     const inactiveTheme = document.createElement('web-ui-theme')
     document.body.append(inactiveTheme)

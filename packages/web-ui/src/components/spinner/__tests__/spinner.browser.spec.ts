@@ -5,6 +5,14 @@ import { afterRenderStep, pollUntil, query, queryA11y } from '@/shared/test-util
 
 import { WebUiSpinner } from '..'
 
+function parseAlpha(color: string): number {
+  const rgbaMatch = color.match(/rgba?\(([^)]+)\)/)
+  if (!rgbaMatch) throw new Error(`Unexpected color serialization: ${color}`)
+  const parts = rgbaMatch[1]!.split(/[\s,/]+/).filter(Boolean)
+  if (parts.length < 4) return 1
+  return Number.parseFloat(parts[3]!)
+}
+
 afterEach(() => {
   WebUiSpinner.hide()
   for (const dialog of document.querySelectorAll('dialog')) {
@@ -116,5 +124,96 @@ describe('WebUiSpinner 命令式 overlay（浏览器）', () => {
     const desc = query<HTMLElement>(spinner.shadowRoot, '.spinner-description')
     const gap = desc.getBoundingClientRect().left - indicator.getBoundingClientRect().right
     expect(gap).toBeGreaterThanOrEqual(7)
+  })
+})
+
+describe('WebUiSpinner variant="box"（浏览器）', () => {
+  it('声明式 box 渲染半透明圆角背景盒且包裹 indicator，带 description 时垂直居中排列', async () => {
+    const spinner = document.createElement('web-ui-spinner')
+    spinner.variant = 'box'
+    spinner.description = 'Loading image'
+    document.body.append(spinner)
+    await spinner.updateComplete
+    await afterRenderStep()
+
+    // 模拟外部全局 reset（如 Tailwind preflight `* { padding: 0; }`），验证内部盒模型不受宿主层 reset 覆盖
+    const resetStyle = document.createElement('style')
+    resetStyle.textContent = '* { padding: 0; margin: 0; }'
+    document.body.append(resetStyle)
+    await afterRenderStep()
+
+    const surface = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner-content')
+    const surfaceStyle = getComputedStyle(surface)
+    const bgAlpha = parseAlpha(surfaceStyle.backgroundColor)
+    expect(bgAlpha).toBeGreaterThan(0)
+    expect(bgAlpha).toBeLessThan(1)
+    expect(Number.parseFloat(surfaceStyle.borderTopLeftRadius)).toBeGreaterThan(0)
+    expect(Number.parseFloat(surfaceStyle.paddingTop)).toBeGreaterThan(0)
+
+    const surfaceRect = surface.getBoundingClientRect()
+    const indicator = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner')
+    const desc = query<HTMLElement>(spinner.shadowRoot, '.spinner-description')
+    const indicatorRect = indicator.getBoundingClientRect()
+    const descRect = desc.getBoundingClientRect()
+
+    expect(surfaceRect.width).toBeGreaterThan(indicatorRect.width)
+    expect(surfaceRect.height).toBeGreaterThan(indicatorRect.height + descRect.height)
+    expect(descRect.top).toBeGreaterThan(indicatorRect.bottom)
+
+    // 切回 icon 后恢复水平排列且背景清除
+    spinner.variant = 'icon'
+    await spinner.updateComplete
+    await afterRenderStep()
+
+    expect(parseAlpha(getComputedStyle(surface).backgroundColor)).toBe(0)
+    const iconIndicatorRect = indicator.getBoundingClientRect()
+    const iconDescRect = desc.getBoundingClientRect()
+    expect(iconDescRect.left).toBeGreaterThan(iconIndicatorRect.right)
+  })
+
+  it('声明式 box 搭配 description slot 时同样垂直居中排列', async () => {
+    const spinner = document.createElement('web-ui-spinner')
+    spinner.variant = 'box'
+    const slotText = document.createElement('span')
+    slotText.slot = 'description'
+    slotText.textContent = 'Syncing media'
+    spinner.append(slotText)
+    document.body.append(spinner)
+    await spinner.updateComplete
+    await afterRenderStep()
+
+    const indicator = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner')
+    const indicatorRect = indicator.getBoundingClientRect()
+    const slotRect = slotText.getBoundingClientRect()
+
+    expect(slotRect.top).toBeGreaterThan(indicatorRect.bottom)
+  })
+
+  it('命令式 show({ variant: "box" }) 将背景绘在 overlay-content 且不拦截底层点击', async () => {
+    const button = document.createElement('button')
+    button.textContent = 'Underlying button'
+    button.style.cssText = 'position:fixed;left:24px;top:24px;z-index:1'
+    let clicks = 0
+    button.addEventListener('click', () => clicks++)
+    document.body.append(button)
+
+    const spinner = WebUiSpinner.show({ variant: 'box', description: 'Processing' })
+    await spinner.updateComplete
+    await afterRenderStep()
+
+    expect(getComputedStyle(spinner).display).toBe('contents')
+    const content = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner-overlay-content')
+    const contentStyle = getComputedStyle(content)
+    const bgAlpha = parseAlpha(contentStyle.backgroundColor)
+    expect(bgAlpha).toBeGreaterThan(0)
+    expect(bgAlpha).toBeLessThan(1)
+    expect(Number.parseFloat(contentStyle.borderTopLeftRadius)).toBeGreaterThan(0)
+
+    const indicator = query<HTMLElement>(spinner.shadowRoot, '.wui-spinner')
+    const desc = query<HTMLElement>(spinner.shadowRoot, '.spinner-description')
+    expect(desc.getBoundingClientRect().top).toBeGreaterThan(indicator.getBoundingClientRect().bottom)
+
+    await page.elementLocator(button).click()
+    expect(clicks).toBe(1)
   })
 })

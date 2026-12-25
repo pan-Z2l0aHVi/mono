@@ -8,7 +8,6 @@
   user-select: none;
 
   display: inline-flex;
-  gap: var(--wui-space-2, 8px);
   align-items: center;
   justify-content: center;
 
@@ -21,8 +20,16 @@
   display: contents;
 }
 
+.wui-spinner-content {
+  display: inline-flex;
+  gap: var(--wui-space-2, 8px);
+  align-items: center;
+  justify-content: center;
+}
+
 .wui-spinner {
   position: relative;
+  flex-shrink: 0;
   width: var(--wui-spinner-size, 24px);
   height: var(--wui-spinner-size, 24px);
 
@@ -90,6 +97,25 @@
   justify-content: center;
 }
 
+:host([variant='box']) .wui-spinner-content,
+:host([variant='box']) .wui-spinner-overlay-content {
+  flex-direction: column;
+  gap: var(--wui-space-2, 8px);
+  align-items: center;
+  justify-content: center;
+
+  padding: var(--wui-space-4, 16px);
+  border-radius: 14px;
+
+  color: var(--wui-spinner-box-color, #fff);
+
+  background-color: var(--wui-spinner-box-bg, rgb(28 28 30 / 0.78));
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 4px 16px rgb(0 0 0 / 0.24);
+}
+
 .spinner-description {
   max-width: 240px;
 
@@ -97,6 +123,25 @@
   line-height: var(--wui-line-height-normal, 1.5);
   color: var(--wui-color-text-secondary, #6a6a70);
   text-align: center;
+  overflow-wrap: break-word;
+}
+
+:host([variant='box']) .spinner-description {
+  color: var(--wui-spinner-box-color, #fff);
+}
+
+:host([variant='box']) ::slotted([slot='description']) {
+  max-width: 240px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+@media (forced-colors: active) {
+  :host([variant='box']) .wui-spinner-content,
+  :host([variant='box']) .wui-spinner-overlay-content {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
 }
 
 @keyframes wui-spinner-leaf-fade {

@@ -14,7 +14,7 @@ Renders inline spinners with custom pixel dimensions via `size` and custom color
 export default function Demo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <span className="flex flex-col items-center gap-2">
+      <span class="flex flex-col items-center gap-2">
         <web-ui-spinner size={16}></web-ui-spinner>
         <span className="text-xs text-(--wui-color-text-secondary)">16</span>
       </span>
@@ -46,6 +46,80 @@ export default function Demo() {
       <web-ui-spinner :size="48" aria-label="Submitting"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">48, with a custom accessible name</span>
     </span>
+  </div>
+</template>
+```
+
+### Variants
+
+By default, `variant="icon"` renders only the indicator. `variant="box"` adds an iOS HUD-style translucent dark rounded rectangle with light foreground so the spinner stays legible over images and busy surfaces.
+
+```tsx
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="icon"></web-ui-spinner>
+      </div>
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="box"></web-ui-spinner>
+      </div>
+      <div className="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200">
+        <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+          <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+          <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+          <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+        </svg>
+        <web-ui-spinner size={28} variant="box" description="Loading image"></web-ui-spinner>
+      </div>
+    </div>
+  )
+}
+```
+
+```vue
+<template>
+  <div class="flex flex-wrap items-center gap-6">
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="icon"></web-ui-spinner>
+    </div>
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="box"></web-ui-spinner>
+    </div>
+    <div
+      class="relative flex h-36 w-52 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-200 via-amber-100 to-rose-200"
+    >
+      <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 208 144" aria-hidden="true">
+        <circle cx="48" cy="40" r="24" fill="#fbbf24" opacity="0.85" />
+        <path d="M0 112 L58 64 L112 96 L156 54 L208 106 L208 144 L0 144 Z" fill="#0f766e" opacity="0.72" />
+        <path d="M0 128 L76 82 L144 114 L208 78 L208 144 L0 144 Z" fill="#1e293b" opacity="0.55" />
+      </svg>
+      <web-ui-spinner :size="28" variant="box" description="Loading image"></web-ui-spinner>
+    </div>
   </div>
 </template>
 ```
@@ -82,7 +156,7 @@ export default function Demo() {
 
 ### Full-screen instance
 
-Mounts a non-blocking full-screen spinner with `WebUiSpinner.show()` and closes it via `duration` or `WebUiSpinner.hide()`.
+Mounts a non-blocking full-screen spinner with `WebUiSpinner.show()` and closes it via `duration` or `WebUiSpinner.hide()`. Pass `variant: 'box'` to show a centered translucent dark HUD box.
 
 ```tsx
 import { WebUiSpinner } from '@greypan/web-ui'
@@ -99,6 +173,11 @@ export default function Demo() {
       >
         With description, 10 seconds
       </web-ui-button>
+      <web-ui-button
+        onClick={() => WebUiSpinner.show({ variant: 'box', size: 32, description: 'Processing', duration: 2000 })}
+      >
+        Box variant (2s)
+      </web-ui-button>
     </div>
   )
 }
@@ -112,6 +191,7 @@ export default function Demo() {
     <web-ui-button @click="showSmall">Small (16px)</web-ui-button>
     <web-ui-button @click="showLarge">Large (64px)</web-ui-button>
     <web-ui-button @click="showWithDescription">With description, 10 seconds</web-ui-button>
+    <web-ui-button @click="showBox">Box variant (2s)</web-ui-button>
   </div>
 </template>
 
@@ -136,6 +216,10 @@ function showLarge() {
 
 function showWithDescription() {
   WebUiSpinner.show({ description: 'Syncing cloud files, about 10 seconds', duration: 10000 })
+}
+
+function showBox() {
+  WebUiSpinner.show({ variant: 'box', size: 32, description: 'Processing', duration: 2000 })
 }
 </script>
 ```
@@ -176,7 +260,7 @@ export default function Demo() {
       <web-ui-spinner :size="32" class="[--wui-duration-spinner:400ms]"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">400ms</span>
     </span>
-    <span class="flex flex-col items-center gap-2">
+    <span className="flex flex-col items-center gap-2">
       <web-ui-spinner :size="32" class="[--wui-duration-spinner:1600ms]"></web-ui-spinner>
       <span class="text-xs text-(--wui-color-text-secondary)">1600ms</span>
     </span>
@@ -188,26 +272,28 @@ export default function Demo() {
 
 ### Props
 
-| Name          | Description                                                                                 | Type     | Default |
-| ------------- | ------------------------------------------------------------------------------------------- | -------- | ------- |
-| `size`        | Spinner size in pixels.                                                                     | `number` | `24`    |
-| `description` | Description text, laid out by the component (secondary color, centered, at most 240px).     | `string` | `''`    |
-| `color`       | Indicator color, a CSS color value; when empty it follows the theme's secondary text color. | `string` | `''`    |
+| Name          | Description                                                                                                                                                   | Type              | Default  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | -------- |
+| `size`        | Spinner size in pixels.                                                                                                                                       | `number`          | `24`     |
+| `variant`     | Visual variant: `icon` renders the indicator only, `box` adds a translucent dark rounded backdrop with vertical layout; invalid values fall back to `'icon'`. | `'icon' \| 'box'` | `'icon'` |
+| `description` | Description text, laid out by the component (centered, at most 240px; secondary text color in `icon`, `--wui-spinner-box-color` in `box`).                    | `string`          | `''`     |
+| `color`       | Indicator color, a CSS color value; when empty it follows the active `variant`'s default foreground color.                                                    | `string`          | `''`     |
 
 ### Slots
 
-| Name          | Description                                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `description` | The second description channel: the content is laid out entirely by you, and supplying it together with the attribute renders two lines. |
+| Name          | Description                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description` | The second description channel: the content is laid out entirely by you, and supplying it together with the attribute renders two lines. Inherits light centered text in `variant="box"`. |
 
 ### Options
 
-| Name          | Description                                                                                                       | Type     | Default |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| `size`        | Instance size; written to the instance's `size` only when truthy, so `0` is ignored and the default `24` remains. | `number` | `24`    |
-| `description` | Instance description text, using the attribute channel; an empty string means unset.                              | `string` | `''`    |
-| `color`       | Instance indicator color, a CSS color value; an empty string means unset.                                         | `string` | `''`    |
-| `duration`    | When greater than `0`, calls `hide()` automatically on expiry; when omitted or `0` the instance stays up.         | `number` | -       |
+| Name          | Description                                                                                                       | Type              | Default  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------- | -------- |
+| `size`        | Instance size; written to the instance's `size` only when truthy, so `0` is ignored and the default `24` remains. | `number`          | `24`     |
+| `variant`     | Instance visual variant (`'icon'` or `'box'`); invalid values fall back to `'icon'`.                              | `'icon' \| 'box'` | `'icon'` |
+| `description` | Instance description text, using the attribute channel; an empty string means unset.                              | `string`          | `''`     |
+| `color`       | Instance indicator color, a CSS color value; an empty string means unset.                                         | `string`          | `''`     |
+| `duration`    | When greater than `0`, calls `hide()` automatically on expiry; when omitted or `0` the instance stays up.         | `number`          | -        |
 
 ### Methods
 
@@ -228,23 +314,25 @@ The component does not clean up for you. When `duration` is omitted or `0` the i
 
 ### Color
 
-The indicator color defaults to the host's `--wui-color-text-secondary`, and the `color` attribute overrides it with any CSS color value (both the declarative attribute and the `color` option of `show()` use it).
+Under `variant="icon"`, the indicator and description text default to the host's `--wui-color-text-secondary`. Under `variant="box"`, the component uses a fixed translucent dark backdrop (`--wui-spinner-box-bg`) with a white foreground (`--wui-spinner-box-color`) in both light and dark themes so it stays legible over light or dark media.
 
-The description text uses `--wui-color-text-secondary`.
+The `color` attribute overrides only the indicator color with any CSS color value (both the declarative attribute and the `color` option of `show()` use it) without affecting `description` text. When styling custom elements inside the `description` slot with `variant="box"`, ensure sufficient contrast against the dark backdrop.
 
 ### CSS Custom Properties
 
-| Name                     | Description                                                             | Default |
-| ------------------------ | ----------------------------------------------------------------------- | ------- |
-| `--wui-spinner-size`     | Spinner width and height; overriding it has no effect, use `size`.      | `24px`  |
-| `--wui-duration-spinner` | Rotation cycle; slowed to `1600ms` under reduced motion, never stopped. | `800ms` |
-| `--wui-layer-loading`    | `z-index` of the imperative overlay, a layer token of the theme.        | `3000`  |
+| Name                      | Description                                                             | Default                |
+| ------------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `--wui-spinner-size`      | Spinner width and height; overriding it has no effect, use `size`.      | `24px`                 |
+| `--wui-spinner-box-bg`    | Translucent backdrop color for `variant="box"`.                         | `rgb(28 28 30 / 0.78)` |
+| `--wui-spinner-box-color` | Default indicator and description color for `variant="box"`.            | `#fff`                 |
+| `--wui-duration-spinner`  | Rotation cycle; slowed to `1600ms` under reduced motion, never stopped. | `800ms`                |
+| `--wui-layer-loading`     | `z-index` of the imperative overlay, a layer token of the theme.        | `3000`                 |
 
 ## FAQ
 
 ### What is the difference between the description attribute and the description slot?
 
-The `description` attribute renders a component-styled text line, while the `description` slot lets you control the layout yourself. They are not mutually exclusive—providing both renders two lines. Declarative spinners place the description to the right of the spinner, whereas full-screen instances place it below.
+The `description` attribute renders a component-styled text line, while the `description` slot lets you control the layout yourself. They are not mutually exclusive—providing both renders two lines. Under `variant="icon"`, declarative spinners place the description to the right of the spinner whereas full-screen instances place it below; under `variant="box"`, both declarative and full-screen instances center the description below the spinner inside the box.
 
 ### Does WebUiSpinner.show() block clicks or stack multiple overlays?
 

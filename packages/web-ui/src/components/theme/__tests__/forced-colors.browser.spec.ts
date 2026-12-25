@@ -29,6 +29,7 @@ import type { WebUiLayout } from '@/components/layout'
 import type { WebUiPopover } from '@/components/popover'
 import type { WebUiRadio } from '@/components/radio'
 import type { WebUiSlider } from '@/components/slider'
+import { WebUiSpinner } from '@/components/spinner'
 import type { WebUiSwitch } from '@/components/switch'
 import type { WebUiTheme } from '@/components/theme'
 import { createMenuPortalOverlay } from '@/shared/menu-session/menu-portal'
@@ -41,7 +42,10 @@ import { getThemedPortalPanel, pollUntil, query } from '@/shared/test-utils'
  * computed 值，轮廓必须是实线且带宽度。这里不写 HCM 调色板、不截图、不锁像素；
  * macOS Chromium 的仿真也不等于 Windows 真 HCM。
  */
-afterEach(() => document.body.replaceChildren())
+afterEach(() => {
+  WebUiSpinner.hide()
+  document.body.replaceChildren()
+})
 
 interface SystemColors {
   buttonText: string
@@ -334,5 +338,27 @@ describe('强制色回退（浏览器）', () => {
       () => Number(getComputedStyle(handle, '::before').opacity) === 1,
       '拖拽分隔条聚焦后 ::before 未显现'
     )
+  })
+
+  it('spinner 的 variant="box" 在强制色下保留可见轮廓，默认 icon 无多余轮廓', async () => {
+    const theme = await mountTheme()
+
+    const iconSpinner = document.createElement('web-ui-spinner')
+    const boxSpinner = document.createElement('web-ui-spinner')
+    boxSpinner.variant = 'box'
+    theme.append(iconSpinner, boxSpinner)
+    await iconSpinner.updateComplete
+    await boxSpinner.updateComplete
+
+    const iconSurface = query<HTMLElement>(iconSpinner.shadowRoot, '.wui-spinner-content')
+    const boxSurface = query<HTMLElement>(boxSpinner.shadowRoot, '.wui-spinner-content')
+    expect(getComputedStyle(iconSurface).outlineStyle).toBe('none')
+    expectOutline(boxSurface)
+
+    const imperativeBox = WebUiSpinner.show({ variant: 'box', description: 'Loading' })
+    await imperativeBox.updateComplete
+    const content = query<HTMLElement>(imperativeBox.shadowRoot, '.wui-spinner-overlay-content')
+    expectOutline(content)
+    WebUiSpinner.hide()
   })
 })
