@@ -929,7 +929,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="32" />
+          <web-ui-spinner :size="32" variant="box" />
         </div>
       </div>
 
@@ -1005,7 +1005,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="40" />
+          <web-ui-spinner :size="40" variant="box" />
         </div>
       </div>
 
@@ -1075,7 +1075,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="40" />
+          <web-ui-spinner :size="40" variant="box" />
         </div>
       </div>
 
@@ -1086,7 +1086,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="40" />
+          <web-ui-spinner :size="40" variant="box" />
         </div>
         <div
           v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined"
