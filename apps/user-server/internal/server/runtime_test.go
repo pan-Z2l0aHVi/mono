@@ -25,7 +25,11 @@ func startTestRuntime(t *testing.T, rt *Runtime) (cancel context.CancelFunc, run
 	t.Cleanup(func() {
 		once.Do(func() {
 			cancel()
-			<-runDoneCh
+			select {
+			case <-runDoneCh:
+			case <-time.After(2 * time.Second):
+				t.Errorf("runtime did not exit within 2s during cleanup")
+			}
 		})
 	})
 	markExited = func() {
