@@ -2210,9 +2210,10 @@ function formatImpactSummary(impactAnalysis) {
         const hasSplit =
           Array.isArray(change.semverReview?.deterministicBreaking) ||
           Array.isArray(change.semverReview?.heuristicReview)
+        const breakingBump = change.preMajor ? 'minor, 0.x BREAKING' : 'major'
         const flags = hasSplit
           ? [
-              ...(change.semverReview?.deterministicBreaking ?? []).map(item => `breaking(major): ${item}`),
+              ...(change.semverReview?.deterministicBreaking ?? []).map(item => `breaking(${breakingBump}): ${item}`),
               ...(change.semverReview?.heuristicReview ?? []).map(item => `review: ${item}`),
               ...(change.semverReview?.additiveCandidates ?? []).map(item => `additive: ${item}`)
             ]

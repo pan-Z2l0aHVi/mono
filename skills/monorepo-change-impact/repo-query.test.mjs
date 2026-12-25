@@ -15,11 +15,20 @@ const runFailure = (...args) => execFileSync(process.execPath, [script, ...args]
 
 const webUiContract = JSON.parse(run('contract', '--json', '@greypan/web-ui'))
 assert.equal(webUiContract.package.root, 'packages/web-ui')
+assert.match(webUiContract.package.version, /^\d+\.\d+\.\d+/)
+assert.equal(webUiContract.package.preMajor, false)
 assert.ok(webUiContract.directConsumers.includes('@greypan/react-web-ui-demo'))
 assert.ok(webUiContract.directConsumers.includes('@greypan/vue-web-ui-demo'))
+assert.ok(Array.isArray(webUiContract.transitiveConsumers))
 assert.ok(Object.hasOwn(webUiContract.package.exports, './components/*'))
 assert.ok(webUiContract.readFirst.includes('packages/web-ui/README.md'))
 assert.ok(webUiContract.verification.includes('pnpm run check-pack'))
+const sdkContract = JSON.parse(run('contract', '--json', '@greypan/interweave-extension-sdk'))
+assert.equal(sdkContract.package.preMajor, true)
+assert.ok(sdkContract.transitiveConsumers.includes('@greypan/interweave'))
+const jsKitContract = JSON.parse(run('contract', '--json', '@greypan/js-kit'))
+assert.ok(jsKitContract.directConsumers.includes('@greypan/browser-kit'))
+assert.ok(jsKitContract.transitiveConsumers.includes('@greypan/official-website'))
 assert.throws(() => runFailure('contract', '--json', '@greypan/react-web-ui-demo'))
 assert.throws(() => runFailure('contract', '--json', '@greypan/unknown-workspace'))
 
@@ -74,10 +83,11 @@ for (const change of noContractDiff.changes) {
   const decision = changesetDecisions.get(change.name)
   assert.ok(decision, `pending contract change for ${change.name} requires a changeset recording its semver decision`)
   if (change.semverReview.deterministicBreaking.length > 0) {
+    const expectedBump = change.preMajor ? 'minor' : 'major'
     assert.equal(
       decision.bump,
-      'major',
-      `${change.name} has deterministic breaking changes (${change.semverReview.deterministicBreaking.join('; ')}); aggregated changeset bump must be major, got ${decision.bump} (sources: ${decision.sources.join(', ')})`
+      expectedBump,
+      `${change.name} has deterministic breaking changes (${change.semverReview.deterministicBreaking.join('; ')}); aggregated changeset bump must be ${expectedBump}, got ${decision.bump} (sources: ${decision.sources.join(', ')})`
     )
   }
   assert.ok(
@@ -114,11 +124,21 @@ try {
     encoding: 'utf8'
   }).trim()
   execFileSync('git', ['update-index', '--cacheinfo', `100644,${blob},${manifestPath}`], { env: gitEnv })
+  const sdkManifestPath = 'packages/interweave-extension-sdk/package.json'
+  const sdkManifest = JSON.parse(execFileSync('git', ['show', `HEAD:${sdkManifestPath}`], { encoding: 'utf8' }))
+  sdkManifest.exports['./removed-premajor-fixture'] = './dist/removed.js'
+  const sdkBlob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
+    input: JSON.stringify(sdkManifest, null, 2),
+    env: gitEnv,
+    encoding: 'utf8'
+  }).trim()
+  execFileSync('git', ['update-index', '--cacheinfo', `100644,${sdkBlob},${sdkManifestPath}`], { env: gitEnv })
   const previousTree = execFileSync('git', ['write-tree'], { env: gitEnv, encoding: 'utf8' }).trim()
 
   const removalDiff = JSON.parse(run('contract-diff', '--json', '--base', previousTree))
   const jsKitChange = removalDiff.changes.find(change => change.name === '@greypan/js-kit')
   assert.ok(jsKitChange, 'a package whose only manifest change is export removal must appear in contract-diff changes')
+  assert.equal(jsKitChange.preMajor, false)
   assert.ok(
     jsKitChange.removedExports.includes('./removed-lock-fixture'),
     'removed export must be listed in removedExports'
@@ -131,6 +151,15 @@ try {
     jsKitChange.semverReview.breakingCandidates.includes('export removed: ./removed-lock-fixture'),
     'removed export must remain in breakingCandidates for backward compatibility'
   )
+  const sdkChange = removalDiff.changes.find(change => change.name === '@greypan/interweave-extension-sdk')
+  assert.ok(sdkChange, '0.x package export removal must appear in contract-diff changes')
+  assert.equal(sdkChange.preMajor, true)
+  assert.ok(sdkChange.semverReview.deterministicBreaking.includes('export removed: ./removed-premajor-fixture'))
+  const removalDiffText = run('contract-diff', '--base', previousTree)
+  assert.match(removalDiffText, /@greypan\/interweave-extension-sdk \(0\.\d+\.\d+, 0\.x pre-GA\)/)
+  const sdkContractText = run('contract', '@greypan/interweave-extension-sdk')
+  assert.match(sdkContractText, /^version: 0\.\d+\.\d+ \(0\.x pre-GA\)$/m)
+  assert.match(sdkContractText, /^transitive consumers: .*@greypan\/interweave/m)
   assert.equal(removalDiff.requiresSemverReview, true)
 } finally {
   if (previousObjectDirectory === undefined) delete process.env.GIT_OBJECT_DIRECTORY
