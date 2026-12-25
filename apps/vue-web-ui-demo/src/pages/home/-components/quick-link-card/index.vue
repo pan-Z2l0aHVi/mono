@@ -27,7 +27,7 @@ let cleanupToken = 0
 
 const visualClass = computed(() =>
   [
-    'wui-glass flex h-full min-h-60 flex-col justify-between rounded-3xl p-6',
+    'wui-glass isolate flex h-full min-h-60 flex-col justify-between rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none]',
     'transition-[transform,box-shadow]',
     props.linear ? 'ease-linear' : 'ease-(--wui-ease-enter)',
     '[--wui-glass-corner-radius:24px]'
@@ -103,7 +103,7 @@ function handlePointerLeave() {
 
 <template>
   <article
-    class="demo-quick-link-card group relative block h-full rounded-3xl text-left"
+    class="group relative block h-full rounded-3xl text-left"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"

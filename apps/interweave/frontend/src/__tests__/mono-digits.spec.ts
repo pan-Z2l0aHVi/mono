@@ -174,7 +174,7 @@ describe('全局等宽数字字体（mono-digits）', () => {
     )
     await nextTick()
 
-    const rows = [...host.querySelectorAll('.detail-row')]
+    const rows = [...host.querySelectorAll('[data-detail-row]')]
     const valueOf = (label: string) =>
       rows.find(row => row.querySelector('span')?.textContent?.trim() === label)?.querySelector('small') ?? null
 

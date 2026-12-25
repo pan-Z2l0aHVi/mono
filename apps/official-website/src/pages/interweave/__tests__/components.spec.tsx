@@ -317,7 +317,7 @@ describe('official-website Interweave components', () => {
     expect(list.textContent).toContain('长按 Space')
     expect(list.textContent).toContain('Esc')
 
-    const trafficLights = container.querySelector('.iw-demo-frame [aria-hidden="true"]')
+    const trafficLights = container.querySelector('[data-demo-frame] [aria-hidden="true"]')
     expect(trafficLights?.className).toContain('hidden')
     expect(trafficLights?.className).toContain('sm:flex')
   })

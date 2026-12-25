@@ -279,7 +279,7 @@ describe('ResourceFilterPanel', () => {
       const aiChip = chipsRow.querySelector<HTMLElement>('[data-ai-filter-chip]')!
       expect(aiChip).not.toBeNull()
       expect(aiChip.querySelector('[data-ai-filter-icon]')).not.toBeNull()
-      expect(aiChip.classList.contains('ai-filter-pill')).toBe(true)
+      expect(aiChip.hasAttribute('data-ai-filter-pill')).toBe(true)
       expect(aiChip.textContent).toContain('AI 筛选')
       expect(aiChip.textContent).toContain('这个人的所有图片')
       expect(aiChip.textContent).toContain('0')

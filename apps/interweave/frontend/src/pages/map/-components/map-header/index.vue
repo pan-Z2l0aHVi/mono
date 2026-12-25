@@ -270,7 +270,7 @@ defineExpose({
           trigger="none"
           placement="bottom-end"
           :open="dropdownOpen"
-          class="map-search-popover"
+          class="[--map-search-radius:18px] [--map-search-padding:8px] [--wui-radius-menu:calc(var(--map-search-radius)+var(--map-search-padding))] [--wui-popover-padding:0px]"
         >
           <web-ui-input
             slot="trigger"
@@ -295,7 +295,7 @@ defineExpose({
             aria-label="星系搜索结果"
             aria-live="polite"
             data-testid="map-search-dropdown"
-            class="map-search-results wui-no-select"
+            class="wui-no-select overflow-auto w-60 max-w-[80vw] max-h-80 p-(--map-search-padding) [scrollbar-width:thin] [scrollbar-color:var(--wui-scrollbar-handle,rgb(0_0_0/0.39))_transparent]"
             @mousedown.prevent
           >
             <template v-if="flatCandidates.length > 0">
@@ -313,7 +313,7 @@ defineExpose({
                   role="option"
                   :aria-selected="idx === activeIndex"
                   :data-testid="`map-search-option-${item.id}`"
-                  class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
+                  class="flex w-full items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs transition-colors"
                   :class="
                     idx === activeIndex
                       ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
@@ -347,7 +347,7 @@ defineExpose({
                   role="option"
                   :aria-selected="starCandidates.length + rIdx === activeIndex"
                   :data-testid="`map-search-option-${item.id}`"
-                  class="map-search-option flex w-full items-center justify-between gap-2 text-left text-xs transition-colors"
+                  class="flex w-full items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs transition-colors"
                   :class="
                     starCandidates.length + rIdx === activeIndex
                       ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
@@ -366,7 +366,10 @@ defineExpose({
                 </button>
               </template>
             </template>
-            <div v-else class="map-search-empty">
+            <div
+              v-else
+              class="grid min-h-30 place-items-center [--wui-empty-min-height:0px] [--wui-empty-padding:12px]"
+            >
               <web-ui-empty title="未找到匹配的标签或资源" />
             </div>
           </div>

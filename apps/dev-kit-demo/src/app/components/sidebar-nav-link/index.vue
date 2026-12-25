@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
+
 import AppRouterLink from './components/app-router-link/index.vue'
 
 const props = defineProps<{
@@ -18,7 +20,7 @@ const emit = defineEmits<{ navigate: [] }>()
 // 按内容收缩，链接不显式定宽会被文字撑开，active 底色与点击区域也会跟着缩水。
 const linkClass = computed(
   () =>
-    'demo-nav-link ' +
+    `${DEMO_FOCUS_RING_INSET_CLASS} ` +
     props.itemClass +
     (props.collapsed ? ' w-9' : ' w-full') +
     (props.active ? '' : ' hover:bg-(--wui-color-state-layer-hover)')

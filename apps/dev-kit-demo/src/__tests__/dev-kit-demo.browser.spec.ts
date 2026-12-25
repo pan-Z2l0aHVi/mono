@@ -124,7 +124,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         '/browser-kit/copy',
         '/browser-kit/history-nav'
       ]
-      const cards = Array.from(moduleSection.querySelectorAll<HTMLAnchorElement>('a.demo-quick-link-card'))
+      const cards = Array.from(moduleSection.querySelectorAll<HTMLAnchorElement>('a[data-quick-link-card]'))
       expect(moduleSection.textContent).toContain('@greypan/js-kit')
       expect(moduleSection.textContent).toContain('@greypan/browser-kit')
       expect(cards).toHaveLength(expectedPaths.length)

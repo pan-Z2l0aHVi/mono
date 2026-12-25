@@ -1,6 +1,6 @@
 /* stylelint-disable custom-property-pattern */
 @import 'tailwindcss';
-@import '@greypan/web-ui/classes.css';
+@import '@greypan/web-ui/classes.css' layer(components);
 @import '@greypan/doc-demo-kit/styles/markdown.css';
 
 /* Tailwind 的自动源检测止步于当前 workspace；共享类串在 doc-demo-kit 里，要显式登记源目录。 */
@@ -87,8 +87,7 @@ body {
  * 统一的 focus ring，否则键盘焦点没有可见反馈。偏移取负：代码卡外层有圆角并且 overflow-hidden，
  * 向外描边会被裁掉。
  */
-[data-code] [data-overlayscrollbars-viewport]:focus-visible,
-.demo-nav-link:focus-visible {
+[data-code] [data-overlayscrollbars-viewport]:focus-visible {
   outline: var(--wui-focus-ring-width, 3px) solid
     var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
   outline-offset: -3px;
@@ -101,61 +100,9 @@ body {
   outline-offset: 2px;
 }
 
-.demo-search-popover {
-  --demo-search-radius: 18px;
-  --demo-search-padding: 8px;
-  --wui-radius-menu: calc(var(--demo-search-radius) + var(--demo-search-padding));
-  --wui-popover-padding: 0px;
-}
-
-.demo-search-results {
-  scrollbar-color: var(--wui-scrollbar-handle, rgb(0 0 0 / 0.39)) transparent;
-  scrollbar-width: thin;
-
-  overflow: auto;
-
-  width: 240px;
-  max-width: 80vw;
-  max-height: 320px;
-  padding: var(--demo-search-padding);
-}
-
-.demo-search-link {
-  display: block;
-  padding: 8px 12px;
-  border-radius: var(--demo-search-radius);
-  overflow-wrap: anywhere;
-}
-
-.demo-search-highlight {
-  color: var(--wui-color-accent, #0088fe);
-  background: transparent;
-}
-
-.demo-search-link:focus-visible {
-  outline: var(--wui-focus-ring-width, 3px) solid
-    var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
-  outline-offset: -3px;
-}
-
-.demo-search-empty {
-  --wui-empty-min-height: 0px;
-  --wui-empty-padding: 12px;
-  display: grid;
-  place-items: center;
-  min-height: 120px;
-}
-
 /* Tailwind Preflight 将全局 img 设为 block，导致 Markdown 行内徽章（p > a > img）竖向堆叠。 */
 p > a > img {
   display: inline-block;
-}
-
-/* 首页卡片背景为纯色 --wui-color-page，关闭静态卡片的 backdrop-filter 可避免大量玻璃层在滚动/缩放时触发 Chromium GPU Tile 灰块伪影，同时保留玻璃描边环与光影。 */
-.demo-quick-link-card .wui-glass {
-  isolation: isolate;
-  background-color: var(--wui-color-surface);
-  backdrop-filter: none;
 }
 
 /* 原生按钮统一遵循「交互 chrome 不可选」策略；位于 @layer base，消费方可随时用工具类或 .wui-selectable 覆盖 */

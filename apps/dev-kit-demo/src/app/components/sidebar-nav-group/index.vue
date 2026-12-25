@@ -3,6 +3,8 @@ import { lucideChevronRight } from '@greypan/icons'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
 import { computed } from 'vue'
 
+import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
+
 const props = defineProps<{
   groupId: string
   label: string
@@ -20,7 +22,7 @@ const emit = defineEmits<{
 const isSelected = computed(() => Boolean(props.active && !props.open))
 
 const triggerClass = computed(() => [
-  'demo-nav-link',
+  DEMO_FOCUS_RING_INSET_CLASS,
   props.itemClass,
   props.collapsed ? 'w-9 justify-center' : 'w-full min-w-0 justify-between',
   isSelected.value ? '' : 'hover:bg-(--wui-color-state-layer-hover)'

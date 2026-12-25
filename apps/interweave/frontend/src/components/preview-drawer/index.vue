@@ -948,7 +948,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           tabindex="0"
           :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
-          class="video-box media-focus-surface relative flex max-h-full max-w-full bg-black"
+          class="group/video-box relative flex max-h-full max-w-full bg-black"
           :class="[
             videoAspectRatio
               ? 'h-[min(100cqh,calc(100cqw/var(--video-ar)))] w-[min(100cqw,calc(100cqh*var(--video-ar)))]'
@@ -985,7 +985,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             v-if="state.status === 'ready'"
             aria-hidden="true"
             data-video-focus-ring
-            class="video-focus-inset-halo pointer-events-none absolute inset-0 z-[3]"
+            class="pointer-events-none absolute inset-0 z-[3] opacity-0 [box-shadow:inset_0_0_0_2px_color-mix(in_srgb,var(--wui-color-accent)_78%,#fff_16%),inset_0_0_22px_color-mix(in_srgb,var(--wui-color-accent)_30%,transparent)] transition-opacity duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group-focus-visible/video-box:opacity-100 group-has-focus-visible/video-box:opacity-100"
           />
         </div>
         <div
@@ -1017,7 +1017,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="region"
           :aria-label="committedResource.title"
           :aria-keyshortcuts="MEDIA_KEY_SHORTCUTS"
-          class="audio-focus-card media-focus-surface relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl p-6"
+          class="relative grid w-full max-w-md justify-items-center gap-5 rounded-3xl border border-transparent bg-[color-mix(in_srgb,var(--wui-color-text)_2.5%,transparent)] p-6 transition-[background-color,border-color,box-shadow] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:border-[color-mix(in_srgb,var(--wui-color-accent)_48%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-page))] focus-visible:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--wui-color-accent)_45%,transparent),inset_0_0_22px_color-mix(in_srgb,var(--wui-color-accent)_16%,transparent)] has-focus-visible:border-[color-mix(in_srgb,var(--wui-color-accent)_48%,transparent)] has-focus-visible:bg-[color-mix(in_srgb,var(--wui-color-accent)_4%,var(--wui-color-page))] has-focus-visible:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--wui-color-accent)_45%,transparent),inset_0_0_22px_color-mix(in_srgb,var(--wui-color-accent)_16%,transparent)]"
         >
           <ResourceThumbnail
             class="!size-24 !rounded-3xl"
@@ -1038,7 +1038,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             ref="audioRef"
             :key="`${state.mediaKey}:${mediaActivationEpoch}`"
             :src="mediaStopped ? undefined : state.src || undefined"
-            class="audio-native-control w-full"
+            data-audio-native-control
+            class="w-full"
             :class="{ invisible: state.status === 'loading' }"
             controls
             controlslist="nodownload"
@@ -1137,54 +1138,3 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     </div>
   </web-ui-drawer>
 </template>
-
-<style scoped>
-/* 覆写 global.css 未分层的 3px outline，视频与音频统一采用内发光微框语言 */
-.media-focus-surface:focus-visible,
-.audio-native-control:focus-visible {
-  outline: none;
-}
-
-.video-focus-inset-halo {
-  opacity: 0;
-  box-shadow:
-    inset 0 0 0 2px color-mix(in srgb, var(--wui-color-accent) 78%, #fff 16%),
-    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 30%, transparent);
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.audio-focus-card {
-  border: 1px solid transparent;
-  background: color-mix(in srgb, var(--wui-color-text) 2.5%, transparent);
-  transition:
-    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.audio-focus-card:focus-visible,
-.audio-focus-card:has(:focus-visible) {
-  border-color: color-mix(in srgb, var(--wui-color-accent) 48%, transparent);
-  background: color-mix(in srgb, var(--wui-color-accent) 4%, var(--wui-color-page));
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--wui-color-accent) 45%, transparent),
-    inset 0 0 22px color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
-}
-
-:global(web-ui-theme[motion='reduced']) .video-focus-inset-halo,
-:global(web-ui-theme[motion='reduced']) .audio-focus-card {
-  transition: none;
-}
-
-.video-box:focus-visible .video-focus-inset-halo,
-.video-box:has(:focus-visible) .video-focus-inset-halo {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .video-focus-inset-halo,
-  .audio-focus-card {
-    transition: none;
-  }
-}
-</style>
