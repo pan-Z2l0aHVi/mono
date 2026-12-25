@@ -275,8 +275,12 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
         unobserveElementResize(observedEl)
         observedEl = null
       }
+      measuredSize.value = null
       if (el) {
         observedEl = el
+        if (el.clientWidth > 0 && el.clientHeight > 0) {
+          measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
+        }
         observeElementResize(el, (width, height) => {
           if (width <= 0 || height <= 0) return
           measuredSize.value = { width, height }
@@ -456,6 +460,7 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
   })
 
   return {
+    effectiveSize,
     sizeTier,
     cloudflareWidthTier,
     targetUrl,

@@ -1,13 +1,22 @@
 import { lucideFilm, tablerMovieOff } from '@greypan/icons'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
+import { resetAdaptiveThumbnailGlobalsForTest } from '@/composables/use-adaptive-thumbnail-url'
+import { GALLERY_CARD_SIZE_WIDTH } from '@/stores/gallery'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { bumpThumbnailVersion, isThumbnailKnownFailed, resetThumbnailState } from '@/utils/library/thumbnail-state'
 
 import { ResourceKind } from '../../../../../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import GalleryCard from '../index.vue'
+import {
+  computeGallerySpinnerSize,
+  GALLERY_SPINNER_MAX_SIZE,
+  GALLERY_SPINNER_MIN_FIT_SIZE,
+  GALLERY_SPINNER_MIN_SIZE
+} from '../utils/spinner-size'
 
 function makeResource(kind: ResourceKind, sourceOverrides: Partial<ResourceSourceView> = {}): ResourceView {
   const source: ResourceSourceView = {
@@ -431,5 +440,308 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
     }
     expect(observedBySize.small).toBeLessThan(observedBySize.medium)
     expect(observedBySize.medium).toBeLessThan(observedBySize.large)
+  })
+})
+
+class MockCardResizeObserver {
+  static instances: MockCardResizeObserver[] = []
+  callback: ResizeObserverCallback
+  observed = new Set<Element>()
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback
+    MockCardResizeObserver.instances.push(this)
+  }
+
+  observe(target: Element) {
+    this.observed.add(target)
+  }
+
+  unobserve(target: Element) {
+    this.observed.delete(target)
+  }
+
+  disconnect() {
+    this.observed.clear()
+  }
+
+  trigger(target: Element, width: number, height: number) {
+    this.callback(
+      [
+        {
+          target,
+          contentRect: fromPartial<DOMRectReadOnly>({ width, height }),
+          borderBoxSize: [],
+          contentBoxSize: [],
+          devicePixelContentBoxSize: []
+        }
+      ],
+      fromAny<ResizeObserver, unknown>(this)
+    )
+  }
+}
+
+describe('GalleryCard：加载指示器随视图与容器短边自适应缩放', () => {
+  const origResizeObserver = window.ResizeObserver
+
+  function readSpinnerSize(host: HTMLElement, selector = 'web-ui-spinner'): number {
+    const spinner = host.querySelector<HTMLElement & { size?: number }>(selector)
+    expect(spinner).not.toBeNull()
+    return spinner?.size ?? Number(spinner?.getAttribute('size') ?? 0)
+  }
+
+  beforeEach(() => {
+    resetThumbnailState()
+    MockCardResizeObserver.instances = []
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: MockCardResizeObserver
+    })
+    resetAdaptiveThumbnailGlobalsForTest()
+  })
+
+  afterEach(() => {
+    resetAdaptiveThumbnailGlobalsForTest()
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: origResizeObserver
+    })
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('computeGallerySpinnerSize 按短边单调递增、受上下限约束，并对极窄与非法尺寸安全兜底', () => {
+    const small = computeGallerySpinnerSize(180, 300)
+    const medium = computeGallerySpinnerSize(260, 420)
+    const large = computeGallerySpinnerSize(340, 560)
+    expect(small).toBeLessThan(medium)
+    expect(medium).toBeLessThan(large)
+
+    // 纵横互换保持同一短边计算结果一致
+    expect(computeGallerySpinnerSize(260, 420)).toBe(computeGallerySpinnerSize(420, 260))
+
+    // 极大容器封顶，极小常规容器保底
+    expect(computeGallerySpinnerSize(1200, 1200)).toBe(GALLERY_SPINNER_MAX_SIZE)
+    expect(computeGallerySpinnerSize(100, 100)).toBe(GALLERY_SPINNER_MIN_SIZE)
+
+    // 极扁容器不溢出短边，且保留最小可见尺寸下限
+    const ultraThinHeight = GALLERY_SPINNER_MIN_SIZE
+    const thinSpinner = computeGallerySpinnerSize(300, ultraThinHeight)
+    expect(thinSpinner).toBeLessThan(ultraThinHeight)
+    expect(thinSpinner).toBeGreaterThanOrEqual(GALLERY_SPINNER_MIN_FIT_SIZE)
+
+    // 非正或非有限尺寸回退默认下限
+    expect(computeGallerySpinnerSize(0, 200)).toBe(GALLERY_SPINNER_MIN_SIZE)
+    expect(computeGallerySpinnerSize(-10, 200)).toBe(GALLERY_SPINNER_MIN_SIZE)
+    expect(computeGallerySpinnerSize(Number.NaN, 200)).toBe(GALLERY_SPINNER_MIN_SIZE)
+    expect(computeGallerySpinnerSize(Number.POSITIVE_INFINITY, 200)).toBe(GALLERY_SPINNER_MIN_SIZE)
+  })
+
+  it('图像骨架屏与视频悬停缓冲 spinner 尺寸随 small < medium < large 单调递增，并响应 ResizeObserver 动态变化与极值钳制', async () => {
+    vi.useFakeTimers()
+    const sizes = ['small', 'medium', 'large'] as const
+    const imageSpinnerBySize: Record<(typeof sizes)[number], number> = { small: 0, medium: 0, large: 0 }
+    const videoSpinnerBySize: Record<(typeof sizes)[number], number> = { small: 0, medium: 0, large: 0 }
+
+    for (const cardSize of sizes) {
+      const imgRes = makeResource(ResourceKind.ResourceKindImage, {
+        id: `img-spin-${cardSize}`,
+        width: 800,
+        height: 1200,
+        thumbnailUrl: `/resource-thumbnail/img-spin-${cardSize}`
+      })
+      const imgMounted = mountCard(imgRes, cardSize)
+      try {
+        vi.advanceTimersByTime(300)
+        await nextTick()
+        const spinnerSize = readSpinnerSize(imgMounted.host)
+        expect(spinnerSize).toBeLessThan(GALLERY_CARD_SIZE_WIDTH[cardSize])
+        imageSpinnerBySize[cardSize] = spinnerSize
+      } finally {
+        imgMounted.unmount()
+      }
+
+      const vidRes = makeResource(ResourceKind.ResourceKindVideo, {
+        id: `vid-spin-${cardSize}`,
+        type: 'file',
+        location: '/tmp/clip.mp4',
+        mediaUrl: `/resource-media/vid-spin-${cardSize}`,
+        thumbnailUrl: `/resource-thumbnail/vid-spin-${cardSize}`,
+        width: 800,
+        height: 1200,
+        durationMs: 8000
+      })
+      const vidHost = document.createElement('div')
+      document.body.append(vidHost)
+      const vidApp = createApp({
+        render: () =>
+          h(GalleryCard, {
+            resource: vidRes,
+            cardSize,
+            selectionMode: false,
+            checked: false,
+            hoverVideoActive: true,
+            audioPlaying: false,
+            audioActive: false,
+            audioProgress: 0
+          })
+      })
+      vidApp.mount(vidHost)
+      try {
+        await nextTick()
+        const spinnerSize = readSpinnerSize(vidHost)
+        expect(spinnerSize).toBeLessThan(GALLERY_CARD_SIZE_WIDTH[cardSize])
+        videoSpinnerBySize[cardSize] = spinnerSize
+      } finally {
+        vidApp.unmount()
+        vidHost.remove()
+      }
+    }
+
+    expect(imageSpinnerBySize.small).toBeGreaterThan(0)
+    expect(imageSpinnerBySize.small).toBeLessThan(imageSpinnerBySize.medium)
+    expect(imageSpinnerBySize.medium).toBeLessThan(imageSpinnerBySize.large)
+    expect(videoSpinnerBySize).toEqual(imageSpinnerBySize)
+
+    // 同一图像卡片在 ResizeObserver 上报更大/更小/极值尺寸后，spinner 实时跟随且有界钳制
+    resetAdaptiveThumbnailGlobalsForTest()
+    MockCardResizeObserver.instances = []
+    const resizeRes = makeResource(ResourceKind.ResourceKindImage, {
+      id: 'img-spin-resize',
+      width: 800,
+      height: 1200,
+      thumbnailUrl: '/resource-thumbnail/img-spin-resize'
+    })
+    const resized = mountCard(resizeRes, 'medium')
+    try {
+      vi.advanceTimersByTime(300)
+      await nextTick()
+      const initialSize = readSpinnerSize(resized.host)
+
+      const ro = MockCardResizeObserver.instances.find(inst => inst.observed.size > 0)
+      expect(ro).toBeDefined()
+      const observedEl = [...ro!.observed][0]!
+
+      ro!.trigger(observedEl, 380, 560)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(resized.host)).toBeGreaterThan(initialSize)
+
+      ro!.trigger(observedEl, 150, 220)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(resized.host)).toBeLessThan(initialSize)
+
+      // 极大容器封顶，极扁容器不溢出短边
+      ro!.trigger(observedEl, 1200, 1200)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(resized.host)).toBe(GALLERY_SPINNER_MAX_SIZE)
+
+      const ultraThin = GALLERY_SPINNER_MIN_SIZE
+      ro!.trigger(observedEl, 300, ultraThin)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(resized.host)).toBeLessThan(ultraThin)
+    } finally {
+      resized.unmount()
+    }
+
+    // 视频悬停缓冲遮罩同样实时响应 ResizeObserver
+    resetAdaptiveThumbnailGlobalsForTest()
+    MockCardResizeObserver.instances = []
+    const vidHost = document.createElement('div')
+    document.body.append(vidHost)
+    const vidApp = createApp({
+      render: () =>
+        h(GalleryCard, {
+          resource: makeResource(ResourceKind.ResourceKindVideo, {
+            id: 'vid-spin-resize',
+            type: 'file',
+            location: '/tmp/clip.mp4',
+            mediaUrl: '/resource-media/vid-spin-resize',
+            thumbnailUrl: '/resource-thumbnail/vid-spin-resize',
+            width: 800,
+            height: 1200,
+            durationMs: 8000
+          }),
+          cardSize: 'medium',
+          selectionMode: false,
+          checked: false,
+          hoverVideoActive: true,
+          audioPlaying: false,
+          audioActive: false,
+          audioProgress: 0
+        })
+    })
+    vidApp.mount(vidHost)
+    try {
+      await nextTick()
+      const initialVidSize = readSpinnerSize(vidHost)
+      const ro = MockCardResizeObserver.instances.find(inst => inst.observed.size > 0)
+      expect(ro).toBeDefined()
+      const observedEl = [...ro!.observed][0]!
+
+      ro!.trigger(observedEl, 380, 560)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(vidHost)).toBeGreaterThan(initialVidSize)
+
+      ro!.trigger(observedEl, 150, 220)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(readSpinnerSize(vidHost)).toBeLessThan(initialVidSize)
+    } finally {
+      vidApp.unmount()
+      vidHost.remove()
+    }
+  })
+
+  it('音频卡片封面骨架屏 spinner 随容器尺寸缩放、不超过短边，且同档位不大于竖图卡片', async () => {
+    vi.useFakeTimers()
+    const portraitRes = makeResource(ResourceKind.ResourceKindImage, {
+      id: 'img-spin-compare-audio',
+      width: 800,
+      height: 1200,
+      thumbnailUrl: '/resource-thumbnail/img-spin-compare-audio'
+    })
+    const portraitMounted = mountCard(portraitRes, 'medium')
+    let portraitSize = 0
+    try {
+      vi.advanceTimersByTime(300)
+      await nextTick()
+      portraitSize = readSpinnerSize(portraitMounted.host)
+    } finally {
+      portraitMounted.unmount()
+    }
+
+    resetAdaptiveThumbnailGlobalsForTest()
+    MockCardResizeObserver.instances = []
+    const audioRes = makeResource(ResourceKind.ResourceKindAudio, {
+      id: 'audio-spin-1',
+      thumbnailUrl: '/resource-thumbnail/audio-spin-1',
+      durationMs: 90000
+    })
+    const mounted = mountCard(audioRes, 'medium')
+    try {
+      vi.advanceTimersByTime(300)
+      await nextTick()
+      const initialSize = readSpinnerSize(mounted.host, '[data-thumbnail-loading] web-ui-spinner')
+      expect(initialSize).toBeGreaterThanOrEqual(GALLERY_SPINNER_MIN_FIT_SIZE)
+      expect(initialSize).toBeLessThanOrEqual(portraitSize)
+
+      const ro = MockCardResizeObserver.instances.find(inst => inst.observed.size > 0)
+      expect(ro).toBeDefined()
+      const observedEl = [...ro!.observed][0]!
+
+      ro!.trigger(observedEl, 220, 220)
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      const biggerSize = readSpinnerSize(mounted.host, '[data-thumbnail-loading] web-ui-spinner')
+      expect(biggerSize).toBeGreaterThan(initialSize)
+      expect(biggerSize).toBeLessThan(220)
+    } finally {
+      mounted.unmount()
+    }
   })
 })

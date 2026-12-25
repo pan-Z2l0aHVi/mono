@@ -5,11 +5,17 @@ import GalleryCardProgressTrack from '@/components/gallery-card-progress-track/i
 import { releaseVideoElement } from '@/composables/use-gallery-media-controllers'
 import { formatMediaDuration } from '@/stores/gallery'
 
-const props = defineProps<{
-  active: boolean
-  src: string
-  effectiveDurationMs: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    active: boolean
+    src: string
+    effectiveDurationMs: number
+    spinnerSize?: number
+  }>(),
+  {
+    spinnerSize: 24
+  }
+)
 
 const emit = defineEmits<{
   metaObserved: [width: number, height: number, durationMs: number]
@@ -204,7 +210,7 @@ onBeforeUnmount(() => {
     aria-hidden="true"
     class="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none"
   >
-    <web-ui-spinner color="#fff" />
+    <web-ui-spinner :size="spinnerSize" color="#fff" />
   </div>
 
   <!-- 视频进度条 hover 时整张卡片底部的大阴影遮罩 -->
