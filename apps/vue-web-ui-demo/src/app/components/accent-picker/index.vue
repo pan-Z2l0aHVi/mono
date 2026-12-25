@@ -78,7 +78,7 @@ function onGridKeydown(event: KeyboardEvent) {
   <web-ui-dropdown
     ref="dropdownRef"
     placement="bottom-end"
-    :style="{ '--wui-overlay-min-width': '0px' }"
+    class="[--wui-overlay-min-width:0px]"
     @open-change="onOpenChange"
   >
     <web-ui-button slot="trigger" aria-label="全局强调色" class="[--wui-button-px:12px] mobile:[--wui-button-px:5px]">
@@ -94,10 +94,8 @@ function onGridKeydown(event: KeyboardEvent) {
           :icon="lucideChevronDown"
           :size="16"
           aria-hidden="true"
-          :style="{
-            color: 'var(--wui-color-text-secondary)',
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)'
-          }"
+          class="text-(--wui-color-text-secondary)"
+          :class="{ 'rotate-180': isOpen }"
         ></web-ui-icon>
       </span>
     </web-ui-button>

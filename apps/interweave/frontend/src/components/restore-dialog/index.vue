@@ -254,7 +254,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
       <div
         v-if="scanning || scanProgress || scanIncomplete"
         role="status"
-        class="scan-status relative mt-4 shrink-0 items-center gap-4 overflow-hidden rounded-[18px] bg-(--wui-color-surface-secondary) p-3"
+        class="relative mt-4 shrink-0 items-center gap-4 overflow-hidden rounded-[18px] bg-(--wui-color-surface-secondary) p-3"
         :class="[
           mobile ? 'block' : 'flex',
           scanning
@@ -386,7 +386,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
           @click="session.chooseCandidate(candidate)"
         >
           <span
-            class="candidate-icon grid size-9 shrink-0 place-items-center rounded-[9px] bg-[color-mix(in_srgb,var(--wui-color-accent)_14%,transparent)] text-(--wui-color-accent)"
+            class="grid size-9 shrink-0 place-items-center rounded-[9px] bg-[color-mix(in_srgb,var(--wui-color-accent)_14%,transparent)] text-(--wui-color-accent)"
             ><web-ui-icon :icon="lucideFile" :size="18"
           /></span>
           <span class="min-w-0 flex-1">
