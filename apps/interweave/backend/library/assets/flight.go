@@ -1,3 +1,5 @@
+// cspell:ignore nolint gosec
+
 package assets
 
 import (
@@ -99,9 +101,9 @@ func (g *flightGroup[T]) DoManaged(
 				cancel    context.CancelFunc
 			)
 			if timeout > 0 {
-				flightCtx, cancel = context.WithTimeout(g.baseCtx, timeout)
+				flightCtx, cancel = context.WithTimeout(g.baseCtx, timeout) //nolint:gosec // G118: cancel is stored on call.cancel and always called in runCall defer
 			} else {
-				flightCtx, cancel = context.WithCancel(g.baseCtx)
+				flightCtx, cancel = context.WithCancel(g.baseCtx) //nolint:gosec // G118: cancel is stored on call.cancel and always called in runCall defer
 			}
 			call = &flightCall[T]{
 				done:    make(chan struct{}),
