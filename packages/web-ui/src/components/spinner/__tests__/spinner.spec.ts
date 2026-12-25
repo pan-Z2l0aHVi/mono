@@ -1,9 +1,10 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
 import { cleanupElement, mountElement, waitForUpdate } from '@/shared/test-utils'
 
-import { WebUiSpinner } from '..'
+import { type SpinnerVariant, WebUiSpinner } from '..'
 
 afterEach(() => {
   // 用例体里切过假时钟；断言中途失败时不会执行到 useRealTimers，必须先复位。
@@ -36,6 +37,56 @@ describe('WebUiSpinner 组件', () => {
     })
   })
 
+  describe('variant 属性与规范化', () => {
+    it('默认 variant 为 icon，设置为 box 时正确反射', async () => {
+      const el = mountElement<WebUiSpinner>('web-ui-spinner')
+      await waitForUpdate(el)
+
+      expect(el.variant).toBe('icon')
+
+      el.variant = 'box'
+      await waitForUpdate(el)
+
+      expect(el.variant).toBe('box')
+      expect(el.getAttribute('variant')).toBe('box')
+      cleanupElement(el)
+    })
+
+    it('非法 variant 值回退为 icon 并修正 attribute', async () => {
+      const el = mountElement<WebUiSpinner>('web-ui-spinner', {
+        attrs: { variant: 'unknown' }
+      })
+      await waitForUpdate(el)
+
+      expect(el.variant).toBe('icon')
+      expect(el.getAttribute('variant')).toBe('icon')
+
+      el.variant = fromAny<SpinnerVariant, unknown>('pill')
+      await waitForUpdate(el)
+
+      expect(el.variant).toBe('icon')
+      expect(el.getAttribute('variant')).toBe('icon')
+      cleanupElement(el)
+    })
+
+    it('从 box 移除 variant attribute 时回退为默认 icon', async () => {
+      const el = mountElement<WebUiSpinner>('web-ui-spinner', {
+        attrs: { variant: 'box' }
+      })
+      await waitForUpdate(el)
+      expect(el.variant).toBe('box')
+
+      el.removeAttribute('variant')
+      await waitForUpdate(el)
+
+      // Lit suppresses property-to-attribute reflection during attributeChangedCallback,
+      // so removing the attribute falls back to 'icon' while keeping the attribute absent.
+      expect(el.variant).toBe('icon')
+      expect(el.hasAttribute('variant')).toBe(false)
+      cleanupElement(el)
+    })
+  })
+
   describe('命令式 API: show / hide', () => {
     it('show() 无主题时挂载到 fallback overlay root，hide() 移除它', () => {
       const el = WebUiSpinner.show()
@@ -45,12 +96,26 @@ describe('WebUiSpinner 组件', () => {
       expect(el.isConnected).toBe(false)
     })
 
-    it('show() 接受 size、description 与 color', () => {
-      const el = WebUiSpinner.show({ size: 40, description: '正在加载数据...', color: 'rebeccapurple' })
+    it('show() 接受 size、description、color 与 variant，缺省 variant 为 icon', () => {
+      const defaultEl = WebUiSpinner.show()
+      expect(defaultEl.variant).toBe('icon')
+
+      const el = WebUiSpinner.show({
+        size: 40,
+        description: '正在加载数据...',
+        color: 'rebeccapurple',
+        variant: 'box'
+      })
 
       expect(el.size).toBe(40)
       expect(el.description).toBe('正在加载数据...')
       expect(el.color).toBe('rebeccapurple')
+      expect(el.variant).toBe('box')
+    })
+
+    it('show() 传入非法 variant 时回退为 icon', () => {
+      const el = WebUiSpinner.show({ variant: fromAny<SpinnerVariant, unknown>('invalid') })
+      expect(el.variant).toBe('icon')
     })
 
     // 全屏 overlay 同时只能有一个：第二次 show 要接管，第一次必须离开文档。

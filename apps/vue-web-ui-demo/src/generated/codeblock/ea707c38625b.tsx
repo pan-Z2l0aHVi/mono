@@ -12,6 +12,11 @@ export default function Demo() {
       >
         With description, 10 seconds
       </web-ui-button>
+      <web-ui-button
+        onClick={() => WebUiSpinner.show({ variant: 'box', size: 32, description: 'Processing', duration: 2000 })}
+      >
+        Box variant (2s)
+      </web-ui-button>
     </div>
   )
 }

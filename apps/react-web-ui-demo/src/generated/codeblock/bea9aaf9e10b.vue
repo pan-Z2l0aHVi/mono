@@ -5,6 +5,7 @@
     <web-ui-button @click="showSmall">Small (16px)</web-ui-button>
     <web-ui-button @click="showLarge">Large (64px)</web-ui-button>
     <web-ui-button @click="showWithDescription">With description, 10 seconds</web-ui-button>
+    <web-ui-button @click="showBox">Box variant (2s)</web-ui-button>
   </div>
 </template>
 
@@ -29,5 +30,9 @@ function showLarge() {
 
 function showWithDescription() {
   WebUiSpinner.show({ description: 'Syncing cloud files, about 10 seconds', duration: 10000 })
+}
+
+function showBox() {
+  WebUiSpinner.show({ variant: 'box', size: 32, description: 'Processing', duration: 2000 })
 }
 </script>

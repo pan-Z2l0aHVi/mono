@@ -5,6 +5,7 @@
     <web-ui-button @click="showSmall">小（16px）</web-ui-button>
     <web-ui-button @click="showLarge">大（64px）</web-ui-button>
     <web-ui-button @click="showWithDescription">带说明，10 秒</web-ui-button>
+    <web-ui-button @click="showBox">box 变体（2 秒）</web-ui-button>
   </div>
 </template>
 
@@ -29,5 +30,9 @@ function showLarge() {
 
 function showWithDescription() {
   WebUiSpinner.show({ description: '正在同步云端文件，约 10 秒', duration: 10000 })
+}
+
+function showBox() {
+  WebUiSpinner.show({ variant: 'box', size: 32, description: '正在处理中', duration: 2000 })
 }
 </script>

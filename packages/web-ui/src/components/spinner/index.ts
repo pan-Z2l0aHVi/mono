@@ -5,12 +5,16 @@ import { styleMap } from 'lit/directives/style-map.js'
 
 import type { WebUiTheme } from '@/components/theme'
 import { customElement } from '@/shared/custom-element'
+import { normalizeLiteral } from '@/shared/normalize'
 import { getFallbackOverlayRoot } from '@/shared/overlay/overlay-root'
 import { findRootTheme } from '@/shared/overlay/theme-overlay-scope'
 
 import style from './style.css?inline'
 
 const LEAF_COUNT = 8
+
+export const SPINNER_VARIANTS = ['icon', 'box'] as const
+export type SpinnerVariant = (typeof SPINNER_VARIANTS)[number]
 
 type SpinnerMountTarget = {
   element: HTMLElement
@@ -32,23 +36,50 @@ function getSpinnerMountTarget(): SpinnerMountTarget {
 export class WebUiSpinner extends LitElement {
   static override styles = unsafeCSS(style)
 
+  private _variant: SpinnerVariant = 'icon'
+
   @property({ type: Number, reflect: true }) size = 24
   @property({ type: String }) description = ''
-  /** 叶片颜色；空字符串时跟随主题次要文本色。 */
+  /** 叶片颜色；空字符串时默认跟随当前变体的前景色（icon 跟随主题次要文本色，box 跟随 --wui-spinner-box-color）。 */
   @property({ type: String }) color = ''
   @property({ type: String, attribute: 'aria-label' }) private _ariaLabel?: string
 
+  @property({ type: String, reflect: true })
+  set variant(value: SpinnerVariant) {
+    const normalized = normalizeLiteral(value, SPINNER_VARIANTS, 'icon')
+    if (normalized === this._variant) {
+      if (this.hasAttribute('variant') && this.getAttribute('variant') !== normalized) {
+        this.setAttribute('variant', normalized)
+      }
+      return
+    }
+    const old = this._variant
+    this._variant = normalized
+    this.requestUpdate('variant', old)
+  }
+
+  get variant(): SpinnerVariant {
+    return this._variant
+  }
+
   /**
    * 显示一个全屏加载实例并挂载到主题 overlay root（无主题时挂载到 fallback overlay root）；新实例会替换之前由此方法创建的实例。
-   * @param options 尺寸、说明文字、颜色与可选自动关闭时长。
+   * @param options 尺寸、说明文字、颜色、变体与可选自动关闭时长。
    * @returns 已挂载的 spinner 实例。
    */
-  static show(options?: { size?: number; duration?: number; description?: string; color?: string }): WebUiSpinner {
+  static show(options?: {
+    size?: number
+    duration?: number
+    description?: string
+    color?: string
+    variant?: SpinnerVariant
+  }): WebUiSpinner {
     const el = document.createElement('web-ui-spinner')
     el._imperative = true
     if (options?.size) el.size = options.size
     if (options?.description) el.description = options.description
     if (options?.color !== undefined) el.color = options.color
+    if (options?.variant !== undefined) el.variant = options.variant
     const mountTarget = getSpinnerMountTarget()
     mountTarget.element.appendChild(el)
     if (mountTarget.initializingTheme) {
@@ -174,7 +205,7 @@ export class WebUiSpinner extends LitElement {
       ? html`<dialog class="wui-spinner-overlay" aria-label=${this._ariaLabel} @cancel=${this._handleDialogCancel}>
           <div class="wui-spinner-overlay-content" role="status" aria-label=${this._ariaLabel}>${spinner}</div>
         </dialog>`
-      : spinner
+      : html`<div class="wui-spinner-content">${spinner}</div>`
   }
 }
 
