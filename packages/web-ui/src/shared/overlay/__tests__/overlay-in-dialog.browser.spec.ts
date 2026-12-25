@@ -14,6 +14,7 @@ import type * as floatingUi from '@floating-ui/dom'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { WebUiCombobox } from '@/components/combobox'
+import type { WebUiDialog } from '@/components/dialog'
 import type { WebUiDropdownItem } from '@/components/dropdown-item'
 import type { WebUiMultiSelect } from '@/components/multi-select'
 import type { WebUiOption } from '@/components/option'
@@ -597,7 +598,7 @@ describe('Portal overlay 在已打开原生 dialog 内（top layer）', () => {
     wrapper.append(combobox)
     document.body.append(wrapper)
 
-    const innerDialogHost = wrapper.shadowRoot!.querySelector('web-ui-dialog')!
+    const innerDialogHost = query<WebUiDialog>(wrapper.shadowRoot, 'web-ui-dialog')
     await innerDialogHost.updateComplete
     innerDialogHost.open = true
     await innerDialogHost.updateComplete

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import type { TestableElement } from '@/shared/test-utils'
+
 import { imagePreview } from '..'
 import { defineImagePreviewInteraction } from '../interaction-controller'
 
@@ -129,29 +131,33 @@ describe('image-preview touch double-tap & iOS gesture interception', () => {
     const handle = imagePreview({
       images: [{ src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }]
     })
-    const overlayRoot = document.querySelector<HTMLElement>('[data-wui-overlay-root]')?.shadowRoot
-    const preview =
-      overlayRoot?.querySelector<HTMLElement>('web-ui-image-preview') ??
-      document.querySelector<HTMLElement>('web-ui-image-preview')
-    expect(preview).toBeTruthy()
-    await (preview as unknown as { updateComplete: Promise<boolean> }).updateComplete
+    try {
+      const overlayRoot = document.querySelector<HTMLElement>('[data-wui-overlay-root]')?.shadowRoot
+      const preview =
+        overlayRoot?.querySelector<TestableElement>('web-ui-image-preview') ??
+        document.querySelector<TestableElement>('web-ui-image-preview')
+      expect(preview).toBeTruthy()
+      await preview!.updateComplete
 
-    const stage = preview!.shadowRoot?.querySelector<HTMLElement>('.wui-image-preview-stage')
-    expect(stage).toBeTruthy()
+      const stage = preview!.shadowRoot?.querySelector<HTMLElement>('.wui-image-preview-stage')
+      expect(stage).toBeTruthy()
 
-    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-      const event = new Event(type, { bubbles: true, cancelable: true })
-      stage!.dispatchEvent(event)
-      expect(event.defaultPrevented, `${type} should be prevented while open`).toBe(true)
-    }
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+        const event = new Event(type, { bubbles: true, cancelable: true })
+        stage!.dispatchEvent(event)
+        expect(event.defaultPrevented, `${type} should be prevented while open`).toBe(true)
+      }
 
-    handle.close()
-    await (preview as unknown as { updateComplete: Promise<boolean> }).updateComplete
+      handle.close()
+      await preview!.updateComplete
 
-    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-      const event = new Event(type, { bubbles: true, cancelable: true })
-      stage!.dispatchEvent(event)
-      expect(event.defaultPrevented, `${type} should not be prevented after close`).toBe(false)
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+        const event = new Event(type, { bubbles: true, cancelable: true })
+        stage!.dispatchEvent(event)
+        expect(event.defaultPrevented, `${type} should not be prevented after close`).toBe(false)
+      }
+    } finally {
+      handle.close()
     }
   })
 })

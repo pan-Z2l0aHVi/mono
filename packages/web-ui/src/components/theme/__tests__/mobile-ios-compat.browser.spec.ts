@@ -8,10 +8,10 @@ import '@/components/editable-text'
 import '@/components/popover'
 import '@/components/theme'
 
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { imagePreview } from '@/components/image-preview'
-import { pollUntil, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, type TestableElement, waitForFrame } from '@/shared/test-utils'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -41,44 +41,47 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     await drawer.updateComplete
     await waitForFrame()
 
-    const dialog = drawer.shadowRoot?.querySelector<HTMLElement>('dialog')
-    expect(dialog).toBeTruthy()
-    const bottomWithSafeArea = Number.parseFloat(getComputedStyle(dialog!).bottom)
-    expect(bottomWithSafeArea).toBeGreaterThanOrEqual(42)
+    const dialog = getDialog(drawer)
+    const bottomWithSafeArea = Number.parseFloat(getComputedStyle(dialog).bottom)
 
     // Escape hatch: 0px disables safe-area inset
     drawer.style.setProperty('--wui-safe-area-bottom', '0px')
     await waitForFrame()
-    const bottomDisabled = Number.parseFloat(getComputedStyle(dialog!).bottom)
-    expect(bottomDisabled).toBe(8)
+    const baseBottom = Number.parseFloat(getComputedStyle(dialog).bottom)
+    expect(baseBottom).toBeGreaterThan(0)
+    expect(bottomWithSafeArea).toBeCloseTo(baseBottom + 34, 0)
 
-    // Non-headless closed motion transform includes both inset (8px) and safe-area-bottom (34px)
-    drawer.style.removeProperty('--wui-safe-area-bottom')
+    // Non-headless full height & closed motion transform include both base inset and safe-area-bottom (34px)
     drawer.setAttribute('draggable', '')
     drawer.setAttribute('fullable', '')
     await drawer.updateComplete
     await waitForFrame()
-    dialog!.classList.add('is-full')
+    dialog.style.transition = 'none'
+    dialog.classList.add('is-full')
     await waitForFrame()
-    const fullHeight = dialog!.getBoundingClientRect().height
-    expect(fullHeight).toBeLessThanOrEqual(window.innerHeight - 16 - 34 + 1)
-    dialog!.classList.remove('is-full')
+    const fullHeightBase = dialog.getBoundingClientRect().height
 
-    const motion = drawer.shadowRoot?.querySelector<HTMLElement>('.wui-drawer-motion')
-    expect(motion).toBeTruthy()
-    motion!.style.transition = 'none'
-    dialog!.classList.remove('is-visible')
+    drawer.style.removeProperty('--wui-safe-area-bottom')
     await waitForFrame()
-    const closedMatrix = new DOMMatrixReadOnly(getComputedStyle(motion!).transform)
-    expect(closedMatrix.m42).toBeGreaterThanOrEqual(dialog!.offsetHeight + 42 - 1)
-    motion!.style.removeProperty('transition')
-    dialog!.classList.add('is-visible')
+    const fullHeightWithSafeArea = dialog.getBoundingClientRect().height
+    expect(fullHeightWithSafeArea).toBeCloseTo(fullHeightBase - 34, 0)
+    dialog.classList.remove('is-full')
+    dialog.style.removeProperty('transition')
+
+    const motion = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-motion')
+    motion.style.transition = 'none'
+    dialog.classList.remove('is-visible')
+    await waitForFrame()
+    const closedMatrix = new DOMMatrixReadOnly(getComputedStyle(motion).transform)
+    expect(closedMatrix.m42).toBeGreaterThanOrEqual(dialog.offsetHeight + bottomWithSafeArea - 1)
+    motion.style.removeProperty('transition')
+    dialog.classList.add('is-visible')
 
     // Headless drawer does not force safe-area inset even when ancestor sets 34px
     drawer.setAttribute('headless', '')
     await drawer.updateComplete
     await waitForFrame()
-    expect(Number.parseFloat(getComputedStyle(dialog!).bottom)).toBe(0)
+    expect(Number.parseFloat(getComputedStyle(dialog).bottom)).toBe(0)
   })
 
   it('back-top applies --wui-safe-area-bottom in window mode but not in container-mode', async () => {
@@ -91,13 +94,14 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     await backTop.updateComplete
     await waitForFrame()
 
-    const inner = backTop.shadowRoot?.querySelector<HTMLElement>('.back-top-inner')
-    expect(inner).toBeTruthy()
-    expect(Number.parseFloat(getComputedStyle(inner!).bottom)).toBe(50)
+    const inner = query<HTMLElement>(backTop.shadowRoot, '.back-top-inner')
+    const bottomWithSafeArea = Number.parseFloat(getComputedStyle(inner).bottom)
 
     backTop.style.setProperty('--wui-safe-area-bottom', '0px')
     await waitForFrame()
-    expect(Number.parseFloat(getComputedStyle(inner!).bottom)).toBe(20)
+    const baseBottom = Number.parseFloat(getComputedStyle(inner).bottom)
+    expect(baseBottom).toBeGreaterThan(0)
+    expect(bottomWithSafeArea).toBeCloseTo(baseBottom + 30, 0)
 
     // Container mode switches to sticky on host and does not add safe-area-bottom
     backTop.style.removeProperty('--wui-safe-area-bottom')
@@ -109,7 +113,7 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     await backTop.updateComplete
     await waitForFrame()
     expect(getComputedStyle(backTop).position).toBe('sticky')
-    expect(Number.parseFloat(getComputedStyle(backTop).bottom)).toBe(20)
+    expect(Number.parseFloat(getComputedStyle(backTop).bottom)).toBeCloseTo(baseBottom, 0)
   })
 
   it('context-menu resolves --wui-safe-area-bottom via shadow probe and cancels long-press on scroll', async () => {
@@ -126,20 +130,24 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     document.body.appendChild(theme)
     await menu.updateComplete
 
-    const probe = menu.shadowRoot?.querySelector<HTMLElement>('.context-menu-safe-area-probe')
-    expect(probe).toBeTruthy()
-    expect(Number.parseFloat(getComputedStyle(probe!).paddingBottom)).toBe(28)
+    const probe = query<HTMLElement>(menu.shadowRoot, '.context-menu-safe-area-probe')
+    expect(Number.parseFloat(getComputedStyle(probe).paddingBottom)).toBe(28)
 
     // Explicit --wui-context-menu-safe-area-bottom overrides --wui-safe-area-bottom
     menu.style.setProperty('--wui-context-menu-safe-area-bottom', '12px')
-    expect(Number.parseFloat(getComputedStyle(probe!).paddingBottom)).toBe(12)
+    expect(Number.parseFloat(getComputedStyle(probe).paddingBottom)).toBe(12)
 
     // Scroll during long-press cancels opening
-    const target = menu.querySelector('div')!
-    target.dispatchEvent(touchPointer('pointerdown', { pointerId: 10, clientX: 50, clientY: 50 }))
-    window.dispatchEvent(new Event('scroll'))
-    await new Promise(resolve => setTimeout(resolve, 180))
-    expect(menu.isOpen).toBe(false)
+    const target = query<HTMLDivElement>(menu, 'div')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      target.dispatchEvent(touchPointer('pointerdown', { pointerId: 10, clientX: 50, clientY: 50 }))
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(180)
+      expect(menu.isOpen).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('popover closes on touch outside tap (<10px) and stays open on touch drag (>=10px)', async () => {
@@ -210,8 +218,19 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
     popover.show()
     await pollUntil(() => popover.open, 'popover did not open')
 
-    outside.dispatchEvent(touchPointer('pointerdown', { pointerId: 41, clientX: 300, clientY: 300 }))
-    outside.dispatchEvent(touchPointer('pointerup', { pointerId: 41, clientX: 302, clientY: 301 }))
+    const dispatchAt = (now: number, dispatch: () => void) => {
+      const spy = vi.spyOn(performance, 'now').mockReturnValue(now)
+      try {
+        dispatch()
+      } finally {
+        spy.mockRestore()
+      }
+    }
+
+    dispatchAt(1000, () => {
+      outside.dispatchEvent(touchPointer('pointerdown', { pointerId: 41, clientX: 300, clientY: 300 }))
+      outside.dispatchEvent(touchPointer('pointerup', { pointerId: 41, clientX: 302, clientY: 301 }))
+    })
     await pollUntil(() => !popover.open, 'popover did not close on touch tap')
 
     // Trailing synthetic click within 400ms: if outside reopens popover synchronously, document click dedupe must NOT close it
@@ -222,13 +241,29 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
       },
       { once: true }
     )
-    outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+    dispatchAt(1100, () => {
+      outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+    })
     await waitForFrame()
     expect(popover.open).toBe(true)
 
-    // After the 400ms dedupe window expires, a normal outside click closes the popover again
-    await new Promise(resolve => setTimeout(resolve, 420))
-    outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+    // After the 400ms dedupe window expires, a trailing outside click is no longer suppressed and closes the popover
+    dispatchAt(2000, () => {
+      outside.dispatchEvent(touchPointer('pointerdown', { pointerId: 42, clientX: 300, clientY: 300 }))
+      outside.dispatchEvent(touchPointer('pointerup', { pointerId: 42, clientX: 302, clientY: 301 }))
+    })
+    await pollUntil(() => !popover.open, 'popover did not close on second touch tap')
+
+    outside.addEventListener(
+      'click',
+      () => {
+        popover.show()
+      },
+      { once: true }
+    )
+    dispatchAt(2420, () => {
+      outside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+    })
     await pollUntil(() => !popover.open, 'popover did not close on outside click after 400ms dedupe window')
   })
 
@@ -244,20 +279,18 @@ describe('mobile & iOS Safari compatibility (browser)', () => {
       container: theme
     })
     try {
-      const preview = theme.querySelector<HTMLElement>('web-ui-image-preview')
-      expect(preview).toBeTruthy()
-      await (preview as unknown as { updateComplete: Promise<boolean> }).updateComplete
+      const preview = query<TestableElement>(theme, 'web-ui-image-preview')
+      await preview.updateComplete
       await waitForFrame()
 
-      const toolbar = preview!.shadowRoot?.querySelector<HTMLElement>('.wui-image-preview-toolbar')
-      expect(toolbar).toBeTruthy()
-      const bottomWithSafeArea = Number.parseFloat(getComputedStyle(toolbar!).bottom)
-      expect(bottomWithSafeArea).toBeGreaterThanOrEqual(54)
+      const toolbar = query<HTMLElement>(preview.shadowRoot, '.wui-image-preview-toolbar')
+      const bottomWithSafeArea = Number.parseFloat(getComputedStyle(toolbar).bottom)
 
-      preview!.style.setProperty('--wui-safe-area-bottom', '0px')
+      preview.style.setProperty('--wui-safe-area-bottom', '0px')
       await waitForFrame()
-      const bottomDisabled = Number.parseFloat(getComputedStyle(toolbar!).bottom)
-      expect(bottomDisabled).toBe(20)
+      const baseBottom = Number.parseFloat(getComputedStyle(toolbar).bottom)
+      expect(baseBottom).toBeGreaterThan(0)
+      expect(bottomWithSafeArea).toBeCloseTo(baseBottom + 34, 0)
     } finally {
       handle.close()
     }

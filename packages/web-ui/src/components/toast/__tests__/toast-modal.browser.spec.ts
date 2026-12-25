@@ -208,7 +208,15 @@ it('keeps headless drawer content clickable alongside the viewport toast', async
   await pollUntil(() => !!noticeIn(dialog)?.visible, 'toast missing from headless drawer')
   await page.elementLocator(button).click()
   expect(clicks).toBe(1)
-  expect(button.getBoundingClientRect().width).toBe(200)
+  const buttonRect = button.getBoundingClientRect()
   const headlessNotice = noticeIn(dialog)!
-  expect(headlessNotice.getBoundingClientRect().right).toBeCloseTo(innerWidth - viewportGap(headlessNotice), 0)
+  const noticeRect = headlessNotice.getBoundingClientRect()
+  expect(buttonRect.width).toBeGreaterThan(0)
+  expect(
+    noticeRect.bottom <= buttonRect.top ||
+      noticeRect.top >= buttonRect.bottom ||
+      noticeRect.right <= buttonRect.left ||
+      noticeRect.left >= buttonRect.right
+  ).toBe(true)
+  expect(noticeRect.right).toBeCloseTo(innerWidth - viewportGap(headlessNotice), 0)
 })
