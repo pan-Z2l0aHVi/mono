@@ -13,7 +13,7 @@ const APP_SRC_FILES = [
   'apps/interweave/extensions/text-editor/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}',
   ...INTERWEAVE_SRC_FILES
 ]
-const TEST_FILES = ['**/*.{test,spec}.{js,ts,jsx,tsx}']
+const TEST_FILES = ['**/*.{test,spec}.{js,mjs,cjs,ts,jsx,tsx}']
 const APP_WEB_UI_EXEMPT_FILES = [
   ...TEST_FILES,
   // codeblock-sandbox 的 iframe 运行时入口需要向沙箱全量注册 web-ui 自定义元素。

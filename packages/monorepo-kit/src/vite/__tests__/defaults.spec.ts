@@ -79,9 +79,7 @@ describe('monorepo-kit/vite defaults', () => {
 
   it('dist/vite declaration files never import vite-plus or vitest types', () => {
     const distViteDir = path.resolve(import.meta.dirname, '../../../dist/vite')
-    // 根 turbo.json 的 test.dependsOn 为 ["^build"]（仅构建上游包，不保证本包 dist 已生成）；
-    // 在干净目录单跑本包测试时跳过，在构建后的流水线里严格校验产物声明。
-    if (!fs.existsSync(distViteDir)) return
+    assert.ok(fs.existsSync(distViteDir), `dist/vite must exist at ${distViteDir} (run build before test)`)
 
     const dtsFiles = fs
       .readdirSync(distViteDir)
