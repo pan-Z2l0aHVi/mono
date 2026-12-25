@@ -247,8 +247,9 @@ web-ui-theme[resolved-appearance='dark'] {
 
   web-ui-dialog {
     --wui-dialog-inline-padding: 20px;
-    --wui-dialog-padding-top: 16px;
-    --wui-dialog-close-top: 16px;
+    --wui-dialog-padding-top: 20px;
+    --wui-dialog-padding-bottom: 20px;
+    --wui-dialog-close-top: 20px;
   }
 }
 

@@ -128,7 +128,6 @@ function handleTagClickActionChange(event: WebUiEvent<WebUiSegmented, 'change'>)
   const next = event.target.value as TagClickAction
   if (next !== tagClickAction.value) {
     tagClickAction.value = next
-    resetTagCombobox()
   }
 }
 
@@ -213,7 +212,7 @@ function handleTagClick(tag: string) {
                   .value="activeModeTags"
                   .inputValue="tagSearchQuery"
                   .ariaLabels="{ clear: webUiClearLabel() }"
-                  placeholder="筛选标签"
+                  placeholder="筛选标签…"
                   aria-label="筛选标签"
                   class="block w-full [--wui-combobox-max-width:100%] [--wui-input-width:100%]"
                   @change="handleTagComboboxChange"
@@ -317,7 +316,7 @@ function handleTagClick(tag: string) {
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+            class="flex min-h-11 w-full items-center justify-start gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('reset')"
           >
             <web-ui-icon :icon="lucideListRestart" :size="15" />

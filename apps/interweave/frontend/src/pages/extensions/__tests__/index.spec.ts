@@ -66,6 +66,18 @@ afterEach(() => {
 describe('ExtensionsPage (/extensions)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    if (typeof HTMLDialogElement !== 'undefined') {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+          this.setAttribute('open', '')
+        }
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+          this.removeAttribute('open')
+        }
+      }
+    }
   })
 
   it('renders header PageHistoryNav, large title with extension icon, minimalist cards, and placeholder card', async () => {
@@ -137,20 +149,47 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(backSpy).toHaveBeenCalledTimes(1)
     expect(forwardSpy).toHaveBeenCalledTimes(1)
 
-    // 顶栏右侧包含「导入扩展包」按钮，点击弹出提示
+    // 顶栏右侧包含「导入扩展包」按钮（带 prefix icon），点击弹出提示
     const toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
     try {
       const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
       expect(importBtn).not.toBeNull()
       expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
+      expect(importBtn?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
       importBtn?.click()
       expect(toastSpy).toHaveBeenCalledTimes(1)
     } finally {
       toastSpy.mockRestore()
     }
 
-    // 主内容区顶部仅保留大字标题（已移除标题 icon）
+    // 右键菜单项必须挂载在 slot="context-menu-hidden" 下（避免平铺在文档流中）
+    const ctxMenu = container.querySelector('[data-extension-context-menu]')
+    expect(ctxMenu).not.toBeNull()
+    expect(ctxMenu?.querySelector(':scope > [slot="context-menu-hidden"]')).not.toBeNull()
+    expect(ctxMenu?.querySelector('[data-extension-action="update"] web-ui-icon[slot="prefix"]')).not.toBeNull()
+    expect(ctxMenu?.querySelector('[data-extension-action="export"] web-ui-icon[slot="prefix"]')).not.toBeNull()
+    const uninstallItem = ctxMenu?.querySelector('[data-extension-action="uninstall"]') as HTMLElement | null
+    expect(uninstallItem?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
+    expect(uninstallItem?.getAttribute('style')).toContain('--wui-color-danger')
+
+    const cards = container.querySelectorAll('[data-extension-card]')
+    cards[0]!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 })
+    )
+    await flush()
+    uninstallItem?.click()
+    await flush()
+    const confirmDialog = container.querySelector('web-ui-dialog')
+    expect(confirmDialog?.hasAttribute('open')).toBe(true)
+    expect(confirmDialog?.textContent).toContain('卸载「纯文本编辑」？')
+
+    // 主内容区禁用浏览器原生右键菜单
     const main = container.querySelector('main')
+    const mainCtxEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    main?.dispatchEvent(mainCtxEvent)
+    expect(mainCtxEvent.defaultPrevented).toBe(true)
+
+    // 主内容区顶部仅保留大字标题（已移除标题 icon）
     const heading = main?.querySelector('h1')
     expect(heading?.textContent?.trim()).toBe('扩展中心')
     expect(heading?.previousElementSibling).toBeNull()
@@ -159,7 +198,6 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(container.querySelector('input[type="search"]')).toBeNull()
     expect(container.querySelector('web-ui-input')).toBeNull()
 
-    const cards = container.querySelectorAll('[data-extension-card]')
     expect(cards).toHaveLength(1)
     expect(cards[0]!.textContent).toContain('纯文本编辑')
     const logoImg = cards[0]!.querySelector('[data-extension-logo]') as HTMLImageElement | null
@@ -167,10 +205,18 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(logoImg?.getAttribute('src')).toBe('/extensions-assets/builtin.document-editor/logo.svg')
     expect(cards[0]!.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
     expect(cards[0]!.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
-    expect(cards[0]!.querySelector('[data-extension-status]')?.textContent?.trim()).toBe('未启用')
+    expect(cards[0]!.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('未启用')
 
     // 1 张虚线占位卡
     expect(container.querySelectorAll('[data-extension-placeholder-card]')).toHaveLength(1)
+
+    // 已安装 / 未安装 小标题与未安装卡片安装按钮（无右键菜单）
+    expect(main?.querySelector('#extensions-installed-heading')?.textContent?.trim()).toBe('已安装')
+    expect(main?.querySelector('#extensions-available-heading')?.textContent?.trim()).toBe('未安装')
+    const availableCards = container.querySelectorAll('[data-extension-available-card]')
+    expect(availableCards).toHaveLength(2)
+    const installBtn = availableCards[0]!.querySelector('[data-extension-install-button]') as HTMLElement | null
+    expect(installBtn?.textContent?.trim()).toBe('安装')
 
     // 切换开关触发 setEnabled 并更新状态文案
     const sw = cards[0]!.querySelector('web-ui-switch') as HTMLElement & { checked: boolean }
@@ -179,7 +225,7 @@ describe('ExtensionsPage (/extensions)', () => {
     await flush()
 
     expect(setEnabled).toHaveBeenCalledWith('builtin.document-editor', true)
-    expect(cards[0]!.querySelector('[data-extension-status]')?.textContent?.trim()).toBe('已启用')
+    expect(cards[0]!.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
     app.unmount()
   })
 })

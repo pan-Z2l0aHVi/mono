@@ -113,8 +113,18 @@ const advancedFilterCount = computed(() =>
   })
 )
 
-const showActiveChipsRow = computed(
-  () => props.hasActiveFilter || props.filterOrigin === 'mcp' || Boolean(props.aiFilter)
+const showAiChipsRow = computed(() => Boolean(props.aiFilter) || props.filterOrigin === 'mcp')
+
+const showPanelFilterChips = computed(
+  () =>
+    props.untaggedOnly ||
+    props.includeTags.length > 0 ||
+    props.excludeTags.length > 0 ||
+    props.filterSource !== 'all' ||
+    (props.showKindFilter && props.filterKinds.length > 0) ||
+    (props.showAvailabilityFilter && props.filterAvailability !== 'all') ||
+    props.selectedFormats.length > 0 ||
+    Boolean(props.searchQuery.trim())
 )
 
 const aiFilterTooltip = computed(() => {
@@ -180,122 +190,228 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
 
 <template>
   <web-ui-collapse :open="filterOpen">
-    <div
-      :id="panelId"
-      slot="content"
-      :aria-label="panelAriaLabel"
-      class="flex flex-wrap gap-3 items-center px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
-    >
-      <label v-if="showKindFilter" :class="[filterLabelClass, 'min-w-0 max-w-full']">
-        <web-ui-multi-select
-          portal
-          clearable
-          placeholder="全部类型"
-          aria-label="资源类型"
-          :disabled="selectionMode"
-          :max-tags="2"
-          .value="filterKinds"
-          .ariaLabels="webUiTokenSelectionAriaLabels()"
-          class="min-w-40 max-w-70 [--wui-input-width:auto] [--wui-multi-select-max-width:280px] [--wui-color-text-placeholder:var(--wui-color-text)]"
-          @change="handleKindsChange"
-        >
-          <web-ui-option v-for="opt in RESOURCE_KIND_OPTIONS" :key="opt.value" :value="opt.value" :label="opt.label">
-            {{ opt.label }}
-          </web-ui-option>
-        </web-ui-multi-select>
-      </label>
+    <div :id="panelId" slot="content" :aria-label="panelAriaLabel" class="px-8 mobile:px-3 pb-2">
+      <div class="flex flex-wrap gap-3 items-center text-sm text-(--wui-color-text-secondary)">
+        <label v-if="showKindFilter" :class="[filterLabelClass, 'min-w-0 max-w-full']">
+          <web-ui-multi-select
+            portal
+            clearable
+            placeholder="全部类型"
+            aria-label="资源类型"
+            :disabled="selectionMode"
+            :max-tags="2"
+            .value="filterKinds"
+            .ariaLabels="webUiTokenSelectionAriaLabels()"
+            class="min-w-40 max-w-70 [--wui-input-width:auto] [--wui-multi-select-max-width:280px] [--wui-color-text-placeholder:var(--wui-color-text)]"
+            @change="handleKindsChange"
+          >
+            <web-ui-option v-for="opt in RESOURCE_KIND_OPTIONS" :key="opt.value" :value="opt.value" :label="opt.label">
+              {{ opt.label }}
+            </web-ui-option>
+          </web-ui-multi-select>
+        </label>
 
-      <label v-if="showAvailabilityFilter" :class="filterLabelClass">
-        <web-ui-select
-          portal
-          :value="filterAvailability"
-          :disabled="selectionMode"
-          aria-label="按状态筛选"
-          class="[--wui-input-width:128px]"
-          @change="handleAvailabilityChange"
-        >
-          <web-ui-option value="all" label="全部状态">全部状态</web-ui-option>
-          <web-ui-option value="available" label="正常">正常</web-ui-option>
-          <web-ui-option value="unavailable" label="已失效">已失效</web-ui-option>
-        </web-ui-select>
-      </label>
+        <label v-if="showAvailabilityFilter" :class="filterLabelClass">
+          <web-ui-select
+            portal
+            :value="filterAvailability"
+            :disabled="selectionMode"
+            aria-label="按状态筛选"
+            class="[--wui-input-width:128px]"
+            @change="handleAvailabilityChange"
+          >
+            <web-ui-option value="all" label="全部状态">全部状态</web-ui-option>
+            <web-ui-option value="available" label="正常">正常</web-ui-option>
+            <web-ui-option value="unavailable" label="已失效">已失效</web-ui-option>
+          </web-ui-select>
+        </label>
 
-      <label :class="filterLabelClass">
-        <web-ui-select
-          portal
-          :value="filterSource"
-          :disabled="selectionMode"
-          aria-label="按来源筛选"
-          class="[--wui-input-width:128px]"
-          @change="handleSourceChange"
-        >
-          <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
-          <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
-          <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
-        </web-ui-select>
-      </label>
+        <label :class="filterLabelClass">
+          <web-ui-select
+            portal
+            :value="filterSource"
+            :disabled="selectionMode"
+            aria-label="按来源筛选"
+            class="[--wui-input-width:128px]"
+            @change="handleSourceChange"
+          >
+            <web-ui-option value="all" label="全部来源">全部来源</web-ui-option>
+            <web-ui-option value="file" label="本地文件">本地文件</web-ui-option>
+            <web-ui-option value="url" label="网络链接">网络链接</web-ui-option>
+          </web-ui-select>
+        </label>
 
-      <label :class="filterLabelClass">
-        <web-ui-select
-          portal
-          :value="useAiOrder ? '' : sort"
-          :disabled="scope === 'gallery' ? selectionMode : undefined"
-          icon
-          aria-label="排序"
-          :class="['[--wui-input-width:48px]', useAiOrder ? 'opacity-65' : '']"
-          @change="handleSortChange"
+        <web-ui-badge
+          :count="advancedFilterCount"
+          placement="top-right"
+          :aria-label="advancedFilterCount > 0 ? `已应用 ${advancedFilterCount} 项高级筛选` : undefined"
         >
-          <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
-          <web-ui-option value="createdAt" label="导入时间">导入时间</web-ui-option>
-          <web-ui-option value="updatedAt" label="更新时间">更新时间</web-ui-option>
-          <web-ui-option value="name" label="名称">名称</web-ui-option>
-          <web-ui-option value="tagName" label="标签">标签</web-ui-option>
-          <web-ui-option value="sizeBytes" label="文件大小">文件大小</web-ui-option>
-        </web-ui-select>
-      </label>
+          <web-ui-button
+            :disabled="selectionMode"
+            :aria-label="advancedFilterCount > 0 ? `高级筛选，已应用 ${advancedFilterCount} 项` : undefined"
+            :data-library-advanced-filter-trigger="scope === 'library' ? '' : undefined"
+            :data-gallery-advanced-filter-trigger="scope === 'gallery' ? '' : undefined"
+            @click="emit('openAdvancedFilter')"
+          >
+            <web-ui-icon slot="prefix" :icon="keylineIconsFilter" />
+            <span>高级筛选</span>
+          </web-ui-button>
+        </web-ui-badge>
 
-      <label :class="filterLabelClass">
-        <web-ui-select
-          portal
-          icon
-          :value="useAiOrder ? '' : sortDirection"
-          :disabled="scope === 'gallery' ? selectionMode : undefined"
-          aria-label="排序方向"
-          :class="useAiOrder ? 'opacity-65' : ''"
-          @change="handleSortDirectionChange"
-        >
-          <web-ui-icon
-            slot="trigger"
-            :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid"
-          />
-          <web-ui-option value="desc" label="降序">降序</web-ui-option>
-          <web-ui-option value="asc" label="升序">升序</web-ui-option>
-        </web-ui-select>
-      </label>
+        <label :class="filterLabelClass">
+          <web-ui-select
+            portal
+            :value="useAiOrder ? '' : sort"
+            :disabled="scope === 'gallery' ? selectionMode : undefined"
+            icon
+            aria-label="排序"
+            :class="['[--wui-input-width:48px]', useAiOrder ? 'opacity-65' : '']"
+            @change="handleSortChange"
+          >
+            <web-ui-icon slot="trigger" :icon="sortTriggerIcon" />
+            <web-ui-option value="createdAt" label="导入时间">导入时间</web-ui-option>
+            <web-ui-option value="updatedAt" label="更新时间">更新时间</web-ui-option>
+            <web-ui-option value="name" label="名称">名称</web-ui-option>
+            <web-ui-option value="tagName" label="标签">标签</web-ui-option>
+            <web-ui-option value="sizeBytes" label="文件大小">文件大小</web-ui-option>
+          </web-ui-select>
+        </label>
 
-      <web-ui-badge
-        :count="advancedFilterCount"
-        placement="top-right"
-        :aria-label="advancedFilterCount > 0 ? `已应用 ${advancedFilterCount} 项高级筛选` : undefined"
-      >
+        <label :class="filterLabelClass">
+          <web-ui-select
+            portal
+            icon
+            :value="useAiOrder ? '' : sortDirection"
+            :disabled="scope === 'gallery' ? selectionMode : undefined"
+            aria-label="排序方向"
+            :class="useAiOrder ? 'opacity-65' : ''"
+            @change="handleSortDirectionChange"
+          >
+            <web-ui-icon
+              slot="trigger"
+              :icon="sortDirection === 'asc' ? heroiconsBarsArrowUp16Solid : heroiconsBarsArrowDown16Solid"
+            />
+            <web-ui-option value="desc" label="降序">降序</web-ui-option>
+            <web-ui-option value="asc" label="升序">升序</web-ui-option>
+          </web-ui-select>
+        </label>
+
         <web-ui-button
+          v-if="hasActiveFilter"
+          variant="ghost"
           :disabled="selectionMode"
-          :aria-label="advancedFilterCount > 0 ? `高级筛选，已应用 ${advancedFilterCount} 项` : undefined"
-          :data-library-advanced-filter-trigger="scope === 'library' ? '' : undefined"
-          :data-gallery-advanced-filter-trigger="scope === 'gallery' ? '' : undefined"
-          @click="emit('openAdvancedFilter')"
+          class="[--wui-button-color:var(--wui-color-text-secondary)]"
+          @click="emit('reset')"
         >
-          <web-ui-icon slot="prefix" :icon="keylineIconsFilter" />
-          <span>高级筛选</span>
+          <web-ui-icon slot="prefix" :icon="lucideListRestart" />
+          <span>重置筛选</span>
         </web-ui-button>
-      </web-ui-badge>
+      </div>
+
+      <div
+        v-if="showPanelFilterChips"
+        :data-library-active-filters="scope === 'library' ? '' : undefined"
+        :data-gallery-active-filters="scope === 'gallery' ? '' : undefined"
+        class="flex flex-wrap items-center gap-2 pt-3 text-sm text-(--wui-color-text-secondary)"
+      >
+        <TagPill
+          v-if="untaggedOnly"
+          label="无标签"
+          :disabled="selectionMode"
+          closable
+          close-aria-label="移除无标签筛选"
+          @close="emit('update:untaggedOnly', false)"
+        />
+
+        <ResourceTag
+          v-for="tag in includeTags"
+          :key="`inc-${tag}`"
+          class="max-w-60"
+          :name="tag"
+          :color="tagColors[tag]"
+          prefix="包含"
+          prefix-tone="muted"
+          :disabled="selectionMode"
+          closable
+          @close="emit('toggleIncludeTag', tag)"
+        />
+
+        <ResourceTag
+          v-for="tag in excludeTags"
+          :key="`exc-${tag}`"
+          class="max-w-60"
+          :name="tag"
+          :color="tagColors[tag]"
+          prefix="排除"
+          prefix-tone="muted"
+          :disabled="selectionMode"
+          closable
+          @close="emit('toggleExcludeTag', tag)"
+        />
+
+        <TagPill
+          v-if="filterSource !== 'all'"
+          :label="formatSourceLabel(filterSource)"
+          :disabled="selectionMode"
+          closable
+          close-aria-label="移除来源筛选"
+          @close="emit('update:filterSource', 'all')"
+        />
+
+        <template v-if="showKindFilter">
+          <TagPill
+            v-for="kind in filterKinds"
+            :key="`kind-${kind}`"
+            :label="formatKindLabel(kind)"
+            :disabled="selectionMode"
+            closable
+            :close-aria-label="`移除类型 ${formatKindLabel(kind)} 筛选`"
+            @close="removeKind(kind)"
+          />
+        </template>
+
+        <TagPill
+          v-if="showAvailabilityFilter && filterAvailability !== 'all'"
+          :label="formatAvailabilityLabel(filterAvailability)"
+          :disabled="selectionMode"
+          closable
+          close-aria-label="移除状态筛选"
+          @close="emit('update:filterAvailability', 'all')"
+        />
+
+        <TagPill
+          v-for="fmt in selectedFormats"
+          :key="`fmt-${fmt}`"
+          class="max-w-40"
+          :label="`.${fmt}`"
+          :title="`.${fmt}`"
+          mono
+          :disabled="selectionMode"
+          closable
+          :close-aria-label="`移除格式 .${fmt} 筛选`"
+          @close="emit('toggleFormat', fmt)"
+        />
+
+        <TagPill
+          v-if="searchQuery.trim()"
+          class="max-w-60"
+          prefix="关键词"
+          prefix-tone="muted"
+          :label="searchQuery.trim()"
+          :title="`关键词: ${searchQuery.trim()}`"
+          :disabled="selectionMode"
+          closable
+          close-aria-label="移除关键词筛选"
+          @close="emit('update:searchQuery', '')"
+        />
+      </div>
     </div>
   </web-ui-collapse>
 
   <div
-    v-if="showActiveChipsRow"
-    :data-library-active-filters="scope === 'library' ? '' : undefined"
-    :data-gallery-active-filters="scope === 'gallery' ? '' : undefined"
+    v-if="showAiChipsRow"
+    :data-library-active-filters="scope === 'library' && !showPanelFilterChips ? '' : undefined"
+    :data-gallery-active-filters="scope === 'gallery' && !showPanelFilterChips ? '' : undefined"
     class="flex flex-wrap items-center gap-2 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
   >
     <TagPill
@@ -307,6 +423,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       :label="aiFilter.label || 'AI 筛选'"
       :count="visibleCount"
       :title="aiFilterTooltip"
+      :disabled="selectionMode"
       closable
       close-aria-label="移除 AI 筛选"
       @close="emit('clearAiFilter')"
@@ -317,106 +434,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
       data-mcp-filter-origin-chip
       label="由 Agent 应用"
       state="include"
-    />
-
-    <TagPill
-      v-if="untaggedOnly"
-      label="无标签"
-      closable
-      close-aria-label="移除无标签筛选"
-      @close="emit('update:untaggedOnly', false)"
-    />
-
-    <ResourceTag
-      v-for="tag in includeTags"
-      :key="`inc-${tag}`"
-      class="max-w-60"
-      :name="tag"
-      :color="tagColors[tag]"
-      prefix="包含"
-      prefix-tone="muted"
-      closable
-      @close="emit('toggleIncludeTag', tag)"
-    />
-
-    <ResourceTag
-      v-for="tag in excludeTags"
-      :key="`exc-${tag}`"
-      class="max-w-60"
-      :name="tag"
-      :color="tagColors[tag]"
-      prefix="排除"
-      prefix-tone="muted"
-      closable
-      @close="emit('toggleExcludeTag', tag)"
-    />
-
-    <TagPill
-      v-if="filterSource !== 'all'"
-      prefix="来源"
-      prefix-tone="muted"
-      :label="formatSourceLabel(filterSource)"
-      closable
-      close-aria-label="移除来源筛选"
-      @close="emit('update:filterSource', 'all')"
-    />
-
-    <template v-if="showKindFilter">
-      <TagPill
-        v-for="kind in filterKinds"
-        :key="`kind-${kind}`"
-        prefix="类型"
-        prefix-tone="muted"
-        :label="formatKindLabel(kind)"
-        closable
-        :close-aria-label="`移除类型 ${formatKindLabel(kind)} 筛选`"
-        @close="removeKind(kind)"
-      />
-    </template>
-
-    <TagPill
-      v-if="showAvailabilityFilter && filterAvailability !== 'all'"
-      prefix="状态"
-      prefix-tone="muted"
-      :label="formatAvailabilityLabel(filterAvailability)"
-      closable
-      close-aria-label="移除状态筛选"
-      @close="emit('update:filterAvailability', 'all')"
-    />
-
-    <TagPill
-      v-for="fmt in selectedFormats"
-      :key="`fmt-${fmt}`"
-      class="max-w-40"
-      :label="`.${fmt}`"
-      :title="`.${fmt}`"
-      mono
-      closable
-      :close-aria-label="`移除格式 .${fmt} 筛选`"
-      @close="emit('toggleFormat', fmt)"
-    />
-
-    <TagPill
-      v-if="searchQuery.trim()"
-      class="max-w-60"
-      prefix="关键词"
-      prefix-tone="muted"
-      :label="searchQuery.trim()"
-      :title="`关键词: ${searchQuery.trim()}`"
-      closable
-      close-aria-label="移除关键词筛选"
-      @close="emit('update:searchQuery', '')"
-    />
-
-    <web-ui-button
-      v-if="hasActiveFilter"
-      variant="ghost"
       :disabled="selectionMode"
-      class="[--wui-button-color:var(--wui-color-text-secondary)]"
-      @click="emit('reset')"
-    >
-      <web-ui-icon slot="prefix" :icon="lucideListRestart" />
-      <span>重置筛选</span>
-    </web-ui-button>
+    />
   </div>
 </template>

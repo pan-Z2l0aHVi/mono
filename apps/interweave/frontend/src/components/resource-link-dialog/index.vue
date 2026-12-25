@@ -104,7 +104,7 @@ const dialogDescription = computed(() =>
   props.mode === 'add' ? '粘贴一段文字即可提取其中的全部链接，每行一条也可以' : '输入或粘贴新的网络链接以替换失效来源'
 )
 const linkInputPlaceholder = computed(() =>
-  props.mode === 'add' ? 'https://example.com/page 或其他包含链接的文字' : 'https://example.com/page'
+  props.mode === 'add' ? '粘贴链接或包含链接的文本…' : 'https://example.com'
 )
 const submitButtonLabel = computed(() => {
   if (props.mode !== 'add') return '更新链接'

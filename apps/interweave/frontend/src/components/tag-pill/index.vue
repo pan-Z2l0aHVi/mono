@@ -166,6 +166,7 @@ const containerClass = computed(() => {
   return [
     'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full text-xs font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,color,opacity] duration-150 forced-colors:aria-[pressed=true]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=true]:-outline-offset-2! forced-colors:aria-[pressed=mixed]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=mixed]:-outline-offset-2!',
     props.ai ? '' : 'border-0',
+    !props.interactive && props.disabled ? 'opacity-55' : '',
     leadingPad,
     trailingPad,
     surfaceClass.value
@@ -181,6 +182,7 @@ const containerClass = computed(() => {
     :data-tag-pill="hash ? 'tag' : 'chip'"
     :data-ai-filter-pill="ai ? '' : undefined"
     :disabled="interactive ? disabled : undefined"
+    :aria-disabled="!interactive && disabled ? 'true' : undefined"
     :aria-pressed="interactive ? ariaPressed : undefined"
     :aria-label="interactive ? ariaLabel : undefined"
     :title="resolvedTitle"
