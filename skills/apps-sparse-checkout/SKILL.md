@@ -6,14 +6,14 @@ disable-model-invocation: true
 
 # Apps Sparse Checkout
 
-仅在**独立任务 worktree**（严禁在共享主 worktree 执行）且用户显式要求将改动收敛到指定 `apps/<dir-name>` 时使用；`packages/` 与全部根级目录始终全量保留，常规开发默认全树（见 `docs/agents/environment.md`）。
+仅在**独立任务 worktree**（严禁在共享主 worktree 执行，脚本会对主 worktree 的 `--app` 写操作默认拒绝）且用户显式要求将改动收敛到指定 `apps/<dir-name>` 时使用；`packages/` 与全部根级目录始终全量保留，常规开发默认全树（见 `docs/agents/environment.md`）。
 
 ## 运行入口
 
 在目标任务 worktree 根目录统一通过 `mise exec --` 调用（完整参数见 `--help`；若仓库未建立 `.agents/skills` 软链，改用 `skills/apps-sparse-checkout/sparse-checkout.mjs`）：
 
 ```sh
-mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --app <dir-name>... [--dry-run] [--json]
+mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --app <dir-name>... [--allow-dirty] [--dry-run] [--json]
 mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --app <dir-name>... --check [--json]
 mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --status [--json]
 mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --restore [--json]
@@ -25,12 +25,12 @@ mise exec -- node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --rest
 
 ### 1. 收缩或幂等切换（`--app <dir-name>...`）
 
-1. **前置核查**：确认当前处于独立任务 worktree。若工作区存在未提交改动（含稀疏态切换目标时旧目标 `apps/*` 的未提交改动）或需预览范围，先运行 `--app <dir-name>... --dry-run`。脚本本身对 cone 外脏文件仅告警不阻断；一旦发现 cone 外存在未提交改动，**立即停止收缩并向用户列出脏路径等待处置，不得擅自提交、暂存或丢弃**（若未提交改动全部位于新目标 cone 内，可继续执行）。
+1. **前置核查**：确认当前处于独立任务 worktree。若工作区存在未提交改动（含稀疏态切换目标时旧目标 `apps/*` 的未提交改动）或需预览范围，先运行 `--app <dir-name>... --dry-run`。脚本在检测到 cone 外存在未提交改动时默认拒绝执行；一旦发现 cone 外脏路径，**立即停止收缩并向用户列出脏路径等待处置，不得擅自提交、暂存、丢弃或自行加 `--allow-dirty`**（仅在用户明确授权后方可加 `--allow-dirty` 放行；若未提交改动全部位于新目标 cone 内，可直接执行）。
 2. **执行与判据**：干净任务 worktree 直接运行 `--app <dir-name>...`（稀疏态可直接重跑 `--app` 幂等切换）。**完成判据**：退出码 `0`、目标应用可见且依赖已同步。若输出提示依赖跳过，在 `mise exec --` 环境下重跑同一 `--app` 命令补齐同步；若执行失败（脚本自动回滚至进入前状态），运行 `--status` 确认回滚落地，若仍呈异常态则停止后续操作并向用户汇报原始状态。
 
 ### 2. 只读诊断与漂移校验（`--status` / `--check`）
 
-运行 `--status` 查看当前模式、可见/隐藏应用与告警，或运行 `--app <dir-name>... --check` 校验当前 cone 是否漂移。发现 `non-cone` 模式或 `packages/` 被隐藏时，通过 `--app <dir-name>...` 或 `--restore` 修复。
+运行 `--status` 查看当前模式、可见/隐藏应用与告警（`non-cone` 模式下 `dirtyOutsideCone` 不按 cone 规则评估），或运行 `--app <dir-name>... --check` 校验当前 cone 是否漂移。发现 `non-cone` 模式或 `packages/` 被隐藏时，通过 `--app <dir-name>...` 或 `--restore` 修复。
 
 ### 3. 恢复全树（`--restore`）
 
