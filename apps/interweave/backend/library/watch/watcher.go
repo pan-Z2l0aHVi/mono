@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -31,7 +32,11 @@ type MoveFollower interface {
 	FollowMovedFile(ctx context.Context, sourceID string, recentCreates []string) (bool, error)
 }
 
-const recentCreateTTL = 2 * time.Second
+const (
+	recentCreateTTL           = 2 * time.Second
+	recentCreateSweepInterval = 500 * time.Millisecond
+	maxRecentCreates          = 4096
+)
 
 // AvailabilitySink 是监听侧依赖 core 的窄接缝，由 core.Library 实现。
 type AvailabilitySink interface {
@@ -120,14 +125,15 @@ type Watcher struct {
 	runCancel context.CancelFunc
 	stopped   bool
 
-	pendMu        sync.Mutex
-	pending       map[string]*time.Timer    // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
-	suspects      map[string]bool           // 路径 → 已失败一次，等待第二个窗口确认
-	recentCreates map[string]time.Time      // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
-	moveRetries   map[string]moveRetryState // sourceID → moveQ 满载时的有界退避重试状态；Stop 置 nil
-	moveRetrySeq  uint64                    // 单调递增代数，防旧 AfterFunc 回调误删新 timer 或在恢复后复活
-	probeQ        chan string
-	moveQ         chan moveCheckTask
+	pendMu                sync.Mutex
+	pending               map[string]*time.Timer    // 路径 → trailing debounce 定时器；Stop 置 nil 表示已停
+	suspects              map[string]bool           // 路径 → 已失败一次，等待第二个窗口确认
+	recentCreates         map[string]time.Time      // 最近收到的 Create 路径 → 时间戳，用于实时层移动配对
+	lastRecentCreateSweep time.Time                 // 上次清理过期 recentCreates 的时间，摊薄 O(N) 扫描成本
+	moveRetries           map[string]moveRetryState // sourceID → moveQ 满载时的有界退避重试状态；Stop 置 nil
+	moveRetrySeq          uint64                    // 单调递增代数，防旧 AfterFunc 回调误删新 timer 或在恢复后复活
+	probeQ                chan string
+	moveQ                 chan moveCheckTask
 	// syncCh 是缓冲为 1 的对账请求通道：RequestSync 非阻塞投递，多次未消费的请求
 	// 合并为一次，由 runReconcile（绝不放 runEvents）在自己的协程上消费。
 	syncCh   chan struct{}
@@ -648,9 +654,30 @@ func (w *Watcher) recordRecentCreate(path string) {
 	if w.recentCreates == nil {
 		return
 	}
-	for k, ts := range w.recentCreates {
-		if now.Sub(ts) > recentCreateTTL {
-			delete(w.recentCreates, k)
+	if w.lastRecentCreateSweep.IsZero() || now.Sub(w.lastRecentCreateSweep) >= recentCreateSweepInterval || len(w.recentCreates) >= maxRecentCreates {
+		for k, ts := range w.recentCreates {
+			if now.Sub(ts) > recentCreateTTL {
+				delete(w.recentCreates, k)
+			}
+		}
+		w.lastRecentCreateSweep = now
+	}
+	if _, exists := w.recentCreates[path]; !exists && len(w.recentCreates) >= maxRecentCreates {
+		// 过期清理后仍满载：批量淘汰最旧的 20%，保证高频创建风暴下均摊 O(1) 且有界。
+		target := maxRecentCreates - maxRecentCreates/5
+		type createEntry struct {
+			k  string
+			ts time.Time
+		}
+		entries := make([]createEntry, 0, len(w.recentCreates))
+		for k, ts := range w.recentCreates {
+			entries = append(entries, createEntry{k: k, ts: ts})
+		}
+		slices.SortFunc(entries, func(a, b createEntry) int {
+			return a.ts.Compare(b.ts)
+		})
+		for i := 0; i < len(entries)-target; i++ {
+			delete(w.recentCreates, entries[i].k)
 		}
 	}
 	w.recentCreates[path] = now
@@ -674,20 +701,28 @@ func (w *Watcher) snapshotRecentCreates() []string {
 	return out
 }
 
-func (w *Watcher) enqueueMoveCheck(task moveCheckTask) (enqueued bool, hasHandler bool) {
+func (w *Watcher) hasMoveFollower() bool {
 	w.moveMu.RLock()
-	hasHandler = w.moveFollower != nil
+	hasHandler := w.moveFollower != nil
 	w.moveMu.RUnlock()
-	if !hasHandler {
-		return false, false
-	}
+	return hasHandler
+}
+
+func (w *Watcher) tryEnqueueMoveCheck(task moveCheckTask) bool {
 	task.recentCreates = append([]string(nil), task.recentCreates...)
 	select {
 	case w.moveQ <- task:
-		return true, true
+		return true
 	default:
-		return false, true
+		return false
 	}
+}
+
+func (w *Watcher) enqueueMoveCheck(task moveCheckTask) (enqueued bool, hasHandler bool) {
+	if !w.hasMoveFollower() {
+		return false, false
+	}
+	return w.tryEnqueueMoveCheck(task), true
 }
 
 func (w *Watcher) runMoveChecks(ctx context.Context) {
@@ -778,9 +813,12 @@ func (w *Watcher) scheduleMoveRetryLocked(ctx context.Context, task moveCheckTas
 	return false
 }
 
-// onMoveRetryTimer 在 pendMu 锁内原子完成代数校验、非阻塞入队与下一次退避排期，
-// 消除解锁到派发之间的 TOCTOU 窗口；仅在降级落库时于解锁后执行并由 w.wg 护航。
+// onMoveRetryTimer 先读取 MoveFollower 存在性（避免 pendMu → moveMu 嵌套），再在 pendMu 锁内
+// 原子完成代数校验、非阻塞入队与下一次退避排期，消除解锁到派发之间的 TOCTOU 窗口；
+// 若入队后 MoveFollower 并发被清空，handleMoveCheck 会再次检查并经 AvailabilityGate 降级置失效；
+// 若加锁前读到 nil 且并发刚注入 MoveFollower，解锁降级前再复核一次并改走 dispatchMoveCheck。
 func (w *Watcher) onMoveRetryTimer(ctx context.Context, task moveCheckTask, gen uint64) {
+	hasHandler := w.hasMoveFollower()
 	w.pendMu.Lock()
 	if w.moveRetries == nil {
 		w.pendMu.Unlock()
@@ -800,18 +838,21 @@ func (w *Watcher) onMoveRetryTimer(ctx context.Context, task moveCheckTask, gen 
 	cur.timer = nil
 	w.moveRetries[task.sourceID] = cur
 
-	enqueued, hasHandler := w.enqueueMoveCheck(task)
-	if enqueued {
-		delete(w.moveRetries, task.sourceID)
-		w.pendMu.Unlock()
-		return
-	}
 	if !hasHandler {
 		delete(w.moveRetries, task.sourceID)
 		w.wg.Add(1)
 		w.pendMu.Unlock()
 		defer w.wg.Done()
+		if w.hasMoveFollower() {
+			w.dispatchMoveCheck(ctx, task)
+			return
+		}
 		w.applyAvailability(ctx, task.sourceID, false)
+		return
+	}
+	if w.tryEnqueueMoveCheck(task) {
+		delete(w.moveRetries, task.sourceID)
+		w.pendMu.Unlock()
 		return
 	}
 	fallback := w.scheduleMoveRetryLocked(ctx, task)

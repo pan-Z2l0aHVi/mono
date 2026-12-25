@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets/nativethumb"
@@ -70,15 +69,10 @@ type remoteFetchMeta struct {
 	cacheControl string
 }
 
-type remoteFetchCall struct {
-	done          chan struct{}
-	cancel        context.CancelFunc
-	waiters       int
-	finished      bool
+type remoteFetchPayload struct {
 	data          []byte
 	meta          remoteFetchMeta
 	acquiredBytes int64
-	err           error
 }
 
 type remoteNegEntry struct {
@@ -87,19 +81,9 @@ type remoteNegEntry struct {
 
 // errRemoteDeterministic 表示远端资源存在确定性失败（超限、非图像、404/410 等），可写入短 TTL 负缓存。
 var (
-	errRemoteDeterministic     = errors.New("thumbnail: deterministic remote fetch failure")
-	errRemoteBufferFull        = errors.New("thumbnail: remote inflight buffer limit reached")
-	errRemoteMasterAllCanceled = errors.New("thumbnail: all remote master waiters canceled")
+	errRemoteDeterministic = errors.New("thumbnail: deterministic remote fetch failure")
+	errRemoteBufferFull    = errors.New("thumbnail: remote inflight buffer limit reached")
 )
-
-type remoteMasterCall struct {
-	done        chan struct{}
-	cancel      context.CancelFunc
-	waiters     int
-	allCanceled bool
-	masterData  []byte
-	err         error
-}
 
 // SetRemoteRangeProxy 注入受控 Loopback Range 代理（应在装配阶段调用，由 ThumbnailStore.Close 统一关闭）。
 func (t *ThumbnailStore) SetRemoteRangeProxy(proxy *RemoteRangeProxy) {
@@ -491,95 +475,39 @@ func (t *ThumbnailStore) recordThumbFileIfGenMatchesWithFlags(sourceID string, e
 func (t *ThumbnailStore) awaitRemoteFetch(ctx context.Context, locHash string, targetURL string, fetcher RemoteStreamFetcher) ([]byte, remoteFetchMeta, func(), error) {
 	t.ensureInit()
 
-	t.mu.Lock()
-	if t.closed {
-		t.mu.Unlock()
-		return nil, remoteFetchMeta{}, nil, errThumbnailClosed
+	payload, release, err := t.remoteFetchFlight.DoManaged(
+		ctx,
+		locHash,
+		0,
+		func(fetchCtx context.Context) (remoteFetchPayload, error) {
+			return t.doRemoteFetch(fetchCtx, locHash, targetURL, fetcher)
+		},
+		func(p remoteFetchPayload) {
+			if p.acquiredBytes > 0 {
+				t.releaseRemoteBuffer(p.acquiredBytes)
+			}
+		},
+	)
+	if err != nil {
+		return nil, remoteFetchMeta{}, nil, err
 	}
-	if t.remoteInflights == nil {
-		t.remoteInflights = make(map[string]*remoteFetchCall)
-	}
-	call, joined := t.remoteInflights[locHash]
-	if joined {
-		call.waiters++
-	} else {
-		fetchCtx, cancel := context.WithCancel(t.closeCtx)
-		call = &remoteFetchCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
-		t.remoteInflights[locHash] = call
-		t.wg.Add(1)
-		go t.runRemoteFetch(fetchCtx, call, locHash, targetURL, fetcher)
-	}
-	t.mu.Unlock()
-
-	select {
-	case <-call.done:
-		if call.err != nil {
-			t.releaseRemoteCall(locHash, call)
-			return nil, remoteFetchMeta{}, nil, call.err
+	if len(payload.data) == 0 {
+		if release != nil {
+			release()
 		}
-		if len(call.data) == 0 {
-			t.releaseRemoteCall(locHash, call)
-			return nil, remoteFetchMeta{}, nil, ErrUnsupportedThumbnail
-		}
-		var once sync.Once
-		return call.data, call.meta, func() {
-			once.Do(func() {
-				t.releaseRemoteCall(locHash, call)
-			})
-		}, nil
-	case <-ctx.Done():
-		t.abandonRemoteCall(locHash, call)
-		return nil, remoteFetchMeta{}, nil, ctx.Err()
-	case <-t.closeCh:
-		t.abandonRemoteCall(locHash, call)
-		return nil, remoteFetchMeta{}, nil, errThumbnailClosed
+		return nil, remoteFetchMeta{}, nil, ErrUnsupportedThumbnail
 	}
+	return payload.data, payload.meta, release, nil
 }
 
-func (t *ThumbnailStore) dropRemoteWaiter(locHash string, call *remoteFetchCall, cancelIfEmpty bool) {
-	var toRelease int64
-	t.mu.Lock()
-	call.waiters--
-	if call.waiters <= 0 {
-		if cancelIfEmpty {
-			call.cancel()
-		}
-		if t.remoteInflights[locHash] == call {
-			delete(t.remoteInflights, locHash)
-		}
-		if call.finished {
-			toRelease = call.acquiredBytes
-			call.acquiredBytes = 0
-			call.data = nil
-		}
-	}
-	t.mu.Unlock()
-	if toRelease > 0 {
-		t.releaseRemoteBuffer(toRelease)
-	}
-}
-
-func (t *ThumbnailStore) releaseRemoteCall(locHash string, call *remoteFetchCall) {
-	t.dropRemoteWaiter(locHash, call, false)
-}
-
-func (t *ThumbnailStore) abandonRemoteCall(locHash string, call *remoteFetchCall) {
-	t.dropRemoteWaiter(locHash, call, true)
-}
-
-func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFetchCall, locHash string, targetURL string, fetcher RemoteStreamFetcher) {
-	defer t.wg.Done()
-	defer call.cancel()
-
+func (t *ThumbnailStore) doRemoteFetch(fetchCtx context.Context, locHash string, targetURL string, fetcher RemoteStreamFetcher) (remoteFetchPayload, error) {
 	select {
 	case t.remoteSem <- struct{}{}:
 		defer func() { <-t.remoteSem }()
 	case <-fetchCtx.Done():
-		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, fetchCtx.Err())
-		return
+		return remoteFetchPayload{}, fetchCtx.Err()
 	case <-t.closeCh:
-		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, errThumbnailClosed)
-		return
+		return remoteFetchPayload{}, errThumbnailClosed
 	}
 
 	reqCtx, reqCancel := context.WithTimeout(fetchCtx, remoteFetchTimeout)
@@ -590,15 +518,13 @@ func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFe
 		if reqCtx.Err() == nil {
 			t.recordRemoteNegForError(locHash, err)
 		}
-		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, err)
-		return
+		return remoteFetchPayload{}, err
 	}
 	defer res.Body.Close()
 
 	if res.ContentLength > maxRemoteImageBytes || !isAllowedRemoteImageContentType(res.ContentType) {
 		t.recordRemoteNegForError(locHash, errRemoteDeterministic)
-		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, errRemoteDeterministic)
-		return
+		return remoteFetchPayload{}, errRemoteDeterministic
 	}
 
 	raw, acquired, err := t.readRemoteBodyWithBufferCap(res.Body)
@@ -609,23 +535,26 @@ func (t *ThumbnailStore) runRemoteFetch(fetchCtx context.Context, call *remoteFe
 		if errors.Is(err, errRemoteDeterministic) {
 			t.recordRemoteNegForError(locHash, errRemoteDeterministic)
 		}
-		t.finishRemoteCall(locHash, call, nil, remoteFetchMeta{}, 0, err)
-		return
+		return remoteFetchPayload{}, err
 	}
 
-	meta := remoteFetchMeta{
-		etag:         res.ETag,
-		lastModified: res.LastModified,
-		cacheControl: res.CacheControl,
-	}
-	t.finishRemoteCall(locHash, call, raw, meta, acquired, nil)
+	return remoteFetchPayload{
+		data: raw,
+		meta: remoteFetchMeta{
+			etag:         res.ETag,
+			lastModified: res.LastModified,
+			cacheControl: res.CacheControl,
+		},
+		acquiredBytes: acquired,
+	}, nil
 }
 
 func (t *ThumbnailStore) readRemoteBodyWithBufferCap(body io.Reader) ([]byte, int64, error) {
-	const chunkSize = 256 << 10 // 256 KiB
 	var buf bytes.Buffer
 	var acquired int64
-	tmp := make([]byte, chunkSize)
+	tmpPtr := getCopyBuf256K()
+	defer putCopyBuf256K(tmpPtr)
+	tmp := *tmpPtr
 
 	for {
 		n, readErr := body.Read(tmp)
@@ -651,30 +580,6 @@ func (t *ThumbnailStore) readRemoteBodyWithBufferCap(body io.Reader) ([]byte, in
 		return nil, acquired, errRemoteDeterministic
 	}
 	return buf.Bytes(), acquired, nil
-}
-
-func (t *ThumbnailStore) finishRemoteCall(locHash string, call *remoteFetchCall, data []byte, meta remoteFetchMeta, acquired int64, err error) {
-	var toRelease int64
-	t.mu.Lock()
-	if t.remoteInflights[locHash] == call {
-		delete(t.remoteInflights, locHash)
-	}
-	call.finished = true
-	if call.waiters <= 0 {
-		toRelease = acquired
-		call.data = nil
-		call.acquiredBytes = 0
-	} else {
-		call.data = data
-		call.meta = meta
-		call.acquiredBytes = acquired
-	}
-	call.err = err
-	t.mu.Unlock()
-	if toRelease > 0 {
-		t.releaseRemoteBuffer(toRelease)
-	}
-	close(call.done)
 }
 
 func (t *ThumbnailStore) acquireRemoteBuffer(n int64) bool {
@@ -808,93 +713,15 @@ func (t *ThumbnailStore) rereadURLCacheAfterGenBump(ctx context.Context, sourceI
 }
 
 // awaitRemoteMaster 实现带零 TOCTOU 引用计数取消的 per-flight singleflight（固定产出 1280px 主帧）：
-// 末位等待者离开时在互斥锁内先从 remoteMasters 摘除再 cancel 上游；
-// 若后到等待者命中内部全取消哨兵且自身 ctx 未取消，自动重试一次新 flight。
+// 委托至统一 flightGroup[[]byte]。
 func (t *ThumbnailStore) awaitRemoteMaster(
 	ctx context.Context,
 	key string,
 	timeout time.Duration,
 	run func(flightCtx context.Context) ([]byte, error),
 ) ([]byte, error) {
-	for attempt := 0; attempt < 2; attempt++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		t.ensureInit()
-		t.mu.Lock()
-		if t.closed {
-			t.mu.Unlock()
-			return nil, errThumbnailClosed
-		}
-		call, exists := t.remoteMasters[key]
-		if !exists {
-			var (
-				flightCtx context.Context
-				cancel    context.CancelFunc
-			)
-			if timeout > 0 {
-				flightCtx, cancel = context.WithTimeout(t.closeCtx, timeout)
-			} else {
-				flightCtx, cancel = context.WithCancel(t.closeCtx)
-			}
-			call = &remoteMasterCall{
-				done:    make(chan struct{}),
-				cancel:  cancel,
-				waiters: 1,
-			}
-			t.remoteMasters[key] = call
-			t.wg.Add(1)
-			go func(c *remoteMasterCall, fCtx context.Context) {
-				defer t.wg.Done()
-				defer c.cancel()
-				data, err := run(fCtx)
-				t.mu.Lock()
-				if !c.allCanceled {
-					c.masterData = data
-					c.err = err
-				}
-				if t.remoteMasters[key] == c {
-					delete(t.remoteMasters, key)
-				}
-				t.mu.Unlock()
-				close(c.done)
-			}(call, flightCtx)
-		} else {
-			call.waiters++
-		}
-		t.mu.Unlock()
-
-		select {
-		case <-call.done:
-			t.mu.Lock()
-			data, err := call.masterData, call.err
-			allCanceled := call.allCanceled
-			t.mu.Unlock()
-			if allCanceled && ctx.Err() == nil && attempt == 0 {
-				continue
-			}
-			return data, err
-		case <-ctx.Done():
-			var toCancel context.CancelFunc
-			t.mu.Lock()
-			call.waiters--
-			if call.waiters <= 0 && t.remoteMasters[key] == call {
-				// 锁内先摘除（等价 sf.Forget）再取消，杜绝新等待者挂到已取消的旧 flight。
-				delete(t.remoteMasters, key)
-				call.allCanceled = true
-				call.err = errRemoteMasterAllCanceled
-				toCancel = call.cancel
-			}
-			t.mu.Unlock()
-			if toCancel != nil {
-				toCancel()
-			}
-			return nil, ctx.Err()
-		case <-t.closeCh:
-			return nil, errThumbnailClosed
-		}
-	}
-	return nil, context.Canceled
+	t.ensureInit()
+	return t.remoteMasterFlight.Do(ctx, key, timeout, run)
 }
 
 func (t *ThumbnailStore) materializeMasterAndServeTier(
@@ -1129,7 +956,9 @@ func (t *ThumbnailStore) readRemoteBodyWithLimitAndBufferCap(body io.Reader, max
 	var buf bytes.Buffer
 	var acquired int64
 	limited := io.LimitReader(body, maxBytes+1)
-	tmp := make([]byte, 32<<10)
+	tmpPtr := getCopyBuf32K()
+	defer putCopyBuf32K(tmpPtr)
+	tmp := *tmpPtr
 	for {
 		n, err := limited.Read(tmp)
 		if n > 0 {

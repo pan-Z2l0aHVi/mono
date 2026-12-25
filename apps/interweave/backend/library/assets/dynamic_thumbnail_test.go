@@ -420,14 +420,7 @@ func waitForRemoteInflightWaiters(t *testing.T, thumbs *ThumbnailStore, locHash 
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		thumbs.mu.Lock()
-		call := thumbs.remoteInflights[locHash]
-		waiters := 0
-		if call != nil {
-			waiters = call.waiters
-		}
-		thumbs.mu.Unlock()
-		if waiters >= want {
+		if thumbs.remoteFetchFlight.waiterCount(locHash) >= want {
 			return
 		}
 		time.Sleep(2 * time.Millisecond)
