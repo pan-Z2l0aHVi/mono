@@ -255,7 +255,12 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         v-if="scanning || scanProgress || scanIncomplete"
         role="status"
         class="scan-status relative mt-4 shrink-0 items-center gap-4 overflow-hidden rounded-[18px] bg-(--wui-color-surface-secondary) p-3"
-        :class="[mobile ? 'block' : 'flex', { 'scan-status-active': scanning, 'motion-reduced': !scanning }]"
+        :class="[
+          mobile ? 'block' : 'flex',
+          scanning
+            ? 'after:pointer-events-none after:content-[\'\'] after:absolute after:inset-0 after:rounded-[inherit] after:bg-[linear-gradient(105deg,transparent_25%,rgb(255_255_255/0.55)_50%,transparent_75%)] dark:after:bg-[linear-gradient(105deg,transparent_25%,rgb(255_255_255/0.14)_50%,transparent_75%)] after:animate-scan-shimmer motion-reduce:after:content-none motion-reduce:after:animate-none'
+            : ''
+        ]"
       >
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <web-ui-spinner v-if="scanning" :size="16" class="shrink-0" />
@@ -455,45 +460,3 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     </div>
   </web-ui-dialog>
 </template>
-
-<style scoped>
-.scan-status-active::after {
-  pointer-events: none;
-  content: '';
-
-  position: absolute;
-  inset: 0;
-
-  border-radius: inherit;
-
-  background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / 0.55) 50%, transparent 75%);
-
-  animation: scan-shimmer 1.1s linear infinite;
-}
-
-:global(web-ui-theme[resolved-appearance='dark'] .scan-status-active::after) {
-  background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / 0.14) 50%, transparent 75%);
-}
-
-@keyframes scan-shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(100%);
-  }
-}
-
-:global(web-ui-theme[motion='reduced'] .scan-status-active::after) {
-  content: none;
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scan-status-active::after {
-    content: none;
-    animation: none;
-  }
-}
-</style>

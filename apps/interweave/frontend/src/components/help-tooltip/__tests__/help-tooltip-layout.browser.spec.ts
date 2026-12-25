@@ -183,7 +183,7 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
     for (const label of ['开机自启说明', '自动检查更新说明', '启用 MCP 服务说明']) {
       const btn = query<WebUiButton>(host, `web-ui-button[aria-label="${label}"]`)
       await btn.updateComplete
-      const row = btn.closest<HTMLElement>('.settings-card-row')!
+      const row = btn.closest<HTMLElement>('[data-settings-card-row]')!
       const sw = query<HTMLElement>(row, 'web-ui-switch')
       const btnRect = btn.getBoundingClientRect()
       const swRect = sw.getBoundingClientRect()

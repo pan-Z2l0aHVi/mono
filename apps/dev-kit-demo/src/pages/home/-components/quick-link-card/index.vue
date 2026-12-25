@@ -4,6 +4,8 @@ import type { WebUiTheme } from '@greypan/web-ui'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { DEMO_FOCUS_RING_OUTSET_CLASS } from '@/app/focus-ring'
+
 const props = withDefaults(
   defineProps<{
     path: string
@@ -27,7 +29,7 @@ let cleanupToken = 0
 
 const visualClass = computed(() =>
   [
-    'wui-glass pointer-events-none flex h-full min-h-40 flex-col justify-between rounded-3xl p-6',
+    'wui-glass isolate pointer-events-none flex h-full min-h-40 flex-col justify-between rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none]',
     'transition-[transform,box-shadow]',
     props.linear ? 'ease-linear' : 'ease-(--wui-ease-enter)',
     '[--wui-glass-corner-radius:24px]'
@@ -104,7 +106,8 @@ function handlePointerLeave() {
 <template>
   <RouterLink
     :to="path"
-    class="demo-quick-link-card group relative block h-full rounded-3xl text-left no-underline"
+    data-quick-link-card
+    :class="['group relative block h-full rounded-3xl text-left no-underline', DEMO_FOCUS_RING_OUTSET_CLASS]"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"

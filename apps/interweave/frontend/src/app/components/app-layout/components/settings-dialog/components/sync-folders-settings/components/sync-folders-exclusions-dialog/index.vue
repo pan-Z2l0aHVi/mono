@@ -308,7 +308,7 @@ async function handleClearDeletedFiles() {
           <div
             v-for="item in manualExclusions"
             :key="item.id"
-            class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5"
+            class="relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5 not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <FolderTileIcon v-if="item.kind === 'dir'" />
@@ -376,7 +376,7 @@ async function handleClearDeletedFiles() {
           <div
             v-for="item in deletedFileExclusions"
             :key="item.id"
-            class="exclusion-card-row relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5"
+            class="relative box-border flex min-h-11 items-center justify-between gap-2.5 px-4 py-1.5 not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <ResourceThumbnail
@@ -469,18 +469,3 @@ async function handleClearDeletedFiles() {
     </div>
   </web-ui-dialog>
 </template>
-
-<style scoped>
-.exclusion-card-row + .exclusion-card-row::before {
-  content: '';
-
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: 16px;
-
-  height: 1px;
-
-  background: var(--interweave-divider);
-}
-</style>

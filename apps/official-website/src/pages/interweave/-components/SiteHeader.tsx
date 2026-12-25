@@ -6,6 +6,7 @@ import { useSiteLocale } from '@/i18n/locale'
 import { interweaveImageUrl } from '@/utils/media'
 import { useSiteTheme } from '@/utils/theme'
 
+import { SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { REPO_URL } from '../-utils/releases'
 
 const ZH_CN_LABEL = /* @wc-ignore */ '简体中文'
@@ -29,7 +30,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
         <a
           href="#top"
-          className="site-focus-ring flex shrink-0 items-center gap-2.5 rounded-lg text-[18px] font-semibold tracking-[-0.02em] text-[var(--site-ink)] no-underline"
+          className={`${SITE_FOCUS_RING_CLASS} flex shrink-0 items-center gap-2.5 rounded-lg text-[18px] font-semibold tracking-[-0.02em] text-[var(--site-ink)] no-underline`}
         >
           <img src={logoSrc} alt="" width={28} height={28} className="h-7 w-7 shrink-0 object-contain" />
           <span>Interweave</span>
@@ -41,37 +42,37 @@ export function SiteHeader() {
         <nav aria-label="主导航" className="hidden items-center md:flex md:gap-5 lg:gap-7">
           <a
             href="#demo"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             体验
           </a>
           <a
             href="#why"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             理念
           </a>
           <a
             href="#highlights"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             特性
           </a>
           <a
             href="#roadmap"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             路线
           </a>
           <a
             href="#download"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             下载
           </a>
           <a
             href="#faq"
-            className="site-focus-ring shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]"
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
           >
             问答
           </a>
@@ -83,7 +84,7 @@ export function SiteHeader() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub"
-            className="site-focus-ring inline-flex rounded-full no-underline"
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex rounded-full no-underline`}
           >
             <web-ui-button
               icon
@@ -118,7 +119,7 @@ export function SiteHeader() {
           <a
             href="#download"
             aria-label="免费下载"
-            className="site-focus-ring hidden rounded-full no-underline sm:inline-flex"
+            className={`${SITE_FOCUS_RING_CLASS} hidden rounded-full no-underline sm:inline-flex`}
           >
             <web-ui-button
               variant="primary"

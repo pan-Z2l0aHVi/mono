@@ -1,5 +1,6 @@
 import { interweaveImageUrl } from '@/utils/media'
 
+import { IW_SECTION_HEADING_CLASS, SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
 
 export function DownloadSection() {
@@ -75,7 +76,7 @@ export function DownloadSection() {
     <section id="download" className="scroll-mt-20 mx-auto max-w-[1160px] px-5 pt-14 pb-20 sm:px-8 sm:pt-20 sm:pb-28">
       <div className="mb-10 sm:mb-12">
         <p className="text-xs font-semibold tracking-[0.08em] text-[var(--site-accent)] uppercase">立即下载</p>
-        <h2 className="iw-section-heading mt-3 text-[var(--site-ink)]">下载 Interweave</h2>
+        <h2 className={`${IW_SECTION_HEADING_CLASS} mt-3 text-[var(--site-ink)]`}>下载 Interweave</h2>
       </div>
 
       {/* Platform download cards: featured current OS full-width (1 col) + remaining platforms (2 cols) */}
@@ -109,7 +110,7 @@ export function DownloadSection() {
                     {item.name}
                   </h3>
                   <p
-                    className={`iw-tabular text-[var(--site-ink-secondary)] ${
+                    className={`tabular-nums text-[var(--site-ink-secondary)] ${
                       isFeatured ? 'mt-2.5 text-[15px] sm:text-base' : 'mt-2 text-sm'
                     }`}
                   >
@@ -153,7 +154,7 @@ export function DownloadSection() {
                     target={isDirectDownload ? undefined : '_blank'}
                     rel={isDirectDownload ? undefined : 'noopener noreferrer'}
                     aria-label={item.cta}
-                    className="site-focus-ring block w-full rounded-full no-underline"
+                    className={`${SITE_FOCUS_RING_CLASS} block w-full rounded-full no-underline`}
                   >
                     <web-ui-button
                       full
@@ -319,7 +320,7 @@ export function DownloadSection() {
                 href={release.checksumsAsset.downloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
+                className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
               >
                 <span>SHA-256 校验</span>
                 {'\u00a0'}
@@ -330,7 +331,7 @@ export function DownloadSection() {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
+              className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
             >
               <span>查看源码</span>
               {'\u00a0'}
@@ -340,7 +341,7 @@ export function DownloadSection() {
               href={releasePageHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="site-focus-ring rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline"
+              className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
             >
               <span>全部历史版本</span>
               {'\u00a0'}

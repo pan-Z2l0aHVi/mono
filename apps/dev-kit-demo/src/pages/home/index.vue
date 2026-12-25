@@ -161,7 +161,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
         <!-- 使用原生 Grid repeat(auto-fit, minmax(...)) 按可用宽度自动切换列数，避免 container-type 与合成层叠加 -->
         <div class="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass isolate flex min-w-0 flex-col gap-5 rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none] [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：多模块组合汇入核心 -->
             <div
@@ -314,7 +314,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass isolate flex min-w-0 flex-col gap-5 rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none] [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：浏览器窗口与多能力悬浮卡片 -->
             <div
@@ -448,7 +448,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 
         <div class="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-6">
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass isolate flex min-w-0 flex-col gap-5 rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none] [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：产物变更驱动页面自动刷新 -->
             <div
@@ -557,7 +557,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass isolate flex min-w-0 flex-col gap-5 rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none] [--wui-glass-corner-radius:24px]"
           >
             <!-- SVG 示例图像：标签识别与组件自动装配 -->
             <div
@@ -680,7 +680,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
           </article>
 
           <article
-            class="demo-pkg-card wui-glass flex min-w-0 flex-col gap-5 rounded-3xl p-6 [--wui-glass-corner-radius:24px]"
+            class="wui-glass isolate flex min-w-0 flex-col gap-5 rounded-3xl bg-(--wui-color-surface) p-6 [backdrop-filter:none] [--wui-glass-corner-radius:24px]"
           >
             <!-- 保留 codeblock-sandbox 双栏沙箱窗口示意图 -->
             <div

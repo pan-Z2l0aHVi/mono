@@ -2,6 +2,7 @@ import { useSiteLocale } from '@/i18n/locale'
 import { interweaveImageUrl } from '@/utils/media'
 import { useSiteTheme } from '@/utils/theme'
 
+import { SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { buildInterweaveDemoUrl } from '../-utils/demo-url'
 import { RELEASES_FALLBACK_URL, REPO_URL } from '../-utils/releases'
 
@@ -26,7 +27,7 @@ export function SiteFooter() {
             href={demoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
+            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>在线演示</span>
             {'\u00a0'}
@@ -36,7 +37,7 @@ export function SiteFooter() {
             href={RELEASES_FALLBACK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
+            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>Release</span>
             {'\u00a0'}
@@ -46,7 +47,7 @@ export function SiteFooter() {
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="site-focus-ring rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline"
+            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>GitHub 源码</span>
             {'\u00a0'}

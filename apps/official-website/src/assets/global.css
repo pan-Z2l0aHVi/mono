@@ -1,6 +1,6 @@
 /* stylelint-disable custom-property-pattern */
 @import 'tailwindcss';
-@import '@greypan/web-ui/classes.css';
+@import '@greypan/web-ui/classes.css' layer(components);
 @import '../pages/interweave/-styles/interweave.css';
 
 @custom-variant dark (&:where(web-ui-theme[resolved-appearance='dark'] *));
@@ -31,6 +31,22 @@
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
+
+  --animate-iw-fade-up: iw-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-iw-fade-up-delay-1: iw-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  --animate-iw-fade-up-delay-2: iw-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+
+  @keyframes iw-fade-up {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+    }
+
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
 }
 
 /* Shared official-website shell semantic tokens (Apple-inspired neutral architectural surfaces) */
@@ -91,11 +107,6 @@ body {
 
 :not(:defined) {
   display: none;
-}
-
-.site-focus-ring:focus-visible {
-  outline: 2px solid var(--site-accent);
-  outline-offset: 2px;
 }
 
 /* 原生按钮统一遵循「交互 chrome 不可选」策略；位于 @layer base，消费方可随时用工具类或 .wui-selectable 覆盖 */
