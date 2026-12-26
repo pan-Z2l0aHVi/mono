@@ -14,6 +14,8 @@ export {
     ExtensionEvent,
     ExtensionState,
     FrontendSlotConfig,
+    ImportPackageResult,
+    ImportStatus,
     Manifest,
     ResourceTextDocument,
     Source,

@@ -70,14 +70,12 @@ msgid "文件"
 msgstr "File"
 
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "其他"
 msgstr "Other"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
@@ -880,12 +878,10 @@ msgstr "Source"
 #: src/components/detail-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 msgid "正常"
 msgstr "Available"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "已失效"
@@ -1776,7 +1772,6 @@ msgstr "Selected files or folders will be skipped during automatic sync without 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 #: src/utils/library/presentation.ts
 msgid "网络链接"
@@ -2231,10 +2226,6 @@ msgstr "Skipped"
 msgid "音频播放进度"
 msgstr "Audio playback progress"
 
-#: src/components/resource-filter-panel/index.vue
-msgid "移除来源筛选"
-msgstr "Remove source filter"
-
 #. 0: fmt
 #: src/components/resource-filter-panel/index.vue
 msgid "移除格式 .{0} 筛选"
@@ -2357,21 +2348,12 @@ msgid "由 Agent 应用"
 msgstr "Applied by Agent"
 
 #: src/components/resource-filter-panel/index.vue
-msgid "移除状态筛选"
-msgstr "Remove status filter"
-
-#: src/components/resource-filter-panel/index.vue
 msgid "资源类型"
 msgstr "Resource type"
 
 #: src/components/resource-filter-panel/index.vue
 msgid "按状态筛选"
 msgstr "Filter by status"
-
-#. 0: formatKindLabel(kind)
-#: src/components/resource-filter-panel/index.vue
-msgid "移除类型 {0} 筛选"
-msgstr "Remove type {0} filter"
 
 #: src/components/preview-drawer/index.vue
 msgid "有未保存的修改"
@@ -2590,10 +2572,6 @@ msgid "已应用 {0} 项高级筛选"
 msgstr "{0} filter(s) applied"
 
 #: src/pages/extensions/index.vue
-msgid "导入扩展包功能即将支持"
-msgstr "Importing extension packages is coming soon"
-
-#: src/pages/extensions/index.vue
 msgid "导入扩展包"
 msgstr "Import extension"
 
@@ -2738,3 +2716,77 @@ msgstr "Code editor"
 #: ../extensions/code-editor/src/preview.vue
 msgid "正在加载代码…"
 msgstr "Loading code…"
+
+#: src/services/extensions/index.ts
+msgid "选择扩展包 (.zip)"
+msgstr "Select extension package (.zip)"
+
+#: src/services/extensions/index.ts
+msgid "扩展包 (*.zip)"
+msgstr "Extension package (*.zip)"
+
+#. 0: pending.existing.manifest.name; 1: pending.existing.manifest.version; 2: pending.incoming.version
+#: src/pages/extensions/index.vue
+msgid "已安装第三方扩展「{0}」（v{1}），是否用新包（v{2}）覆盖并保持启用？"
+msgstr "Third-party extension \"{0}\" (v{1}) is already installed. Overwrite it with the new package (v{2}) and keep it enabled?"
+
+#. 0: base
+#: src/pages/extensions/index.vue
+msgid "{0} 当前该扩展存在未保存的编辑内容，覆盖后将重新加载。"
+msgstr "{0} This extension has unsaved edits and will reload after overwriting."
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展 ID 与内置扩展冲突，无法导入"
+msgstr "Import failed: extension ID conflicts with a built-in extension"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：所选文件不是有效的 .zip 扩展包"
+msgstr "Import failed: selected file is not a valid .zip extension package"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包体积或文件数量超过安全限制"
+msgstr "Import failed: extension package exceeds size or file count limits"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包缺少有效的 manifest.json 或配置不合法"
+msgstr "Import failed: missing or invalid manifest.json in package"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包缺少清单中声明的入口或图标文件"
+msgstr "Import failed: declared entry or icon file is missing from package"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包包含不允许的入口路径或符号链接"
+msgstr "Import failed: package contains disallowed entry path or symbolic link"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：待覆盖的扩展包内容已变化，请重新选择导入"
+msgstr "Import failed: package contents changed before overwrite; please select again"
+
+#. 0: raw
+#: src/pages/extensions/index.vue
+msgid "导入扩展包失败：{0}"
+msgstr "Failed to import extension package: {0}"
+
+#: src/pages/extensions/index.vue
+msgid "当前运行环境不支持导入本地扩展包"
+msgstr "Importing local extension packages is not supported in this environment"
+
+#. 0: result.extension.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已导入并启用「{0}」"
+msgstr "Imported and enabled \"{0}\""
+
+#. 0: result.extension.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已覆盖并启用「{0}」"
+msgstr "Overwrote and enabled \"{0}\""
+
+#. 0: pendingOverwrite?.existing.manifest.name ?? ''
+#: src/pages/extensions/index.vue
+msgid "覆盖已安装的「{0}」？"
+msgstr "Overwrite installed \"{0}\"?"
+
+#: src/pages/extensions/index.vue
+msgid "覆盖并启用"
+msgstr "Overwrite & enable"

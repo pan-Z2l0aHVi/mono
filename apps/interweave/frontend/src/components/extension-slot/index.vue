@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getActivePinia } from 'pinia'
 import { computed, onBeforeUnmount, onErrorCaptured, ref, shallowRef, watch, type Component } from 'vue'
 
 import {
@@ -11,6 +12,7 @@ import {
   type ExtensionState
 } from '@/services/extensions'
 import { resolveBuiltinAsyncComponent } from '@/services/extensions/builtin-components'
+import { useExtensionsStore } from '@/stores/extensions'
 
 interface FlushableExtensionInstance {
   flush?: () => Promise<void>
@@ -30,6 +32,9 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
+const activePinia = getActivePinia()
+const extensionsStore = activePinia ? useExtensionsStore(activePinia) : null
+
 const containerRef = ref<HTMLElement | null>(null)
 const vueComponent = shallowRef<Component | null>(null)
 const vueInstanceRef = ref<FlushableExtensionInstance | null>(null)
@@ -38,6 +43,11 @@ let mountHandle: ExtensionMountHandle | null = null
 const loadSeq = ref(0)
 
 const slotEntry = computed(() => props.extension.manifest.frontend?.[props.slotName]?.entry ?? '')
+const slotVersion = computed(() =>
+  extensionsStore
+    ? extensionsStore.getAssetVersion(props.extension.manifest.id, props.extension.manifest.version)
+    : props.extension.manifest.version
+)
 
 function normalizeError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err))
@@ -155,11 +165,7 @@ async function mountExtension() {
 
   const rt = props.runtime ?? createExtensionsRuntime()
   try {
-    const mod: ExtensionModule = await rt.loadModule(
-      props.extension.manifest.id,
-      entry,
-      props.extension.manifest.version
-    )
+    const mod: ExtensionModule = await rt.loadModule(props.extension.manifest.id, entry, slotVersion.value)
     if (seq !== loadSeq.value) return
 
     // 2. Vue 组件导出形态：直接交给宿主 Vue 渲染树挂载。
@@ -217,8 +223,8 @@ onErrorCaptured(err => {
 })
 
 watch(
-  [() => props.extension.manifest.id, () => props.slotName, slotEntry, containerRef] as const,
-  ([, , , container]) => {
+  [() => props.extension.manifest.id, () => props.slotName, slotEntry, slotVersion, containerRef] as const,
+  ([, , , , container]) => {
     if (!container) return
     void mountExtension()
   },

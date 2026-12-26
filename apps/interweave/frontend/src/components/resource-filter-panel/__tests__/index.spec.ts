@@ -145,17 +145,8 @@ describe('ResourceFilterPanel', () => {
       const sortValues = [...sortSelect.querySelectorAll('web-ui-option')].map(el => el.getAttribute('value'))
       expect(sortValues).toEqual(['createdAt', 'updatedAt', 'name', 'tagName', 'sizeBytes'])
 
-      // 已激活筛选 Chips 逐项展示所选类型（不外显「类型」前缀）并支持单项移除
-      const chipsRow = mounted.host.querySelector('[data-library-active-filters]')!
-      expect(chipsRow).not.toBeNull()
-      expect(chipsRow.textContent).toContain('图像')
-      expect(chipsRow.textContent).toContain('文档')
-      expect(chipsRow.textContent).not.toContain('类型')
-      const removeImageBtn = chipsRow.querySelector<HTMLElement>('[aria-label="移除类型 图像 筛选"]')
-      expect(removeImageBtn).not.toBeNull()
-      removeImageBtn!.click()
-      await nextTick()
-      expect(emittedKinds[emittedKinds.length - 1]).toEqual(['document'])
+      // 仅激活筛选栏已外显的类型筛选时，不重复渲染 Chips 行
+      expect(mounted.host.querySelector('[data-library-active-filters]')).toBeNull()
     } finally {
       mounted.unmount()
     }
@@ -197,12 +188,13 @@ describe('ResourceFilterPanel', () => {
     }
   })
 
-  it('状态与来源筛选 Chip 不外显前缀，高级筛选位于排序之前，Chips 与重置筛选均归属筛选/排序栏', async () => {
+  it('来源、类型与状态不在 Chips 行重复展示，高级筛选位于排序之前，Chips 与重置筛选均归属筛选/排序栏', async () => {
     const onOpenAdvancedFilter = vi.fn<() => void>()
     const onReset = vi.fn<() => void>()
     const mounted = await mountPanel({
       scope: 'library',
       filterSource: 'file',
+      filterKinds: [StorageResourceKind.ResourceKindImage, StorageResourceKind.ResourceKindVideo],
       filterAvailability: 'available',
       includeTags: ['design'],
       excludeTags: ['old'],
@@ -237,10 +229,13 @@ describe('ResourceFilterPanel', () => {
       const chipsRow = panel.querySelector('[data-library-active-filters]')!
       expect(chipsRow).not.toBeNull()
       expect(chipsRow.textContent).not.toContain('重置筛选')
-      expect(chipsRow.textContent).toContain('正常')
-      expect(chipsRow.textContent).not.toContain('状态')
-      expect(chipsRow.textContent).toContain('本地文件')
-      expect(chipsRow.textContent).not.toContain('来源')
+      expect(chipsRow.textContent).toContain('design')
+      expect(chipsRow.textContent).toContain('old')
+      expect(chipsRow.textContent).toContain('.pdf')
+      expect(chipsRow.textContent).not.toContain('正常')
+      expect(chipsRow.textContent).not.toContain('本地文件')
+      expect(chipsRow.textContent).not.toContain('图像')
+      expect(chipsRow.textContent).not.toContain('视频')
       resetBtn.click()
       expect(onReset).toHaveBeenCalledTimes(1)
     } finally {
@@ -257,6 +252,7 @@ describe('ResourceFilterPanel', () => {
       selectionMode: true,
       filterSource: 'file',
       includeTags: ['山川自然'],
+      selectedFormats: ['jpg'],
       hasActiveFilter: true
     })
     try {

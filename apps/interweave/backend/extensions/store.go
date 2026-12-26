@@ -28,9 +28,11 @@ func DefaultExtensionsDir(dataHome string) string {
 	return filepath.Join(dataHome, "interweave", "extensions")
 }
 
-// IsValidExtensionID 校验扩展 ID 是否满足路径安全与命名规范。
+const maxExtensionIDLen = 128
+
+// IsValidExtensionID 校验扩展 ID 是否满足路径安全、长度与命名规范。
 func IsValidExtensionID(id string) bool {
-	return validIDPattern.MatchString(id)
+	return len(id) <= maxExtensionIDLen && validIDPattern.MatchString(id)
 }
 
 func validateManifest(m Manifest, expectedDirName string) error {
@@ -108,7 +110,12 @@ func cleanupStaleStateTemps(userDir string) {
 		if !entry.IsDir() {
 			continue
 		}
-		subEntries, err := os.ReadDir(filepath.Join(userDir, entry.Name()))
+		name := entry.Name()
+		if strings.HasPrefix(name, ".import-") || strings.HasPrefix(name, ".backup-") {
+			_ = os.RemoveAll(filepath.Join(userDir, name))
+			continue
+		}
+		subEntries, err := os.ReadDir(filepath.Join(userDir, name))
 		if err != nil {
 			continue
 		}

@@ -19,6 +19,21 @@ import * as json$0 from "../../../../../../../encoding/json/models.js";
 import * as $models from "./models.js";
 
 /**
+ * ImportPackage 校验并从本地 .zip 包原子导入第三方扩展，导入成功后默认启用。
+ * 
+ * 行为契约：
+ *   - 与内置扩展 ID 冲突时无论 overwrite 真假均硬拦截，返回 ErrBuiltinExtensionConflict；
+ *   - 当 expectedID 非空且与包内 manifest.id 不一致时返回 ErrImportTargetMismatch（防止覆盖确认期间 zip 被外部替换）；
+ *   - 与已安装第三方扩展 ID 冲突且 overwrite=false 时返回 ImportStatusConflict（不落盘），交由前端弹确认框；
+ *   - 导入或覆盖成功后原子写入 state.json（enabled=true）、更新内存态并广播 extensions:event（action="imported"）。
+ */
+export function ImportPackage(zipPath: string, overwrite: boolean, expectedID: string): $CancellablePromise<$models.ImportPackageResult> {
+    return $Call.ByID(3539681242, zipPath, overwrite, expectedID).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Invoke 为后续自带后端进程的扩展提供通用调用分发入口，强制校验扩展已存在且处于启用态。
  */
 export function Invoke(extensionID: string, action: string, $2: json$0.RawMessage): $CancellablePromise<json$0.RawMessage> {
@@ -30,7 +45,7 @@ export function Invoke(extensionID: string, action: string, $2: json$0.RawMessag
  */
 export function List(): $CancellablePromise<$models.ExtensionState[]> {
     return $Call.ByID(1705236707).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -42,5 +57,6 @@ export function SetEnabled(id: string, enabled: boolean): $CancellablePromise<vo
 }
 
 // Private type creation functions
-const $$createType0 = $models.ExtensionState.createFrom;
-const $$createType1 = $Create.Array($$createType0);
+const $$createType0 = $models.ImportPackageResult.createFrom;
+const $$createType1 = $models.ExtensionState.createFrom;
+const $$createType2 = $Create.Array($$createType1);

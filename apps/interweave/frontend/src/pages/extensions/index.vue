@@ -21,7 +21,7 @@ import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
-import { resolveExtensionLogoUrl, type ExtensionState } from '@/services/extensions'
+import { resolveExtensionLogoUrl, type ExtensionManifest, type ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
 definePage({
@@ -30,7 +30,7 @@ definePage({
 
 const router = useRouter()
 const extensionsStore = useExtensionsStore()
-const { items, loading, togglingIds } = storeToRefs(extensionsStore)
+const { items, loading, importing, togglingIds, assetVersionMap } = storeToRefs(extensionsStore)
 const failedLogos = reactive<Record<string, boolean>>({})
 const mockEnabledMap = reactive<Record<string, boolean>>({
   'mock.document-editor': true,
@@ -200,7 +200,7 @@ function logoUrl(item: ExtensionState): string | null {
   if (MOCK_EXTENSION_LOGOS[item.manifest.id]) return MOCK_EXTENSION_LOGOS[item.manifest.id]!
   if (isShowingMock.value) return null
   if (failedLogos[item.manifest.id]) return null
-  return resolveExtensionLogoUrl(item.manifest.id, item.manifest.logo)
+  return resolveExtensionLogoUrl(item.manifest.id, item.manifest.logo, assetVersionMap.value[item.manifest.id])
 }
 
 function handleLogoError(id: string) {
@@ -211,6 +211,51 @@ const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextExtension = ref<ExtensionState | null>(null)
 const uninstallTarget = ref<ExtensionState | null>(null)
 const uninstallConfirmOpen = ref(false)
+
+interface PendingOverwrite {
+  zipPath: string
+  existing: ExtensionState
+  incoming: ExtensionManifest
+}
+
+const pendingOverwrite = ref<PendingOverwrite | null>(null)
+const overwriteConfirmOpen = ref(false)
+
+const overwriteConfirmMessage = computed(() => {
+  const pending = pendingOverwrite.value
+  if (!pending) return ''
+  const base = `已安装第三方扩展「${pending.existing.manifest.name}」（v${pending.existing.manifest.version}），是否用新包（v${pending.incoming.version}）覆盖并保持启用？`
+  if (extensionsStore.isExtensionDirty(pending.existing.manifest.id)) {
+    return `${base} 当前该扩展存在未保存的编辑内容，覆盖后将重新加载。`
+  }
+  return base
+})
+
+function formatImportError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  if (raw.includes('EXTENSION_IMPORT_BUILTIN_CONFLICT')) {
+    return '导入失败：扩展 ID 与内置扩展冲突，无法导入'
+  }
+  if (raw.includes('EXTENSION_IMPORT_INVALID_ZIP')) {
+    return '导入失败：所选文件不是有效的 .zip 扩展包'
+  }
+  if (raw.includes('EXTENSION_IMPORT_TOO_LARGE')) {
+    return '导入失败：扩展包体积或文件数量超过安全限制'
+  }
+  if (raw.includes('EXTENSION_IMPORT_INVALID_MANIFEST')) {
+    return '导入失败：扩展包缺少有效的 manifest.json 或配置不合法'
+  }
+  if (raw.includes('EXTENSION_IMPORT_MISSING_ASSET')) {
+    return '导入失败：扩展包缺少清单中声明的入口或图标文件'
+  }
+  if (raw.includes('EXTENSION_IMPORT_DISALLOWED_ENTRY') || raw.includes('invalid extension asset path')) {
+    return '导入失败：扩展包包含不允许的入口路径或符号链接'
+  }
+  if (raw.includes('EXTENSION_IMPORT_TARGET_MISMATCH')) {
+    return '导入失败：待覆盖的扩展包内容已变化，请重新选择导入'
+  }
+  return `导入扩展包失败：${raw}`
+}
 
 function handleCardContextMenu(item: ExtensionState, event: MouseEvent) {
   event.preventDefault()
@@ -259,8 +304,63 @@ function cancelUninstall() {
   uninstallConfirmOpen.value = false
 }
 
-function handleImportPackage() {
-  toast.info('导入扩展包功能即将支持')
+async function handleImportPackage() {
+  if (importing.value) return
+  if (!extensionsStore.isAvailable) {
+    toast.error('当前运行环境不支持导入本地扩展包')
+    return
+  }
+  let zipPath: string | null
+  try {
+    zipPath = await extensionsStore.chooseExtensionPackage()
+  } catch (error) {
+    toast.error(formatImportError(error))
+    return
+  }
+  if (!zipPath) return
+  try {
+    const result = await extensionsStore.importPackage(zipPath, false)
+    if (result.status === 'conflict') {
+      pendingOverwrite.value = {
+        zipPath,
+        existing: result.existing,
+        incoming: result.incoming
+      }
+      overwriteConfirmOpen.value = true
+      return
+    }
+    delete failedLogos[result.extension.manifest.id]
+    toast.success(`已导入并启用「${result.extension.manifest.name}」`)
+  } catch (error) {
+    toast.error(formatImportError(error))
+  }
+}
+
+async function confirmOverwrite() {
+  const pending = pendingOverwrite.value
+  if (!pending || importing.value) return
+  try {
+    const result = await extensionsStore.importPackage(pending.zipPath, true, pending.existing.manifest.id)
+    overwriteConfirmOpen.value = false
+    if (result.status === 'imported') {
+      delete failedLogos[result.extension.manifest.id]
+      toast.success(`已覆盖并启用「${result.extension.manifest.name}」`)
+    }
+  } catch (error) {
+    overwriteConfirmOpen.value = false
+    toast.error(formatImportError(error))
+  }
+}
+
+function cancelOverwrite() {
+  if (importing.value) return
+  overwriteConfirmOpen.value = false
+}
+
+function handleOverwriteDialogClosed() {
+  if (!overwriteConfirmOpen.value) {
+    pendingOverwrite.value = null
+  }
 }
 
 async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch, 'change'>) {
@@ -306,6 +406,8 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
       <web-ui-button
         class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
         data-import-extension-button
+        :disabled="importing"
+        :loading="importing"
         @click="handleImportPackage"
       >
         <web-ui-icon slot="prefix" :icon="lucidePackageOpen" />
@@ -548,6 +650,20 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
       @confirm="confirmUninstall"
       @cancel="cancelUninstall"
       @closed="uninstallTarget = null"
+    />
+
+    <ConfirmDialog
+      data-overwrite-extension-dialog
+      :open="overwriteConfirmOpen"
+      :title="`覆盖已安装的「${pendingOverwrite?.existing.manifest.name ?? ''}」？`"
+      :message="overwriteConfirmMessage"
+      confirm-label="覆盖并启用"
+      :busy="importing"
+      :danger="false"
+      compact
+      @confirm="confirmOverwrite"
+      @cancel="cancelOverwrite"
+      @closed="handleOverwriteDialogClosed"
     />
   </main>
 </template>

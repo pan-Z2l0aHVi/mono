@@ -1,4 +1,5 @@
 import PlainTextEditor from '@greypan/interweave-ext-text-editor/preview'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
@@ -9,6 +10,7 @@ import {
   type ExtensionsRuntime,
   type ExtensionState
 } from '@/services/extensions'
+import { useExtensionsStore } from '@/stores/extensions'
 
 function makeExtensionState(id = 'builtin.document-editor'): ExtensionState {
   return {
@@ -82,6 +84,8 @@ function makeRuntime(loader: ExtensionsRuntime['loadModule']): ExtensionsRuntime
     isAvailable: true,
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
     readResourceText: vi.fn<(...args: any[]) => any>(),
     writeResourceText: vi.fn<(...args: any[]) => any>(),
@@ -402,6 +406,54 @@ describe('ExtensionSlot', () => {
     app.mount(container)
     await flush()
     expect(onError).toHaveBeenCalledTimes(1)
+    app.unmount()
+  })
+
+  it('reloads module with cache-busted version when store bumps assetVersionMap after overwrite', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const loadModule = vi.fn<ExtensionsRuntime['loadModule']>(async (_id, _entry, version) => ({
+      mount(el) {
+        const div = document.createElement('div')
+        div.dataset.loadedVersion = version ?? ''
+        el.appendChild(div)
+        return () => div.remove()
+      }
+    }))
+    const ext = makeExtensionState('third.reloadable')
+    const runtime = makeRuntime(loadModule)
+    runtime.importPackage = vi.fn<ExtensionsRuntime['importPackage']>(async () => ({
+      status: 'imported',
+      extension: ext,
+      overwritten: true
+    }))
+    store.setRuntimeForTest(runtime)
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: ext,
+          slotName: 'preview',
+          host: makeHost(),
+          runtime
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    expect(loadModule).toHaveBeenCalledTimes(1)
+    expect(loadModule).toHaveBeenLastCalledWith('third.reloadable', 'builtin:preview', '0.2.0')
+
+    await store.importPackage('/tmp/reloadable.zip', true, 'third.reloadable')
+    await flush()
+
+    expect(loadModule).toHaveBeenCalledTimes(2)
+    expect(loadModule.mock.calls[1]?.[2]).toMatch(/^0\.2\.0-r\d+$/)
     app.unmount()
   })
 })
