@@ -9,7 +9,6 @@ import {
   FLAVOR_LABELS,
   FLAVOR_ICONS,
   getResolvedDemo,
-  observeStickyToolbar,
   PACKAGE_MANAGER_ICONS,
   PEEK_HEIGHT,
   type CodeblockVariant,
@@ -19,18 +18,7 @@ import {
 import { akarIconsCircleCheck, lucideChevronDown, lucideChevronUp, lucideCircleAlert, lucideCopy } from '@greypan/icons'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import {
-  computed,
-  defineAsyncComponent,
-  markRaw,
-  onBeforeUnmount,
-  ref,
-  shallowRef,
-  useId,
-  watch,
-  watchEffect,
-  type Component
-} from 'vue'
+import { computed, defineAsyncComponent, markRaw, onBeforeUnmount, shallowRef, useId, watch, type Component } from 'vue'
 
 import PressDrawIcon from './components/press-draw-icon/index.vue'
 
@@ -88,20 +76,6 @@ const flavor = computed(() => snapshot.value.flavor)
 const expanded = computed(() => snapshot.value.expanded)
 const active = computed(() => snapshot.value.active)
 const collapsible = computed(() => snapshot.value.collapsible)
-const surfaceRef = shallowRef<HTMLElement | null>(null)
-const toolbarRef = shallowRef<HTMLElement | null>(null)
-const toolbarStuck = ref(false)
-watchEffect(onCleanup => {
-  if (!collapsible.value || !expanded.value || !surfaceRef.value || !toolbarRef.value) {
-    toolbarStuck.value = false
-    return
-  }
-  onCleanup(
-    observeStickyToolbar(surfaceRef.value, toolbarRef.value, stuck => {
-      toolbarStuck.value = stuck
-    })
-  )
-})
 const demo = () => {
   const load = snapshot.value.preview?.load
   if (!props.preview || !load) return null
@@ -165,7 +139,6 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
         （`--wui-space-3`），两圈曲率才贴合。
       -->
       <div
-        ref="surfaceRef"
         data-codeblock-surface
         class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
       >
@@ -174,23 +147,15 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
           单围栏的语言标签做成同高的 36px 胶囊，两者都靠 `items-center`；横向 12px 与代码区一致。
         -->
         <div
-          ref="toolbarRef"
           data-codeblock-toolbar
-          :data-stuck="toolbarStuck ? 'true' : undefined"
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="
-            collapsible && expanded
-              ? toolbarStuck
-                ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
-                : 'sticky top-[52px]'
-              : 'relative'
-          "
+          :class="collapsible && expanded ? 'pointer-events-none sticky top-[52px]' : 'relative'"
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
             :value="flavor"
             :aria-label="switchLabel"
-            class="[--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
+            class="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
             @input="selectFlavorFromEvent"
           >
             <web-ui-segmented-trigger v-for="item in variants" :key="item.value" :value="item.value">
@@ -209,7 +174,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
             :value="flavor"
             data-flavor-switch
             aria-label="示例代码框架"
-            class="[--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
+            class="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
             @input="selectFlavorFromEvent"
           >
             <web-ui-segmented-trigger v-for="item in FLAVOR_ORDER" :key="item" :value="item">
@@ -224,7 +189,7 @@ const copyAnnouncement = () => (copied.value === 'idle' ? '' : copyLabel())
             {{ active?.lang || 'text' }}
           </span>
 
-          <div class="flex items-center">
+          <div class="pointer-events-auto flex items-center">
             <span class="sr-only" aria-live="polite">{{ copyAnnouncement() }}</span>
             <web-ui-button-group>
               <web-ui-tooltip portal :content="copyLabel()">

@@ -8,7 +8,6 @@ import {
   FLAVOR_LABELS,
   FLAVOR_ICONS,
   getResolvedDemo,
-  observeStickyToolbar,
   PACKAGE_MANAGER_ICONS,
   PEEK_HEIGHT,
   type CodeblockVariant,
@@ -18,7 +17,7 @@ import {
 import { akarIconsCircleCheck, lucideChevronDown, lucideChevronUp, lucideCircleAlert, lucideCopy } from '@greypan/icons'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react'
-import { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { Suspense, lazy, useEffect, useId, useState, useSyncExternalStore, type ComponentType } from 'react'
 
 import { PressDrawIcon } from './components/press-draw-icon'
 
@@ -77,17 +76,6 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const { flavor, expanded, active, collapsible, preview: previewNode, copy: copySnapshot } = snapshot
   const { status: copied } = copySnapshot
-  const surfaceRef = useRef<HTMLDivElement | null>(null)
-  const toolbarRef = useRef<HTMLDivElement | null>(null)
-  const [toolbarStuck, setToolbarStuck] = useState(false)
-
-  useEffect(() => {
-    if (!collapsible || !expanded || !surfaceRef.current || !toolbarRef.current) {
-      setToolbarStuck(false)
-      return
-    }
-    return observeStickyToolbar(surfaceRef.current, toolbarRef.current, setToolbarStuck)
-  }, [collapsible, expanded])
 
   const Demo = preview && previewNode?.load ? demoOf(previewNode.load) : null
 
@@ -152,7 +140,6 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
           （`--wui-space-3`），两圈曲率才贴合。
         */}
         <div
-          ref={surfaceRef}
           data-codeblock-surface
           className="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
         >
@@ -161,14 +148,10 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
             单围栏的语言标签做成同高的 36px 胶囊，两者都靠 `items-center`；横向 12px 与代码区一致。
           */}
           <div
-            ref={toolbarRef}
             data-codeblock-toolbar
-            data-stuck={toolbarStuck ? 'true' : undefined}
             className={
               collapsible && expanded
-                ? toolbarStuck
-                  ? 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] bg-(--wui-color-surface-glass) p-3 backdrop-blur-[var(--wui-glass-blur,8px)]'
-                  : 'sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
+                ? 'pointer-events-none sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
                 : 'relative z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3'
             }
           >
@@ -176,7 +159,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
               <web-ui-segmented
                 value={flavor}
                 aria-label={switchLabel}
-                className="[--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
+                className="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
                 onInput={event => controller.selectFlavor(event.currentTarget.value)}
               >
                 {variants.map(item => (
@@ -195,7 +178,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
                 value={flavor}
                 data-flavor-switch
                 aria-label="示例代码框架"
-                className="[--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
+                className="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
                 onInput={event => controller.selectFlavor(event.currentTarget.value)}
               >
                 {FLAVORS.map(item => (
@@ -217,7 +200,7 @@ function Codeblock({ nodes, preview, variants, switchLabel }: CodeblockProps) {
               </span>
             )}
 
-            <div className="flex items-center">
+            <div className="pointer-events-auto flex items-center">
               <span className="sr-only" aria-live="polite">
                 {copyAnnouncement}
               </span>
