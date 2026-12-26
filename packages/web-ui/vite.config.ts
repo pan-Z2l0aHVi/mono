@@ -83,9 +83,6 @@ export default defineConfig({
   },
   test: {
     ...baseTestConfig(),
-    // CI 以 turbo --concurrency=2 跑在 4 vCPU 上；限制单包 worker 上限为 2（2 × 2 = 4），
-    // 避免多 project 并发 Chromium + jsdom 把宿主 CPU 过载，拉长定时与 IPC 延迟。
-    maxWorkers: isCI ? 2 : undefined,
     projects: [
       {
         extends: true,

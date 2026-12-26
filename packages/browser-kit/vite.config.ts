@@ -71,7 +71,6 @@ export default defineConfig({
   },
   test: {
     ...baseTestConfig(),
-    maxWorkers: isCI ? 2 : undefined,
     projects: [
       {
         extends: true,
