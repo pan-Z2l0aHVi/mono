@@ -358,54 +358,6 @@ export function createCodeblockController<F extends string = Flavor>(
   }
 }
 
-/**
- * 监听代码卡工具条是否真的处于 sticky 吸顶状态：
- * 只有当卡片顶部滚出吸顶阈值、工具条相对卡片顶边下移（压在代码行上方）时才返回 true；
- * 静止贴在卡片顶部时返回 false，避免在 `.wui-glass` 容器上重复叠加一层半透明背景导致顶部发暗。
- */
-export function observeStickyToolbar(
-  surface: HTMLElement,
-  toolbar: HTMLElement,
-  onChange: (stuck: boolean) => void
-): () => void {
-  if (!canUseDOM()) return () => {}
-  let stuck = false
-  let rafId = 0
-
-  const measure = () => {
-    rafId = 0
-    const next = toolbar.getBoundingClientRect().top > surface.getBoundingClientRect().top + 1
-    if (next === stuck) return
-    stuck = next
-    onChange(next)
-  }
-
-  const schedule = () => {
-    if (rafId) return
-    if (typeof requestAnimationFrame === 'function') {
-      rafId = requestAnimationFrame(measure)
-    } else {
-      measure()
-    }
-  }
-
-  measure()
-  window.addEventListener('scroll', schedule, { capture: true, passive: true })
-  window.addEventListener('resize', schedule, { passive: true })
-
-  return () => {
-    window.removeEventListener('scroll', schedule, true)
-    window.removeEventListener('resize', schedule)
-    if (rafId && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(rafId)
-    }
-    if (stuck) {
-      stuck = false
-      onChange(false)
-    }
-  }
-}
-
 export {
   FLAVOR_ICON_CLASS,
   FLAVOR_ICONS,

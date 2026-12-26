@@ -30,6 +30,7 @@ let wrapper: VueWrapper | null = null
 afterEach(async () => {
   wrapper?.unmount()
   wrapper = null
+  window.scrollTo(0, 0)
   await setViewport(1280, VIEWPORT_HEIGHT)
 })
 
@@ -109,10 +110,32 @@ describe('代码卡布局（浏览器）', () => {
     const toolbar = card.querySelector<HTMLElement>('[data-codeblock-toolbar]')
     expect(toolbar).not.toBeNull()
     const toolbarStyle = getComputedStyle(toolbar!)
-    // 展开后未吸顶时不叠第二层玻璃背景，避免工具条发暗。
-    expect(toolbar!.hasAttribute('data-stuck')).toBe(false)
+    // 展开后保持纯透明吸顶容器（无背景与模糊蒙层），避免遮挡下方代码行。
+    expect(toolbarStyle.position).toBe('sticky')
     expect(toolbarStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
     expect(toolbarStyle.backdropFilter).toBe('none')
+    expect(toolbarStyle.pointerEvents).toBe('none')
+    const buttonGroup = toolbar!.querySelector<HTMLElement>('web-ui-button-group')
+    expect(buttonGroup).not.toBeNull()
+    expect(getComputedStyle(buttonGroup!).pointerEvents).toBe('auto')
+
+    // 真实滚动至工具条进入 sticky 吸顶状态（工具条顶边落于卡片顶边之下），仍为透明容器且无蒙层。
+    const targetScrollY = Math.max(0, window.scrollY + surface!.getBoundingClientRect().top + 120)
+    window.scrollTo(0, targetScrollY)
+    await vi.waitFor(() => {
+      expect(toolbar!.getBoundingClientRect().top).toBeGreaterThan(surface!.getBoundingClientRect().top)
+    })
+    const stuckToolbarStyle = getComputedStyle(toolbar!)
+    expect(stuckToolbarStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(stuckToolbarStyle.backdropFilter).toBe('none')
+    expect(stuckToolbarStyle.pointerEvents).toBe('none')
+    expect(getComputedStyle(buttonGroup!).pointerEvents).toBe('auto')
+    const toggleRect = toggle.getBoundingClientRect()
+    const hitTarget = document.elementFromPoint(
+      toggleRect.left + toggleRect.width / 2,
+      toggleRect.top + toggleRect.height / 2
+    )
+    expect(hitTarget && toggle.contains(hitTarget)).toBe(true)
     const tooltips = Array.from(card.querySelectorAll('web-ui-tooltip'))
     expect(tooltips.length).toBeGreaterThan(0)
     expect(tooltips.every(el => el.hasAttribute('portal'))).toBe(true)
