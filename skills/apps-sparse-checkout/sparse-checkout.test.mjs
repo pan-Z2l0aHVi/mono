@@ -120,8 +120,10 @@ assert.deepEqual(resolveAppTargets(['interweave*', 'interweave-demo', 'official-
   'interweave-demo',
   'official-website'
 ])
-// 正则元字符按字面匹配：`.` 不是通配。
+// `.` 不是通配符，按精确名分支处理。
 assert.throws(() => resolveAppTargets(['interweave.demo'], globApps), /unknown app directory under apps\/: interweave\.demo/)
+// 通配模式中的正则元字符按字面匹配：不转义 `.` 时 `interweave.demo*` 会误匹配 interweave-demo。
+assert.throws(() => resolveAppTargets(['interweave.demo*'], globApps), /app pattern matches no directory under apps\//)
 assert.throws(() => resolveAppTargets(['zzz*'], globApps), /app pattern matches no directory under apps\/: zzz\*/)
 assert.throws(() => resolveAppTargets(['*/x'], globApps), /invalid app directory name/)
 
