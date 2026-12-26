@@ -81,7 +81,7 @@ let lanesTimer: ReturnType<typeof setTimeout> | null = null
 watch(
   [containerWidth, () => props.cardSize],
   ([width, size], [, prevSize]) => {
-    if (width <= 0) return
+    if (!Number.isFinite(width) || width <= 0) return
     const next = computeLanes(width, size)
     if (lanesTimer !== null) {
       clearTimeout(lanesTimer)

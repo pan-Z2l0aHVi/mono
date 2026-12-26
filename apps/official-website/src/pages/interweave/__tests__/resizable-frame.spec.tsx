@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { LocaleProvider, loadSiteLocale, useSiteLocale } from '@/i18n/locale'
+import { siteStorage } from '@/utils/storage'
 import { ThemeProvider, useSiteTheme } from '@/utils/theme'
 
 import { LiveDemoSection } from '../-components/LiveDemoSection'
@@ -288,6 +289,7 @@ describe('LiveDemoSection resizable frame', () => {
   })
 
   it('syncs theme and locale changes live via postMessage after iframe load without changing iframe src', async () => {
+    siteStorage.set('theme', 'dark')
     renderWithProviders(
       <>
         <SettingsToggleControls />

@@ -161,7 +161,10 @@ export class WebUiLayout extends LitElement {
     }
   }).make()
 
-  private readonly _visibleBannerController = new VisibleAreaController(this, this._visibleBanner)
+  constructor() {
+    super()
+    new VisibleAreaController(this, this._visibleBanner)
+  }
   private readonly _headerGlowScroll = new HeaderGlowScrollController(this)
 
   private _toggleSidebar() {

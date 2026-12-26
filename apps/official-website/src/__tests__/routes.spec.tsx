@@ -9,6 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { restoreGithubPagesRedirect } from '@/app'
 import { DEFAULT_SITE_DESCRIPTION } from '@/app/page-head'
 import { LocaleProvider, loadSiteLocale } from '@/i18n/locale'
+import { COPY_FEEDBACK_RESET_MS } from '@/pages/interweave/-components/FaqSection'
 import { REPO_URL } from '@/pages/interweave/-utils/releases'
 import { routeTree } from '@/routeTree.gen.ts'
 import { ThemeProvider } from '@/utils/theme'
@@ -308,7 +309,9 @@ describe('official-website file-based sub-routes', () => {
       await waitFor(() => {
         expect(status.textContent).toBe('已复制第 2 题链接')
       })
-      const pendingResetOffset = setTimeoutSpy.mock.calls.slice(callsBeforePending).findIndex(call => call[1] === 2000)
+      const pendingResetOffset = setTimeoutSpy.mock.calls
+        .slice(callsBeforePending)
+        .findIndex(call => call[1] === COPY_FEEDBACK_RESET_MS)
       expect(pendingResetOffset).toBeGreaterThanOrEqual(0)
       const pendingResetTimerId = setTimeoutSpy.mock.results[callsBeforePending + pendingResetOffset]?.value
       expect(pendingResetTimerId).toBeDefined()
@@ -327,7 +330,10 @@ describe('official-website file-based sub-routes', () => {
       resolveLate()
       await Promise.resolve()
       await new Promise(resolve => window.setTimeout(resolve, 0))
-      expect(setTimeoutSpy.mock.calls.length).toBe(setTimeoutCountBeforeUnmount + 1)
+      const resetTimersAfterUnmount = setTimeoutSpy.mock.calls
+        .slice(setTimeoutCountBeforeUnmount)
+        .filter(call => call[1] === COPY_FEEDBACK_RESET_MS)
+      expect(resetTimersAfterUnmount).toHaveLength(0)
     } finally {
       if (originalClipboard) {
         Object.defineProperty(navigator, 'clipboard', originalClipboard)

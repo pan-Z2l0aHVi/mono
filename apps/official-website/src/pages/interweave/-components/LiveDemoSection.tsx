@@ -238,6 +238,7 @@ export function LiveDemoSection() {
             <div
               key={bar.edge}
               role="separator"
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WAI-ARIA Window Splitter: focusable separator with aria-valuenow/min/max
               tabIndex={0}
               aria-orientation={bar.orientation}
               aria-label={bar.label}

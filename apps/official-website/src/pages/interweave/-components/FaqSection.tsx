@@ -8,7 +8,7 @@ import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
 import { buildFaqShareUrl, copyTextToClipboard, getFaqAnchorId, parseFaqHash } from '../-utils/faq-link'
 
 const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
-const COPY_FEEDBACK_RESET_MS = 2000
+export const COPY_FEEDBACK_RESET_MS = 2000
 const FAQ_COUNT = 10
 
 type CopyFeedbackStatus = 'copied' | 'failed'
