@@ -2,7 +2,6 @@ import { describe, expectTypeOf, it } from 'vite-plus/test'
 
 import { definePlugin, type Plugin, type PluginMade } from '../core'
 import { type BatchQueueController, type BatchVoidQueueController, defineBatchQueue } from '../plugins/batch-queue'
-import { type BatchEmitterController, defineBatchEmitter } from '../plugins/batching-emitter'
 
 describe('plugin-system 类型收窄与健全性回归测试', () => {
   it('make() 保留回调上下文类型推导，且必填依赖不可省略', () => {
@@ -82,16 +81,9 @@ describe('plugin-system 类型收窄与健全性回归测试', () => {
     expectTypeOf(widened).toMatchTypeOf<Plugin<{ a: number }, object>>()
   })
 
-  it('PluginMade<T> 与 defineBatchEmitter<S> 返回类型精确收窄', () => {
+  it('PluginMade<T> 精确收窄插件返回类型', () => {
     const override = definePlugin<{ x: string }, { x: number; keep: boolean }>(ctx => ({ x: String(ctx.x) }))
     expectTypeOf<PluginMade<typeof override>>().toEqualTypeOf<{ x: string; keep: boolean }>()
-
-    const emitter = defineBatchEmitter<number>({
-      onFlushed: async queue => {
-        expectTypeOf(queue).toEqualTypeOf<number[]>()
-      }
-    })
-    expectTypeOf(emitter).toEqualTypeOf<Plugin<BatchEmitterController<number>, object>>()
   })
 
   it('defineBatchQueue 的 result/void 重载精确收窄 controller 与 enqueue 返回类型', () => {
@@ -114,7 +106,7 @@ describe('plugin-system 类型收窄与健全性回归测试', () => {
 
     const resultInstance = resultQueue.make()
     expectTypeOf(resultInstance.enqueue(1)).toEqualTypeOf<Promise<string>>()
-    expectTypeOf(resultInstance.enqueue(1, { schedule: { mode: 'delay', ms: 10 } })).toEqualTypeOf<Promise<string>>()
+    expectTypeOf(resultInstance.enqueue(1, { schedule: { kind: 'delay', ms: 10 } })).toEqualTypeOf<Promise<string>>()
 
     const voidInstance = voidQueue.make()
     expectTypeOf(voidInstance.enqueue(1)).toEqualTypeOf<void>()
@@ -133,5 +125,16 @@ describe('plugin-system 类型收窄与健全性回归测试', () => {
       onBatch: (_items: readonly string[]) => {}
     })
     expectTypeOf(inferredVoid).toEqualTypeOf<Plugin<BatchVoidQueueController<string>, object>>()
+  })
+
+  it('BatchSchedule 使用 kind 而非 mode', () => {
+    const plugin = defineBatchQueue<number, number>({
+      mode: 'result',
+      // @ts-expect-error schedule 使用 kind 而非 mode
+      schedule: { mode: 'microtask' },
+      onBatch: items => items
+    })
+
+    expectTypeOf(plugin).toEqualTypeOf<Plugin<BatchQueueController<number, number>, object>>()
   })
 })

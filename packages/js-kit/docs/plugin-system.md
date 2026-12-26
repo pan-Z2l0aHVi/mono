@@ -1,6 +1,6 @@
 # Plugin System
 
-`definePlugin` provides a typed, zero-dependency plugin builder used across `@greypan/js-kit` and `@greypan/browser-kit`. This module also includes four ready-to-use plugins built on top of it: `defineBatchEmitter`, `defineBatchQueue`, `defineQueue`, and `defineAckQueue`.
+`definePlugin` provides a typed, zero-dependency plugin builder used across `@greypan/js-kit` and `@greypan/browser-kit`. This module also includes three ready-to-use plugins built on top of it: `defineBatchQueue`, `defineConsumeQueue`, and `defineAckQueue`.
 
 ## Composing plugins
 
@@ -31,50 +31,18 @@ render()
 document.body.append('message: ', input, out)
 ```
 
-## Batching calls
-
-`defineBatchEmitter` collects items emitted via `batchEmit(item, delay)` and invokes `onFlushed(items)` once the delay window elapses. Call `flush()` to drain buffered items immediately.
-
-```ts sandbox
-import { defineBatchEmitter } from '@greypan/js-kit'
-
-// --- 1. Core API usage ---
-const batches: string[][] = []
-const emitter = defineBatchEmitter<string>({
-  onFlushed: items => {
-    batches.unshift(items)
-    render()
-  }
-}).make()
-
-// --- 2. Sandbox interactive DOM ---
-const out = document.createElement('pre')
-const btn = (label: string, fn: () => void, variant: 'primary' | 'glass' = 'glass') =>
-  Object.assign(document.createElement('web-ui-button'), { textContent: label, variant, onclick: fn })
-const render = () => {
-  out.textContent = batches.map((b, i) => `#${batches.length - i}: ${JSON.stringify(b)}`).join('\n') || '(empty)'
-}
-render()
-document.body.append(
-  btn('Emit click', () => void emitter.batchEmit('click', 300), 'glass'),
-  btn('Emit scroll', () => void emitter.batchEmit('scroll', 300), 'glass'),
-  btn('Flush', () => emitter.flush(), 'primary'),
-  out
-)
-```
-
 ## Batch queues
 
 `defineBatchQueue` coalesces `enqueue` calls within a schedule window and starts a batch early when `maxBatchSize` is reached. Use `mode: 'result'` when `onBatch` returns an array aligned with the input so every `enqueue` resolves with its own result; use `mode: 'void'` for fire-and-forget work where errors go to `onBatchError`.
 
-Supported schedules are `immediate`, `microtask`, `macrotask`, and `delay(ms)`. Each `enqueue` can override the schedule for a new window. `maxInFlight` limits concurrent batches, while `pause()`, `resume()`, and `flush()` control draining. `flush()` waits for all work accepted at call time; batches that complete synchronously drain within the same call stack, and a flush boundary ignores later `pause()` calls without clearing the paused state. Do not wait for the same queue's `flush()` from inside its consumer: synchronous calls throw, and asynchronous self-waits can deadlock.
+Supported `schedule.kind` values are `immediate`, `microtask`, `macrotask`, and `delay(ms)`. Each `enqueue` can override the schedule for a new window. `maxInFlight` limits concurrent batches, while `pause()`, `resume()`, and `flush()` control draining. `flush()` waits for all work accepted at call time; batches that complete synchronously drain within the same call stack, and a flush boundary ignores later `pause()` calls without clearing the paused state. Do not wait for the same queue's `flush()` from inside its consumer: synchronous calls throw, and asynchronous self-waits can deadlock.
 
 ```ts
 import { defineBatchQueue } from '@greypan/js-kit'
 
 const queue = defineBatchQueue<number, string>({
   mode: 'result',
-  schedule: { mode: 'delay', ms: 50 },
+  schedule: { kind: 'delay', ms: 50 },
   maxBatchSize: 100,
   maxInFlight: 1,
   onBatch: items => items.map(String)
@@ -84,11 +52,11 @@ const results = Promise.all([queue.enqueue(1), queue.enqueue(2)])
 void results.then(console.log)
 ```
 
-## At-least-once delivery queue
+## Single-item queues
 
 `defineAckQueue` consumes items in FIFO order and removes the head item only after `onConsume` resolves. If `onConsume` throws or rejects, the item stays at the head of the queue so a later `resume()` or `flush()` can retry it.
 
-Use `defineQueue` instead when you want fire-and-forget FIFO draining without retaining failed items.
+`defineConsumeQueue` is a single-item FIFO queue that treats an item as complete as soon as `onConsume` is called, without waiting for its returned Promise or retaining failed items; asynchronous failures are observed through `onConsumeError`.
 
 ```ts sandbox
 import { defineAckQueue } from '@greypan/js-kit'
@@ -121,11 +89,10 @@ document.body.append(
 
 ## API
 
-| Export                                     | Description                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `definePlugin(setup)`                      | Create a composable plugin builder with `.use()` and `.make()`                              |
-| `PluginMade<T>`                            | Utility type that extracts the instance type produced by a plugin factory                   |
-| `defineBatchEmitter({ onFlushed })`        | Coalesce calls over a delay window with `batchEmit(item, delay)` and `flush()`              |
-| `defineBatchQueue({ mode, onBatch, ... })` | Scheduled batch queue with per-item results or void mode, concurrency limits, and `flush()` |
-| `defineQueue({ onConsume, ... })`          | FIFO queue with `enqueue`, `pause`, `resume`, `flush`, and optional persistence             |
-| `defineAckQueue({ onConsume, ... })`       | Acknowledged FIFO queue that retains items on `onConsume` rejection until retried           |
+| Export                                     | Description                                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `definePlugin(setup)`                      | Create a composable plugin builder with `.use()` and `.make()`                                                                    |
+| `PluginMade<T>`                            | Utility type that extracts the instance type produced by a plugin factory                                                         |
+| `defineBatchQueue({ mode, onBatch, ... })` | Scheduled batch queue with per-item results or void mode, concurrency limits, and `flush()`                                       |
+| `defineConsumeQueue({ onConsume, ... })`   | Single-item FIFO queue that marks items complete on handoff, with `enqueue`, `pause`, `resume`, `flush`, and optional persistence |
+| `defineAckQueue({ onConsume, ... })`       | Acknowledged FIFO queue that retains items on `onConsume` rejection until retried                                                 |

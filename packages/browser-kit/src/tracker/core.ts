@@ -230,7 +230,7 @@ export function defineTracker(options: Options) {
       lifecycle = 'stopping'
 
       if (!shouldFlush) {
-        // 默认 stop() 先暂停 queue，再触发 onStop（如 batchEmitter.flush()）：
+        // 默认 stop() 先暂停 queue，再触发 onStop（如 batch-track 的批量队列 flush()）：
         // 缓冲数据同步落入已暂停的 AckQueue 并持久化，零网络请求。
         queue.pause()
         try {

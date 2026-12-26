@@ -29,7 +29,7 @@ const tracker = defineTracker({
     render()
   }
 })
-  .use(defineBatchTrack({ defaultBatchDelay: 400, maxBatchKB: 64 }))
+  .use(defineBatchTrack({ defaultBatchDelay: 400, maxChunkKB: 64 }))
   .make()
 
 // --- 2. Sandbox interactive DOM ---
@@ -107,17 +107,17 @@ Core outbox plugin. By default it persists queued items to `localStorage` under 
 Aggregates calls to `track(data, batchDelay?)` into arrays and sends them as a single payload after `batchDelay` ms.
 
 - Always sends an array (`object[]`) to the core tracker for batched items, even for a single item, so your collector receives one consistent shape.
-- Pre-serializes items in $O(N)$ to isolate unserializable entries (`Circular` / `BigInt`) via `onDrop` without losing valid sibling events, and chunks linearly by both `maxBatchSize` and `maxBatchKB`.
-- A single item larger than `maxBatchKB` is still sent best-effort by default; set `dropOversized: true` to drop it and trigger `onDrop`.
+- Pre-serializes items in $O(N)$ to isolate unserializable entries (`Circular` / `BigInt`) via `onDrop` without losing valid sibling events, and chunks linearly by both `maxChunkItems` and `maxChunkKB`.
+- A single item larger than `maxChunkKB` is still sent best-effort by default; set `dropOversized: true` to drop it and trigger `onDrop`.
 - Pass `batchDelay <= 0` on a specific `track(data, 0)` call to skip batching and send the bare object immediately.
 
-| Option              | Type                                                                      | Default     | Description                                                                         |
-| ------------------- | ------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------- |
-| `defaultBatchDelay` | `number`                                                                  | `500`       | Wait window in milliseconds before flushing a batch                                 |
-| `maxBatchKB`        | `number`                                                                  | `64`        | Target payload cap per chunk in KB (matches `sendBeacon` / `keepalive` 64 KB limit) |
-| `maxBatchSize`      | `number`                                                                  | `2000`      | Maximum number of items per batch chunk                                             |
-| `dropOversized`     | `boolean`                                                                 | `false`     | Drop single items exceeding `maxBatchKB` instead of best-effort delivery            |
-| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | Callback invoked when an item is dropped                                            |
+| Option              | Type                                                                      | Default     | Description                                                                                   |
+| ------------------- | ------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| `defaultBatchDelay` | `number`                                                                  | `500`       | Wait window in milliseconds before flushing a batch                                           |
+| `maxChunkKB`        | `number`                                                                  | `64`        | Target payload cap per transport chunk in KB (matches `sendBeacon` / `keepalive` 64 KB limit) |
+| `maxChunkItems`     | `number`                                                                  | `2000`      | Maximum number of items per transport chunk                                                   |
+| `dropOversized`     | `boolean`                                                                 | `false`     | Drop single items exceeding `maxChunkKB` instead of best-effort delivery                      |
+| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | Callback invoked when an item is dropped                                                      |
 
 ### Offline restore plugin: defineOfflineRestore
 

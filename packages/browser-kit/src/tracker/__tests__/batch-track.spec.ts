@@ -100,9 +100,9 @@ describe('defineBatchTrack 测试', () => {
     expect(transport.mock.calls[0][0]).toEqual([{ event: 'queued' }])
   })
 
-  it('未超过 maxBatchKB 时整批一次发送', async () => {
+  it('未超过 maxChunkKB 时整批一次发送', async () => {
     const tracker = defineTracker({ url: 'https://example.com', transport })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 64 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkKB: 64 }))
       .make()
 
     tracker.track({ event: 'a' })
@@ -114,9 +114,9 @@ describe('defineBatchTrack 测试', () => {
     expect(transport.mock.calls[0][0]).toHaveLength(3)
   })
 
-  it('超过 maxBatchKB 时线性分片，且分片后条目一条不少', async () => {
+  it('超过 maxChunkKB 时线性分片，且分片后条目一条不少', async () => {
     const tracker = defineTracker({ url: 'https://example.com', transport })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 4 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkKB: 4 }))
       .make()
 
     const totalCount = 20
@@ -135,9 +135,9 @@ describe('defineBatchTrack 测试', () => {
     }
   })
 
-  it('按 maxBatchSize 限制单批条数', async () => {
+  it('按 maxChunkItems 限制单个分片条数', async () => {
     const tracker = defineTracker({ url: 'https://example.com', transport })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchSize: 3 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkItems: 3 }))
       .make()
 
     for (let i = 0; i < 7; i++) {
@@ -176,9 +176,9 @@ describe('defineBatchTrack 测试', () => {
     expect(onDrop.mock.calls[1][1]).toBe('unserializable')
   })
 
-  it('默认单条超过 maxBatchKB 仍 best-effort 发送；开启 dropOversized 后丢弃并回调 onDrop', async () => {
+  it('默认单条超过 maxChunkKB 仍 best-effort 发送；开启 dropOversized 后丢弃并回调 onDrop', async () => {
     const bestEffort = defineTracker({ url: 'https://example.com', transport })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.0001 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkKB: 0.0001 }))
       .make()
 
     bestEffort.track({ event: 'oversized', padding: 'x'.repeat(500) })
@@ -189,7 +189,7 @@ describe('defineBatchTrack 测试', () => {
     transport.mockClear()
     const onDrop = vi.fn<(item: object, reason: string, error?: unknown) => void>()
     const strict = defineTracker({ url: 'https://example.com', transport })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.05, dropOversized: true, onDrop }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkKB: 0.05, dropOversized: true, onDrop }))
       .make()
 
     strict.track({ event: 'ok' })
@@ -209,7 +209,7 @@ describe('defineBatchTrack 测试', () => {
       transport,
       transform
     })
-      .use(defineBatchTrack({ defaultBatchDelay: 200, maxBatchKB: 0.2 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 200, maxChunkKB: 0.2 }))
       .make()
 
     tracker.track({ event: 'click-1', p: 'a'.repeat(40) })
@@ -290,7 +290,7 @@ describe('defineBatchTrack 测试', () => {
       persistenceKey: 'batch-stop-multi-chunk',
       transport
     })
-      .use(defineBatchTrack({ defaultBatchDelay: 5000, maxBatchSize: 2 }))
+      .use(defineBatchTrack({ defaultBatchDelay: 5000, maxChunkItems: 2 }))
       .make()
 
     for (let i = 1; i <= 5; i += 1) {

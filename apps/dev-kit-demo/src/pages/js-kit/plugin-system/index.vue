@@ -7,7 +7,7 @@ definePage({
   meta: {
     doc: 'js-kit/plugin-system',
     nav: { section: 'js-kit', order: 10, label: 'plugin-system' },
-    search: { keywords: '插件系统 批量发射 队列 AckQueue' }
+    search: { keywords: '插件系统 批量队列 批量调度 队列 AckQueue' }
   }
 })
 

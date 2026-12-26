@@ -24,7 +24,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item + 1))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'microtask' },
+      schedule: { kind: 'microtask' },
       maxBatchSize: 2,
       onBatch
     }).make()
@@ -47,7 +47,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 50 },
+      schedule: { kind: 'delay', ms: 50 },
       maxBatchSize: null,
       onBatch
     }).make()
@@ -65,7 +65,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 50 },
+      schedule: { kind: 'delay', ms: 50 },
       onBatch
     }).make()
 
@@ -81,7 +81,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly string[]) => readonly string[]>(items => items.map(item => item))
     const queue = defineBatchQueue<string, string>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       onBatch
     }).make()
 
@@ -101,7 +101,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'macrotask' },
+      schedule: { kind: 'macrotask' },
       onBatch
     }).make()
 
@@ -122,7 +122,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 0 },
+      schedule: { kind: 'delay', ms: 0 },
       onBatch
     }).make()
 
@@ -143,7 +143,7 @@ describe('defineBatchQueue', () => {
     })
     const queue = defineBatchQueue<string, string>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 10 },
+      schedule: { kind: 'delay', ms: 10 },
       maxBatchSize: 3,
       maxInFlight: 1,
       onBatch: async items => {
@@ -173,7 +173,7 @@ describe('defineBatchQueue', () => {
     const releases: Array<() => void> = []
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'immediate' },
+      schedule: { kind: 'immediate' },
       maxInFlight: 2,
       onBatch: items => {
         batches.push([...items])
@@ -204,7 +204,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       onBatch
     }).make()
 
@@ -225,7 +225,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       onBatch
     }).make()
 
@@ -243,7 +243,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly string[]) => void>()
     const queue = defineBatchQueue<string>({
       mode: 'void',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       onBatch
     }).make()
 
@@ -266,7 +266,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => void>()
     const queue = defineBatchQueue<number>({
       mode: 'void',
-      schedule: { mode: 'delay', ms: 1000 },
+      schedule: { kind: 'delay', ms: 1000 },
       maxBatchSize: 2,
       onBatch
     }).make()
@@ -290,7 +290,7 @@ describe('defineBatchQueue', () => {
     })
     const queue = defineBatchQueue<string, string>({
       mode: 'result',
-      schedule: { mode: 'immediate' },
+      schedule: { kind: 'immediate' },
       onBatch: async items => {
         if (items[0] === 'in-flight') await blocked
         return items
@@ -319,7 +319,7 @@ describe('defineBatchQueue', () => {
     })
     const queue = defineBatchQueue<string, string>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 10 },
+      schedule: { kind: 'delay', ms: 10 },
       maxInFlight: 1,
       onBatch: async items => {
         batches.push([...items])
@@ -346,7 +346,7 @@ describe('defineBatchQueue', () => {
     const batches: string[][] = []
     const queue = defineBatchQueue<string>({
       mode: 'void',
-      schedule: { mode: 'immediate' },
+      schedule: { kind: 'immediate' },
       maxBatchSize: 1,
       onBatch: items => {
         batches.push([...items])
@@ -371,7 +371,7 @@ describe('defineBatchQueue', () => {
     const batches: string[][] = []
     const queue = defineBatchQueue<string>({
       mode: 'void',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       maxBatchSize: 1,
       onBatch: items => {
         batches.push([...items])
@@ -393,7 +393,7 @@ describe('defineBatchQueue', () => {
     const observed: unknown[] = []
     const queue = defineBatchQueue<string>({
       mode: 'void',
-      schedule: { mode: 'immediate' },
+      schedule: { kind: 'immediate' },
       onBatch: () => Promise.reject(new Error('batch failed')),
       onBatchError: error => {
         observed.push(error)
@@ -469,7 +469,7 @@ describe('defineBatchQueue', () => {
     const errors: unknown[] = []
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'immediate' },
+      schedule: { kind: 'immediate' },
       onBatch: items => {
         void queue.flush()
         return items
@@ -486,7 +486,7 @@ describe('defineBatchQueue', () => {
     const batches: number[][] = []
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'microtask' },
+      schedule: { kind: 'microtask' },
       onBatch: items => {
         batches.push([...items])
         if (items.includes(1)) {
@@ -534,16 +534,25 @@ describe('defineBatchQueue', () => {
       defineBatchQueue({
         mode: 'void',
         // @ts-expect-error 运行时校验非法 schedule
-        schedule: { mode: 'later' },
+        schedule: { kind: 'later' },
         onBatch: () => {}
       }).make()
-    ).toThrow(TypeError)
+    ).toThrow('未知的批量调度 kind')
+
+    expect(() =>
+      defineBatchQueue({
+        mode: 'void',
+        // @ts-expect-error schedule 使用 kind 而非 mode
+        schedule: { mode: 'microtask' },
+        onBatch: () => {}
+      }).make()
+    ).toThrow('未知的批量调度 kind')
 
     for (const ms of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() =>
         defineBatchQueue({
           mode: 'void',
-          schedule: { mode: 'delay', ms },
+          schedule: { kind: 'delay', ms },
           onBatch: () => {}
         }).make()
       ).toThrow(TypeError)
@@ -554,13 +563,13 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items.map(item => item))
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 100 },
+      schedule: { kind: 'delay', ms: 100 },
       onBatch
     }).make()
 
     expect(() =>
       queue.enqueue(1, {
-        schedule: { mode: 'delay', ms: Number.NaN }
+        schedule: { kind: 'delay', ms: Number.NaN }
       })
     ).toThrow(TypeError)
 
@@ -581,7 +590,7 @@ describe('defineBatchQueue', () => {
     const batches: number[][] = []
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 0 },
+      schedule: { kind: 'delay', ms: 0 },
       onBatch: items => {
         batches.push([...items])
         return items
@@ -604,7 +613,7 @@ describe('defineBatchQueue', () => {
     const batches: number[][] = []
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 0 },
+      schedule: { kind: 'delay', ms: 0 },
       onBatch: items => {
         batches.push([...items])
         return items
@@ -728,7 +737,7 @@ describe('defineBatchQueue', () => {
     const onBatch = vi.fn<(items: readonly number[]) => readonly number[]>(items => items)
     const queue = defineBatchQueue<number, number>({
       mode: 'result',
-      schedule: { mode: 'delay', ms: 0 },
+      schedule: { kind: 'delay', ms: 0 },
       onBatch
     }).make()
 

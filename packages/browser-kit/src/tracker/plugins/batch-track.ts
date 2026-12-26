@@ -10,21 +10,21 @@ export type BatchDropReason = 'unserializable' | 'oversized'
 export interface BatchTrackOptions {
   defaultBatchDelay?: number
   /**
-   * 单次传输目标上限（KB）。上限的绝对值取决于 transport：默认 beaconTransport 受
+   * 单个分片（单次传输）目标上限（KB）。上限的绝对值取决于 transport：默认 beaconTransport 受
    * sendBeacon / fetch keepalive 的 64KB 约束；更换 transport 时按其承载能力调整。
    */
-  maxBatchKB?: number
-  /** 单批最大条数（默认 2000）。 */
-  maxBatchSize?: number
-  /** 单条数据超过 maxBatchKB 时是否丢弃；默认 false（仍 best-effort 投递）。 */
+  maxChunkKB?: number
+  /** 单个分片最大条数（默认 2000）。 */
+  maxChunkItems?: number
+  /** 单条数据超过 maxChunkKB 时是否丢弃；默认 false（仍 best-effort 投递）。 */
   dropOversized?: boolean
   /** 条目因无法序列化或（开启 dropOversized 时）超限被丢弃时的回调。 */
   onDrop?: (item: object, reason: BatchDropReason, error?: unknown) => void
 }
 
 const DEFAULT_BATCH_DELAY = 500
-const DEFAULT_MAX_BATCH_KB = 64
-const DEFAULT_MAX_BATCH_SIZE = 2000
+const DEFAULT_MAX_CHUNK_KB = 64
+const DEFAULT_MAX_CHUNK_ITEMS = 2000
 const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 const textEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null
@@ -44,8 +44,8 @@ function normalizeDelay(value: unknown, fallback: number): number {
   return Math.min(value, MAX_TIMER_DELAY_MS)
 }
 
-function normalizeMaxBatchSize(value: number | undefined): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_MAX_BATCH_SIZE
+function normalizeMaxChunkItems(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_MAX_CHUNK_ITEMS
   return Math.max(1, Math.floor(value))
 }
 
@@ -57,9 +57,9 @@ interface SizedItem {
 export function defineBatchTrack(options?: BatchTrackOptions) {
   return definePlugin((ctx: TrackCapability & FlushCapability) => {
     const defaultBatchDelay = normalizeDelay(options?.defaultBatchDelay, DEFAULT_BATCH_DELAY)
-    const maxBatchKB = normalizePositiveFinite(options?.maxBatchKB, DEFAULT_MAX_BATCH_KB)
-    const maxBatchBytes = maxBatchKB * 1024
-    const maxBatchSize = normalizeMaxBatchSize(options?.maxBatchSize)
+    const maxChunkKB = normalizePositiveFinite(options?.maxChunkKB, DEFAULT_MAX_CHUNK_KB)
+    const maxChunkBytes = maxChunkKB * 1024
+    const maxChunkItems = normalizeMaxChunkItems(options?.maxChunkItems)
     const dropOversized = options?.dropOversized ?? false
     const onDrop = options?.onDrop
 
@@ -110,7 +110,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
         return
       }
 
-      if (envelopeBytes > maxBatchBytes) {
+      if (envelopeBytes > maxChunkBytes) {
         if (chunk.length === 1) {
           if (dropOversized) {
             dropItem(chunk[0], 'oversized')
@@ -145,7 +145,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
         }
 
         const bytes = utf8ByteLength(serialized)
-        if (dropOversized && 2 + bytes > maxBatchBytes) {
+        if (dropOversized && 2 + bytes > maxChunkBytes) {
           dropItem(item, 'oversized')
           continue
         }
@@ -155,13 +155,13 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
 
       if (sizedItems.length === 0) return
 
-      // 线性按 maxBatchSize 与 2 + sum(itemBytes) + (count - 1) <= maxBatchBytes 切分。
+      // 线性按 maxChunkItems 与 2 + sum(itemBytes) + (count - 1) <= maxChunkBytes 切分。
       let chunk: object[] = []
       let chunkBytes = 2
 
       for (const { item, bytes } of sizedItems) {
         const addedBytes = chunk.length === 0 ? bytes : bytes + 1
-        if (chunk.length > 0 && (chunk.length >= maxBatchSize || chunkBytes + addedBytes > maxBatchBytes)) {
+        if (chunk.length > 0 && (chunk.length >= maxChunkItems || chunkBytes + addedBytes > maxChunkBytes)) {
           emitChunk(chunk)
           chunk = [item]
           chunkBytes = 2 + bytes
@@ -176,7 +176,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
 
     const batchQueue = defineBatchQueue<object>({
       mode: 'void',
-      schedule: { mode: 'delay', ms: defaultBatchDelay > 0 ? defaultBatchDelay : DEFAULT_BATCH_DELAY },
+      schedule: { kind: 'delay', ms: defaultBatchDelay > 0 ? defaultBatchDelay : DEFAULT_BATCH_DELAY },
       maxBatchSize: null,
       onBatch: sliceTrack
     }).make()
@@ -188,7 +188,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
         nextTrack(data)
         return
       }
-      batchQueue.enqueue(data, { schedule: { mode: 'delay', ms: delay } })
+      batchQueue.enqueue(data, { schedule: { kind: 'delay', ms: delay } })
     }
 
     if (internals) {
