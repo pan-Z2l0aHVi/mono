@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH", "VITE_INTERWEAVE_DEMO_URL"],
+      "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH", "VITE_INTERWEAVE_DEMO_URL", "VITE_INTERWEAVE_DOWNLOAD_BASE_URL"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
@@ -18,7 +18,7 @@
     },
     "dev": {
       "dependsOn": ["^build", "@greypan/interweave-demo#build"],
-      "passThroughEnv": ["VITE_INTERWEAVE_DEMO_URL"],
+      "passThroughEnv": ["VITE_INTERWEAVE_DEMO_URL", "VITE_INTERWEAVE_DOWNLOAD_BASE_URL"],
       "cache": false,
       "persistent": true
     },

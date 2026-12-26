@@ -18,6 +18,7 @@
     "@greypan/interweave-ext-text-editor": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/js-kit": "workspace:*",
+    "@greypan/md-to-meta": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "@tanstack/vue-form": "catalog:",
@@ -34,7 +35,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@greypan/md-to-meta": "workspace:*",
     "@greypan/monorepo-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/unplugin-web-components": "workspace:*",
