@@ -55,8 +55,8 @@ const meta = [
       children: [
       { label: 'td', content: "<a href=\"./docs/plugin-system.md\"><code>plugin-system</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/plugin-system</code>" },
-      { label: 'td', content: "Composable plugin builder, batching emitter, fire-and-forget &amp; ack queues" },
-      { label: 'td', content: "<code>definePlugin</code>, <code>defineBatchEmitter</code>, <code>defineQueue</code>, <code>defineAckQueue</code>, <code>Plugin</code>, <code>PluginMade</code>, <code>BatchEmitterOptions</code>, <code>BatchEmitterController</code>, <code>QueueOptions</code>, <code>QueueController</code>" }
+      { label: 'td', content: "Composable plugin builder, batching, and queued delivery" },
+      { label: 'td', content: "<code>definePlugin</code>, <code>defineBatchEmitter</code>, <code>defineBatchQueue</code>, <code>defineQueue</code>, <code>defineAckQueue</code>, <code>Plugin</code>, <code>PluginMade</code>, <code>BatchEmitterOptions</code>, <code>BatchEmitterController</code>, <code>BatchQueueOptions</code>, <code>BatchQueueController</code>, <code>QueueOptions</code>, <code>QueueController</code>" }
       ]
     },
     {
@@ -137,7 +137,7 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Queues and batching</strong>: <code>defineBatchEmitter</code> merges rapid calls within <code>batchingDelay</code> and exposes <code>flush()</code> for immediate delivery. <code>defineQueue</code> marks an item done upon handoff, while <code>defineAckQueue</code> removes an item only after <code>onConsume</code> fulfills—failed items stay queued without blocking subsequent items and retry on <code>resume()</code> or <code>flush()</code>. Both queues accept a synchronous <code>onPersist</code> hook (persist-before-commit)." },
+    { label: 'li', content: "<strong>Queues and batching</strong>: <code>defineBatchEmitter</code> merges rapid calls within <code>batchingDelay</code> and exposes <code>flush()</code> for immediate delivery. <code>defineBatchQueue</code> adds microtask/macrotask/delay windows, <code>maxBatchSize</code>, <code>maxInFlight</code>, per-item result mode, and void mode with <code>onBatchError</code>. <code>defineQueue</code> marks an item done upon handoff, while <code>defineAckQueue</code> removes an item only after <code>onConsume</code> fulfills—failed items stay queued without blocking subsequent items and retry on <code>resume()</code> or <code>flush()</code>. Both legacy queues accept a synchronous <code>onPersist</code> hook (persist-before-commit)." },
     { label: 'li', content: "<strong>Relative URLs</strong>: <code>parseUrl</code> and <code>stringifyUrl</code> handle full URLs, root-relative paths (<code>/api/items?page=1</code>), and protocol-relative URLs (<code>//cdn.example.com/a.js</code>) without throwing on a missing origin. <code>stringifyUrl</code> omits <code>null</code>/<code>undefined</code> query values by default (<code>omitNil = true</code>)." },
     { label: 'li', content: "<strong>Timers</strong>: <code>debounce(fn, options)</code> returns a controller object (<code>{ call, cancel, flush, isPending, cachedValue }</code>) supporting <code>waitMs</code>, <code>maxWaitMs</code>, and <code>timing</code> (<code>'trailing' | 'leading' | 'both'</code>). <code>defineControllableInterval</code> returns a plugin whose instance exposes <code>start()</code>, <code>pause()</code>, <code>resume()</code>, <code>stop()</code>, and <code>tick(delay)</code>, preserving remaining time across pauses." },
     { label: 'li', content: "<strong>Fire-and-forget calls</strong>: <code>safeCall(fn, { onError })</code> catches both synchronous throws and rejected promises, and suppresses errors thrown inside <code>onError</code> itself—useful in cleanup hooks and event listeners." },

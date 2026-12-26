@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from 'vite-plus/test'
 
 import { definePlugin, type Plugin, type PluginMade } from '../core'
+import { type BatchQueueController, type BatchVoidQueueController, defineBatchQueue } from '../plugins/batch-queue'
 import { type BatchEmitterController, defineBatchEmitter } from '../plugins/batching-emitter'
 
 describe('plugin-system 类型收窄与健全性回归测试', () => {
@@ -91,5 +92,46 @@ describe('plugin-system 类型收窄与健全性回归测试', () => {
       }
     })
     expectTypeOf(emitter).toEqualTypeOf<Plugin<BatchEmitterController<number>, object>>()
+  })
+
+  it('defineBatchQueue 的 result/void 重载精确收窄 controller 与 enqueue 返回类型', () => {
+    const resultQueue = defineBatchQueue<number, string>({
+      mode: 'result',
+      onBatch: items => {
+        expectTypeOf(items).toEqualTypeOf<readonly number[]>()
+        return items.map(item => String(item))
+      }
+    })
+    expectTypeOf(resultQueue).toEqualTypeOf<Plugin<BatchQueueController<number, string>, object>>()
+
+    const voidQueue = defineBatchQueue<number>({
+      mode: 'void',
+      onBatch: items => {
+        expectTypeOf(items).toEqualTypeOf<readonly number[]>()
+      }
+    })
+    expectTypeOf(voidQueue).toEqualTypeOf<Plugin<BatchVoidQueueController<number>, object>>()
+
+    const resultInstance = resultQueue.make()
+    expectTypeOf(resultInstance.enqueue(1)).toEqualTypeOf<Promise<string>>()
+    expectTypeOf(resultInstance.enqueue(1, { schedule: { mode: 'delay', ms: 10 } })).toEqualTypeOf<Promise<string>>()
+
+    const voidInstance = voidQueue.make()
+    expectTypeOf(voidInstance.enqueue(1)).toEqualTypeOf<void>()
+    expectTypeOf(voidInstance.flush()).toEqualTypeOf<Promise<void>>()
+  })
+
+  it('defineBatchQueue 可在无显式泛型时从 options 推导类型', () => {
+    const inferredResult = defineBatchQueue({
+      mode: 'result',
+      onBatch: (items: readonly string[]) => items.map(item => item.length)
+    })
+    expectTypeOf(inferredResult).toEqualTypeOf<Plugin<BatchQueueController<string, number>, object>>()
+
+    const inferredVoid = defineBatchQueue({
+      mode: 'void',
+      onBatch: (_items: readonly string[]) => {}
+    })
+    expectTypeOf(inferredVoid).toEqualTypeOf<Plugin<BatchVoidQueueController<string>, object>>()
   })
 })
