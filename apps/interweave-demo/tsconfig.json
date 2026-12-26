@@ -1,7 +1,6 @@
 {
   "extends": "@greypan/tsconfig/vue.json",
   "compilerOptions": {
-    "noEmit": true,
     "rootDirs": ["../interweave/frontend"],
     "paths": {
       "@/services/library": ["./src/runtime/library.ts"],

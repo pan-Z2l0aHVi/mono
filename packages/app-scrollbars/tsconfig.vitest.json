@@ -3,6 +3,6 @@
   "exclude": [],
   "include": ["src/**/__tests__/**/*", "src/css.d.ts"],
   "compilerOptions": {
-    "types": ["node", "jsdom"]
+    "types": ["node"]
   }
 }
