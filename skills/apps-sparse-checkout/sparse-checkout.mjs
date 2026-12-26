@@ -21,6 +21,7 @@ const USAGE = `Usage:
 
 Actions:
   --app <dir-name>...  keep only the named apps/<dir-name> subtree(s); packages/ and all root dirs remain full
+                       names may use * and ? globs matched against apps/ directories (quote them, e.g. 'web-*')
   --allow-dirty        allow --app to proceed when uncommitted files exist outside the target cone
   --check              compare the current cone against the cone required by --app; read-only
   --status             read-only: show current sparse cone, visible/hidden apps, and reminders
@@ -173,25 +174,44 @@ export function normalizeAppName(value) {
   return raw
 }
 
+export function isAppGlob(name) {
+  return name.includes('*') || name.includes('?')
+}
+
+function appGlobToRegExp(pattern) {
+  const source = [...pattern]
+    .map(ch => (ch === '*' ? '.*' : ch === '?' ? '.' : ch.replace(/[.+^${}()|[\]\\]/g, '\\$&')))
+    .join('')
+  return new RegExp(`^${source}$`)
+}
+
 export function resolveAppTargets(rawApps, knownApps) {
   const knownSet = new Set(knownApps)
   const selected = []
   const seen = new Set()
-  for (const rawApp of rawApps) {
-    const name = normalizeAppName(rawApp)
-    if (!knownSet.has(name)) {
-      throw new ScopeError(
-        `unknown app directory under apps/: ${name}`,
-        EXIT_USAGE,
-        knownApps.length > 0
-          ? `known apps:\n${knownApps.map(entry => `  ${entry}`).join('\n')}`
-          : 'known apps:\n  (none)'
-      )
-    }
+  const add = name => {
     if (!seen.has(name)) {
       seen.add(name)
       selected.push(name)
     }
+  }
+  const knownDetail =
+    knownApps.length > 0 ? `known apps:\n${knownApps.map(entry => `  ${entry}`).join('\n')}` : 'known apps:\n  (none)'
+  for (const rawApp of rawApps) {
+    const name = normalizeAppName(rawApp)
+    if (isAppGlob(name)) {
+      const matcher = appGlobToRegExp(name)
+      const matched = knownApps.filter(entry => matcher.test(entry))
+      if (matched.length === 0) {
+        throw new ScopeError(`app pattern matches no directory under apps/: ${name}`, EXIT_USAGE, knownDetail)
+      }
+      matched.forEach(add)
+      continue
+    }
+    if (!knownSet.has(name)) {
+      throw new ScopeError(`unknown app directory under apps/: ${name}`, EXIT_USAGE, knownDetail)
+    }
+    add(name)
   }
   return selected
 }
@@ -547,7 +567,7 @@ function printStatus(root, json) {
     reminders: [
       'packages/ and all root directories remain full; only apps/* are isolated',
       'use `git grep <pattern> HEAD` when searching across hidden apps',
-      'test-scripts, check-context and check-policy refuse a sparse worktree: run --restore or leave them to CI'
+      'repo-wide gates, scripts, and unfiltered root checks may refuse or miss files in a sparse worktree: run --restore or leave them to CI'
     ],
     warnings
   }
@@ -748,7 +768,7 @@ function applyApps(root, options) {
         reminders: [
           'packages/ and all root directories remain full; only unselected apps/* are hidden',
           'use `git grep <pattern> HEAD` when searching across hidden apps',
-          'test-scripts, check-context and check-policy refuse a sparse worktree: run --restore or leave them to CI',
+          'repo-wide gates, scripts, and unfiltered root checks may refuse or miss files in a sparse worktree: run --restore or leave them to CI',
           'pass --app <dir-name>... again to switch apps idempotently, or --restore to materialize all apps'
         ]
       },
