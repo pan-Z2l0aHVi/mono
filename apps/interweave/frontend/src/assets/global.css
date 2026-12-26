@@ -155,7 +155,8 @@ body {
   [data-sync-folder-row][data-active],
   [data-gallery-card-trigger],
   [data-media-focus-surface],
-  [data-audio-native-control]
+  [data-audio-native-control],
+  [data-code-editor-content]
 ):focus-visible {
   outline: none;
 }

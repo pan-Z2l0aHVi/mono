@@ -287,6 +287,43 @@ describe('ExtensionSlot', () => {
     app.unmount()
   })
 
+  it('loads builtin.code-editor via defineAsyncComponent without runtime override and exposes flush()', async () => {
+    const host = makeHost({
+      context: {
+        slot: 'preview',
+        locale: 'zh-CN',
+        resource: {
+          id: 'res-code-1',
+          sourceId: 'src-code-1',
+          title: 'index.ts',
+          path: '/tmp/index.ts',
+          mediaUrl: '/media/index.ts',
+          available: true
+        }
+      }
+    })
+    const slotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          ref: slotRef,
+          extension: makeExtensionState('builtin.code-editor'),
+          slotName: 'preview',
+          host
+        })
+    })
+    app.mount(container)
+    await flush()
+    await vi.waitFor(() => {
+      expect(container!.querySelector('[data-extension-id="builtin.code-editor"] .cm-editor')).not.toBeNull()
+    })
+    await (slotRef.value as { flush?: () => Promise<void> } | null)?.flush?.()
+    expect(host.fs.readText).toHaveBeenCalledWith('res-code-1', 'src-code-1')
+    app.unmount()
+  })
+
   it('does not write old content into new resource when host switches after discard', async () => {
     const readText = vi.fn<ExtensionHost['fs']['readText']>(async (resourceId: string) => ({
       content: resourceId === 'res-1' ? 'Old disk\n' : 'New disk\n',

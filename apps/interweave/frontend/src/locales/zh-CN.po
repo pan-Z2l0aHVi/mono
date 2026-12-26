@@ -2427,50 +2427,64 @@ msgstr "该扩展已被禁用，当前处于只读抢救模式，请复制内容
 msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
 msgstr "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "文件内容超过 512KB 上限，无法自动保存"
 msgstr "文件内容超过 512KB 上限，无法自动保存"
 
 #. 0: msg
 #. 0: msg
+#. 0: msg
+#. 0: msg
+#: ../extensions/code-editor/src/preview.vue
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "自动保存失败：{0}"
 msgstr "自动保存失败：{0}"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "本地文件当前不可用，无法编辑。"
 msgstr "本地文件当前不可用，无法编辑。"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: src/composables/use-undo-toast.ts
 msgid "撤销"
 msgstr "撤销"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "重做"
 msgstr "重做"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "保存中…"
 msgstr "保存中…"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "保存失败 · 重试"
 msgstr "保存失败 · 重试"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "已保存"
 msgstr "已保存"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "撤销改动"
 msgstr "撤销改动"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
 msgstr "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: src/components/preview-drawer/components/preview-more-menu/index.vue
 msgid "重新加载"
@@ -2523,18 +2537,22 @@ msgstr "点选标签可快速切换排除"
 msgid "移除无标签筛选"
 msgstr "移除无标签筛选"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "编辑历史"
 msgstr "编辑历史"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "已暂停"
 msgstr "已暂停"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "只读 · 未保存"
 msgstr "只读 · 未保存"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "未保存"
 msgstr "未保存"
@@ -2613,6 +2631,7 @@ msgstr "已删除 {0} 个资源"
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 msgid "已移除排除项「{0}」"
 msgstr "已移除排除项「{0}」"
+
 #: src/components/detail-drawer/index.vue
 msgid "添加备注…"
 msgstr "添加备注…"
@@ -2707,3 +2726,15 @@ msgstr "文件路径…"
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "搜索媒体…"
 msgstr "搜索媒体…"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "开始输入代码…"
+msgstr "开始输入代码…"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "代码编辑器"
+msgstr "代码编辑器"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "正在加载代码…"
+msgstr "正在加载代码…"

@@ -15,6 +15,7 @@
     "@greypan/asset-cdn": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
     "@greypan/icons": "workspace:*",
+    "@greypan/interweave-ext-code-editor": "workspace:*",
     "@greypan/interweave-ext-text-editor": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/js-kit": "workspace:*",

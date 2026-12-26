@@ -6,7 +6,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions"
 )
 
-func TestBuiltinManifestSubFSDiscoversTextEditor(t *testing.T) {
+func TestBuiltinManifestSubFSDiscoversBuiltinEditors(t *testing.T) {
 	sub := builtinManifestSubFS()
 	if sub == nil {
 		t.Fatal("expected non-nil builtinManifestSubFS")
@@ -22,17 +22,21 @@ func TestBuiltinManifestSubFSDiscoversTextEditor(t *testing.T) {
 		t.Fatal("expected at least one embedded builtin extension")
 	}
 
-	var found bool
+	expected := map[string]bool{
+		"builtin.document-editor": false,
+		"builtin.code-editor":     false,
+	}
 	for _, item := range list {
-		if item.Manifest.ID == "builtin.document-editor" {
-			found = true
+		if _, ok := expected[item.Manifest.ID]; ok {
+			expected[item.Manifest.ID] = true
 			if item.Source != extensions.SourceBuiltin {
-				t.Fatalf("expected builtin source, got %q", item.Source)
+				t.Fatalf("expected %q builtin source, got %q", item.Manifest.ID, item.Source)
 			}
-			break
 		}
 	}
-	if !found {
-		t.Fatalf("expected builtin.document-editor to be discovered from embedded extensions/*/manifest.json, got %+v", list)
+	for id, found := range expected {
+		if !found {
+			t.Fatalf("expected %s to be discovered from embedded extensions/*/manifest.json, got %+v", id, list)
+		}
 	}
 }
