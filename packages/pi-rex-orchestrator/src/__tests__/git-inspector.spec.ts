@@ -6,11 +6,11 @@
  */
 
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import {
   captureHeadTarget,
@@ -30,10 +30,42 @@ import {
 } from '../git-inspector'
 
 const dirs: string[] = []
+const STRIPPED_GIT_ENV_KEYS = new Set([
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR'
+])
+
+let templateRoot: string | undefined
+let emptyGitConfig = ''
+let isolatedHome = ''
+let isolatedXdg = ''
+let emptyTemplateRepo = ''
+let seededTemplateRepo = ''
+
+function buildIsolatedGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('GIT_CONFIG_') || STRIPPED_GIT_ENV_KEYS.has(key)) continue
+    env[key] = value
+  }
+  env.GIT_CONFIG_GLOBAL = emptyGitConfig
+  env.GIT_CONFIG_NOSYSTEM = '1'
+  env.HOME = isolatedHome
+  env.XDG_CONFIG_HOME = isolatedXdg
+  env.GIT_AUTHOR_NAME = 't'
+  env.GIT_AUTHOR_EMAIL = 't@t'
+  env.GIT_COMMITTER_NAME = 't'
+  env.GIT_COMMITTER_EMAIL = 't@t'
+  return env
+}
 
 const runGitExec = (args: string[], options: GitExecOptions) =>
   new Promise<{ stdout: string; stderr: string; code: number; killed: boolean; truncated: boolean }>(resolve => {
-    execFile('git', args, { cwd: options.cwd, env: process.env }, (error, stdout, stderr) => {
+    execFile('git', args, { cwd: options.cwd, env: buildIsolatedGitEnv() }, (error, stdout, stderr) => {
       resolve({
         stdout: String(stdout),
         stderr: String(stderr),
@@ -55,9 +87,14 @@ const trackedGit =
 async function makeRepo(): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), 'pi-rex-git-'))
   dirs.push(dir)
-  await gitExec(['init', '--initial-branch=main'], { cwd: dir })
-  await gitExec(['config', 'user.email', 't@t'], { cwd: dir })
-  await gitExec(['config', 'user.name', 't'], { cwd: dir })
+  await cp(emptyTemplateRepo, dir, { recursive: true })
+  return dir
+}
+
+async function makeSeededRepo(): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pi-rex-git-'))
+  dirs.push(dir)
+  await cp(seededTemplateRepo, dir, { recursive: true })
   return dir
 }
 
@@ -66,6 +103,29 @@ async function commitFile(repo: string, name: string, content: string): Promise<
   await gitExec(['add', name], { cwd: repo })
   await gitExec(['commit', '-m', `add ${name}`], { cwd: repo })
 }
+
+beforeAll(async () => {
+  templateRoot = await mkdtemp(path.join(tmpdir(), 'pi-rex-git-template-'))
+  emptyGitConfig = path.join(templateRoot, 'gitconfig')
+  isolatedHome = path.join(templateRoot, 'home')
+  isolatedXdg = path.join(templateRoot, 'xdg')
+  emptyTemplateRepo = path.join(templateRoot, 'empty-repo')
+  seededTemplateRepo = path.join(templateRoot, 'seeded-repo')
+
+  await writeFile(emptyGitConfig, '', 'utf8')
+  await mkdir(isolatedHome, { recursive: true })
+  await mkdir(isolatedXdg, { recursive: true })
+  await mkdir(emptyTemplateRepo, { recursive: true })
+  await gitExec(['init', '--initial-branch=main'], { cwd: emptyTemplateRepo })
+  await cp(emptyTemplateRepo, seededTemplateRepo, { recursive: true })
+  await commitFile(seededTemplateRepo, 'a.txt', 'v1')
+})
+
+afterAll(async () => {
+  if (templateRoot) {
+    await rm(templateRoot, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
 
 afterEach(async () => {
   // worktree 挂着时先 prune 再删，避免残留注册表影响同仓库后续用例。
@@ -84,8 +144,7 @@ describe('基线快照', () => {
   })
 
   it('脏文件进 dirty 列表', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     await writeFile(path.join(repo, 'b.txt'), 'dirty', 'utf8')
     const snapshot = await snapshotBase(gitExec, repo)
     expect(snapshot.baseCommit).toMatch(/^[0-9a-f]{40}$/)
@@ -95,8 +154,7 @@ describe('基线快照', () => {
 
 describe('全覆盖验收视图', () => {
   it('覆盖 committed + staged + unstaged 与 untracked 预览', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const base = await snapshotBase(gitExec, repo)
 
     // committed：新提交
@@ -128,8 +186,7 @@ describe('全覆盖验收视图', () => {
   })
 
   it('新目录内的文件逐文件出现在验收预览（PR 审查 Block 2）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const base = await snapshotBase(gitExec, repo)
     await mkdir(path.join(repo, 'newdir'), { recursive: true })
     await writeFile(path.join(repo, 'newdir/inside.txt'), 'inner', 'utf8')
@@ -147,8 +204,7 @@ describe('全覆盖验收视图', () => {
   })
 
   it('派生前已有 untracked 目录：目录内新增文件仍算 fresh（PR 审查 Block 2）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     await mkdir(path.join(repo, 'olddir'), { recursive: true })
     await writeFile(path.join(repo, 'olddir/existing.txt'), 'old', 'utf8')
     const base = await snapshotBase(gitExec, repo)
@@ -166,8 +222,7 @@ describe('全覆盖验收视图', () => {
   })
 
   it('createWorktree 以显式 baseCommit 为检出起点（PR 审查 Should fix）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const first = (await gitExec(['rev-parse', 'HEAD'], { cwd: repo })).stdout.trim()
     await commitFile(repo, 'b.txt', 'v2')
     const branch = worktreeBranch('review5', 'w-5')
@@ -193,8 +248,7 @@ describe('全覆盖验收视图', () => {
   })
 
   it('派生前已存在的脏文件不算 Untracked 新文件', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     await writeFile(path.join(repo, 'old.txt'), 'pre-existing', 'utf8')
     const base = await snapshotBase(gitExec, repo)
     const report = await inspectChanges(gitExec, { readFile: async () => '' }, repo, base, {})
@@ -230,8 +284,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('squash 落地：钉住 base SHA 后逐路径比较并按探针 tip 原子删除', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session1', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-wt1`)
     dirs.push(wtPath) // 只登记 worktree 目录本身；dirname 是 tmpdir()，递归删除会波及他人
@@ -280,8 +333,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('主仓落后 baseRef 且工作树干净时，仍按引用内容识别 squash 落地', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-ref-content', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-ref-content`)
     dirs.push(wtPath)
@@ -395,8 +447,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('任一路径内容不同：非祖先分支按 not-landed 保留', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-not-landed', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-not-landed`)
     dirs.push(wtPath)
@@ -416,8 +467,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('文件名带 pathspec magic 时仍按字面路径比较，不把缺失文件误判为落地', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-literal-path', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-literal-path`)
     dirs.push(wtPath)
@@ -435,8 +485,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('非 UTF-8 文件名无法无损往返时返回 inconclusive，不删除 worktree 或分支', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-non-utf8', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-non-utf8`)
     dirs.push(wtPath)
@@ -466,8 +515,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('diff --quiet 零退出但 literal pathspec 无对象时返回 inconclusive，不删除', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-empty-pathspec', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-empty-pathspec`)
     dirs.push(wtPath)
@@ -502,8 +550,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('重命名未完整落地时同时比较删除侧，不因新增侧同名同内容误判 landed', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-partial-rename', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-partial-rename`)
     dirs.push(wtPath)
@@ -526,8 +573,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('探针后分支 tip 前移时保留分支并重新判定，绝不以旧 tip 强删', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-tip-race', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-tip-race`)
     dirs.push(wtPath)
@@ -566,8 +612,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('探针后分支已消失时按清理完成返回 removed，不把 update-ref no-op 当成已删', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-tip-missing', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-tip-missing`)
     dirs.push(wtPath)
@@ -603,8 +648,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('内容落地分支仍被其他 linked worktree 检出时保留分支且不执行 update-ref', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-other-checkout', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-other-checkout-target`)
     const otherPath = path.join(repo, '..', `${path.basename(repo)}-other-checkout-holder`)
@@ -632,8 +676,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('worktree 检出查询失败时保留内容落地分支并给出诊断', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-list-failed', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-list-failed`)
     dirs.push(wtPath)
@@ -661,8 +704,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('单条 diff --quiet 返回 128 时 inconclusive，保留分支并保留 stderr 摘要', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-quiet-128', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-quiet-128`)
     dirs.push(wtPath)
@@ -695,8 +737,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('非祖先但 diff 为空的分支视为 landed，不执行路径比对', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-empty', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-empty-diff`)
     dirs.push(wtPath)
@@ -713,8 +754,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('diff --name-only 返回 128 时 inconclusive，保留 worktree 且不尝试 branch -D', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-inconclusive', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-inconclusive`)
     dirs.push(wtPath)
@@ -744,8 +784,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('主仓工作树含同内容不能影响引用比较，未提交分支仍保留', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-dirty-main', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-dirty-main`)
     dirs.push(wtPath)
@@ -776,8 +815,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('diff --name-only zero-exit 但 truncated 时 inconclusive，绝不删除分支', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-name-truncated', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-name-truncated`)
     dirs.push(wtPath)
@@ -803,8 +841,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('diff --name-only 被 killed 时 inconclusive，绝不删除分支', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-name-killed', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-name-killed`)
     dirs.push(wtPath)
@@ -846,8 +883,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('dirty worktree 即使内容已 squash 落地也保留，且不执行落地探针', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session-dirty', 'w-1')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-dirty-landed`)
     dirs.push(wtPath)
@@ -870,8 +906,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('目录被 rm -rf 但注册还在（prunable）时 force 清理仍能收尾；重复清理幂等（codex exec 六轮 #2/#3）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('session2', 'w-2')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-wt2`)
     dirs.push(wtPath) // 只登记 worktree 目录本身；dirname 是 tmpdir()，递归删除会波及他人
@@ -897,8 +932,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('.git 丢失后 prune 移除注册但目录仍在时按残留保留，不误报 removed（codex exec 十一轮 #1）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('review4', 'w-4')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-wt4`)
     dirs.push(wtPath)
@@ -916,8 +950,7 @@ describe('worktree 生命周期（V3-04）', () => {
   })
 
   it('分支被手工删（detached）而 worktree 仍在时不误报已清理；force 收尾（codex exec 七轮 #3）', async () => {
-    const repo = await makeRepo()
-    await commitFile(repo, 'a.txt', 'v1')
+    const repo = await makeSeededRepo()
     const branch = worktreeBranch('review3', 'w-3')
     const wtPath = path.join(repo, '..', `${path.basename(repo)}-wt3`)
     dirs.push(wtPath) // 只登记 worktree 目录本身；dirname 是 tmpdir()，递归删除会波及他人

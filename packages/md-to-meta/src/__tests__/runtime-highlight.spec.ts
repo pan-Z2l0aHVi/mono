@@ -46,14 +46,15 @@ describe('highlightRuntime', () => {
     expect(visibleText(html)).toBe('const answer = 42\n')
   })
 
-  it('覆盖内置 30 种语言高亮冒烟且逐字保留源码文本', async () => {
+  it('内置语言表固定包含 30 种语言', () => {
     expect(RUNTIME_LANG_IDS).toHaveLength(30)
-    for (const lang of RUNTIME_LANG_IDS) {
-      const sample = SMOKE_SAMPLES[lang]
-      const html = await highlightRuntime(sample, lang)
-      expect(html, `lang=${lang} should highlight`).toContain('--shiki-light')
-      expect(visibleText(html), `lang=${lang} should preserve text`).toBe(sample)
-    }
+  })
+
+  it.each(RUNTIME_LANG_IDS)('内置语言 %s 高亮冒烟且逐字保留源码文本', async lang => {
+    const sample = SMOKE_SAMPLES[lang]
+    const html = await highlightRuntime(sample, lang)
+    expect(html, `lang=${lang} should highlight`).toContain('--shiki-light')
+    expect(visibleText(html), `lang=${lang} should preserve text`).toBe(sample)
   })
 
   it('支持输入与白名单双向别名归一化（ts/typescript、bash/npm/shellscript、dockerfile/docker、yml/yaml）', async () => {

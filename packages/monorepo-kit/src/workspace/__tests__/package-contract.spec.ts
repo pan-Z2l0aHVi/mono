@@ -4,13 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterAll, it } from 'vite-plus/test'
+import { afterEach, describe, it } from 'vite-plus/test'
 
 import { definePackageContract, parseTarBuffer } from '../package-contract'
 
 const packageContract = definePackageContract()
-
-const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-contract-'))
+const createdDirs: string[] = []
 
 // 链里会 spawn `pnpm pack`，env 显式给出一份不依赖开发者 shell 的副本。
 function run(root: string, envOverrides: Record<string, string | undefined> = {}) {
@@ -26,6 +25,55 @@ async function failure(root: string, envOverrides: Record<string, string | undef
   const result = await run(root, envOverrides)
   if (result.ok) assert.fail('expected package-contract to fail')
   return result.error
+}
+
+function createWorkspaceFixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-contract-'))
+  createdDirs.push(root)
+
+  fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n")
+  fs.writeFileSync(path.join(root, 'LICENSE'), 'MIT License\n')
+
+  const basePackageRoot = path.join(root, 'packages', 'base')
+  fs.mkdirSync(path.join(basePackageRoot, 'dist'), { recursive: true })
+  fs.writeFileSync(path.join(basePackageRoot, 'README.md'), '# base\n')
+  fs.writeFileSync(path.join(basePackageRoot, 'dist', 'index.js'), 'export const base = 1\n')
+  fs.writeFileSync(path.join(basePackageRoot, 'dist', 'index.d.ts'), 'export declare const base: number\n')
+  const baseManifest = {
+    name: '@greypan/base',
+    version: '1.0.0',
+    license: 'MIT',
+    files: ['dist'],
+    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } }
+  }
+  fs.writeFileSync(path.join(basePackageRoot, 'package.json'), JSON.stringify(baseManifest))
+
+  const fixturePackageRoot = path.join(root, 'packages', 'fixture')
+  fs.mkdirSync(path.join(fixturePackageRoot, 'dist'), { recursive: true })
+  fs.mkdirSync(path.join(fixturePackageRoot, 'src'), { recursive: true })
+  fs.mkdirSync(path.join(fixturePackageRoot, 'node_modules', '@greypan'), { recursive: true })
+  fs.symlinkSync(basePackageRoot, path.join(fixturePackageRoot, 'node_modules', '@greypan', 'base'), 'junction')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'README.md'), '# fixture\n')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'src', 'only-source.css'), '.a {}\n')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js'), 'export {}\n')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.d.ts'), 'export {}\n')
+  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'style.css'), '.a {}\n')
+
+  const validManifest = {
+    name: '@greypan/fixture',
+    version: '0.0.0',
+    license: 'MIT',
+    files: ['dist'],
+    sideEffects: ['./dist/style.css'],
+    dependencies: { '@greypan/base': 'workspace:^' },
+    exports: {
+      '.': { '@custom/cond': './dist/index.js', types: './dist/index.d.ts', import: './dist/index.js' },
+      './package.json': './package.json'
+    }
+  }
+  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
+
+  return { root, basePackageRoot, baseManifest, fixturePackageRoot, validManifest }
 }
 
 function createTarEntry(
@@ -66,175 +114,148 @@ function createPaxRecord(key: string, value: string): string {
   return `${length} ${body}`
 }
 
-it('package-contract', async () => {
-  fs.writeFileSync(path.join(fixtureRoot, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n")
-  fs.writeFileSync(path.join(fixtureRoot, 'LICENSE'), 'MIT License\n')
-
-  const basePackageRoot = path.join(fixtureRoot, 'packages', 'base')
-  fs.mkdirSync(path.join(basePackageRoot, 'dist'), { recursive: true })
-  fs.writeFileSync(path.join(basePackageRoot, 'README.md'), '# base\n')
-  fs.writeFileSync(path.join(basePackageRoot, 'dist', 'index.js'), 'export const base = 1\n')
-  fs.writeFileSync(path.join(basePackageRoot, 'dist', 'index.d.ts'), 'export declare const base: number\n')
-  const baseManifest = {
-    name: '@greypan/base',
-    version: '1.0.0',
-    license: 'MIT',
-    files: ['dist'],
-    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } }
+afterEach(() => {
+  for (const dir of createdDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }
-  fs.writeFileSync(path.join(basePackageRoot, 'package.json'), JSON.stringify(baseManifest))
+})
 
-  const fixturePackageRoot = path.join(fixtureRoot, 'packages', 'fixture')
-  fs.mkdirSync(path.join(fixturePackageRoot, 'dist'), { recursive: true })
-  fs.mkdirSync(path.join(fixturePackageRoot, 'src'), { recursive: true })
-  fs.mkdirSync(path.join(fixturePackageRoot, 'node_modules', '@greypan'), { recursive: true })
-  fs.symlinkSync(basePackageRoot, path.join(fixturePackageRoot, 'node_modules', '@greypan', 'base'), 'junction')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'README.md'), '# fixture\n')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'src', 'only-source.css'), '.a {}\n')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js'), 'export {}\n')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.d.ts'), 'export {}\n')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'style.css'), '.a {}\n')
+describe('package-contract', () => {
+  it('passes for valid public workspace packages and ignores private packages', async () => {
+    const { root } = createWorkspaceFixture()
+    assert.ok((await run(root)).ok)
 
-  const validManifest = {
-    name: '@greypan/fixture',
-    version: '0.0.0',
-    license: 'MIT',
-    files: ['dist'],
-    sideEffects: ['./dist/style.css'],
-    dependencies: { '@greypan/base': 'workspace:^' },
-    exports: {
-      '.': { '@custom/cond': './dist/index.js', types: './dist/index.d.ts', import: './dist/index.js' },
-      './package.json': './package.json'
-    }
-  }
-  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
-  assert.ok((await run(fixtureRoot)).ok)
+    const privatePackageRoot = path.join(root, 'packages', 'private-fixture')
+    fs.mkdirSync(privatePackageRoot, { recursive: true })
+    fs.writeFileSync(
+      path.join(privatePackageRoot, 'package.json'),
+      JSON.stringify({ name: '@greypan/private-fixture', version: '9.9.9', private: true })
+    )
+    assert.ok((await run(root)).ok)
+  })
 
-  const privatePackageRoot = path.join(fixtureRoot, 'packages', 'private-fixture')
-  fs.mkdirSync(privatePackageRoot, { recursive: true })
-  fs.writeFileSync(
-    path.join(privatePackageRoot, 'package.json'),
-    JSON.stringify({ name: '@greypan/private-fixture', version: '9.9.9', private: true })
-  )
-  assert.ok((await run(fixtureRoot)).ok)
+  it('rejects export target missing from packed artifact', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ ...validManifest, files: ['README.md'] })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*packed artifact/)
+  })
 
-  // 1. Export target missing from packed artifact
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      ...validManifest,
-      files: ['README.md']
-    })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*packed artifact/)
+  it('rejects sideEffects matching only unpacked source files', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ ...validManifest, sideEffects: ['./src/only-source.css'] })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*sideEffects pattern has no matching/)
+  })
 
-  // 2. sideEffects only matches source file not in packed tarball
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      ...validManifest,
-      sideEffects: ['./src/only-source.css']
-    })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*sideEffects pattern has no matching/)
+  it('rejects exports placing types after runtime condition (including array branches)', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({
+        ...validManifest,
+        exports: {
+          '.': [{ import: './dist/index.js', types: './dist/index.d.ts' }]
+        }
+      })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*must place "types" before runtime condition "import"/)
+  })
 
-  // 3. exports places types after runtime condition (including array branches)
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      ...validManifest,
-      exports: {
-        '.': [{ import: './dist/index.js', types: './dist/index.d.ts' }]
-      }
-    })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*must place "types" before runtime condition "import"/)
+  it('rejects internal public dependency not using workspace:^', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ ...validManifest, dependencies: { '@greypan/base': 'workspace:*' } })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*must use "workspace:\^"/)
+  })
 
-  // 4. Internal public dependency not using workspace:^
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      ...validManifest,
-      dependencies: { '@greypan/base': 'workspace:*' }
-    })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*must use "workspace:\^"/)
+  it('rejects packed peerDependencies leaking disallowed protocol', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ ...validManifest, peerDependencies: { lit: 'npm:lit@^3.0.0' } })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*disallowed protocol/)
+  })
 
-  // 5. Packed peerDependencies leaks disallowed protocol
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      ...validManifest,
-      peerDependencies: { lit: 'npm:lit@^3.0.0' }
-    })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*disallowed protocol/)
+  it('rejects missing license field', async () => {
+    const { root, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    const { license: _omitted, ...withoutLicense } = validManifest
+    fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(withoutLicense))
+    assert.match(await failure(root), /^pack:[\s\S]*non-empty license field/)
+  })
 
-  // 6. Missing license field fails
-  const { license: _omitted, ...withoutLicense } = validManifest
-  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(withoutLicense))
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*non-empty license field/)
+  it('rejects missing LICENSE file unless license is UNLICENSED', async () => {
+    const { root, basePackageRoot, baseManifest, fixturePackageRoot, validManifest } = createWorkspaceFixture()
+    fs.rmSync(path.join(root, 'LICENSE'))
+    assert.match(await failure(root), /^pack:[\s\S]*missing a LICENSE file/)
 
-  // 7. Missing LICENSE file fails unless license is UNLICENSED
-  fs.rmSync(path.join(fixtureRoot, 'LICENSE'))
-  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*missing a LICENSE file/)
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ ...validManifest, license: 'UNLICENSED' })
+    )
+    fs.writeFileSync(
+      path.join(basePackageRoot, 'package.json'),
+      JSON.stringify({ ...baseManifest, license: 'UNLICENSED' })
+    )
+    assert.ok((await run(root)).ok)
+  })
 
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({ ...validManifest, license: 'UNLICENSED' })
-  )
-  fs.writeFileSync(
-    path.join(basePackageRoot, 'package.json'),
-    JSON.stringify({ ...baseManifest, license: 'UNLICENSED' })
-  )
-  assert.ok((await run(fixtureRoot)).ok)
+  it('rejects missing dist file referenced by exports', async () => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.rmSync(path.join(fixturePackageRoot, 'dist', 'index.js'))
+    assert.match(await failure(root), /^pack:[\s\S]*missing from the packed artifact/)
+  })
 
-  // Restore LICENSE for remaining checks
-  fs.writeFileSync(path.join(fixtureRoot, 'LICENSE'), 'MIT License\n')
-  fs.writeFileSync(path.join(basePackageRoot, 'package.json'), JSON.stringify(baseManifest))
+  it('rejects missing files allowlist', async () => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({ name: '@greypan/fixture', license: 'MIT', exports: { '.': { import: './dist/index.js' } } })
+    )
+    assert.match(await failure(root), /^pack:[\s\S]*non-empty files allowlist/)
+  })
 
-  // 8. Missing dist file fails
-  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
-  fs.rmSync(path.join(fixturePackageRoot, 'dist', 'index.js'))
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*missing from the packed artifact/)
+  it('rejects packed node_modules paths', async () => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js'), 'export const value = 1\n')
+    fs.mkdirSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite'), { recursive: true })
+    fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite', 'index.d.ts'), 'export {}\n')
+    assert.match(await failure(root, { CI: undefined }), /^pack:[\s\S]*contains node_modules paths/)
+  })
 
-  // 9. Missing files allowlist fails
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({ name: '@greypan/fixture', license: 'MIT', exports: { '.': { import: './dist/index.js' } } })
-  )
-  assert.match(await failure(fixtureRoot), /^pack:[\s\S]*non-empty files allowlist/)
+  it('rejects packed sourcemap files when CI is truthy', async () => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'), '{"version":3}\n')
+    assert.match(await failure(root, { CI: 'true' }), /^pack:[\s\S]*must not contain sourcemap files/)
+  })
 
-  // 9b. Packed node_modules paths are rejected
-  fs.writeFileSync(path.join(fixturePackageRoot, 'package.json'), JSON.stringify(validManifest))
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js'), 'export const value = 1\n')
-  fs.mkdirSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite'), { recursive: true })
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'node_modules', 'vite', 'index.d.ts'), 'export {}\n')
-  assert.match(await failure(fixtureRoot, { CI: undefined }), /^pack:[\s\S]*contains node_modules paths/)
-  fs.rmSync(path.join(fixturePackageRoot, 'dist', 'node_modules'), { recursive: true, force: true })
+  it.each([undefined, '', '0', 'false'])('allows packed sourcemap files when CI is %j', async ciValue => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'), '{"version":3}\n')
+    assert.ok((await run(root, { CI: ciValue })).ok)
+  })
 
-  // 9c. Packed sourcemap files are rejected only when CI is truthy (excluding '', '0', 'false')
-  fs.writeFileSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'), '{"version":3}\n')
-  assert.match(await failure(fixtureRoot, { CI: 'true' }), /^pack:[\s\S]*must not contain sourcemap files/)
-  assert.ok((await run(fixtureRoot, { CI: undefined })).ok)
-  assert.ok((await run(fixtureRoot, { CI: '' })).ok)
-  assert.ok((await run(fixtureRoot, { CI: '0' })).ok)
-  assert.ok((await run(fixtureRoot, { CI: 'false' })).ok)
-  fs.rmSync(path.join(fixturePackageRoot, 'dist', 'index.js.map'))
-
-  // 10. Public package turning private is removed from pack validation
-  fs.writeFileSync(
-    path.join(fixturePackageRoot, 'package.json'),
-    JSON.stringify({
-      name: '@greypan/fixture',
-      version: '0.1.0',
-      private: true,
-      files: ['missing'],
-      exports: { '.': { import: './missing.js' } }
-    })
-  )
-  assert.ok((await run(fixtureRoot)).ok)
+  it('skips pack validation when a public package turns private', async () => {
+    const { root, fixturePackageRoot } = createWorkspaceFixture()
+    fs.writeFileSync(
+      path.join(fixturePackageRoot, 'package.json'),
+      JSON.stringify({
+        name: '@greypan/fixture',
+        version: '0.1.0',
+        private: true,
+        files: ['missing'],
+        exports: { '.': { import: './missing.js' } }
+      })
+    )
+    assert.ok((await run(root)).ok)
+  })
 })
 
 it('parseTarBuffer handles PAX extended headers, ustar prefix, and rejects truncated archives', () => {
@@ -257,8 +278,4 @@ it('parseTarBuffer handles PAX extended headers, ustar prefix, and rejects trunc
   assert.equal(parsed.packageJsonRaw, pkgJson)
 
   assert.throws(() => parseTarBuffer(tarBuffer.subarray(0, 300)), /truncated tar header/)
-})
-
-afterAll(() => {
-  fs.rmSync(fixtureRoot, { recursive: true, force: true })
 })

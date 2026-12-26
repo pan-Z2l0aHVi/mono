@@ -36,7 +36,8 @@
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.test.mjs",
-        "!**/__tests__/**"
+        "!**/__tests__/**",
+        "$TURBO_ROOT$/scripts/lib/run-go-test.mjs"
       ]
     },
     "dev": {

@@ -13,7 +13,7 @@
     "build:windows": "wails3 build GOOS=windows GOARCH=amd64",
     "dev": "wails3 dev",
     "sync:version": "node scripts/sync-version.mjs",
-    "test": "go test -race -count=1 ./..."
+    "test": "node ../../scripts/lib/run-go-test.mjs -race -count=1 ./..."
   },
   "devDependencies": {
     "@greypan/interweave-frontend": "workspace:*"
