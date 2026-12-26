@@ -1,11 +1,11 @@
 ---
 name: monorepo-change-impact
-description: 跨包影响面与公共契约核查：改动公开导出/符号、组件属性或事件、框架类型适配、package.json 发布字段、跨 workspace 运行时契约，或评审 breaking change / changeset semver 定级时调用；单包内部重构跳过。
+description: 修改既有公开包导出/符号、组件属性或事件、框架类型适配、package.json 发布字段、跨 workspace 运行时契约，或评审 breaking change / changeset semver 定级时调用；单包内部重构或无下游消费者的独立私有包新建跳过。
 ---
 
 # Monorepo Change Impact
 
-仅当改动影响公共契约或跨 workspace 可观察行为时执行；单包纯内部重构跳过。
+仅当改动影响既有公开包契约或跨 workspace 可观察行为时执行；单包纯内部重构，或尚无其他 workspace 消费的新建独立私有包（`private: true`）跳过。
 
 ## 内置查询脚本（权威来源）
 

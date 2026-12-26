@@ -177,6 +177,8 @@ async function navigate(path: string) {
 // 文件级前后统一清空，避免跨用例或跨 describe 的持久化残留导致执行顺序敏感。
 beforeEach(() => {
   localStorage.clear()
+  if (history.canGoBack) history.canGoBack.value = false
+  if (history.canGoForward) history.canGoForward.value = false
 })
 
 afterEach(() => {
@@ -198,11 +200,6 @@ describe('AppLayout：应用外壳', () => {
         { path: '/map', component: MapPageStub }
       ]
     })
-  })
-
-  beforeEach(() => {
-    if (history.canGoBack) history.canGoBack.value = false
-    if (history.canGoForward) history.canGoForward.value = false
   })
 
   afterEach(() => {
@@ -343,11 +340,6 @@ describe('AppLayout：collapse preference 不跨视口泄漏', () => {
     })
   })
 
-  beforeEach(() => {
-    if (history.canGoBack) history.canGoBack.value = false
-    if (history.canGoForward) history.canGoForward.value = false
-  })
-
   afterEach(() => {
     app?.unmount()
     host?.remove()
@@ -412,10 +404,6 @@ describe('AppLayout：窗口文件拖放', () => {
       ]
     })
   })
-  beforeEach(() => {
-    if (history.canGoBack) history.canGoBack.value = false
-    if (history.canGoForward) history.canGoForward.value = false
-  })
 
   afterEach(() => {
     app?.unmount()
@@ -445,11 +433,6 @@ describe('AppLayout：设置 dialog 接线', () => {
         { path: '/map', component: MapPageStub }
       ]
     })
-  })
-
-  beforeEach(() => {
-    if (history.canGoBack) history.canGoBack.value = false
-    if (history.canGoForward) history.canGoForward.value = false
   })
 
   afterEach(() => {

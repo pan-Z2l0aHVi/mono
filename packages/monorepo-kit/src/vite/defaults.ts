@@ -43,6 +43,8 @@ export interface BaseTestConfig {
   readonly silent: false | 'passed-only'
   readonly env: { readonly CI: 'true' | '' }
   readonly attachmentsDir: '.vitest-attachments'
+  readonly restoreMocks: true
+  readonly unstubGlobals: true
   readonly maxWorkers?: 2
 }
 
@@ -64,6 +66,8 @@ export function baseTestConfig(env: Record<string, string | undefined> = process
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
+    restoreMocks: true,
+    unstubGlobals: true,
     ...(isTurbo ? { maxWorkers: 2 as const } : {})
   }
 }

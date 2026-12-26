@@ -319,6 +319,7 @@ export default {
           'vitest/expect-expect': 'error',
           'vitest/no-conditional-expect': 'error',
           'vitest/no-disabled-tests': 'warn',
+          'vitest/no-duplicate-hooks': 'error',
           'vitest/no-focused-tests': 'error',
           'vitest/no-commented-out-tests': 'error',
           'vitest/no-identical-title': 'error',
@@ -326,6 +327,7 @@ export default {
           'vitest/no-interpolation-in-snapshots': 'error',
           'vitest/no-mocks-import': 'error',
           'vitest/no-standalone-expect': 'error',
+          'vitest/no-test-return-statement': 'error',
           'vitest/no-unneeded-async-expect-function': 'error',
           'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
           'vitest/valid-describe-callback': 'error',
@@ -438,6 +440,8 @@ export default {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
-    attachmentsDir: '.vitest-attachments'
+    attachmentsDir: '.vitest-attachments',
+    restoreMocks: true,
+    unstubGlobals: true
   }
 } satisfies UserConfig
