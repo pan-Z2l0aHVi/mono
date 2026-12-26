@@ -43,20 +43,27 @@ export interface BaseTestConfig {
   readonly silent: false | 'passed-only'
   readonly env: { readonly CI: 'true' | '' }
   readonly attachmentsDir: '.vitest-attachments'
+  readonly maxWorkers?: 2
 }
 
 /**
  * 仓库 Vitest 通用标量默认项，供直接展开在各包原生 `defineConfig({ test: { ...baseTestConfig() } })` 中。
+ *
+ * Turbo 多包并行（本地 `turbo test --concurrency=50%` 与 CI `turbo test --concurrency=2`，均会注入
+ * `TURBO_HASH`）下将单包 `maxWorkers` 收敛至 `2`，避免多包并发 Chromium + jsdom 把宿主 CPU 打满导致
+ * 渲染帧饥饿与 IPC 超时；单包直跑（无 `TURBO_HASH`）时省略 `maxWorkers`，沿用 Vitest 默认并行度。
  *
  * 若调用方需额外追加 `test.env` 变量，请显式合并：`env: { ...baseTestConfig().env, FOO: 'bar' }`，
  * 避免浅展开覆盖掉归一化的 `CI` 键。
  */
 export function baseTestConfig(env: Record<string, string | undefined> = process.env): BaseTestConfig {
   const { isCI, isVerbose } = resolveBuildEnv(env)
+  const isTurbo = Boolean(env.TURBO_HASH?.trim())
   return {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
-    attachmentsDir: '.vitest-attachments'
+    attachmentsDir: '.vitest-attachments',
+    ...(isTurbo ? { maxWorkers: 2 as const } : {})
   }
 }

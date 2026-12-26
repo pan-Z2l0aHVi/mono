@@ -76,7 +76,7 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
   }
 ]
 
-const { isCI, isVerbose } = resolveBuildEnv()
+const { isVerbose } = resolveBuildEnv()
 
 export default defineConfig(({ command, mode }) => ({
   logLevel: resolveAppLogLevel(command, mode),
@@ -118,7 +118,6 @@ export default defineConfig(({ command, mode }) => ({
   },
   test: {
     ...baseTestConfig(),
-    maxWorkers: isCI ? 2 : undefined,
     projects: [
       {
         extends: true,

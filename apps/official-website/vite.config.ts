@@ -19,7 +19,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
 
-const { isCI, isVerbose } = resolveBuildEnv()
+const { isVerbose } = resolveBuildEnv()
 const appDir = path.dirname(fileURLToPath(import.meta.url))
 
 interface SiblingDemoMount {
@@ -168,7 +168,6 @@ export default defineConfig(({ command, mode }) => ({
   },
   test: {
     ...baseTestConfig(),
-    maxWorkers: isCI ? 2 : undefined,
     projects: [
       {
         extends: true,

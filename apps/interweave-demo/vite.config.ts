@@ -29,7 +29,7 @@ const demoRuntimeFile = path.resolve(demoDir, 'src/runtime/runtime.ts').replaceA
 const EMPTY_EVENTCREATE_VIRTUAL_ID = '\0demo-empty-eventcreate'
 const EVENTCREATE_SUFFIX_RE = /\/wails\/v3\/internal\/eventcreate(?:\.(?:js|ts))?$/
 
-const { isCI, isVerbose } = resolveBuildEnv()
+const { isVerbose } = resolveBuildEnv()
 
 function normalizePath(id: string): string {
   return id.split('?')[0].replaceAll('\\', '/')
@@ -128,8 +128,7 @@ export default defineConfig(({ command, mode }) => ({
   test: {
     ...baseTestConfig(),
     root: demoDir,
-    include: ['src/**/*.spec.ts'],
-    maxWorkers: isCI ? 2 : undefined
+    include: ['src/**/*.spec.ts']
   },
   server: {
     fs: {
