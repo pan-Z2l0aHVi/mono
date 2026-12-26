@@ -19,13 +19,15 @@ afterEach(() => {
 
 describe('useLongPressClickGuard', () => {
   it('优先使用 PointerEvent.timeStamp 计算真实手势时长，主线程卡顿时不误吞短按 click', () => {
-    const now = vi.spyOn(performance, 'now')
-    now.mockReturnValueOnce(1000).mockReturnValueOnce(1450)
+    let clock = 1000
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock)
 
     const guard = useLongPressClickGuard()
     guard.onPointerDown(pointerEvent({ timeStamp: 1000 }))
+    clock = 1450
     guard.onPointerUp(pointerEvent({ timeStamp: 1080 }))
 
+    expect(now).toHaveBeenCalledTimes(1)
     expect(guard.consumeSuppressedClick()).toBe(false)
   })
 
@@ -48,11 +50,12 @@ describe('useLongPressClickGuard', () => {
   })
 
   it('事件缺少有效 timeStamp 时回退到 performance.now() 判定长按', () => {
-    const now = vi.spyOn(performance, 'now')
-    now.mockReturnValueOnce(2000).mockReturnValueOnce(2300)
+    let clock = 2000
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
 
     const guard = useLongPressClickGuard()
     guard.onPointerDown(pointerEvent({ timeStamp: 0 }))
+    clock = 2300
     guard.onPointerUp(pointerEvent({ timeStamp: 0 }))
 
     expect(guard.consumeSuppressedClick()).toBe(true)
