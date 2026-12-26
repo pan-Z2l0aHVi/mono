@@ -4,6 +4,7 @@ import '@greypan/web-ui'
 import CodeEditorPreview from '@greypan/interweave-ext-code-editor/preview'
 import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick, ref } from 'vue'
 
 function makeHost(id: string, filePath: string, content: string, appearance: 'light' | 'dark' = 'dark'): ExtensionHost {
@@ -128,8 +129,16 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     cmContent.focus()
     expect(getComputedStyle(cmContent).outlineStyle).toBe('none')
 
+    // Make a real dirty edit before switching so the non-write assertion exercises the discard path.
+    const firstHost = activeHost.value
+    const firstWrite = firstHost.fs.writeText
+    await userEvent.click(cmContent)
+    await userEvent.type(cmContent, '/*DIRTY*/')
+    await vi.waitFor(() => {
+      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
+    })
+
     // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
-    const firstWrite = activeHost.value.fs.writeText
     const nextHost = makeHost('res-2', '/tmp/next.ts', 'export const switched = 42;\n', 'dark')
     activeHost.value = nextHost
 

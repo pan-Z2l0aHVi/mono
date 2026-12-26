@@ -464,14 +464,16 @@ async function flush(): Promise<void> {
   }
   while (true) {
     if (inFlightSavePromise) {
-      if (canAutoSave()) {
+      if (canAutoSave() && captureCurrentSnapshot()) {
         pendingSave = true
       }
       await inFlightSavePromise
       continue
     }
-    if (!unmounted && canAutoSave() && !saveError.value) {
-      await triggerSaveLoop()
+    if (!unmounted && !props.host.signal.aborted && canAutoSave() && !saveError.value) {
+      const snapshot = captureCurrentSnapshot()
+      if (!snapshot) break
+      await triggerSaveLoop(snapshot)
       continue
     }
     break

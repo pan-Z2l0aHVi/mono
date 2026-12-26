@@ -495,6 +495,38 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     expect(writeText).not.toHaveBeenCalled()
   })
 
+  it('resolves flush() immediately instead of spinning when host.signal is aborted while dirty', async () => {
+    const controller = new AbortController()
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-2', sizeBytes: 12 }))
+    const host = makeHost({
+      signal: controller.signal,
+      fs: {
+        readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+          content: 'const a = 1\n',
+          revision: 'rev-1',
+          lineEnding: '\n',
+          hasBOM: false
+        })),
+        writeText
+      }
+    })
+    const editorRef = ref<{ flush: () => Promise<void> } | null>(null)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(CodeEditor, { ref: editorRef, host }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    replaceDoc(getEditorView(container), 'const a = 2\n')
+    await flushMicrotasks()
+    controller.abort()
+
+    await editorRef.value!.flush()
+    expect(writeText).not.toHaveBeenCalled()
+
+    app.unmount()
+  })
+
   it('resets saving and composing flags when switching resources mid-flight', async () => {
     let resolveFirstWrite: ((result: { revision: string; sizeBytes: number }) => void) | null = null
     let readCall = 0
