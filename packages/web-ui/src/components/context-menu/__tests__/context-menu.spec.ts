@@ -444,10 +444,9 @@ describe('WebUiContextMenu 组件', () => {
       await waitForMenuOpen(el)
       await new Promise(resolve => requestAnimationFrame(resolve))
 
-      // jsdom 31 的 rAF 驱动靠惰性 setInterval 推进，而 vitest fake timers 会替换全局
-      // setInterval/clearInterval：fake 期间组件一旦触发 rAF，驱动闭包会记下假 interval
-      // 句柄，useRealTimers 后该句柄失效但驱动以为仍在跑，后续所有 rAF 永不触发。
-      // 被测的悬停延时只走 setTimeout，这里不 fake interval 系，保住驱动。
+      // jsdom 31.3 的 RenderingScheduler 改用 setTimeout 推进 rAF：fake 期间组件一旦触发
+      // rAF，调度器会记下假 timer 句柄；若直接 useRealTimers() 会把句柄悬空导致后续所有 rAF
+      // 永不触发。因此在卸载元素后先 runOnlyPendingTimers() 让调度器清空 #timer 再切回真时钟。
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       try {
         const item = getFirstMenuItem()
@@ -459,9 +458,9 @@ describe('WebUiContextMenu 组件', () => {
 
         await vi.advanceTimersByTimeAsync(1)
         expect(getSubmenu()).toBeTruthy()
-
-        cleanupElement(el)
       } finally {
+        cleanupElement(el)
+        vi.runOnlyPendingTimers()
         vi.useRealTimers()
       }
     })
@@ -476,7 +475,7 @@ describe('WebUiContextMenu 组件', () => {
       await waitForMenuOpen(el)
       await new Promise(resolve => requestAnimationFrame(resolve))
 
-      // 同上：不 fake interval 系，避免 fake/real 切换杀死 jsdom 31 的 rAF 驱动
+      // 同上：卸载后先清空 RenderingScheduler 的假 setTimeout，再切回真时钟
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       try {
         const item = getFirstMenuItem()
@@ -484,9 +483,9 @@ describe('WebUiContextMenu 组件', () => {
         await vi.advanceTimersByTimeAsync(200)
 
         expect(getSubmenu()).toBeNull()
-
-        cleanupElement(el)
       } finally {
+        cleanupElement(el)
+        vi.runOnlyPendingTimers()
         vi.useRealTimers()
       }
     })
@@ -803,8 +802,9 @@ describe('WebUiContextMenu 组件', () => {
         expect(event.defaultPrevented).toBe(false)
         expect(el.isOpen).toBe(false)
       } finally {
-        vi.useRealTimers()
         cleanupElement(el)
+        vi.runOnlyPendingTimers()
+        vi.useRealTimers()
       }
     })
 
@@ -832,8 +832,9 @@ describe('WebUiContextMenu 组件', () => {
         row.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true, composed: true, cancelable: true }))
         expect(activate).toHaveBeenCalledTimes(1)
       } finally {
-        vi.useRealTimers()
         cleanupElement(el)
+        vi.runOnlyPendingTimers()
+        vi.useRealTimers()
       }
     })
 

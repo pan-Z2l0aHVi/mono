@@ -5,64 +5,64 @@ packages:
   - 'packages/**'
 
 catalog:
-  '@changesets/cli': ^3.1.0
+  '@changesets/cli': ^3.2.0
   '@commitlint/cli': ^21.3.0
   '@commitlint/config-conventional': ^21.3.0
-  '@cspell/dict-lorem-ipsum': ^4.0.5
-  '@floating-ui/dom': ^1.8.0
+  '@cspell/dict-lorem-ipsum': ^4.0.6
+  '@floating-ui/dom': ^1.8.1
   '@iconify-json/akar-icons': ^1.2.7
   '@iconify-json/andrsrxn': ^1.2.6
   '@iconify-json/ant-design': ^1.2.9
   '@iconify-json/bi': ^1.2.7
   '@iconify-json/emojione-monotone': ^1.2.1
-  '@iconify-json/fluent': ^1.2.62
+  '@iconify-json/fluent': ^1.2.63
   '@iconify-json/gravity-ui': ^1.2.16
   '@iconify-json/heroicons': ^1.2.3
   '@iconify-json/ic': ^1.2.4
-  '@iconify-json/iconmind': ^1.2.2
+  '@iconify-json/iconmind': ^1.2.3
   '@iconify-json/ix': ^1.2.14
   '@iconify-json/icon-park-solid': ^1.2.2
   '@iconify-json/jam': ^1.2.3
-  '@iconify-json/keyline-icons': ^1.2.27
-  '@iconify-json/lucide': ^1.2.164
-  '@iconify-json/material-symbols': ^1.2.102
+  '@iconify-json/keyline-icons': ^1.2.32
+  '@iconify-json/lucide': ^1.2.169
+  '@iconify-json/material-symbols': ^1.2.103
   '@iconify-json/mdi': ^1.2.3
-  '@iconify-json/octicon': ^1.2.41
+  '@iconify-json/octicon': ^1.2.42
   '@iconify-json/ooui': ^1.2.25
   '@iconify-json/pajamas': ^1.2.15
   '@iconify-json/radix-icons': ^1.2.6
   '@iconify-json/skill-icons': ^1.2.4
-  '@iconify-json/tabler': ^1.2.49
+  '@iconify-json/tabler': ^1.2.54
   '@iconify-json/vadivam': ^1.2.10
-  '@iconify-json/vscode-icons': ^1.2.105
-  '@iconify-json/withicons': ^1.2.3
+  '@iconify-json/vscode-icons': ^1.2.110
+  '@iconify-json/withicons': ^1.2.4
   '@iconify/types': ^2.0.0
   '@shadcn/lint': ^0.2.5
-  '@shikijs/transformers': ^4.6.0
+  '@shikijs/transformers': ^4.8.2
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-router': ^1.171.0
-  '@tanstack/router-plugin': ^1.170.1
+  '@tanstack/react-router': ^1.172.1
+  '@tanstack/router-plugin': ^1.170.3
   '@tanstack/vue-form': ^1.33.6
-  '@tanstack/vue-query': ^5.108.5
+  '@tanstack/vue-query': ^5.108.9
   '@testing-library/react': ^16.3.2
   # 测试专用：把 `as` / `as unknown as` 换成 fromPartial / fromAny，部分数据也能类型检查。
   '@total-typescript/shoehorn': ^0.1.2
   '@types/jsdom': ^30.0.0
-  '@types/node': ^26.6.11
-  '@types/react': ^19.3.3
+  '@types/node': ^26.6.12
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.2.5
   '@unhead/vue': ^3.5.5
-  '@vitejs/plugin-react': ^6.3.1
-  '@vitejs/plugin-vue': ^6.1.1
+  '@vitejs/plugin-react': ^6.4.0
+  '@vitejs/plugin-vue': ^6.1.2
   # vitest 生态版本由 vite-plus 统一供给：browser-playwright 对 vitest 是精确 peer,
   # 必须与 vite-plus 内置的 vitest 版本一字不差，禁止 semver 漂移（否则双 runner 共存）
   '@vitest/browser-playwright': 5.1.2
-  '@vue/compiler-dom': ^3.5.47
-  '@vue/compiler-sfc': ^3.5.47
+  '@vue/compiler-dom': ^3.5.48
+  '@vue/compiler-sfc': ^3.5.48
   '@vue/test-utils': ^2.4.11
   '@vue/tsconfig': ^0.9.1
-  '@vueuse/core': ^15.0.0
-  '@wailsio/runtime': 3.1.0
+  '@vueuse/core': ^15.1.0
+  '@wailsio/runtime': 3.2.0
   '@wuchale/jsx': ^0.13.0
   '@lit/context': ^1.1.6
   axe-core: ^4.14.1
@@ -71,33 +71,33 @@ catalog:
   copy-to-clipboard: ^4.0.2
   cspell: ^10.7.0
   cz-git: ^1.14.1
-  glob: ^15.0.0
+  glob: ^15.0.12
   hast-util-to-html: ^9.0.7
-  jsdom: ^31.0.1
+  jsdom: ^31.3.0
   lightningcss: ^1.32.0
   lit: ^3.3.3
-  minimatch: ^11.0.10
-  msw: ^3.0.9
+  minimatch: ^11.0.23
+  msw: ^3.0.13
   nanoid: ^6.0.0
   overlayscrollbars: ^2.17.1
   overlayscrollbars-react: ^0.5.6
   overlayscrollbars-vue: ^0.5.10
   # oxc 的 React Compiler（Rust）实现，由 @vitejs/plugin-react 的 `compiler` 选项按需加载。
   # 独立 native 二进制，和 rolldown/vite-plus 内置的 oxc 不同源，不必对齐版本；但
-  # plugin-react@6.2.1 的 peer 段写的是 `>=0.152.0 <0.157.0`，这里装 0.156.0 顶到上限——
-  # 上游每个 minor 都发新版、peer 声明滞后；再升级前先看 peer 是否已放宽到 >=0.157.0。
-  oxc-transform-react: ^0.156.0
-  pinia: ^4.0.2
-  playwright: ^1.65.0
+  # plugin-react@6.4.0 的 peer 段写的是 `>=0.152.0 <0.165.0`，这里装 0.164.0 顶到上限——
+  # 上游每个 minor 都发新版、peer 声明滞后；再升级前先看 peer 是否已放宽到 >=0.165.0。
+  oxc-transform-react: ^0.164.0
+  pinia: ^4.1.1
+  playwright: ^1.66.1
   postcss-html: ^2.0.1
   react: ^19.2.7
   react-dom: ^19.2.7
-  react-error-boundary: ^6.1.2
+  react-error-boundary: ^6.1.7
   remeda: ^2.62.4
   remark-parse: ^11.0.0
   remark-rehype: ^11.1.2
-  shiki: ^4.6.0
-  stylelint: ^18.2.0
+  shiki: ^4.8.2
+  stylelint: ^18.3.0
   stylelint-config-clean-order: ^10.0.0
   stylelint-config-html: ^2.0.0
   stylelint-config-recommended-vue: ^2.0.0
@@ -105,35 +105,32 @@ catalog:
   stylelint-config-standard-vue: ^2.0.0
   tailwindcss: ^4.3.5
   tinyglobby: ^0.2.17
-  turbo: ^2.11.13
+  turbo: ^2.11.17
   typescript: ~6.0.3
   unified: ^11.0.5
-  unplugin: ^3.7.0
+  unplugin: ^3.8.0
   unplugin-auto-import: ^21.0.0
-  virtua: ^0.56.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
-  vue: ^3.5.47
-  vue-router: ^5.6.1
-  # 3.3.14 与 typescript@6.0.3 组合触发 "Debug Failure: parameter should have errors
-  # when reporting errors"（checkExportAssignment 处崩溃），精确 pin 在 3.3.13；
-  # 升级前先在 vue-web-ui-demo 上跑 `vue-tsc --build` 验证。
-  vue-tsc: 3.3.13
-  webpack: ^5.113.0
+  virtua: ^0.56.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+  vue: ^3.5.48
+  vue-router: ^5.7.7
+  vue-tsc: 3.4.4
+  webpack: ^5.114.3
   wuchale: ^0.26.7
   zod: ^4.6.7
-  zustand: ^5.1.0
+  zustand: ^5.1.1
   '@iconify-json/carbon': ^1.2.30
   '@iconify-json/ci': ^1.2.4
-  '@iconify-json/codex': ^1.2.6
-  '@iconify-json/codicon': ^1.2.79
-  '@iconify-json/coolicons': ^1.2.6
-  '@iconify-json/hugeicons': ^1.2.36
+  '@iconify-json/codex': ^1.2.7
+  '@iconify-json/codicon': ^1.2.80
+  '@iconify-json/coolicons': ^1.2.7
+  '@iconify-json/hugeicons': ^1.2.37
   '@iconify-json/icon-park-outline': ^1.2.4
-  '@iconify-json/wordpress': ^1.2.33
+  '@iconify-json/wordpress': ^1.2.34
   '@iconify-json/catppuccin': ^1.2.17
   '@iconify-json/gg': ^1.2.2
-  '@iconify-json/thesvg-color': ^1.2.36
+  '@iconify-json/thesvg-color': ^1.2.41
   '@iconify-json/uix': ^1.2.0
   '@iconify-json/uix-sharp': ^1.2.0
   '@iconify-json/pepicons-pop': ^1.2.4
@@ -142,6 +139,9 @@ catalogMode: prefer
 
 overrides:
   vite: 'catalog:'
+  # 统一 @voidzero-dev/vite-plus-core 传递解析的 optional peer vue-tsc 版本，
+  # 避免非 Vue 包与 Vue 应用解析出两份 vite-plus-core 实例触发 Plugin<any> TS2321。
+  vue-tsc: 'catalog:'
   # jsdom@31 的 HTML 解析需要 parse5-parser-stream 的 flushCharacters（8.1.1 起才有），
   # 但其声明范围 ^8.1.0 在 lowest-direct 解析下落到 8.1.0，导致 worker 启动即崩；
   # 上游若把下限提到 ^8.1.1 可移除本条。

@@ -13,6 +13,9 @@ Object.defineProperty(Element.prototype, 'scrollTo', {
 // an unbalanced useFakeTimers in one test impossible to leak into the next.
 afterEach(() => {
   document.body.replaceChildren()
+  if (vi.isFakeTimers()) {
+    vi.runOnlyPendingTimers()
+  }
   vi.useRealTimers()
 })
 

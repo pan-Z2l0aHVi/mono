@@ -213,7 +213,10 @@ export class WebUiMiddleEllipsis extends LitElement {
 
   private readonly _range = document.createRange()
 
-  private readonly _width = new ElementWidthController(this, width => this._onWidth(width))
+  constructor() {
+    super()
+    new ElementWidthController(this, width => this._onWidth(width))
+  }
 
   private readonly _onMeasurementChange = (): void => {
     this._refineRound = 0

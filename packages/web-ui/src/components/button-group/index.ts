@@ -33,18 +33,21 @@ export class WebUiButtonGroup extends LitElement {
   }
   private _direction: 'horizontal' | 'vertical' = 'horizontal'
 
-  private readonly _groupController = new GroupController(
-    this,
-    defineGroupPresentation<WebUiButton, ButtonGroupContext>({
-      host: this,
-      context: buttonGroupContextKey,
-      getItems: () => [...this.querySelectorAll<WebUiButton>('web-ui-button')],
-      getContext: (_, index, buttons) => ({
-        direction: this.direction,
-        isLast: index === buttons.length - 1
-      })
-    }).make()
-  )
+  constructor() {
+    super()
+    new GroupController(
+      this,
+      defineGroupPresentation<WebUiButton, ButtonGroupContext>({
+        host: this,
+        context: buttonGroupContextKey,
+        getItems: () => [...this.querySelectorAll<WebUiButton>('web-ui-button')],
+        getContext: (_, index, buttons) => ({
+          direction: this.direction,
+          isLast: index === buttons.length - 1
+        })
+      }).make()
+    )
+  }
 
   private _trackResizeObserver: ResizeObserver | null = null
 

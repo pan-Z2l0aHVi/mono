@@ -249,12 +249,15 @@ export class WebUiDrawer extends LitElement {
    * 而「header 存在但高度为 0」与「没有 header」在布局上是同一件事，不需要额外的存在性 toggle。
    * 高度是动态的（consumer 的 padding、窄屏断点改写、slotted 内容换行），所以观察而非读取一次。
    */
-  private readonly _headerHeight = new ElementHeightController(this, '.wui-drawer-header', height =>
-    this._setAvoidance('--wui-internal-drawer-header-inset', height)
-  )
-  private readonly _footerHeight = new ElementHeightController(this, '.wui-drawer-footer', height =>
-    this._setAvoidance('--wui-internal-drawer-footer-inset', height)
-  )
+  constructor() {
+    super()
+    new ElementHeightController(this, '.wui-drawer-header', height =>
+      this._setAvoidance('--wui-internal-drawer-header-inset', height)
+    )
+    new ElementHeightController(this, '.wui-drawer-footer', height =>
+      this._setAvoidance('--wui-internal-drawer-footer-inset', height)
+    )
+  }
 
   /*
    * 让位量 = 该节高度 + 一点呼吸间距，且**只在真有那一节时**才加间距。

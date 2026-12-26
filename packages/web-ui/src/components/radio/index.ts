@@ -90,9 +90,12 @@ export class WebUiRadio extends FormAssociated(LitElement) {
     this.shadowRoot?.querySelector<HTMLElement>('[role="radio"]')?.focus(options)
   }
 
-  private readonly _labelEmptiness = new LabelEmptinessController(this, '.wui-radio-label', empty => {
-    this._labelEmpty = empty
-  })
+  constructor() {
+    super()
+    new LabelEmptinessController(this, '.wui-radio-label', empty => {
+      this._labelEmpty = empty
+    })
+  }
 
   override updated() {
     const isManagedByGroup = this._isManagedByGroup

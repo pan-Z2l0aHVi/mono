@@ -327,7 +327,10 @@ describe('official-website file-based sub-routes', () => {
       resolveLate()
       await Promise.resolve()
       await new Promise(resolve => window.setTimeout(resolve, 0))
-      expect(setTimeoutSpy.mock.calls.length).toBe(setTimeoutCountBeforeUnmount + 1)
+      const resetTimersAfterUnmount = setTimeoutSpy.mock.calls
+        .slice(setTimeoutCountBeforeUnmount)
+        .filter(call => call[1] === 2000)
+      expect(resetTimersAfterUnmount).toHaveLength(0)
     } finally {
       if (originalClipboard) {
         Object.defineProperty(navigator, 'clipboard', originalClipboard)
