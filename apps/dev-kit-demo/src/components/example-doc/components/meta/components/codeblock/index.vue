@@ -5,7 +5,6 @@ import {
   codeScrollbarsEvents,
   createCodeblockController,
   fenceGroupInfo,
-  observeStickyToolbar,
   PACKAGE_MANAGER_ICONS,
   PEEK_HEIGHT,
   TS_JS_FLAVOR_ICON_CLASS,
@@ -26,7 +25,7 @@ import {
 } from '@greypan/icons'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { computed, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
 import { resolveDocSandboxNamespace } from '@/i18n/examples'
 
@@ -100,20 +99,6 @@ const flavor = computed(() => snapshot.value.flavor)
 const expanded = computed(() => snapshot.value.expanded)
 const active = computed(() => snapshot.value.active)
 const collapsible = computed(() => snapshot.value.collapsible)
-const surfaceRef = shallowRef<HTMLElement | null>(null)
-const toolbarRef = shallowRef<HTMLElement | null>(null)
-const toolbarStuck = ref(false)
-watchEffect(onCleanup => {
-  if (!collapsible.value || !expanded.value || !surfaceRef.value || !toolbarRef.value) {
-    toolbarStuck.value = false
-    return
-  }
-  onCleanup(
-    observeStickyToolbar(surfaceRef.value, toolbarRef.value, stuck => {
-      toolbarStuck.value = stuck
-    })
-  )
-})
 const copied = computed(() => snapshot.value.copy.status)
 const showFlavorSwitch = computed(() => !props.variants && !groupInfo.value.singleFlavor && props.nodes.length > 1)
 
@@ -165,28 +150,19 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
 
     <div class="isolate">
       <div
-        ref="surfaceRef"
         data-codeblock-surface
         class="wui-glass rounded-[var(--codeblock-radius)] [--wui-glass-corner-radius:var(--codeblock-radius)]"
       >
         <div
-          ref="toolbarRef"
           data-codeblock-toolbar
-          :data-stuck="toolbarStuck ? 'true' : undefined"
           class="z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-[var(--codeblock-radius)] p-3"
-          :class="
-            collapsible && expanded
-              ? toolbarStuck
-                ? 'sticky top-[52px] bg-(--wui-color-surface-glass) backdrop-blur-[var(--wui-glass-blur,8px)]'
-                : 'sticky top-[52px]'
-              : 'relative'
-          "
+          :class="collapsible && expanded ? 'pointer-events-none sticky top-[52px]' : 'relative'"
         >
           <web-ui-segmented
             v-if="variants && variants.length > 1"
             :value="flavor"
             :aria-label="switchLabel"
-            class="[--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
+            class="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:6px]"
             @input="selectFlavorFromEvent"
           >
             <web-ui-segmented-trigger v-for="item in variants" :key="item.value" :value="item.value">
@@ -205,7 +181,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
             :value="flavor"
             data-flavor-switch
             aria-label="示例代码语言"
-            class="[--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
+            class="pointer-events-auto [--wui-font-size:12px] [--wui-segmented-trigger-px:10px]"
             @input="selectFlavorFromEvent"
           >
             <web-ui-segmented-trigger v-for="item in FLAVOR_ORDER" :key="item" :value="item">
@@ -220,7 +196,7 @@ const reloadAnnouncement = () => (reloadStatus.value === 'idle' ? '' : reloadLab
             {{ active?.lang || 'text' }}
           </span>
 
-          <div class="flex items-center">
+          <div class="pointer-events-auto flex items-center">
             <span class="sr-only" aria-live="polite">{{ copyAnnouncement() }}</span>
             <span class="sr-only" aria-live="polite">{{ reloadAnnouncement() }}</span>
             <web-ui-button-group>
