@@ -336,38 +336,25 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
       </div>
     </div>
 
-    <section
-      data-testid="home-agent-skill"
-      :aria-labelledby="agentSkillHeadingId"
-      class="mb-12 w-full rounded-3xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) p-5 text-left sm:p-6"
-    >
-      <div class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex min-w-0 items-start gap-3">
-          <span
-            class="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] text-(--wui-color-accent)"
-            aria-hidden="true"
-          >
-            <web-ui-icon :icon="lucideSparkles" :size="18"></web-ui-icon>
-          </span>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 :id="agentSkillHeadingId" class="m-0 text-[16px] font-semibold text-(--wui-color-text)">
-                Agent Skill
-              </h2>
-              <span
-                class="rounded-full bg-(--wui-color-surface-secondary) px-2.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)"
-              >
-                greypan-ui
-              </span>
-            </div>
-            <p class="mt-1 mb-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
-              为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
-            </p>
+    <section data-testid="home-agent-skill" :aria-labelledby="agentSkillHeadingId" class="mb-14 w-full text-left">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="flex min-w-0 flex-col items-start gap-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <web-ui-icon :icon="lucideSparkles" :size="18" class="shrink-0 text-(--wui-color-accent)"></web-ui-icon>
+            <h2 :id="agentSkillHeadingId" class="m-0 text-[20px] font-semibold text-(--wui-color-text)">Agent Skill</h2>
+            <span
+              class="rounded-full bg-(--wui-color-surface-secondary) px-2.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)"
+            >
+              greypan-ui
+            </span>
           </div>
+          <p class="m-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
+            为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
+          </p>
         </div>
         <web-ui-button
           size="32"
-          class="shrink-0 self-start sm:self-center [--wui-button-cursor:pointer]"
+          class="shrink-0 self-start sm:self-end [--wui-button-cursor:pointer]"
           @click="router.push('/getting-started')"
         >
           查看使用指南
