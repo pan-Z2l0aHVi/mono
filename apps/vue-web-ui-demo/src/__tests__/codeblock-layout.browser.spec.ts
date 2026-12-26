@@ -160,28 +160,56 @@ describe('代码卡布局（浏览器）', () => {
       expect(Number(ringStyle.zIndex)).toBeGreaterThan(0)
     }
 
+    // 用 MutationObserver 在微任务里捕捉真实过渡窗口，避免 CI 高负载下 vi.waitFor 轮询错过短暂的过渡属性。
+    const runTransitionAndAssertSurface = async (trigger: () => void, waitSettled: () => Promise<void>) => {
+      const transitioningSamples: { backdropFilter: string; maskImage: string; zIndex: number }[] = []
+      const observer = new MutationObserver(() => {
+        if (!collapse.hasAttribute('data-wui-transitioning')) return
+        const surfaceStyle = getComputedStyle(surface)
+        const ringStyle = getComputedStyle(surface, '::before')
+        transitioningSamples.push({
+          backdropFilter: surfaceStyle.backdropFilter,
+          maskImage: ringStyle.maskImage,
+          zIndex: Number(ringStyle.zIndex)
+        })
+      })
+      observer.observe(collapse, { attributes: true, attributeFilter: ['data-wui-transitioning'] })
+      try {
+        trigger()
+        await waitSettled()
+      } finally {
+        observer.disconnect()
+      }
+      expect(transitioningSamples.length).toBeGreaterThan(0)
+      for (const sample of transitioningSamples) {
+        expect(sample.backdropFilter).toBe('none')
+        expect(sample.maskImage).not.toBe('none')
+        expect(sample.zIndex).toBeGreaterThan(0)
+      }
+    }
+
     // 收起稳态
     expectConsistentSurface(false)
 
     // 展开过渡与落稳态
-    toggle.click()
-    await vi.waitFor(() => {
-      expectConsistentSurface(true)
-    })
-    await vi.waitFor(() => {
-      if (!collapseSettled(card)) throw new Error('collapse did not settle open')
-    })
+    await runTransitionAndAssertSurface(
+      () => toggle.click(),
+      () =>
+        vi.waitFor(() => {
+          if (!collapseSettled(card)) throw new Error('collapse did not settle open')
+        })
+    )
     expectConsistentSurface(false)
 
     // 收起过渡与落关闭稳态
-    toggle.click()
-    await vi.waitFor(() => {
-      expectConsistentSurface(true)
-    })
-    await vi.waitFor(() => {
-      const track = collapse.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-track')
-      if (track?.dataset.wuiPresence) throw new Error('collapse did not settle closed')
-    })
+    await runTransitionAndAssertSurface(
+      () => toggle.click(),
+      () =>
+        vi.waitFor(() => {
+          const track = collapse.shadowRoot?.querySelector<HTMLElement>('.wui-collapse-track')
+          if (track?.dataset.wuiPresence) throw new Error('collapse did not settle closed')
+        })
+    )
     expectConsistentSurface(false)
   })
 })

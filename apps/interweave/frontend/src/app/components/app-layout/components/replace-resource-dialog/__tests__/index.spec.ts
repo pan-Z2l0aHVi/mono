@@ -63,7 +63,10 @@ function switchSegmented(host: HTMLElement, value: SourceType) {
   segmented.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 describe('ReplaceResourceDialog', () => {
   it('统一使用 web-ui-segmented / web-ui-textarea / 容器查询最小高度及上下堆叠的 full footer 按钮', async () => {
@@ -150,7 +153,6 @@ describe('ReplaceResourceDialog', () => {
   })
 
   it('接入 previewLease 时展示后端真实缩略图与点击预览按钮，并在清除选择时释放授权', async () => {
-    vi.useFakeTimers()
     const prepareFilePreview = vi.fn<LibraryRuntime['resources']['prepareFilePreview']>(async () => ({
       kind: ResourceKind.ResourceKindImage,
       token: 'tok-preview-1',
@@ -158,32 +160,35 @@ describe('ReplaceResourceDialog', () => {
       thumbnail_url: '/preview/tok-preview-1/thumb'
     }))
     const releaseFilePreview = vi.fn<LibraryRuntime['resources']['releaseFilePreview']>(async () => undefined)
-    const lease = createPreviewLease(
-      {
-        isAvailable: true,
-        resources: fromPartial({ prepareFilePreview, releaseFilePreview }),
-        events: fromPartial({ onPreviewRevoked: () => () => undefined })
-      },
-      { maxConcurrency: 1 }
-    )
-    const source = sampleSource()
+    let lease: ReturnType<typeof createPreviewLease> | undefined
+    let app: ReturnType<typeof createApp> | undefined
     const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp({
-      render: () =>
-        h(ReplaceResourceDialog, {
-          open: true,
-          resource: sampleResource(source),
-          source,
-          busy: false,
-          conflicts: [],
-          chooseFilePath: async () => '/tmp/new-cover.png',
-          previewLease: lease,
-          onSubmit: () => undefined
-        })
-    })
-    app.mount(host)
     try {
+      vi.useFakeTimers()
+      lease = createPreviewLease(
+        {
+          isAvailable: true,
+          resources: fromPartial({ prepareFilePreview, releaseFilePreview }),
+          events: fromPartial({ onPreviewRevoked: () => () => undefined })
+        },
+        { maxConcurrency: 1 }
+      )
+      const source = sampleSource()
+      document.body.append(host)
+      app = createApp({
+        render: () =>
+          h(ReplaceResourceDialog, {
+            open: true,
+            resource: sampleResource(source),
+            source,
+            busy: false,
+            conflicts: [],
+            chooseFilePath: async () => '/tmp/new-cover.png',
+            previewLease: lease,
+            onSubmit: () => undefined
+          })
+      })
+      app.mount(host)
       await nextTick()
       findButton(host, '选择文件').click()
       // 推进 chooseFilePath 微任务与 180ms 预览防抖计时器，避免高并发负载下真实时钟与 waitFor 竞态
@@ -199,8 +204,8 @@ describe('ReplaceResourceDialog', () => {
 
       expect(releaseFilePreview).toHaveBeenCalledWith('tok-preview-1')
     } finally {
-      app.unmount()
-      lease.dispose()
+      app?.unmount()
+      lease?.dispose()
       host.remove()
       vi.useRealTimers()
     }
