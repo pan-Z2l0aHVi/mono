@@ -8,8 +8,7 @@
       "Edit(./apps/*/src/generated/**)",
       "Edit(./**/auto-imports.d.ts)",
       "Edit(./**/routeTree.gen.ts)",
-      "Edit(./**/typed-router.d.ts)",
-      "Edit(./packages/icons/src/**)"
+      "Edit(./**/typed-router.d.ts)"
     ]
   },
   "hooks": {

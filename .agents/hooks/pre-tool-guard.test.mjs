@@ -55,7 +55,11 @@ const policy = loadPolicy()
       .blocked,
     true
   )
-  assert.equal(classifyProtectedPath('packages/icons/src/index.ts', repoRoot, fakeWorktree, policy).blocked, true)
+  assert.equal(
+    classifyProtectedPath('apps/vue-web-ui-demo/typed-router.d.ts', repoRoot, fakeWorktree, policy).blocked,
+    true
+  )
+  assert.equal(classifyProtectedPath('packages/icons/src/index.ts', repoRoot, fakeWorktree, policy).blocked, false)
   assert.equal(
     classifyProtectedPath('apps/interweave/frontend/bindings/models.ts', repoRoot, fakeWorktree, policy).blocked,
     true
@@ -123,12 +127,16 @@ const policy = loadPolicy()
     '@@ -1 +1 @@',
     '-a',
     '+b',
-    '*** Move to: packages/icons/src/foo.ts',
+    '*** Move to: apps/vue-web-ui-demo/src/generated/foo.ts',
     '*** Add File: .env',
     '*** End Patch'
   ].join('\n')
 
-  assert.deepEqual(extractApplyPatchPaths(patch), ['packages/js-kit/src/index.ts', 'packages/icons/src/foo.ts', '.env'])
+  assert.deepEqual(extractApplyPatchPaths(patch), [
+    'packages/js-kit/src/index.ts',
+    'apps/vue-web-ui-demo/src/generated/foo.ts',
+    '.env'
+  ])
 
   const blockedCodex = evaluateHookPayload({ tool_name: 'apply_patch', tool_input: { input: patch } }, repoRoot, {
     policy
@@ -386,7 +394,10 @@ const policy = loadPolicy()
   )
   assert.equal(evaluateShellCommand('echo ok >&2', '/fake/wt-feat', policyDeps).blocked, false)
   assert.equal(evaluateShellCommand('echo ok 2>&1', '/fake/wt-feat', policyDeps).blocked, false)
-  assert.equal(evaluateShellCommand('echo x | tee packages/icons/src/a.ts', '/fake/wt-feat', policyDeps).blocked, true)
+  assert.equal(
+    evaluateShellCommand('echo x | tee apps/vue-web-ui-demo/src/generated/a.ts', '/fake/wt-feat', policyDeps).blocked,
+    true
+  )
   assert.equal(
     evaluateShellCommand('echo x | tee -a /fake/mono/.git/hooks/pre-push', '/fake/wt-feat', policyDeps).blocked,
     true

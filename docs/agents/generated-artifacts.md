@@ -18,13 +18,12 @@
 
 [`.claude/settings.json`](../../.claude/settings.json) `permissions.deny` 与 [`.agents/hooks/policy.json`](../../.agents/hooks/policy.json) 拦截入库生成物编辑；CI/人工审查在 `git diff` 入口用 `REVIEW_EXCLUDE_PATHSPECS` 滤除，两份名单由 `pr-review.test.mjs` 双向强校验。被滤除路径不计入 `coverage.inspected`/`uncovered`。
 
-| 过滤路径                                                              | 覆盖条目                                                    |
-| --------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `**/generated/**`                                                     | demo 文档 meta/codeblock、`packages/icons/src/generated/**` |
-| `apps/*/frontend/bindings/**`                                         | Wails Go bindings                                           |
-| `apps/*-server/internal/gen/**`                                       | Go gRPC bindings                                            |
-| `**/routeTree.gen.ts`、`**/typed-router.d.ts`、`**/auto-imports.d.ts` | 各宿主单文件生成声明                                        |
-| `packages/icons/src/index.ts`                                         | icon barrel                                                 |
+| 过滤路径                                                              | 覆盖条目                 |
+| --------------------------------------------------------------------- | ------------------------ |
+| `**/generated/**`                                                     | demo 文档 meta/codeblock |
+| `apps/*/frontend/bindings/**`                                         | Wails Go bindings        |
+| `apps/*-server/internal/gen/**`                                       | Go gRPC bindings         |
+| `**/routeTree.gen.ts`、`**/typed-router.d.ts`、`**/auto-imports.d.ts` | 各宿主单文件生成声明     |
 
 ## 新增生成物时
 
