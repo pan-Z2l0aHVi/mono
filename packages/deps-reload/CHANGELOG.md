@@ -1,5 +1,14 @@
 # @greypan/deps-reload
 
+## 1.5.1
+
+### Patch Changes
+
+- fe8800f: Upgrade `unplugin` runtime dependency to `^3.8.0`.
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+  - @greypan/js-kit@6.0.0
+
 ## 1.5.0
 
 ### Minor Changes

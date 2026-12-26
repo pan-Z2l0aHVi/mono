@@ -1,5 +1,66 @@
 # @greypan/interweave
 
+## 0.4.0
+
+### Minor Changes
+
+- ad29d0c: Add an independent, composable, ephemeral AI Filter (`AI 筛选`) driven by external agents via MCP:
+  
+  - Extend the MCP UI filter contract (`library_filter_resources`, `library_get_view_state`, `library_set_view_state`) and Go search/bridge services with an in-memory `aiFilter` payload (`resourceIds`, optional `label` / `description`, and intrinsic `useAIOrder`) without writing temporary tags to SQLite or affecting the Map (`星图`).
+  - Share the same filtering and sorting core (`resource-filter.ts`) across Resource Library and Gallery: Gallery pre-filters renderable available media first, then intersects with `aiFilter` and structured filters.
+  - Display a closable `AI 筛选` pill chip in `ResourceFilterPanel` with result count and tooltip; selecting any deterministic sort or direction switches off `useAIOrder` while keeping `aiFilter` active.
+  - Regenerate Wails bindings and update `zh-CN` / `en` i18n catalogs and unit tests.
+- 27600c1: Add the built-in CodeMirror 6 code editor extension (`builtin.code-editor`, `@greypan/interweave-ext-code-editor`) covering all 43 extensions from `CODE_LANGUAGE_BY_EXTENSION` with lazy-loaded language chunks, host theme adaptation, IME-safe editing, debounced auto-save, optimistic-lock conflict reload, read-only salvage state, undo/redo/revert controls, and `flush()` support.
+- b70cf37: Extract `builtin.document-editor` into standalone workspace package `@greypan/interweave-ext-text-editor`, expose host shared runtime modules (`vue`, `@greypan/web-ui`, `@greypan/web-ui/icons`, `@greypan/interweave-extension-sdk`) via `<script type="importmap">`, and harden `ExtensionSlot` with `flush()` timeout handling and session-scoped `host.ui.reportError()`.
+- 557cad1: Add the Extensions Center architecture with dual Wails services (`extensions.Service` and `extensions.HostService`), dynamic framework-agnostic ES module slot loading, preview drawer takeover with unsaved-edit guards and read-only salvage mode, and the built-in Document Editor extension (`builtin.document-editor`) for plain text and Markdown files.
+- f81bbbc: Remove duplicate source, resource kind, and availability status chips from the resource filter panel (already shown in the top filter controls), and add local `.zip` extension package import in the Extensions Center with security validation, builtin ID collision blocking, third-party overwrite confirmation, and toast feedback.
+- bb7bba3: Refactor the built-in plain-text editor extension into a lazy-loaded Vue SFC powered by `@vueuse/core` `useRefHistory`, narrow its scope to plain-text formats (excluding Markdown and source code), remove the read/edit mode toggle and manual save button in favor of immediate debounced auto-save, and add Undo, Redo, and Revert-to-initial controls.
+
+### Patch Changes
+
+- b4f8b07: Add an 80px lowest thumbnail size tier so small list thumbnails serve sharper, smaller assets instead of rounding up to 160px.
+- 8674ec5: Align the empty-state `"全部类型"` placeholder text color of the resource kind multi-select filter with adjacent filter selects in the resource filter panel.
+- 2fdea28: Optimize asset serving, thumbnail caching, and file watcher hot paths: share loopback HTTP server lifecycle and pooled streaming copy buffers, use O(1) SHA-256 range proxy session lookup, unify thumbnail inflight deduplication into a generic flight group, switch cache index hot maps to 20%-evicting LRU caches, replace unbounded per-source locks with 64-stripe mutexes, and eliminate watcher lock nesting while bounding recent create tracking.
+- 29fdcc6: Add a "转换到本地文件" action to resource context menus and the detail drawer action bar for healthy direct-link URL resources (excluding web pages), downloading the file to a user-chosen path with live progress, converting the resource source to the saved local file path, wrapping the detail action bar at up to 3 buttons per row, and reusing the global replace-resource conflict dialog when the destination path is already owned by another resource.
+- 5639108: Refine Interweave drawer headers and narrow-viewport filter copy:
+  
+  - Move `ResourceAdvancedFilterDrawer` and `DetailDrawer` titles into `web-ui-drawer`'s native `slot="header"` so headers remain fixed during content scroll and participate in mobile bottom-sheet drag-to-close gestures.
+  - Shorten English tag match mode labels in `en.po` from `Match all (AND)` / `Match any (OR)` to `All (AND)` / `Any (OR)` to prevent row wrapping at 360px width.
+- cea37db: Polish the plain-text editor extension UI (icon-only undo/redo button group, stable non-jumping auto-save status, inherited preview drawer background, reset icon for revert, and accent caret driven by the new `ExtensionHost.ui.theme` capability), list all supported plain-text extensions in the manifest description, and refine the Extensions Center with header back/forward navigation, the unified extension icon, and an Apple-style Large Title.
+- d7aecfd: Reorder the filter bar dropdowns to type, status, and source, unify untagged and tag-exclusion filter copy, remove the redundant source section from the advanced filter drawer, fix stale availability status for inaccessible remote video/media URLs with deterministic 404/410 writeback and playback-error re-probing, and align gallery card fallback video icons and sizes with audio cards.
+- 9bacaa1: Unify Resource Library and Gallery filter panels and advanced filter drawers:
+  
+  - Add a collapsible filter panel toggle button to Gallery toolbar (`ui.galleryFilterOpen` persisted, `CommandToggleFilterBar` enabled on `/gallery`) while keeping Gallery media kind tabs (`image` / `video` / `audio`) in the top segmented control.
+  - Replace Resource Library's single-select kind dropdown and exposed tag combobox with a multi-select resource kind picker (`web-ui-multi-select`), consolidating tag filtering into the shared Advanced Filter Drawer while preserving the availability filter.
+  - Unify sort options across Library and Gallery (adding `tagName` sorting to Gallery and Go MCP) and extend the Go MCP filter contract with multi-select `kinds` (backward-compatible with `kind`).
+  - Switch all `<web-ui-segmented>` controls inside Advanced Filter Drawer cards to `variant="raised"`.
+- 0de2920: Consolidate media sniffing, ISOBMFF validation, and ICO decoding into internal/formatprobe with streaming container parsers, and optimize remote outbound HTTP pooling, bounded DNS caching, redirect header sanitization, and priority-preserving parallel favicon probing.
+- 244f05c: Scale gallery card loading and video buffering spinners dynamically with the rendered cover container's short edge across view size changes and window resizes.
+- 475c437: Optimize Interweave host, MCP middleware, extension asset serving, and system proxy hot paths: compact serial dock dispatcher queue, parallelize independent shutdown stages, split web preview pure policy helpers, add lock-free snapshot fast-path for Linux gsettings proxy cache hits, add bounded LRU cache and ETag/304 responses for non-JS extension assets under ADR-0020, and pool MCP request body buffers with lightweight request ID parsing.
+- 91df303: Replace per-read goroutine, channel, and timer allocation in the updater installer downloader with a single idle timer and context cancellation hook closing the response body, throttle native download progress callbacks to 60ms inside `progressWriter`, copy pooled MCP request body buffers before attaching them to `r.Body`, and add ETag cache invalidation coverage for modified static extension SVG assets.
+- 61bf914: Use the `box` variant for `web-ui-spinner` loading indicators in the resource preview drawer so spinners remain clearly visible over images and media surfaces.
+- 862f0ea: Enable progressive rendering and persistent disk-backed caching for remote URL image previews in the preview drawer:
+  
+  - Stream remote image previews through the Go asset handler with a bounded disk LRU cache (`512 MiB` high-water / `435 MiB` low-water / `50 MiB` single-file cap), permanent cache reuse across sessions, automatic invalidation on source URL replacement or deletion, and explicit `?refresh=1` manual reload via the preview drawer menu.
+  - Remove the opaque loading scrim and keep the cached thumbnail visible underneath while the full image streams in progressively, unmounting the thumbnail on load and shrinking the centered loading spinner.
+  - Decouple remote URL image preview state from `resource.updatedAt` mutations so unrelated metadata edits no longer tear down loaded images.
+- 4c6e3fc: Optimize Interweave SQLite storage, file path indexing, and concurrent library operations:
+  
+  - Configure SQLite WAL connection pragmas (`synchronous(NORMAL)`, `temp_store(MEMORY)`, bounded `cache_size`, `journal_size_limit`, `_txlock=immediate`), cap `MaxOpenConns`, add missing hot-path indexes, and drop redundant `idx_taggings_resource_id`.
+  - Add bounded chunked `IN (...)` query helpers across storage stores, single-transaction `DeleteExcept`, and `WithReadTx` snapshots for map/search reads.
+  - Introduce operation-scoped `filePathIndex` with directory-level symlink caching to eliminate repeated path resolution and full-table scans during sync moves and conflict checks.
+  - Parallelize `CreateResourcesBounded` media probing and `FingerprintRecorder` backfill stat/hashing, eliminate N+1 queries across sync/recovery/backfill paths, and fix the `batchID` cancellation entry race in `ResourceService`.
+- 4d5ce8d: Replace confirmation dialogs for single/batch resource deletion and manual sync exclusion removal with a 5-second undoable toast and global `Cmd/Ctrl+Z` shortcut.
+- fb835bf: Switch the advanced filter count to a `web-ui-badge` without accent text/icon coloring, style the AI filter chip with a colorful star icon and rainbow gradient text/border on a secondary background, swap the gallery card-size selector and selection toggle order, replace the sidebar Extensions icon with `lucidePuzzle`, remove the Extensions Center title icon, refine the centered C-end extension cards with larger corners and margins, add manifest `logo` support (relative path or URL) with an Apple-style SVG icon for `builtin.document-editor`, and add a placeholder "导入扩展包" button in the Extensions Center header.
+- cbf053a: Polish Interweave UI across extensions center, library/gallery filter panels, detail drawer, preview drawer, and dialogs:
+  
+  - Extensions center: right-aligned header action with accent `lucide:package-open` icon, `.wui-glass` cards, installed/available sections with Apple-style SVG icons and iOS corner radii, bottom-right status dot + switch, context menu (`update`, `export`, `uninstall` with confirm dialog) and disabled native context menu, equal-height placeholder card, and `web-ui-progress-circle` mock install progress.
+  - Filter panel & toolbar: move advanced filter before sort controls, move reset button and ordinary filter chips into the collapsible filter bar, drop redundant source/kind/availability prefixes, disable chips in selection mode, and inherit the advanced filter badge on the collapsed filter toggle.
+  - Detail drawer, preview drawer & dialogs: 3-column equal-width quick actions, tag card edit button moved to header, left-aligned reset button in advanced filter drawer, refined audio focus ring, monospace code blocks and relaxed line-height in markdown preview, unified dialog padding (`20px`), cleaner placeholders, plain right-aligned importing/restoring labels, and synced `wuchale` locale catalogs.
+- fe8800f: Upgrade Wails runtime and Go bindings to `v3.2.0` (`@wailsio/runtime@3.2.0`, `github.com/wailsapp/wails/v3 v3.2.0`), upgrade frontend dependencies, and guard `gallery-masonry` lane calculation against transient `NaN` widths from `@vueuse/core@15.1.0`.
+- ab3f3a3: Use resource-kind-specific unavailable icons (such as `no image`, `no video`, and `no audio`) instead of `no web` for failed or unavailable non-web network links across preview states and thumbnails, and show link-specific failure descriptions in the preview drawer for URL sources.
+- ae1eb63: Migrate frontend icon imports from `@greypan/web-ui/icons` to `@greypan/icons`.
+
 ## 0.3.0
 
 ### Minor Changes

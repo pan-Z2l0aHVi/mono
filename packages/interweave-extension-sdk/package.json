@@ -1,6 +1,6 @@
 {
   "name": "@greypan/interweave-extension-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript SDK, host contracts, and shared runtime constants for Interweave extensions",
   "license": "MIT",
   "author": {

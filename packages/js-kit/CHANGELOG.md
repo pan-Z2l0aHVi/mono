@@ -1,5 +1,15 @@
 # @greypan/js-kit
 
+## 6.0.0
+
+### Major Changes
+
+- 9cfffed: Rename the single-item queue API for clarity: `defineQueue` becomes `defineConsumeQueue`, `QueueOptions` / `QueueController` / `QueueConsumeResult` become `SingleQueueOptions` / `SingleQueueController` / `SingleQueueConsumeResult`, and the legacy `defineBatchEmitter` API (including `BatchEmitterOptions` and `BatchEmitterController`) is removed. `BatchSchedule` now uses `kind` instead of `mode` (`{ kind: 'microtask' }`, `{ kind: 'delay', ms }`).
+
+### Minor Changes
+
+- a07d4de: Add `defineBatchQueue` with immediate, microtask, macrotask, and delay batching, batch and in-flight limits, pause/resume/flush controls, per-item result promises, and void mode with `onBatchError`.
+
 ## 5.2.0
 
 ### Minor Changes
