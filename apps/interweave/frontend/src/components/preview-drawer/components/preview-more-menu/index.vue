@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import {
-  akarIconsMoreHorizontal,
-  icOutlineContentCopy,
-  lucideDownload,
-  lucideExternalLink,
-  lucideInfo,
-  lucideRotateCw
-} from '@greypan/icons'
+import { akarIconsMoreHorizontal } from '@greypan/icons/akar-icons'
+import { icOutlineContentCopy } from '@greypan/icons/ic'
+import { lucideDownload, lucideExternalLink, lucideInfo, lucideRotateCw } from '@greypan/icons/lucide'
 import type { WebUiDropdown } from '@greypan/web-ui'
 import { computed, ref } from 'vue'
 

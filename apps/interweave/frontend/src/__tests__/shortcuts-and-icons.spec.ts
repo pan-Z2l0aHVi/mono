@@ -1,12 +1,9 @@
 import '@greypan/web-ui'
 
-import {
-  akarIconsPause,
-  akarIconsPlay,
-  cooliconsHash,
-  lucideGalleryHorizontalEnd,
-  pepiconsPopHashCircle
-} from '@greypan/icons'
+import { akarIconsPause, akarIconsPlay } from '@greypan/icons/akar-icons'
+import { cooliconsHash } from '@greypan/icons/coolicons'
+import { lucideGalleryHorizontalEnd } from '@greypan/icons/lucide'
+import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 

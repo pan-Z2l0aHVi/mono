@@ -13,17 +13,13 @@ import {
   webUiLayoutAriaLabels,
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
+import { icOutlineMotionPhotosOff } from '@greypan/icons/ic'
+import { lucideLanguages, lucideMoon, lucideSun, lucideSunMoon, lucideX } from '@greypan/icons/lucide'
 import {
-  icOutlineMotionPhotosOff,
-  lucideSunMoon,
-  lucideLanguages,
-  lucideMoon,
-  lucideSun,
-  lucideX,
   materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded,
-  octiconMarkGithub24
-} from '@greypan/icons'
+  materialSymbolsMotionPhotosOnOutlineRounded
+} from '@greypan/icons/material-symbols'
+import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { useHead } from '@unhead/vue'

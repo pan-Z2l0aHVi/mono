@@ -1,4 +1,5 @@
-import { lucideDownload, lucideLanguages, lucideMoon, lucideSun, octiconMarkGithub24 } from '@greypan/icons'
+import { lucideDownload, lucideLanguages, lucideMoon, lucideSun } from '@greypan/icons/lucide'
+import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiSelect } from '@greypan/web-ui'
 import type { ChangeEvent } from 'react'
 

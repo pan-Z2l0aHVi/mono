@@ -2,7 +2,7 @@ import '..'
 import '../../../classes/glow.css'
 import '../../theme'
 
-import { iconmindSidebarOutlineRegular } from '@greypan/icons'
+import { iconmindSidebarOutlineRegular } from '@greypan/icons/iconmind'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 

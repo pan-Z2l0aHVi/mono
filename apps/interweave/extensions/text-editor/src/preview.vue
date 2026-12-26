@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { lucideRedo2, lucideUndo2, radixIconsReset } from '@greypan/icons'
+import { lucideRedo2, lucideUndo2 } from '@greypan/icons/lucide'
+import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { useRefHistory } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { lucideRefreshCw } from '@greypan/icons'
+import { lucideRefreshCw } from '@greypan/icons/lucide'
 import type {
   WebUiDialog,
   WebUiEvent,

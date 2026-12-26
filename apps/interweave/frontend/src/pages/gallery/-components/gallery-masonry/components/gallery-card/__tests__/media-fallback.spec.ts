@@ -1,4 +1,5 @@
-import { lucideFilm, tablerMovieOff } from '@greypan/icons'
+import { lucideFilm } from '@greypan/icons/lucide'
+import { tablerMovieOff } from '@greypan/icons/tabler'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'

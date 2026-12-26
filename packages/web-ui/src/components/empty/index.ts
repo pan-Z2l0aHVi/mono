@@ -1,6 +1,6 @@
 import '@/components/icon'
 
-import { andrsrxnInbox } from '@greypan/icons'
+import { andrsrxnInbox } from '@greypan/icons/andrsrxn'
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'

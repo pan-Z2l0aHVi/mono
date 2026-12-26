@@ -1,14 +1,9 @@
 import '@/components/button'
 import '@/components/icon'
 
-import {
-  lucideChevronLeft,
-  lucideChevronRight,
-  lucideMinus,
-  lucidePlus,
-  oouiClose,
-  radixIconsReset
-} from '@greypan/icons'
+import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus } from '@greypan/icons/lucide'
+import { oouiClose } from '@greypan/icons/ooui'
+import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

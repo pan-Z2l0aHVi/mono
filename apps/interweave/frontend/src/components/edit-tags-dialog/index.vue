@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { uixHashtagPlus } from '@greypan/icons'
+import { uixHashtagPlus } from '@greypan/icons/uix'
 import type { WebUiCombobox, WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 import { useForm } from '@tanstack/vue-form'
 import { ref, watch } from 'vue'

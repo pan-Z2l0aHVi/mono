@@ -1,7 +1,7 @@
 import '@/components/button'
 import '@/components/icon'
 
-import { jamCloseCircleF } from '@greypan/icons'
+import { jamCloseCircleF } from '@greypan/icons/jam'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

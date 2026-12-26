@@ -1,24 +1,19 @@
+import { cooliconsBoxOffRound, cooliconsBoxTaped } from '@greypan/icons/coolicons'
+import { fluentFolder24Filled, fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
+import { hugeiconsFileNotFound, hugeiconsLicenseNo, hugeiconsNoInternet } from '@greypan/icons/hugeicons'
+import { iconParkOutlineMacFinder } from '@greypan/icons/icon-park-outline'
 import {
-  cooliconsBoxOffRound,
-  cooliconsBoxTaped,
-  fluentMusicNoteOff220Regular,
-  hugeiconsFileNotFound,
-  hugeiconsLicenseNo,
-  hugeiconsNoInternet,
-  tablerMovieOff,
-  fluentFolder24Filled,
-  iconParkOutlineMacFinder,
   lucideCode,
-  lucideFolderOpen,
   lucideFile,
   lucideFileText,
   lucideFilm,
+  lucideFolderOpen,
   lucideGlobe,
   lucideLink,
-  lucideMusic,
-  vadivamImage,
-  vadivamImageOff
-} from '@greypan/icons'
+  lucideMusic
+} from '@greypan/icons/lucide'
+import { tablerMovieOff } from '@greypan/icons/tabler'
+import { vadivamImage, vadivamImageOff } from '@greypan/icons/vadivam'
 import { formatRelativeTime, timestampMilliseconds } from '@greypan/js-kit'
 
 import { currentLocale } from '@/i18n'

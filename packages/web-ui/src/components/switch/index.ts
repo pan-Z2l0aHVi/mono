@@ -1,6 +1,6 @@
 import '@/components/icon'
 
-import { lucideLoaderCircle } from '@greypan/icons'
+import { lucideLoaderCircle } from '@greypan/icons/lucide'
 import { html, LitElement, unsafeCSS, type PropertyValues } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { lucideFolderOpen, lucideLink, radixIconsReset } from '@greypan/icons'
+import { lucideFolderOpen, lucideLink } from '@greypan/icons/lucide'
+import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { computed } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'

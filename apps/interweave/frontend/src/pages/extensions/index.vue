@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import {
-  lucidePackageOpen,
-  lucidePlus,
-  lucidePuzzle,
-  lucideRefreshCw,
-  lucideUpload,
-  octiconTrash16
-} from '@greypan/icons'
+import { lucidePackageOpen, lucidePlus, lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
+import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiContextMenu, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { storeToRefs } from 'pinia'

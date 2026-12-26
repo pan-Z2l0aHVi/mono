@@ -3,12 +3,12 @@ import 'virtual:mdm-theme.css'
 
 import { DEFAULT_THEME_ACCENT, THEME_ACCENT_PRESETS } from '@greypan/doc-demo-kit'
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
+import { icOutlineMotionPhotosOff } from '@greypan/icons/ic'
+import { lucidePalette } from '@greypan/icons/lucide'
 import {
-  icOutlineMotionPhotosOff,
-  lucidePalette,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons'
+} from '@greypan/icons/material-symbols'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import type {
   WebUiButton,

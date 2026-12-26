@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { lucideInfo } from '@greypan/icons'
+import { lucideInfo } from '@greypan/icons/lucide'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 
 /*

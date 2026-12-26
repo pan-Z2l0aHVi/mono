@@ -1,7 +1,7 @@
 import '@/components/button'
 import '@/components/icon'
 
-import { oouiClose } from '@greypan/icons'
+import { oouiClose } from '@greypan/icons/ooui'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 

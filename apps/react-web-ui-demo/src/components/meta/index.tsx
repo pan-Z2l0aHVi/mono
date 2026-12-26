@@ -15,7 +15,7 @@ import {
   cooliconsHeading4Bulk,
   cooliconsHeading5Bulk,
   cooliconsHeading6Bulk
-} from '@greypan/icons'
+} from '@greypan/icons/coolicons'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import { createElement } from 'react'

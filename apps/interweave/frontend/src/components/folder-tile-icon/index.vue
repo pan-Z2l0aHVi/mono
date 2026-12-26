@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideFolder } from '@greypan/icons'
+import { lucideFolder } from '@greypan/icons/lucide'
 
 defineProps<{
   disabled?: boolean

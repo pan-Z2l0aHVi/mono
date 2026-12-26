@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import {
-  lucideChevronUp,
-  lucideGalleryHorizontalEnd,
-  lucideListFilter,
-  lucideSearch,
-  octiconTrash16
-} from '@greypan/icons'
+import { lucideChevronUp, lucideGalleryHorizontalEnd, lucideListFilter, lucideSearch } from '@greypan/icons/lucide'
+import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiEvent, WebUiInput, WebUiSegmented, WebUiSelect } from '@greypan/web-ui'
 import { computed, nextTick, ref } from 'vue'
 

@@ -54,7 +54,7 @@ slot-trigger 组件（popover、dropdown、collapse）把 `aria-expanded` / `ari
 
 ## 4. Icon 系统
 
-独立包 `@greypan/icons`（`packages/icons`）在构建时从 Iconify JSON 包生成带类型、可 Tree Shaking 的 icon 数据模块（`icons.used.json` 为清单，产物在 `packages/icons/src/generated/` 与 `packages/icons/src/index.ts` 不可手改），不引入 `iconify-icon` 运行时依赖；`@greypan/web-ui` 通过常规依赖消费该包。
+独立包 `@greypan/icons`（`packages/icons`）在构建期全量读取 `devDependencies` 中的 `@iconify-json/*` 数据包，直接输出按集拆分的 `dist/sets/<set>.{js,d.ts}` 与根入口 `dist/index.{js,d.ts}`（产物不入库 Git，带完整类型并支持按单图标 Tree Shaking），不引入 `iconify-icon` 运行时依赖；`@greypan/web-ui` 通过常规依赖消费该包。
 
 ## 5. 契约验证
 

@@ -2,13 +2,8 @@
 import '@/components/button'
 import '@/components/icon'
 
-import {
-  lucideInfo,
-  lucideTriangleAlert,
-  lucideCircleAlert,
-  heroiconsXMark16Solid,
-  heroiconsCheck16Solid
-} from '@greypan/icons'
+import { heroiconsCheck16Solid, heroiconsXMark16Solid } from '@greypan/icons/heroicons'
+import { lucideCircleAlert, lucideInfo, lucideTriangleAlert } from '@greypan/icons/lucide'
 import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'

@@ -114,11 +114,6 @@ export const HOST_SHARED_RUNTIME_MODULES: readonly HostSharedRuntimeModule[] = O
     peerRange: '>=0.1.0'
   }),
   Object.freeze({
-    specifier: '@greypan/icons',
-    runtimePath: 'runtime/icons.js',
-    peerRange: '>=0.1.0'
-  }),
-  Object.freeze({
     specifier: '@greypan/interweave-extension-sdk',
     runtimePath: 'runtime/extension-sdk.js',
     peerRange: '^0.1.0'

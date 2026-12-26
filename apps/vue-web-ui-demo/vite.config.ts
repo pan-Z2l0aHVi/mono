@@ -5,6 +5,7 @@ import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-me
 import {
   baseTestConfig,
   devHttpsPlugin,
+  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
@@ -134,6 +135,7 @@ export default defineConfig(({ command, mode }) => ({
     // strictPort 一起给出：本应用顶层 `server.host` 是 `true`，不显式钉回 loopback 时测试服务器
     // 会跟着绑通配地址。分配表与偏移见 docs/agents/build.md「浏览器测试端口与本地 HTTPS」。
     testPorts({ project: 'vue-web-ui-demo', testName: 'browser' }),
+    iconsSubpathPlugin(),
     wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
     // 文档：markdown 是唯一来源，dev 与 build 都由这个插件生成 `src/generated/**`。
     // 生成物同样受版本控制，测试档只判不改（不一致就让这次的测试红）；CI 在 Build 步之前还经

@@ -23,7 +23,8 @@ import {
   placeholder,
   type ViewUpdate
 } from '@codemirror/view'
-import { lucideRedo2, lucideUndo2, radixIconsReset } from '@greypan/icons'
+import { lucideRedo2, lucideUndo2 } from '@greypan/icons/lucide'
+import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 

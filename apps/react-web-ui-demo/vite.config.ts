@@ -5,6 +5,7 @@ import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-me
 import {
   baseTestConfig,
   devHttpsPlugin,
+  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
@@ -133,6 +134,7 @@ export default defineConfig(({ command, mode }) => ({
     // 会跟着绑通配地址，别的进程占着 127.0.0.1 上的同号端口也不会失败，页面可能被导到对面那份
     // 服务器上。分配表与偏移见 docs/agents/build.md「浏览器测试端口与本地 HTTPS」。
     testPorts({ project: 'react-web-ui-demo', testName: 'browser' }),
+    iconsSubpathPlugin(),
     // 壳文案编译期抽取/替换。wuchale 的 transform 声明了 `order: 'pre'`，所以无论它在这个数组里
     // 注册在哪，transform 都排在 React 插件（`enforce: 'pre'`）之前；它按 AST 改写源码并把文案
     // 换成运行时调用，JSX 一旦被 React 降级就再也认不出来了。

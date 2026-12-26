@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideArrowRight } from '@greypan/icons'
+import { lucideArrowRight } from '@greypan/icons/lucide'
 import type { WebUiContextMenu, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { storeToRefs } from 'pinia'

@@ -26,7 +26,15 @@
  * 直接引用它，不要复制条目。
  */
 export const webUiOptimizeDeps: string[] = [
-  '@greypan/web-ui > @greypan/icons',
+  '@greypan/web-ui > @greypan/icons/andrsrxn',
+  '@greypan/web-ui > @greypan/icons/codex',
+  '@greypan/web-ui > @greypan/icons/heroicons',
+  '@greypan/web-ui > @greypan/icons/iconmind',
+  '@greypan/web-ui > @greypan/icons/jam',
+  '@greypan/web-ui > @greypan/icons/lucide',
+  '@greypan/web-ui > @greypan/icons/ooui',
+  '@greypan/web-ui > @greypan/icons/pajamas',
+  '@greypan/web-ui > @greypan/icons/radix-icons',
   '@greypan/web-ui > lit',
   '@greypan/web-ui > @lit/context',
   '@greypan/web-ui > @floating-ui/dom',
@@ -99,12 +107,11 @@ export function webUiCodeSplittingGroups(): WebUiCodeSplittingGroup[] {
     },
     {
       name: 'web-ui-icons',
-      test: createIconsDistMatcher(String.raw`generated[\\/].*`),
+      test: createIconsDistMatcher(String.raw`sets[\\/].*`),
       priority: 25,
       tags: ['$initial'],
       includeDependenciesRecursively: false,
-      minShareCount: 2,
-      maxModuleSize: 16 * 1024
+      minShareCount: 2
     },
     {
       name: 'web-ui-shared',

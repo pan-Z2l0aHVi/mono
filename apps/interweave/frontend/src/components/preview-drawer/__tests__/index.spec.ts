@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { fluentMusicNoteOff220Regular, tablerMovieOff, vadivamImageOff } from '@greypan/icons'
+import { fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
+import { tablerMovieOff } from '@greypan/icons/tabler'
+import { vadivamImageOff } from '@greypan/icons/vadivam'
 import type { WebUiButton, WebUiDrawer, WebUiDropdown, WebUiIcon } from '@greypan/web-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'

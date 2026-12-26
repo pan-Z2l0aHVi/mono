@@ -2,7 +2,7 @@ import '@/components/button'
 import '@/components/drawer'
 import '@/components/icon'
 
-import { iconmindSidebarOutlineRegular } from '@greypan/icons'
+import { iconmindSidebarOutlineRegular } from '@greypan/icons/iconmind'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

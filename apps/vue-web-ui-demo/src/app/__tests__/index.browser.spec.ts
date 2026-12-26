@@ -1,15 +1,11 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
+import { lucideLanguages, lucideMoon, lucidePalette, lucideSun, lucideSunMoon } from '@greypan/icons/lucide'
 import {
-  lucideSunMoon,
-  lucideLanguages,
-  lucideMoon,
-  lucidePalette,
-  lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons'
+} from '@greypan/icons/material-symbols'
 import type { WebUiButton, WebUiIcon, WebUiProgress, WebUiSelect, WebUiTheme, WebUiToast } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { createHead } from '@unhead/vue/client'

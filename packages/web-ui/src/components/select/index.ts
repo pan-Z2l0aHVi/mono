@@ -1,7 +1,7 @@
 import '@/components/icon'
 
 import type { Placement } from '@floating-ui/dom'
-import { lucideChevronDown } from '@greypan/icons'
+import { lucideChevronDown } from '@greypan/icons/lucide'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

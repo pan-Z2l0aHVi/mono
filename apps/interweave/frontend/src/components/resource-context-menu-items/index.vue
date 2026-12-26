@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import { icOutlineContentCopy } from '@greypan/icons/ic'
 import {
-  icOutlineContentCopy,
   lucideArrowDownToLine,
   lucideDownload,
   lucideExternalLink,
   lucideImage,
   lucideInfo,
   lucidePenLine,
-  pepiconsPopHashCircle,
-  lucideRefreshCw,
-  octiconTrash16
-} from '@greypan/icons'
+  lucideRefreshCw
+} from '@greypan/icons/lucide'
+import { octiconTrash16 } from '@greypan/icons/octicon'
+import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
 import { computed } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'

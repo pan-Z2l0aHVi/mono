@@ -6,7 +6,7 @@ import {
   type ThemeAccent,
   type ThemeAccentId
 } from '@greypan/doc-demo-kit'
-import { lucideChevronDown, lucidePalette } from '@greypan/icons'
+import { lucideChevronDown, lucidePalette } from '@greypan/icons/lucide'
 import type { WebUiDropdown, WebUiEvent } from '@greypan/web-ui'
 import { ref } from 'vue'
 

@@ -35,6 +35,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./*": {
+      "types": "./dist/sets/*.d.ts",
+      "import": "./dist/sets/*.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -42,9 +46,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "vp pack",
-    "dev": "vp pack --watch --clean=false",
-    "generate-icons": "node --experimental-strip-types scripts/generate-icons.ts"
+    "build": "node --experimental-strip-types scripts/build-icons.ts"
   },
   "dependencies": {
     "@iconify/types": "catalog:"

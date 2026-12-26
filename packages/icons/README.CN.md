@@ -2,7 +2,7 @@
 
 [English](./README.md) | 简体中文
 
-从 `@iconify-json/*` 生成的可按需 Tree Shaking 的 `IconifyIcon` 图标数据模块，供 `@greypan/web-ui` 的 `<web-ui-icon>` 或其他兼容 Iconify 数据格式的渲染器使用。
+从全部已依赖的 `@iconify-json/*` 数据包统一转换生成的、可按需 Tree Shaking 的 `IconifyIcon` 图标数据模块，供 `@greypan/web-ui` 的 `<web-ui-icon>` 及其他兼容 Iconify 数据格式的渲染器使用。
 
 ## 安装
 
@@ -10,25 +10,28 @@
 pnpm add @greypan/icons
 ```
 
-## 使用方式
+## 使用
 
-按需导入所需图标。每个图标均为独立 ESM 模块且声明 `"sideEffects": false`，打包器会自动剔除未使用的图标：
+支持从根入口或按图标集子路径（`@greypan/icons/<set>`）导入。两者均声明 `"sideEffects": false` 且仅导出纯静态对象，构建工具会自动按单图标 Tree Shaking；大型项目推荐优先使用子路径导入，以降低 IDE 类型检查与 dev 预打包开销：
 
 ```ts
+// 根入口（全量图标集）
 import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
+// 按图标集子路径导入（推荐）
+import { lucideSearch } from '@greypan/icons/lucide'
 ```
 
-将导入的 `IconifyIcon` 数据对象直接传给 `<web-ui-icon>`：
+将导入的 `IconifyIcon` 数据对象直接传入 `<web-ui-icon>`：
 
 ```tsx
 <web-ui-icon icon={lucideSearch}></web-ui-icon>
 ```
 
-## 新增图标
+## 新增图标集
 
-1. 在 `icons.used.json` 中登记 `<set>:<name>`（若引入新图标集，同步将 `@iconify-json/<set>` 加入 `devDependencies`）。
-2. 运行 `pnpm --filter @greypan/icons run generate-icons` 重新生成 `src/generated/` 与 `src/index.ts`。
+1. 在 `packages/icons/package.json` 的 `devDependencies` 中添加 `@iconify-json/<set>`（通过工作区 `catalog:`）。
+2. 运行 `pnpm exec turbo build --filter=@greypan/icons` 生成 `dist/sets/<set>.{js,d.ts}` 与 `dist/index.{js,d.ts}`。
 
-## License
+## 许可证
 
 MIT

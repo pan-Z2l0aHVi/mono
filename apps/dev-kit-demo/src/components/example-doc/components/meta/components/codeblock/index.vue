@@ -15,14 +15,14 @@ import {
   type CodeblockVariant,
   type TsJsFlavor
 } from '@greypan/doc-demo-kit'
+import { akarIconsCircleCheck } from '@greypan/icons/akar-icons'
 import {
-  akarIconsCircleCheck,
   lucideChevronDown,
   lucideChevronUp,
   lucideCircleAlert,
   lucideCopy,
   lucideRotateCcw
-} from '@greypan/icons'
+} from '@greypan/icons/lucide'
 import type { MetaNode } from '@greypan/md-to-meta'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'

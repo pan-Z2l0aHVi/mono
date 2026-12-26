@@ -33,10 +33,14 @@
     "minimatch": "catalog:"
   },
   "peerDependencies": {
+    "@greypan/icons": "workspace:*",
     "axe-core": "catalog:",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {
+    "@greypan/icons": {
+      "optional": true
+    },
     "axe-core": {
       "optional": true
     },
@@ -45,6 +49,7 @@
     }
   },
   "devDependencies": {
+    "@greypan/icons": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@total-typescript/shoehorn": "catalog:",
     "axe-core": "catalog:",
