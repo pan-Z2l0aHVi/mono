@@ -22,6 +22,9 @@
   }
 }
 
+/* 可选：仅匹配 web-ui-layout[mobile] 及其后代；同级 Dialog/Drawer 请改用 JS mobile 状态绑定 */
+@custom-variant mobile (&:where(web-ui-layout[mobile], web-ui-layout[mobile] *));
+
 /* 可选：将字号语义对齐 web-ui 四档 px 令牌 */
 @theme inline {
   --text-xs: var(--wui-font-size-caption, 12px);

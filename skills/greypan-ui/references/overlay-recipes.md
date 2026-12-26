@@ -77,7 +77,8 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     :placement="placement"
     :draggable="mobile || undefined"
     .ariaDialogLabel="'面板标题'"
-    class="[--wui-drawer-width:360px] [--wui-drawer-content-padding-top:0px] mobile:[--wui-drawer-height:85vh] mobile:[--wui-drawer-inset:0px]"
+    class="[--wui-drawer-width:360px] [--wui-drawer-content-padding-top:0px]"
+    :class="mobile ? '[--wui-drawer-height:85vh] [--wui-drawer-inset:0px]' : undefined"
     @open-change="handleOpenChange"
   >
     <div slot="header" class="min-w-0 truncate text-[length:var(--wui-font-size-title,18px)] font-semibold leading-[1.2]">
@@ -120,7 +121,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 </template>
 ```
 
-> 关键说明：应用壳级 `Dialog` / `Drawer` 放在 `web-ui-layout` 的**同级节点**，不要放进未具名 `slot` 的 `web-ui-layout` light DOM 子树。
+> 关键说明：应用壳级 `Dialog` / `Drawer` 放在 `web-ui-layout` 的**同级节点**，不要放进未具名 `slot` 的 `web-ui-layout` light DOM 子树。正因如此，同级浮层的窄屏样式应由宿主 `mobile` 状态直接切换（如上方 `:class`），不要依赖仅匹配 `web-ui-layout[mobile]` 后代的 `mobile:` 变体。
 
 ## 3. `ContextMenu` 锚定浮层
 
