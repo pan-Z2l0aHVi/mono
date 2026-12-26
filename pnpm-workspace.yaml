@@ -164,7 +164,6 @@ peerDependencyRules:
     vite: '*'
 
 allowBuilds:
-  core-js: false
   msw: false
   vue-demi: false
 

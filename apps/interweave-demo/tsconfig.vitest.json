@@ -15,6 +15,6 @@
     "../interweave/frontend/typed-router.d.ts"
   ],
   "compilerOptions": {
-    "types": ["node", "jsdom", "vite/client"]
+    "types": ["node", "vite/client"]
   }
 }

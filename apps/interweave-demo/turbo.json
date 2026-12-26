@@ -18,6 +18,7 @@
         "$TURBO_ROOT$/apps/interweave/frontend/index.html",
         "$TURBO_ROOT$/apps/interweave/frontend/auto-imports.d.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/typed-router.d.ts",
+        "$TURBO_ROOT$/apps/interweave/frontend/extensions-vite-plugin.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/src/**",
         "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
       ]
@@ -27,6 +28,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
+        "$TURBO_ROOT$/apps/interweave/frontend/extensions-vite-plugin.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/src/**",
         "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
       ]
