@@ -253,4 +253,139 @@ await withTempRepo({ 'vite.config.ts': 'export default {}\n' }, async root => {
   assert.match(invalidResult.error, /vue-lint-not-ignored:.*unable to resolve lint\.ignorePatterns/)
 })
 
+// 4. Vitest TURBO_HASH maxWorkers guard: accepts baseTestConfig(), fileParallelism: false, inline isTurbo (both
+//    satisfies UserConfig and functional defineConfig), and static maxWorkers <= 2.
+await withTempRepo(
+  {
+    'vite.config.ts': 'export default {}\n',
+    'packages/via-base/package.json': JSON.stringify({
+      name: '@greypan/via-base',
+      scripts: { test: 'node scripts/sync.mjs && vp test run' }
+    }),
+    'packages/via-base/vite.config.ts': `
+      import { baseTestConfig } from '@greypan/monorepo-kit/vite'
+      export default { test: { ...baseTestConfig() } }
+    `,
+    'packages/via-serial/package.json': JSON.stringify({
+      name: '@greypan/via-serial',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/via-serial/vite.config.ts': `
+      export default { test: { fileParallelism: false } }
+    `,
+    'packages/via-inline/package.json': JSON.stringify({
+      name: '@greypan/via-inline',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/via-inline/vite.config.ts': `
+      const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
+      export default { test: { ...(isTurbo ? { maxWorkers: 2 } : {}) } } satisfies Record<string, unknown>
+    `,
+    'packages/via-fn/package.json': JSON.stringify({
+      name: '@greypan/via-fn',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/via-fn/vite.config.ts': `
+      import { defineConfig } from 'vite-plus'
+      const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
+      export default defineConfig(({ command, mode }) => ({
+        test: { ...(isTurbo ? { maxWorkers: 2 } : {}) }
+      }))
+    `,
+    'packages/via-static/package.json': JSON.stringify({
+      name: '@greypan/via-static',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/via-static/vitest.config.ts': `
+      export default { test: { maxWorkers: 1 } }
+    `
+  },
+  async root => {
+    const result = await defineToolchainGuards({
+      vueApps: [],
+      typeFixtureApps: [],
+      loadViteConfig: async () => ({ lint: { ignorePatterns: [] } })
+    })
+      .make({ root, env: {} })
+      .run()
+    assert.deepEqual(result, { ok: true })
+  }
+)
+
+// 5. Vitest TURBO_HASH maxWorkers guard: rejects missing config, missing cap, post-spread override, inverted ternary,
+//    negated TURBO_HASH condition, non-positive maxWorkers, and maxWorkers > 2 in either branch.
+await withTempRepo(
+  {
+    'vite.config.ts': 'export default {}\n',
+    'packages/no-cfg/package.json': JSON.stringify({
+      name: '@greypan/no-cfg',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/no-cap/package.json': JSON.stringify({
+      name: '@greypan/no-cap',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/no-cap/vite.config.ts': `
+      export default { test: { reporters: ['agent'] } }
+    `,
+    'packages/override-base/package.json': JSON.stringify({
+      name: '@greypan/override-base',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/override-base/vite.config.ts': `
+      import { baseTestConfig } from '@greypan/monorepo-kit/vite'
+      export default { test: { ...baseTestConfig(), maxWorkers: 4 } }
+    `,
+    'packages/inverted-ternary/package.json': JSON.stringify({
+      name: '@greypan/inverted-ternary',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/inverted-ternary/vite.config.ts': `
+      const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
+      export default { test: { ...(isTurbo ? {} : { maxWorkers: 2 }) } }
+    `,
+    'packages/negated-cond/package.json': JSON.stringify({
+      name: '@greypan/negated-cond',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/negated-cond/vite.config.ts': `
+      const isTurbo = !process.env.TURBO_HASH?.trim()
+      export default { test: { ...(isTurbo ? { maxWorkers: 2 } : {}) } }
+    `,
+    'packages/zero-workers/package.json': JSON.stringify({
+      name: '@greypan/zero-workers',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/zero-workers/vite.config.ts': `
+      const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
+      export default { test: { ...(isTurbo ? { maxWorkers: 0 } : {}) } }
+    `,
+    'packages/bad-false-branch/package.json': JSON.stringify({
+      name: '@greypan/bad-false-branch',
+      scripts: { test: 'vp test run' }
+    }),
+    'packages/bad-false-branch/vite.config.ts': `
+      const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
+      export default { test: { ...(isTurbo ? { maxWorkers: 2 } : { maxWorkers: 4 }) } }
+    `
+  },
+  async root => {
+    const result = await defineToolchainGuards({
+      vueApps: [],
+      typeFixtureApps: [],
+      loadViteConfig: async () => ({ lint: { ignorePatterns: [] } })
+    })
+      .make({ root, env: {} })
+      .run()
+    assert.equal(result.ok, false)
+    assert.match(result.error, /vitest-turbo-max-workers:.*no-cfg.*without a vite\/vitest config/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*no-cap\/vite\.config\.ts.*must cap Vitest workers/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*override-base\/vite\.config\.ts.*between 1 and 2/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*inverted-ternary\/vite\.config\.ts.*must cap Vitest workers/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*negated-cond\/vite\.config\.ts.*must cap Vitest workers/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*zero-workers\/vite\.config\.ts.*between 1 and 2/)
+    assert.match(result.error, /vitest-turbo-max-workers:.*bad-false-branch\/vite\.config\.ts.*between 1 and 2/)
+  }
+)
+
 console.log('scripts/policies/toolchain-guards.test.mjs: all assertions passed')

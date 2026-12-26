@@ -17,6 +17,15 @@ const DEFAULT_TYPE_FIXTURE_APPS = ['apps/react-web-ui-demo', 'apps/vue-web-ui-de
 const VUE_PROBE_PATHS = ['apps/vue-web-ui-demo/src/App.vue', 'packages/web-ui/src/foo.vue']
 const TS_NO_INPUTS_FOUND = 18003
 const ATTACHMENTS_DIR = '.vitest-attachments'
+const MAX_TURBO_WORKERS = 2
+const VITEST_CONFIG_CANDIDATES = [
+  'vite.config.ts',
+  'vite.config.mts',
+  'vite.config.mjs',
+  'vitest.config.ts',
+  'vitest.config.mts',
+  'vitest.config.mjs'
+]
 
 function checkNoTurboWatch(root) {
   const errors = []
@@ -454,9 +463,197 @@ function checkVitestBrowserConfigs(root) {
   return errors
 }
 
+function collectTopLevelConstBindings(sourceFile) {
+  const bindings = new Map()
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isVariableStatement(stmt)) continue
+    if (!(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const decl of stmt.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.initializer) {
+        bindings.set(decl.name.text, decl.initializer)
+      }
+    }
+  }
+  return bindings
+}
+
+function isProcessEnvTurboHashAccess(expr) {
+  const unwrapped = unwrapExpression(expr)
+  if (!unwrapped) return false
+  if (
+    ts.isCallExpression(unwrapped) &&
+    ts.isPropertyAccessExpression(unwrapped.expression) &&
+    unwrapped.expression.name.text === 'trim' &&
+    unwrapped.arguments.length === 0
+  ) {
+    return isProcessEnvTurboHashAccess(unwrapped.expression.expression)
+  }
+  if (ts.isPropertyAccessExpression(unwrapped) && unwrapped.name.text === 'TURBO_HASH') {
+    const envExpr = unwrapExpression(unwrapped.expression)
+    return Boolean(
+      envExpr &&
+      ts.isPropertyAccessExpression(envExpr) &&
+      envExpr.name.text === 'env' &&
+      ts.isIdentifier(unwrapExpression(envExpr.expression)) &&
+      unwrapExpression(envExpr.expression).text === 'process'
+    )
+  }
+  if (
+    ts.isElementAccessExpression(unwrapped) &&
+    unwrapped.argumentExpression &&
+    ts.isStringLiteral(unwrapExpression(unwrapped.argumentExpression)) &&
+    unwrapExpression(unwrapped.argumentExpression).text === 'TURBO_HASH'
+  ) {
+    const envExpr = unwrapExpression(unwrapped.expression)
+    return Boolean(
+      envExpr &&
+      ts.isPropertyAccessExpression(envExpr) &&
+      envExpr.name.text === 'env' &&
+      ts.isIdentifier(unwrapExpression(envExpr.expression)) &&
+      unwrapExpression(envExpr.expression).text === 'process'
+    )
+  }
+  return false
+}
+
+function isPositiveTurboHashCondition(expr, bindings, seen = new Set()) {
+  const unwrapped = unwrapExpression(expr)
+  if (!unwrapped) return false
+  if (isProcessEnvTurboHashAccess(unwrapped)) return true
+  if (ts.isIdentifier(unwrapped)) {
+    if (seen.has(unwrapped.text)) return false
+    const bound = bindings.get(unwrapped.text)
+    if (!bound) return false
+    const nextSeen = new Set(seen)
+    nextSeen.add(unwrapped.text)
+    return isPositiveTurboHashCondition(bound, bindings, nextSeen)
+  }
+  if (
+    ts.isCallExpression(unwrapped) &&
+    ts.isIdentifier(unwrapped.expression) &&
+    unwrapped.expression.text === 'Boolean' &&
+    unwrapped.arguments.length === 1
+  ) {
+    return isPositiveTurboHashCondition(unwrapped.arguments[0], bindings, seen)
+  }
+  if (ts.isPrefixUnaryExpression(unwrapped) && unwrapped.operator === ts.SyntaxKind.ExclamationToken) {
+    const inner = unwrapExpression(unwrapped.operand)
+    if (inner && ts.isPrefixUnaryExpression(inner) && inner.operator === ts.SyntaxKind.ExclamationToken) {
+      return isPositiveTurboHashCondition(inner.operand, bindings, seen)
+    }
+    return false
+  }
+  return false
+}
+
+function parseValidMaxWorkers(expr) {
+  const unwrapped = unwrapExpression(expr)
+  if (!unwrapped || !ts.isNumericLiteral(unwrapped)) return null
+  const value = Number(unwrapped.text)
+  if (!Number.isInteger(value) || value < 1 || value > MAX_TURBO_WORKERS) return null
+  return value
+}
+
+function inspectObjectMaxWorkers(obj, errors, configRel) {
+  let hasValid = false
+  for (const prop of obj.properties) {
+    if (ts.isShorthandPropertyAssignment(prop) && getPropertyNameText(prop.name) === 'maxWorkers') {
+      errors.push(
+        `vitest-turbo-max-workers: ${configRel} test.maxWorkers must be an integer literal between 1 and ${MAX_TURBO_WORKERS} (mirror packages/monorepo-kit/src/vite/defaults.ts)`
+      )
+    } else if (ts.isPropertyAssignment(prop) && getPropertyNameText(prop.name) === 'maxWorkers') {
+      if (parseValidMaxWorkers(prop.initializer) === null) {
+        errors.push(
+          `vitest-turbo-max-workers: ${configRel} test.maxWorkers must be an integer literal between 1 and ${MAX_TURBO_WORKERS} (mirror packages/monorepo-kit/src/vite/defaults.ts)`
+        )
+      } else {
+        hasValid = true
+      }
+    }
+  }
+  return hasValid
+}
+
+function checkVitestTurboMaxWorkers(root) {
+  const errors = []
+  for (const rel of walkFiles(root, root)) {
+    if (rel === 'package.json' || !rel.endsWith('/package.json')) continue
+    const pkg = readJson(path.join(root, rel))
+    const scripts = pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {}
+    const rawTest = typeof scripts.test === 'string' ? scripts.test : ''
+    if (!rawTest) continue
+    const effective = expandPnpmRun(rawTest, scripts, new Set(['test']))
+    const runsVpTest = splitCommandSegments(effective).some(seg => /^vp\s+test(?:\s|$)/.test(seg))
+    if (!runsVpTest) continue
+
+    const dirRel = path.posix.dirname(rel)
+    const configFile = VITEST_CONFIG_CANDIDATES.find(name => fs.existsSync(path.join(root, dirRel, name)))
+    if (!configFile) {
+      errors.push(
+        `vitest-turbo-max-workers: ${dirRel} runs "vp test" without a vite/vitest config file capping maxWorkers under TURBO_HASH (see packages/monorepo-kit/src/vite/defaults.ts)`
+      )
+      continue
+    }
+
+    const configRel = `${dirRel}/${configFile}`
+    const configAbs = path.join(root, configRel)
+    const source = fs.readFileSync(configAbs, 'utf8')
+    const sf = ts.createSourceFile(configAbs, source, ts.ScriptTarget.Latest, true)
+    const configObj = extractConfigObjectLiteral(sf)
+    const testProp = configObj ? getObjectProperty(configObj, 'test') : undefined
+    const testObj = testProp && ts.isPropertyAssignment(testProp) ? unwrapExpression(testProp.initializer) : undefined
+    if (!testObj || !ts.isObjectLiteralExpression(testObj)) {
+      errors.push(
+        `vitest-turbo-max-workers: ${configRel} must define a test config capping maxWorkers <= ${MAX_TURBO_WORKERS} under TURBO_HASH (see packages/monorepo-kit/src/vite/defaults.ts)`
+      )
+      continue
+    }
+
+    const bindings = collectTopLevelConstBindings(sf)
+    let hasControlledConcurrency = inspectObjectMaxWorkers(testObj, errors, configRel)
+
+    for (const prop of testObj.properties) {
+      if (ts.isSpreadAssignment(prop)) {
+        const spreadExpr = unwrapExpression(prop.expression)
+        if (!spreadExpr) continue
+        if (isBaseTestConfigCall(spreadExpr)) {
+          hasControlledConcurrency = true
+        } else if (ts.isConditionalExpression(spreadExpr)) {
+          const whenTrue = unwrapExpression(spreadExpr.whenTrue)
+          const whenFalse = unwrapExpression(spreadExpr.whenFalse)
+          const trueValid =
+            whenTrue && ts.isObjectLiteralExpression(whenTrue)
+              ? inspectObjectMaxWorkers(whenTrue, errors, configRel)
+              : false
+          if (whenFalse && ts.isObjectLiteralExpression(whenFalse)) {
+            inspectObjectMaxWorkers(whenFalse, errors, configRel)
+          }
+          if (isPositiveTurboHashCondition(spreadExpr.condition, bindings) && trueValid) {
+            hasControlledConcurrency = true
+          }
+        }
+      } else if (
+        ts.isPropertyAssignment(prop) &&
+        getPropertyNameText(prop.name) === 'fileParallelism' &&
+        unwrapExpression(prop.initializer)?.kind === ts.SyntaxKind.FalseKeyword
+      ) {
+        hasControlledConcurrency = true
+      }
+    }
+
+    if (!hasControlledConcurrency) {
+      errors.push(
+        `vitest-turbo-max-workers: ${configRel} must cap Vitest workers under TURBO_HASH (via ...baseTestConfig(), fileParallelism: false, or ...(isTurbo ? { maxWorkers: ${MAX_TURBO_WORKERS} } : {}); see packages/monorepo-kit/src/vite/defaults.ts)`
+      )
+    }
+  }
+  return errors
+}
+
 /**
  * 校验工具链配置不变量：禁止 turbo watch、Vue 应用在 vp build 前执行 vue-tsc、vite.config.ts 不忽略 .vue、
- * type-fixtures tsconfig 保持 types: [] 及接线完整、browserslist/pack.target 对齐、浏览器 Vitest 端口与证据配置不变量。
+ * type-fixtures tsconfig 保持 types: [] 及接线完整、browserslist/pack.target 对齐、浏览器 Vitest 端口与证据配置不变量、
+ * 以及所有运行 vp test 的 workspace 包在 TURBO_HASH 下受 maxWorkers <= 2 或 fileParallelism: false 约束。
  *
  * @param {{
  *   vueApps?: readonly string[],
@@ -477,7 +674,8 @@ export function defineToolchainGuards(options = {}) {
           ...(await checkVueNotIgnoredInViteConfig(ctx.root, options.loadViteConfig)),
           ...checkTypeFixturesTsconfig(ctx.root, typeFixtureApps),
           ...checkBrowserslistAndPackTarget(ctx.root),
-          ...checkVitestBrowserConfigs(ctx.root)
+          ...checkVitestBrowserConfigs(ctx.root),
+          ...checkVitestTurboMaxWorkers(ctx.root)
         ]
         return errors.length > 0 ? { ok: false, error: errors.join('\n') } : { ok: true }
       }

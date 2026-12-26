@@ -6,6 +6,7 @@ import { defineConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
 
 const HOST_SHARED_EXTERNALS = HOST_SHARED_RUNTIME_MODULES.map(item => item.specifier)
 
@@ -38,6 +39,7 @@ export default defineConfig(({ command, mode }) => ({
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
-    include: ['src/**/*.spec.ts']
+    include: ['src/**/*.spec.ts'],
+    ...(isTurbo ? { maxWorkers: 2 } : {})
   }
 }))

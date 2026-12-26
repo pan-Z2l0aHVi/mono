@@ -4,6 +4,7 @@ import { defineConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
 const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
 
 export default defineConfig({
   pack: {
@@ -25,6 +26,7 @@ export default defineConfig({
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
-    include: ['src/**/*.spec.ts']
+    include: ['src/**/*.spec.ts'],
+    ...(isTurbo ? { maxWorkers: 2 } : {})
   }
 })
