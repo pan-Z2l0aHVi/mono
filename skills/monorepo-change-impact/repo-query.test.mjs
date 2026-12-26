@@ -606,4 +606,191 @@ try {
   fs.rmSync(sparseFixture, { recursive: true, force: true })
 }
 
+// contract 输出确定性 semverPolicy（0.x vs >=1.0.0）与 publishedConsumers。
+const sdkSemverContract = JSON.parse(run('contract', '--json', '@greypan/interweave-extension-sdk'))
+assert.equal(sdkSemverContract.package.preMajor, true)
+assert.equal(sdkSemverContract.semverPolicy.breakingBump, 'minor')
+assert.equal(sdkSemverContract.semverPolicy.changesetPrefix, 'BREAKING:')
+
+const webUiSemverContract = JSON.parse(run('contract', '--json', '@greypan/web-ui'))
+assert.equal(webUiSemverContract.package.preMajor, false)
+assert.equal(webUiSemverContract.semverPolicy.breakingBump, 'major')
+assert.ok(webUiSemverContract.publishedConsumers.includes('@greypan/codeblock-sandbox'))
+
+// md-to-meta 生成物联动：改包 docs/*.md 触发 required，改包源码触发 recommended，且不误报无关 demo。
+const webUiDocPlan = JSON.parse(run('verify', '--json', 'packages/web-ui/docs/dialog.md'))
+assert.ok(
+  webUiDocPlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/react-web-ui-demo run check-generated'
+  )
+)
+assert.ok(
+  webUiDocPlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/vue-web-ui-demo run check-generated'
+  )
+)
+assert.ok(
+  !webUiDocPlan.verification.some(item => item.command === 'pnpm --filter @greypan/dev-kit-demo run check-generated'),
+  'web-ui docs must not falsely trigger dev-kit-demo check-generated'
+)
+assert.ok(webUiDocPlan.verification.some(item => item.level === 'required' && item.command === 'pnpm run check-codeblocks'))
+assert.ok(
+  webUiDocPlan.verification.some(item => item.level === 'required' && item.command === 'pnpm run check-generated-parity')
+)
+
+const browserKitCopyPlan = JSON.parse(run('verify', '--json', 'packages/browser-kit/src/copy/index.ts'))
+assert.ok(
+  browserKitCopyPlan.verification.some(
+    item => item.level === 'recommended' && item.command === 'pnpm --filter @greypan/dev-kit-demo run check-generated'
+  )
+)
+assert.ok(
+  browserKitCopyPlan.requiredEvidence.some(
+    item => item.kind === 'generator' && item.location === 'apps/dev-kit-demo/src/generated/**'
+  )
+)
+
+// Go 扩展后端与扩展 SDK 跨语言契约覆盖。
+const goExtPlan = JSON.parse(run('verify', '--json', 'apps/interweave/backend/extensions/types.go'))
+assert.ok(
+  goExtPlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm exec turbo build --filter=@greypan/interweave-frontend'
+  )
+)
+assert.ok(
+  goExtPlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/interweave test'
+  )
+)
+
+const sdkVerifyPlan = JSON.parse(run('verify', '--json', 'packages/interweave-extension-sdk/src/index.ts'))
+assert.ok(
+  sdkVerifyPlan.requiredEvidence.some(
+    item => item.kind === 'cross-language' && item.location.includes('apps/interweave/backend/extensions/')
+  )
+)
+assert.ok(
+  sdkVerifyPlan.verification.some(
+    item => item.level === 'recommended' && item.command === 'pnpm --filter @greypan/interweave test'
+  )
+)
+
+
+// publishedConsumers 负向隔离：私有 demo 不得出现在 publishedConsumers 中。
+assert.ok(
+  !webUiSemverContract.publishedConsumers.includes('@greypan/react-web-ui-demo'),
+  'private consumer must not appear in publishedConsumers'
+)
+
+// README.CN.md 与 CHANGELOG.md 同样触发 required check-generated；无 md-to-meta 消费者的包不误触发。
+for (const docFile of ['packages/web-ui/README.CN.md', 'packages/web-ui/README.en.md', 'packages/web-ui/CHANGELOG.md']) {
+  const plan = JSON.parse(run('verify', '--json', docFile))
+  assert.ok(
+    plan.verification.some(
+      item => item.level === 'required' && item.command === 'pnpm --filter @greypan/react-web-ui-demo run check-generated'
+    ),
+    `${docFile} must trigger required react-web-ui-demo check-generated`
+  )
+}
+assert.ok(
+  !sdkVerifyPlan.verification.some(item => item.command.includes('check-generated')),
+  'package without md-to-meta consumer must not trigger check-generated'
+)
+
+// Go extensions_bridge.go 触发 Wails 构建与 Go 测试；_test.go 负向不触发。
+const goBridgePlan = JSON.parse(run('verify', '--json', 'apps/interweave/extensions_bridge.go'))
+assert.ok(
+  goBridgePlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm exec turbo build --filter=@greypan/interweave-frontend'
+  )
+)
+assert.ok(
+  goBridgePlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/interweave test'
+  )
+)
+
+const goExtTestPlan = JSON.parse(run('verify', '--json', 'apps/interweave/backend/extensions/extensions_test.go'))
+assert.ok(
+  !goExtTestPlan.verification.some(item => item.command === 'pnpm exec turbo build --filter=@greypan/interweave-frontend'),
+  '_test.go must not trigger Wails frontend bindings build'
+)
+assert.ok(
+  !goExtTestPlan.verification.some(
+    item => item.level === 'required' && item.command === 'pnpm --filter @greypan/interweave test'
+  ),
+  '_test.go must not trigger required Wails public API Go test gate'
+)
+
+// 隔离 fixture 验证：README*.md 通配写法命中、注释内路径不误报、以及稀疏检出下从 Git index/HEAD 读取 vite.config.ts。
+const mdMetaFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-query-md-meta-'))
+try {
+  const mdEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'test',
+    GIT_AUTHOR_EMAIL: 'test@example.com',
+    GIT_COMMITTER_NAME: 'test',
+    GIT_COMMITTER_EMAIL: 'test@example.com'
+  }
+  const writeFixture = (rel, content) => {
+    const abs = path.join(mdMetaFixture, rel)
+    fs.mkdirSync(path.dirname(abs), { recursive: true })
+    fs.writeFileSync(abs, content)
+  }
+  writeFixture('package.json', JSON.stringify({ name: 'fixture-root', private: true, scripts: { 'check-codeblocks': 'echo ok' } }))
+  writeFixture('pnpm-workspace.yaml', 'packages:\n  - packages/*\n  - apps/*\n')
+  writeFixture('packages/alpha/package.json', JSON.stringify({ name: '@fixture/alpha', version: '1.0.0' }))
+  writeFixture('packages/alpha/README.md', '# Alpha\n')
+  writeFixture('packages/ignored/package.json', JSON.stringify({ name: '@fixture/ignored', version: '1.0.0' }))
+  writeFixture('packages/ignored/docs/guide.md', '# Ignored\n')
+  writeFixture(
+    'apps/demo/package.json',
+    JSON.stringify({
+      name: '@fixture/demo',
+      private: true,
+      scripts: { 'check-generated': 'echo ok' },
+      dependencies: { '@fixture/alpha': 'workspace:*', '@fixture/ignored': 'workspace:*' }
+    })
+  )
+  writeFixture(
+    'apps/demo/vite.config.ts',
+    [
+      '// comment referencing ../../packages/ignored/docs/*.md should not match',
+      '/* block comment ../../packages/ignored/docs/*.md */',
+      "export default { input: '../../packages/alpha/README*.md' }"
+    ].join('\n')
+  )
+  execFileSync('git', ['init'], { cwd: mdMetaFixture, env: mdEnv, stdio: 'ignore' })
+  execFileSync('git', ['add', '.'], { cwd: mdMetaFixture, env: mdEnv, stdio: 'ignore' })
+  execFileSync('git', ['commit', '-m', 'init'], { cwd: mdMetaFixture, env: mdEnv, stdio: 'ignore' })
+
+  // 删除磁盘上的 apps/demo/vite.config.ts 模拟稀疏检出
+  fs.rmSync(path.join(mdMetaFixture, 'apps/demo/vite.config.ts'))
+
+  const alphaPlan = JSON.parse(run('verify', '--root', mdMetaFixture, '--json', 'packages/alpha/README.md'))
+  assert.ok(
+    alphaPlan.verification.some(
+      item => item.level === 'required' && item.command === 'pnpm --filter @fixture/demo run check-generated'
+    ),
+    'README*.md glob in sparse vite.config.ts must trigger required check-generated'
+  )
+  const ignoredPlan = JSON.parse(run('verify', '--root', mdMetaFixture, '--json', 'packages/ignored/docs/guide.md'))
+  assert.ok(
+    !ignoredPlan.verification.some(item => item.command === 'pnpm --filter @fixture/demo run check-generated'),
+    'commented-out package path in vite.config.ts must not trigger check-generated'
+  )
+} finally {
+  fs.rmSync(mdMetaFixture, { recursive: true, force: true })
+}
+
+// 同时改动 Go 扩展后端与扩展 SDK 时，interweave test 去重且保持最高级别 required。
+const combinedGoSdkPlan = JSON.parse(
+  run('verify', '--json', 'apps/interweave/backend/extensions/types.go', 'packages/interweave-extension-sdk/src/index.ts')
+)
+const interweaveTestEntries = combinedGoSdkPlan.verification.filter(
+  item => item.command === 'pnpm --filter @greypan/interweave test'
+)
+assert.equal(interweaveTestEntries.length, 1)
+assert.equal(interweaveTestEntries[0].level, 'required')
+
 console.log('skills/monorepo-change-impact/repo-query.test.mjs: all assertions passed')
