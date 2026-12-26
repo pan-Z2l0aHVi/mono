@@ -1809,9 +1809,6 @@ importers:
       '@total-typescript/shoehorn':
         specifier: 'catalog:'
         version: 0.1.2
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.11
       axe-core:
         specifier: 'catalog:'
         version: 4.14.1

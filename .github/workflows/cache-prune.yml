@@ -53,4 +53,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PRUNE_DRY_RUN: ${{ inputs.dry_run || false }}
+          WAILS_USE_SELF_HOSTED_MACOS: ${{ vars.WAILS_USE_SELF_HOSTED_MACOS }}
         run: node .github/scripts/prune-caches.mjs

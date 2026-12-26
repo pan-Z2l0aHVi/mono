@@ -1,0 +1,47 @@
+# Codex 本地环境配置：由 Codex App 读取，用于初始化新 worktree 并提供操作入口。
+# 随仓库跟踪，确保新建 worktree 检出后即可执行 setup。
+
+version = 1
+name = "Mono"
+
+[setup]
+script = '''
+mise install
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- pnpm run build
+'''
+
+[[actions]]
+name = "check code"
+icon = "tool"
+command = "mise exec -- pnpm run check-code"
+
+[[actions]]
+name = "build all"
+icon = "tool"
+command = "mise exec -- pnpm run build"
+
+[[actions]]
+name = "test all"
+icon = "test"
+command = "mise exec -- pnpm run test"
+
+[[actions]]
+name = "react demo"
+icon = "run"
+command = "mise exec -- pnpm run dev:react-web-ui-demo"
+
+[[actions]]
+name = "vue demo"
+icon = "run"
+command = "mise exec -- pnpm run dev:vue-web-ui-demo"
+
+[[actions]]
+name = "interweave app"
+icon = "run"
+command = "mise exec -- pnpm run dev:interweave"
+
+[[actions]]
+name = "check context"
+icon = "tool"
+command = "mise exec -- pnpm run check-context"

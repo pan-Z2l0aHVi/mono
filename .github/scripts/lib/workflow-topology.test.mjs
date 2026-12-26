@@ -414,12 +414,17 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.doesNotMatch(warmCspellCache, /github\.run_id/, 'cspell cache key must use weekly slot instead of run_id')
   assert.deepEqual(runTexts(namedStep(cacheWarmup, 'Warm cspell cache')), ['pnpm run check-cspell'])
-  assert.match(wailsWarmup, /runner: macos-26/)
+  assert.match(wailsWarmup, /"runner":"macos-26"/)
+  assert.match(
+    wailsWarmup,
+    /include: \$\{\{ fromJSON\(github\.event_name == 'schedule' && vars\.WAILS_USE_SELF_HOSTED_MACOS == 'true' && '\[\{"target":"Windows","runner":"windows-latest"\}\]' \|\| '\[\{"target":"macOS","runner":"macos-26"\},\{"target":"Windows","runner":"windows-latest"\}\]'\) \}\}/u,
+    'warm-wails-caches must skip macOS on schedule when self-hosted macOS is enabled and keep macos-26/windows-latest otherwise'
+  )
   assert.match(
     wailsWarmup,
     /runs-on: \$\{\{ matrix\.runner == 'macos-26' && vars\.WAILS_USE_SELF_HOSTED_MACOS == 'true' && github\.ref == 'refs\/heads\/main' && fromJSON\('\["self-hosted","macOS","ARM64"\]'\) \|\| matrix\.runner \}\}/u
   )
-  assert.match(wailsWarmup, /runner: windows-latest/)
+  assert.match(wailsWarmup, /"runner":"windows-latest"/)
   assert.match(wailsWarmup, /go-cache: 'true'/)
   assert.match(wailsWarmup, /skip-install: 'true'/, 'warm-wails-caches must skip pnpm install on macOS/Windows')
   assert.match(wailsWarmup, /cache-save: 'true'/)
@@ -2374,9 +2379,11 @@ function nativeTargets(text) {
 // 正是 SDK 15.5，所以它和已退役的 macos-14 一样不能用于原生构建。
 // macOS 14 于 2026-11-02 退役（actions/runner-images#13518）：标签一旦回到工作流，
 // macOS job 会在 0 秒被取消，而同一 run 的 Linux job 照常绿，很容易被误判成偶发。
-const staleRunnerPattern = /^ {0,20}(?:runner|runs-on): macos-1[345]/mu
+const staleRunnerPattern = /^ {0,20}(?:runner|runs-on): macos-1[345]|^[^#\n]*"runner"\s*:\s*"macos-1[345]"/mu
 assert.match('    runs-on: macos-15\n', staleRunnerPattern)
+assert.match('[{"target":"macOS","runner":"macos-15"}]', staleRunnerPattern)
 assert.doesNotMatch('    # runner: macos-15\n', staleRunnerPattern)
+assert.doesNotMatch('    # {"runner":"macos-15"}\n', staleRunnerPattern)
 assert.doesNotMatch(
   workflowJob(workflowText['ci.yml'], 'warm-wails-caches'),
   staleRunnerPattern,
@@ -2674,6 +2681,7 @@ for (const file of ['wails-verify.yml', 'wails-release.yml']) {
   assert.match(dispatchGuard, /exit 1/)
   const pruneStep = namedStep(workflowJob(pruneText, 'prune'), 'Prune redundant Actions caches')
   assert.match(pruneStep, /GH_TOKEN: \$\{\{ github\.token \}\}/)
+  assert.match(pruneStep, /WAILS_USE_SELF_HOSTED_MACOS: \$\{\{ vars\.WAILS_USE_SELF_HOSTED_MACOS \}\}/)
   assert.match(pruneStep, /node \.github\/scripts\/prune-caches\.mjs/)
 }
 
