@@ -56,7 +56,7 @@ const meta = [
       { label: 'td', content: "<a href=\"./docs/plugin-system.CN.md\"><code>plugin-system</code></a>" },
       { label: 'td', content: "<code>@greypan/js-kit/plugin-system</code>" },
       { label: 'td', content: "可组合插件构建器、批量调度与队列交付" },
-      { label: 'td', content: "<code>definePlugin</code>、<code>defineBatchEmitter</code>、<code>defineBatchQueue</code>、<code>defineQueue</code>、<code>defineAckQueue</code>、<code>Plugin</code>、<code>PluginMade</code>、<code>BatchEmitterOptions</code>、<code>BatchEmitterController</code>、<code>BatchQueueOptions</code>、<code>BatchQueueController</code>、<code>QueueOptions</code>、<code>QueueController</code>" }
+      { label: 'td', content: "<code>definePlugin</code>、<code>defineBatchQueue</code>、<code>defineConsumeQueue</code>、<code>defineAckQueue</code>、<code>Plugin</code>、<code>PluginMade</code>、<code>BatchQueueOptions</code>、<code>BatchQueueController</code>、<code>SingleQueueOptions</code>、<code>SingleQueueController</code>" }
       ]
     },
     {
@@ -137,7 +137,7 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>队列与批量发射</strong>：<code>defineBatchEmitter</code> 在 <code>batchingDelay</code> 窗口内合并高频调用并提供 <code>flush()</code> 立即冲刷。<code>defineBatchQueue</code> 支持微任务/宏任务/延迟窗口、<code>maxBatchSize</code>、<code>maxInFlight</code>、逐项结果模式，以及通过 <code>onBatchError</code> 观察错误的 void 模式。<code>defineQueue</code> 交付即视为完成；<code>defineAckQueue</code> 仅在 <code>onConsume</code> 成功 fulfill 后移除条目，单条失败保留为失败状态且不阻塞后续条目，显式调用 <code>resume()</code> 或 <code>flush()</code> 时重试。两种既有队列均支持同步 <code>onPersist</code> 持久化快照（先持久化再提交内存状态）。" },
+    { label: 'li', content: "<strong>队列与批量调度</strong>：<code>defineBatchQueue</code> 支持微任务/宏任务/延迟窗口、<code>maxBatchSize</code>、<code>maxInFlight</code>、逐项结果模式，以及通过 <code>onBatchError</code> 观察错误的 void 模式。<code>defineConsumeQueue</code> 是交付即视为完成的单条 FIFO 队列；<code>defineAckQueue</code> 仅在 <code>onConsume</code> 成功 fulfill 后移除条目，单条失败保留为失败状态且不阻塞后续条目，显式调用 <code>resume()</code> 或 <code>flush()</code> 时重试。两种单条队列均支持同步 <code>onPersist</code> 持久化快照（先持久化再提交内存状态）。" },
     { label: 'li', content: "<strong>相对路径 URL</strong>：<code>parseUrl</code> 与 <code>stringifyUrl</code> 支持完整 URL、站内相对路径（<code>/api/items?page=1</code>）和协议相对地址（<code>//cdn.example.com/a.js</code>），不会因缺少 origin 抛错。<code>stringifyUrl</code> 默认忽略 <code>null</code>/<code>undefined</code> 参数（<code>omitNil = true</code>）。" },
     { label: 'li', content: "<strong>定时器</strong>：<code>debounce(fn, options)</code> 返回控制对象（<code>{ call, cancel, flush, isPending, cachedValue }</code>），支持 <code>waitMs</code>、<code>maxWaitMs</code> 和 <code>timing</code>（<code>'trailing' | 'leading' | 'both'</code>）。<code>defineControllableInterval</code> 返回插件，<code>.make()</code> 实例化后提供 <code>start()</code>、<code>pause()</code>、<code>resume()</code>、<code>stop()</code> 和 <code>tick(delay)</code>，并在暂停期间保留剩余时间。" },
     { label: 'li', content: "<strong>兜底调用</strong>：<code>safeCall(fn, { onError })</code> 同时捕获同步抛出与异步 rejection，并会吸收 <code>onError</code> 自身抛出的异常，适合清理钩子和事件监听器。" },

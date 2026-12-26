@@ -6,7 +6,7 @@ import {
   type BatchQueueOptions,
   type BatchVoidQueueController,
   type BatchVoidQueueOptions
-} from '../internal/queue-core'
+} from '../internal/batch-queue-core'
 
 export type {
   BatchEnqueueOptions,
@@ -15,7 +15,7 @@ export type {
   BatchSchedule,
   BatchVoidQueueController,
   BatchVoidQueueOptions
-} from '../internal/queue-core'
+} from '../internal/batch-queue-core'
 
 /**
  * 定义批量队列：同一调度窗口内的条目合并为一次 `onBatch` 调用。

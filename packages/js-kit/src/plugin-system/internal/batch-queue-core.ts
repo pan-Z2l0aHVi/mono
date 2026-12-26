@@ -1,10 +1,10 @@
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>
 
 export type BatchSchedule =
-  | { mode: 'immediate' }
-  | { mode: 'microtask' }
-  | { mode: 'macrotask' }
-  | { mode: 'delay'; ms: number }
+  | { kind: 'immediate' }
+  | { kind: 'microtask' }
+  | { kind: 'macrotask' }
+  | { kind: 'delay'; ms: number }
 
 export interface BatchEnqueueOptions {
   schedule?: BatchSchedule
@@ -99,20 +99,20 @@ export function validateBatchSchedule(schedule: unknown): BatchSchedule {
   if (typeof schedule !== 'object' || schedule === null) {
     throw new TypeError('schedule 必须是合法的批量调度配置')
   }
-  const candidate = schedule as { mode?: unknown; ms?: unknown }
-  switch (candidate.mode) {
+  const candidate = schedule as { kind?: unknown; ms?: unknown }
+  switch (candidate.kind) {
     case 'immediate':
     case 'microtask':
     case 'macrotask':
-      return { mode: candidate.mode }
+      return { kind: candidate.kind }
     case 'delay': {
       if (typeof candidate.ms !== 'number' || !Number.isFinite(candidate.ms) || candidate.ms < 0) {
         throw new TypeError('delay.ms 必须是有限非负数')
       }
-      return { mode: 'delay', ms: clampDelayMs(candidate.ms) }
+      return { kind: 'delay', ms: clampDelayMs(candidate.ms) }
     }
     default:
-      throw new TypeError('未知的批量调度 mode')
+      throw new TypeError('未知的批量调度 kind')
   }
 }
 
@@ -143,7 +143,7 @@ function validateOptions<T, R>(options: BatchCoreOptions<T, R>) {
 }
 
 function remainingDelay<T, R>(window: ActiveWindow<T, R>): number {
-  if (window.schedule.mode !== 'delay') return 0
+  if (window.schedule.kind !== 'delay') return 0
   return clampDelayMs(window.deadline - Date.now())
 }
 
@@ -207,11 +207,11 @@ export function createBatchQueueCore<T, R>(
       pump()
     }
 
-    if (window.schedule.mode === 'microtask') {
+    if (window.schedule.kind === 'microtask') {
       queueMicrotask(trigger)
       return
     }
-    if (window.schedule.mode === 'delay') {
+    if (window.schedule.kind === 'delay') {
       window.timer = globalThis.setTimeout(trigger, remainingDelay(window))
       return
     }
@@ -219,10 +219,10 @@ export function createBatchQueueCore<T, R>(
   }
 
   function startWindow(schedule: BatchSchedule, entry: BatchEntry<T, R>) {
-    const acceptsSameTurnEntries = schedule.mode === 'delay' && schedule.ms === 0
+    const acceptsSameTurnEntries = schedule.kind === 'delay' && schedule.ms === 0
     const window: ActiveWindow<T, R> = {
       schedule,
-      deadline: schedule.mode === 'delay' ? Date.now() + schedule.ms : Number.POSITIVE_INFINITY,
+      deadline: schedule.kind === 'delay' ? Date.now() + schedule.ms : Number.POSITIVE_INFINITY,
       timer: null,
       acceptsSameTurnEntries,
       entries: [entry]
@@ -239,7 +239,7 @@ export function createBatchQueueCore<T, R>(
 
   function expireWindowIfNeeded() {
     const window = activeWindow
-    if (!window || window.schedule.mode !== 'delay') return
+    if (!window || window.schedule.kind !== 'delay') return
     if (window.schedule.ms === 0 && window.acceptsSameTurnEntries) return
     if (Date.now() >= window.deadline) freezeActiveWindow()
   }
@@ -505,8 +505,8 @@ export function createBatchQueueCore<T, R>(
       activeWindow.entries.push(entry)
       maybeFreezeWindowForBatchSize()
     } else {
-      const schedule = override ?? configuredSchedule ?? { mode: 'microtask' }
-      if (schedule.mode === 'immediate') {
+      const schedule = override ?? configuredSchedule ?? { kind: 'microtask' }
+      if (schedule.kind === 'immediate') {
         addImmediateEntry(entry)
       } else {
         startWindow(schedule, entry)
@@ -532,7 +532,7 @@ export function createBatchQueueCore<T, R>(
     paused = false
     if (wasPaused && activeWindow) {
       if (
-        activeWindow.schedule.mode === 'delay' &&
+        activeWindow.schedule.kind === 'delay' &&
         (activeWindow.schedule.ms > 0 || !activeWindow.acceptsSameTurnEntries) &&
         Date.now() >= activeWindow.deadline
       ) {

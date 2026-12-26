@@ -1,30 +1,30 @@
 /**
- * 队列系统的内部入口。
+ * 单条队列系统的内部实现。
  *
- * `defineQueue` 与 `defineAckQueue` 共用 legacy 单条消费状态机；批量调度策略隔离在
- * `batch-queue-core` 中，由本模块统一对外暴露类型与创建函数，避免插件直接依赖内部模块布局。
+ * `defineConsumeQueue` 与 `defineAckQueue` 共用这套单条 FIFO 状态机（consume / ack）；
+ * 批量调度策略独立在 `batch-queue-core` 中，不与本模块共享状态。
  */
 
-type QueueMode = 'consume' | 'ack'
+type SingleQueueMode = 'consume' | 'ack'
 
 /** 可被队列消费的同步或异步结果。 */
-export type QueueConsumeResult = void | PromiseLike<void>
+export type SingleQueueConsumeResult = void | PromiseLike<void>
 
 /**
- * 通用队列配置。
+ * 单条队列配置。
  *
  * `onPersist` 只接收当前待消费项的浅层快照；它是同步提交接缝，
  * 这样队列才能在持久化成功后再提交内存状态。
  */
-export interface QueueOptions<T> {
+export interface SingleQueueOptions<T> {
   initialItems?: readonly T[]
-  onConsume: (item: T) => QueueConsumeResult
+  onConsume: (item: T) => SingleQueueConsumeResult
   onPersist?: (items: readonly T[]) => void
   onConsumeError?: (error: unknown, item: T) => unknown
 }
 
-/** 队列的调度控制面。 */
-export interface QueueController<T> {
+/** 单条队列的调度控制面。 */
+export interface SingleQueueController<T> {
   enqueue(item: T): void
   pause(): void
   resume(): void
@@ -51,8 +51,8 @@ interface Operation {
   settled: boolean
 }
 
-interface QueueCoreOptions<T> extends QueueOptions<T> {
-  mode: QueueMode
+interface SingleQueueCoreOptions<T> extends SingleQueueOptions<T> {
+  mode: SingleQueueMode
 }
 
 const REENTRANT_PERSISTENCE_MESSAGE = 'onPersist 必须是不可重入的同步提交函数；不要在 onPersist 内调用队列控制方法。'
@@ -71,7 +71,7 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
  * `mode === 'consume'` 时，调用 `onConsume` 后立即将条目视为消费完成；
  * `mode === 'ack'` 时，必须等 `onConsume` 返回的 Promise fulfilled 后才移除条目。
  */
-export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueController<T> {
+export function createSingleQueueCore<T>(options: SingleQueueCoreOptions<T>): SingleQueueController<T> {
   let nextId = 0
   const entries: Entry<T>[] = (options.initialItems ?? []).map(data => createEntry(data))
   const operations = new Map<number, Operation>()
@@ -165,7 +165,7 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
     }
   }
 
-  function invokeConsumer(item: T): QueueConsumeResult {
+  function invokeConsumer(item: T): SingleQueueConsumeResult {
     consumerInvocationDepth += 1
     try {
       return options.onConsume(item)
@@ -446,18 +446,3 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
 
   return { enqueue, flush, pause, resume }
 }
-
-// 批量策略共享同一个内部 queue-core 入口，但与上面的 legacy 单条策略隔离：
-// 持久化/重试仍只属于 legacy ack queue，批量队列由独立的 dispatch-group 状态机承载。
-export {
-  createBatchQueueCore,
-  validateBatchSchedule,
-  type BatchCoreOptions,
-  type BatchEnqueueOptions,
-  type BatchQueueBaseOptions,
-  type BatchQueueController,
-  type BatchQueueOptions,
-  type BatchSchedule,
-  type BatchVoidQueueController,
-  type BatchVoidQueueOptions
-} from './batch-queue-core'

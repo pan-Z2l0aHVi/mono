@@ -29,7 +29,7 @@ const tracker = defineTracker({
     render()
   }
 })
-  .use(defineBatchTrack({ defaultBatchDelay: 400, maxBatchKB: 64 }))
+  .use(defineBatchTrack({ defaultBatchDelay: 400, maxChunkKB: 64 }))
   .make()
 
 // --- 2. 沙箱交互 DOM ---
@@ -107,17 +107,17 @@ tracker.stop()
 把多次 `track(data, batchDelay?)` 调用按时间窗口聚合为数组后统一发送。
 
 - 即使窗口内只有一条数据，也会包装为单元素数组（`object[]`），保证后端接收结构一致。
-- 采用单次遍历预序列化，自动隔离循环引用/`BigInt` 等脏条目（通过 `onDrop` 通知，不连累同批合法事件），并按 `maxBatchSize` 与 `maxBatchKB` 线性切分。
-- 单条本身超出 `maxBatchKB` 时默认仍按原样尽力发送；可传入 `dropOversized: true` 显式丢弃并触发 `onDrop`。
+- 采用单次遍历预序列化，自动隔离循环引用/`BigInt` 等脏条目（通过 `onDrop` 通知，不连累同批合法事件），并按 `maxChunkItems` 与 `maxChunkKB` 线性切分。
+- 单条本身超出 `maxChunkKB` 时默认仍按原样尽力发送；可传入 `dropOversized: true` 显式丢弃并触发 `onDrop`。
 - 单次调用传入 `batchDelay <= 0`（如 `tracker.track(data, 0)`）可绕过批量窗口直接发送裸对象。
 
-| 参数                | 类型                                                                      | 默认值      | 说明                                                                  |
-| ------------------- | ------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
-| `defaultBatchDelay` | `number`                                                                  | `500`       | 默认批量等待窗口（毫秒）                                              |
-| `maxBatchKB`        | `number`                                                                  | `64`        | 单批体积目标上限（KB，对应 `sendBeacon` / `keepalive` 的 64 KB 限制） |
-| `maxBatchSize`      | `number`                                                                  | `2000`      | 单批最大条数                                                          |
-| `dropOversized`     | `boolean`                                                                 | `false`     | 单条超出 `maxBatchKB` 时是否丢弃而非尽力发送                          |
-| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | 条目被丢弃时的回调                                                    |
+| 参数                | 类型                                                                      | 默认值      | 说明                                                                          |
+| ------------------- | ------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| `defaultBatchDelay` | `number`                                                                  | `500`       | 默认批量等待窗口（毫秒）                                                      |
+| `maxChunkKB`        | `number`                                                                  | `64`        | 单个传输分片体积目标上限（KB，对应 `sendBeacon` / `keepalive` 的 64 KB 限制） |
+| `maxChunkItems`     | `number`                                                                  | `2000`      | 单个传输分片最大条数                                                          |
+| `dropOversized`     | `boolean`                                                                 | `false`     | 单条超出 `maxChunkKB` 时是否丢弃而非尽力发送                                  |
+| `onDrop`            | `(item: object, reason: 'unserializable' \| 'oversized', error?) => void` | `undefined` | 条目被丢弃时的回调                                                            |
 
 ### 离线恢复插件：defineOfflineRestore
 

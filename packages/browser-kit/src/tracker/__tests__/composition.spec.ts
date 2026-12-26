@@ -102,7 +102,7 @@ describe('tracker 插件组合测试', () => {
     // 仍在批量窗口内，未触发发送
     expect(transport).not.toHaveBeenCalled()
 
-    // last-words 在 batch 之前注册，切后台仍应冲刷 batchEmitter 并合并发送
+    // last-words 在 batch 之前注册，切后台仍应冲刷批量队列并合并发送
     setVisibility('hidden')
     await expectAfterDispatch(() => transport.mock.calls.length === 1)
 

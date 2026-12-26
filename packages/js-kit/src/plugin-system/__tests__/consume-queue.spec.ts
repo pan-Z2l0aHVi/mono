@@ -1,19 +1,33 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test'
 
-import { defineQueue, type QueueController } from '../plugins/queue'
+import {
+  defineConsumeQueue,
+  type SingleQueueConsumeResult,
+  type SingleQueueController,
+  type SingleQueueOptions
+} from '..'
 
 // fixture 的 drain 只派生 microtask；在持有 consumer gate 时，跨 task 观察本轮调度。
 // 此边界不表示 consumer fulfilled，后者必须释放并等待对应的 deferred 或 flush Promise。
 const afterDispatchTurn = () => new Promise<void>(resolve => setImmediate(resolve))
 
-describe('defineQueue', () => {
+describe('defineConsumeQueue', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
   })
 
+  it('公开入口导出单条队列类型', () => {
+    const options: SingleQueueOptions<number> = { onConsume: () => {} }
+    const result: SingleQueueConsumeResult = Promise.resolve()
+    const queue: SingleQueueController<number> = defineConsumeQueue(options).make()
+
+    expectTypeOf(result).toExtend<SingleQueueConsumeResult>()
+    expectTypeOf(queue).toEqualTypeOf<SingleQueueController<number>>()
+  })
+
   it('enqueue 同步交给消费者，且不会重复投递', async () => {
     const onConsume = vi.fn<(item: { id: number }) => void>()
-    const queue = defineQueue({ onConsume }).make()
+    const queue = defineConsumeQueue({ onConsume }).make()
 
     queue.enqueue({ id: 1 })
 
@@ -27,7 +41,7 @@ describe('defineQueue', () => {
     const items = [{ id: 1 }, { id: 2 }]
     const onConsume = vi.fn<(item: { id: number }) => void>()
 
-    defineQueue({ initialItems: items, onConsume }).make()
+    defineConsumeQueue({ initialItems: items, onConsume }).make()
 
     expect(onConsume).not.toHaveBeenCalled()
     await new Promise<void>(resolve => queueMicrotask(resolve))
@@ -39,7 +53,7 @@ describe('defineQueue', () => {
 
   it('初始化 microtask 前 enqueue 不会绕过初始消费调度', async () => {
     const consumed: number[] = []
-    const queue = defineQueue<number>({
+    const queue = defineConsumeQueue<number>({
       initialItems: [1, 2],
       onConsume: item => {
         consumed.push(item)
@@ -55,7 +69,7 @@ describe('defineQueue', () => {
 
   it('pause 会暂停新消费，resume 会恢复', async () => {
     const consumed: number[] = []
-    const queue = defineQueue<number>({
+    const queue = defineConsumeQueue<number>({
       onConsume: item => {
         consumed.push(item)
       }
@@ -73,7 +87,7 @@ describe('defineQueue', () => {
 
   it('flush 忽略 pause，但不会解除 pause', async () => {
     const consumed: number[] = []
-    const queue = defineQueue<number>({
+    const queue = defineConsumeQueue<number>({
       onConsume: item => {
         consumed.push(item)
       }
@@ -105,7 +119,7 @@ describe('defineQueue', () => {
     void pending.then(() => {
       consumerSettled = true
     })
-    const queue = defineQueue({
+    const queue = defineConsumeQueue({
       onConsume: () => pending
     }).make()
 
@@ -124,7 +138,7 @@ describe('defineQueue', () => {
   it('同步异常与异步 rejection 只通知错误观察器，不阻塞后续条目', async () => {
     const errors: Array<{ error: unknown; item: number }> = []
     const consumed: number[] = []
-    defineQueue({
+    defineConsumeQueue({
       initialItems: [1, 2, 3],
       onConsume: item => {
         if (item === 1) throw new Error('sync failure')
@@ -141,7 +155,7 @@ describe('defineQueue', () => {
 
   it('onConsumeError 自身抛错不会阻塞队列', async () => {
     const consumed: number[] = []
-    const queue = defineQueue({
+    const queue = defineConsumeQueue({
       initialItems: [1, 2],
       onConsume: item => {
         if (item === 1) throw new Error('consume failure')
@@ -159,7 +173,7 @@ describe('defineQueue', () => {
 
   it('onPersist 在成员关系改变前收到新的快照', async () => {
     const snapshots: Array<readonly number[]> = []
-    const queue = defineQueue<number>({
+    const queue = defineConsumeQueue<number>({
       onPersist: items => snapshots.push(items),
       onConsume: () => {}
     }).make()
@@ -177,7 +191,7 @@ describe('defineQueue', () => {
     const consumeError = new Error('consume failed')
     const persistError = new Error('persist failed')
     const errors: unknown[] = []
-    const queue = defineQueue({
+    const queue = defineConsumeQueue({
       initialItems: ['item'],
       onConsume: () => {
         throw consumeError
@@ -200,15 +214,15 @@ describe('defineQueue', () => {
       throw error
     })
     const onConsume = vi.fn<() => void>()
-    const queue = defineQueue({ onPersist, onConsume }).make()
+    const queue = defineConsumeQueue({ onPersist, onConsume }).make()
 
     expect(() => queue.enqueue('item')).toThrow(error)
     expect(onConsume).not.toHaveBeenCalled()
   })
 
   it('拒绝异步 onPersist，避免破坏 persist-before-commit', async () => {
-    const queue = defineQueue({
-      // 故意传 async：这里验证的是运行时拒绝，类型层已由 defineQueue 的签名挡住。
+    const queue = defineConsumeQueue({
+      // 故意传 async：这里验证的是运行时拒绝，类型层已由 defineConsumeQueue 的签名挡住。
       // eslint-disable-next-line @typescript-eslint/no-misused-promises
       onPersist: async () => {},
       onConsume: vi.fn<() => void>()
@@ -219,12 +233,12 @@ describe('defineQueue', () => {
   })
 
   it('检测 onPersist 重入，避免外部回调与成员提交交错', async () => {
-    const holder: { instance?: QueueController<number> } = {}
+    const holder: { instance?: SingleQueueController<number> } = {}
     const onPersist = () => {
       holder.instance?.enqueue(2)
     }
 
-    const instance = defineQueue<number>({ onPersist, onConsume: () => {} }).make()
+    const instance = defineConsumeQueue<number>({ onPersist, onConsume: () => {} }).make()
     holder.instance = instance
 
     expect(() => instance.enqueue(1)).toThrow('onPersist 必须是不可重入的同步提交函数')
@@ -233,8 +247,8 @@ describe('defineQueue', () => {
 
   it('onConsume 同步调用自身 flush 时会被明确拒绝且不会死锁', async () => {
     const errors: unknown[] = []
-    const holder: { instance?: QueueController<number> } = {}
-    const instance = defineQueue<number>({
+    const holder: { instance?: SingleQueueController<number> } = {}
+    const instance = defineConsumeQueue<number>({
       initialItems: [1],
       onConsume: () => holder.instance!.flush(),
       onConsumeError: error => errors.push(error)
@@ -255,12 +269,12 @@ describe('defineQueue', () => {
   })
 
   it('onPersist 内调用 flush 会同步失败', () => {
-    const holder: { instance?: QueueController<number> } = {}
+    const holder: { instance?: SingleQueueController<number> } = {}
     const onPersist = () => {
       void holder.instance?.flush()
     }
 
-    const instance = defineQueue<number>({ onPersist, onConsume: () => {} }).make()
+    const instance = defineConsumeQueue<number>({ onPersist, onConsume: () => {} }).make()
     holder.instance = instance
 
     expect(() => instance.enqueue(1)).toThrow('onPersist 必须是不可重入的同步提交函数')
@@ -268,10 +282,10 @@ describe('defineQueue', () => {
 
   it('onConsume 同步 enqueue 不会在 flush 期间于当前回调返回前重入消费', async () => {
     const events: string[] = []
-    const holder: { instance?: QueueController<number> } = {}
+    const holder: { instance?: SingleQueueController<number> } = {}
     // pause -> enqueue(1) -> resume() 后在同一 tick 调用 flush()：
     // 此时 isInitialDrainPending=false、paused=false、isDraining=false，直接命中 consumerInvocationDepth 守卫。
-    const instance = defineQueue<number>({
+    const instance = defineConsumeQueue<number>({
       onConsume: item => {
         events.push(`start:${item}`)
         if (item === 1) {
