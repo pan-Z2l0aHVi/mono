@@ -6,6 +6,12 @@ export interface LongPressClickGuardOptions {
   dragThresholdPx?: number
 }
 
+function readEventTime(event: PointerEvent): number | null {
+  return typeof event.timeStamp === 'number' && Number.isFinite(event.timeStamp) && event.timeStamp > 0
+    ? event.timeStamp
+    : null
+}
+
 /**
  * 区分「短按点击」与「长按 / 拖动划选文本」：
  * 指针按住超过阈值或位移超过阈值时，抑制随后派发的 click 事件。
@@ -14,7 +20,7 @@ export function useLongPressClickGuard(options: LongPressClickGuardOptions = {})
   const longPressMs = options.longPressMs ?? DEFAULT_LONG_PRESS_MS
   const dragThresholdPx = options.dragThresholdPx ?? DEFAULT_DRAG_THRESHOLD_PX
 
-  let downPoint: { x: number; y: number; time: number } | null = null
+  let downPoint: { x: number; y: number; eventTime: number | null; fallbackTime: number } | null = null
   let suppressNextClick = false
   let resetTimer: number | null = null
 
@@ -32,7 +38,12 @@ export function useLongPressClickGuard(options: LongPressClickGuardOptions = {})
       suppressNextClick = false
       return
     }
-    downPoint = { x: event.clientX, y: event.clientY, time: performance.now() }
+    downPoint = {
+      x: event.clientX,
+      y: event.clientY,
+      eventTime: readEventTime(event),
+      fallbackTime: performance.now()
+    }
     suppressNextClick = false
   }
 
@@ -45,7 +56,11 @@ export function useLongPressClickGuard(options: LongPressClickGuardOptions = {})
 
   function onPointerUp(event: PointerEvent): void {
     if (!downPoint) return
-    const elapsed = performance.now() - downPoint.time
+    const upEventTime = readEventTime(event)
+    const elapsed =
+      downPoint.eventTime !== null && upEventTime !== null && upEventTime >= downPoint.eventTime
+        ? upEventTime - downPoint.eventTime
+        : performance.now() - downPoint.fallbackTime
     const moved = Math.hypot(event.clientX - downPoint.x, event.clientY - downPoint.y)
     if (elapsed >= longPressMs || moved > dragThresholdPx) {
       suppressNextClick = true

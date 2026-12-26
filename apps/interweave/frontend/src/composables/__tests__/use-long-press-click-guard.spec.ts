@@ -1,0 +1,60 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { useLongPressClickGuard } from '../use-long-press-click-guard'
+
+function pointerEvent(overrides: { button?: number; clientX?: number; clientY?: number; timeStamp?: number } = {}) {
+  return fromPartial<PointerEvent>({
+    button: overrides.button ?? 0,
+    clientX: overrides.clientX ?? 100,
+    clientY: overrides.clientY ?? 100,
+    timeStamp: overrides.timeStamp ?? 0
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('useLongPressClickGuard', () => {
+  it('优先使用 PointerEvent.timeStamp 计算真实手势时长，主线程卡顿时不误吞短按 click', () => {
+    const now = vi.spyOn(performance, 'now')
+    now.mockReturnValueOnce(1000).mockReturnValueOnce(1450)
+
+    const guard = useLongPressClickGuard()
+    guard.onPointerDown(pointerEvent({ timeStamp: 1000 }))
+    guard.onPointerUp(pointerEvent({ timeStamp: 1080 }))
+
+    expect(guard.consumeSuppressedClick()).toBe(false)
+  })
+
+  it('真实长按超过阈值时抑制随后派发的 click', () => {
+    const guard = useLongPressClickGuard()
+    guard.onPointerDown(pointerEvent({ timeStamp: 1000 }))
+    guard.onPointerUp(pointerEvent({ timeStamp: 1700 }))
+
+    expect(guard.consumeSuppressedClick()).toBe(true)
+    expect(guard.consumeSuppressedClick()).toBe(false)
+  })
+
+  it('短按但位移超过拖动阈值时仍抑制随后派发的 click', () => {
+    const guard = useLongPressClickGuard()
+    guard.onPointerDown(pointerEvent({ clientX: 100, clientY: 100, timeStamp: 1000 }))
+    guard.onPointerMove(pointerEvent({ clientX: 112, clientY: 100, timeStamp: 1040 }))
+    guard.onPointerUp(pointerEvent({ clientX: 112, clientY: 100, timeStamp: 1060 }))
+
+    expect(guard.consumeSuppressedClick()).toBe(true)
+  })
+
+  it('事件缺少有效 timeStamp 时回退到 performance.now() 判定长按', () => {
+    const now = vi.spyOn(performance, 'now')
+    now.mockReturnValueOnce(2000).mockReturnValueOnce(2300)
+
+    const guard = useLongPressClickGuard()
+    guard.onPointerDown(pointerEvent({ timeStamp: 0 }))
+    guard.onPointerUp(pointerEvent({ timeStamp: 0 }))
+
+    expect(guard.consumeSuppressedClick()).toBe(true)
+  })
+})
