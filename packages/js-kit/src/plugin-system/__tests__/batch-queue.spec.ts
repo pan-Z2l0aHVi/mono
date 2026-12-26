@@ -537,7 +537,7 @@ describe('defineBatchQueue', () => {
         schedule: { kind: 'later' },
         onBatch: () => {}
       }).make()
-    ).toThrow('未知的批量调度 kind')
+    ).toThrow(new TypeError('未知的批量调度 kind'))
 
     expect(() =>
       defineBatchQueue({
@@ -546,7 +546,7 @@ describe('defineBatchQueue', () => {
         schedule: { mode: 'microtask' },
         onBatch: () => {}
       }).make()
-    ).toThrow('未知的批量调度 kind')
+    ).toThrow(new TypeError('未知的批量调度 kind'))
 
     for (const ms of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() =>
