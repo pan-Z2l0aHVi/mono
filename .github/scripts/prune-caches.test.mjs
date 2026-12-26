@@ -396,4 +396,91 @@ const NOW = Date.parse('2026-12-16T12:00:00Z')
   assert.equal(envLiveRuntime.outputs.dry_run, 'false')
 }
 
+// 7. selfHostedMacOS dynamically retires macOS Go remote caches (keep: 0) while preserving Linux/Windows and hosted fallback
+{
+  const macGobuildKey = `macOS-ARM64-gobuild-v2-go1.26.4-${HEX64_A}-${HEX64_B}-w2973`
+  const macGomodKey = `macOS-ARM64-gomod-go1.26.4-${HEX64_A}`
+  const linuxGobuildKey = `Linux-X64-gobuild-v2-go1.26.4-${HEX64_A}-${HEX64_B}-w2973`
+  const macMiseHostedKey = `mise-v1-darwin-arm64-${HEX64_A}`
+
+  assert.equal(classifyCacheKey(macGobuildKey, { selfHostedMacOS: true }), 'obsolete:gobuild:macos:arm64')
+  assert.equal(classifyCacheKey(macGomodKey, { selfHostedMacOS: true }), 'obsolete:gomod:macos:arm64')
+  assert.equal(classifyCacheKey(macGobuildKey, { selfHostedMacOS: false }), 'gobuild:macos:arm64')
+  assert.equal(classifyCacheKey(linuxGobuildKey, { selfHostedMacOS: true }), 'gobuild:linux:x64')
+  assert.equal(classifyCacheKey(macMiseHostedKey, { selfHostedMacOS: true }), 'mise:darwin:arm64:full')
+
+  const fixture = [
+    {
+      id: 301,
+      ref: MAIN_REF,
+      key: macGobuildKey,
+      created_at: '2026-12-16T08:00:00Z',
+      last_accessed_at: '2026-12-16T08:00:00Z',
+      size_in_bytes: 1024 * 1024 * 1024
+    },
+    {
+      id: 302,
+      ref: MAIN_REF,
+      key: macGomodKey,
+      created_at: '2026-12-16T08:00:00Z',
+      last_accessed_at: '2026-12-16T08:00:00Z',
+      size_in_bytes: 300 * 1024 * 1024
+    },
+    {
+      id: 303,
+      ref: MAIN_REF,
+      key: linuxGobuildKey,
+      created_at: '2026-12-16T08:00:00Z',
+      last_accessed_at: '2026-12-16T08:00:00Z',
+      size_in_bytes: 200 * 1024 * 1024
+    }
+  ]
+
+  // selfHostedMacOS=false (default) preserves all 3
+  assert.deepEqual(
+    planCachePrune(fixture, { nowMs: NOW, selfHostedMacOS: false }).toDelete.map(c => c.id),
+    []
+  )
+
+  // selfHostedMacOS=true retires both macOS Go caches and keeps Linux Go cache
+  assert.deepEqual(
+    planCachePrune(fixture, { nowMs: NOW, selfHostedMacOS: true }).toDelete.map(c => c.id),
+    [301, 302]
+  )
+
+  // pruneCaches strictly checks WAILS_USE_SELF_HOSTED_MACOS === 'true'
+  const rtTrue = createMemoryActionsRuntime({
+    env: { GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono', WAILS_USE_SELF_HOSTED_MACOS: 'true' }
+  })
+  const deletedTrue = []
+  pruneCaches({
+    runtime: rtTrue,
+    nowMs: NOW,
+    execGh: args => {
+      if (args[1] === '--paginate') return JSON.stringify([{ actions_caches: fixture }])
+      deletedTrue.push(args[3])
+      return ''
+    }
+  })
+  assert.deepEqual(deletedTrue, [
+    'repos/pan-Z2l0aHVi/mono/actions/caches/301',
+    'repos/pan-Z2l0aHVi/mono/actions/caches/302'
+  ])
+
+  const rtNonTrue = createMemoryActionsRuntime({
+    env: { GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono', WAILS_USE_SELF_HOSTED_MACOS: '1' }
+  })
+  const deletedNonTrue = []
+  pruneCaches({
+    runtime: rtNonTrue,
+    nowMs: NOW,
+    execGh: args => {
+      if (args[1] === '--paginate') return JSON.stringify([{ actions_caches: fixture }])
+      deletedNonTrue.push(args[3])
+      return ''
+    }
+  })
+  assert.deepEqual(deletedNonTrue, [], 'WAILS_USE_SELF_HOSTED_MACOS must match workflow === "true" semantics')
+}
+
 console.log('.github/scripts/prune-caches.test.mjs: all assertions passed')

@@ -178,12 +178,9 @@ jobs:
     if: ${{ needs.prepare-warm.outputs.run_wails == 'true' }}
     strategy:
       fail-fast: false
+      # schedule 周期预热仅用于续期 GitHub Actions 7 天远端缓存 TTL；开启自托管 macOS 时本机磁盘 GOCACHE 无 TTL 过期问题，跳过 macOS 腿避免单机排队争用。
       matrix:
-        include:
-          - target: macOS
-            runner: macos-26
-          - target: Windows
-            runner: windows-latest
+        include: ${{ fromJSON(github.event_name == 'schedule' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && '[{"target":"Windows","runner":"windows-latest"}]' || '[{"target":"macOS","runner":"macos-26"},{"target":"Windows","runner":"windows-latest"}]') }}
     # 仅 main 预热且显式开启 WAILS_USE_SELF_HOSTED_MACOS=true 时将 macOS 预热路由到本机 Apple Silicon runner，未启用自动回落 macos-26。
     # 在 self-hosted runner 上，setup-deps 自动跳过远端 Actions Cache 读写，仅预热本机磁盘 Go 缓存。
     runs-on: ${{ matrix.runner == 'macos-26' && vars.WAILS_USE_SELF_HOSTED_MACOS == 'true' && github.ref == 'refs/heads/main' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}

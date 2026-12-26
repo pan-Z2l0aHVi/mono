@@ -65,14 +65,32 @@ const MANAGED_BUCKET_PATTERNS = [
   }
 ]
 
+// 自托管 macOS 开启（WAILS_USE_SELF_HOSTED_MACOS=true）时的动态退役规则：
+// 本机持久化磁盘直用 Go 缓存、不读写远端 Actions Cache，清零历史遗留的 macOS Go 远端缓存；
+// 关闭自托管回落托管 macos-26 时自动恢复保留策略。
+const SELF_HOSTED_MACOS_OBSOLETE_PATTERNS = [
+  {
+    pattern: /^macOS-([a-z0-9_]+)-go(mod|build)(?:-v\d+)?-/i,
+    bucket: match => `obsolete:go${match[2].toLowerCase()}:macos:${match[1].toLowerCase()}`,
+    keep: 0
+  }
+]
+
 /**
  * 将缓存 key 映射到受管分桶规则；未识别的 key 返回 null（永不删除）。
  *
  * @param {string | null | undefined} key
+ * @param {{ selfHostedMacOS?: boolean }} [options]
  * @returns {{ name: string, keep?: number } | null}
  */
-function matchCacheRule(key) {
+function matchCacheRule(key, { selfHostedMacOS = false } = {}) {
   if (typeof key !== 'string' || !key) return null
+  if (selfHostedMacOS) {
+    for (const rule of SELF_HOSTED_MACOS_OBSOLETE_PATTERNS) {
+      const match = key.match(rule.pattern)
+      if (match) return { name: rule.bucket(match), keep: rule.keep }
+    }
+  }
   for (const rule of MANAGED_BUCKET_PATTERNS) {
     const match = key.match(rule.pattern)
     if (match) return { name: rule.bucket(match), keep: rule.keep }
@@ -84,10 +102,11 @@ function matchCacheRule(key) {
  * 将缓存 key 映射到受管分桶键；未识别的 key 返回 null（永不删除）。
  *
  * @param {string | null | undefined} key
+ * @param {{ selfHostedMacOS?: boolean }} [options]
  * @returns {string | null}
  */
-export function classifyCacheKey(key) {
-  return matchCacheRule(key)?.name ?? null
+export function classifyCacheKey(key, options) {
+  return matchCacheRule(key, options)?.name ?? null
 }
 
 function parseTimestamp(value) {
@@ -160,10 +179,16 @@ function formatMiB(bytes) {
  * @param {number} [options.nowMs]
  * @param {number} [options.keepPerBucket]
  * @param {number} [options.minAgeMs]
+ * @param {boolean} [options.selfHostedMacOS]
  */
 export function planCachePrune(
   caches,
-  { nowMs = Date.now(), keepPerBucket = DEFAULT_KEEP_PER_BUCKET, minAgeMs = DEFAULT_MIN_AGE_MS } = {}
+  {
+    nowMs = Date.now(),
+    keepPerBucket = DEFAULT_KEEP_PER_BUCKET,
+    minAgeMs = DEFAULT_MIN_AGE_MS,
+    selfHostedMacOS = false
+  } = {}
 ) {
   const nonMain = []
   const unmanaged = []
@@ -175,7 +200,7 @@ export function planCachePrune(
       nonMain.push(entry)
       continue
     }
-    const matched = matchCacheRule(entry?.key)
+    const matched = matchCacheRule(entry?.key, { selfHostedMacOS })
     if (!matched) {
       unmanaged.push(entry)
       continue
@@ -312,6 +337,7 @@ function buildSummaryMarkdown({ plan, dryRun, deleted, alreadyEvicted, failed, m
  * @param {number} [options.keepPerBucket]
  * @param {number} [options.minAgeMs]
  * @param {boolean} [options.dryRun]
+ * @param {boolean} [options.selfHostedMacOS]
  */
 export function pruneCaches({
   runtime = createActionsRuntime(),
@@ -319,7 +345,8 @@ export function pruneCaches({
   nowMs = Date.now(),
   keepPerBucket = DEFAULT_KEEP_PER_BUCKET,
   minAgeMs = DEFAULT_MIN_AGE_MS,
-  dryRun = parseBoolEnv(runtime.env.PRUNE_DRY_RUN)
+  dryRun = parseBoolEnv(runtime.env.PRUNE_DRY_RUN),
+  selfHostedMacOS = runtime.env.WAILS_USE_SELF_HOSTED_MACOS === 'true'
 } = {}) {
   const { GITHUB_REPOSITORY: repo } = runtime.requireEnv(['GITHUB_REPOSITORY'])
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
@@ -330,7 +357,7 @@ export function pruneCaches({
     env: runtime.env
   })
   const caches = flattenPaginatedCaches(rawJson)
-  const plan = planCachePrune(caches, { nowMs, keepPerBucket, minAgeMs })
+  const plan = planCachePrune(caches, { nowMs, keepPerBucket, minAgeMs, selfHostedMacOS })
 
   const deleted = []
   const alreadyEvicted = []
