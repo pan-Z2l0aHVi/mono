@@ -6,6 +6,6 @@
   "scripts": {
     "build": "go build -o bin/analytics-server ./cmd/server",
     "dev": "go run ./cmd/server",
-    "test": "go test -race -count=1 ./..."
+    "test": "node ../../scripts/lib/run-go-test.mjs -race -count=1 ./..."
   }
 }

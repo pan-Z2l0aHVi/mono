@@ -388,4 +388,91 @@ await withTempRepo(
   }
 )
 
+// 6. Go test TURBO_HASH concurrency guard: accepts compliant wrapper + turbo.json inputs and ignores cargo test;
+//    rejects direct/indirect go test, wrong wrapper path, missing turbo.json, missing wrapper input, and missing $TURBO_DEFAULT$.
+await withTempRepo(
+  {
+    'vite.config.ts': 'export default {}\n',
+    'apps/go-ok/package.json': JSON.stringify({
+      name: '@greypan/go-ok',
+      scripts: { test: 'node ../../scripts/lib/run-go-test.mjs -race -count=1 ./...' }
+    }),
+    'apps/go-ok/turbo.json': JSON.stringify({
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_DEFAULT$', '!**/*.md', '$TURBO_ROOT$/scripts/lib/run-go-test.mjs'] } }
+    }),
+    'apps/rust-ok/package.json': JSON.stringify({
+      name: '@greypan/rust-ok',
+      scripts: { test: 'cargo test --workspace' }
+    })
+  },
+  async root => {
+    const result = await defineToolchainGuards({
+      vueApps: [],
+      typeFixtureApps: [],
+      loadViteConfig: async () => ({ lint: { ignorePatterns: [] } })
+    })
+      .make({ root, env: {} })
+      .run()
+    assert.deepEqual(result, { ok: true })
+  }
+)
+
+await withTempRepo(
+  {
+    'vite.config.ts': 'export default {}\n',
+    'apps/go-direct/package.json': JSON.stringify({
+      name: '@greypan/go-direct',
+      scripts: { test: 'go test -race -count=1 ./...' }
+    }),
+    'apps/go-indirect/package.json': JSON.stringify({
+      name: '@greypan/go-indirect',
+      scripts: {
+        test: 'pnpm run test:go',
+        'test:go': '/usr/local/go/bin/go test ./...'
+      }
+    }),
+    'apps/go-wrong-wrapper/package.json': JSON.stringify({
+      name: '@greypan/go-wrong-wrapper',
+      scripts: { test: 'node ../scripts/lib/run-go-test.mjs ./...' }
+    }),
+    'apps/go-no-turbo/package.json': JSON.stringify({
+      name: '@greypan/go-no-turbo',
+      scripts: { test: 'node ../../scripts/lib/run-go-test.mjs ./...' }
+    }),
+    'apps/go-missing-wrapper-input/package.json': JSON.stringify({
+      name: '@greypan/go-missing-wrapper-input',
+      scripts: { test: 'node ../../scripts/lib/run-go-test.mjs ./...' }
+    }),
+    'apps/go-missing-wrapper-input/turbo.json': JSON.stringify({
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_DEFAULT$'] } }
+    }),
+    'apps/go-missing-default-input/package.json': JSON.stringify({
+      name: '@greypan/go-missing-default-input',
+      scripts: { test: 'node ../../scripts/lib/run-go-test.mjs ./...' }
+    }),
+    'apps/go-missing-default-input/turbo.json': JSON.stringify({
+      extends: ['//'],
+      tasks: { test: { inputs: ['$TURBO_ROOT$/scripts/lib/run-go-test.mjs'] } }
+    })
+  },
+  async root => {
+    const result = await defineToolchainGuards({
+      vueApps: [],
+      typeFixtureApps: [],
+      loadViteConfig: async () => ({ lint: { ignorePatterns: [] } })
+    })
+      .make({ root, env: {} })
+      .run()
+    assert.equal(result.ok, false)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-direct\/package\.json.*instead of calling "go test"/)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-indirect\/package\.json.*instead of calling "go test"/)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-wrong-wrapper\/package\.json.*must resolve to/)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-no-turbo\/turbo\.json is required/)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-missing-wrapper-input\/turbo\.json.*must include both/)
+    assert.match(result.error, /go-test-turbo-concurrency:.*go-missing-default-input\/turbo\.json.*must include both/)
+  }
+)
+
 console.log('scripts/policies/toolchain-guards.test.mjs: all assertions passed')

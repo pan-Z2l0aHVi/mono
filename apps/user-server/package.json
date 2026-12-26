@@ -6,7 +6,7 @@
   "scripts": {
     "build": "go build -o bin/user-server ./cmd/server",
     "dev": "go run ./cmd/server",
-    "test": "go test -race -count=1 ./...",
+    "test": "node ../../scripts/lib/run-go-test.mjs -race -count=1 ./...",
     "generate:proto": "mise exec -- go run github.com/bufbuild/buf/cmd/buf@v1.58.0 generate"
   }
 }

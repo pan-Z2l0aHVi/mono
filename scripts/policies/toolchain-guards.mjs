@@ -18,6 +18,11 @@ const VUE_PROBE_PATHS = ['apps/vue-web-ui-demo/src/App.vue', 'packages/web-ui/sr
 const TS_NO_INPUTS_FOUND = 18003
 const ATTACHMENTS_DIR = '.vitest-attachments'
 const MAX_TURBO_WORKERS = 2
+const GO_TEST_WRAPPER_REL = 'scripts/lib/run-go-test.mjs'
+const GO_TEST_WRAPPER_TURBO_INPUT = `$TURBO_ROOT$/${GO_TEST_WRAPPER_REL}`
+const DIRECT_GO_TEST_RE = /(?:^|[\s"'`])(?:[^\s"'`]*[/\\])?go(?:\.exe)?\s+test(?:\s|$|["'`])/
+const GO_TEST_WRAPPER_RE =
+  /(?:^|\s)node(?:\.exe)?\s+(?:["']([^"']*run-go-test\.mjs)["']|([^\s"']*run-go-test\.mjs))(?:\s|$)/
 const VITEST_CONFIG_CANDIDATES = [
   'vite.config.ts',
   'vite.config.mts',
@@ -650,10 +655,72 @@ function checkVitestTurboMaxWorkers(root) {
   return errors
 }
 
+function checkGoTestTurboConcurrency(root) {
+  const errors = []
+  const expectedWrapperAbs = path.resolve(root, GO_TEST_WRAPPER_REL)
+
+  for (const rel of walkFiles(root, root)) {
+    if (rel === 'package.json' || !rel.endsWith('/package.json')) continue
+    const pkg = readJson(path.join(root, rel))
+    const scripts = pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {}
+    const rawTest = typeof scripts.test === 'string' ? scripts.test : ''
+    if (!rawTest) continue
+
+    const effective = expandPnpmRun(rawTest, scripts, new Set(['test']))
+    const segments = splitCommandSegments(effective)
+    const dirRel = path.posix.dirname(rel)
+    const pkgDirAbs = path.join(root, dirRel)
+
+    if (segments.some(seg => DIRECT_GO_TEST_RE.test(seg))) {
+      errors.push(
+        `go-test-turbo-concurrency: ${rel} scripts.test must invoke "${GO_TEST_WRAPPER_REL}" instead of calling "go test" directly (uncapped go test saturates CPUs under parallel Turbo runs)`
+      )
+      continue
+    }
+
+    const wrapperMatches = segments.map(seg => seg.match(GO_TEST_WRAPPER_RE)).filter(Boolean)
+    if (wrapperMatches.length === 0) continue
+
+    let wrapperPathValid = true
+    for (const match of wrapperMatches) {
+      const wrapperArg = match[1] ?? match[2] ?? ''
+      const resolved = path.resolve(pkgDirAbs, wrapperArg)
+      if (resolved !== expectedWrapperAbs) {
+        wrapperPathValid = false
+        errors.push(
+          `go-test-turbo-concurrency: ${rel} scripts.test wrapper path "${wrapperArg}" must resolve to ${GO_TEST_WRAPPER_REL}`
+        )
+      }
+    }
+    if (!wrapperPathValid) continue
+
+    const turboRel = `${dirRel}/turbo.json`
+    const turboAbs = path.join(root, turboRel)
+    if (!fs.existsSync(turboAbs)) {
+      errors.push(
+        `go-test-turbo-concurrency: ${turboRel} is required for Go test packages and must declare "$TURBO_DEFAULT$" and "${GO_TEST_WRAPPER_TURBO_INPUT}" in tasks.test.inputs`
+      )
+      continue
+    }
+
+    const turboConfig = readJson(turboAbs)
+    const inputs = turboConfig?.tasks?.test?.inputs
+    const hasDefault = Array.isArray(inputs) && inputs.includes('$TURBO_DEFAULT$')
+    const hasWrapperInput = Array.isArray(inputs) && inputs.includes(GO_TEST_WRAPPER_TURBO_INPUT)
+    if (!hasDefault || !hasWrapperInput) {
+      errors.push(
+        `go-test-turbo-concurrency: ${turboRel} tasks.test.inputs must include both "$TURBO_DEFAULT$" and "${GO_TEST_WRAPPER_TURBO_INPUT}"`
+      )
+    }
+  }
+  return errors
+}
+
 /**
  * 校验工具链配置不变量：禁止 turbo watch、Vue 应用在 vp build 前执行 vue-tsc、vite.config.ts 不忽略 .vue、
  * type-fixtures tsconfig 保持 types: [] 及接线完整、browserslist/pack.target 对齐、浏览器 Vitest 端口与证据配置不变量、
- * 以及所有运行 vp test 的 workspace 包在 TURBO_HASH 下受 maxWorkers <= 2 或 fileParallelism: false 约束。
+ * 所有运行 vp test 的 workspace 包在 TURBO_HASH 下受 maxWorkers <= 2 或 fileParallelism: false 约束、
+ * 以及所有运行 Go 测试的 workspace 包必须经 scripts/lib/run-go-test.mjs 限流并声明对应 turbo.json inputs。
  *
  * @param {{
  *   vueApps?: readonly string[],
@@ -675,7 +742,8 @@ export function defineToolchainGuards(options = {}) {
           ...checkTypeFixturesTsconfig(ctx.root, typeFixtureApps),
           ...checkBrowserslistAndPackTarget(ctx.root),
           ...checkVitestBrowserConfigs(ctx.root),
-          ...checkVitestTurboMaxWorkers(ctx.root)
+          ...checkVitestTurboMaxWorkers(ctx.root),
+          ...checkGoTestTurboConcurrency(ctx.root)
         ]
         return errors.length > 0 ? { ok: false, error: errors.join('\n') } : { ok: true }
       }
