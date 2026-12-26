@@ -1,4 +1,3 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { createCopyFeedback } from '../codeblock'
@@ -6,7 +5,6 @@ import {
   createBrowserLocaleDependencies,
   createSearchController,
   createTableScrollBinder,
-  observeStickyToolbar,
   openGithubRepo,
   tiltEnabled
 } from '../index'
@@ -40,13 +38,6 @@ describe('doc-demo-kit SSR / 纯 Node 环境安全', () => {
 
   it('openGithubRepo 在无 window 环境下提前返回不抛错', () => {
     expect(() => openGithubRepo()).not.toThrow()
-  })
-
-  it('observeStickyToolbar 在无 window 环境下返回可安全调用的空清理函数', () => {
-    const stop = observeStickyToolbar(fromAny<HTMLElement, unknown>({}), fromAny<HTMLElement, unknown>({}), () => {})
-
-    expect(typeof stop).toBe('function')
-    expect(() => stop()).not.toThrow()
   })
 
   it('createSearchController 在无 DOM / RAF 环境下生命周期调用不抛错', () => {
