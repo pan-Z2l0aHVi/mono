@@ -125,7 +125,6 @@ assert.throws(() => resolveAppTargets(['interweave.demo'], globApps), /unknown a
 assert.throws(() => resolveAppTargets(['zzz*'], globApps), /app pattern matches no directory under apps\/: zzz\*/)
 assert.throws(() => resolveAppTargets(['*/x'], globApps), /invalid app directory name/)
 
-
 // --- normalizeConePath, filterKeptRootDirs & computeAppsCone ---
 
 assert.equal(normalizeConePath('packages/web-ui'), 'packages/web-ui')
