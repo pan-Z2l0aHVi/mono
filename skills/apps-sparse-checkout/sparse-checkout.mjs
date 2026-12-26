@@ -547,7 +547,7 @@ function printStatus(root, json) {
     reminders: [
       'packages/ and all root directories remain full; only apps/* are isolated',
       'use `git grep <pattern> HEAD` when searching across hidden apps',
-      'test-scripts, check-context and check-policy refuse a sparse worktree: run --restore or leave them to CI'
+      'repo-wide gates, scripts, and unfiltered root checks may refuse or miss files in a sparse worktree: run --restore or leave them to CI'
     ],
     warnings
   }
@@ -748,7 +748,7 @@ function applyApps(root, options) {
         reminders: [
           'packages/ and all root directories remain full; only unselected apps/* are hidden',
           'use `git grep <pattern> HEAD` when searching across hidden apps',
-          'test-scripts, check-context and check-policy refuse a sparse worktree: run --restore or leave them to CI',
+          'repo-wide gates, scripts, and unfiltered root checks may refuse or miss files in a sparse worktree: run --restore or leave them to CI',
           'pass --app <dir-name>... again to switch apps idempotently, or --restore to materialize all apps'
         ]
       },
