@@ -604,36 +604,25 @@ function Home() {
         ))}
       </div>
 
-      <section
-        data-testid="home-agent-skill"
-        aria-labelledby={agentSkillHeadingId}
-        className="mb-12 w-full rounded-3xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) p-5 text-left sm:p-6"
-      >
-        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] text-(--wui-color-accent)"
-              aria-hidden="true"
-            >
-              <web-ui-icon icon={lucideSparkles} size={18}></web-ui-icon>
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id={agentSkillHeadingId} className="m-0 text-[16px] font-semibold text-(--wui-color-text)">
-                  {AGENT_SKILL_TITLE}
-                </h2>
-                <span className="rounded-full bg-(--wui-color-surface-secondary) px-2.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)">
-                  {AGENT_SKILL_NAME}
-                </span>
-              </div>
-              <p className="mt-1 mb-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
-                为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
-              </p>
+      <section data-testid="home-agent-skill" aria-labelledby={agentSkillHeadingId} className="mb-14 w-full text-left">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex min-w-0 flex-col items-start gap-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <web-ui-icon icon={lucideSparkles} size={18} className="shrink-0 text-(--wui-color-accent)"></web-ui-icon>
+              <h2 id={agentSkillHeadingId} className="m-0 text-[20px] font-semibold text-(--wui-color-text)">
+                {AGENT_SKILL_TITLE}
+              </h2>
+              <span className="rounded-full bg-(--wui-color-surface-secondary) px-2.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)">
+                {AGENT_SKILL_NAME}
+              </span>
             </div>
+            <p className="m-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
+              为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
+            </p>
           </div>
           <web-ui-button
             size="32"
-            className="shrink-0 self-start sm:self-center [--wui-button-cursor:pointer]"
+            className="shrink-0 self-start sm:self-end [--wui-button-cursor:pointer]"
             onClick={() => void navigate({ to: '/getting-started' })}
           >
             <span>查看使用指南</span>
