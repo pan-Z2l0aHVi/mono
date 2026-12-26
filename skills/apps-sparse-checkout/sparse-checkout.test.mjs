@@ -110,6 +110,22 @@ assert.throws(
   error => /unknown app directory under apps\/: anything/.test(error.message) && /known apps:\n  \(none\)/.test(error.detail)
 )
 
+// glob: `*` / `?` 按 apps/ 直接子目录名匹配，结果去重并与显式名合并，零匹配报错。
+const globApps = ['interweave', 'interweave-demo', 'official-website', 'vue-web-ui-demo', 'react-web-ui-demo']
+assert.deepEqual(resolveAppTargets(['interweave*'], globApps), ['interweave', 'interweave-demo'])
+assert.deepEqual(resolveAppTargets(['*-web-ui-demo'], globApps), ['vue-web-ui-demo', 'react-web-ui-demo'])
+assert.deepEqual(resolveAppTargets(['interweave?demo'], globApps), ['interweave-demo'])
+assert.deepEqual(resolveAppTargets(['interweave*', 'interweave-demo', 'official-website'], globApps), [
+  'interweave',
+  'interweave-demo',
+  'official-website'
+])
+// 正则元字符按字面匹配：`.` 不是通配。
+assert.throws(() => resolveAppTargets(['interweave.demo'], globApps), /unknown app directory under apps\/: interweave\.demo/)
+assert.throws(() => resolveAppTargets(['zzz*'], globApps), /app pattern matches no directory under apps\/: zzz\*/)
+assert.throws(() => resolveAppTargets(['*/x'], globApps), /invalid app directory name/)
+
+
 // --- normalizeConePath, filterKeptRootDirs & computeAppsCone ---
 
 assert.equal(normalizeConePath('packages/web-ui'), 'packages/web-ui')

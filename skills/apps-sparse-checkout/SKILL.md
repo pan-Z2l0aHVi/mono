@@ -19,7 +19,7 @@ node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --status [--json]
 node .agents/skills/apps-sparse-checkout/sparse-checkout.mjs --restore [--json]
 ```
 
-`<dir-name>` 取 `apps/` 下直接子目录名（如 `web`、`desktop`）。
+`<dir-name>` 取 `apps/` 下直接子目录名（如 `web`、`desktop`），可一次传多个；支持 `*`、`?` 通配（须加引号防 shell 展开），如 `--app 'web-*' admin` 选中所有 `web-` 前缀应用加 `admin`；零匹配报错。
 
 ## 操作路径与完成判据
 
