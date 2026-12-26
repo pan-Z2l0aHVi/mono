@@ -2427,50 +2427,64 @@ msgstr "This extension was disabled. Copy your unsaved changes before leaving re
 msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
 msgstr "This extension has unsaved edits. Disabling it will switch to read-only salvage mode. Continue?"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "文件内容超过 512KB 上限，无法自动保存"
 msgstr "File exceeds the 512KB limit and cannot be auto-saved"
 
 #. 0: msg
 #. 0: msg
+#. 0: msg
+#. 0: msg
+#: ../extensions/code-editor/src/preview.vue
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "自动保存失败：{0}"
 msgstr "Auto-save failed: {0}"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "本地文件当前不可用，无法编辑。"
 msgstr "Local file is currently unavailable for editing."
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: src/composables/use-undo-toast.ts
 msgid "撤销"
 msgstr "Undo"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "重做"
 msgstr "Redo"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "保存中…"
 msgstr "Saving…"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "保存失败 · 重试"
 msgstr "Save failed · Retry"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "已保存"
 msgstr "Saved"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "撤销改动"
 msgstr "Revert changes"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
 msgstr "The file was modified externally. Auto-save is paused—reload the latest content."
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: src/components/preview-drawer/components/preview-more-menu/index.vue
 msgid "重新加载"
@@ -2523,18 +2537,22 @@ msgstr "Click a tag to quickly toggle exclusion"
 msgid "移除无标签筛选"
 msgstr "Remove untagged filter"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "编辑历史"
 msgstr "Edit history"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "已暂停"
 msgstr "Paused"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "只读 · 未保存"
 msgstr "Read-only · Unsaved"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "未保存"
 msgstr "Unsaved"
@@ -2613,6 +2631,7 @@ msgstr "Deleted {0} resources"
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue
 msgid "已移除排除项「{0}」"
 msgstr "Removed exclusion \"{0}\""
+
 #: src/components/detail-drawer/index.vue
 msgid "添加备注…"
 msgstr "Add a note…"
@@ -2707,3 +2726,15 @@ msgstr "File path…"
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "搜索媒体…"
 msgstr "Search media…"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "开始输入代码…"
+msgstr "Start typing code…"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "代码编辑器"
+msgstr "Code editor"
+
+#: ../extensions/code-editor/src/preview.vue
+msgid "正在加载代码…"
+msgstr "Loading code…"

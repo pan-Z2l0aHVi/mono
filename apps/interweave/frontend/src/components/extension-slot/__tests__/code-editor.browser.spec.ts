@@ -1,0 +1,153 @@
+import '@/assets/global.css'
+import '@greypan/web-ui'
+
+import CodeEditorPreview from '@greypan/interweave-ext-code-editor/preview'
+import { EXTENSION_THEME_TOKENS, type ExtensionHost } from '@greypan/interweave-extension-sdk'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
+import { createApp, h, nextTick, ref } from 'vue'
+
+function makeHost(id: string, filePath: string, content: string, appearance: 'light' | 'dark' = 'dark'): ExtensionHost {
+  const controller = new AbortController()
+  return {
+    context: {
+      slot: 'preview',
+      locale: 'zh-CN',
+      resource: {
+        id,
+        sourceId: `src-${id}`,
+        title: filePath.split('/').pop() ?? filePath,
+        path: filePath,
+        mediaUrl: '',
+        available: true
+      }
+    },
+    fs: {
+      readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+        content,
+        revision: 'rev-1',
+        lineEnding: '\n',
+        hasBOM: false
+      })),
+      writeText: vi.fn<ExtensionHost['fs']['writeText']>(async () => ({
+        revision: 'rev-2',
+        sizeBytes: content.length
+      }))
+    },
+    ui: {
+      toast: vi.fn<ExtensionHost['ui']['toast']>(),
+      confirm: vi.fn<ExtensionHost['ui']['confirm']>(async () => true),
+      theme: {
+        appearance,
+        accent: '',
+        onAccent: '',
+        reducedMotion: false,
+        tokens: EXTENSION_THEME_TOKENS
+      }
+    },
+    invoke: vi.fn<(...args: any[]) => any>(),
+    setDirty: vi.fn<ExtensionHost['setDirty']>(),
+    onSaved: vi.fn<NonNullable<ExtensionHost['onSaved']>>(),
+    signal: controller.signal
+  }
+}
+
+const LONG_CODE = Array.from({ length: 120 }, (_, i) => {
+  const n = i + 1
+  return n % 5 === 0
+    ? `export const longLine${n} = "${'abcdefghijklmnopqrstuvwxyz0123456789_'.repeat(6)}";`
+    : `const value${n}: number = ${n};`
+}).join('\n')
+
+let container: HTMLElement | null = null
+
+afterEach(() => {
+  container?.remove()
+  container = null
+})
+
+describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () => {
+  it('mounts CM6 with root=document after ShadowRoot upgrade, highlights syntax, scrolls cleanly, and switches resources without stale writes', async () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+
+    const mounted = ref(false)
+    const activeHost = ref<ExtensionHost>(makeHost('res-1', '/tmp/scroll.ts', LONG_CODE, 'dark'))
+    const app = createApp({
+      render: () =>
+        h(
+          'web-ui-theme',
+          {
+            appearance: 'dark',
+            style: 'display:block;height:600px;width:800px;'
+          },
+          [
+            mounted.value
+              ? h('div', { style: 'height:600px;width:800px;display:flex;flex-direction:column;' }, [
+                  h(CodeEditorPreview, { host: activeHost.value })
+                ])
+              : null
+          ]
+        )
+    })
+    app.mount(container)
+    await nextTick()
+    // Ensure <web-ui-theme> has finished upgrading its ShadowRoot before mounting CM6.
+    await vi.waitFor(() => {
+      const themeEl = container!.querySelector('web-ui-theme')
+      expect(themeEl?.shadowRoot).not.toBeNull()
+    })
+
+    mounted.value = true
+    await vi.waitFor(() => {
+      expect(container!.querySelector('.cm-editor')).not.toBeNull()
+    })
+
+    const themeEl = container.querySelector('web-ui-theme')
+    const cmContent = container.querySelector<HTMLElement>('.cm-content')
+    if (!cmContent) throw new Error('Expected .cm-content to be mounted')
+
+    // Regression guard: without explicit `root: document`, CM6 injects adoptedStyleSheets into <web-ui-theme> ShadowRoot.
+    const shadowStyles = (themeEl?.shadowRoot?.adoptedStyleSheets ?? [])
+      .map(sheet => [...sheet.cssRules].map(rule => rule.cssText).join('\n'))
+      .join('\n')
+    expect(shadowStyles).not.toContain('.cm-editor')
+
+    const scroller = container.querySelector<HTMLElement>('.cm-scroller')
+    if (!scroller) throw new Error('Expected .cm-scroller to be mounted')
+    expect(getComputedStyle(scroller).display).toBe('flex')
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth)
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
+
+    await vi.waitFor(() => {
+      const spans = [...container!.querySelectorAll('.cm-content .cm-line span')]
+      const distinctColors = new Set(spans.map(s => getComputedStyle(s).color))
+      expect(distinctColors.size).toBeGreaterThan(1)
+    })
+
+    // Focus outline exemption guard: host global.css must not draw a double offset outline on .cm-content.
+    cmContent.focus()
+    expect(getComputedStyle(cmContent).outlineStyle).toBe('none')
+
+    // Make a real dirty edit before switching so the non-write assertion exercises the discard path.
+    const firstHost = activeHost.value
+    const firstWrite = firstHost.fs.writeText
+    await userEvent.click(cmContent)
+    await userEvent.type(cmContent, '/*DIRTY*/')
+    await vi.waitFor(() => {
+      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
+    })
+
+    // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
+    const nextHost = makeHost('res-2', '/tmp/next.ts', 'export const switched = 42;\n', 'dark')
+    activeHost.value = nextHost
+
+    await vi.waitFor(() => {
+      expect(container!.querySelector('.cm-content')?.textContent).toContain('switched = 42')
+    })
+    expect(firstWrite).not.toHaveBeenCalled()
+    expect(nextHost.fs.writeText).not.toHaveBeenCalled()
+
+    app.unmount()
+  })
+})

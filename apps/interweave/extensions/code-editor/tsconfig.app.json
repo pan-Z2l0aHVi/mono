@@ -1,0 +1,8 @@
+{
+  "extends": "@greypan/tsconfig/dom.json",
+  "exclude": ["src/**/__tests__/**/*"],
+  "compilerOptions": {
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*", "manifest.json"]
+}

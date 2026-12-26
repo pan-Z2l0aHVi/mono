@@ -274,6 +274,9 @@
     "isom",
     "hevx",
     "twimg",
-    "vulncheck"
+    "vulncheck",
+    // CodeMirror 6 代码编辑器扩展的解析器与语言模式包名（@lezer/*、@codemirror/legacy-modes/mode/clike）。
+    "lezer",
+    "clike"
   ]
 }
