@@ -95,6 +95,11 @@ vi.mock('@/services/menu/state', async () => {
   }
 })
 
+// 预加载 AppLayout 挂载期触发的两个 defineAsyncComponent，将模块图编译留在收集阶段，
+// 避免首个 it 用例在并发负载下承担冷态动态导入开销而触及 5s 默认用例超时。
+import '../components/replace-resource-dialog/index.vue'
+import '../components/settings-dialog/index.vue'
+
 import AppLayout from '../index.vue'
 
 /**
