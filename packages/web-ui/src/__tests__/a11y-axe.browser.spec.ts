@@ -40,7 +40,7 @@ import '@/components/textarea'
 import '@/components/theme'
 import '@/components/tooltip'
 
-import { lucideUser } from '@greypan/icons'
+import { lucideUser } from '@greypan/icons/lucide'
 import { assertNoA11yViolations, flushWebComponents } from '@greypan/monorepo-kit/a11y'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 

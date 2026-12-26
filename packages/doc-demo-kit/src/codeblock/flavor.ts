@@ -1,9 +1,6 @@
-import {
-  catppuccinTypescriptReact,
-  thesvgColorVue,
-  vscodeIconsFileTypeJsOfficial,
-  vscodeIconsFileTypeTypescriptOfficial
-} from '@greypan/icons'
+import { catppuccinTypescriptReact } from '@greypan/icons/catppuccin'
+import { thesvgColorVue } from '@greypan/icons/thesvg-color'
+import { vscodeIconsFileTypeJsOfficial, vscodeIconsFileTypeTypescriptOfficial } from '@greypan/icons/vscode-icons'
 import type { IconifyIcon } from '@iconify/types'
 
 /** 示例页的工具条在 React 与 Vue 两份源码之间切换：`tsx` 围栏属于 React，`vue` 围栏属于 Vue。 */

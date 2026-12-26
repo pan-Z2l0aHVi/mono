@@ -23,7 +23,7 @@ import {
   lucideTag,
   lucideThumbsUp,
   lucideTrash2
-} from '@greypan/icons'
+} from '@greypan/icons/lucide'
 import type {
   WebUiButton,
   WebUiCheckboxGroup,

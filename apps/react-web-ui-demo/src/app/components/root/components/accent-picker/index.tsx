@@ -5,7 +5,7 @@ import {
   type ThemeAccent,
   type ThemeAccentId
 } from '@greypan/doc-demo-kit'
-import { lucideChevronDown, lucidePalette } from '@greypan/icons'
+import { lucideChevronDown, lucidePalette } from '@greypan/icons/lucide'
 import type { WebUiDropdown } from '@greypan/web-ui'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 

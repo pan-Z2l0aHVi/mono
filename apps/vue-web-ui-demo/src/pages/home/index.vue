@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
+import { codexSidebar } from '@greypan/icons/codex'
+import { icBaselinePhonelink } from '@greypan/icons/ic'
 import {
-  codexSidebar,
-  icBaselinePhonelink,
   lucideAccessibility,
   lucideArrowRight,
   lucideBell,
@@ -20,9 +20,9 @@ import {
   lucideSparkles,
   lucideStar,
   lucideSun,
-  lucideThumbsUp,
-  tablerBrandTypescript
-} from '@greypan/icons'
+  lucideThumbsUp
+} from '@greypan/icons/lucide'
+import { tablerBrandTypescript } from '@greypan/icons/tabler'
 import type {
   WebUiCollapse,
   WebUiDialog,

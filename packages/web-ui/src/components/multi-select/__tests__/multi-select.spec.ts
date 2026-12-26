@@ -2,7 +2,7 @@ import '..'
 import '@/components/icon'
 import '@/components/option'
 
-import { lucideUser } from '@greypan/icons'
+import { lucideUser } from '@greypan/icons/lucide'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 

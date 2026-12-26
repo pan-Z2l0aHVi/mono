@@ -1,4 +1,4 @@
-import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/icons'
+import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/icons/lucide'
 import type { WebUiCollapse } from '@greypan/web-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 

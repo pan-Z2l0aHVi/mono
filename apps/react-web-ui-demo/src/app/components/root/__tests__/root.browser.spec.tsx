@@ -1,14 +1,11 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
+import { lucideMoon, lucidePalette, lucideSun, lucideSunMoon } from '@greypan/icons/lucide'
 import {
-  lucideSunMoon,
-  lucideMoon,
-  lucidePalette,
-  lucideSun,
   materialSymbolsMotionPhotosAutoOutlineRounded,
   materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons'
+} from '@greypan/icons/material-symbols'
 import type {
   WebUiButton,
   WebUiIcon,

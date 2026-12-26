@@ -1,4 +1,4 @@
-import { lucideDownload } from '@greypan/icons'
+import { lucideDownload } from '@greypan/icons/lucide'
 
 import { useSiteTheme } from '@/utils/theme'
 

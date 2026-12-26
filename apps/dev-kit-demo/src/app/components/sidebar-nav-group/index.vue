@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideChevronRight } from '@greypan/icons'
+import { lucideChevronRight } from '@greypan/icons/lucide'
 import type { WebUiCollapse, WebUiEvent } from '@greypan/web-ui'
 import { computed } from 'vue'
 
