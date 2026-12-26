@@ -8,7 +8,7 @@
 ## mise exec、缓存与排障
 
 - **何时包 `mise exec --`**：未激活 mise 的 shell 执行依赖 `TURBO_CACHE_DIR` 或被钉工具（node/pnpm/go/wails3）的命令须加 `mise exec --`。例外：`pnpm run agent:env-doctor` 须裸跑以暴露环境问题；纯 Node 内置的 `.agents/hooks/*.mjs` 直调系统 `node`。
-- **缓存与排障**：`scripts/lib/{turbo,go}-cache-dir.sh` 由 `.mise.toml` 求值，须永 exit 0 且单行输出；怀疑 `dist` 损坏跑 `pnpm run agent:env-doctor`（修复加 `--fix`）；`pnpm run clean` 清产物与缓存（删 lock 传 `--locks`）。
+- **缓存与排障**：怀疑 `dist` 损坏跑 `pnpm run agent:env-doctor`（修复加 `--fix`）；`pnpm run clean` 清产物与缓存（删 lock 传 `--locks`）。
 - **可选远程缓存**：仅在 mise 激活环境设为只读（`TURBO_CACHE="local:rw,remote:r"`），凭据放 `~/.zshrc`，禁入仓库。
 - **本地 HTTPS 证书**：`devHttpsPlugin()` 读 `~/.config/greypan/dev-certs/`（`GREYPAN_DEV_CERT_DIR` 可覆写）；首次生成：`mkcert -install && mkdir -p ~/.config/greypan/dev-certs && mkcert -cert-file ~/.config/greypan/dev-certs/localhost.pem -key-file ~/.config/greypan/dev-certs/localhost-key.pem localhost 127.0.0.1 ::1`。
 
