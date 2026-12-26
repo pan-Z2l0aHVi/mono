@@ -85,8 +85,19 @@ function touchPointerEvent(type: string): PointerEvent {
   return event
 }
 
+function teardownFakeTimers(el: WebUiContextMenu) {
+  cleanupElement(el)
+  if (vi.isFakeTimers()) {
+    vi.runOnlyPendingTimers()
+  }
+  vi.useRealTimers()
+}
+
 afterEach(() => {
   document.body.replaceChildren()
+  if (vi.isFakeTimers()) {
+    vi.runOnlyPendingTimers()
+  }
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -459,9 +470,7 @@ describe('WebUiContextMenu 组件', () => {
         await vi.advanceTimersByTimeAsync(1)
         expect(getSubmenu()).toBeTruthy()
       } finally {
-        cleanupElement(el)
-        vi.runOnlyPendingTimers()
-        vi.useRealTimers()
+        teardownFakeTimers(el)
       }
     })
 
@@ -484,9 +493,7 @@ describe('WebUiContextMenu 组件', () => {
 
         expect(getSubmenu()).toBeNull()
       } finally {
-        cleanupElement(el)
-        vi.runOnlyPendingTimers()
-        vi.useRealTimers()
+        teardownFakeTimers(el)
       }
     })
   })
@@ -802,9 +809,7 @@ describe('WebUiContextMenu 组件', () => {
         expect(event.defaultPrevented).toBe(false)
         expect(el.isOpen).toBe(false)
       } finally {
-        cleanupElement(el)
-        vi.runOnlyPendingTimers()
-        vi.useRealTimers()
+        teardownFakeTimers(el)
       }
     })
 
@@ -832,9 +837,7 @@ describe('WebUiContextMenu 组件', () => {
         row.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true, composed: true, cancelable: true }))
         expect(activate).toHaveBeenCalledTimes(1)
       } finally {
-        cleanupElement(el)
-        vi.runOnlyPendingTimers()
-        vi.useRealTimers()
+        teardownFakeTimers(el)
       }
     })
 
