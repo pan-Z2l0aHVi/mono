@@ -178,6 +178,9 @@ apps/official-website/src/locales/plural.js
 .codex/*
 !.codex/config.toml
 !.codex/hooks.json
+!.codex/environments/
+.codex/environments/*
+!.codex/environments/environment.toml
 
 # Pi（策略同 Claude Code：忽略本地态）
 # `.pi` 由 Pi 自行管理，仓库不跟踪。
