@@ -1,6 +1,8 @@
 // cspell:ignore gomaxprocs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -61,13 +63,19 @@ await test('isMainModule handles missing argv1, matching paths, and non-matching
 })
 
 await test('CLI smoke test enters main guard and reports spawn error when go is not on PATH', () => {
-  const envWithoutPath = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^path$/i.test(key)))
-  const result = spawnSync(process.execPath, [scriptPath, './...'], {
-    env: { ...envWithoutPath, TURBO_HASH: 'smoke' },
-    encoding: 'utf8'
-  })
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /run-go-test: failed to spawn go:/)
+  const emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'run-go-test-empty-bin-'))
+  try {
+    const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^path$/i.test(key)))
+    const result = spawnSync(process.execPath, [scriptPath, './...'], {
+      cwd: emptyBin,
+      env: { ...baseEnv, PATH: emptyBin, TURBO_HASH: 'smoke' },
+      encoding: 'utf8'
+    })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /run-go-test: failed to spawn go:/)
+  } finally {
+    fs.rmSync(emptyBin, { recursive: true, force: true })
+  }
 })
 
 console.log('scripts/lib/run-go-test.test.mjs: all assertions passed')
