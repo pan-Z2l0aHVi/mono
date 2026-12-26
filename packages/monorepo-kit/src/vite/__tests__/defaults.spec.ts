@@ -36,54 +36,42 @@ describe('monorepo-kit/vite defaults', () => {
     assert.equal(resolveAppLogLevel('serve', 'test', { MONO_VERBOSE_LOGS: '1' }), 'info')
   })
 
-  it('baseTestConfig returns normalized reporters, silent, CI env, attachmentsDir, cleanup defaults, and turbo maxWorkers', () => {
+  it('baseTestConfig returns normalized reporters, silent, CI env, attachmentsDir, and turbo maxWorkers', () => {
     assert.deepEqual(baseTestConfig({}), {
       reporters: ['agent'],
       silent: 'passed-only',
       env: { CI: '' },
-      attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true
+      attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true' }), {
       reporters: ['default'],
       silent: false,
       env: { CI: 'true' },
-      attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true
+      attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: '' }), {
       reporters: ['default'],
       silent: false,
       env: { CI: 'true' },
-      attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true
+      attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: '   ' }), {
       reporters: ['default'],
       silent: false,
       env: { CI: 'true' },
-      attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true
+      attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: '0', MONO_VERBOSE_LOGS: '1' }), {
       reporters: ['default'],
       silent: false,
       env: { CI: '' },
-      attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true
+      attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ TURBO_HASH: 'abc123' }), {
       reporters: ['agent'],
       silent: 'passed-only',
       env: { CI: '' },
       attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true,
       maxWorkers: 2
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: 'abc123' }), {
@@ -91,8 +79,6 @@ describe('monorepo-kit/vite defaults', () => {
       silent: false,
       env: { CI: 'true' },
       attachmentsDir: '.vitest-attachments',
-      restoreMocks: true,
-      unstubGlobals: true,
       maxWorkers: 2
     })
   })

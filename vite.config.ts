@@ -440,8 +440,6 @@ export default {
     reporters: isVerbose ? ['default'] : ['agent'],
     silent: isVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
-    attachmentsDir: '.vitest-attachments',
-    restoreMocks: true,
-    unstubGlobals: true
+    attachmentsDir: '.vitest-attachments'
   }
 } satisfies UserConfig
