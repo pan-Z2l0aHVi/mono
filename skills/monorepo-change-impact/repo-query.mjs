@@ -13,13 +13,15 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const GIT_MAX_BUFFER = 64 * 1024 * 1024
+const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const rawArgs = process.argv.slice(2)
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const command = rawArgs.shift() ?? 'verify'
 const options = parseOptions(rawArgs)
-const root = options.root ? path.resolve(options.root) : path.resolve(import.meta.dirname, '../..')
+const root = options.root ? path.resolve(options.root) : path.resolve(scriptDir, '../..')
 const contractTarget = command === 'contract' ? (options.paths.shift() ?? '') : ''
 
 const VALID_COMMANDS = ['verify', 'contract', 'contract-diff']
@@ -333,6 +335,20 @@ if (command === 'contract') {
   const transitiveConsumers = [...transitiveSet].sort(compareText)
   const version = typeof manifest.version === 'string' ? manifest.version : ''
   const preMajor = isPreMajorVersion(version)
+  const publishedConsumers = [...directConsumers, ...transitiveConsumers]
+    .filter(name => workspaceByName.get(name)?.private === false)
+    .sort(compareText)
+  const semverPolicy = preMajor
+    ? {
+        breakingBump: 'minor',
+        changesetPrefix: 'BREAKING:',
+        rule: '0.x 测试版禁止自动升 major 到 1.0.0（除非用户显式授权 GA），破坏性变更统一标 minor 并在 changeset 正文开头标注 BREAKING:。'
+      }
+    : {
+        breakingBump: 'major',
+        changesetPrefix: '',
+        rule: '>=1.0.0 正式版破坏性变更标 major；向后兼容新增能力标 minor；修复或内部重构标 patch。'
+      }
   const rootScripts = readJson(path.join(root, 'package.json')).scripts ?? {}
   const result = {
     command,
@@ -345,8 +361,10 @@ if (command === 'contract') {
       peerDependencies: manifest.peerDependencies ?? {},
       sideEffects: manifest.sideEffects ?? false
     },
+    semverPolicy,
     directConsumers,
     transitiveConsumers,
+    publishedConsumers,
     readFirst: [
       'AGENTS.md',
       `${workspace.root}/AGENTS.md`,
@@ -365,9 +383,11 @@ if (command === 'contract') {
   else {
     console.log(`contract report: ${result.package.name}`)
     console.log(`version: ${result.package.version || '(unset)'}${result.package.preMajor ? ' (0.x pre-GA)' : ''}`)
+    console.log(`semver policy: breaking=${result.semverPolicy.breakingBump}${result.semverPolicy.changesetPrefix ? ` (${result.semverPolicy.changesetPrefix})` : ''} — ${result.semverPolicy.rule}`)
     console.log(`root: ${result.package.root}`)
     console.log(`direct consumers: ${result.directConsumers.join(', ') || '(none)'}`)
     console.log(`transitive consumers: ${result.transitiveConsumers.join(', ') || '(none)'}`)
+    console.log(`published consumers: ${result.publishedConsumers.join(', ') || '(none)'}`)
     console.log(`read first: ${result.readFirst.join(', ')}`)
     console.log('exports:')
     console.log(JSON.stringify(result.package.exports, null, 2))
@@ -710,9 +730,76 @@ const hasReactRouteSourceChange = normalizedPaths.some(
 const hasWailsPublicApiChange = normalizedPaths.some(
   file =>
     file === 'apps/interweave/main.go' ||
-    (/^apps\/interweave\/backend\/(?:library|native)\/service\/[^/]+\.go$/.test(file) &&
+    file === 'apps/interweave/extensions_bridge.go' ||
+    (/^apps\/interweave\/backend\/(?:(?:library|native)\/service|extensions)\/[^/]+\.go$/.test(file) &&
       !file.endsWith('_test.go'))
 )
+const hasExtensionSdkChange = directlyChanged.some(workspace => workspace.name === '@greypan/interweave-extension-sdk')
+
+function readWorkspaceFileText(relPath) {
+  const absPath = path.join(root, relPath)
+  if (fs.existsSync(absPath)) return fs.readFileSync(absPath, 'utf8')
+  for (const ref of [`:${relPath}`, `HEAD:${relPath}`]) {
+    try {
+      return execFileSync('git', ['show', ref], {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: GIT_MAX_BUFFER,
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+function stripJsComments(source) {
+  return source.replace(/(['"`])(?:\\.|(?!\1).)*?\1|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, (match, quote) =>
+    quote ? match : ''
+  )
+}
+
+// 从拥有 check-generated 脚本的 demo vite.config.* 动态派生 md-to-meta 文档消费关系（不硬编码包名，兼容稀疏检出）。
+function findMdToMetaConsumers() {
+  const directRoots = new Set(directlyChanged.map(workspace => workspace.root))
+  if (directRoots.size === 0) return []
+  const consumers = []
+  const viteConfigCandidates = ['vite.config.ts', 'vite.config.mts', 'vite.config.js', 'vite.config.mjs']
+  for (const workspace of workspaces) {
+    if (typeof workspace.scripts['check-generated'] !== 'string') continue
+    let content = null
+    for (const filename of viteConfigCandidates) {
+      content = readWorkspaceFileText(`${workspace.root}/${filename}`)
+      if (content !== null) break
+    }
+    if (!content) continue
+    const stripped = stripJsComments(content)
+    const matchedSources = new Set()
+    for (const match of stripped.matchAll(/packages\/([^/'"]+)\/(?:docs\/|README[^/'"]*\.md|CHANGELOG\.md)/g)) {
+      const pkgRoot = `packages/${match[1]}`
+      if (directRoots.has(pkgRoot)) matchedSources.add(pkgRoot)
+    }
+    if (matchedSources.size > 0) {
+      consumers.push({ workspace, sourceRoots: [...matchedSources].sort(compareText) })
+    }
+  }
+  return consumers.sort((a, b) => compareText(a.workspace.name, b.workspace.name))
+}
+
+const mdToMetaConsumers = findMdToMetaConsumers()
+const hasGeneratedDocSourceChange = mdToMetaConsumers.some(({ sourceRoots }) =>
+  normalizedPaths.some(file =>
+    sourceRoots.some(
+      pkgRoot =>
+        file.startsWith(`${pkgRoot}/docs/`) ||
+        file === `${pkgRoot}/README.md` ||
+        file === `${pkgRoot}/README.CN.md` ||
+        file === `${pkgRoot}/CHANGELOG.md`
+    )
+  )
+)
+const rootManifestScripts = readJson(path.join(root, 'package.json')).scripts ?? {}
 
 const context = new Set()
 if (normalizedPaths.length > 0) addContext(context, 'AGENTS.md')
@@ -753,12 +840,49 @@ if (hasReactRouteSourceChange)
     'pnpm --filter @greypan/react-web-ui-demo build',
     'TanStack Router 文件路由变更必须由 Vite plugin 更新 routeTree.gen.ts；禁止手动编辑生成路由树。'
   )
-if (hasWailsPublicApiChange)
+if (hasWailsPublicApiChange) {
   addVerification(
     'required',
     'pnpm exec turbo build --filter=@greypan/interweave-frontend',
     'Wails 公开 Go API 变更必须生成 frontend bindings，并验证 TypeScript 消费端。'
   )
+  if (typeof workspaceByName.get('@greypan/interweave')?.scripts?.test === 'string') {
+    addVerification('required', 'pnpm --filter @greypan/interweave test', 'Go 后端公开服务或扩展契约变更须验证 Go 单元测试。')
+  }
+}
+if (hasExtensionSdkChange && workspaceByName.has('@greypan/interweave')) {
+  if (typeof workspaceByName.get('@greypan/interweave')?.scripts?.test === 'string') {
+    addVerification(
+      'recommended',
+      'pnpm --filter @greypan/interweave test',
+      '扩展 SDK 变更可能影响 Go 后端扩展清单校验与 Wails bindings 跨语言契约。'
+    )
+  }
+}
+if (mdToMetaConsumers.length > 0 && (hasGeneratedDocSourceChange || hasPackageContractChange)) {
+  const docGateLevel = hasGeneratedDocSourceChange ? 'required' : 'recommended'
+  for (const { workspace: demo } of mdToMetaConsumers) {
+    addVerification(
+      docGateLevel,
+      `pnpm --filter ${demo.name} run check-generated`,
+      `${demo.name} 通过 md-to-meta 消费受影响包的 docs/README；同步文档后须重建并校验 src/generated/**。`
+    )
+  }
+  if (typeof rootManifestScripts['check-codeblocks'] === 'string') {
+    addVerification(
+      docGateLevel,
+      'pnpm run check-codeblocks',
+      '文档示例代码块须与最新公开 API 保持编译通过。'
+    )
+  }
+  if (typeof rootManifestScripts['check-generated-parity'] === 'string') {
+    addVerification(
+      docGateLevel,
+      'pnpm run check-generated-parity',
+      '校验 demo 生成产物与文档源的一致性。'
+    )
+  }
+}
 for (const workspace of directlyChanged) {
   const testDirectories = focusedTests[workspace.name]
   if (testDirectories.length > 0) {
@@ -830,6 +954,21 @@ if (hasWailsPublicApiChange)
     'apps/interweave/frontend/package.json build -> frontend/bindings/**',
     '公开 Go API 的 bindings 必须由 Wails generator 更新，不得手工编辑。'
   )
+if (hasExtensionSdkChange && workspaceByName.has('@greypan/interweave'))
+  addEvidence(
+    'cross-language',
+    'apps/interweave/backend/extensions/ + apps/interweave/extensions/*/manifest.json + apps/interweave/frontend/bindings/**',
+    '扩展 SDK 与 Go 后端 JSON tag、扩展 manifest.json 及 Wails bindings 共享跨语言契约，字段改名或语义变更须同步核对。'
+  )
+if (mdToMetaConsumers.length > 0 && (hasGeneratedDocSourceChange || hasPackageContractChange)) {
+  for (const { workspace: demo } of mdToMetaConsumers) {
+    addEvidence(
+      'generator',
+      `${demo.root}/src/generated/**`,
+      `文档或公开 API 同步更新 docs/*.md / README*.md 后，须经 ${demo.name} 构建重建生成产物（禁止手改）。`
+    )
+  }
+}
 if (hasContextChange)
   addEvidence(
     'context-system',
