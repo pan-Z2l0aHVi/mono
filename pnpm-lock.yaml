@@ -1801,6 +1801,9 @@ importers:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.5000
         version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.13)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(vue-tsc@3.4.4(typescript@6.0.3))(yaml@2.9.1)'
     devDependencies:
+      '@greypan/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@greypan/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

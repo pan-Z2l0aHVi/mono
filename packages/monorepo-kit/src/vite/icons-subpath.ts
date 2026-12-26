@@ -7,10 +7,18 @@ interface SetPrefix {
   prefix: string
 }
 
+export interface IconsSubpathPluginOptions {
+  /** 显式指定 `@greypan/icons/dist/sets` 目录，跳过包解析。 */
+  setsDir?: string
+  /** 显式指定消费方包根目录，用于通过 Node 模块解析定位 `@greypan/icons`。 */
+  root?: string
+}
+
 export interface IconsSubpathPlugin {
   name: string
   apply: 'serve'
   enforce: 'pre'
+  configResolved(config: { root: string }): void
   transform(code: string, id: string): { code: string; map: null } | null
 }
 
@@ -20,16 +28,59 @@ function toCamel(setName: string): string {
   return setName.replace(/-([a-z0-9])/gi, (_, ch: string) => ch.toUpperCase())
 }
 
-function resolveIconsSetsDir(): string | null {
-  try {
-    const req = createRequire(import.meta.url)
-    const pkgPath = req.resolve('@greypan/icons/package.json')
-    const setsDir = path.join(path.dirname(pkgPath), 'dist', 'sets')
-    if (fs.existsSync(setsDir)) return setsDir
-  } catch {
-    // ignore and return null
+function findIconsPackageFromRoot(startDir: string): string | null {
+  let current = path.resolve(startDir)
+  while (true) {
+    const candidate = path.join(current, 'node_modules', '@greypan', 'icons', 'package.json')
+    if (fs.existsSync(candidate)) return candidate
+    const parent = path.dirname(current)
+    if (parent === current) return null
+    current = parent
   }
-  return null
+}
+
+function resolveIconsSetsDir(options: IconsSubpathPluginOptions, resolvedRoot: string | null): string {
+  if (options.setsDir) {
+    if (!fs.existsSync(options.setsDir)) {
+      throw new Error(`[greypan:icons-subpath-dev] Configured setsDir does not exist: ${options.setsDir}`)
+    }
+    return options.setsDir
+  }
+
+  const searchRoots = options.root
+    ? [options.root]
+    : [...new Set([resolvedRoot, process.cwd()].filter((v): v is string => Boolean(v)))]
+
+  let pkgPath: string | null = null
+  for (const root of searchRoots) {
+    pkgPath = findIconsPackageFromRoot(root)
+    if (pkgPath) break
+  }
+
+  if (!pkgPath && !options.root) {
+    try {
+      pkgPath = createRequire(import.meta.url).resolve('@greypan/icons/package.json')
+    } catch {
+      // ignore and throw unified message below
+    }
+  }
+
+  if (!pkgPath) {
+    throw new Error(
+      `[greypan:icons-subpath-dev] Failed to resolve "@greypan/icons/package.json" from ${searchRoots.join(', ')}. ` +
+        `Declare "@greypan/icons" in the consuming package or pass { setsDir } explicitly.`
+    )
+  }
+
+  const setsDir = path.join(path.dirname(pkgPath), 'dist', 'sets')
+  if (!fs.existsSync(setsDir)) {
+    throw new Error(
+      `[greypan:icons-subpath-dev] Resolved "@greypan/icons" at ${path.dirname(pkgPath)}, ` +
+        `but "${setsDir}" does not exist. Build "@greypan/icons" first.`
+    )
+  }
+
+  return setsDir
 }
 
 function loadSetExports(setsDir: string, setName: string, cache: Map<string, Set<string>>): Set<string> {
@@ -116,31 +167,49 @@ export function rewriteBareIconsImports(
   return changed ? next : null
 }
 
-export function iconsSubpathPlugin(): IconsSubpathPlugin {
+export function iconsSubpathPlugin(options: IconsSubpathPluginOptions = {}): IconsSubpathPlugin {
   let initialized = false
+  let resolvedRoot: string | null = null
   let setsDir: string | null = null
   let prefixes: SetPrefix[] = []
   const exportCache = new Map<string, Set<string>>()
 
   function ensureInitialized(): void {
     if (initialized) return
-    initialized = true
-    setsDir = resolveIconsSetsDir()
-    if (!setsDir) return
-    prefixes = fs
-      .readdirSync(setsDir)
+    const nextSetsDir = resolveIconsSetsDir(options, resolvedRoot)
+    const nextPrefixes = fs
+      .readdirSync(nextSetsDir)
       .filter(name => name.endsWith('.js'))
       .map(name => {
         const set = name.slice(0, -3)
         return { set, prefix: toCamel(set) }
       })
       .sort((a, b) => b.prefix.length - a.prefix.length)
+
+    if (nextPrefixes.length === 0) {
+      throw new Error(
+        `[greypan:icons-subpath-dev] No icon set modules (*.js) found in "${nextSetsDir}". Build "@greypan/icons" first.`
+      )
+    }
+
+    setsDir = nextSetsDir
+    prefixes = nextPrefixes
+    initialized = true
   }
 
   return {
     name: 'greypan:icons-subpath-dev',
     apply: 'serve',
     enforce: 'pre',
+    configResolved(config) {
+      resolvedRoot = config.root
+      if (!options.setsDir && !options.root) {
+        initialized = false
+        setsDir = null
+        prefixes = []
+        exportCache.clear()
+      }
+    },
     transform(code, id) {
       if (id.includes('/node_modules/') || id.includes('\\node_modules\\')) return null
       if (!code.includes('@greypan/icons')) return null

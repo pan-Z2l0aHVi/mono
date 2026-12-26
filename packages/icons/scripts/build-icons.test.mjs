@@ -203,7 +203,7 @@ function makeFixture() {
   }
 }
 
-// 3. 真实仓库契约 + Vite/Rolldown Tree-Shaking 端到端断言
+// 3. 真实仓库契约 + 隔离临时目录构建全量图标集 + Vite/Rolldown Tree-Shaking 端到端断言
 {
   const pkg = JSON.parse(fs.readFileSync(path.join(repoPkgRoot, 'package.json'), 'utf8'))
   assert.ok(pkg.dependencies && Object.hasOwn(pkg.dependencies, '@iconify/types'))
@@ -221,23 +221,44 @@ function makeFixture() {
     .filter(name => name.startsWith(iconPrefix))
     .map(name => name.slice(iconPrefix.length))
   assert.ok(declaredSets.length > 0)
-  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'dist/index.js')), true)
-  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'dist/index.d.ts')), true)
-  for (const set of declaredSets) {
-    assert.equal(fs.existsSync(path.join(repoPkgRoot, `dist/sets/${set}.js`)), true)
-    assert.equal(fs.existsSync(path.join(repoPkgRoot, `dist/sets/${set}.d.ts`)), true)
-  }
 
-  // 验证真实消费方从根入口与子路径打包均可被 Rolldown 彻底 tree-shake
+  // 在隔离临时目录复制真实 package.json 与构建脚本并链接 node_modules，
+  // 自包含执行 build-icons.ts，不依赖未声明构建顺序的工作区 packages/icons/dist。
+  const isolatedPkgDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-icons-real-build-')))
   const consumerDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-icons-treeshake-')))
   try {
+    fs.mkdirSync(path.join(isolatedPkgDir, 'scripts'), { recursive: true })
+    fs.copyFileSync(path.join(repoPkgRoot, 'package.json'), path.join(isolatedPkgDir, 'package.json'))
+    const isolatedScript = path.join(isolatedPkgDir, 'scripts', 'build-icons.ts')
+    fs.copyFileSync(scriptSource, isolatedScript)
+    fs.symlinkSync(
+      path.join(repoPkgRoot, 'node_modules'),
+      path.join(isolatedPkgDir, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    )
+
+    const buildOutput = execFileSync(process.execPath, ['--experimental-strip-types', isolatedScript], {
+      cwd: isolatedPkgDir,
+      encoding: 'utf8',
+      stdio: 'pipe'
+    })
+    assert.match(buildOutput, new RegExp(`across ${declaredSets.length} sets`))
+
+    assert.equal(fs.existsSync(path.join(isolatedPkgDir, 'dist/index.js')), true)
+    assert.equal(fs.existsSync(path.join(isolatedPkgDir, 'dist/index.d.ts')), true)
+    for (const set of declaredSets) {
+      assert.equal(fs.existsSync(path.join(isolatedPkgDir, `dist/sets/${set}.js`)), true)
+      assert.equal(fs.existsSync(path.join(isolatedPkgDir, `dist/sets/${set}.d.ts`)), true)
+    }
+
+    // 验证真实消费方从根入口与子路径打包均可被 Rolldown 彻底 tree-shake
     fs.writeFileSync(
       path.join(consumerDir, 'root-entry.ts'),
-      `import { lucideSearch, mdiTagSearchOutline } from ${JSON.stringify(path.join(repoPkgRoot, 'dist/index.js'))}\nexport const icons = [lucideSearch, mdiTagSearchOutline]\n`
+      `import { lucideSearch, mdiTagSearchOutline } from ${JSON.stringify(path.join(isolatedPkgDir, 'dist/index.js'))}\nexport const icons = [lucideSearch, mdiTagSearchOutline]\n`
     )
     fs.writeFileSync(
       path.join(consumerDir, 'subpath-entry.ts'),
-      `import { lucideSearch } from ${JSON.stringify(path.join(repoPkgRoot, 'dist/sets/lucide.js'))}\nexport const icon = lucideSearch\n`
+      `import { lucideSearch } from ${JSON.stringify(path.join(isolatedPkgDir, 'dist/sets/lucide.js'))}\nexport const icon = lucideSearch\n`
     )
 
     await build({
@@ -275,6 +296,7 @@ function makeFixture() {
     )
     assert.match(subpathBundle, /m21 21l-4\.34-4\.34/)
   } finally {
+    fs.rmSync(isolatedPkgDir, { recursive: true, force: true })
     fs.rmSync(consumerDir, { recursive: true, force: true })
   }
 }
