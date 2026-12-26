@@ -1,8 +1,8 @@
 /**
- * 两种队列的私有调度内核。
+ * 队列系统的内部入口。
  *
- * 这里不直接导出。`defineQueue` 与 `defineAckQueue` 只在消费完成的判定上不同，
- * 其余的入队、暂停、恢复、持久化提交和 flush 边界应该由同一份状态机负责。
+ * `defineQueue` 与 `defineAckQueue` 共用 legacy 单条消费状态机；批量调度策略隔离在
+ * `batch-queue-core` 中，由本模块统一对外暴露类型与创建函数，避免插件直接依赖内部模块布局。
  */
 
 type QueueMode = 'consume' | 'ack'
@@ -446,3 +446,18 @@ export function createQueueCore<T>(options: QueueCoreOptions<T>): QueueControlle
 
   return { enqueue, flush, pause, resume }
 }
+
+// 批量策略共享同一个内部 queue-core 入口，但与上面的 legacy 单条策略隔离：
+// 持久化/重试仍只属于 legacy ack queue，批量队列由独立的 dispatch-group 状态机承载。
+export {
+  createBatchQueueCore,
+  validateBatchSchedule,
+  type BatchCoreOptions,
+  type BatchEnqueueOptions,
+  type BatchQueueBaseOptions,
+  type BatchQueueController,
+  type BatchQueueOptions,
+  type BatchSchedule,
+  type BatchVoidQueueController,
+  type BatchVoidQueueOptions
+} from './batch-queue-core'

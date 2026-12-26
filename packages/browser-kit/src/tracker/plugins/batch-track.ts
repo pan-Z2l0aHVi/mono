@@ -1,6 +1,6 @@
 // 扩展 core track(data) 为 track(data, batchDelay?)，支持聚合上报
 // batchDelay <= 0 时跳过批处理，直接逐条上报
-import { defineBatchEmitter, definePlugin, safeCall } from '@greypan/js-kit'
+import { defineBatchQueue, definePlugin, safeCall } from '@greypan/js-kit'
 
 import type { FlushCapability, TrackCapability } from '../capabilities'
 import { getTrackerInternals, type TrackHandler } from '../internal'
@@ -25,6 +25,7 @@ export interface BatchTrackOptions {
 const DEFAULT_BATCH_DELAY = 500
 const DEFAULT_MAX_BATCH_KB = 64
 const DEFAULT_MAX_BATCH_SIZE = 2000
+const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 const textEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null
 
@@ -35,6 +36,12 @@ function utf8ByteLength(value: string): number {
 
 function normalizePositiveFinite(value: number | undefined, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+function normalizeDelay(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  if (value <= 0) return value
+  return Math.min(value, MAX_TIMER_DELAY_MS)
 }
 
 function normalizeMaxBatchSize(value: number | undefined): number {
@@ -49,7 +56,7 @@ interface SizedItem {
 
 export function defineBatchTrack(options?: BatchTrackOptions) {
   return definePlugin((ctx: TrackCapability & FlushCapability) => {
-    const defaultBatchDelay = options?.defaultBatchDelay ?? DEFAULT_BATCH_DELAY
+    const defaultBatchDelay = normalizeDelay(options?.defaultBatchDelay, DEFAULT_BATCH_DELAY)
     const maxBatchKB = normalizePositiveFinite(options?.maxBatchKB, DEFAULT_MAX_BATCH_KB)
     const maxBatchBytes = maxBatchKB * 1024
     const maxBatchSize = normalizeMaxBatchSize(options?.maxBatchSize)
@@ -119,7 +126,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
       nextTrack(chunk)
     }
 
-    function sliceTrack(dataList: object[]) {
+    function sliceTrack(dataList: readonly object[]) {
       if (dataList.length === 0) return
 
       // O(N) 单条预序列化：隔离循环引用/BigInt 等脏条目，避免整批失败。
@@ -167,15 +174,21 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
       if (chunk.length > 0) emitChunk(chunk)
     }
 
-    const batchEmitter = defineBatchEmitter<object>({ onFlushed: sliceTrack }).make()
+    const batchQueue = defineBatchQueue<object>({
+      mode: 'void',
+      schedule: { mode: 'delay', ms: defaultBatchDelay > 0 ? defaultBatchDelay : DEFAULT_BATCH_DELAY },
+      maxBatchSize: null,
+      onBatch: sliceTrack
+    }).make()
 
     function runTrack(data: object | object[], batchDelay = defaultBatchDelay) {
       if (!data) return
-      if (batchDelay <= 0) {
+      const delay = normalizeDelay(batchDelay, defaultBatchDelay)
+      if (delay <= 0) {
         nextTrack(data)
         return
       }
-      void batchEmitter.batchEmit(data, batchDelay)
+      batchQueue.enqueue(data, { schedule: { mode: 'delay', ms: delay } })
     }
 
     if (internals) {
@@ -184,11 +197,11 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
         return runTrack
       })
       internals.wrapFlush(next => () => {
-        batchEmitter.flush()
+        void batchQueue.flush()
         return next()
       })
       internals.onStop(() => {
-        batchEmitter.flush()
+        void batchQueue.flush()
       })
 
       return {
@@ -204,7 +217,7 @@ export function defineBatchTrack(options?: BatchTrackOptions) {
         runTrack(data, batchDelay)
       },
       flush() {
-        batchEmitter.flush()
+        void batchQueue.flush()
         return ctx.flush()
       }
     }

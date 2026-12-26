@@ -267,4 +267,101 @@ describe('defineBatchTrack 测试', () => {
     expect(transport.mock.calls[0][0]).toEqual([{ event: 'flush-me' }])
     expect(storage.get('queue:batch-stop-flush')).toBeNull()
   })
+
+  it('超过 100 条时不在批量队列层按默认阈值提前切分', async () => {
+    const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200 }))
+      .make()
+
+    for (let i = 0; i < 150; i += 1) {
+      tracker.track({ event: 'bulk', i })
+    }
+
+    vi.advanceTimersByTime(200)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+
+    expect(transport.mock.calls[0][0]).toHaveLength(150)
+  })
+
+  it('多 chunk stop() 同步全部落盘到已暂停队列，保持二维数组形状', async () => {
+    const storage = defineLocal('tracker')
+    const tracker = defineTracker({
+      url: 'https://example.com',
+      persistenceKey: 'batch-stop-multi-chunk',
+      transport
+    })
+      .use(defineBatchTrack({ defaultBatchDelay: 5000, maxBatchSize: 2 }))
+      .make()
+
+    for (let i = 1; i <= 5; i += 1) {
+      tracker.track({ event: 'buffered', i })
+    }
+
+    tracker.stop()
+    expect(storage.get('queue:batch-stop-multi-chunk')).toEqual([
+      [
+        { event: 'buffered', i: 1 },
+        { event: 'buffered', i: 2 }
+      ],
+      [
+        { event: 'buffered', i: 3 },
+        { event: 'buffered', i: 4 }
+      ],
+      [{ event: 'buffered', i: 5 }]
+    ])
+
+    vi.advanceTimersByTime(10_000)
+    await afterDispatchTurn()
+
+    expect(transport).not.toHaveBeenCalled()
+  })
+
+  it('单次非法 batchDelay 回落默认延迟，而不是直发或悬挂', async () => {
+    const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200 }))
+      .make()
+
+    tracker.track({ event: 'nan' }, Number.NaN)
+    tracker.track({ event: 'infinity' }, Number.POSITIVE_INFINITY)
+    tracker.track({ event: 'wrong-type' }, 'bad' as unknown as number)
+
+    expect(transport).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(199)
+    await afterDispatchTurn()
+    expect(transport).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'nan' }, { event: 'infinity' }, { event: 'wrong-type' }])
+  })
+
+  it('非法 defaultBatchDelay 回落到 500ms 默认值', async () => {
+    const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: Number.NaN }))
+      .make()
+
+    tracker.track({ event: 'fallback' })
+    vi.advanceTimersByTime(499)
+    await afterDispatchTurn()
+    expect(transport).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'fallback' }])
+  })
+
+  it('超大有限延迟会 clamp 到宿主 timer 上限', async () => {
+    const tracker = defineTracker({ url: 'https://example.com', transport })
+      .use(defineBatchTrack({ defaultBatchDelay: 200 }))
+      .make()
+
+    tracker.track({ event: 'huge-delay' }, 10_000_000_000)
+    vi.advanceTimersByTime(2_147_483_646)
+    await afterDispatchTurn()
+    expect(transport).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    await expectAfterDispatch(() => transport.mock.calls.length === 1)
+    expect(transport.mock.calls[0][0]).toEqual([{ event: 'huge-delay' }])
+  })
 })
