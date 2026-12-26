@@ -162,6 +162,8 @@ runs:
           $gitUsrBin = 'C:\Program Files\Git\usr\bin'
           if (Test-Path (Join-Path $gitUsrBin 'unzip.exe')) {
             Add-Content -Path $env:GITHUB_PATH -Value $gitUsrBin
+          } else {
+            choco install unzip -y --no-progress
           }
         }
 
