@@ -120,9 +120,12 @@ export class WebUiSwitch extends FormAssociated(LitElement) {
     syncValidity: () => this._syncValidity()
   })
 
-  private readonly _labelEmptiness = new LabelEmptinessController(this, '.wui-switch-label', empty => {
-    this._labelEmpty = empty
-  })
+  constructor() {
+    super()
+    new LabelEmptinessController(this, '.wui-switch-label', empty => {
+      this._labelEmpty = empty
+    })
+  }
 
   private _syncValidity() {
     const internals = this._formAssociation.getInternals()

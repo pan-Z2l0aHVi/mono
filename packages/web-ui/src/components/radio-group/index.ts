@@ -164,7 +164,10 @@ export class WebUiRadioGroup extends FormAssociated(LitElement) {
     }
   )
 
-  private readonly _availabilityObserver = new AvailabilityObserverController(this, () => this._groupController.sync())
+  constructor() {
+    super()
+    new AvailabilityObserverController(this, () => this._groupController.sync())
+  }
 
   /**
    * 成员被移除后，组值若仍指向它就成了幽灵值（表单照旧提交一个不存在的 option）。

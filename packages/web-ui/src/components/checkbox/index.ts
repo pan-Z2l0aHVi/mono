@@ -91,9 +91,12 @@ export class WebUiCheckbox extends FormAssociated(LitElement) {
     syncValidity: () => this._syncValidity()
   })
 
-  private readonly _labelEmptiness = new LabelEmptinessController(this, '.wui-checkbox-label', empty => {
-    this._labelEmpty = empty
-  })
+  constructor() {
+    super()
+    new LabelEmptinessController(this, '.wui-checkbox-label', empty => {
+      this._labelEmpty = empty
+    })
+  }
 
   @query('web-ui-svg-draw-lines') private readonly _drawLines?: WebUiSvgDrawLines
 
