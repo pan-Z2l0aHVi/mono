@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import {
   createExtensionsRuntime,
   type ExtensionEvent,
   type ExtensionsRuntime,
   type ExtensionState,
-  type FrontendSlotConfig
+  type FrontendSlotConfig,
+  type ImportExtensionResult
 } from '@/services/extensions'
 
 export interface MatchedExtensionSlot {
@@ -74,19 +75,52 @@ export function resolvePreviewExtension(
   return candidates[0] ?? null
 }
 
+function upsertExtensionState(list: readonly ExtensionState[], nextExt: ExtensionState): ExtensionState[] {
+  const idx = list.findIndex(item => item.manifest.id === nextExt.manifest.id)
+  if (idx >= 0) {
+    const next = [...list]
+    next[idx] = nextExt
+    return next
+  }
+  return [...list, nextExt].sort((a, b) => a.manifest.id.localeCompare(b.manifest.id))
+}
+
 export const useExtensionsStore = defineStore('extensions', () => {
   const items = ref<ExtensionState[]>([])
   const loading = ref(false)
   const loaded = ref(false)
+  const importing = ref(false)
   const togglingIds = ref<Set<string>>(new Set())
   const dirtyExtensionIds = ref<Set<string>>(new Set())
+  const assetVersionMap = ref<Record<string, string>>({})
   const lastRevision = ref(0)
 
-  let runtimeOverride: ExtensionsRuntime | null = null
+  const runtimeOverride = shallowRef<ExtensionsRuntime | null>(null)
   let unbindEvents: (() => void) | null = null
+  let assetBumpCounter = 0
+  const LOCAL_IMPORT_EVENT_DEDUPE_TTL_MS = 10_000
+  const localImportPendingEvents = new Map<string, number>()
 
   function getRuntime(): ExtensionsRuntime {
-    return runtimeOverride ?? createExtensionsRuntime()
+    return runtimeOverride.value ?? createExtensionsRuntime()
+  }
+
+  const isAvailable = computed(() => getRuntime().isAvailable)
+
+  function bumpAssetVersion(id: string) {
+    assetBumpCounter += 1
+    assetVersionMap.value = {
+      ...assetVersionMap.value,
+      [id]: `r${assetBumpCounter}`
+    }
+  }
+
+  function getAssetVersion(id: string, manifestVersion?: string): string | undefined {
+    const bump = assetVersionMap.value[id]
+    const base = manifestVersion?.trim()
+    if (bump && base) return `${base}-${bump}`
+    if (bump) return bump
+    return base || undefined
   }
 
   function setRuntimeForTest(rt: ExtensionsRuntime | null) {
@@ -94,12 +128,17 @@ export const useExtensionsStore = defineStore('extensions', () => {
       unbindEvents()
       unbindEvents = null
     }
-    runtimeOverride = rt
+    runtimeOverride.value = rt
     items.value = []
     loading.value = false
     loaded.value = false
+    importing.value = false
     togglingIds.value = new Set()
+    dirtyExtensionIds.value = new Set()
+    assetVersionMap.value = {}
     lastRevision.value = 0
+    assetBumpCounter = 0
+    localImportPendingEvents.clear()
   }
 
   function applyEvent(event: ExtensionEvent) {
@@ -119,6 +158,27 @@ export const useExtensionsStore = defineStore('extensions', () => {
         }
       }
     }
+    if (event.action === 'imported') {
+      const payload = event.payload && typeof event.payload === 'object' ? (event.payload as { id?: unknown }) : null
+      const importedId = typeof payload?.id === 'string' ? payload.id : ''
+      const recordedAt = importedId !== '' ? localImportPendingEvents.get(importedId) : undefined
+      if (importedId !== '') {
+        localImportPendingEvents.delete(importedId)
+      }
+      const alreadyHandledLocally =
+        recordedAt !== undefined && Date.now() - recordedAt <= LOCAL_IMPORT_EVENT_DEDUPE_TTL_MS
+      void refresh()
+        .then(() => {
+          if (importedId) {
+            markExtensionDirty(importedId, false)
+            if (!alreadyHandledLocally) {
+              bumpAssetVersion(importedId)
+            }
+          }
+        })
+        .catch(() => {})
+      return
+    }
     void refresh()
   }
 
@@ -131,6 +191,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
         unbindEvents()
         unbindEvents = null
       }
+      localImportPendingEvents.clear()
     }
   }
 
@@ -182,14 +243,45 @@ export const useExtensionsStore = defineStore('extensions', () => {
     }
   }
 
+  async function chooseExtensionPackage(): Promise<string | null> {
+    return getRuntime().chooseExtensionPackage()
+  }
+
+  async function importPackage(zipPath: string, overwrite = false, expectedId = ''): Promise<ImportExtensionResult> {
+    importing.value = true
+    const revisionBefore = lastRevision.value
+    try {
+      const result = await getRuntime().importPackage(zipPath, overwrite, expectedId)
+      if (result.status === 'imported') {
+        const id = result.extension.manifest.id
+        items.value = upsertExtensionState(items.value, result.extension)
+        loaded.value = true
+        markExtensionDirty(id, false)
+        if (lastRevision.value === revisionBefore) {
+          bumpAssetVersion(id)
+          if (unbindEvents) {
+            localImportPendingEvents.set(id, Date.now())
+          }
+        }
+      }
+      return result
+    } finally {
+      importing.value = false
+    }
+  }
+
   const enabledExtensions = computed(() => items.value.filter(item => item.enabled))
 
   return {
     items,
     loading,
     loaded,
+    importing,
+    isAvailable,
     togglingIds,
+    assetVersionMap,
     enabledExtensions,
+    getAssetVersion,
     bindEvents,
     ensureLoaded,
     refresh,
@@ -197,6 +289,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
     markExtensionDirty,
     isExtensionDirty,
     setEnabled,
+    chooseExtensionPackage,
+    importPackage,
     setRuntimeForTest
   }
 })

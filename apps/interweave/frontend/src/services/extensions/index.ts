@@ -17,13 +17,15 @@ import {
   type WriteResourceTextInput,
   type WriteResourceTextResult
 } from '@greypan/interweave-extension-sdk'
-import { Events } from '@wailsio/runtime'
+import { Dialogs, Events } from '@wailsio/runtime'
 
 import { ExtensionsEvent } from '../../../bindings/events'
 import * as ExtensionsHostService from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/hostservice'
 import type {
   ExtensionEvent as ExtensionEventDTO,
-  ExtensionState as ExtensionStateDTO
+  ExtensionState as ExtensionStateDTO,
+  ImportPackageResult as ImportPackageResultDTO,
+  Manifest as ManifestDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/models'
 import * as ExtensionsService from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/service'
 import { hasWailsRuntime } from '../runtime'
@@ -48,10 +50,24 @@ export {
   type WriteResourceTextResult
 }
 
+export type ImportExtensionResult =
+  | {
+      status: 'imported'
+      extension: ExtensionState
+      overwritten: boolean
+    }
+  | {
+      status: 'conflict'
+      existing: ExtensionState
+      incoming: ExtensionManifest
+    }
+
 export interface ExtensionsRuntime {
   readonly isAvailable: boolean
   list(): Promise<ExtensionState[]>
   setEnabled(id: string, enabled: boolean): Promise<void>
+  chooseExtensionPackage(): Promise<string | null>
+  importPackage(zipPath: string, overwrite?: boolean, expectedId?: string): Promise<ImportExtensionResult>
   invoke<T = unknown>(extensionId: string, action: string, payload?: unknown): Promise<T>
   readResourceText(resourceId: string, sourceId?: string): Promise<ResourceTextDocument>
   writeResourceText(input: WriteResourceTextInput): Promise<WriteResourceTextResult>
@@ -59,27 +75,29 @@ export interface ExtensionsRuntime {
   loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule>
 }
 
+function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
+  const connectivity: ExtensionConnectivity = dto.connectivity === 'online' ? 'online' : 'offline'
+  return {
+    schemaVersion: dto.schemaVersion,
+    id: dto.id,
+    name: dto.name,
+    version: dto.version,
+    description: dto.description,
+    logo: dto.logo || undefined,
+    connectivity,
+    frontend: dto.frontend
+      ? Object.fromEntries(
+          Object.entries(dto.frontend).filter((entry): entry is [string, FrontendSlotConfig] => Boolean(entry[1]))
+        )
+      : undefined,
+    backend: dto.backend ?? null
+  }
+}
+
 function normalizeState(dto: ExtensionStateDTO): ExtensionState {
-  const connectivity: ExtensionConnectivity = dto.manifest.connectivity === 'online' ? 'online' : 'offline'
   const source: ExtensionSource = dto.source === 'third-party' ? 'third-party' : 'builtin'
   return {
-    manifest: {
-      schemaVersion: dto.manifest.schemaVersion,
-      id: dto.manifest.id,
-      name: dto.manifest.name,
-      version: dto.manifest.version,
-      description: dto.manifest.description,
-      logo: dto.manifest.logo || undefined,
-      connectivity,
-      frontend: dto.manifest.frontend
-        ? Object.fromEntries(
-            Object.entries(dto.manifest.frontend).filter((entry): entry is [string, FrontendSlotConfig] =>
-              Boolean(entry[1])
-            )
-          )
-        : undefined,
-      backend: dto.manifest.backend ?? null
-    },
+    manifest: normalizeManifest(dto.manifest),
     source,
     enabled: Boolean(dto.enabled)
   }
@@ -98,15 +116,16 @@ export function buildExtensionAssetUrl(extensionId: string, entry: string, versi
 
 /**
  * 解析扩展 manifest.logo：支持 http(s)/data 绝对 URL 或扩展目录内相对路径。
+ * 仅对相对路径附带 version 查询参数，避免破坏 data:/http(s): 绝对地址。
  */
-export function resolveExtensionLogoUrl(extensionId: string, logo?: string): string | null {
+export function resolveExtensionLogoUrl(extensionId: string, logo?: string, version?: string): string | null {
   const trimmed = logo?.trim()
   if (!trimmed) return null
   if (/^(?:https?:|data:)/i.test(trimmed)) return trimmed
   if (trimmed.startsWith('/')) return null
   const normalized = trimmed.replace(/^\.\/+/, '')
   if (!normalized || normalized.startsWith('..') || normalized.includes('/../')) return null
-  return buildExtensionAssetUrl(extensionId, normalized)
+  return buildExtensionAssetUrl(extensionId, normalized, version)
 }
 
 class WailsExtensionsRuntime implements ExtensionsRuntime {
@@ -123,6 +142,50 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     if (!this.isAvailable) return
     await ExtensionsService.SetEnabled(id, enabled)
+  }
+
+  async chooseExtensionPackage(): Promise<string | null> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    const selected = await Dialogs.OpenFile({
+      Title: '选择扩展包 (.zip)',
+      CanChooseFiles: true,
+      CanChooseDirectories: false,
+      AllowsMultipleSelection: false,
+      Filters: [{ DisplayName: '扩展包 (*.zip)', Pattern: '*.zip' }]
+    })
+    if (Array.isArray(selected)) {
+      const first = selected[0]?.trim()
+      return first || null
+    }
+    const trimmed = typeof selected === 'string' ? selected.trim() : ''
+    return trimmed || null
+  }
+
+  async importPackage(zipPath: string, overwrite = false, expectedId = ''): Promise<ImportExtensionResult> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    const dto: ImportPackageResultDTO = await ExtensionsService.ImportPackage(zipPath, overwrite, expectedId)
+    if (dto.status === 'conflict') {
+      if (!dto.existing || !dto.incoming) {
+        throw new Error('Invalid conflict response from ImportPackage')
+      }
+      return {
+        status: 'conflict',
+        existing: normalizeState(dto.existing),
+        incoming: normalizeManifest(dto.incoming)
+      }
+    }
+    if (!dto.extension) {
+      throw new Error('Invalid imported response from ImportPackage')
+    }
+    return {
+      status: 'imported',
+      extension: normalizeState(dto.extension),
+      overwritten: Boolean(dto.overwritten)
+    }
   }
 
   async invoke<T = unknown>(extensionId: string, action: string, payload?: unknown): Promise<T> {

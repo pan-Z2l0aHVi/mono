@@ -53,6 +53,22 @@ function makeTestRouter() {
   })
 }
 
+function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRuntime {
+  return {
+    isAvailable: true,
+    list: vi.fn<(...args: any[]) => any>(async () => []),
+    setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    importPackage: vi.fn<(...args: any[]) => any>(),
+    invoke: vi.fn<(...args: any[]) => any>(),
+    readResourceText: vi.fn<(...args: any[]) => any>(),
+    writeResourceText: vi.fn<(...args: any[]) => any>(),
+    onEvent: () => () => {},
+    loadModule: vi.fn<(...args: any[]) => any>(),
+    ...overrides
+  }
+}
+
 let container: HTMLElement | null = null
 
 afterEach(() => {
@@ -97,16 +113,14 @@ describe('ExtensionsPage (/extensions)', () => {
       }
     ]
     const setEnabled = vi.fn<(...args: any[]) => any>(async () => {})
-    const rt: ExtensionsRuntime = {
-      isAvailable: true,
+    const chooseExtensionPackage = vi.fn<() => Promise<string | null>>(async () => null)
+    const importPackage = vi.fn<ExtensionsRuntime['importPackage']>()
+    const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => items),
       setEnabled,
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
-      loadModule: vi.fn<(...args: any[]) => any>()
-    }
+      chooseExtensionPackage,
+      importPackage
+    })
 
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -149,18 +163,19 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(backSpy).toHaveBeenCalledTimes(1)
     expect(forwardSpy).toHaveBeenCalledTimes(1)
 
-    // 顶栏右侧包含「导入扩展包」按钮（带 prefix icon），点击弹出提示
-    const toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
-    try {
-      const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
-      expect(importBtn).not.toBeNull()
-      expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
-      expect(importBtn?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
-      importBtn?.click()
-      expect(toastSpy).toHaveBeenCalledTimes(1)
-    } finally {
-      toastSpy.mockRestore()
-    }
+    // 顶栏右侧包含「导入扩展包」按钮（带 prefix icon），点击打开文件选择框；取消选择时静默返回
+    const successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
+    const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
+    const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
+    expect(importBtn).not.toBeNull()
+    expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
+    expect(importBtn?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
+    importBtn?.click()
+    await flush()
+    expect(chooseExtensionPackage).toHaveBeenCalledTimes(1)
+    expect(importPackage).not.toHaveBeenCalled()
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
 
     // 右键菜单项必须挂载在 slot="context-menu-hidden" 下（避免平铺在文档流中）
     const ctxMenu = container.querySelector('[data-extension-context-menu]')
@@ -226,6 +241,254 @@ describe('ExtensionsPage (/extensions)', () => {
     app.unmount()
   })
 
+  it('imports a new third-party zip package, enables it by default, refreshes logo cache, and shows success toast', async () => {
+    const newExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'third.markdown-pro',
+        name: 'Markdown Pro',
+        version: '1.2.0',
+        description: '第三方增强预览扩展',
+        logo: './logo.svg',
+        connectivity: 'offline'
+      },
+      source: 'third-party',
+      enabled: true
+    }
+    const importPackage = vi.fn<ExtensionsRuntime['importPackage']>(async () => ({
+      status: 'imported',
+      extension: newExt,
+      overwritten: false
+    }))
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => []),
+      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/markdown-pro.zip'),
+      importPackage
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    const successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
+    const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const importBtn = container.querySelector('[data-import-extension-button]') as HTMLElement
+    importBtn.click()
+    await flush()
+
+    expect(importPackage).toHaveBeenCalledWith('/tmp/markdown-pro.zip', false, '')
+    expect(successSpy).toHaveBeenCalledWith('已导入并启用「Markdown Pro」')
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    const importedCard = container.querySelector('[data-extension-card][data-extension-id="third.markdown-pro"]')
+    expect(importedCard).not.toBeNull()
+    expect(importedCard?.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('三方')
+    expect(importedCard?.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
+    const logoImg = importedCard?.querySelector('[data-extension-logo]') as HTMLImageElement | null
+    expect(logoImg?.getAttribute('src')).toMatch(/^\/extensions-assets\/third\.markdown-pro\/logo\.svg\?v=r\d+$/)
+
+    app.unmount()
+  })
+
+  it('prompts confirmation dialog on third-party conflict, respects cancel, and overwrites with expectedId on confirm', async () => {
+    const existingExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'third.demo',
+        name: 'Demo 工具',
+        version: '1.0.0',
+        description: '旧版描述',
+        connectivity: 'offline'
+      },
+      source: 'third-party',
+      enabled: false
+    }
+    const updatedExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'third.demo',
+        name: 'Demo 工具',
+        version: '2.0.0',
+        description: '新版描述',
+        connectivity: 'offline'
+      },
+      source: 'third-party',
+      enabled: true
+    }
+
+    const importPackage = vi
+      .fn<ExtensionsRuntime['importPackage']>()
+      .mockResolvedValueOnce({
+        status: 'conflict',
+        existing: existingExt,
+        incoming: updatedExt.manifest
+      })
+      .mockResolvedValueOnce({
+        status: 'conflict',
+        existing: existingExt,
+        incoming: updatedExt.manifest
+      })
+      .mockResolvedValueOnce({
+        status: 'imported',
+        extension: updatedExt,
+        overwritten: true
+      })
+
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => [existingExt]),
+      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/demo-v2.zip'),
+      importPackage
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+    store.markExtensionDirty('third.demo', true)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    const successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const importBtn = container.querySelector('[data-import-extension-button]') as HTMLElement
+
+    // 1. 首次导入冲突 -> 弹确认框（含版本与未保存编辑提示） -> 点击取消不覆盖
+    importBtn.click()
+    await flush()
+    const overwriteDialog = container.querySelector('[data-overwrite-extension-dialog]')!
+    expect(overwriteDialog.hasAttribute('open')).toBe(true)
+    expect(overwriteDialog.textContent).toContain('覆盖已安装的「Demo 工具」？')
+    expect(overwriteDialog.textContent).toContain('v1.0.0')
+    expect(overwriteDialog.textContent).toContain('v2.0.0')
+    expect(overwriteDialog.textContent).toContain('未保存的编辑内容')
+
+    const cancelBtn = overwriteDialog.querySelector('web-ui-button[variant="secondary"]') as HTMLElement
+    cancelBtn.click()
+    await flush()
+    expect(overwriteDialog.hasAttribute('open')).toBe(false)
+    expect(importPackage).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-extension-id="third.demo"]')?.textContent).toContain('旧版描述')
+
+    // 2. 再次导入冲突 -> 点击「覆盖并启用」-> 携带 expectedId 覆盖并启用，弹成功 toast
+    importBtn.click()
+    await flush()
+    expect(overwriteDialog.hasAttribute('open')).toBe(true)
+    const confirmBtn = overwriteDialog.querySelector('web-ui-button[variant="primary"]') as HTMLElement
+    confirmBtn.click()
+    await flush()
+
+    expect(importPackage).toHaveBeenLastCalledWith('/tmp/demo-v2.zip', true, 'third.demo')
+    expect(overwriteDialog.hasAttribute('open')).toBe(false)
+    expect(successSpy).toHaveBeenCalledWith('已覆盖并启用「Demo 工具」')
+    const card = container.querySelector('[data-extension-card][data-extension-id="third.demo"]')
+    expect(card?.textContent).toContain('新版描述')
+    expect(card?.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
+
+    // 3. 覆盖确认期间 zip 内容变化导致后端返回 TARGET_MISMATCH -> 关闭弹窗并弹友好错误 toast
+    const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
+    importPackage
+      .mockResolvedValueOnce({
+        status: 'conflict',
+        existing: updatedExt,
+        incoming: updatedExt.manifest
+      })
+      .mockRejectedValueOnce(
+        new Error('EXTENSION_IMPORT_TARGET_MISMATCH: extension package id changed before overwrite')
+      )
+
+    importBtn.click()
+    await flush()
+    expect(overwriteDialog.hasAttribute('open')).toBe(true)
+    confirmBtn.click()
+    await flush()
+    expect(overwriteDialog.hasAttribute('open')).toBe(false)
+    expect(errorSpy).toHaveBeenLastCalledWith('导入失败：待覆盖的扩展包内容已变化，请重新选择导入')
+
+    app.unmount()
+  })
+
+  it('shows friendly error toast on builtin collision, invalid package, or unavailable runtime', async () => {
+    const importPackage = vi
+      .fn<ExtensionsRuntime['importPackage']>()
+      .mockRejectedValueOnce(new Error('EXTENSION_IMPORT_BUILTIN_CONFLICT: cannot overwrite builtin extension'))
+      .mockRejectedValueOnce(new Error('EXTENSION_IMPORT_INVALID_ZIP: invalid zip'))
+
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => []),
+      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/bad.zip'),
+      importPackage
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const importBtn = container.querySelector('[data-import-extension-button]') as HTMLElement
+
+    importBtn.click()
+    await flush()
+    expect(errorSpy).toHaveBeenLastCalledWith('导入失败：扩展 ID 与内置扩展冲突，无法导入')
+    expect(container.querySelector('[data-overwrite-extension-dialog]')?.hasAttribute('open')).toBe(false)
+
+    importBtn.click()
+    await flush()
+    expect(errorSpy).toHaveBeenLastCalledWith('导入失败：所选文件不是有效的 .zip 扩展包')
+
+    // 非 Wails 环境拦截
+    const unavailableChoose = vi.fn<() => Promise<string | null>>()
+    store.setRuntimeForTest(
+      makeRuntime({
+        isAvailable: false,
+        chooseExtensionPackage: unavailableChoose
+      })
+    )
+    importBtn.click()
+    await flush()
+    expect(unavailableChoose).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenLastCalledWith('当前运行环境不支持导入本地扩展包')
+
+    app.unmount()
+  })
+
   it('mock 模式下从「未安装」安装后再卸载会回到「未安装」列表而不是彻底消失', async () => {
     let app: ReturnType<typeof createApp> | null = null
     let toastSpy: { mockRestore: () => void } | null = null
@@ -235,16 +498,7 @@ describe('ExtensionsPage (/extensions)', () => {
       const pinia = createPinia()
       setActivePinia(pinia)
       const store = useExtensionsStore()
-      store.setRuntimeForTest({
-        isAvailable: true,
-        list: vi.fn<(...args: any[]) => any>(async () => []),
-        setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-        invoke: vi.fn<(...args: any[]) => any>(),
-        readResourceText: vi.fn<(...args: any[]) => any>(),
-        writeResourceText: vi.fn<(...args: any[]) => any>(),
-        onEvent: () => () => {},
-        loadModule: vi.fn<(...args: any[]) => any>()
-      })
+      store.setRuntimeForTest(makeRuntime())
 
       const router = makeTestRouter()
       await router.push('/extensions')

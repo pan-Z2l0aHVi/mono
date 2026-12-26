@@ -73,6 +73,23 @@ type ExtensionEvent struct {
 	Payload  any    `json:"payload"`
 }
 
+// ImportStatus 表示扩展包导入的结果状态。
+type ImportStatus string
+
+const (
+	ImportStatusImported ImportStatus = "imported"
+	ImportStatusConflict ImportStatus = "conflict"
+)
+
+// ImportPackageResult 是 Service.ImportPackage 的结构化返回结果。
+type ImportPackageResult struct {
+	Status      ImportStatus    `json:"status"`
+	Extension   *ExtensionState `json:"extension,omitempty"`
+	Existing    *ExtensionState `json:"existing,omitempty"`
+	Incoming    *Manifest       `json:"incoming,omitempty"`
+	Overwritten bool            `json:"overwritten,omitempty"`
+}
+
 // ResourceTextDocument 是 HostService.ReadResourceText 的返回结构。
 type ResourceTextDocument struct {
 	ResourceID string `json:"resourceId"`
@@ -107,15 +124,22 @@ type ResourceFileResolver interface {
 }
 
 var (
-	ErrInvalidExtensionID  = errors.New("invalid extension id")
-	ErrExtensionNotFound   = errors.New("extension not found")
-	ErrExtensionDisabled   = errors.New("extension is disabled")
-	ErrBackendNotFound     = errors.New("extension backend is not configured")
-	ErrResourceNotFound    = errors.New("resource not found")
-	ErrResourceUnavailable = errors.New("resource local file is unavailable")
-	ErrInvalidFileType     = errors.New("target is not a regular local file")
-	ErrFileTooLarge        = errors.New("file exceeds 512KB text editing limit")
-	ErrInvalidUTF8         = errors.New("file is not valid UTF-8 plain text")
-	ErrRevisionConflict    = errors.New("EXTENSION_REVISION_CONFLICT: file revision conflict")
-	ErrPathTraversal       = errors.New("invalid extension asset path")
+	ErrInvalidExtensionID       = errors.New("invalid extension id")
+	ErrExtensionNotFound        = errors.New("extension not found")
+	ErrExtensionDisabled        = errors.New("extension is disabled")
+	ErrBackendNotFound          = errors.New("extension backend is not configured")
+	ErrResourceNotFound         = errors.New("resource not found")
+	ErrResourceUnavailable      = errors.New("resource local file is unavailable")
+	ErrInvalidFileType          = errors.New("target is not a regular local file")
+	ErrFileTooLarge             = errors.New("file exceeds 512KB text editing limit")
+	ErrInvalidUTF8              = errors.New("file is not valid UTF-8 plain text")
+	ErrRevisionConflict         = errors.New("EXTENSION_REVISION_CONFLICT: file revision conflict")
+	ErrPathTraversal            = errors.New("invalid extension asset path")
+	ErrInvalidZipPackage        = errors.New("EXTENSION_IMPORT_INVALID_ZIP: invalid zip extension package")
+	ErrPackageTooLarge          = errors.New("EXTENSION_IMPORT_TOO_LARGE: extension package exceeds size or entry limit")
+	ErrInvalidManifest          = errors.New("EXTENSION_IMPORT_INVALID_MANIFEST: invalid extension manifest")
+	ErrBuiltinExtensionConflict = errors.New("EXTENSION_IMPORT_BUILTIN_CONFLICT: cannot overwrite builtin extension")
+	ErrMissingExtensionAsset    = errors.New("EXTENSION_IMPORT_MISSING_ASSET: declared extension asset is missing")
+	ErrDisallowedEntry          = errors.New("EXTENSION_IMPORT_DISALLOWED_ENTRY: disallowed extension entry")
+	ErrImportTargetMismatch     = errors.New("EXTENSION_IMPORT_TARGET_MISMATCH: extension package id changed before overwrite")
 )

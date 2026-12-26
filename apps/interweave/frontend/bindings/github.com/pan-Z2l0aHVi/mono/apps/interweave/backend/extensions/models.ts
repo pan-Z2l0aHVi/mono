@@ -138,6 +138,59 @@ export class FrontendSlotConfig {
 }
 
 /**
+ * ImportPackageResult 是 Service.ImportPackage 的结构化返回结果。
+ */
+export class ImportPackageResult {
+    "status": ImportStatus;
+    "extension"?: ExtensionState | null;
+    "existing"?: ExtensionState | null;
+    "incoming"?: Manifest | null;
+    "overwritten"?: boolean;
+
+    /** Creates a new ImportPackageResult instance. */
+    constructor($$source: Partial<ImportPackageResult> = {}) {
+        if (!("status" in $$source)) {
+            this["status"] = ImportStatus.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ImportPackageResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ImportPackageResult {
+        const $$createField1_0 = $$createType2;
+        const $$createField2_0 = $$createType2;
+        const $$createField3_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("extension" in $$parsedSource) {
+            $$parsedSource["extension"] = $$createField1_0($$parsedSource["extension"]);
+        }
+        if ("existing" in $$parsedSource) {
+            $$parsedSource["existing"] = $$createField2_0($$parsedSource["existing"]);
+        }
+        if ("incoming" in $$parsedSource) {
+            $$parsedSource["incoming"] = $$createField3_0($$parsedSource["incoming"]);
+        }
+        return new ImportPackageResult($$parsedSource as Partial<ImportPackageResult>);
+    }
+}
+
+/**
+ * ImportStatus 表示扩展包导入的结果状态。
+ */
+export enum ImportStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    ImportStatusImported = "imported",
+    ImportStatusConflict = "conflict",
+};
+
+/**
  * Manifest 是扩展根目录 manifest.json 的强类型表示。
  */
 export class Manifest {
@@ -179,8 +232,8 @@ export class Manifest {
      * Creates a new Manifest instance from a string or object.
      */
     static createFrom($$source: any = {}): Manifest {
-        const $$createField7_0 = $$createType2;
-        const $$createField8_0 = $$createType4;
+        const $$createField7_0 = $$createType5;
+        const $$createField8_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("frontend" in $$parsedSource) {
             $$parsedSource["frontend"] = $$createField7_0($$parsedSource["frontend"]);
@@ -318,7 +371,10 @@ export class WriteResourceTextResult {
 
 // Private type creation functions
 const $$createType0 = Manifest.createFrom;
-const $$createType1 = FrontendSlotConfig.createFrom;
-const $$createType2 = $Create.Map($Create.Any, $$createType1);
-const $$createType3 = BackendConfig.createFrom;
-const $$createType4 = $Create.Nullable($$createType3);
+const $$createType1 = ExtensionState.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);
+const $$createType3 = $Create.Nullable($$createType0);
+const $$createType4 = FrontendSlotConfig.createFrom;
+const $$createType5 = $Create.Map($Create.Any, $$createType4);
+const $$createType6 = BackendConfig.createFrom;
+const $$createType7 = $Create.Nullable($$createType6);

@@ -2572,10 +2572,6 @@ msgid "已应用 {0} 项高级筛选"
 msgstr "已应用 {0} 项高级筛选"
 
 #: src/pages/extensions/index.vue
-msgid "导入扩展包功能即将支持"
-msgstr "导入扩展包功能即将支持"
-
-#: src/pages/extensions/index.vue
 msgid "导入扩展包"
 msgstr "导入扩展包"
 
@@ -2720,3 +2716,77 @@ msgstr "代码编辑器"
 #: ../extensions/code-editor/src/preview.vue
 msgid "正在加载代码…"
 msgstr "正在加载代码…"
+
+#: src/services/extensions/index.ts
+msgid "选择扩展包 (.zip)"
+msgstr "选择扩展包 (.zip)"
+
+#: src/services/extensions/index.ts
+msgid "扩展包 (*.zip)"
+msgstr "扩展包 (*.zip)"
+
+#. 0: pending.existing.manifest.name; 1: pending.existing.manifest.version; 2: pending.incoming.version
+#: src/pages/extensions/index.vue
+msgid "已安装第三方扩展「{0}」（v{1}），是否用新包（v{2}）覆盖并保持启用？"
+msgstr "已安装第三方扩展「{0}」（v{1}），是否用新包（v{2}）覆盖并保持启用？"
+
+#. 0: base
+#: src/pages/extensions/index.vue
+msgid "{0} 当前该扩展存在未保存的编辑内容，覆盖后将重新加载。"
+msgstr "{0} 当前该扩展存在未保存的编辑内容，覆盖后将重新加载。"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展 ID 与内置扩展冲突，无法导入"
+msgstr "导入失败：扩展 ID 与内置扩展冲突，无法导入"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：所选文件不是有效的 .zip 扩展包"
+msgstr "导入失败：所选文件不是有效的 .zip 扩展包"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包体积或文件数量超过安全限制"
+msgstr "导入失败：扩展包体积或文件数量超过安全限制"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包缺少有效的 manifest.json 或配置不合法"
+msgstr "导入失败：扩展包缺少有效的 manifest.json 或配置不合法"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包缺少清单中声明的入口或图标文件"
+msgstr "导入失败：扩展包缺少清单中声明的入口或图标文件"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：扩展包包含不允许的入口路径或符号链接"
+msgstr "导入失败：扩展包包含不允许的入口路径或符号链接"
+
+#: src/pages/extensions/index.vue
+msgid "导入失败：待覆盖的扩展包内容已变化，请重新选择导入"
+msgstr "导入失败：待覆盖的扩展包内容已变化，请重新选择导入"
+
+#. 0: raw
+#: src/pages/extensions/index.vue
+msgid "导入扩展包失败：{0}"
+msgstr "导入扩展包失败：{0}"
+
+#: src/pages/extensions/index.vue
+msgid "当前运行环境不支持导入本地扩展包"
+msgstr "当前运行环境不支持导入本地扩展包"
+
+#. 0: result.extension.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已导入并启用「{0}」"
+msgstr "已导入并启用「{0}」"
+
+#. 0: result.extension.manifest.name
+#: src/pages/extensions/index.vue
+msgid "已覆盖并启用「{0}」"
+msgstr "已覆盖并启用「{0}」"
+
+#. 0: pendingOverwrite?.existing.manifest.name ?? ''
+#: src/pages/extensions/index.vue
+msgid "覆盖已安装的「{0}」？"
+msgstr "覆盖已安装的「{0}」？"
+
+#: src/pages/extensions/index.vue
+msgid "覆盖并启用"
+msgstr "覆盖并启用"
