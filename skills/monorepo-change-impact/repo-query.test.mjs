@@ -683,7 +683,7 @@ assert.ok(
 )
 
 // README.CN.md 与 CHANGELOG.md 同样触发 required check-generated；无 md-to-meta 消费者的包不误触发。
-for (const docFile of ['packages/web-ui/README.CN.md', 'packages/web-ui/CHANGELOG.md']) {
+for (const docFile of ['packages/web-ui/README.CN.md', 'packages/web-ui/README.en.md', 'packages/web-ui/CHANGELOG.md']) {
   const plan = JSON.parse(run('verify', '--json', docFile))
   assert.ok(
     plan.verification.some(
@@ -782,5 +782,15 @@ try {
 } finally {
   fs.rmSync(mdMetaFixture, { recursive: true, force: true })
 }
+
+// 同时改动 Go 扩展后端与扩展 SDK 时，interweave test 去重且保持最高级别 required。
+const combinedGoSdkPlan = JSON.parse(
+  run('verify', '--json', 'apps/interweave/backend/extensions/types.go', 'packages/interweave-extension-sdk/src/index.ts')
+)
+const interweaveTestEntries = combinedGoSdkPlan.verification.filter(
+  item => item.command === 'pnpm --filter @greypan/interweave test'
+)
+assert.equal(interweaveTestEntries.length, 1)
+assert.equal(interweaveTestEntries[0].level, 'required')
 
 console.log('skills/monorepo-change-impact/repo-query.test.mjs: all assertions passed')

@@ -787,17 +787,15 @@ function findMdToMetaConsumers() {
   return consumers.sort((a, b) => compareText(a.workspace.name, b.workspace.name))
 }
 
+function isMdToMetaSourceFile(file, pkgRoot) {
+  if (!file.startsWith(`${pkgRoot}/`)) return false
+  const relative = file.slice(pkgRoot.length + 1)
+  return relative.startsWith('docs/') || /^README[^/]*\.md$/.test(relative) || relative === 'CHANGELOG.md'
+}
+
 const mdToMetaConsumers = findMdToMetaConsumers()
 const hasGeneratedDocSourceChange = mdToMetaConsumers.some(({ sourceRoots }) =>
-  normalizedPaths.some(file =>
-    sourceRoots.some(
-      pkgRoot =>
-        file.startsWith(`${pkgRoot}/docs/`) ||
-        file === `${pkgRoot}/README.md` ||
-        file === `${pkgRoot}/README.CN.md` ||
-        file === `${pkgRoot}/CHANGELOG.md`
-    )
-  )
+  normalizedPaths.some(file => sourceRoots.some(pkgRoot => isMdToMetaSourceFile(file, pkgRoot)))
 )
 const rootManifestScripts = readJson(path.join(root, 'package.json')).scripts ?? {}
 
@@ -825,7 +823,15 @@ if (hasPackageContractChange || hasBrowserRuntimeChange) {
 
 const verification = []
 function addVerification(level, command, reason) {
-  if (!verification.some(item => item.command === command)) verification.push({ level, command, reason })
+  const existing = verification.find(item => item.command === command)
+  if (!existing) {
+    verification.push({ level, command, reason })
+    return
+  }
+  if (existing.level !== 'required' && level === 'required') {
+    existing.level = 'required'
+    existing.reason = reason
+  }
 }
 
 if (hasContextChange)
@@ -846,12 +852,11 @@ if (hasWailsPublicApiChange) {
     'pnpm exec turbo build --filter=@greypan/interweave-frontend',
     'Wails 公开 Go API 变更必须生成 frontend bindings，并验证 TypeScript 消费端。'
   )
-  if (typeof workspaceByName.get('@greypan/interweave')?.scripts?.test === 'string') {
-    addVerification('required', 'pnpm --filter @greypan/interweave test', 'Go 后端公开服务或扩展契约变更须验证 Go 单元测试。')
-  }
 }
-if (hasExtensionSdkChange && workspaceByName.has('@greypan/interweave')) {
-  if (typeof workspaceByName.get('@greypan/interweave')?.scripts?.test === 'string') {
+if (typeof workspaceByName.get('@greypan/interweave')?.scripts?.test === 'string') {
+  if (hasWailsPublicApiChange) {
+    addVerification('required', 'pnpm --filter @greypan/interweave test', 'Go 后端公开服务或扩展契约变更须验证 Go 单元测试。')
+  } else if (hasExtensionSdkChange) {
     addVerification(
       'recommended',
       'pnpm --filter @greypan/interweave test',
