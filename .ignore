@@ -1,5 +1,5 @@
 # 窄口径根 .ignore：排除巨量文档生成物、二进制测试证据、外部 vendored 指南语料与锁文件；
-# icon、bindings、CHANGELOG 与单文件声明保留在默认检索面内，确保跨包引用不遗漏。
+# bindings、CHANGELOG 与单文件声明保留在默认检索面内，确保跨包引用不遗漏。
 apps/*/src/generated/**
 **/__screenshots__/**
 **/.vitest-attachments/**
