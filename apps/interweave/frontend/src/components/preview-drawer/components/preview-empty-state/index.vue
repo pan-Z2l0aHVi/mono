@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideArrowRight } from '@greypan/icons'
+import { lucideArrowRight } from '@greypan/icons/lucide'
 import type { WebUiIcon } from '@greypan/web-ui'
 import { computed } from 'vue'
 

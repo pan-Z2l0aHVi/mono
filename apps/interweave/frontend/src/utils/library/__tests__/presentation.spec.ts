@@ -1,16 +1,9 @@
-import {
-  cooliconsBoxOffRound,
-  cooliconsBoxTaped,
-  fluentFolder24Filled,
-  fluentMusicNoteOff220Regular,
-  hugeiconsFileNotFound,
-  hugeiconsLicenseNo,
-  hugeiconsNoInternet,
-  iconParkOutlineMacFinder,
-  tablerMovieOff,
-  vadivamImage,
-  vadivamImageOff
-} from '@greypan/icons'
+import { cooliconsBoxOffRound, cooliconsBoxTaped } from '@greypan/icons/coolicons'
+import { fluentFolder24Filled, fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
+import { hugeiconsFileNotFound, hugeiconsLicenseNo, hugeiconsNoInternet } from '@greypan/icons/hugeicons'
+import { iconParkOutlineMacFinder } from '@greypan/icons/icon-park-outline'
+import { tablerMovieOff } from '@greypan/icons/tabler'
+import { vadivamImage, vadivamImageOff } from '@greypan/icons/vadivam'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {

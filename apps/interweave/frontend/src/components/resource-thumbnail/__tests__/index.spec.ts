@@ -1,13 +1,9 @@
 // @vitest-environment jsdom
-import {
-  vadivamImageOff,
-  cooliconsBoxOffRound,
-  fluentMusicNoteOff220Regular,
-  hugeiconsFileNotFound,
-  hugeiconsLicenseNo,
-  hugeiconsNoInternet,
-  tablerMovieOff
-} from '@greypan/icons'
+import { cooliconsBoxOffRound } from '@greypan/icons/coolicons'
+import { fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
+import { hugeiconsFileNotFound, hugeiconsLicenseNo, hugeiconsNoInternet } from '@greypan/icons/hugeicons'
+import { tablerMovieOff } from '@greypan/icons/tabler'
+import { vadivamImageOff } from '@greypan/icons/vadivam'
 import type { WebUiIcon } from '@greypan/web-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'

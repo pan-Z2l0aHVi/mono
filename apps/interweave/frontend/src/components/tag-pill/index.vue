@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { cooliconsHash, heroiconsXMark16Solid } from '@greypan/icons'
+import { cooliconsHash } from '@greypan/icons/coolicons'
+import { heroiconsXMark16Solid } from '@greypan/icons/heroicons'
 import { computed } from 'vue'
 
 export type TagPillState = 'default' | 'include' | 'exclude'

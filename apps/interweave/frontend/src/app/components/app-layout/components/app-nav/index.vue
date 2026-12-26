@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import {
-  ciSettingsFuture,
-  iconParkOutlineGamePs,
-  iconParkOutlinePuzzle,
-  lucideGalleryVerticalEnd,
-  lucideGraphStar
-} from '@greypan/icons'
+import { ciSettingsFuture } from '@greypan/icons/ci'
+import { iconParkOutlineGamePs, iconParkOutlinePuzzle } from '@greypan/icons/icon-park-outline'
+import { lucideGalleryVerticalEnd, lucideGraphStar } from '@greypan/icons/lucide'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

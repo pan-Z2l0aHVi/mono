@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideInfo } from '@greypan/icons'
+import { lucideInfo } from '@greypan/icons/lucide'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { getActivePinia } from 'pinia'

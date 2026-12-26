@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { lucideListRestart, uixHashtagSearch } from '@greypan/icons'
+import { lucideListRestart } from '@greypan/icons/lucide'
+import { uixHashtagSearch } from '@greypan/icons/uix'
 import type { WebUiCombobox, WebUiDrawer, WebUiEvent, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
 import { computed, ref, watch } from 'vue'
 

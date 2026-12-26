@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { copyToClipboard } from '@greypan/browser-kit'
+import { akarIconsPlay } from '@greypan/icons/akar-icons'
+import { codiconEye } from '@greypan/icons/codicon'
+import { icOutlineContentCopy } from '@greypan/icons/ic'
 import {
-  akarIconsPlay,
-  codiconEye,
-  icOutlineContentCopy,
   lucideArrowDownToLine,
   lucideDownload,
   lucideExternalLink,
   lucidePenLine,
-  pepiconsPopHashCircle,
   lucideRefreshCw,
   lucideTriangleAlert
-} from '@greypan/icons'
+} from '@greypan/icons/lucide'
+import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
 import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 

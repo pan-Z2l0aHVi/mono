@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { lucideClipboardPaste, octiconTrash16 } from '@greypan/icons'
+import { lucideClipboardPaste } from '@greypan/icons/lucide'
+import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiDialog, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'

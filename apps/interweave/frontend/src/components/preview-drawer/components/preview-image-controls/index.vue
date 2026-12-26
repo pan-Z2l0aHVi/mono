@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideRotateCcw, lucideRotateCw, lucideUndo2, lucideZoomIn, lucideZoomOut } from '@greypan/icons'
+import { lucideRotateCcw, lucideRotateCw, lucideUndo2, lucideZoomIn, lucideZoomOut } from '@greypan/icons/lucide'
 
 defineProps<{
   mobile: boolean

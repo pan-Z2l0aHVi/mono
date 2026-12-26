@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { lucideFilm, lucideMusic, tablerMovieOff, vadivamImage, vadivamImageOff } from '@greypan/icons'
+import { lucideFilm, lucideMusic } from '@greypan/icons/lucide'
+import { tablerMovieOff } from '@greypan/icons/tabler'
+import { vadivamImage, vadivamImageOff } from '@greypan/icons/vadivam'
 import type { WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 

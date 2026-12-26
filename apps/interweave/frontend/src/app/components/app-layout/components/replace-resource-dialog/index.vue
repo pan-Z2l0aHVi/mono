@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { lucideClipboardPaste, lucideFile, lucideFolderOpen, lucideLink, lucideTriangleAlert } from '@greypan/icons'
+import {
+  lucideClipboardPaste,
+  lucideFile,
+  lucideFolderOpen,
+  lucideLink,
+  lucideTriangleAlert
+} from '@greypan/icons/lucide'
 import type {
   ImagePreviewHandle,
   WebUiDialog,

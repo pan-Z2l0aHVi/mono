@@ -1,13 +1,8 @@
 <script setup lang="ts">
-import {
-  cooliconsHash,
-  akarIconsPause,
-  akarIconsPlay,
-  lucideSearch,
-  lucideZoomIn,
-  lucideZoomOut,
-  materialSymbolsMotionSensorActiveRounded
-} from '@greypan/icons'
+import { akarIconsPause, akarIconsPlay } from '@greypan/icons/akar-icons'
+import { cooliconsHash } from '@greypan/icons/coolicons'
+import { lucideSearch, lucideZoomIn, lucideZoomOut } from '@greypan/icons/lucide'
+import { materialSymbolsMotionSensorActiveRounded } from '@greypan/icons/material-symbols'
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 

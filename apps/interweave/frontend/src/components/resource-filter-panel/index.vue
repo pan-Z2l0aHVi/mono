@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import {
-  cooliconsBox,
-  heroiconsBarsArrowDown16Solid,
-  heroiconsBarsArrowUp16Solid,
-  keylineIconsFilter,
-  lucideListRestart,
-  lucideRotateCwClock,
-  lucideTag,
-  tablerClockPlus,
-  tablerSortAscendingLetters
-} from '@greypan/icons'
+import { cooliconsBox } from '@greypan/icons/coolicons'
+import { heroiconsBarsArrowDown16Solid, heroiconsBarsArrowUp16Solid } from '@greypan/icons/heroicons'
+import { keylineIconsFilter } from '@greypan/icons/keyline-icons'
+import { lucideListRestart, lucideRotateCwClock, lucideTag } from '@greypan/icons/lucide'
+import { tablerClockPlus, tablerSortAscendingLetters } from '@greypan/icons/tabler'
 import type { WebUiEvent, WebUiMultiSelect, WebUiSelect } from '@greypan/web-ui'
 import { computed } from 'vue'
 

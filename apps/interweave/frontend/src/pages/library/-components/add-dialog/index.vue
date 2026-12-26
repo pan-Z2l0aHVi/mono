@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { akarIconsCircleCheck, andrsrxnInbox, lucideClipboardPaste, lucideFile, lucideFolder } from '@greypan/icons'
+import { akarIconsCircleCheck } from '@greypan/icons/akar-icons'
+import { andrsrxnInbox } from '@greypan/icons/andrsrxn'
+import { lucideClipboardPaste, lucideFile, lucideFolder } from '@greypan/icons/lucide'
 import type { ImagePreviewHandle, WebUiDialog, WebUiDropdown, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { useForm } from '@tanstack/vue-form'

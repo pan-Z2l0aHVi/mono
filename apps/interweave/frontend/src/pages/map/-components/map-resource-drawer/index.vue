@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { iconParkOutlineGamePs } from '@greypan/icons'
+import { iconParkOutlineGamePs } from '@greypan/icons/icon-park-outline'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'

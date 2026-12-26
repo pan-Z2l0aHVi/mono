@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/icons'
+import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/icons/lucide'
 import type { WebUiButton, WebUiSwitch } from '@greypan/web-ui'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 

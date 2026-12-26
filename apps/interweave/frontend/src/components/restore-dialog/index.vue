@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import {
-  akarIconsCircleCheck,
-  andrsrxnCheckBadge,
-  emojioneMonotoneStopButton,
-  lucideChevronRight,
-  lucideFile,
-  wordpressDashboard
-} from '@greypan/icons'
+import { akarIconsCircleCheck } from '@greypan/icons/akar-icons'
+import { andrsrxnCheckBadge } from '@greypan/icons/andrsrxn'
+import { emojioneMonotoneStopButton } from '@greypan/icons/emojione-monotone'
+import { lucideChevronRight, lucideFile } from '@greypan/icons/lucide'
+import { wordpressDashboard } from '@greypan/icons/wordpress'
 import type { ImagePreviewHandle, WebUiDialog, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
 import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
