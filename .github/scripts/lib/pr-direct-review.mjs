@@ -42,9 +42,7 @@ const ANSI_PATTERN = /\u001b\[[0-9;]*m/gu
 const TRUSTED_VENDORED_WHITELIST = Object.freeze(
   new Set([
     '.agents/skills-vendored/review-animations/SKILL.md',
-    '.agents/skills-vendored/review-animations/STANDARDS.md',
-    '.agents/skills-vendored/emil-design-eng/SKILL.md',
-    '.agents/skills-vendored/apple-design/SKILL.md'
+    '.agents/skills-vendored/review-animations/STANDARDS.md'
   ])
 )
 

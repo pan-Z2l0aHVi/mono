@@ -3433,13 +3433,7 @@ exit 2
   for (const forbidden of ['apps-sparse-checkout']) {
     assert.ok(prompt.includes(forbidden), `review-direct.md must explicitly forbid workflow skill ${forbidden}`)
   }
-  for (const hostDiscoveryToken of [
-    '$test-authoring',
-    '$monorepo-change-impact',
-    '$review-animations',
-    '$emil-design-eng',
-    '$apple-design'
-  ]) {
+  for (const hostDiscoveryToken of ['$test-authoring', '$monorepo-change-impact', '$review-animations']) {
     assert.ok(
       !prompt.includes(hostDiscoveryToken),
       `review-direct.md must never contain host-discovery token ${hostDiscoveryToken}`
@@ -3456,9 +3450,7 @@ exit 2
     'skills/monorepo-change-impact/SKILL.md',
     'skills/test-authoring/SKILL.md',
     '.agents/skills-vendored/review-animations/SKILL.md',
-    '.agents/skills-vendored/review-animations/STANDARDS.md',
-    '.agents/skills-vendored/emil-design-eng/SKILL.md',
-    '.agents/skills-vendored/apple-design/SKILL.md'
+    '.agents/skills-vendored/review-animations/STANDARDS.md'
   ]) {
     assert.ok(stageAction.includes(stagedSkillFile), `stage-pr-review-inputs must stage ${stagedSkillFile}`)
   }
@@ -3575,7 +3567,7 @@ exit 2
     'nested workspace apps/interweave/frontend and apps/interweave count as >= 2 workspaces'
   )
 
-  // 前端非测试源码命中动效关键词 → review-animations + emil-design-eng 指针，不误触发 apple-design。
+  // 前端非测试源码命中动效关键词 → review-animations 指针。
   const motionFrontend = selectReviewSkills({
     diff: diffFor([
       [
@@ -3589,12 +3581,11 @@ exit 2
     motionFrontend.map(item => [item.name, item.mode]),
     [
       ['monorepo-change-impact', 'trusted'],
-      ['review-animations', 'pointer'],
-      ['emil-design-eng', 'pointer']
+      ['review-animations', 'pointer']
     ]
   )
 
-  // TSX/React 常见 camelCase 标识符（onPointerDown / onDragStart / useSpring / transformOrigin / clipPath）也必须命中。
+  // TSX/React 常见 camelCase 标识符（transformOrigin / clipPath）也必须命中 review-animations。
   const camelCaseTsx = selectReviewSkills({
     diff: diffFor([
       [
@@ -3609,11 +3600,7 @@ exit 2
   })
   assert.deepEqual(
     camelCaseTsx.map(item => [item.name, item.mode]),
-    [
-      ['review-animations', 'pointer'],
-      ['emil-design-eng', 'pointer'],
-      ['apple-design', 'pointer']
-    ]
+    [['review-animations', 'pointer']]
   )
 
   // 事件型 camelCase 与 DOM 事件名（onTransitionEnd / transitionend / onAnimationEnd / animationend）也必须命中。
@@ -3626,13 +3613,13 @@ exit 2
     })
     assert.deepEqual(
       eventRouted.map(item => item.name),
-      ['review-animations', 'emil-design-eng'],
-      `${eventToken} must trigger animation review pointers`
+      ['review-animations'],
+      `${eventToken} must trigger animation review pointer`
     )
   }
 
-  // 前端非测试源码命中手势/弹簧关键词 → apple-design 指针。
-  const gestureFrontend = selectReviewSkills({
+  // 仅命中手势/弹簧关键词但不含 CSS/动效属性时不触发 review-animations。
+  const gestureOnlyFrontend = selectReviewSkills({
     diff: diffFor([
       [
         'apps/react-web-ui-demo/src/components/sheet.tsx',
@@ -3641,10 +3628,7 @@ exit 2
     ]),
     changedPaths: ['apps/react-web-ui-demo/src/components/sheet.tsx']
   })
-  assert.deepEqual(
-    gestureFrontend.map(item => [item.name, item.mode]),
-    [['apple-design', 'pointer']]
-  )
+  assert.deepEqual(gestureOnlyFrontend, [])
 }
 
 {
