@@ -1,6 +1,6 @@
 import '@/components/icon'
 
-import { lucideChevronRight } from '@greypan/icons'
+import { lucideChevronRight } from '@greypan/icons/lucide'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 

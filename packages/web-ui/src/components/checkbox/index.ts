@@ -2,7 +2,7 @@ import '@/components/icon'
 // 渲染的是 <web-ui-svg-draw-lines>，updated() 直接调它的 replay()：必须导入模块完成注册。
 import '@/components/svg-draw-lines'
 
-import { codexCheck } from '@greypan/icons'
+import { codexCheck } from '@greypan/icons/codex'
 import { html, LitElement, type PropertyValues, unsafeCSS } from 'lit'
 import { property, query, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

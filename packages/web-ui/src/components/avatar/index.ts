@@ -3,7 +3,7 @@
 // 并由 package.json 的 sideEffects 保证这段副作用 import 不被 tree-shake 掉。
 import '@/components/icon'
 
-import { lucideUser } from '@greypan/icons'
+import { lucideUser } from '@greypan/icons/lucide'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

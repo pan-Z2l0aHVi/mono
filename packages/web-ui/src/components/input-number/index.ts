@@ -1,6 +1,6 @@
 import '@/components/icon'
 
-import { lucideMinus, lucidePlus } from '@greypan/icons'
+import { lucideMinus, lucidePlus } from '@greypan/icons/lucide'
 import { html, LitElement, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

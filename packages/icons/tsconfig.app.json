@@ -1,4 +1,0 @@
-{
-  "extends": "@greypan/tsconfig/dom.json",
-  "include": ["src/**/*"]
-}

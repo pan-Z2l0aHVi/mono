@@ -1,0 +1,282 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { build } from 'vite'
+
+const repoPkgRoot = path.resolve(import.meta.dirname, '..')
+const scriptSource = path.join(import.meta.dirname, 'build-icons.ts')
+
+function makeFixture() {
+  const fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-icons-build-')))
+  const scriptDir = path.join(fixture, 'scripts')
+  fs.mkdirSync(scriptDir, { recursive: true })
+  const script = path.join(scriptDir, 'build-icons.ts')
+  fs.copyFileSync(scriptSource, script)
+
+  const writePackageJson = pkg => {
+    fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify(pkg, null, 2))
+  }
+
+  const writeIconSet = (name, data) => {
+    const dir = path.join(fixture, 'node_modules/@iconify-json', name)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'icons.json'), JSON.stringify(data))
+  }
+
+  const run = () =>
+    execFileSync(process.execPath, ['--experimental-strip-types', script], {
+      cwd: fixture,
+      encoding: 'utf8',
+      stdio: 'pipe'
+    })
+
+  const runExpectingFailure = () => {
+    try {
+      run()
+    } catch (error) {
+      return error
+    }
+    assert.fail('expected build-icons to fail')
+  }
+
+  return { fixture, writePackageJson, writeIconSet, run, runExpectingFailure }
+}
+
+// 1. 完整正向 + 边界契约：默认尺寸、16×16 兜底、多级 alias 逐跳继承、变换跳过不占位、同集冲突优先级
+{
+  const { fixture, writePackageJson, writeIconSet, run } = makeFixture()
+  try {
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: {
+        '@iconify-json/alpha': '1.0.0',
+        '@iconify-json/bare': '1.0.0'
+      }
+    })
+
+    writeIconSet('alpha', {
+      width: 24,
+      height: 24,
+      icons: {
+        home: { body: '<path d="M0 0h24v24H0z"/>' },
+        sized: { body: '<path d="M0 0h32v20H0z"/>', width: 32, height: 20, left: 2, top: 1 },
+        // 同集同类冲突：arrow-0-1 与 arrow-01 均映射为 alphaArrow01，按 code-unit 字典序 '-' (45) < '0' (48)，取 arrow-0-1
+        'arrow-0-1': { body: '<path d="winner"/>' },
+        'arrow-01': { body: '<path d="loser"/>' },
+        // 同集 icon vs alias 冲突：icon 优先于 alias
+        'box-1': { body: '<path d="icon-wins"/>' }
+      },
+      aliases: {
+        // 多级 alias 逐跳继承（grandchild > child > base > root）
+        'sized-child': { parent: 'sized', width: 28, rotate: 0, hFlip: false, vFlip: false },
+        'sized-grandchild': { parent: 'sized-child', top: 4 },
+        // 中间跳含变换：整条链跳过
+        'turned-mid': { parent: 'home', rotate: 1 },
+        'turned-leaf': { parent: 'turned-mid' },
+        // 带变换的 alias 排在合法 alias 之前，验证跳过发生在占用去重名之前，不得屏蔽后者的导出
+        'flip-0-1': { parent: 'home', hFlip: true },
+        'flip-01': { parent: 'home' },
+        // 与 icon 'box-1' 同 camelName，应被 icon 覆盖
+        box1: { parent: 'home' }
+      }
+    })
+
+    writeIconSet('bare', {
+      icons: {
+        dot: { body: '<circle cx="8" cy="8" r="8"/>' }
+      }
+    })
+
+    const output = run()
+    assert.match(output, /Built 8 icons across 2 sets/)
+    assert.match(output, /deduped 2 same-set collisions/)
+    assert.match(output, /skipped 3 transformed aliases/)
+
+    const alphaMod = await import(pathToFileURL(path.join(fixture, 'dist/sets/alpha.js')).href)
+    const bareMod = await import(pathToFileURL(path.join(fixture, 'dist/sets/bare.js')).href)
+    const rootMod = await import(pathToFileURL(path.join(fixture, 'dist/index.js')).href)
+
+    assert.deepEqual(alphaMod.alphaHome, { body: '<path d="M0 0h24v24H0z"/>', width: 24, height: 24 })
+    assert.deepEqual(alphaMod.alphaSizedGrandchild, {
+      body: '<path d="M0 0h32v20H0z"/>',
+      width: 28,
+      height: 20,
+      left: 2,
+      top: 4
+    })
+    assert.deepEqual(alphaMod.alphaArrow01, { body: '<path d="winner"/>', width: 24, height: 24 })
+    assert.deepEqual(alphaMod.alphaBox1, { body: '<path d="icon-wins"/>', width: 24, height: 24 })
+    assert.deepEqual(alphaMod.alphaFlip01, { body: '<path d="M0 0h24v24H0z"/>', width: 24, height: 24 })
+    assert.equal('alphaTurnedMid' in alphaMod, false)
+    assert.equal('alphaTurnedLeaf' in alphaMod, false)
+    assert.deepEqual(bareMod.bareDot, { body: '<circle cx="8" cy="8" r="8"/>', width: 16, height: 16 })
+    assert.deepEqual(rootMod.bareDot, bareMod.bareDot)
+    assert.deepEqual(rootMod.alphaHome, alphaMod.alphaHome)
+
+    const alphaDts = fs.readFileSync(path.join(fixture, 'dist/sets/alpha.d.ts'), 'utf8')
+    assert.match(alphaDts, /^import type \{ IconifyIcon \} from '@iconify\/types'/m)
+    assert.match(alphaDts, /^export declare const alphaHome: IconifyIcon$/m)
+    const rootDts = fs.readFileSync(path.join(fixture, 'dist/index.d.ts'), 'utf8')
+    assert.match(rootDts, /export \* from '\.\/sets\/alpha\.js'/)
+    assert.match(rootDts, /export \* from '\.\/sets\/bare\.js'/)
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true })
+  }
+}
+
+// 2. 失败路径与现有 dist 保护：循环 alias、悬空 parent、跨集冲突、非法标识符、依赖错位
+{
+  const { fixture, writePackageJson, writeIconSet, run, runExpectingFailure } = makeFixture()
+  try {
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: { '@iconify-json/a': '1.0.0' }
+    })
+    writeIconSet('a', { icons: { ok: { body: '<path d="ok"/>' } }, width: 24, height: 24 })
+    run()
+    const baseline = fs.readFileSync(path.join(fixture, 'dist/sets/a.js'), 'utf8')
+
+    // 循环 alias（即便带 transform 也必须先检出环）
+    writeIconSet('a', {
+      icons: {},
+      aliases: { x: { parent: 'y', rotate: 1 }, y: { parent: 'x' } },
+      width: 24,
+      height: 24
+    })
+    assert.match(runExpectingFailure().stderr, /creates a parent cycle/)
+    assert.equal(fs.readFileSync(path.join(fixture, 'dist/sets/a.js'), 'utf8'), baseline)
+    assert.deepEqual(
+      fs.readdirSync(fixture).filter(name => name.startsWith('.dist-')),
+      []
+    )
+
+    // 悬空 parent
+    writeIconSet('a', { icons: {}, aliases: { x: { parent: 'missing' } }, width: 24, height: 24 })
+    assert.match(runExpectingFailure().stderr, /references missing parent/)
+
+    // 原型链属性名不得被当成真实 icon（Object.hasOwn 保护）
+    writeIconSet('a', { icons: {}, aliases: { x: { parent: 'toString' } }, width: 24, height: 24 })
+    assert.match(runExpectingFailure().stderr, /references missing parent/)
+
+    // 非法 JS 标识符
+    writeIconSet('a', { icons: { 'bad.name': { body: '<path/>' } }, width: 24, height: 24 })
+    assert.match(runExpectingFailure().stderr, /Invalid JS export identifier/)
+
+    // 跨集冲突：a-b + c => aBC vs a + b-c => aBC
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: { '@iconify-json/a-b': '1.0.0', '@iconify-json/a': '1.0.0' }
+    })
+    writeIconSet('a-b', { icons: { c: { body: '<path d="1"/>' } } })
+    writeIconSet('a', { icons: { 'b-c': { body: '<path d="2"/>' } } })
+    assert.match(runExpectingFailure().stderr, /Cross-set export name collision/)
+
+    // @iconify-json/* 误声明在 dependencies
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0', '@iconify-json/a': '1.0.0' },
+      devDependencies: {}
+    })
+    assert.match(runExpectingFailure().stderr, /must only be declared in devDependencies/)
+
+    // 缺少 @iconify/types
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: {},
+      devDependencies: { '@iconify-json/a': '1.0.0' }
+    })
+    assert.match(runExpectingFailure().stderr, /must declare "@iconify\/types" in dependencies/)
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true })
+  }
+}
+
+// 3. 真实仓库契约 + Vite/Rolldown Tree-Shaking 端到端断言
+{
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoPkgRoot, 'package.json'), 'utf8'))
+  assert.ok(pkg.dependencies && Object.hasOwn(pkg.dependencies, '@iconify/types'))
+  assert.equal(pkg.sideEffects, false)
+  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'icons.used.json')), false)
+  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'src')), false)
+
+  const iconPrefix = '@iconify-json/'
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    const misplaced = Object.keys(pkg[field] ?? {}).filter(name => name.startsWith(iconPrefix))
+    assert.deepEqual(misplaced, [], `@iconify-json/* must only be in devDependencies, found in ${field}`)
+  }
+
+  const declaredSets = Object.keys(pkg.devDependencies ?? {})
+    .filter(name => name.startsWith(iconPrefix))
+    .map(name => name.slice(iconPrefix.length))
+  assert.ok(declaredSets.length > 0)
+  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'dist/index.js')), true)
+  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'dist/index.d.ts')), true)
+  for (const set of declaredSets) {
+    assert.equal(fs.existsSync(path.join(repoPkgRoot, `dist/sets/${set}.js`)), true)
+    assert.equal(fs.existsSync(path.join(repoPkgRoot, `dist/sets/${set}.d.ts`)), true)
+  }
+
+  // 验证真实消费方从根入口与子路径打包均可被 Rolldown 彻底 tree-shake
+  const consumerDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'greypan-icons-treeshake-')))
+  try {
+    fs.writeFileSync(
+      path.join(consumerDir, 'root-entry.ts'),
+      `import { lucideSearch, mdiTagSearchOutline } from ${JSON.stringify(path.join(repoPkgRoot, 'dist/index.js'))}\nexport const icons = [lucideSearch, mdiTagSearchOutline]\n`
+    )
+    fs.writeFileSync(
+      path.join(consumerDir, 'subpath-entry.ts'),
+      `import { lucideSearch } from ${JSON.stringify(path.join(repoPkgRoot, 'dist/sets/lucide.js'))}\nexport const icon = lucideSearch\n`
+    )
+
+    await build({
+      root: consumerDir,
+      configFile: false,
+      logLevel: 'silent',
+      build: {
+        lib: { entry: path.join(consumerDir, 'root-entry.ts'), formats: ['es'], fileName: () => 'root-bundle.js' },
+        outDir: path.join(consumerDir, 'out-root'),
+        minify: true
+      }
+    })
+    const rootBundle = fs.readFileSync(path.join(consumerDir, 'out-root/root-bundle.js'), 'utf8')
+    assert.ok(rootBundle.length < 4096, `expected tree-shaken root bundle < 4 KiB, got ${rootBundle.length} bytes`)
+    assert.match(rootBundle, /m21 21l-4\.34-4\.34/)
+
+    await build({
+      root: consumerDir,
+      configFile: false,
+      logLevel: 'silent',
+      build: {
+        lib: {
+          entry: path.join(consumerDir, 'subpath-entry.ts'),
+          formats: ['es'],
+          fileName: () => 'subpath-bundle.js'
+        },
+        outDir: path.join(consumerDir, 'out-subpath'),
+        minify: true
+      }
+    })
+    const subpathBundle = fs.readFileSync(path.join(consumerDir, 'out-subpath/subpath-bundle.js'), 'utf8')
+    assert.ok(
+      subpathBundle.length < 2048,
+      `expected tree-shaken subpath bundle < 2 KiB, got ${subpathBundle.length} bytes`
+    )
+    assert.match(subpathBundle, /m21 21l-4\.34-4\.34/)
+  } finally {
+    fs.rmSync(consumerDir, { recursive: true, force: true })
+  }
+}
+
+console.log('packages/icons/scripts/build-icons.test.mjs: all assertions passed')

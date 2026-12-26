@@ -1,7 +1,8 @@
 import '@/components/button'
 import '@/components/icon'
 
-import { jamCloseCircleF, pajamasResize } from '@greypan/icons'
+import { jamCloseCircleF } from '@greypan/icons/jam'
+import { pajamasResize } from '@greypan/icons/pajamas'
 import { html, LitElement, nothing, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'

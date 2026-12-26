@@ -1,6 +1,6 @@
 import '@/components/icon'
 
-import { heroiconsCheck16Solid } from '@greypan/icons'
+import { heroiconsCheck16Solid } from '@greypan/icons/heroicons'
 import { html, LitElement, type PropertyValues, unsafeCSS } from 'lit'
 import { property } from 'lit/decorators.js'
 

@@ -2,7 +2,7 @@ import '@/components/button'
 import '@/components/icon'
 
 import { getRootScrollTop } from '@greypan/browser-kit'
-import { lucideArrowUpToLine } from '@greypan/icons'
+import { lucideArrowUpToLine } from '@greypan/icons/lucide'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 
