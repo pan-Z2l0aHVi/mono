@@ -346,6 +346,36 @@ All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, 
 
 For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install the standalone `@greypan/icons` package.
 
+## Agent Skill
+
+This repository ships the `greypan-ui` Agent Skill for AI coding agents working on projects that depend on `@greypan/web-ui` or explicitly reference `@greypan/web-ui` / `greypan-ui`. It provides minimal technical contracts and a default aesthetic baseline for overlays and grouped containers while leaving main-page layout and creative direction unconstrained.
+
+### Install and update
+
+```sh
+npx skills add pan-Z2l0aHVi/mono --skill greypan-ui
+```
+
+Installed skills track the `main` branch and can be updated later with:
+
+```sh
+npx skills update
+```
+
+`npx skills add` installs from a GitHub repository source rather than an npm package name.
+
+### What it covers
+
+- **Hard contracts**: Public `--wui-*` tokens only (no `--wui-internal-*`), importing `@greypan/web-ui/classes.css` in `layer(components)` after Tailwind, wiring Tailwind `dark:` / `motion-reduce:` to `web-ui-theme`, `controlled` `web-ui-dialog` / `web-ui-drawer` with `event.target === event.currentTarget`, Vue `.prop` bindings / `portal` / `event.composedPath()`, and accessibility labels.
+- **Default aesthetic baseline**: `Elevated Grouped` surface hierarchy, frosted glass overlay cards, grouped cards with `inset hairline` dividers, neutral `state layer`, `focus-ring budget`, and narrow-viewport bottom-sheet `Drawer` adaptation.
+- **Unrestricted areas**: Main-page layout, information architecture, visual tone, and framework/state architecture remain completely open.
+
+### Source and references
+
+- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md): Entry rules, hard contracts, default aesthetic baseline, unrestricted zones, and pre-delivery checklist.
+- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md): Public `--wui-*` token role index, `Elevated Grouped` elevation hierarchy, and Tailwind v4 `global.css` wiring template.
+- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md): Controlled `Dialog` / `Drawer` / grouped card / mobile bottom sheet / `ContextMenu` recipes and Vue vs. React binding cheatsheet.
+
 ## License
 
 MIT

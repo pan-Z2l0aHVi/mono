@@ -268,7 +268,32 @@ const meta = [
     ]
   },
   { label: 'p', content: "For tree-shakeable built-in icon definitions to pass to <code>&lt;web-ui-icon></code>, install the standalone <code>@greypan/icons</code> package." },
-  { label: 'h2', id: 'section-18', content: "License" },
+  { label: 'h2', id: 'section-18', content: "Agent Skill" },
+  { label: 'p', content: "This repository ships the <code>greypan-ui</code> Agent Skill for AI coding agents working on projects that depend on <code>@greypan/web-ui</code> or explicitly reference <code>@greypan/web-ui</code> / <code>greypan-ui</code>. It provides minimal technical contracts and a default aesthetic baseline for overlays and grouped containers while leaving main-page layout and creative direction unconstrained." },
+  { label: 'h3', id: 'section-19', content: "Install and update" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> pan-Z2l0aHVi/mono</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> --skill</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> greypan-ui</span></span></code></pre>", lang: "sh", path: './codeblock/a1c30a428cb6.sh' },
+  { label: 'p', content: "Installed skills track the <code>main</code> branch and can be updated later with:" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> update</span></span></code></pre>", lang: "sh", path: './codeblock/576c2ac09bed.sh' },
+  { label: 'p', content: "<code>npx skills add</code> installs from a GitHub repository source rather than an npm package name." },
+  { label: 'h3', id: 'section-20', content: "What it covers" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>Hard contracts</strong>: Public <code>--wui-*</code> tokens only (no <code>--wui-internal-*</code>), importing <code>@greypan/web-ui/classes.css</code> in <code>layer(components)</code> after Tailwind, wiring Tailwind <code>dark:</code> / <code>motion-reduce:</code> to <code>web-ui-theme</code>, <code>controlled</code> <code>web-ui-dialog</code> / <code>web-ui-drawer</code> with <code>event.target === event.currentTarget</code>, Vue <code>.prop</code> bindings / <code>portal</code> / <code>event.composedPath()</code>, and accessibility labels." },
+    { label: 'li', content: "<strong>Default aesthetic baseline</strong>: <code>Elevated Grouped</code> surface hierarchy, frosted glass overlay cards, grouped cards with <code>inset hairline</code> dividers, neutral <code>state layer</code>, <code>focus-ring budget</code>, and narrow-viewport bottom-sheet <code>Drawer</code> adaptation." },
+    { label: 'li', content: "<strong>Unrestricted areas</strong>: Main-page layout, information architecture, visual tone, and framework/state architecture remain completely open." }
+    ]
+  },
+  { label: 'h3', id: 'section-21', content: "Source and references" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a>: Entry rules, hard contracts, default aesthetic baseline, unrestricted zones, and pre-delivery checklist." },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a>: Public <code>--wui-*</code> token role index, <code>Elevated Grouped</code> elevation hierarchy, and Tailwind v4 <code>global.css</code> wiring template." },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a>: Controlled <code>Dialog</code> / <code>Drawer</code> / grouped card / mobile bottom sheet / <code>ContextMenu</code> recipes and Vue vs. React binding cheatsheet." }
+    ]
+  },
+  { label: 'h2', id: 'section-22', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

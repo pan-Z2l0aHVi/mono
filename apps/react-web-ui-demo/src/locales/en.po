@@ -1061,3 +1061,11 @@ msgstr "Secondary combobox"
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵多选组合框"
 msgstr "Ghost combobox"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+msgstr "Technical contracts, Elevated Grouped aesthetic baseline, and overlay recipes for AI coding agents using @greypan/web-ui."
+
+#: src/pages/home/-components/home/index.tsx
+msgid "查看使用指南"
+msgstr "View guide"

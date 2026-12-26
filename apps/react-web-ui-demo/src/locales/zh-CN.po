@@ -1061,3 +1061,11 @@ msgstr "次要多选组合框"
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "幽灵多选组合框"
 msgstr "幽灵多选组合框"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+msgstr "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+
+#: src/pages/home/-components/home/index.tsx
+msgid "查看使用指南"
+msgstr "查看使用指南"

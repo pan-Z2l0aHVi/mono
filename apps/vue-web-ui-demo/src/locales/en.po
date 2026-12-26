@@ -1048,3 +1048,11 @@ msgstr "Multi-select dropdown, token pills, +N folding"
 #: src/pages/home/index.vue
 msgid "可输入多选补全、自定义标签"
 msgstr "Searchable multi-select token field, custom tags"
+
+#: src/pages/home/index.vue
+msgid "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+msgstr "Technical contracts, Elevated Grouped aesthetic baseline, and overlay recipes for AI coding agents using @greypan/web-ui."
+
+#: src/pages/home/index.vue
+msgid "查看使用指南"
+msgstr "View guide"
