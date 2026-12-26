@@ -70,14 +70,12 @@ msgid "文件"
 msgstr "File"
 
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "其他"
 msgstr "Other"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
@@ -880,12 +878,10 @@ msgstr "Source"
 #: src/components/detail-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 msgid "正常"
 msgstr "Available"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "已失效"
@@ -1776,7 +1772,6 @@ msgstr "Selected files or folders will be skipped during automatic sync without 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 #: src/utils/library/presentation.ts
 msgid "网络链接"
@@ -2231,10 +2226,6 @@ msgstr "Skipped"
 msgid "音频播放进度"
 msgstr "Audio playback progress"
 
-#: src/components/resource-filter-panel/index.vue
-msgid "移除来源筛选"
-msgstr "Remove source filter"
-
 #. 0: fmt
 #: src/components/resource-filter-panel/index.vue
 msgid "移除格式 .{0} 筛选"
@@ -2357,21 +2348,12 @@ msgid "由 Agent 应用"
 msgstr "Applied by Agent"
 
 #: src/components/resource-filter-panel/index.vue
-msgid "移除状态筛选"
-msgstr "Remove status filter"
-
-#: src/components/resource-filter-panel/index.vue
 msgid "资源类型"
 msgstr "Resource type"
 
 #: src/components/resource-filter-panel/index.vue
 msgid "按状态筛选"
 msgstr "Filter by status"
-
-#. 0: formatKindLabel(kind)
-#: src/components/resource-filter-panel/index.vue
-msgid "移除类型 {0} 筛选"
-msgstr "Remove type {0} filter"
 
 #: src/components/preview-drawer/index.vue
 msgid "有未保存的修改"

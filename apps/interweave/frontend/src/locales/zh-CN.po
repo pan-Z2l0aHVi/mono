@@ -70,14 +70,12 @@ msgid "文件"
 msgstr "文件"
 
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 msgid "其他"
 msgstr "其他"
 
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
@@ -880,12 +878,10 @@ msgstr "来源"
 #: src/components/detail-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 msgid "正常"
 msgstr "正常"
 
 #: src/components/detail-drawer/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "已失效"
@@ -1776,7 +1772,6 @@ msgstr "选中的文件或文件夹将跳过自动同步，不会删除本地文
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
 #: src/utils/library/presentation.ts
 #: src/utils/library/presentation.ts
 msgid "网络链接"
@@ -2231,10 +2226,6 @@ msgstr "已跳过"
 msgid "音频播放进度"
 msgstr "音频播放进度"
 
-#: src/components/resource-filter-panel/index.vue
-msgid "移除来源筛选"
-msgstr "移除来源筛选"
-
 #. 0: fmt
 #: src/components/resource-filter-panel/index.vue
 msgid "移除格式 .{0} 筛选"
@@ -2357,21 +2348,12 @@ msgid "由 Agent 应用"
 msgstr "由 Agent 应用"
 
 #: src/components/resource-filter-panel/index.vue
-msgid "移除状态筛选"
-msgstr "移除状态筛选"
-
-#: src/components/resource-filter-panel/index.vue
 msgid "资源类型"
 msgstr "资源类型"
 
 #: src/components/resource-filter-panel/index.vue
 msgid "按状态筛选"
 msgstr "按状态筛选"
-
-#. 0: formatKindLabel(kind)
-#: src/components/resource-filter-panel/index.vue
-msgid "移除类型 {0} 筛选"
-msgstr "移除类型 {0} 筛选"
 
 #: src/components/preview-drawer/index.vue
 msgid "有未保存的修改"

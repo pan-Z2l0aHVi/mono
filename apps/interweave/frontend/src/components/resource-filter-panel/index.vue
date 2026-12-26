@@ -98,12 +98,6 @@ const RESOURCE_KIND_OPTIONS = computed<Array<{ value: ResourceKind; label: strin
   { value: 'unknown', label: '其他' }
 ])
 
-const kindLabelMap = computed(() => {
-  const map = new Map<ResourceKind, string>()
-  for (const item of RESOURCE_KIND_OPTIONS.value) map.set(item.value, item.label)
-  return map
-})
-
 const advancedFilterCount = computed(() =>
   countAdvancedFilters({
     includeTags: props.includeTags,
@@ -120,9 +114,6 @@ const showPanelFilterChips = computed(
     props.untaggedOnly ||
     props.includeTags.length > 0 ||
     props.excludeTags.length > 0 ||
-    props.filterSource !== 'all' ||
-    (props.showKindFilter && props.filterKinds.length > 0) ||
-    (props.showAvailabilityFilter && props.filterAvailability !== 'all') ||
     props.selectedFormats.length > 0 ||
     Boolean(props.searchQuery.trim())
 )
@@ -141,18 +132,6 @@ const sortTriggerIcon = computed(() => {
   return lucideRotateCwClock
 })
 
-function formatSourceLabel(value: SourceType): string {
-  return value === 'file' ? '本地文件' : '网络链接'
-}
-
-function formatKindLabel(value: ResourceKind): string {
-  return kindLabelMap.value.get(value) ?? '其他'
-}
-
-function formatAvailabilityLabel(value: Exclude<AvailabilityFilter, 'all'>): string {
-  return value === 'available' ? '正常' : '已失效'
-}
-
 function handleSourceChange(event: WebUiEvent<WebUiSelect, 'change'>) {
   emit('update:filterSource', event.target.value as SourceType | 'all')
 }
@@ -160,13 +139,6 @@ function handleSourceChange(event: WebUiEvent<WebUiSelect, 'change'>) {
 function handleKindsChange(event: WebUiEvent<WebUiMultiSelect, 'change'>) {
   const target = (event.target ?? event.currentTarget) as WebUiMultiSelect
   emit('update:filterKinds', [...target.value] as ResourceKind[])
-}
-
-function removeKind(kind: ResourceKind) {
-  emit(
-    'update:filterKinds',
-    props.filterKinds.filter(item => item !== kind)
-  )
 }
 
 function handleAvailabilityChange(event: WebUiEvent<WebUiSelect, 'change'>) {
@@ -347,36 +319,6 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           :disabled="selectionMode"
           closable
           @close="emit('toggleExcludeTag', tag)"
-        />
-
-        <TagPill
-          v-if="filterSource !== 'all'"
-          :label="formatSourceLabel(filterSource)"
-          :disabled="selectionMode"
-          closable
-          close-aria-label="移除来源筛选"
-          @close="emit('update:filterSource', 'all')"
-        />
-
-        <template v-if="showKindFilter">
-          <TagPill
-            v-for="kind in filterKinds"
-            :key="`kind-${kind}`"
-            :label="formatKindLabel(kind)"
-            :disabled="selectionMode"
-            closable
-            :close-aria-label="`移除类型 ${formatKindLabel(kind)} 筛选`"
-            @close="removeKind(kind)"
-          />
-        </template>
-
-        <TagPill
-          v-if="showAvailabilityFilter && filterAvailability !== 'all'"
-          :label="formatAvailabilityLabel(filterAvailability)"
-          :disabled="selectionMode"
-          closable
-          close-aria-label="移除状态筛选"
-          @close="emit('update:filterAvailability', 'all')"
         />
 
         <TagPill
