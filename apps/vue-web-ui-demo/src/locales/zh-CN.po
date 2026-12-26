@@ -1048,3 +1048,11 @@ msgstr "多选下拉、胶囊标签、+N 折叠"
 #: src/pages/home/index.vue
 msgid "可输入多选补全、自定义标签"
 msgstr "可输入多选补全、自定义标签"
+
+#: src/pages/home/index.vue
+msgid "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+msgstr "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+
+#: src/pages/home/index.vue
+msgid "查看使用指南"
+msgstr "查看使用指南"

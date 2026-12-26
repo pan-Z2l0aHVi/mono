@@ -47,6 +47,18 @@ const INSTALL_COMMANDS = [
   }
 }))
 
+const AGENT_SKILL_COMMAND_NODES = [
+  {
+    label: 'codeblock' as const,
+    lang: 'sh',
+    content:
+      '<pre class="shiki mdm-code"><code><span class="line"><span class="line-number">1</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">npx</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> skills add pan-Z2l0aHVi/mono --skill greypan-ui</span></span></code></pre>'
+  }
+]
+
+const AGENT_SKILL_TITLE = 'Agent Skill'
+const AGENT_SKILL_NAME = 'greypan-ui'
+
 const AVATAR_SVG =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' fill='url(%23g)'/%3E%3Ccircle cx='48' cy='40' r='16' fill='%23eef2ff' fill-opacity='0.95'/%3E%3Ccircle cx='48' cy='84' r='26' fill='%23e0e7ff' fill-opacity='0.9'/%3E%3C/svg%3E"
 
@@ -80,6 +92,7 @@ function Home() {
   const appearance = useUiStore(state => state.appearance)
 
   const toastPreviewId = useId()
+  const agentSkillHeadingId = useId()
   const [buttonLoading, setButtonLoading] = useState(false)
   const buttonLoadingTimerRef = useRef<number | null>(null)
   const [iconLiked, setIconLiked] = useState(true)
@@ -590,6 +603,45 @@ function Home() {
           </div>
         ))}
       </div>
+
+      <section
+        data-testid="home-agent-skill"
+        aria-labelledby={agentSkillHeadingId}
+        className="mb-12 w-full rounded-3xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) p-5 text-left sm:p-6"
+      >
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--wui-color-accent)_12%,transparent)] text-(--wui-color-accent)"
+              aria-hidden="true"
+            >
+              <web-ui-icon icon={lucideSparkles} size={18}></web-ui-icon>
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id={agentSkillHeadingId} className="m-0 text-[16px] font-semibold text-(--wui-color-text)">
+                  {AGENT_SKILL_TITLE}
+                </h2>
+                <span className="rounded-full bg-(--wui-color-surface-secondary) px-2.5 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)">
+                  {AGENT_SKILL_NAME}
+                </span>
+              </div>
+              <p className="mt-1 mb-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
+                为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
+              </p>
+            </div>
+          </div>
+          <web-ui-button
+            size="32"
+            className="shrink-0 self-start sm:self-center [--wui-button-cursor:pointer]"
+            onClick={() => void navigate({ to: '/getting-started' })}
+          >
+            <span>查看使用指南</span>
+            <web-ui-icon slot="suffix" icon={lucideArrowRight} size={14}></web-ui-icon>
+          </web-ui-button>
+        </div>
+        <Codeblock nodes={AGENT_SKILL_COMMAND_NODES} preview={false} />
+      </section>
 
       <div className="w-full text-left">
         <div

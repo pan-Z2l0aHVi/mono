@@ -346,6 +346,36 @@ import '@greypan/web-ui/classes.css'
 
 需要配合 `<web-ui-icon>` 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 `@greypan/icons`。
 
+## Agent Skill
+
+本仓库提供面向 AI 编程助手的 `greypan-ui` Agent Skill，用于在引用 `@greypan/web-ui` 或明确提及 `@greypan/web-ui` / `greypan-ui` 的项目中提供极简技术契约与浮层、分组容器的默认审美基线，同时保留主页面布局与创意自由。
+
+### 安装与更新
+
+```sh
+npx skills add pan-Z2l0aHVi/mono --skill greypan-ui
+```
+
+安装后跟踪 `main` 分支，后续可通过以下命令更新：
+
+```sh
+npx skills update
+```
+
+`npx skills add` 从 GitHub 仓库源安装（不接受 npm 包名）。
+
+### 核心能力
+
+- **硬性技术契约**：仅消费公开 `--wui-*` 令牌（禁用 `--wui-internal-*`）、正确引入 `@greypan/web-ui/classes.css`（`layer(components)`）、将 Tailwind `dark:` / `motion-reduce:` 接入 `web-ui-theme`、以 `controlled` + `event.target === event.currentTarget` 驱动 `web-ui-dialog` / `web-ui-drawer`、处理 Vue `.prop` 绑定与 `portal` / `event.composedPath()` 及无障碍标注。
+- **默认审美基线**：提供 `Elevated Grouped` 海拔分层、圆角毛玻璃浮层卡片、分组卡片与 `inset hairline` 分隔、中性 `state layer`、`focus-ring budget` 及窄屏 bottom-sheet `Drawer` 适配原则。
+- **不限制的自由区**：不约束主页面宏观布局、信息架构、品牌调性或框架/状态管理选型。
+
+### 源码与按需参考
+
+- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md)：入口规则、硬性契约、默认审美基线、不限制的自由区与交付前验收清单。
+- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md)：公开 `--wui-*` 令牌角色索引、`Elevated Grouped` 海拔极性与 Tailwind v4 `global.css` 接线模板。
+- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md)：受控 `Dialog` / `Drawer` / 分组卡片 / 窄屏 Bottom Sheet / `ContextMenu` 范例与 Vue / React 绑定差异速查。
+
 ## License
 
 MIT

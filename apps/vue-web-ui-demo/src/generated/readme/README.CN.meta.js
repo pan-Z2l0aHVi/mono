@@ -268,7 +268,32 @@ const meta = [
     ]
   },
   { label: 'p', content: "需要配合 <code>&lt;web-ui-icon></code> 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 <code>@greypan/icons</code>。" },
-  { label: 'h2', id: 'section-18', content: "License" },
+  { label: 'h2', id: 'section-18', content: "Agent Skill" },
+  { label: 'p', content: "本仓库提供面向 AI 编程助手的 <code>greypan-ui</code> Agent Skill，用于在引用 <code>@greypan/web-ui</code> 或明确提及 <code>@greypan/web-ui</code> / <code>greypan-ui</code> 的项目中提供极简技术契约与浮层、分组容器的默认审美基线，同时保留主页面布局与创意自由。" },
+  { label: 'h3', id: 'section-19', content: "安装与更新" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> pan-Z2l0aHVi/mono</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> --skill</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> greypan-ui</span></span></code></pre>", lang: "sh", path: './codeblock/a1c30a428cb6.sh' },
+  { label: 'p', content: "安装后跟踪 <code>main</code> 分支，后续可通过以下命令更新：" },
+  { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> update</span></span></code></pre>", lang: "sh", path: './codeblock/576c2ac09bed.sh' },
+  { label: 'p', content: "<code>npx skills add</code> 从 GitHub 仓库源安装（不接受 npm 包名）。" },
+  { label: 'h3', id: 'section-20', content: "核心能力" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<strong>硬性技术契约</strong>：仅消费公开 <code>--wui-*</code> 令牌（禁用 <code>--wui-internal-*</code>）、正确引入 <code>@greypan/web-ui/classes.css</code>（<code>layer(components)</code>）、将 Tailwind <code>dark:</code> / <code>motion-reduce:</code> 接入 <code>web-ui-theme</code>、以 <code>controlled</code> + <code>event.target === event.currentTarget</code> 驱动 <code>web-ui-dialog</code> / <code>web-ui-drawer</code>、处理 Vue <code>.prop</code> 绑定与 <code>portal</code> / <code>event.composedPath()</code> 及无障碍标注。" },
+    { label: 'li', content: "<strong>默认审美基线</strong>：提供 <code>Elevated Grouped</code> 海拔分层、圆角毛玻璃浮层卡片、分组卡片与 <code>inset hairline</code> 分隔、中性 <code>state layer</code>、<code>focus-ring budget</code> 及窄屏 bottom-sheet <code>Drawer</code> 适配原则。" },
+    { label: 'li', content: "<strong>不限制的自由区</strong>：不约束主页面宏观布局、信息架构、品牌调性或框架/状态管理选型。" }
+    ]
+  },
+  { label: 'h3', id: 'section-21', content: "源码与按需参考" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a>：入口规则、硬性契约、默认审美基线、不限制的自由区与交付前验收清单。" },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a>：公开 <code>--wui-*</code> 令牌角色索引、<code>Elevated Grouped</code> 海拔极性与 Tailwind v4 <code>global.css</code> 接线模板。" },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a>：受控 <code>Dialog</code> / <code>Drawer</code> / 分组卡片 / 窄屏 Bottom Sheet / <code>ContextMenu</code> 范例与 Vue / React 绑定差异速查。" }
+    ]
+  },
+  { label: 'h2', id: 'section-22', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 
