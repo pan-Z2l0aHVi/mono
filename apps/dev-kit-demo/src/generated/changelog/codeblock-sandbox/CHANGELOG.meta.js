@@ -4,8 +4,38 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'h2', id: 'section-2', content: "2.1.2" },
+  { label: 'h2', id: 'section-2', content: "2.1.3" },
   { label: 'h3', id: 'section-3', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "Updated dependencies [8674ec5]" },
+    { label: 'li', content: "Updated dependencies [b70cf37]" },
+    { label: 'li', content: "Updated dependencies [a07d4de]" },
+    { label: 'li', content: "Updated dependencies [9cfffed]" },
+    { label: 'li', content: "Updated dependencies [cea37db]" },
+    { label: 'li', content: "Updated dependencies [ae1eb63]" },
+    { label: 'li', content: "Updated dependencies [08e8436]" },
+    { label: 'li', content: "Updated dependencies [a12b702]" },
+    { label: 'li', content: "Updated dependencies [e3c86fe]" },
+    { label: 'li', content: "Updated dependencies [4d5ce8d]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [fe8800f]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/web-ui@19.0.0" },
+        { label: 'li', content: "@greypan/js-kit@6.0.0" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-4', content: "2.1.2" },
+  { label: 'h3', id: 'section-5', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -26,8 +56,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-4', content: "2.1.1" },
-  { label: 'h3', id: 'section-5', content: "Patch Changes" },
+  { label: 'h2', id: 'section-6', content: "2.1.1" },
+  { label: 'h3', id: 'section-7', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -62,15 +92,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-6', content: "2.1.0" },
-  { label: 'h3', id: 'section-7', content: "Minor Changes" },
+  { label: 'h2', id: 'section-8', content: "2.1.0" },
+  { label: 'h3', id: 'section-9', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a670267: Export <code>./package.json</code> subpath, declare semver <code>peerDependencies</code> (<code>lit: ^3.0.0</code>, <code>vite: >=5.0.0</code>) instead of workspace catalog aliases, switch internal dependencies to caret ranges (<code>workspace:^</code>), narrow <code>sideEffects</code> to <code>[\"./dist/client.mjs\"]</code>, include the MIT <code>LICENSE</code> file in published tarballs, and document <code>lit</code> installation in READMEs." }
     ]
   },
-  { label: 'h3', id: 'section-8', content: "Patch Changes" },
+  { label: 'h3', id: 'section-10', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -94,8 +124,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "2.0.1" },
-  { label: 'h3', id: 'section-10', content: "Patch Changes" },
+  { label: 'h2', id: 'section-11', content: "2.0.1" },
+  { label: 'h3', id: 'section-12', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -124,8 +154,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-11', content: "2.0.0" },
-  { label: 'h3', id: 'section-12', content: "Major Changes" },
+  { label: 'h2', id: 'section-13', content: "2.0.0" },
+  { label: 'h3', id: 'section-14', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -144,7 +174,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-13', content: "Patch Changes" },
+  { label: 'h3', id: 'section-15', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -169,8 +199,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-14', content: "1.1.0" },
-  { label: 'h3', id: 'section-15', content: "Minor Changes" },
+  { label: 'h2', id: 'section-16', content: "1.1.0" },
+  { label: 'h3', id: 'section-17', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -178,7 +208,7 @@ const meta = [
     { label: 'li', content: "7c645f2: Mount <code>&lt;web-ui-theme></code> internally in the sandbox guest client, sync its <code>appearance</code> attribute with host theme changes, and derive base guest control styles from <code>--wui-*</code> design tokens. Adds <code>@greypan/web-ui</code> as a runtime dependency and requires <code>lit</code> as a peerDependency to back the <code>&lt;web-ui-theme></code> custom element." }
     ]
   },
-  { label: 'h3', id: 'section-16', content: "Patch Changes" },
+  { label: 'h3', id: 'section-18', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -206,8 +236,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-17', content: "1.0.0" },
-  { label: 'h3', id: 'section-18', content: "Major Changes" },
+  { label: 'h2', id: 'section-19', content: "1.0.0" },
+  { label: 'h3', id: 'section-20', content: "Major Changes" },
   {
     label: 'ul',
     children: [

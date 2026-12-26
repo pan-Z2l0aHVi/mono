@@ -1,5 +1,42 @@
 # @greypan/web-ui
 
+## 19.0.0
+
+### Major Changes
+
+- ae1eb63: Remove the `./icons` subpath export, `iconGallery` export, and bundled icon generator from `@greypan/web-ui`. Components now consume icons from the standalone `@greypan/icons` package (`dependencies`), `webUiCodeSplittingGroups()` matches `@greypan/icons/dist/generated/*`, and the icon gallery demo section is retired.
+
+### Minor Changes
+
+- cea37db: Add `material-symbols:extension-outline-sharp` icon export (`materialSymbolsExtensionOutlineSharp`).
+- a12b702: Add a `variant` property (`'icon' | 'box'`, defaulting to `'icon'`) and matching `WebUiSpinner.show({ variant })` option to `web-ui-spinner` (`SPINNER_VARIANTS` / `SpinnerVariant`). `variant="box"` renders an iOS HUD-style translucent dark rounded backdrop with centered light foreground and vertical description layout so spinners remain legible over images and busy surfaces, customizable via `--wui-spinner-box-bg` and `--wui-spinner-box-color`.
+- 4d5ce8d: Add an optional `onClose` callback to `toast` options that fires once when a toast finishes closing, including the close reason (`auto`, `manual`, `programmatic`, or `clear`).
+
+### Patch Changes
+
+- 8674ec5: Fix three edge-case bugs in `web-ui-multi-select` and shared token selection:
+  
+  - Scroll the active option into view during keyboard navigation and keyboard-triggered overlay open in `web-ui-multi-select`.
+  - Enforce the `max-tags` upper bound (clamping negative values to `0`) in `resolveEffectiveVisibleCount` even when a previous layout measurement is cached.
+  - Align `web-ui-multi-select` portal dynamic node migration with initial content migration by migrating all child elements (`Array.from(this.children)`).
+- b70cf37: Make custom element registration idempotent via an internal `@customElement` decorator so re-importing the library under a shared host runtime logs a version-conflict warning instead of throwing `NotSupportedError`.
+- 08e8436: Switch internal `@greypan/icons` imports to per-set subpath imports (`@greypan/icons/<set>`) and update `webUiCodeSplittingGroups` and `webUiOptimizeDeps` accordingly.
+- e3c86fe: Guard `import.meta.env.DEV` checks and imperative `toast` creation (`createToast`) against DOM-less Node.js / SSR environments so importing the root entry, component subpaths, icons, and Vite entry or invoking `toast` during SSR no longer throws.
+- fe8800f: Upgrade `@floating-ui/dom` to `^1.8.1` and register side-effect-only Lit `ReactiveController` instances in component constructors for `oxlint@1.99.0` compatibility.
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [6072960]
+- Updated dependencies [e3c86fe]
+- Updated dependencies [d9af25b]
+- Updated dependencies [08e8436]
+- Updated dependencies [cbf053a]
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [fb835bf]
+  - @greypan/browser-kit@5.0.0
+  - @greypan/icons@0.2.0
+  - @greypan/js-kit@6.0.0
+
 ## 18.0.0
 
 ### Major Changes

@@ -1,7 +1,7 @@
 {
   "name": "@greypan/interweave-ext-code-editor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CodeMirror 6 code editor extension for Interweave",
   "type": "module",
   "exports": {

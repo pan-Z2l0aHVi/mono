@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "builtin.document-editor",
   "name": "纯文本编辑",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log、.csv、.tsv、.tex、.srt、.vtt、.sub、.nfo、.asc",
   "logo": "./logo.svg",
   "connectivity": "offline",

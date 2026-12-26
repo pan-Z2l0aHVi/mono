@@ -4,15 +4,65 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/browser-kit" },
-  { label: 'h2', id: 'section-2', content: "4.2.0" },
-  { label: 'h3', id: 'section-3', content: "Minor Changes" },
+  { label: 'h2', id: 'section-2', content: "5.0.0" },
+  { label: 'h3', id: 'section-3', content: "Major Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "9cfffed: Rename <code>batch-track</code> transport chunk limits from <code>maxBatchKB</code> / <code>maxBatchSize</code> to <code>maxChunkKB</code> / <code>maxChunkItems</code> so they are distinct from batch queue sizing." }
+    ]
+  },
+  { label: 'h3', id: 'section-4', content: "Minor Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "6072960: Export dynamic <code>canUseDOM()</code> and <code>isBrowserOrWorker()</code> runtime environment guards from <code>@greypan/browser-kit/env</code> (and the root entry), and converge internal SSR/DOM checks to use them alongside <code>globalThis</code> feature detection." }
+    ]
+  },
+  { label: 'h3', id: 'section-5', content: "Patch Changes" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "a07d4de: Refactor tracker batch collection to use the shared batch queue scheduler while preserving chunking, persistence shape, retry semantics, and synchronous stop flushing." },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "e3c86fe: Harden file and tracker helpers for DOM-less Node.js / SSR environments:" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "Guard <code>downloadFile</code> and <code>beaconTransport</code> to return cleanly without throwing when <code>window</code> or <code>document</code> is unavailable." },
+        { label: 'li', content: "Reject <code>getImageInfo</code> with a descriptive error when <code>Image</code> is unavailable." },
+        { label: 'li', content: "Switch <code>isValidBase64</code> from <code>window.atob</code> to <code>globalThis.atob</code>." },
+        { label: 'li', content: "Add <code>Blob#arrayBuffer()</code> fallbacks for <code>fileToBase64</code> and <code>isSameFileType</code> (<code>getFileHeader</code>) when <code>FileReader</code> is unavailable." }
+        ]
+      }
+      ]
+    },
+    { label: 'li', content: "Updated dependencies [a07d4de]" },
+    {
+      label: 'li',
+      children: [
+      { label: 'p', content: "Updated dependencies [9cfffed]" },
+      {
+        label: 'ul',
+        children: [
+        { label: 'li', content: "@greypan/js-kit@6.0.0" }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-6', content: "4.2.0" },
+  { label: 'h3', id: 'section-7', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "b70bd56: Add the <code>@greypan/browser-kit/expanding-field</code> subpath and root export providing <code>bindExpandingField</code> (along with <code>ExpandingFieldBinding</code> and <code>ExpandingFieldHandle</code>) to coordinate focus restoration, outside-blur dismissal, sibling-control clicks, and Escape handling for expandable toolbar fields." }
     ]
   },
-  { label: 'h3', id: 'section-4', content: "Patch Changes" },
+  { label: 'h3', id: 'section-8', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -30,8 +80,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-5', content: "4.1.1" },
-  { label: 'h3', id: 'section-6', content: "Patch Changes" },
+  { label: 'h2', id: 'section-9', content: "4.1.1" },
+  { label: 'h3', id: 'section-10', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -50,15 +100,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-7', content: "4.1.0" },
-  { label: 'h3', id: 'section-8', content: "Minor Changes" },
+  { label: 'h2', id: 'section-11', content: "4.1.0" },
+  { label: 'h3', id: 'section-12', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "a670267: Export <code>./package.json</code> subpath, switch internal <code>@greypan/js-kit</code> dependency to a caret range (<code>workspace:^</code>), include the MIT <code>LICENSE</code> file in published tarballs, and remove stale DOM events wording from READMEs." }
     ]
   },
-  { label: 'h3', id: 'section-9', content: "Patch Changes" },
+  { label: 'h3', id: 'section-13', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -76,8 +126,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "4.0.1" },
-  { label: 'h3', id: 'section-11', content: "Patch Changes" },
+  { label: 'h2', id: 'section-14', content: "4.0.1" },
+  { label: 'h3', id: 'section-15', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -95,8 +145,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-12', content: "4.0.0" },
-  { label: 'h3', id: 'section-13', content: "Major Changes" },
+  { label: 'h2', id: 'section-16', content: "4.0.0" },
+  { label: 'h3', id: 'section-17', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -157,7 +207,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-14', content: "Patch Changes" },
+  { label: 'h3', id: 'section-18', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -177,8 +227,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-15', content: "3.1.3" },
-  { label: 'h3', id: 'section-16', content: "Patch Changes" },
+  { label: 'h2', id: 'section-19', content: "3.1.3" },
+  { label: 'h3', id: 'section-20', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -196,16 +246,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-17', content: "3.1.2" },
-  { label: 'h3', id: 'section-18', content: "Patch Changes" },
+  { label: 'h2', id: 'section-21', content: "3.1.2" },
+  { label: 'h3', id: 'section-22', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "f966cdc: Remove the unused <code>remeda</code> dependency." }
     ]
   },
-  { label: 'h2', id: 'section-19', content: "3.1.1" },
-  { label: 'h3', id: 'section-20', content: "Patch Changes" },
+  { label: 'h2', id: 'section-23', content: "3.1.1" },
+  { label: 'h3', id: 'section-24', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -223,15 +273,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-21', content: "3.1.0" },
-  { label: 'h3', id: 'section-22', content: "Minor Changes" },
+  { label: 'h2', id: 'section-25', content: "3.1.0" },
+  { label: 'h3', id: 'section-26', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "9787a15: Remove <code>\"./package.json\"</code> from the package <code>exports</code> map." }
     ]
   },
-  { label: 'h3', id: 'section-23', content: "Patch Changes" },
+  { label: 'h3', id: 'section-27', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -250,8 +300,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-24', content: "3.0.1" },
-  { label: 'h3', id: 'section-25', content: "Patch Changes" },
+  { label: 'h2', id: 'section-28', content: "3.0.1" },
+  { label: 'h3', id: 'section-29', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -269,8 +319,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-26', content: "3.0.0" },
-  { label: 'h3', id: 'section-27', content: "Major Changes" },
+  { label: 'h2', id: 'section-30', content: "3.0.0" },
+  { label: 'h3', id: 'section-31', content: "Major Changes" },
   {
     label: 'ul',
     children: [
@@ -290,7 +340,7 @@ const meta = [
     }
     ]
   },
-  { label: 'h3', id: 'section-28', content: "Minor Changes" },
+  { label: 'h3', id: 'section-32', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -298,7 +348,7 @@ const meta = [
     { label: 'li', content: "d0a9f32: Add a <code>definePageErrors()</code> plugin to the Tracker that collects uncaught errors and unhandled promise rejections with error-count limits, signature deduplication, and message/stack truncation." }
     ]
   },
-  { label: 'h3', id: 'section-29', content: "Patch Changes" },
+  { label: 'h3', id: 'section-33', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -316,31 +366,31 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-30', content: "2.2.0" },
-  { label: 'h3', id: 'section-31', content: "Minor Changes" },
+  { label: 'h2', id: 'section-34', content: "2.2.0" },
+  { label: 'h3', id: 'section-35', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "c310d9f: Add the <code>transport</code> option to <code>defineTracker</code> for custom single-entry delivery functions <code>(item: object) => Promise&lt;void> | void</code> replacing the default <code>sendBeacon()</code> / <code>fetch(keepalive)</code> adapter." }
     ]
   },
-  { label: 'h2', id: 'section-32', content: "2.1.0" },
-  { label: 'h3', id: 'section-33', content: "Minor Changes" },
+  { label: 'h2', id: 'section-36', content: "2.1.0" },
+  { label: 'h3', id: 'section-37', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "ab8dfb7: Add the <code>history-nav</code> module (<code>defineHistoryNav</code>) to track real browser history navigation (<code>canGoBack</code>, <code>canGoForward</code>, <code>currentEntry</code>, <code>entries()</code>, <code>currententrychange</code>) with <code>sessionStorage</code> persistence and an idempotent <code>dispose()</code> hook." }
     ]
   },
-  { label: 'h2', id: 'section-34', content: "2.0.0" },
-  { label: 'h3', id: 'section-35', content: "Major Changes" },
+  { label: 'h2', id: 'section-38', content: "2.0.0" },
+  { label: 'h3', id: 'section-39', content: "Major Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "1e52bc4: Overhaul Tracker persistence and retry behavior: preserve duplicate event payloads independently, serialize normal delivery, retain failed events until <code>resume()</code>, reconnect, or next initialization, and avoid flushing restored <code>localStorage</code> entries while offline on startup. The <code>localStorage</code> persistence adapter degrades best-effort to memory-only when storage is unavailable, and <code>persistenceKey</code> defaults to the current URL." }
     ]
   },
-  { label: 'h3', id: 'section-36', content: "Patch Changes" },
+  { label: 'h3', id: 'section-40', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -358,16 +408,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-37', content: "1.7.6" },
-  { label: 'h3', id: 'section-38', content: "Patch Changes" },
+  { label: 'h2', id: 'section-41', content: "1.7.6" },
+  { label: 'h3', id: 'section-42', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "32d3366: Stabilize browser tracker tests under MSW request interception." }
     ]
   },
-  { label: 'h2', id: 'section-39', content: "1.7.2" },
-  { label: 'h3', id: 'section-40', content: "Patch Changes" },
+  { label: 'h2', id: 'section-43', content: "1.7.2" },
+  { label: 'h3', id: 'section-44', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -386,8 +436,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-41', content: "1.6.1" },
-  { label: 'h3', id: 'section-42', content: "Patch Changes" },
+  { label: 'h2', id: 'section-45', content: "1.6.1" },
+  { label: 'h3', id: 'section-46', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -406,16 +456,16 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-43', content: "1.5.0" },
-  { label: 'h3', id: 'section-44', content: "Minor Changes" },
+  { label: 'h2', id: 'section-47', content: "1.5.0" },
+  { label: 'h3', id: 'section-48', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "874638d: Refactor the tracker and storage modules." }
     ]
   },
-  { label: 'h2', id: 'section-45', content: "1.4.0" },
-  { label: 'h3', id: 'section-46', content: "Minor Changes" },
+  { label: 'h2', id: 'section-49', content: "1.4.0" },
+  { label: 'h3', id: 'section-50', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
@@ -434,15 +484,15 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-47', content: "1.2.0" },
-  { label: 'h3', id: 'section-48', content: "Minor Changes" },
+  { label: 'h2', id: 'section-51', content: "1.2.0" },
+  { label: 'h3', id: 'section-52', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
     { label: 'li', content: "4dfde81: Complete package dependency declarations and fix missing dependencies." }
     ]
   },
-  { label: 'h3', id: 'section-49', content: "Patch Changes" },
+  { label: 'h3', id: 'section-53', content: "Patch Changes" },
   {
     label: 'ul',
     children: [
@@ -460,8 +510,8 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-50', content: "1.1.0" },
-  { label: 'h3', id: 'section-51', content: "Minor Changes" },
+  { label: 'h2', id: 'section-54', content: "1.1.0" },
+  { label: 'h3', id: 'section-55', content: "Minor Changes" },
   {
     label: 'ul',
     children: [
