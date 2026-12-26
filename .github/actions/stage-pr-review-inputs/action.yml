@@ -67,9 +67,7 @@ runs:
           skills/monorepo-change-impact/SKILL.md \
           skills/test-authoring/SKILL.md \
           .agents/skills-vendored/review-animations/SKILL.md \
-          .agents/skills-vendored/review-animations/STANDARDS.md \
-          .agents/skills-vendored/emil-design-eng/SKILL.md \
-          .agents/skills-vendored/apple-design/SKILL.md; do
+          .agents/skills-vendored/review-animations/STANDARDS.md; do
           target="$RUNNER_TEMP/trusted/${tracked#.github/}"
           mkdir -p "$(dirname "$target")"
           if [[ "$use_workspace_fast_path" == "true" ]]; then

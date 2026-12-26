@@ -24,9 +24,10 @@
 - **跨 Harness 适配边界**：仓库根目录禁止出现 `CLAUDE.md`（一旦存在会静默关闭 Claude Code 的包级 `AGENTS.md` 按需注入）；`.claude/rules` 与 `.claude/skills` 统一以 POSIX 相对软链指向 `.agents/` 单份实体目录；`.agents/rules/` 必须带 `paths:` 作用域 frontmatter 并在根 `AGENTS.md` 显式链接路由，避免无条件常驻泄漏。
 - **`check-context` 机器门禁**：校验全仓已跟踪 Markdown 的断链、本地锚点、非根文档 `./`/`../` 相对路径规范、指令面入站链接、授权指针、非权威标记、根 `pnpm run <cmd>` 存在性及上述跨端适配边界。
 
-### 3. 自撰 skill 运行时自包含
+### 3. 自撰 skill 运行时自包含与按需触发纪律
 
-仓库自撰 skill（如 `skills/*/*.mjs`）保持**运行时零 workspace 包依赖**，不导入 `@greypan/monorepo-kit` 等需先 `vp pack` 构建的内部包，使 skill 的可用性与版本演进彻底解耦于包构建和发版周期（接受少量纯函数重复作为隔离代价）。
+- **运行时零 workspace 依赖**：仓库自撰 skill（如 `skills/*/*.mjs`）不导入 `@greypan/monorepo-kit` 等需先 `vp pack` 构建的内部包，使 skill 的可用性与版本演进彻底解耦于包构建和发版周期（接受少量纯函数重复作为隔离代价）。
+- **严控开局预加载与第三方自动发现**：消融实验表明，开局探索期过早加载宽泛 skill 会显著膨胀上下文并稀释注意力，而按需/即时加载（如写测试前即时加载 `test-authoring`、仅改动既有公开包契约时加载 `monorepo-change-impact`）具备更高信噪比。第三方 vendored skill 默认不向 coding agent 自动触发（仅保留显式 `disable-model-invocation: true` 或 CI 专用的高信噪比审校技能）。
 
 ## 后果
 

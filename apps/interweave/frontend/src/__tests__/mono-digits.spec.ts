@@ -31,6 +31,11 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
+  for (const { app, host } of mounted.splice(0)) {
+    app.unmount()
+    host.remove()
+  }
   restoreLayout?.()
   restoreLayout = null
 })
@@ -88,14 +93,6 @@ function makeResource(overrides: Partial<ResourceView> = {}): ResourceView {
     ...overrides
   }
 }
-
-afterEach(() => {
-  vi.useRealTimers()
-  for (const { app, host } of mounted.splice(0)) {
-    app.unmount()
-    host.remove()
-  }
-})
 
 describe('全局等宽数字字体（mono-digits）', () => {
   it('splitNumericSegments 正确切分纯文本、独立比值、千分位小数及混合文案', () => {
