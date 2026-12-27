@@ -13,7 +13,7 @@ import type {
   WebUiTheme
 } from '@greypan/web-ui'
 import { createPinia } from 'pinia'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -97,7 +97,15 @@ async function focusElement(element: HTMLElement, reason: string) {
 }
 
 async function tapSpace() {
-  await userEvent.keyboard('[Space]')
+  // userEvent.keyboard('[Space]') 经 Playwright CDP 分两次发送 keydown 与 keyup，
+  // 低核 CI 并发跑测试时两次往返之间的停顿可能超过 500ms 长按阈值，导致真实时钟把短按
+  // 误判为长按打开右键菜单。仅冻结 setTimeout/clearTimeout 保持短按语义，不干扰 rAF 与微任务。
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await userEvent.keyboard('[Space]')
+  } finally {
+    vi.useRealTimers()
+  }
 }
 
 async function holdSpaceUntilMenu(expectedLabel: string, reason: string) {
