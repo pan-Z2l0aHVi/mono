@@ -1072,3 +1072,32 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 		}
 	})
 }
+
+func TestFetchLatestStablePreservesR2ErrorWhenFallbackFails(t *testing.T) {
+	r2Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer r2Srv.Close()
+
+	ghSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer ghSrv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		ManifestBaseURL: r2Srv.URL,
+		APIBaseURL:      ghSrv.URL,
+		WebBaseURL:      ghSrv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+	})
+
+	_, err := client.FetchLatestStable(context.Background())
+	if !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("expected wrapped ErrRateLimited, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "HTTP 503") {
+		t.Fatalf("expected merged error to preserve R2 503 context, got %q", err.Error())
+	}
+}

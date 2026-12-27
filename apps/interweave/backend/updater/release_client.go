@@ -367,6 +367,7 @@ func (c *ReleaseClient) isAllowedURL(u *url.URL) bool {
 func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, error) {
 	cached := c.loadCache()
 
+	var r2Err error
 	if c.manifestBaseURL != "" {
 		info, err := c.fetchLatestStableFromR2(ctx, cached)
 		if err == nil {
@@ -375,9 +376,17 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		r2Err = err
 	}
 
-	return c.fetchLatestStableFromGitHub(ctx, cached)
+	info, ghErr := c.fetchLatestStableFromGitHub(ctx, cached)
+	if ghErr != nil {
+		if r2Err != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("%w（R2 主源此前失败: %v）", ghErr, r2Err)
+		}
+		return nil, ghErr
+	}
+	return info, nil
 }
 
 func (c *ReleaseClient) fetchLatestStableFromR2(ctx context.Context, cached *releaseCacheRecord) (*ReleaseInfo, error) {
