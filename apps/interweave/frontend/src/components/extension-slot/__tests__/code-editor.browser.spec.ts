@@ -130,17 +130,26 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     expect(getComputedStyle(cmContent).outlineStyle).toBe('none')
 
     // Make a real dirty edit before switching so the non-write assertion exercises the discard path.
+    // Freeze setTimeout/clearTimeout during typing and switching so slow CDP typing under low-core CI
+    // cannot cross the 300ms autosave debounce prematurely; after switching, advance fake timers past
+    // the debounce window before restoring real timers so a forgotten clearDebounceTimer() still fails.
     const firstHost = activeHost.value
     const firstWrite = firstHost.fs.writeText
-    await userEvent.click(cmContent)
-    await userEvent.type(cmContent, '/*DIRTY*/')
-    await vi.waitFor(() => {
-      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
-    })
-
-    // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
     const nextHost = makeHost('res-2', '/tmp/next.ts', 'export const switched = 42;\n', 'dark')
-    activeHost.value = nextHost
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await userEvent.click(cmContent)
+      await userEvent.type(cmContent, '/*DIRTY*/')
+      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
+      expect(firstWrite).not.toHaveBeenCalled()
+
+      // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
+      activeHost.value = nextHost
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(500)
+    } finally {
+      vi.useRealTimers()
+    }
 
     await vi.waitFor(() => {
       expect(container!.querySelector('.cm-content')?.textContent).toContain('switched = 42')
