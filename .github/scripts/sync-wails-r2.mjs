@@ -1,11 +1,29 @@
-import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-import { run } from './lib/github.mjs'
+import {
+  DEFAULT_R2_PUBLIC_BASE_URL,
+  POINTER_CACHE_CONTROL,
+  compareSemver,
+  computeFileDigest,
+  createAwsR2Client,
+  isStableSemver,
+  logR2Warning,
+  normalizePublicBaseUrl,
+  resolveR2Config,
+  retryOnPreconditionFailed,
+  truncateUtf8Bytes
+} from './lib/r2.mjs'
+import { buildReleaseNotes, extractChangelogSection } from './lib/release-notes.mjs'
+
+export { DEFAULT_R2_PUBLIC_BASE_URL, createAwsR2Client, normalizePublicBaseUrl }
 
 const TAG_PREFIX = 'interweave/v'
+const DEFAULT_CHANGELOG_PATH = 'apps/interweave/CHANGELOG.md'
+const MAX_RELEASE_NOTES_BYTES = 16 * 1024
+const SHA256_RE = /^[0-9a-f]{64}$/
 
 export function expectedR2Assets(version) {
   return [
@@ -13,38 +31,67 @@ export function expectedR2Assets(version) {
       key: 'macosAsset',
       name: `interweave-${version}-macos-arm64.dmg`,
       contentType: 'application/octet-stream',
-      attachment: true
+      attachment: true,
+      binary: true
     },
     {
       key: 'windowsAsset',
       name: `interweave-${version}-windows-x64.exe`,
       contentType: 'application/octet-stream',
-      attachment: true
+      attachment: true,
+      binary: true
     },
     {
       key: 'linuxAsset',
       name: `interweave-${version}-linux-x64.deb`,
       contentType: 'application/octet-stream',
-      attachment: true
+      attachment: true,
+      binary: true
     },
     {
       key: 'checksumsAsset',
       name: 'checksums.txt',
       contentType: 'text/plain; charset=utf-8',
-      attachment: false
+      attachment: false,
+      binary: false
     }
   ]
 }
 
-export function normalizePublicBaseUrl(rawUrl) {
-  const trimmed = (rawUrl ?? '').trim().replace(/\/+$/, '')
-  if (!/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(trimmed)) {
-    throw new Error('R2_PUBLIC_BASE_URL must be a valid https:// URL')
+export function parseChecksumsFile(content, version) {
+  const expectedBinaries = expectedR2Assets(version)
+    .filter(asset => asset.binary)
+    .map(asset => asset.name)
+  const parsed = new Map()
+  for (const rawLine of content.replace(/\r\n/g, '\n').split('\n')) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const match = line.match(/^([0-9a-fA-F]{64})[ \t]+\*?(.+)$/)
+    if (!match) {
+      throw new Error(`invalid checksums.txt line: ${line}`)
+    }
+    const digest = match[1].toLowerCase()
+    const name = match[2].trim().replace(/^\.\//, '')
+    if (!name || name.includes('/') || name.includes('\\') || parsed.has(name)) {
+      throw new Error(`invalid or duplicate checksums.txt entry: ${line}`)
+    }
+    parsed.set(name, digest)
   }
-  return trimmed
+  if (parsed.size !== expectedBinaries.length || expectedBinaries.some(name => !parsed.has(name))) {
+    throw new Error('checksums.txt must list all desktop binaries exactly once')
+  }
+  return parsed
 }
 
-export function buildR2ReleaseManifest({ repository, version, publicBaseUrl, sizes, publishedAt }) {
+export function buildR2ReleaseManifest({
+  repository,
+  version,
+  publicBaseUrl,
+  sizes,
+  digests,
+  releaseNotes = '',
+  publishedAt
+}) {
   if (!/^[^/]+\/[^/]+$/.test(repository ?? '')) {
     throw new Error('repository must be owner/repository')
   }
@@ -62,6 +109,7 @@ export function buildR2ReleaseManifest({ repository, version, publicBaseUrl, siz
     tagName,
     releaseUrl: `https://github.com/${repository}/releases/tag/${encodeURIComponent(tagName)}`,
     publishedAt: typeof publishedAt === 'string' && publishedAt.length > 0 ? publishedAt : new Date().toISOString(),
+    releaseNotes: truncateUtf8Bytes(typeof releaseNotes === 'string' ? releaseNotes : '', MAX_RELEASE_NOTES_BYTES),
     macosAsset: null,
     windowsAsset: null,
     linuxAsset: null,
@@ -73,62 +121,52 @@ export function buildR2ReleaseManifest({ repository, version, publicBaseUrl, siz
     if (typeof sizeBytes !== 'number' || !Number.isFinite(sizeBytes) || sizeBytes <= 0) {
       throw new Error(`release asset ${asset.name} must have a positive byte size`)
     }
-    manifest[asset.key] = {
+    const entry = {
       name: asset.name,
       downloadUrl: `${releasePrefix}/${encodeURIComponent(asset.name)}`,
       sizeBytes
     }
+    if (asset.binary) {
+      const sha256 = digests?.get(asset.name)?.toLowerCase() ?? ''
+      if (!SHA256_RE.test(sha256)) {
+        throw new Error(`release asset ${asset.name} must have a valid 64-char hex sha256`)
+      }
+      entry.sha256 = sha256
+    }
+    manifest[asset.key] = entry
   }
 
   return manifest
 }
 
-export function createAwsR2Uploader({
-  endpoint,
-  bucket,
-  accessKeyId,
-  secretAccessKey,
-  spawn = spawnSync,
-  cwd = process.cwd(),
+export async function resolveDesktopReleaseNotes({
+  repository,
+  version,
+  mergeSha,
+  changelogPath = DEFAULT_CHANGELOG_PATH,
   env = process.env
 }) {
-  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
-    throw new Error('R2 endpoint, bucket, accessKeyId, and secretAccessKey are required')
-  }
-  if (!/^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(endpoint)) {
-    throw new Error('R2_ENDPOINT must be a valid https:// URL')
-  }
-  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) {
-    throw new Error('R2_BUCKET must be a valid bucket name')
-  }
-  const uploadEnv = {
-    ...env,
-    AWS_ACCESS_KEY_ID: accessKeyId,
-    AWS_SECRET_ACCESS_KEY: secretAccessKey,
-    AWS_DEFAULT_REGION: 'auto',
-    AWS_EC2_METADATA_DISABLED: 'true'
-  }
-
-  return {
-    uploadFile({ localPath, objectKey, contentType, cacheControl, contentDisposition }) {
-      const args = [
-        's3',
-        'cp',
-        localPath,
-        `s3://${bucket}/${objectKey}`,
-        '--endpoint-url',
-        endpoint,
-        '--content-type',
-        contentType,
-        '--cache-control',
-        cacheControl,
-        '--only-show-errors'
-      ]
-      if (contentDisposition) {
-        args.push('--content-disposition', contentDisposition)
-      }
-      run('aws', args, { spawn, cwd, env: uploadEnv })
+  try {
+    const changelogContent = await readFile(changelogPath, 'utf8')
+    let notes = ''
+    if (mergeSha && /^[a-f\d]{40}$/i.test(mergeSha)) {
+      notes = buildReleaseNotes({
+        repository,
+        version,
+        mergeSha,
+        changelogContent,
+        changelogPath: path.isAbsolute(changelogPath) ? DEFAULT_CHANGELOG_PATH : changelogPath
+      })
+    } else {
+      notes = extractChangelogSection(changelogContent, version) ?? ''
     }
+    return truncateUtf8Bytes(notes, MAX_RELEASE_NOTES_BYTES)
+  } catch (error) {
+    logR2Warning(
+      `Failed to extract release notes for Interweave v${version}; degrading to empty string: ${error.message}`,
+      env
+    )
+    return ''
   }
 }
 
@@ -137,19 +175,29 @@ export async function syncWailsReleaseToR2({
   version,
   assetsDirectory,
   publicBaseUrl,
-  uploader,
-  publishedAt
+  client,
+  publishedAt,
+  releaseNotes = '',
+  retryOptions
 }) {
   const assets = expectedR2Assets(version)
   const sizes = new Map()
+  const digests = new Map()
+
+  const checksumsPath = path.join(assetsDirectory, 'checksums.txt')
+  const checksumsContent = await readFile(checksumsPath, 'utf8')
+  const declaredChecksums = parseChecksumsFile(checksumsContent, version)
 
   for (const asset of assets) {
     const localPath = path.join(assetsDirectory, asset.name)
-    const info = await stat(localPath)
-    if (!info.isFile() || info.size <= 0) {
-      throw new Error(`release asset ${asset.name} must be a non-empty file`)
+    const { sha256, sizeBytes } = await computeFileDigest(localPath)
+    if (asset.binary && declaredChecksums.get(asset.name) !== sha256) {
+      throw new Error(
+        `checksum mismatch for ${asset.name}: checksums.txt=${declaredChecksums.get(asset.name)} != local=${sha256}`
+      )
     }
-    sizes.set(asset.name, info.size)
+    sizes.set(asset.name, sizeBytes)
+    digests.set(asset.name, sha256)
   }
 
   const manifest = buildR2ReleaseManifest({
@@ -157,81 +205,126 @@ export async function syncWailsReleaseToR2({
     version,
     publicBaseUrl,
     sizes,
+    digests,
+    releaseNotes,
     publishedAt
   })
 
   for (const asset of assets) {
     const localPath = path.join(assetsDirectory, asset.name)
-    await uploader.uploadFile({
+    await client.uploadImmutableAsset({
       localPath,
       objectKey: `interweave/v${version}/${asset.name}`,
       contentType: asset.contentType,
-      cacheControl: 'public, max-age=31536000, immutable',
-      contentDisposition: asset.attachment ? `attachment; filename="${asset.name}"` : undefined
+      contentDisposition: asset.attachment ? `attachment; filename="${asset.name}"` : undefined,
+      expectedSha256: digests.get(asset.name),
+      expectedSizeBytes: sizes.get(asset.name)
     })
+  }
+
+  if (!isStableSemver(version)) {
+    return { manifest, updatedLatest: false, reason: 'prerelease' }
   }
 
   const tempDir = await mkdtemp(path.join(os.tmpdir(), 'interweave-r2-'))
   try {
     const manifestPath = path.join(tempDir, 'latest.json')
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-    await uploader.uploadFile({
-      localPath: manifestPath,
-      objectKey: 'interweave/latest.json',
-      contentType: 'application/json; charset=utf-8',
-      cacheControl: 'public, max-age=300'
-    })
+
+    let updatedLatest = false
+    let reason = 'updated'
+
+    await retryOnPreconditionFailed(async () => {
+      const existing = await client.getObject('interweave/latest.json')
+      if (existing) {
+        let currentManifest
+        try {
+          currentManifest = JSON.parse(existing.body)
+        } catch (error) {
+          throw new Error(`Existing interweave/latest.json is not valid JSON: ${error.message}`)
+        }
+        const currentVersion = typeof currentManifest?.version === 'string' ? currentManifest.version : ''
+        if (currentVersion && isStableSemver(currentVersion) && compareSemver(version, currentVersion) < 0) {
+          updatedLatest = false
+          reason = 'older-than-latest'
+          return
+        }
+        if (!existing.etag) {
+          throw new Error('Existing interweave/latest.json did not return an ETag for conditional write')
+        }
+        await client.putObject({
+          localPath: manifestPath,
+          objectKey: 'interweave/latest.json',
+          contentType: 'application/json; charset=utf-8',
+          cacheControl: POINTER_CACHE_CONTROL,
+          ifMatch: existing.etag
+        })
+      } else {
+        await client.putObject({
+          localPath: manifestPath,
+          objectKey: 'interweave/latest.json',
+          contentType: 'application/json; charset=utf-8',
+          cacheControl: POINTER_CACHE_CONTROL,
+          ifNoneMatch: '*'
+        })
+      }
+      updatedLatest = true
+      reason = 'updated'
+    }, retryOptions)
+
+    return { manifest, updatedLatest, reason }
   } finally {
     await rm(tempDir, { recursive: true, force: true })
   }
-
-  return manifest
 }
 
 async function main() {
-  const repository = process.env.GITHUB_REPOSITORY
-  const version = process.env.VERSION
-  const assetsDirectory = process.env.ASSETS_DIRECTORY ?? 'release-assets/publish'
-  const endpoint = (process.env.R2_ENDPOINT ?? '').trim()
-  const bucket = (process.env.R2_BUCKET ?? '').trim()
-  const accessKeyId = (process.env.R2_ACCESS_KEY_ID ?? '').trim()
-  const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY ?? '').trim()
-  const publicBaseUrl = (process.env.R2_PUBLIC_BASE_URL ?? '').trim()
-
-  const missing = [
-    ['R2_ENDPOINT', endpoint],
-    ['R2_BUCKET', bucket],
-    ['R2_ACCESS_KEY_ID', accessKeyId],
-    ['R2_SECRET_ACCESS_KEY', secretAccessKey],
-    ['R2_PUBLIC_BASE_URL', publicBaseUrl]
-  ]
-    .filter(([, value]) => !value)
-    .map(([name]) => name)
-
-  if (missing.length > 0) {
-    const message = `Skipping Cloudflare R2 sync: missing ${missing.join(', ')}`
-    console.log(process.env.GITHUB_ACTIONS === 'true' ? `::warning::${message}` : message)
+  const config = resolveR2Config(process.env)
+  if (!config.configured) {
+    logR2Warning(config.skipMessage, process.env)
     return
   }
+
+  const repository = process.env.GITHUB_REPOSITORY
+  const version = process.env.VERSION
+  const mergeSha = (process.env.MERGE_SHA ?? '').trim()
+  const assetsDirectory = process.env.ASSETS_DIRECTORY ?? 'release-assets/publish'
+  const changelogPath = process.env.CHANGELOG_PATH ?? DEFAULT_CHANGELOG_PATH
 
   if (!repository || !version) {
     throw new Error('GITHUB_REPOSITORY and VERSION are required')
   }
 
-  const uploader = createAwsR2Uploader({ endpoint, bucket, accessKeyId, secretAccessKey })
-  const manifest = await syncWailsReleaseToR2({
+  const releaseNotes = await resolveDesktopReleaseNotes({
+    repository,
+    version,
+    mergeSha,
+    changelogPath,
+    env: process.env
+  })
+
+  const client = createAwsR2Client({
+    endpoint: config.endpoint,
+    bucket: config.bucket,
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey
+  })
+  const result = await syncWailsReleaseToR2({
     repository,
     version,
     assetsDirectory,
-    publicBaseUrl,
-    uploader
+    publicBaseUrl: config.publicBaseUrl,
+    client,
+    releaseNotes
   })
-  console.log(`Synced Interweave ${manifest.version} release assets and latest.json to Cloudflare R2`)
+  console.log(
+    `Synced Interweave ${result.manifest.version} release assets to Cloudflare R2 (latest.json ${result.updatedLatest ? 'updated' : `skipped: ${result.reason}`})`
+  )
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
-    console.error(error.message)
+    console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
   })
 }

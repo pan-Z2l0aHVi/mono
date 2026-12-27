@@ -157,3 +157,60 @@ jobs:
             ASSET_ARGS+=(--asset "$file")
           done
           node .github/scripts/publish-extension-release.mjs "${ASSET_ARGS[@]}"
+
+      - name: Sync extension assets to Cloudflare R2
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EXT_DIR: apps/interweave/extensions/${{ matrix.dirName }}
+          METADATA_OUT: release-r2-meta/${{ matrix.dirName }}.json
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL || 'https://cdn.greypan.com' }}
+        run: node .github/scripts/sync-extension-r2.mjs upload-assets
+
+      - name: Upload extension R2 metadata artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ext-r2-meta-${{ matrix.dirName }}
+          path: release-r2-meta/${{ matrix.dirName }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  sync-r2-index:
+    name: Update Cloudflare R2 extension index
+    needs: [prepare, publish]
+    if: always() && needs.prepare.outputs.has-extensions == 'true' && (needs.publish.result == 'success' || needs.publish.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.merge-sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-deps
+        with:
+          mise-install: 'node'
+          skip-install: 'true'
+
+      - name: Download extension R2 metadata artifacts
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: ext-r2-meta-*
+          path: release-r2-meta
+          merge-multiple: true
+
+      - name: Update extensions/index.json in Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL || 'https://cdn.greypan.com' }}
+        run: node .github/scripts/sync-extension-r2.mjs update-index --metadata-dir release-r2-meta

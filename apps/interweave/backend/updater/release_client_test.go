@@ -426,18 +426,18 @@ func TestExtractAtomReleaseTagWithSlashFallback(t *testing.T) {
 	}
 }
 
-func TestStreamWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pw.Close()
 
-	var out, hasher bytes.Buffer
-	_, err := streamWithIdleTimeout(context.Background(), pr, &out, &hasher, 0, 40*time.Millisecond, nil)
+	var out bytes.Buffer
+	_, err := streamRangeWithIdleTimeout(context.Background(), pr, &out, 0, 0, 40*time.Millisecond, nil)
 	if !errors.Is(err, errDownloadIdleTimeout) {
 		t.Fatalf("expected errDownloadIdleTimeout, got %v", err)
 	}
 }
 
-func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pw.Close()
 
@@ -447,14 +447,14 @@ func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 		cancel()
 	}()
 
-	var out, hasher bytes.Buffer
-	_, err := streamWithIdleTimeout(ctx, pr, &out, &hasher, 0, 2*time.Second, nil)
+	var out bytes.Buffer
+	_, err := streamRangeWithIdleTimeout(ctx, pr, &out, 0, 0, 2*time.Second, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }
 
-func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pr.Close()
 	chunks := [][]byte{
@@ -465,8 +465,6 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 		[]byte("chunk-5"),
 	}
 	want := bytes.Join(chunks, nil)
-	wantHash := sha256.Sum256(want)
-	wantDigest := hex.EncodeToString(wantHash[:])
 
 	go func() {
 		defer pw.Close()
@@ -481,9 +479,8 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	}()
 
 	var out bytes.Buffer
-	hasher := sha256.New()
 	// 总耗时约 240ms（大于 200ms 空闲超时），但每次分块间隔 60ms < 200ms，留足调度裕量且必须正常完成。
-	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 200*time.Millisecond, nil)
+	downloaded, err := streamRangeWithIdleTimeout(context.Background(), pr, &out, 0, int64(len(want)), 200*time.Millisecond, nil)
 	if err != nil {
 		t.Fatalf("expected nil error for active stream, got %v", err)
 	}
@@ -493,7 +490,614 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	if !bytes.Equal(out.Bytes(), want) {
 		t.Fatalf("output mismatch: got %q, want %q", out.String(), string(want))
 	}
-	if gotDigest := hex.EncodeToString(hasher.Sum(nil)); gotDigest != wantDigest {
-		t.Fatalf("sha256 mismatch: got %s, want %s", gotDigest, wantDigest)
+}
+
+func TestIsAllowedURLManifestHostPortAndUserinfo(t *testing.T) {
+	c := NewReleaseClient(ReleaseClientOptions{GOOS: "darwin", GOARCH: "arm64"})
+	allowed := []*url.URL{
+		{Scheme: "https", Host: c.manifestHost, Path: "/interweave/latest.json"},
+		{Scheme: "https", Host: c.manifestHost + ":443", Path: "/interweave/v0.4.0/interweave-0.4.0-macos-arm64.dmg"},
+	}
+	for _, u := range allowed {
+		if !c.isAllowedURL(u) {
+			t.Fatalf("expected %s to be allowed", u.String())
+		}
+	}
+
+	userInfoURL := &url.URL{
+		Scheme: "https",
+		User:   url.UserPassword("u", "p"),
+		Host:   c.manifestHost,
+		Path:   "/interweave/latest.json",
+	}
+	if c.isAllowedURL(userInfoURL) {
+		t.Fatal("expected URL with userinfo to be blocked")
+	}
+
+	non443 := &url.URL{
+		Scheme: "https",
+		Host:   c.manifestHost + ":8443",
+		Path:   "/interweave/latest.json",
+	}
+	if c.isAllowedURL(non443) {
+		t.Fatal("expected non-443 port to be blocked")
+	}
+}
+
+func TestValidateRedirectStripsCrossHostHeaders(t *testing.T) {
+	c := NewReleaseClient(ReleaseClientOptions{GOOS: "darwin", GOARCH: "arm64"})
+	prevReq := &http.Request{
+		Method: http.MethodGet,
+		URL:    &url.URL{Scheme: "https", Host: "github.com", Path: "/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/a.dmg"},
+		Header: make(http.Header),
+	}
+	nextReq := &http.Request{
+		Method: http.MethodGet,
+		URL:    &url.URL{Scheme: "https", Host: "objects.githubusercontent.com", Path: "/asset/1"},
+		Header: make(http.Header),
+	}
+	nextReq.Header.Set("Authorization", "Bearer secret")
+	nextReq.Header.Set("Cookie", "sid=1")
+	nextReq.Header.Set("If-None-Match", `"e1"`)
+	nextReq.Header.Set("If-Range", `"e1"`)
+	nextReq.Header.Set("Range", "bytes=10-")
+
+	if err := c.validateRedirect(nextReq, []*http.Request{prevReq}); err != nil {
+		t.Fatalf("expected cross-host redirect to allowed host to succeed, got %v", err)
+	}
+	for _, h := range []string{"Authorization", "Cookie", "If-None-Match", "If-Range", "Range"} {
+		if got := nextReq.Header.Get(h); got != "" {
+			t.Fatalf("expected header %s to be stripped on cross-host redirect, got %q", h, got)
+		}
+	}
+}
+
+func TestFetchLatestStableR2FirstAndSourceIsolatedETag(t *testing.T) {
+	var r2Hits atomic.Int32
+	var ghHits atomic.Int32
+	var r2Fail atomic.Bool
+	var ghSawIfNoneMatch atomic.Value
+
+	var r2Srv *httptest.Server
+	r2Srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/interweave/latest.json" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		r2Hits.Add(1)
+		if r2Fail.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if r.Header.Get("If-None-Match") == `"r2-etag-1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"r2-etag-1"`)
+		_ = json.NewEncoder(w).Encode(r2ReleaseManifestDTO{
+			Version:      "v0.4.0",
+			TagName:      "interweave/v0.4.0",
+			ReleaseURL:   defaultWebBaseURL + "/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.4.0",
+			ReleaseNotes: "## 更新\n- 支持 R2 直连",
+			MacOSAsset: &r2ReleaseAssetDTO{
+				Name:        "interweave-0.4.0-macos-arm64.dmg",
+				DownloadURL: r2Srv.URL + "/interweave/v0.4.0/interweave-0.4.0-macos-arm64.dmg",
+				SizeBytes:   2048,
+				SHA256:      strings.Repeat("a", 64),
+			},
+			ChecksumsAsset: &r2ReleaseAssetDTO{
+				Name:        "checksums.txt",
+				DownloadURL: r2Srv.URL + "/interweave/v0.4.0/checksums.txt",
+				SizeBytes:   128,
+			},
+		})
+	}))
+	defer r2Srv.Close()
+
+	var ghSrv *httptest.Server
+	ghSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ghHits.Add(1)
+		ghSawIfNoneMatch.Store(r.Header.Get("If-None-Match"))
+		_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
+			{
+				TagName: "interweave/v0.4.0",
+				HTMLURL: ghSrv.URL + "/releases/tag/interweave/v0.4.0",
+				Body:    "GitHub fallback notes",
+				Assets: []githubAssetDTO{
+					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: ghSrv.URL + "/dmg", Size: 2048},
+					{Name: "checksums.txt", BrowserDownloadURL: ghSrv.URL + "/checksums", Size: 128},
+				},
+			},
+		})
+	}))
+	defer ghSrv.Close()
+
+	cacheDir := t.TempDir()
+	client := NewReleaseClient(ReleaseClientOptions{
+		ManifestBaseURL: r2Srv.URL,
+		APIBaseURL:      ghSrv.URL,
+		WebBaseURL:      ghSrv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		CacheDir:        cacheDir,
+		AllowCustomHost: true,
+	})
+
+	info, err := client.FetchLatestStable(context.Background())
+	if err != nil {
+		t.Fatalf("R2 FetchLatestStable failed: %v", err)
+	}
+	if info.Version.String() != "0.4.0" || info.AssetSHA256 != strings.Repeat("a", 64) {
+		t.Fatalf("unexpected R2 release info: %+v", info)
+	}
+	if info.FallbackAssetURL != ghSrv.URL+"/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/interweave-0.4.0-macos-arm64.dmg" {
+		t.Fatalf("unexpected fallback asset URL: %s", info.FallbackAssetURL)
+	}
+	if ghHits.Load() != 0 {
+		t.Fatalf("expected 0 GitHub hits when R2 succeeds, got %d", ghHits.Load())
+	}
+
+	info2, err := client.FetchLatestStable(context.Background())
+	if err != nil || info2.Version.String() != "0.4.0" {
+		t.Fatalf("R2 304 cache hit failed: %+v, err=%v", info2, err)
+	}
+	if r2Hits.Load() != 2 || ghHits.Load() != 0 {
+		t.Fatalf("expected r2Hits=2 ghHits=0, got r2=%d gh=%d", r2Hits.Load(), ghHits.Load())
+	}
+
+	r2Fail.Store(true)
+	info3, err := client.FetchLatestStable(context.Background())
+	if err != nil {
+		t.Fatalf("GitHub fallback after R2 503 failed: %v", err)
+	}
+	if info3.Body != "GitHub fallback notes" {
+		t.Fatalf("expected GitHub fallback notes, got %q", info3.Body)
+	}
+	if got, _ := ghSawIfNoneMatch.Load().(string); got != "" {
+		t.Fatalf("expected empty If-None-Match on cross-source fallback to GitHub, got %q", got)
+	}
+}
+
+func TestDownloadAndVerifyStrongETagRangeResume(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 1024)
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+
+	var assetAttempts atomic.Int32
+	var sawRange atomic.Value
+	var sawIfRange atomic.Value
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/checksums.txt":
+			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/asset.dmg":
+			n := assetAttempts.Add(1)
+			if n == 1 {
+				w.Header().Set("ETag", `"strong-etag-1"`)
+				w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload[:4096])
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				return
+			}
+			sawRange.Store(r.Header.Get("Range"))
+			sawIfRange.Store(r.Header.Get("If-Range"))
+			w.Header().Set("ETag", `"strong-etag-1"`)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 4096-%d/%d", len(payload)-1, len(payload)))
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)-4096))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(payload[4096:])
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+		RetryDelays:     []time.Duration{0, 0, 0},
+		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+	})
+	info := &ReleaseInfo{
+		Version:      SemVer{0, 4, 0},
+		TagName:      "interweave/v0.4.0",
+		AssetName:    "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:     srv.URL + "/asset.dmg",
+		AssetSize:    int64(len(payload)),
+		AssetSHA256:  sumHex,
+		ChecksumsURL: srv.URL + "/checksums.txt",
+	}
+
+	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "resume"), nil)
+	if err != nil {
+		t.Fatalf("DownloadAndVerify with Range resume failed: %v", err)
+	}
+	if gotHash != sumHex {
+		t.Fatalf("gotHash=%q want %q", gotHash, sumHex)
+	}
+	if assetAttempts.Load() != 2 {
+		t.Fatalf("expected 2 asset attempts, got %d", assetAttempts.Load())
+	}
+	if got, _ := sawRange.Load().(string); got != "bytes=4096-" {
+		t.Fatalf("expected Range bytes=4096-, got %q", got)
+	}
+	if got, _ := sawIfRange.Load().(string); got != `"strong-etag-1"` {
+		t.Fatalf("expected If-Range \"strong-etag-1\", got %q", got)
+	}
+	data, err := os.ReadFile(gotPath)
+	if err != nil || !bytes.Equal(data, payload) {
+		t.Fatalf("resumed file content mismatch, len=%d err=%v", len(data), err)
+	}
+}
+
+func TestDownloadAndVerifyWeakETagRestartsFromZero(t *testing.T) {
+	payload := bytes.Repeat([]byte("weak-etag-test!!"), 512)
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+
+	var attempts atomic.Int32
+	var secondRange atomic.Value
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/checksums.txt":
+			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/asset.dmg":
+			n := attempts.Add(1)
+			if n == 1 {
+				w.Header().Set("ETag", `W/"weak-etag"`)
+				w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload[:1024])
+				return
+			}
+			secondRange.Store(r.Header.Get("Range"))
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(payload)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+		RetryDelays:     []time.Duration{0, 0, 0},
+		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+	})
+	info := &ReleaseInfo{
+		Version:      SemVer{0, 4, 0},
+		TagName:      "interweave/v0.4.0",
+		AssetName:    "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:     srv.URL + "/asset.dmg",
+		AssetSize:    int64(len(payload)),
+		ChecksumsURL: srv.URL + "/checksums.txt",
+	}
+
+	if _, _, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "weak"), nil); err != nil {
+		t.Fatalf("weak ETag full restart failed: %v", err)
+	}
+	if got, _ := secondRange.Load().(string); got != "" {
+		t.Fatalf("expected no Range header after weak ETag, got %q", got)
+	}
+}
+
+func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) {
+	payload := []byte("fallback-installer-bytes-v0.4.0")
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+
+	var assetDownloaded atomic.Bool
+	var fallbackSawRange atomic.Value
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/checksums.txt":
+			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/r2-asset-404.dmg":
+			assetDownloaded.Store(true)
+			w.WriteHeader(http.StatusNotFound)
+		case "/gh-fallback.dmg":
+			fallbackSawRange.Store(r.Header.Get("Range"))
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+			_, _ = w.Write(payload)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+		RetryDelays:     []time.Duration{0, 0, 0},
+		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+	})
+
+	badInfo := &ReleaseInfo{
+		Version:          SemVer{0, 4, 0},
+		TagName:          "interweave/v0.4.0",
+		AssetName:        "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:         srv.URL + "/r2-asset-404.dmg",
+		AssetSHA256:      strings.Repeat("f", 64),
+		ChecksumsURL:     srv.URL + "/checksums.txt",
+		FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
+	}
+	if _, _, err := client.DownloadAndVerify(context.Background(), badInfo, filepath.Join(t.TempDir(), "cross-check"), nil); err == nil {
+		t.Fatal("expected fail-closed cross-check mismatch error")
+	}
+	if assetDownloaded.Load() {
+		t.Fatal("expected asset download not to start when manifest SHA256 conflicts with checksums.txt")
+	}
+
+	okInfo := &ReleaseInfo{
+		Version:          SemVer{0, 4, 0},
+		TagName:          "interweave/v0.4.0",
+		AssetName:        "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:         srv.URL + "/r2-asset-404.dmg",
+		AssetSize:        int64(len(payload)),
+		AssetSHA256:      sumHex,
+		ChecksumsURL:     srv.URL + "/checksums.txt",
+		FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
+	}
+	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), okInfo, filepath.Join(t.TempDir(), "fallback"), nil)
+	if err != nil {
+		t.Fatalf("expected GitHub fallback to succeed, got %v", err)
+	}
+	if gotHash != sumHex {
+		t.Fatalf("gotHash=%q want %q", gotHash, sumHex)
+	}
+	if got, _ := fallbackSawRange.Load().(string); got != "" {
+		t.Fatalf("expected clean reset with no Range header on fallback, got %q", got)
+	}
+	if data, err := os.ReadFile(gotPath); err != nil || !bytes.Equal(data, payload) {
+		t.Fatalf("fallback file mismatch: err=%v", err)
+	}
+}
+
+func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testing.T) {
+	payload := bytes.Repeat([]byte("r2-partial-then-fallback-"), 256)
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+
+	var r2Calls atomic.Int32
+	var ghRange atomic.Value
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/checksums.txt":
+			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/r2-asset.dmg":
+			if r2Calls.Add(1) == 1 {
+				w.Header().Set("ETag", `"r2-strong-1"`)
+				w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload[:1024])
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		case "/gh-asset.dmg":
+			ghRange.Store(r.Header.Get("Range"))
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(payload)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+		RetryDelays:     []time.Duration{0, 0, 0},
+		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+	})
+	info := &ReleaseInfo{
+		Version:          SemVer{0, 4, 0},
+		TagName:          "interweave/v0.4.0",
+		AssetName:        "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:         srv.URL + "/r2-asset.dmg",
+		AssetSize:        int64(len(payload)),
+		AssetSHA256:      sumHex,
+		ChecksumsURL:     srv.URL + "/checksums.txt",
+		FallbackAssetURL: srv.URL + "/gh-asset.dmg",
+	}
+
+	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "partial-fb"), nil)
+	if err != nil {
+		t.Fatalf("partial R2 -> fallback failed: %v", err)
+	}
+	if gotHash != sumHex {
+		t.Fatalf("gotHash=%q want %q", gotHash, sumHex)
+	}
+	if got, _ := ghRange.Load().(string); got != "" {
+		t.Fatalf("expected empty Range header on fallback after partial R2, got %q", got)
+	}
+	if data, err := os.ReadFile(gotPath); err != nil || !bytes.Equal(data, payload) {
+		t.Fatalf("file content mismatch after partial R2 -> fallback, len=%d err=%v", len(data), err)
+	}
+}
+
+func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
+	payload := bytes.Repeat([]byte("range-200-416-check!"), 256)
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+
+	t.Run("200 OK after Range truncates and writes full body", func(t *testing.T) {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/checksums.txt":
+				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/asset.dmg":
+				if attempts.Add(1) == 1 {
+					w.Header().Set("ETag", `"strong-200"`)
+					w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write(payload[:512])
+					return
+				}
+				w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(payload)
+			}
+		}))
+		defer srv.Close()
+
+		client := NewReleaseClient(ReleaseClientOptions{
+			GOOS:            "darwin",
+			GOARCH:          "arm64",
+			AllowCustomHost: true,
+			RetryDelays:     []time.Duration{0, 0, 0},
+			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		})
+		info := &ReleaseInfo{
+			Version:      SemVer{0, 4, 0},
+			TagName:      "interweave/v0.4.0",
+			AssetName:    "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:     srv.URL + "/asset.dmg",
+			AssetSize:    int64(len(payload)),
+			ChecksumsURL: srv.URL + "/checksums.txt",
+		}
+		gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "r200"), nil)
+		if err != nil || gotHash != sumHex {
+			t.Fatalf("200 OK after Range failed: hash=%q err=%v", gotHash, err)
+		}
+		if data, err := os.ReadFile(gotPath); err != nil || !bytes.Equal(data, payload) {
+			t.Fatalf("200 OK file mismatch: len=%d err=%v", len(data), err)
+		}
+	})
+
+	t.Run("416 invalid range restarts cleanly from 0", func(t *testing.T) {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/checksums.txt":
+				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/asset.dmg":
+				switch attempts.Add(1) {
+				case 1:
+					w.Header().Set("ETag", `"strong-416"`)
+					w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write(payload[:512])
+				case 2:
+					w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", len(payload)))
+					w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+				default:
+					w.Header().Set("Content-Length", fmt.Sprintf("%d", len(payload)))
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write(payload)
+				}
+			}
+		}))
+		defer srv.Close()
+
+		client := NewReleaseClient(ReleaseClientOptions{
+			GOOS:            "darwin",
+			GOARCH:          "arm64",
+			AllowCustomHost: true,
+			RetryDelays:     []time.Duration{0, 0, 0},
+			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		})
+		info := &ReleaseInfo{
+			Version:      SemVer{0, 4, 0},
+			TagName:      "interweave/v0.4.0",
+			AssetName:    "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:     srv.URL + "/asset.dmg",
+			AssetSize:    int64(len(payload)),
+			ChecksumsURL: srv.URL + "/checksums.txt",
+		}
+		gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "r416"), nil)
+		if err != nil || gotHash != sumHex {
+			t.Fatalf("416 restart failed: hash=%q err=%v", gotHash, err)
+		}
+		if attempts.Load() != 3 {
+			t.Fatalf("expected 3 attempts for 416 restart, got %d", attempts.Load())
+		}
+		if data, err := os.ReadFile(gotPath); err != nil || !bytes.Equal(data, payload) {
+			t.Fatalf("416 file mismatch: len=%d err=%v", len(data), err)
+		}
+	})
+
+	t.Run("SHA256 mismatch deletes file and does not fall back to GitHub", func(t *testing.T) {
+		var fallbackCalled atomic.Bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/checksums.txt":
+				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/tampered-r2.dmg":
+				_, _ = w.Write([]byte("corrupted-payload-bytes"))
+			case "/gh-fallback.dmg":
+				fallbackCalled.Store(true)
+				_, _ = w.Write(payload)
+			}
+		}))
+		defer srv.Close()
+
+		client := NewReleaseClient(ReleaseClientOptions{
+			GOOS:            "darwin",
+			GOARCH:          "arm64",
+			AllowCustomHost: true,
+			RetryDelays:     []time.Duration{0, 0, 0},
+			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		})
+		sessionDir := filepath.Join(t.TempDir(), "mismatch-no-fb")
+		info := &ReleaseInfo{
+			Version:          SemVer{0, 4, 0},
+			TagName:          "interweave/v0.4.0",
+			AssetName:        "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:         srv.URL + "/tampered-r2.dmg",
+			AssetSHA256:      sumHex,
+			ChecksumsURL:     srv.URL + "/checksums.txt",
+			FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
+		}
+		if _, _, err := client.DownloadAndVerify(context.Background(), info, sessionDir, nil); err == nil {
+			t.Fatal("expected SHA256 mismatch error")
+		}
+		if fallbackCalled.Load() {
+			t.Fatal("expected SHA256 mismatch not to fall back to GitHub")
+		}
+		if _, err := os.Stat(filepath.Join(sessionDir, info.AssetName)); !os.IsNotExist(err) {
+			t.Fatalf("expected tampered file to be deleted, stat err=%v", err)
+		}
+	})
+}
+
+func TestFetchLatestStablePreservesR2ErrorWhenFallbackFails(t *testing.T) {
+	r2Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer r2Srv.Close()
+
+	ghSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer ghSrv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		ManifestBaseURL: r2Srv.URL,
+		APIBaseURL:      ghSrv.URL,
+		WebBaseURL:      ghSrv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+	})
+
+	_, err := client.FetchLatestStable(context.Background())
+	if !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("expected wrapped ErrRateLimited, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "HTTP 503") {
+		t.Fatalf("expected merged error to preserve R2 503 context, got %q", err.Error())
 	}
 }
