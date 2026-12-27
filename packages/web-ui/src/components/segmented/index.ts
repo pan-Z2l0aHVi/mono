@@ -10,6 +10,7 @@ import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp, isPointInRect, snapToNearest } from '@/shared/gesture/physics'
+import { defineGlassStateSync } from '@/shared/glass-state-sync'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 import { parseDuration } from '@/shared/theme/duration'
@@ -92,8 +93,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   private _dragGestureHandle: DragGestureHandle | null = null
   private readonly _resizeObserver =
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => void this._updateIndicator())
-  private readonly _glassHoverObserver =
-    typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => this._syncGlassHover())
   /*
    * 飞行令牌 + 世代号（与 web-ui-theme 的 View Transition 飞行门同构）。
    *
@@ -113,12 +112,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   override connectedCallback() {
     super.connectedCallback()
     this._resizeObserver?.observe(this)
-    this._glassHoverObserver?.observe(this, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['disabled', 'checked']
-    })
     // HTML 解析可先连接 group、后 upgrade trigger；等子项定义完成后再核对一次选中态。
     void customElements.whenDefined('web-ui-segmented-trigger').then(async () => {
       if (!this.isConnected) return
@@ -131,14 +124,35 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this._setGlassHover(null)
-    this._glassHoverObserver?.disconnect()
     this._resizeObserver?.disconnect()
     this._dragGestureHandle?.destroy()
     this._dragGestureHandle = null
     window.clearTimeout(this._settleTimer)
     this._settleTimer = undefined
   }
+
+  private readonly _glassState = defineGlassStateSync<WebUiSegmentedTrigger>({
+    findTarget: event => {
+      const trigger =
+        event
+          .composedPath()
+          .find(
+            (node): node is WebUiSegmentedTrigger =>
+              node instanceof HTMLElement && node.matches('web-ui-segmented-trigger')
+          ) ?? null
+      return trigger && this.contains(trigger) ? trigger : null
+    },
+    resolveTargetAtPoint: (clientX, clientY) => {
+      for (const trigger of this.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')) {
+        const rect = trigger.getBoundingClientRect()
+        if (isPointInRect({ x: clientX, y: clientY }, rect)) return trigger
+      }
+      return null
+    },
+    isEligible: trigger => !trigger.checked && !trigger.disabled && !this._isDisabled,
+    emitActive: false,
+    observeAttributes: ['disabled', 'checked']
+  }).make({ host: this })
 
   private readonly _groupController = new GroupController(
     this,
@@ -182,7 +196,7 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     {
       observeAttributes: ['disabled'],
       afterSync: () => {
-        this._syncGlassHover()
+        this._glassState.sync()
         requestAnimationFrame(() => void this._updateIndicator())
       }
     }
@@ -195,7 +209,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   set value(v: string) {
     const old = this._value
     this._value = v
-    if (v !== old) this._setGlassHover(null)
     this._formAssociation.sync()
     this.requestUpdate('value', old)
   }
@@ -207,40 +220,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
 
   private get _isDisabled(): boolean {
     return this.disabled || this._formAssociation.isFormDisabled()
-  }
-
-  private _glassHoverTrigger: WebUiSegmentedTrigger | null = null
-
-  /**
-   * WebKit 实时合成不会剪裁 backdrop-filter 的 brightness(1.06)，浅色纯白页面上会把
-   * 未选中 trigger 的透明 hover/active 状态层洗白。trigger 是 light DOM 子元素，Shadow DOM
-   * 样式里的 :host(:has(...)) 在 Chromium 不命中，因此记录当前悬停 trigger 并同步到宿主属性，
-   * 由样式收回 track 的 backdrop 提亮；触发器的禁用、选中、移除与宿主禁用变更会在 afterSync
-   * 或断连时重算/清理，避免指针停留期间残留陈旧状态。选中项自身不叠状态层，不触发该属性。
-   */
-  private _setGlassHover(trigger: WebUiSegmentedTrigger | null) {
-    this._glassHoverTrigger = trigger
-    this._syncGlassHover()
-  }
-
-  private _syncGlassHover() {
-    const trigger = this._glassHoverTrigger
-    if (trigger && (!trigger.isConnected || !this.contains(trigger))) this._glassHoverTrigger = null
-    const current = this._glassHoverTrigger
-    const active = Boolean(current && !current.checked && !current.disabled && !this._isDisabled)
-    if (active) this.setAttribute('data-wui-glass-hover', '')
-    else this.removeAttribute('data-wui-glass-hover')
-  }
-
-  private handlePointerOver = (e: PointerEvent) => {
-    const trigger =
-      e
-        .composedPath()
-        .find(
-          (node): node is WebUiSegmentedTrigger =>
-            node instanceof HTMLElement && node.matches('web-ui-segmented-trigger')
-        ) ?? null
-    this._setGlassHover(trigger)
   }
 
   private async _updateIndicator() {
@@ -468,7 +447,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
   }
 
   private handlePointerLeave() {
-    this._setGlassHover(null)
     if (!this._dragGestureHandle?.isDragging()) {
       this._pressed = false
     }
@@ -562,7 +540,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
         @pointerdown=${this.handlePointerDown}
         @pointerup=${this.handlePointerUp}
         @pointercancel=${this.handlePointerUp}
-        @pointerover=${this.handlePointerOver}
         @pointerleave=${this.handlePointerLeave}
       >
         <span class="wui-glass wui-segmented-indicator"></span>

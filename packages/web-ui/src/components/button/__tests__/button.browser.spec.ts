@@ -48,6 +48,53 @@ function resolvedColor(scope: Element, value: string): string {
   return color
 }
 
+function readBackdropBrightness(el: HTMLElement): number {
+  const filter = getComputedStyle(el).backdropFilter
+  const match = /brightness\(([-\d.]+)\)/.exec(filter)
+  if (!match) throw new Error(`backdrop-filter 应包含可解析的 brightness：${filter}`)
+  return Number(match[1])
+}
+
+async function mountGlassGroup(buttonCount = 1) {
+  const theme = document.createElement('web-ui-theme')
+  theme.setAttribute('appearance', 'light')
+  theme.setAttribute('motion', 'reduced')
+  theme.style.padding = '64px'
+  const group = document.createElement('web-ui-button-group')
+  const buttons = Array.from({ length: buttonCount }, (_, index) => {
+    const button = document.createElement('web-ui-button')
+    button.textContent = `Glass ${index + 1}`
+    return button
+  })
+  group.append(...buttons)
+  const outside = document.createElement('div')
+  outside.id = 'pointer-outside'
+  outside.textContent = 'Outside'
+  outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+  theme.append(group, outside)
+  document.body.append(theme)
+  await Promise.all([waitForUpdate(theme), waitForUpdate(group), ...buttons.map(button => waitForUpdate(button))])
+  return {
+    group,
+    buttons,
+    outside,
+    track: query<HTMLElement>(group.shadowRoot, '.wui-button-group-inner')
+  }
+}
+
+function dispatchSyntheticPointer(target: EventTarget, type: string, pointerId: number): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      pointerId,
+      pointerType: 'touch',
+      button: 0
+    })
+  )
+}
+
 afterEach(() => {
   document.body.replaceChildren()
   resetPointerFocusState()
@@ -262,6 +309,111 @@ describe('WebUiButton 组件（浏览器）', () => {
     expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
     expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
     expect(readBrightness()).toBeCloseTo(resting, 2)
+  })
+
+  it('button-group：<fieldset disabled> 切换时撤销并恢复悬停收敛，按压中失去资格不复活 active', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    theme.setAttribute('motion', 'reduced')
+    theme.style.padding = '64px'
+    const fieldset = document.createElement('fieldset')
+    fieldset.style.cssText = 'border: 0; padding: 0; margin: 0;'
+    const group = document.createElement('web-ui-button-group')
+    const button = document.createElement('web-ui-button')
+    button.textContent = 'Glass'
+    group.append(button)
+    fieldset.append(group)
+    const outside = document.createElement('div')
+    outside.id = 'pointer-outside'
+    outside.textContent = 'Outside'
+    outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+    theme.append(fieldset, outside)
+    document.body.append(theme)
+    await Promise.all([waitForUpdate(theme), waitForUpdate(group), waitForUpdate(button)])
+
+    const track = query<HTMLElement>(group.shadowRoot, '.wui-button-group-inner')
+    await userEvent.hover(outside)
+    const resting = readBackdropBrightness(track)
+    expect(resting).toBeCloseTo(1.06, 2)
+
+    await userEvent.hover(button)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(true)
+    expect(readBackdropBrightness(track)).toBeCloseTo(resting * 0.943, 3)
+
+    fieldset.disabled = true
+    await pollUntil(() => !group.hasAttribute('data-wui-glass-hover'), 'fieldset 禁用后应撤销悬停收敛')
+    expect(readBackdropBrightness(track)).toBeCloseTo(resting, 2)
+
+    fieldset.disabled = false
+    await pollUntil(() => group.hasAttribute('data-wui-glass-hover'), 'fieldset 恢复启用且指针停留时应恢复悬停收敛')
+    expect(readBackdropBrightness(track)).toBeCloseTo(resting * 0.943, 3)
+
+    await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+    fieldset.disabled = true
+    await pollUntil(() => !group.hasAttribute('data-wui-glass-active'), '按压中禁用应撤销 active')
+    fieldset.disabled = false
+    await pollUntil(() => group.hasAttribute('data-wui-glass-hover'), '恢复启用后悬停仍有效')
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
+    await userEvent.pointer([{ target: outside, keys: '[/MouseLeft]' }])
+    await userEvent.hover(outside)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+  })
+
+  it('button-group：按压中禁用再恢复且未抬指时 active 不复活', async () => {
+    const { group, buttons, outside } = await mountGlassGroup()
+    const button = buttons[0]!
+
+    await userEvent.hover(button)
+    await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+
+    button.disabled = true
+    await waitForUpdate(button)
+    await pollUntil(
+      () => !group.hasAttribute('data-wui-glass-active') && !group.hasAttribute('data-wui-glass-hover'),
+      '成员禁用后应撤销悬停与按压收敛'
+    )
+
+    button.disabled = false
+    await waitForUpdate(button)
+    await pollUntil(() => group.hasAttribute('data-wui-glass-hover'), '成员恢复启用且指针停留时应恢复悬停收敛')
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
+
+    await userEvent.pointer([{ target: outside, keys: '[/MouseLeft]' }])
+  })
+
+  it('button-group：按压中同任务移除重插不残留 active', async () => {
+    const { group, buttons, outside } = await mountGlassGroup()
+    const button = buttons[0]!
+
+    await userEvent.hover(button)
+    await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+
+    button.remove()
+    group.append(button)
+    await pollUntil(() => !group.hasAttribute('data-wui-glass-active'), '同任务移除重插后不应残留 active')
+
+    await userEvent.pointer([{ target: group, keys: '[/MouseLeft]' }])
+    await userEvent.hover(outside)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+  })
+
+  it('button-group：多指按压持续到全部抬起', async () => {
+    const { group, buttons, outside } = await mountGlassGroup(2)
+    const [first, second] = buttons as [WebUiButton, WebUiButton]
+    await userEvent.hover(outside)
+
+    dispatchSyntheticPointer(first, 'pointerdown', 101)
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+    dispatchSyntheticPointer(second, 'pointerdown', 102)
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+
+    dispatchSyntheticPointer(first, 'pointerup', 101)
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+    dispatchSyntheticPointer(second, 'pointerup', 102)
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
   })
 
   it('接受裸 px 数值与带单位的 CSS 长度，并保持 icon button 正方形', async () => {
