@@ -2,8 +2,6 @@ package updater
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -16,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,18 +23,21 @@ import (
 )
 
 const (
-	defaultAPIBaseURL    = "https://api.github.com"
-	defaultWebBaseURL    = "https://github.com"
-	defaultRepository    = "pan-Z2l0aHVi/mono"
-	maxReleasePages      = 5
-	releasesPerPage      = 100
-	maxChecksumsBytes    = 1 << 20   // 1 MiB
-	maxInstallerBytes    = 512 << 20 // 512 MiB
-	checkTimeout         = 15 * time.Second
-	downloadIdleTimeout  = 30 * time.Second
-	releaseCacheSchema   = 1
-	releaseCacheFileName = "release-cache.json"
-	updaterUserAgent     = "Interweave-Updater/1.0"
+	defaultManifestBaseURL = "https://cdn.greypan.com"
+	defaultAPIBaseURL      = "https://api.github.com"
+	defaultWebBaseURL      = "https://github.com"
+	defaultRepository      = "pan-Z2l0aHVi/mono"
+	maxReleasePages        = 5
+	releasesPerPage        = 100
+	maxManifestBytes       = 1 << 20   // 1 MiB
+	maxChecksumsBytes      = 1 << 20   // 1 MiB
+	maxInstallerBytes      = 512 << 20 // 512 MiB
+	maxDownloadAttempts    = 4
+	checkTimeout           = 15 * time.Second
+	downloadIdleTimeout    = 30 * time.Second
+	releaseCacheSchema     = 2
+	releaseCacheFileName   = "release-cache.json"
+	updaterUserAgent       = "Interweave-Updater/1.0"
 )
 
 var (
@@ -49,15 +51,28 @@ var (
 	ErrPlatformAssetUnavailable = errors.New("最新版本暂未提供当前平台的安装包，请前往发布页查看")
 	// ErrInsufficientDiskSpace 表示目标缓存分区可用磁盘空间不足（至少需要 3 倍安装包体积）。
 	ErrInsufficientDiskSpace = errors.New("磁盘可用空间不足，请清理空间后重试")
+
+	errDownloadIdleTimeout = errors.New("下载连接长时间无响应（超时）")
+	errInstallerTooLarge   = errors.New("安装包体积超出 512 MB 安全上限，已中止下载")
+	errSHA256Mismatch      = errors.New("安装包 SHA-256 校验失败（文件可能已损坏或被篡改）")
 )
 
 var (
-	checksumLinePattern = regexp.MustCompile(`^([0-9a-fA-F]{64})[ \t]+\*?(.+)$`)
-	linkNextPattern     = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
-	htmlTagPattern      = regexp.MustCompile(`<[^>]+>`)
-	htmlBreakPattern    = regexp.MustCompile(`(?i)<br\s*/?>|</(?:p|div|li|h[1-6]|tr)>`)
-	htmlListItemPattern = regexp.MustCompile(`(?i)<li[^>]*>`)
-	assetHrefPattern    = regexp.MustCompile(`href="(/[^"]+/releases/download/[^"]+)"`)
+	checksumLinePattern  = regexp.MustCompile(`^([0-9a-fA-F]{64})[ \t]+\*?(.+)$`)
+	strictSHA256Pattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	contentRangePattern  = regexp.MustCompile(`^bytes (\d+)-(\d+)/(\d+)$`)
+	unsatisfiablePattern = regexp.MustCompile(`^bytes \*/(\d+)$`)
+	linkNextPattern      = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
+	htmlTagPattern       = regexp.MustCompile(`<[^>]+>`)
+	htmlBreakPattern     = regexp.MustCompile(`(?i)<br\s*/?>|</(?:p|div|li|h[1-6]|tr)>`)
+	htmlListItemPattern  = regexp.MustCompile(`(?i)<li[^>]*>`)
+	assetHrefPattern     = regexp.MustCompile(`href="(/[^"]+/releases/download/[^"]+)"`)
+
+	defaultDownloadRetryDelays = []time.Duration{
+		500 * time.Millisecond,
+		1 * time.Second,
+		2 * time.Second,
+	}
 )
 
 // ProxyFunc 与 http.Transport.Proxy 同构，允许注入 backend/native/service.SystemProxy。
@@ -65,14 +80,17 @@ type ProxyFunc func(*http.Request) (*url.URL, error)
 
 // ReleaseInfo 表示已筛选、已校验资产完整性的 Interweave 正式版发布信息。
 type ReleaseInfo struct {
-	Version      SemVer `json:"version"`
-	TagName      string `json:"tagName"`
-	HTMLURL      string `json:"htmlUrl"`
-	Body         string `json:"body"`
-	AssetName    string `json:"assetName"`
-	AssetURL     string `json:"assetUrl"`
-	AssetSize    int64  `json:"assetSize"`
-	ChecksumsURL string `json:"checksumsUrl"`
+	Version              SemVer `json:"version"`
+	TagName              string `json:"tagName"`
+	HTMLURL              string `json:"htmlUrl"`
+	Body                 string `json:"body"`
+	AssetName            string `json:"assetName"`
+	AssetURL             string `json:"assetUrl"`
+	AssetSize            int64  `json:"assetSize"`
+	AssetSHA256          string `json:"assetSha256,omitempty"`
+	ChecksumsURL         string `json:"checksumsUrl"`
+	FallbackAssetURL     string `json:"fallbackAssetUrl,omitempty"`
+	FallbackChecksumsURL string `json:"fallbackChecksumsUrl,omitempty"`
 }
 
 // DownloadProgress 描述下载进度回调数据。
@@ -83,9 +101,30 @@ type DownloadProgress struct {
 
 type releaseCacheRecord struct {
 	SchemaVersion int          `json:"schemaVersion"`
+	Source        string       `json:"source"`
+	ManifestURL   string       `json:"manifestUrl"`
 	ETag          string       `json:"etag"`
 	LatestRelease *ReleaseInfo `json:"latestRelease"`
 	CheckedAt     time.Time    `json:"checkedAt"`
+}
+
+type r2ReleaseAssetDTO struct {
+	Name        string `json:"name"`
+	DownloadURL string `json:"downloadUrl"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	SHA256      string `json:"sha256"`
+}
+
+type r2ReleaseManifestDTO struct {
+	Version        string             `json:"version"`
+	TagName        string             `json:"tagName"`
+	ReleaseURL     string             `json:"releaseUrl"`
+	PublishedAt    string             `json:"publishedAt"`
+	ReleaseNotes   string             `json:"releaseNotes"`
+	MacOSAsset     *r2ReleaseAssetDTO `json:"macosAsset"`
+	WindowsAsset   *r2ReleaseAssetDTO `json:"windowsAsset"`
+	LinuxAsset     *r2ReleaseAssetDTO `json:"linuxAsset"`
+	ChecksumsAsset *r2ReleaseAssetDTO `json:"checksumsAsset"`
 }
 
 type githubReleaseDTO struct {
@@ -103,9 +142,10 @@ type githubAssetDTO struct {
 	Size               int64  `json:"size"`
 }
 
-// ReleaseClientOptions 配置 GitHub Releases 检查与下载客户端。
+// ReleaseClientOptions 配置 R2 清单与 GitHub Releases 检查与下载客户端。
 type ReleaseClientOptions struct {
 	Repository      string
+	ManifestBaseURL string
 	APIBaseURL      string
 	WebBaseURL      string
 	GOOS            string
@@ -113,12 +153,15 @@ type ReleaseClientOptions struct {
 	CacheDir        string
 	Proxy           ProxyFunc
 	DiskSpace       func(path string) (uint64, error)
-	AllowCustomHost bool // 仅用于本地 httptest 单测；生产环境始终为 false
+	RetryDelays     []time.Duration // 可选，供测试覆盖退避延迟
+	AllowCustomHost bool            // 仅用于本地 httptest 单测；生产环境始终为 false
 }
 
-// ReleaseClient 负责从 GitHub Releases 检索最新稳定版并下载校验安装包。
+// ReleaseClient 负责优先从 R2 清单检索最新稳定版并支持双层 GitHub 回退与断点续传下载校验。
 type ReleaseClient struct {
 	repo            string
+	manifestBaseURL string
+	manifestHost    string
 	apiBaseURL      string
 	webBaseURL      string
 	goos            string
@@ -127,10 +170,11 @@ type ReleaseClient struct {
 	checkClient     *http.Client
 	downloadClient  *http.Client
 	diskSpace       func(path string) (uint64, error)
+	retryDelays     []time.Duration
 	allowCustomHost bool
 }
 
-// NewReleaseClient 创建 GitHub Releases 客户端，默认强制 HTTPS 与重定向域白名单。
+// NewReleaseClient 创建更新检查与下载客户端，默认优先走 R2 静态清单并强制 HTTPS 与域白名单。
 func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 	repo := strings.TrimSpace(opts.Repository)
 	if repo == "" {
@@ -144,9 +188,29 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 	if webBaseURL == "" {
 		webBaseURL = defaultWebBaseURL
 	}
+
+	rawManifestBase := strings.TrimRight(strings.TrimSpace(opts.ManifestBaseURL), "/")
+	if rawManifestBase == "" && (!opts.AllowCustomHost || (strings.TrimSpace(opts.APIBaseURL) == "" && strings.TrimSpace(opts.WebBaseURL) == "")) {
+		rawManifestBase = defaultManifestBaseURL
+	}
+
+	manifestBaseURL := ""
+	manifestHost := ""
+	if rawManifestBase != "" {
+		if parsed, err := url.Parse(rawManifestBase); err == nil && isValidManifestBaseURL(parsed, opts.AllowCustomHost) {
+			manifestBaseURL = rawManifestBase
+			manifestHost = strings.ToLower(parsed.Hostname())
+		}
+	}
+
 	diskFn := opts.DiskSpace
 	if diskFn == nil {
 		diskFn = AvailableDiskBytes
+	}
+
+	retryDelays := opts.RetryDelays
+	if retryDelays == nil {
+		retryDelays = defaultDownloadRetryDelays
 	}
 
 	proxyFn := opts.Proxy
@@ -163,39 +227,61 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 	}
 
 	// 代理进程退出后残留的系统代理配置不应让检查/下载失败：连接阶段失败时回退直连。
-	transport := proxyfallback.New(
-		newReleaseTransport(proxyFn),
-		newReleaseTransport(nil),
+	checkTransport := proxyfallback.New(
+		newReleaseTransport(proxyFn, false),
+		newReleaseTransport(nil, false),
+	)
+	// 下载端显式禁用透明压缩，确保 Content-Length / Content-Range 与落盘字节偏移严格一致。
+	downloadTransport := proxyfallback.New(
+		newReleaseTransport(proxyFn, true),
+		newReleaseTransport(nil, true),
 	)
 
 	c := &ReleaseClient{
 		repo:            repo,
+		manifestBaseURL: manifestBaseURL,
+		manifestHost:    manifestHost,
 		apiBaseURL:      baseURL,
 		webBaseURL:      webBaseURL,
 		goos:            opts.GOOS,
 		goarch:          opts.GOARCH,
 		cacheDir:        opts.CacheDir,
 		diskSpace:       diskFn,
+		retryDelays:     retryDelays,
 		allowCustomHost: opts.AllowCustomHost,
 	}
 
 	checkRedirect := c.validateRedirect
 	c.checkClient = &http.Client{
-		Transport:     transport,
+		Transport:     checkTransport,
 		Timeout:       checkTimeout,
 		CheckRedirect: checkRedirect,
 	}
 	// 下载不设总硬超时，通过 context 取消与连接/空闲读取超时控制。
 	c.downloadClient = &http.Client{
-		Transport:     transport,
+		Transport:     downloadTransport,
 		CheckRedirect: checkRedirect,
 	}
 	return c
 }
 
+func isValidManifestBaseURL(u *url.URL, allowCustomHost bool) bool {
+	if u == nil || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	if allowCustomHost {
+		return strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")
+	}
+	if !strings.EqualFold(u.Scheme, "https") {
+		return false
+	}
+	port := u.Port()
+	return port == "" || port == "443"
+}
+
 // newReleaseTransport 构造检查/下载共用的 HTTP transport。proxy 为 nil 时显式直连，
 // 不再读取环境变量里的代理（回退路径必须真正直连）。
-func newReleaseTransport(proxy ProxyFunc) *http.Transport {
+func newReleaseTransport(proxy ProxyFunc, disableCompression bool) *http.Transport {
 	return &http.Transport{
 		Proxy: proxy,
 		DialContext: (&net.Dialer{
@@ -205,6 +291,7 @@ func newReleaseTransport(proxy ProxyFunc) *http.Transport {
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 15 * time.Second,
 		IdleConnTimeout:       60 * time.Second,
+		DisableCompression:    disableCompression,
 	}
 }
 
@@ -238,36 +325,200 @@ func (c *ReleaseClient) validateRedirect(req *http.Request, via []*http.Request)
 	if !c.isAllowedURL(req.URL) {
 		return fmt.Errorf("blocked redirect to untrusted URL: %s", req.URL.String())
 	}
-	// 跨域重定向时剥离敏感头。
+	// 跨主机重定向时剥离敏感头与条件/范围请求头，防止 ETag/Range 跨源泄露或语义错位。
 	if len(via) > 0 && !strings.EqualFold(via[len(via)-1].URL.Host, req.URL.Host) {
 		req.Header.Del("Authorization")
 		req.Header.Del("Cookie")
+		req.Header.Del("If-None-Match")
+		req.Header.Del("If-Range")
+		req.Header.Del("Range")
 	}
 	return nil
 }
 
 func (c *ReleaseClient) isAllowedURL(u *url.URL) bool {
-	if u == nil {
+	if u == nil || u.User != nil {
 		return false
 	}
 	if c.allowCustomHost {
-		return u.Scheme == "http" || u.Scheme == "https"
+		return strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")
 	}
 	if !strings.EqualFold(u.Scheme, "https") {
 		return false
 	}
+	if port := u.Port(); port != "" && port != "443" {
+		return false
+	}
 	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return false
+	}
 	if host == "github.com" || host == "api.github.com" {
+		return true
+	}
+	if c.manifestHost != "" && host == c.manifestHost {
 		return true
 	}
 	// 严格带前导点后缀匹配，防止 evilgithubusercontent.com 绕过。
 	return strings.HasSuffix(host, ".githubusercontent.com")
 }
 
-// FetchLatestStable 分页拉取 GitHub Releases 并返回语义化版本最高的 Interweave 正式稳定版。
+// FetchLatestStable 优先从 R2 静态清单获取最新稳定版，失败时自动回退至 GitHub Releases API 与 Atom Feed。
 func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, error) {
 	cached := c.loadCache()
-	nextURL := fmt.Sprintf("%s/repos/%s/releases?per_page=%d", c.apiBaseURL, c.repo, releasesPerPage)
+
+	if c.manifestBaseURL != "" {
+		info, err := c.fetchLatestStableFromR2(ctx, cached)
+		if err == nil {
+			return info, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+	}
+
+	return c.fetchLatestStableFromGitHub(ctx, cached)
+}
+
+func (c *ReleaseClient) fetchLatestStableFromR2(ctx context.Context, cached *releaseCacheRecord) (*ReleaseInfo, error) {
+	manifestURL := fmt.Sprintf("%s/interweave/latest.json", c.manifestBaseURL)
+	parsedManifest, err := url.Parse(manifestURL)
+	if err != nil || !c.isAllowedURL(parsedManifest) {
+		return nil, fmt.Errorf("R2 清单地址不受信任: %q", manifestURL)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, manifestURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", updaterUserAgent)
+
+	// 仅在缓存来源为 r2 且 manifestURL 完全一致时携带 If-None-Match，避免跨源复用 ETag。
+	canUseCache := cached != nil &&
+		cached.Source == "r2" &&
+		cached.ManifestURL == manifestURL &&
+		cached.ETag != "" &&
+		cached.LatestRelease != nil
+	if canUseCache {
+		req.Header.Set("If-None-Match", cached.ETag)
+	}
+
+	resp, err := c.checkClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("请求 R2 清单失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotModified && canUseCache {
+		cp := *cached.LatestRelease
+		return &cp, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("R2 清单返回异常状态码: HTTP %d", resp.StatusCode)
+	}
+
+	etag := strings.TrimSpace(resp.Header.Get("ETag"))
+	body, err := readLimited(resp.Body, maxManifestBytes)
+	if err != nil {
+		return nil, fmt.Errorf("读取 R2 清单失败: %w", err)
+	}
+
+	var dto r2ReleaseManifestDTO
+	if err := json.Unmarshal(body, &dto); err != nil {
+		return nil, fmt.Errorf("解析 R2 清单失败: %w", err)
+	}
+
+	info, err := c.buildR2ReleaseInfo(&dto)
+	if err != nil {
+		return nil, err
+	}
+	if etag != "" {
+		c.saveCache("r2", manifestURL, etag, info)
+	}
+	return info, nil
+}
+
+func (c *ReleaseClient) buildR2ReleaseInfo(dto *r2ReleaseManifestDTO) (*ReleaseInfo, error) {
+	if dto == nil {
+		return nil, errors.New("R2 manifest is nil")
+	}
+	ver, ok := ParseInterweaveReleaseTag(dto.TagName)
+	if !ok {
+		return nil, fmt.Errorf("R2 清单 tagName 非稳定版本: %q", dto.TagName)
+	}
+	if parsedVer, err := ParseStableSemVer(dto.Version); err != nil || parsedVer.Compare(ver) != 0 {
+		return nil, fmt.Errorf("R2 清单 version(%q) 与 tagName(%q) 不一致", dto.Version, dto.TagName)
+	}
+
+	wantAsset, err := ExpectedAssetName(ver, c.goos, c.goarch)
+	if err != nil {
+		return nil, err
+	}
+
+	if dto.ChecksumsAsset == nil || strings.TrimSpace(dto.ChecksumsAsset.DownloadURL) == "" {
+		return nil, ErrIncompleteRelease
+	}
+
+	var platformAsset *r2ReleaseAssetDTO
+	switch c.goos {
+	case "darwin":
+		platformAsset = dto.MacOSAsset
+	case "windows":
+		platformAsset = dto.WindowsAsset
+	case "linux":
+		platformAsset = dto.LinuxAsset
+	}
+	if platformAsset == nil || strings.TrimSpace(platformAsset.DownloadURL) == "" || platformAsset.Name != wantAsset {
+		return nil, ErrPlatformAssetUnavailable
+	}
+
+	parsedAsset, err := url.Parse(platformAsset.DownloadURL)
+	if err != nil || !c.isAllowedURL(parsedAsset) {
+		return nil, fmt.Errorf("R2 安装包下载地址不受信任: %q", platformAsset.DownloadURL)
+	}
+	parsedChecksums, err := url.Parse(dto.ChecksumsAsset.DownloadURL)
+	if err != nil || !c.isAllowedURL(parsedChecksums) {
+		return nil, fmt.Errorf("R2 校验文件下载地址不受信任: %q", dto.ChecksumsAsset.DownloadURL)
+	}
+
+	assetSHA := strings.TrimSpace(platformAsset.SHA256)
+	if assetSHA != "" && !strictSHA256Pattern.MatchString(assetSHA) {
+		return nil, fmt.Errorf("R2 清单资产 SHA-256 格式非法: %q", assetSHA)
+	}
+
+	htmlURL := strings.TrimSpace(dto.ReleaseURL)
+	if parsedHTML, parseErr := url.Parse(htmlURL); parseErr != nil || !c.isAllowedURL(parsedHTML) {
+		htmlURL = fmt.Sprintf("%s/%s/releases/tag/%s", c.webBaseURL, c.repo, url.PathEscape(dto.TagName))
+	}
+
+	fallbackAssetURL := fmt.Sprintf("%s/%s/releases/download/%s/%s", c.webBaseURL, c.repo, dto.TagName, url.PathEscape(wantAsset))
+	fallbackChecksumsURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt", c.webBaseURL, c.repo, dto.TagName)
+
+	return &ReleaseInfo{
+		Version:              ver,
+		TagName:              dto.TagName,
+		HTMLURL:              htmlURL,
+		Body:                 dto.ReleaseNotes,
+		AssetName:            wantAsset,
+		AssetURL:             platformAsset.DownloadURL,
+		AssetSize:            platformAsset.SizeBytes,
+		AssetSHA256:          assetSHA,
+		ChecksumsURL:         dto.ChecksumsAsset.DownloadURL,
+		FallbackAssetURL:     fallbackAssetURL,
+		FallbackChecksumsURL: fallbackChecksumsURL,
+	}, nil
+}
+
+func (c *ReleaseClient) fetchLatestStableFromGitHub(ctx context.Context, cached *releaseCacheRecord) (*ReleaseInfo, error) {
+	firstPageURL := fmt.Sprintf("%s/repos/%s/releases?per_page=%d", c.apiBaseURL, c.repo, releasesPerPage)
+	nextURL := firstPageURL
+
+	canUseCache := cached != nil &&
+		cached.Source == "github" &&
+		cached.ManifestURL == firstPageURL &&
+		cached.ETag != "" &&
+		cached.LatestRelease != nil
 
 	var (
 		bestDTO     *githubReleaseDTO
@@ -282,8 +533,8 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 		}
 		req.Header.Set("Accept", "application/vnd.github+json")
 		req.Header.Set("User-Agent", updaterUserAgent)
-		// 仅当第 1 页且磁盘存在有效快照时才携带 If-None-Match。
-		if page == 1 && cached != nil && cached.ETag != "" && cached.LatestRelease != nil {
+		// 仅当第 1 页且磁盘存在同源有效快照时才携带 If-None-Match。
+		if page == 1 && canUseCache {
 			req.Header.Set("If-None-Match", cached.ETag)
 		}
 
@@ -292,7 +543,7 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 			return nil, fmt.Errorf("请求更新信息失败: %w", err)
 		}
 
-		if page == 1 && resp.StatusCode == http.StatusNotModified && cached != nil && cached.LatestRelease != nil {
+		if page == 1 && resp.StatusCode == http.StatusNotModified && canUseCache {
 			_ = resp.Body.Close()
 			cp := *cached.LatestRelease
 			return &cp, nil
@@ -358,7 +609,7 @@ func (c *ReleaseClient) FetchLatestStable(ctx context.Context) (*ReleaseInfo, er
 		return nil, err
 	}
 	if firstETag != "" {
-		c.saveCache(firstETag, info)
+		c.saveCache("github", firstPageURL, firstETag, info)
 	}
 	return info, nil
 }
@@ -607,8 +858,8 @@ func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) 
 	}, nil
 }
 
-// DownloadAndVerify 下载同一 Release 的 checksums.txt 与平台安装包，并完成 SHA-256 严格校验。
-// 返回落盘后的本地文件路径与期望 SHA-256（小写 64 位十六进制）。
+// DownloadAndVerify 下载同一 Release 的 checksums.txt 与平台安装包，支持资产级 GitHub 回退与强 ETag HTTP Range 断点续传，
+// 并对最终落盘文件完成 SHA-256 严格校验。
 func (c *ReleaseClient) DownloadAndVerify(
 	ctx context.Context,
 	info *ReleaseInfo,
@@ -632,20 +883,49 @@ func (c *ReleaseClient) DownloadAndVerify(
 		}
 	}
 
-	// 1. 下载并解析 checksums.txt（严格限制 ≤ 1 MiB）。
+	// 1. 若清单内嵌 AssetSHA256，先严格校验其格式（fail closed）。
+	manifestSHA := strings.TrimSpace(info.AssetSHA256)
+	if manifestSHA != "" && !strictSHA256Pattern.MatchString(manifestSHA) {
+		return "", "", fmt.Errorf("清单内嵌 SHA-256 格式非法: %q", manifestSHA)
+	}
+
+	// 2. 下载并解析 checksums.txt（严格限制 ≤ 1 MiB），失败时可回退至 FallbackChecksumsURL。
 	checksumBytes, err := c.downloadBytes(ctx, info.ChecksumsURL, maxChecksumsBytes)
 	if err != nil {
-		return "", "", fmt.Errorf("下载校验文件失败: %w", err)
+		if ctx.Err() == nil && info.FallbackChecksumsURL != "" && info.FallbackChecksumsURL != info.ChecksumsURL {
+			checksumBytes, err = c.downloadBytes(ctx, info.FallbackChecksumsURL, maxChecksumsBytes)
+		}
+		if err != nil {
+			return "", "", fmt.Errorf("下载校验文件失败: %w", err)
+		}
 	}
 	expectedSHA256, err = ParseChecksumForFile(string(checksumBytes), info.AssetName)
 	if err != nil {
 		return "", "", fmt.Errorf("解析校验文件失败: %w", err)
 	}
+	// Fail-Closed 交叉校验：checksums.txt 与清单内嵌 SHA-256 同时存在时必须严格一致。
+	if manifestSHA != "" && expectedSHA256 != manifestSHA {
+		return "", "", fmt.Errorf("checksums.txt 与清单内嵌 SHA-256 不一致（拒绝下载）")
+	}
 
-	// 2. 流式下载安装包到独占 session 目录并同步计算 SHA-256。
+	// 3. 流式下载安装包（支持强 ETag HTTP Range 断点续传）并在落盘后执行一次性 SHA-256 校验。
 	destPath := filepath.Join(sessionDir, filepath.Base(info.AssetName))
-	if err := c.streamDownloadAndHash(ctx, info.AssetURL, destPath, info.AssetSize, expectedSHA256, onProgress); err != nil {
+	err = c.downloadInstallerWithResume(ctx, info.AssetURL, destPath, info.AssetSize, expectedSHA256, onProgress)
+	if err != nil {
 		_ = os.Remove(destPath)
+		// 仅在非用户取消、非 SHA-256 校验失败且存在不同回退地址时，清空临时文件与续传状态后切换 GitHub 回退源。
+		if ctx.Err() == nil &&
+			!errors.Is(err, errSHA256Mismatch) &&
+			!errors.Is(err, errInstallerTooLarge) &&
+			info.FallbackAssetURL != "" &&
+			info.FallbackAssetURL != info.AssetURL {
+			err = c.downloadInstallerWithResume(ctx, info.FallbackAssetURL, destPath, info.AssetSize, expectedSHA256, onProgress)
+			if err != nil {
+				_ = os.Remove(destPath)
+				return "", "", err
+			}
+			return destPath, expectedSHA256, nil
+		}
 		return "", "", err
 	}
 	return destPath, expectedSHA256, nil
@@ -675,7 +955,71 @@ func (c *ReleaseClient) downloadBytes(ctx context.Context, targetURL string, lim
 	return readLimited(resp.Body, limit)
 }
 
-func (c *ReleaseClient) streamDownloadAndHash(
+func isStrongETag(etag string) bool {
+	trimmed := strings.TrimSpace(etag)
+	if trimmed == "" {
+		return false
+	}
+	return !strings.HasPrefix(trimmed, "W/") && !strings.HasPrefix(trimmed, "w/")
+}
+
+func parseContentRange(header string) (start, end, total int64, ok bool) {
+	m := contentRangePattern.FindStringSubmatch(strings.TrimSpace(header))
+	if m == nil {
+		return 0, 0, 0, false
+	}
+	s, err1 := strconv.ParseInt(m[1], 10, 64)
+	e, err2 := strconv.ParseInt(m[2], 10, 64)
+	t, err3 := strconv.ParseInt(m[3], 10, 64)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return 0, 0, 0, false
+	}
+	if s < 0 || e < s || e >= t || t <= 0 {
+		return 0, 0, 0, false
+	}
+	return s, e, t, true
+}
+
+func parseUnsatisfiableContentRange(header string) (int64, bool) {
+	m := unsatisfiablePattern.FindStringSubmatch(strings.TrimSpace(header))
+	if m == nil {
+		return 0, false
+	}
+	t, err := strconv.ParseInt(m[1], 10, 64)
+	if err != nil || t <= 0 {
+		return 0, false
+	}
+	return t, true
+}
+
+func (c *ReleaseClient) retryDelay(retryIdx int) time.Duration {
+	if len(c.retryDelays) == 0 {
+		return 0
+	}
+	if retryIdx < 0 {
+		retryIdx = 0
+	}
+	if retryIdx >= len(c.retryDelays) {
+		return c.retryDelays[len(c.retryDelays)-1]
+	}
+	return c.retryDelays[retryIdx]
+}
+
+func sleepWithContext(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func (c *ReleaseClient) downloadInstallerWithResume(
 	ctx context.Context,
 	targetURL string,
 	destPath string,
@@ -687,72 +1031,259 @@ func (c *ReleaseClient) streamDownloadAndHash(
 	if err != nil || !c.isAllowedURL(parsed) {
 		return fmt.Errorf("blocked untrusted download URL: %s", targetURL)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", updaterUserAgent)
 
-	resp, err := c.downloadClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("下载安装包失败: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
-		return ErrRateLimited
-	}
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载安装包返回异常状态码: HTTP %d", resp.StatusCode)
-	}
-
-	total := resp.ContentLength
-	if total <= 0 {
-		total = hintTotal
-	}
-	if total > maxInstallerBytes {
-		return fmt.Errorf("安装包体积超出安全上限（%d 字节）", total)
-	}
-
-	out, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	out, err := os.OpenFile(destPath, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("创建临时安装包失败: %w", err)
 	}
-	defer out.Close()
+	closed := false
+	defer func() {
+		if !closed {
+			_ = out.Close()
+		}
+	}()
 
-	hasher := sha256.New()
-	downloaded, err := streamWithIdleTimeout(ctx, resp.Body, out, hasher, total, downloadIdleTimeout, onProgress)
-	if err != nil {
-		return err
+	var (
+		offset     int64
+		strongETag string
+		knownTotal int64
+		lastErr    error
+		completed  bool
+	)
+
+	resetState := func() error {
+		if err := out.Truncate(0); err != nil {
+			return fmt.Errorf("重置临时安装包失败: %w", err)
+		}
+		if _, err := out.Seek(0, io.SeekStart); err != nil {
+			return fmt.Errorf("重置临时安装包偏移失败: %w", err)
+		}
+		offset = 0
+		strongETag = ""
+		knownTotal = 0
+		return nil
+	}
+
+	for attempt := 0; attempt < maxDownloadAttempts; attempt++ {
+		if attempt > 0 {
+			if err := sleepWithContext(ctx, c.retryDelay(attempt-1)); err != nil {
+				return fmt.Errorf("下载中断: %w", err)
+			}
+		}
+
+		// 以磁盘实际落盘长度作为唯一可信 offset。
+		fi, statErr := out.Stat()
+		if statErr != nil {
+			return fmt.Errorf("读取临时安装包状态失败: %w", statErr)
+		}
+		offset = fi.Size()
+
+		if offset > maxInstallerBytes {
+			return errInstallerTooLarge
+		}
+		if offset > 0 && strongETag == "" {
+			if err := resetState(); err != nil {
+				return err
+			}
+		}
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", updaterUserAgent)
+		usingRange := offset > 0 && strongETag != ""
+		if usingRange {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+			req.Header.Set("If-Range", strongETag)
+		}
+
+		resp, err := c.downloadClient.Do(req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return fmt.Errorf("下载中断: %w", ctx.Err())
+			}
+			lastErr = fmt.Errorf("下载安装包失败: %w", err)
+			continue
+		}
+
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+			_ = resp.Body.Close()
+			return ErrRateLimited
+		}
+
+		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+			contentRange := resp.Header.Get("Content-Range")
+			_ = resp.Body.Close()
+			if total, ok := parseUnsatisfiableContentRange(contentRange); ok && knownTotal > 0 && offset == knownTotal && total == knownTotal {
+				completed = true
+				break
+			}
+			if err := resetState(); err != nil {
+				return err
+			}
+			lastErr = fmt.Errorf("下载安装包返回异常状态码: HTTP %d", resp.StatusCode)
+			continue
+		}
+
+		if resp.StatusCode >= 500 && resp.StatusCode <= 599 {
+			_ = resp.Body.Close()
+			lastErr = fmt.Errorf("下载安装包返回异常状态码: HTTP %d", resp.StatusCode)
+			continue
+		}
+
+		var expectedChunkBytes int64 = -1
+
+		switch resp.StatusCode {
+		case http.StatusOK:
+			if resp.ContentLength > maxInstallerBytes {
+				_ = resp.Body.Close()
+				return fmt.Errorf("%w（%d 字节）", errInstallerTooLarge, resp.ContentLength)
+			}
+			if offset > 0 {
+				if err := resetState(); err != nil {
+					_ = resp.Body.Close()
+					return err
+				}
+			}
+			if resp.ContentLength > 0 {
+				knownTotal = resp.ContentLength
+				expectedChunkBytes = resp.ContentLength
+			}
+			if etag := strings.TrimSpace(resp.Header.Get("ETag")); isStrongETag(etag) {
+				strongETag = etag
+			} else {
+				strongETag = ""
+			}
+
+		case http.StatusPartialContent:
+			if !usingRange {
+				_ = resp.Body.Close()
+				if err := resetState(); err != nil {
+					return err
+				}
+				lastErr = errors.New("服务器在未请求 Range 时返回 HTTP 206")
+				continue
+			}
+			start, end, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
+			if !ok || start != offset || total > maxInstallerBytes || (knownTotal > 0 && total != knownTotal) {
+				_ = resp.Body.Close()
+				if err := resetState(); err != nil {
+					return err
+				}
+				lastErr = fmt.Errorf("无效或不匹配的 Content-Range: %q", resp.Header.Get("Content-Range"))
+				continue
+			}
+			if respETag := strings.TrimSpace(resp.Header.Get("ETag")); respETag != "" && respETag != strongETag {
+				_ = resp.Body.Close()
+				if err := resetState(); err != nil {
+					return err
+				}
+				lastErr = errors.New("断点续传期间服务端 ETag 已变更")
+				continue
+			}
+			knownTotal = total
+			expectedChunkBytes = end - start + 1
+			if _, err := out.Seek(offset, io.SeekStart); err != nil {
+				_ = resp.Body.Close()
+				return fmt.Errorf("定位临时安装包偏移失败: %w", err)
+			}
+
+		default:
+			_ = resp.Body.Close()
+			return fmt.Errorf("下载安装包返回异常状态码: HTTP %d", resp.StatusCode)
+		}
+
+		displayTotal := knownTotal
+		if displayTotal <= 0 {
+			displayTotal = hintTotal
+		}
+
+		written, streamErr := streamRangeWithIdleTimeout(
+			ctx,
+			resp.Body,
+			out,
+			offset,
+			displayTotal,
+			downloadIdleTimeout,
+			onProgress,
+		)
+		_ = resp.Body.Close()
+
+		fi, statErr = out.Stat()
+		if statErr != nil {
+			return fmt.Errorf("读取临时安装包状态失败: %w", statErr)
+		}
+		offset = fi.Size()
+
+		if streamErr != nil {
+			if ctx.Err() != nil {
+				return fmt.Errorf("下载中断: %w", ctx.Err())
+			}
+			if errors.Is(streamErr, errInstallerTooLarge) {
+				return streamErr
+			}
+			lastErr = streamErr
+			continue
+		}
+
+		if expectedChunkBytes >= 0 && written < expectedChunkBytes {
+			lastErr = fmt.Errorf("下载中断: %w", io.ErrUnexpectedEOF)
+			continue
+		}
+		if knownTotal > 0 && offset < knownTotal {
+			lastErr = fmt.Errorf("下载中断: %w", io.ErrUnexpectedEOF)
+			continue
+		}
+
+		completed = true
+		break
+	}
+
+	if !completed {
+		if lastErr != nil {
+			return lastErr
+		}
+		return errors.New("下载安装包失败：已达到最大重试次数")
 	}
 
 	if err := out.Sync(); err != nil {
 		return fmt.Errorf("刷新安装包落盘失败: %w", err)
 	}
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("关闭临时安装包失败: %w", err)
+	}
+	closed = true
+
+	displayTotal := knownTotal
+	if displayTotal <= 0 {
+		displayTotal = hintTotal
+	}
 	if onProgress != nil {
-		onProgress(DownloadProgress{Downloaded: downloaded, Total: total})
+		onProgress(DownloadProgress{Downloaded: offset, Total: displayTotal})
 	}
 
-	actual := hex.EncodeToString(hasher.Sum(nil))
-	if actual != strings.ToLower(expectedSHA256) {
-		return fmt.Errorf("安装包 SHA-256 校验失败（文件可能已损坏或被篡改）")
+	if err := VerifyFileSHA256(destPath, expectedSHA256); err != nil {
+		_ = os.Remove(destPath)
+		return fmt.Errorf("%w: %v", errSHA256Mismatch, err)
 	}
 	return nil
 }
 
-var errDownloadIdleTimeout = errors.New("下载连接长时间无响应（超时）")
-
-func streamWithIdleTimeout(
+func streamRangeWithIdleTimeout(
 	ctx context.Context,
 	body io.ReadCloser,
 	out io.Writer,
-	hasher io.Writer,
+	baseOffset int64,
 	total int64,
 	idleTimeout time.Duration,
 	onProgress func(DownloadProgress),
 ) (int64, error) {
-	// 通过单个空闲定时器与 context.AfterFunc 关闭底层 resp.Body 来中断阻塞 Read，
-	// 避免每次 32 KiB 分块读取都创建 goroutine、channel 和 time.Timer。
+	remainingLimit := maxInstallerBytes - baseOffset
+	if remainingLimit < 0 {
+		return 0, errInstallerTooLarge
+	}
+
 	stopCancel := context.AfterFunc(ctx, func() {
 		_ = body.Close()
 	})
@@ -789,9 +1320,9 @@ func streamWithIdleTimeout(
 		mu.Unlock()
 	}()
 
-	limited := io.LimitReader(body, maxInstallerBytes+1)
+	limited := io.LimitReader(body, remainingLimit+1)
 	buf := make([]byte, 32*1024)
-	var downloaded int64
+	var written int64
 	lastReport := time.Time{}
 
 	for {
@@ -803,17 +1334,17 @@ func streamWithIdleTimeout(
 				idleTimer.Reset(idleTimeout)
 			}
 			mu.Unlock()
-			downloaded += int64(n)
-			if downloaded > maxInstallerBytes {
-				return downloaded, errors.New("安装包体积超出 512 MB 安全上限，已中止下载")
+			written += int64(n)
+			if baseOffset+written > maxInstallerBytes {
+				return written, errInstallerTooLarge
 			}
 			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
-				return downloaded, fmt.Errorf("写入安装包失败: %w", writeErr)
+				return written, fmt.Errorf("写入安装包失败: %w", writeErr)
 			}
-			_, _ = hasher.Write(buf[:n])
-			if onProgress != nil && (time.Since(lastReport) >= 100*time.Millisecond || (total > 0 && downloaded >= total)) {
+			currentTotal := baseOffset + written
+			if onProgress != nil && (time.Since(lastReport) >= 100*time.Millisecond || (total > 0 && currentTotal >= total)) {
 				lastReport = time.Now()
-				onProgress(DownloadProgress{Downloaded: downloaded, Total: total})
+				onProgress(DownloadProgress{Downloaded: currentTotal, Total: total})
 			}
 		}
 		if readErr != nil {
@@ -821,18 +1352,34 @@ func streamWithIdleTimeout(
 				break
 			}
 			if ctx.Err() != nil {
-				return downloaded, fmt.Errorf("下载中断: %w", ctx.Err())
+				return written, fmt.Errorf("下载中断: %w", ctx.Err())
 			}
 			mu.Lock()
 			timedOut := idleTimedOut
 			mu.Unlock()
 			if timedOut {
-				return downloaded, fmt.Errorf("下载中断: %w", errDownloadIdleTimeout)
+				return written, fmt.Errorf("下载中断: %w", errDownloadIdleTimeout)
 			}
-			return downloaded, fmt.Errorf("下载中断: %w", readErr)
+			return written, fmt.Errorf("下载中断: %w", readErr)
 		}
 	}
-	return downloaded, nil
+	return written, nil
+}
+
+func streamWithIdleTimeout(
+	ctx context.Context,
+	body io.ReadCloser,
+	out io.Writer,
+	hasher io.Writer,
+	total int64,
+	idleTimeout time.Duration,
+	onProgress func(DownloadProgress),
+) (int64, error) {
+	writer := out
+	if hasher != nil {
+		writer = io.MultiWriter(out, hasher)
+	}
+	return streamRangeWithIdleTimeout(ctx, body, writer, 0, total, idleTimeout, onProgress)
 }
 
 // ParseChecksumForFile 按行严格解析 checksums.txt，规范化 "./" 前缀后要求目标文件名精确唯一命中。
@@ -912,19 +1459,21 @@ func (c *ReleaseClient) loadCache() *releaseCacheRecord {
 	if err := json.Unmarshal(data, &rec); err != nil {
 		return nil
 	}
-	if rec.SchemaVersion != releaseCacheSchema || rec.LatestRelease == nil || rec.ETag == "" {
+	if rec.SchemaVersion != releaseCacheSchema || rec.LatestRelease == nil || rec.ETag == "" || rec.Source == "" {
 		return nil
 	}
 	return &rec
 }
 
-func (c *ReleaseClient) saveCache(etag string, info *ReleaseInfo) {
+func (c *ReleaseClient) saveCache(source, manifestURL, etag string, info *ReleaseInfo) {
 	path := c.cachePath()
-	if path == "" || etag == "" || info == nil {
+	if path == "" || etag == "" || info == nil || source == "" {
 		return
 	}
 	rec := releaseCacheRecord{
 		SchemaVersion: releaseCacheSchema,
+		Source:        source,
+		ManifestURL:   manifestURL,
 		ETag:          etag,
 		LatestRelease: info,
 		CheckedAt:     time.Now().UTC(),

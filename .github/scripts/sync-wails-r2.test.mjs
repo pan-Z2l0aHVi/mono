@@ -1,30 +1,65 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
 import {
+  DEFAULT_R2_PUBLIC_BASE_URL,
   buildR2ReleaseManifest,
-  createAwsR2Uploader,
+  createAwsR2Client,
   normalizePublicBaseUrl,
   syncWailsReleaseToR2
 } from './sync-wails-r2.mjs'
 
-await test('buildR2ReleaseManifest normalizes trailing slash and builds direct R2 URLs', () => {
+const TEST_ENDPOINT = 'https://r2.example.com'
+
+function sha256Hex(text) {
+  return createHash('sha256').update(text).digest('hex')
+}
+
+async function writeReleaseFixtures(dir, version) {
+  const files = {
+    [`interweave-${version}-macos-arm64.dmg`]: `dmg-bytes-${version}`,
+    [`interweave-${version}-windows-x64.exe`]: `exe-bytes-${version}`,
+    [`interweave-${version}-linux-x64.deb`]: `deb-bytes-${version}`
+  }
+  const checksumLines = []
+  const digests = new Map()
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(path.join(dir, name), content)
+    const digest = sha256Hex(content)
+    digests.set(name, digest)
+    checksumLines.push(`${digest}  ${name}`)
+  }
+  const checksumsContent = `${checksumLines.join('\n')}\n`
+  await writeFile(path.join(dir, 'checksums.txt'), checksumsContent)
+  digests.set('checksums.txt', sha256Hex(checksumsContent))
+  return digests
+}
+
+await test('buildR2ReleaseManifest normalizes trailing slash and embeds sha256 + releaseNotes', () => {
   const sizes = new Map([
     ['interweave-0.1.9-macos-arm64.dmg', 10_115_649],
     ['interweave-0.1.9-windows-x64.exe', 29_071_360],
     ['interweave-0.1.9-linux-x64.deb', 10_768_192],
     ['checksums.txt', 295]
   ])
+  const digests = new Map([
+    ['interweave-0.1.9-macos-arm64.dmg', 'a'.repeat(64)],
+    ['interweave-0.1.9-windows-x64.exe', 'b'.repeat(64)],
+    ['interweave-0.1.9-linux-x64.deb', 'c'.repeat(64)]
+  ])
 
   const manifest = buildR2ReleaseManifest({
     repository: 'pan-Z2l0aHVi/mono',
     version: '0.1.9',
-    publicBaseUrl: 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/',
+    publicBaseUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/`,
     sizes,
+    digests,
+    releaseNotes: '## What changed\n- Faster updates',
     publishedAt: '2026-12-22T00:00:00.000Z'
   })
 
@@ -33,131 +68,168 @@ await test('buildR2ReleaseManifest normalizes trailing slash and builds direct R
     tagName: 'interweave/v0.1.9',
     releaseUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases/tag/interweave%2Fv0.1.9',
     publishedAt: '2026-12-22T00:00:00.000Z',
+    releaseNotes: '## What changed\n- Faster updates',
     macosAsset: {
       name: 'interweave-0.1.9-macos-arm64.dmg',
-      downloadUrl:
-        'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg',
-      sizeBytes: 10_115_649
+      downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg`,
+      sizeBytes: 10_115_649,
+      sha256: 'a'.repeat(64)
     },
     windowsAsset: {
       name: 'interweave-0.1.9-windows-x64.exe',
-      downloadUrl:
-        'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/interweave/v0.1.9/interweave-0.1.9-windows-x64.exe',
-      sizeBytes: 29_071_360
+      downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-windows-x64.exe`,
+      sizeBytes: 29_071_360,
+      sha256: 'b'.repeat(64)
     },
     linuxAsset: {
       name: 'interweave-0.1.9-linux-x64.deb',
-      downloadUrl:
-        'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/interweave/v0.1.9/interweave-0.1.9-linux-x64.deb',
-      sizeBytes: 10_768_192
+      downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/interweave-0.1.9-linux-x64.deb`,
+      sizeBytes: 10_768_192,
+      sha256: 'c'.repeat(64)
     },
     checksumsAsset: {
       name: 'checksums.txt',
-      downloadUrl: 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev/interweave/v0.1.9/checksums.txt',
+      downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/checksums.txt`,
       sizeBytes: 295
     }
   })
 })
 
-await test('syncWailsReleaseToR2 uploads binaries with attachment disposition before latest.json', async () => {
+await test('syncWailsReleaseToR2 uploads immutable assets before conditional latest.json write', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-test-'))
   try {
-    await writeFile(path.join(dir, 'interweave-0.1.9-macos-arm64.dmg'), 'dmg-bytes')
-    await writeFile(path.join(dir, 'interweave-0.1.9-windows-x64.exe'), 'exe-bytes')
-    await writeFile(path.join(dir, 'interweave-0.1.9-linux-x64.deb'), 'deb-bytes')
-    await writeFile(path.join(dir, 'checksums.txt'), 'abc  interweave-0.1.9-macos-arm64.dmg\n')
+    await writeReleaseFixtures(dir, '0.1.9')
 
-    const uploads = []
+    const immutableUploads = []
+    const pointerPuts = []
     let latestJsonBody = ''
-    const uploader = {
-      async uploadFile(entry) {
-        uploads.push(entry)
-        if (entry.objectKey === 'interweave/latest.json') {
-          latestJsonBody = await readFile(entry.localPath, 'utf8')
-        }
+    const client = {
+      async uploadImmutableAsset(entry) {
+        immutableUploads.push(entry)
+        return { skipped: false, sha256: entry.expectedSha256, sizeBytes: entry.expectedSizeBytes }
+      },
+      async getObject(key) {
+        assert.equal(key, 'interweave/latest.json')
+        return null
+      },
+      async putObject(entry) {
+        pointerPuts.push(entry)
+        latestJsonBody = await readFile(entry.localPath, 'utf8')
+        return { etag: '"etag-1"' }
       }
     }
 
-    const manifest = await syncWailsReleaseToR2({
+    const result = await syncWailsReleaseToR2({
       repository: 'pan-Z2l0aHVi/mono',
       version: '0.1.9',
       assetsDirectory: dir,
-      publicBaseUrl: 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev',
-      uploader,
-      publishedAt: '2026-12-22T00:00:00.000Z'
+      publicBaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
+      client,
+      releaseNotes: 'Release notes',
+      publishedAt: '2026-12-22T00:00:00.000Z',
+      retryOptions: { baseDelayMs: 0 }
     })
 
-    assert.equal(uploads.length, 5)
+    assert.equal(result.updatedLatest, true)
     assert.deepEqual(
-      uploads.map(item => item.objectKey),
+      immutableUploads.map(item => item.objectKey),
       [
         'interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg',
         'interweave/v0.1.9/interweave-0.1.9-windows-x64.exe',
         'interweave/v0.1.9/interweave-0.1.9-linux-x64.deb',
-        'interweave/v0.1.9/checksums.txt',
-        'interweave/latest.json'
+        'interweave/v0.1.9/checksums.txt'
       ]
     )
-    assert.equal(uploads[0].contentDisposition, 'attachment; filename="interweave-0.1.9-macos-arm64.dmg"')
-    assert.equal(uploads[1].contentDisposition, 'attachment; filename="interweave-0.1.9-windows-x64.exe"')
-    assert.equal(uploads[2].contentDisposition, 'attachment; filename="interweave-0.1.9-linux-x64.deb"')
-    assert.equal(uploads[3].contentDisposition, undefined)
-    assert.equal(uploads[4].cacheControl, 'public, max-age=300')
-    assert.deepEqual(JSON.parse(latestJsonBody), manifest)
+    assert.equal(pointerPuts.length, 1)
+    assert.equal(pointerPuts[0].ifNoneMatch, '*')
+    assert.equal(pointerPuts[0].cacheControl, 'public, max-age=300')
+    assert.deepEqual(JSON.parse(latestJsonBody), result.manifest)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-await test('createAwsR2Uploader passes endpoint-url and S3 credentials to aws cli', () => {
-  const calls = []
-  const uploader = createAwsR2Uploader({
-    endpoint: 'https://account.r2.cloudflarestorage.com',
-    bucket: 'interweave-downloads',
-    accessKeyId: 'test-key',
-    secretAccessKey: 'test-secret',
-    spawn(cmd, args, options) {
-      calls.push({ cmd, args, env: options.env })
-      return { status: 0, stdout: '', stderr: '' }
+await test('syncWailsReleaseToR2 retries on 412 and does not downgrade latest.json when newer version exists', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-guard-'))
+  try {
+    await writeReleaseFixtures(dir, '0.1.8')
+
+    let getCount = 0
+    let putCount = 0
+    const client = {
+      async uploadImmutableAsset() {
+        return { skipped: false }
+      },
+      async getObject() {
+        getCount += 1
+        if (getCount === 1) {
+          return { body: JSON.stringify({ version: 'v0.1.7' }), etag: '"etag-old"' }
+        }
+        return { body: JSON.stringify({ version: 'v0.1.9' }), etag: '"etag-newer"' }
+      },
+      async putObject(entry) {
+        putCount += 1
+        assert.equal(entry.ifMatch, '"etag-old"')
+        const err = new Error('PreconditionFailed (412)')
+        err.diagnostic = 'PreconditionFailed'
+        throw err
+      }
     }
-  })
 
-  uploader.uploadFile({
-    localPath: '/tmp/interweave.dmg',
-    objectKey: 'interweave/v0.1.9/interweave.dmg',
-    contentType: 'application/octet-stream',
-    cacheControl: 'public, max-age=31536000, immutable',
-    contentDisposition: 'attachment; filename="interweave.dmg"'
-  })
+    const result = await syncWailsReleaseToR2({
+      repository: 'pan-Z2l0aHVi/mono',
+      version: '0.1.8',
+      assetsDirectory: dir,
+      publicBaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
+      client,
+      retryOptions: { baseDelayMs: 0 }
+    })
 
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0].cmd, 'aws')
-  assert.deepEqual(calls[0].args, [
-    's3',
-    'cp',
-    '/tmp/interweave.dmg',
-    's3://interweave-downloads/interweave/v0.1.9/interweave.dmg',
-    '--endpoint-url',
-    'https://account.r2.cloudflarestorage.com',
-    '--content-type',
-    'application/octet-stream',
-    '--cache-control',
-    'public, max-age=31536000, immutable',
-    '--only-show-errors',
-    '--content-disposition',
-    'attachment; filename="interweave.dmg"'
-  ])
-  assert.equal(calls[0].env.AWS_ACCESS_KEY_ID, 'test-key')
-  assert.equal(calls[0].env.AWS_SECRET_ACCESS_KEY, 'test-secret')
-  assert.equal(calls[0].env.AWS_DEFAULT_REGION, 'auto')
+    assert.equal(result.updatedLatest, false)
+    assert.equal(result.reason, 'older-than-latest')
+    assert.equal(getCount, 2)
+    assert.equal(putCount, 1)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+await test('syncWailsReleaseToR2 rejects checksums.txt mismatch before uploading anything', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-badsum-'))
+  try {
+    await writeReleaseFixtures(dir, '0.1.9')
+    await writeFile(path.join(dir, 'interweave-0.1.9-macos-arm64.dmg'), 'tampered-bytes')
+
+    let uploaded = false
+    const client = {
+      async uploadImmutableAsset() {
+        uploaded = true
+      }
+    }
+
+    await assert.rejects(
+      () =>
+        syncWailsReleaseToR2({
+          repository: 'pan-Z2l0aHVi/mono',
+          version: '0.1.9',
+          assetsDirectory: dir,
+          publicBaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
+          client
+        }),
+      /checksum mismatch/
+    )
+    assert.equal(uploaded, false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 await test('rejects invalid R2 URLs and bucket names', () => {
   assert.throws(() => normalizePublicBaseUrl('http://insecure.example.com'), /https:\/\//)
   assert.throws(
     () =>
-      createAwsR2Uploader({
-        endpoint: 'http://insecure.r2.cloudflarestorage.com',
+      createAwsR2Client({
+        endpoint: 'http://insecure.example.com',
         bucket: 'valid-bucket',
         accessKeyId: 'k',
         secretAccessKey: 's'
@@ -166,8 +238,8 @@ await test('rejects invalid R2 URLs and bucket names', () => {
   )
   assert.throws(
     () =>
-      createAwsR2Uploader({
-        endpoint: 'https://account.r2.cloudflarestorage.com',
+      createAwsR2Client({
+        endpoint: TEST_ENDPOINT,
         bucket: 'INVALID_BUCKET',
         accessKeyId: 'k',
         secretAccessKey: 's'
@@ -176,24 +248,75 @@ await test('rejects invalid R2 URLs and bucket names', () => {
   )
 })
 
-await test('CLI skips cleanly with exit code 0 when R2 env vars are missing', () => {
+await test('CLI skips cleanly with exit code 0 when all 4 S3 env vars are missing, fails on partial config', () => {
   const scriptPath = path.resolve(import.meta.dirname, 'sync-wails-r2.mjs')
-  const result = spawnSync(process.execPath, [scriptPath], {
+  const skipped = spawnSync(process.execPath, [scriptPath], {
     cwd: path.resolve(import.meta.dirname, '../..'),
     encoding: 'utf8',
     env: {
       PATH: process.env.PATH ?? '',
       GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
       VERSION: '0.1.9',
-      R2_PUBLIC_BASE_URL: 'https://pub-fe49512858e84a0c900227d3a9c9404a.r2.dev'
+      R2_PUBLIC_BASE_URL: DEFAULT_R2_PUBLIC_BASE_URL
     }
   })
 
-  assert.equal(result.status, 0)
+  assert.equal(skipped.status, 0)
   assert.match(
-    result.stdout,
+    skipped.stdout,
     /Skipping Cloudflare R2 sync: missing R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY/
   )
+
+  const partial = spawnSync(process.execPath, [scriptPath], {
+    cwd: path.resolve(import.meta.dirname, '../..'),
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH ?? '',
+      GITHUB_REPOSITORY: 'pan-Z2l0aHVi/mono',
+      VERSION: '0.1.9',
+      R2_ENDPOINT: TEST_ENDPOINT,
+      R2_PUBLIC_BASE_URL: DEFAULT_R2_PUBLIC_BASE_URL
+    }
+  })
+  assert.equal(partial.status, 1)
+  assert.match(partial.stderr, /Partial Cloudflare R2 configuration/)
+})
+
+await test('syncWailsReleaseToR2 skips latest.json update for prerelease versions', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-pre-'))
+  try {
+    await writeReleaseFixtures(dir, '0.2.0-beta.1')
+    const uploadedKeys = []
+    let pointerTouched = false
+    const client = {
+      async uploadImmutableAsset(entry) {
+        uploadedKeys.push(entry.objectKey)
+        return { skipped: false }
+      },
+      async getObject() {
+        pointerTouched = true
+        return null
+      },
+      async putObject() {
+        pointerTouched = true
+        return { etag: '"e1"' }
+      }
+    }
+
+    const result = await syncWailsReleaseToR2({
+      repository: 'pan-Z2l0aHVi/mono',
+      version: '0.2.0-beta.1',
+      assetsDirectory: dir,
+      publicBaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
+      client
+    })
+    assert.equal(result.updatedLatest, false)
+    assert.equal(result.reason, 'prerelease')
+    assert.equal(pointerTouched, false)
+    assert.equal(uploadedKeys.length, 4)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 console.log('.github/scripts/sync-wails-r2.test.mjs: all assertions passed')
