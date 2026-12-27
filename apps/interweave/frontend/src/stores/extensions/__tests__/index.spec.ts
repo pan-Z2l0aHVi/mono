@@ -249,8 +249,9 @@ describe('useExtensionsStore', () => {
       backendList = [uninstalledExt]
     })
 
+    const listMock = vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i })))
     const rt = makeRuntime({
-      list: vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i }))),
+      list: listMock,
       uninstall: uninstallMock,
       onEvent: listener => {
         listenerBox.current = listener
@@ -274,7 +275,8 @@ describe('useExtensionsStore', () => {
     expect(store.items[0]?.installed).toBe(false)
     expect(store.items[0]?.enabled).toBe(false)
 
-    // 后端广播 uninstalled 事件：必须保留 dirty 标记且不得 bump 资产版本
+    // 后端广播 uninstalled 事件：必须触发列表刷新、保留 dirty 标记且不得 bump 资产版本
+    const listCallsBeforeEvent = listMock.mock.calls.length
     listenerBox.current?.({
       action: 'uninstalled',
       revision: 25,
@@ -282,6 +284,7 @@ describe('useExtensionsStore', () => {
     })
     await Promise.resolve()
     await Promise.resolve()
+    expect(listMock).toHaveBeenCalledTimes(listCallsBeforeEvent + 1)
     expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
     expect(store.assetVersionMap['builtin.document-editor']).toBe(versionBefore)
 

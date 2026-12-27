@@ -2,4 +2,4 @@
 '@greypan/interweave-extension-sdk': minor
 ---
 
-Add `installed: boolean` to `ExtensionInfo`, plus optional `summary` and `locales` (`ExtensionManifestLocale`) to `ExtensionManifest` with `resolveExtensionManifestText(manifest, locale)` BCP-47 fallback helper.
+BREAKING: Add required `installed: boolean` field to `ExtensionState`, plus optional `summary` and `locales` (`ExtensionManifestLocale`) fields on `ExtensionManifest` with the `resolveExtensionManifestText(manifest, locale)` BCP-47 fallback helper.

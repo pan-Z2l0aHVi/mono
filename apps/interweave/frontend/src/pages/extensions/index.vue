@@ -15,6 +15,7 @@ import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
+import { useLingering } from '@/composables/use-lingering'
 import { currentLocale } from '@/i18n'
 import {
   resolveExtensionLogoUrl,
@@ -311,6 +312,8 @@ const activeExtension = computed<ExtensionState | null>(() => {
     null
   )
 })
+
+const drawerExtension = useLingering(() => activeExtension.value)
 
 watch(activeExtension, next => {
   if (!next && detailOpen.value) {
@@ -824,17 +827,17 @@ const compactCardClass =
       :open="detailOpen"
       :extension="activeExtension"
       :mobile="mobile"
-      :logo-url="activeExtension ? logoUrl(activeExtension) : null"
-      :installing="activeExtension ? isInstalling(activeExtension.manifest.id) : false"
+      :logo-url="drawerExtension ? logoUrl(drawerExtension) : null"
+      :installing="drawerExtension ? isInstalling(drawerExtension.manifest.id) : false"
       :install-progress="
-        activeExtension
-          ? getInstallProgress(activeExtension.manifest.id)
+        drawerExtension
+          ? getInstallProgress(drawerExtension.manifest.id)
           : { id: '', downloaded: 0, total: 0, percent: 0 }
       "
       :install-progress-text="
-        activeExtension ? formatInstallProgress(getInstallProgress(activeExtension.manifest.id)) : ''
+        drawerExtension ? formatInstallProgress(getInstallProgress(drawerExtension.manifest.id)) : ''
       "
-      :uninstalling="activeExtension ? uninstallingIds.has(activeExtension.manifest.id) : false"
+      :uninstalling="drawerExtension ? uninstallingIds.has(drawerExtension.manifest.id) : false"
       @update:open="handleDetailOpenChange"
       @install="handleInstallExtension"
       @uninstall="handleUninstallExtension"
