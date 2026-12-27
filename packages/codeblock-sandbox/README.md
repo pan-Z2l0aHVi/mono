@@ -6,7 +6,7 @@
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 
-> Framework-agnostic same-origin iframe codeblock sandbox: universal protocol core, headless host SDK, guest client runtime, and Vite code-splitting plugin.
+> Framework-free same-origin iframe code sandbox with a shared protocol, host SDK, iframe client runtime, and Vite code-splitting plugin.
 
 English | [简体中文](./README.CN.md)
 
@@ -14,13 +14,13 @@ English | [简体中文](./README.CN.md)
 
 ## Features
 
-- **Layered SDK architecture**:
-  - `@greypan/codeblock-sandbox/core`: Platform-agnostic protocol types, runtime guards, URL builders, height clamping, and safe console serialization.
-  - `@greypan/codeblock-sandbox`: Headless Host SDK (`createSandboxHost` & `defineSandboxHost`) with single-call `attach(frame)` lifecycle, `withAutoHeight`, `withLoadTimeout`, and `withHostConsoleBridge`.
-  - `@greypan/codeblock-sandbox/client`: Guest iframe runtime (`mountSandboxClient` & `defineSandboxClient`) with one-time URL parameter snapshotting, `ResizeObserver`, error capture, and `withClientConsoleBridge`.
+- Four focused entry points:
+  - `@greypan/codeblock-sandbox/core`: Shared protocol types and guards, URL helpers, height clamping, and safe console serialization.
+  - `@greypan/codeblock-sandbox`: Headless host SDK (`createSandboxHost` and `defineSandboxHost`) with single-call `attach(frame)`, auto-height, load timeouts, and console bridging.
+  - `@greypan/codeblock-sandbox/client`: Iframe client runtime (`mountSandboxClient` and `defineSandboxClient`) with one-time URL param snapshotting, `ResizeObserver`, error capture, and `withClientConsoleBridge`.
   - `@greypan/codeblock-sandbox/vite`: Vite plugin (`codeblockSandbox`) for on-demand chunk splitting and sandbox HTML generation.
-- **Composable via `@greypan/js-kit` `definePlugin`**: Use `createSandboxHost` / `mountSandboxClient` out of the box, or compose custom capabilities with `defineSandboxHost` / `defineSandboxClient`.
-- **Automatic console negotiation**: Enable `consoleBridge: true` (or `{ onConsole }`) on the Host to automatically negotiate `console=1` with the Guest without touching the Vite config.
+- Composable with `definePlugin` from `@greypan/js-kit`. Use `createSandboxHost` and `mountSandboxClient` for standard setups, or switch to `defineSandboxHost` and `defineSandboxClient` to add custom plugins.
+- Opt-in console bridging. Enabling `consoleBridge: true` (or `{ onConsole }`) on the host appends `console=1` so the iframe only intercepts logs when requested, with no Vite config changes.
 
 ## Install
 
@@ -128,9 +128,9 @@ host.ping()
 
 ## Documentation
 
-- [Host SDK](./docs/host.md) — `createSandboxHost`, single-call `attach`, `withLoadTimeout`, and `withHostConsoleBridge`
-- [Client Runtime](./docs/client.md) — `mountSandboxClient`, deferred `ready` handshake, and `withClientConsoleBridge`
-- [Vite Plugin](./docs/vite.md) — Custom `entries`, `*.meta.js` scanning, and `clientEntry` normalization
+- [Host SDK](./docs/host.md): `createSandboxHost`, single-call `attach`, `withLoadTimeout`, and `withHostConsoleBridge`
+- [Client runtime](./docs/client.md): `mountSandboxClient`, deferred `ready` handshake, and `withClientConsoleBridge`
+- [Vite plugin](./docs/vite.md): Custom `entries`, `*.meta.js` scanning, and `clientEntry` normalization
 
 ## License
 

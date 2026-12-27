@@ -93,9 +93,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Vite 6+</strong>：当 <code>environment.config.consumer === 'server'</code> 时跳过。" },
-    { label: 'li', content: "<strong>Vite 5</strong>：当 <code>transform</code> 收到 <code>options.ssr === true</code> 时跳过。" },
-    { label: 'li', content: "<strong>Webpack</strong>：当 <code>target</code> 包含纯 Node 目标（<code>'node'</code>、<code>'async-node'</code> 及带版本号变体如 <code>'node18.12'</code> / <code>'async-node20'</code>，含数组形式）时跳过；浏览器或混合目标（<code>'web'</code>、<code>false</code>、<code>'node-webkit'</code>）仍正常注入。" }
+    { label: 'li', content: "Vite 6+ 在 <code>environment.config.consumer === 'server'</code> 时跳过。" },
+    { label: 'li', content: "Vite 5 在 <code>transform</code> 收到 <code>options.ssr === true</code> 时跳过。" },
+    { label: 'li', content: "Webpack 在 <code>target</code> 包含纯 Node 目标（<code>'node'</code>、<code>'async-node'</code> 及带版本号变体如 <code>'node18.12'</code> / <code>'async-node20'</code>，含数组形式）时跳过；浏览器或混合目标（<code>'web'</code>、<code>false</code>、<code>'node-webkit'</code>）仍正常注入。" }
     ]
   },
   { label: 'h3', id: 'section-9', content: "支持的打包器" },
@@ -133,8 +133,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"./docs/module-transforms.CN.md\">模块转换</a> — Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式" },
-    { label: 'li', content: "<a href=\"./docs/html-injection.CN.md\">HTML 注入</a> — Vite <code>transformIndexHtml</code> 注入规则、忽略区域与边界说明" }
+    { label: 'li', content: "<a href=\"./docs/module-transforms.CN.md\">模块转换</a>：Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式" },
+    { label: 'li', content: "<a href=\"./docs/html-injection.CN.md\">HTML 注入</a>：Vite <code>transformIndexHtml</code> 注入规则、忽略区域与边界说明" }
     ]
   },
   { label: 'h2', id: 'section-11', content: "License" },

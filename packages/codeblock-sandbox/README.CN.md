@@ -6,7 +6,7 @@
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 
-> 框架无关的同源 iframe 代码块沙箱：跨平台协议核、无头 Host SDK、Guest 客户端运行时与 Vite 按需分包插件。
+> 不绑框架的同源 iframe 代码沙箱，包含共享协议、宿主 SDK、iframe 客户端运行时和 Vite 按需分包插件。
 
 [English](./README.md) | 简体中文
 
@@ -14,13 +14,13 @@
 
 ## 特性
 
-- **SDK 四层架构**：
-  - `@greypan/codeblock-sandbox/core`：平台无关协议类型与守卫、URL 参数编解码、高度钳制与安全 console 序列化。
-  - `@greypan/codeblock-sandbox`：无头 Host SDK（`createSandboxHost` / `defineSandboxHost`），提供一体化 `attach(frame)`、内置 `withAutoHeight`、`withLoadTimeout` 与 `withHostConsoleBridge`。
-  - `@greypan/codeblock-sandbox/client`：Guest iframe 运行时（`mountSandboxClient` / `defineSandboxClient`），启动参数一次性快照、`ResizeObserver`、错误捕获与 `withClientConsoleBridge`。
-  - `@greypan/codeblock-sandbox/vite`：Vite 按需分包与沙箱 HTML 生成插件（`codeblockSandbox`）。
-- **基于 `@greypan/js-kit` `definePlugin` 插件化**：90% 场景用 `createSandboxHost` / `mountSandboxClient` 开箱即用，进阶场景用 `defineSandboxHost` / `defineSandboxClient` 自由组合。
-- **Console 桥接按需协商**：Host 侧开启 `consoleBridge` 后自动注入 `console=1` 协商参数，Guest 侧按需激活拦截，未开启时零拦截副作用。
+- 按职责拆分四个入口：
+  - `@greypan/codeblock-sandbox/core`：跨平台通信协议、URL 参数编解码、高度限制和安全的 console 序列化。
+  - `@greypan/codeblock-sandbox`：不带 UI 的宿主 SDK（`createSandboxHost` / `defineSandboxHost`），提供 `attach(frame)` 一键挂载，以及内置的自动调高、加载超时和控制台桥接插件。
+  - `@greypan/codeblock-sandbox/client`：iframe 内运行的客户端（`mountSandboxClient` / `defineSandboxClient`），负责读取启动参数、监听尺寸变化、捕获错误和转发 console。
+  - `@greypan/codeblock-sandbox/vite`：Vite 插件（`codeblockSandbox`），负责按需分包和生成沙箱 HTML。
+- 基于 `@greypan/js-kit` 的 `definePlugin` 实现插件化。常见场景直接用 `createSandboxHost` 和 `mountSandboxClient` 即可，需要自定义能力时再改用 `defineSandboxHost` 和 `defineSandboxClient` 自由组合。
+- 控制台转发按需开启。宿主端打开 `consoleBridge` 后会自动带上 `console=1` 参数，iframe 端收到后再拦截日志；没开启时不会改动原生的 `console`。
 
 ## 安装
 
@@ -128,9 +128,9 @@ host.ping()
 
 ## 文档导航
 
-- [Host SDK](./docs/host.CN.md) — `createSandboxHost`、一体化 `attach`、`withLoadTimeout` 与 `withHostConsoleBridge`
-- [Client 运行时](./docs/client.CN.md) — `mountSandboxClient`、延迟 `ready` 握手与 `withClientConsoleBridge`
-- [Vite 插件](./docs/vite.CN.md) — 自定义 `entries`、`*.meta.js` 扫描与 `clientEntry` 路径规范化
+- [Host SDK](./docs/host.CN.md)：`createSandboxHost`、`attach` 生命周期、`withLoadTimeout` 与 `withHostConsoleBridge`
+- [Client 运行时](./docs/client.CN.md)：`mountSandboxClient`、延迟 `ready` 握手与 `withClientConsoleBridge`
+- [Vite 插件](./docs/vite.CN.md)：自定义 `entries`、`*.meta.js` 扫描与 `clientEntry` 路径规范化
 
 ## License
 

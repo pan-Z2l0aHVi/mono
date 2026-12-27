@@ -8,7 +8,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "框架无关的同源 iframe 代码块沙箱：跨平台协议核、无头 Host SDK、Guest 客户端运行时与 Vite 按需分包插件。" }
+    { label: 'p', content: "不绑框架的同源 iframe 代码沙箱，包含共享协议、宿主 SDK、iframe 客户端运行时和 Vite 按需分包插件。" }
     ]
   },
   { label: 'p', content: "<a href=\"./README.md\">English</a> | 简体中文" },
@@ -20,20 +20,20 @@ const meta = [
     {
       label: 'li',
       children: [
-      { label: 'p', content: "<strong>SDK 四层架构</strong>：" },
+      { label: 'p', content: "按职责拆分四个入口：" },
       {
         label: 'ul',
         children: [
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox/core</code>：平台无关协议类型与守卫、URL 参数编解码、高度钳制与安全 console 序列化。" },
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox</code>：无头 Host SDK（<code>createSandboxHost</code> / <code>defineSandboxHost</code>），提供一体化 <code>attach(frame)</code>、内置 <code>withAutoHeight</code>、<code>withLoadTimeout</code> 与 <code>withHostConsoleBridge</code>。" },
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox/client</code>：Guest iframe 运行时（<code>mountSandboxClient</code> / <code>defineSandboxClient</code>），启动参数一次性快照、<code>ResizeObserver</code>、错误捕获与 <code>withClientConsoleBridge</code>。" },
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox/vite</code>：Vite 按需分包与沙箱 HTML 生成插件（<code>codeblockSandbox</code>）。" }
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox/core</code>：跨平台通信协议、URL 参数编解码、高度限制和安全的 console 序列化。" },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox</code>：不带 UI 的宿主 SDK（<code>createSandboxHost</code> / <code>defineSandboxHost</code>），提供 <code>attach(frame)</code> 一键挂载，以及内置的自动调高、加载超时和控制台桥接插件。" },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox/client</code>：iframe 内运行的客户端（<code>mountSandboxClient</code> / <code>defineSandboxClient</code>），负责读取启动参数、监听尺寸变化、捕获错误和转发 console。" },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox/vite</code>：Vite 插件（<code>codeblockSandbox</code>），负责按需分包和生成沙箱 HTML。" }
         ]
       }
       ]
     },
-    { label: 'li', content: "<strong>基于 <code>@greypan/js-kit</code> <code>definePlugin</code> 插件化</strong>：90% 场景用 <code>createSandboxHost</code> / <code>mountSandboxClient</code> 开箱即用，进阶场景用 <code>defineSandboxHost</code> / <code>defineSandboxClient</code> 自由组合。" },
-    { label: 'li', content: "<strong>Console 桥接按需协商</strong>：Host 侧开启 <code>consoleBridge</code> 后自动注入 <code>console=1</code> 协商参数，Guest 侧按需激活拦截，未开启时零拦截副作用。" }
+    { label: 'li', content: "基于 <code>@greypan/js-kit</code> 的 <code>definePlugin</code> 实现插件化。常见场景直接用 <code>createSandboxHost</code> 和 <code>mountSandboxClient</code> 即可，需要自定义能力时再改用 <code>defineSandboxHost</code> 和 <code>defineSandboxClient</code> 自由组合。" },
+    { label: 'li', content: "控制台转发按需开启。宿主端打开 <code>consoleBridge</code> 后会自动带上 <code>console=1</code> 参数，iframe 端收到后再拦截日志；没开启时不会改动原生的 <code>console</code>。" }
     ]
   },
   { label: 'h2', id: 'section-3', content: "安装" },
@@ -112,9 +112,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"./docs/host.CN.md\">Host SDK</a> — <code>createSandboxHost</code>、一体化 <code>attach</code>、<code>withLoadTimeout</code> 与 <code>withHostConsoleBridge</code>" },
-    { label: 'li', content: "<a href=\"./docs/client.CN.md\">Client 运行时</a> — <code>mountSandboxClient</code>、延迟 <code>ready</code> 握手与 <code>withClientConsoleBridge</code>" },
-    { label: 'li', content: "<a href=\"./docs/vite.CN.md\">Vite 插件</a> — 自定义 <code>entries</code>、<code>*.meta.js</code> 扫描与 <code>clientEntry</code> 路径规范化" }
+    { label: 'li', content: "<a href=\"./docs/host.CN.md\">Host SDK</a>：<code>createSandboxHost</code>、<code>attach</code> 生命周期、<code>withLoadTimeout</code> 与 <code>withHostConsoleBridge</code>" },
+    { label: 'li', content: "<a href=\"./docs/client.CN.md\">Client 运行时</a>：<code>mountSandboxClient</code>、延迟 <code>ready</code> 握手与 <code>withClientConsoleBridge</code>" },
+    { label: 'li', content: "<a href=\"./docs/vite.CN.md\">Vite 插件</a>：自定义 <code>entries</code>、<code>*.meta.js</code> 扫描与 <code>clientEntry</code> 路径规范化" }
     ]
   },
   { label: 'h2', id: 'section-10', content: "License" },

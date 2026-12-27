@@ -6,16 +6,16 @@
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 
-> 零框架依赖的浏览器工具库，提供命名空间存储、可组合埋点上报、环境检测、DOM 指标、文件处理、剪贴板与同文档历史导航跟踪。
+> 不绑框架的浏览器工具库，涵盖命名空间存储、可组合埋点、环境检测、DOM 指标、文件处理、剪贴板和同文档历史导航。
 
 [English](./README.md) | 简体中文
 
 **在线文档：** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/browser-kit/getting-started)
 
-- **适用运行时**：现代浏览器（`Chrome >= 111`、`Edge >= 111`、`Safari / iOS >= 16.4`、`Firefox >= 128`）。
-- **零框架依赖**：不绑定 React、Vue 或 Angular 运行时。
-- **ESM-only 与 Tree-shakable**：纯 ES 模块发布，声明 `"sideEffects": false`，支持按子路径导入（`@greypan/browser-kit/<module>`）。
-- **完整 TypeScript 类型**：根入口与所有子路径均附带 `.d.ts` 类型声明。
+- 支持现代浏览器（`Chrome >= 111`、`Edge >= 111`、`Safari / iOS >= 16.4`、`Firefox >= 128`）。
+- 不绑定 React、Vue 或 Angular，任何前端项目都能直接用。
+- 纯 ES Module 发布，声明 `"sideEffects": false`，支持按子路径导入（`@greypan/browser-kit/<module>`）。
+- 根入口和所有子路径都自带完整的 `.d.ts` 类型声明。
 
 ## 安装
 
@@ -117,22 +117,22 @@ stop()
 | -------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `@greypan/browser-kit/storage`         | `defineStorage`、`defineLocal`、`defineSession`、`local`、`session`                                | 可扩展的 `localStorage` / `sessionStorage`：命名空间、TTL 过期、配额清理与跨标签页 `watch()` | [`docs/storage.CN.md`](./docs/storage.CN.md)         |
 | `@greypan/browser-kit/tracker`         | `defineTracker`、`defineBatchTrack`、`defineOfflineRestore`、`defineLastWords`、`definePageErrors` | 可组合埋点队列：批量聚合、64 KB 分片、离线恢复、页面退出冲刷与页面错误收集                   | [`docs/tracker.CN.md`](./docs/tracker.CN.md)         |
-| `@greypan/browser-kit/env`             | `env`、`canUseDOM`、`isBrowserOrWorker`                                                            | 动态 DOM/Worker 运行时守卫与惰性 UA/特性检测（系统、浏览器、WebView、iframe、PWA 与 SSR）    | [`docs/env.CN.md`](./docs/env.CN.md)                 |
+| `@greypan/browser-kit/env`             | `env`、`canUseDOM`、`isBrowserOrWorker`                                                            | DOM/Worker 运行时判断，以及按需读取的系统、浏览器、WebView、iframe、PWA 与 SSR 检测          | [`docs/env.CN.md`](./docs/env.CN.md)                 |
 | `@greypan/browser-kit/dom`             | `getViewportSize`、`getRootScrollTop`、`getRootScrollLeft`                                         | 读取视口尺寸与根滚动偏移，带 SSR 降级                                                        | [`docs/dom.CN.md`](./docs/dom.CN.md)                 |
-| `@greypan/browser-kit/expanding-field` | `bindExpandingField`（`ExpandingFieldBinding`、`ExpandingFieldHandle`）                            | 协调工具条展开式字段（搜索框、筛选框）的焦点归还、外点/失焦收起、同级控件点击与 Escape 退出  | —                                                    |
+| `@greypan/browser-kit/expanding-field` | `bindExpandingField`（`ExpandingFieldBinding`、`ExpandingFieldHandle`）                            | 协调工具条展开式字段（搜索框、筛选框）的焦点归还、外点/失焦收起、同级控件点击与 Escape 退出  | -                                                    |
 | `@greypan/browser-kit/file`            | `downloadFile`、`getImageInfo`、`isValidBase64`、`base64ToFile`、`fileToBase64`、`isSameFileType`  | 流式文件下载（含进度回调）、图片宽高读取、Base64 互转与文件头 Magic Number 类型校验          | [`docs/file.CN.md`](./docs/file.CN.md)               |
-| `@greypan/browser-kit/copy`            | `copyToClipboard`                                                                                  | 字符串与 `Blob` 写入剪贴板，支持自定义 MIME 与降级链路                                       | [`docs/copy.CN.md`](./docs/copy.CN.md)               |
+| `@greypan/browser-kit/copy`            | `copyToClipboard`                                                                                  | 把字符串或 `Blob` 写入剪贴板，支持自定义 MIME 和兼容回退                                     | [`docs/copy.CN.md`](./docs/copy.CN.md)               |
 | `@greypan/browser-kit/history-nav`     | `defineHistoryNav`                                                                                 | 只读同文档导航栈跟踪（`canGoBack`、`canGoForward`、`entries()`）                             | [`docs/history-nav.CN.md`](./docs/history-nav.CN.md) |
 
 ## 兼容性与使用边界
 
-- **SSR 行为**：`dom` 工具函数返回 `0` / `{ width: 0, height: 0 }`，`defineHistoryNav()` 返回空操作实例，所有 `env` 属性在无 `window`/`navigator` 时均安全可读不抛错（`env.isSsr` 与 `env.isDesktop` 返回 `true`，其余标志返回 `false`），`storage` 读写与 `watch()` 静默降级不抛错，Tracker 生命周期插件（`defineLastWords`、`defineOfflineRestore`、`definePageErrors`）空转并保留 `stop()` 契约。其余纯浏览器操作（`file`、`copy`）需在浏览器端调用。
-- **受限存储与配额**：在隐私模式或沙箱 iframe 中访问 `localStorage` / `sessionStorage` 抛出 `SecurityError` 时，`storage.set()` 返回 `false`，`storage.get()` 返回默认值。遇到 `QuotaExceededError` 时，`storage.set()` 会自动清理当前命名空间内的过期键并重试一次。`defineTracker()` 在持久化失败时降级为内存队列（at-least-once 语义）。
-- **`storage.watch()` 仅触发于跨标签页**：浏览器原生 `storage` 事件只在同源其他标签页触发，不会在当前调用 `set()` 的标签页触发。同标签页通知请改用 `BroadcastChannel` 或应用状态。
-- **Tracker 传输与跨域**：内置默认传输优先调用 `navigator.sendBeacon()`，被拒收或异常时降级到 `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })`。两条路径均以 `text/plain` 发送 JSON 字符串以避免跨域预检；如需替换，可在 `defineTracker()` 中传入自定义 `transport`。
-- **同源多 Tracker 隔离**：同一页面存在多个 Tracker 实例时，请为每个实例传入不同的 `persistenceKey`，避免共用同一个 `localStorage` 队列键（`tracker:queue:<persistenceKey>`）。
-- **剪贴板降级**：`copyToClipboard()` 内部委托给 `copy-to-clipboard`，安全上下文下优先使用 `navigator.clipboard`，否则回退到 `document.execCommand('copy')`。传入 `Blob` 时自动读取文本内容，并按 `options.format || blob.type || 'text/plain'` 确定 MIME 类型。
-- **历史导航范围**：`defineHistoryNav()` 是幂等单例，在旁路栈中跟踪同文档导航（`pushState`、`replaceState`、`popstate`、`hashchange`），通过 `sessionStorage` 持久化（受限时降级为内存态），不会向 `history.state` 写入任何字段。整页跨文档跳转与 `'reload'` 类型检测不在其职责内。调用 `dispose()` 可还原原生 `history.pushState` 与 `history.replaceState`。
+- SSR 行为：`dom` 工具返回 `0` 或 `{ width: 0, height: 0 }`，`defineHistoryNav()` 返回空操作实例，所有 `env` 属性在缺少 `window` 或 `navigator` 时都能安全读取（`env.isSsr` 和 `env.isDesktop` 为 `true`，其余为 `false`）。`storage` 的读写和 `watch()` 会静默跳过不抛错，Tracker 生命周期插件（`defineLastWords`、`defineOfflineRestore`、`definePageErrors`）不做任何操作，但保留 `stop()` 方法。`file` 和 `copy` 仅限浏览器端使用。
+- 受限存储与配额：在隐私模式或沙箱 iframe 中，访问 `localStorage` 或 `sessionStorage` 可能会抛出 `SecurityError`。此时 `storage.set()` 返回 `false`，`storage.get()` 返回默认值。遇到 `QuotaExceededError` 时，`storage.set()` 会自动清理当前命名空间下的过期键并重试一次。`defineTracker()` 在持久化失败时会退回内存队列（至少投递一次）。
+- `storage.watch()` 只跨标签页触发：浏览器原生的 `storage` 事件只在同源的其他标签页触发，不会在当前调用 `set()` 的页面触发。同标签页内通信请用 `BroadcastChannel` 或应用状态。
+- Tracker 传输与跨域：默认优先用 `navigator.sendBeacon()`，被拒收或出错时回退到 `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })`。两者都以 `text/plain` 发送 JSON 字符串来避开跨域预检，也可以通过 `defineTracker()` 的 `transport` 选项自行替换。
+- 同源多 Tracker 隔离：同一个页面创建多个 Tracker 实例时，请传入不同的 `persistenceKey`，避免共用同一个 `localStorage` 队列键（`tracker:queue:<persistenceKey>`）。
+- 剪贴板回退：`copyToClipboard()` 基于 `copy-to-clipboard`，安全上下文下优先用 `navigator.clipboard`，否则回退到 `document.execCommand('copy')`。传入 `Blob` 时会自动读取文本内容，并按 `options.format || blob.type || 'text/plain'` 决定 MIME 类型。
+- 历史导航范围：`defineHistoryNav()` 是幂等单例，独立记录同文档内的导航变化（`pushState`、`replaceState`、`popstate`、`hashchange`），默认存到 `sessionStorage`（受限时退回内存），不会改动 `history.state`。它不负责跨文档整页跳转或 `'reload'` 检测。调用 `dispose()` 可以还原原生的 `history.pushState` 和 `history.replaceState`。
 
 > `definePlugin`、`parseUrl`、`formatFileSize`、`debounce` 等跨运行时纯 JS 工具位于 [`@greypan/js-kit`](../js-kit/README.CN.md)。
 

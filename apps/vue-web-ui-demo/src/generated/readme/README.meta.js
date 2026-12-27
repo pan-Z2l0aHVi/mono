@@ -28,7 +28,7 @@ const meta = [
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui'</span></span></code></pre>", lang: "ts", path: './codeblock/03affae4fc73.ts' },
   { label: 'p', content: "Alternatively, import individual components. Each tag you use needs its corresponding import:" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/components/button'</span></span>\n<span class=\"line\"><span class=\"line-number\">2</span><span style=\"--shiki-light:#D73A49;--shiki-dark:#F97583\">import</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> '@greypan/web-ui/components/input'</span></span></code></pre>", lang: "ts", path: './codeblock/c4a5b2856769.ts' },
-  { label: 'p', content: "When using on-demand imports, also import imperative APIs (such as <code>toast</code>, <code>imagePreview</code>, and <code>shake</code>) from their <code>@greypan/web-ui/components/*</code> subpaths—value imports from the root <code>@greypan/web-ui</code> barrel pull in all component registrations via side effects (<code>import type</code> is unaffected). For Vite 8+ (Rolldown) projects, <code>@greypan/web-ui/vite</code> also exports <code>webUiCodeSplittingGroups()</code> to consolidate shared runtime chunks." },
+  { label: 'p', content: "When using on-demand imports, also import imperative APIs (such as <code>toast</code>, <code>imagePreview</code>, and <code>shake</code>) from their <code>@greypan/web-ui/components/*</code> subpaths. Value imports from the root <code>@greypan/web-ui</code> entry pull in all component registrations via side effects, while <code>import type</code> does not. For Vite 8+ (Rolldown) projects, <code>@greypan/web-ui/vite</code> exports <code>webUiCodeSplittingGroups()</code> to group shared runtime chunks." },
   { label: 'h3', id: 'section-5', content: "Framework version support" },
   { label: 'p', content: "How a custom element receives properties and emits events depends on the host framework version, not a restriction of this package." },
   {
@@ -160,9 +160,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong><code>.wui-glass</code></strong>: Frosted glass surface with backdrop blur, saturation, and subtle border highlight. Customize via <code>--wui-glass-blur</code> (<code>8px</code>), <code>--wui-glass-saturation</code> (<code>160%</code>), <code>--wui-glass-brightness</code> (<code>1.06</code>), and <code>--wui-glass-shadow</code>." },
-    { label: 'li', content: "<strong><code>.wui-glow</code></strong>: Pure-CSS dual-stage progressive blur and scrim backdrop behind a container. Use <code>.wui-glow</code> alone for radial center-outward diffusion, or pair with <code>.wui-glow-bottom</code>, <code>.wui-glow-top</code>, <code>.wui-glow-left</code>, or <code>.wui-glow-right</code> for directional edge glow." },
-    { label: 'li', content: "<strong><code>.wui-no-select</code> / <code>.wui-selectable</code></strong>: Zero-specificity (<code>:where()</code>) selection utilities pairing <code>user-select</code> with <code>-webkit-touch-callout</code> so interactive chrome stays non-selectable while nested content text can opt back into selection." }
+    { label: 'li', content: "<code>.wui-glass</code> adds a frosted glass background with blur, saturation, and an inner highlight border. Customize it with <code>--wui-glass-blur</code> (<code>8px</code>), <code>--wui-glass-saturation</code> (<code>160%</code>), <code>--wui-glass-brightness</code> (<code>1.06</code>), and <code>--wui-glass-shadow</code>." },
+    { label: 'li', content: "<code>.wui-glow</code> creates a progressive blur backdrop with CSS only. Use <code>.wui-glow</code> alone for radial diffusion from the center, or pair it with <code>.wui-glow-bottom</code>, <code>.wui-glow-top</code>, <code>.wui-glow-left</code>, or <code>.wui-glow-right</code> for a directional edge glow." },
+    { label: 'li', content: "<code>.wui-no-select</code> and <code>.wui-selectable</code> control text selection with zero-specificity <code>:where()</code> rules. Both set <code>user-select</code> and <code>-webkit-touch-callout</code> so controls stay non-selectable while nested text can still be copied." }
     ]
   },
   { label: 'h3', id: 'section-15', content: "Glow tokens" },
@@ -256,8 +256,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Imperative APIs on the server</strong>: Calls such as <code>toast(...)</code> and its helpers (<code>toast.success</code>, <code>toast.info</code>, <code>toast.warning</code>, <code>toast.error</code>, <code>toast.close</code>, <code>toast.clear</code>) safely no-op when <code>document</code> / <code>window</code> are unavailable." },
-    { label: 'li', content: "<strong>Custom element registration &amp; hydration</strong>: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the <code>&lt;web-ui-*></code> host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads." }
+    { label: 'li', content: "Calling <code>toast(...)</code> or its helpers (<code>toast.success</code>, <code>toast.info</code>, <code>toast.warning</code>, <code>toast.error</code>, <code>toast.close</code>, <code>toast.clear</code>) on the server does nothing when <code>document</code> or <code>window</code> is missing." },
+    { label: 'li', content: "Custom elements register only in the browser. During SSR, frameworks render the <code>&lt;web-ui-*></code> tags into HTML, and the browser upgrades them once the client bundle loads." }
     ]
   },
   { label: 'h2', id: 'section-17', content: "Additional exports" },
@@ -269,28 +269,27 @@ const meta = [
   },
   { label: 'p', content: "For tree-shakeable built-in icon definitions to pass to <code>&lt;web-ui-icon></code>, install the standalone <code>@greypan/icons</code> package." },
   { label: 'h2', id: 'section-18', content: "Agent Skill" },
-  { label: 'p', content: "This repository ships the <code>greypan-ui</code> Agent Skill for AI coding agents working on projects that depend on <code>@greypan/web-ui</code> or explicitly reference <code>@greypan/web-ui</code> / <code>greypan-ui</code>. It provides minimal technical contracts and a default aesthetic baseline for overlays and grouped containers while leaving main-page layout and creative direction unconstrained." },
+  { label: 'p', content: "If you build pages with an AI coding agent, install the companion <code>greypan-ui</code> skill. It teaches the agent how to use <code>@greypan/web-ui</code> components, CSS tokens, and common interaction patterns so it writes clean, consistent interfaces without rework." },
   { label: 'h3', id: 'section-19', content: "Install and update" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> pan-Z2l0aHVi/mono</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> --skill</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> greypan-ui</span></span></code></pre>", lang: "sh", path: './codeblock/a1c30a428cb6.sh' },
-  { label: 'p', content: "Installed skills track the <code>main</code> branch and can be updated later with:" },
+  { label: 'p', content: "This command installs from the GitHub repository and does not accept an npm package name. Installed skills track the <code>main</code> branch. Run this command to update later:" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> update</span></span></code></pre>", lang: "sh", path: './codeblock/576c2ac09bed.sh' },
-  { label: 'p', content: "<code>npx skills add</code> installs from a GitHub repository source rather than an npm package name." },
   { label: 'h3', id: 'section-20', content: "What it covers" },
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Hard contracts</strong>: Public <code>--wui-*</code> tokens only (no <code>--wui-internal-*</code>), importing <code>@greypan/web-ui/classes.css</code> in <code>layer(components)</code> after Tailwind, wiring Tailwind <code>dark:</code> / <code>motion-reduce:</code> to <code>web-ui-theme</code>, <code>controlled</code> <code>web-ui-dialog</code> / <code>web-ui-drawer</code> with <code>event.target === event.currentTarget</code>, Vue <code>.prop</code> bindings / <code>portal</code> / <code>event.composedPath()</code>, and accessibility labels." },
-    { label: 'li', content: "<strong>Default aesthetic baseline</strong>: <code>Elevated Grouped</code> surface hierarchy, frosted glass overlay cards, grouped cards with <code>inset hairline</code> dividers, neutral <code>state layer</code>, <code>focus-ring budget</code>, and narrow-viewport bottom-sheet <code>Drawer</code> adaptation." },
-    { label: 'li', content: "<strong>Unrestricted areas</strong>: Main-page layout, information architecture, visual tone, and framework/state architecture remain completely open." }
+    { label: 'li', content: "Correct component and styling setup. It keeps the agent on public <code>--wui-*</code> tokens, loads <code>@greypan/web-ui/classes.css</code> in the right cascade order, wires Tailwind dark mode and reduced motion to <code>web-ui-theme</code>, and avoids common Vue and React binding mistakes for controlled dialogs and drawers." },
+    { label: 'li', content: "Default patterns for common UI pieces. It includes practical examples for grouped cards, frosted overlays, context menus, mobile bottom sheets, and focus outlines so generated screens stay consistent." },
+    { label: 'li', content: "Room for your own design. It only guides component usage and leaves page layout, visual tone, and state management up to you." }
     ]
   },
   { label: 'h3', id: 'section-21', content: "Source and references" },
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a>: Entry rules, hard contracts, default aesthetic baseline, unrestricted zones, and pre-delivery checklist." },
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a>: Public <code>--wui-*</code> token role index, <code>Elevated Grouped</code> elevation hierarchy, and Tailwind v4 <code>global.css</code> wiring template." },
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a>: Controlled <code>Dialog</code> / <code>Drawer</code> / grouped card / mobile bottom sheet / <code>ContextMenu</code> recipes and Vue vs. React binding cheatsheet." }
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a> holds the main rules and pre-delivery checklist." },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a> lists public <code>--wui-*</code> tokens, light and dark elevation pairing, and a Tailwind v4 setup template." },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a> provides code examples for controlled dialogs, drawers, grouped cards, mobile bottom sheets, context menus, and Vue versus React bindings." }
     ]
   },
   { label: 'h2', id: 'section-22', content: "License" },

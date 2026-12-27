@@ -115,7 +115,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 
       <h1 class="mb-4 text-[32px] font-bold tracking-tight text-(--wui-color-text) text-balance">@greypan Dev Kit</h1>
       <p class="max-w-2xl text-sm leading-relaxed text-(--wui-color-text-secondary) text-pretty">
-        面向现代 TypeScript 与浏览器的零框架依赖工具集 · 通用核心库与构建插件生态
+        纯 TypeScript 工具库与构建插件，不依赖任何前端框架。
       </p>
     </header>
 
@@ -154,9 +154,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
       <div class="flex flex-col gap-4">
         <div class="flex flex-col items-start gap-1">
           <h2 class="text-[20px] font-semibold tracking-tight text-(--wui-color-text)">工具库</h2>
-          <span class="text-xs text-(--wui-color-text-tertiary)"
-            >纯 TypeScript 编写，开箱即用的运行时与通用基础设施</span
-          >
+          <span class="text-xs text-(--wui-color-text-tertiary)">不绑框架的常用工具，浏览器和 Node.js 都能直接用</span>
         </div>
 
         <!-- 使用原生 Grid repeat(auto-fit, minmax(...)) 按可用宽度自动切换列数，避免 container-type 与合成层叠加 -->
@@ -444,7 +442,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
       <div class="flex flex-col gap-4">
         <div class="flex flex-col items-start gap-1">
           <h2 class="text-[20px] font-semibold tracking-tight text-(--wui-color-text)">构建插件</h2>
-          <span class="text-xs text-(--wui-color-text-tertiary)">面向 Vite、Webpack 与同源沙箱的工程化插件</span>
+          <span class="text-xs text-(--wui-color-text-tertiary)">配合 Vite、Webpack 使用的构建与文档沙箱插件</span>
         </div>
 
         <div class="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-6">
@@ -711,7 +709,7 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
                   <span class="shrink-0 text-xs text-(--wui-color-text-tertiary)">3 篇文档</span>
                 </div>
                 <p class="m-0 text-xs leading-relaxed text-(--wui-color-text-secondary)">
-                  框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。
+                  在同源 iframe 里隔离运行文档示例，支持自动调高、主题同步、控制台转发和 Vite 按需分包。
                 </p>
               </div>
               <div class="mt-auto flex flex-wrap items-center gap-1.5">

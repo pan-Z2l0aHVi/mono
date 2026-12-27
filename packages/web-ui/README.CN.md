@@ -315,9 +315,9 @@ export default defineConfig({
 import '@greypan/web-ui/classes.css'
 ```
 
-- **`.wui-glass`**：毛玻璃表面样式，自带背景模糊、饱和度增强与内高光描边；可通过 `--wui-glass-blur`（`8px`）、`--wui-glass-saturation`（`160%`）、`--wui-glass-brightness`（`1.06`）与 `--wui-glass-shadow` 调整。
-- **`.wui-glow`**：纯 CSS 双段渐进羽化晕染背景层。单独使用 `.wui-glow` 为中心径向扩散，搭配 `.wui-glow-bottom`、`.wui-glow-top`、`.wui-glow-left` 或 `.wui-glow-right` 可沿对应边缘单向扩散。
-- **`.wui-no-select` / `.wui-selectable`**：零特异性（`:where()`）选中控制类，成对声明 `user-select` 与 `-webkit-touch-callout`，便于在禁用控件区选中的同时允许子级正文恢复复制。
+- `.wui-glass` 提供毛玻璃背景效果，自带模糊、饱和度增强和内高光描边。可以通过 `--wui-glass-blur`（`8px`）、`--wui-glass-saturation`（`160%`）、`--wui-glass-brightness`（`1.06`）和 `--wui-glass-shadow` 调整。
+- `.wui-glow` 用纯 CSS 做渐进羽化模糊背景。单独使用会从中心向外扩散，加上 `.wui-glow-bottom`、`.wui-glow-top`、`.wui-glow-left` 或 `.wui-glow-right` 可以沿对应边缘单向扩散。
+- `.wui-no-select` 和 `.wui-selectable` 用来控制文本能否被选中。两者都写在 `:where()` 里以保持零优先级，并同时设置 `user-select` 和 `-webkit-touch-callout`，方便禁用控件区选中，同时允许内部正文恢复复制。
 
 ### Glow Token 表
 
@@ -337,8 +337,8 @@ import '@greypan/web-ui/classes.css'
 
 本包所有 JavaScript 入口（`@greypan/web-ui`、`@greypan/web-ui/components/*` 与 `@greypan/web-ui/vite`）均可在无 DOM 的纯 Node.js ESM 环境中安全导入，不会因访问浏览器全局变量而抛错。
 
-- **服务端命令式 API 行为**：`toast(...)` 及其辅助方法（`toast.success`、`toast.info`、`toast.warning`、`toast.error`、`toast.close`、`toast.clear`）在无 `document` / `window` 时自动降级为安全 no-op。
-- **Custom Element 注册与客户端水合**：组件元素注册仅在浏览器端模块求值时执行；SSR 阶段框架会正常输出 `<web-ui-*>` 宿主标签，待客户端脚本加载后由浏览器完成元素升级与水合。
+- 服务端调用 `toast(...)` 及其辅助方法（`toast.success`、`toast.info`、`toast.warning`、`toast.error`、`toast.close`、`toast.clear`）时，在没有 `document` 或 `window` 的环境下会直接跳过，不会报错。
+- 自定义元素只在浏览器加载模块时注册。SSR 阶段框架会正常输出 `<web-ui-*>` 标签，等客户端脚本加载后，浏览器会自动升级并接管这些元素。
 
 ## 其他导出入口
 
@@ -348,7 +348,7 @@ import '@greypan/web-ui/classes.css'
 
 ## Agent Skill
 
-本仓库提供面向 AI 编程助手的 `greypan-ui` Agent Skill，用于在引用 `@greypan/web-ui` 或明确提及 `@greypan/web-ui` / `greypan-ui` 的项目中提供极简技术契约与浮层、分组容器的默认审美基线，同时保留主页面布局与创意自由。
+如果你用 AI 编程助手开发页面，可以安装配套的 `greypan-ui` Skill。它把 `@greypan/web-ui` 的组件用法、样式变量和常见交互整理成规则，让助手直接写出干净一致的界面，少走弯路。
 
 ### 安装与更新
 
@@ -356,25 +356,23 @@ import '@greypan/web-ui/classes.css'
 npx skills add pan-Z2l0aHVi/mono --skill greypan-ui
 ```
 
-安装后跟踪 `main` 分支，后续可通过以下命令更新：
+这条命令从 GitHub 仓库拉取，不接受 npm 包名。安装后默认跟踪 `main` 分支，需要更新时运行：
 
 ```sh
 npx skills update
 ```
 
-`npx skills add` 从 GitHub 仓库源安装（不接受 npm 包名）。
+### 包含内容
 
-### 核心能力
+- 规范组件与样式写法。只使用公开的 `--wui-*` 变量，按正确顺序引入 `@greypan/web-ui/classes.css`，把 Tailwind 的深色模式和减弱动效接到 `web-ui-theme`，并避免 Vue 和 React 下的属性、事件与弹窗受控写法出错。
+- 给出常见界面的默认参考。覆盖分组卡片、毛玻璃浮层、右键菜单、移动端底部抽屉以及焦点样式，让生成的界面更整齐统一。
+- 不限制页面创意。只约束组件层的基础用法，页面整体布局、品牌风格和状态管理方案完全由你决定。
 
-- **硬性技术契约**：仅消费公开 `--wui-*` 令牌（禁用 `--wui-internal-*`）、正确引入 `@greypan/web-ui/classes.css`（`layer(components)`）、将 Tailwind `dark:` / `motion-reduce:` 接入 `web-ui-theme`、以 `controlled` + `event.target === event.currentTarget` 驱动 `web-ui-dialog` / `web-ui-drawer`、处理 Vue `.prop` 绑定与 `portal` / `event.composedPath()` 及无障碍标注。
-- **默认审美基线**：提供 `Elevated Grouped` 海拔分层、圆角毛玻璃浮层卡片、分组卡片与 `inset hairline` 分隔、中性 `state layer`、`focus-ring budget` 及窄屏 bottom-sheet `Drawer` 适配原则。
-- **不限制的自由区**：不约束主页面宏观布局、信息架构、品牌调性或框架/状态管理选型。
+### 源码与参考文件
 
-### 源码与按需参考
-
-- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md)：入口规则、硬性契约、默认审美基线、不限制的自由区与交付前验收清单。
-- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md)：公开 `--wui-*` 令牌角色索引、`Elevated Grouped` 海拔极性与 Tailwind v4 `global.css` 接线模板。
-- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md)：受控 `Dialog` / `Drawer` / 分组卡片 / 窄屏 Bottom Sheet / `ContextMenu` 范例与 Vue / React 绑定差异速查。
+- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md) 包含完整规则与交付前检查项。
+- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md) 列出公开的 `--wui-*` 变量、明暗层级配色和 Tailwind v4 配置示例。
+- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md) 提供弹窗、抽屉、分组卡片、移动端底部抽屉和右键菜单的代码范例，以及 Vue 和 React 的绑定对照。
 
 ## License
 

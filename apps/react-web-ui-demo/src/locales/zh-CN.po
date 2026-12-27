@@ -1063,8 +1063,8 @@ msgid "幽灵多选组合框"
 msgstr "幽灵多选组合框"
 
 #: src/pages/home/-components/home/index.tsx
-msgid "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
-msgstr "为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。"
+msgid "官方配套 Skill，让 AI 助手开箱即用地打造精致一致的界面。"
+msgstr "官方配套 Skill，让 AI 助手开箱即用地打造精致一致的界面。"
 
 #: src/pages/home/-components/home/index.tsx
 msgid "查看使用指南"

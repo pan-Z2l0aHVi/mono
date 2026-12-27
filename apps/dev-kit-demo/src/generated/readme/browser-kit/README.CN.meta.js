@@ -8,7 +8,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "零框架依赖的浏览器工具库，提供命名空间存储、可组合埋点上报、环境检测、DOM 指标、文件处理、剪贴板与同文档历史导航跟踪。" }
+    { label: 'p', content: "不绑框架的浏览器工具库，涵盖命名空间存储、可组合埋点、环境检测、DOM 指标、文件处理、剪贴板和同文档历史导航。" }
     ]
   },
   { label: 'p', content: "<a href=\"./README.md\">English</a> | 简体中文" },
@@ -16,10 +16,10 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>适用运行时</strong>：现代浏览器（<code>Chrome >= 111</code>、<code>Edge >= 111</code>、<code>Safari / iOS >= 16.4</code>、<code>Firefox >= 128</code>）。" },
-    { label: 'li', content: "<strong>零框架依赖</strong>：不绑定 React、Vue 或 Angular 运行时。" },
-    { label: 'li', content: "<strong>ESM-only 与 Tree-shakable</strong>：纯 ES 模块发布，声明 <code>\"sideEffects\": false</code>，支持按子路径导入（<code>@greypan/browser-kit/&lt;module></code>）。" },
-    { label: 'li', content: "<strong>完整 TypeScript 类型</strong>：根入口与所有子路径均附带 <code>.d.ts</code> 类型声明。" }
+    { label: 'li', content: "支持现代浏览器（<code>Chrome >= 111</code>、<code>Edge >= 111</code>、<code>Safari / iOS >= 16.4</code>、<code>Firefox >= 128</code>）。" },
+    { label: 'li', content: "不绑定 React、Vue 或 Angular，任何前端项目都能直接用。" },
+    { label: 'li', content: "纯 ES Module 发布，声明 <code>\"sideEffects\": false</code>，支持按子路径导入（<code>@greypan/browser-kit/&lt;module></code>）。" },
+    { label: 'li', content: "根入口和所有子路径都自带完整的 <code>.d.ts</code> 类型声明。" }
     ]
   },
   { label: 'h2', id: 'section-2', content: "安装" },
@@ -73,7 +73,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/env</code>" },
       { label: 'td', content: "<code>env</code>、<code>canUseDOM</code>、<code>isBrowserOrWorker</code>" },
-      { label: 'td', content: "动态 DOM/Worker 运行时守卫与惰性 UA/特性检测（系统、浏览器、WebView、iframe、PWA 与 SSR）" },
+      { label: 'td', content: "DOM/Worker 运行时判断，以及按需读取的系统、浏览器、WebView、iframe、PWA 与 SSR 检测" },
       { label: 'td', content: "<a href=\"./docs/env.CN.md\"><code>docs/env.CN.md</code></a>" }
       ]
     },
@@ -92,7 +92,7 @@ const meta = [
       { label: 'td', content: "<code>@greypan/browser-kit/expanding-field</code>" },
       { label: 'td', content: "<code>bindExpandingField</code>（<code>ExpandingFieldBinding</code>、<code>ExpandingFieldHandle</code>）" },
       { label: 'td', content: "协调工具条展开式字段（搜索框、筛选框）的焦点归还、外点/失焦收起、同级控件点击与 Escape 退出" },
-      { label: 'td', content: "—" }
+      { label: 'td', content: "" }
       ]
     },
     {
@@ -109,7 +109,7 @@ const meta = [
       children: [
       { label: 'td', content: "<code>@greypan/browser-kit/copy</code>" },
       { label: 'td', content: "<code>copyToClipboard</code>" },
-      { label: 'td', content: "字符串与 <code>Blob</code> 写入剪贴板，支持自定义 MIME 与降级链路" },
+      { label: 'td', content: "把字符串或 <code>Blob</code> 写入剪贴板，支持自定义 MIME 和兼容回退" },
       { label: 'td', content: "<a href=\"./docs/copy.CN.md\"><code>docs/copy.CN.md</code></a>" }
       ]
     },
@@ -128,13 +128,13 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>SSR 行为</strong>：<code>dom</code> 工具函数返回 <code>0</code> / <code>{ width: 0, height: 0 }</code>，<code>defineHistoryNav()</code> 返回空操作实例，所有 <code>env</code> 属性在无 <code>window</code>/<code>navigator</code> 时均安全可读不抛错（<code>env.isSsr</code> 与 <code>env.isDesktop</code> 返回 <code>true</code>，其余标志返回 <code>false</code>），<code>storage</code> 读写与 <code>watch()</code> 静默降级不抛错，Tracker 生命周期插件（<code>defineLastWords</code>、<code>defineOfflineRestore</code>、<code>definePageErrors</code>）空转并保留 <code>stop()</code> 契约。其余纯浏览器操作（<code>file</code>、<code>copy</code>）需在浏览器端调用。" },
-    { label: 'li', content: "<strong>受限存储与配额</strong>：在隐私模式或沙箱 iframe 中访问 <code>localStorage</code> / <code>sessionStorage</code> 抛出 <code>SecurityError</code> 时，<code>storage.set()</code> 返回 <code>false</code>，<code>storage.get()</code> 返回默认值。遇到 <code>QuotaExceededError</code> 时，<code>storage.set()</code> 会自动清理当前命名空间内的过期键并重试一次。<code>defineTracker()</code> 在持久化失败时降级为内存队列（at-least-once 语义）。" },
-    { label: 'li', content: "<strong><code>storage.watch()</code> 仅触发于跨标签页</strong>：浏览器原生 <code>storage</code> 事件只在同源其他标签页触发，不会在当前调用 <code>set()</code> 的标签页触发。同标签页通知请改用 <code>BroadcastChannel</code> 或应用状态。" },
-    { label: 'li', content: "<strong>Tracker 传输与跨域</strong>：内置默认传输优先调用 <code>navigator.sendBeacon()</code>，被拒收或异常时降级到 <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>。两条路径均以 <code>text/plain</code> 发送 JSON 字符串以避免跨域预检；如需替换，可在 <code>defineTracker()</code> 中传入自定义 <code>transport</code>。" },
-    { label: 'li', content: "<strong>同源多 Tracker 隔离</strong>：同一页面存在多个 Tracker 实例时，请为每个实例传入不同的 <code>persistenceKey</code>，避免共用同一个 <code>localStorage</code> 队列键（<code>tracker:queue:&lt;persistenceKey></code>）。" },
-    { label: 'li', content: "<strong>剪贴板降级</strong>：<code>copyToClipboard()</code> 内部委托给 <code>copy-to-clipboard</code>，安全上下文下优先使用 <code>navigator.clipboard</code>，否则回退到 <code>document.execCommand('copy')</code>。传入 <code>Blob</code> 时自动读取文本内容，并按 <code>options.format || blob.type || 'text/plain'</code> 确定 MIME 类型。" },
-    { label: 'li', content: "<strong>历史导航范围</strong>：<code>defineHistoryNav()</code> 是幂等单例，在旁路栈中跟踪同文档导航（<code>pushState</code>、<code>replaceState</code>、<code>popstate</code>、<code>hashchange</code>），通过 <code>sessionStorage</code> 持久化（受限时降级为内存态），不会向 <code>history.state</code> 写入任何字段。整页跨文档跳转与 <code>'reload'</code> 类型检测不在其职责内。调用 <code>dispose()</code> 可还原原生 <code>history.pushState</code> 与 <code>history.replaceState</code>。" }
+    { label: 'li', content: "SSR 行为：<code>dom</code> 工具返回 <code>0</code> 或 <code>{ width: 0, height: 0 }</code>，<code>defineHistoryNav()</code> 返回空操作实例，所有 <code>env</code> 属性在缺少 <code>window</code> 或 <code>navigator</code> 时都能安全读取（<code>env.isSsr</code> 和 <code>env.isDesktop</code> 为 <code>true</code>，其余为 <code>false</code>）。<code>storage</code> 的读写和 <code>watch()</code> 会静默跳过不抛错，Tracker 生命周期插件（<code>defineLastWords</code>、<code>defineOfflineRestore</code>、<code>definePageErrors</code>）不做任何操作，但保留 <code>stop()</code> 方法。<code>file</code> 和 <code>copy</code> 仅限浏览器端使用。" },
+    { label: 'li', content: "受限存储与配额：在隐私模式或沙箱 iframe 中，访问 <code>localStorage</code> 或 <code>sessionStorage</code> 可能会抛出 <code>SecurityError</code>。此时 <code>storage.set()</code> 返回 <code>false</code>，<code>storage.get()</code> 返回默认值。遇到 <code>QuotaExceededError</code> 时，<code>storage.set()</code> 会自动清理当前命名空间下的过期键并重试一次。<code>defineTracker()</code> 在持久化失败时会退回内存队列（至少投递一次）。" },
+    { label: 'li', content: "<code>storage.watch()</code> 只跨标签页触发：浏览器原生的 <code>storage</code> 事件只在同源的其他标签页触发，不会在当前调用 <code>set()</code> 的页面触发。同标签页内通信请用 <code>BroadcastChannel</code> 或应用状态。" },
+    { label: 'li', content: "Tracker 传输与跨域：默认优先用 <code>navigator.sendBeacon()</code>，被拒收或出错时回退到 <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>。两者都以 <code>text/plain</code> 发送 JSON 字符串来避开跨域预检，也可以通过 <code>defineTracker()</code> 的 <code>transport</code> 选项自行替换。" },
+    { label: 'li', content: "同源多 Tracker 隔离：同一个页面创建多个 Tracker 实例时，请传入不同的 <code>persistenceKey</code>，避免共用同一个 <code>localStorage</code> 队列键（<code>tracker:queue:&lt;persistenceKey></code>）。" },
+    { label: 'li', content: "剪贴板回退：<code>copyToClipboard()</code> 基于 <code>copy-to-clipboard</code>，安全上下文下优先用 <code>navigator.clipboard</code>，否则回退到 <code>document.execCommand('copy')</code>。传入 <code>Blob</code> 时会自动读取文本内容，并按 <code>options.format || blob.type || 'text/plain'</code> 决定 MIME 类型。" },
+    { label: 'li', content: "历史导航范围：<code>defineHistoryNav()</code> 是幂等单例，独立记录同文档内的导航变化（<code>pushState</code>、<code>replaceState</code>、<code>popstate</code>、<code>hashchange</code>），默认存到 <code>sessionStorage</code>（受限时退回内存），不会改动 <code>history.state</code>。它不负责跨文档整页跳转或 <code>'reload'</code> 检测。调用 <code>dispose()</code> 可以还原原生的 <code>history.pushState</code> 和 <code>history.replaceState</code>。" }
     ]
   },
   {

@@ -93,9 +93,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Vite 6+</strong>: skips when <code>environment.config.consumer === 'server'</code>." },
-    { label: 'li', content: "<strong>Vite 5</strong>: skips when <code>transform</code> receives <code>options.ssr === true</code>." },
-    { label: 'li', content: "<strong>Webpack</strong>: skips for pure Node targets (<code>'node'</code>, <code>'async-node'</code>, and versioned variants such as <code>'node18.12'</code> or <code>'async-node20'</code>, including array targets); browser or hybrid targets (<code>'web'</code>, <code>false</code>, <code>'node-webkit'</code>) still receive injection." }
+    { label: 'li', content: "Vite 6+ skips when <code>environment.config.consumer === 'server'</code>." },
+    { label: 'li', content: "Vite 5 skips when <code>transform</code> receives <code>options.ssr === true</code>." },
+    { label: 'li', content: "Webpack skips pure Node targets (<code>'node'</code>, <code>'async-node'</code>, and versioned variants like <code>'node18.12'</code> or <code>'async-node20'</code>, including array targets), while browser and hybrid targets (<code>'web'</code>, <code>false</code>, <code>'node-webkit'</code>) still receive injection." }
     ]
   },
   { label: 'h3', id: 'section-9', content: "Supported bundlers" },
@@ -133,8 +133,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"./docs/module-transforms.md\">Module Transforms</a> — Vue SFC &amp; React JSX/TSX injection, directive prologues, and import modes" },
-    { label: 'li', content: "<a href=\"./docs/html-injection.md\">HTML Injection</a> — Vite <code>transformIndexHtml</code> rules, ignored regions, and boundaries" }
+    { label: 'li', content: "<a href=\"./docs/module-transforms.md\">Module transforms</a>: Vue SFC &amp; React JSX/TSX injection, directive prologues, and import modes" },
+    { label: 'li', content: "<a href=\"./docs/html-injection.md\">HTML injection</a>: Vite <code>transformIndexHtml</code> rules, ignored regions, and boundaries" }
     ]
   },
   { label: 'h2', id: 'section-11', content: "License" },
