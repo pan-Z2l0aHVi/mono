@@ -13,6 +13,7 @@ import { type toResourceView, useLibraryStore, type ResourceView } from '@/store
 type ResourceDTO = Parameters<typeof toResourceView>[0]
 
 import {
+  IngestionOrigin,
   ResourceKind,
   SourceType
 } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
@@ -50,6 +51,7 @@ function makeResourceDTO(overrides: Partial<ResourceDTO> = {}): ResourceDTO {
     ],
     tags: [],
     manual: true,
+    ingestion_origin: IngestionOrigin.IngestionOriginManual,
     kind: ResourceKind.ResourceKindImage,
     size_bytes: 1024,
     ...overrides

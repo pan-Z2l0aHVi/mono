@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { lucideRefreshCw } from '@greypan/icons/lucide'
+import {
+  lucideChevronLeft,
+  lucideChevronRight,
+  lucideFolderSync,
+  lucideRefreshCw,
+  lucideRss
+} from '@greypan/icons/lucide'
 import type {
   WebUiDialog,
   WebUiEvent,
@@ -15,6 +21,7 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
+import RssSubscriptionsSettings from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue'
 import SyncFoldersSettings from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue'
 import CopyIconButton from '@/components/copy-icon-button/index.vue'
 import HelpTooltip from '@/components/help-tooltip/index.vue'
@@ -58,9 +65,11 @@ const settingsCollapseRowDividerClass =
 const settingsRowClass = `relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1 ${settingsRowDividerClass}`
 
 type SettingsTab = 'general' | 'appearance' | 'library'
+type LibrarySubPage = 'root' | 'sync' | 'rss'
 
 /** panel 选择在会话内保持，不入存储：重开设置回到「常规」才是预期的落点。 */
 const activeTab = ref<SettingsTab>('general')
+const librarySubPage = ref<LibrarySubPage>('root')
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
 const mcpPortDraft = ref<number>(mcpPort.value)
@@ -84,14 +93,20 @@ watch(mcpPort, port => {
   mcpPortDraft.value = port
 })
 
+watch(activeTab, () => {
+  librarySubPage.value = 'root'
+})
+
 watch(
   () => props.open,
   open => {
     if (open) {
       activeTab.value = 'general'
+      librarySubPage.value = 'root'
       mcpPortDraft.value = mcpPort.value
       void settings.loadMCPStatus()
     } else {
+      librarySubPage.value = 'root'
       clearCopyTimer()
       clearPortCommitTimer()
     }
@@ -587,7 +602,94 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             </div>
           </div>
 
-          <SyncFoldersSettings v-else />
+          <div v-else data-settings-library-panel>
+            <div v-if="librarySubPage === 'root'" data-settings-library-root>
+              <p :class="settingsCaptionClass">自动入库</p>
+              <div :class="settingsGroupClass">
+                <button
+                  type="button"
+                  data-settings-library-entry="sync"
+                  :class="[
+                    settingsRowClass,
+                    'min-h-14 w-full cursor-pointer border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                  ]"
+                  @click="librarySubPage = 'sync'"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-text)"
+                    >
+                      <web-ui-icon :icon="lucideFolderSync" :size="16" aria-hidden="true" />
+                    </span>
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                      <span class="truncate text-sm font-medium text-(--wui-color-text)">自动同步文件夹</span>
+                      <span class="truncate text-xs text-(--wui-color-text-secondary)">
+                        持续监听本地目录并同步新增与变更文件
+                      </span>
+                    </div>
+                  </div>
+                  <web-ui-icon
+                    :icon="lucideChevronRight"
+                    :size="16"
+                    class="shrink-0 text-(--wui-color-text-tertiary)"
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  data-settings-library-entry="rss"
+                  :class="[
+                    settingsRowClass,
+                    'min-h-14 w-full cursor-pointer border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                  ]"
+                  @click="librarySubPage = 'rss'"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-text)"
+                    >
+                      <web-ui-icon :icon="lucideRss" :size="16" aria-hidden="true" />
+                    </span>
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                      <span class="truncate text-sm font-medium text-(--wui-color-text)">RSS 订阅</span>
+                      <span class="truncate text-xs text-(--wui-color-text-secondary)">
+                        定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签
+                      </span>
+                    </div>
+                  </div>
+                  <web-ui-icon
+                    :icon="lucideChevronRight"
+                    :size="16"
+                    class="shrink-0 text-(--wui-color-text-tertiary)"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </div>
+
+            <div v-else data-settings-library-subpage class="flex flex-col gap-3">
+              <div class="flex items-center gap-2 px-0.5">
+                <web-ui-button
+                  variant="ghost"
+                  size="28"
+                  data-settings-library-back
+                  aria-label="返回资源库设置"
+                  @click="librarySubPage = 'root'"
+                >
+                  <web-ui-icon slot="prefix" :icon="lucideChevronLeft" :size="15" />
+                  <span>资源库</span>
+                </web-ui-button>
+                <span class="text-xs text-(--wui-color-text-tertiary)" aria-hidden="true">/</span>
+                <span class="text-sm font-medium text-(--wui-color-text)">
+                  {{ librarySubPage === 'sync' ? '自动同步文件夹' : 'RSS 订阅' }}
+                </span>
+              </div>
+
+              <SyncFoldersSettings v-if="librarySubPage === 'sync'" />
+              <RssSubscriptionsSettings v-else-if="librarySubPage === 'rss'" />
+            </div>
+          </div>
         </div>
       </OverlayScrollbarsComponent>
     </div>

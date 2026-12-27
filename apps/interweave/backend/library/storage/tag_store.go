@@ -10,13 +10,14 @@ import (
 // 收敛 tags 表的读写与行扫描，向服务层隐藏 SQL 细节。
 type TagStore struct{}
 
-// 标签展示色不在 tags 表里，所有标签读取都左连接补色。
+// 标签展示色与受保护标记不在 tags 表里，所有标签读取都左连接补齐。
 // COALESCE 让缺色行退化为无色而不是扫描失败：补色是写路径按需发生的事，
 // 读路径不该为了自愈而写库。
 const tagSelect = `
-	SELECT t.id, t.name, COALESCE(c.color, ''), t.created_at
+	SELECT t.id, t.name, COALESCE(c.color, ''), CASE WHEN pt.tag_id IS NOT NULL THEN 1 ELSE 0 END, t.created_at
 	FROM tags t
 	LEFT JOIN tag_colors c ON c.name = t.name
+	LEFT JOIN protected_tags pt ON pt.tag_id = t.id
 `
 
 // 以标准名称读取标签，供同名复用；不存在时返回 ErrTagNotFound。
@@ -58,6 +59,32 @@ func (TagStore) EnsureColor(ctx context.Context, q Queryer, name string, color T
 		INSERT OR IGNORE INTO tag_colors (name, color) VALUES (?, ?)
 	`, name, color)
 	return err
+}
+
+// Protect 为标签注册系统级只读保护（如 RSS 订阅专属标签）。
+func (TagStore) Protect(ctx context.Context, q Queryer, p ProtectedTagModel) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO protected_tags (tag_id, owner_kind, owner_id, created_at)
+		VALUES (?, ?, ?, ?)
+	`, p.TagID, p.OwnerKind, p.OwnerID, p.CreatedAt)
+	return err
+}
+
+// UnprotectByOwner 移除指定归属者下的全部标签保护记录（系统退订时调用）。
+func (TagStore) UnprotectByOwner(ctx context.Context, q Queryer, ownerKind string, ownerID string) error {
+	_, err := q.ExecContext(ctx, `
+		DELETE FROM protected_tags WHERE owner_kind = ? AND owner_id = ?
+	`, ownerKind, ownerID)
+	return err
+}
+
+// IsProtected 查询指定标签是否处于受保护状态。
+func (TagStore) IsProtected(ctx context.Context, q Queryer, tagID string) (bool, error) {
+	var exists int
+	err := q.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM protected_tags WHERE tag_id = ?)
+	`, tagID).Scan(&exists)
+	return exists != 0, err
 }
 
 // 为库里尚无颜色的标签各补一个颜色。存量库在升级后第一次启动时走这条路，
@@ -148,10 +175,11 @@ func (TagStore) TagsByResources(ctx context.Context, q Queryer, resourceIDs []st
 			args[i] = id
 		}
 		rows, qErr := q.QueryContext(ctx, `
-			SELECT tg.resource_id, t.id, t.name, COALESCE(c.color, ''), t.created_at
+			SELECT tg.resource_id, t.id, t.name, COALESCE(c.color, ''), CASE WHEN pt.tag_id IS NOT NULL THEN 1 ELSE 0 END, t.created_at
 			FROM tags t
 			INNER JOIN taggings tg ON tg.tag_id = t.id
 			LEFT JOIN tag_colors c ON c.name = t.name
+			LEFT JOIN protected_tags pt ON pt.tag_id = t.id
 			WHERE tg.resource_id IN (`+placeholders(len(chunk))+`)
 			ORDER BY tg.resource_id ASC, tg.created_at ASC, t.id ASC
 		`, args...)
@@ -161,7 +189,9 @@ func (TagStore) TagsByResources(ctx context.Context, q Queryer, resourceIDs []st
 		defer rows.Close()
 		return collectRows(rows, func(sc rowScanner) (tagRow, error) {
 			var r tagRow
-			err := sc.Scan(&r.resourceID, &r.tag.ID, &r.tag.Name, &r.tag.Color, &r.tag.CreatedAt)
+			var protectedInt int
+			err := sc.Scan(&r.resourceID, &r.tag.ID, &r.tag.Name, &r.tag.Color, &protectedInt, &r.tag.CreatedAt)
+			r.tag.Protected = protectedInt != 0
 			return r, err
 		})
 	})
@@ -227,11 +257,12 @@ func (TagStore) ListWithCountsFiltered(ctx context.Context, q Queryer, prefixLik
 	}
 
 	querySQL := `
-		SELECT t.id, t.name, COALESCE(c.color, ''), t.created_at, COUNT(tg.resource_id) AS res_count
+		SELECT t.id, t.name, COALESCE(c.color, ''), CASE WHEN pt.tag_id IS NOT NULL THEN 1 ELSE 0 END, t.created_at, COUNT(tg.resource_id) AS res_count
 		FROM tags t
 		LEFT JOIN tag_colors c ON c.name = t.name
+		LEFT JOIN protected_tags pt ON pt.tag_id = t.id
 		LEFT JOIN taggings tg ON tg.tag_id = t.id` + whereClause + `
-		GROUP BY t.id, t.name, c.color, t.created_at` + havingClause + `
+		GROUP BY t.id, t.name, c.color, pt.tag_id, t.created_at` + havingClause + `
 		ORDER BY res_count DESC, t.name ASC, t.id ASC
 		LIMIT ? OFFSET ?
 	`
@@ -248,9 +279,11 @@ func (TagStore) ListWithCountsFiltered(ctx context.Context, q Queryer, prefixLik
 	items := make([]TagCountModel, 0)
 	for rows.Next() {
 		var item TagCountModel
-		if err := rows.Scan(&item.Tag.ID, &item.Tag.Name, &item.Tag.Color, &item.Tag.CreatedAt, &item.ResourceCount); err != nil {
+		var protectedInt int
+		if err := rows.Scan(&item.Tag.ID, &item.Tag.Name, &item.Tag.Color, &protectedInt, &item.Tag.CreatedAt, &item.ResourceCount); err != nil {
 			return nil, 0, err
 		}
+		item.Tag.Protected = protectedInt != 0
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -261,7 +294,9 @@ func (TagStore) ListWithCountsFiltered(ctx context.Context, q Queryer, prefixLik
 
 func scanTag(sc rowScanner) (TagModel, error) {
 	var tag TagModel
-	err := sc.Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt)
+	var protectedInt int
+	err := sc.Scan(&tag.ID, &tag.Name, &tag.Color, &protectedInt, &tag.CreatedAt)
+	tag.Protected = protectedInt != 0
 	return tag, err
 }
 
@@ -271,11 +306,12 @@ func (TagStore) DeleteColor(ctx context.Context, q Queryer, name string) error {
 	return err
 }
 
-// PruneOrphans 清理所有不再被任何资源引用的孤儿标签及其孤立展示色，返回清理的标签行数。
+// PruneOrphans 清理所有不再被任何资源引用且未受保护的孤儿标签及其孤立展示色，返回清理的标签行数。
 func (TagStore) PruneOrphans(ctx context.Context, q Queryer) (int64, error) {
 	res, err := q.ExecContext(ctx, `
 		DELETE FROM tags
 		WHERE NOT EXISTS (SELECT 1 FROM taggings tg WHERE tg.tag_id = tags.id)
+		  AND NOT EXISTS (SELECT 1 FROM protected_tags pt WHERE pt.tag_id = tags.id)
 	`)
 	if err != nil {
 		return 0, err

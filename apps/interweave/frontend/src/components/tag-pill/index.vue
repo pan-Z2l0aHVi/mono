@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { cooliconsHash } from '@greypan/icons/coolicons'
 import { heroiconsXMark16Solid } from '@greypan/icons/heroicons'
+import { lucideLock } from '@greypan/icons/lucide'
 import { computed } from 'vue'
 
 export type TagPillState = 'default' | 'include' | 'exclude'
@@ -16,6 +17,7 @@ const props = withDefaults(
     mono?: boolean
     ai?: boolean
     count?: number
+    locked?: boolean
     closable?: boolean
     disabled?: boolean
     interactive?: boolean
@@ -34,6 +36,7 @@ const props = withDefaults(
     mono: false,
     ai: false,
     count: undefined,
+    locked: false,
     closable: false,
     disabled: false,
     interactive: false,
@@ -55,7 +58,8 @@ const emit = defineEmits<{
 const resolvedTitle = computed(() => {
   if (props.title !== undefined) return props.title
   const core = props.hash ? `#${props.label}` : props.label
-  return props.prefix ? `${props.prefix} ${core}` : core
+  const base = props.prefix ? `${props.prefix} ${core}` : core
+  return props.locked ? `${base}（RSS 订阅受保护标签，不可删除或改名）` : base
 })
 
 const resolvedCloseAriaLabel = computed(() => props.closeAriaLabel ?? `移除 ${props.label}`)
@@ -183,6 +187,7 @@ const containerClass = computed(() => {
     :class="containerClass"
     :data-tag-pill="hash ? 'tag' : 'chip'"
     :data-ai-filter-pill="ai ? '' : undefined"
+    :data-protected-tag="locked ? '' : undefined"
     :disabled="interactive ? disabled : undefined"
     :aria-disabled="!interactive && disabled ? 'true' : undefined"
     :aria-pressed="interactive ? ariaPressed : undefined"
@@ -218,6 +223,14 @@ const containerClass = computed(() => {
         aria-hidden="true"
       />
       <span :class="[labelClass, ai ? AI_RAINBOW_TEXT_CLASS : '']">{{ label }}</span>
+      <web-ui-icon
+        v-if="locked"
+        data-protected-tag-icon
+        :icon="lucideLock"
+        :size="11"
+        class="ml-0.5 shrink-0 opacity-65"
+        aria-hidden="true"
+      />
     </span>
     <span v-if="count !== undefined" class="ml-0.5 shrink-0 opacity-55 tabular-nums" :class="TAG_PILL_TEXT_CLASS">{{
       count

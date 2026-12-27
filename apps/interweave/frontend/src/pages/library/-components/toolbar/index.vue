@@ -14,6 +14,7 @@ import {
   type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
+  type IngestionOriginFilter,
   type ResourceKind,
   type SortDirection,
   type SortOption,
@@ -31,10 +32,12 @@ const props = withDefaults(
     excludeTags?: string[]
     untaggedOnly?: boolean
     selectedFormats?: string[]
+    filterIngestionOrigin?: IngestionOriginFilter
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
     filterOrigin?: FilterOrigin
     tagColors?: Record<string, TagColor>
+    protectedTagNames?: Record<string, boolean>
     sort: SortOption
     sortDirection: SortDirection
     hasActiveFilter: boolean
@@ -55,10 +58,12 @@ const props = withDefaults(
     excludeTags: () => [],
     untaggedOnly: false,
     selectedFormats: () => [],
+    filterIngestionOrigin: 'all',
     aiFilter: null,
     useAiOrder: false,
     filterOrigin: 'user',
-    tagColors: () => ({})
+    tagColors: () => ({}),
+    protectedTagNames: () => ({})
   }
 )
 
@@ -68,6 +73,7 @@ const emit = defineEmits<{
   'update:filterKinds': [value: ResourceKind[]]
   'update:filterAvailability': [value: AvailabilityFilter]
   'update:untaggedOnly': [value: boolean]
+  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -99,7 +105,8 @@ const advancedFilterCount = computed(() =>
     includeTags: props.filterTags,
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
-    selectedFormats: props.selectedFormats
+    selectedFormats: props.selectedFormats,
+    ingestionOrigin: props.filterIngestionOrigin
   })
 )
 
@@ -265,11 +272,13 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
+      :filter-ingestion-origin="filterIngestionOrigin"
       :ai-filter="aiFilter"
       :use-ai-order="useAiOrder"
       :visible-count="visibleCount"
       :filter-origin="filterOrigin"
       :tag-colors="tagColors"
+      :protected-tag-names="protectedTagNames"
       :sort="sort"
       :sort-direction="sortDirection"
       :has-active-filter="hasActiveFilter"
@@ -278,6 +287,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       @update:filter-kinds="emit('update:filterKinds', $event)"
       @update:filter-availability="emit('update:filterAvailability', $event)"
       @update:untagged-only="emit('update:untaggedOnly', $event)"
+      @update:filter-ingestion-origin="emit('update:filterIngestionOrigin', $event)"
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"

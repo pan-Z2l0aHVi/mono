@@ -19,6 +19,16 @@ var (
 	ErrTagNotFound = errors.New("tag not found")
 	// 目标 Tagging 归属不存在。
 	ErrTaggingNotFound = errors.New("tagging not found on resource")
+	// 受保护标签（如 RSS 订阅绑定标签）不允许手动移除、删除、重命名或合并。
+	ErrProtectedTag = errors.New("protected tag cannot be modified or removed")
+	// 目标标签已被其他 RSS 订阅锁定使用。
+	ErrRSSTagConflict = errors.New("tag is already locked by another RSS subscription")
+	// 目标 RSS 订阅不存在。
+	ErrRSSFeedNotFound = errors.New("rss feed not found")
+	// 同一 Feed URL 已存在订阅。
+	ErrRSSFeedExists = errors.New("rss feed already subscribed")
+	// 无效的 RSS 订阅地址或参数。
+	ErrRSSFeedInvalid = errors.New("invalid rss feed")
 	// Resource 必须保留至少一个入口。
 	ErrCannotRemoveOnlySource = errors.New("cannot remove the only source of a resource; delete the resource instead")
 	// 仅 URL 入口支持 URL 展示信息刷新。
@@ -71,6 +81,8 @@ func mapNotFound(err error) error {
 		return ErrTagNotFound
 	case errors.Is(err, storage.ErrTaggingNotFound):
 		return ErrTaggingNotFound
+	case errors.Is(err, storage.ErrRSSFeedNotFound):
+		return ErrRSSFeedNotFound
 	default:
 		return err
 	}

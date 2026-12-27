@@ -10,6 +10,24 @@ const (
 	SourceTypeURL  SourceType = "url"
 )
 
+// IngestionOrigin 标明资源的入库方式（派生字段，不存储在 resources 核心表）。
+type IngestionOrigin string
+
+const (
+	IngestionOriginManual     IngestionOrigin = "manual"
+	IngestionOriginSyncFolder IngestionOrigin = "sync_folder"
+	IngestionOriginRSS        IngestionOrigin = "rss"
+)
+
+// RSSFeedStatus 是 RSS 订阅的运行状态闭集。
+type RSSFeedStatus string
+
+const (
+	RSSFeedStatusActive RSSFeedStatus = "active"
+	RSSFeedStatusError  RSSFeedStatus = "error"
+	RSSFeedStatusPaused RSSFeedStatus = "paused"
+)
+
 // TagColor 是标签展示色的闭集词汇，按标签名唯一确定并持久化到 tag_colors。
 // 库里只存 key：浅色/深色两套 chip 样式由前端按 key 映射，
 // 因此调对比度或换主题不必迁移已落库的颜色。
@@ -78,14 +96,15 @@ const (
 
 // 持久化 Resource 自身的库内上下文。
 // Manual 不在 resources 表里：由 sync_resource_meta 伴生表左连接派生（无记录即 true），
-// 与 tag_colors 同构，保证存量库零迁移。
+// IngestionOrigin 由 sync_resource_meta 与 rss_item_links 伴生表派生，保证存量库零迁移。
 type ResourceModel struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Note      string `json:"note"`
-	Manual    bool   `json:"manual"`
-	CreatedAt int64  `json:"created_at"`
-	UpdatedAt int64  `json:"updated_at"`
+	ID              string          `json:"id"`
+	Title           string          `json:"title"`
+	Note            string          `json:"note"`
+	Manual          bool            `json:"manual"`
+	IngestionOrigin IngestionOrigin `json:"ingestion_origin"`
+	CreatedAt       int64           `json:"created_at"`
+	UpdatedAt       int64           `json:"updated_at"`
 }
 
 // 持久化 Resource 的外部入口及其可用状态。
@@ -113,11 +132,13 @@ func (s SourceModel) IsEmpty() bool {
 // 持久化可跨 Resource 复用的标签身份。
 // Color 不在 tags 表里：它按名称存在 tag_colors 表，由标签读取左连接带回，
 // 使「同名标签同色」成为查询即得的事实而不是调用方自己拼的映射。
+// Protected 不在 tags 表里：由 protected_tags 伴生表左连接带回，标识系统只读受保护标签。
 // 空值只作为「本库还没有这条颜色记录」的防御性状态存在，initSchema 的补色会消除它。
 type TagModel struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
 	Color     TagColor `json:"color"`
+	Protected bool     `json:"protected"`
 	CreatedAt int64    `json:"created_at"`
 }
 
@@ -155,4 +176,52 @@ type ResourceTopologyRow struct {
 	PreferredMetadataJSON string
 	PreferredUpdatedAt    int64
 	Available             bool
+}
+
+// RSSFeedModel 持久化单条 RSS/Atom/JSON Feed 订阅配置与轮询状态。
+type RSSFeedModel struct {
+	ID                string
+	FeedURL           string
+	Title             string
+	SiteURL           string
+	TagID             string
+	TagName           string
+	TagColor          TagColor
+	Enabled           bool
+	Status            RSSFeedStatus
+	PollIntervalSec   int
+	InitialLimit      int
+	ETag              string
+	LastModified      string
+	LastPolledAt      *int64
+	LastError         *string
+	ConsecutiveErrors int
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+// RSSItemLinkModel 记录 RSS 订阅与库内 Source 的归属关联及权威去重键。
+type RSSItemLinkModel struct {
+	FeedID      string
+	SourceID    string
+	ItemKey     string
+	ItemGUID    string
+	ItemLink    string
+	PublishedAt *int64
+	CreatedAt   int64
+}
+
+// RSSResourceMetaModel 记录 RSS 新建资源的归属订阅与用户编辑标记。
+type RSSResourceMetaModel struct {
+	ResourceID string
+	FeedID     string
+	UserEdited bool
+}
+
+// ProtectedTagModel 记录受保护标签的归属者。
+type ProtectedTagModel struct {
+	TagID     string
+	OwnerKind string
+	OwnerID   string
+	CreatedAt int64
 }

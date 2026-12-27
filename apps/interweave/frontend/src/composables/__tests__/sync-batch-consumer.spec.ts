@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ResourceDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { IngestionOrigin } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { createSyncBatchConsumer } from '../sync-batch-consumer'
 
 function fakeResource(id: string): ResourceDTO {
@@ -8,6 +9,7 @@ function fakeResource(id: string): ResourceDTO {
     id,
     title: `Res ${id}`,
     manual: false,
+    ingestion_origin: IngestionOrigin.IngestionOriginSyncFolder,
     note: '',
     created_at: 1,
     updated_at: 1,

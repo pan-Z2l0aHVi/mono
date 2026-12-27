@@ -8,29 +8,38 @@ import { MonoDigits } from '@/components/mono-digits'
 import ResourceTag from '@/components/resource-tag/index.vue'
 import TagPill from '@/components/tag-pill/index.vue'
 import { webUiClearLabel } from '@/i18n'
-import type { TagColor, TagMatchMode } from '@/stores/library'
+import type { IngestionOriginFilter, TagColor, TagMatchMode } from '@/stores/library'
 
 type TagClickAction = 'include' | 'exclude'
 
-const props = defineProps<{
-  scope: 'library' | 'gallery'
-  open: boolean
-  mobile: boolean
-  includeTags: string[]
-  excludeTags: string[]
-  tagMatchMode: TagMatchMode
-  untaggedOnly: boolean
-  selectedFormats: string[]
-  allTagNames: string[]
-  tagColors: Record<string, TagColor>
-  availableFormats: string[]
-  hasActiveFilter: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    scope: 'library' | 'gallery'
+    open: boolean
+    mobile: boolean
+    includeTags: string[]
+    excludeTags: string[]
+    tagMatchMode: TagMatchMode
+    untaggedOnly: boolean
+    selectedFormats: string[]
+    filterIngestionOrigin?: IngestionOriginFilter
+    allTagNames: string[]
+    tagColors: Record<string, TagColor>
+    protectedTagNames?: Record<string, boolean>
+    availableFormats: string[]
+    hasActiveFilter: boolean
+  }>(),
+  {
+    filterIngestionOrigin: 'all',
+    protectedTagNames: () => ({})
+  }
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   'update:tagMatchMode': [value: TagMatchMode]
   'update:untaggedOnly': [value: boolean]
+  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -86,6 +95,17 @@ const tagStatusSummary = computed(() => {
   if (props.excludeTags.length > 0) parts.push(`排除 ${props.excludeTags.length}`)
   return parts.join(' · ')
 })
+
+const ingestionOriginOptions = computed<ReadonlyArray<{ value: IngestionOriginFilter; label: string }>>(() => [
+  { value: 'all', label: '全部' },
+  { value: 'manual', label: '手动导入' },
+  { value: 'sync_folder', label: '自动同步' },
+  { value: 'rss', label: 'RSS 订阅' }
+])
+
+const ingestionOriginLabel = computed(
+  () => ingestionOriginOptions.value.find(option => option.value === props.filterIngestionOrigin)?.label ?? '全部'
+)
 
 const cardGroupClass = 'overflow-hidden rounded-[20px] bg-(--wui-color-surface) shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 const sectionHeaderClass =
@@ -235,6 +255,7 @@ function handleTagClick(tag: string) {
                     ghost-hover
                     :name="tag"
                     :color="tagColors[tag]"
+                    :locked="Boolean(protectedTagNames[tag])"
                     :state="tagState(tag)"
                     :aria-pressed="tagAriaPressed(tag)"
                     :aria-label="tagAriaLabel(tag)"
@@ -312,6 +333,28 @@ function handleTagClick(tag: string) {
             />
           </div>
           <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
+        </div>
+
+        <p :class="sectionHeaderClass">
+          <span>入库方式</span>
+          <span v-if="filterIngestionOrigin !== 'all'" class="font-normal">
+            {{ ingestionOriginLabel }}
+          </span>
+        </p>
+        <div :class="[cardGroupClass, 'px-4 py-3.5']" data-ingestion-origin-filter-card>
+          <div class="flex flex-wrap gap-2" role="group" aria-label="入库方式筛选">
+            <TagPill
+              v-for="opt in ingestionOriginOptions"
+              :key="opt.value"
+              interactive
+              :data-ingestion-origin-option="opt.value"
+              :label="opt.label"
+              :title="opt.label"
+              :state="filterIngestionOrigin === opt.value ? 'include' : 'default'"
+              :aria-pressed="filterIngestionOrigin === opt.value ? 'true' : 'false'"
+              @click="emit('update:filterIngestionOrigin', opt.value)"
+            />
+          </div>
         </div>
 
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">

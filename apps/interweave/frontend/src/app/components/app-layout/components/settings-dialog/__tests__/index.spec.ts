@@ -574,17 +574,39 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('资源库分区渲染自动同步文件夹空态与添加入口', async () => {
+  it('资源库分区支持两级下钻：一级展示同步文件夹与 RSS 订阅入口，点击进入二级子页且切 Tab 重置', async () => {
     const mounted = mountDialog(() => {})
 
     try {
       await nextTick()
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')
       await nextTick()
+
+      const syncEntry = mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="sync"]')
+      const rssEntry = mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="rss"]')
+      expect(syncEntry).not.toBeNull()
+      expect(rssEntry).not.toBeNull()
+
+      syncEntry!.click()
+      await nextTick()
       const empty = mounted.host.querySelector('web-ui-empty')
       expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
       expect(empty?.getAttribute('description')).toContain('点击左下角「+」')
       expect(buttonByLabel(mounted.host, '添加同步文件夹')).toBeTruthy()
+
+      // 返回一级目录并进入 RSS 订阅子页
+      mounted.host.querySelector<HTMLElement>('[data-settings-library-back]')!.click()
+      await nextTick()
+      mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="rss"]')!.click()
+      await nextTick()
+      expect(mounted.host.querySelector('[data-rss-subscriptions-settings]')).not.toBeNull()
+
+      // 切换 Tab 再切回时回到一级目录
+      selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'general')
+      await nextTick()
+      selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')
+      await nextTick()
+      expect(mounted.host.querySelector('[data-settings-library-root]')).not.toBeNull()
     } finally {
       mounted.close()
     }

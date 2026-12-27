@@ -188,6 +188,7 @@ func tagToDTO(tag core.Tag) TagDTO {
 		Name:      tag.Name,
 		CreatedAt: tag.CreatedAt,
 		Color:     color,
+		Protected: tag.Protected,
 	}
 }
 
@@ -198,13 +199,14 @@ func resourceViewToDTO(view *core.ResourceView) *ResourceDTO {
 
 func resourceViewToDTOWithURLs(view *core.ResourceView, urls assets.URLBuilder) *ResourceDTO {
 	dto := &ResourceDTO{
-		ID:        view.Resource.ID,
-		Title:     view.Resource.Title,
-		Kind:      view.Kind,
-		Manual:    view.Resource.Manual,
-		Note:      view.Resource.Note,
-		CreatedAt: view.Resource.CreatedAt,
-		UpdatedAt: view.Resource.UpdatedAt,
+		ID:              view.Resource.ID,
+		Title:           view.Resource.Title,
+		Kind:            view.Kind,
+		Manual:          view.Resource.Manual,
+		IngestionOrigin: view.Resource.IngestionOrigin,
+		Note:            view.Resource.Note,
+		CreatedAt:       view.Resource.CreatedAt,
+		UpdatedAt:       view.Resource.UpdatedAt,
 	}
 	if view.SizeBytes != nil {
 		size := *view.SizeBytes
@@ -285,6 +287,60 @@ func NewSyncFolderEventDTO(ev core.SyncFolderEvent) SyncFolderEventDTO {
 		Syncing:       ev.Syncing,
 		ProgressDone:  ev.ProgressDone,
 		ProgressTotal: ev.ProgressTotal,
+	}
+}
+
+func rssFeedViewToDTO(view core.RSSFeedView) RSSFeedDTO {
+	color := view.TagColor
+	if color == "" {
+		color = storage.TagColorGray
+	}
+	lastError := ""
+	if view.LastError != nil {
+		lastError = *view.LastError
+	}
+	var lastPolledAt int64
+	if view.LastPolledAt != nil {
+		lastPolledAt = *view.LastPolledAt
+	}
+	return RSSFeedDTO{
+		ID:                view.ID,
+		FeedURL:           view.FeedURL,
+		Title:             view.Title,
+		SiteURL:           view.SiteURL,
+		TagID:             view.TagID,
+		TagName:           view.TagName,
+		TagColor:          color,
+		Enabled:           view.Enabled,
+		PollIntervalSec:   view.PollIntervalSec,
+		InitialLimit:      view.InitialLimit,
+		Status:            view.Status,
+		LastError:         lastError,
+		ConsecutiveErrors: view.ConsecutiveErrors,
+		LastPolledAt:      lastPolledAt,
+		ItemCount:         view.ResourceCount,
+		CreatedAt:         view.CreatedAt,
+	}
+}
+
+func rssFeedPreviewToDTO(preview core.RSSFeedPreview) RSSFeedPreviewDTO {
+	return RSSFeedPreviewDTO{
+		FeedURL:          preview.FeedURL,
+		Title:            preview.Title,
+		SiteURL:          preview.SiteURL,
+		ItemCount:        preview.ItemCount,
+		SuggestedTagName: preview.SuggestedTagName,
+		ExistingTag:      preview.ExistingTag,
+		TagConflict:      preview.TagConflict,
+	}
+}
+
+// NewRSSFeedEventDTO 将领域层的 RSS 订阅状态与抓取进度映射为前端事件载荷。
+func NewRSSFeedEventDTO(ev core.RSSFeedEvent) RSSFeedEventDTO {
+	return RSSFeedEventDTO{
+		Feed:    rssFeedViewToDTO(ev.Feed),
+		Syncing: ev.Syncing,
+		Removed: ev.Removed,
 	}
 }
 

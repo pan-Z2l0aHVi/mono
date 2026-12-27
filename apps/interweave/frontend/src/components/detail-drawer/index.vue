@@ -510,7 +510,13 @@ const quickButtonClass =
             <span v-if="!renderedResource.tags.length" class="text-sm text-(--wui-color-text-secondary)"
               >暂未添加标签</span
             >
-            <ResourceTag v-for="tag in renderedResource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
+            <ResourceTag
+              v-for="tag in renderedResource.tags"
+              :key="tag.id"
+              :name="tag.name"
+              :color="tag.color"
+              :locked="Boolean(tag.protected)"
+            />
           </div>
         </div>
         <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">备注</p>

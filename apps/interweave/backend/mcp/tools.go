@@ -12,6 +12,7 @@ import (
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/rss"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
@@ -73,6 +74,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 			Kinds:        in.Kinds,
 			Formats:      in.Formats,
 			SourceType:   storage.SourceType(strings.TrimSpace(in.SourceType)),
+			Origin:       storage.IngestionOrigin(strings.TrimSpace(in.Origin)),
 			Available:    in.Available,
 			SortBy:       in.SortBy,
 			SortOrder:    in.SortOrder,
@@ -172,6 +174,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 					ID:            item.Tag.ID,
 					Name:          item.Tag.Name,
 					Color:         string(item.Tag.Color),
+					Protected:     item.Tag.Protected,
 					ResourceCount: item.ResourceCount,
 					IsOrphan:      item.ResourceCount == 0,
 					CreatedAt:     item.Tag.CreatedAt,
@@ -202,6 +205,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 					ID:            item.Tag.ID,
 					Name:          item.Tag.Name,
 					Color:         string(item.Tag.Color),
+					Protected:     item.Tag.Protected,
 					ResourceCount: item.ResourceCount,
 					IsOrphan:      item.ResourceCount == 0,
 					CreatedAt:     item.Tag.CreatedAt,
@@ -256,6 +260,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 				ID:        t.ID,
 				Name:      t.Name,
 				Color:     string(t.Color),
+				Protected: t.Protected,
 				CreatedAt: t.CreatedAt,
 			}
 		}
@@ -337,6 +342,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 				ID:        lm.FocusedTag.ID,
 				Name:      lm.FocusedTag.Name,
 				Color:     string(lm.FocusedTag.Color),
+				Protected: lm.FocusedTag.Protected,
 				CreatedAt: lm.FocusedTag.CreatedAt,
 			},
 			Resources:       resources,
@@ -374,6 +380,7 @@ func toResourceSummaryDTO(view core.ResourceView) ResourceSummaryDTO {
 		SourceCount:         len(view.Sources),
 		PreferredSourceType: prefType,
 		PreferredLocation:   prefLoc,
+		IngestionOrigin:     string(view.Resource.IngestionOrigin),
 		Available:           avail,
 		Tags:                tags,
 		CreatedAt:           view.Resource.CreatedAt,
@@ -409,6 +416,7 @@ func toResourceDetailDTO(view core.ResourceView) ResourceDetailDTO {
 			ID:        t.ID,
 			Name:      t.Name,
 			Color:     string(t.Color),
+			Protected: t.Protected,
 			CreatedAt: t.CreatedAt,
 		}
 	}
@@ -419,6 +427,7 @@ func toResourceDetailDTO(view core.ResourceView) ResourceDetailDTO {
 		Note:              note,
 		NoteTruncated:     truncated,
 		Kind:              string(view.Kind),
+		IngestionOrigin:   string(view.Resource.IngestionOrigin),
 		PreferredSourceID: preferredID,
 		SizeBytes:         view.SizeBytes,
 		Sources:           sources,
@@ -478,11 +487,16 @@ func classifyDomainError(err error, logf func(format string, args ...any), logLa
 		errors.Is(err, core.ErrSourceNotFound),
 		errors.Is(err, core.ErrSourceNotFoundOnResource),
 		errors.Is(err, core.ErrSyncFolderNotFound),
-		errors.Is(err, core.ErrSyncExclusionNotFound):
+		errors.Is(err, core.ErrSyncExclusionNotFound),
+		errors.Is(err, core.ErrRSSFeedNotFound):
 		return "not_found", err.Error()
+	case errors.Is(err, core.ErrProtectedTag):
+		return "forbidden", err.Error()
 	case errors.Is(err, core.ErrSourceLocationDrifted),
 		errors.Is(err, core.ErrDuplicateSourceOnResource),
-		errors.Is(err, core.ErrSyncRecoveryGenerationStale):
+		errors.Is(err, core.ErrSyncRecoveryGenerationStale),
+		errors.Is(err, core.ErrRSSFeedExists),
+		errors.Is(err, core.ErrRSSTagConflict):
 		return "conflict", err.Error()
 	case errors.Is(err, core.ErrCannotRemoveOnlySource),
 		errors.Is(err, core.ErrSyncRootIsFilesystemRoot),
@@ -497,7 +511,9 @@ func classifyDomainError(err error, logf func(format string, args ...any), logLa
 		errors.Is(err, core.ErrEmptySourceLocation),
 		errors.Is(err, core.ErrSyncRootInvalid),
 		errors.Is(err, core.ErrSyncExclusionOutsideRoot),
-		errors.Is(err, core.ErrSyncExclusionPatternEmpty):
+		errors.Is(err, core.ErrSyncExclusionPatternEmpty),
+		errors.Is(err, core.ErrRSSFeedInvalid),
+		errors.Is(err, rss.ErrFeedTooLarge):
 		return "invalid_argument", err.Error()
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		return "timeout", "request timed out or was cancelled"

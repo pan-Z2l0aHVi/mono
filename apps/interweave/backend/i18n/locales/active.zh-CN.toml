@@ -267,6 +267,27 @@ other = "选择要排除的文件或子文件夹"
 ["library.sync.picker.anyInvalid"]
 other = "请选择当前同步文件夹内的文件或子文件夹"
 
+["library.tag.err.protected"]
+other = "该标签由活跃的 RSS 订阅保护，暂不可移除或修改"
+
+["library.rss.err.feedNotFound"]
+other = "未找到该 RSS 订阅"
+
+["library.rss.err.feedExists"]
+other = "该 RSS 订阅地址已存在"
+
+["library.rss.err.feedInvalid"]
+other = "无效或不受支持的 RSS/Atom/JSON Feed 地址"
+
+["library.rss.err.feedTooLarge"]
+other = "RSS 订阅内容超过 16 MiB 大小限制"
+
+["library.rss.err.tagConflict"]
+other = "该标签已被其他 RSS 订阅占用"
+
+["library.rss.err.ssrfBlocked"]
+other = "出于安全限制，RSS 订阅不允许访问内网或本机地址"
+
 # Updater UI & state machine
 ["updater.windowTitle"]
 other = "软件更新"

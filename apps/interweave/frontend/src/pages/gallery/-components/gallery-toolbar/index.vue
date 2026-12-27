@@ -14,6 +14,7 @@ import {
   countAdvancedFilters,
   type AiFilterState,
   type FilterOrigin,
+  type IngestionOriginFilter,
   type SortDirection,
   type SourceType,
   type TagColor
@@ -27,6 +28,7 @@ const props = withDefaults(
     excludeTags: string[]
     untaggedOnly: boolean
     filterSource: SourceType | 'all'
+    filterIngestionOrigin?: IngestionOriginFilter
     selectedFormats: string[]
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
@@ -44,12 +46,15 @@ const props = withDefaults(
     canGoBack: boolean
     canGoForward: boolean
     tagColors?: Record<string, TagColor>
+    protectedTagNames?: Record<string, boolean>
     filterOrigin?: FilterOrigin
   }>(),
   {
+    filterIngestionOrigin: 'all',
     aiFilter: null,
     useAiOrder: false,
     tagColors: () => ({}),
+    protectedTagNames: () => ({}),
     filterOrigin: 'user'
   }
 )
@@ -61,6 +66,7 @@ const emit = defineEmits<{
   toggleExcludeTag: [tag: string]
   'update:untaggedOnly': [value: boolean]
   'update:filterSource': [value: SourceType | 'all']
+  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
   toggleFormat: [format: string]
   clearAiFilter: []
   'update:sort': [value: GallerySortOption]
@@ -88,7 +94,8 @@ const advancedFilterCount = computed(() =>
     includeTags: props.includeTags,
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
-    selectedFormats: props.selectedFormats
+    selectedFormats: props.selectedFormats,
+    ingestionOrigin: props.filterIngestionOrigin
   })
 )
 
@@ -284,17 +291,20 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
+      :filter-ingestion-origin="filterIngestionOrigin"
       :ai-filter="aiFilter"
       :use-ai-order="useAiOrder"
       :visible-count="visibleCount"
       :filter-origin="filterOrigin"
       :tag-colors="tagColors"
+      :protected-tag-names="protectedTagNames"
       :sort="sort"
       :sort-direction="sortDirection"
       :has-active-filter="hasActiveFilter"
       @update:search-query="emit('update:searchQuery', $event)"
       @update:filter-source="emit('update:filterSource', $event)"
       @update:untagged-only="emit('update:untaggedOnly', $event)"
+      @update:filter-ingestion-origin="emit('update:filterIngestionOrigin', $event)"
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"

@@ -105,7 +105,15 @@ func (a viewAssembler) assembleManyWithSources(
 
 	views := make([]ResourceView, 0, len(resources))
 	for _, res := range resources {
-		view := ResourceView{Resource: res, Manual: res.Manual}
+		origin := res.IngestionOrigin
+		if origin == "" {
+			if res.Manual {
+				origin = storage.IngestionOriginManual
+			} else {
+				origin = storage.IngestionOriginSyncFolder
+			}
+		}
+		view := ResourceView{Resource: res, Manual: res.Manual, IngestionOrigin: origin}
 		view.Sources = sourcesByResource[res.ID]
 		if view.Sources == nil {
 			view.Sources = []Source{}

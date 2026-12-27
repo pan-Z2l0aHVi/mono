@@ -22,6 +22,7 @@ type UIFilterCriteriaDTO struct {
 	Kinds        []string       `json:"kinds,omitempty"`
 	Formats      []string       `json:"formats,omitempty"`
 	SourceType   string         `json:"sourceType,omitempty"` // "" | "file" | "url"
+	Origin       string         `json:"origin,omitempty"`     // "" | "manual" | "sync_folder" | "rss"
 	Available    *bool          `json:"available,omitempty"`
 	AIFilter     *UIAIFilterDTO `json:"aiFilter,omitempty"`
 	UseAIOrder   bool           `json:"useAIOrder,omitempty"`
@@ -51,6 +52,7 @@ type UILibraryFilterStateDTO struct {
 	Kinds        []string       `json:"kinds"`
 	Formats      []string       `json:"formats"`
 	SourceType   string         `json:"sourceType"`
+	Origin       string         `json:"origin"`
 	Available    *bool          `json:"available,omitempty"`
 	AIFilter     *UIAIFilterDTO `json:"aiFilter,omitempty"`
 	UseAIOrder   bool           `json:"useAIOrder"`
@@ -68,6 +70,7 @@ type UIGalleryFilterStateDTO struct {
 	Kind         string         `json:"kind"`
 	Formats      []string       `json:"formats"`
 	SourceType   string         `json:"sourceType"`
+	Origin       string         `json:"origin"`
 	AIFilter     *UIAIFilterDTO `json:"aiFilter,omitempty"`
 	UseAIOrder   bool           `json:"useAIOrder"`
 	SortBy       string         `json:"sortBy"`

@@ -103,6 +103,13 @@ const (
 	KeyLibrarySyncPickerFileInvalid          Key = "library.sync.picker.fileInvalid"
 	KeyLibrarySyncPickerAnyTitle             Key = "library.sync.picker.anyTitle"
 	KeyLibrarySyncPickerAnyInvalid           Key = "library.sync.picker.anyInvalid"
+	KeyLibraryTagErrProtected                Key = "library.tag.err.protected"
+	KeyLibraryRSSErrFeedNotFound             Key = "library.rss.err.feedNotFound"
+	KeyLibraryRSSErrFeedExists               Key = "library.rss.err.feedExists"
+	KeyLibraryRSSErrFeedInvalid              Key = "library.rss.err.feedInvalid"
+	KeyLibraryRSSErrFeedTooLarge             Key = "library.rss.err.feedTooLarge"
+	KeyLibraryRSSErrTagConflict              Key = "library.rss.err.tagConflict"
+	KeyLibraryRSSErrSSRFBlocked              Key = "library.rss.err.ssrfBlocked"
 
 	// Updater UI & state machine
 	KeyUpdaterWindowTitle                 Key = "updater.windowTitle"

@@ -277,6 +277,9 @@
     "vulncheck",
     // CodeMirror 6 代码编辑器扩展的解析器与语言模式包名（@lezer/*、@codemirror/legacy-modes/mode/clike）。
     "lezer",
-    "clike"
+    "clike",
+    // Interweave RSS/Atom/JSON Feed 解析器依赖（github.com/mmcdole/gofeed/v2）。
+    "gofeed",
+    "mmcdole"
   ]
 }

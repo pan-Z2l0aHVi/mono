@@ -87,6 +87,20 @@ type syncState struct {
 	availability SyncAvailabilityReporter
 	onBatch      func(SyncBatchEvent)
 	onFolder     func(SyncFolderEvent)
+	onRSSFeed    func(RSSFeedEvent)
+}
+
+func (st *syncState) setRSSHandler(fn func(RSSFeedEvent)) {
+	st.mu.Lock()
+	st.onRSSFeed = fn
+	st.mu.Unlock()
+}
+
+func (st *syncState) rssHandler() func(RSSFeedEvent) {
+	st.mu.RLock()
+	fn := st.onRSSFeed
+	st.mu.RUnlock()
+	return fn
 }
 
 func newSyncState() *syncState {

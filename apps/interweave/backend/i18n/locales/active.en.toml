@@ -267,6 +267,27 @@ other = "Choose files or subfolders to exclude"
 ["library.sync.picker.anyInvalid"]
 other = "Please choose a file or subfolder inside this sync folder"
 
+["library.tag.err.protected"]
+other = "This tag is managed by an active RSS subscription and cannot be removed or modified"
+
+["library.rss.err.feedNotFound"]
+other = "RSS subscription not found"
+
+["library.rss.err.feedExists"]
+other = "This RSS feed URL is already subscribed"
+
+["library.rss.err.feedInvalid"]
+other = "Invalid or unsupported RSS/Atom/JSON Feed URL"
+
+["library.rss.err.feedTooLarge"]
+other = "RSS feed response exceeds the 16 MiB size limit"
+
+["library.rss.err.tagConflict"]
+other = "This tag is already owned by another RSS subscription"
+
+["library.rss.err.ssrfBlocked"]
+other = "Private or loopback network addresses are blocked for RSS feeds"
+
 # Updater UI & state machine
 ["updater.windowTitle"]
 other = "Software Update"

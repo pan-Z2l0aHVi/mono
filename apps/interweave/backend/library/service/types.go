@@ -15,7 +15,9 @@ const (
 	SyncBatchAppliedEventName = "library:sync-batch-applied"
 	// SyncFolderChangedEventName 推送同步文件夹状态、进度与诊断信息变更。
 	SyncFolderChangedEventName = "library:sync-folder-changed"
-	LibraryChangedEventName    = "library:changed"
+	// RSSFeedChangedEventName 推送 RSS 订阅状态与拉取进度变更。
+	RSSFeedChangedEventName = "library:rss-feed-changed"
+	LibraryChangedEventName = "library:changed"
 )
 
 // ResourceKind 是 Resource 展示分类的闭集；文件分类由 Go 侧维护，URL 固定为 web。
@@ -40,6 +42,24 @@ const (
 	SyncFolderStatusPausedRootMissing = storage.SyncFolderStatusPausedRootMissing
 	SyncFolderStatusPausedMassDelete  = storage.SyncFolderStatusPausedMassDelete
 	SyncFolderStatusDegraded          = storage.SyncFolderStatusDegraded
+)
+
+// IngestionOrigin 是资源入库方式的正交闭集（与 sources.type 独立）。
+type IngestionOrigin = storage.IngestionOrigin
+
+const (
+	IngestionOriginManual     = storage.IngestionOriginManual
+	IngestionOriginSyncFolder = storage.IngestionOriginSyncFolder
+	IngestionOriginRSS        = storage.IngestionOriginRSS
+)
+
+// RSSFeedStatus 是 RSS 订阅的健康状态闭集。
+type RSSFeedStatus = storage.RSSFeedStatus
+
+const (
+	RSSFeedStatusActive = storage.RSSFeedStatusActive
+	RSSFeedStatusError  = storage.RSSFeedStatusError
+	RSSFeedStatusPaused = storage.RSSFeedStatusPaused
 )
 
 // SyncExclusionKind 是同步排除规则类型闭集。
@@ -132,6 +152,8 @@ type TagDTO struct {
 	CreatedAt int64  `json:"created_at"`
 	// Color 是展示色 key，同一名称恒定；前端据此渲染 chip，不在客户端按名称猜颜色。
 	Color storage.TagColor `json:"color"`
+	// Protected 标记该标签是否由活跃 RSS 订阅受保护（不可移除/重命名/合并）。
+	Protected bool `json:"protected"`
 }
 
 // CreateResourceInputDTO 是纳入新 Resource 的唯一入口参数；归一化与事务建齐由后端完成。
@@ -155,12 +177,14 @@ type ResourceDTO struct {
 	// SizeBytes 是首选文件 Source 的当前字节数；URL、失效或不可读文件不提供该字段。
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
 	// Manual 区分用户手动导入（true）与目录自动同步导入（false）。
-	Manual    bool        `json:"manual"`
-	Note      string      `json:"note"`
-	CreatedAt int64       `json:"created_at"`
-	UpdatedAt int64       `json:"updated_at"`
-	Sources   []SourceDTO `json:"sources"`
-	Tags      []TagDTO    `json:"tags"`
+	Manual bool `json:"manual"`
+	// IngestionOrigin 标识资源入库方式：manual | sync_folder | rss。
+	IngestionOrigin IngestionOrigin `json:"ingestion_origin"`
+	Note            string          `json:"note"`
+	CreatedAt       int64           `json:"created_at"`
+	UpdatedAt       int64           `json:"updated_at"`
+	Sources         []SourceDTO     `json:"sources"`
+	Tags            []TagDTO        `json:"tags"`
 }
 
 // SourceAvailabilityEventDTO 是可用性翻转的推送载荷。只推文件 Source：
@@ -278,6 +302,52 @@ type SyncFolderEventDTO struct {
 	Syncing       bool          `json:"syncing"`
 	ProgressDone  int           `json:"progress_done"`
 	ProgressTotal int           `json:"progress_total"`
+}
+
+// RSSFeedDTO 表示单个 RSS 订阅的配置、受保护标签、运行状态与入库计数。
+type RSSFeedDTO struct {
+	ID                string           `json:"id"`
+	FeedURL           string           `json:"feed_url"`
+	Title             string           `json:"title"`
+	SiteURL           string           `json:"site_url"`
+	TagID             string           `json:"tag_id"`
+	TagName           string           `json:"tag_name"`
+	TagColor          storage.TagColor `json:"tag_color"`
+	Enabled           bool             `json:"enabled"`
+	PollIntervalSec   int              `json:"poll_interval_sec"`
+	InitialLimit      int              `json:"initial_limit"`
+	Status            RSSFeedStatus    `json:"status"`
+	LastError         string           `json:"last_error"`
+	ConsecutiveErrors int              `json:"consecutive_errors"`
+	LastPolledAt      int64            `json:"last_polled_at"`
+	ItemCount         int              `json:"item_count"`
+	CreatedAt         int64            `json:"created_at"`
+}
+
+// RSSFeedPreviewDTO 表示添加 RSS 订阅前的无状态预检结果。
+type RSSFeedPreviewDTO struct {
+	FeedURL          string `json:"feed_url"`
+	Title            string `json:"title"`
+	SiteURL          string `json:"site_url"`
+	ItemCount        int    `json:"item_count"`
+	SuggestedTagName string `json:"suggested_tag_name"`
+	ExistingTag      bool   `json:"existing_tag"`
+	TagConflict      bool   `json:"tag_conflict"`
+}
+
+// AddRSSFeedInputDTO 描述新增 RSS 订阅的输入参数。
+type AddRSSFeedInputDTO struct {
+	FeedURL         string `json:"feed_url"`
+	TagName         string `json:"tag_name,omitempty"`
+	PollIntervalSec int    `json:"poll_interval_sec,omitempty"`
+	InitialLimit    int    `json:"initial_limit,omitempty"`
+}
+
+// RSSFeedEventDTO 推送 RSS 订阅状态与抓取进度变更。
+type RSSFeedEventDTO struct {
+	Feed    RSSFeedDTO `json:"feed"`
+	Syncing bool       `json:"syncing"`
+	Removed bool       `json:"removed,omitempty"`
 }
 
 // CooccurringTagDTO 表示局部抽屉视图中的共现标签聚合项（纯语义，无 2D 几何字段）。

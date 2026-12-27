@@ -17,6 +17,7 @@ const (
 	MutationOriginGUI  MutationOrigin = "gui"
 	MutationOriginMCP  MutationOrigin = "mcp"
 	MutationOriginSync MutationOrigin = "sync"
+	MutationOriginRSS  MutationOrigin = "rss"
 )
 
 // LibraryChangeScope 描述粗粒度 library:changed 事件的影响范围。
@@ -127,6 +128,7 @@ type Library struct {
 	taggings   storage.TaggingStore
 	mapQueries storage.MapStore
 	sync       storage.SyncStore
+	rss        storage.RSSStore
 	// indexSync、previews、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
 	indexSync              SourceIndexSync
 	previews               PendingPreviewStore
@@ -366,12 +368,16 @@ func (s *Library) probeForOrigin(
 	srcType storage.SourceType,
 	origin MutationOrigin,
 ) (probeOutcome, error) {
-	if srcType == storage.SourceTypeURL && origin == MutationOriginMCP {
+	if srcType == storage.SourceTypeURL && (origin == MutationOriginMCP || origin == MutationOriginRSS) {
 		fetcher := s.safeFetcher
 		if fetcher == nil {
 			fetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
 		}
-		return s.ingest.probe(ctx, location, srcType, fetcher, 8*time.Second)
+		budget := 8 * time.Second
+		if origin == MutationOriginRSS {
+			budget = 5 * time.Second
+		}
+		return s.ingest.probe(ctx, location, srcType, fetcher, budget)
 	}
 	return s.ingest.probe(ctx, location, srcType, nil, 0)
 }

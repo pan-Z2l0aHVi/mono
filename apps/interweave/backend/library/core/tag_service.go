@@ -33,6 +33,18 @@ func (s *Library) AddTagToResource(ctx context.Context, resourceID string, input
 			return ErrResourceNotFound
 		}
 
+		existingTagsMap, err := s.tags.TagsByResources(ctx, tx, []string{resourceID})
+		if err != nil {
+			return err
+		}
+		alreadyAttached := false
+		for _, t := range existingTagsMap[resourceID] {
+			if t.Name == stdName {
+				alreadyAttached = true
+				break
+			}
+		}
+
 		stored, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
 		if err != nil {
 			return err
@@ -40,11 +52,20 @@ func (s *Library) AddTagToResource(ctx context.Context, resourceID string, input
 		tag = stored
 
 		// 同一 Resource 对同一标签只能保留一份归属。
-		return s.taggings.Insert(ctx, tx, storage.TaggingModel{
+		if err := s.taggings.Insert(ctx, tx, storage.TaggingModel{
 			ResourceID: resourceID,
 			TagID:      tag.ID,
 			CreatedAt:  now,
-		})
+		}); err != nil {
+			return err
+		}
+
+		if !alreadyAttached && !tag.Protected {
+			if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return Tag{}, err
@@ -100,13 +121,23 @@ func resolveOrCreateTag(ctx context.Context, tx *sql.Tx, tags storage.TagStore, 
 	return stored, nil
 }
 
-// RemoveTagFromResource 解除单个 Resource 的归属；若标签引用归零则同事务清理孤儿标签。
+// RemoveTagFromResource 解除单个 Resource 的归属；受保护标签拒绝移除；若标签引用归零则同事务清理孤儿标签。
 func (s *Library) RemoveTagFromResource(ctx context.Context, resourceID string, tagID string, opts ...MutationOption) error {
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		protected, err := s.tags.IsProtected(ctx, tx, tagID)
+		if err != nil {
+			return err
+		}
+		if protected {
+			return ErrProtectedTag
+		}
 		if err := mapNotFound(s.taggings.Delete(ctx, tx, resourceID, tagID)); err != nil {
 			return err
 		}
-		_, err := s.tags.PruneOrphans(ctx, tx)
+		if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+			return err
+		}
+		_, err = s.tags.PruneOrphans(ctx, tx)
 		return err
 	})
 	if err != nil {
@@ -154,7 +185,7 @@ type MergeTagsResult struct {
 	ReassignedCount int
 }
 
-// DeleteTag 删除语义标签本体；若仍被资源引用且 force=false，返回 TagInUseError。
+// DeleteTag 删除语义标签本体；受保护标签即使 force=true 也拒绝删除；若仍被资源引用且 force=false，返回 TagInUseError。
 func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts ...MutationOption) (DeleteTagResult, error) {
 	trimmedID := strings.TrimSpace(tagID)
 	if trimmedID == "" {
@@ -167,6 +198,9 @@ func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts 
 		existing, err := s.tags.Get(ctx, tx, trimmedID)
 		if err != nil {
 			return mapNotFound(err)
+		}
+		if existing.Protected {
+			return ErrProtectedTag
 		}
 		rids, err := s.tags.ListResourceIDsByTag(ctx, tx, trimmedID)
 		if err != nil {
@@ -203,7 +237,7 @@ func (s *Library) DeleteTag(ctx context.Context, tagID string, force bool, opts 
 	}, nil
 }
 
-// RenameTag 原位重命名语义标签，保留 id、color 与 createdAt；若新名称已被其他标签占用则返回 TagNameConflictError。
+// RenameTag 原位重命名语义标签，保留 id、color 与 createdAt；受保护标签拒绝重命名；若新名称已被其他标签占用则返回 TagNameConflictError。
 func (s *Library) RenameTag(ctx context.Context, tagID string, newName string, opts ...MutationOption) (Tag, error) {
 	trimmedID := strings.TrimSpace(tagID)
 	if trimmedID == "" {
@@ -220,6 +254,9 @@ func (s *Library) RenameTag(ctx context.Context, tagID string, newName string, o
 		existing, err := s.tags.Get(ctx, tx, trimmedID)
 		if err != nil {
 			return mapNotFound(err)
+		}
+		if existing.Protected {
+			return ErrProtectedTag
 		}
 		if existing.Name == stdName {
 			updated = existing
@@ -254,7 +291,7 @@ func (s *Library) RenameTag(ctx context.Context, tagID string, newName string, o
 	return updated, nil
 }
 
-// MergeTags 把多个源标签的挂载原子合并到目标标签并删除源标签。
+// MergeTags 把多个源标签的挂载原子合并到目标标签并删除源标签；任一源或目标为受保护标签时拒绝合并。
 func (s *Library) MergeTags(ctx context.Context, sourceTagIDs []string, targetTagID string, opts ...MutationOption) (MergeTagsResult, error) {
 	targetID := strings.TrimSpace(targetTagID)
 	if targetID == "" {
@@ -287,11 +324,23 @@ func (s *Library) MergeTags(ctx context.Context, sourceTagIDs []string, targetTa
 		if err != nil {
 			return mapNotFound(err)
 		}
+		if targetTag.Protected {
+			return ErrProtectedTag
+		}
+		// 先全量校验源标签受保护状态，确保失败时零局部写入。
+		srcTags := make([]Tag, 0, len(sources))
 		for _, sid := range sources {
 			srcTag, err := s.tags.Get(ctx, tx, sid)
 			if err != nil {
 				return mapNotFound(err)
 			}
+			if srcTag.Protected {
+				return ErrProtectedTag
+			}
+			srcTags = append(srcTags, srcTag)
+		}
+		for _, srcTag := range srcTags {
+			sid := srcTag.ID
 			rids, err := s.tags.ListResourceIDsByTag(ctx, tx, sid)
 			if err != nil {
 				return err

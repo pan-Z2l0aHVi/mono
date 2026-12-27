@@ -25,6 +25,8 @@ type ResourceView struct {
 	SizeBytes *int64
 	// Manual 为 true 表示手动导入或存量资源，false 表示自动同步导入的资源。
 	Manual bool
+	// IngestionOrigin 标明资源入库方式："manual" | "sync_folder" | "rss"。
+	IngestionOrigin storage.IngestionOrigin
 }
 
 // TagGraph 是纯语义的全局标签共现拓扑（不含 2D 坐标或视觉字段），供 UI 布局与未来 MCP 直接复用。

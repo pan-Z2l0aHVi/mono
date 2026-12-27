@@ -34,6 +34,11 @@ export const LibraryPreviewsRevoked = "library:previews-revoked";
 export const LibraryResourceBatchProgress = "library:resource-batch-progress";
 
 /**
+ * Name of the custom event "library:rss-feed-changed".
+ */
+export const LibraryRssFeedChanged = "library:rss-feed-changed";
+
+/**
  * Name of the custom event "library:source-availability-changed".
  */
 export const LibrarySourceAvailabilityChanged = "library:source-availability-changed";

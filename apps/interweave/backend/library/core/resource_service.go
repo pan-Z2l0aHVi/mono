@@ -331,15 +331,52 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		exists, err := s.resources.Exists(ctx, tx, resourceID)
+		existingRes, err := s.resources.Get(ctx, tx, resourceID)
+		if err != nil {
+			return mapNotFound(err)
+		}
+
+		existingTagsMap, err := s.tags.TagsByResources(ctx, tx, []string{resourceID})
 		if err != nil {
 			return err
 		}
-		if !exists {
-			return ErrResourceNotFound
+		existingTags := existingTagsMap[resourceID]
+		existingTagNames := make(map[string]struct{}, len(existingTags))
+		protectedTagNames := make(map[string]struct{})
+		existingNonProtected := make(map[string]struct{}, len(existingTags))
+		for _, t := range existingTags {
+			existingTagNames[t.Name] = struct{}{}
+			if t.Protected {
+				protectedTagNames[t.Name] = struct{}{}
+			} else {
+				existingNonProtected[t.Name] = struct{}{}
+			}
 		}
 
+		// 事务写前先校验受保护标签完整性：遗漏或试图移除已绑定受保护标签直接整事务拒绝。
+		if input.Tags != nil && len(protectedTagNames) > 0 {
+			fullSet := make(map[string]struct{}, len(fullTags))
+			for _, stdName := range fullTags {
+				fullSet[stdName] = struct{}{}
+			}
+			for pname := range protectedTagNames {
+				if _, ok := fullSet[pname]; !ok {
+					return ErrProtectedTag
+				}
+			}
+		} else if len(removeTags) > 0 && len(protectedTagNames) > 0 {
+			for _, stdName := range removeTags {
+				if _, isProt := protectedTagNames[stdName]; isProt {
+					return ErrProtectedTag
+				}
+			}
+		}
+
+		actuallyEdited := false
 		if input.Title != nil {
+			if trimmedTitle != existingRes.Title {
+				actuallyEdited = true
+			}
 			if err := mapNotFound(s.resources.UpdateTitle(ctx, tx, resourceID, trimmedTitle, now)); err != nil {
 				return err
 			}
@@ -349,17 +386,24 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 		}
 
 		if input.Note != nil {
+			if *input.Note != existingRes.Note {
+				actuallyEdited = true
+			}
 			if err := mapNotFound(s.resources.UpdateNote(ctx, tx, resourceID, *input.Note, now)); err != nil {
 				return err
 			}
 		}
 
 		if input.Tags != nil {
+			newNonProtected := make(map[string]struct{}, len(fullTags))
 			keepIDs := make([]string, 0, len(fullTags))
 			for idx, stdName := range fullTags {
 				tag, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
 				if err != nil {
 					return err
+				}
+				if !tag.Protected {
+					newNonProtected[tag.Name] = struct{}{}
 				}
 				keepIDs = append(keepIDs, tag.ID)
 				if err := s.taggings.Insert(ctx, tx, storage.TaggingModel{
@@ -373,11 +417,17 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 			if err := s.taggings.DeleteExcept(ctx, tx, resourceID, keepIDs); err != nil {
 				return err
 			}
+			if !stringSetsEqual(existingNonProtected, newNonProtected) {
+				actuallyEdited = true
+			}
 		} else {
 			for idx, stdName := range addTags {
 				tag, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
 				if err != nil {
 					return err
+				}
+				if _, had := existingTagNames[tag.Name]; !had && !tag.Protected {
+					actuallyEdited = true
 				}
 				if err := s.taggings.Insert(ctx, tx, storage.TaggingModel{
 					ResourceID: resourceID,
@@ -395,9 +445,19 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 				if err != nil {
 					return err
 				}
-				if err := s.taggings.Delete(ctx, tx, resourceID, tag.ID); err != nil && !errors.Is(err, storage.ErrTaggingNotFound) {
+				if err := s.taggings.Delete(ctx, tx, resourceID, tag.ID); err != nil {
+					if errors.Is(err, storage.ErrTaggingNotFound) {
+						continue
+					}
 					return err
 				}
+				actuallyEdited = true
+			}
+		}
+
+		if actuallyEdited {
+			if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+				return err
 			}
 		}
 
@@ -459,6 +519,15 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 					seenFolder[link.FolderID] = true
 					affectedFolders = append(affectedFolders, link.FolderID)
 				}
+			}
+		}
+		rssLinks, err := s.rss.ListItemLinksByResource(ctx, tx, resourceID)
+		if err != nil {
+			return err
+		}
+		for _, link := range rssLinks {
+			if err := s.rss.InsertTombstoneOrIgnore(ctx, tx, link.FeedID, link.ItemKey, now); err != nil {
+				return err
 			}
 		}
 		if err := mapNotFound(s.resources.Delete(ctx, tx, resourceID)); err != nil {
@@ -566,4 +635,16 @@ func (s *Library) ListResources(ctx context.Context) ([]ResourceView, error) {
 		return nil, err
 	}
 	return s.views.assembleMany(ctx, s.db.SqlDB(), models)
+}
+
+func stringSetsEqual(a, b map[string]struct{}) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range a {
+		if _, ok := b[k]; !ok {
+			return false
+		}
+	}
+	return true
 }

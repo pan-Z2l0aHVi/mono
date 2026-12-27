@@ -258,7 +258,13 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     </div>
 
     <div v-if="resource.tags.length" class="flex min-w-0 max-w-[25%] flex-wrap justify-end gap-1.5">
-      <ResourceTag v-for="tag in resource.tags" :key="tag.id" :name="tag.name" :color="tag.color" />
+      <ResourceTag
+        v-for="tag in resource.tags"
+        :key="tag.id"
+        :name="tag.name"
+        :color="tag.color"
+        :locked="Boolean(tag.protected)"
+      />
     </div>
 
     <web-ui-progress-circle

@@ -103,6 +103,16 @@ type SyncCoordinator interface {
 	ConfirmSyncFolderMassDelete(ctx context.Context, folderID string, generation int64) (core.ReconcileResult, error)
 }
 
+// RSSCoordinator 收口全部 RSS 订阅管理操作，零 Wails 依赖，由组合根注入。
+type RSSCoordinator interface {
+	ListRSSFeeds(ctx context.Context) ([]core.RSSFeedView, error)
+	PreviewRSSFeed(ctx context.Context, rawURL string) (core.RSSFeedPreview, error)
+	AddRSSFeed(ctx context.Context, input core.AddRSSFeedInput) (core.RSSFeedView, error)
+	RemoveRSSFeed(ctx context.Context, feedID string, removeUnedited bool) ([]string, error)
+	SetRSSFeedEnabled(ctx context.Context, feedID string, enabled bool) (core.RSSFeedView, error)
+	RefreshRSSFeed(ctx context.Context, feedID string) (core.RSSFeedView, error)
+}
+
 // --- 只读 Tool Input / Output DTOs ---
 
 type SearchResourcesInput struct {
@@ -115,6 +125,7 @@ type SearchResourcesInput struct {
 	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument): image, video, audio, document, json, archive, web, or file"`
 	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type (any source): file or url"`
+	Origin       string   `json:"origin,omitempty" jsonschema:"Optional filter by ingestion origin: manual, sync_folder, or rss"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
 	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O, missing/URL ranked as -1)"`
 	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
@@ -130,6 +141,7 @@ type ResourceSummaryDTO struct {
 	SourceCount         int      `json:"sourceCount"`
 	PreferredSourceType string   `json:"preferredSourceType"`
 	PreferredLocation   string   `json:"preferredLocation"`
+	IngestionOrigin     string   `json:"ingestionOrigin"`
 	Available           bool     `json:"available"`
 	Tags                []string `json:"tags"`
 	CreatedAt           int64    `json:"createdAt"`
@@ -161,6 +173,7 @@ type TagDTO struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Color     string `json:"color,omitempty"`
+	Protected bool   `json:"protected"`
 	CreatedAt int64  `json:"createdAt"`
 }
 
@@ -170,6 +183,7 @@ type ResourceDetailDTO struct {
 	Note              string      `json:"note"`
 	NoteTruncated     bool        `json:"noteTruncated"`
 	Kind              string      `json:"kind"`
+	IngestionOrigin   string      `json:"ingestionOrigin"`
 	PreferredSourceID string      `json:"preferredSourceId,omitempty"`
 	SizeBytes         *int64      `json:"sizeBytes,omitempty"`
 	Sources           []SourceDTO `json:"sources"`
@@ -206,6 +220,7 @@ type TagWithCountDTO struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
 	Color         string `json:"color,omitempty"`
+	Protected     bool   `json:"protected"`
 	ResourceCount int    `json:"resourceCount"`
 	IsOrphan      bool   `json:"isOrphan"`
 	CreatedAt     int64  `json:"createdAt"`
@@ -467,6 +482,59 @@ type SyncConfirmFolderMassDeleteOutput struct {
 	TrippedState string `json:"trippedState,omitempty"`
 }
 
+// --- RSS Subscription Tool Input / Output DTOs ---
+
+type RSSFeedDTO struct {
+	FeedID            string `json:"feedId"`
+	FeedURL           string `json:"feedUrl"`
+	Title             string `json:"title"`
+	SiteURL           string `json:"siteUrl,omitempty"`
+	TagID             string `json:"tagId"`
+	TagName           string `json:"tagName"`
+	TagColor          string `json:"tagColor,omitempty"`
+	Enabled           bool   `json:"enabled"`
+	PollIntervalSec   int    `json:"pollIntervalSec"`
+	InitialLimit      int    `json:"initialLimit"`
+	Status            string `json:"status"`
+	LastError         string `json:"lastError,omitempty"`
+	ConsecutiveErrors int    `json:"consecutiveErrors"`
+	LastPolledAt      int64  `json:"lastPolledAt"`
+	ItemCount         int    `json:"itemCount"`
+	CreatedAt         int64  `json:"createdAt"`
+}
+
+type RSSListFeedsInput struct{}
+
+type RSSListFeedsOutput struct {
+	Feeds []RSSFeedDTO `json:"feeds"`
+}
+
+type RSSAddFeedInput struct {
+	FeedURL         string `json:"feedUrl" jsonschema:"HTTP or HTTPS URL of the RSS, Atom, or JSON Feed"`
+	TagName         string `json:"tagName,omitempty" jsonschema:"Optional protected semantic tag name bound to this feed; derived from feed title/host if omitted"`
+	PollIntervalSec int    `json:"pollIntervalSec,omitempty" jsonschema:"Optional polling interval in seconds (default 1800, minimum 60)"`
+	InitialLimit    int    `json:"initialLimit,omitempty" jsonschema:"Optional max items imported on first backfill (default 50, range 1-200)"`
+}
+
+type RSSRemoveFeedInput struct {
+	FeedID         string `json:"feedId" jsonschema:"RSS feed ID to unsubscribe"`
+	RemoveUnedited bool   `json:"removeUnedited,omitempty" jsonschema:"If true, also removes unedited RSS-only resources exclusively owned by this feed (defaults to false)"`
+}
+
+type RSSRemoveFeedOutput struct {
+	FeedID             string   `json:"feedId"`
+	RemovedResourceIDs []string `json:"removedResourceIds"`
+}
+
+type RSSSetFeedEnabledInput struct {
+	FeedID  string `json:"feedId" jsonschema:"RSS feed ID"`
+	Enabled bool   `json:"enabled" jsonschema:"Target enabled state"`
+}
+
+type RSSRefreshFeedInput struct {
+	FeedID string `json:"feedId" jsonschema:"RSS feed ID to poll immediately"`
+}
+
 // --- PR2 OS Tool Input / Output DTOs ---
 
 type OSResourceInput struct {
@@ -552,6 +620,7 @@ type UIFilterCriteria struct {
 	Kinds        []string
 	Formats      []string
 	SourceType   string
+	Origin       string
 	Available    *bool
 	AIFilter     *UIAIFilter
 	UseAIOrder   bool
@@ -569,6 +638,7 @@ type UILibraryFilterState struct {
 	Kinds        []string                `json:"kinds"`
 	Formats      []string                `json:"formats"`
 	SourceType   string                  `json:"sourceType"`
+	Origin       string                  `json:"origin"`
 	Available    *bool                   `json:"available,omitempty"`
 	AIFilter     *UIAIFilter             `json:"-"`
 	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
@@ -586,6 +656,7 @@ type UIGalleryFilterState struct {
 	Kind         string                  `json:"kind"`
 	Formats      []string                `json:"formats"`
 	SourceType   string                  `json:"sourceType"`
+	Origin       string                  `json:"origin"`
 	AIFilter     *UIAIFilter             `json:"-"`
 	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
 	UseAIOrder   bool                    `json:"useAIOrder"`
@@ -622,6 +693,7 @@ type UIApplyFilterInput struct {
 	Kinds        []string         `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
 	Formats      []string         `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string           `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
+	Origin       string           `json:"origin,omitempty" jsonschema:"Optional filter by ingestion origin: manual, sync_folder, or rss"`
 	Available    *bool            `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
 	AIFilter     *UIAIFilterInput `json:"aiFilter,omitempty" jsonschema:"Optional AI Filter specifying an ordered list of resourceIds (1..1000) and label; intersected with any other criteria. Preserves resourceIds order unless sortBy or sortOrder is explicitly set."`
 	SortBy       string           `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`
@@ -640,6 +712,7 @@ type UIAppliedCriteriaDTO struct {
 	Formats         []string                `json:"formats"`
 	SourceType      string                  `json:"sourceType"`
 	SourceTypeScope string                  `json:"sourceTypeScope"`
+	Origin          string                  `json:"origin"`
 	Available       *bool                   `json:"available"`
 	AIFilter        *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
 	UseAIOrder      bool                    `json:"useAIOrder"`

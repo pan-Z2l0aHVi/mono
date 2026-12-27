@@ -446,6 +446,7 @@ msgid "外观"
 msgstr "Appearance"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "资源库"
 msgstr "Library"
 
@@ -551,6 +552,8 @@ msgid "已同步 {0} 项"
 msgstr "{0} synced"
 
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动同步文件夹"
 msgstr "Auto-Sync Folders"
 
@@ -594,6 +597,8 @@ msgstr "{0} files"
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue
 #: src/components/confirm-dialog/index.vue
@@ -1986,6 +1991,8 @@ msgstr "Tag {0} (excluded)"
 msgid "标签 {0}（未选中）"
 msgstr "Tag {0} (unselected)"
 
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "全部"
 msgstr "All"
@@ -3217,5 +3224,292 @@ msgid "全部资源"
 msgstr "All Resources"
 
 #: src/components/detail-drawer/index.vue
+#: src/components/detail-drawer/index.vue
 msgid "更换"
 msgstr "Replace"
+
+#: src/services/library/user-message.ts
+msgid "该标签受 RSS 订阅保护，不可修改或移除"
+msgstr "This tag is protected by an RSS subscription and cannot be modified or removed"
+
+#: src/services/library/user-message.ts
+msgid "该 RSS 订阅地址已存在"
+msgstr "This RSS feed URL is already subscribed"
+
+#: src/services/library/user-message.ts
+msgid "该标签已被其他 RSS 订阅占用，请更换标签名称"
+msgstr "This tag is already used by another RSS subscription; please choose a different name"
+
+#: src/components/edit-tags-dialog/index.vue
+msgid "受保护标签"
+msgstr "Protected tags"
+
+#: src/components/edit-tags-dialog/index.vue
+msgid "来自 RSS 订阅，不可移除"
+msgstr "From RSS subscription, read-only"
+
+#: src/components/edit-tags-dialog/index.vue
+msgid "受保护标签列表"
+msgstr "Protected tags list"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "入库方式"
+msgstr "Ingestion origin"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "入库方式筛选"
+msgstr "Filter by ingestion origin"
+
+#: src/components/resource-filter-panel/index.vue
+msgid "移除入库方式筛选"
+msgstr "Clear ingestion origin filter"
+
+#. 0: base
+#: src/components/tag-pill/index.vue
+msgid "{0}（RSS 订阅受保护标签，不可删除或改名）"
+msgstr "{0} (Protected RSS subscription tag; cannot be deleted or renamed)"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "自动入库"
+msgstr "Automatic ingestion"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "持续监听本地目录并同步新增与变更文件"
+msgstr "Watch local folders and sync added or updated files automatically"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "RSS 订阅"
+msgstr "RSS subscriptions"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签"
+msgstr "Periodically fetch RSS, Atom, and JSON Feeds to archive and tag items automatically"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "返回资源库设置"
+msgstr "Back to Library settings"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "读取 RSS 订阅列表失败"
+msgstr "Failed to load RSS subscriptions"
+
+#. 0: Math.round(seconds / 86400)
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "每 {0} 天"
+msgstr "Every {0} day(s)"
+
+#. 0: Math.round(seconds / 3600)
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "每 {0} 小时"
+msgstr "Every {0} hour(s)"
+
+#. 0: Math.max(1, Math.round(seconds / 60))
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "每 {0} 分钟"
+msgstr "Every {0} minute(s)"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "正在拉取…"
+msgstr "Fetching…"
+
+#. 0: feed.item_count
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "已暂停 · {0} 条"
+msgstr "Paused · {0} items"
+
+#. 0: feed.last_error
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "异常：{0}"
+msgstr "Error: {0}"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "拉取异常"
+msgstr "Fetch error"
+
+#. 0: feed.item_count; 1: formatPollInterval(feed.poll_interval_sec)
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "{0} 条 · {1}"
+msgstr "{0} items · {1}"
+
+#. 0: created.title || created.feed_url
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "已订阅「{0}」"
+msgstr "Subscribed to \"{0}\""
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "添加 RSS 订阅失败"
+msgstr "Failed to add RSS subscription"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "切换订阅状态失败"
+msgstr "Failed to update subscription status"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "拉取订阅源失败"
+msgstr "Failed to refresh RSS feed"
+
+#. 0: updated.title || updated.feed_url
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "已刷新「{0}」"
+msgstr "Refreshed \"{0}\""
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "已取消订阅"
+msgstr "Unsubscribed"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "取消订阅失败"
+msgstr "Failed to unsubscribe"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
+msgstr "Periodically fetch articles and media from RSS, Atom, or JSON Feeds and tag them automatically."
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "添加订阅"
+msgstr "Add subscription"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "正在加载订阅列表…"
+msgstr "Loading subscriptions…"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "尚未添加 RSS 订阅"
+msgstr "No RSS subscriptions yet"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
+msgstr "Supports standard RSS, Atom, and JSON Feeds. Images, videos, audio, and web pages are detected automatically."
+
+#. 0: feed.title || feed.feed_url
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "立即刷新 {0}"
+msgstr "Refresh {0} now"
+
+#. 0: feed.title || feed.feed_url
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "取消订阅 {0}"
+msgstr "Unsubscribe from {0}"
+
+#. 0: feed.title || feed.feed_url
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "启用或暂停 {0}"
+msgstr "Enable or pause {0}"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+msgid "取消 RSS 订阅"
+msgstr "Unsubscribe from RSS feed"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+msgid "取消订阅"
+msgstr "Unsubscribe"
+
+#. 0: renderedFeed.title || renderedFeed.feed_url; 1: renderedFeed.tag_name
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+msgid "取消订阅「{0}」后将停止自动拉取，并解除标签「#{1}」的只读保护。默认保留所有已入库资源。"
+msgstr "Unsubscribing from \"{0}\" stops automatic polling and removes read-only protection from tag \"#{1}\". Imported resources are kept by default."
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+msgid "同时移除此订阅自动入库且未编辑的独占资源"
+msgstr "Also remove unedited resources imported exclusively by this feed"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "解析订阅源失败，请检查地址是否可访问"
+msgstr "Failed to parse feed; check that the URL is reachable"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "添加 RSS 订阅"
+msgstr "Add RSS subscription"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "添加中…"
+msgstr "Adding…"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "订阅地址 (RSS / Atom / JSON Feed)"
+msgstr "Feed URL (RSS / Atom / JSON Feed)"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "RSS 订阅地址"
+msgstr "RSS feed URL"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "解析中…"
+msgstr "Parsing…"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "解析"
+msgstr "Preview"
+
+#. 0: preview.item_count
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "当前包含 {0} 条内容"
+msgstr "Currently contains {0} items"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "统一受保护标签（可选，留空自动生成）"
+msgstr "Protected tag (optional, auto-generated if empty)"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "例如：科技新闻"
+msgstr "e.g., Tech News"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "订阅标签名称"
+msgstr "Subscription tag name"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "该标签已被其他 RSS 订阅占用，请修改为其他名称。"
+msgstr "This tag is already used by another RSS subscription. Please choose another name."
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "库中已存在同名标签，订阅后该标签将转为受保护状态（不可删除或改名）。"
+msgstr "A tag with this name already exists and will become protected (cannot be deleted or renamed)."
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "首次入库上限"
+msgstr "Initial backfill limit"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "轮询间隔"
+msgstr "Poll interval"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 15 分钟"
+msgstr "Every 15 min"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 30 分钟"
+msgstr "Every 30 min"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 1 小时"
+msgstr "Every 1 hr"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 6 小时"
+msgstr "Every 6 hr"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 24 小时"
+msgstr "Every 24 hr"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "手动导入"
+msgstr "Manual import"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "自动同步"
+msgstr "Auto sync"

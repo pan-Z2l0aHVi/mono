@@ -38,7 +38,7 @@ function dto(overrides: ResourceDTOOverride = {}): ResourceDTO {
         updated_at: 200
       }
     ],
-    tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal }],
+    tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false }],
     ...overrides
   })
 }
@@ -54,7 +54,7 @@ describe('toResourceView（DTO → view-model 翻译）', () => {
 
   it('标签颜色随 DTO 落到 view：id、名称、持久化色都保留，不在客户端按名称猜色', () => {
     const view = toResourceView(dto())
-    expect(view.tags).toEqual([{ id: 't1', name: 'design', color: TagColor.TagColorTeal }])
+    expect(view.tags).toEqual([{ id: 't1', name: 'design', color: TagColor.TagColorTeal, protected: false }])
   })
 
   it('available 由各入口聚合：全部不可用才不可用', () => {
@@ -170,7 +170,7 @@ describe('filterAndSort（列表语义）', () => {
         title: 'Alpha Spec',
         created_at: 100,
         updated_at: 300,
-        tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal }]
+        tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false }]
       })
     ),
     toResourceView(
@@ -190,7 +190,7 @@ describe('filterAndSort（列表语义）', () => {
             order_index: 0
           }
         ],
-        tags: [{ id: 't2', name: 'code', created_at: 2, color: TagColor.TagColorBlue }]
+        tags: [{ id: 't2', name: 'code', created_at: 2, color: TagColor.TagColorBlue, protected: false }]
       })
     ),
     toResourceView(
@@ -210,7 +210,7 @@ describe('filterAndSort（列表语义）', () => {
             order_index: 0
           }
         ],
-        tags: [{ id: 't3', name: 'docs', created_at: 3, color: TagColor.TagColorAmber }]
+        tags: [{ id: 't3', name: 'docs', created_at: 3, color: TagColor.TagColorAmber, protected: false }]
       })
     )
   ]
@@ -288,9 +288,18 @@ describe('useLibraryStore（Pinia 集成）', () => {
   it('tagColors 按名汇总各资源的持久化颜色，供只有名称的界面回查', () => {
     const store = useLibraryStore()
     store.setResources([
-      dto({ id: 'r1', tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal }] }),
-      dto({ id: 'r2', tags: [{ id: 't2', name: 'design', created_at: 1, color: TagColor.TagColorTeal }] }),
-      dto({ id: 'r3', tags: [{ id: 't3', name: 'ops', created_at: 1, color: TagColor.TagColorPink }] })
+      dto({
+        id: 'r1',
+        tags: [{ id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false }]
+      }),
+      dto({
+        id: 'r2',
+        tags: [{ id: 't2', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false }]
+      }),
+      dto({
+        id: 'r3',
+        tags: [{ id: 't3', name: 'ops', created_at: 1, color: TagColor.TagColorPink, protected: false }]
+      })
     ])
     // 同名标签在多个资源上必须收敛到同一个颜色，否则列表里两行同名标签长得不一样。
     expect(store.tagColors).toEqual({ design: TagColor.TagColorTeal, ops: TagColor.TagColorPink })
@@ -396,8 +405,8 @@ describe('useLibraryStore（Pinia 集成）', () => {
         title: 'Alpha',
         size_bytes: 500,
         tags: [
-          { id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal },
-          { id: 't2', name: 'ui', created_at: 1, color: TagColor.TagColorBlue }
+          { id: 't1', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false },
+          { id: 't2', name: 'ui', created_at: 1, color: TagColor.TagColorBlue, protected: false }
         ],
         sources: [
           {
@@ -424,7 +433,7 @@ describe('useLibraryStore（Pinia 集成）', () => {
         id: 'r2',
         title: 'Beta',
         size_bytes: 2000,
-        tags: [{ id: 't3', name: 'design', created_at: 1, color: TagColor.TagColorTeal }],
+        tags: [{ id: 't3', name: 'design', created_at: 1, color: TagColor.TagColorTeal, protected: false }],
         sources: [
           {
             id: 's2',
@@ -541,19 +550,19 @@ describe('useLibraryStore（Pinia 集成）', () => {
         id: 'r1',
         title: 'Alpha',
         created_at: 100,
-        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0 }]
+        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0, protected: false }]
       }),
       dto({
         id: 'r2',
         title: 'Bravo',
         created_at: 200,
-        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0 }]
+        tags: [{ id: 't1', name: 'hero', color: 'blue' as never, created_at: 0, protected: false }]
       }),
       dto({
         id: 'r3',
         title: 'Charlie',
         created_at: 300,
-        tags: [{ id: 't2', name: 'other', color: 'green' as never, created_at: 0 }]
+        tags: [{ id: 't2', name: 'other', color: 'green' as never, created_at: 0, protected: false }]
       })
     ])
 

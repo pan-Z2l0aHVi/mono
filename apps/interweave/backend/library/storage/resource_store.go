@@ -9,6 +9,23 @@ import (
 // 收敛 resources 表的读写与行扫描，向服务层隐藏 SQL 细节。
 type ResourceStore struct{}
 
+// resourceSelect 统一派生 Manual（仅由 sync_resource_meta 决定）与 IngestionOrigin（使用 EXISTS 避免多订阅笛卡尔积）。
+const resourceSelect = `
+	SELECT r.id, r.title, r.note,
+		CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END,
+		CASE
+			WHEN m.resource_id IS NOT NULL THEN 'sync_folder'
+			WHEN EXISTS (
+				SELECT 1 FROM rss_resource_meta rm
+				WHERE rm.resource_id = r.id
+			) THEN 'rss'
+			ELSE 'manual'
+		END,
+		r.created_at, r.updated_at
+	FROM resources r
+	LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+`
+
 // 为新建 Resource 持久化库内上下文。
 func (ResourceStore) Insert(ctx context.Context, q Queryer, res ResourceModel) error {
 	_, err := q.ExecContext(ctx, `
@@ -20,10 +37,7 @@ func (ResourceStore) Insert(ctx context.Context, q Queryer, res ResourceModel) e
 
 // 以稳定身份读取单个 Resource。
 func (ResourceStore) Get(ctx context.Context, q Queryer, id string) (ResourceModel, error) {
-	row := q.QueryRowContext(ctx, `
-		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
-		FROM resources r
-		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+	row := q.QueryRowContext(ctx, resourceSelect+`
 		WHERE r.id = ?
 	`, id)
 	res, err := scanResource(row)
@@ -40,10 +54,7 @@ func (ResourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) ([]R
 		for i, id := range chunk {
 			args[i] = id
 		}
-		rows, err := q.QueryContext(ctx, `
-			SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
-			FROM resources r
-			LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+		rows, err := q.QueryContext(ctx, resourceSelect+`
 			WHERE r.id IN (`+placeholders(len(chunk))+`)
 		`, args...)
 		if err != nil {
@@ -56,10 +67,7 @@ func (ResourceStore) GetByIDs(ctx context.Context, q Queryer, ids []string) ([]R
 
 // 以最近纳入优先的顺序读取全部 Resource。
 func (ResourceStore) List(ctx context.Context, q Queryer) ([]ResourceModel, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at
-		FROM resources r
-		LEFT JOIN sync_resource_meta m ON m.resource_id = r.id
+	rows, err := q.QueryContext(ctx, resourceSelect+`
 		ORDER BY r.created_at DESC
 	`)
 	if err != nil {
@@ -105,10 +113,12 @@ func (ResourceStore) Count(ctx context.Context, q Queryer) (int, error) {
 func scanResource(sc rowScanner) (ResourceModel, error) {
 	var res ResourceModel
 	var manualInt int
-	err := sc.Scan(&res.ID, &res.Title, &res.Note, &manualInt, &res.CreatedAt, &res.UpdatedAt)
+	var origin string
+	err := sc.Scan(&res.ID, &res.Title, &res.Note, &manualInt, &origin, &res.CreatedAt, &res.UpdatedAt)
 	if err != nil {
 		return ResourceModel{}, err
 	}
 	res.Manual = manualInt != 0
+	res.IngestionOrigin = IngestionOrigin(origin)
 	return res, nil
 }
