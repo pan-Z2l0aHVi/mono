@@ -496,11 +496,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               >
                 <legend class="sr-only">颜色</legend>
                 <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
-                <div class="flex flex-wrap items-center justify-end gap-3">
+                <div class="flex flex-wrap items-center justify-end gap-2.5">
                   <label
                     v-for="preset in presets"
                     :key="preset.value"
-                    class="relative grid size-5 shrink-0 place-items-center"
+                    class="relative grid size-[18px] shrink-0 place-items-center"
                   >
                     <input
                       type="radio"
@@ -509,11 +509,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                       :checked="accent === preset.value"
                       :tabindex="accent === preset.value ? 0 : -1"
                       :aria-label="`强调色 ${preset.label}`"
-                      class="peer absolute -inset-1.5 opacity-0"
+                      class="peer absolute -inset-1 opacity-0"
                       @change="pickAccent(preset.value)"
                     />
                     <span
-                      class="size-5 rounded-full peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                      class="size-[18px] rounded-full peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
                       :style="{ backgroundColor: preset.value }"
                       aria-hidden="true"
                     />

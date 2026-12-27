@@ -1200,9 +1200,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(rect.width).toBeGreaterThan(0)
     }
 
-    // 动效 segmented full 占满行宽、按文案自适应分配宽度（Follow system 更宽）且英文不裁切，色卡右侧与 segmented 右侧对齐
+    // 动效 segmented 按文案自然宽度右对齐（Follow system 更宽）且英文不裁切，色卡右侧与 segmented 右侧对齐
     const segmented = popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="Motion"]')!
-    expect(segmented.full).toBe(true)
+    expect(segmented.full).toBe(false)
     const lastSwatch = swatches.at(-1)!
     const checkedSwatch = swatches.find(s => s.closest('label')?.querySelector<HTMLInputElement>('input')?.checked)
     expect(checkedSwatch).toBeTruthy()
@@ -1263,6 +1263,29 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       })
     } finally {
       accentProbe.remove()
+    }
+
+    // 360px 窄视口英文下动效分段控件换行后仍不越出弹窗内容区且不裁切
+    const prevWidth = window.innerWidth
+    const prevHeight = window.innerHeight
+    await setViewport(360, 740)
+    try {
+      await vi.waitFor(() => {
+        const panel = popover.shadowRoot?.querySelector<HTMLElement>('.popover-panel')
+        expect(panel).toBeTruthy()
+        const panelRect = panel!.getBoundingClientRect()
+        const segRect = segmented.getBoundingClientRect()
+        expect(segRect.right).toBeLessThanOrEqual(panelRect.right + 1)
+        expect(segRect.left).toBeGreaterThanOrEqual(panelRect.left - 1)
+        expect(Math.abs(lastSwatch.getBoundingClientRect().right - segRect.right)).toBeLessThanOrEqual(1.5)
+        for (const segTrigger of segTriggers) {
+          const inner = segTrigger.shadowRoot?.querySelector<HTMLElement>('.wui-segmented-trigger')
+          expect(inner).toBeTruthy()
+          expect(inner!.scrollWidth).toBeLessThanOrEqual(inner!.clientWidth + 1)
+        }
+      })
+    } finally {
+      await setViewport(prevWidth, prevHeight)
     }
 
     // 展开搜索时自动收起偏好弹窗

@@ -78,18 +78,18 @@ defineExpose({ hide })
       </web-ui-button>
     </web-ui-badge>
 
-    <div class="w-[352px] max-w-full">
+    <div class="w-[344px] max-w-full">
       <p class="mx-3.5 mt-0.5 mb-1.5 text-xs text-(--wui-color-text-secondary)">显示</p>
       <div class="rounded-[18px] bg-(--wui-color-surface)">
         <fieldset class="relative m-0 flex items-center gap-3 border-0 px-4 py-3">
           <legend class="sr-only">强调色</legend>
-          <span aria-hidden="true" class="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">强调色</span>
-          <div data-accent-grid="" class="flex min-w-0 flex-1 items-center justify-between">
+          <span aria-hidden="true" class="shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">强调色</span>
+          <div data-accent-grid="" class="flex min-w-0 flex-1 items-center justify-end gap-2.5">
             <label
               v-for="preset in THEME_ACCENT_PRESETS"
               :key="preset.id"
               :title="getAccentName(preset.id)"
-              class="relative grid size-5 shrink-0 cursor-default place-items-center"
+              class="relative grid size-[18px] shrink-0 cursor-default place-items-center"
             >
               <input
                 type="radio"
@@ -103,7 +103,7 @@ defineExpose({ hide })
               <span
                 data-accent-swatch=""
                 aria-hidden="true"
-                class="size-5 rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                class="size-[18px] rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
                 :style="{ '--swatch-bg': preset.value }"
               />
             </label>
@@ -111,18 +111,11 @@ defineExpose({ hide })
         </fieldset>
 
         <div
-          class="relative flex items-center gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']"
+          class="relative flex flex-wrap items-center justify-between gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']"
         >
-          <span class="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">动效</span>
-          <div class="min-w-0 flex-1">
-            <web-ui-segmented
-              full
-              variant="raised"
-              :value="motion"
-              aria-label="动效"
-              class="[--wui-segmented-trigger-flex:1_1_auto] [--wui-segmented-trigger-px:6px]"
-              @change="onMotionChange"
-            >
+          <span class="shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">动效</span>
+          <div class="ml-auto flex min-w-0 max-w-full justify-end">
+            <web-ui-segmented variant="raised" :value="motion" aria-label="动效" @change="onMotionChange">
               <web-ui-segmented-trigger value="system">跟随系统</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="full">完整</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="reduced">减弱</web-ui-segmented-trigger>
