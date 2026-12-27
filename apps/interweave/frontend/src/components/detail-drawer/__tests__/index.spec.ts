@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { lucideRefreshCw } from '@greypan/icons/lucide'
-import type { WebUiButton, WebUiDropdownItem, WebUiIcon, WebUiTextarea } from '@greypan/web-ui'
+import type { WebUiButton, WebUiDropdownItem, WebUiTextarea } from '@greypan/web-ui'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 
@@ -364,6 +363,8 @@ describe('DetailDrawer', () => {
 
       const tagsButton = button(mounted.host, '编辑标签')
       expect(tagsButton.hasAttribute('disabled')).toBe(false)
+      expect(tagsButton.querySelector('web-ui-icon')).toBeNull()
+      expect(tagsButton.textContent?.trim()).toBe('编辑')
       tagsButton.click()
       expect(editTags).toHaveBeenCalledExactlyOnceWith(resource)
 
@@ -375,7 +376,7 @@ describe('DetailDrawer', () => {
     }
   })
 
-  it('空来源资源展示重新设计的空来源占位卡片，点击「更换资源」触发 replaceSource', async () => {
+  it('空来源资源展示空来源占位卡片，「更换资源」位于来源标题行右侧且无前缀图标', async () => {
     const emptySource = {
       id: 'source-empty',
       type: 'file' as const,
@@ -395,11 +396,15 @@ describe('DetailDrawer', () => {
       const emptyCard = mounted.host.querySelector('[data-testid="detail-empty-source"]')
       expect(emptyCard).not.toBeNull()
       expect(emptyCard?.textContent).toContain('未关联来源')
-      const replaceBtn = emptyCard?.querySelector<WebUiButton>('.detail-replace-source')
+      const sourceCaption = [...mounted.host.querySelectorAll('p')].find(
+        element => element.textContent?.trim() === '来源'
+      )!
+      const replaceBtn = mounted.host.querySelector<WebUiButton>('.detail-replace-source')
       expect(replaceBtn).not.toBeNull()
       expect(replaceBtn?.textContent?.trim()).toBe('更换资源')
-      const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
-      expect(prefixIcon?.icon).toBe(lucideRefreshCw)
+      expect(replaceBtn?.parentElement).toBe(sourceCaption.parentElement)
+      expect(replaceBtn?.querySelector('web-ui-icon')).toBeNull()
+      expect(emptyCard?.querySelector('.detail-replace-source')).toBeNull()
       replaceBtn!.click()
       expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
     } finally {
@@ -407,7 +412,7 @@ describe('DetailDrawer', () => {
     }
   })
 
-  it('正常来源卡片的「更换资源」ghost 按钮展示 lucide:refresh-cw 前缀图标', async () => {
+  it('正常来源的「更换资源」ghost 按钮位于来源标题行右侧且无前缀图标', async () => {
     const fileSource: ResourceSourceView = {
       id: 'source-file',
       type: 'file',
@@ -423,11 +428,98 @@ describe('DetailDrawer', () => {
     const mounted = mountDrawer(resource)
     try {
       await nextTick()
+      const sourceCaption = [...mounted.host.querySelectorAll('p')].find(
+        element => element.textContent?.trim() === '来源'
+      )!
       const replaceBtn = mounted.host.querySelector<WebUiButton>('.detail-replace-source')
       expect(replaceBtn).not.toBeNull()
       expect(replaceBtn?.getAttribute('variant')).toBe('ghost')
-      const prefixIcon = replaceBtn?.querySelector<WebUiIcon>('web-ui-icon[slot="prefix"]')
-      expect(prefixIcon?.icon).toBe(lucideRefreshCw)
+      expect(replaceBtn?.parentElement).toBe(sourceCaption.parentElement)
+      expect(replaceBtn?.querySelector('web-ui-icon')).toBeNull()
+      expect(mounted.host.querySelector('.detail-source .detail-replace-source')).toBeNull()
+      expect(mounted.host.querySelectorAll('.detail-replace-source')).toHaveLength(1)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('多来源资源仍保留非首选来源的更换入口，并回传对应的来源对象', async () => {
+    const fileSource: ResourceSourceView = {
+      id: 'source-file',
+      type: 'file',
+      location: '/tmp/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: '/resource-media/source-file',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const urlSource: ResourceSourceView = {
+      id: 'source-url',
+      type: 'url',
+      location: 'https://example.com/sample.png',
+      available: true,
+      isPreferred: false,
+      orderIndex: 1,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ preferred: fileSource, sources: [fileSource, urlSource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { onReplaceSource })
+    try {
+      await nextTick()
+      const buttons = [...mounted.host.querySelectorAll<WebUiButton>('.detail-replace-source')]
+      expect(buttons).toHaveLength(2)
+      const secondary = buttons.find(button => button.textContent?.trim() === '更换')
+      expect(secondary).toBeDefined()
+      expect(secondary?.querySelector('web-ui-icon')).toBeNull()
+      secondary!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(urlSource)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('多来源资源的非首选空来源也可单独更换，不抢占首选标题行入口', async () => {
+    const fileSource: ResourceSourceView = {
+      id: 'source-file',
+      type: 'file',
+      location: '/tmp/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: '/resource-media/source-file',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const emptySource: ResourceSourceView = {
+      id: 'source-empty',
+      type: 'url',
+      location: '',
+      available: false,
+      isPreferred: false,
+      orderIndex: 1,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ preferred: fileSource, sources: [fileSource, emptySource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { onReplaceSource })
+    try {
+      await nextTick()
+      const emptyCard = mounted.host.querySelector('[data-testid="detail-empty-source"]')!
+      const emptyReplace = emptyCard.querySelector<WebUiButton>('.detail-replace-source')
+      expect(emptyReplace).not.toBeNull()
+      expect(emptyReplace?.textContent?.trim()).toBe('更换')
+      expect(emptyReplace?.querySelector('web-ui-icon')).toBeNull()
+      emptyReplace!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
+      const headerButtons = [...mounted.host.querySelectorAll<WebUiButton>('.detail-replace-source')]
+      expect(headerButtons).toHaveLength(2)
     } finally {
       mounted.close()
     }

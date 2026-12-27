@@ -4,12 +4,14 @@ import type { RenderUniverse, UniverseFocusTarget, UniverseHitTarget } from './t
 export interface MotionPauseScope {
   pauseGalactic: boolean
   pausedSystemCoreKeys: Set<string>
+  pausedNodeKeys: Set<string>
   pausedPlanetOrbitKeys: Set<string>
   pausedCometIds: Set<string>
 }
 
 export interface PauseOffsetMaps {
   systemCore: Map<string, number>
+  node: Map<string, number>
   planetOrbit: Map<string, number>
   comet: Map<string, number>
 }
@@ -18,6 +20,7 @@ export function createEmptyPauseScope(): MotionPauseScope {
   return {
     pauseGalactic: false,
     pausedSystemCoreKeys: new Set(),
+    pausedNodeKeys: new Set(),
     pausedPlanetOrbitKeys: new Set(),
     pausedCometIds: new Set()
   }
@@ -31,6 +34,49 @@ export function buildSystemClockKeyMap(universe: RenderUniverse): Map<number, st
   return map
 }
 
+export function nodePauseKey(
+  node: { id: string; parentId: string; systemId: number },
+  sysClockKeyById: ReadonlyMap<number, string>
+): string {
+  if (node.parentId) return node.id
+  return sysClockKeyById.get(node.systemId) ?? `sys:${node.systemId}`
+}
+
+function collectNodeAncestors(
+  universe: RenderUniverse,
+  sysClockKeyById: ReadonlyMap<number, string>,
+  startNodeId: string,
+  scope: MotionPauseScope
+): void {
+  const nodes = universe.nodes
+  if (!nodes || nodes.length === 0) return
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  let cursor = byId.get(startNodeId)
+  let guard = 0
+  while (cursor && guard++ < 128) {
+    scope.pausedNodeKeys.add(nodePauseKey(cursor, sysClockKeyById))
+    if (!cursor.parentId) break
+    cursor = byId.get(cursor.parentId)
+  }
+}
+
+function collectStarAncestors(
+  universe: RenderUniverse,
+  sysClockKeyById: ReadonlyMap<number, string>,
+  starId: string,
+  scope: MotionPauseScope
+): void {
+  const star = universe.stars.find(s => s.id === starId)
+  if (!star) return
+  scope.pauseGalactic = true
+  const sysKey = sysClockKeyById.get(star.systemId)
+  if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+  const nodes = universe.nodes
+  if (!nodes || nodes.length === 0) return
+  const leaf = nodes.find(n => n.starId === starId || n.id === star.nodeId)
+  if (leaf) collectNodeAncestors(universe, sysClockKeyById, leaf.id, scope)
+}
+
 function collectTargetPauseScope(
   universe: RenderUniverse,
   sysClockKeyById: ReadonlyMap<number, string>,
@@ -39,25 +85,18 @@ function collectTargetPauseScope(
 ): void {
   if (!target) return
   if (target.kind === 'star') {
-    const star = universe.stars.find(s => s.id === target.id)
-    if (!star) return
-    scope.pauseGalactic = true
-    const sysKey = sysClockKeyById.get(star.systemId)
-    if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+    collectStarAncestors(universe, sysClockKeyById, target.id, scope)
     return
   }
   if (target.kind === 'gravityLink') {
     const link = universe.gravityLinks.find(l => l.id === target.id)
-    let sysKey: string | null = null
     if (link) {
-      sysKey = sysClockKeyById.get(link.systemId) ?? null
+      collectStarAncestors(universe, sysClockKeyById, link.sourceId, scope)
+      collectStarAncestors(universe, sysClockKeyById, link.targetId, scope)
     } else {
-      const endpoint = universe.stars.find(s => s.id === target.sourceId || s.id === target.targetId)
-      if (!endpoint) return
-      sysKey = sysClockKeyById.get(endpoint.systemId) ?? null
+      collectStarAncestors(universe, sysClockKeyById, target.sourceId, scope)
+      collectStarAncestors(universe, sysClockKeyById, target.targetId, scope)
     }
-    scope.pauseGalactic = true
-    if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
     return
   }
   if (target.kind === 'planet') {
@@ -66,6 +105,13 @@ function collectTargetPauseScope(
     const sysKey = sysClockKeyById.get(pl.systemId) ?? null
     scope.pauseGalactic = true
     if (sysKey) scope.pausedSystemCoreKeys.add(sysKey)
+    if (universe.nodes && universe.nodes.length > 0) {
+      if (pl.shared) {
+        if (pl.anchorNodeId) collectNodeAncestors(universe, sysClockKeyById, pl.anchorNodeId, scope)
+      } else if (pl.starIds[0]) {
+        collectStarAncestors(universe, sysClockKeyById, pl.starIds[0], scope)
+      }
+    }
     scope.pausedPlanetOrbitKeys.add(planetOrbitKey(pl, sysKey ?? undefined))
     return
   }
@@ -107,7 +153,14 @@ export function computeHasUnpausedMotion(
   for (const sys of universe.systems) {
     const key = sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
     if (sys.coreAngularSpeed !== 0 && !scope.pausedSystemCoreKeys.has(key)) {
-      return true
+      if (!universe.nodes || universe.nodes.length === 0) return true
+    }
+  }
+  if (universe.nodes && universe.nodes.length > 0) {
+    for (const node of universe.nodes) {
+      if (node.angularSpeed === 0) continue
+      const key = nodePauseKey(node, sysClockKeyById)
+      if (!scope.pausedNodeKeys.has(key)) return true
     }
   }
   for (const pl of universe.planets) {
@@ -134,6 +187,19 @@ export function prunePauseOffsets(
   const validSysKeys = new Set<string>(nextSysKeyById.values())
   for (const key of offsets.systemCore.keys()) {
     if (!validSysKeys.has(key)) offsets.systemCore.delete(key)
+  }
+  const validNodeKeys = new Set<string>()
+  if (universe.nodes) {
+    for (const sys of universe.systems) {
+      const sysKey = nextSysKeyById.get(sys.id)
+      if (sysKey) validNodeKeys.add(sysKey)
+    }
+    for (const node of universe.nodes) {
+      if (node.parentId) validNodeKeys.add(node.id)
+    }
+  }
+  for (const key of offsets.node.keys()) {
+    if (!validNodeKeys.has(key)) offsets.node.delete(key)
   }
 
   const validOrbitKeys = new Set<string>()

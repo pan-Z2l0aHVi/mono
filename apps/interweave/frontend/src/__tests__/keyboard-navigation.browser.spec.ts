@@ -447,7 +447,7 @@ describe('Interweave 纯键盘全路径交互（真实浏览器）', () => {
     const extensionsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!
     const settingsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="设置"]')!
 
-    await userEvent.tab() // 资源库
+    await userEvent.tab() // 全部资源
     await userEvent.tab() // 相册
     expect(document.activeElement).toBe(galleryBtn)
     await userEvent.tab() // 关系图谱

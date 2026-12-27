@@ -52,6 +52,7 @@ type OrbitParams struct {
 // StarLayout 是单颗恒星在宇宙世界坐标系中的静态几何参数。
 type StarLayout struct {
 	TagID          string
+	NodeID         string
 	SystemID       int
 	X              float64
 	Y              float64
@@ -67,14 +68,15 @@ type StarLayout struct {
 
 // PlanetLayout 是单颗行星（专属或共享）在宇宙世界坐标系中的初始位置与轨道参数。
 type PlanetLayout struct {
-	ResourceID string
-	SystemID   int
-	StarIDs    []string
-	Shared     bool
-	X          float64
-	Y          float64
-	Radius     float64
-	Orbit      OrbitParams
+	ResourceID   string
+	SystemID     int
+	AnchorNodeID string
+	StarIDs      []string
+	Shared       bool
+	X            float64
+	Y            float64
+	Radius       float64
+	Orbit        OrbitParams
 }
 
 // CometLayout 是单颗无标签资源绕银心黑洞高偏心大椭圆轨道的初始位置与轨道参数。
@@ -93,6 +95,25 @@ type GravityLinkLayout struct {
 	TargetTagID string
 	SystemID    int
 	Weight      int
+}
+
+// StarNodeLayout 是层级多恒星树中的一个节点（叶子为恒星，内部节点为子树质心）。
+// LocalX/LocalY 为相对父节点质心的 t=0 偏移；AngularSpeed 驱动左右子节点绕本节点质心公转。
+type StarNodeLayout struct {
+	ID             string
+	SystemID       int
+	ParentID       string
+	Kind           string
+	StarID         string
+	LeftID         string
+	RightID        string
+	Mass           float64
+	EnvelopeRadius float64
+	LocalX         float64
+	LocalY         float64
+	AngularSpeed   float64
+	X              float64
+	Y              float64
 }
 
 // StarSystemLayout 是单个星系（连通分量）在银河三旋臂上的锚点与包络参数。
@@ -123,6 +144,7 @@ type UniverseBounds struct {
 type UniverseLayout struct {
 	Systems               []StarSystemLayout
 	Stars                 []StarLayout
+	Nodes                 []StarNodeLayout
 	Planets               []PlanetLayout
 	Comets                []CometLayout
 	GravityLinks          []GravityLinkLayout
@@ -152,6 +174,10 @@ const (
 	labelSafeBand            = 28.0
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
+	hierarchyCorridor        = 32.0
+	hierarchyMaxNodeOmega    = 6.0
+	hierarchyMinOrbitDepth   = 16
+	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0
 	singleStarGap            = 460.0
 	galacticCoreVoid         = 280.0
@@ -207,6 +233,9 @@ type systemWork struct {
 	minTagID         string
 	multiStar        bool
 	stars            []*starWork
+	root             *hierarchyNode
+	nodes            []*hierarchyNode
+	leafByStarID     map[string]*hierarchyNode
 	shared           []ResourceInput
 	pPlanets         []PlanetLayout
 	links            []GravityLinkLayout
@@ -216,6 +245,31 @@ type systemWork struct {
 	centerY          float64
 	coreAngularSpeed float64
 	boundingR        float64
+}
+
+type hierarchyNode struct {
+	id           string
+	systemID     int
+	parent       *hierarchyNode
+	kind         string
+	starID       string
+	left         *hierarchyNode
+	right        *hierarchyNode
+	depth        int
+	leafCount    int
+	minTagID     string
+	maxTagID     string
+	mass         float64
+	orbitMass    float64
+	envRadius    float64
+	localX       float64
+	localY       float64
+	x            float64
+	y            float64
+	rawOmega     float64
+	angularSpeed float64
+	pPlanets     []PlanetLayout
+	star         *starWork
 }
 
 // normalizeUniverseInput 过滤零资源空标签与重复归属，产出与输入顺序无关的规范化结构。

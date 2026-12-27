@@ -618,7 +618,12 @@ const noopEditorRef = () => {}
           description="先在资源库中导入内容，标签与资源会在这里自动汇成星系。"
           :size="72"
         >
-          <ConvergeButton slot="action" variant="primary" @click="router.push('/library')">
+          <ConvergeButton
+            slot="action"
+            variant="primary"
+            class="[--wui-button-cursor:pointer]"
+            @click="router.push('/library')"
+          >
             <template #suffix>
               <web-ui-icon :icon="lucideArrowRight" />
             </template>

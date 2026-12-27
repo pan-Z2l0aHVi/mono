@@ -294,20 +294,10 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 	}
 	for _, tSec := range []float64{0, 17.5, 142.0, 999.0, 5000.0} {
 		bodies := make([]body, 0, len(res.Stars)+len(res.Planets)+len(res.Comets))
-		starPos := make(map[string][2]float64, len(res.Stars))
-		sysPos := make(map[int][2]float64, len(res.Systems))
-
-		for _, sys := range res.Systems {
-			ang := sys.InitialAngle + sys.AngularSpeed*tSec
-			cx := math.Cos(ang) * sys.OrbitRadius
-			cy := math.Sin(ang) * sys.OrbitRadius
-			sysPos[sys.ID] = [2]float64{cx, cy}
-		}
+		sysPos, nodePos, starPos := hierarchyPositionsAt(res, tSec)
 		for _, s := range res.Stars {
-			sc := sysPos[s.SystemID]
-			rx, ry := rotate2D(s.LocalX, s.LocalY, sysByID[s.SystemID].CoreAngularSpeed*tSec)
-			sx, sy := sc[0]+rx, sc[1]+ry
-			starPos[s.TagID] = [2]float64{sx, sy}
+			sp := starPos[s.TagID]
+			sx, sy := sp[0], sp[1]
 			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius, visR: s.Radius * starVisualHaloFactor, sys: s.SystemID, star: true})
 		}
 		for _, p := range res.Planets {
@@ -327,7 +317,11 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 			if p.Orbit.Kind == OrbitKindExclusive {
 				origin = starPos[p.StarIDs[0]]
 			} else {
-				origin = sysPos[p.SystemID]
+				if np, ok := nodePos[p.AnchorNodeID]; ok {
+					origin = np
+				} else {
+					origin = sysPos[p.SystemID]
+				}
 			}
 			px, py := origin[0]+lx, origin[1]+ly
 			visR := testSMicroOuterR
@@ -626,6 +620,50 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	}
 }
 
+func TestComputeUniverse_PlanetAngularSpeedsSpanTwentyFoldWithinEachSystem(t *testing.T) {
+	res, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	planetsBySystem := make(map[int][]PlanetLayout)
+	multiPlanetSystems := 0
+	for _, p := range res.Planets {
+		planetsBySystem[p.SystemID] = append(planetsBySystem[p.SystemID], p)
+	}
+	for sysID, planets := range planetsBySystem {
+		if len(planets) < 2 {
+			continue
+		}
+		multiPlanetSystems++
+		minAbs, maxAbs := math.MaxFloat64, 0.0
+		for _, p := range planets {
+			absW := math.Abs(p.Orbit.AngularSpeed)
+			if absW < minAbs {
+				minAbs = absW
+			}
+			if absW > maxAbs {
+				maxAbs = absW
+			}
+		}
+		ratio := maxAbs / minAbs
+		if math.Abs(ratio-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("system %d expected within-system speed spread %.1fx, got %.4fx (min=%f max=%f)",
+				sysID, planetSystemSpeedSpread, ratio, minAbs, maxAbs)
+		}
+		// 同一时间窗内，最快行星公转圈数应恰为最慢行星的 20 倍。
+		const windowSeconds = 10.0
+		fastRevolutions := maxAbs * windowSeconds / (2 * math.Pi)
+		slowRevolutions := minAbs * windowSeconds / (2 * math.Pi)
+		if got := fastRevolutions / slowRevolutions; math.Abs(got-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("system %d expected fastest planet to complete %.1fx more orbits than slowest, got %.4fx",
+				sysID, planetSystemSpeedSpread, got)
+		}
+	}
+	if multiPlanetSystems == 0 {
+		t.Fatal("expected at least one multi-planet system in rich fixture")
+	}
+}
+
 func TestComputeUniverse_CosmologyRotationAndEllipticalComets(t *testing.T) {
 	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
 	if err != nil {
@@ -742,6 +780,56 @@ func rotate2D(x, y, ang float64) (float64, float64) {
 	return x*cosA - y*sinA, x*sinA + y*cosA
 }
 
+// hierarchyPositionsAt 按与前端 kinematics 相同的递归拓扑求 t 秒时星系/节点/恒星世界坐标：
+// 根节点跟随星系中心，子节点绕父节点以父节点角速度旋转，叶节点坐标即对应恒星位置。
+func hierarchyPositionsAt(res *UniverseLayout, tSec float64) (
+	sysPos map[int][2]float64,
+	nodePos map[string][2]float64,
+	starPos map[string][2]float64,
+) {
+	sysPos = make(map[int][2]float64, len(res.Systems))
+	nodePos = make(map[string][2]float64, len(res.Nodes))
+	starPos = make(map[string][2]float64, len(res.Stars))
+	nodesBySys := make(map[int][]StarNodeLayout, len(res.Systems))
+	for _, n := range res.Nodes {
+		nodesBySys[n.SystemID] = append(nodesBySys[n.SystemID], n)
+	}
+	for _, sys := range res.Systems {
+		ang := sys.InitialAngle + sys.AngularSpeed*tSec
+		center := [2]float64{math.Cos(ang) * sys.OrbitRadius, math.Sin(ang) * sys.OrbitRadius}
+		sysPos[sys.ID] = center
+		nodes := nodesBySys[sys.ID]
+		byID := make(map[string]StarNodeLayout, len(nodes))
+		for _, n := range nodes {
+			byID[n.ID] = n
+		}
+		var resolve func(id string) [2]float64
+		resolve = func(id string) [2]float64 {
+			if pos, ok := nodePos[id]; ok {
+				return pos
+			}
+			n, ok := byID[id]
+			if !ok || n.ParentID == "" {
+				nodePos[id] = center
+				return center
+			}
+			parent := byID[n.ParentID]
+			pp := resolve(n.ParentID)
+			rx, ry := rotate2D(n.LocalX, n.LocalY, parent.AngularSpeed*tSec)
+			pos := [2]float64{pp[0] + rx, pp[1] + ry}
+			nodePos[id] = pos
+			return pos
+		}
+		for _, n := range nodes {
+			pos := resolve(n.ID)
+			if n.Kind == "leaf" {
+				starPos[n.StarID] = pos
+			}
+		}
+	}
+	return sysPos, nodePos, starPos
+}
+
 func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) {
 	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
 	if err != nil {
@@ -751,16 +839,6 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 	starByID := make(map[string]StarLayout, len(rich.Stars))
 	for _, s := range rich.Stars {
 		starByID[s.TagID] = s
-	}
-	minPInnerBySys := make(map[int]float64)
-	for _, p := range rich.Planets {
-		if p.Orbit.Kind != OrbitKindShared {
-			continue
-		}
-		inner := p.Orbit.SemiMinor - p.Radius
-		if prev, ok := minPInnerBySys[p.SystemID]; !ok || inner < prev {
-			minPInnerBySys[p.SystemID] = inner
-		}
 	}
 
 	multiCount := 0
@@ -798,35 +876,29 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 			t.Fatalf("multi-star system %d CoreAngularSpeed=%f does not match expected spin=%f", sys.ID, sys.CoreAngularSpeed, wantSpin)
 		}
 
-		// 验证任意时刻多星刚体互绕：恒星间距恒定且包络严格保持在 P 型内边界与系统包络内
-		pInner, hasP := minPInnerBySys[sys.ID]
+		// 验证任意时刻层级互绕：节点/恒星坐标有限、叶节点与恒星同位，且恒星包络保持在系统 BoundingRadius 内。
+		nodes := nodesForSystem(rich, sys.ID)
 		for _, tSec := range []float64{12.5, 137.0, 2500.0} {
-			ang := sys.CoreAngularSpeed * tSec
+			sysPos, nodePos, starPos := hierarchyPositionsAt(rich, tSec)
 			for _, sid := range sys.StarIDs {
 				st := starByID[sid]
-				rx, ry := rotate2D(st.LocalX, st.LocalY, ang)
-				extent := math.Hypot(rx, ry) + st.EnvelopeRadius
-				if extent > sys.BoundingRadius+1e-6 {
-					t.Fatalf("system %d star %s rotated extent %.3f exceeds BoundingRadius %.3f at t=%.1f", sys.ID, sid, extent, sys.BoundingRadius, tSec)
+				sp := starPos[sid]
+				if math.IsNaN(sp[0]) || math.IsNaN(sp[1]) || math.IsInf(sp[0], 0) || math.IsInf(sp[1], 0) {
+					t.Fatalf("system %d star %s has non-finite position at t=%.1f: %v", sys.ID, sid, tSec, sp)
 				}
-				if hasP && extent >= pInner {
-					t.Fatalf("system %d star %s rotated extent %.3f violates P-type inner boundary %.3f at t=%.1f", sys.ID, sid, extent, pInner, tSec)
+				extent := math.Hypot(sp[0]-sysPos[sys.ID][0], sp[1]-sysPos[sys.ID][1]) + st.EnvelopeRadius
+				if extent > sys.BoundingRadius+1e-6 {
+					t.Fatalf("system %d star %s hierarchical extent %.3f exceeds BoundingRadius %.3f at t=%.1f", sys.ID, sid, extent, sys.BoundingRadius, tSec)
 				}
 			}
-		}
-		for i := 0; i < len(sys.StarIDs); i++ {
-			for j := i + 1; j < len(sys.StarIDs); j++ {
-				sa := starByID[sys.StarIDs[i]]
-				sb := starByID[sys.StarIDs[j]]
-				d0 := math.Hypot(sa.LocalX-sb.LocalX, sa.LocalY-sb.LocalY)
-				for _, tSec := range []float64{12.5, 137.0, 2500.0} {
-					ang := sys.CoreAngularSpeed * tSec
-					ax, ay := rotate2D(sa.LocalX, sa.LocalY, ang)
-					bx, by := rotate2D(sb.LocalX, sb.LocalY, ang)
-					dt := math.Hypot(ax-bx, ay-by)
-					if math.Abs(dt-d0) > 1e-9 {
-						t.Fatalf("system %d stars %s-%s distance drifted at t=%.1f: %.9f vs %.9f", sys.ID, sa.TagID, sb.TagID, tSec, dt, d0)
-					}
+			for _, n := range nodes {
+				if n.Kind != "leaf" {
+					continue
+				}
+				np := nodePos[n.ID]
+				sp := starPos[n.StarID]
+				if np != sp {
+					t.Fatalf("system %d leaf node %s (%v) != star %s (%v) at t=%.1f", sys.ID, n.ID, np, n.StarID, sp, tSec)
 				}
 			}
 		}
@@ -1048,7 +1120,8 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 	if math.IsNaN(spanX) || math.IsInf(spanX, 0) || math.IsNaN(spanY) || math.IsInf(spanY, 0) {
 		t.Fatalf("invalid bounds: %+v", res.Bounds)
 	}
-	if spanX > 80000 || spanY > 80000 {
+	// 层级树下多星系统以子树包络逐级外扩，50 星稠密系统实测 span≈1.4e5；保留余量继续拦截布局爆炸。
+	if spanX > 200000 || spanY > 200000 {
 		t.Fatalf("dense multi-tag layout exploded: bounds span=%.0fx%.0f envR=%.0f maxSpiralT=%.2f",
 			spanX, spanY, res.SystemsEnvelopeRadius, res.MaxSpiralT)
 	}
@@ -1063,7 +1136,7 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 		for j := i + 1; j < len(res.Stars); j++ {
 			sa, sb := res.Stars[i], res.Stars[j]
 			d := math.Hypot(sa.X-sb.X, sa.Y-sb.Y)
-			minD := sa.EnvelopeRadius + sb.EnvelopeRadius + innerCorridor - 2.0
+			minD := sa.EnvelopeRadius + sb.EnvelopeRadius + hierarchyCorridor - 1.0
 			if sa.SystemID == sb.SystemID && d < minD {
 				t.Fatalf("stars %s and %s envelopes overlap: dist=%.2f < %.2f", sa.TagID, sb.TagID, d, minD)
 			}

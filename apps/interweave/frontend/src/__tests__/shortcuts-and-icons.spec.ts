@@ -377,7 +377,7 @@ describe('图谱页与相册页 Header 图标更新', () => {
     expect(sizeIcon?.icon).toEqual(lucideGalleryHorizontalEnd)
   })
 
-  it('管理/编辑标签入口统一使用 pepicons-pop:hash-circle，标签前缀 # 保持 coolicons:hash 不变', async () => {
+  it('队列与右键菜单编辑标签入口保留 pepicons-pop:hash-circle，详情抽屉编辑标签无前缀图标，标签前缀 # 保持 coolicons:hash 不变', async () => {
     const sampleSource: ResourceSourceView = {
       id: 'src-tag-icon',
       type: 'url',
@@ -452,14 +452,14 @@ describe('图谱页与相册页 Header 图标更新', () => {
     const menuIcon = menuHost.querySelector('[data-testid="ctx-edit-tags"] web-ui-icon') as
       | (HTMLElement & { icon?: unknown })
       | null
-    const drawerIcon = drawerHost.querySelector('web-ui-button[aria-label="编辑标签"] web-ui-icon') as
-      | (HTMLElement & { icon?: unknown })
-      | null
+    const drawerButton = drawerHost.querySelector<HTMLElement>('web-ui-button[aria-label="编辑标签"]')
+    const drawerIcon = drawerButton?.querySelector('web-ui-icon') ?? null
     const pillIcon = pillHost.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
 
     expect(queueIcon?.icon).toEqual(pepiconsPopHashCircle)
     expect(menuIcon?.icon).toEqual(pepiconsPopHashCircle)
-    expect(drawerIcon?.icon).toEqual(pepiconsPopHashCircle)
+    expect(drawerIcon).toBeNull()
+    expect(drawerButton?.textContent?.trim()).toBe('编辑')
     expect(pillIcon?.icon).toEqual(cooliconsHash)
   })
 })

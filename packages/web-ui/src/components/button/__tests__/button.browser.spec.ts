@@ -195,6 +195,46 @@ describe('WebUiButton 组件（浏览器）', () => {
     expect(implicitHoverBg).toBe(getComputedStyle(explicitInner).backgroundColor)
   })
 
+  it('aria-expanded 仅表达语义，不改变静息背景，展开态悬停与按压仍有加深反馈', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    theme.setAttribute('motion', 'reduced')
+    theme.style.padding = '64px'
+    const collapsed = document.createElement('web-ui-button')
+    collapsed.setAttribute('icon', '')
+    collapsed.setAttribute('aria-expanded', 'false')
+    const expanded = document.createElement('web-ui-button')
+    expanded.setAttribute('icon', '')
+    expanded.setAttribute('aria-expanded', 'true')
+    const outside = document.createElement('div')
+    outside.textContent = 'Outside'
+    outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+    theme.append(collapsed, expanded, outside)
+    document.body.append(theme)
+    await Promise.all([waitForUpdate(theme), waitForUpdate(collapsed), waitForUpdate(expanded)])
+    const collapsedInner = query<HTMLElement>(collapsed.shadowRoot, 'button')
+    const expandedInner = query<HTMLElement>(expanded.shadowRoot, 'button')
+
+    await userEvent.hover(outside)
+    const collapsedRest = getComputedStyle(collapsedInner).backgroundColor
+    const expandedRest = getComputedStyle(expandedInner).backgroundColor
+    expect(expandedRest).toBe(collapsedRest)
+    const restBrightness = readBackdropBrightness(expandedInner)
+    expect(restBrightness).toBeCloseTo(readBackdropBrightness(collapsedInner), 3)
+
+    await userEvent.hover(expanded)
+    const hoverBg = getComputedStyle(expandedInner).backgroundColor
+    expect(hoverBg).not.toBe(expandedRest)
+    expect(readBackdropBrightness(expandedInner)).toBeLessThan(restBrightness)
+
+    await userEvent.pointer([{ target: expanded, keys: '[MouseLeft>]' }])
+    expect(getComputedStyle(expandedInner).backgroundColor).not.toBe(expandedRest)
+    expect(readBackdropBrightness(expandedInner)).toBeLessThan(readBackdropBrightness(collapsedInner))
+    await userEvent.pointer([{ target: expanded, keys: '[/MouseLeft]' }])
+    await userEvent.hover(outside)
+    expect(getComputedStyle(expandedInner).backgroundColor).toBe(expandedRest)
+  })
+
   it.each([
     ['light', 1.06],
     ['dark', 1.02]

@@ -2,12 +2,15 @@ import '@/assets/global.css'
 import '@greypan/web-ui'
 
 import type { WebUiButton } from '@greypan/web-ui'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  TagColor
+} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import DetailDrawer from '../index.vue'
 
 interface MountOptions {
@@ -17,6 +20,8 @@ interface MountOptions {
   kind: ResourceKind
   title: string
   sizeBytes: number | null
+  note?: string
+  tagCount?: number
 }
 
 async function mountDetailDrawer(options: MountOptions) {
@@ -33,6 +38,11 @@ async function mountDetailDrawer(options: MountOptions) {
     thumbnailUrl: null,
     metadata: null
   }
+  const tags = Array.from({ length: options.tagCount ?? 0 }, (_, index) => ({
+    id: `t-${index}`,
+    name: `标签${index}`,
+    color: TagColor.TagColorBlue
+  }))
   const app = createApp({
     render: () =>
       h(DetailDrawer, {
@@ -47,13 +57,13 @@ async function mountDetailDrawer(options: MountOptions) {
         resource: {
           id: `r-${options.sourceType}-${options.available ? 'ok' : 'missing'}`,
           title: options.title,
-          note: '',
+          note: options.note ?? '',
           createdAt: 0,
           updatedAt: 0,
           sources: [source],
           preferred: source,
-          tags: [],
-          tagNames: [],
+          tags,
+          tagNames: tags.map(tag => tag.name),
           available: options.available,
           kind: options.kind,
           sizeBytes: options.sizeBytes
@@ -201,9 +211,10 @@ describe('资源详情抽屉', () => {
       const download = [...mediaUrlCase.host.querySelectorAll('button')].find(
         element => element.textContent?.trim() === '下载'
       )!
-      const convert = [...mediaUrlCase.host.querySelectorAll('button')].find(element =>
-        element.textContent?.includes('转换到本地文件')
+      const convert = [...mediaUrlCase.host.querySelectorAll('button')].find(
+        element => element.textContent?.trim() === '转本地'
       )!
+      expect(convert).toBeTruthy()
 
       const barRect = quickBar.getBoundingClientRect()
       const previewRect = preview.getBoundingClientRect()
@@ -225,6 +236,84 @@ describe('资源详情抽屉', () => {
       expect(Math.abs(convertRect.width - previewRect.width)).toBeLessThanOrEqual(1)
     } finally {
       mediaUrlCase.cleanup()
+    }
+  })
+
+  it('「更换资源」位于来源标题行右侧，与「标签-编辑」同一风格且无前缀图标', async () => {
+    const { host, cleanup } = await mountDetailDrawer({
+      sourceType: 'file',
+      location: '/tmp/example.png',
+      available: true,
+      kind: ResourceKind.ResourceKindImage,
+      title: '图片',
+      sizeBytes: 1024
+    })
+    try {
+      const replace = host.querySelector<WebUiButton>('.detail-replace-source')!
+      const editTags = host.querySelector<WebUiButton>('web-ui-button[aria-label="编辑标签"]')!
+      const sourceCaption = [...host.querySelectorAll('p')].find(element => element.textContent?.trim() === '来源')!
+      const tagCaption = [...host.querySelectorAll('p')].find(element => element.textContent?.trim() === '标签')!
+
+      expect(replace.textContent?.trim()).toBe('更换资源')
+      expect(replace.querySelector('web-ui-icon')).toBeNull()
+      expect(replace.parentElement).toBe(sourceCaption.parentElement)
+      expect(editTags.parentElement).toBe(tagCaption.parentElement)
+      expect(host.querySelector('.detail-source .detail-replace-source')).toBeNull()
+      expect(host.querySelectorAll('.detail-replace-source')).toHaveLength(1)
+
+      const replaceRect = replace.getBoundingClientRect()
+      const editRect = editTags.getBoundingClientRect()
+      const sourceRowRect = sourceCaption.parentElement!.getBoundingClientRect()
+      const tagRowRect = tagCaption.parentElement!.getBoundingClientRect()
+      expect(editTags.querySelector('web-ui-icon')).toBeNull()
+      expect(Math.abs(replaceRect.right - editRect.right)).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs(replaceRect.right - sourceRowRect.right - (editRect.right - tagRowRect.right))
+      ).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs((sourceRowRect.top + sourceRowRect.bottom - replaceRect.top - replaceRect.bottom) / 2)
+      ).toBeLessThan(3)
+      expect(Math.abs((tagRowRect.top + tagRowRect.bottom - editRect.top - editRect.bottom) / 2)).toBeLessThan(3)
+      expect(Math.abs(replaceRect.height - editRect.height)).toBeLessThanOrEqual(1)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('抽屉滚动到底部时底部留白与左右内边距一致', async () => {
+    const { host, cleanup } = await mountDetailDrawer({
+      sourceType: 'file',
+      location: '/tmp/example.png',
+      available: true,
+      kind: ResourceKind.ResourceKindImage,
+      title: '图片',
+      sizeBytes: 1024,
+      note: Array.from({ length: 20 }, (_, index) => `第 ${index + 1} 行备注内容`).join('\n'),
+      tagCount: 40
+    })
+    try {
+      const drawer = host.querySelector('web-ui-drawer')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+      const content = query<HTMLElement>(drawer.shadowRoot, '.wui-drawer-content')
+      await vi.waitFor(() => {
+        const panelRect = panel.getBoundingClientRect()
+        const contentRect = content.getBoundingClientRect()
+        expect(Math.abs(contentRect.left - panelRect.left)).toBeLessThanOrEqual(1)
+        expect(Math.abs(contentRect.right - panelRect.right)).toBeLessThanOrEqual(1)
+      })
+      expect(content.scrollHeight).toBeGreaterThan(content.clientHeight)
+
+      content.scrollTop = content.scrollHeight
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+      const panelRect = panel.getBoundingClientRect()
+      const deleteRect = host.querySelector<HTMLElement>('.detail-delete')!.getBoundingClientRect()
+      const sideGap = deleteRect.left - panelRect.left
+      const bottomGap = panelRect.bottom - deleteRect.bottom
+      expect(bottomGap).toBeGreaterThan(0)
+      expect(Math.abs(bottomGap - sideGap)).toBeLessThanOrEqual(1)
+    } finally {
+      cleanup()
     }
   })
 

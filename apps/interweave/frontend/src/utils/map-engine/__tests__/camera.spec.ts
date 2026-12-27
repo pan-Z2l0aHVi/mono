@@ -46,7 +46,8 @@ describe('map/engine/camera', () => {
 
   it('clampZoom 遵守动态下界与安全底线', () => {
     expect(clampZoom(0.001, 0.15)).toBe(0.15)
-    expect(clampZoom(0.0001, 0.0002)).toBe(ABSOLUTE_MIN_ZOOM)
+    expect(clampZoom(0.00001, 0.00002)).toBe(ABSOLUTE_MIN_ZOOM)
+    expect(clampZoom(0.00003, 0.00004)).toBe(0.00004)
     expect(clampZoom(100, 0.15)).toBe(MAX_ZOOM)
   })
 

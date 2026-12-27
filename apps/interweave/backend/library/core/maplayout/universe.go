@@ -107,6 +107,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 	out := &UniverseLayout{
 		Systems:              make([]StarSystemLayout, 0),
 		Stars:                make([]StarLayout, 0),
+		Nodes:                make([]StarNodeLayout, 0),
 		Planets:              make([]PlanetLayout, 0),
 		Comets:               make([]CometLayout, 0),
 		GravityLinks:         make([]GravityLinkLayout, 0),
@@ -148,11 +149,7 @@ func ComputeUniverse(ctx context.Context, input UniverseInput) (*UniverseLayout,
 			for _, tid := range r.TagIDs {
 				starByID[tid].resourceCount++
 			}
-			for i := 0; i < len(r.TagIDs); i++ {
-				for j := i + 1; j < len(r.TagIDs); j++ {
-					pairWeights[pairKey{a: r.TagIDs[i], b: r.TagIDs[j]}]++
-				}
-			}
+			addCoOccurrenceEdges(r.TagIDs, pairWeights)
 		}
 	}
 

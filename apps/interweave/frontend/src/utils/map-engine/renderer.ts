@@ -29,9 +29,11 @@ import {
   buildSystemClockKeyMap,
   computeHasUnpausedMotion,
   createEmptyPauseScope,
+  nodePauseKey,
   prunePauseOffsets,
   resolveMotionPauseScope,
-  type MotionPauseScope
+  type MotionPauseScope,
+  type PauseOffsetMaps
 } from './pause-scope'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
 import { createMapThumbnailStore } from './thumbnail-store'
@@ -43,6 +45,7 @@ import type {
   RenderComet,
   RenderPlanet,
   RenderStar,
+  RenderStarNode,
   RenderUniverse,
   UniverseClockState,
   UniverseFocusTarget,
@@ -100,6 +103,260 @@ function emptyUniverse(): RenderUniverse {
 function focusTargetKey(target: UniverseFocusTarget | null): string {
   if (!target) return ''
   return `${target.kind}:${target.id}`
+}
+
+function collectHierarchyAnchors(universe: RenderUniverse, target: UniverseFocusTarget | null): RenderStarNode[] {
+  const nodes = universe.nodes
+  if (!nodes || nodes.length === 0 || !target || target.kind === 'comet') return []
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  const leafByStar = new Map<string, RenderStarNode>()
+  for (const node of nodes) {
+    if (node.kind === 'leaf' && node.starId) leafByStar.set(node.starId, node)
+  }
+  if (target.kind === 'star') {
+    const leaf = leafByStar.get(target.id)
+    return leaf ? [leaf] : []
+  }
+  if (target.kind === 'gravityLink') {
+    const anchors: RenderStarNode[] = []
+    const source = leafByStar.get(target.sourceId)
+    const dest = leafByStar.get(target.targetId)
+    if (source) anchors.push(source)
+    if (dest && dest !== source) anchors.push(dest)
+    return anchors
+  }
+  const planet = universe.planets.find(p => p.id === target.id)
+  if (!planet) return []
+  if (planet.shared) {
+    const anchor = planet.anchorNodeId ? byId.get(planet.anchorNodeId) : undefined
+    if (anchor) return [anchor]
+  }
+  const leaf = planet.starIds[0] ? leafByStar.get(planet.starIds[0]) : undefined
+  return leaf ? [leaf] : []
+}
+
+function hierarchyAncestorPath(byId: ReadonlyMap<string, RenderStarNode>, anchor: RenderStarNode): RenderStarNode[] {
+  const path: RenderStarNode[] = []
+  let cursor: RenderStarNode | undefined = anchor
+  let guard = 0
+  while (cursor && guard++ < 128) {
+    path.push(cursor)
+    cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined
+  }
+  path.reverse()
+  return path
+}
+
+function migrateHierarchyPauseOffsets(
+  prevUniverse: RenderUniverse,
+  nextUniverse: RenderUniverse,
+  prevSysKeys: ReadonlyMap<number, string>,
+  nextSysKeys: ReadonlyMap<number, string>,
+  masterTime: number,
+  offsets: Map<string, number>,
+  targets: readonly (UniverseFocusTarget | null)[],
+  nextPausedNodeKeys: ReadonlySet<string>
+): void {
+  if (!prevUniverse.nodes?.length || !nextUniverse.nodes?.length) return
+  const oldById = new Map(prevUniverse.nodes.map(node => [node.id, node]))
+  const newById = new Map(nextUniverse.nodes.map(node => [node.id, node]))
+  for (const target of targets) {
+    if (!target) continue
+    const oldAnchors = collectHierarchyAnchors(prevUniverse, target)
+    const newAnchors = collectHierarchyAnchors(nextUniverse, target)
+    if (oldAnchors.length === 0 || newAnchors.length === 0) continue
+    const oldPhasePaths = oldAnchors.map(anchor =>
+      hierarchyAncestorPath(oldById, anchor).map(node => ({
+        omega: node.angularSpeed,
+        phase: node.angularSpeed * (masterTime - (offsets.get(nodePauseKey(node, prevSysKeys)) ?? 0))
+      }))
+    )
+    for (let k = 0; k < newAnchors.length; k++) {
+      const newPath = hierarchyAncestorPath(newById, newAnchors[k]!)
+      const oldPath = oldPhasePaths[Math.min(k, oldPhasePaths.length - 1)]!
+      for (let i = 0; i < newPath.length; i++) {
+        const node = newPath[i]!
+        const key = nodePauseKey(node, nextSysKeys)
+        if (!nextPausedNodeKeys.has(key)) continue
+        const ref = oldPath[Math.min(i, oldPath.length - 1)]!
+        if (node.angularSpeed === 0) offsets.set(key, 0)
+        else offsets.set(key, masterTime - ref.phase / node.angularSpeed)
+      }
+    }
+  }
+}
+
+function buildHierarchyNodeTransitionDeltas(
+  nextUniverse: RenderUniverse,
+  prevPos: EvaluatedUniversePositions,
+  nextPos: EvaluatedUniversePositions
+): Map<string, WorldPoint> {
+  const deltas = new Map<string, WorldPoint>()
+  const nodes = nextUniverse.nodes
+  if (!nodes || nodes.length === 0) return deltas
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  const memo = new Map<string, { sx: number; sy: number; count: number }>()
+
+  const visit = (node: RenderStarNode): { sx: number; sy: number; count: number } => {
+    const cached = memo.get(node.id)
+    if (cached) return cached
+    let result: { sx: number; sy: number; count: number }
+    if (node.kind === 'leaf') {
+      const pp = prevPos.stars.get(node.starId)
+      const np = nextPos.stars.get(node.starId)
+      result = pp && np ? { sx: pp.x - np.x, sy: pp.y - np.y, count: 1 } : { sx: 0, sy: 0, count: 0 }
+    } else {
+      const left = node.leftId ? byId.get(node.leftId) : undefined
+      const right = node.rightId ? byId.get(node.rightId) : undefined
+      const a = left ? visit(left) : { sx: 0, sy: 0, count: 0 }
+      const b = right ? visit(right) : { sx: 0, sy: 0, count: 0 }
+      result = { sx: a.sx + b.sx, sy: a.sy + b.sy, count: a.count + b.count }
+    }
+    memo.set(node.id, result)
+    if (result.count > 0 && (Math.abs(result.sx) > 1e-6 || Math.abs(result.sy) > 1e-6)) {
+      const dx = result.sx / result.count
+      const dy = result.sy / result.count
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) deltas.set(`node:${node.id}`, { x: dx, y: dy })
+    }
+    return result
+  }
+  for (const node of nodes) {
+    if (!node.parentId) visit(node)
+  }
+  for (const node of nodes) visit(node)
+  return deltas
+}
+
+function planetAnchorNodeDelta(
+  planet: RenderPlanet,
+  starById: ReadonlyMap<string, RenderStar>,
+  nodeDeltas: ReadonlyMap<string, WorldPoint>
+): WorldPoint | null {
+  if (planet.shared) {
+    return planet.anchorNodeId ? (nodeDeltas.get(`node:${planet.anchorNodeId}`) ?? null) : null
+  }
+  const starId = planet.starIds[0]
+  if (!starId) return null
+  const star = starById.get(starId)
+  return star ? (nodeDeltas.get(`node:${star.nodeId}`) ?? null) : null
+}
+
+/**
+ * 返回行星轨道当前的平均近点角（与 kinematics 的 m0 + ωt 同口径，不是偏近点角 E），
+ * 供拓扑键变化时迁移暂停时钟，保持轨道相位连续。
+ */
+function planetOrbitPhase(planet: RenderPlanet, pTime: number): number {
+  const { orbit } = planet
+  if (!planet.shared && orbit.semiMajor > 0 && Math.abs(orbit.focusShift) > 1e-6) {
+    const e = orbit.focusShift / orbit.semiMajor
+    return orbit.initialPhase + e * Math.sin(orbit.initialPhase) + orbit.angularSpeed * pTime
+  }
+  return orbit.initialPhase + orbit.angularSpeed * pTime
+}
+
+/**
+ * 聚焦行星时若拓扑刷新改变了锚点或轨道几何，planetOrbitKey 会变化；把旧轨道当前相位迁移到新键，
+ * 避免 prune 删除旧偏移后被聚焦行星瞬移重启。
+ */
+function migratePlanetPauseOffsets(
+  prevUniverse: RenderUniverse,
+  nextUniverse: RenderUniverse,
+  prevSysKeys: ReadonlyMap<number, string>,
+  nextSysKeys: ReadonlyMap<number, string>,
+  masterTime: number,
+  offsets: Map<string, number>,
+  nextPausedOrbitKeys: ReadonlySet<string>
+): void {
+  const nextById = new Map(nextUniverse.planets.map(planet => [planet.id, planet]))
+  for (const prevPlanet of prevUniverse.planets) {
+    const oldKey = planetOrbitKey(prevPlanet, prevSysKeys.get(prevPlanet.systemId))
+    const oldOffset = offsets.get(oldKey)
+    if (oldOffset === undefined) continue
+    const nextPlanet = nextById.get(prevPlanet.id)
+    if (!nextPlanet) continue
+    const newKey = planetOrbitKey(nextPlanet, nextSysKeys.get(nextPlanet.systemId))
+    if (newKey === oldKey || !nextPausedOrbitKeys.has(newKey)) continue
+    const oldPhase = planetOrbitPhase(prevPlanet, masterTime - oldOffset)
+    const { orbit } = nextPlanet
+    if (orbit.angularSpeed === 0) {
+      offsets.set(newKey, 0)
+      continue
+    }
+    const pTime = (oldPhase - planetOrbitPhase(nextPlanet, 0)) / orbit.angularSpeed
+    offsets.set(newKey, masterTime - pTime)
+  }
+}
+
+/**
+ * 层级模式下节点位移只覆盖锚点；行星轨道几何/锚点变化时的剩余位置差按锚点相对量补齐，
+ * 避免拓扑刷新首帧行星从旧位置直接跳到新轨道。
+ */
+function buildPlanetAnchorRelativeTransitionDeltas(
+  nextUniverse: RenderUniverse,
+  prevPos: EvaluatedUniversePositions,
+  nextPos: EvaluatedUniversePositions,
+  nodeDeltas: ReadonlyMap<string, WorldPoint>
+): Map<string, WorldPoint> {
+  const deltas = new Map<string, WorldPoint>()
+  const starById = new Map(nextUniverse.stars.map(star => [star.id, star]))
+  for (const planet of nextUniverse.planets) {
+    const nextPoint = nextPos.planets.get(planet.id)
+    if (!nextPoint) continue
+    const prevPoint = prevPos.planets.get(planet.id) ?? prevPos.comets.get(planet.id)
+    if (!prevPoint) continue
+    const anchorDelta = planetAnchorNodeDelta(planet, starById, nodeDeltas)
+    const dx = prevPoint.x - nextPoint.x - (anchorDelta?.x ?? 0)
+    const dy = prevPoint.y - nextPoint.y - (anchorDelta?.y ?? 0)
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) deltas.set(`res:${planet.id}`, { x: dx, y: dy })
+  }
+  return deltas
+}
+
+/**
+ * 拓扑刷新时的暂停偏移编排：必须先迁移存续/重分叉目标到新键，再剪枝失效键，
+ * 否则旧 planetOrbitKey 会先被 prune 删除而无法迁移相位。
+ */
+function migrateTransitionPauseOffsets(
+  prevUniverse: RenderUniverse,
+  nextUniverse: RenderUniverse,
+  prevSysKeys: ReadonlyMap<number, string>,
+  nextSysKeys: ReadonlyMap<number, string>,
+  masterTime: number,
+  offsets: PauseOffsetMaps,
+  targets: readonly (UniverseFocusTarget | null)[],
+  nextPausedNodeKeys: ReadonlySet<string>,
+  nextPausedPlanetOrbitKeys: ReadonlySet<string>
+): void {
+  if (prevUniverse.nodes?.length && nextUniverse.nodes?.length) {
+    migrateHierarchyPauseOffsets(
+      prevUniverse,
+      nextUniverse,
+      prevSysKeys,
+      nextSysKeys,
+      masterTime,
+      offsets.node,
+      targets,
+      nextPausedNodeKeys
+    )
+  }
+  migratePlanetPauseOffsets(
+    prevUniverse,
+    nextUniverse,
+    prevSysKeys,
+    nextSysKeys,
+    masterTime,
+    offsets.planetOrbit,
+    nextPausedPlanetOrbitKeys
+  )
+  prunePauseOffsets(nextUniverse, nextSysKeys, offsets)
+}
+
+export const __transitionInternals = {
+  buildHierarchyNodeTransitionDeltas,
+  buildPlanetAnchorRelativeTransitionDeltas,
+  migratePlanetPauseOffsets,
+  migrateTransitionPauseOffsets,
+  planetOrbitPhase
 }
 
 function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cameraZoom: number): HighlightSets {
@@ -221,12 +478,18 @@ export const defineMapCanvasRenderer = () =>
     let masterTime = 0
     let galacticPauseOffset = 0
     const systemCorePauseOffsets = new Map<string, number>()
+    const nodePauseOffsets = new Map<string, number>()
     const planetOrbitPauseOffsets = new Map<string, number>()
     const cometPauseOffsets = new Map<string, number>()
     let sysClockKeyById = new Map<number, string>()
     let cachedStarById = new Map<string, RenderStar>()
     let maxPlanetRadius = 8
     let lastVisibleSystemIds: Set<number> | null = null
+    const drawScratch = {
+      visibleStars: [] as RenderStar[],
+      visiblePlanets: [] as RenderPlanet[],
+      visibleComets: [] as RenderComet[]
+    }
     let motionPauseScope: MotionPauseScope = createEmptyPauseScope()
     let hasUnpausedMotion = false
 
@@ -283,6 +546,7 @@ export const defineMapCanvasRenderer = () =>
         masterTime,
         galacticPauseOffset,
         systemCorePauseOffsets,
+        nodePauseOffsets,
         planetOrbitPauseOffsets,
         cometPauseOffsets
       }
@@ -301,9 +565,16 @@ export const defineMapCanvasRenderer = () =>
       const nextSysKeyById = nextUniverse !== prevUniverse ? buildSystemClockKeyMap(nextUniverse) : sysClockKeyById
       const pauseOffsetMaps = {
         systemCore: systemCorePauseOffsets,
+        node: nodePauseOffsets,
         planetOrbit: planetOrbitPauseOffsets,
         comet: cometPauseOffsets
       }
+      const nextPauseScope = resolveMotionPauseScope(
+        nextUniverse,
+        nextSysKeyById,
+        next.hoveredTarget,
+        next.focusedTarget
+      )
 
       // 拓扑哈希变更且非首次空态载入：记录每个存续天体（含彗星↔行星流转）的初始位移差用于 ~400ms 平滑过渡
       if (
@@ -314,20 +585,44 @@ export const defineMapCanvasRenderer = () =>
         nextUniverse.totalResourceCount > 0
       ) {
         const prevPos = evaluateUniversePositions(prevUniverse, buildClockState(), computeActiveTransitionOffsets())
-        prunePauseOffsets(nextUniverse, nextSysKeyById, pauseOffsetMaps)
+        migrateTransitionPauseOffsets(
+          prevUniverse,
+          nextUniverse,
+          sysClockKeyById,
+          nextSysKeyById,
+          masterTime,
+          pauseOffsetMaps,
+          [state.focusedTarget, state.hoveredTarget, flyToTrackTarget, next.focusedTarget, next.hoveredTarget],
+          nextPauseScope.pausedNodeKeys,
+          nextPauseScope.pausedPlanetOrbitKeys
+        )
         const nextPos = evaluateUniversePositions(nextUniverse, buildClockState())
-        const deltas = new Map<string, WorldPoint>()
-
-        for (const [starId, np] of nextPos.stars) {
-          const pp = prevPos.stars.get(starId)
-          if (pp && (Math.abs(pp.x - np.x) > 0.5 || Math.abs(pp.y - np.y) > 0.5)) {
-            deltas.set(`star:${starId}`, { x: pp.x - np.x, y: pp.y - np.y })
+        const deltas = nextUniverse.nodes?.length
+          ? buildHierarchyNodeTransitionDeltas(nextUniverse, prevPos, nextPos)
+          : new Map<string, WorldPoint>()
+        if (nextUniverse.nodes?.length) {
+          for (const [key, delta] of buildPlanetAnchorRelativeTransitionDeltas(
+            nextUniverse,
+            prevPos,
+            nextPos,
+            deltas
+          )) {
+            deltas.set(key, delta)
           }
         }
-        for (const [resId, np] of nextPos.planets) {
-          const pp = prevPos.planets.get(resId) ?? prevPos.comets.get(resId)
-          if (pp && (Math.abs(pp.x - np.x) > 0.5 || Math.abs(pp.y - np.y) > 0.5)) {
-            deltas.set(`res:${resId}`, { x: pp.x - np.x, y: pp.y - np.y })
+
+        if (!nextUniverse.nodes?.length) {
+          for (const [starId, np] of nextPos.stars) {
+            const pp = prevPos.stars.get(starId)
+            if (pp && (Math.abs(pp.x - np.x) > 0.5 || Math.abs(pp.y - np.y) > 0.5)) {
+              deltas.set(`star:${starId}`, { x: pp.x - np.x, y: pp.y - np.y })
+            }
+          }
+          for (const [resId, np] of nextPos.planets) {
+            const pp = prevPos.planets.get(resId) ?? prevPos.comets.get(resId)
+            if (pp && (Math.abs(pp.x - np.x) > 0.5 || Math.abs(pp.y - np.y) > 0.5)) {
+              deltas.set(`res:${resId}`, { x: pp.x - np.x, y: pp.y - np.y })
+            }
           }
         }
         for (const [resId, np] of nextPos.comets) {
@@ -360,12 +655,7 @@ export const defineMapCanvasRenderer = () =>
         maxPlanetRadius = maxR
       }
       state = next
-      motionPauseScope = resolveMotionPauseScope(
-        state.universe,
-        sysClockKeyById,
-        state.hoveredTarget,
-        state.focusedTarget
-      )
+      motionPauseScope = nextPauseScope
       hasUnpausedMotion = computeHasUnpausedMotion(state.universe, sysClockKeyById, motionPauseScope)
       recomputePositions()
       requestFrame()
@@ -423,7 +713,7 @@ export const defineMapCanvasRenderer = () =>
       if (!pl) return null
       const pTime =
         masterTime - (planetOrbitPauseOffsets.get(planetOrbitKey(pl, sysClockKeyById.get(pl.systemId))) ?? 0)
-      return evaluatePlanetPosition(pl, pTime, lastPositions.stars, lastPositions.systems)
+      return evaluatePlanetPosition(pl, pTime, lastPositions.stars, lastPositions.systems, lastPositions.nodes)
     }
 
     function setCameraImmediate(target: CameraState): void {
@@ -547,7 +837,7 @@ export const defineMapCanvasRenderer = () =>
 
       if (!canCullByViewport && !skipSubpixelPlanets) {
         lastVisibleSystemIds = null
-        lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets)
+        lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets, { reuseBuffers: true })
         return
       }
 
@@ -571,7 +861,8 @@ export const defineMapCanvasRenderer = () =>
       if (canCullByViewport) {
         // 先求值星系/恒星算出视口 visibleSystemIds，跳过屏外整星系的行星运动学计算
         const coarse = evaluateUniversePositions(state.universe, clocks, transitionOffsets, {
-          systemsAndStarsOnly: true
+          systemsAndStarsOnly: true,
+          reuseBuffers: true
         })
         const vis = computeVisibleSystemIds(state.universe, coarse, computeViewBounds(camera, viewport))
         lastVisibleSystemIds = vis
@@ -580,7 +871,9 @@ export const defineMapCanvasRenderer = () =>
           visibleSystemIds: vis,
           includedPlanetIds,
           precomputedSystems: coarse.systems,
-          precomputedStars: coarse.stars
+          precomputedStars: coarse.stars,
+          precomputedNodes: coarse.nodes,
+          reuseBuffers: true
         })
         return
       }
@@ -588,7 +881,8 @@ export const defineMapCanvasRenderer = () =>
       lastVisibleSystemIds = null
       lastPositions = evaluateUniversePositions(state.universe, clocks, undefined, {
         skipPlanets: true,
-        includedPlanetIds
+        includedPlanetIds,
+        reuseBuffers: true
       })
     }
 
@@ -609,6 +903,9 @@ export const defineMapCanvasRenderer = () =>
         }
         for (const key of motionPauseScope.pausedSystemCoreKeys) {
           systemCorePauseOffsets.set(key, (systemCorePauseOffsets.get(key) ?? 0) + dtSec)
+        }
+        for (const key of motionPauseScope.pausedNodeKeys) {
+          nodePauseOffsets.set(key, (nodePauseOffsets.get(key) ?? 0) + dtSec)
         }
         for (const key of motionPauseScope.pausedPlanetOrbitKeys) {
           planetOrbitPauseOffsets.set(key, (planetOrbitPauseOffsets.get(key) ?? 0) + dtSec)
@@ -710,7 +1007,12 @@ export const defineMapCanvasRenderer = () =>
       const visibleSystemIds = lastVisibleSystemIds ?? computeVisibleSystemIds(uni, pos, viewBounds)
 
       const starById = cachedStarById
-      const visibleStars: RenderStar[] = []
+      drawScratch.visibleStars.length = 0
+      drawScratch.visiblePlanets.length = 0
+      drawScratch.visibleComets.length = 0
+      const visibleStars = drawScratch.visibleStars
+      const visiblePlanets = drawScratch.visiblePlanets
+      const visibleComets = drawScratch.visibleComets
       for (const s of uni.stars) {
         if (!visibleSystemIds.has(s.systemId)) continue
         const p = pos.stars.get(s.id)
@@ -726,7 +1028,6 @@ export const defineMapCanvasRenderer = () =>
         }
       }
 
-      const visiblePlanets: RenderPlanet[] = []
       for (const pl of uni.planets) {
         if (!visibleSystemIds.has(pl.systemId)) continue
         const p = pos.planets.get(pl.id)
@@ -742,7 +1043,6 @@ export const defineMapCanvasRenderer = () =>
         }
       }
 
-      const visibleComets: RenderComet[] = []
       for (const cm of uni.comets) {
         const p = pos.comets.get(cm.id)
         if (!p) continue
@@ -784,7 +1084,7 @@ export const defineMapCanvasRenderer = () =>
       )
       drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl, visibleSystemIds)
       // 原子层级：恒星层（含两层同心几何光晕）整体在下，行星/彗星层（含行星环/卫星）整体在上
-      drawStars(ctx, theme, palette, z, visibleStars, pos, hl, state.searchPreviewIds)
+      drawStars(ctx, theme, palette, z, lod, visibleStars, pos, hl, state.searchPreviewIds)
       drawCometsAndPlanets(
         ctx,
         theme,

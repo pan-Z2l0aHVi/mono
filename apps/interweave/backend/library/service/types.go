@@ -372,6 +372,7 @@ type OrbitDTO struct {
 // StarDTO 表示宇宙中的一颗恒星（拥有至少 1 份资源的标签），合并确定性静态几何与最新标签元数据。
 type StarDTO struct {
 	TagID          string           `json:"tag_id"`
+	NodeID         string           `json:"node_id"`
 	Name           string           `json:"name"`
 	Color          storage.TagColor `json:"color"`
 	SystemID       int              `json:"system_id"`
@@ -395,12 +396,31 @@ type PlanetDTO struct {
 	ThumbnailURL string       `json:"thumbnail_url,omitempty"`
 	Available    bool         `json:"available"`
 	SystemID     int          `json:"system_id"`
+	AnchorNodeID string       `json:"anchor_node_id"`
 	StarIDs      []string     `json:"star_ids"`
 	Shared       bool         `json:"shared"`
 	X            float64      `json:"x"`
 	Y            float64      `json:"y"`
 	Radius       float64      `json:"radius"`
 	Orbit        OrbitDTO     `json:"orbit"`
+}
+
+// StarNodeDTO 表示层级多恒星树中的叶子或内部质心节点。
+type StarNodeDTO struct {
+	ID             string  `json:"id"`
+	SystemID       int     `json:"system_id"`
+	ParentID       string  `json:"parent_id"`
+	Kind           string  `json:"kind"`
+	StarID         string  `json:"star_id"`
+	LeftID         string  `json:"left_id"`
+	RightID        string  `json:"right_id"`
+	Mass           float64 `json:"mass"`
+	EnvelopeRadius float64 `json:"envelope_radius"`
+	LocalX         float64 `json:"local_x"`
+	LocalY         float64 `json:"local_y"`
+	AngularSpeed   float64 `json:"angular_speed"`
+	X              float64 `json:"x"`
+	Y              float64 `json:"y"`
 }
 
 // CometDTO 表示无标签资源沿跨星系高偏心大椭圆轨道飞行的唯一彗星；仅携带渲染、悬停与搜索最小字段。
@@ -453,6 +473,7 @@ type UniverseBoundsDTO struct {
 type UniverseDTO struct {
 	Systems               []StarSystemDTO   `json:"systems"`
 	Stars                 []StarDTO         `json:"stars"`
+	Nodes                 []StarNodeDTO     `json:"nodes"`
 	Planets               []PlanetDTO       `json:"planets"`
 	Comets                []CometDTO        `json:"comets"`
 	GravityLinks          []GravityLinkDTO  `json:"gravity_links"`

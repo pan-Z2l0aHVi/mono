@@ -72,6 +72,7 @@ function emptyUniverseDTO(): UniverseDTO {
   return {
     systems: [],
     stars: [],
+    nodes: [],
     planets: [],
     comets: [],
     gravity_links: [],
@@ -103,6 +104,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
     })),
     stars: src.stars.map(st => ({
       id: st.tag_id,
+      nodeId: st.node_id,
       name: st.name,
       color: st.color,
       systemId: st.system_id,
@@ -117,6 +119,22 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       resourceCount: st.resource_count,
       topPriority: st.top_priority
     })),
+    nodes: (src.nodes ?? []).map(node => ({
+      id: node.id,
+      systemId: node.system_id,
+      parentId: node.parent_id,
+      kind: node.kind === 'cluster' ? 'cluster' : 'leaf',
+      starId: node.star_id,
+      leftId: node.left_id,
+      rightId: node.right_id,
+      mass: node.mass,
+      envelopeRadius: node.envelope_radius,
+      localX: node.local_x,
+      localY: node.local_y,
+      angularSpeed: node.angular_speed,
+      x: node.x,
+      y: node.y
+    })),
     planets: src.planets.map(pl => ({
       id: pl.resource_id,
       title: pl.title,
@@ -124,6 +142,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       thumbnailUrl: pl.thumbnail_url ?? '',
       available: pl.available,
       systemId: pl.system_id,
+      anchorNodeId: pl.anchor_node_id,
       starIds: pl.star_ids,
       shared: pl.shared,
       x: pl.x,
@@ -231,6 +250,7 @@ function filterUniverseByExcludedIds(dto: UniverseDTO | null, excludedIds: Reado
           if (!decrement) return star
           return {
             tag_id: star.tag_id,
+            node_id: star.node_id,
             name: star.name,
             color: star.color,
             system_id: star.system_id,
@@ -249,6 +269,7 @@ function filterUniverseByExcludedIds(dto: UniverseDTO | null, excludedIds: Reado
   return {
     systems: dto.systems,
     stars,
+    nodes: dto.nodes,
     planets,
     comets,
     gravity_links: dto.gravity_links,
@@ -437,7 +458,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerCooccurring.value = []
   }
 
-  async function fetchDrawerAll(mode: MapDrawerMode) {
+  async function fetchDrawerAll(mode: MapDrawerMode, options?: { keepStaleOnError?: boolean }) {
     if (!runtime.isAvailable || !runtime.map) return
     const seq = ++internal.drawerReqSeq
     drawerLoading.value = true
@@ -464,6 +485,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
         return
       }
       ports.reportError(cause, '加载资源列表失败')
+      // 切换目标后内容仍是上一个标签的旧列表：失败时不能把错配内容留在新标题下。
+      if (!options?.keepStaleOnError) clearDrawerToEmptyState()
     } finally {
       if (!internal.disposed && seq === internal.drawerReqSeq) {
         drawerLoading.value = false
@@ -479,7 +502,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       clearDrawerToEmptyState()
       return
     }
-    await fetchDrawerAll(mode)
+    await fetchDrawerAll(mode, { keepStaleOnError: true })
   }
 
   async function refreshAllSilent() {
@@ -505,10 +528,14 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagName: star.name,
       tagColor: star.color
     }
+    // 抽屉已打开时切换标签保留旧列表直到新数据返回，避免先清空再填充造成闪烁与高度跳变。
+    const preserveContent = drawerOpen.value && rawDrawerResources.value.length > 0
     drawerMode.value = mode
-    rawDrawerResources.value = []
-    drawerCooccurring.value = []
-    rawDrawerTotal.value = star.resource_count
+    if (!preserveContent) {
+      rawDrawerResources.value = []
+      drawerCooccurring.value = []
+      rawDrawerTotal.value = star.resource_count
+    }
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }
@@ -527,10 +554,13 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagBName: b.name,
       tagBColor: b.color
     }
+    const preserveContent = drawerOpen.value && rawDrawerResources.value.length > 0
     drawerMode.value = mode
-    rawDrawerResources.value = []
-    drawerCooccurring.value = []
-    rawDrawerTotal.value = 0
+    if (!preserveContent) {
+      rawDrawerResources.value = []
+      drawerCooccurring.value = []
+      rawDrawerTotal.value = 0
+    }
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }

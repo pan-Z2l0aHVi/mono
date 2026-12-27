@@ -81,7 +81,7 @@ button {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled, [data-pointer-outside], [aria-expanded='true']) {
+  button:hover:not(:disabled, [data-pointer-outside]) {
     background-color: var(--wui-button-bg-hover);
   }
 }
@@ -92,7 +92,7 @@ button:active:not(:disabled, [data-pointer-outside]) {
 
 /* WebKit 下状态态 backdrop 提亮收敛，原因与系数见 classes/glass.css。 */
 @media (hover: hover) and (pointer: fine) {
-  button.wui-glass:hover:not(:disabled, [data-pointer-outside], [aria-expanded='true']) {
+  button.wui-glass:hover:not(:disabled, [data-pointer-outside]) {
     backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
       brightness(var(--wui-internal-glass-brightness-hover));
   }
@@ -110,17 +110,6 @@ button.wui-glass:active:not(:disabled, [data-pointer-outside]) {
 
 :host([icon]) button {
   padding: 0;
-}
-
-:host([aria-expanded='true']:not([disabled])) button,
-button[aria-expanded='true']:not(:disabled) {
-  background-color: var(--wui-button-bg-active);
-}
-
-:host([aria-expanded='true']:not([disabled])) button.wui-glass,
-button.wui-glass[aria-expanded='true']:not(:disabled) {
-  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-    brightness(var(--wui-internal-glass-brightness-active));
 }
 
 /* pointer-focus helper 把标记写到 shadow host 上；这里抑制 Shadow DOM 内 button 的 focus ring。 */

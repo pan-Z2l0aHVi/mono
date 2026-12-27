@@ -55,6 +55,7 @@ export interface RenderStarSystem {
 
 export interface RenderStar {
   id: string
+  nodeId?: string
   name: string
   color: TagColor
   systemId: number
@@ -77,6 +78,7 @@ export interface RenderPlanet {
   thumbnailUrl: string
   available: boolean
   systemId: number
+  anchorNodeId?: string
   starIds: readonly string[]
   shared: boolean
   x: number
@@ -106,9 +108,27 @@ export interface RenderGravityLink {
   weight: number
 }
 
+export interface RenderStarNode {
+  id: string
+  systemId: number
+  parentId: string
+  kind: 'leaf' | 'cluster'
+  starId: string
+  leftId: string
+  rightId: string
+  mass: number
+  envelopeRadius: number
+  localX: number
+  localY: number
+  angularSpeed: number
+  x: number
+  y: number
+}
+
 export interface RenderUniverse {
   systems: readonly RenderStarSystem[]
   stars: readonly RenderStar[]
+  nodes?: readonly RenderStarNode[]
   planets: readonly RenderPlanet[]
   comets: readonly RenderComet[]
   gravityLinks: readonly RenderGravityLink[]
@@ -162,6 +182,7 @@ export interface EvaluatedCometPos extends WorldPoint {
 export interface EvaluatedUniversePositions {
   systems: Map<number, EvaluatedSystemPos>
   stars: Map<string, WorldPoint>
+  nodes?: Map<string, WorldPoint>
   planets: Map<string, EvaluatedPlanetPos>
   comets: Map<string, EvaluatedCometPos>
 }
@@ -170,6 +191,7 @@ export interface UniverseClockState {
   masterTime: number
   galacticPauseOffset: number
   systemCorePauseOffsets?: ReadonlyMap<string, number>
+  nodePauseOffsets?: ReadonlyMap<string, number>
   planetOrbitPauseOffsets?: ReadonlyMap<string, number>
   cometPauseOffsets?: ReadonlyMap<string, number>
 }

@@ -33,7 +33,13 @@ const containerSizeClass = computed(() => {
   <div class="grid place-items-center p-6" :class="containerSizeClass">
     <web-ui-empty :size="72" :title="title" :description="description">
       <web-ui-icon slot="icon" :icon="icon" :size="40" />
-      <ConvergeButton v-if="actionLabel" slot="action" variant="primary" @click="emit('action')">
+      <ConvergeButton
+        v-if="actionLabel"
+        slot="action"
+        variant="primary"
+        class="[--wui-button-cursor:pointer]"
+        @click="emit('action')"
+      >
         <template #suffix>
           <web-ui-icon :icon="lucideArrowRight" />
         </template>

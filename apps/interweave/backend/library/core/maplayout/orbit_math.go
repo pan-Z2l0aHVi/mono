@@ -3,6 +3,7 @@ package maplayout
 import (
 	"hash/fnv"
 	"math"
+	"sort"
 )
 
 var (
@@ -97,6 +98,13 @@ func keplerBaseSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
 	return raw
 }
 
+func planetUpperAngularSpeed(semiMajor float64, profile orbitSpeedProfile) float64 {
+	if semiMajor <= 0 {
+		return profile.maxOmega
+	}
+	return math.Min(profile.maxOmega, profile.maxLinearV/semiMajor)
+}
+
 // planetSpeedJitter 在开普勒第三定律 (ω ∝ a^-1.5) 基础上施加 [0.80, 1.25] 轨道微扰，
 // 因独立轨道互不交叉，可安全放大速度差异感并让内圈快星更具动感。
 func planetSpeedJitter(resourceID string) float64 {
@@ -131,16 +139,84 @@ func planetIsRetrograde(resourceID string) bool {
 // 并结合原行星盘主旋向与捕获逆行判定输出带符号角速度。
 func planetAngularSpeed(semiMajor float64, profile orbitSpeedProfile, resourceID string, mainSpin float64) float64 {
 	base := keplerBaseSpeed(semiMajor, profile)
-	upper := profile.maxOmega
-	if semiMajor > 0 {
-		upper = math.Min(profile.maxOmega, profile.maxLinearV/semiMajor)
-	}
-	speed := math.Max(1e-4, math.Min(base*planetSpeedJitter(resourceID), upper))
+	upper := planetUpperAngularSpeed(semiMajor, profile)
+	speed := math.Max(1e-12, math.Min(base*planetSpeedJitter(resourceID), upper))
 	dir := mainSpin
 	if planetIsRetrograde(resourceID) {
 		dir = -dir
 	}
 	return speed * dir
+}
+
+// planetSystemSpeedSpread 是同一星系内行星角速度的最快/最慢目标倍率。
+const planetSystemSpeedSpread = 20.0
+
+// normalizeSystemPlanetSpeeds 将同一星系内全部行星的角速度按既有快慢次序重映射到 1x..20x
+// 对数跨度（保留顺/逆行方向），并按每颗行星所在轨道的角速度/线速度上限收敛最高速，
+// 保证任意多行星星系内都能直观看到「有的转一圈、有的已转好几圈」的显著差异。
+func normalizeSystemPlanetSpeeds(sys *systemWork) {
+	type planetSpeedRef struct {
+		orbit   *OrbitParams
+		profile orbitSpeedProfile
+	}
+	refs := make([]planetSpeedRef, 0, len(sys.pPlanets))
+	for _, sw := range sys.stars {
+		for i := range sw.sPlanets {
+			refs = append(refs, planetSpeedRef{orbit: &sw.sPlanets[i].Orbit, profile: sTypeOrbitSpeed})
+		}
+	}
+	for i := range sys.pPlanets {
+		refs = append(refs, planetSpeedRef{orbit: &sys.pPlanets[i].Orbit, profile: pTypeOrbitSpeed})
+	}
+	for _, node := range sys.nodes {
+		for i := range node.pPlanets {
+			refs = append(refs, planetSpeedRef{orbit: &node.pPlanets[i].Orbit, profile: pTypeOrbitSpeed})
+		}
+	}
+	if len(refs) < 2 {
+		return
+	}
+	sort.SliceStable(refs, func(i, j int) bool {
+		ai, aj := math.Abs(refs[i].orbit.AngularSpeed), math.Abs(refs[j].orbit.AngularSpeed)
+		if ai != aj {
+			return ai > aj
+		}
+		if refs[i].orbit.SemiMajor != refs[j].orbit.SemiMajor {
+			return refs[i].orbit.SemiMajor < refs[j].orbit.SemiMajor
+		}
+		return refs[i].orbit.Rotation < refs[j].orbit.Rotation
+	})
+
+	n := len(refs)
+	factors := make([]float64, n)
+	feasibleTop := math.Inf(1)
+	for rank := range refs {
+		factor := math.Pow(1.0/planetSystemSpeedSpread, float64(rank)/float64(n-1))
+		factors[rank] = factor
+		upper := planetUpperAngularSpeed(refs[rank].orbit.SemiMajor, refs[rank].profile)
+		if capTop := upper / factor; capTop < feasibleTop {
+			feasibleTop = capTop
+		}
+	}
+	if !(feasibleTop > 0) || math.IsInf(feasibleTop, 0) {
+		return
+	}
+	unit := float64(fnv32a(sys.minTagID+":system-speed-scale")) / float64(math.MaxUint32)
+	top := feasibleTop * (0.82 + 0.18*unit)
+	for rank, ref := range refs {
+		dir := 1.0
+		if ref.orbit.AngularSpeed < 0 {
+			dir = -1.0
+		}
+		ref.orbit.AngularSpeed = math.Max(1e-12, top*factors[rank]) * dir
+	}
+}
+
+func circleAngularSpeed(semiMajor, mass float64) float64 {
+	if semiMajor <= 0 || mass <= 0 {
+		return 0
+	}
+	return math.Sqrt(mass / (semiMajor * semiMajor * semiMajor))
 }
 
 // solveKeplerEccentricAnomaly 使用最多 8 步 Newton 迭代（|f| < 1e-12 早停）求解 M = E + e·sin(E)，

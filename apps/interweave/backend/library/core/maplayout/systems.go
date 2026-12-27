@@ -6,6 +6,24 @@ import (
 	"sort"
 )
 
+func addCoOccurrenceEdges(tags []string, weights map[pairKey]int) {
+	if len(tags) < 2 {
+		return
+	}
+	if len(tags) <= hierarchyMaxCompleteTags {
+		for i := 0; i < len(tags); i++ {
+			for j := i + 1; j < len(tags); j++ {
+				weights[pairKey{a: tags[i], b: tags[j]}]++
+			}
+		}
+		return
+	}
+	// 高扇入资源只保留有序相邻链，连通性与确定性不变，避免 O(k^2) 内存与时间悬崖。
+	for i := 0; i+1 < len(tags); i++ {
+		weights[pairKey{a: tags[i], b: tags[i+1]}]++
+	}
+}
+
 // scaleStarRadii 对恒星执行 log1p 缩放（严格钳制在 [starMinRadius, starMaxRadius]，比值 ≤ 3×）。
 func scaleStarRadii(stars []*starWork) {
 	if len(stars) == 0 {
@@ -62,6 +80,8 @@ func layoutExclusiveOrbits(stars []*starWork) {
 		starBaseAspect := 0.87 + hStarAspect*0.06
 		sw.sPlanets = make([]PlanetLayout, 0, len(sw.exclusivePlanets))
 		var packer orbitRingPacker
+		var lockEcc, lockAspect, lockRot float64
+		locked := false
 
 		for idx, res := range sw.exclusivePlanets {
 			hTilt := float64(fnv32a(res.ResourceID+":orbit-tilt")) / float64(math.MaxUint32)
@@ -69,21 +89,38 @@ func layoutExclusiveOrbits(stars []*starWork) {
 			hGap := float64(fnv32a(res.ResourceID+":orbit-gap")) / float64(math.MaxUint32)
 
 			ringGap := orbitRingGap(idx, sOrbitNearGap, sOrbitFarGap, orbitGapDecay)
-			approxA := packer.prevA + ringGap/starBaseAspect
-			if idx == 0 {
-				approxA = baseClearR / starBaseAspect
+			var ecc, aspect, orbitRot, a, b, fShift float64
+			if !locked || idx < hierarchyMinOrbitDepth {
+				approxA := packer.prevA + ringGap/starBaseAspect
+				if idx == 0 {
+					approxA = baseClearR / starBaseAspect
+				}
+				// 内圈保留显著偏心与倾角差异，外圈平滑收敛保持星盘共面嵌套（线性包络不爆炸）
+				eccSpread := math.Min(0.05, (0.20*ringGap)/math.Max(approxA, 1.0))
+				ecc = 0.04 + hEcc*eccSpread
+				aspectSpread := math.Min(0.04, (0.18*ringGap)/math.Max(approxA, 1.0))
+				aspect = clampFloat(starBaseAspect+(hEcc-0.5)*aspectSpread, 0.84, math.Sqrt(1.0-ecc*ecc))
+				minFactor := ellipseFocusMinFactor(ecc, aspect)
+				orbitRot = sw.tiltAngle + orbitTiltJitter(hTilt, approxA, ringGap, aspect, ecc, 0.20)
+				a, b, fShift = packer.place(baseClearR, ringGap, ecc, aspect, minFactor, orbitRot, hGap)
+				if idx == hierarchyMinOrbitDepth-1 {
+					lockEcc, lockAspect, lockRot = ecc, aspect, orbitRot
+					locked = true
+				}
+			} else {
+				// 超过阈值的远轨道锁定同形同向（相对焦点同伦），线性累加半长轴，保证 O(1) 打包且不指数溢出。
+				ecc, aspect, orbitRot = lockEcc, lockAspect, lockRot
+				minFactor := ellipseFocusMinFactor(ecc, aspect)
+				a = packer.prevA + ringGap/minFactor + hGap*10.0
+				b = a * aspect
+				fShift = a * ecc
+				packer.prevA = a
+				if extA := a * (1.0 + ecc); extA > packer.prevMaxExtent {
+					packer.prevMaxExtent = extA
+				}
 			}
-			// 内圈保留显著偏心与倾角差异，外圈平滑收敛保持星盘共面嵌套（线性包络不爆炸）
-			eccSpread := math.Min(0.05, (0.20*ringGap)/math.Max(approxA, 1.0))
-			ecc := 0.04 + hEcc*eccSpread
-			aspectSpread := math.Min(0.04, (0.18*ringGap)/math.Max(approxA, 1.0))
-			aspect := clampFloat(starBaseAspect+(hEcc-0.5)*aspectSpread, 0.84, math.Sqrt(1.0-ecc*ecc))
-			minFactor := ellipseFocusMinFactor(ecc, aspect)
-			orbitRot := sw.tiltAngle + orbitTiltJitter(hTilt, approxA, ringGap, aspect, ecc, 0.20)
 			cosR := math.Cos(orbitRot)
 			sinR := math.Sin(orbitRot)
-
-			a, b, fShift := packer.place(baseClearR, ringGap, ecc, aspect, minFactor, orbitRot, hGap)
 			speed := planetAngularSpeed(a, sTypeOrbitSpeed, res.ResourceID, starSpin)
 			m0 := -math.Pi*0.35 + float64(idx)*goldenAngle*1.15
 			theta := solveKeplerEccentricAnomaly(m0, ecc)
@@ -222,270 +259,6 @@ func buildStarSystems(
 	return systems
 }
 
-// layoutSystemInternals 计算星系内部几何：单星系直接居中，多星系执行包络感知 FR + 硬分离 + P 型环多星大椭圆轨道。
-func layoutSystemInternals(ctx context.Context, systems []*systemWork) error {
-	for _, sys := range systems {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if !sys.multiStar {
-			sys.stars[0].localX = 0
-			sys.stars[0].localY = 0
-			sys.boundingR = sys.stars[0].envRadius
-			continue
-		}
-
-		m := len(sys.stars)
-		avgEnv := 0.0
-		for _, sw := range sys.stars {
-			avgEnv += sw.envRadius
-		}
-		avgEnv /= float64(m)
-
-		ringCircumR := float64(m) * (2*avgEnv + innerCorridor) / (2 * math.Pi)
-		initR := math.Max(avgEnv*1.55+120.0, ringCircumR*0.65)
-		starLocalIdx := make(map[string]int, m)
-		for i, sw := range sys.stars {
-			starLocalIdx[sw.tagID] = i
-			ang := (float64(i) * 2 * math.Pi) / float64(m)
-			if m != 2 {
-				ang -= math.Pi / 2
-			}
-			sw.localX = math.Cos(ang) * initR
-			sw.localY = math.Sin(ang) * initR
-		}
-
-		dispX := make([]float64, m)
-		dispY := make([]float64, m)
-		repX := make([]float64, m)
-		repY := make([]float64, m)
-		repCount := make([]int, m)
-
-		// 度数归一化 + 温度退火步长钳制的力导向迭代：防止高共现稠密星团显式欧拉发散爆炸
-		const totalIters = 140
-		for iter := 0; iter < totalIters; iter++ {
-			if iter%16 == 0 {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-			}
-			for i := 0; i < m; i++ {
-				dispX[i], dispY[i] = 0, 0
-				repX[i], repY[i] = 0, 0
-				repCount[i] = 0
-			}
-			for _, l := range sys.links {
-				ia, okA := starLocalIdx[l.SourceTagID]
-				ib, okB := starLocalIdx[l.TargetTagID]
-				if !okA || !okB {
-					continue
-				}
-				sa := sys.stars[ia]
-				sb := sys.stars[ib]
-				dx := sb.localX - sa.localX
-				dy := sb.localY - sa.localY
-				dist := math.Hypot(dx, dy)
-				if dist < 1e-6 {
-					dist = 1
-					dx = 1
-					dy = 0
-				}
-				target := sa.envRadius + sb.envRadius + innerCorridor
-				pull := (dist - target) * 0.28
-				ux, uy := dx/dist, dy/dist
-				degA := math.Max(1.0, float64(sa.degree))
-				degB := math.Max(1.0, float64(sb.degree))
-				dispX[ia] += ux * pull / degA
-				dispY[ia] += uy * pull / degA
-				dispX[ib] -= ux * pull / degB
-				dispY[ib] -= uy * pull / degB
-			}
-			for i := 0; i < m; i++ {
-				for j := i + 1; j < m; j++ {
-					sa, sb := sys.stars[i], sys.stars[j]
-					dx := sb.localX - sa.localX
-					dy := sb.localY - sa.localY
-					dist := math.Hypot(dx, dy)
-					if dist < 1e-4 {
-						dx = 0.1 * float64((i%3)-1)
-						dy = 0.1 * float64((j%3)-1)
-						if dx == 0 && dy == 0 {
-							dx = 0.1
-						}
-						dist = math.Hypot(dx, dy)
-					}
-					minD := sa.envRadius + sb.envRadius + innerCorridor
-					if dist < minD {
-						push := (minD - dist) * 0.55
-						ux, uy := dx/dist, dy/dist
-						repX[i] -= ux * push
-						repY[i] -= uy * push
-						repCount[i]++
-						repX[j] += ux * push
-						repY[j] += uy * push
-						repCount[j]++
-					}
-				}
-			}
-
-			cool := 1.0 - 0.75*float64(iter)/float64(totalIters)
-			maxStep := math.Max(120.0, (avgEnv*0.65+innerCorridor)*cool)
-			for i := 0; i < m; i++ {
-				dx := dispX[i]
-				dy := dispY[i]
-				if repCount[i] > 0 {
-					inv := 1.0 / float64(repCount[i])
-					dx += repX[i] * inv
-					dy += repY[i] * inv
-				}
-				mag := math.Hypot(dx, dy)
-				if mag > maxStep {
-					scale := maxStep / mag
-					dx *= scale
-					dy *= scale
-				}
-				sys.stars[i].localX += dx
-				sys.stars[i].localY += dy
-			}
-		}
-
-		// 最终硬分离收口（Jacobi 均值阻尼），确保任意两颗恒星的专属轨道包络绝对零相交且不会振荡发散。
-		for pass := 0; pass < 260; pass++ {
-			for i := 0; i < m; i++ {
-				repX[i], repY[i] = 0, 0
-				repCount[i] = 0
-			}
-			moved := false
-			for i := 0; i < m; i++ {
-				for j := i + 1; j < m; j++ {
-					sa, sb := sys.stars[i], sys.stars[j]
-					dx := sb.localX - sa.localX
-					dy := sb.localY - sa.localY
-					dist := math.Hypot(dx, dy)
-					if dist < 1e-4 {
-						dx, dy, dist = 1, 0, 1
-					}
-					minD := sa.envRadius + sb.envRadius + innerCorridor
-					if dist < minD-1e-3 {
-						push := (minD-dist)*0.65 + 0.5
-						ux, uy := dx/dist, dy/dist
-						repX[i] -= ux * push
-						repY[i] -= uy * push
-						repCount[i]++
-						repX[j] += ux * push
-						repY[j] += uy * push
-						repCount[j]++
-						moved = true
-					}
-				}
-			}
-			if !moved {
-				break
-			}
-			for i := 0; i < m; i++ {
-				if repCount[i] > 0 {
-					inv := 1.0 / float64(repCount[i])
-					sys.stars[i].localX += repX[i] * inv
-					sys.stars[i].localY += repY[i] * inv
-				}
-			}
-		}
-
-		var sumX, sumY float64
-		for _, sw := range sys.stars {
-			sumX += sw.localX
-			sumY += sw.localY
-		}
-		meanX, meanY := sumX/float64(m), sumY/float64(m)
-		innerCoreR := 0.0
-		for _, sw := range sys.stars {
-			sw.localX -= meanX
-			sw.localY -= meanY
-			ext := math.Hypot(sw.localX, sw.localY) + sw.envRadius
-			if ext > innerCoreR {
-				innerCoreR = ext
-			}
-		}
-		// 3 颗及以上恒星的星团在前端存在平滑饱和的混沌多体扰动（<= 88），预留 108px 外包络净空
-		if m >= 3 {
-			innerCoreR += 108.0
-		}
-
-		// P 型环多星独立椭圆轨道（1 共享行星 1 轨，近核大间距、远轨道紧凑，全时刻零碰撞）。
-		sort.Slice(sys.shared, func(i, j int) bool {
-			if len(sys.shared[i].TagIDs) != len(sys.shared[j].TagIDs) {
-				return len(sys.shared[i].TagIDs) < len(sys.shared[j].TagIDs)
-			}
-			return compareResourceOrder(sys.shared[i], sys.shared[j])
-		})
-
-		majorTilt := -0.14
-		if m == 2 {
-			majorTilt = math.Atan2(sys.stars[1].localY-sys.stars[0].localY, sys.stars[1].localX-sys.stars[0].localX)
-		}
-		minB := innerCoreR + sharedPlanetVisualRadius + minBodyClearance + 18.0
-		maxExtent := innerCoreR
-
-		systemSpin := spinDirection(sys.minTagID + ":system-spin")
-		sys.coreAngularSpeed = coreMutualAngularSpeed(innerCoreR, systemSpin)
-		hSysAspect := float64(fnv32a(sys.minTagID+":p-base-aspect")) / float64(math.MaxUint32)
-		sysBaseAspect := 0.86 + hSysAspect*0.07
-		sys.pPlanets = make([]PlanetLayout, 0, len(sys.shared))
-		var packer orbitRingPacker
-
-		for idx, res := range sys.shared {
-			hTilt := float64(fnv32a(res.ResourceID+":p-tilt")) / float64(math.MaxUint32)
-			hAspect := float64(fnv32a(res.ResourceID+":p-aspect")) / float64(math.MaxUint32)
-			hGap := float64(fnv32a(res.ResourceID+":p-gap")) / float64(math.MaxUint32)
-
-			ringGap := orbitRingGap(idx, pOrbitNearGap, pOrbitFarGap, orbitGapDecay)
-			approxA := packer.prevA + ringGap/sysBaseAspect
-			if idx == 0 {
-				approxA = minB / sysBaseAspect
-			}
-			// 外圈平滑收束偏扁率与倾角抖动，避免相邻 P 型独立椭圆交叉导致指数级包络膨胀
-			aspectSpread := math.Min(0.06, (0.20*ringGap)/math.Max(approxA, 1.0))
-			aspect := clampFloat(sysBaseAspect+(hAspect-0.5)*aspectSpread, 0.84, 0.94)
-			orbitRot := majorTilt + orbitTiltJitter(hTilt, approxA, ringGap, aspect, 0, 0.18)
-			cosT := math.Cos(orbitRot)
-			sinT := math.Sin(orbitRot)
-
-			a, b, _ := packer.place(minB, ringGap, 0, aspect, aspect, orbitRot, hGap)
-			speed := planetAngularSpeed(a, pTypeOrbitSpeed, res.ResourceID, systemSpin)
-			theta := -math.Pi*0.42 + float64(idx)*goldenAngle*1.18
-			ex := math.Cos(theta) * a
-			ey := math.Sin(theta) * b
-			px := ex*cosT - ey*sinT
-			py := ex*sinT + ey*cosT
-			starIDs := make([]string, len(res.TagIDs))
-			copy(starIDs, res.TagIDs)
-			sys.pPlanets = append(sys.pPlanets, PlanetLayout{
-				ResourceID: res.ResourceID,
-				StarIDs:    starIDs,
-				Shared:     true,
-				X:          px,
-				Y:          py,
-				Radius:     sharedPlanetRadius,
-				Orbit: OrbitParams{
-					Kind:         OrbitKindShared,
-					SemiMajor:    a,
-					SemiMinor:    b,
-					FocusShift:   0,
-					Rotation:     orbitRot,
-					InitialPhase: theta,
-					AngularSpeed: speed,
-				},
-			})
-			ext := a + sharedPlanetVisualRadius + 24.0
-			if ext > maxExtent {
-				maxExtent = ext
-			}
-		}
-		sys.boundingR = maxExtent
-	}
-	return nil
-}
-
 // placeSystemsOnSpiralArms 执行银河三旋臂排布（围绕中心不可见黑洞 (0,0)：多星系优先内旋臂，单星系排布在外围旋臂并拉大留白）。
 func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*systemWork, float64, error) {
 	sort.Slice(systems, func(i, j int) bool {
@@ -501,6 +274,7 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 	armCursors := [numSpiralArms]float64{0.45, 0.45, 0.45}
 	placed := make([]*systemWork, 0, len(systems))
 	maxSpiralT := 4.2
+	obstacleTree := newCircleBVH(len(systems) * 2)
 
 	for idx, sys := range systems {
 		if err := ctx.Err(); err != nil {
@@ -527,17 +301,16 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 			px, py, pr, _ := spiralPoint(bestArm, t)
 			ok := pr >= galacticCoreVoid+sys.boundingR
 			if ok {
-				for _, other := range placed {
+				ok = !obstacleTree.query(px, py, sys.boundingR, func(item int) bool {
+					other := placed[item]
 					otherGap := singleStarGap
 					if other.multiStar {
 						otherGap = systemGap
 					}
 					needed := sys.boundingR + other.boundingR + math.Max(gap, otherGap)
-					if math.Hypot(px-other.centerX, py-other.centerY) < needed {
-						ok = false
-						break
-					}
-				}
+					dx, dy := px-other.centerX, py-other.centerY
+					return dx*dx+dy*dy < needed*needed
+				})
 			}
 			if ok {
 				sys.armIndex = bestArm
@@ -545,6 +318,7 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 				sys.centerX = px
 				sys.centerY = py
 				placed = append(placed, sys)
+				obstacleTree.insert(px, py, sys.boundingR+singleStarGap, len(placed)-1)
 				dt := clampFloat((sys.boundingR*2.0+gap)/math.Max(pr, spiralR0), 0.35, 0.92)
 				armCursors[bestArm] = t + dt
 				if t+1.15 > maxSpiralT {
@@ -562,18 +336,54 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 func assembleSystemsOutput(placed []*systemWork, out *UniverseLayout) float64 {
 	systemsEnvelopeR := 260.0
 	for _, sys := range placed {
+		normalizeSystemPlanetSpeeds(sys)
 		envDist := math.Hypot(sys.centerX, sys.centerY) + sys.boundingR
 		if envDist > systemsEnvelopeR {
 			systemsEnvelopeR = envDist
 		}
+		for _, node := range sys.nodes {
+			node.systemID = sys.id
+			parentID := ""
+			if node.parent != nil {
+				parentID = node.parent.id
+			}
+			leftID, rightID := "", ""
+			if node.left != nil {
+				leftID = node.left.id
+				rightID = node.right.id
+			}
+			out.Nodes = append(out.Nodes, StarNodeLayout{
+				ID:             node.id,
+				SystemID:       sys.id,
+				ParentID:       parentID,
+				Kind:           node.kind,
+				StarID:         node.starID,
+				LeftID:         leftID,
+				RightID:        rightID,
+				Mass:           node.mass,
+				EnvelopeRadius: node.envRadius,
+				LocalX:         node.localX,
+				LocalY:         node.localY,
+				AngularSpeed:   node.angularSpeed,
+				X:              sys.centerX + node.x,
+				Y:              sys.centerY + node.y,
+			})
+		}
 		starIDs := make([]string, len(sys.stars))
 		for i, sw := range sys.stars {
 			sw.systemID = sys.id
-			sw.worldX = sys.centerX + sw.localX
-			sw.worldY = sys.centerY + sw.localY
+			leaf := sys.leafByStarID[sw.tagID]
+			localX, localY := sw.localX, sw.localY
+			if leaf != nil {
+				localX, localY = leaf.x, leaf.y
+			}
+			sw.localX, sw.localY = localX, localY
+			sw.worldX = sys.centerX + localX
+			sw.worldY = sys.centerY + localY
 			starIDs[i] = sw.tagID
 			out.Stars = append(out.Stars, StarLayout{
 				TagID:          sw.tagID,
+				NodeID:         leafNodeID(sw.tagID),
 				SystemID:       sys.id,
 				X:              sw.worldX,
 				Y:              sw.worldY,
@@ -588,16 +398,20 @@ func assembleSystemsOutput(placed []*systemWork, out *UniverseLayout) float64 {
 			})
 			for _, pl := range sw.sPlanets {
 				pl.SystemID = sys.id
+				pl.AnchorNodeID = leafNodeID(sw.tagID)
 				pl.X = sw.worldX + pl.X
 				pl.Y = sw.worldY + pl.Y
 				out.Planets = append(out.Planets, pl)
 			}
 		}
-		for _, pl := range sys.pPlanets {
-			pl.SystemID = sys.id
-			pl.X = sys.centerX + pl.X
-			pl.Y = sys.centerY + pl.Y
-			out.Planets = append(out.Planets, pl)
+		for _, node := range sys.nodes {
+			for _, pl := range node.pPlanets {
+				pl.SystemID = sys.id
+				pl.AnchorNodeID = node.id
+				pl.X = sys.centerX + node.x + pl.X
+				pl.Y = sys.centerY + node.y + pl.Y
+				out.Planets = append(out.Planets, pl)
+			}
 		}
 		for _, gl := range sys.links {
 			gl.SystemID = sys.id

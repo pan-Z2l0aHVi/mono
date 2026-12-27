@@ -50,6 +50,27 @@ func layoutComets(
 		}
 	}
 
+	starTree := newCircleBVH(len(out.Stars) * 2)
+	for i, st := range out.Stars {
+		req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
+		starTree.insert(st.X, st.Y, req, i)
+	}
+	bucketTree := newCircleBVH(len(systemBuckets) * 2)
+	for i, sb := range systemBuckets {
+		bucketTree.insert(sb.centerX, sb.centerY, sb.coarseR, i)
+	}
+	cometReq := 2*cometVisualRadius + minBodyClearance
+	// 已放彗星按碰撞半径做空间哈希：相位候选点只需查相邻 3×3 格，避免大偏心率 AABB 互相包含导致 O(n²) 扫描。
+	cometCell := cometReq
+	if cometCell <= 0 {
+		cometCell = 1
+	}
+	cometHeads := make(map[[2]int]int, len(cometResources))
+	cometNext := make([]int, len(cometResources))
+	cometCellKey := func(x, y float64) [2]int {
+		return [2]int{int(math.Floor(x / cometCell)), int(math.Floor(y / cometCell))}
+	}
+
 	cometOuterR := 0.0
 	twoPi := 2 * math.Pi
 	for idx, c := range cometResources {
@@ -107,7 +128,8 @@ func layoutComets(
 			cy := ex*sinR + ey*cosR
 
 			minClear := math.Inf(1)
-			for _, st := range out.Stars {
+			starTree.query(cx, cy, 0, func(item int) bool {
+				st := out.Stars[item]
 				req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
 				dx := cx - st.X
 				dy := cy - st.Y
@@ -116,13 +138,10 @@ func layoutComets(
 				if clear < minClear {
 					minClear = clear
 				}
-			}
-			for _, sb := range systemBuckets {
-				bdx := cx - sb.centerX
-				bdy := cy - sb.centerY
-				if bdx*bdx+bdy*bdy > sb.coarseR*sb.coarseR {
-					continue
-				}
+				return false
+			})
+			bucketTree.query(cx, cy, 0, func(item int) bool {
+				sb := systemBuckets[item]
 				for _, pl := range sb.planets {
 					pVisR := planetVisualRadius
 					if pl.Shared {
@@ -136,14 +155,23 @@ func layoutComets(
 						minClear = clear
 					}
 				}
-			}
-			cometReq := 2*cometVisualRadius + minBodyClearance
-			for _, prev := range out.Comets {
-				dx := cx - prev.X
-				dy := cy - prev.Y
-				clear := math.Sqrt(dx*dx+dy*dy) - cometReq
-				if clear < minClear {
-					minClear = clear
+				return false
+			})
+			cell := cometCellKey(cx, cy)
+			cellX, cellY := cell[0], cell[1]
+			for offsetX := -1; offsetX <= 1; offsetX++ {
+				for offsetY := -1; offsetY <= 1; offsetY++ {
+					for itemPlus := cometHeads[[2]int{cellX + offsetX, cellY + offsetY}]; itemPlus != 0; {
+						item := itemPlus - 1
+						prev := out.Comets[item]
+						itemPlus = cometNext[item]
+						dx := cx - prev.X
+						dy := cy - prev.Y
+						clear := math.Sqrt(dx*dx+dy*dy) - cometReq
+						if clear < minClear {
+							minClear = clear
+						}
+					}
 				}
 			}
 
@@ -187,6 +215,10 @@ func layoutComets(
 				AngularSpeed: omega,
 			},
 		})
+		cell := cometCellKey(bestX, bestY)
+		idx := len(out.Comets) - 1
+		cometNext[idx] = cometHeads[cell]
+		cometHeads[cell] = idx + 1
 		if ext := rApo + cometRadius + 60.0; ext > cometOuterR {
 			cometOuterR = ext
 		}
