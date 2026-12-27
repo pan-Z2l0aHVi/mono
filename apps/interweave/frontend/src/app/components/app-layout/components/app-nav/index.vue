@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ciSettingsFuture } from '@greypan/icons/ci'
-import { iconParkOutlineGamePs, iconParkOutlinePuzzle } from '@greypan/icons/icon-park-outline'
-import { lucideGalleryVerticalEnd, lucideGraphStar } from '@greypan/icons/lucide'
+import { iconParkOutlinePuzzle } from '@greypan/icons/icon-park-outline'
+import { lucideGalleryVerticalEnd, lucideGraphStar, lucideShapes } from '@greypan/icons/lucide'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -24,7 +24,7 @@ const router = useRouter()
 const navItems = computed(
   () =>
     [
-      { key: 'library', label: '资源库', path: '/library', icon: iconParkOutlineGamePs, noDraw: true },
+      { key: 'library', label: '全部资源', path: '/library', icon: lucideShapes, noDraw: false },
       { key: 'gallery', label: '画廊', path: '/gallery', icon: lucideGalleryVerticalEnd, noDraw: false },
       { key: 'map', label: '星图', path: '/map', icon: lucideGraphStar, noDraw: false },
       { key: 'extensions', label: '扩展中心', path: '/extensions', icon: iconParkOutlinePuzzle, noDraw: false }

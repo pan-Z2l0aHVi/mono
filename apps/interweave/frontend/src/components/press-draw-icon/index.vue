@@ -26,7 +26,7 @@ function replayNextFrame(el: WebUiSvgDrawLines) {
   requestAnimationFrame(() => {
     void (async () => {
       await Promise.all([...el.querySelectorAll<WebUiIcon>('web-ui-icon')].map(icon => icon.updateComplete))
-      if (el.isConnected) void el.replay()
+      if (el.isConnected && typeof el.replay === 'function') void el.replay()
     })()
   })
 }

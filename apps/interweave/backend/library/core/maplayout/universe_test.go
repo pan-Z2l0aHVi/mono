@@ -626,6 +626,50 @@ func TestComputeUniverse_PlanetAngularSpeedsHaveRandomVariation(t *testing.T) {
 	}
 }
 
+func TestComputeUniverse_PlanetAngularSpeedsSpanTwentyFoldWithinEachSystem(t *testing.T) {
+	res, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	planetsBySystem := make(map[int][]PlanetLayout)
+	multiPlanetSystems := 0
+	for _, p := range res.Planets {
+		planetsBySystem[p.SystemID] = append(planetsBySystem[p.SystemID], p)
+	}
+	for sysID, planets := range planetsBySystem {
+		if len(planets) < 2 {
+			continue
+		}
+		multiPlanetSystems++
+		minAbs, maxAbs := math.MaxFloat64, 0.0
+		for _, p := range planets {
+			absW := math.Abs(p.Orbit.AngularSpeed)
+			if absW < minAbs {
+				minAbs = absW
+			}
+			if absW > maxAbs {
+				maxAbs = absW
+			}
+		}
+		ratio := maxAbs / minAbs
+		if math.Abs(ratio-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("system %d expected within-system speed spread %.1fx, got %.4fx (min=%f max=%f)",
+				sysID, planetSystemSpeedSpread, ratio, minAbs, maxAbs)
+		}
+		// 同一时间窗内，最快行星公转圈数应恰为最慢行星的 20 倍。
+		const windowSeconds = 10.0
+		fastRevolutions := maxAbs * windowSeconds / (2 * math.Pi)
+		slowRevolutions := minAbs * windowSeconds / (2 * math.Pi)
+		if got := fastRevolutions / slowRevolutions; math.Abs(got-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("system %d expected fastest planet to complete %.1fx more orbits than slowest, got %.4fx",
+				sysID, planetSystemSpeedSpread, got)
+		}
+	}
+	if multiPlanetSystems == 0 {
+		t.Fatal("expected at least one multi-planet system in rich fixture")
+	}
+}
+
 func TestComputeUniverse_CosmologyRotationAndEllipticalComets(t *testing.T) {
 	rich, err := ComputeUniverse(context.Background(), buildRichUniverseInput())
 	if err != nil {

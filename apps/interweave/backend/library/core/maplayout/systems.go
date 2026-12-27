@@ -562,6 +562,7 @@ func placeSystemsOnSpiralArms(ctx context.Context, systems []*systemWork) ([]*sy
 func assembleSystemsOutput(placed []*systemWork, out *UniverseLayout) float64 {
 	systemsEnvelopeR := 260.0
 	for _, sys := range placed {
+		normalizeSystemPlanetSpeeds(sys)
 		envDist := math.Hypot(sys.centerX, sys.centerY) + sys.boundingR
 		if envDist > systemsEnvelopeR {
 			systemsEnvelopeR = envDist

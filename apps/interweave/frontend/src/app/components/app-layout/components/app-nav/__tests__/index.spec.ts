@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { lucideShapes } from '@greypan/icons/lucide'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, nextTick, ref } from 'vue'
@@ -88,7 +89,7 @@ describe('AppNav：主导航', () => {
   it('当前路由的导航项标记为 page，非当前项不带 aria-current', async () => {
     const mounted = await mountNav()
 
-    expect(navItem(mounted.host, '资源库').getAttribute('aria-current')).toBe('page')
+    expect(navItem(mounted.host, '全部资源').getAttribute('aria-current')).toBe('page')
     expect(navItem(mounted.host, '星图').hasAttribute('aria-current')).toBe(false)
 
     await mounted.close()
@@ -111,7 +112,7 @@ describe('AppNav：主导航', () => {
     const onNavigate = vi.fn<(key: string) => void>()
     const mounted = await mountNav({ onNavigate })
 
-    navItem(mounted.host, '资源库').click()
+    navItem(mounted.host, '全部资源').click()
     await nextTick()
 
     expect(onNavigate).toHaveBeenCalledWith('library')
@@ -128,10 +129,19 @@ describe('AppNav：主导航', () => {
   it('collapse 时不渲染文字 label，只保留 aria-label', async () => {
     const mounted = await mountNav({ collapsed: true })
 
-    expect(mounted.host.textContent).not.toContain('资源库')
+    expect(mounted.host.textContent).not.toContain('全部资源')
     // 收起态只剩图标：命中项仍在，但它不渲染文字 label。
-    expect(navItem(mounted.host, '资源库').textContent?.trim()).toBe('')
+    expect(navItem(mounted.host, '全部资源').textContent?.trim()).toBe('')
 
+    await mounted.close()
+  })
+
+  it('全部资源导航使用多图形拼接的 lucide 图标并保留标签文字', async () => {
+    const mounted = await mountNav()
+    const item = navItem(mounted.host, '全部资源')
+    const icon = item.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+    expect(icon?.icon).toEqual(lucideShapes)
+    expect(item.textContent).toContain('全部资源')
     await mounted.close()
   })
 })

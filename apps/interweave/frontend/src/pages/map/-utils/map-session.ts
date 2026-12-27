@@ -505,10 +505,14 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagName: star.name,
       tagColor: star.color
     }
+    // 抽屉已打开时切换标签保留旧列表直到新数据返回，避免先清空再填充造成闪烁与高度跳变。
+    const preserveContent = drawerOpen.value && rawDrawerResources.value.length > 0
     drawerMode.value = mode
-    rawDrawerResources.value = []
-    drawerCooccurring.value = []
-    rawDrawerTotal.value = star.resource_count
+    if (!preserveContent) {
+      rawDrawerResources.value = []
+      drawerCooccurring.value = []
+      rawDrawerTotal.value = star.resource_count
+    }
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }
@@ -527,10 +531,13 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       tagBName: b.name,
       tagBColor: b.color
     }
+    const preserveContent = drawerOpen.value && rawDrawerResources.value.length > 0
     drawerMode.value = mode
-    rawDrawerResources.value = []
-    drawerCooccurring.value = []
-    rawDrawerTotal.value = 0
+    if (!preserveContent) {
+      rawDrawerResources.value = []
+      drawerCooccurring.value = []
+      rawDrawerTotal.value = 0
+    }
     drawerOpen.value = true
     void fetchDrawerAll(mode)
   }

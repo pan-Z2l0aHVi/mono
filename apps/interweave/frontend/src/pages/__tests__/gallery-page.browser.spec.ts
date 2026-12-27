@@ -278,7 +278,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(advancedFilterBtn?.textContent?.trim()).toBe('高级筛选')
     expect(
       filterToggleBtn?.querySelector('web-ui-icon')?.classList.contains('[--wui-icon-color:var(--wui-color-accent)]')
-    ).toBe(true)
+    ).toBe(false)
+    expect(filterToggleBtn?.closest('web-ui-badge')?.hasAttribute('dot')).toBe(false)
     const clearInDrawerBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button')).find(b =>
       b.textContent?.includes('重置筛选')
     )!
@@ -287,6 +288,7 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(
       filterToggleBtn?.querySelector('web-ui-icon')?.classList.contains('[--wui-icon-color:var(--wui-color-accent)]')
     ).toBe(false)
+    expect(filterToggleBtn?.closest('web-ui-badge')?.hasAttribute('dot')).toBe(false)
     advDrawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
     await waitFor(
       () => !host.querySelector('web-ui-drawer[data-gallery-advanced-filter-drawer][open]'),

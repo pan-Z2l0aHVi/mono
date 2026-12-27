@@ -445,7 +445,6 @@ msgstr "General"
 msgid "外观"
 msgstr "Appearance"
 
-#: src/app/components/app-layout/components/app-nav/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "资源库"
 msgstr "Library"
@@ -2028,7 +2027,6 @@ msgstr "{0} selected"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/detail-drawer/index.vue
-#: src/components/detail-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 msgid "更换资源"
@@ -2485,7 +2483,6 @@ msgstr "Start typing…"
 msgid "纯文本编辑器"
 msgstr "Plain text editor"
 
-#: src/components/detail-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 #: src/composables/use-resource-actions.ts
 msgid "转换到本地文件"
@@ -2564,11 +2561,7 @@ msgid "移除 AI 筛选"
 msgstr "Remove AI filter"
 
 #. 0: advancedFilterCount
-#. 0: advancedFilterCount
-#. 0: advancedFilterCount
 #: src/components/resource-filter-panel/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 msgid "已应用 {0} 项高级筛选"
 msgstr "{0} filter(s) applied"
 
@@ -3209,3 +3202,16 @@ msgstr "Uninstalling…"
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "卸载扩展"
 msgstr "Uninstall Extension"
+
+#: src/components/detail-drawer/index.vue
+msgid "转本地"
+msgstr "Make Local"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
+msgid "已应用筛选"
+msgstr "Filters applied"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+msgid "全部资源"
+msgstr "All Resources"

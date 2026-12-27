@@ -200,11 +200,9 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
 
           <web-ui-badge
             v-if="!(searchOpen && mobile)"
-            :count="filterOpen ? 0 : advancedFilterCount"
+            :dot="!filterOpen && hasPanelFilter"
             placement="top-right"
-            :aria-label="
-              !filterOpen && advancedFilterCount > 0 ? `已应用 ${advancedFilterCount} 项高级筛选` : undefined
-            "
+            :aria-label="!filterOpen && hasPanelFilter ? '已应用筛选' : undefined"
           >
             <web-ui-tooltip content="筛选和排序" portal>
               <web-ui-button
@@ -212,12 +210,10 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
                 aria-label="筛选和排序"
                 aria-controls="gallery-filter-panel"
                 :aria-expanded="filterOpen"
+                :class="filterOpen ? '[--wui-button-bg-active:var(--wui-color-surface-glass)]' : ''"
                 @click="emit('update:filterOpen', !filterOpen)"
               >
-                <web-ui-icon
-                  :class="hasPanelFilter ? '[--wui-icon-color:var(--wui-color-accent)]' : ''"
-                  :icon="filterOpen ? lucideChevronUp : lucideListFilter"
-                />
+                <web-ui-icon :icon="filterOpen ? lucideChevronUp : lucideListFilter" />
               </web-ui-button>
             </web-ui-tooltip>
           </web-ui-badge>

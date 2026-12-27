@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { iconParkOutlineGamePs } from '@greypan/icons/icon-park-outline'
+import { lucideShapes } from '@greypan/icons/lucide'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
@@ -89,10 +89,11 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           <web-ui-button
             icon
             aria-label="在资源库中查看"
+            class="[--wui-button-cursor:pointer]"
             data-testid="map-drawer-open-library"
             @click="emit('openInLibrary', mode.tagName)"
           >
-            <web-ui-icon :icon="iconParkOutlineGamePs" />
+            <web-ui-icon :icon="lucideShapes" />
           </web-ui-button>
         </web-ui-tooltip>
       </template>
@@ -177,7 +178,11 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           @contextmenu.prevent
         >
           <template #default="{ item: resource, index }">
-            <div :key="resource.id" class="map-drawer-row min-w-0 pb-1">
+            <div
+              :key="resource.id"
+              class="map-drawer-row min-w-0"
+              :class="index === resources.length - 1 ? 'pb-0' : 'pb-1'"
+            >
               <ResourceRow
                 :resource="resource"
                 :index="index"
