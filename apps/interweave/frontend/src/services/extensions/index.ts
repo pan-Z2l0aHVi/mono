@@ -4,6 +4,7 @@ import {
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
+  type ExtensionManifestLocale,
   type ExtensionModule,
   type ExtensionMountFn,
   type ExtensionMountHandle,
@@ -13,9 +14,11 @@ import {
   type ExtensionTheme,
   type ExtensionThemeTokens,
   type FrontendSlotConfig,
+  type ResolvedExtensionManifestText,
   type ResourceTextDocument,
   type WriteResourceTextInput,
-  type WriteResourceTextResult
+  type WriteResourceTextResult,
+  resolveExtensionManifestText
 } from '@greypan/interweave-extension-sdk'
 import { Dialogs, Events } from '@wailsio/runtime'
 
@@ -36,6 +39,7 @@ export {
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
+  type ExtensionManifestLocale,
   type ExtensionModule,
   type ExtensionMountFn,
   type ExtensionMountHandle,
@@ -45,9 +49,11 @@ export {
   type ExtensionTheme,
   type ExtensionThemeTokens,
   type FrontendSlotConfig,
+  type ResolvedExtensionManifestText,
   type ResourceTextDocument,
   type WriteResourceTextInput,
-  type WriteResourceTextResult
+  type WriteResourceTextResult,
+  resolveExtensionManifestText
 }
 
 export interface ExtensionInstallProgressPayload {
@@ -89,6 +95,26 @@ export interface ExtensionsRuntime {
   loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule>
 }
 
+function normalizeManifestLocales(
+  raw?: Record<string, { name?: string; summary?: string; description?: string } | undefined>
+): Record<string, ExtensionManifestLocale> | undefined {
+  if (!raw) return undefined
+  const entries = Object.entries(raw).filter(
+    (entry): entry is [string, { name?: string; summary?: string; description?: string }] => Boolean(entry[1])
+  )
+  if (entries.length === 0) return undefined
+  return Object.fromEntries(
+    entries.map(([locale, value]) => [
+      locale,
+      {
+        name: value.name || undefined,
+        summary: value.summary || undefined,
+        description: value.description || undefined
+      }
+    ])
+  )
+}
+
 function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
   const connectivity: ExtensionConnectivity = dto.connectivity === 'online' ? 'online' : 'offline'
   return {
@@ -96,7 +122,9 @@ function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
     id: dto.id,
     name: dto.name,
     version: dto.version,
+    summary: dto.summary || undefined,
     description: dto.description,
+    locales: normalizeManifestLocales(dto.locales),
     logo: dto.logo || undefined,
     connectivity,
     frontend: dto.frontend

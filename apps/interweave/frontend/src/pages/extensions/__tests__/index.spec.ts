@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { applyLocale } from '@/i18n'
 import type { ExtensionEvent, ExtensionsRuntime, ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
@@ -216,21 +217,20 @@ describe('ExtensionsPage (/extensions)', () => {
       expect(wrap.className).not.toContain('ring-1')
     }
 
-    // 已安装区卡片
+    // 已安装区紧凑卡片：仅展示 icon + 名称 + 单行简介 + 右侧操作按钮，移除左下角来源/网络标签
     expect(main?.querySelector('#extensions-installed-heading')?.textContent?.trim()).toBe('已安装')
     const installedCards = container.querySelectorAll('[data-extension-card]')
     expect(installedCards).toHaveLength(1)
     const installedCard = installedCards[0]!
     expect(installedCard.textContent).toContain('纯文本编辑')
-    expect(installedCard.className).toContain('min-h-[168px]')
-    const installedDesc = installedCard.querySelector('p')!
-    expect(installedDesc.className).not.toContain('line-clamp-3')
-    expect(installedDesc.className).toContain('break-words')
+    expect(installedCard.className).not.toContain('min-h-[168px]')
+    const installedSummary = installedCard.querySelector('[data-extension-summary]')!
+    expect(installedSummary.className).toContain('truncate')
     expect(installedCard.querySelector('[data-extension-logo]')?.getAttribute('src')).toBe(
       '/extensions-assets/builtin.document-editor/logo.svg'
     )
-    expect(installedCard.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
-    expect(installedCard.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
+    expect(installedCard.querySelector('[data-extension-source]')).toBeNull()
+    expect(installedCard.querySelector('[data-extension-connectivity]')).toBeNull()
 
     const uninstallBtn = installedCard.querySelector('[data-extension-uninstall-button]') as HTMLElement
     expect(uninstallBtn).not.toBeNull()
@@ -238,15 +238,16 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(uninstallBtn.getAttribute('variant')).toBe('secondary')
     expect(uninstallBtn.className).toContain('--wui-color-danger')
 
-    // 未安装区卡片
+    // 未安装区紧凑卡片
     expect(main?.querySelector('#extensions-available-heading')?.textContent?.trim()).toBe('未安装')
     const availableCards = container.querySelectorAll('[data-extension-available-card]')
     expect(availableCards).toHaveLength(1)
     const availableCard = availableCards[0]!
     expect(availableCard.textContent).toContain('代码编辑')
-    const availableDesc = availableCard.querySelector('p')!
-    expect(availableDesc.className).not.toContain('line-clamp-3')
-    expect(availableDesc.className).toContain('break-words')
+    expect(availableCard.querySelector('[data-extension-source]')).toBeNull()
+    expect(availableCard.querySelector('[data-extension-connectivity]')).toBeNull()
+    const availableSummary = availableCard.querySelector('[data-extension-summary]')!
+    expect(availableSummary.className).toContain('truncate')
     const installBtn = availableCard.querySelector('[data-extension-install-button]') as HTMLElement
     expect(installBtn).not.toBeNull()
     expect(installBtn.textContent?.trim()).toBe('安装')
@@ -516,7 +517,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     const importedCard = container.querySelector('[data-extension-card][data-extension-id="third.markdown-pro"]')
     expect(importedCard).not.toBeNull()
-    expect(importedCard?.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('三方')
+    expect(importedCard?.querySelector('[data-extension-source]')).toBeNull()
     expect(importedCard?.querySelector('[data-extension-uninstall-button]')?.textContent?.trim()).toBe('卸载')
     const logoImg = importedCard?.querySelector('[data-extension-logo]') as HTMLImageElement | null
     expect(logoImg?.getAttribute('src')).toMatch(/^\/extensions-assets\/third\.markdown-pro\/logo\.svg\?v=r\d+$/)
@@ -770,5 +771,123 @@ describe('ExtensionsPage (/extensions)', () => {
       successSpy?.mockRestore()
       vi.useRealTimers()
     }
+  })
+
+  it('opens ExtensionDetailDrawer on card click, renders localized manifest text and capabilities, and does not open when clicking action button', async () => {
+    const manyFormats = Array.from({ length: 15 }, (_, idx) => `.ext${idx + 1}`)
+    const items: ExtensionState[] = [
+      {
+        manifest: {
+          schemaVersion: 1,
+          id: 'builtin.code-editor',
+          name: '代码编辑',
+          version: '0.1.0',
+          summary: '基于 CodeMirror 6 的多语言代码编辑器',
+          description: '完整的代码编辑器说明，包含语法高亮、行号与自动保存。',
+          locales: {
+            'zh-CN': {
+              name: '代码编辑',
+              summary: '基于 CodeMirror 6 的多语言代码编辑器',
+              description: '完整的代码编辑器说明，包含语法高亮、行号与自动保存。'
+            },
+            en: {
+              name: 'Code Editor',
+              summary: 'Multi-language code editor powered by CodeMirror 6',
+              description: 'Full code editor description with syntax highlighting and auto-save.'
+            }
+          },
+          logo: './logo.svg',
+          connectivity: 'offline',
+          frontend: {
+            preview: {
+              entry: 'builtin:preview',
+              arg1: manyFormats
+            }
+          }
+        },
+        source: 'builtin',
+        installed: false,
+        enabled: false
+      }
+    ]
+    const installBuiltin = vi.fn<ExtensionsRuntime['installBuiltin']>(async () => ({
+      ...items[0]!,
+      installed: true,
+      enabled: true
+    }))
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => items),
+      installBuiltin
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const drawer = container.querySelector('[data-extension-detail-drawer]') as HTMLElement
+    expect(drawer).not.toBeNull()
+    expect(drawer.hasAttribute('open')).toBe(false)
+
+    // 点击卡片打开详情抽屉
+    const card = container.querySelector('[data-extension-available-card]') as HTMLElement
+    card.click()
+    await flush()
+
+    expect(drawer.hasAttribute('open')).toBe(true)
+    expect(drawer.querySelector('[data-extension-detail-name]')?.textContent?.trim()).toBe('代码编辑')
+    expect(drawer.querySelector('[data-extension-detail-description]')?.textContent?.trim()).toBe(
+      '完整的代码编辑器说明，包含语法高亮、行号与自动保存。'
+    )
+    expect(drawer.querySelector('[data-extension-detail-row="source"]')?.textContent).toContain('内置')
+    expect(drawer.querySelector('[data-extension-detail-row="connectivity"]')?.textContent).toContain('离线')
+    expect(drawer.querySelector('[data-extension-detail-row="id"]')?.textContent).toContain('builtin.code-editor')
+
+    // 超过 12 种格式默认折叠，点击展开全部可展开
+    const formatsWrap = drawer.querySelector('[data-extension-detail-formats]')!
+    expect(formatsWrap.querySelectorAll('span')).toHaveLength(12)
+    const toggleBtn = drawer.querySelector('[data-extension-detail-toggle-formats]') as HTMLElement
+    expect(toggleBtn).not.toBeNull()
+    toggleBtn.click()
+    await flush()
+    expect(formatsWrap.querySelectorAll('span')).toHaveLength(15)
+
+    // 切换宿主语种至 en 后，卡片与抽屉文案实时切换为英文
+    await applyLocale('en')
+    await flush()
+    expect(card.textContent).toContain('Code Editor')
+    expect(card.querySelector('[data-extension-summary]')?.textContent?.trim()).toBe(
+      'Multi-language code editor powered by CodeMirror 6'
+    )
+    expect(drawer.querySelector('[data-extension-detail-name]')?.textContent?.trim()).toBe('Code Editor')
+    expect(drawer.querySelector('[data-extension-detail-description]')?.textContent?.trim()).toBe(
+      'Full code editor description with syntax highlighting and auto-save.'
+    )
+
+    // 恢复默认中文语种并关闭抽屉，再验证点击操作按钮不会误打开抽屉
+    await applyLocale('zh-CN')
+    drawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flush()
+    expect(drawer.hasAttribute('open')).toBe(false)
+
+    const installBtn = card.querySelector('[data-extension-install-button]') as HTMLElement
+    installBtn.click()
+    await flush()
+    expect(installBuiltin).toHaveBeenCalledWith('builtin.code-editor')
+    expect(drawer.hasAttribute('open')).toBe(false)
+
+    app.unmount()
   })
 })

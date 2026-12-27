@@ -17,6 +17,7 @@ export {
     ImportPackageResult,
     ImportStatus,
     Manifest,
+    ManifestLocale,
     ResourceTextDocument,
     Source,
     WriteResourceTextInput,

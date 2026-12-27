@@ -51,6 +51,15 @@ func validateManifest(m Manifest, expectedDirName string) error {
 	if m.Connectivity != ConnectivityOffline && m.Connectivity != ConnectivityOnline {
 		return fmt.Errorf("manifest %q has invalid connectivity %q", m.ID, m.Connectivity)
 	}
+	if len(m.Locales) > 64 {
+		return fmt.Errorf("manifest %q defines too many locales (%d)", m.ID, len(m.Locales))
+	}
+	for localeKey := range m.Locales {
+		trimmed := strings.TrimSpace(localeKey)
+		if trimmed == "" || len(trimmed) > 35 || strings.ContainsAny(trimmed, " \t\r\n") {
+			return fmt.Errorf("manifest %q has invalid locale key %q", m.ID, localeKey)
+		}
+	}
 	for slot, cfg := range m.Frontend {
 		if strings.TrimSpace(slot) == "" || strings.TrimSpace(cfg.Entry) == "" {
 			return fmt.Errorf("manifest %q has invalid frontend slot %q", m.ID, slot)
@@ -190,6 +199,12 @@ func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionSt
 					if strings.TrimSpace(localManifest.Logo) == "" {
 						localManifest.Logo = m.Logo
 					}
+					if strings.TrimSpace(localManifest.Summary) == "" && strings.TrimSpace(m.Summary) != "" {
+						localManifest.Summary = m.Summary
+					}
+					if len(localManifest.Locales) == 0 && len(m.Locales) > 0 {
+						localManifest.Locales = cloneManifestLocales(m.Locales)
+					}
 					result[m.ID] = ExtensionState{
 						Manifest:  localManifest,
 						Source:    SourceBuiltin,
@@ -252,8 +267,22 @@ func sortExtensionStates(states []ExtensionState) {
 	})
 }
 
+func cloneManifestLocales(locales map[string]ManifestLocale) map[string]ManifestLocale {
+	if locales == nil {
+		return nil
+	}
+	out := make(map[string]ManifestLocale, len(locales))
+	for k, v := range locales {
+		out[k] = v
+	}
+	return out
+}
+
 func cloneExtensionState(st ExtensionState) ExtensionState {
 	out := st
+	if st.Manifest.Locales != nil {
+		out.Manifest.Locales = cloneManifestLocales(st.Manifest.Locales)
+	}
 	if st.Manifest.Frontend != nil {
 		out.Manifest.Frontend = make(map[string]FrontendSlotConfig, len(st.Manifest.Frontend))
 		for k, v := range st.Manifest.Frontend {

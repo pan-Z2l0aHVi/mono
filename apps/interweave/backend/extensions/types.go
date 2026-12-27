@@ -46,13 +46,22 @@ type BackendConfig struct {
 	Entry string `json:"entry"`
 }
 
+// ManifestLocale 描述单个语种下的扩展清单本地化文案，由扩展自行提供。
+type ManifestLocale struct {
+	Name        string `json:"name,omitempty"`
+	Summary     string `json:"summary,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
 // Manifest 是扩展根目录 manifest.json 的强类型表示。
 type Manifest struct {
 	SchemaVersion int                           `json:"schemaVersion"`
 	ID            string                        `json:"id"`
 	Name          string                        `json:"name"`
 	Version       string                        `json:"version"`
+	Summary       string                        `json:"summary,omitempty"`
 	Description   string                        `json:"description"`
+	Locales       map[string]ManifestLocale     `json:"locales,omitempty"`
 	Logo          string                        `json:"logo,omitempty"`
 	Connectivity  Connectivity                  `json:"connectivity"`
 	Frontend      map[string]FrontendSlotConfig `json:"frontend,omitempty"`
