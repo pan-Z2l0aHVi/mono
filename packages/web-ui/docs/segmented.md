@@ -468,6 +468,12 @@ function onChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 | --------- | ----------------------------------------------- |
 | `default` | Projects `<web-ui-segmented-trigger>` children. |
 
+### CSS Variables
+
+| Name                           | Description                                                                                                                                    | Default  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `--wui-segmented-trigger-flex` | Controls the `flex` property of slotted `<web-ui-segmented-trigger>` items when `full` is set; use `1 1 auto` for content-proportional widths. | `1 1 0%` |
+
 ## FAQ
 
 ### How do keyboard navigation and dragging work?

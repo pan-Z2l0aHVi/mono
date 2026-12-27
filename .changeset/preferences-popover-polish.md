@@ -1,5 +1,5 @@
 ---
-'@greypan/web-ui': patch
+'@greypan/web-ui': minor
 ---
 
 - `web-ui-button`: apply active background and active glass brightness when `aria-expanded="true"` (non-disabled), matching `web-ui-select[open]`.

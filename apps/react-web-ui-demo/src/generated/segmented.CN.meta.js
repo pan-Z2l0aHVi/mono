@@ -157,16 +157,38 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-13', content: "FAQ" },
-  { label: 'h3', id: 'section-14', content: "键盘导航和拖拽切换有什么规则？" },
+  { label: 'h3', id: 'section-13', content: "CSS 变量" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "名称" },
+      { label: 'th', content: "说明" },
+      { label: 'th', content: "默认值" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-segmented-trigger-flex</code>" },
+      { label: 'td', content: "<code>full</code> 模式下子项 <code>&lt;web-ui-segmented-trigger></code> 的 <code>flex</code> 属性值；设为 <code>1 1 auto</code> 可按文案宽度分配。" },
+      { label: 'td', content: "<code>1 1 0%</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-14', content: "FAQ" },
+  { label: 'h3', id: 'section-15', content: "键盘导航和拖拽切换有什么规则？" },
   { label: 'p', content: "Tab 进入当前选中项（无选中项时进入首个启用项），组内只有这一项参与 Tab 顺序。<code>ArrowLeft</code> / <code>ArrowRight</code> 在启用项间循环移动焦点并更新选中值，<code>Home</code> / <code>End</code> 移至首个 / 末个启用项（跳过禁用项），<code>ArrowUp</code> / <code>ArrowDown</code> 不移动焦点。按住当前项横向拖拽可滑动 indicator（触发器宽度不等时自动匹配离中心最近一项的宽度），松手或快速划过时吸附切换，并通过 <code>touch-action: none</code> 防止触屏滚动中断手势。" },
-  { label: 'h3', id: 'section-15', content: "为什么要用 aria-label 而不是 aria-labelledby？" },
+  { label: 'h3', id: 'section-16', content: "为什么要用 aria-label 而不是 aria-labelledby？" },
   { label: 'p', content: "<code>aria-label</code> 会转发到 shadow DOM 内的 <code>role=\"listbox\"</code> 元素。<code>aria-labelledby</code> 的 IDREF 无法跨组件边界解析，因此请直接用 <code>aria-label</code> 为组命名。" },
-  { label: 'h3', id: 'section-16', content: "inset、raised 变体与按压态、文字色有何区别？" },
+  { label: 'h3', id: 'section-17', content: "inset、raised 变体与按压态、文字色有何区别？" },
   { label: 'p', content: "<code>inset</code>（默认，非法值也回退至此）将 indicator 嵌在带描边环与投影的 track 内，<code>raised</code> 让 indicator 浮在无描边 track 上方。两者共用相同的透明玻璃按压 / 拖拽态，且所有标签统一使用 <code>--wui-color-text</code>（由 indicator 表达选中态，而非强调色文字）。" },
-  { label: 'h3', id: 'section-17', content: "组级 disabled 和程序化修改 value 有什么行为特点？" },
+  { label: 'h3', id: 'section-18', content: "组级 disabled 和程序化修改 value 有什么行为特点？" },
   { label: 'p', content: "在 <code>&lt;web-ui-segmented></code> 上设置 <code>disabled</code> 会为所有 trigger 提供可继承的有效禁用状态，不改写子项自身的 <code>disabled</code> 属性，并使其退出 Tab 序列且不再响应交互。直接设置 <code>value</code> 会同步子项 <code>checked</code> 并移动 indicator，但不会派发 <code>input</code> 或 <code>change</code>。" },
-  { label: 'h3', id: 'section-18', content: "与原生表单如何集成？" },
+  { label: 'h3', id: 'section-19', content: "与原生表单如何集成？" },
   { label: 'p', content: "设置 <code>name</code> 后，当前选中值以该字段名进入 <code>FormData</code>（无选中项时不提交），<code>form.reset()</code> 恢复挂载时的初值。<code>required</code> 仅反射属性，不参与原生校验。" }
 ]
 

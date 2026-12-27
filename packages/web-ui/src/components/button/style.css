@@ -81,7 +81,7 @@ button {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled, [data-pointer-outside]) {
+  button:hover:not(:disabled, [data-pointer-outside], [aria-expanded='true']) {
     background-color: var(--wui-button-bg-hover);
   }
 }
@@ -92,7 +92,7 @@ button:active:not(:disabled, [data-pointer-outside]) {
 
 /* WebKit 下状态态 backdrop 提亮收敛，原因与系数见 classes/glass.css。 */
 @media (hover: hover) and (pointer: fine) {
-  button.wui-glass:hover:not(:disabled, [data-pointer-outside]) {
+  button.wui-glass:hover:not(:disabled, [data-pointer-outside], [aria-expanded='true']) {
     backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
       brightness(var(--wui-internal-glass-brightness-hover));
   }
