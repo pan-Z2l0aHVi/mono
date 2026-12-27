@@ -7,7 +7,7 @@ web-ui-theme[resolved-appearance='light'] [data-product='interweave'] {
   --iw-orbit-glow: rgb(0 113 227 / 0.08);
   --iw-orbit-secondary: rgb(88 86 214 / 0.06);
   --iw-window-shadow: 0 24px 64px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.04);
-  --iw-skeleton-surface: rgb(255 255 255 / 0.84);
+  --iw-skeleton-surface: rgb(243 244 248 / 0.92);
   --iw-skeleton-block: rgb(0 0 0 / 0.07);
   --iw-skeleton-block-strong: rgb(0 0 0 / 0.12);
   --iw-skeleton-orbit: rgb(0 0 0 / 0.08);

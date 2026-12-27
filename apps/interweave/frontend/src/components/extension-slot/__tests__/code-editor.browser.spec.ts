@@ -62,6 +62,7 @@ const LONG_CODE = Array.from({ length: 120 }, (_, i) => {
 let container: HTMLElement | null = null
 
 afterEach(() => {
+  vi.useRealTimers()
   container?.remove()
   container = null
 })
@@ -130,20 +131,25 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     expect(getComputedStyle(cmContent).outlineStyle).toBe('none')
 
     // Make a real dirty edit before switching so the non-write assertion exercises the discard path.
-    // Freeze setTimeout/clearTimeout during typing and switching so slow CDP typing under low-core CI
-    // cannot cross the 300ms autosave debounce prematurely; after switching, advance fake timers past
-    // the debounce window before restoring real timers so a forgotten clearDebounceTimer() still fails.
+    // Focus BEFORE installing fake timers and use userEvent.keyboard() instead of userEvent.type():
+    // @vitest/browser wraps locator actions (`click`, `type`) in advanceFakeTimersWhilePending(), which
+    // ticks vi.advanceTimersByTime(50) every 50ms of real time and causes slow CI typing (>300ms) to
+    // fire preview.vue's 300ms autosave debounce mid-typing. `userEvent.keyboard()` is NOT wrapped,
+    // keeping fake timers completely frozen until we explicitly advance past 300ms after switching.
     const firstHost = activeHost.value
     const firstWrite = firstHost.fs.writeText
     const nextHost = makeHost('res-2', '/tmp/next.ts', 'export const switched = 42;\n', 'dark')
+    await userEvent.click(cmContent)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      await userEvent.click(cmContent)
-      await userEvent.type(cmContent, '/*DIRTY*/')
+      await userEvent.keyboard('/*DIRTY*/')
+      await vi.advanceTimersByTimeAsync(50)
+      await nextTick()
+      expect(cmContent.textContent).toContain('/*DIRTY*/')
       expect(firstHost.setDirty).toHaveBeenCalledWith(true)
       expect(firstWrite).not.toHaveBeenCalled()
 
-      // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
+      // Non-keyed in-place resource switch must cancel the pending 300ms autosave and never write stale edits.
       activeHost.value = nextHost
       await nextTick()
       await vi.advanceTimersByTimeAsync(500)

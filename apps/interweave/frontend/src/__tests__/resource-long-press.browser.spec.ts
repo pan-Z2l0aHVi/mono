@@ -246,12 +246,31 @@ async function realTouchPress(
   window.addEventListener('touchstart', record, { capture: true, passive: true })
   if (options.useFakeHoldTimer) {
     // 轻点用例需要严格短于 500ms 长按阈值：低核 CI 并发下 touchStart→touchEnd 的真实 CDP
-    // 往返可能跨过 500ms。仅冻结 setTimeout/clearTimeout，按下与抬起间按 holdMs 推进假时钟，
-    // 抬起后、恢复真实时钟前再推进 600ms（>500ms 阈值），既消除 CDP 抖动又不削弱回归保护。
+    // 往返可能跨过 500ms，既会触发长按 setTimeout，也会拉大原生 PointerEvent.timeStamp 差值
+    // 令 clickGuard 误吞补发 click。仅冻结 setTimeout/clearTimeout，同时通过 CDP 显式传入
+    // 相隔 holdMs 的 timestamp（秒）精确控制原生 PointerEvent.timeStamp，抬起后再推进 600ms
+    // （>500ms 阈值）实证长按定时器已取消，彻底消除墙钟依赖而不削弱任何回归保护。
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   }
+  let downTs = 0
+  let upTs = 0
+  const recordDown = (event: PointerEvent) => {
+    downTs = event.timeStamp
+  }
+  const recordUp = (event: PointerEvent) => {
+    upTs = event.timeStamp
+  }
+  if (options.useFakeHoldTimer) {
+    window.addEventListener('pointerdown', recordDown, { capture: true })
+    window.addEventListener('pointerup', recordUp, { capture: true })
+  }
+  const baseTs = options.useFakeHoldTimer ? Date.now() / 1000 : undefined
   try {
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint] })
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [touchPoint],
+      ...(baseTs !== undefined ? { timestamp: baseTs } : {})
+    })
     if (!sawTouchStart) throw new Error('realTouchPress 没收到 touchstart：mouse-only 输入环境，结论无效')
     try {
       if (options.useFakeHoldTimer) {
@@ -260,13 +279,25 @@ async function realTouchPress(
         await new Promise(resolve => setTimeout(resolve, holdMs))
       }
     } finally {
-      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+        ...(baseTs !== undefined ? { timestamp: baseTs + holdMs / 1000 } : {})
+      })
     }
     if (options.useFakeHoldTimer) {
+      const elapsedMs = upTs - downTs
+      if (Math.abs(elapsedMs - holdMs) > 5) {
+        throw new Error(
+          `CDP 显式 timestamp 未准确反映到 PointerEvent.timeStamp：期望约 ${holdMs}ms，实测 ${elapsedMs}ms`
+        )
+      }
       await vi.advanceTimersByTimeAsync(600)
     }
   } finally {
     if (options.useFakeHoldTimer) {
+      window.removeEventListener('pointerdown', recordDown, { capture: true })
+      window.removeEventListener('pointerup', recordUp, { capture: true })
       vi.useRealTimers()
     }
     window.removeEventListener('touchstart', record, { capture: true })
@@ -278,6 +309,7 @@ async function realTouchPress(
 const apps: Mounted[] = []
 
 afterEach(() => {
+  vi.useRealTimers()
   for (const mounted of apps.splice(0)) mounted.app.unmount()
   document.body.replaceChildren()
 })

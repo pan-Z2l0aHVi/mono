@@ -10,6 +10,7 @@ import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import type { NameEditorRef } from '@/utils/library/rename'
 
+import { CONTEXT_MENU_LONG_PRESS_MS } from './utils/resource-context-menu'
 import { useResourceListInteractions } from './utils/use-resource-list-interactions'
 import { useResourceListKeyboard } from './utils/use-resource-list-keyboard'
 import { useResourceListViewport } from './utils/use-resource-list-viewport'
@@ -206,6 +207,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
     ref="contextMenuRef"
     :disabled="resources.length === 0"
     :long-press="selectionMode ? undefined : true"
+    :long-press-delay="CONTEXT_MENU_LONG_PRESS_MS"
     class="block w-full flex-1 min-h-0"
   >
     <div

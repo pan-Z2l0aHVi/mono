@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { siteStorage } from './storage'
+import { SITE_STORAGE_NAMESPACE, siteStorage } from './storage'
 
 export type SiteTheme = 'dark' | 'light'
 
-const THEME_STORAGE_KEY = 'theme'
+export const THEME_STORAGE_KEY = 'theme'
+export const THEME_STORAGE_FULL_KEY = `${SITE_STORAGE_NAMESPACE}:${THEME_STORAGE_KEY}`
 
 function readStoredTheme(): SiteTheme | null {
   const stored = siteStorage.get<unknown>(THEME_STORAGE_KEY)

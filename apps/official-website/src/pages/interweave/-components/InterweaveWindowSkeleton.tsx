@@ -20,16 +20,6 @@ export function InterweaveWindowSkeleton() {
     >
       {/* Floating macOS sidebar card matching real Interweave Library layout (8px inset, 24px radius) */}
       <rect x="8" y="8" width="236" height="704" rx="24" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="8.5"
-        y="8.5"
-        width="235"
-        height="703"
-        rx="23.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
 
       {/* Primary navigation rows: Library (active), Gallery, Graph */}
       <rect x="18" y="54" width="216" height="36" rx="18" fill="var(--iw-skeleton-block-strong)" />
@@ -42,41 +32,18 @@ export function InterweaveWindowSkeleton() {
       <circle cx="38" cy="150" r="7" fill="var(--iw-skeleton-block)" />
       <rect x="54" y="144" width="50" height="12" rx="6" fill="var(--iw-skeleton-block)" />
 
-      {/* Sidebar bottom divider, Settings row, and collapse toggle */}
-      <line x1="20" y1="612" x2="232" y2="612" stroke="var(--site-border)" strokeWidth="1" />
+      {/* Sidebar bottom Settings row and collapse toggle */}
       <circle cx="38" cy="642" r="7" fill="var(--iw-skeleton-block)" />
       <rect x="54" y="636" width="64" height="12" rx="6" fill="var(--iw-skeleton-block)" />
       <rect x="29" y="672" width="18" height="14" rx="4" fill="var(--iw-skeleton-block)" />
 
       {/* Main viewport top toolbar: back/forward history pill + right action buttons */}
       <rect x="276" y="16" width="68" height="36" rx="18" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="276.5"
-        y="16.5"
-        width="67"
-        height="35"
-        rx="17.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
 
       <circle cx="1002" cy="34" r="18" fill="var(--iw-skeleton-block-strong)" />
       <rect x="1030" y="16" width="64" height="36" rx="18" fill="var(--iw-skeleton-surface)" />
-      <rect
-        x="1030.5"
-        y="16.5"
-        width="63"
-        height="35"
-        rx="17.5"
-        fill="none"
-        stroke="var(--site-border)"
-        strokeWidth="1"
-      />
       <circle cx="1120" cy="34" r="18" fill="var(--iw-skeleton-surface)" />
-      <circle cx="1120" cy="34" r="17.5" fill="none" stroke="var(--site-border)" strokeWidth="1" />
       <circle cx="1166" cy="34" r="18" fill="var(--iw-skeleton-surface)" />
-      <circle cx="1166" cy="34" r="17.5" fill="none" stroke="var(--site-border)" strokeWidth="1" />
 
       {/* Library resource rows matching thumbnail + title/meta + right-aligned tag pills */}
       {SKELETON_ROWS.map(row => (
