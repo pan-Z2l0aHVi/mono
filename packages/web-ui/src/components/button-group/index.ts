@@ -4,6 +4,7 @@ import { property } from 'lit/decorators.js'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { customElement } from '@/shared/custom-element'
+import { defineGlassStateSync } from '@/shared/glass-state-sync'
 import {
   buttonGroupContextKey,
   defineGroupPresentation,
@@ -37,8 +38,10 @@ export class WebUiButtonGroup extends LitElement {
   }
   private _direction: 'horizontal' | 'vertical' = 'horizontal'
 
-  private _glassHoverButton: WebUiButton | null = null
-  private _glassActiveButton: WebUiButton | null = null
+  private readonly _glassState = defineGlassStateSync<WebUiButton>({
+    findTarget: event => this._findButton(event),
+    isEligible: button => isEnabledButton(button)
+  }).make({ host: this })
 
   constructor() {
     super()
@@ -55,14 +58,10 @@ export class WebUiButtonGroup extends LitElement {
       }).make(),
       {
         observeAttributes: ['disabled', 'loading'],
-        afterSync: () => this._syncGlassState()
+        afterSync: () => this._glassState.sync(),
+        onRemovedNodes: removed => this._glassState.invalidateRemoved(removed)
       }
     )
-    this.addEventListener('pointerover', this._handlePointerOver)
-    this.addEventListener('pointerdown', this._handlePointerDown)
-    this.addEventListener('pointerup', this._handlePointerUp)
-    this.addEventListener('pointercancel', this._handlePointerUp)
-    this.addEventListener('pointerleave', this._handlePointerLeave)
   }
 
   private _trackResizeObserver: ResizeObserver | null = null
@@ -88,10 +87,6 @@ export class WebUiButtonGroup extends LitElement {
 
   override disconnectedCallback(): void {
     this._trackResizeObserver?.disconnect()
-    this._glassHoverButton = null
-    this._glassActiveButton = null
-    this.removeAttribute('data-wui-glass-hover')
-    this.removeAttribute('data-wui-glass-active')
     super.disconnectedCallback()
   }
 
@@ -101,49 +96,6 @@ export class WebUiButtonGroup extends LitElement {
       return this.contains(node) ? (node as WebUiButton) : null
     }
     return null
-  }
-
-  private _syncGlassState() {
-    const hovered = this._glassHoverButton
-    if (hovered && (!hovered.isConnected || !this.contains(hovered))) this._glassHoverButton = null
-    const pressed = this._glassActiveButton
-    if (pressed && (!pressed.isConnected || !this.contains(pressed))) this._glassActiveButton = null
-
-    this.toggleAttribute(
-      'data-wui-glass-hover',
-      Boolean(this._glassHoverButton && isEnabledButton(this._glassHoverButton))
-    )
-    this.toggleAttribute(
-      'data-wui-glass-active',
-      Boolean(this._glassActiveButton && isEnabledButton(this._glassActiveButton))
-    )
-  }
-
-  private _handlePointerOver = (event: PointerEvent) => {
-    const button = this._findButton(event)
-    this._glassHoverButton = button
-    if (this._glassActiveButton && this._glassActiveButton !== button) this._glassActiveButton = null
-    this._syncGlassState()
-  }
-
-  private _handlePointerDown = (event: PointerEvent) => {
-    if (event.button !== 0) return
-    const button = this._findButton(event)
-    if (!button || !isEnabledButton(button)) return
-    this._glassHoverButton = button
-    this._glassActiveButton = button
-    this._syncGlassState()
-  }
-
-  private _handlePointerUp = () => {
-    this._glassActiveButton = null
-    this._syncGlassState()
-  }
-
-  private _handlePointerLeave = () => {
-    this._glassHoverButton = null
-    this._glassActiveButton = null
-    this._syncGlassState()
   }
 
   override render() {

@@ -13,7 +13,12 @@ import { customElement } from '@/shared/custom-element'
 import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { clearPressedPointerOutside, markPressedPointerOutside } from '@/shared/focus/pointer-hover'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
-import { buttonGroupContextKey, defineGroupManaged, type ButtonGroupContext } from '@/shared/group-management'
+import {
+  buttonGroupContextKey,
+  defineGroupManaged,
+  GROUP_MEMBER_DISABLED_CHANGE_EVENT,
+  type ButtonGroupContext
+} from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 
 import style from './style.css?inline'
@@ -103,9 +108,24 @@ export class WebUiButton extends FormAssociated(LitElement) {
     return this.disabled || this.loading || this._formAssociation.isFormDisabled()
   }
 
+  private _renderedDisabled: boolean | undefined
+
   constructor() {
     super()
     this.addEventListener('click', this._handleHostClick)
+  }
+
+  override updated(): void {
+    const isManagedByGroup = this._groupContext !== undefined
+    const isDisabled = this._isDisabled
+    if (isManagedByGroup && this._renderedDisabled !== undefined && this._renderedDisabled !== isDisabled) {
+      queueMicrotask(() => {
+        if (this.isConnected && this._groupContext !== undefined) {
+          this.dispatchEvent(new Event(GROUP_MEMBER_DISABLED_CHANGE_EVENT))
+        }
+      })
+    }
+    this._renderedDisabled = isDisabled
   }
 
   private get _sizeStyle(): Record<string, string> {

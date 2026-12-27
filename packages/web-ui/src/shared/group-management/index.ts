@@ -152,6 +152,8 @@ export interface GroupLifecycle {
 interface GroupControllerOptions {
   afterSync?: () => void
   observeAttributes?: readonly string[]
+  /** 宿主子树中被移除的节点（先于 sync 回调，供需要区分同任务移除重插的状态持有方失效条目）。 */
+  onRemovedNodes?: (removed: readonly Node[]) => void
 }
 
 /**
@@ -211,8 +213,13 @@ export class GroupController implements ReactiveController {
     this.sync()
   }
 
-  private readonly handleMutations = () => {
+  private readonly handleMutations = (records: MutationRecord[]) => {
     if (!this.connected) return
+    const removed: Node[] = []
+    for (const record of records) {
+      for (const node of record.removedNodes) removed.push(node)
+    }
+    if (removed.length > 0) this.options.onRemovedNodes?.(removed)
     this.sync()
   }
 
