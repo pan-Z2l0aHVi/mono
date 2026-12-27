@@ -103,6 +103,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/browser-kit/section-hash/': RouteRecordInfo<
+      '/browser-kit/section-hash/',
+      '/browser-kit/section-hash',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/browser-kit/storage/': RouteRecordInfo<
       '/browser-kit/storage/',
       '/browser-kit/storage',
@@ -408,6 +415,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/browser-kit/history-nav/index.vue': {
       routes:
         | '/browser-kit/history-nav/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/browser-kit/section-hash/index.vue': {
+      routes:
+        | '/browser-kit/section-hash/'
       views:
         | never
       pathParamNames:

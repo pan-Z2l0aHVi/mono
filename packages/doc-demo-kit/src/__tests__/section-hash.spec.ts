@@ -4,14 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   createDocScrollBehavior,
   createDocSectionHashController,
-  createHeadingTracker,
   createScrollSpyNavigationGuard,
   createTanStackRouterSectionHashReplace,
   createVueRouterSectionHashReplace,
   decodeHashId,
   encodeHashFragment,
-  escapeCssId,
-  formatLocationKey,
   isHashOnlyNavigation,
   resolveActiveSectionId
 } from '../app-shell/section-hash'
@@ -25,15 +22,9 @@ describe('resolveActiveSectionId & 纯函数契约', () => {
     expect(decodeHashId('#%E0%A4%A')).toBe('%E0%A4%A')
   })
 
-  it('encodeHashFragment / formatLocationKey / escapeCssId 规范化输出', () => {
+  it('encodeHashFragment 规范化输出', () => {
     expect(encodeHashFragment('section-18')).toBe('#section-18')
     expect(encodeHashFragment('中文')).toBe('#%E4%B8%AD%E6%96%87')
-    expect(formatLocationKey('/docs', '?a=1', 'section-2')).toBe('/docs?a=1#section-2')
-    expect(formatLocationKey('/docs', '', '')).toBe('/docs')
-    expect(escapeCssId('1-overview')).toBe('\\31 -overview')
-    expect(escapeCssId('-1-top')).toBe('-\\31 -top')
-    expect(escapeCssId('-')).toBe('\\-')
-    expect(escapeCssId('v2.0')).toBe('v2\\.0')
   })
 
   it('无可见标题时返回 undefined（非文档页不修改 hash）', () => {
@@ -223,48 +214,6 @@ describe('路由适配器契约', () => {
       resetScroll: false,
       hashScrollIntoView: false
     })
-  })
-})
-
-describe('createHeadingTracker 懒失效标题缓存', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-
-  it('重复读取命中缓存不重复 querySelectorAll，DOM/属性变化与容器卸载后自动失效并解绑', async () => {
-    let container: HTMLElement | null = document.createElement('div')
-    const markdown = document.createElement('div')
-    markdown.className = 'mdm-markdown'
-    const h1 = document.createElement('h2')
-    h1.className = 'mdm-heading'
-    h1.id = 'section-1'
-    Object.defineProperty(h1, 'getClientRects', {
-      configurable: true,
-      value: () => ({ length: 1, item: () => null, [Symbol.iterator]: [][Symbol.iterator] })
-    })
-    markdown.appendChild(h1)
-    container.appendChild(markdown)
-    document.body.appendChild(container)
-
-    const querySpy = vi.spyOn(container, 'querySelectorAll')
-    const tracker = createHeadingTracker({ getContainer: () => container })
-
-    expect(tracker.getHeadings().map(h => h.id)).toEqual(['section-1'])
-    expect(tracker.getHeadings().map(h => h.id)).toEqual(['section-1'])
-    expect(querySpy).toHaveBeenCalledTimes(1)
-
-    // 修改标题 id 属性应使缓存失效
-    h1.id = 'section-renamed'
-    await Promise.resolve()
-    expect(tracker.getHeadings().map(h => h.id)).toEqual(['section-renamed'])
-    expect(querySpy).toHaveBeenCalledTimes(2)
-
-    // 容器变为 null 时清空缓存且不回退观察 document.body
-    container.remove()
-    container = null
-    expect(tracker.getHeadings()).toEqual([])
-
-    tracker.dispose()
   })
 })
 

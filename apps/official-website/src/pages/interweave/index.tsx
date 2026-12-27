@@ -1,10 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router'
+import {
+  createSectionHashController,
+  decodeHashId,
+  type SectionHashController
+} from '@greypan/browser-kit/section-hash'
+import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 
 import { usePageHead } from '@/app/page-head'
 import { interweaveAssetUrl } from '@/utils/media'
 
 import { DownloadSection } from './-components/DownloadSection'
-import { FaqSection } from './-components/FaqSection'
+import { FAQ_ITEM_SCROLL_MARGIN, FAQ_SECTION_ID, FaqSection, isFaqAnchorId } from './-components/FaqSection'
 import { FeaturesSection } from './-components/FeaturesSection'
 import { HeroSection } from './-components/HeroSection'
 import { LiveDemoSection } from './-components/LiveDemoSection'
@@ -12,6 +18,16 @@ import { RoadmapSection } from './-components/RoadmapSection'
 import { SiteFooter } from './-components/SiteFooter'
 import { SiteHeader } from './-components/SiteHeader'
 import { WhyInterweaveSection } from './-components/WhyInterweaveSection'
+
+const INTERWEAVE_SECTION_SCROLL_MARGIN = 80
+
+function isOverlayScrollbarPointerEvent(event: PointerEvent): boolean {
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target]
+  for (const node of path) {
+    if (node instanceof Element && node.classList.contains('os-scrollbar')) return true
+  }
+  return false
+}
 
 export function InterweavePage() {
   usePageHead({
@@ -21,8 +37,55 @@ export function InterweavePage() {
     icon: interweaveAssetUrl('logo.png')
   })
 
+  const router = useRouter()
+  const locationHref = useLocation({ select: loc => loc.href })
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const controllerRef = useRef<SectionHashController | null>(null)
+  const hasMountedRef = useRef(false)
+
+  useEffect(() => {
+    const controller = createSectionHashController({
+      getContainer: () => containerRef.current,
+      selector: 'section[id]:not(#top)',
+      scrollMargin: target => {
+        if (!target) return INTERWEAVE_SECTION_SCROLL_MARGIN
+        if (target.id === 'top') return 0
+        return isFaqAnchorId(target.id) ? FAQ_ITEM_SCROLL_MARGIN : INTERWEAVE_SECTION_SCROLL_MARGIN
+      },
+      shouldReplaceHash: (currentId, nextId, trackedElements) => {
+        if (isFaqAnchorId(currentId)) return nextId !== FAQ_SECTION_ID
+        return currentId === 'top' || trackedElements.some(el => el.id === currentId)
+      },
+      shouldCancelRecoveryOnPointerDown: isOverlayScrollbarPointerEvent,
+      replaceHash: nextHash =>
+        router.navigate({
+          to: '.',
+          params: true,
+          search: true,
+          hash: decodeHashId(nextHash) || undefined,
+          replace: true,
+          resetScroll: false,
+          hashScrollIntoView: false
+        })
+    })
+    controllerRef.current = controller
+    controller.start()
+    return () => {
+      controller.stop()
+      controllerRef.current = null
+    }
+  }, [router])
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true
+      return
+    }
+    controllerRef.current?.syncRoute()
+  }, [locationHref])
+
   return (
-    <div data-product="interweave">
+    <div ref={containerRef} data-product="interweave">
       <web-ui-layout no-sidebar header-glow>
         <SiteHeader />
         <HeroSection />

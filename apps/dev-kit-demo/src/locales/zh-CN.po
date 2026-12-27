@@ -388,11 +388,6 @@ msgstr "已重载"
 msgid "重载失败"
 msgstr "重载失败"
 
-#: src/pages/home/index.vue
-#: src/pages/home/index.vue
-msgid "7 个模块"
-msgstr "7 个模块"
-
 #: src/app/components/preferences-popover/index.vue
 msgid "蓝色"
 msgstr "蓝色"
@@ -492,3 +487,16 @@ msgstr "完整"
 #: src/app/components/preferences-popover/index.vue
 msgid "减弱"
 msgstr "减弱"
+
+#: src/pages/home/index.vue
+msgid "防抖滚动章节 hash 同步与锚点定位恢复"
+msgstr "防抖滚动章节 hash 同步与锚点定位恢复"
+
+#: src/pages/home/index.vue
+#: src/pages/home/index.vue
+msgid "8 个模块"
+msgstr "8 个模块"
+
+#: src/pages/browser-kit/section-hash/index.vue
+msgid "章节锚点同步 · browser-kit"
+msgstr "章节锚点同步 · browser-kit"

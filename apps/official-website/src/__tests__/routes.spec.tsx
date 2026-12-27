@@ -186,59 +186,136 @@ describe('official-website file-based sub-routes', () => {
     })
   })
 
-  it('expands and scrolls to initial FAQ deep link and handles hashchange without breaking unmatched hash fallback', async () => {
-    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+  it('expands and aligns initial FAQ deep link, handles hashchange, preserves FAQ hash within #faq, and keeps unmatched hash fallback', async () => {
+    let scrollYValue = 0
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollYValue })
+    Object.defineProperty(window, 'pageYOffset', { configurable: true, get: () => scrollYValue })
+    Object.defineProperty(document.documentElement, 'scrollTop', {
       configurable: true,
-      value: scrollIntoView
+      get: () => scrollYValue,
+      set: v => {
+        scrollYValue = v
+      }
+    })
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((arg1: unknown) => {
+      if (typeof arg1 === 'object' && arg1 !== null && 'top' in arg1) {
+        scrollYValue = Number((arg1 as ScrollToOptions).top ?? 0)
+      }
     })
 
-    window.location.hash = '#faq-3'
-    const router = createTestRouter('/interweave/')
-    await router.load()
-    const { container, unmount } = renderWithRouter(router)
-    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+    // JSDOM 默认 getClientRects 为空，给元素提供稳定几何矩形以验证控制器对齐与同步
+    const origGetClientRects = HTMLElement.prototype.getClientRects
+    const origGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect
+    const sectionTops: Record<string, number> = {
+      demo: 600,
+      why: 1200,
+      highlights: 1800,
+      roadmap: 2200,
+      download: 2600,
+      faq: 3000,
+      'faq-3': 3200,
+      'faq-7': 3500
+    }
+    HTMLElement.prototype.getClientRects = function (this: HTMLElement) {
+      if (this.id && this.id in sectionTops) {
+        return [{ width: 800, height: 80 }] as unknown as DOMRectList
+      }
+      return origGetClientRects.call(this)
+    }
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.id && this.id in sectionTops) {
+        const top = sectionTops[this.id]! - scrollYValue
+        return {
+          top,
+          bottom: top + 80,
+          left: 0,
+          right: 800,
+          width: 800,
+          height: 80,
+          x: 0,
+          y: top,
+          toJSON: () => ({})
+        } as DOMRect
+      }
+      return origGetBoundingClientRect.call(this)
+    }
 
-    const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
-    expect(collapses).toHaveLength(10)
-    await Promise.all(collapses.map(el => el.updateComplete))
-    expect(collapses[0]!.open).toBe(false)
-    expect(collapses[2]!.open).toBe(true)
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalled()
-    })
-    expect(container.querySelector('#faq-3')).toBeTruthy()
-    expect(scrollIntoView.mock.instances.at(-1)).toBe(container.querySelector('#faq-3'))
+    try {
+      window.location.hash = '#faq-3'
+      const router = createTestRouter('/interweave/')
+      await router.load()
+      const { container, unmount } = renderWithRouter(router)
+      expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
 
-    const callsAfterInitial = scrollIntoView.mock.calls.length
+      const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+      expect(collapses).toHaveLength(10)
+      await Promise.all(collapses.map(el => el.updateComplete))
+      expect(collapses[0]!.open).toBe(false)
+      expect(collapses[2]!.open).toBe(true)
+      // #faq-3 使用 FAQ 专属 96px 偏移对齐（3200 - 96 = 3104）
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 3104, behavior: 'instant' })
 
-    // Unmatched hash does not throw or collapse current item
-    window.location.hash = '#unknown-section'
-    fireEvent(window, new HashChangeEvent('hashchange'))
-    expect(collapses[2]!.open).toBe(true)
-    expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterInitial)
+      const callsAfterInitial = scrollToSpy.mock.calls.length
 
-    // Valid hashchange switches open item and scrolls
-    window.location.hash = '#faq-7'
-    fireEvent(window, new HashChangeEvent('hashchange'))
-    await waitFor(() => {
-      expect(collapses[2]!.open).toBe(false)
-      expect(collapses[6]!.open).toBe(true)
-      expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterInitial + 1)
-    })
-    expect(scrollIntoView.mock.instances.at(-1)).toBe(container.querySelector('#faq-7'))
-    unmount()
+      // Unmatched hash does not throw, collapse current item, or trigger extra scroll
+      window.history.replaceState(null, '', '#unknown-section')
+      fireEvent(window, new HashChangeEvent('hashchange'))
+      expect(collapses[2]!.open).toBe(true)
+      expect(scrollToSpy).toHaveBeenCalledTimes(callsAfterInitial)
 
-    // Fresh load with unmatched hash keeps default first item expanded
-    window.location.hash = '#does-not-exist'
-    const fallbackRouter = createTestRouter('/interweave/')
-    await fallbackRouter.load()
-    const fallback = renderWithRouter(fallbackRouter)
-    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
-    const fallbackCollapses = Array.from(fallback.container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
-    await Promise.all(fallbackCollapses.map(el => el.updateComplete))
-    expect(fallbackCollapses[0]!.open).toBe(true)
-    expect(fallbackCollapses[1]!.open).toBe(false)
+      // Valid hashchange switches open item and aligns #faq-7 (clamped to maxScrollTop = 3200)
+      window.history.replaceState(null, '', '#faq-7')
+      fireEvent(window, new HashChangeEvent('hashchange'))
+      await waitFor(() => {
+        expect(collapses[2]!.open).toBe(false)
+        expect(collapses[6]!.open).toBe(true)
+      })
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 3200, behavior: 'instant' })
+
+      // 留在 #faq 区块内微调滚动不把 #faq-7 降级为 #faq
+      vi.useFakeTimers()
+      const navigateSpy = vi.spyOn(router, 'navigate')
+      window.dispatchEvent(new WheelEvent('wheel'))
+      scrollYValue = 3050
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(200)
+      expect(navigateSpy).not.toHaveBeenCalled()
+
+      // 滚动离开 #faq 进入 #download 时通过 TanStack Router replace 更新 hash
+      scrollYValue = 2560
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(200)
+      expect(navigateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hash: 'download',
+          replace: true,
+          resetScroll: false,
+          hashScrollIntoView: false
+        })
+      )
+      vi.useRealTimers()
+      unmount()
+
+      // Fresh load with unmatched hash keeps default first item expanded and does not scroll
+      scrollYValue = 0
+      window.history.replaceState(null, '', '#does-not-exist')
+      const fallbackRouter = createTestRouter('/interweave/')
+      await fallbackRouter.load()
+      scrollToSpy.mockClear()
+      const fallback = renderWithRouter(fallbackRouter)
+      expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+      const fallbackCollapses = Array.from(fallback.container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
+      await Promise.all(fallbackCollapses.map(el => el.updateComplete))
+      expect(fallbackCollapses[0]!.open).toBe(true)
+      expect(fallbackCollapses[1]!.open).toBe(false)
+      expect(scrollToSpy).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: 'instant' }))
+    } finally {
+      HTMLElement.prototype.getClientRects = origGetClientRects
+      HTMLElement.prototype.getBoundingClientRect = origGetBoundingClientRect
+    }
   })
 
   it('copies FAQ link URL with feedback, avoids toggling collapse, and cleans up timer on unmount', async () => {
