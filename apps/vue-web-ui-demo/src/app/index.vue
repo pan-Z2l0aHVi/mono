@@ -17,12 +17,7 @@ import {
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
 import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
-import { icOutlineMotionPhotosOff } from '@greypan/icons/ic'
 import { lucideLanguages, lucideMoon, lucideSun, lucideSunMoon, lucideX } from '@greypan/icons/lucide'
-import {
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons/material-symbols'
 import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
@@ -40,7 +35,7 @@ import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i1
 import { scrollSpyNavigationGuard } from '@/router/guards'
 import { useUiStore } from '@/stores/ui'
 
-import AccentPicker from './components/accent-picker/index.vue'
+import PreferencesPopover from './components/preferences-popover/index.vue'
 import RouteProgressBar from './components/route-progress-bar/index.vue'
 import Search from './components/search/index.vue'
 import SidebarComponentItem from './components/sidebar-component-item/index.vue'
@@ -93,10 +88,6 @@ function updateThemeAppearance(event: WebUiEvent<WebUiSelect, 'change'>) {
   ui.setAppearance(event.currentTarget.value)
 }
 
-function updateThemeMotion(event: WebUiEvent<WebUiSelect, 'change'>) {
-  ui.setMotion(event.currentTarget.value)
-}
-
 const themeAccentStyle = computed(() => {
   if (themeAccent.value === DEFAULT_THEME_ACCENT) return undefined
   return {
@@ -132,6 +123,11 @@ function closeSidebar() {
 
 const bannerVisible = ref(true)
 const controlsRef = ref<HTMLElement | null>(null)
+const preferencesPopoverRef = ref<InstanceType<typeof PreferencesPopover> | null>(null)
+
+watch(searchOpen, open => {
+  if (open) preferencesPopoverRef.value?.hide()
+})
 const docContentRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
@@ -303,7 +299,7 @@ onUnmounted(() => {
               :class="
                 searchOpen
                   ? 'flex items-center gap-2 mobile:hidden'
-                  : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
+                  : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0'
               "
             >
               <web-ui-button
@@ -327,22 +323,6 @@ onUnmounted(() => {
                 <web-ui-option value="zh-CN" :label="ZH_LABEL">{{ ZH_LABEL }}</web-ui-option>
                 <web-ui-option value="en" :label="EN_LABEL">{{ EN_LABEL }}</web-ui-option>
               </web-ui-select>
-              <web-ui-select icon :value="themeMotion" aria-label="全局动效" @change="updateThemeMotion">
-                <web-ui-icon
-                  slot="trigger"
-                  :icon="
-                    themeMotion === 'full'
-                      ? materialSymbolsMotionPhotosOnOutlineRounded
-                      : themeMotion === 'reduced'
-                        ? icOutlineMotionPhotosOff
-                        : materialSymbolsMotionPhotosAutoOutlineRounded
-                  "
-                  :size="18"
-                ></web-ui-icon>
-                <web-ui-option value="full" label="完整动效">完整动效</web-ui-option>
-                <web-ui-option value="reduced" label="减弱动效">减弱动效</web-ui-option>
-                <web-ui-option value="system" label="跟随系统">跟随系统</web-ui-option>
-              </web-ui-select>
               <web-ui-select
                 icon
                 :value="themeAppearance"
@@ -362,7 +342,13 @@ onUnmounted(() => {
                 <web-ui-option value="dark" label="深色模式">深色模式</web-ui-option>
                 <web-ui-option value="system" label="跟随系统">跟随系统</web-ui-option>
               </web-ui-select>
-              <AccentPicker :value="themeAccent" @change="ui.setAccent" />
+              <PreferencesPopover
+                ref="preferencesPopoverRef"
+                :accent="themeAccent"
+                :motion="themeMotion"
+                @accent-change="ui.setAccent"
+                @motion-change="ui.setMotion"
+              />
               <span v-if="localePending" class="sr-only" role="status">正在加载语言</span>
             </div>
             <Search :open="searchOpen" :controls="controlsRef" @update:open="ui.setSearchOpen" />

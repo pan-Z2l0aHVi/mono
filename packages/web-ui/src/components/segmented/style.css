@@ -12,6 +12,16 @@
   -webkit-touch-callout: none;
 }
 
+:host([full]) {
+  display: block;
+  width: 100%;
+}
+
+:host([full]) ::slotted(web-ui-segmented-trigger) {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
 .wui-segmented {
   /* 玻璃描边的角点半径与控件圆角同源：胶囊取短边一半（button-group 同法）。 */
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
@@ -38,6 +48,11 @@
   &.is-disabled .wui-segmented-trigger.is-disabled {
     opacity: 1;
   }
+}
+
+:host([full]) .wui-segmented {
+  display: flex;
+  width: 100%;
 }
 
 /* raised 变体（「凸」）：经典形态的 flat 灰 track——surface-segmented-track 实色，无描边环、无投影

@@ -304,16 +304,35 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     })
   }
 
+  private static readonly _INTERACTIVE_TRIGGER_SELECTOR =
+    'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"]), web-ui-button:not([disabled])'
+
   private _returnFocus() {
     const panel = this._declarative.getPanel()
     if (!panel?.matches(':focus-within')) return
-    this._queryTrigger()?.focus()
+    const trigger = this._queryTrigger()
+    if (!trigger) return
+    const innerFocusable = trigger.shadowRoot?.querySelector<HTMLElement>(
+      'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+    )
+    // Escape 归还焦点到 trigger 时抑制同帧 focusin 冒泡，避免 trigger="focus" 立即重开刚关闭的面板。
+    const suppressFocusOpen = (event: FocusEvent) => {
+      event.stopImmediatePropagation()
+    }
+    this.addEventListener('focusin', suppressFocusOpen, true)
+    try {
+      ;(innerFocusable ?? trigger).focus()
+    } finally {
+      this.removeEventListener('focusin', suppressFocusOpen, true)
+    }
   }
 
   private _queryTrigger(): HTMLElement | null {
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="trigger"]')
     const el = slot?.assignedElements()[0]
-    return el instanceof HTMLElement ? el : null
+    if (!(el instanceof HTMLElement)) return null
+    if (el.matches(WebUiPopover._INTERACTIVE_TRIGGER_SELECTOR)) return el
+    return el.querySelector<HTMLElement>(WebUiPopover._INTERACTIVE_TRIGGER_SELECTOR) ?? el
   }
 
   override render() {

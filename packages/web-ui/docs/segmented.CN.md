@@ -441,6 +441,7 @@ function onChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 | `name`       | 表单字段名。                                                                                         | `string`              | `''`      |
 | `variant`    | 材质变体：`inset`（默认）或 `raised`。                                                               | `'inset' \| 'raised'` | `'inset'` |
 | `disabled`   | 禁用全部触发器。                                                                                     | `boolean`             | `false`   |
+| `full`       | 撑满父容器宽度并将所有触发器均分等宽。                                                               | `boolean`             | `false`   |
 | `required`   | 只反射属性，不参与校验。                                                                             | `boolean`             | `false`   |
 | `aria-label` | 组的可访问名称；`aria-labelledby` 无法跨组件边界解析，名称转发到 shadow 内的 `role="listbox"` 元素。 | `string`              | -         |
 | `value`      | 当前选中值。                                                                                         | `string`              | `''`      |

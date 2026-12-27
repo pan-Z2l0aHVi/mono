@@ -253,7 +253,7 @@ describe('SyncFoldersSettings 焦点与卡片几何（浏览器）', () => {
           [
             h('h2', { slot: 'header', class: 'm-0 font-semibold text-(--wui-color-text)' }, '设置'),
             h('div', { class: 'flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3' }, [
-              h('web-ui-segmented', { class: 'shrink-0', value: 'library' }, [
+              h('web-ui-segmented', { full: true, class: 'shrink-0', value: 'library' }, [
                 h('web-ui-segmented-trigger', { value: 'general' }, '常规'),
                 h('web-ui-segmented-trigger', { value: 'appearance' }, '外观'),
                 h('web-ui-segmented-trigger', { value: 'library' }, '资源库')

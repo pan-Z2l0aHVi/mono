@@ -32,24 +32,8 @@ msgstr "展开代码"
 
 #: src/app/components/root/index.tsx
 #: src/app/components/root/index.tsx
-msgid "完整动效"
-msgstr "完整动效"
-
-#: src/app/components/root/index.tsx
-#: src/app/components/root/index.tsx
-msgid "减弱动效"
-msgstr "减弱动效"
-
-#: src/app/components/root/index.tsx
-#: src/app/components/root/index.tsx
-#: src/app/components/root/index.tsx
-#: src/app/components/root/index.tsx
 msgid "跟随系统"
 msgstr "跟随系统"
-
-#: src/app/components/root/index.tsx
-msgid "全局动效"
-msgstr "全局动效"
 
 #: src/app/components/root/index.tsx
 msgid "全局主题"
@@ -683,73 +667,37 @@ msgstr "纵向滑块"
 msgid "Peek 折叠"
 msgstr "Peek 折叠"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "蓝色（当前已选）"
-msgstr "蓝色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "蓝色"
 msgstr "蓝色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "紫色（当前已选）"
-msgstr "紫色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "紫色"
 msgstr "紫色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "粉色（当前已选）"
-msgstr "粉色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "粉色"
 msgstr "粉色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "红色（当前已选）"
-msgstr "红色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "红色"
 msgstr "红色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "橙色（当前已选）"
-msgstr "橙色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "橙色"
 msgstr "橙色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "黄色（当前已选）"
-msgstr "黄色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "黄色"
 msgstr "黄色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "绿色（当前已选）"
-msgstr "绿色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "绿色"
 msgstr "绿色"
 
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "灰色（当前已选）"
-msgstr "灰色（当前已选）"
-
-#: src/app/components/root/components/accent-picker/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 msgid "灰色"
 msgstr "灰色"
-
-#: src/app/components/root/components/accent-picker/index.tsx
-msgid "全局强调色"
-msgstr "全局强调色"
 
 #: src/pages/components/-components/components-overview/index.tsx
 msgid "放大"
@@ -1069,3 +1017,39 @@ msgstr "官方配套 Skill，让 AI 助手开箱即用地打造精致一致的�
 #: src/pages/home/-components/home/index.tsx
 msgid "查看使用指南"
 msgstr "查看使用指南"
+
+#. 0: getAccentName(activePreset.id)
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "当前强调色：{0}"
+msgstr "当前强调色：{0}"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "界面偏好"
+msgstr "界面偏好"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "强调色"
+msgstr "强调色"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "系统"
+msgstr "系统"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "完整"
+msgstr "完整"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "减弱"
+msgstr "减弱"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "动效"
+msgstr "动效"
+
+#: src/app/components/root/components/preferences-popover/index.tsx
+msgid "显示"
+msgstr "显示"

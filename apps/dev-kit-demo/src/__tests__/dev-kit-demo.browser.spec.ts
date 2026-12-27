@@ -3,22 +3,18 @@ import 'virtual:mdm-theme.css'
 
 import { DEFAULT_THEME_ACCENT, THEME_ACCENT_PRESETS } from '@greypan/doc-demo-kit'
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import { icOutlineMotionPhotosOff } from '@greypan/icons/ic'
-import { lucidePalette } from '@greypan/icons/lucide'
-import {
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons/material-symbols'
+import { lucideSlidersHorizontal } from '@greypan/icons/lucide'
 import { MDM_TABLE_WRAP_CLASS } from '@greypan/md-to-meta/contract'
 import type {
+  WebUiBadge,
   WebUiButton,
   WebUiCollapse,
-  WebUiDropdown,
   WebUiIcon,
   WebUiInput,
   WebUiLayout,
+  WebUiPopover,
   WebUiProgress,
-  WebUiSelect,
+  WebUiSegmented,
   WebUiTheme
 } from '@greypan/web-ui'
 import { createHead } from '@unhead/vue/client'
@@ -377,25 +373,33 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('全局动效图标触发器与选中值同步', async () => {
+  it('顶栏界面偏好 Popover 内动效分段控件与 theme.motion 同步', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
-      const select = await waitFor(() => host.querySelector<WebUiSelect>('web-ui-select[aria-label="全局动效"]'))
-      const iconOf = () => select.querySelector<WebUiIcon>('[slot="trigger"]')
+      const theme = await waitFor(() => host.querySelector<WebUiTheme>('web-ui-theme'))
+      const popover = await waitFor(() =>
+        host.querySelector<WebUiPopover>('[slot="header"] web-ui-popover[data-preferences-popover]')
+      )
+      popover.show()
+      const segmented = await waitFor(() =>
+        popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="动效"]')
+      )
+      expect(segmented.full).toBe(true)
+
       const pick = async (value: string) => {
-        select.value = value
-        select.dispatchEvent(new Event('change', { bubbles: true }))
+        segmented.value = value
+        segmented.dispatchEvent(new Event('change', { bubbles: true }))
         await nextTick()
       }
 
       await pick('full')
-      expect(iconOf()?.icon).toBe(materialSymbolsMotionPhotosOnOutlineRounded)
+      expect(theme.motion).toBe('full')
 
       await pick('reduced')
-      expect(iconOf()?.icon).toBe(icOutlineMotionPhotosOff)
+      expect(theme.motion).toBe('reduced')
 
       await pick('system')
-      expect(iconOf()?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
+      expect(theme.motion).toBe('system')
     } finally {
       cleanup()
     }
@@ -899,25 +903,27 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
     }
   })
 
-  it('顶栏全局强调色选择器使用 lucide:palette 图标，切换颜色同步 theme 与 :root，切回默认蓝恢复内置暗色蓝', async () => {
+  it('顶栏界面偏好 Popover 使用 sliders 图标与 badge 圆点，切换强调色同步 theme 与 :root，切回默认蓝恢复内置暗色蓝', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
       const theme = await waitFor(() => host.querySelector<WebUiTheme>('web-ui-theme'))
-      const trigger = await waitFor(() =>
-        host.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="全局强调色"]')
+      const popover = await waitFor(() =>
+        host.querySelector<WebUiPopover>('[slot="header"] web-ui-popover[data-preferences-popover]')
       )
-      const paletteIcon = trigger.querySelector<WebUiIcon>('web-ui-icon')
-      expect(paletteIcon?.icon).toBe(lucidePalette)
-      expect(paletteIcon?.getAttribute('color')).toBe('var(--wui-color-accent)')
+      const badge = popover.querySelector<WebUiBadge>('web-ui-badge[slot="trigger"]')!
+      const trigger = badge.querySelector<WebUiButton>('web-ui-button[aria-label="界面偏好"]')!
+      const slidersIcon = trigger.querySelector<WebUiIcon>('web-ui-icon')
+      expect(slidersIcon?.icon).toBe(lucideSlidersHorizontal)
+      await badge.updateComplete
+      const badgeDot = badge.shadowRoot?.querySelector<HTMLElement>('.badge')
+      expect(badgeDot).toBeTruthy()
 
-      const dropdown = trigger.closest<WebUiDropdown>('web-ui-dropdown')
-      expect(dropdown).toBeTruthy()
-      trigger.click()
+      popover.show()
       const purple = THEME_ACCENT_PRESETS.find(preset => preset.id === 'purple')!
-      const purpleItem = await waitFor(() =>
-        document.querySelector<HTMLElement>(`web-ui-dropdown-item[data-accent="${purple.value}"]`)
+      const purpleRadio = await waitFor(() =>
+        popover.querySelector<HTMLInputElement>(`input[type="radio"][value="${purple.value}"]`)
       )
-      purpleItem.click()
+      purpleRadio.click()
 
       await waitFor(() =>
         theme.style.getPropertyValue('--wui-color-accent').trim() === purple.value &&
@@ -928,11 +934,10 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       expect(theme.style.getPropertyValue('--wui-color-on-accent').trim()).toBe(purple.onAccent)
       expect(document.documentElement.style.getPropertyValue('--wui-color-on-accent').trim()).toBe(purple.onAccent)
 
-      dropdown!.show()
-      const defaultItem = await waitFor(() =>
-        document.querySelector<HTMLElement>(`web-ui-dropdown-item[data-accent="${DEFAULT_THEME_ACCENT}"]`)
+      const defaultRadio = await waitFor(() =>
+        popover.querySelector<HTMLInputElement>(`input[type="radio"][value="${DEFAULT_THEME_ACCENT}"]`)
       )
-      defaultItem.click()
+      defaultRadio.click()
 
       await waitFor(() =>
         theme.style.getPropertyValue('--wui-color-accent') === '' &&
@@ -960,11 +965,11 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const mobileToggle = await waitFor(() => layout.shadowRoot?.querySelector<HTMLElement>('.mobile-toggle'))
       const githubButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="GitHub"]')!
       const selects = [...headerSlot.querySelectorAll<HTMLElement>('web-ui-select')]
-      const accentButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="全局强调色"]')!
+      const preferencesButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="界面偏好"]')!
       const searchButton = headerSlot.querySelector<WebUiButton>('web-ui-button[aria-label="搜索"]')!
-      expect(selects).toHaveLength(3)
+      expect(selects).toHaveLength(2)
 
-      const controls = [githubButton, ...selects, accentButton, searchButton]
+      const controls = [githubButton, ...selects, preferencesButton, searchButton]
 
       const measureGaps = async (width: number) => {
         await setViewport(width, 640)
@@ -995,7 +1000,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       }
 
       searchButton.click()
-      const innerControls = [githubButton, ...selects, accentButton]
+      const innerControls = [githubButton, ...selects, preferencesButton]
       await waitFor(() => (innerControls.every(control => control.getBoundingClientRect().width === 0) ? true : null))
       for (const control of innerControls) {
         expect(control.getBoundingClientRect().width).toBe(0)

@@ -160,15 +160,53 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-15', content: "FAQ" },
-  { label: 'h3', id: 'section-16', content: "badge-hidden、dot、count 与 show-zero 的显示优先级是什么？" },
+  { label: 'h3', id: 'section-15', content: "CSS 变量" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "名称" },
+      { label: 'th', content: "说明" },
+      { label: 'th', content: "默认值" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-bg</code>" },
+      { label: 'td', content: "徽标与圆点的背景色。" },
+      { label: 'td', content: "<code>var(--wui-color-danger, #dc2626)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-size</code>" },
+      { label: 'td', content: "数字徽标的最小宽与高度。" },
+      { label: 'td', content: "<code>18px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-dot-size</code>" },
+      { label: 'td', content: "<code>dot</code> 模式下圆点的直径。" },
+      { label: 'td', content: "<code>8px</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-16', content: "FAQ" },
+  { label: 'h3', id: 'section-17', content: "badge-hidden、dot、count 与 show-zero 的显示优先级是什么？" },
   { label: 'p', content: "显示判定遵循固定优先级链：<code>badge-hidden</code> 最高，开启后完全不渲染角标；其次是 <code>dot</code>，开启后始终渲染圆点且不显示数字；最后才根据 <code>count > 0 || show-zero</code> 决定是否显示，内容为 <code>count > max ? 'max+' : count</code>。" },
-  { label: 'h3', id: 'section-17', content: "无效的 count、max 或 placement 值如何处理？" },
+  { label: 'h3', id: 'section-18', content: "无效的 count、max 或 placement 值如何处理？" },
   { label: 'p', content: "<code>count</code> 与 <code>max</code> 收到非有限数（<code>NaN</code>、±Infinity）或非数值时会回退到各自的默认值 <code>0</code> 与 <code>99</code>；负数或超出 <code>Number.MAX_SAFE_INTEGER</code> 的值会被裁剪到有效区间内（例如 <code>count={-5}</code> 会落回 <code>0</code> 并隐藏角标）。<code>placement</code> 收到四个合法角位之外的值（含空字符串）时会规范回 <code>top-right</code>，并同步修正宿主 attribute。" },
-  { label: 'h3', id: 'section-18', content: "为什么 default slot 里只放纯文本时角标会留在行内？" },
+  { label: 'h3', id: 'section-19', content: "为什么 default slot 里只放纯文本时角标会留在行内？" },
   { label: 'p', content: "组件通过检测 <code>default</code> slot 中元素子节点的数量来判断是否启用角位定位，纯文本节点不计入元素子节点。需要给一段文字叠加角标时，请用 <code>&lt;span></code> 等元素包裹文字。" },
-  { label: 'h3', id: 'section-19', content: "如何自定义角标颜色和屏幕阅读器播报文案？" },
-  { label: 'p', content: "角标配色由语义 token 控制，组件本身不提供颜色属性：背景取 <code>--wui-color-danger</code>，文字取 <code>--wui-color-on-danger</code>，描边取 <code>--wui-color-page</code>，在对应作用域覆盖这些 token 即可。无障碍方面，角标渲染为 <code>role=\"status\"</code> 活跃区域（<code>badge-hidden</code> 时不渲染），未设置 <code>aria-label</code> 时默认播报 <code>Unread</code>（<code>dot</code>）、<code>&lt;count> unread messages</code>（<code>count > 0</code>）或 <code>No unread messages</code>（<code>show-zero</code>）；设置 <code>aria-label</code>（支持 <code>{count}</code> 占位符）后会统一覆盖这三种状态。" }
+  { label: 'h3', id: 'section-20', content: "如何自定义角标颜色和屏幕阅读器播报文案？" },
+  { label: 'p', content: "角标配色由 CSS 变量控制，组件本身不提供颜色属性：背景优先取 <code>--wui-badge-bg</code>（默认回落 <code>--wui-color-danger</code>），文字取 <code>--wui-color-on-danger</code>，描边取 <code>--wui-color-page</code>，在对应作用域覆盖这些 token 即可。无障碍方面，角标渲染为 <code>role=\"status\"</code> 活跃区域（<code>badge-hidden</code> 时不渲染），未设置 <code>aria-label</code> 时默认播报 <code>Unread</code>（<code>dot</code>）、<code>&lt;count> unread messages</code>（<code>count > 0</code>）或 <code>No unread messages</code>（<code>show-zero</code>）；设置 <code>aria-label</code>（支持 <code>{count}</code> 占位符）后会统一覆盖这三种状态。" }
 ]
 
 export default meta

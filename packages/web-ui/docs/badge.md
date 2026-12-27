@@ -400,6 +400,14 @@ export default function Demo() {
 | --------- | ------------------------------------------------------------------ |
 | `default` | The decorated content; the badge is stacked on one of its corners. |
 
+### CSS Variables
+
+| Name                   | Description                                  | Default                            |
+| ---------------------- | -------------------------------------------- | ---------------------------------- |
+| `--wui-badge-bg`       | Background color of the badge and dot.       | `var(--wui-color-danger, #dc2626)` |
+| `--wui-badge-size`     | Minimum width and height of a numeric badge. | `18px`                             |
+| `--wui-badge-dot-size` | Diameter of the badge in `dot` mode.         | `8px`                              |
+
 ## FAQ
 
 ### How do badge-hidden, dot, count, and show-zero interact?
@@ -416,4 +424,4 @@ Corner positioning checks for element children in the `default` slot, so bare te
 
 ### How do I customize the badge colors and screen reader announcements?
 
-Badge colors are driven by semantic theme tokens rather than component props: `--wui-color-danger` for the background, `--wui-color-on-danger` for the text, and `--wui-color-page` for the outline. For accessibility, the badge renders a `role="status"` live region (omitted when `badge-hidden` is set) that defaults to `Unread` for `dot`, `<count> unread messages` for `count > 0`, and `No unread messages` for `show-zero`; set `aria-label` (supporting `{count}`) to override all three states.
+Badge colors are driven by CSS variables rather than component props: `--wui-badge-bg` for the background (falling back to `--wui-color-danger`), `--wui-color-on-danger` for the text, and `--wui-color-page` for the outline. For accessibility, the badge renders a `role="status"` live region (omitted when `badge-hidden` is set) that defaults to `Unread` for `dot`, `<count> unread messages` for `count > 0`, and `No unread messages` for `show-zero`; set `aria-label` (supporting `{count}`) to override all three states.

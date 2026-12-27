@@ -37,7 +37,7 @@ const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags
 const TEXTAREA_MAX_HEIGHT_3_ROWS = 63
 const PREVIEW_LEASE_KEY = 'replace-preview'
 const PREVIEW_PREPARE_DEBOUNCE_MS = 180
-const segmentedTriggerLabelClass = 'inline-flex w-[calc((100cqi_-_56px)/2)] items-center justify-center gap-1.5'
+const segmentedTriggerLabelClass = 'inline-flex items-center justify-center gap-1.5'
 const suffixActionButtonClass = '-my-[3.5px] -mr-2 shrink-0 [--wui-button-width:40px]'
 
 const props = withDefaults(
@@ -417,7 +417,8 @@ function handleSecondaryAction() {
 
     <div data-replace-dialog-body class="@container flex min-h-[268px] flex-col gap-3.5 text-left">
       <web-ui-segmented
-        class="shrink-0 self-center"
+        full
+        class="shrink-0"
         :value="targetType"
         :disabled="busy"
         aria-label="新来源类型"
