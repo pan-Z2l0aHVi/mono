@@ -6,6 +6,7 @@ import '@greypan/web-ui'
 
 import type { WebUiBadge, WebUiButton, WebUiIcon } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
 import type { AvailabilityFilter, ResourceKind, SortOption, SourceType } from '@/stores/library'
@@ -123,6 +124,12 @@ describe('Toolbar 筛选图标与折叠徽标（真实浏览器）', () => {
     expect(iconColor(active.icon), '筛选生效也不应染成 accent').not.toBe(accentColor(active.theme))
     expect(badgeState(active.badge)).toEqual({ hasBadge: false, hasDot: false, text: '', ariaLabel: null })
     expect(await innerButtonBackground(active.host, '筛选和排序'), '展开态 icon button 保持默认玻璃底色，不加深').toBe(
+      await innerButtonBackground(active.host, '搜索')
+    )
+    const filterButton = active.host.querySelector<WebUiButton>('web-ui-button[aria-label="筛选和排序"]')!
+    expect(filterButton.getAttribute('class') ?? '', '展开态不通过应用层 class 覆盖按钮变量').toBe('')
+    await userEvent.hover(filterButton)
+    expect(await innerButtonBackground(active.host, '筛选和排序'), '展开态悬停仍应加深背景').not.toBe(
       await innerButtonBackground(active.host, '搜索')
     )
 

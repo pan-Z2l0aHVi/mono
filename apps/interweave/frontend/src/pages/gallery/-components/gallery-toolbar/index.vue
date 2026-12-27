@@ -210,7 +210,6 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
                 aria-label="筛选和排序"
                 aria-controls="gallery-filter-panel"
                 :aria-expanded="filterOpen"
-                :class="filterOpen ? '[--wui-button-bg-active:var(--wui-color-surface-glass)]' : ''"
                 @click="emit('update:filterOpen', !filterOpen)"
               >
                 <web-ui-icon :icon="filterOpen ? lucideChevronUp : lucideListFilter" />

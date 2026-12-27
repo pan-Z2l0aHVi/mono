@@ -50,6 +50,18 @@ func layoutComets(
 		}
 	}
 
+	starTree := newCircleBVH(len(out.Stars) * 2)
+	for i, st := range out.Stars {
+		req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
+		starTree.insert(st.X, st.Y, req, i)
+	}
+	bucketTree := newCircleBVH(len(systemBuckets) * 2)
+	for i, sb := range systemBuckets {
+		bucketTree.insert(sb.centerX, sb.centerY, sb.coarseR, i)
+	}
+	cometReq := 2*cometVisualRadius + minBodyClearance
+	cometTree := newCircleBVH(len(cometResources) * 2)
+
 	cometOuterR := 0.0
 	twoPi := 2 * math.Pi
 	for idx, c := range cometResources {
@@ -107,7 +119,8 @@ func layoutComets(
 			cy := ex*sinR + ey*cosR
 
 			minClear := math.Inf(1)
-			for _, st := range out.Stars {
+			starTree.query(cx, cy, 0, func(item int) bool {
+				st := out.Stars[item]
 				req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
 				dx := cx - st.X
 				dy := cy - st.Y
@@ -116,13 +129,10 @@ func layoutComets(
 				if clear < minClear {
 					minClear = clear
 				}
-			}
-			for _, sb := range systemBuckets {
-				bdx := cx - sb.centerX
-				bdy := cy - sb.centerY
-				if bdx*bdx+bdy*bdy > sb.coarseR*sb.coarseR {
-					continue
-				}
+				return false
+			})
+			bucketTree.query(cx, cy, 0, func(item int) bool {
+				sb := systemBuckets[item]
 				for _, pl := range sb.planets {
 					pVisR := planetVisualRadius
 					if pl.Shared {
@@ -136,16 +146,18 @@ func layoutComets(
 						minClear = clear
 					}
 				}
-			}
-			cometReq := 2*cometVisualRadius + minBodyClearance
-			for _, prev := range out.Comets {
+				return false
+			})
+			cometTree.query(cx, cy, 0, func(item int) bool {
+				prev := out.Comets[item]
 				dx := cx - prev.X
 				dy := cy - prev.Y
 				clear := math.Sqrt(dx*dx+dy*dy) - cometReq
 				if clear < minClear {
 					minClear = clear
 				}
-			}
+				return false
+			})
 
 			if minClear >= 0 {
 				bestTheta = theta
@@ -187,6 +199,7 @@ func layoutComets(
 				AngularSpeed: omega,
 			},
 		})
+		cometTree.insert(bestX, bestY, cometReq, len(out.Comets)-1)
 		if ext := rApo + cometRadius + 60.0; ext > cometOuterR {
 			cometOuterR = ext
 		}

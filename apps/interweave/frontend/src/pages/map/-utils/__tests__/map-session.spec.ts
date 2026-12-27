@@ -31,6 +31,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     stars: [
       {
         tag_id: 'tag-a',
+        node_id: 'star:tag-a',
         name: 'Alpha',
         color: 'blue' as TagColor,
         system_id: 1,
@@ -47,6 +48,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
       },
       {
         tag_id: 'tag-b',
+        node_id: 'star:tag-b',
         name: 'Beta',
         color: 'pink' as TagColor,
         system_id: 1,
@@ -65,6 +67,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     planets: [
       {
         resource_id: 'res-1',
+        anchor_node_id: '',
         title: 'Shared Spec',
         kind: 'document' as ResourceKind,
         thumbnail_url: '',
@@ -285,6 +288,7 @@ describe('map/mapSession', () => {
         ...makeUniverse().planets,
         {
           resource_id: 'res-comet',
+          anchor_node_id: '',
           title: 'Loose Note',
           kind: 'file' as ResourceKind,
           thumbnail_url: '',

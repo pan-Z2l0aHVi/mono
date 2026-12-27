@@ -140,7 +140,7 @@ func planetIsRetrograde(resourceID string) bool {
 func planetAngularSpeed(semiMajor float64, profile orbitSpeedProfile, resourceID string, mainSpin float64) float64 {
 	base := keplerBaseSpeed(semiMajor, profile)
 	upper := planetUpperAngularSpeed(semiMajor, profile)
-	speed := math.Max(1e-4, math.Min(base*planetSpeedJitter(resourceID), upper))
+	speed := math.Max(1e-12, math.Min(base*planetSpeedJitter(resourceID), upper))
 	dir := mainSpin
 	if planetIsRetrograde(resourceID) {
 		dir = -dir
@@ -167,6 +167,11 @@ func normalizeSystemPlanetSpeeds(sys *systemWork) {
 	}
 	for i := range sys.pPlanets {
 		refs = append(refs, planetSpeedRef{orbit: &sys.pPlanets[i].Orbit, profile: pTypeOrbitSpeed})
+	}
+	for _, node := range sys.nodes {
+		for i := range node.pPlanets {
+			refs = append(refs, planetSpeedRef{orbit: &node.pPlanets[i].Orbit, profile: pTypeOrbitSpeed})
+		}
 	}
 	if len(refs) < 2 {
 		return
@@ -203,8 +208,15 @@ func normalizeSystemPlanetSpeeds(sys *systemWork) {
 		if ref.orbit.AngularSpeed < 0 {
 			dir = -1.0
 		}
-		ref.orbit.AngularSpeed = math.Max(1e-4, top*factors[rank]) * dir
+		ref.orbit.AngularSpeed = math.Max(1e-12, top*factors[rank]) * dir
 	}
+}
+
+func circleAngularSpeed(semiMajor, mass float64) float64 {
+	if semiMajor <= 0 || mass <= 0 {
+		return 0
+	}
+	return math.Sqrt(mass / (semiMajor * semiMajor * semiMajor))
 }
 
 // solveKeplerEccentricAnomaly 使用最多 8 步 Newton 迭代（|f| < 1e-12 早停）求解 M = E + e·sin(E)，

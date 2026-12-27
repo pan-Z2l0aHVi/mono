@@ -87,6 +87,7 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 		}
 		stars[i] = StarDTO{
 			TagID:          st.TagID,
+			NodeID:         st.NodeID,
 			Name:           meta.Name,
 			Color:          color,
 			SystemID:       st.SystemID,
@@ -103,6 +104,26 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 		}
 	}
 
+	nodes := make([]StarNodeDTO, len(layoutRes.Nodes))
+	for i, node := range layoutRes.Nodes {
+		nodes[i] = StarNodeDTO{
+			ID:             node.ID,
+			SystemID:       node.SystemID,
+			ParentID:       node.ParentID,
+			Kind:           node.Kind,
+			StarID:         node.StarID,
+			LeftID:         node.LeftID,
+			RightID:        node.RightID,
+			Mass:           node.Mass,
+			EnvelopeRadius: node.EnvelopeRadius,
+			LocalX:         node.LocalX,
+			LocalY:         node.LocalY,
+			AngularSpeed:   node.AngularSpeed,
+			X:              node.X,
+			Y:              node.Y,
+		}
+	}
+
 	planets := make([]PlanetDTO, len(layoutRes.Planets))
 	for i, pl := range layoutRes.Planets {
 		meta := resMetaByID[pl.ResourceID]
@@ -113,6 +134,7 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 			ThumbnailURL: topologyThumbnailURL(meta, s.urls),
 			Available:    meta.Available,
 			SystemID:     pl.SystemID,
+			AnchorNodeID: pl.AnchorNodeID,
 			StarIDs:      nonNilStrings(pl.StarIDs),
 			Shared:       pl.Shared,
 			X:            pl.X,
@@ -168,6 +190,7 @@ func (s *MapService) GetUniverse(ctx context.Context) (*UniverseDTO, error) {
 	return &UniverseDTO{
 		Systems:               systems,
 		Stars:                 stars,
+		Nodes:                 nodes,
 		Planets:               planets,
 		Comets:                comets,
 		GravityLinks:          gravityLinks,

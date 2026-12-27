@@ -986,8 +986,8 @@ describe('map/engine/renderer', () => {
           // 行星已去掉最外层白环，不再绘制 rimCutout 圆盘
           expect(planetCutouts).toHaveLength(0)
 
-          // 每颗行星的扇区/圆盘绘制半径严格等于各自的世界半径，没有任何屏幕最小尺寸保底
-          expect(planetDiscs).toHaveLength(Math.max(1, pl.starIds.length))
+          // 宏观 LOD 下共享行星也合批为单色圆点；绘制半径严格等于世界半径，没有任何屏幕最小尺寸保底
+          expect(planetDiscs).toHaveLength(1)
           for (const disc of planetDiscs) {
             expect(disc.r).toBeCloseTo(pl.radius, 5)
             expect(disc.r!).toBeLessThan(minStarWorldRadius)

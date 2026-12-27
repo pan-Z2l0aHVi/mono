@@ -555,6 +555,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
         thumbnail_url: primaryThumbnailUrl(res),
         available: isResourceAvailable(res),
         system_id: 0,
+        anchor_node_id: '',
         star_ids: [sw.tagId],
         shared: false,
         x: localPt.x,
@@ -825,6 +826,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
         thumbnail_url: primaryThumbnailUrl(res),
         available: isResourceAvailable(res),
         system_id: 0,
+        anchor_node_id: '',
         star_ids: tagIds,
         shared: true,
         x: pt.x,
@@ -929,6 +931,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
       starIds.push(sw.tagId)
       stars.push({
         tag_id: sw.tagId,
+        node_id: `star:${sw.tagId}`,
         name: sw.tag.name,
         color: sw.tag.color || TagColor.TagColorBlue,
         system_id: sys.id,
@@ -1051,6 +1054,7 @@ export function buildUniverseDTO(resources: ResourceDTO[]): UniverseDTO {
   return {
     systems,
     stars,
+    nodes: [],
     planets,
     comets,
     gravity_links: gravityLinks,

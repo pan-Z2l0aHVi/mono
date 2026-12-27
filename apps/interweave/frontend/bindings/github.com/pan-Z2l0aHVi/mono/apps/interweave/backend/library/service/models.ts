@@ -555,6 +555,7 @@ export class PlanetDTO {
     "thumbnail_url"?: string;
     "available": boolean;
     "system_id": number;
+    "anchor_node_id": string;
     "star_ids": string[];
     "shared": boolean;
     "x": number;
@@ -578,6 +579,9 @@ export class PlanetDTO {
         }
         if (!("system_id" in $$source)) {
             this["system_id"] = 0;
+        }
+        if (!("anchor_node_id" in $$source)) {
+            this["anchor_node_id"] = "";
         }
         if (!("star_ids" in $$source)) {
             this["star_ids"] = [];
@@ -605,14 +609,14 @@ export class PlanetDTO {
      * Creates a new PlanetDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): PlanetDTO {
-        const $$createField6_0 = $$createType8;
-        const $$createField11_0 = $$createType6;
+        const $$createField7_0 = $$createType8;
+        const $$createField12_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("star_ids" in $$parsedSource) {
-            $$parsedSource["star_ids"] = $$createField6_0($$parsedSource["star_ids"]);
+            $$parsedSource["star_ids"] = $$createField7_0($$parsedSource["star_ids"]);
         }
         if ("orbit" in $$parsedSource) {
-            $$parsedSource["orbit"] = $$createField11_0($$parsedSource["orbit"]);
+            $$parsedSource["orbit"] = $$createField12_0($$parsedSource["orbit"]);
         }
         return new PlanetDTO($$parsedSource as Partial<PlanetDTO>);
     }
@@ -1149,6 +1153,7 @@ export class SourceProbeResultDTO {
  */
 export class StarDTO {
     "tag_id": string;
+    "node_id": string;
     "name": string;
     "color": storage$0.TagColor;
     "system_id": number;
@@ -1167,6 +1172,9 @@ export class StarDTO {
     constructor($$source: Partial<StarDTO> = {}) {
         if (!("tag_id" in $$source)) {
             this["tag_id"] = "";
+        }
+        if (!("node_id" in $$source)) {
+            this["node_id"] = "";
         }
         if (!("name" in $$source)) {
             this["name"] = "";
@@ -1217,6 +1225,82 @@ export class StarDTO {
     static createFrom($$source: any = {}): StarDTO {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new StarDTO($$parsedSource as Partial<StarDTO>);
+    }
+}
+
+/**
+ * StarNodeDTO 表示层级多恒星树中的叶子或内部质心节点。
+ */
+export class StarNodeDTO {
+    "id": string;
+    "system_id": number;
+    "parent_id": string;
+    "kind": string;
+    "star_id": string;
+    "left_id": string;
+    "right_id": string;
+    "mass": number;
+    "envelope_radius": number;
+    "local_x": number;
+    "local_y": number;
+    "angular_speed": number;
+    "x": number;
+    "y": number;
+
+    /** Creates a new StarNodeDTO instance. */
+    constructor($$source: Partial<StarNodeDTO> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("system_id" in $$source)) {
+            this["system_id"] = 0;
+        }
+        if (!("parent_id" in $$source)) {
+            this["parent_id"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("star_id" in $$source)) {
+            this["star_id"] = "";
+        }
+        if (!("left_id" in $$source)) {
+            this["left_id"] = "";
+        }
+        if (!("right_id" in $$source)) {
+            this["right_id"] = "";
+        }
+        if (!("mass" in $$source)) {
+            this["mass"] = 0;
+        }
+        if (!("envelope_radius" in $$source)) {
+            this["envelope_radius"] = 0;
+        }
+        if (!("local_x" in $$source)) {
+            this["local_x"] = 0;
+        }
+        if (!("local_y" in $$source)) {
+            this["local_y"] = 0;
+        }
+        if (!("angular_speed" in $$source)) {
+            this["angular_speed"] = 0;
+        }
+        if (!("x" in $$source)) {
+            this["x"] = 0;
+        }
+        if (!("y" in $$source)) {
+            this["y"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StarNodeDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StarNodeDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StarNodeDTO($$parsedSource as Partial<StarNodeDTO>);
     }
 }
 
@@ -2111,6 +2195,7 @@ export class UniverseBoundsDTO {
 export class UniverseDTO {
     "systems": StarSystemDTO[];
     "stars": StarDTO[];
+    "nodes": StarNodeDTO[];
     "planets": PlanetDTO[];
     "comets": CometDTO[];
     "gravity_links": GravityLinkDTO[];
@@ -2128,6 +2213,9 @@ export class UniverseDTO {
         }
         if (!("stars" in $$source)) {
             this["stars"] = [];
+        }
+        if (!("nodes" in $$source)) {
+            this["nodes"] = [];
         }
         if (!("planets" in $$source)) {
             this["planets"] = [];
@@ -2169,7 +2257,8 @@ export class UniverseDTO {
         const $$createField2_0 = $$createType36;
         const $$createField3_0 = $$createType38;
         const $$createField4_0 = $$createType40;
-        const $$createField9_0 = $$createType41;
+        const $$createField5_0 = $$createType42;
+        const $$createField10_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systems" in $$parsedSource) {
             $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
@@ -2177,17 +2266,20 @@ export class UniverseDTO {
         if ("stars" in $$parsedSource) {
             $$parsedSource["stars"] = $$createField1_0($$parsedSource["stars"]);
         }
+        if ("nodes" in $$parsedSource) {
+            $$parsedSource["nodes"] = $$createField2_0($$parsedSource["nodes"]);
+        }
         if ("planets" in $$parsedSource) {
-            $$parsedSource["planets"] = $$createField2_0($$parsedSource["planets"]);
+            $$parsedSource["planets"] = $$createField3_0($$parsedSource["planets"]);
         }
         if ("comets" in $$parsedSource) {
-            $$parsedSource["comets"] = $$createField3_0($$parsedSource["comets"]);
+            $$parsedSource["comets"] = $$createField4_0($$parsedSource["comets"]);
         }
         if ("gravity_links" in $$parsedSource) {
-            $$parsedSource["gravity_links"] = $$createField4_0($$parsedSource["gravity_links"]);
+            $$parsedSource["gravity_links"] = $$createField5_0($$parsedSource["gravity_links"]);
         }
         if ("bounds" in $$parsedSource) {
-            $$parsedSource["bounds"] = $$createField9_0($$parsedSource["bounds"]);
+            $$parsedSource["bounds"] = $$createField10_0($$parsedSource["bounds"]);
         }
         return new UniverseDTO($$parsedSource as Partial<UniverseDTO>);
     }
@@ -2229,10 +2321,12 @@ const $$createType31 = StarSystemDTO.createFrom;
 const $$createType32 = $Create.Array($$createType31);
 const $$createType33 = StarDTO.createFrom;
 const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = PlanetDTO.createFrom;
+const $$createType35 = StarNodeDTO.createFrom;
 const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = CometDTO.createFrom;
+const $$createType37 = PlanetDTO.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = GravityLinkDTO.createFrom;
+const $$createType39 = CometDTO.createFrom;
 const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = UniverseBoundsDTO.createFrom;
+const $$createType41 = GravityLinkDTO.createFrom;
+const $$createType42 = $Create.Array($$createType41);
+const $$createType43 = UniverseBoundsDTO.createFrom;

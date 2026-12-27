@@ -1092,7 +1092,8 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 	if math.IsNaN(spanX) || math.IsInf(spanX, 0) || math.IsNaN(spanY) || math.IsInf(spanY, 0) {
 		t.Fatalf("invalid bounds: %+v", res.Bounds)
 	}
-	if spanX > 80000 || spanY > 80000 {
+	// 层级树下多星系统以子树包络逐级外扩，50 星稠密系统实测 span≈1.4e5；保留余量继续拦截布局爆炸。
+	if spanX > 200000 || spanY > 200000 {
 		t.Fatalf("dense multi-tag layout exploded: bounds span=%.0fx%.0f envR=%.0f maxSpiralT=%.2f",
 			spanX, spanY, res.SystemsEnvelopeRadius, res.MaxSpiralT)
 	}
@@ -1107,7 +1108,7 @@ func TestComputeUniverse_DenseMultiTagScale(t *testing.T) {
 		for j := i + 1; j < len(res.Stars); j++ {
 			sa, sb := res.Stars[i], res.Stars[j]
 			d := math.Hypot(sa.X-sb.X, sa.Y-sb.Y)
-			minD := sa.EnvelopeRadius + sb.EnvelopeRadius + innerCorridor - 2.0
+			minD := sa.EnvelopeRadius + sb.EnvelopeRadius + hierarchyCorridor - 1.0
 			if sa.SystemID == sb.SystemID && d < minD {
 				t.Fatalf("stars %s and %s envelopes overlap: dist=%.2f < %.2f", sa.TagID, sb.TagID, d, minD)
 			}

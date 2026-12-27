@@ -39,6 +39,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     stars: [
       {
         tag_id: 'tag-go',
+        node_id: 'star:tag-go',
         name: 'Golang',
         color: 'blue' as TagColor,
         system_id: 1,
@@ -55,6 +56,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
       },
       {
         tag_id: 'tag-design',
+        node_id: 'star:tag-design',
         name: 'Design',
         color: 'pink' as TagColor,
         system_id: 1,
@@ -73,6 +75,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     planets: [
       {
         resource_id: 'res-1',
+        anchor_node_id: '',
         title: 'Go 并发编程实战',
         kind: 'web' as ResourceKind,
         thumbnail_url: '',
@@ -494,6 +497,7 @@ describe('map page (universe view)', () => {
       stars: [
         {
           tag_id: 'tag-go',
+          node_id: 'star:tag-go',
           name: 'Golang',
           color: 'blue' as TagColor,
           system_id: 1,
@@ -512,6 +516,7 @@ describe('map page (universe view)', () => {
       planets: [
         {
           resource_id: 'res-1',
+          anchor_node_id: '',
           title: 'Go 并发编程实战',
           kind: 'web' as NonNullable<ResourceKind>,
           thumbnail_url: '',
