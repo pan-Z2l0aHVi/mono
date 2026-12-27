@@ -12,10 +12,10 @@ English | [简体中文](./README.CN.md)
 
 **Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/browser-kit/getting-started)
 
-- **Target runtime**: Modern browsers (`Chrome >= 111`, `Edge >= 111`, `Safari / iOS >= 16.4`, `Firefox >= 128`).
-- **Zero framework lock-in**: No React, Vue, or Angular runtime dependency.
-- **ESM-only & tree-shakable**: Published as unbundled ES modules with `"sideEffects": false` and subpath exports (`@greypan/browser-kit/<module>`).
-- **Full TypeScript types**: Bundled `.d.ts` declarations for the root entry and every subpath.
+- Targets modern browsers (`Chrome >= 111`, `Edge >= 111`, `Safari / iOS >= 16.4`, `Firefox >= 128`).
+- Works without React, Vue, or Angular.
+- Published as native ES modules with `"sideEffects": false` and subpath exports (`@greypan/browser-kit/<module>`).
+- Ships `.d.ts` declarations for the root entry and every subpath.
 
 ## Install
 
@@ -119,20 +119,20 @@ stop()
 | `@greypan/browser-kit/tracker`         | `defineTracker`, `defineBatchTrack`, `defineOfflineRestore`, `defineLastWords`, `definePageErrors` | Composable telemetry queue with batching, 64 KB splitting, offline resume, exit flush, page errors   | [`docs/tracker.md`](./docs/tracker.md)         |
 | `@greypan/browser-kit/env`             | `env`, `canUseDOM`, `isBrowserOrWorker`                                                            | Dynamic DOM/worker runtime guards and lazy UA/feature flags (OS, browser, WebView, iframe, PWA, SSR) | [`docs/env.md`](./docs/env.md)                 |
 | `@greypan/browser-kit/dom`             | `getViewportSize`, `getRootScrollTop`, `getRootScrollLeft`                                         | Viewport size and root scroll offsets with SSR fallbacks                                             | [`docs/dom.md`](./docs/dom.md)                 |
-| `@greypan/browser-kit/expanding-field` | `bindExpandingField` (`ExpandingFieldBinding`, `ExpandingFieldHandle`)                             | Focus, outside-blur, sibling-control click, and Escape dismissal for expandable toolbar fields       | —                                              |
+| `@greypan/browser-kit/expanding-field` | `bindExpandingField` (`ExpandingFieldBinding`, `ExpandingFieldHandle`)                             | Focus, outside-blur, sibling-control click, and Escape dismissal for expandable toolbar fields       | -                                              |
 | `@greypan/browser-kit/file`            | `downloadFile`, `getImageInfo`, `isValidBase64`, `base64ToFile`, `fileToBase64`, `isSameFileType`  | Streamed file download with progress, image size, Base64 conversion, and magic-number type checks    | [`docs/file.md`](./docs/file.md)               |
 | `@greypan/browser-kit/copy`            | `copyToClipboard`                                                                                  | Clipboard writes for strings and `Blob`s with MIME support and fallback                              | [`docs/copy.md`](./docs/copy.md)               |
 | `@greypan/browser-kit/history-nav`     | `defineHistoryNav`                                                                                 | Read-only same-document navigation stack (`canGoBack`, `canGoForward`, `entries()`)                  | [`docs/history-nav.md`](./docs/history-nav.md) |
 
 ## Compatibility and boundaries
 
-- **SSR behavior**: `dom` helpers return `0` / `{ width: 0, height: 0 }`, `defineHistoryNav()` returns a no-op instance, all `env` getters read safely without throwing even when `navigator` is undefined (`env.isSsr` and `env.isDesktop` return `true`, all other flags return `false`), `storage` reads/writes/`watch()` degrade without throwing, and tracker lifecycle plugins (`defineLastWords`, `defineOfflineRestore`, `definePageErrors`) no-op while keeping `stop()`. Browser-only operations (`file`, `copy`) require a browser environment.
-- **Restricted storage & quota**: In private browsing or sandboxed iframes where `localStorage` / `sessionStorage` throws `SecurityError`, `storage.set()` returns `false` and `storage.get()` returns the default value. On `QuotaExceededError`, `storage.set()` automatically purges expired keys in the namespace and retries once. `defineTracker()` falls back to an in-memory outbox if persistence fails (at-least-once delivery semantics).
-- **Cross-tab `storage.watch()`**: Native `storage` events only fire in other tabs on the same origin, never in the tab that called `set()`. Use `BroadcastChannel` or application state for same-tab notifications.
-- **Tracker transport & CORS**: The default transport tries `navigator.sendBeacon()` first and falls back to `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })`. Both send a JSON string as `text/plain` to avoid CORS preflight requests. Pass a custom `transport` option to `defineTracker()` to replace it.
-- **Multiple trackers on one origin**: Pass a distinct `persistenceKey` to each `defineTracker()` call so their `localStorage` outbox keys (`tracker:queue:<persistenceKey>`) do not collide.
-- **Clipboard fallback**: `copyToClipboard()` delegates to `copy-to-clipboard`, using `navigator.clipboard` in secure contexts and falling back to `document.execCommand('copy')`. When given a `Blob`, it reads the text and infers the MIME type from `options.format || blob.type || 'text/plain'`.
-- **History navigation scope**: `defineHistoryNav()` is an idempotent singleton that tracks same-document navigation (`pushState`, `replaceState`, `popstate`, `hashchange`) in a sidecar stack persisted to `sessionStorage` (falling back to memory if blocked), without writing to `history.state`. Cross-document loads and `'reload'` detection are out of scope. Call `dispose()` to restore native `history.pushState` and `history.replaceState`.
+- In SSR, `dom` helpers return `0` or `{ width: 0, height: 0 }`, `defineHistoryNav()` returns a no-op instance, and `env` getters read safely without throwing (`env.isSsr` and `env.isDesktop` return `true`, all other flags return `false`). `storage` reads, writes, and `watch()` fail silently, and tracker lifecycle plugins (`defineLastWords`, `defineOfflineRestore`, `definePageErrors`) do nothing while keeping `stop()`. Browser-only modules (`file`, `copy`) require a browser environment.
+- In private browsing or sandboxed iframes where `localStorage` or `sessionStorage` throws `SecurityError`, `storage.set()` returns `false` and `storage.get()` returns the default value. On `QuotaExceededError`, `storage.set()` clears expired keys in the current namespace and retries once. `defineTracker()` falls back to an in-memory outbox if persistence fails (at-least-once delivery).
+- Native `storage` events only fire in other tabs on the same origin, never in the tab that called `set()`. Use `BroadcastChannel` or app state for same-tab updates.
+- The default tracker transport tries `navigator.sendBeacon()` first, then falls back to `fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })`. Both send JSON as `text/plain` to skip CORS preflight. Pass a custom `transport` to `defineTracker()` to override this.
+- When running multiple trackers on one origin, give each `defineTracker()` call a distinct `persistenceKey` so their `localStorage` keys (`tracker:queue:<persistenceKey>`) do not collide.
+- `copyToClipboard()` delegates to `copy-to-clipboard`, using `navigator.clipboard` in secure contexts and falling back to `document.execCommand('copy')`. For a `Blob`, it reads the text and picks the MIME type from `options.format || blob.type || 'text/plain'`.
+- `defineHistoryNav()` is an idempotent singleton that tracks same-document navigation (`pushState`, `replaceState`, `popstate`, `hashchange`) in its own stack saved to `sessionStorage` (or memory if blocked), without touching `history.state`. Cross-document loads and `'reload'` detection are out of scope. Call `dispose()` to restore native `history.pushState` and `history.replaceState`.
 
 > Runtime-agnostic helpers such as `definePlugin`, `parseUrl`, `formatFileSize`, and `debounce` live in [`@greypan/js-kit`](../js-kit/README.md).
 

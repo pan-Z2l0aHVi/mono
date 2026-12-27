@@ -113,8 +113,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"./docs/vite.md\">Vite</a> — Module graph invalidation, debounce behavior, and monorepo <code>fs.allow</code>" },
-    { label: 'li', content: "<a href=\"./docs/webpack.md\">Webpack</a> — <code>contextDependencies</code>, Dev Server settings, and Vite differences" }
+    { label: 'li', content: "<a href=\"./docs/vite.md\">Vite</a>: Module graph invalidation, debounce behavior, and monorepo <code>fs.allow</code>" },
+    { label: 'li', content: "<a href=\"./docs/webpack.md\">Webpack</a>: <code>contextDependencies</code>, Dev Server settings, and Vite differences" }
     ]
   },
   { label: 'h2', id: 'section-10', content: "License" },

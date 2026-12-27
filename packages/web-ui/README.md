@@ -54,7 +54,7 @@ import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/input'
 ```
 
-When using on-demand imports, also import imperative APIs (such as `toast`, `imagePreview`, and `shake`) from their `@greypan/web-ui/components/*` subpaths—value imports from the root `@greypan/web-ui` barrel pull in all component registrations via side effects (`import type` is unaffected). For Vite 8+ (Rolldown) projects, `@greypan/web-ui/vite` also exports `webUiCodeSplittingGroups()` to consolidate shared runtime chunks.
+When using on-demand imports, also import imperative APIs (such as `toast`, `imagePreview`, and `shake`) from their `@greypan/web-ui/components/*` subpaths. Value imports from the root `@greypan/web-ui` entry pull in all component registrations via side effects, while `import type` does not. For Vite 8+ (Rolldown) projects, `@greypan/web-ui/vite` exports `webUiCodeSplittingGroups()` to group shared runtime chunks.
 
 ### Framework version support
 
@@ -315,9 +315,9 @@ Import `@greypan/web-ui/classes.css` once in your application entry to use the s
 import '@greypan/web-ui/classes.css'
 ```
 
-- **`.wui-glass`**: Frosted glass surface with backdrop blur, saturation, and subtle border highlight. Customize via `--wui-glass-blur` (`8px`), `--wui-glass-saturation` (`160%`), `--wui-glass-brightness` (`1.06`), and `--wui-glass-shadow`.
-- **`.wui-glow`**: Pure-CSS dual-stage progressive blur and scrim backdrop behind a container. Use `.wui-glow` alone for radial center-outward diffusion, or pair with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for directional edge glow.
-- **`.wui-no-select` / `.wui-selectable`**: Zero-specificity (`:where()`) selection utilities pairing `user-select` with `-webkit-touch-callout` so interactive chrome stays non-selectable while nested content text can opt back into selection.
+- `.wui-glass` adds a frosted glass background with blur, saturation, and an inner highlight border. Customize it with `--wui-glass-blur` (`8px`), `--wui-glass-saturation` (`160%`), `--wui-glass-brightness` (`1.06`), and `--wui-glass-shadow`.
+- `.wui-glow` creates a progressive blur backdrop with CSS only. Use `.wui-glow` alone for radial diffusion from the center, or pair it with `.wui-glow-bottom`, `.wui-glow-top`, `.wui-glow-left`, or `.wui-glow-right` for a directional edge glow.
+- `.wui-no-select` and `.wui-selectable` control text selection with zero-specificity `:where()` rules. Both set `user-select` and `-webkit-touch-callout` so controls stay non-selectable while nested text can still be copied.
 
 ### Glow tokens
 
@@ -337,8 +337,8 @@ import '@greypan/web-ui/classes.css'
 
 All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, and `@greypan/web-ui/vite`) are safe to import in a DOM-less Node.js ESM environment without throwing `ReferenceError`.
 
-- **Imperative APIs on the server**: Calls such as `toast(...)` and its helpers (`toast.success`, `toast.info`, `toast.warning`, `toast.error`, `toast.close`, `toast.clear`) safely no-op when `document` / `window` are unavailable.
-- **Custom element registration & hydration**: Custom elements are registered only in the browser when component modules evaluate there. During SSR, frameworks render the `<web-ui-*>` host tags into HTML, and the browser upgrades and hydrates them once the client bundle loads.
+- Calling `toast(...)` or its helpers (`toast.success`, `toast.info`, `toast.warning`, `toast.error`, `toast.close`, `toast.clear`) on the server does nothing when `document` or `window` is missing.
+- Custom elements register only in the browser. During SSR, frameworks render the `<web-ui-*>` tags into HTML, and the browser upgrades them once the client bundle loads.
 
 ## Additional exports
 
@@ -348,7 +348,7 @@ For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install
 
 ## Agent Skill
 
-This repository ships the `greypan-ui` Agent Skill for AI coding agents working on projects that depend on `@greypan/web-ui` or explicitly reference `@greypan/web-ui` / `greypan-ui`. It provides minimal technical contracts and a default aesthetic baseline for overlays and grouped containers while leaving main-page layout and creative direction unconstrained.
+If you build pages with an AI coding agent, install the companion `greypan-ui` skill. It teaches the agent how to use `@greypan/web-ui` components, CSS tokens, and common interaction patterns so it writes clean, consistent interfaces without rework.
 
 ### Install and update
 
@@ -356,25 +356,23 @@ This repository ships the `greypan-ui` Agent Skill for AI coding agents working 
 npx skills add pan-Z2l0aHVi/mono --skill greypan-ui
 ```
 
-Installed skills track the `main` branch and can be updated later with:
+This command installs from the GitHub repository and does not accept an npm package name. Installed skills track the `main` branch. Run this command to update later:
 
 ```sh
 npx skills update
 ```
 
-`npx skills add` installs from a GitHub repository source rather than an npm package name.
-
 ### What it covers
 
-- **Hard contracts**: Public `--wui-*` tokens only (no `--wui-internal-*`), importing `@greypan/web-ui/classes.css` in `layer(components)` after Tailwind, wiring Tailwind `dark:` / `motion-reduce:` to `web-ui-theme`, `controlled` `web-ui-dialog` / `web-ui-drawer` with `event.target === event.currentTarget`, Vue `.prop` bindings / `portal` / `event.composedPath()`, and accessibility labels.
-- **Default aesthetic baseline**: `Elevated Grouped` surface hierarchy, frosted glass overlay cards, grouped cards with `inset hairline` dividers, neutral `state layer`, `focus-ring budget`, and narrow-viewport bottom-sheet `Drawer` adaptation.
-- **Unrestricted areas**: Main-page layout, information architecture, visual tone, and framework/state architecture remain completely open.
+- Correct component and styling setup. It keeps the agent on public `--wui-*` tokens, loads `@greypan/web-ui/classes.css` in the right cascade order, wires Tailwind dark mode and reduced motion to `web-ui-theme`, and avoids common Vue and React binding mistakes for controlled dialogs and drawers.
+- Default patterns for common UI pieces. It includes practical examples for grouped cards, frosted overlays, context menus, mobile bottom sheets, and focus outlines so generated screens stay consistent.
+- Room for your own design. It only guides component usage and leaves page layout, visual tone, and state management up to you.
 
 ### Source and references
 
-- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md): Entry rules, hard contracts, default aesthetic baseline, unrestricted zones, and pre-delivery checklist.
-- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md): Public `--wui-*` token role index, `Elevated Grouped` elevation hierarchy, and Tailwind v4 `global.css` wiring template.
-- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md): Controlled `Dialog` / `Drawer` / grouped card / mobile bottom sheet / `ContextMenu` recipes and Vue vs. React binding cheatsheet.
+- [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md) holds the main rules and pre-delivery checklist.
+- [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md) lists public `--wui-*` tokens, light and dark elevation pairing, and a Tailwind v4 setup template.
+- [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md) provides code examples for controlled dialogs, drawers, grouped cards, mobile bottom sheets, context menus, and Vue versus React bindings.
 
 ## License
 

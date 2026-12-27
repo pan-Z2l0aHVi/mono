@@ -8,7 +8,7 @@ const meta = [
   {
     label: 'blockquote',
     children: [
-    { label: 'p', content: "Framework-agnostic same-origin iframe codeblock sandbox: universal protocol core, headless host SDK, guest client runtime, and Vite code-splitting plugin." }
+    { label: 'p', content: "Framework-free same-origin iframe code sandbox with a shared protocol, host SDK, iframe client runtime, and Vite code-splitting plugin." }
     ]
   },
   { label: 'p', content: "English | <a href=\"./README.CN.md\">简体中文</a>" },
@@ -20,20 +20,20 @@ const meta = [
     {
       label: 'li',
       children: [
-      { label: 'p', content: "<strong>Layered SDK architecture</strong>:" },
+      { label: 'p', content: "Four focused entry points:" },
       {
         label: 'ul',
         children: [
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox/core</code>: Platform-agnostic protocol types, runtime guards, URL builders, height clamping, and safe console serialization." },
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox</code>: Headless Host SDK (<code>createSandboxHost</code> &amp; <code>defineSandboxHost</code>) with single-call <code>attach(frame)</code> lifecycle, <code>withAutoHeight</code>, <code>withLoadTimeout</code>, and <code>withHostConsoleBridge</code>." },
-        { label: 'li', content: "<code>@greypan/codeblock-sandbox/client</code>: Guest iframe runtime (<code>mountSandboxClient</code> &amp; <code>defineSandboxClient</code>) with one-time URL parameter snapshotting, <code>ResizeObserver</code>, error capture, and <code>withClientConsoleBridge</code>." },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox/core</code>: Shared protocol types and guards, URL helpers, height clamping, and safe console serialization." },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox</code>: Headless host SDK (<code>createSandboxHost</code> and <code>defineSandboxHost</code>) with single-call <code>attach(frame)</code>, auto-height, load timeouts, and console bridging." },
+        { label: 'li', content: "<code>@greypan/codeblock-sandbox/client</code>: Iframe client runtime (<code>mountSandboxClient</code> and <code>defineSandboxClient</code>) with one-time URL param snapshotting, <code>ResizeObserver</code>, error capture, and <code>withClientConsoleBridge</code>." },
         { label: 'li', content: "<code>@greypan/codeblock-sandbox/vite</code>: Vite plugin (<code>codeblockSandbox</code>) for on-demand chunk splitting and sandbox HTML generation." }
         ]
       }
       ]
     },
-    { label: 'li', content: "<strong>Composable via <code>@greypan/js-kit</code> <code>definePlugin</code></strong>: Use <code>createSandboxHost</code> / <code>mountSandboxClient</code> out of the box, or compose custom capabilities with <code>defineSandboxHost</code> / <code>defineSandboxClient</code>." },
-    { label: 'li', content: "<strong>Automatic console negotiation</strong>: Enable <code>consoleBridge: true</code> (or <code>{ onConsole }</code>) on the Host to automatically negotiate <code>console=1</code> with the Guest without touching the Vite config." }
+    { label: 'li', content: "Composable with <code>definePlugin</code> from <code>@greypan/js-kit</code>. Use <code>createSandboxHost</code> and <code>mountSandboxClient</code> for standard setups, or switch to <code>defineSandboxHost</code> and <code>defineSandboxClient</code> to add custom plugins." },
+    { label: 'li', content: "Opt-in console bridging. Enabling <code>consoleBridge: true</code> (or <code>{ onConsole }</code>) on the host appends <code>console=1</code> so the iframe only intercepts logs when requested, with no Vite config changes." }
     ]
   },
   { label: 'h2', id: 'section-3', content: "Install" },
@@ -112,9 +112,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"./docs/host.md\">Host SDK</a> — <code>createSandboxHost</code>, single-call <code>attach</code>, <code>withLoadTimeout</code>, and <code>withHostConsoleBridge</code>" },
-    { label: 'li', content: "<a href=\"./docs/client.md\">Client Runtime</a> — <code>mountSandboxClient</code>, deferred <code>ready</code> handshake, and <code>withClientConsoleBridge</code>" },
-    { label: 'li', content: "<a href=\"./docs/vite.md\">Vite Plugin</a> — Custom <code>entries</code>, <code>*.meta.js</code> scanning, and <code>clientEntry</code> normalization" }
+    { label: 'li', content: "<a href=\"./docs/host.md\">Host SDK</a>: <code>createSandboxHost</code>, single-call <code>attach</code>, <code>withLoadTimeout</code>, and <code>withHostConsoleBridge</code>" },
+    { label: 'li', content: "<a href=\"./docs/client.md\">Client runtime</a>: <code>mountSandboxClient</code>, deferred <code>ready</code> handshake, and <code>withClientConsoleBridge</code>" },
+    { label: 'li', content: "<a href=\"./docs/vite.md\">Vite plugin</a>: Custom <code>entries</code>, <code>*.meta.js</code> scanning, and <code>clientEntry</code> normalization" }
     ]
   },
   { label: 'h2', id: 'section-10', content: "License" },

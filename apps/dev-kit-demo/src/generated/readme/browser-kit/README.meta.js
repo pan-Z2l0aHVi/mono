@@ -16,10 +16,10 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>Target runtime</strong>: Modern browsers (<code>Chrome >= 111</code>, <code>Edge >= 111</code>, <code>Safari / iOS >= 16.4</code>, <code>Firefox >= 128</code>)." },
-    { label: 'li', content: "<strong>Zero framework lock-in</strong>: No React, Vue, or Angular runtime dependency." },
-    { label: 'li', content: "<strong>ESM-only &amp; tree-shakable</strong>: Published as unbundled ES modules with <code>\"sideEffects\": false</code> and subpath exports (<code>@greypan/browser-kit/&lt;module></code>)." },
-    { label: 'li', content: "<strong>Full TypeScript types</strong>: Bundled <code>.d.ts</code> declarations for the root entry and every subpath." }
+    { label: 'li', content: "Targets modern browsers (<code>Chrome >= 111</code>, <code>Edge >= 111</code>, <code>Safari / iOS >= 16.4</code>, <code>Firefox >= 128</code>)." },
+    { label: 'li', content: "Works without React, Vue, or Angular." },
+    { label: 'li', content: "Published as native ES modules with <code>\"sideEffects\": false</code> and subpath exports (<code>@greypan/browser-kit/&lt;module></code>)." },
+    { label: 'li', content: "Ships <code>.d.ts</code> declarations for the root entry and every subpath." }
     ]
   },
   { label: 'h2', id: 'section-2', content: "Install" },
@@ -92,7 +92,7 @@ const meta = [
       { label: 'td', content: "<code>@greypan/browser-kit/expanding-field</code>" },
       { label: 'td', content: "<code>bindExpandingField</code> (<code>ExpandingFieldBinding</code>, <code>ExpandingFieldHandle</code>)" },
       { label: 'td', content: "Focus, outside-blur, sibling-control click, and Escape dismissal for expandable toolbar fields" },
-      { label: 'td', content: "—" }
+      { label: 'td', content: "" }
       ]
     },
     {
@@ -128,13 +128,13 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>SSR behavior</strong>: <code>dom</code> helpers return <code>0</code> / <code>{ width: 0, height: 0 }</code>, <code>defineHistoryNav()</code> returns a no-op instance, all <code>env</code> getters read safely without throwing even when <code>navigator</code> is undefined (<code>env.isSsr</code> and <code>env.isDesktop</code> return <code>true</code>, all other flags return <code>false</code>), <code>storage</code> reads/writes/<code>watch()</code> degrade without throwing, and tracker lifecycle plugins (<code>defineLastWords</code>, <code>defineOfflineRestore</code>, <code>definePageErrors</code>) no-op while keeping <code>stop()</code>. Browser-only operations (<code>file</code>, <code>copy</code>) require a browser environment." },
-    { label: 'li', content: "<strong>Restricted storage &amp; quota</strong>: In private browsing or sandboxed iframes where <code>localStorage</code> / <code>sessionStorage</code> throws <code>SecurityError</code>, <code>storage.set()</code> returns <code>false</code> and <code>storage.get()</code> returns the default value. On <code>QuotaExceededError</code>, <code>storage.set()</code> automatically purges expired keys in the namespace and retries once. <code>defineTracker()</code> falls back to an in-memory outbox if persistence fails (at-least-once delivery semantics)." },
-    { label: 'li', content: "<strong>Cross-tab <code>storage.watch()</code></strong>: Native <code>storage</code> events only fire in other tabs on the same origin, never in the tab that called <code>set()</code>. Use <code>BroadcastChannel</code> or application state for same-tab notifications." },
-    { label: 'li', content: "<strong>Tracker transport &amp; CORS</strong>: The default transport tries <code>navigator.sendBeacon()</code> first and falls back to <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>. Both send a JSON string as <code>text/plain</code> to avoid CORS preflight requests. Pass a custom <code>transport</code> option to <code>defineTracker()</code> to replace it." },
-    { label: 'li', content: "<strong>Multiple trackers on one origin</strong>: Pass a distinct <code>persistenceKey</code> to each <code>defineTracker()</code> call so their <code>localStorage</code> outbox keys (<code>tracker:queue:&lt;persistenceKey></code>) do not collide." },
-    { label: 'li', content: "<strong>Clipboard fallback</strong>: <code>copyToClipboard()</code> delegates to <code>copy-to-clipboard</code>, using <code>navigator.clipboard</code> in secure contexts and falling back to <code>document.execCommand('copy')</code>. When given a <code>Blob</code>, it reads the text and infers the MIME type from <code>options.format || blob.type || 'text/plain'</code>." },
-    { label: 'li', content: "<strong>History navigation scope</strong>: <code>defineHistoryNav()</code> is an idempotent singleton that tracks same-document navigation (<code>pushState</code>, <code>replaceState</code>, <code>popstate</code>, <code>hashchange</code>) in a sidecar stack persisted to <code>sessionStorage</code> (falling back to memory if blocked), without writing to <code>history.state</code>. Cross-document loads and <code>'reload'</code> detection are out of scope. Call <code>dispose()</code> to restore native <code>history.pushState</code> and <code>history.replaceState</code>." }
+    { label: 'li', content: "In SSR, <code>dom</code> helpers return <code>0</code> or <code>{ width: 0, height: 0 }</code>, <code>defineHistoryNav()</code> returns a no-op instance, and <code>env</code> getters read safely without throwing (<code>env.isSsr</code> and <code>env.isDesktop</code> return <code>true</code>, all other flags return <code>false</code>). <code>storage</code> reads, writes, and <code>watch()</code> fail silently, and tracker lifecycle plugins (<code>defineLastWords</code>, <code>defineOfflineRestore</code>, <code>definePageErrors</code>) do nothing while keeping <code>stop()</code>. Browser-only modules (<code>file</code>, <code>copy</code>) require a browser environment." },
+    { label: 'li', content: "In private browsing or sandboxed iframes where <code>localStorage</code> or <code>sessionStorage</code> throws <code>SecurityError</code>, <code>storage.set()</code> returns <code>false</code> and <code>storage.get()</code> returns the default value. On <code>QuotaExceededError</code>, <code>storage.set()</code> clears expired keys in the current namespace and retries once. <code>defineTracker()</code> falls back to an in-memory outbox if persistence fails (at-least-once delivery)." },
+    { label: 'li', content: "Native <code>storage</code> events only fire in other tabs on the same origin, never in the tab that called <code>set()</code>. Use <code>BroadcastChannel</code> or app state for same-tab updates." },
+    { label: 'li', content: "The default tracker transport tries <code>navigator.sendBeacon()</code> first, then falls back to <code>fetch(url, { method: 'POST', keepalive: true, mode: 'no-cors' })</code>. Both send JSON as <code>text/plain</code> to skip CORS preflight. Pass a custom <code>transport</code> to <code>defineTracker()</code> to override this." },
+    { label: 'li', content: "When running multiple trackers on one origin, give each <code>defineTracker()</code> call a distinct <code>persistenceKey</code> so their <code>localStorage</code> keys (<code>tracker:queue:&lt;persistenceKey></code>) do not collide." },
+    { label: 'li', content: "<code>copyToClipboard()</code> delegates to <code>copy-to-clipboard</code>, using <code>navigator.clipboard</code> in secure contexts and falling back to <code>document.execCommand('copy')</code>. For a <code>Blob</code>, it reads the text and picks the MIME type from <code>options.format || blob.type || 'text/plain'</code>." },
+    { label: 'li', content: "<code>defineHistoryNav()</code> is an idempotent singleton that tracks same-document navigation (<code>pushState</code>, <code>replaceState</code>, <code>popstate</code>, <code>hashchange</code>) in its own stack saved to <code>sessionStorage</code> (or memory if blocked), without touching <code>history.state</code>. Cross-document loads and <code>'reload'</code> detection are out of scope. Call <code>dispose()</code> to restore native <code>history.pushState</code> and <code>history.replaceState</code>." }
     ]
   },
   {

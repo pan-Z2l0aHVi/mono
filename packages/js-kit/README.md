@@ -12,9 +12,9 @@ English | [简体中文](./README.CN.md)
 
 **Online Docs:** [Dev Kit Demo](https://greypan.com/mono/dev-kit-demo/js-kit/getting-started)
 
-- **Zero framework dependencies**: Runtime-agnostic code with no DOM or UI framework bindings; works in browsers, Node.js (`>=20.11.0`), and workers.
-- **ESM-only & tree-shakable**: Published as native ES modules with `"sideEffects": false` and per-module subpath exports.
-- **Strict TypeScript types**: Full inference across plugin chains, `Result` helpers, and compile-time utility types.
+- Works in browsers, Node.js (`>=20.11.0`), and workers with no DOM or UI framework dependency.
+- Published as native ES modules with `"sideEffects": false` and per-module subpath exports.
+- Full TypeScript inference across plugin chains, `Result` helpers, and compile-time utility types.
 
 ## Installation
 
@@ -38,7 +38,7 @@ yarn add @greypan/js-kit
 
 ### Composing plugins
 
-`definePlugin` creates a lazy builder. Chain `.use()` to layer capabilities—each plugin receives the accumulated output as `ctx` and can override earlier methods—then call `.make()` to build the instance.
+`definePlugin` creates a lazy builder. Chain `.use()` to layer capabilities. Each plugin receives the previous output as `ctx` and can override earlier methods. Call `.make()` at the end to build the instance.
 
 ```ts
 import { definePlugin } from '@greypan/js-kit/plugin-system'
@@ -79,7 +79,7 @@ if (port.ok) {
 
 ## Subpath exports
 
-Import from the root entry `@greypan/js-kit` for everything, or import individual modules by subpath to narrow your bundle surface:
+Import everything from `@greypan/js-kit`, or import individual modules by subpath to keep your bundle smaller:
 
 ```ts
 // Root entry: all modules + `rust` namespace
@@ -109,11 +109,11 @@ All module directories (`plugin-system`, `url`, `date`, `number`, `string`, `tim
 
 ## Usage notes
 
-- **Queues and batching**: `defineBatchQueue` adds microtask/macrotask/delay windows, `maxBatchSize`, `maxInFlight`, per-item result mode, and void mode with `onBatchError`. `defineConsumeQueue` is a single-item FIFO queue that marks items done upon handoff, while `defineAckQueue` removes an item only after `onConsume` fulfills—failed items stay queued without blocking subsequent items and retry on `resume()` or `flush()`. Both single-item queues accept a synchronous `onPersist` hook (persist-before-commit).
-- **Relative URLs**: `parseUrl` and `stringifyUrl` handle full URLs, root-relative paths (`/api/items?page=1`), and protocol-relative URLs (`//cdn.example.com/a.js`) without throwing on a missing origin. `stringifyUrl` omits `null`/`undefined` query values by default (`omitNil = true`).
-- **Timers**: `debounce(fn, options)` returns a controller object (`{ call, cancel, flush, isPending, cachedValue }`) supporting `waitMs`, `maxWaitMs`, and `timing` (`'trailing' | 'leading' | 'both'`). `defineControllableInterval` returns a plugin whose instance exposes `start()`, `pause()`, `resume()`, `stop()`, and `tick(delay)`, preserving remaining time across pauses.
-- **Fire-and-forget calls**: `safeCall(fn, { onError })` catches both synchronous throws and rejected promises, and suppresses errors thrown inside `onError` itself—useful in cleanup hooks and event listeners.
-- **Compile-time types**: Imports from `@greypan/js-kit/utility-types` emit zero runtime JavaScript.
+- `defineBatchQueue` supports microtask, macrotask, and delay windows, along with `maxBatchSize`, `maxInFlight`, per-item results, and a void mode with `onBatchError`. `defineConsumeQueue` is a single-item FIFO queue that treats items as done once handed off. `defineAckQueue` only removes an item after `onConsume` resolves; failed items stay queued without blocking later ones and retry on `resume()` or `flush()`. Both single-item queues accept a synchronous `onPersist` hook that persists before updating memory.
+- `parseUrl` and `stringifyUrl` handle full URLs, root-relative paths (`/api/items?page=1`), and protocol-relative URLs (`//cdn.example.com/a.js`) without throwing when an origin is missing. `stringifyUrl` drops `null` and `undefined` query values by default (`omitNil = true`).
+- `debounce(fn, options)` returns a controller (`{ call, cancel, flush, isPending, cachedValue }`) with `waitMs`, `maxWaitMs`, and `timing` (`'trailing' | 'leading' | 'both'`). `defineControllableInterval` returns a plugin whose instance exposes `start()`, `pause()`, `resume()`, `stop()`, and `tick(delay)`, preserving remaining time across pauses.
+- `safeCall(fn, { onError })` catches both sync throws and rejected promises, and suppresses errors thrown inside `onError` itself. It works well in cleanup hooks and event listeners.
+- Imports from `@greypan/js-kit/utility-types` emit zero runtime JavaScript.
 
 > Looking for browser-specific helpers (storage, telemetry tracking, environment detection, DOM, files, clipboard, history)? See [`@greypan/browser-kit`](../browser-kit/README.md).
 

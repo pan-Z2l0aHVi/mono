@@ -101,9 +101,9 @@ function App() {
 
 若目标 Web Components 库尚未适配 SSR，可设置 `ssr: false` 在服务端构建阶段跳过模块注入：
 
-- **Vite 6+**：当 `environment.config.consumer === 'server'` 时跳过。
-- **Vite 5**：当 `transform` 收到 `options.ssr === true` 时跳过。
-- **Webpack**：当 `target` 包含纯 Node 目标（`'node'`、`'async-node'` 及带版本号变体如 `'node18.12'` / `'async-node20'`，含数组形式）时跳过；浏览器或混合目标（`'web'`、`false`、`'node-webkit'`）仍正常注入。
+- Vite 6+ 在 `environment.config.consumer === 'server'` 时跳过。
+- Vite 5 在 `transform` 收到 `options.ssr === true` 时跳过。
+- Webpack 在 `target` 包含纯 Node 目标（`'node'`、`'async-node'` 及带版本号变体如 `'node18.12'` / `'async-node20'`，含数组形式）时跳过；浏览器或混合目标（`'web'`、`false`、`'node-webkit'`）仍正常注入。
 
 ### 支持的打包器
 
@@ -116,8 +116,8 @@ function App() {
 
 ## 文档导航
 
-- [模块转换](./docs/module-transforms.CN.md) — Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式
-- [HTML 注入](./docs/html-injection.CN.md) — Vite `transformIndexHtml` 注入规则、忽略区域与边界说明
+- [模块转换](./docs/module-transforms.CN.md)：Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式
+- [HTML 注入](./docs/html-injection.CN.md)：Vite `transformIndexHtml` 注入规则、忽略区域与边界说明
 
 ## License
 

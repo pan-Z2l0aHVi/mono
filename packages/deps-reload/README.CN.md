@@ -54,7 +54,7 @@ export default defineConfig({
 })
 ```
 
-`packages/web-ui/dist` 中的文件变化时，浏览器会刷新页面。插件监听构建产物而非将依赖 alias 到源码，确保应用始终消费真实构建结果。
+`packages/web-ui/dist` 中的文件变化时，浏览器会自动刷新页面。插件直接监听构建产物，而不是把依赖 alias 到源码，让应用始终运行真实的构建结果。
 
 ### Webpack
 
@@ -106,8 +106,8 @@ Webpack 插件会把每个产物目录加入 `compilation.contextDependencies`�
 
 ## 文档导航
 
-- [Vite](./docs/vite.CN.md) — 模块图失效、防抖刷新机制与 monorepo `fs.allow`
-- [Webpack](./docs/webpack.CN.md) — `contextDependencies`、Dev Server 配置与 Vite 差异
+- [Vite](./docs/vite.CN.md)：模块图失效、防抖刷新机制与 monorepo `fs.allow`
+- [Webpack](./docs/webpack.CN.md)：`contextDependencies`、Dev Server 配置与 Vite 差异
 
 ## License
 

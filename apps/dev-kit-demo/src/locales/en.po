@@ -315,6 +315,7 @@ msgid "时间戳归一化与中英文相对时间格式化"
 msgstr "Timestamp normalization and bilingual relative time formatting"
 
 #: src/pages/home/index.vue
+#: src/pages/home/index.vue
 msgid "9 个模块"
 msgstr "9 modules"
 
@@ -388,8 +389,8 @@ msgid "3 篇文档"
 msgstr "3 docs"
 
 #: src/pages/home/index.vue
-msgid "框架无关的同源 iframe 代码块沙箱：协议核、无头 Host SDK、Guest 运行时与 Vite 按需分包插件。"
-msgstr "Framework-agnostic same-origin iframe codeblock sandbox: protocol core, headless Host SDK, Guest runtime, and Vite code-splitting plugin."
+msgid "在同源 iframe 里隔离运行文档示例，支持自动调高、主题同步、控制台转发和 Vite 按需分包。"
+msgstr "Run doc examples in isolated same-origin iframes with auto-height, theme sync, console bridging, and Vite code splitting."
 
 #: src/app/index.vue
 msgid "新增 codeblock-sandbox · 快速开始 →"
@@ -403,6 +404,7 @@ msgstr "Reloaded"
 msgid "重载失败"
 msgstr "Reload failed"
 
+#: src/pages/home/index.vue
 #: src/pages/home/index.vue
 msgid "7 个模块"
 msgstr "7 modules"
@@ -476,8 +478,8 @@ msgid "全局强调色"
 msgstr "Global accent"
 
 #: src/pages/home/index.vue
-msgid "面向现代 TypeScript 与浏览器的零框架依赖工具集 · 通用核心库与构建插件生态"
-msgstr "Zero-framework-dependency toolkit for modern TypeScript and browsers · Core libraries & build plugins"
+msgid "纯 TypeScript 工具库与构建插件，不依赖任何前端框架。"
+msgstr "Framework-free TypeScript utilities and build plugins."
 
 #: src/pages/home/index.vue
 msgid "浏览器工具"
@@ -492,12 +494,12 @@ msgid "包管理器"
 msgstr "Package manager"
 
 #: src/pages/home/index.vue
-msgid "纯 TypeScript 编写，开箱即用的运行时与通用基础设施"
-msgstr "Written in pure TypeScript — ready-to-use runtime and core utilities"
+msgid "不绑框架的常用工具，浏览器和 Node.js 都能直接用"
+msgstr "Framework-free helpers ready for browsers and Node.js"
 
 #: src/pages/home/index.vue
-msgid "面向 Vite、Webpack 与同源沙箱的工程化插件"
-msgstr "Build-time plugins for Vite, Webpack, and same-origin sandboxes"
+msgid "配合 Vite、Webpack 使用的构建与文档沙箱插件"
+msgstr "Build and sandbox plugins for Vite and Webpack"
 
 #: src/pages/home/-components/quick-link-card/index.vue
 msgid "查看演示"

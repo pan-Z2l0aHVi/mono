@@ -160,9 +160,9 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong><code>.wui-glass</code></strong>：毛玻璃表面样式，自带背景模糊、饱和度增强与内高光描边；可通过 <code>--wui-glass-blur</code>（<code>8px</code>）、<code>--wui-glass-saturation</code>（<code>160%</code>）、<code>--wui-glass-brightness</code>（<code>1.06</code>）与 <code>--wui-glass-shadow</code> 调整。" },
-    { label: 'li', content: "<strong><code>.wui-glow</code></strong>：纯 CSS 双段渐进羽化晕染背景层。单独使用 <code>.wui-glow</code> 为中心径向扩散，搭配 <code>.wui-glow-bottom</code>、<code>.wui-glow-top</code>、<code>.wui-glow-left</code> 或 <code>.wui-glow-right</code> 可沿对应边缘单向扩散。" },
-    { label: 'li', content: "<strong><code>.wui-no-select</code> / <code>.wui-selectable</code></strong>：零特异性（<code>:where()</code>）选中控制类，成对声明 <code>user-select</code> 与 <code>-webkit-touch-callout</code>，便于在禁用控件区选中的同时允许子级正文恢复复制。" }
+    { label: 'li', content: "<code>.wui-glass</code> 提供毛玻璃背景效果，自带模糊、饱和度增强和内高光描边。可以通过 <code>--wui-glass-blur</code>（<code>8px</code>）、<code>--wui-glass-saturation</code>（<code>160%</code>）、<code>--wui-glass-brightness</code>（<code>1.06</code>）和 <code>--wui-glass-shadow</code> 调整。" },
+    { label: 'li', content: "<code>.wui-glow</code> 用纯 CSS 做渐进羽化模糊背景。单独使用会从中心向外扩散，加上 <code>.wui-glow-bottom</code>、<code>.wui-glow-top</code>、<code>.wui-glow-left</code> 或 <code>.wui-glow-right</code> 可以沿对应边缘单向扩散。" },
+    { label: 'li', content: "<code>.wui-no-select</code> 和 <code>.wui-selectable</code> 用来控制文本能否被选中。两者都写在 <code>:where()</code> 里以保持零优先级，并同时设置 <code>user-select</code> 和 <code>-webkit-touch-callout</code>，方便禁用控件区选中，同时允许内部正文恢复复制。" }
     ]
   },
   { label: 'h3', id: 'section-15', content: "Glow Token 表" },
@@ -256,8 +256,8 @@ const meta = [
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>服务端命令式 API 行为</strong>：<code>toast(...)</code> 及其辅助方法（<code>toast.success</code>、<code>toast.info</code>、<code>toast.warning</code>、<code>toast.error</code>、<code>toast.close</code>、<code>toast.clear</code>）在无 <code>document</code> / <code>window</code> 时自动降级为安全 no-op。" },
-    { label: 'li', content: "<strong>Custom Element 注册与客户端水合</strong>：组件元素注册仅在浏览器端模块求值时执行；SSR 阶段框架会正常输出 <code>&lt;web-ui-*></code> 宿主标签，待客户端脚本加载后由浏览器完成元素升级与水合。" }
+    { label: 'li', content: "服务端调用 <code>toast(...)</code> 及其辅助方法（<code>toast.success</code>、<code>toast.info</code>、<code>toast.warning</code>、<code>toast.error</code>、<code>toast.close</code>、<code>toast.clear</code>）时，在没有 <code>document</code> 或 <code>window</code> 的环境下会直接跳过，不会报错。" },
+    { label: 'li', content: "自定义元素只在浏览器加载模块时注册。SSR 阶段框架会正常输出 <code>&lt;web-ui-*></code> 标签，等客户端脚本加载后，浏览器会自动升级并接管这些元素。" }
     ]
   },
   { label: 'h2', id: 'section-17', content: "其他导出入口" },
@@ -269,28 +269,27 @@ const meta = [
   },
   { label: 'p', content: "需要配合 <code>&lt;web-ui-icon></code> 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 <code>@greypan/icons</code>。" },
   { label: 'h2', id: 'section-18', content: "Agent Skill" },
-  { label: 'p', content: "本仓库提供面向 AI 编程助手的 <code>greypan-ui</code> Agent Skill，用于在引用 <code>@greypan/web-ui</code> 或明确提及 <code>@greypan/web-ui</code> / <code>greypan-ui</code> 的项目中提供极简技术契约与浮层、分组容器的默认审美基线，同时保留主页面布局与创意自由。" },
+  { label: 'p', content: "如果你用 AI 编程助手开发页面，可以安装配套的 <code>greypan-ui</code> Skill。它把 <code>@greypan/web-ui</code> 的组件用法、样式变量和常见交互整理成规则，让助手直接写出干净一致的界面，少走弯路。" },
   { label: 'h3', id: 'section-19', content: "安装与更新" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> add</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> pan-Z2l0aHVi/mono</span><span style=\"--shiki-light:#005CC5;--shiki-dark:#79B8FF\"> --skill</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> greypan-ui</span></span></code></pre>", lang: "sh", path: './codeblock/a1c30a428cb6.sh' },
-  { label: 'p', content: "安装后跟踪 <code>main</code> 分支，后续可通过以下命令更新：" },
+  { label: 'p', content: "这条命令从 GitHub 仓库拉取，不接受 npm 包名。安装后默认跟踪 <code>main</code> 分支，需要更新时运行：" },
   { label: 'codeblock', content: "<pre class=\"shiki shiki-themes github-light github-dark mdm-code\" style=\"--shiki-light:#24292e;--shiki-dark:#e1e4e8;--shiki-light-bg:#fff;--shiki-dark-bg:#24292e\" tabindex=\"0\"><code><span class=\"line\"><span class=\"line-number\">1</span><span style=\"--shiki-light:#6F42C1;--shiki-dark:#B392F0\">npx</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> skills</span><span style=\"--shiki-light:#032F62;--shiki-dark:#9ECBFF\"> update</span></span></code></pre>", lang: "sh", path: './codeblock/576c2ac09bed.sh' },
-  { label: 'p', content: "<code>npx skills add</code> 从 GitHub 仓库源安装（不接受 npm 包名）。" },
-  { label: 'h3', id: 'section-20', content: "核心能力" },
+  { label: 'h3', id: 'section-20', content: "包含内容" },
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<strong>硬性技术契约</strong>：仅消费公开 <code>--wui-*</code> 令牌（禁用 <code>--wui-internal-*</code>）、正确引入 <code>@greypan/web-ui/classes.css</code>（<code>layer(components)</code>）、将 Tailwind <code>dark:</code> / <code>motion-reduce:</code> 接入 <code>web-ui-theme</code>、以 <code>controlled</code> + <code>event.target === event.currentTarget</code> 驱动 <code>web-ui-dialog</code> / <code>web-ui-drawer</code>、处理 Vue <code>.prop</code> 绑定与 <code>portal</code> / <code>event.composedPath()</code> 及无障碍标注。" },
-    { label: 'li', content: "<strong>默认审美基线</strong>：提供 <code>Elevated Grouped</code> 海拔分层、圆角毛玻璃浮层卡片、分组卡片与 <code>inset hairline</code> 分隔、中性 <code>state layer</code>、<code>focus-ring budget</code> 及窄屏 bottom-sheet <code>Drawer</code> 适配原则。" },
-    { label: 'li', content: "<strong>不限制的自由区</strong>：不约束主页面宏观布局、信息架构、品牌调性或框架/状态管理选型。" }
+    { label: 'li', content: "规范组件与样式写法。只使用公开的 <code>--wui-*</code> 变量，按正确顺序引入 <code>@greypan/web-ui/classes.css</code>，把 Tailwind 的深色模式和减弱动效接到 <code>web-ui-theme</code>，并避免 Vue 和 React 下的属性、事件与弹窗受控写法出错。" },
+    { label: 'li', content: "给出常见界面的默认参考。覆盖分组卡片、毛玻璃浮层、右键菜单、移动端底部抽屉以及焦点样式，让生成的界面更整齐统一。" },
+    { label: 'li', content: "不限制页面创意。只约束组件层的基础用法，页面整体布局、品牌风格和状态管理方案完全由你决定。" }
     ]
   },
-  { label: 'h3', id: 'section-21', content: "源码与按需参考" },
+  { label: 'h3', id: 'section-21', content: "源码与参考文件" },
   {
     label: 'ul',
     children: [
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a>：入口规则、硬性契约、默认审美基线、不限制的自由区与交付前验收清单。" },
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a>：公开 <code>--wui-*</code> 令牌角色索引、<code>Elevated Grouped</code> 海拔极性与 Tailwind v4 <code>global.css</code> 接线模板。" },
-    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a>：受控 <code>Dialog</code> / <code>Drawer</code> / 分组卡片 / 窄屏 Bottom Sheet / <code>ContextMenu</code> 范例与 Vue / React 绑定差异速查。" }
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md\">SKILL.md</a> 包含完整规则与交付前检查项。" },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md\">tokens-and-elevation.md</a> 列出公开的 <code>--wui-*</code> 变量、明暗层级配色和 Tailwind v4 配置示例。" },
+    { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a> 提供弹窗、抽屉、分组卡片、移动端底部抽屉和右键菜单的代码范例，以及 Vue 和 React 的绑定对照。" }
     ]
   },
   { label: 'h2', id: 'section-22', content: "License" },

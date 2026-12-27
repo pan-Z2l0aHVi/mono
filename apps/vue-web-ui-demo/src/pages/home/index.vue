@@ -349,7 +349,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
             </span>
           </div>
           <p class="m-0 text-xs leading-relaxed text-(--wui-color-text-secondary) text-pretty">
-            为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。
+            官方配套 Skill，让 AI 助手开箱即用地打造精致一致的界面。
           </p>
         </div>
         <web-ui-button

@@ -101,9 +101,9 @@ By default (`ssr: true`), component imports are injected in both client and serv
 
 If you are using a third-party Web Components library that is not yet SSR-safe, set `ssr: false` to skip module transform injection during server builds:
 
-- **Vite 6+**: skips when `environment.config.consumer === 'server'`.
-- **Vite 5**: skips when `transform` receives `options.ssr === true`.
-- **Webpack**: skips for pure Node targets (`'node'`, `'async-node'`, and versioned variants such as `'node18.12'` or `'async-node20'`, including array targets); browser or hybrid targets (`'web'`, `false`, `'node-webkit'`) still receive injection.
+- Vite 6+ skips when `environment.config.consumer === 'server'`.
+- Vite 5 skips when `transform` receives `options.ssr === true`.
+- Webpack skips pure Node targets (`'node'`, `'async-node'`, and versioned variants like `'node18.12'` or `'async-node20'`, including array targets), while browser and hybrid targets (`'web'`, `false`, `'node-webkit'`) still receive injection.
 
 ### Supported bundlers
 
@@ -116,8 +116,8 @@ Only `/vite` and `/webpack` subpath exports are published:
 
 ## Documentation
 
-- [Module Transforms](./docs/module-transforms.md) — Vue SFC & React JSX/TSX injection, directive prologues, and import modes
-- [HTML Injection](./docs/html-injection.md) — Vite `transformIndexHtml` rules, ignored regions, and boundaries
+- [Module transforms](./docs/module-transforms.md): Vue SFC & React JSX/TSX injection, directive prologues, and import modes
+- [HTML injection](./docs/html-injection.md): Vite `transformIndexHtml` rules, ignored regions, and boundaries
 
 ## License
 

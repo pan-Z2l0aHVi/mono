@@ -106,8 +106,8 @@ Matching notes:
 
 ## Documentation
 
-- [Vite](./docs/vite.md) — Module graph invalidation, debounce behavior, and monorepo `fs.allow`
-- [Webpack](./docs/webpack.md) — `contextDependencies`, Dev Server settings, and Vite differences
+- [Vite](./docs/vite.md): Module graph invalidation, debounce behavior, and monorepo `fs.allow`
+- [Webpack](./docs/webpack.md): `contextDependencies`, Dev Server settings, and Vite differences
 
 ## License
 

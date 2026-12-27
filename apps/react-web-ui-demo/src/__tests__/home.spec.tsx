@@ -51,9 +51,7 @@ describe('首页壳文案跟随语种', () => {
     expect(screen.getByText('浏览组件')).toBeTruthy()
     expect(screen.getByTestId('home-agent-skill')).toBeTruthy()
     expect(screen.getByText('查看使用指南')).toBeTruthy()
-    expect(
-      screen.getByText('为 AI 编程助手提供 @greypan/web-ui 技术契约、Elevated Grouped 审美基线与浮层配方。')
-    ).toBeTruthy()
+    expect(screen.getByText('官方配套 Skill，让 AI 助手开箱即用地打造精致一致的界面。')).toBeTruthy()
 
     const grid = screen.getByTestId('home-quick-links-grid')
     expect(new Set([...grid.querySelectorAll('a')].map(a => a.getAttribute('href'))).size).toBe(16)
@@ -68,7 +66,7 @@ describe('首页壳文案跟随语种', () => {
       expect(screen.getByText('View guide')).toBeTruthy()
       expect(
         screen.getByText(
-          'Technical contracts, Elevated Grouped aesthetic baseline, and overlay recipes for AI coding agents using @greypan/web-ui.'
+          'Official companion skill for AI coding agents to craft polished, consistent interfaces out of the box.'
         )
       ).toBeTruthy()
       expect(screen.getByText('View all components')).toBeTruthy()
