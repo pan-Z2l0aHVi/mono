@@ -1,7 +1,9 @@
 import {
   createSectionHashController,
+  createSectionTracker,
   decodeHashId,
   encodeHashFragment,
+  formatLocationKey,
   resolveActiveSectionId as resolveActiveSectionIdCore,
   type SectionHashController,
   type SectionHashControllerOptions,
@@ -16,6 +18,7 @@ export {
   createScrollSpyNavigationGuard,
   createTanStackRouterSectionHashReplace,
   createVueRouterSectionHashReplace,
+  escapeCssId,
   isHashOnlyNavigation,
   type DocScrollBehaviorResult,
   type RouteLocationLike,
@@ -25,11 +28,43 @@ export {
   type VueRouterLike
 } from './adapters'
 
-export { decodeHashId, encodeHashFragment }
+export { decodeHashId, encodeHashFragment, formatLocationKey }
 
 export const DOC_SECTION_HEADING_SELECTOR = '.mdm-markdown .mdm-heading[id]'
 
 export type ActiveSectionHeadingInput = SectionSnapshot
+
+export interface HeadingTrackerOptions {
+  /** 限定扫描标题与监听 DOM 变化的容器；省略时默认观察 `document.body ?? document.documentElement`。 */
+  getContainer?: () => HTMLElement | null
+  /** 标题选择器，默认 `'.mdm-markdown .mdm-heading[id]'`。 */
+  headingSelector?: string
+}
+
+export interface HeadingTracker {
+  syncContainer(): void
+  invalidate(): void
+  getHeadings(): readonly HTMLElement[]
+  findTargetHeading(targetId: string): HTMLElement | null
+  measureHeadings(): readonly ActiveSectionHeadingInput[]
+  dispose(): void
+}
+
+/** 文档站向后兼容薄封装：委托给 `@greypan/browser-kit/section-hash` 的 `createSectionTracker`。 */
+export function createHeadingTracker(options: HeadingTrackerOptions = {}): HeadingTracker {
+  const tracker = createSectionTracker({
+    getContainer: options.getContainer,
+    selector: options.headingSelector ?? DOC_SECTION_HEADING_SELECTOR
+  })
+  return {
+    syncContainer: () => tracker.syncContainer(),
+    invalidate: () => tracker.invalidate(),
+    getHeadings: () => tracker.getSections(),
+    findTargetHeading: targetId => tracker.findTargetSection(targetId),
+    measureHeadings: () => tracker.measureSections(),
+    dispose: () => tracker.dispose()
+  }
+}
 
 export interface ResolveActiveSectionOptions {
   readonly headings: readonly ActiveSectionHeadingInput[]

@@ -2,7 +2,7 @@ import { decodeHashId } from '@greypan/browser-kit/section-hash'
 
 import { DOC_HEADING_SCROLL_MARGIN } from '../../content/nodes'
 
-function escapeCssId(id: string): string {
+export function escapeCssId(id: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
     return CSS.escape(id)
   }

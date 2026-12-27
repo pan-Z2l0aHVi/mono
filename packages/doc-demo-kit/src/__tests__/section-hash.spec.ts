@@ -170,12 +170,19 @@ describe('路由适配器契约', () => {
       heading.remove()
     }
 
-    const unmounted = scrollBehavior(
-      { path: '/a', fullPath: '/a#v2.0', hash: '#v2.0' },
-      { path: '/', fullPath: '/' },
-      null
-    )
-    expect(unmounted).toEqual({ el: '#v2\\.0', top: 72 })
+    expect(
+      scrollBehavior({ path: '/a', fullPath: '/a#1-overview', hash: '#1-overview' }, { path: '/', fullPath: '/' }, null)
+    ).toEqual({ el: '#\\31 -overview', top: 72 })
+    expect(
+      scrollBehavior({ path: '/a', fullPath: '/a#-1-top', hash: '#-1-top' }, { path: '/', fullPath: '/' }, null)
+    ).toEqual({ el: '#-\\31 -top', top: 72 })
+    expect(scrollBehavior({ path: '/a', fullPath: '/a#-', hash: '#-' }, { path: '/', fullPath: '/' }, null)).toEqual({
+      el: '#\\-',
+      top: 72
+    })
+    expect(
+      scrollBehavior({ path: '/a', fullPath: '/a#v2.0', hash: '#v2.0' }, { path: '/', fullPath: '/' }, null)
+    ).toEqual({ el: '#v2\\.0', top: 72 })
   })
 
   it('createVueRouterSectionHashReplace 与 createTanStackRouterSectionHashReplace 透传规范参数', async () => {
