@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "builtin.rich-text-editor",
+  "name": "富文本编辑",
+  "version": "0.1.0",
+  "description": "基于 Lexical Core 的无顶栏块级富文本 Markdown 编辑器，提供选区悬浮工具栏、块拖拽重排、斜杠命令菜单、GFM 表格/任务列表与自定义 Web Component 块支持。支持格式：.md",
+  "logo": "./logo.svg",
+  "connectivity": "offline",
+  "frontend": {
+    "preview": {
+      "entry": "builtin:preview",
+      "arg1": [".md"]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import PlainTextEditor from '@greypan/interweave-ext-text-editor/preview'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
@@ -721,5 +721,86 @@ describe('PlainTextEditor (builtin.document-editor)', () => {
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(container.querySelector('[data-action="retry-save"]')).toBeNull()
     app.unmount()
+  })
+
+  describe('builtin.rich-text-editor integration', () => {
+    beforeAll(async () => {
+      // 预热模块图，避免并行测试负载下首次动态加载 Lexical Core 占用单测执行时间预算
+      await import('@greypan/interweave-ext-rich-text-editor/preview')
+    })
+
+    it('mounts builtin.rich-text-editor for .md resources via ExtensionSlot and exposes flush()', async () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const host = makeHost({
+        context: {
+          slot: 'preview',
+          locale: 'zh-CN',
+          resource: {
+            id: 'md-1',
+            sourceId: 'src-1',
+            title: 'doc.md',
+            path: '/tmp/doc.md',
+            mediaUrl: '/media/doc.md',
+            available: true
+          }
+        },
+        fs: {
+          readText: vi.fn<(...args: any[]) => any>(async () => ({
+            content: '# 富文本测试\n\n正文内容',
+            revision: 'rev-md-1',
+            lineEnding: '\n',
+            hasBOM: false
+          })),
+          writeText: vi.fn<(...args: any[]) => any>(async () => ({
+            revision: 'rev-md-2',
+            sizeBytes: 24
+          }))
+        }
+      })
+      const extState: ExtensionState = {
+        manifest: {
+          schemaVersion: 1,
+          id: 'builtin.rich-text-editor',
+          name: '富文本编辑',
+          version: '0.1.0',
+          description: '基于 Lexical Core 的无顶栏 Markdown 富文本编辑器',
+          connectivity: 'offline',
+          frontend: {
+            preview: {
+              entry: 'builtin:preview',
+              arg1: ['.md']
+            }
+          }
+        },
+        source: 'builtin',
+        enabled: true
+      }
+
+      container = document.createElement('div')
+      document.body.appendChild(container)
+      const slotRef = ref<{ flush?: () => Promise<void> } | null>(null)
+      const app = createApp({
+        render: () =>
+          h(ExtensionSlot, {
+            ref: slotRef,
+            extension: extState,
+            slotName: 'preview',
+            host,
+            onError: (err: Error) => {
+              throw err
+            }
+          })
+      })
+      app.use(pinia)
+      app.mount(container)
+      await vi.waitFor(() => {
+        const surface = container?.querySelector('[data-testid="rich-text-editor-surface"]')
+        expect(surface?.textContent).toContain('富文本测试')
+      })
+      expect(typeof slotRef.value?.flush).toBe('function')
+      await slotRef.value?.flush?.()
+      app.unmount()
+    })
   })
 })
