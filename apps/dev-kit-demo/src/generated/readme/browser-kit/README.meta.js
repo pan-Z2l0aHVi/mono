@@ -121,6 +121,15 @@ const meta = [
       { label: 'td', content: "Read-only same-document navigation stack (<code>canGoBack</code>, <code>canGoForward</code>, <code>entries()</code>)" },
       { label: 'td', content: "<a href=\"./docs/history-nav.md\"><code>docs/history-nav.md</code></a>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>@greypan/browser-kit/section-hash</code>" },
+      { label: 'td', content: "<code>createSectionHashController</code>, <code>resolveActiveSectionId</code>, <code>decodeHashId</code>, <code>encodeHashFragment</code>" },
+      { label: 'td', content: "Debounced scroll-spy URL hash sync and anchor recovery with async mount/layout compensation" },
+      { label: 'td', content: "<a href=\"./docs/section-hash.md\"><code>docs/section-hash.md</code></a>" }
+      ]
     }
     ]
   },

@@ -1,6 +1,17 @@
+import { decodeHashId } from '@greypan/browser-kit/section-hash'
+
 import { DOC_HEADING_SCROLL_MARGIN } from '../../content/nodes'
 
-import { decodeHashId, escapeCssId } from './resolve'
+export function escapeCssId(id: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(id)
+  }
+  return id
+    .replace(/([^\w-])/g, '\\$1')
+    .replace(/^(\d)/, '\\3$1 ')
+    .replace(/^-(\d)/, '-\\3$1 ')
+    .replace(/^-$/, '\\-')
+}
 
 export interface ScrollSpyNavigationGuard {
   track<T>(targetFullPath: string, run: () => Promise<T> | T): Promise<T>

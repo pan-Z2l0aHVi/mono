@@ -121,6 +121,15 @@ const meta = [
       { label: 'td', content: "只读同文档导航栈跟踪（<code>canGoBack</code>、<code>canGoForward</code>、<code>entries()</code>）" },
       { label: 'td', content: "<a href=\"./docs/history-nav.CN.md\"><code>docs/history-nav.CN.md</code></a>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>@greypan/browser-kit/section-hash</code>" },
+      { label: 'td', content: "<code>createSectionHashController</code>、<code>resolveActiveSectionId</code>、<code>decodeHashId</code>、<code>encodeHashFragment</code>" },
+      { label: 'td', content: "防抖滚动章节 URL hash 同步与锚点定位恢复（支持异步挂载与布局偏移补偿）" },
+      { label: 'td', content: "<a href=\"./docs/section-hash.CN.md\"><code>docs/section-hash.CN.md</code></a>" }
+      ]
     }
     ]
   },

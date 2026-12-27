@@ -1,3 +1,11 @@
+// 预加载 LibraryPage 挂载期触发的五个 defineAsyncComponent，将模块图编译留在收集阶段，
+// 避免首个 it 用例在并发负载下承担冷态动态导入开销而触及 5s 默认用例超时。
+import '@/components/confirm-dialog/index.vue'
+import '@/components/edit-tags-dialog/index.vue'
+import '@/components/restore-dialog/index.vue'
+import '@/pages/library/-components/add-dialog/index.vue'
+import '@/pages/library/-components/duplicate-confirm-dialog/index.vue'
+
 // @vitest-environment jsdom
 import type {
   WebUiDialog,

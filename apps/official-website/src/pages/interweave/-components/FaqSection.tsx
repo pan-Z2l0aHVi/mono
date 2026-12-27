@@ -2,50 +2,50 @@ import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@
 import type { WebUiCollapse } from '@greypan/web-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { isReducedMotionPreferred } from '@/utils/reduced-motion'
-
 import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
 import { buildFaqShareUrl, copyTextToClipboard, getFaqAnchorId, parseFaqHash } from '../-utils/faq-link'
 
 const MCP_ENDPOINT = /* @wc-ignore */ 'http://127.0.0.1:38415/mcp'
 export const COPY_FEEDBACK_RESET_MS = 2000
+export const FAQ_SECTION_ID = 'faq'
+export const FAQ_ITEM_SCROLL_MARGIN = 96
 const FAQ_COUNT = 10
+
+export function isFaqAnchorId(id: string): boolean {
+  return parseFaqHash(id, FAQ_COUNT) !== null
+}
 
 type CopyFeedbackStatus = 'copied' | 'failed'
 
-export function FaqSection() {
+export interface FaqSectionProps {
+  /** 宿主路由当前 hash（不含或含 `#` 均可），用于在 SPA `pushState` 跳转时同步展开对应 FAQ 项。 */
+  activeHash?: string
+}
+
+export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
+  const [prevActiveHash, setPrevActiveHash] = useState(activeHash)
   const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>(() => ({
-    index: typeof window === 'undefined' ? 0 : (parseFaqHash(window.location.hash, FAQ_COUNT) ?? 0),
+    index: typeof window === 'undefined' ? 0 : (parseFaqHash(window.location.hash || activeHash, FAQ_COUNT) ?? 0),
     seq: 0
   }))
+
+  if (activeHash !== prevActiveHash) {
+    setPrevActiveHash(activeHash)
+    const matched = parseFaqHash(activeHash, FAQ_COUNT)
+    if (matched !== null && accordion.index !== matched) {
+      setAccordion({ index: matched, seq: accordion.seq + 1 })
+    }
+  }
   const [copyState, setCopyState] = useState<{ index: number; status: CopyFeedbackStatus } | null>(null)
   const collapseRefs = useRef<(WebUiCollapse | null)[]>([])
   const copyTimerRef = useRef<number | null>(null)
   const copyRunIdRef = useRef(0)
-  const scrollFrameRef = useRef<number | null>(null)
 
   const clearCopyTimer = useCallback(() => {
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current)
       copyTimerRef.current = null
     }
-  }, [])
-
-  const scrollToFaqAnchor = useCallback((anchorId: string) => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return
-    if (scrollFrameRef.current !== null) {
-      window.cancelAnimationFrame(scrollFrameRef.current)
-      scrollFrameRef.current = null
-    }
-    scrollFrameRef.current = window.requestAnimationFrame(() => {
-      scrollFrameRef.current = null
-      const el = document.getElementById(anchorId)
-      if (!el || typeof el.scrollIntoView !== 'function') return
-      el.scrollIntoView({
-        behavior: isReducedMotionPreferred(el) ? 'auto' : 'smooth',
-        block: 'start'
-      })
-    })
   }, [])
 
   useLayoutEffect(() => {
@@ -57,16 +57,10 @@ export function FaqSection() {
   }, [accordion])
 
   useEffect(() => {
-    const initialMatch = parseFaqHash(window.location.hash, FAQ_COUNT)
-    if (initialMatch !== null) {
-      scrollToFaqAnchor(getFaqAnchorId(initialMatch))
-    }
-
     const handleHashChange = () => {
       const matched = parseFaqHash(window.location.hash, FAQ_COUNT)
       if (matched === null) return
       setAccordion(prev => ({ index: matched, seq: prev.seq + 1 }))
-      scrollToFaqAnchor(getFaqAnchorId(matched))
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -74,12 +68,8 @@ export function FaqSection() {
       window.removeEventListener('hashchange', handleHashChange)
       copyRunIdRef.current += 1
       clearCopyTimer()
-      if (scrollFrameRef.current !== null) {
-        window.cancelAnimationFrame(scrollFrameRef.current)
-        scrollFrameRef.current = null
-      }
     }
-  }, [clearCopyTimer, scrollToFaqAnchor])
+  }, [clearCopyTimer])
 
   const handleCopyLink = useCallback(
     async (index: number) => {

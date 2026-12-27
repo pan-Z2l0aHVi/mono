@@ -49,10 +49,11 @@ export default defineConfig({
     report: isVerbose,
     entry: {
       index: resolve(import.meta.dirname, 'src/index.ts'),
-      // tracker 子目录只有纯转发的 barrel，`unbundle` 会把它拍平进叶子模块，不产
-      // `index.js` / `index.d.ts`，而 `exports` 的 `./*` 正指向它。键要写成
-      // `<dir>/index`，产物落点由键决定。
-      'tracker/index': resolve(import.meta.dirname, 'src/tracker/index.ts')
+      // tracker / section-hash 子目录只有纯转发的 barrel，`unbundle` 会把它拍平进叶子模块，
+      // 不产 `index.js` / `index.d.ts`，而 `exports` 的 `./*` 正指向它。键要写成 `<dir>/index`，
+      // 产物落点由键决定。
+      'tracker/index': resolve(import.meta.dirname, 'src/tracker/index.ts'),
+      'section-hash/index': resolve(import.meta.dirname, 'src/section-hash/index.ts')
     },
     // 产物保持与源码树一一对应：exports 的 `./*` 通配依赖这个目录结构。
     unbundle: true,
