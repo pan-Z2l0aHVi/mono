@@ -91,7 +91,7 @@ function waitForPaintFrame(): Promise<void> {
 }
 
 describe('dev-kit-demo 浏览器端冒烟测试', () => {
-  it('首页展示 Hero 快捷按钮、工具库与构建插件入口卡片及全部 16 个模块卡片', async () => {
+  it('首页展示 Hero 快捷按钮、工具库与构建插件入口卡片及全部 17 个模块卡片', async () => {
     const { host, cleanup } = await mountAppAt('/home')
     try {
       const heroActions = await waitFor(() => host.querySelector<HTMLElement>('[data-testid="home-hero-actions"]'))
@@ -122,7 +122,8 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
         '/browser-kit/dom',
         '/browser-kit/file',
         '/browser-kit/copy',
-        '/browser-kit/history-nav'
+        '/browser-kit/history-nav',
+        '/browser-kit/section-hash'
       ]
       const cards = Array.from(moduleSection.querySelectorAll<HTMLAnchorElement>('a[data-quick-link-card]'))
       expect(moduleSection.textContent).toContain('@greypan/js-kit')
