@@ -54,7 +54,7 @@ export function isEditableTarget(event: KeyboardEvent): boolean {
 
 /**
  * 锚点定位恢复状态机：
- * - 立即尝试对齐目标元素（避开吸顶偏移）；若目标尚未挂载，限时监听 DOM 挂载并经单帧 rAF 合并后对齐。
+ * - 立即尝试对齐目标元素（避开吸顶偏移）；若目标尚未挂载，限时通过 MutationObserver 监听 DOM 挂载并立即对齐。
  * - 首次对齐后启动限时 `ResizeObserver` 补偿异步内容展开/加载引起的布局偏移。
  * - 用户主动滚动/按键/拖拽滚动条或实际滚动漂移超阈值时立即释放恢复锁。
  */

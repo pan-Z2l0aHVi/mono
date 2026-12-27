@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { createSectionHashController } from '../index'
+import { createSectionTracker } from '../tracker'
 
 const INITIAL_URL = `${window.location.pathname}${window.location.search}`
 
@@ -239,7 +240,7 @@ describe('section-hash (browser)', () => {
     controller.stop()
   })
 
-  it('异步挂载的目标元素在 waitObserver rAF 合并后自动对齐，且未知外部 hash 不被覆写', async () => {
+  it('异步挂载的目标元素在 waitObserver 监听到挂载后立即对齐，且未知外部 hash 不被覆写', async () => {
     container = createScrollablePage(['intro'])
     window.history.replaceState(null, '', `${INITIAL_URL}#late-target`)
 
@@ -264,5 +265,62 @@ describe('section-hash (browser)', () => {
     expect(controller.getActiveSectionId()).toBe('late-target')
 
     controller.stop()
+  })
+
+  it('createSectionTracker 懒失效缓存：重复读取只扫描一次、id/class 变更经 MutationObserver 失效、容器为空不回退观察 document.body', async () => {
+    container = createScrollablePage(['intro', 'details'])
+    const style = document.createElement('style')
+    style.textContent = '.is-hidden-section { display: none; }'
+    container.appendChild(style)
+
+    const unnamed = document.createElement('section')
+    unnamed.style.height = '300px'
+    unnamed.textContent = 'unnamed'
+    container.appendChild(unnamed)
+
+    const qsaSpy = vi.spyOn(container, 'querySelectorAll')
+    const tracker = createSectionTracker({
+      getContainer: () => container,
+      selector: 'section[id]'
+    })
+
+    try {
+      // 1. 重复调用 getSections 命中缓存，只调用一次 querySelectorAll
+      const first = tracker.getSections()
+      const second = tracker.getSections()
+      expect(first.map(el => el.id)).toEqual(['intro', 'details'])
+      expect(second).toBe(first)
+      expect(qsaSpy).toHaveBeenCalledTimes(1)
+
+      // 2. id 属性变更经 MutationObserver 失效缓存并读到新增章节
+      unnamed.id = 'late-id'
+      await Promise.resolve()
+      const afterIdChange = tracker.getSections()
+      expect(afterIdChange.map(el => el.id)).toEqual(['intro', 'details', 'late-id'])
+      expect(qsaSpy).toHaveBeenCalledTimes(2)
+
+      // 3. class 属性变更经 MutationObserver 失效缓存并过滤掉隐藏章节
+      unnamed.classList.add('is-hidden-section')
+      await Promise.resolve()
+      const afterClassChange = tracker.getSections()
+      expect(afterClassChange.map(el => el.id)).toEqual(['intro', 'details'])
+      expect(qsaSpy).toHaveBeenCalledTimes(3)
+    } finally {
+      tracker.dispose()
+    }
+
+    // 4. getContainer 返回 null 时返回空列表，且不回退观察 document.body / document.documentElement
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
+    const emptyTracker = createSectionTracker({
+      getContainer: () => null,
+      selector: 'section[id]'
+    })
+
+    try {
+      expect(emptyTracker.getSections()).toEqual([])
+      expect(observeSpy).not.toHaveBeenCalled()
+    } finally {
+      emptyTracker.dispose()
+    }
   })
 })

@@ -187,6 +187,19 @@ describe('official-website file-based sub-routes', () => {
   })
 
   it('expands and aligns initial FAQ deep link, handles hashchange, preserves FAQ hash within #faq, and keeps unmatched hash fallback', async () => {
+    const restoreProperty = (target: object, prop: PropertyKey, desc: PropertyDescriptor | undefined) => {
+      if (desc) {
+        Object.defineProperty(target, prop, desc)
+      } else {
+        Reflect.deleteProperty(target, prop)
+      }
+    }
+    const origInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    const origScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    const origPageYOffset = Object.getOwnPropertyDescriptor(window, 'pageYOffset')
+    const origScrollTop = Object.getOwnPropertyDescriptor(document.documentElement, 'scrollTop')
+    const origScrollHeight = Object.getOwnPropertyDescriptor(document.documentElement, 'scrollHeight')
+
     let scrollYValue = 0
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
     Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollYValue })
@@ -243,11 +256,15 @@ describe('official-website file-based sub-routes', () => {
       return origGetBoundingClientRect.call(this)
     }
 
+    let primaryUnmount: (() => void) | undefined
+    let fallbackUnmount: (() => void) | undefined
     try {
       window.location.hash = '#faq-3'
       const router = createTestRouter('/interweave/')
       await router.load()
-      const { container, unmount } = renderWithRouter(router)
+      const rendered = renderWithRouter(router)
+      primaryUnmount = rendered.unmount
+      const { container } = rendered
       expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
 
       const collapses = Array.from(container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
@@ -297,7 +314,8 @@ describe('official-website file-based sub-routes', () => {
         })
       )
       vi.useRealTimers()
-      unmount()
+      primaryUnmount()
+      primaryUnmount = undefined
 
       // Fresh load with unmatched hash keeps default first item expanded and does not scroll
       scrollYValue = 0
@@ -306,6 +324,7 @@ describe('official-website file-based sub-routes', () => {
       await fallbackRouter.load()
       scrollToSpy.mockClear()
       const fallback = renderWithRouter(fallbackRouter)
+      fallbackUnmount = fallback.unmount
       expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
       const fallbackCollapses = Array.from(fallback.container.querySelectorAll<WebUiCollapse>('#faq web-ui-collapse'))
       await Promise.all(fallbackCollapses.map(el => el.updateComplete))
@@ -313,8 +332,15 @@ describe('official-website file-based sub-routes', () => {
       expect(fallbackCollapses[1]!.open).toBe(false)
       expect(scrollToSpy).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: 'instant' }))
     } finally {
+      fallbackUnmount?.()
+      primaryUnmount?.()
       HTMLElement.prototype.getClientRects = origGetClientRects
       HTMLElement.prototype.getBoundingClientRect = origGetBoundingClientRect
+      restoreProperty(window, 'innerHeight', origInnerHeight)
+      restoreProperty(window, 'scrollY', origScrollY)
+      restoreProperty(window, 'pageYOffset', origPageYOffset)
+      restoreProperty(document.documentElement, 'scrollTop', origScrollTop)
+      restoreProperty(document.documentElement, 'scrollHeight', origScrollHeight)
     }
   })
 
