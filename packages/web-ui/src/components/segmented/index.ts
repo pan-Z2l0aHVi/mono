@@ -10,7 +10,6 @@ import { installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import { FormAssociated, FormAssociationController } from '@/shared/form-association'
 import { attachDragGesture, type DragGestureHandle } from '@/shared/gesture/drag-gesture'
 import { clamp, isPointInRect, snapToNearest } from '@/shared/gesture/physics'
-import { defineGlassStateSync } from '@/shared/glass-state-sync'
 import { defineGroupCoordinator, GroupController } from '@/shared/group-management'
 import { normalizeLiteral } from '@/shared/normalize'
 import { parseDuration } from '@/shared/theme/duration'
@@ -131,29 +130,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     this._settleTimer = undefined
   }
 
-  private readonly _glassState = defineGlassStateSync<WebUiSegmentedTrigger>({
-    findTarget: event => {
-      const trigger =
-        event
-          .composedPath()
-          .find(
-            (node): node is WebUiSegmentedTrigger =>
-              node instanceof HTMLElement && node.matches('web-ui-segmented-trigger')
-          ) ?? null
-      return trigger && this.contains(trigger) ? trigger : null
-    },
-    resolveTargetAtPoint: (clientX, clientY) => {
-      for (const trigger of this.querySelectorAll<WebUiSegmentedTrigger>('web-ui-segmented-trigger')) {
-        const rect = trigger.getBoundingClientRect()
-        if (isPointInRect({ x: clientX, y: clientY }, rect)) return trigger
-      }
-      return null
-    },
-    isEligible: trigger => !trigger.checked && !trigger.disabled && !this._isDisabled,
-    emitActive: false,
-    observeAttributes: ['disabled', 'checked']
-  }).make({ host: this })
-
   private readonly _groupController = new GroupController(
     this,
     defineGroupCoordinator<WebUiSegmentedTrigger, string>({
@@ -196,7 +172,6 @@ export class WebUiSegmented extends FormAssociated(LitElement) {
     {
       observeAttributes: ['disabled'],
       afterSync: () => {
-        this._glassState.sync()
         requestAnimationFrame(() => void this._updateIndicator())
       }
     }

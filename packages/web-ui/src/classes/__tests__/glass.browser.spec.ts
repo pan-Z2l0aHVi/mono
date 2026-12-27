@@ -27,6 +27,8 @@ import { pollUntil, query, queryA11y, type TestableElement, waitForUpdate } from
  * 组件在状态态按比例回收 brightness，让状态层重新显色：
  * - 自身玻璃底色混合的状态态（glass button / select / multi-select）：hover ×0.962，active ×0.943
  * - 内部透明状态层（子控件 hover/active）：×0.943
+ * - segmented 凹 variant track（长期位于 trigger 透明状态层下方）：常驻取 hover 档 ×0.962，
+ *   悬停时不再切换整轨亮度
  * 下面守护各组件的具体命中范围与反向边界。
  */
 
@@ -41,6 +43,16 @@ function readBrightness(el: HTMLElement): number {
   return Number(match[1])
 }
 
+function readAlpha(color: string): number {
+  if (color === 'transparent') return 0
+  const slash = /\/\s*([\d.]+)(%?)\s*\)/.exec(color)
+  if (slash) return Number(slash[1]) / (slash[2] === '%' ? 100 : 1)
+  const rgba = /rgba\([^)]*,\s*([\d.]+)\s*\)/.exec(color)
+  if (rgba) return Number(rgba[1])
+  if (color.startsWith('rgb(')) return 1
+  throw new Error(`无法解析颜色的透明度：${color}`)
+}
+
 async function mountTheme(): Promise<HTMLElement> {
   const theme = document.createElement('web-ui-theme')
   theme.setAttribute('appearance', 'light')
@@ -49,20 +61,6 @@ async function mountTheme(): Promise<HTMLElement> {
   document.body.append(theme)
   await waitForUpdate(theme)
   return theme
-}
-
-function dispatchTimedPointer(target: EventTarget, type: string, init: PointerEventInit & { timeStamp: number }): void {
-  const { timeStamp, ...rest } = init
-  const event = new PointerEvent(type, {
-    bubbles: true,
-    composed: true,
-    cancelable: true,
-    isPrimary: true,
-    pointerId: 1,
-    ...rest
-  })
-  Object.defineProperty(event, 'timeStamp', { value: timeStamp })
-  target.dispatchEvent(event)
 }
 
 afterEach(() => document.body.replaceChildren())
@@ -266,7 +264,7 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     expect(getComputedStyle(indicator).backdropFilter).toBe('none')
   })
 
-  it('segmented：凹 variant 未选中 trigger 悬停/按压收敛，选中项/凸 variant/禁用与移除不归属', async () => {
+  it('segmented：凹 variant track 亮度恒定，悬停/按压只让未选中 trigger 自身显色', async () => {
     const theme = await mountTheme()
     const segmented = document.createElement('web-ui-segmented')
     segmented.value = 'a'
@@ -282,53 +280,66 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     await Promise.all(triggers.map(trigger => trigger.updateComplete))
 
     const track = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
+    const expectedBrightness = REST_BRIGHTNESS * HOVER_SCALE
+    const surfaceOf = (trigger: WebUiSegmentedTrigger): HTMLElement =>
+      query<HTMLElement>(trigger.shadowRoot, '[role="option"]')
+    const alphaOf = (trigger: WebUiSegmentedTrigger): number =>
+      readAlpha(getComputedStyle(surfaceOf(trigger)).backgroundColor)
+    const waitForAlpha = (trigger: WebUiSegmentedTrigger, expected: number, label: string) =>
+      pollUntil(() => Math.abs(alphaOf(trigger) - expected) < 0.01, label)
 
+    // 亮度在静止态就取校准后的 hover 档，确保 WebKit 能正确合成下方的透明状态层。
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+    expect(alphaOf(triggers[0] as WebUiSegmentedTrigger)).toBe(0)
+
+    // 选中项悬停不叠状态层，track 亮度不变。
     await userEvent.hover(triggers[0] as WebUiSegmentedTrigger)
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(false)
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
-    await userEvent.unhover(triggers[0] as WebUiSegmentedTrigger)
+    expect(alphaOf(triggers[0] as WebUiSegmentedTrigger)).toBe(0)
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
 
+    // 未选中项悬停：只有该项出现 hover 状态层，整条 track 亮度不动。
     const candidate = triggers[1] as WebUiSegmentedTrigger
     await userEvent.hover(candidate)
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(true)
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
+    await waitForAlpha(candidate, 0.04, '未选中 trigger 悬停应叠 4% hover 状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
 
+    // 按压：状态层加深到 active 档，track 亮度仍不动。
     await userEvent.pointer([{ target: candidate, keys: '[MouseLeft>]' }])
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
+    await waitForAlpha(candidate, 0.1, '未选中 trigger 按压应切到 10% active 状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
     await userEvent.pointer([{ target: candidate, keys: '[/MouseLeft]' }])
     expect(segmented.value).toBe('b')
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(false)
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
+    await waitForUpdate(candidate)
+    await waitForAlpha(candidate, 0, '选中后状态层应撤掉')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
 
+    // 禁用/恢复 trigger 时只影响该 trigger 的状态层，track 亮度仍是同一个值。
     const unselected = triggers[2] as WebUiSegmentedTrigger
     await userEvent.hover(unselected)
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
-
+    await waitForAlpha(unselected, 0.04, '未选中 trigger 悬停应叠 4% hover 状态层')
     unselected.disabled = true
     await waitForUpdate(unselected)
-    await pollUntil(() => !segmented.hasAttribute('data-wui-glass-hover'), 'trigger 禁用后应撤销玻璃悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
-
+    await waitForAlpha(unselected, 0, 'trigger 禁用后应撤掉状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
     unselected.disabled = false
     await waitForUpdate(unselected)
-    await pollUntil(() => segmented.hasAttribute('data-wui-glass-hover'), 'trigger 恢复启用且指针停留时应恢复悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
+    await waitForAlpha(unselected, 0.04, 'trigger 恢复启用且指针仍停留时应恢复状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
 
     segmented.disabled = true
     await waitForUpdate(segmented)
-    await pollUntil(() => !segmented.hasAttribute('data-wui-glass-hover'), '宿主禁用后应撤销玻璃悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
-
+    await waitForUpdate(unselected)
+    await waitForAlpha(unselected, 0, '宿主禁用后应撤掉状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
     segmented.disabled = false
     await waitForUpdate(segmented)
-    await pollUntil(() => segmented.hasAttribute('data-wui-glass-hover'), '宿主恢复启用且指针停留时应恢复悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
+    await waitForUpdate(unselected)
+    await waitForAlpha(unselected, 0.04, '宿主恢复启用且指针仍停留时应恢复状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+  })
 
-    unselected.remove()
-    await pollUntil(() => !segmented.hasAttribute('data-wui-glass-hover'), '悬停 trigger 移除后应撤销玻璃悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
-
+  it('segmented：凸 variant 无 backdrop-filter，悬停仍由 trigger 状态层反馈', async () => {
+    const theme = await mountTheme()
     const raised = document.createElement('web-ui-segmented')
     raised.variant = 'raised'
     raised.value = 'a'
@@ -344,114 +355,16 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     await Promise.all(raisedTriggers.map(trigger => trigger.updateComplete))
     const raisedTrack = query<HTMLElement>(raised.shadowRoot, '.wui-segmented')
     expect(getComputedStyle(raisedTrack).backdropFilter).toBe('none')
+    const restingBackground = getComputedStyle(raisedTrack).backgroundColor
 
-    await userEvent.hover(raisedTriggers[1] as WebUiSegmentedTrigger)
-    expect(getComputedStyle(raisedTrack).backdropFilter).toBe('none')
-  })
-
-  it('segmented：指针停留期间程序化改值使目标选中/取消选中，悬停收敛跟随重算', async () => {
-    const theme = await mountTheme()
-    const segmented = document.createElement('web-ui-segmented')
-    segmented.value = 'a'
-    const triggers = (['a', 'b', 'c'] as const).map(value => {
-      const trigger = document.createElement('web-ui-segmented-trigger')
-      trigger.value = value
-      trigger.textContent = value
-      return trigger
-    })
-    segmented.append(...triggers)
-    theme.append(segmented)
-    await waitForUpdate(segmented)
-    await Promise.all(triggers.map(trigger => trigger.updateComplete))
-
-    const track = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented')
-    const candidate = triggers[1] as WebUiSegmentedTrigger
+    const candidate = raisedTriggers[1] as WebUiSegmentedTrigger
     await userEvent.hover(candidate)
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(true)
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
-
-    segmented.value = 'b'
-    await waitForUpdate(segmented)
-    await pollUntil(() => !segmented.hasAttribute('data-wui-glass-hover'), '悬停项被程序化选中后应撤销玻璃悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS, 2)
-
-    segmented.value = 'a'
-    await waitForUpdate(segmented)
-    await pollUntil(() => segmented.hasAttribute('data-wui-glass-hover'), '悬停项取消选中后应恢复玻璃悬停属性')
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
-  })
-
-  it('segmented：直接变更 trigger 的 checked 状态时，悬停收敛经属性观察即时重算', async () => {
-    const theme = await mountTheme()
-    const segmented = document.createElement('web-ui-segmented')
-    segmented.value = 'a'
-    const triggers = (['a', 'b'] as const).map(value => {
-      const trigger = document.createElement('web-ui-segmented-trigger')
-      trigger.value = value
-      trigger.textContent = value
-      return trigger
-    })
-    segmented.append(...triggers)
-    theme.append(segmented)
-    await waitForUpdate(segmented)
-    await Promise.all(triggers.map(trigger => trigger.updateComplete))
-
-    const candidate = triggers[1] as WebUiSegmentedTrigger
-    await userEvent.hover(candidate)
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(true)
-
-    candidate.checked = true
-    await waitForUpdate(candidate)
-    await pollUntil(() => !segmented.hasAttribute('data-wui-glass-hover'), 'trigger 选中后应撤销玻璃悬停属性')
-
-    candidate.checked = false
-    await waitForUpdate(candidate)
-    await pollUntil(() => segmented.hasAttribute('data-wui-glass-hover'), 'trigger 取消选中后应恢复玻璃悬停属性')
-  })
-
-  it('segmented：拖拽捕获后在未选中 trigger 上松手，hover 按真实释放坐标收敛', async () => {
-    const theme = await mountTheme()
-    const segmented = document.createElement('web-ui-segmented')
-    segmented.value = 'a'
-    const first = document.createElement('web-ui-segmented-trigger')
-    first.value = 'a'
-    first.textContent = 'A'
-    first.style.width = '88px'
-    const second = document.createElement('web-ui-segmented-trigger')
-    second.value = 'b'
-    second.textContent = 'B'
-    second.style.width = '88px'
-    segmented.append(first, second)
-    theme.append(segmented)
-    await waitForUpdate(segmented)
-    await Promise.all([waitForUpdate(first), waitForUpdate(second)])
-
-    const track = query<HTMLElement>(segmented.shadowRoot, '.wui-segmented')
-    const surface = queryA11y(segmented, '[role="listbox"]')
-    if (!(surface instanceof HTMLElement)) throw new Error('未找到 role="listbox" 的手势面')
-
-    const firstRect = first.getBoundingClientRect()
-    const secondRect = second.getBoundingClientRect()
-    const y = firstRect.top + firstRect.height / 2
-    const startX = firstRect.left + firstRect.width / 2
-    const moveX = secondRect.left + secondRect.width * 0.7
-    const releaseX = moveX - 10
-
-    dispatchTimedPointer(first, 'pointerdown', { clientX: startX, clientY: y, button: 0, timeStamp: 0 })
-    await segmented.updateComplete
-    // 注入确定时间线，使释放速度回拨到起始项，值停留在 'a'，只考察释放坐标上的 hover 收敛。
-    dispatchTimedPointer(window, 'pointermove', { clientX: moveX, clientY: y, timeStamp: 200 })
-    dispatchTimedPointer(window, 'pointermove', { clientX: releaseX, clientY: y, timeStamp: 215 })
-    await segmented.updateComplete
-    expect(segmented.hasAttribute('data-wui-glass-hover')).toBe(false)
-    expect(getComputedStyle(track).cursor).toBe('grabbing')
-    dispatchTimedPointer(surface, 'pointerup', { clientX: releaseX, clientY: y, timeStamp: 220 })
-
-    expect(segmented.value).toBe('a')
+    const surface = query<HTMLElement>(candidate.shadowRoot, '[role="option"]')
     await pollUntil(
-      () => segmented.hasAttribute('data-wui-glass-hover'),
-      '松手坐标位于未选中 trigger 上时应恢复玻璃悬停属性'
+      () => Math.abs(readAlpha(getComputedStyle(surface).backgroundColor) - 0.04) < 0.01,
+      '凸 variant 未选中 trigger 悬停应显示 4% 状态层'
     )
-    expect(readBrightness(track)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
+    expect(getComputedStyle(raisedTrack).backdropFilter).toBe('none')
+    expect(getComputedStyle(raisedTrack).backgroundColor).toBe(restingBackground)
   })
 })
