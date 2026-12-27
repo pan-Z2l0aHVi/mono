@@ -43,6 +43,7 @@ export {
     SourceProbeOutcome,
     SourceProbeResultDTO,
     StarDTO,
+    StarNodeDTO,
     StarSystemDTO,
     SyncBatchEventDTO,
     SyncExclusionDTO,

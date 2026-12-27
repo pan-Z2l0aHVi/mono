@@ -86,9 +86,41 @@ interface PrecomputedUniverseKinematics {
   sysClockKeyById: Map<number, string>
   planets: PrecomputedPlanetOrbit[]
   comets: PrecomputedCometOrbit[]
+  nodeCount: number
+  nodeIds: string[]
+  nodeSystemId: Int32Array
+  nodeParentIdx: Int32Array
+  nodeLocalX: Float64Array
+  nodeLocalY: Float64Array
+  nodeAngularSpeed: Float64Array
+  nodePauseKey: string[]
+  nodeIndexById: Map<string, number>
+  nodeRootIdxBySystem: Map<number, number>
+  nodeStarIndices: Int32Array
+  nodeStars: string[]
+  starNodeIdx: Map<string, number>
+  nodeScratchX: Float64Array
+  nodeScratchY: Float64Array
+  planetIndicesBySystem: Map<number, number[]>
   systemCount: number
+  nodeLength: number
   planetCount: number
   cometCount: number
+  topologyHash: string
+  pool: UniversePositionPool
+}
+
+interface UniversePositionPool {
+  systems: Map<number, EvaluatedSystemPos>
+  stars: Map<string, WorldPoint>
+  nodes: Map<string, WorldPoint>
+  planets: Map<string, EvaluatedPlanetPos>
+  comets: Map<string, EvaluatedCometPos>
+  systemObjs: EvaluatedSystemPos[]
+  starObjs: WorldPoint[]
+  nodeObjs: WorldPoint[]
+  planetObjs: EvaluatedPlanetPos[]
+  cometObjs: EvaluatedCometPos[]
 }
 
 const precomputedCache = new WeakMap<RenderUniverse, PrecomputedUniverseKinematics>()
@@ -98,14 +130,80 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
   if (
     cached &&
     cached.systemCount === universe.systems.length &&
+    cached.nodeLength === (universe.nodes?.length ?? 0) &&
     cached.planetCount === universe.planets.length &&
-    cached.cometCount === universe.comets.length
+    cached.cometCount === universe.comets.length &&
+    cached.topologyHash === universe.topologyHash
   ) {
     return cached
   }
   const sysClockKeyById = new Map<number, string>()
   for (const sys of universe.systems) {
     sysClockKeyById.set(sys.id, systemClockKey(sys))
+  }
+  const rawNodes = universe.nodes ?? []
+  const nodeById = new Map<string, (typeof rawNodes)[number]>()
+  for (const node of rawNodes) nodeById.set(node.id, node)
+  const orderedNodes: (typeof rawNodes)[number][] = []
+  const seenNodes = new Set<string>()
+  const appendNode = (node: (typeof rawNodes)[number]) => {
+    if (seenNodes.has(node.id)) return
+    seenNodes.add(node.id)
+    orderedNodes.push(node)
+    if (node.leftId) {
+      const left = nodeById.get(node.leftId)
+      if (left) appendNode(left)
+    }
+    if (node.rightId) {
+      const right = nodeById.get(node.rightId)
+      if (right) appendNode(right)
+    }
+  }
+  for (const node of rawNodes) {
+    if (!node.parentId || !nodeById.has(node.parentId)) appendNode(node)
+  }
+  for (const node of rawNodes) {
+    if (!seenNodes.has(node.id)) appendNode(node)
+  }
+  const nodeCount = orderedNodes.length
+  const nodeIds = Array.from({ length: nodeCount }, () => '')
+  const nodeSystemId = new Int32Array(nodeCount)
+  const nodeParentIdx = new Int32Array(nodeCount)
+  const nodeLocalX = new Float64Array(nodeCount)
+  const nodeLocalY = new Float64Array(nodeCount)
+  const nodeAngularSpeed = new Float64Array(nodeCount)
+  const nodePauseKey = Array.from({ length: nodeCount }, () => '')
+  const nodeIndexById = new Map<string, number>()
+  const nodeRootIdxBySystem = new Map<number, number>()
+  const nodeStarIndices = new Int32Array(nodeCount).fill(-1)
+  const nodeStars = Array.from({ length: nodeCount }, () => '')
+  const starNodeIdx = new Map<string, number>()
+  for (let i = 0; i < nodeCount; i++) {
+    const node = orderedNodes[i]!
+    nodeIds[i] = node.id
+    nodeSystemId[i] = node.systemId
+    nodeParentIdx[i] = node.parentId ? (nodeIndexById.get(node.parentId) ?? -1) : -1
+    nodeLocalX[i] = node.localX
+    nodeLocalY[i] = node.localY
+    nodeAngularSpeed[i] = node.angularSpeed
+    const rootKey = sysClockKeyById.get(node.systemId) ?? `sys:${node.systemId}`
+    nodePauseKey[i] = nodeParentIdx[i] < 0 ? rootKey : node.id
+    nodeIndexById.set(node.id, i)
+    if (nodeParentIdx[i] < 0) nodeRootIdxBySystem.set(node.systemId, i)
+    if (node.kind === 'leaf' && node.starId) {
+      nodeStars[i] = node.starId
+      starNodeIdx.set(node.starId, i)
+    }
+  }
+  const planetIndicesBySystem = new Map<number, number[]>()
+  for (let i = 0; i < universe.planets.length; i++) {
+    const pl = universe.planets[i]!
+    let bucket = planetIndicesBySystem.get(pl.systemId)
+    if (!bucket) {
+      bucket = []
+      planetIndicesBySystem.set(pl.systemId, bucket)
+    }
+    bucket.push(i)
   }
   const planets: PrecomputedPlanetOrbit[] = universe.planets.map(pl => {
     const ecc = pl.orbit.semiMajor > 0 ? pl.orbit.focusShift / pl.orbit.semiMajor : 0
@@ -132,9 +230,44 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     sysClockKeyById,
     planets,
     comets,
+    nodeCount,
+    nodeIds,
+    nodeSystemId,
+    nodeParentIdx,
+    nodeLocalX,
+    nodeLocalY,
+    nodeAngularSpeed,
+    nodePauseKey,
+    nodeIndexById,
+    nodeRootIdxBySystem,
+    nodeStarIndices,
+    nodeStars,
+    starNodeIdx,
+    nodeScratchX: new Float64Array(nodeCount),
+    nodeScratchY: new Float64Array(nodeCount),
+    planetIndicesBySystem,
     systemCount: universe.systems.length,
+    nodeLength: rawNodes.length,
     planetCount: universe.planets.length,
-    cometCount: universe.comets.length
+    cometCount: universe.comets.length,
+    topologyHash: universe.topologyHash,
+    pool: {
+      systems: new Map(),
+      stars: new Map(),
+      nodes: new Map(),
+      planets: new Map(),
+      comets: new Map(),
+      systemObjs: Array.from({ length: universe.systems.length }, () => ({ x: 0, y: 0, coreAngle: 0 })),
+      starObjs: Array.from({ length: universe.stars.length }, () => ({ x: 0, y: 0 })),
+      nodeObjs: Array.from({ length: nodeCount }, () => ({ x: 0, y: 0 })),
+      planetObjs: Array.from({ length: universe.planets.length }, () => ({ x: 0, y: 0, spinAngle: 0 })),
+      cometObjs: Array.from({ length: universe.comets.length }, () => ({
+        x: 0,
+        y: 0,
+        tailAngle: 0,
+        spinAngle: 0
+      }))
+    }
   }
   precomputedCache.set(universe, next)
   return next
@@ -159,7 +292,7 @@ export function systemClockKey(sys: RenderStarSystem): string {
  */
 export function planetOrbitKey(planet: RenderPlanet, sysClockKey?: string): string {
   if (planet.shared) {
-    const owner = sysClockKey ?? `sys:${planet.systemId}`
+    const owner = planet.anchorNodeId ?? sysClockKey ?? `sys:${planet.systemId}`
     return `P:${owner}:${planet.orbit.semiMajor.toFixed(2)}:${planet.orbit.semiMinor.toFixed(2)}:${planet.orbit.rotation.toFixed(4)}`
   }
   return `S:${planet.starIds[0] ?? ''}:${planet.orbit.semiMajor.toFixed(2)}:${planet.orbit.semiMinor.toFixed(2)}:${planet.orbit.focusShift.toFixed(2)}:${planet.orbit.rotation.toFixed(4)}`
@@ -294,14 +427,16 @@ export function evaluatePlanetPosition(
   planet: RenderPlanet,
   t: number,
   starPosMap: ReadonlyMap<string, WorldPoint>,
-  systemPosMap: ReadonlyMap<number, EvaluatedSystemPos>
+  systemPosMap: ReadonlyMap<number, EvaluatedSystemPos>,
+  nodePosMap?: ReadonlyMap<string, WorldPoint>
 ): WorldPoint {
   const { orbit } = planet
   const cosR = Math.cos(orbit.rotation)
   const sinR = Math.sin(orbit.rotation)
 
   if (orbit.kind === 'shared') {
-    const center = systemPosMap.get(planet.systemId)
+    const center =
+      (planet.anchorNodeId ? nodePosMap?.get(planet.anchorNodeId) : undefined) ?? systemPosMap.get(planet.systemId)
     if (!center) return { x: planet.x, y: planet.y }
     const theta = orbit.initialPhase + orbit.angularSpeed * t
     const ex = Math.cos(theta) * orbit.semiMajor
@@ -407,6 +542,9 @@ export interface EvaluateUniverseOptions {
   /** 复用已求值的星系与恒星坐标，避免视锥裁剪二次求值 */
   precomputedSystems?: Map<number, EvaluatedSystemPos>
   precomputedStars?: Map<string, WorldPoint>
+  precomputedNodes?: Map<string, WorldPoint>
+  /** 复用按 universe 池化的 Map 与坐标对象（渲染器逐帧热路径使用；快照语义调用方勿开） */
+  reuseBuffers?: boolean
 }
 
 export function evaluateUniversePositions(
@@ -419,20 +557,130 @@ export function evaluateUniversePositions(
   const masterTime = isScalar ? clocks : clocks.masterTime
   const galacticTime = isScalar ? clocks : masterTime - clocks.galacticPauseOffset
   const hasCoreOffsets = !isScalar && (clocks.systemCorePauseOffsets?.size ?? 0) > 0
+  const hasNodeOffsets = !isScalar && (clocks.nodePauseOffsets?.size ?? 0) > 0
   const hasPlanetOffsets = !isScalar && (clocks.planetOrbitPauseOffsets?.size ?? 0) > 0
   const hasCometOffsets = !isScalar && (clocks.cometPauseOffsets?.size ?? 0) > 0
   const pre = getPrecomputedKinematics(universe)
+  const hierarchy = pre.nodeCount > 0
+  const reuse = options?.reuseBuffers === true
+  const pool = pre.pool
+  const precomputedSystems = options?.precomputedSystems
+  const precomputedStars = options?.precomputedStars
 
   let systems: Map<number, EvaluatedSystemPos>
   let stars: Map<string, WorldPoint>
-  if (options?.precomputedSystems && options?.precomputedStars) {
-    systems = options.precomputedSystems
-    stars = options.precomputedStars
+  let nodes: Map<string, WorldPoint>
+  if (precomputedSystems && precomputedStars) {
+    systems = precomputedSystems
+    stars = precomputedStars
+    nodes = options.precomputedNodes ?? (reuse ? pool.nodes : new Map<string, WorldPoint>())
+    if (reuse) {
+      pool.planets.clear()
+      pool.comets.clear()
+    }
+  } else if (hierarchy) {
+    if (reuse) {
+      pool.systems.clear()
+      pool.stars.clear()
+      pool.nodes.clear()
+      pool.planets.clear()
+      pool.comets.clear()
+      systems = pool.systems
+      stars = pool.stars
+      nodes = pool.nodes
+    } else {
+      systems = new Map<number, EvaluatedSystemPos>()
+      stars = new Map<string, WorldPoint>()
+      nodes = new Map<string, WorldPoint>()
+    }
+    const sysCoreTimeById = new Map<number, number>()
+    for (let sysIdx = 0; sysIdx < universe.systems.length; sysIdx++) {
+      const sys = universe.systems[sysIdx]!
+      let coreTime = masterTime
+      if (hasNodeOffsets) {
+        const key = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
+        coreTime = masterTime - (clocks.nodePauseOffsets!.get(key) ?? 0)
+      } else if (hasCoreOffsets) {
+        const key = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
+        coreTime = masterTime - (clocks.systemCorePauseOffsets!.get(key) ?? 0)
+      }
+      sysCoreTimeById.set(sys.id, coreTime)
+      const sysPos = evaluateSystemPosition(sys, galacticTime, coreTime)
+      if (reuse) {
+        const obj = pool.systemObjs[sysIdx]!
+        obj.x = sysPos.x
+        obj.y = sysPos.y
+        obj.coreAngle = sysPos.coreAngle
+        systems.set(sys.id, obj)
+      } else {
+        systems.set(sys.id, sysPos)
+      }
+    }
+
+    const rawX = pre.nodeScratchX
+    const rawY = pre.nodeScratchY
+    for (let i = 0; i < pre.nodeCount; i++) {
+      const parentIdx = pre.nodeParentIdx[i]!
+      let x: number
+      let y: number
+      if (parentIdx < 0) {
+        const sysPos = systems.get(pre.nodeSystemId[i]!)
+        x = sysPos?.x ?? 0
+        y = sysPos?.y ?? 0
+      } else {
+        let coreTime = masterTime
+        if (hasNodeOffsets) {
+          coreTime = masterTime - (clocks.nodePauseOffsets!.get(pre.nodePauseKey[parentIdx]!) ?? 0)
+        }
+        const angle = pre.nodeAngularSpeed[parentIdx]! * coreTime
+        const lx = pre.nodeLocalX[i]!
+        const ly = pre.nodeLocalY[i]!
+        if (angle === 0) {
+          x = rawX[parentIdx]! + lx
+          y = rawY[parentIdx]! + ly
+        } else {
+          const cos = Math.cos(angle)
+          const sin = Math.sin(angle)
+          x = rawX[parentIdx]! + lx * cos - ly * sin
+          y = rawY[parentIdx]! + lx * sin + ly * cos
+        }
+      }
+      rawX[i] = x
+      rawY[i] = y
+      const off = transitionOffsets?.get(`node:${pre.nodeIds[i]!}`)
+      const finalX = off ? x + off.x : x
+      const finalY = off ? y + off.y : y
+      let nodePos: WorldPoint
+      if (reuse) {
+        nodePos = pool.nodeObjs[i]!
+        nodePos.x = finalX
+        nodePos.y = finalY
+      } else {
+        nodePos = { x: finalX, y: finalY }
+      }
+      nodes.set(pre.nodeIds[i]!, nodePos)
+      const starId = pre.nodeStars[i]!
+      if (starId) stars.set(starId, nodePos)
+    }
   } else {
-    systems = new Map<number, EvaluatedSystemPos>()
+    if (reuse) {
+      pool.systems.clear()
+      pool.stars.clear()
+      pool.nodes.clear()
+      pool.planets.clear()
+      pool.comets.clear()
+      systems = pool.systems
+      stars = pool.stars
+      nodes = pool.nodes
+    } else {
+      systems = new Map<number, EvaluatedSystemPos>()
+      nodes = new Map<string, WorldPoint>()
+      stars = new Map<string, WorldPoint>()
+    }
     const sysCoreTimeById = new Map<number, number>()
     const sysStarCountById = new Map<number, number>()
-    for (const sys of universe.systems) {
+    for (let sysIdx = 0; sysIdx < universe.systems.length; sysIdx++) {
+      const sys = universe.systems[sysIdx]!
       let coreTime = masterTime
       if (hasCoreOffsets) {
         const sk = pre.sysClockKeyById.get(sys.id) ?? systemClockKey(sys)
@@ -440,11 +688,20 @@ export function evaluateUniversePositions(
       }
       sysCoreTimeById.set(sys.id, coreTime)
       sysStarCountById.set(sys.id, sys.starIds.length)
-      systems.set(sys.id, evaluateSystemPosition(sys, galacticTime, coreTime))
+      const sysPos = evaluateSystemPosition(sys, galacticTime, coreTime)
+      if (reuse) {
+        const obj = pool.systemObjs[sysIdx]!
+        obj.x = sysPos.x
+        obj.y = sysPos.y
+        obj.coreAngle = sysPos.coreAngle
+        systems.set(sys.id, obj)
+      } else {
+        systems.set(sys.id, sysPos)
+      }
     }
 
-    stars = new Map<string, WorldPoint>()
-    for (const star of universe.stars) {
+    for (let starIdx = 0; starIdx < universe.stars.length; starIdx++) {
+      const star = universe.stars[starIdx]!
       const pos = evaluateStarPosition(
         star,
         systems.get(star.systemId),
@@ -452,14 +709,28 @@ export function evaluateUniversePositions(
         (sysStarCountById.get(star.systemId) ?? 0) >= 3
       )
       const off = transitionOffsets?.get(`star:${star.id}`)
-      stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
+      if (reuse) {
+        const obj = pool.starObjs[starIdx]!
+        obj.x = off ? pos.x + off.x : pos.x
+        obj.y = off ? pos.y + off.y : pos.y
+        stars.set(star.id, obj)
+      } else {
+        stars.set(star.id, off ? { x: pos.x + off.x, y: pos.y + off.y } : pos)
+      }
     }
   }
 
-  const planets = new Map<string, EvaluatedPlanetPos>()
-  const comets = new Map<string, EvaluatedCometPos>()
+  let planets: Map<string, EvaluatedPlanetPos>
+  let comets: Map<string, EvaluatedCometPos>
+  if (reuse) {
+    planets = pool.planets
+    comets = pool.comets
+  } else {
+    planets = new Map<string, EvaluatedPlanetPos>()
+    comets = new Map<string, EvaluatedCometPos>()
+  }
   if (options?.systemsAndStarsOnly) {
-    return { systems, stars, planets, comets }
+    return { systems, stars, nodes, planets, comets }
   }
 
   const skipPlanets = options?.skipPlanets === true
@@ -481,7 +752,7 @@ export function evaluateUniversePositions(
     let px: number
     let py: number
     if (orbit.kind === 'shared') {
-      const center = systems.get(planet.systemId)
+      const center = (planet.anchorNodeId ? nodes.get(planet.anchorNodeId) : undefined) ?? systems.get(planet.systemId)
       if (!center) {
         px = planet.x
         py = planet.y
@@ -512,7 +783,15 @@ export function evaluateUniversePositions(
 
     const spinAngle = pTime === 0 ? 0 : pk.spinSpeed * pTime
     const off = transitionOffsets?.get(`res:${planet.id}`)
-    planets.set(planet.id, off ? { x: px + off.x, y: py + off.y, spinAngle } : { x: px, y: py, spinAngle })
+    if (reuse) {
+      const obj = pool.planetObjs[i]!
+      obj.x = off ? px + off.x : px
+      obj.y = off ? py + off.y : py
+      obj.spinAngle = spinAngle
+      planets.set(planet.id, obj)
+    } else {
+      planets.set(planet.id, off ? { x: px + off.x, y: py + off.y, spinAngle } : { x: px, y: py, spinAngle })
+    }
   }
 
   const cometList = universe.comets
@@ -556,13 +835,22 @@ export function evaluateUniversePositions(
     }
 
     const off = transitionOffsets?.get(`res:${comet.id}`)
-    comets.set(
-      comet.id,
-      off ? { x: cx + off.x, y: cy + off.y, tailAngle, spinAngle } : { x: cx, y: cy, tailAngle, spinAngle }
-    )
+    if (reuse) {
+      const obj = pool.cometObjs[i]!
+      obj.x = off ? cx + off.x : cx
+      obj.y = off ? cy + off.y : cy
+      obj.tailAngle = tailAngle
+      obj.spinAngle = spinAngle
+      comets.set(comet.id, obj)
+    } else {
+      comets.set(
+        comet.id,
+        off ? { x: cx + off.x, y: cy + off.y, tailAngle, spinAngle } : { x: cx, y: cy, tailAngle, spinAngle }
+      )
+    }
   }
 
-  return { systems, stars, planets, comets }
+  return { systems, stars, nodes, planets, comets }
 }
 
 /**

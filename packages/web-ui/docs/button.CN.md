@@ -549,16 +549,16 @@ const fourStates = {
 
 ### CSS 自定义属性
 
-| 名称                     | 说明                                                                                                                                                                                                             | 默认值               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `--wui-button-width`     | 按钮宽度；`full` 时被 `100%` 接管。                                                                                                                                                                              | `max-content`        |
-| `--wui-button-px`        | 水平内边距。                                                                                                                                                                                                     | `var(--wui-space-3)` |
-| `--wui-button-gap`       | 前缀 / 标签 / 后缀三段之间的间距。                                                                                                                                                                               | `var(--wui-space-2)` |
-| `--wui-button-color`     | 按钮文字颜色，随变体变化。                                                                                                                                                                                       | 随变体               |
-| `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                                                                                                                       | 随变体               |
-| `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。                                                               | 随变体               |
-| `--wui-button-bg-active` | 按下与展开态背景颜色，`:active` 或 `aria-expanded="true"` 且非禁用时生效（glass 变体同步切换至 active 亮度），不挑指针设备；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。 | 随变体               |
-| `--wui-button-cursor`    | 按钮光标样式（例如导航类动作可设为 `pointer`）；禁用态仍由 `:disabled` 规则固定为 `not-allowed`。                                                                                                                | `default`            |
+| 名称                     | 说明                                                                                                                                                                                                                                                    | 默认值               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `--wui-button-width`     | 按钮宽度；`full` 时被 `100%` 接管。                                                                                                                                                                                                                     | `max-content`        |
+| `--wui-button-px`        | 水平内边距。                                                                                                                                                                                                                                            | `var(--wui-space-3)` |
+| `--wui-button-gap`       | 前缀 / 标签 / 后缀三段之间的间距。                                                                                                                                                                                                                      | `var(--wui-space-2)` |
+| `--wui-button-color`     | 按钮文字颜色，随变体变化。                                                                                                                                                                                                                              | 随变体               |
+| `--wui-button-bg`        | 按钮背景颜色，随变体变化。                                                                                                                                                                                                                              | 随变体               |
+| `--wui-button-bg-hover`  | 悬停背景颜色，只在 `(hover: hover) and (pointer: fine)` 生效；primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。                                                                                                      | 随变体               |
+| `--wui-button-bg-active` | 按下态背景颜色，`:active` 且非禁用时生效（glass 变体同步切换至 active 亮度），不挑指针设备；`aria-expanded="true"` 仅表达展开语义，不改变静息背景、悬停或按压反馈。primary / secondary 由 `--wui-button-bg` 派生，danger 由 `--wui-button-color` 派生。 | 随变体               |
+| `--wui-button-cursor`    | 按钮光标样式（例如导航类动作可设为 `pointer`）；禁用态仍由 `:disabled` 规则固定为 `not-allowed`。                                                                                                                                                       | `default`            |
 
 ## FAQ
 

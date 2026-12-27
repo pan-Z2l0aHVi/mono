@@ -288,7 +288,7 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
     appDead.unmount()
   })
 
-  it('DetailDrawer（详情 action button）：直链 URL 展示下载与转换到本地文件，普通网页仅展示 3 项，本地文件保持拷贝', async () => {
+  it('DetailDrawer（详情 action button）：直链 URL 展示下载与转本地，普通网页仅展示 3 项，本地文件保持拷贝', async () => {
     const onDownload = vi.fn<(resource: ResourceView) => void>()
     const onConvertToLocal = vi.fn<(resource: ResourceView) => void>()
     const onCopy = vi.fn<(resource: ResourceView) => void>()
@@ -314,7 +314,7 @@ describe('网络链接资源：隐藏拷贝并展示下载入口', () => {
 
     const urlQuickButtons = [...host.querySelectorAll<HTMLButtonElement>('.detail-quick button')]
     const urlButtonLabels = urlQuickButtons.map(btn => btn.textContent?.trim())
-    expect(urlButtonLabels).toEqual(['预览', '打开', '下载', '转换到本地文件'])
+    expect(urlButtonLabels).toEqual(['预览', '打开', '下载', '转本地'])
     urlQuickButtons[2]?.click()
     urlQuickButtons[3]?.click()
     await nextTick()

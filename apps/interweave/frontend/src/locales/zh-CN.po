@@ -445,7 +445,6 @@ msgstr "常规"
 msgid "外观"
 msgstr "外观"
 
-#: src/app/components/app-layout/components/app-nav/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "资源库"
 msgstr "资源库"
@@ -2028,7 +2027,6 @@ msgstr "已选 {0}"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/detail-drawer/index.vue
-#: src/components/detail-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 msgid "更换资源"
@@ -2485,7 +2483,6 @@ msgstr "开始输入内容…"
 msgid "纯文本编辑器"
 msgstr "纯文本编辑器"
 
-#: src/components/detail-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 #: src/composables/use-resource-actions.ts
 msgid "转换到本地文件"
@@ -2564,11 +2561,7 @@ msgid "移除 AI 筛选"
 msgstr "移除 AI 筛选"
 
 #. 0: advancedFilterCount
-#. 0: advancedFilterCount
-#. 0: advancedFilterCount
 #: src/components/resource-filter-panel/index.vue
-#: src/pages/gallery/-components/gallery-toolbar/index.vue
-#: src/pages/library/-components/toolbar/index.vue
 msgid "已应用 {0} 项高级筛选"
 msgstr "已应用 {0} 项高级筛选"
 
@@ -3209,3 +3202,20 @@ msgstr "正在卸载…"
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "卸载扩展"
 msgstr "卸载扩展"
+
+#: src/components/detail-drawer/index.vue
+msgid "转本地"
+msgstr "转本地"
+
+#: src/pages/gallery/-components/gallery-toolbar/index.vue
+#: src/pages/library/-components/toolbar/index.vue
+msgid "已应用筛选"
+msgstr "已应用筛选"
+
+#: src/app/components/app-layout/components/app-nav/index.vue
+msgid "全部资源"
+msgstr "全部资源"
+
+#: src/components/detail-drawer/index.vue
+msgid "更换"
+msgstr "更换"

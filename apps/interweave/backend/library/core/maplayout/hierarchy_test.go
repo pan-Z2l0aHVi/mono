@@ -1,0 +1,741 @@
+package maplayout
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"math/rand"
+	"sort"
+	"testing"
+	"time"
+)
+
+func tagList(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("tag-%04d", i)
+	}
+	return out
+}
+
+func exclusiveStarInput(tags []string, perStar int) ([]StarInput, []ResourceInput) {
+	stars := make([]StarInput, len(tags))
+	for i, tag := range tags {
+		stars[i] = StarInput{TagID: tag}
+	}
+	resources := make([]ResourceInput, 0, len(tags)*perStar)
+	seq := 0
+	for _, tag := range tags {
+		for j := 0; j < perStar; j++ {
+			seq++
+			resources = append(resources, ResourceInput{
+				ResourceID: fmt.Sprintf("res-s-%06d", seq),
+				CreatedAt:  int64(1700000000 + seq),
+				TagIDs:     []string{tag},
+			})
+		}
+	}
+	return stars, resources
+}
+
+func addShared(resources []ResourceInput, id string, createdAt int64, tags ...string) []ResourceInput {
+	return append(resources, ResourceInput{
+		ResourceID: id,
+		CreatedAt:  createdAt,
+		TagIDs:     append([]string(nil), tags...),
+	})
+}
+
+func nodesByID(nodes []StarNodeLayout) map[string]StarNodeLayout {
+	out := make(map[string]StarNodeLayout, len(nodes))
+	for _, node := range nodes {
+		out[node.ID] = node
+	}
+	return out
+}
+
+func ancestorPath(byID map[string]StarNodeLayout, nodeID string) []string {
+	var path []string
+	cursor := nodeID
+	for cursor != "" {
+		node, ok := byID[cursor]
+		if !ok {
+			break
+		}
+		path = append(path, node.ID)
+		cursor = node.ParentID
+	}
+	return path
+}
+
+func lcaTestNode(byID map[string]StarNodeLayout, a, b string) string {
+	pa := ancestorPath(byID, a)
+	pb := ancestorPath(byID, b)
+	// ancestorPath 返回 leaf→root，比较公共前缀需反转为 root→leaf。
+	for i, j := 0, len(pa)-1; i < j; i, j = i+1, j-1 {
+		pa[i], pa[j] = pa[j], pa[i]
+	}
+	for i, j := 0, len(pb)-1; i < j; i, j = i+1, j-1 {
+		pb[i], pb[j] = pb[j], pb[i]
+	}
+	lca := ""
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		if pa[i] != pb[i] {
+			break
+		}
+		lca = pa[i]
+	}
+	return lca
+}
+
+func findSystemWithStars(res *UniverseLayout, minStars int) StarSystemLayout {
+	for _, sys := range res.Systems {
+		if len(sys.StarIDs) >= minStars {
+			return sys
+		}
+	}
+	return StarSystemLayout{}
+}
+
+func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
+	tags := tagList(8)
+	stars, resources := exclusiveStarInput(tags, 2)
+	// 相邻对 + 三元组 + 全体共享，保证 8 颗恒星进入同一连通系统且在各层级产生 LCA 行星。
+	for i := 0; i+1 < len(tags); i++ {
+		resources = addShared(resources, fmt.Sprintf("res-pair-%02d", i), int64(1800000000+i), tags[i], tags[i+1])
+	}
+	resources = addShared(resources, "res-triple", 1800000100, tags[0], tags[1], tags[2])
+	resources = addShared(resources, "res-all", 1800000200, tags...)
+
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	sys := findSystemWithStars(res, 8)
+	if sys.ID == 0 || len(sys.StarIDs) != 8 {
+		t.Fatalf("expected one 8-star system, got %+v", sys)
+	}
+	var nodes []StarNodeLayout
+	for _, node := range res.Nodes {
+		if node.SystemID == sys.ID {
+			nodes = append(nodes, node)
+		}
+	}
+	if len(nodes) != 15 {
+		t.Fatalf("expected 2*8-1=15 hierarchy nodes, got %d", len(nodes))
+	}
+	byID := nodesByID(nodes)
+	if len(byID) != len(nodes) {
+		t.Fatalf("node IDs are not unique")
+	}
+	starLeaf := make(map[string]string, len(res.Stars))
+	for _, node := range nodes {
+		if node.Kind == "leaf" {
+			starLeaf[node.StarID] = node.ID
+		}
+	}
+	if len(starLeaf) != 8 {
+		t.Fatalf("expected 8 leaf nodes, got %d", len(starLeaf))
+	}
+
+	pCountByAnchor := make(map[string]int)
+	for _, pl := range res.Planets {
+		if pl.SystemID == sys.ID && pl.Shared {
+			pCountByAnchor[pl.AnchorNodeID]++
+		}
+	}
+	sCountByAnchor := make(map[string]int)
+	for _, pl := range res.Planets {
+		if pl.SystemID == sys.ID && !pl.Shared {
+			sCountByAnchor[pl.AnchorNodeID]++
+		}
+	}
+
+	// 树平衡：叶子深度差 ≤ 1，且所有内部节点左右子树结构完整。
+	leafDepths := make([]int, 0, 8)
+	var walk func(nodeID string, depth int)
+	walk = func(nodeID string, depth int) {
+		node := byID[nodeID]
+		if node.Kind == "leaf" {
+			leafDepths = append(leafDepths, depth)
+			return
+		}
+		if node.LeftID == "" || node.RightID == "" {
+			t.Fatalf("internal node %s missing children", node.ID)
+		}
+		left, right := byID[node.LeftID], byID[node.RightID]
+		if left.ParentID != node.ID || right.ParentID != node.ID {
+			t.Fatalf("node %s children parent links inconsistent", node.ID)
+		}
+		walk(node.LeftID, depth+1)
+		walk(node.RightID, depth+1)
+	}
+	if len(byID) == 0 {
+		t.Fatal("no nodes")
+	}
+	var root StarNodeLayout
+	for _, node := range nodes {
+		if node.ParentID == "" {
+			root = node
+			break
+		}
+	}
+	if root.ID == "" {
+		t.Fatal("missing root node")
+	}
+	walk(root.ID, 0)
+	minDepth, maxDepth := leafDepths[0], leafDepths[0]
+	for _, d := range leafDepths {
+		if d < minDepth {
+			minDepth = d
+		}
+		if d > maxDepth {
+			maxDepth = d
+		}
+	}
+	if maxDepth-minDepth > 1 {
+		t.Fatalf("hierarchy not height-balanced: depths %v", leafDepths)
+	}
+
+	var keplerConst float64
+	const relTol = 1e-9
+	starByTag := make(map[string]StarLayout, len(res.Stars))
+	for _, s := range res.Stars {
+		starByTag[s.TagID] = s
+	}
+	for _, node := range nodes {
+		if math.IsNaN(node.X) || math.IsInf(node.X, 0) || math.IsNaN(node.Y) || math.IsInf(node.Y, 0) ||
+			math.IsNaN(node.Mass) || math.IsInf(node.Mass, 0) || node.Mass <= 0 ||
+			math.IsNaN(node.EnvelopeRadius) || math.IsInf(node.EnvelopeRadius, 0) || node.EnvelopeRadius <= 0 {
+			t.Fatalf("node %s has invalid geometry: %+v", node.ID, node)
+		}
+		if node.Kind == "leaf" {
+			star := starByTag[node.StarID]
+			wantMass := 1 + math.Log1p(float64(star.ResourceCount)) + float64(sCountByAnchor[node.ID])
+			if math.Abs(node.Mass-wantMass) > 1e-9 {
+				t.Fatalf("leaf %s mass=%f want=%f", node.ID, node.Mass, wantMass)
+			}
+			if node.X != star.X || node.Y != star.Y {
+				t.Fatalf("leaf %s world pos (%f,%f) != star (%f,%f)", node.ID, node.X, node.Y, star.X, star.Y)
+			}
+			continue
+		}
+		left, right := byID[node.LeftID], byID[node.RightID]
+		wantMass := left.Mass + right.Mass + float64(pCountByAnchor[node.ID])
+		if math.Abs(node.Mass-wantMass) > 1e-9 {
+			t.Fatalf("node %s mass=%f want=%f (left %f + right %f + P %d)", node.ID, node.Mass, wantMass, left.Mass, right.Mass, pCountByAnchor[node.ID])
+		}
+		// 质量加权质心必须在父节点原点。
+		if math.Abs(left.Mass*left.LocalX+right.Mass*right.LocalX) > 1e-6 ||
+			math.Abs(left.Mass*left.LocalY+right.Mass*right.LocalY) > 1e-6 {
+			t.Fatalf("node %s center of mass not at origin", node.ID)
+		}
+		dist := math.Hypot(left.LocalX-right.LocalX, left.LocalY-right.LocalY)
+		wantDist := left.EnvelopeRadius + right.EnvelopeRadius + hierarchyCorridor
+		if math.Abs(dist-wantDist) > 1e-6 {
+			t.Fatalf("node %s child separation=%f want=%f", node.ID, dist, wantDist)
+		}
+		orbitMass := left.Mass + right.Mass
+		k := node.AngularSpeed * node.AngularSpeed * dist * dist * dist / orbitMass
+		if keplerConst == 0 {
+			keplerConst = k
+		} else if math.Abs(k-keplerConst) > relTol*math.Abs(keplerConst) {
+			t.Fatalf("node %s Kepler invariant %g != %g", node.ID, k, keplerConst)
+		}
+		if step := math.Abs(node.AngularSpeed) / 60.0; step > 0.105 {
+			t.Fatalf("node %s 60Hz phase step %f exceeds safe bound", node.ID, step)
+		}
+		if step := math.Abs(node.AngularSpeed) * 0.05; step >= math.Pi {
+			t.Fatalf("node %s dt=0.05 phase step %f aliases", node.ID, step)
+		}
+		// t=0 世界坐标必须等于父坐标加局部偏移（根节点相对系统中心）。
+		if node.ParentID != "" {
+			parent := byID[node.ParentID]
+			if math.Abs(node.X-(parent.X+node.LocalX)) > 1e-6 || math.Abs(node.Y-(parent.Y+node.LocalY)) > 1e-6 {
+				t.Fatalf("node %s static world position inconsistent", node.ID)
+			}
+		}
+	}
+	if math.Abs(root.AngularSpeed-sys.CoreAngularSpeed) > 1e-12 {
+		t.Fatalf("root angular speed %f != system core angular speed %f", root.AngularSpeed, sys.CoreAngularSpeed)
+	}
+}
+
+func TestHierarchyLCAAnchorsThreeAndFourStars(t *testing.T) {
+	cases := []struct {
+		name        string
+		tags        []string
+		shared      [][]string
+		expectCount map[string]int // anchor node identifies by min|max string instead; resolved dynamically below
+	}{
+		{name: "3-star", tags: []string{"a", "b", "c"}, shared: [][]string{{"a", "b"}, {"b", "c"}, {"a", "c"}, {"a", "b", "c"}}},
+		{name: "4-star", tags: []string{"a", "b", "c", "d"}, shared: [][]string{{"a", "b"}, {"c", "d"}, {"b", "c"}, {"a", "c"}, {"a", "b", "c", "d"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stars, resources := exclusiveStarInput(tc.tags, 1)
+			for i, tags := range tc.shared {
+				resources = addShared(resources, fmt.Sprintf("res-shared-%02d", i), int64(1900000000+i), tags...)
+			}
+			res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+			if err != nil {
+				t.Fatalf("ComputeUniverse failed: %v", err)
+			}
+			sys := findSystemWithStars(res, len(tc.tags))
+			if sys.ID == 0 {
+				t.Fatalf("missing connected system")
+			}
+			byID := nodesByID(nodesForSystem(res, sys.ID))
+			starLeaf := make(map[string]string)
+			for _, node := range byID {
+				if node.Kind == "leaf" {
+					starLeaf[node.StarID] = node.ID
+				}
+			}
+			sharedByID := make(map[string]ResourceInput, len(tc.shared))
+			for i, tags := range tc.shared {
+				id := fmt.Sprintf("res-shared-%02d", i)
+				sharedByID[id] = ResourceInput{ResourceID: id, TagIDs: tags}
+			}
+			seenShared := 0
+			for _, pl := range res.Planets {
+				if pl.SystemID != sys.ID {
+					continue
+				}
+				if !pl.Shared {
+					if pl.AnchorNodeID != starLeaf[pl.StarIDs[0]] {
+						t.Fatalf("S planet %s anchored to %s, want leaf %s", pl.ResourceID, pl.AnchorNodeID, starLeaf[pl.StarIDs[0]])
+					}
+					continue
+				}
+				seenShared++
+				wantLCA := starLeaf[pl.StarIDs[0]]
+				for _, tag := range pl.StarIDs[1:] {
+					wantLCA = lcaTestNode(byID, wantLCA, starLeaf[tag])
+				}
+				if pl.AnchorNodeID != wantLCA {
+					t.Fatalf("shared planet %s anchored to %s, want LCA %s", pl.ResourceID, pl.AnchorNodeID, wantLCA)
+				}
+			}
+			if seenShared != len(tc.shared) {
+				t.Fatalf("expected %d shared planets, got %d", len(tc.shared), seenShared)
+			}
+		})
+	}
+}
+
+func nodesForSystem(res *UniverseLayout, systemID int) []StarNodeLayout {
+	out := make([]StarNodeLayout, 0)
+	for _, node := range res.Nodes {
+		if node.SystemID == systemID {
+			out = append(out, node)
+		}
+	}
+	return out
+}
+
+func TestHierarchyDeterministicAcrossInputOrder(t *testing.T) {
+	tags := tagList(20)
+	stars, resources := exclusiveStarInput(tags, 2)
+	rng := rand.New(rand.NewSource(7))
+	for i := 0; i < 80; i++ {
+		a := rng.Intn(len(tags))
+		b := rng.Intn(len(tags))
+		if a == b {
+			b = (b + 1) % len(tags)
+		}
+		resources = addShared(resources, fmt.Sprintf("res-rand-%04d", i), int64(1910000000+i), tags[a], tags[b])
+	}
+	revStars := make([]StarInput, len(stars))
+	for i := range stars {
+		revStars[len(stars)-1-i] = stars[i]
+	}
+	revResources := make([]ResourceInput, len(resources))
+	for i := range resources {
+		revResources[len(resources)-1-i] = resources[i]
+	}
+	a, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ComputeUniverse(context.Background(), UniverseInput{Stars: revStars, Resources: revResources})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Nodes) != len(b.Nodes) {
+		t.Fatalf("node count differs: %d vs %d", len(a.Nodes), len(b.Nodes))
+	}
+	na, nb := nodesByID(a.Nodes), nodesByID(b.Nodes)
+	for id, x := range na {
+		y, ok := nb[id]
+		if !ok {
+			t.Fatalf("node %s missing in reordered layout", id)
+		}
+		if x.ParentID != y.ParentID || x.LeftID != y.LeftID || x.RightID != y.RightID ||
+			x.SystemID != y.SystemID || x.Kind != y.Kind || x.StarID != y.StarID {
+			t.Fatalf("node %s topology differs after input reorder: %+v vs %+v", id, x, y)
+		}
+		for _, pair := range [][2]float64{
+			{x.Mass, y.Mass}, {x.EnvelopeRadius, y.EnvelopeRadius}, {x.LocalX, y.LocalX}, {x.LocalY, y.LocalY},
+			{x.AngularSpeed, y.AngularSpeed}, {x.X, y.X}, {x.Y, y.Y},
+		} {
+			if math.Abs(pair[0]-pair[1]) > 1e-9*math.Max(1, math.Abs(pair[0])) {
+				t.Fatalf("node %s geometry differs after input reorder: %+v vs %+v", id, x, y)
+			}
+		}
+	}
+}
+
+func assertFiniteBounds(t *testing.T, res *UniverseLayout, label string) (float64, float64) {
+	t.Helper()
+	spanX := res.Bounds.MaxX - res.Bounds.MinX
+	spanY := res.Bounds.MaxY - res.Bounds.MinY
+	if math.IsNaN(spanX) || math.IsInf(spanX, 0) || math.IsNaN(spanY) || math.IsInf(spanY, 0) || spanX <= 0 || spanY <= 0 {
+		t.Fatalf("%s invalid bounds: %+v", label, res.Bounds)
+	}
+	for _, s := range res.Stars {
+		if math.IsNaN(s.X) || math.IsInf(s.X, 0) || math.IsNaN(s.Y) || math.IsInf(s.Y, 0) ||
+			math.IsNaN(s.EnvelopeRadius) || math.IsInf(s.EnvelopeRadius, 0) {
+			t.Fatalf("%s star %s non-finite: %+v", label, s.TagID, s)
+		}
+	}
+	for _, n := range res.Nodes {
+		if math.IsNaN(n.X) || math.IsInf(n.X, 0) || math.IsNaN(n.Y) || math.IsInf(n.Y, 0) ||
+			math.IsNaN(n.Mass) || math.IsInf(n.Mass, 0) || math.IsNaN(n.EnvelopeRadius) || math.IsInf(n.EnvelopeRadius, 0) ||
+			math.IsNaN(n.AngularSpeed) || math.IsInf(n.AngularSpeed, 0) {
+			t.Fatalf("%s node %s non-finite: %+v", label, n.ID, n)
+		}
+	}
+	for _, p := range res.Planets {
+		if math.IsNaN(p.X) || math.IsInf(p.X, 0) || math.IsNaN(p.Y) || math.IsInf(p.Y, 0) ||
+			math.IsNaN(p.Orbit.SemiMajor) || math.IsInf(p.Orbit.SemiMajor, 0) ||
+			math.IsNaN(p.Orbit.AngularSpeed) || math.IsInf(p.Orbit.AngularSpeed, 0) {
+			t.Fatalf("%s planet %s non-finite: %+v", label, p.ResourceID, p)
+		}
+	}
+	// 1280x720 视口在 ABSOLUTE_MIN_ZOOM=0.00002 下可覆盖约 64M × 36M 世界范围。
+	if spanX > 1280/0.00002 || spanY > 720/0.00002 {
+		t.Fatalf("%s bounds span %.0fx%.0f exceeds camera absolute minimum zoom coverage", label, spanX, spanY)
+	}
+	return spanX, spanY
+}
+
+func TestHierarchyTenThousandPlanetsRemainLinearAndSpeedSpread(t *testing.T) {
+	t.Run("same-LCA-10k-P", func(t *testing.T) {
+		tags := []string{"tag-a", "tag-b"}
+		stars, resources := exclusiveStarInput(tags, 1)
+		for i := 0; i < 10000; i++ {
+			resources = addShared(resources, fmt.Sprintf("res-p-%06d", i), int64(2000000000+i), tags[0], tags[1])
+		}
+		t0 := time.Now()
+		res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("same-LCA 10k P layout took %s", time.Since(t0))
+		assertFiniteBounds(t, res, "same-LCA-10k-P")
+		if len(res.Planets) != 10002 {
+			t.Fatalf("expected 10002 planets, got %d", len(res.Planets))
+		}
+		var minSpeed, maxSpeed float64
+		var pSpeeds []float64
+		for _, pl := range res.Planets {
+			sp := math.Abs(pl.Orbit.AngularSpeed)
+			if minSpeed == 0 || sp < minSpeed {
+				minSpeed = sp
+			}
+			if sp > maxSpeed {
+				maxSpeed = sp
+			}
+			if pl.Shared {
+				pSpeeds = append(pSpeeds, pl.Orbit.SemiMajor)
+			}
+		}
+		if math.Abs(maxSpeed/minSpeed-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("planet speed spread = %f, want %f", maxSpeed/minSpeed, planetSystemSpeedSpread)
+		}
+		sort.Float64s(pSpeeds)
+		if pSpeeds[len(pSpeeds)-1] > 1e8 {
+			t.Fatalf("same-LCA semi-major exploded: %f", pSpeeds[len(pSpeeds)-1])
+		}
+	})
+	t.Run("same-host-10k-S", func(t *testing.T) {
+		tags := []string{"tag-solo"}
+		stars, resources := exclusiveStarInput(tags, 10000)
+		t0 := time.Now()
+		res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("same-host 10k S layout took %s", time.Since(t0))
+		assertFiniteBounds(t, res, "same-host-10k-S")
+		if len(res.Planets) != 10000 {
+			t.Fatalf("expected 10000 planets, got %d", len(res.Planets))
+		}
+		var minSpeed, maxSpeed float64
+		var maxA float64
+		for _, pl := range res.Planets {
+			sp := math.Abs(pl.Orbit.AngularSpeed)
+			if minSpeed == 0 || sp < minSpeed {
+				minSpeed = sp
+			}
+			if sp > maxSpeed {
+				maxSpeed = sp
+			}
+			if pl.Orbit.SemiMajor > maxA {
+				maxA = pl.Orbit.SemiMajor
+			}
+		}
+		if math.Abs(maxSpeed/minSpeed-planetSystemSpeedSpread) > 1e-6 {
+			t.Fatalf("S planet speed spread = %f, want %f", maxSpeed/minSpeed, planetSystemSpeedSpread)
+		}
+		if maxA > 1e8 {
+			t.Fatalf("same-host S semi-major exploded: %f", maxA)
+		}
+	})
+}
+
+func TestHierarchyFiveThousandStarsWithDeepPlanetsStayBounded(t *testing.T) {
+	const n = 5000
+	tags := tagList(n)
+
+	t.Run("deep-LCA-P", func(t *testing.T) {
+		stars := make([]StarInput, n)
+		for i, tag := range tags {
+			stars[i] = StarInput{TagID: tag}
+		}
+		resources := make([]ResourceInput, 0, n)
+		seq := 0
+		// 相邻标签链把 5000 颗恒星连成一个系统，每颗行星锚定在贴近叶层的 LCA 节点。
+		for i := 0; i+1 < n; i++ {
+			seq++
+			resources = addShared(resources, fmt.Sprintf("res-deep-p-%06d", seq), int64(2100000000+seq), tags[i], tags[i+1])
+		}
+		seq++
+		resources = addShared(resources, fmt.Sprintf("res-deep-p-%06d", seq), int64(2100000000+seq), tags[0], tags[1])
+		t0 := time.Now()
+		res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("5000 stars + 5000 deep P layout took %s", time.Since(t0))
+		spanX, spanY := assertFiniteBounds(t, res, "deep-LCA-P")
+		t.Logf("deep-LCA-P span=%.0fx%.0f nodes=%d planets=%d", spanX, spanY, len(res.Nodes), len(res.Planets))
+		if len(res.Planets) != n || len(res.Nodes) != 2*n-1 {
+			t.Fatalf("unexpected counts nodes=%d planets=%d", len(res.Nodes), len(res.Planets))
+		}
+		for _, pl := range res.Planets {
+			if !pl.Shared || pl.AnchorNodeID == "" {
+				t.Fatalf("deep planet %s lost LCA anchor", pl.ResourceID)
+			}
+		}
+	})
+	t.Run("deep-S", func(t *testing.T) {
+		stars, resources := exclusiveStarInput(tags, 1)
+		// 一条覆盖全部标签的连接资源把 5000 颗恒星连成一个系统（>24 标签自动走相邻链）。
+		resources = addShared(resources, "res-connector", 2200000000, tags...)
+		t0 := time.Now()
+		res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("5000 stars + 5000 deep S layout took %s", time.Since(t0))
+		spanX, spanY := assertFiniteBounds(t, res, "deep-S")
+		t.Logf("deep-S span=%.0fx%.0f nodes=%d planets=%d", spanX, spanY, len(res.Nodes), len(res.Planets))
+		if len(res.Planets) != n+1 {
+			t.Fatalf("expected %d planets (5000 S + 1 connector P), got %d", n+1, len(res.Planets))
+		}
+	})
+}
+
+func TestHierarchySpeedSpreadSurvivesHugeSystemRadius(t *testing.T) {
+	// 4096 星 + 3 个同标签集根 P 型行星：旧 1e-4 绝对角速度下限会压缩速度比，新极小 epsilon 应保留严格 20x。
+	const n = 4096
+	tags := tagList(n)
+	stars := make([]StarInput, n)
+	for i, tag := range tags {
+		stars[i] = StarInput{TagID: tag}
+	}
+	resources := make([]ResourceInput, 0, n+3)
+	seq := 0
+	for _, tag := range tags {
+		seq++
+		resources = append(resources, ResourceInput{
+			ResourceID: fmt.Sprintf("res-s-%06d", seq),
+			CreatedAt:  int64(2300000000 + seq),
+			TagIDs:     []string{tag},
+		})
+	}
+	for k := 0; k < 3; k++ {
+		seq++
+		resources = addShared(resources, fmt.Sprintf("res-root-p-%d", k), int64(2300000000+seq), tags...)
+	}
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFiniteBounds(t, res, "4096-star")
+	var minSpeed, maxSpeed float64
+	rootP := 0
+	for _, pl := range res.Planets {
+		if pl.Shared {
+			rootP++
+		}
+		sp := math.Abs(pl.Orbit.AngularSpeed)
+		if minSpeed == 0 || sp < minSpeed {
+			minSpeed = sp
+		}
+		if sp > maxSpeed {
+			maxSpeed = sp
+		}
+	}
+	if rootP != 3 {
+		t.Fatalf("expected 3 root P planets, got %d", rootP)
+	}
+	if math.Abs(maxSpeed/minSpeed-planetSystemSpeedSpread) > 1e-6 {
+		t.Fatalf("huge system speed spread = %f, want %f", maxSpeed/minSpeed, planetSystemSpeedSpread)
+	}
+}
+
+func TestCircleBVHMatchesAABBContract(t *testing.T) {
+	rng := rand.New(rand.NewSource(123))
+	const n = 300
+	tree := newCircleBVH(n * 2)
+	type circle struct {
+		x, y, r float64
+		box     aabb
+	}
+	items := make([]circle, n)
+	for i := 0; i < n; i++ {
+		r := 5 + rng.Float64()*80
+		if i%37 == 0 {
+			r = 20000 + rng.Float64()*100000
+		}
+		x := (rng.Float64() - 0.5) * 200000
+		y := (rng.Float64() - 0.5) * 200000
+		items[i] = circle{x: x, y: y, r: r, box: makeAABB(x, y, r)}
+		tree.insert(x, y, r, i)
+	}
+	for q := 0; q < 200; q++ {
+		px := (rng.Float64() - 0.5) * 220000
+		py := (rng.Float64() - 0.5) * 220000
+		radius := 50 + rng.Float64()*40000
+		seen := make(map[int]bool)
+		tree.query(px, py, radius, func(item int) bool {
+			seen[item] = true
+			return false
+		})
+		r2 := radius * radius
+		for i, it := range items {
+			want := aabbDistanceSq(it.box, px, py) <= r2
+			if want != seen[i] {
+				t.Fatalf("query (%f,%f,r=%f) item %d visited=%v want=%v", px, py, radius, i, seen[i], want)
+			}
+		}
+	}
+	// 提前停止契约
+	if !tree.query(items[0].x, items[0].y, 0, func(int) bool { return true }) {
+		t.Fatal("query should propagate early stop true")
+	}
+}
+
+func TestHighFanInResourcesUseChainEdges(t *testing.T) {
+	const many = 50
+	manyTags := tagList(many)
+	stars, resources := exclusiveStarInput(manyTags, 1)
+	resources = addShared(resources, "res-all-many", 2400000000, manyTags...)
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Systems) != 1 || len(res.Systems[0].StarIDs) != many {
+		t.Fatalf("expected one %d-star system, got %d systems", many, len(res.Systems))
+	}
+	if len(res.GravityLinks) != many-1 {
+		t.Fatalf("50-tag resource should generate %d chain links, got %d", many-1, len(res.GravityLinks))
+	}
+
+	const full = 24
+	fullTags := tagList(full)
+	stars2, resources2 := exclusiveStarInput(fullTags, 1)
+	resources2 = addShared(resources2, "res-all-full", 2400000100, fullTags...)
+	res2, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars2, Resources: resources2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFull := full * (full - 1) / 2
+	if len(res2.GravityLinks) != wantFull {
+		t.Fatalf("24-tag resource should keep complete graph (%d links), got %d", wantFull, len(res2.GravityLinks))
+	}
+}
+
+func benchmarkUniverseInput(b *testing.B, input UniverseInput) {
+	b.Helper()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := ComputeUniverse(context.Background(), input); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func makeMixedTenThousandInput() UniverseInput {
+	const starsN = 400
+	tags := tagList(starsN)
+	stars, resources := exclusiveStarInput(tags, 10) // 4000 exclusive
+	seq := len(resources)
+	for i := 0; i < 3000; i++ {
+		seq++
+		a := i % starsN
+		b := (i*7 + 13) % starsN
+		if a == b {
+			b = (b + 1) % starsN
+		}
+		resources = addShared(resources, fmt.Sprintf("res-mix-p-%06d", seq), int64(2500000000+seq), tags[a], tags[b])
+	}
+	for i := 0; i < 3000; i++ {
+		seq++
+		resources = append(resources, ResourceInput{ResourceID: fmt.Sprintf("res-mix-c-%06d", seq), CreatedAt: int64(2600000000 + seq)})
+	}
+	return UniverseInput{Stars: stars, Resources: resources}
+}
+
+func BenchmarkUniverse10kMixed(b *testing.B) {
+	benchmarkUniverseInput(b, makeMixedTenThousandInput())
+}
+
+func BenchmarkUniverse10kSingleLCA(b *testing.B) {
+	tags := []string{"tag-a", "tag-b"}
+	stars, resources := exclusiveStarInput(tags, 1)
+	for i := 0; i < 9998; i++ {
+		resources = addShared(resources, fmt.Sprintf("res-p-%06d", i), int64(2700000000+i), tags[0], tags[1])
+	}
+	benchmarkUniverseInput(b, UniverseInput{Stars: stars, Resources: resources})
+}
+
+func BenchmarkUniverse10kSameHostS(b *testing.B) {
+	stars, resources := exclusiveStarInput([]string{"tag-solo"}, 10000)
+	benchmarkUniverseInput(b, UniverseInput{Stars: stars, Resources: resources})
+}
+
+func BenchmarkUniverse10kSmallSystems(b *testing.B) {
+	tags := tagList(10000)
+	stars, resources := exclusiveStarInput(tags, 1)
+	benchmarkUniverseInput(b, UniverseInput{Stars: stars, Resources: resources})
+}
+
+func BenchmarkUniverse10kComets(b *testing.B) {
+	resources := make([]ResourceInput, 10000)
+	for i := range resources {
+		resources[i] = ResourceInput{ResourceID: fmt.Sprintf("res-comet-%06d", i), CreatedAt: int64(2800000000 + i)}
+	}
+	benchmarkUniverseInput(b, UniverseInput{Resources: resources})
+}
+
+func BenchmarkUniverse1024StarSystem(b *testing.B) {
+	tags := tagList(1024)
+	stars, resources := exclusiveStarInput(tags, 1)
+	resources = addShared(resources, "res-connector", 2900000000, tags...)
+	benchmarkUniverseInput(b, UniverseInput{Stars: stars, Resources: resources})
+}

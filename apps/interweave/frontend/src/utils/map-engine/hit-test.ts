@@ -287,7 +287,8 @@ export function hitTestPlanetOrbit(
     let cx = 0
     let cy = 0
     if (pl.shared) {
-      const sp = positions.systems.get(pl.systemId)
+      const sp =
+        (pl.anchorNodeId ? positions.nodes?.get(pl.anchorNodeId) : undefined) ?? positions.systems.get(pl.systemId)
       if (!sp) continue
       cx = sp.x
       cy = sp.y

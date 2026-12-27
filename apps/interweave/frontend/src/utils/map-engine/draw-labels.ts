@@ -1,4 +1,3 @@
-import { worldToScreen } from './camera'
 import {
   computeMicroPlanetRingMetrics,
   computePermanentLabelAlpha,
@@ -25,9 +24,64 @@ interface Box2D {
   h: number
 }
 
+const LABEL_COLLISION_PAD = 4
+const COLLISION_CELL_SIZE = 64
+const COLLISION_CELL_BIAS = 16384
+const COLLISION_CELL_STRIDE = 32768
+
+type CollisionGrid = Map<number, Box2D[]>
+
+const measureCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<string, number>>()
+
 function boxesOverlap(a: Box2D, b: Box2D, pad: number): boolean {
   return a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y
 }
+
+function gridCellKey(cx: number, cy: number): number {
+  return (cx + COLLISION_CELL_BIAS) * COLLISION_CELL_STRIDE + (cy + COLLISION_CELL_BIAS)
+}
+
+function insertGridBox(grid: CollisionGrid, box: Box2D, pad: number): void {
+  const x0 = Math.floor((box.x - pad) / COLLISION_CELL_SIZE)
+  const x1 = Math.floor((box.x + box.w + pad) / COLLISION_CELL_SIZE)
+  const y0 = Math.floor((box.y - pad) / COLLISION_CELL_SIZE)
+  const y1 = Math.floor((box.y + box.h + pad) / COLLISION_CELL_SIZE)
+  for (let cx = x0; cx <= x1; cx++) {
+    for (let cy = y0; cy <= y1; cy++) {
+      const key = gridCellKey(cx, cy)
+      let bucket = grid.get(key)
+      if (!bucket) {
+        bucket = []
+        grid.set(key, bucket)
+      }
+      bucket.push(box)
+    }
+  }
+}
+
+/**
+ * 网格只做候选裁剪，最终仍走与暴力版完全一致的 boxesOverlap 判定，
+ * 因而冲突结果与线性扫描严格等价，同时把万级标签避让从 O(n²) 降为近似 O(n)。
+ */
+function overlapsGrid(grid: CollisionGrid, box: Box2D, pad: number): boolean {
+  const x0 = Math.floor(box.x / COLLISION_CELL_SIZE)
+  const x1 = Math.floor((box.x + box.w) / COLLISION_CELL_SIZE)
+  const y0 = Math.floor(box.y / COLLISION_CELL_SIZE)
+  const y1 = Math.floor((box.y + box.h) / COLLISION_CELL_SIZE)
+  for (let cx = x0; cx <= x1; cx++) {
+    for (let cy = y0; cy <= y1; cy++) {
+      const bucket = grid.get(gridCellKey(cx, cy))
+      if (!bucket) continue
+      for (const existing of bucket) {
+        if (boxesOverlap(box, existing, pad)) return true
+      }
+    }
+  }
+  return false
+}
+
+/** 仅供单测验证网格裁剪与暴力扫描严格等价。 */
+export const __labelCollisionInternals = { boxesOverlap, insertGridBox, overlapsGrid }
 
 export interface DrawLabelsParams {
   theme: MapTheme
@@ -52,43 +106,44 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
   const forcedIds = hl.forcedLabelIds
   const { width, height } = viewport
   const z = camera.zoom
-  const nodeBoxes: Box2D[] = []
-  const labelBoxes: Box2D[] = []
+  const basePermAlpha = computePermanentLabelAlpha(z)
+
+  // 宏观概览且无强制标签时，常显文字整体隐藏：跳过全部碰撞集构建（万级天体热路径）。
+  if (forcedIds.size === 0 && basePermAlpha <= 0.01) return
+
+  const nodeGrid: CollisionGrid = new Map()
+  const labelGrid: CollisionGrid = new Map()
+
+  const isInViewport = (box: Box2D): boolean =>
+    !(box.x + box.w < 0 || box.x > width || box.y + box.h < 0 || box.y > height)
 
   // 将视口内所有可见天体圆盘包围盒纳入节点碰撞集，避免文字压住相邻天体
   for (const s of visibleStars) {
     const p = positions.stars.get(s.id)
     if (!p) continue
-    const pt = worldToScreen(p, camera, viewport)
+    const sx = (p.x - camera.x) * z + width * 0.5
+    const sy = (p.y - camera.y) * z + height * 0.5
     const sr = s.radius * z
-    nodeBoxes.push({ x: pt.x - sr, y: pt.y - sr, w: sr * 2, h: sr * 2 })
+    insertGridBox(nodeGrid, { x: sx - sr, y: sy - sr, w: sr * 2, h: sr * 2 }, LABEL_COLLISION_PAD)
   }
   if (lod === 'micro') {
     for (const pl of visiblePlanets) {
       const p = positions.planets.get(pl.id)
       if (!p) continue
-      const pt = worldToScreen(p, camera, viewport)
+      const sx = (p.x - camera.x) * z + width * 0.5
+      const sy = (p.y - camera.y) * z + height * 0.5
       const ring = computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false)
       const sr = ring.outerRadius * z
-      nodeBoxes.push({ x: pt.x - sr, y: pt.y - sr, w: sr * 2, h: sr * 2 })
+      insertGridBox(nodeGrid, { x: sx - sr, y: sy - sr, w: sr * 2, h: sr * 2 }, LABEL_COLLISION_PAD)
     }
     for (const cm of visibleComets) {
       const p = positions.comets.get(cm.id)
       if (!p) continue
-      const pt = worldToScreen(p, camera, viewport)
+      const sx = (p.x - camera.x) * z + width * 0.5
+      const sy = (p.y - camera.y) * z + height * 0.5
       const sr = cm.radius * z
-      nodeBoxes.push({ x: pt.x - sr, y: pt.y - sr, w: sr * 2, h: sr * 2 })
+      insertGridBox(nodeGrid, { x: sx - sr, y: sy - sr, w: sr * 2, h: sr * 2 }, LABEL_COLLISION_PAD)
     }
-  }
-
-  const isInViewport = (box: Box2D): boolean =>
-    !(box.x + box.w < 0 || box.x > width || box.y + box.h < 0 || box.y > height)
-
-  const overlapsAny = (box: Box2D, boxes: readonly Box2D[], pad = 4): boolean => {
-    for (const existing of boxes) {
-      if (boxesOverlap(box, existing, pad)) return true
-    }
-    return false
   }
 
   // 优先避开「天体 + 已绘制标签」；强制标签在双位均压到天体时允许压过天体圆盘，
@@ -96,16 +151,16 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
   const tryReserveCandidates = (candidates: readonly Box2D[], force = false): Box2D | null => {
     for (const box of candidates) {
       if (!isInViewport(box)) continue
-      if (!overlapsAny(box, nodeBoxes) && !overlapsAny(box, labelBoxes)) {
-        labelBoxes.push(box)
+      if (!overlapsGrid(nodeGrid, box, LABEL_COLLISION_PAD) && !overlapsGrid(labelGrid, box, LABEL_COLLISION_PAD)) {
+        insertGridBox(labelGrid, box, LABEL_COLLISION_PAD)
         return box
       }
     }
     if (!force) return null
     for (const box of candidates) {
       if (!isInViewport(box)) continue
-      if (!overlapsAny(box, labelBoxes)) {
-        labelBoxes.push(box)
+      if (!overlapsGrid(labelGrid, box, LABEL_COLLISION_PAD)) {
+        insertGridBox(labelGrid, box, LABEL_COLLISION_PAD)
         return box
       }
     }
@@ -114,45 +169,80 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-
-  const starFs = lod === 'macro' ? 12 : 13
-  const drawStarLabel = (s: RenderStar, force: boolean) => {
-    const p = positions.stars.get(s.id)
-    if (!p) return
-    const pt = worldToScreen(p, camera, viewport)
-    const screenR = s.radius * z
-    const spec = getNodeColorSpec(theme, s.color)
-    ctx.font = `700 ${starFs}px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif`
-    const text = `${s.name} (${s.resourceCount})`
-    const tw = ctx.measureText(text).width
-    const bw = tw + 14
-    const bh = starFs + 8
-    const below: Box2D = { x: pt.x - bw * 0.5, y: pt.y + screenR + 6, w: bw, h: bh }
-    const above: Box2D = { x: pt.x - bw * 0.5, y: pt.y - screenR - bh - 6, w: bw, h: bh }
-    const chosen = tryReserveCandidates([below, above], force)
-    if (!chosen) return
-    ctx.fillStyle = spec.labelText
-    ctx.fillText(text, pt.x, chosen.y + bh * 0.5 + 0.5)
+  let currentFont = ''
+  const setFont = (font: string) => {
+    if (currentFont === font) return
+    currentFont = font
+    ctx.font = font
+  }
+  const measureLabel = (text: string): number => {
+    let cache = measureCacheByCtx.get(ctx)
+    if (!cache) {
+      cache = new Map()
+      measureCacheByCtx.set(ctx, cache)
+    }
+    const key = `${currentFont}\u0000${text}`
+    const hit = cache.get(key)
+    if (hit !== undefined) return hit
+    const widthPx = ctx.measureText(text).width
+    if (cache.size >= 8192) cache.clear()
+    cache.set(key, widthPx)
+    return widthPx
   }
 
-  const drawResourceLabel = (wx: number, wy: number, wr: number, title: string, color: string, force: boolean) => {
-    const pt = worldToScreen({ x: wx, y: wy }, camera, viewport)
-    if (pt.x < -240 || pt.x > width + 240 || pt.y < -30 || pt.y > height + 30) return
-    ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
-    const tw = ctx.measureText(title).width
+  const starFs = lod === 'macro' ? 12 : 13
+  const starFont = `700 ${starFs}px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif`
+  const resourceFont = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
+
+  const drawStarLabel = (s: RenderStar, force: boolean, alpha = 1) => {
+    const p = positions.stars.get(s.id)
+    if (!p) return
+    const sx = (p.x - camera.x) * z + width * 0.5
+    const sy = (p.y - camera.y) * z + height * 0.5
+    const screenR = s.radius * z
+    const spec = getNodeColorSpec(theme, s.color)
+    setFont(starFont)
+    const text = `${s.name} (${s.resourceCount})`
+    const tw = measureLabel(text)
+    const bw = tw + 14
+    const bh = starFs + 8
+    const below: Box2D = { x: sx - bw * 0.5, y: sy + screenR + 6, w: bw, h: bh }
+    const above: Box2D = { x: sx - bw * 0.5, y: sy - screenR - bh - 6, w: bw, h: bh }
+    const chosen = tryReserveCandidates([below, above], force)
+    if (!chosen) return
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = spec.labelText
+    ctx.fillText(text, sx, chosen.y + bh * 0.5 + 0.5)
+  }
+
+  const drawResourceLabel = (
+    wx: number,
+    wy: number,
+    wr: number,
+    title: string,
+    color: string,
+    force: boolean,
+    alpha = 1
+  ) => {
+    const sx = (wx - camera.x) * z + width * 0.5
+    const sy = (wy - camera.y) * z + height * 0.5
+    if (sx < -240 || sx > width + 240 || sy < -30 || sy > height + 30) return
+    setFont(resourceFont)
+    const tw = measureLabel(title)
     const bw = tw + 8
     const bh = 18
     const screenR = wr * z
 
     // 严格按「正下方 → 正上方」双位探测，均冲突则隐藏
-    const below: Box2D = { x: pt.x - bw * 0.5, y: pt.y + screenR + 5, w: bw, h: bh }
-    const above: Box2D = { x: pt.x - bw * 0.5, y: pt.y - screenR - bh - 5, w: bw, h: bh }
+    const below: Box2D = { x: sx - bw * 0.5, y: sy + screenR + 5, w: bw, h: bh }
+    const above: Box2D = { x: sx - bw * 0.5, y: sy - screenR - bh - 5, w: bw, h: bh }
 
     const chosen = tryReserveCandidates([below, above], force)
     if (!chosen) return
 
+    ctx.globalAlpha = alpha
     ctx.fillStyle = color
-    ctx.fillText(title, pt.x, chosen.y + bh * 0.5)
+    ctx.fillText(title, sx, chosen.y + bh * 0.5)
   }
 
   const hoveredResourceHandledByDom = (kind: 'planet' | 'comet', id: string): boolean => {
@@ -171,79 +261,79 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
         h.kind === 'planet' ? visiblePlanets.find(pl => pl.id === h.id) : visibleComets.find(cm => cm.id === h.id)
       const pos = h.kind === 'planet' ? positions.planets.get(h.id) : positions.comets.get(h.id)
       if (target && pos) {
-        const pt = worldToScreen(pos, camera, viewport)
-        ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
-        const bw = ctx.measureText(target.title).width + 12
+        const sx = (pos.x - camera.x) * z + width * 0.5
+        const sy = (pos.y - camera.y) * z + height * 0.5
+        setFont(resourceFont)
+        const bw = measureLabel(target.title) + 12
         const bh = 20
         const screenR = target.radius * z
-        const domBox: Box2D = { x: pt.x - bw * 0.5, y: pt.y + screenR + 5, w: bw, h: bh }
-        if (isInViewport(domBox)) labelBoxes.push(domBox)
+        const domBox: Box2D = { x: sx - bw * 0.5, y: sy + screenR + 5, w: bw, h: bh }
+        if (isInViewport(domBox)) insertGridBox(labelGrid, domBox, LABEL_COLLISION_PAD)
       }
     }
   }
 
-  const starById = new Map(visibleStars.map(s => [s.id, s]))
-  const planetById = new Map(visiblePlanets.map(pl => [pl.id, pl]))
-  const cometById = new Map(visibleComets.map(cm => [cm.id, cm]))
-  const drawnForced = new Set<string>()
+  if (forcedIds.size > 0) {
+    const starById = new Map(visibleStars.map(s => [s.id, s]))
+    const planetById = new Map(visiblePlanets.map(pl => [pl.id, pl]))
+    const cometById = new Map(visibleComets.map(cm => [cm.id, cm]))
+    const drawnForced = new Set<string>()
 
-  const drawForcedStar = (s: RenderStar) => {
-    const key = `star:${s.id}`
-    if (drawnForced.has(key)) return
-    drawnForced.add(key)
-    drawStarLabel(s, true)
-  }
-
-  const drawForcedPlanet = (pl: RenderPlanet) => {
-    const key = `planet:${pl.id}`
-    if (drawnForced.has(key) || hoveredResourceHandledByDom('planet', pl.id)) return
-    drawnForced.add(key)
-    const p = positions.planets.get(pl.id)
-    if (!p) return
-    const labelR =
-      lod === 'micro'
-        ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false).outerRadius
-        : pl.radius
-    const isHovered = state.hoveredTarget?.kind === 'planet' && state.hoveredTarget.id === pl.id
-    drawResourceLabel(p.x, p.y, labelR, pl.title, isHovered ? palette.labelHover : palette.planetLabel, true)
-  }
-
-  const drawForcedComet = (cm: RenderComet) => {
-    const key = `comet:${cm.id}`
-    if (drawnForced.has(key) || hoveredResourceHandledByDom('comet', cm.id)) return
-    drawnForced.add(key)
-    const p = positions.comets.get(cm.id)
-    if (!p) return
-    const isHovered = state.hoveredTarget?.kind === 'comet' && state.hoveredTarget.id === cm.id
-    drawResourceLabel(p.x, p.y, cm.radius, cm.title, isHovered ? palette.labelHover : palette.cometLabel, true)
-  }
-
-  // 优先级 1：悬停/聚焦目标最先占位，其次为搜索命中的恒星 → 行星 → 彗星（同级按 id 稳定序）
-  for (const target of [state.hoveredTarget, state.focusedTarget]) {
-    if (!target || !forcedIds.has(target.id)) continue
-    if (target.kind === 'star') {
-      const s = starById.get(target.id)
-      if (s) drawForcedStar(s)
-    } else if (target.kind === 'planet') {
-      const pl = planetById.get(target.id)
-      if (pl) drawForcedPlanet(pl)
-    } else if (target.kind === 'comet') {
-      const cm = cometById.get(target.id)
-      if (cm) drawForcedComet(cm)
+    const drawForcedStar = (s: RenderStar) => {
+      const key = `star:${s.id}`
+      if (drawnForced.has(key)) return
+      drawnForced.add(key)
+      drawStarLabel(s, true)
     }
+
+    const drawForcedPlanet = (pl: RenderPlanet) => {
+      const key = `planet:${pl.id}`
+      if (drawnForced.has(key) || hoveredResourceHandledByDom('planet', pl.id)) return
+      drawnForced.add(key)
+      const p = positions.planets.get(pl.id)
+      if (!p) return
+      const labelR =
+        lod === 'micro'
+          ? computeMicroPlanetRingMetrics(pl.radius, pl.shared && pl.starIds.length >= 2, false).outerRadius
+          : pl.radius
+      const isHovered = state.hoveredTarget?.kind === 'planet' && state.hoveredTarget.id === pl.id
+      drawResourceLabel(p.x, p.y, labelR, pl.title, isHovered ? palette.labelHover : palette.planetLabel, true)
+    }
+
+    const drawForcedComet = (cm: RenderComet) => {
+      const key = `comet:${cm.id}`
+      if (drawnForced.has(key) || hoveredResourceHandledByDom('comet', cm.id)) return
+      drawnForced.add(key)
+      const p = positions.comets.get(cm.id)
+      if (!p) return
+      const isHovered = state.hoveredTarget?.kind === 'comet' && state.hoveredTarget.id === cm.id
+      drawResourceLabel(p.x, p.y, cm.radius, cm.title, isHovered ? palette.labelHover : palette.cometLabel, true)
+    }
+
+    // 优先级 1：悬停/聚焦目标最先占位，其次为搜索命中的恒星 → 行星 → 彗星（同级按 id 稳定序）
+    for (const target of [state.hoveredTarget, state.focusedTarget]) {
+      if (!target || !forcedIds.has(target.id)) continue
+      if (target.kind === 'star') {
+        const s = starById.get(target.id)
+        if (s) drawForcedStar(s)
+      } else if (target.kind === 'planet') {
+        const pl = planetById.get(target.id)
+        if (pl) drawForcedPlanet(pl)
+      } else if (target.kind === 'comet') {
+        const cm = cometById.get(target.id)
+        if (cm) drawForcedComet(cm)
+      }
+    }
+
+    const forcedStars = visibleStars.filter(s => forcedIds.has(s.id)).sort((a, b) => a.id.localeCompare(b.id))
+    for (const s of forcedStars) drawForcedStar(s)
+
+    const forcedPlanets = visiblePlanets.filter(pl => forcedIds.has(pl.id)).sort((a, b) => a.id.localeCompare(b.id))
+    for (const pl of forcedPlanets) drawForcedPlanet(pl)
+
+    const forcedComets = visibleComets.filter(cm => forcedIds.has(cm.id)).sort((a, b) => a.id.localeCompare(b.id))
+    for (const cm of forcedComets) drawForcedComet(cm)
   }
-
-  const forcedStars = visibleStars.filter(s => forcedIds.has(s.id)).sort((a, b) => a.id.localeCompare(b.id))
-  for (const s of forcedStars) drawForcedStar(s)
-
-  const forcedPlanets = visiblePlanets.filter(pl => forcedIds.has(pl.id)).sort((a, b) => a.id.localeCompare(b.id))
-  for (const pl of forcedPlanets) drawForcedPlanet(pl)
-
-  const forcedComets = visibleComets.filter(cm => forcedIds.has(cm.id)).sort((a, b) => a.id.localeCompare(b.id))
-  for (const cm of forcedComets) drawForcedComet(cm)
-
-  // 常显文字随缩放平滑渐隐（zoom <= 0.28 隐藏，0.28–0.42 线性渐显）；hover/focus 时隐藏无关标签
-  const basePermAlpha = computePermanentLabelAlpha(z)
 
   // 优先级 2：恒星名称（聚焦/悬停关联恒星始终高亮，无关恒星在聚焦时隐藏）
   for (const s of visibleStars) {
@@ -255,21 +345,15 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
     }
     const alpha = hl.hasActive ? basePermAlpha * FOCUS_DIM_ALPHAS.label : basePermAlpha
     if (alpha <= 0.01) continue
-    ctx.save()
-    ctx.globalAlpha = alpha
-    drawStarLabel(s, false)
-    ctx.restore()
+    drawStarLabel(s, false, alpha)
   }
 
   // 优先级 3–5（仅微观 LOD）：共享行星 → 专属行星 → 彗星（同级按 id 稳定序）
-  if (lod === 'micro') {
+  if (lod === 'micro' && basePermAlpha > 0.01) {
     const drawResourceIfVisible = (wx: number, wy: number, wr: number, title: string, color: string, isHl: boolean) => {
       const alpha = hl.hasActive && !isHl ? basePermAlpha * FOCUS_DIM_ALPHAS.label : basePermAlpha
       if (alpha <= 0.01) return
-      ctx.save()
-      ctx.globalAlpha = alpha
-      drawResourceLabel(wx, wy, wr, title, color, false)
-      ctx.restore()
+      drawResourceLabel(wx, wy, wr, title, color, false, alpha)
     }
 
     const sharedPlanets = visiblePlanets
@@ -298,4 +382,6 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
       if (p) drawResourceIfVisible(p.x, p.y, cm.radius, cm.title, palette.cometLabel, hl.highlightedComets.has(cm.id))
     }
   }
+
+  ctx.globalAlpha = 1
 }

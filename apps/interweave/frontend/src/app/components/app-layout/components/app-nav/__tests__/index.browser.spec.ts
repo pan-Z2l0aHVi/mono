@@ -1,8 +1,9 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
+import { lucideShapes } from '@greypan/icons/lucide'
 import { createPinia } from 'pinia'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -63,11 +64,31 @@ afterEach(() => {
 })
 
 describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
+  it('「全部资源」使用多图形拼接图标，点击会真实触发 svg-draw-lines 逐元素动画', async () => {
+    const mounted = await mountApp()
+    hosts.push(mounted.host)
+    try {
+      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="全部资源"]')!
+      const icon = libBtn.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+      expect(icon?.icon).toEqual(lucideShapes)
+      const lines = libBtn.querySelector('web-ui-svg-draw-lines') as (HTMLElement & { replay: () => void }) | null
+      expect(lines).not.toBeNull()
+      libBtn.click()
+      await vi.waitFor(() => {
+        const geometries = [...(icon?.shadowRoot?.querySelectorAll('path, rect, circle') ?? [])]
+        expect(geometries.length).toBeGreaterThanOrEqual(3)
+        expect(geometries.every(el => el.getAnimations().length > 0)).toBe(true)
+      })
+    } finally {
+      mounted.unmount()
+    }
+  })
+
   it('桌面端 Tab 依次聚焦导航按钮并显示 focus ring', async () => {
     const mounted = await mountApp()
     hosts.push(mounted.host)
     try {
-      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
+      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="全部资源"]')!
       const galleryBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
       const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
       const extensionsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!
@@ -130,7 +151,7 @@ describe('AppNav：键盘 Tab 与 focus ring（浏览器实测）', () => {
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
       await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
 
-      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="资源库"]')!
+      const libBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="全部资源"]')!
       const galleryBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="画廊"]')!
       const mapBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="星图"]')!
       const extensionsBtn = mounted.host.querySelector<HTMLButtonElement>('button[aria-label="扩展中心"]')!

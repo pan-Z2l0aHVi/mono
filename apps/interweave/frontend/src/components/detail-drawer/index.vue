@@ -11,7 +11,6 @@ import {
   lucideRefreshCw,
   lucideTriangleAlert
 } from '@greypan/icons/lucide'
-import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
 import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -224,7 +223,7 @@ const quickButtonClass =
       v-if="renderedResource"
       class="detail-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text) [--detail-accent:var(--wui-color-accent)]"
     >
-      <div class="detail-scroll pb-4">
+      <div class="detail-scroll">
         <div class="detail-profile flex items-center gap-4 pt-1 pb-3">
           <ResourceThumbnail
             class="!size-[76px] !rounded-[18px]"
@@ -328,7 +327,7 @@ const quickButtonClass =
               <span class="grid size-[22px] place-items-center" aria-hidden="true">
                 <web-ui-icon :icon="lucideArrowDownToLine" :size="17" />
               </span>
-              <span>转换到本地文件</span>
+              <span>转本地</span>
             </button>
           </template>
           <button
@@ -356,7 +355,19 @@ const quickButtonClass =
             <span>找回资源</span>
           </button>
         </div>
-        <p class="detail-caption mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">来源</p>
+        <div class="mx-3.5 mt-4 mb-1.5 flex items-center justify-between gap-2">
+          <p class="detail-caption m-0 text-xs text-(--wui-color-text-secondary)">来源</p>
+          <web-ui-button
+            v-if="primaryResourceSource"
+            class="detail-replace-source -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+            variant="ghost"
+            size="24"
+            :disabled="replacingSourceIds.includes(primaryResourceSource.id)"
+            @click="replacePrimarySource"
+          >
+            更换资源
+          </web-ui-button>
+        </div>
         <div class="detail-group mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
           <div
             v-for="itemSource in renderedResource.sources"
@@ -375,13 +386,14 @@ const quickButtonClass =
                   <strong class="text-sm font-medium text-(--wui-color-text)">未关联来源</strong>
                 </div>
                 <web-ui-button
-                  class="detail-replace-source -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+                  v-if="primaryResourceSource && itemSource.id !== primaryResourceSource.id"
+                  class="detail-replace-source ml-auto -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
                   variant="ghost"
                   size="24"
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
                 >
-                  <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />更换资源
+                  更换
                 </web-ui-button>
               </div>
               <p class="m-0 text-xs leading-5 text-(--wui-color-text-secondary)">
@@ -399,13 +411,14 @@ const quickButtonClass =
                   >{{ itemSource.available ? '正常' : '已失效' }}</em
                 >
                 <web-ui-button
+                  v-if="primaryResourceSource && itemSource.id !== primaryResourceSource.id"
                   class="detail-replace-source ml-auto -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
                   variant="ghost"
                   size="24"
                   :disabled="replacingSourceIds.includes(itemSource.id)"
                   @click="emit('replaceSource', itemSource)"
                 >
-                  <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />更换资源
+                  更换
                 </web-ui-button>
               </div>
               <div class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2">
@@ -487,7 +500,7 @@ const quickButtonClass =
             aria-label="编辑标签"
             @click="emit('editTags', renderedResource)"
           >
-            <web-ui-icon slot="prefix" :icon="pepiconsPopHashCircle" :size="14" />编辑
+            编辑
           </web-ui-button>
         </div>
         <div
@@ -513,7 +526,7 @@ const quickButtonClass =
           @input="handleNoteInput($event)"
           @change="handleNoteChange($event)"
         />
-        <div class="detail-group mb-3 rounded-[18px] bg-(--wui-color-surface) detail-delete">
+        <div class="detail-group mb-0 rounded-[18px] bg-(--wui-color-surface) detail-delete">
           <button
             type="button"
             class="min-h-10 w-full rounded-[18px] border-0 bg-transparent px-4 py-2 text-left text-(--interweave-ios-destructive) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"

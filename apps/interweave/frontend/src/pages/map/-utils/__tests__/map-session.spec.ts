@@ -31,6 +31,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     stars: [
       {
         tag_id: 'tag-a',
+        node_id: 'star:tag-a',
         name: 'Alpha',
         color: 'blue' as TagColor,
         system_id: 1,
@@ -47,6 +48,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
       },
       {
         tag_id: 'tag-b',
+        node_id: 'star:tag-b',
         name: 'Beta',
         color: 'pink' as TagColor,
         system_id: 1,
@@ -65,6 +67,7 @@ function makeUniverse(overrides?: Partial<UniverseDTO>): UniverseDTO {
     planets: [
       {
         resource_id: 'res-1',
+        anchor_node_id: '',
         title: 'Shared Spec',
         kind: 'document' as ResourceKind,
         thumbnail_url: '',
@@ -285,6 +288,7 @@ describe('map/mapSession', () => {
         ...makeUniverse().planets,
         {
           resource_id: 'res-comet',
+          anchor_node_id: '',
           title: 'Loose Note',
           kind: 'file' as ResourceKind,
           thumbnail_url: '',
@@ -542,6 +546,141 @@ describe('map/mapSession', () => {
 
     expect(session.drawerResources.value.map(r => r.id)).toEqual(['res-2'])
     expect(session.drawerTotal.value).toBe(1)
+
+    session.dispose()
+    scope.stop()
+  })
+
+  it('抽屉已打开时切换标签保留旧列表直到新数据返回，避免先清空再填充造成闪烁跳变', async () => {
+    const h = createHarness()
+    let resolveTagB!: (dto: LocalMapDTO) => void
+    const resA = {
+      id: 'res-1',
+      title: 'Alpha Resource',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 1,
+      updated_at: 1,
+      sources: [],
+      tags: []
+    }
+    const resB = {
+      id: 'res-2',
+      title: 'Beta Resource',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 2,
+      updated_at: 2,
+      sources: [],
+      tags: []
+    }
+    h.getLocalMapPage.mockReset()
+    h.getLocalMapPage
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [resA],
+          total: 1,
+          has_more: false,
+          cooccurring_tags: [{ tag_id: 'tag-b', name: 'Beta', color: 'pink' as TagColor, resource_count: 1 }]
+        })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveTagB = resolve
+          })
+      )
+
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useMapSession(h.runtime, {
+        hasOpenOverlays: () => false,
+        reportError: vi.fn<(cause: unknown, fallback: string) => void>()
+      })
+    )!
+
+    await session.loadUniverse()
+    session.openStarDrawer('tag-a')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerResources.value.map(resource => resource.id)).toEqual(['res-1'])
+    expect(session.drawerCooccurring.value).toHaveLength(1)
+
+    session.openStarDrawer('tag-b')
+    await nextTick()
+    // 新请求尚未返回：标题已经切到目标标签，但资源列表与关联标签仍保持旧内容，不闪空态。
+    expect(session.drawerMode.value).toMatchObject({ kind: 'tag', tagId: 'tag-b' })
+    expect(session.drawerResources.value.map(resource => resource.id)).toEqual(['res-1'])
+    expect(session.drawerTotal.value).toBe(1)
+    expect(session.drawerCooccurring.value).toHaveLength(1)
+
+    resolveTagB(
+      fromPartial<LocalMapDTO>({
+        focused_tag: { id: 'tag-b', name: 'Beta', color: 'pink' as TagColor },
+        resources: [resB],
+        total: 1,
+        has_more: false,
+        cooccurring_tags: []
+      })
+    )
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerResources.value.map(resource => resource.id)).toEqual(['res-2'])
+    expect(session.drawerCooccurring.value).toHaveLength(0)
+
+    session.dispose()
+    scope.stop()
+  })
+
+  it('抽屉切换标签请求失败时清空旧标签内容，不把错配列表留在新标题下', async () => {
+    const h = createHarness()
+    const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
+    const resA = {
+      id: 'res-1',
+      title: 'Alpha Resource',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 1,
+      updated_at: 1,
+      sources: [],
+      tags: []
+    }
+    h.getLocalMapPage.mockReset()
+    h.getLocalMapPage
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [resA],
+          total: 1,
+          has_more: false,
+          cooccurring_tags: [{ tag_id: 'tag-b', name: 'Beta', color: 'pink' as TagColor, resource_count: 1 }]
+        })
+      )
+      .mockRejectedValueOnce(new Error('network down'))
+
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useMapSession(h.runtime, {
+        hasOpenOverlays: () => false,
+        reportError
+      })
+    )!
+
+    await session.loadUniverse()
+    session.openStarDrawer('tag-a')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerResources.value.map(resource => resource.id)).toEqual(['res-1'])
+
+    session.openStarDrawer('tag-b')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerMode.value).toMatchObject({ kind: 'tag', tagId: 'tag-b' })
+    expect(session.drawerResources.value).toEqual([])
+    expect(session.drawerTotal.value).toBe(0)
+    expect(session.drawerCooccurring.value).toEqual([])
+    expect(reportError).toHaveBeenCalled()
 
     session.dispose()
     scope.stop()

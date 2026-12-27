@@ -96,7 +96,7 @@ function handleReload() {
       <web-ui-dropdown-item submenu>
         <web-ui-icon slot="prefix" :icon="arrowUpRight" :size="14" />
         {{ openWithMenuLabel }}
-        <web-ui-dropdown-item @click="handleOpenExternal">
+        <web-ui-dropdown-item class="cursor-pointer" @click="handleOpenExternal">
           <SystemAppIcon :icon-url="defaultOpenWithIconUrl" :fallback-icon="lucideExternalLink" />
           {{ defaultOpenWithName || defaultOpenWithAppLabel }}
         </web-ui-dropdown-item>

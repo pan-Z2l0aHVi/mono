@@ -238,7 +238,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-button-bg-active</code>" },
-      { label: 'td', content: "按下与展开态背景颜色，<code>:active</code> 或 <code>aria-expanded=\"true\"</code> 且非禁用时生效（glass 变体同步切换至 active 亮度），不挑指针设备；primary / secondary 由 <code>--wui-button-bg</code> 派生，danger 由 <code>--wui-button-color</code> 派生。" },
+      { label: 'td', content: "按下态背景颜色，<code>:active</code> 且非禁用时生效（glass 变体同步切换至 active 亮度），不挑指针设备；<code>aria-expanded=\"true\"</code> 仅表达展开语义，不改变静息背景、悬停或按压反馈。primary / secondary 由 <code>--wui-button-bg</code> 派生，danger 由 <code>--wui-button-color</code> 派生。" },
       { label: 'td', content: "随变体" }
       ]
     },
