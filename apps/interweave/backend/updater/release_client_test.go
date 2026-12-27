@@ -426,18 +426,18 @@ func TestExtractAtomReleaseTagWithSlashFallback(t *testing.T) {
 	}
 }
 
-func TestStreamWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutReturnsTimeoutError(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pw.Close()
 
-	var out, hasher bytes.Buffer
-	_, err := streamWithIdleTimeout(context.Background(), pr, &out, &hasher, 0, 40*time.Millisecond, nil)
+	var out bytes.Buffer
+	_, err := streamRangeWithIdleTimeout(context.Background(), pr, &out, 0, 0, 40*time.Millisecond, nil)
 	if !errors.Is(err, errDownloadIdleTimeout) {
 		t.Fatalf("expected errDownloadIdleTimeout, got %v", err)
 	}
 }
 
-func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pw.Close()
 
@@ -447,14 +447,14 @@ func TestStreamWithIdleTimeoutReturnsContextCanceled(t *testing.T) {
 		cancel()
 	}()
 
-	var out, hasher bytes.Buffer
-	_, err := streamWithIdleTimeout(ctx, pr, &out, &hasher, 0, 2*time.Second, nil)
+	var out bytes.Buffer
+	_, err := streamRangeWithIdleTimeout(ctx, pr, &out, 0, 0, 2*time.Second, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }
 
-func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
+func TestStreamRangeWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer pr.Close()
 	chunks := [][]byte{
@@ -465,8 +465,6 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 		[]byte("chunk-5"),
 	}
 	want := bytes.Join(chunks, nil)
-	wantHash := sha256.Sum256(want)
-	wantDigest := hex.EncodeToString(wantHash[:])
 
 	go func() {
 		defer pw.Close()
@@ -481,9 +479,8 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	}()
 
 	var out bytes.Buffer
-	hasher := sha256.New()
 	// 总耗时约 240ms（大于 200ms 空闲超时），但每次分块间隔 60ms < 200ms，留足调度裕量且必须正常完成。
-	downloaded, err := streamWithIdleTimeout(context.Background(), pr, &out, hasher, int64(len(want)), 200*time.Millisecond, nil)
+	downloaded, err := streamRangeWithIdleTimeout(context.Background(), pr, &out, 0, int64(len(want)), 200*time.Millisecond, nil)
 	if err != nil {
 		t.Fatalf("expected nil error for active stream, got %v", err)
 	}
@@ -492,9 +489,6 @@ func TestStreamWithIdleTimeoutResetsOnProgress(t *testing.T) {
 	}
 	if !bytes.Equal(out.Bytes(), want) {
 		t.Fatalf("output mismatch: got %q, want %q", out.String(), string(want))
-	}
-	if gotDigest := hex.EncodeToString(hasher.Sum(nil)); gotDigest != wantDigest {
-		t.Fatalf("sha256 mismatch: got %s, want %s", gotDigest, wantDigest)
 	}
 }
 

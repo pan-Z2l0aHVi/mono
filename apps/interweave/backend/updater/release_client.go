@@ -1366,22 +1366,6 @@ func streamRangeWithIdleTimeout(
 	return written, nil
 }
 
-func streamWithIdleTimeout(
-	ctx context.Context,
-	body io.ReadCloser,
-	out io.Writer,
-	hasher io.Writer,
-	total int64,
-	idleTimeout time.Duration,
-	onProgress func(DownloadProgress),
-) (int64, error) {
-	writer := out
-	if hasher != nil {
-		writer = io.MultiWriter(out, hasher)
-	}
-	return streamRangeWithIdleTimeout(ctx, body, writer, 0, total, idleTimeout, onProgress)
-}
-
 // ParseChecksumForFile 按行严格解析 checksums.txt，规范化 "./" 前缀后要求目标文件名精确唯一命中。
 func ParseChecksumForFile(content string, targetFileName string) (string, error) {
 	want := strings.TrimPrefix(strings.TrimSpace(targetFileName), "./")
