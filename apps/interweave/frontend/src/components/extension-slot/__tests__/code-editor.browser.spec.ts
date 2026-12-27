@@ -62,6 +62,7 @@ const LONG_CODE = Array.from({ length: 120 }, (_, i) => {
 let container: HTMLElement | null = null
 
 afterEach(() => {
+  vi.useRealTimers()
   container?.remove()
   container = null
 })
@@ -130,17 +131,27 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     expect(getComputedStyle(cmContent).outlineStyle).toBe('none')
 
     // Make a real dirty edit before switching so the non-write assertion exercises the discard path.
+    // Freeze setTimeout/clearTimeout around the edit->switch window so CI keystroke latency cannot
+    // race past preview.vue's 300ms AUTOSAVE_DEBOUNCE_MS before the resource switch happens.
     const firstHost = activeHost.value
     const firstWrite = firstHost.fs.writeText
     await userEvent.click(cmContent)
-    await userEvent.type(cmContent, '/*DIRTY*/')
-    await vi.waitFor(() => {
-      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
-    })
-
-    // Non-keyed in-place resource switch must not write stale edits or detach the EditorView.
     const nextHost = makeHost('res-2', '/tmp/next.ts', 'export const switched = 42;\n', 'dark')
-    activeHost.value = nextHost
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await userEvent.type(cmContent, '/*DIRTY*/')
+      await vi.advanceTimersByTimeAsync(50)
+      await nextTick()
+      expect(firstHost.setDirty).toHaveBeenCalledWith(true)
+
+      // Non-keyed in-place resource switch must cancel the pending autosave and never write stale edits.
+      activeHost.value = nextHost
+      await nextTick()
+      // Advance past AUTOSAVE_DEBOUNCE_MS (300ms) to prove the old debounce timer was actually cleared.
+      await vi.advanceTimersByTimeAsync(500)
+    } finally {
+      vi.useRealTimers()
+    }
 
     await vi.waitFor(() => {
       expect(container!.querySelector('.cm-content')?.textContent).toContain('switched = 42')

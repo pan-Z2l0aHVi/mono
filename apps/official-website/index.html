@@ -293,6 +293,8 @@
           }
         }
 
+        // 与 src/utils/storage.ts (SITE_STORAGE_NAMESPACE) + src/utils/theme.tsx (THEME_STORAGE_KEY)
+        // 经 @greypan/browser-kit defineLocal 拼装后的完整键名保持一致，并由单测防漂移。
         const theme = readPkgString('official-website:theme')
         if (theme === 'dark' || theme === 'light') {
           document.documentElement.dataset.skelTheme = theme

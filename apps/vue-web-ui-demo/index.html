@@ -26,7 +26,7 @@
         --sk-sidebar: rgb(247 248 252 / 0.82);
         --sk-card: #f5f6fa;
         --sk-block: #ebebf2;
-        --sk-accent: #0088fe;
+        --sk-accent: var(--sk-accent-override, #0088fe);
         --sk-banner-fallback: rgb(0 136 254 / 0.1);
         --sk-banner-pill: rgb(0 136 254 / 0.22);
         --sk-sidebar-w-default: 240px;
@@ -423,7 +423,7 @@
           --sk-sidebar: rgb(26 26 29 / 0.84);
           --sk-card: #1a1a1e;
           --sk-block: #28282c;
-          --sk-accent: #0a84ff;
+          --sk-accent: var(--sk-accent-override, #0a84ff);
           --sk-banner-fallback: rgb(10 132 255 / 0.12);
           --sk-banner-pill: rgb(10 132 255 / 0.28);
         }
@@ -438,7 +438,7 @@
         --sk-sidebar: rgb(26 26 29 / 0.84);
         --sk-card: #1a1a1e;
         --sk-block: #28282c;
-        --sk-accent: #0a84ff;
+        --sk-accent: var(--sk-accent-override, #0a84ff);
         --sk-banner-fallback: rgb(10 132 255 / 0.12);
         --sk-banner-pill: rgb(10 132 255 / 0.28);
       }
@@ -490,7 +490,7 @@
             hex === '#61bf45' ||
             hex === '#8c8c8c'
           ) {
-            root.style.setProperty('--sk-accent', hex)
+            root.style.setProperty('--sk-accent-override', hex)
           }
         }
       })()
