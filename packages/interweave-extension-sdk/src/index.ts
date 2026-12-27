@@ -13,21 +13,107 @@ export interface ExtensionBackendConfig {
   entry: string
 }
 
+/** 单个语种下的扩展清单本地化文案，由扩展作者自行在 `manifest.json` 中提供。 */
+export interface ExtensionManifestLocale {
+  name?: string
+  summary?: string
+  description?: string
+}
+
 export interface ExtensionManifest {
   schemaVersion: number
   id: string
   name: string
   version: string
+  /** 一句话简短描述（用于紧凑卡片与详情页副标题）；缺省时回退到 `description`。 */
+  summary?: string
   description: string
+  /** 扩展自行提供的多语言文案表，键为 BCP-47 语种标签（如 `zh-CN`、`en`）。 */
+  locales?: Record<string, ExtensionManifestLocale>
   logo?: string
   connectivity: ExtensionConnectivity
   frontend?: Record<string, FrontendSlotConfig>
   backend?: ExtensionBackendConfig | null
 }
 
+export interface ResolvedExtensionManifestText {
+  name: string
+  summary: string
+  description: string
+}
+
+function normalizeLocaleTag(tag: string): string {
+  return tag.trim().replace(/_/g, '-').toLowerCase()
+}
+
+function firstNonEmpty(values: Array<string | undefined>): string {
+  for (const value of values) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed) return trimmed
+    }
+  }
+  return ''
+}
+
+/**
+ * 按当前宿主语种解析扩展清单文案：
+ * 1. 精确匹配规范化后的 BCP-47 标签（如 `zh-CN`）
+ * 2. 逐级回退语言前缀（如 `zh-Hans-CN` -> `zh-Hans` -> `zh`）
+ * 3. 若传入的是主语言标签（如 `zh`），兼容匹配首个同主语言区域条目（如 `zh-CN`）
+ * 4. 各字段独立回退至顶层默认字段；`summary` 缺省时回退至解析后的 `description`
+ */
+export function resolveExtensionManifestText(
+  manifest: Pick<ExtensionManifest, 'name' | 'summary' | 'description' | 'locales'>,
+  locale?: string
+): ResolvedExtensionManifestText {
+  const candidates: ExtensionManifestLocale[] = []
+  const rawLocales = manifest.locales
+
+  if (rawLocales && typeof locale === 'string' && locale.trim()) {
+    const normalizedEntries = new Map<string, ExtensionManifestLocale>()
+    for (const [key, value] of Object.entries(rawLocales)) {
+      const normalizedKey = normalizeLocaleTag(key)
+      if (!normalizedKey || !value || typeof value !== 'object') continue
+      if (!normalizedEntries.has(normalizedKey)) {
+        normalizedEntries.set(normalizedKey, value)
+      }
+    }
+
+    const requested = normalizeLocaleTag(locale)
+    const parts = requested.split('-').filter(Boolean)
+    const seen = new Set<string>()
+
+    for (let len = parts.length; len >= 1; len -= 1) {
+      const tag = parts.slice(0, len).join('-')
+      if (seen.has(tag)) continue
+      seen.add(tag)
+      const hit = normalizedEntries.get(tag)
+      if (hit) candidates.push(hit)
+    }
+
+    const primary = parts[0]
+    if (primary && candidates.length === 0) {
+      for (const [key, value] of normalizedEntries.entries()) {
+        if (key.startsWith(`${primary}-`)) {
+          candidates.push(value)
+          break
+        }
+      }
+    }
+  }
+
+  const name = firstNonEmpty([...candidates.map(item => item.name), manifest.name])
+  const description = firstNonEmpty([...candidates.map(item => item.description), manifest.description])
+  const summary = firstNonEmpty([...candidates.map(item => item.summary), manifest.summary, description])
+
+  return { name, summary, description }
+}
+
 export interface ExtensionState {
   manifest: ExtensionManifest
   source: ExtensionSource
+  installed: boolean
   enabled: boolean
 }
 

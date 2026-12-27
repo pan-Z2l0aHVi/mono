@@ -222,7 +222,11 @@ function toViewportPoint(x: number, y: number): { x: number; y: number } {
   return { x: rect.left + x * scaleX, y: rect.top + y * scaleY }
 }
 
-async function realTouchPress(target: Element, holdMs: number): Promise<{ x: number; y: number }> {
+async function realTouchPress(
+  target: Element,
+  holdMs: number,
+  options: { useFakeHoldTimer?: boolean } = {}
+): Promise<{ x: number; y: number }> {
   const client = fromAny<CdpSession, unknown>(cdp())
   const rect = target.getBoundingClientRect()
   // 触点取行中心，但宿主比测试视口宽时中心可能落在视口外（CDP 对视口外的触点命中不到
@@ -240,12 +244,31 @@ async function realTouchPress(target: Element, holdMs: number): Promise<{ x: num
     sawTouchStart = true
   }
   window.addEventListener('touchstart', record, { capture: true, passive: true })
+  if (options.useFakeHoldTimer) {
+    // 轻点用例需要严格短于 500ms 长按阈值：低核 CI 并发下 touchStart→touchEnd 的真实 CDP
+    // 往返可能跨过 500ms。仅冻结 setTimeout/clearTimeout，按下与抬起间按 holdMs 推进假时钟，
+    // 抬起后、恢复真实时钟前再推进 600ms（>500ms 阈值），既消除 CDP 抖动又不削弱回归保护。
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  }
   try {
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint] })
     if (!sawTouchStart) throw new Error('realTouchPress 没收到 touchstart：mouse-only 输入环境，结论无效')
-    await new Promise(resolve => setTimeout(resolve, holdMs))
-    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    try {
+      if (options.useFakeHoldTimer) {
+        await vi.advanceTimersByTimeAsync(holdMs)
+      } else {
+        await new Promise(resolve => setTimeout(resolve, holdMs))
+      }
+    } finally {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    if (options.useFakeHoldTimer) {
+      await vi.advanceTimersByTimeAsync(600)
+    }
   } finally {
+    if (options.useFakeHoldTimer) {
+      vi.useRealTimers()
+    }
     window.removeEventListener('touchstart', record, { capture: true })
     await client.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   }
@@ -332,7 +355,7 @@ describe('ResourceList：触屏长按 menu 与补发 click 吸收（真实浏览
     await nextTick()
     await waitForRows(mounted.host)
 
-    await realTouchPress(rowById(mounted.host, 'r1'), 80)
+    await realTouchPress(rowById(mounted.host, 'r1'), 80, { useFakeHoldTimer: true })
 
     await vi.waitFor(() => expect(drawerOpen(mounted.host, '资源预览'), '轻点行打开预览 drawer').toBe(true), {
       timeout: 5000,

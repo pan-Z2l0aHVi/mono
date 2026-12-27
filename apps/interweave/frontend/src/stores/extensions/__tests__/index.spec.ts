@@ -10,6 +10,7 @@ import {
 import { extractNormalizedExtension, resolvePreviewExtension, useExtensionsStore } from '@/stores/extensions'
 
 function makeExt(overrides: Partial<ExtensionState> & { id: string }): ExtensionState {
+  const enabled = overrides.enabled ?? true
   return {
     manifest: {
       schemaVersion: 1,
@@ -24,7 +25,8 @@ function makeExt(overrides: Partial<ExtensionState> & { id: string }): Extension
       }
     },
     source: overrides.source ?? 'builtin',
-    enabled: overrides.enabled ?? true
+    installed: overrides.installed ?? enabled,
+    enabled
   }
 }
 
@@ -33,6 +35,8 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     isAvailable: true,
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    installBuiltin: vi.fn<(...args: any[]) => any>(),
+    uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
@@ -52,11 +56,14 @@ describe('extractNormalizedExtension & resolvePreviewExtension & resolveExtensio
     expect(extractNormalizedExtension('.hidden')).toBe('')
   })
 
-  it('ignores disabled extensions and non-matching file types', () => {
-    const list = [makeExt({ id: 'builtin.document-editor', enabled: false })]
-    expect(resolvePreviewExtension(list, '/a/note.txt')).toBeNull()
+  it('ignores uninstalled or disabled extensions and non-matching file types', () => {
+    const disabledList = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: false })]
+    expect(resolvePreviewExtension(disabledList, '/a/note.txt')).toBeNull()
 
-    const enabledList = [makeExt({ id: 'builtin.document-editor', enabled: true })]
+    const uninstalledList = [makeExt({ id: 'builtin.document-editor', installed: false, enabled: true })]
+    expect(resolvePreviewExtension(uninstalledList, '/a/note.txt')).toBeNull()
+
+    const enabledList = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })]
     expect(resolvePreviewExtension(enabledList, '/a/app.ts')).toBeNull()
     expect(resolvePreviewExtension(enabledList, '/a/readme.md')).toBeNull()
     expect(resolvePreviewExtension(enabledList, '/a/note.TXT')?.extension.manifest.id).toBe('builtin.document-editor')
@@ -65,9 +72,9 @@ describe('extractNormalizedExtension & resolvePreviewExtension & resolveExtensio
 
   it('prefers third-party over builtin, then lexicographical id', () => {
     const list = [
-      makeExt({ id: 'builtin.a', source: 'builtin', enabled: true }),
-      makeExt({ id: 'third.b', source: 'third-party', enabled: true }),
-      makeExt({ id: 'third.a', source: 'third-party', enabled: true })
+      makeExt({ id: 'builtin.a', source: 'builtin', installed: true, enabled: true }),
+      makeExt({ id: 'third.b', source: 'third-party', installed: true, enabled: true }),
+      makeExt({ id: 'third.a', source: 'third-party', installed: true, enabled: true })
     ]
     expect(resolvePreviewExtension(list, 'doc.txt')?.extension.manifest.id).toBe('third.a')
   })
@@ -93,7 +100,7 @@ describe('useExtensionsStore', () => {
 
   it('loads extensions, toggles enabled state, and applies monotonic events', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
-    const items = [makeExt({ id: 'builtin.document-editor', enabled: false })]
+    const items = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: false })]
     const setEnabledMock = vi.fn<(...args: any[]) => any>(async () => {})
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => items.map(i => ({ ...i }))),
@@ -132,11 +139,199 @@ describe('useExtensionsStore', () => {
     unbind()
   })
 
+  it('tracks builtin install progress, ignores late progress events, and deduplicates local installed asset bump', async () => {
+    const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
+    const uninstalledExt = makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })
+    const installedExt = makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })
+    let backendList: ExtensionState[] = [uninstalledExt]
+
+    let resolveInstall: ((val: ExtensionState) => void) | null = null
+    const installBuiltinMock = vi.fn<ExtensionsRuntime['installBuiltin']>(
+      () =>
+        new Promise<ExtensionState>(resolve => {
+          resolveInstall = resolve
+        })
+    )
+
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i }))),
+      installBuiltin: installBuiltinMock,
+      onEvent: listener => {
+        listenerBox.current = listener
+        return () => {
+          listenerBox.current = null
+        }
+      }
+    })
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+    const unbind = store.bindEvents()
+    await store.ensureLoaded()
+
+    expect(store.installedExtensions).toHaveLength(0)
+    expect(store.uninstalledExtensions).toHaveLength(1)
+
+    // 未开始安装时的乱序进度事件必须被忽略
+    listenerBox.current?.({
+      action: 'install_progress',
+      revision: 0,
+      payload: { id: 'builtin.document-editor', downloaded: 100, total: 1000, percent: 10 }
+    })
+    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+
+    // 开始安装：进入 installingIds，实时进度事件生效
+    const installPromise = store.installBuiltin('builtin.document-editor')
+    expect(store.installingIds.has('builtin.document-editor')).toBe(true)
+
+    listenerBox.current?.({
+      action: 'install_progress',
+      revision: 0,
+      payload: { id: 'builtin.document-editor', downloaded: 512, total: 1024, percent: 50 }
+    })
+    expect(store.installingProgressMap['builtin.document-editor']).toEqual({
+      id: 'builtin.document-editor',
+      downloaded: 512,
+      total: 1024,
+      percent: 50
+    })
+
+    // 完成安装：移入 installedExtensions、清理进度与 installingIds、递增资产版本
+    backendList = [installedExt]
+    resolveInstall!(installedExt)
+    await installPromise
+
+    expect(store.installingIds.has('builtin.document-editor')).toBe(false)
+    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+    expect(store.installedExtensions).toHaveLength(1)
+    expect(store.uninstalledExtensions).toHaveLength(0)
+    const versionAfterLocal = store.assetVersionMap['builtin.document-editor']
+    expect(versionAfterLocal).toBeTruthy()
+
+    // 安装完成后晚到的 install_progress 事件不得复活进度条
+    listenerBox.current?.({
+      action: 'install_progress',
+      revision: 0,
+      payload: { id: 'builtin.document-editor', downloaded: 1024, total: 1024, percent: 100 }
+    })
+    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+
+    // 同一次本地安装紧随其后的 installed 事件不得二次递增资产版本
+    listenerBox.current?.({
+      action: 'installed',
+      revision: 12,
+      payload: { id: 'builtin.document-editor', installed: true, enabled: true }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(store.assetVersionMap['builtin.document-editor']).toBe(versionAfterLocal)
+
+    // 外部窗口触发的 installed 事件应递增资产版本
+    listenerBox.current?.({
+      action: 'installed',
+      revision: 13,
+      payload: { id: 'builtin.document-editor', installed: true, enabled: true }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(store.assetVersionMap['builtin.document-editor']).not.toBe(versionAfterLocal)
+
+    unbind()
+  })
+
+  it('uninstall refreshes list without bumping assetVersionMap or clearing dirtyExtensionIds', async () => {
+    const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
+    const installedExt = makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })
+    const uninstalledExt = makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })
+    let backendList: ExtensionState[] = [installedExt]
+
+    const uninstallMock = vi.fn<ExtensionsRuntime['uninstall']>(async () => {
+      backendList = [uninstalledExt]
+    })
+
+    const listMock = vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i })))
+    const rt = makeRuntime({
+      list: listMock,
+      uninstall: uninstallMock,
+      onEvent: listener => {
+        listenerBox.current = listener
+        return () => {
+          listenerBox.current = null
+        }
+      }
+    })
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+    const unbind = store.bindEvents()
+    await store.ensureLoaded()
+
+    store.markExtensionDirty('builtin.document-editor', true)
+    const versionBefore = store.assetVersionMap['builtin.document-editor']
+
+    await store.uninstall('builtin.document-editor')
+    expect(uninstallMock).toHaveBeenCalledWith('builtin.document-editor')
+    expect(store.uninstallingIds.has('builtin.document-editor')).toBe(false)
+    expect(store.items[0]?.installed).toBe(false)
+    expect(store.items[0]?.enabled).toBe(false)
+
+    // 后端广播 uninstalled 事件：必须触发列表刷新、保留 dirty 标记且不得 bump 资产版本
+    const listCallsBeforeEvent = listMock.mock.calls.length
+    listenerBox.current?.({
+      action: 'uninstalled',
+      revision: 25,
+      payload: { id: 'builtin.document-editor', source: 'builtin' }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(listMock).toHaveBeenCalledTimes(listCallsBeforeEvent + 1)
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.assetVersionMap['builtin.document-editor']).toBe(versionBefore)
+
+    unbind()
+  })
+
+  it('drops stale out-of-order refresh() responses via monotonic refreshSeq', async () => {
+    let resolveFirst: ((list: ExtensionState[]) => void) | null = null
+    let resolveSecond: ((list: ExtensionState[]) => void) | null = null
+    const listMock = vi
+      .fn<ExtensionsRuntime['list']>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<ExtensionState[]>(resolve => {
+            resolveFirst = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<ExtensionState[]>(resolve => {
+            resolveSecond = resolve
+          })
+      )
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(makeRuntime({ list: listMock }))
+
+    const first = store.refresh()
+    const second = store.refresh()
+
+    // 第二次请求先返回（新状态：已安装）
+    resolveSecond!([makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })])
+    await second
+    expect(store.items[0]?.installed).toBe(true)
+
+    // 第一次请求后返回（旧状态：未安装）必须被丢弃
+    resolveFirst!([makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })])
+    await first
+    expect(store.items[0]?.installed).toBe(true)
+  })
+
   it('imports packages, clears dirty state, bumps asset version once across local return + event, and leaves conflict untouched', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
     const existingThird = makeExt({
       id: 'third.demo',
       source: 'third-party',
+      installed: true,
       enabled: false,
       manifest: {
         schemaVersion: 1,
@@ -150,6 +345,7 @@ describe('useExtensionsStore', () => {
     const overwrittenThird = makeExt({
       id: 'third.demo',
       source: 'third-party',
+      installed: true,
       enabled: true,
       manifest: {
         schemaVersion: 1,
@@ -243,6 +439,7 @@ describe('useExtensionsStore', () => {
       const ext = makeExt({
         id: 'third.stale',
         source: 'third-party',
+        installed: true,
         enabled: true,
         manifest: {
           schemaVersion: 1,

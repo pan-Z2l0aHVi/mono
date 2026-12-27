@@ -70,10 +70,15 @@ afterEach(() => {
 })
 
 describe('builtin.document-editor preview UI & manifest', () => {
-  it('lists every supported extension from manifest.frontend.preview.arg1 in manifest.description', () => {
-    const arg1 = documentEditorManifest.frontend.preview.arg1
-    const mentioned = documentEditorManifest.description.match(/\.[a-z0-9]+/gi) ?? []
-    expect(new Set(mentioned.map(ext => ext.toLowerCase()))).toEqual(new Set(arg1.map(ext => ext.toLowerCase())))
+  it('declares localized manifest summary and description metadata for zh-CN and en', () => {
+    expect(documentEditorManifest.summary.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.description.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales['zh-CN'].name.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales['zh-CN'].summary.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales['zh-CN'].description.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales.en.name.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales.en.summary.trim().length).toBeGreaterThan(0)
+    expect(documentEditorManifest.locales.en.description.trim().length).toBeGreaterThan(0)
   })
 
   it('renders icon-only undo/redo button group, inherits drawer background, uses host accent caret, and uses reset icon for revert', async () => {

@@ -51,6 +51,15 @@ func validateManifest(m Manifest, expectedDirName string) error {
 	if m.Connectivity != ConnectivityOffline && m.Connectivity != ConnectivityOnline {
 		return fmt.Errorf("manifest %q has invalid connectivity %q", m.ID, m.Connectivity)
 	}
+	if len(m.Locales) > 64 {
+		return fmt.Errorf("manifest %q defines too many locales (%d)", m.ID, len(m.Locales))
+	}
+	for localeKey := range m.Locales {
+		trimmed := strings.TrimSpace(localeKey)
+		if trimmed == "" || len(trimmed) > 35 || strings.ContainsAny(trimmed, " \t\r\n") {
+			return fmt.Errorf("manifest %q has invalid locale key %q", m.ID, localeKey)
+		}
+	}
 	for slot, cfg := range m.Frontend {
 		if strings.TrimSpace(slot) == "" || strings.TrimSpace(cfg.Entry) == "" {
 			return fmt.Errorf("manifest %q has invalid frontend slot %q", m.ID, slot)
@@ -107,10 +116,13 @@ func cleanupStaleStateTemps(userDir string) {
 		return
 	}
 	for _, entry := range entries {
+		name := entry.Name()
 		if !entry.IsDir() {
+			if strings.HasPrefix(name, ".download-") {
+				_ = os.Remove(filepath.Join(userDir, name))
+			}
 			continue
 		}
-		name := entry.Name()
 		if strings.HasPrefix(name, ".import-") || strings.HasPrefix(name, ".backup-") {
 			_ = os.RemoveAll(filepath.Join(userDir, name))
 			continue
@@ -127,8 +139,30 @@ func cleanupStaleStateTemps(userDir string) {
 	}
 }
 
-func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionState {
+func readInstalledManifest(userDir, id string) (Manifest, bool) {
+	if strings.TrimSpace(userDir) == "" {
+		return Manifest{}, false
+	}
+	manifestPath := filepath.Join(userDir, id, "manifest.json")
+	raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to validated extension ID under userDir
+	if err != nil {
+		return Manifest{}, false
+	}
+	var m Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		log.Printf("interweave: extensions: parse installed manifest %s failed: %v", id, err)
+		return Manifest{}, false
+	}
+	if err := validateManifest(m, id); err != nil {
+		log.Printf("interweave: extensions: invalid installed manifest %s: %v", id, err)
+		return Manifest{}, false
+	}
+	return m, true
+}
+
+func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionState, map[string]Manifest) {
 	result := make(map[string]ExtensionState)
+	builtinCatalog := make(map[string]Manifest)
 
 	if builtinFS != nil {
 		entries, err := fs.ReadDir(builtinFS, ".")
@@ -159,10 +193,31 @@ func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionSta
 					log.Printf("interweave: extensions: skipping duplicate builtin extension %s in %s", m.ID, dirName)
 					continue
 				}
-				result[m.ID] = ExtensionState{
-					Manifest: m,
-					Source:   SourceBuiltin,
-					Enabled:  readEnabledState(userDir, m.ID),
+				builtinCatalog[m.ID] = cloneManifest(m)
+
+				if localManifest, ok := readInstalledManifest(userDir, m.ID); ok {
+					if strings.TrimSpace(localManifest.Logo) == "" {
+						localManifest.Logo = m.Logo
+					}
+					if strings.TrimSpace(localManifest.Summary) == "" && strings.TrimSpace(m.Summary) != "" {
+						localManifest.Summary = m.Summary
+					}
+					if len(localManifest.Locales) == 0 && len(m.Locales) > 0 {
+						localManifest.Locales = cloneManifestLocales(m.Locales)
+					}
+					result[m.ID] = ExtensionState{
+						Manifest:  localManifest,
+						Source:    SourceBuiltin,
+						Installed: true,
+						Enabled:   readEnabledState(userDir, m.ID),
+					}
+				} else {
+					result[m.ID] = ExtensionState{
+						Manifest:  m,
+						Source:    SourceBuiltin,
+						Installed: false,
+						Enabled:   false,
+					}
 				}
 			}
 		}
@@ -176,19 +231,14 @@ func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionSta
 					continue
 				}
 				dirName := entry.Name()
-				manifestPath := filepath.Join(userDir, dirName, "manifest.json")
-				raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to validated extension ID under rootDir
-				if err != nil {
-					// 内置扩展的状态目录只有 state.json，没有 manifest.json，正常跳过。
+				if strings.HasPrefix(dirName, ".") {
 					continue
 				}
-				var m Manifest
-				if err := json.Unmarshal(raw, &m); err != nil {
-					log.Printf("interweave: extensions: parse third-party manifest %s failed: %v", dirName, err)
+				if _, isBuiltin := builtinCatalog[dirName]; isBuiltin {
 					continue
 				}
-				if err := validateManifest(m, dirName); err != nil {
-					log.Printf("interweave: extensions: invalid third-party manifest %s: %v", dirName, err)
+				m, ok := readInstalledManifest(userDir, dirName)
+				if !ok {
 					continue
 				}
 				if _, exists := result[m.ID]; exists {
@@ -196,15 +246,16 @@ func discoverExtensions(builtinFS fs.FS, userDir string) map[string]ExtensionSta
 					continue
 				}
 				result[m.ID] = ExtensionState{
-					Manifest: m,
-					Source:   SourceThirdParty,
-					Enabled:  readEnabledState(userDir, m.ID),
+					Manifest:  m,
+					Source:    SourceThirdParty,
+					Installed: true,
+					Enabled:   readEnabledState(userDir, m.ID),
 				}
 			}
 		}
 	}
 
-	return result
+	return result, builtinCatalog
 }
 
 func sortExtensionStates(states []ExtensionState) {
@@ -216,8 +267,22 @@ func sortExtensionStates(states []ExtensionState) {
 	})
 }
 
+func cloneManifestLocales(locales map[string]ManifestLocale) map[string]ManifestLocale {
+	if locales == nil {
+		return nil
+	}
+	out := make(map[string]ManifestLocale, len(locales))
+	for k, v := range locales {
+		out[k] = v
+	}
+	return out
+}
+
 func cloneExtensionState(st ExtensionState) ExtensionState {
 	out := st
+	if st.Manifest.Locales != nil {
+		out.Manifest.Locales = cloneManifestLocales(st.Manifest.Locales)
+	}
 	if st.Manifest.Frontend != nil {
 		out.Manifest.Frontend = make(map[string]FrontendSlotConfig, len(st.Manifest.Frontend))
 		for k, v := range st.Manifest.Frontend {

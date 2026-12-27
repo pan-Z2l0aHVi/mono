@@ -3,7 +3,20 @@
   "id": "builtin.document-editor",
   "name": "纯文本编辑",
   "version": "0.2.0",
-  "description": "在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log、.csv、.tsv、.tex、.srt、.vtt、.sub、.nfo、.asc",
+  "summary": "在预览中直接编辑纯文本，支持自动保存",
+  "description": "在预览中直接编辑纯文本文件，提供实时自动保存、撤销重做与只读保护，无需切换外部编辑器。",
+  "locales": {
+    "zh-CN": {
+      "name": "纯文本编辑",
+      "summary": "在预览中直接编辑纯文本，支持自动保存",
+      "description": "在预览中直接编辑纯文本文件，提供实时自动保存、撤销重做与只读保护，无需切换外部编辑器。"
+    },
+    "en": {
+      "name": "Text Editor",
+      "summary": "Edit plain text inline with auto-save",
+      "description": "Edit plain text files directly in preview with automatic saving, undo/redo history, and read-only protection."
+    }
+  },
   "logo": "./logo.svg",
   "connectivity": "offline",
   "frontend": {

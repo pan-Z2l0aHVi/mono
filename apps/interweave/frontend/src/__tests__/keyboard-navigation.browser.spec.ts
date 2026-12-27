@@ -13,7 +13,7 @@ import type {
   WebUiTheme
 } from '@greypan/web-ui'
 import { createPinia } from 'pinia'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -25,6 +25,7 @@ import AppLayout from '../app/components/app-layout/index.vue'
 import DetailDrawer from '../components/detail-drawer/index.vue'
 import PreviewDrawer from '../components/preview-drawer/index.vue'
 import ResourceList from '../pages/library/-components/resource-list/index.vue'
+import { CONTEXT_MENU_LONG_PRESS_MS } from '../pages/library/-components/resource-list/utils/resource-context-menu'
 import Toolbar from '../pages/library/-components/toolbar/index.vue'
 import type { NameEditorRef } from '../utils/library/rename'
 import { DRAWER_TITLE_EDITOR_KEY } from '../utils/library/rename'
@@ -96,8 +97,27 @@ async function focusElement(element: HTMLElement, reason: string) {
   }, reason)
 }
 
+const SHORT_TAP_MS = 50
+
 async function tapSpace() {
-  await userEvent.keyboard('[Space]')
+  // userEvent.keyboard('[Space]') 经 Playwright CDP 分两次发送 keydown 与 keyup，
+  // 低核 CI 并发跑测试时两次往返之间的停顿可能超过 500ms 长按阈值，导致真实时钟把短按
+  // 误判为长按打开右键菜单。仅冻结 setTimeout/clearTimeout，并按真实短按时长推进假时钟：
+  // 1) 按下与抬起间推进 SHORT_TAP_MS（若长按阈值被误改过短仍会触发菜单并使测试变红）；
+  // 2) 抬起后、恢复真实时钟前推进至 CONTEXT_MENU_LONG_PRESS_MS + 100（若 keyup 漏清长按
+  //    定时器仍会触发菜单，同时排空窗口内应用侧的短定时器，避免被 useRealTimers 静默丢弃）。
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await userEvent.keyboard('[Space>]')
+    try {
+      await vi.advanceTimersByTimeAsync(SHORT_TAP_MS)
+    } finally {
+      await userEvent.keyboard('[/Space]')
+    }
+    await vi.advanceTimersByTimeAsync(CONTEXT_MENU_LONG_PRESS_MS + 100)
+  } finally {
+    vi.useRealTimers()
+  }
 }
 
 async function holdSpaceUntilMenu(expectedLabel: string, reason: string) {

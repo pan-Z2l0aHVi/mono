@@ -33,7 +33,7 @@ type cachedStaticAsset struct {
 }
 
 // staticAssetCache 为非 JS 静态资产（SVG/PNG/JPG/WEBP）提供有界 LRU 内存缓存与 ETag。
-// ADR-0020 约束：.js/.mjs 严禁进入此缓存；第三方资产必须先经两端 EvalSymlinks + filepath.Rel
+// ADR-0020 约束：.js/.mjs 严禁进入此缓存；磁盘资产必须先经两端 EvalSymlinks + filepath.Rel
 // 校验后再按真实路径与 (size, modTimeNS) 匹配缓存。
 type staticAssetCache struct {
 	mu         sync.Mutex
@@ -144,6 +144,35 @@ func isStaticCacheableAssetExt(cleanEntry string) bool {
 	}
 }
 
+func readDiskAssetWithCache(cache *staticAssetCache, realEntry string, info os.FileInfo, cacheable bool) ([]byte, string, error) {
+	if cacheable {
+		cacheKey := "third:" + realEntry
+		modNS := info.ModTime().UnixNano()
+		if hit, ok := cache.getThirdParty(cacheKey, info.Size(), modNS); ok {
+			return hit.data, hit.etag, nil
+		}
+		data, err := os.ReadFile(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
+		if err != nil {
+			return nil, "", err
+		}
+		etag := computeAssetETag(data)
+		cache.put(&cachedStaticAsset{
+			key:       cacheKey,
+			data:      data,
+			etag:      etag,
+			size:      info.Size(),
+			modTimeNS: modNS,
+			isBuiltin: false,
+		})
+		return data, etag, nil
+	}
+	data, err := os.ReadFile(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
+	if err != nil {
+		return nil, "", err
+	}
+	return data, "", nil
+}
+
 // NewAssetMiddleware 返回拦截 /extensions-assets/<id>/<entry> 的只读 HTTP 中间件。
 // 仅允许 GET/HEAD 与安全的模块/图标资产（.js/.mjs/.svg/.png/.jpg/.jpeg/.webp），严格校验扩展 ID 与路径边界防止目录穿越。
 func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string) func(http.Handler) http.Handler {
@@ -186,7 +215,7 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 				http.NotFound(w, r)
 				return
 			}
-			source, ok := service.lookupSource(id)
+			source, installed, ok := service.lookupAssetSource(id)
 			if !ok {
 				http.NotFound(w, r)
 				return
@@ -199,25 +228,41 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 			)
 			switch source {
 			case SourceBuiltin:
-				if cacheable {
-					cacheKey := "builtin:" + id + "/" + cleanEntry
-					if hit, ok := cache.getBuiltin(cacheKey); ok {
-						data = hit.data
-						etag = hit.etag
+				servedFromDisk := false
+				if installed {
+					realEntry, info, diskErr := resolveThirdPartyAsset(userDir, id, cleanEntry)
+					if diskErr == nil {
+						data, etag, err = readDiskAssetWithCache(cache, realEntry, info, cacheable)
+						servedFromDisk = true
+					} else if errors.Is(diskErr, ErrPathTraversal) {
+						err = diskErr
+						servedFromDisk = true
+					} else if !errors.Is(diskErr, os.ErrNotExist) && !errors.Is(diskErr, fs.ErrNotExist) {
+						err = diskErr
+						servedFromDisk = true
+					}
+				}
+				if !servedFromDisk {
+					if cacheable {
+						cacheKey := "builtin:" + id + "/" + cleanEntry
+						if hit, ok := cache.getBuiltin(cacheKey); ok {
+							data = hit.data
+							etag = hit.etag
+						} else {
+							data, err = readBuiltinAsset(builtinAssetsFS, id, cleanEntry)
+							if err == nil {
+								etag = computeAssetETag(data)
+								cache.put(&cachedStaticAsset{
+									key:       cacheKey,
+									data:      data,
+									etag:      etag,
+									isBuiltin: true,
+								})
+							}
+						}
 					} else {
 						data, err = readBuiltinAsset(builtinAssetsFS, id, cleanEntry)
-						if err == nil {
-							etag = computeAssetETag(data)
-							cache.put(&cachedStaticAsset{
-								key:       cacheKey,
-								data:      data,
-								etag:      etag,
-								isBuiltin: true,
-							})
-						}
 					}
-				} else {
-					data, err = readBuiltinAsset(builtinAssetsFS, id, cleanEntry)
 				}
 			case SourceThirdParty:
 				// ADR-0020: 必须先完成两端 EvalSymlinks + filepath.Rel + 常规文件校验，才能查缓存或读盘。
@@ -227,29 +272,7 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 				)
 				realEntry, info, err = resolveThirdPartyAsset(userDir, id, cleanEntry)
 				if err == nil {
-					if cacheable {
-						cacheKey := "third:" + realEntry
-						modNS := info.ModTime().UnixNano()
-						if hit, ok := cache.getThirdParty(cacheKey, info.Size(), modNS); ok {
-							data = hit.data
-							etag = hit.etag
-						} else {
-							data, err = os.ReadFile(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
-							if err == nil {
-								etag = computeAssetETag(data)
-								cache.put(&cachedStaticAsset{
-									key:       cacheKey,
-									data:      data,
-									etag:      etag,
-									size:      info.Size(),
-									modTimeNS: modNS,
-									isBuiltin: false,
-								})
-							}
-						}
-					} else {
-						data, err = os.ReadFile(realEntry) //nolint:gosec // G703: realEntry verified under realRoot via EvalSymlinks + filepath.Rel
-					}
+					data, etag, err = readDiskAssetWithCache(cache, realEntry, info, cacheable)
 				}
 			default:
 				http.NotFound(w, r)

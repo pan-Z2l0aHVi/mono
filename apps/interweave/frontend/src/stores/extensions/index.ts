@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from 'vue'
 import {
   createExtensionsRuntime,
   type ExtensionEvent,
+  type ExtensionInstallProgressPayload,
   type ExtensionsRuntime,
   type ExtensionState,
   type FrontendSlotConfig,
@@ -43,7 +44,7 @@ function normalizeArg1Extensions(arg1: unknown): string[] {
 
 /**
  * 按 preview 槽位匹配规则挑选接管扩展：
- * 1. 仅考虑已启用且声明了 `frontend.preview` 的扩展；
+ * 1. 仅考虑已安装且已启用并声明了 `frontend.preview` 的扩展；
  * 2. `arg1` 中的文件后缀（归一化为小写含前导点）命中目标文件后缀；
  * 3. 多扩展冲突时优先 `third-party`，其次按 `manifest.id` 字典序升序。
  */
@@ -56,7 +57,7 @@ export function resolvePreviewExtension(
 
   const candidates: MatchedExtensionSlot[] = []
   for (const item of extensions) {
-    if (!item.enabled) continue
+    if (!item.installed || !item.enabled) continue
     const slot = item.manifest.frontend?.preview
     if (!slot || !slot.entry) continue
     const supported = normalizeArg1Extensions(slot.arg1)
@@ -85,12 +86,30 @@ function upsertExtensionState(list: readonly ExtensionState[], nextExt: Extensio
   return [...list, nextExt].sort((a, b) => a.manifest.id.localeCompare(b.manifest.id))
 }
 
+function parseInstallProgress(payload: unknown): ExtensionInstallProgressPayload | null {
+  if (!payload || typeof payload !== 'object') return null
+  const record = payload as Record<string, unknown>
+  if (typeof record.id !== 'string' || !record.id) return null
+  const rawDownloaded = Number(record.downloaded ?? 0)
+  const rawTotal = Number(record.total ?? 0)
+  const rawPercent = Number(record.percent ?? 0)
+  return {
+    id: record.id,
+    downloaded: Number.isFinite(rawDownloaded) ? Math.max(0, rawDownloaded) : 0,
+    total: Number.isFinite(rawTotal) ? Math.max(0, rawTotal) : 0,
+    percent: Number.isFinite(rawPercent) ? Math.max(0, Math.min(100, rawPercent)) : 0
+  }
+}
+
 export const useExtensionsStore = defineStore('extensions', () => {
   const items = ref<ExtensionState[]>([])
   const loading = ref(false)
   const loaded = ref(false)
   const importing = ref(false)
   const togglingIds = ref<Set<string>>(new Set())
+  const installingIds = ref<Set<string>>(new Set())
+  const installingProgressMap = ref<Record<string, ExtensionInstallProgressPayload>>({})
+  const uninstallingIds = ref<Set<string>>(new Set())
   const dirtyExtensionIds = ref<Set<string>>(new Set())
   const assetVersionMap = ref<Record<string, string>>({})
   const lastRevision = ref(0)
@@ -98,8 +117,11 @@ export const useExtensionsStore = defineStore('extensions', () => {
   const runtimeOverride = shallowRef<ExtensionsRuntime | null>(null)
   let unbindEvents: (() => void) | null = null
   let assetBumpCounter = 0
-  const LOCAL_IMPORT_EVENT_DEDUPE_TTL_MS = 10_000
+  let refreshSeq = 0
+  const LOCAL_EVENT_DEDUPE_TTL_MS = 10_000
   const localImportPendingEvents = new Map<string, number>()
+  const localInstallPendingEvents = new Map<string, number>()
+  const inflightInstalls = new Map<string, Promise<ExtensionState>>()
 
   function getRuntime(): ExtensionsRuntime {
     return runtimeOverride.value ?? createExtensionsRuntime()
@@ -123,6 +145,14 @@ export const useExtensionsStore = defineStore('extensions', () => {
     return base || undefined
   }
 
+  function clearInstallProgress(id: string) {
+    if (id in installingProgressMap.value) {
+      const next = { ...installingProgressMap.value }
+      delete next[id]
+      installingProgressMap.value = next
+    }
+  }
+
   function setRuntimeForTest(rt: ExtensionsRuntime | null) {
     if (unbindEvents) {
       unbindEvents()
@@ -134,14 +164,35 @@ export const useExtensionsStore = defineStore('extensions', () => {
     loaded.value = false
     importing.value = false
     togglingIds.value = new Set()
+    installingIds.value = new Set()
+    installingProgressMap.value = {}
+    uninstallingIds.value = new Set()
     dirtyExtensionIds.value = new Set()
     assetVersionMap.value = {}
     lastRevision.value = 0
     assetBumpCounter = 0
+    refreshSeq = 0
     localImportPendingEvents.clear()
+    localInstallPendingEvents.clear()
+    inflightInstalls.clear()
   }
 
   function applyEvent(event: ExtensionEvent) {
+    if (event.action === 'install_progress') {
+      const progress = parseInstallProgress(event.payload)
+      if (!progress) return
+      // 仅对当前活跃安装中且尚未处于已安装态的扩展更新进度，防止乱序尾包复活进度条。
+      const existing = items.value.find(item => item.manifest.id === progress.id)
+      if (!installingIds.value.has(progress.id) || existing?.installed) {
+        return
+      }
+      installingProgressMap.value = {
+        ...installingProgressMap.value,
+        [progress.id]: progress
+      }
+      return
+    }
+
     if (event.revision > 0 && event.revision < lastRevision.value) return
     if (event.revision > lastRevision.value) {
       lastRevision.value = event.revision
@@ -165,8 +216,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
       if (importedId !== '') {
         localImportPendingEvents.delete(importedId)
       }
-      const alreadyHandledLocally =
-        recordedAt !== undefined && Date.now() - recordedAt <= LOCAL_IMPORT_EVENT_DEDUPE_TTL_MS
+      const alreadyHandledLocally = recordedAt !== undefined && Date.now() - recordedAt <= LOCAL_EVENT_DEDUPE_TTL_MS
       void refresh()
         .then(() => {
           if (importedId) {
@@ -179,7 +229,39 @@ export const useExtensionsStore = defineStore('extensions', () => {
         .catch(() => {})
       return
     }
-    void refresh()
+    if (event.action === 'installed') {
+      const payload = event.payload && typeof event.payload === 'object' ? (event.payload as { id?: unknown }) : null
+      const installedId = typeof payload?.id === 'string' ? payload.id : ''
+      const recordedAt = installedId !== '' ? localInstallPendingEvents.get(installedId) : undefined
+      if (installedId !== '') {
+        localInstallPendingEvents.delete(installedId)
+        clearInstallProgress(installedId)
+      }
+      const alreadyHandledLocally = recordedAt !== undefined && Date.now() - recordedAt <= LOCAL_EVENT_DEDUPE_TTL_MS
+      void refresh()
+        .then(() => {
+          if (installedId) {
+            markExtensionDirty(installedId, false)
+            if (!alreadyHandledLocally) {
+              bumpAssetVersion(installedId)
+            }
+          }
+        })
+        .catch(() => {})
+      return
+    }
+    if (event.action === 'uninstalled') {
+      const payload = event.payload && typeof event.payload === 'object' ? (event.payload as { id?: unknown }) : null
+      const uninstalledId = typeof payload?.id === 'string' ? payload.id : ''
+      if (uninstalledId !== '') {
+        clearInstallProgress(uninstalledId)
+      }
+      // 卸载时严禁调用 bumpAssetVersion(id) 或清除 dirtyExtensionIds，
+      // 确保预览抽屉存在未保存编辑时能够维持只读抢救态且不触发重新挂载丢失草稿。
+      void refresh().catch(() => {})
+      return
+    }
+    void refresh().catch(() => {})
   }
 
   function bindEvents(): () => void {
@@ -192,16 +274,22 @@ export const useExtensionsStore = defineStore('extensions', () => {
         unbindEvents = null
       }
       localImportPendingEvents.clear()
+      localInstallPendingEvents.clear()
     }
   }
 
   async function refresh(): Promise<void> {
+    const seq = ++refreshSeq
     loading.value = true
     try {
-      items.value = await getRuntime().list()
+      const nextItems = await getRuntime().list()
+      if (seq !== refreshSeq) return
+      items.value = nextItems
       loaded.value = true
     } finally {
-      loading.value = false
+      if (seq === refreshSeq) {
+        loading.value = false
+      }
     }
   }
 
@@ -243,6 +331,58 @@ export const useExtensionsStore = defineStore('extensions', () => {
     }
   }
 
+  function installBuiltin(id: string): Promise<ExtensionState> {
+    const existing = inflightInstalls.get(id)
+    if (existing) return existing
+
+    const nextInstalling = new Set(installingIds.value)
+    nextInstalling.add(id)
+    installingIds.value = nextInstalling
+    installingProgressMap.value = {
+      ...installingProgressMap.value,
+      [id]: { id, downloaded: 0, total: 0, percent: 0 }
+    }
+    const revisionBefore = lastRevision.value
+    const task = (async () => {
+      try {
+        const installed = await getRuntime().installBuiltin(id)
+        items.value = upsertExtensionState(items.value, installed)
+        loaded.value = true
+        markExtensionDirty(id, false)
+        if (lastRevision.value === revisionBefore) {
+          bumpAssetVersion(id)
+          if (unbindEvents) {
+            localInstallPendingEvents.set(id, Date.now())
+          }
+        }
+        return installed
+      } finally {
+        inflightInstalls.delete(id)
+        const after = new Set(installingIds.value)
+        after.delete(id)
+        installingIds.value = after
+        clearInstallProgress(id)
+      }
+    })()
+    inflightInstalls.set(id, task)
+    return task
+  }
+
+  async function uninstall(id: string): Promise<void> {
+    if (uninstallingIds.value.has(id)) return
+    const nextUninstalling = new Set(uninstallingIds.value)
+    nextUninstalling.add(id)
+    uninstallingIds.value = nextUninstalling
+    try {
+      await getRuntime().uninstall(id)
+      await refresh()
+    } finally {
+      const after = new Set(uninstallingIds.value)
+      after.delete(id)
+      uninstallingIds.value = after
+    }
+  }
+
   async function chooseExtensionPackage(): Promise<string | null> {
     return getRuntime().chooseExtensionPackage()
   }
@@ -270,7 +410,9 @@ export const useExtensionsStore = defineStore('extensions', () => {
     }
   }
 
-  const enabledExtensions = computed(() => items.value.filter(item => item.enabled))
+  const installedExtensions = computed(() => items.value.filter(item => item.installed))
+  const uninstalledExtensions = computed(() => items.value.filter(item => !item.installed))
+  const enabledExtensions = computed(() => items.value.filter(item => item.installed && item.enabled))
 
   return {
     items,
@@ -279,7 +421,12 @@ export const useExtensionsStore = defineStore('extensions', () => {
     importing,
     isAvailable,
     togglingIds,
+    installingIds,
+    installingProgressMap,
+    uninstallingIds,
     assetVersionMap,
+    installedExtensions,
+    uninstalledExtensions,
     enabledExtensions,
     getAssetVersion,
     bindEvents,
@@ -289,6 +436,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
     markExtensionDirty,
     isExtensionDirty,
     setEnabled,
+    installBuiltin,
+    uninstall,
     chooseExtensionPackage,
     importPackage,
     setRuntimeForTest
