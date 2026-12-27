@@ -39,6 +39,7 @@ export function InterweavePage() {
 
   const router = useRouter()
   const locationHref = useLocation({ select: loc => loc.href })
+  const locationHash = useLocation({ select: loc => loc.hash })
   const containerRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<SectionHashController | null>(null)
   const hasMountedRef = useRef(false)
@@ -94,7 +95,7 @@ export function InterweavePage() {
         <FeaturesSection />
         <RoadmapSection />
         <DownloadSection />
-        <FaqSection />
+        <FaqSection activeHash={locationHash} />
         <SiteFooter />
       </web-ui-layout>
       <web-ui-back-top></web-ui-back-top>

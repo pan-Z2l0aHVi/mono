@@ -1,6 +1,5 @@
 import { lucideCheck, lucideChevronDown, lucideCircleAlert, lucideLink } from '@greypan/icons/lucide'
 import type { WebUiCollapse } from '@greypan/web-ui'
-import { useLocation } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
@@ -18,17 +17,21 @@ export function isFaqAnchorId(id: string): boolean {
 
 type CopyFeedbackStatus = 'copied' | 'failed'
 
-export function FaqSection() {
-  const routerHash = useLocation({ select: loc => loc.hash })
-  const [prevRouterHash, setPrevRouterHash] = useState(routerHash)
+export interface FaqSectionProps {
+  /** 宿主路由当前 hash（不含或含 `#` 均可），用于在 SPA `pushState` 跳转时同步展开对应 FAQ 项。 */
+  activeHash?: string
+}
+
+export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
+  const [prevActiveHash, setPrevActiveHash] = useState(activeHash)
   const [accordion, setAccordion] = useState<{ index: number | null; seq: number }>(() => ({
-    index: typeof window === 'undefined' ? 0 : (parseFaqHash(window.location.hash || routerHash, FAQ_COUNT) ?? 0),
+    index: typeof window === 'undefined' ? 0 : (parseFaqHash(window.location.hash || activeHash, FAQ_COUNT) ?? 0),
     seq: 0
   }))
 
-  if (routerHash !== prevRouterHash) {
-    setPrevRouterHash(routerHash)
-    const matched = parseFaqHash(routerHash, FAQ_COUNT)
+  if (activeHash !== prevActiveHash) {
+    setPrevActiveHash(activeHash)
+    const matched = parseFaqHash(activeHash, FAQ_COUNT)
     if (matched !== null && accordion.index !== matched) {
       setAccordion({ index: matched, seq: accordion.seq + 1 })
     }
