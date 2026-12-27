@@ -6,9 +6,338 @@
     <meta name="description" content="Official product websites for GreyPan apps and tools." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Official Website</title>
+    <style>
+      /* Official Website 首屏无边框骨架屏：与 SiteHeader / HeroSection 布局与主题 Token 对齐 */
+      .site-skel,
+      .site-skel * {
+        box-sizing: border-box;
+      }
+
+      html:has(.site-skel) {
+        background-color: #fbfbfd;
+      }
+
+      .site-skel {
+        --sk-bg: #fbfbfd;
+        --sk-block: rgb(0 0 0 / 0.06);
+        --sk-block-strong: rgb(0 0 0 / 0.1);
+        --sk-accent: #0071e3;
+        --sk-accent-soft: rgb(0 113 227 / 0.09);
+        --sk-glow-1: rgb(0 113 227 / 0.08);
+        --sk-glow-2: rgb(88 86 214 / 0.06);
+
+        position: relative;
+
+        overflow-x: clip;
+
+        min-height: 100vh;
+        min-height: 100dvh;
+
+        background: var(--sk-bg);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html:not([data-skel-theme='light']):has(.site-skel) {
+          background-color: #000;
+        }
+
+        html:not([data-skel-theme='light']) .site-skel {
+          --sk-bg: #000;
+          --sk-block: rgb(255 255 255 / 0.08);
+          --sk-block-strong: rgb(255 255 255 / 0.14);
+          --sk-accent: #2997ff;
+          --sk-accent-soft: rgb(41 151 255 / 0.15);
+          --sk-glow-1: rgb(41 151 255 / 0.16);
+          --sk-glow-2: rgb(94 92 230 / 0.12);
+        }
+      }
+
+      html[data-skel-theme='dark']:has(.site-skel) {
+        background-color: #000;
+      }
+
+      html[data-skel-theme='dark'] .site-skel {
+        --sk-bg: #000;
+        --sk-block: rgb(255 255 255 / 0.08);
+        --sk-block-strong: rgb(255 255 255 / 0.14);
+        --sk-accent: #2997ff;
+        --sk-accent-soft: rgb(41 151 255 / 0.15);
+        --sk-glow-1: rgb(41 151 255 / 0.16);
+        --sk-glow-2: rgb(94 92 230 / 0.12);
+      }
+
+      @keyframes site-skel-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+
+        50% {
+          opacity: 0.48;
+        }
+      }
+
+      .site-skel-b {
+        border-radius: 8px;
+        background: var(--sk-block);
+        animation: site-skel-pulse 1.5s ease-in-out infinite;
+      }
+
+      .site-skel-b-strong {
+        background: var(--sk-block-strong);
+      }
+
+      .site-skel-b-accent {
+        background: var(--sk-accent);
+      }
+
+      .site-skel-b-accent-soft {
+        background: var(--sk-accent-soft);
+      }
+
+      .site-skel-glow {
+        pointer-events: none;
+
+        position: absolute;
+        inset: 0 0 auto;
+
+        height: 540px;
+
+        background:
+          radial-gradient(60% 55% at 50% 0%, var(--sk-glow-1) 0%, transparent 72%),
+          radial-gradient(45% 45% at 72% 18%, var(--sk-glow-2) 0%, transparent 72%);
+      }
+
+      .site-skel-header {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        height: 64px;
+      }
+
+      .site-skel-header-inner {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+
+        max-width: 1280px;
+        height: 100%;
+        margin: 0 auto;
+        padding: 0 16px;
+      }
+
+      .site-skel-brand {
+        display: flex;
+        flex-shrink: 0;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .site-skel-logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+      }
+
+      .site-skel-brand-name {
+        width: 96px;
+        height: 16px;
+        border-radius: 6px;
+      }
+
+      .site-skel-brand-badge {
+        display: none;
+        width: 44px;
+        height: 20px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-nav {
+        display: none;
+        gap: 24px;
+        align-items: center;
+      }
+
+      .site-skel-nav-item {
+        height: 13px;
+        border-radius: 6px;
+      }
+
+      .site-skel-actions {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .site-skel-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-cta-sm {
+        display: none;
+        width: 96px;
+        height: 36px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-hero {
+        position: relative;
+        z-index: 1;
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 64px 20px;
+      }
+
+      .site-skel-pill {
+        width: 184px;
+        height: 30px;
+        margin-bottom: 28px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-title {
+        width: min(580px, 88%);
+        height: clamp(40px, 6.4vw, 72px);
+        margin-bottom: 14px;
+        border-radius: 16px;
+      }
+
+      .site-skel-title-sub {
+        width: min(380px, 64%);
+        height: clamp(32px, 5vw, 56px);
+        margin-bottom: 24px;
+        border-radius: 14px;
+      }
+
+      .site-skel-desc {
+        width: min(560px, 90%);
+        height: 18px;
+        margin-bottom: 10px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-desc-2 {
+        width: min(400px, 70%);
+        height: 18px;
+        margin-bottom: 36px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-download {
+        width: 188px;
+        height: 48px;
+        margin-bottom: 20px;
+        border-radius: 9999px;
+      }
+
+      .site-skel-footnote {
+        width: min(320px, 72%);
+        height: 13px;
+        border-radius: 9999px;
+      }
+
+      @media (width >= 640px) {
+        .site-skel-header-inner {
+          padding: 0 32px;
+        }
+
+        .site-skel-brand-badge,
+        .site-skel-cta-sm {
+          display: block;
+        }
+
+        .site-skel-hero {
+          padding: 112px 32px 96px;
+        }
+      }
+
+      @media (width >= 768px) {
+        .site-skel-nav {
+          display: flex;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .site-skel-b {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      ;(() => {
+        function readPkgString(key) {
+          try {
+            const raw = localStorage.getItem(key)
+            if (raw === null) return null
+            try {
+              const parsed = JSON.parse(raw)
+              if (parsed && typeof parsed === 'object' && parsed.m === '_pkg' && 'v' in parsed) {
+                if (typeof parsed.t === 'number' && Date.now() >= parsed.t) return null
+                return typeof parsed.v === 'string' ? parsed.v.trim() || null : null
+              }
+              return typeof parsed === 'string' ? parsed.trim() || null : null
+            } catch {
+              return raw.trim() || null
+            }
+          } catch {
+            return null
+          }
+        }
+
+        const theme = readPkgString('official-website:theme')
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.dataset.skelTheme = theme
+        }
+      })()
+    </script>
   </head>
   <body data-overlayscrollbars-initialize>
-    <div id="root"></div>
+    <div id="root">
+      <div class="site-skel" aria-hidden="true">
+        <div class="site-skel-glow"></div>
+        <header class="site-skel-header">
+          <div class="site-skel-header-inner">
+            <div class="site-skel-brand">
+              <div class="site-skel-b site-skel-b-strong site-skel-logo"></div>
+              <div class="site-skel-b site-skel-b-strong site-skel-brand-name"></div>
+              <div class="site-skel-b site-skel-b-accent-soft site-skel-brand-badge"></div>
+            </div>
+            <div class="site-skel-nav">
+              <div class="site-skel-b site-skel-nav-item" style="width: 44px"></div>
+              <div class="site-skel-b site-skel-nav-item" style="width: 52px"></div>
+              <div class="site-skel-b site-skel-nav-item" style="width: 48px"></div>
+              <div class="site-skel-b site-skel-nav-item" style="width: 56px"></div>
+              <div class="site-skel-b site-skel-nav-item" style="width: 44px"></div>
+              <div class="site-skel-b site-skel-nav-item" style="width: 48px"></div>
+            </div>
+            <div class="site-skel-actions">
+              <div class="site-skel-b site-skel-icon"></div>
+              <div class="site-skel-b site-skel-icon"></div>
+              <div class="site-skel-b site-skel-icon"></div>
+              <div class="site-skel-b site-skel-b-accent site-skel-cta-sm"></div>
+            </div>
+          </div>
+        </header>
+        <main class="site-skel-hero">
+          <div class="site-skel-b site-skel-b-accent-soft site-skel-pill"></div>
+          <div class="site-skel-b site-skel-b-strong site-skel-title"></div>
+          <div class="site-skel-b site-skel-b-strong site-skel-title-sub"></div>
+          <div class="site-skel-b site-skel-desc"></div>
+          <div class="site-skel-b site-skel-desc-2"></div>
+          <div class="site-skel-b site-skel-b-accent site-skel-download"></div>
+          <div class="site-skel-b site-skel-footnote"></div>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

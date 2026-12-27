@@ -12,31 +12,162 @@
     />
     <title>Web UI (React)</title>
     <style>
+      /*
+       * 首屏骨架屏（三端同步：vue-web-ui-demo / react-web-ui-demo / dev-kit-demo）
+       * 差异项仅限：挂载点（#app / #root）、默认侧栏宽（240px / 260px）、标题宽、特性网格列数与断点。
+       * 仅在骨架节点存在时通过 :has(.app-skel) 接管画布底色，挂载替换后自动失活。
+       */
+      html:has(.app-skel) {
+        background: #fff;
+      }
+
       .app-skel {
         --sk-bg: #fff;
-        --sk-surface: #f8f9fb;
-        --sk-block: #ebedf2;
-        --sk-border: #eceef2;
+        --sk-sidebar: rgb(247 248 252 / 0.82);
+        --sk-card: #f5f6fa;
+        --sk-block: #ebebf2;
+        --sk-accent: #0088fe;
+        --sk-banner-fallback: rgb(0 136 254 / 0.1);
+        --sk-banner-pill: rgb(0 136 254 / 0.22);
+        --sk-sidebar-w-default: 240px;
+        --sk-w: var(--sk-sidebar-w, var(--sk-sidebar-w-default));
+
         position: fixed;
         inset: 0;
 
         overflow: hidden;
         display: flex;
+        flex-direction: column;
 
         background: var(--sk-bg);
       }
 
+      .app-skel-banner {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) 24px;
+        flex: 0 0 auto;
+        gap: 8px;
+        align-items: center;
+
+        height: 36px;
+        padding: 0 12px;
+
+        background: var(--sk-banner-fallback);
+      }
+
+      .app-skel-banner-pill {
+        grid-column: 2;
+        justify-self: center;
+
+        width: min(210px, 60%);
+        height: 14px;
+        border-radius: 999px;
+
+        background: var(--sk-banner-pill);
+      }
+
+      .app-skel-banner-close {
+        grid-column: 3;
+        justify-self: end;
+
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+
+        background: var(--sk-banner-pill);
+      }
+
+      @supports (background: color-mix(in srgb, red, blue)) {
+        .app-skel-banner {
+          background: color-mix(in srgb, var(--sk-accent) 10%, var(--sk-bg));
+        }
+
+        .app-skel-banner-pill,
+        .app-skel-banner-close {
+          background: color-mix(in srgb, var(--sk-accent) 24%, transparent);
+        }
+      }
+
+      .app-skel-shell {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+
       .app-skel-side {
         display: none;
-        flex: 0 0 240px;
+        flex: 0 0 var(--sk-w);
+
+        width: var(--sk-w);
+        max-width: 50vw;
+        padding: 8px 0 8px 8px;
+      }
+
+      .app-skel-side-card {
+        display: flex;
+        flex: 1;
         flex-direction: column;
-        gap: 12px;
 
-        width: 240px;
-        padding: 16px;
-        border-right: 1px solid var(--sk-border);
+        min-height: 0;
+        border-radius: 24px;
 
-        background: var(--sk-surface);
+        background: var(--sk-sidebar);
+      }
+
+      .app-skel-brand {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+        align-items: center;
+
+        padding: 16px 16px 12px;
+      }
+
+      .app-skel-nav {
+        overflow: hidden;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 6px;
+
+        min-height: 0;
+        padding: 4px 8px 8px;
+      }
+
+      .app-skel-nav-active {
+        flex-shrink: 0;
+        width: 100%;
+        height: 36px;
+        border-radius: 999px;
+      }
+
+      .app-skel-nav-row {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+
+        height: 34px;
+        padding: 0 12px;
+      }
+
+      .app-skel-nav-label {
+        flex-shrink: 0;
+
+        width: 32px;
+        height: 11px;
+        margin: 12px 0 2px 12px;
+        border-radius: 6px;
+
+        opacity: 0.65;
+      }
+
+      .app-skel-side-toggle {
+        flex-shrink: 0;
+
+        width: 36px;
+        height: 36px;
+        margin: 2px 8px 8px;
+        border-radius: 999px;
       }
 
       .app-skel-main {
@@ -48,22 +179,57 @@
 
       .app-skel-bar {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
         justify-content: space-between;
 
         height: 52px;
-        padding: 0 20px;
-        border-bottom: 1px solid var(--sk-border);
+        padding: 8px;
       }
 
-      .app-skel-body {
+      .app-skel-mobile-toggle {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+      }
+
+      .app-skel-controls {
         display: flex;
+        gap: 6px;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .app-skel-ctrl-icon {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+      }
+
+      .app-skel-ctrl-pill {
+        flex-shrink: 0;
+        width: 58px;
+        height: 36px;
+        border-radius: 999px;
+      }
+
+      .app-skel-content {
         flex: 1;
+        min-width: 0;
+        padding: 12px 12px 48px;
+      }
+
+      .app-skel-home {
+        display: flex;
         flex-direction: column;
-        gap: 20px;
         align-items: center;
 
-        padding: 48px 24px 24px;
+        width: 100%;
+        max-width: 896px;
+        margin: 0 auto;
+        padding: 32px 0;
       }
 
       .app-skel-block {
@@ -75,33 +241,113 @@
       .app-skel-logo {
         width: 112px;
         height: 112px;
+        margin-bottom: 28px;
         border-radius: 28px;
+      }
+
+      .app-skel-title {
+        width: 148px;
+        height: 36px;
+        margin-bottom: 16px;
+        border-radius: 10px;
+      }
+
+      .app-skel-subtitle {
+        width: min(380px, 84%);
+        height: 18px;
+        margin-bottom: 24px;
+        border-radius: 999px;
       }
 
       .app-skel-actions {
         display: flex;
         gap: 12px;
-        margin-top: 4px;
+        margin-bottom: 32px;
       }
 
-      .app-skel-cards {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 16px;
+      .app-skel-btn {
+        width: 96px;
+        height: 36px;
+        border-radius: 999px;
+      }
 
+      .app-skel-code {
         width: 100%;
-        max-width: 760px;
-        margin-top: 16px;
+        margin-bottom: 48px;
+        padding: 12px;
+        border-radius: 30px;
+
+        background: var(--sk-card);
       }
 
-      .app-skel-card {
-        height: 96px;
-        border-radius: 16px;
+      .app-skel-code-top {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
       }
 
-      @media (width >= 768px) {
-        .app-skel-side {
-          display: flex;
+      .app-skel-code-tabs {
+        width: min(232px, 72%);
+        height: 36px;
+        border-radius: 999px;
+      }
+
+      .app-skel-code-line {
+        width: min(240px, 68%);
+        height: 16px;
+        margin: 14px 4px 6px;
+        border-radius: 6px;
+      }
+
+      .app-skel-features {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 16px;
+        width: 100%;
+      }
+
+      .app-skel-feature {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .app-skel-feature-dot {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+      }
+
+      .app-skel-feature-text {
+        height: 14px;
+        border-radius: 6px;
+      }
+
+      @media (width <= 400px) {
+        .app-skel-controls {
+          gap: 4px;
+        }
+
+        .app-skel-ctrl-pill {
+          width: 44px;
+        }
+      }
+
+      @media (width >= 640px) {
+        .app-skel-banner {
+          height: 40px;
+          padding: 0 16px;
+        }
+
+        .app-skel-content {
+          padding: 12px 24px 64px;
+        }
+
+        .app-skel-home {
+          padding: 48px 0;
         }
 
         .app-skel-logo {
@@ -110,8 +356,49 @@
           border-radius: 32px;
         }
 
-        .app-skel-cards {
-          grid-template-columns: repeat(3, 1fr);
+        .app-skel-features {
+          column-gap: 24px;
+        }
+      }
+
+      @media (width > 640px) {
+        .app-skel-side {
+          display: flex;
+        }
+
+        .app-skel-bar {
+          justify-content: flex-end;
+          padding: 8px 16px;
+        }
+
+        .app-skel-mobile-toggle {
+          display: none;
+        }
+
+        .app-skel-controls {
+          gap: 8px;
+        }
+      }
+
+      @media (width >= 768px) {
+        .app-skel-content {
+          padding: 12px 32px 64px;
+        }
+      }
+
+      @media (width >= 1024px) {
+        .app-skel-content {
+          padding: 12px 64px 64px;
+        }
+      }
+
+      @media (width >= 1280px) {
+        .app-skel-content {
+          padding-right: calc(var(--sk-w) / 2 + 64px);
+        }
+
+        .app-skel-features {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
         }
       }
 
@@ -127,19 +414,33 @@
       }
 
       @media (prefers-color-scheme: dark) {
+        html:not([data-skel-theme='light']):has(.app-skel) {
+          background: #111113;
+        }
+
         html:not([data-skel-theme='light']) .app-skel {
-          --sk-bg: #14161a;
-          --sk-surface: #1a1d23;
-          --sk-block: #262a33;
-          --sk-border: #252932;
+          --sk-bg: #111113;
+          --sk-sidebar: rgb(26 26 29 / 0.84);
+          --sk-card: #1a1a1e;
+          --sk-block: #28282c;
+          --sk-accent: #0a84ff;
+          --sk-banner-fallback: rgb(10 132 255 / 0.12);
+          --sk-banner-pill: rgb(10 132 255 / 0.28);
         }
       }
 
+      html[data-skel-theme='dark']:has(.app-skel) {
+        background: #111113;
+      }
+
       html[data-skel-theme='dark'] .app-skel {
-        --sk-bg: #14161a;
-        --sk-surface: #1a1d23;
-        --sk-block: #262a33;
-        --sk-border: #252932;
+        --sk-bg: #111113;
+        --sk-sidebar: rgb(26 26 29 / 0.84);
+        --sk-card: #1a1a1e;
+        --sk-block: #28282c;
+        --sk-accent: #0a84ff;
+        --sk-banner-fallback: rgb(10 132 255 / 0.12);
+        --sk-banner-pill: rgb(10 132 255 / 0.28);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -149,43 +450,144 @@
       }
     </style>
     <script>
-      try {
-        var raw = localStorage.getItem('theme-appearance')
-        var mode = raw ? JSON.parse(raw) : null
-        if (mode === 'dark' || mode === 'light') document.documentElement.dataset.skelTheme = mode
-      } catch (e) {}
+      ;(function () {
+        function readPkgString(key) {
+          try {
+            var raw = localStorage.getItem(key)
+            if (raw === null) return null
+            try {
+              var parsed = JSON.parse(raw)
+              if (parsed && typeof parsed === 'object' && parsed.m === '_pkg' && 'v' in parsed) {
+                if (typeof parsed.t === 'number' && Date.now() >= parsed.t) return null
+                return typeof parsed.v === 'string' ? parsed.v.trim() || null : null
+              }
+              if (typeof parsed === 'string') return parsed.trim() || null
+              return null
+            } catch (e) {
+              return raw.trim() || null
+            }
+          } catch (e) {
+            return null
+          }
+        }
+        var root = document.documentElement
+        var mode = readPkgString('theme-appearance')
+        if (mode === 'dark' || mode === 'light') root.dataset.skelTheme = mode
+        var sw = readPkgString('sidebar-width')
+        if (sw && /^\d+(\.\d+)?px$/.test(sw)) {
+          var n = Math.min(400, Math.max(120, parseFloat(sw)))
+          root.style.setProperty('--sk-sidebar-w', n + 'px')
+        }
+        var accent = readPkgString('theme-accent')
+        if (accent) {
+          var hex = accent.toLowerCase()
+          if (
+            hex === '#a54ca4' ||
+            hex === '#f54096' ||
+            hex === '#ff4b53' ||
+            hex === '#ff8616' ||
+            hex === '#ffbe00' ||
+            hex === '#61bf45' ||
+            hex === '#8c8c8c'
+          ) {
+            root.style.setProperty('--sk-accent', hex)
+          }
+        }
+      })()
     </script>
   </head>
   <body data-overlayscrollbars-initialize>
     <div id="root">
       <div class="app-skel" aria-hidden="true">
-        <div class="app-skel-side">
-          <div class="app-skel-block" style="width: 124px; height: 24px; margin-bottom: 12px"></div>
-          <div class="app-skel-block" style="width: 82%; height: 18px"></div>
-          <div class="app-skel-block" style="width: 68%; height: 18px"></div>
-          <div class="app-skel-block" style="width: 74%; height: 18px; margin-top: 12px"></div>
-          <div class="app-skel-block" style="width: 60%; height: 18px"></div>
-          <div class="app-skel-block" style="width: 86%; height: 18px"></div>
-          <div class="app-skel-block" style="width: 64%; height: 18px"></div>
-          <div class="app-skel-block" style="width: 78%; height: 18px"></div>
+        <div class="app-skel-banner">
+          <div class="app-skel-banner-pill"></div>
+          <div class="app-skel-banner-close"></div>
         </div>
-        <div class="app-skel-main">
-          <div class="app-skel-bar">
-            <div class="app-skel-block" style="width: 160px; height: 20px"></div>
-            <div class="app-skel-block" style="width: 108px; height: 28px; border-radius: 999px"></div>
-          </div>
-          <div class="app-skel-body">
-            <div class="app-skel-block app-skel-logo"></div>
-            <div class="app-skel-block" style="width: 180px; height: 32px; margin-top: 8px"></div>
-            <div class="app-skel-block" style="width: min(420px, 82%); height: 16px"></div>
-            <div class="app-skel-actions">
-              <div class="app-skel-block" style="width: 112px; height: 36px; border-radius: 999px"></div>
-              <div class="app-skel-block" style="width: 112px; height: 36px; border-radius: 999px"></div>
+        <div class="app-skel-shell">
+          <div class="app-skel-side">
+            <div class="app-skel-side-card">
+              <div class="app-skel-brand">
+                <div class="app-skel-block" style="width: 20px; height: 20px; border-radius: 6px"></div>
+                <div class="app-skel-block" style="width: 88px; height: 16px; border-radius: 6px"></div>
+              </div>
+              <div class="app-skel-nav">
+                <div class="app-skel-block app-skel-nav-active"></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 56%; height: 14px"></div></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 48%; height: 14px"></div></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 52%; height: 14px"></div></div>
+                <div class="app-skel-block app-skel-nav-label"></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 44%; height: 14px"></div></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 36%; height: 14px"></div></div>
+                <div class="app-skel-block app-skel-nav-label"></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 46%; height: 14px"></div></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 54%; height: 14px"></div></div>
+                <div class="app-skel-nav-row"><div class="app-skel-block" style="width: 42%; height: 14px"></div></div>
+              </div>
+              <div class="app-skel-block app-skel-side-toggle"></div>
             </div>
-            <div class="app-skel-cards">
-              <div class="app-skel-block app-skel-card"></div>
-              <div class="app-skel-block app-skel-card"></div>
-              <div class="app-skel-block app-skel-card"></div>
+          </div>
+          <div class="app-skel-main">
+            <div class="app-skel-bar">
+              <div class="app-skel-block app-skel-mobile-toggle"></div>
+              <div class="app-skel-controls">
+                <div class="app-skel-block app-skel-ctrl-icon"></div>
+                <div class="app-skel-block app-skel-ctrl-pill"></div>
+                <div class="app-skel-block app-skel-ctrl-pill"></div>
+                <div class="app-skel-block app-skel-ctrl-icon"></div>
+                <div class="app-skel-block app-skel-ctrl-icon"></div>
+              </div>
+            </div>
+            <div class="app-skel-content">
+              <div class="app-skel-home">
+                <div class="app-skel-block app-skel-logo"></div>
+                <div class="app-skel-block app-skel-title"></div>
+                <div class="app-skel-block app-skel-subtitle"></div>
+                <div class="app-skel-actions">
+                  <div class="app-skel-block app-skel-btn"></div>
+                  <div class="app-skel-block app-skel-btn"></div>
+                </div>
+                <div class="app-skel-code">
+                  <div class="app-skel-code-top">
+                    <div class="app-skel-block app-skel-code-tabs"></div>
+                    <div class="app-skel-block app-skel-ctrl-icon"></div>
+                  </div>
+                  <div class="app-skel-block app-skel-code-line"></div>
+                </div>
+                <div class="app-skel-features">
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 68%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 78%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 56%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 64%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 74%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 48%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 58%"></div>
+                  </div>
+                  <div class="app-skel-feature">
+                    <div class="app-skel-block app-skel-feature-dot"></div>
+                    <div class="app-skel-block app-skel-feature-text" style="width: 54%"></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
