@@ -23,8 +23,9 @@ func TestBuiltinManifestSubFSDiscoversBuiltinEditors(t *testing.T) {
 	}
 
 	expected := map[string]bool{
-		"builtin.document-editor": false,
-		"builtin.code-editor":     false,
+		"builtin.document-editor":  false,
+		"builtin.code-editor":      false,
+		"builtin.rich-text-editor": false,
 	}
 	for _, item := range list {
 		if _, ok := expected[item.Manifest.ID]; ok {

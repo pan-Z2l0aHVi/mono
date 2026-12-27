@@ -519,6 +519,7 @@ msgstr "Restore"
 msgid "最大化"
 msgstr "Maximize"
 
+#: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 #: src/app/components/app-layout/components/windows-title-bar/index.vue
 msgid "关闭"
 msgstr "Close"
@@ -591,6 +592,8 @@ msgstr "Select subdirectories to sync"
 msgid "{0} 个文件"
 msgstr "{0} files"
 
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue
@@ -1448,6 +1451,7 @@ msgstr "Copy MCP server address"
 msgid "重试启动 MCP 服务"
 msgstr "Retry starting MCP server"
 
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "重试"
 msgstr "Retry"
@@ -2410,16 +2414,20 @@ msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读�
 msgstr "This extension has unsaved edits. Disabling it will switch to read-only salvage mode. Continue?"
 
 #: ../extensions/code-editor/src/preview.vue
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/rich-text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "文件内容超过 512KB 上限，无法自动保存"
 msgstr "File exceeds the 512KB limit and cannot be auto-saved"
 
 #. 0: msg
 #. 0: msg
+#. 0: rawDetail
 #. 0: msg
 #. 0: msg
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/code-editor/src/preview.vue
+#: ../extensions/rich-text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "自动保存失败：{0}"
@@ -2467,11 +2475,13 @@ msgid "文件已被外部修改，自动保存已暂停，请重新加载最新�
 msgstr "The file was modified externally. Auto-save is paused—reload the latest content."
 
 #: ../extensions/code-editor/src/preview.vue
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
 #: ../extensions/text-editor/src/preview.vue
 #: src/components/preview-drawer/components/preview-more-menu/index.vue
 msgid "重新加载"
 msgstr "Reload"
 
+#: ../extensions/rich-text-editor/src/preview.vue
 #: ../extensions/text-editor/src/preview.vue
 msgid "正在加载文档…"
 msgstr "Loading document…"
@@ -2790,3 +2800,314 @@ msgstr "Overwrite installed \"{0}\"?"
 #: src/pages/extensions/index.vue
 msgid "覆盖并启用"
 msgstr "Overwrite & enable"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "富文本编辑器"
+msgstr "Rich Text Editor"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "开始输入内容，或输入 / 插入块…"
+msgstr "Start typing, or press / to insert a block…"
+
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "文件已被外部修改，自动保存已暂停"
+msgstr "File modified externally; auto-save paused"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "当前文件不可用，无法打开编辑"
+msgstr "This file is unavailable and cannot be edited"
+
+#. 0: rawDetail
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "加载文件失败：{0}"
+msgstr "Failed to load file: {0}"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "加载文件失败"
+msgstr "Failed to load file"
+
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "自动保存失败"
+msgstr "Auto-save failed"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "Frontmatter 元数据"
+msgstr "Frontmatter metadata"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "图片语法"
+msgstr "Image syntax"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "HTML 注释"
+msgstr "HTML comments"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "脚注"
+msgstr "Footnotes"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "引用式链接"
+msgstr "Reference-style links"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "缩进代码块"
+msgstr "Indented code blocks"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "Setext 下划线标题"
+msgstr "Setext underlined headings"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "尖括号自动链接"
+msgstr "Angle-bracket autolinks"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "表格内换行标签"
+msgstr "Line-break tags inside tables"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "原始 HTML 标签"
+msgstr "Raw HTML tags"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "自定义组件未声明属性"
+msgstr "Undeclared custom component attributes"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "自定义组件嵌套 HTML"
+msgstr "Nested HTML in custom components"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "检测到未完全建模的 Markdown 语法"
+msgstr "Partially unsupported Markdown syntax detected"
+
+#. 0: details
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid ""
+"继续使用富文本编辑保存可能会改写或简化以下语法：\n"
+"{0}\n"
+"\n"
+"确认要解锁并继续编辑吗？"
+msgstr ""
+"Saving with the rich text editor may rewrite or simplify the following syntax:\n"
+"{0}\n"
+"\n"
+"Unlock and continue editing?"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "重新加载文件"
+msgstr "Reload file"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "当前存在未保存的修改，重新加载将丢弃本地未保存更改，确认继续吗？"
+msgstr "You have unsaved changes. Reloading will discard them. Continue?"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "重试加载"
+msgstr "Retry loading"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "在下方插入新块"
+msgstr "Insert new block below"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "拖拽排序或打开块菜单"
+msgstr "Drag to reorder or open block menu"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "块操作菜单"
+msgstr "Block actions menu"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "转换为"
+msgstr "Turn into"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "正文"
+msgstr "Text"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "标题 1"
+msgstr "Heading 1"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "标题 2"
+msgstr "Heading 2"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "标题 3"
+msgstr "Heading 3"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "无序列表"
+msgstr "Bulleted list"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "有序列表"
+msgstr "Numbered list"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "待办清单"
+msgstr "To-do list"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "引用"
+msgstr "Quote"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "代码块"
+msgstr "Code block"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "在下方插入块"
+msgstr "Insert block below"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "上移一块"
+msgstr "Move up"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "下移一块"
+msgstr "Move down"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "复制当前块"
+msgstr "Duplicate block"
+
+#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+msgid "删除当前块"
+msgstr "Delete block"
+
+#. 0: lossyFindings.length
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+msgid "检测到 {0} 类扩展 Markdown 语法，当前为只读保护"
+msgstr "Detected {0} extended Markdown syntax type(s); read-only protection active"
+
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+msgid "继续编辑"
+msgstr "Continue editing"
+
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+msgid "只读"
+msgstr "Read-only"
+
+#: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+msgid "正在保存…"
+msgstr "Saving…"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "选区格式工具栏"
+msgstr "Selection formatting toolbar"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "切换块类型"
+msgstr "Change block type"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "加粗"
+msgstr "Bold"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "斜体"
+msgstr "Italic"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "删除线"
+msgstr "Strikethrough"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "行内代码"
+msgstr "Inline code"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "链接"
+msgstr "Link"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "输入 https:// 链接地址"
+msgstr "Enter https:// URL"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "链接地址"
+msgstr "Link URL"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "确认链接"
+msgstr "Apply link"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "移除链接"
+msgstr "Remove link"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "正文段落"
+msgstr "Paragraph"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "一级标题"
+msgstr "Heading 1"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "二级标题"
+msgstr "Heading 2"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "三级标题"
+msgstr "Heading 3"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "引用块"
+msgstr "Blockquote"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "表格 (3×3)"
+msgstr "Table (3×3)"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "分隔线"
+msgstr "Divider"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "提示框组件"
+msgstr "Callout widget"
+
+#. 0: item.tag
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "自定义组件 <{0}>"
+msgstr "Custom component <{0}>"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "普通文本"
+msgstr "Plain text"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "插入块命令菜单"
+msgstr "Insert block command menu"
+
+#: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
+msgid "编辑自定义组件"
+msgstr "Edit custom component"
+
+#: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
+msgid "内容"
+msgstr "Content"
+
+#: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
+msgid "保存"
+msgstr "Save"
