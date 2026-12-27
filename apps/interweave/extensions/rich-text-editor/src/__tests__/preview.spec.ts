@@ -1,4 +1,5 @@
 import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
+import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, reactive, ref } from 'vue'
 
@@ -6,12 +7,12 @@ import RichTextEditorPreview from '../preview.vue'
 
 interface HostMockControls {
   host: ExtensionHost
-  readText: ReturnType<typeof vi.fn>
-  writeText: ReturnType<typeof vi.fn>
-  toast: ReturnType<typeof vi.fn>
-  confirm: ReturnType<typeof vi.fn>
-  setDirty: ReturnType<typeof vi.fn>
-  onSaved: ReturnType<typeof vi.fn>
+  readText: ReturnType<typeof vi.fn<ExtensionHost['fs']['readText']>>
+  writeText: ReturnType<typeof vi.fn<ExtensionHost['fs']['writeText']>>
+  toast: ReturnType<typeof vi.fn<ExtensionHost['ui']['toast']>>
+  confirm: ReturnType<typeof vi.fn<ExtensionHost['ui']['confirm']>>
+  setDirty: ReturnType<typeof vi.fn<ExtensionHost['setDirty']>>
+  onSaved: ReturnType<typeof vi.fn<NonNullable<ExtensionHost['onSaved']>>>
 }
 
 function createMockHost(overrides: Partial<ExtensionHost> = {}): HostMockControls {
@@ -187,6 +188,24 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
     expect(el.querySelector('[data-testid="status-protected"]')).toBeNull()
   })
 
+  function editMountedEditorText(rootContainer: HTMLElement, nextText: string) {
+    const surface = rootContainer.querySelector('[data-testid="rich-text-editor-surface"]') as
+      | (HTMLElement & { __lexicalEditor?: LexicalEditor })
+      | null
+    const editor = surface?.__lexicalEditor
+    expect(editor).toBeDefined()
+    editor!.update(
+      () => {
+        const root = $getRoot()
+        root.clear()
+        const p = $createParagraphNode()
+        p.append($createTextNode(nextText))
+        root.append(p)
+      },
+      { discrete: true }
+    )
+  }
+
   it('handles resource switch r1 -> r2 -> r1 by waiting for in-flight write and surfacing background errors', async () => {
     const mock = createMockHost()
     mock.readText
@@ -209,11 +228,23 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
         hasBOM: false
       })
 
+    let rejectInFlightWrite: ((err: Error) => void) | null = null
+    mock.writeText.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectInFlightWrite = reject
+        })
+    )
+
     const { container: el } = mountPreview(mock.host)
     await flushMicrotasks()
     expect(el.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R1 初始内容')
 
-    // Switch to r2
+    // Mutate R1 so it has genuine dirty changes before switching
+    editMountedEditorText(el, 'R1 已修改但仍在途写入')
+    await flushMicrotasks()
+
+    // Switch to r2: synchronously enqueues delayed background write for r1
     mock.host.context.resource = {
       id: 'doc-2',
       sourceId: 'src-1',
@@ -223,9 +254,15 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
       available: true
     }
     await flushMicrotasks()
+    expect(mock.writeText).toHaveBeenCalledTimes(1)
+    expect(mock.writeText).toHaveBeenCalledWith('doc-1', 'R1 已修改但仍在途写入', 'r1-rev-1', {
+      sourceId: 'src-1',
+      lineEnding: '\n',
+      hasBOM: false
+    })
     expect(el.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R2 独立内容')
 
-    // Switch back to r1
+    // Switch back to r1 while r1 write is still in-flight: readText(r1) MUST wait
     mock.host.context.resource = {
       id: 'doc-1',
       sourceId: 'src-1',
@@ -235,8 +272,17 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
       available: true
     }
     await flushMicrotasks()
-    expect(el.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R1 最新落盘内容')
+    expect(mock.readText).toHaveBeenCalledTimes(2)
+
+    // Reject the in-flight r1 write: background error must be surfaced via toast, then r1 reload proceeds
+    expect(rejectInFlightWrite).not.toBeNull()
+    rejectInFlightWrite!(new Error('disk full'))
+    await flushMicrotasks()
+    await flushMicrotasks()
+
+    expect(mock.toast).toHaveBeenCalledWith(expect.stringContaining('disk full'), 'error')
     expect(mock.readText).toHaveBeenCalledTimes(3)
+    expect(el.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R1 最新落盘内容')
   })
 
   it('writes dirty r1 snapshot using r1 host (not r2 host) when host prop instance is replaced on switch', async () => {
@@ -273,10 +319,22 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
     activeApp = app
     await flushMicrotasks()
 
+    // Mutate R1 so switching to r2 host must flush dirty R1 snapshot through r1.host.fs.writeText
+    editMountedEditorText(container, 'R1 脏数据快照')
+    await flushMicrotasks()
+
     // Switch to r2 host instance
     activeHost.value = r2.host
     await flushMicrotasks()
-    expect(container.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R2 原文')
+    await flushMicrotasks()
+
+    expect(r1.writeText).toHaveBeenCalledTimes(1)
+    expect(r1.writeText).toHaveBeenCalledWith('doc-1', 'R1 脏数据快照', 'r1-rev-1', {
+      sourceId: 'src-1',
+      lineEnding: '\n',
+      hasBOM: false
+    })
     expect(r2.writeText).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R2 原文')
   })
 })

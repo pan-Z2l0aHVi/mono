@@ -40,6 +40,65 @@ const REF_LINK_USE_RE = /(?<!!)\[[^\]]+\]\[[^\]]*\]/g
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 const AUTOLINK_RE = /<(?:https?:\/\/[^\s<>]+|[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)>/g
 const TABLE_ROW_RE = /^\s*\|.*\|\s*$/
+const TABLE_DIVIDER_CELL_RE = /^:?-{1,}:?$/
+
+export function hasUnescapedPipe(line: string): boolean {
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\') {
+      i++
+      continue
+    }
+    if (line[i] === '|') return true
+  }
+  return false
+}
+
+export function splitTableRowCells(line: string): string[] {
+  const trimmed = line.trim()
+  const start = trimmed.startsWith('|') ? 1 : 0
+  let end = trimmed.length
+  if (end > start && trimmed[end - 1] === '|') {
+    let backslashes = 0
+    for (let j = end - 2; j >= start && trimmed[j] === '\\'; j--) {
+      backslashes++
+    }
+    if (backslashes % 2 === 0) {
+      end--
+    }
+  }
+  const withoutOuter = trimmed.slice(start, end)
+  const cells: string[] = []
+  let current = ''
+  for (let i = 0; i < withoutOuter.length; i++) {
+    const ch = withoutOuter[i]
+    if (ch === '\\' && withoutOuter[i + 1] === '|') {
+      current += '|'
+      i++
+    } else if (ch === '|') {
+      cells.push(current.trim())
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  cells.push(current.trim())
+  return cells
+}
+
+export function isGfmTableDividerLine(line: string): boolean {
+  const trimmed = line.trim()
+  if (!hasUnescapedPipe(trimmed)) return false
+  const cells = splitTableRowCells(trimmed)
+  return cells.length > 0 && cells.every(cell => TABLE_DIVIDER_CELL_RE.test(cell))
+}
+
+export function isGfmTableHeaderPair(headerLine: string | undefined, dividerLine: string | undefined): boolean {
+  if (!headerLine || !dividerLine) return false
+  if (!hasUnescapedPipe(headerLine) || !isGfmTableDividerLine(dividerLine)) return false
+  const headerCells = splitTableRowCells(headerLine)
+  const dividerCells = splitTableRowCells(dividerLine)
+  return headerCells.length > 0 && headerCells.length === dividerCells.length
+}
 const TABLE_BR_RE = /<br\s*\/?>/gi
 const OPEN_TAG_LINE_RE = /^\s*<([a-zA-Z][a-zA-Z0-9._-]*)((?:\s+[^<>]*?)?)\s*(\/?)>\s*([\s\S]*)$/
 const INLINE_HTML_TAG_RE = /<\/?[a-zA-Z][a-zA-Z0-9._-]*(?:\s+[^<>]*?)?\s*\/?>/g
@@ -120,6 +179,7 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
   let fenceChar = ''
   let fenceLen = 0
   let inList = false
+  let inTable = false
   let prevLineWasParagraphText = false
 
   while (i < lines.length) {
@@ -157,6 +217,7 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
     const trimmed = rawLine.trim()
     if (!trimmed) {
       inList = false
+      inTable = false
       prevLineWasParagraphText = false
       i++
       continue
@@ -299,11 +360,23 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
       }
     }
 
+    // Track GFM table blocks (both bordered `| A | B |` and borderless `A | B`)
+    const startsBlockInterrupt =
+      HEADING_RE.test(rawLine) || BLOCKQUOTE_RE.test(rawLine) || LIST_ITEM_RE.test(rawLine) || HR_RE.test(rawLine)
+    if (!inTable) {
+      if (!startsBlockInterrupt && isGfmTableHeaderPair(rawLine, lines[i + 1])) {
+        inTable = true
+      }
+    } else if (startsBlockInterrupt || !hasUnescapedPipe(rawLine)) {
+      inTable = false
+    }
+    const isTableRow = inTable || TABLE_ROW_RE.test(rawLine)
+
     // Inline checks on code-stripped line
     const stripped = stripInlineCodeSpans(rawLine)
 
     // Table <br>
-    if (TABLE_ROW_RE.test(rawLine)) {
+    if (isTableRow) {
       const brMatches = stripped.match(TABLE_BR_RE)
       if (brMatches) {
         addFinding('table_br', brMatches.length)
@@ -344,7 +417,7 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
     const withoutCommentsAndAutolinks = stripped
       .replace(HTML_COMMENT_RE, '')
       .replace(AUTOLINK_RE, '')
-      .replace(TABLE_ROW_RE.test(rawLine) ? TABLE_BR_RE : /$^/, '')
+      .replace(isTableRow ? TABLE_BR_RE : /$^/, '')
     const rawHtmlMatches = withoutCommentsAndAutolinks.match(INLINE_HTML_TAG_RE)
     if (rawHtmlMatches) {
       addFinding('raw_html', rawHtmlMatches.length)
@@ -355,7 +428,7 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
       !BLOCKQUOTE_RE.test(rawLine) &&
       !LIST_ITEM_RE.test(rawLine) &&
       !HR_RE.test(rawLine) &&
-      !TABLE_ROW_RE.test(rawLine)
+      !isTableRow
 
     i++
   }

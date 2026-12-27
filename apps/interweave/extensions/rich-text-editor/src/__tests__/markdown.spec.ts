@@ -57,6 +57,11 @@ describe('sanitizeUrl security', () => {
     expect(sanitizeUrl('vbscript:msgbox(1)')).toBeNull()
     expect(sanitizeUrl('//evil.example.com/phish')).toBeNull()
     expect(sanitizeUrl('\\\\evil.example.com\\share')).toBeNull()
+    expect(sanitizeUrl('\\/evil.example.com/phish')).toBeNull()
+    expect(sanitizeUrl('/\\evil.example.com/phish')).toBeNull()
+    expect(sanitizeUrl('\\evil.example.com/phish')).toBeNull()
+    expect(sanitizeUrl('&#92;/evil.example.com/phish')).toBeNull()
+    expect(sanitizeUrl('/&#92;evil.example.com/phish')).toBeNull()
     expect(sanitizeUrl('   ')).toBeNull()
   })
 })
@@ -119,6 +124,21 @@ describe('GFM Markdown round-trip', () => {
     expect(out).toContain('**加粗**')
     expect(out).toContain('`inline`')
     expect(out).toContain('[文档](https://example.com)')
+  })
+
+  it('round-trips borderless GFM tables without outer pipes and flags <br> inside them as lossy', () => {
+    const borderless = ['A | B', '--- | ---', '1 | 2', '**3** | `4`'].join('\n')
+    const out = roundTripMarkdown(borderless)
+    expect(out).toContain('| A | B |')
+    expect(out).toContain('| --- | --- |')
+    expect(out).toContain('| 1 | 2 |')
+    expect(out).toContain('| **3** | `4` |')
+    expect(detectLossyMarkdown(borderless).isLossy).toBe(false)
+
+    const borderlessWithBr = ['A | B', '--- | ---', 'line1<br>line2 | ok'].join('\n')
+    const report = detectLossyMarkdown(borderlessWithBr)
+    expect(report.isLossy).toBe(true)
+    expect(report.findings.some(f => f.kind === 'table_br')).toBe(true)
   })
 
   it('degrades unsafe markdown link protocols to plain text during import', () => {

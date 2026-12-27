@@ -82,12 +82,15 @@ export function sanitizeUrl(raw: string | null | undefined): string | null {
   const compact = stripControlAndWhitespace(decoded)
   if (!compact) return null
 
-  // Reject protocol-relative and backslash-prefixed URLs
+  // Reject protocol-relative (`//`, `/\`, `\/`, `\\`) and any backslash-prefixed URLs.
+  // Browsers treat backslashes as slashes in special schemes, so `\/evil.com` or `/\evil.com`
+  // would otherwise bypass protocol-relative checks and resolve as external hosts.
+  const normalizedSlashes = compact.replace(/\\/g, '/')
   if (
-    compact.startsWith('//') ||
-    compact.startsWith('\\\\') ||
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('\\\\')
+    compact.startsWith('\\') ||
+    trimmed.startsWith('\\') ||
+    normalizedSlashes.startsWith('//') ||
+    /^[/\\]{2}/.test(trimmed)
   ) {
     return null
   }
@@ -122,7 +125,7 @@ export function sanitizeUrl(raw: string | null | undefined): string | null {
   const cleanedRelative = trimmed.replace(/[\u0000-\u001f\u007f]+/g, '')
   if (!cleanedRelative) return null
   if (cleanedRelative.startsWith('#')) return cleanedRelative
-  if (cleanedRelative.startsWith('/') && !cleanedRelative.startsWith('//')) return cleanedRelative
+  if (cleanedRelative.startsWith('/') && !/^[/\\]{2}/.test(cleanedRelative)) return cleanedRelative
   if (cleanedRelative.startsWith('./') || cleanedRelative.startsWith('../')) return cleanedRelative
   // Plain relative path without scheme (e.g. `docs/guide.md`)
   if (!cleanedRelative.includes(':')) return cleanedRelative

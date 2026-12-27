@@ -13,6 +13,7 @@ import {
   WebComponentNode
 } from '../editor/nodes/web-component-node'
 import { sanitizeComponentAttributes } from '../editor/security'
+import { filterSlashCommands, getSlashCommandItems } from '../editor/slash-commands'
 
 const TEST_TAG = 'iw-test-badge'
 
@@ -144,5 +145,26 @@ describe('WebComponentRegistry & WebComponentNode', () => {
     } finally {
       el.remove()
     }
+  })
+
+  it('limits callout/提示框 slash keywords to iw-callout and uses only tag/id for other custom components', () => {
+    ensureBuiltinWebComponentsRegistered()
+    registerWebComponent({
+      id: 'badge',
+      tag: TEST_TAG,
+      attributes: []
+    })
+
+    const items = getSlashCommandItems()
+    const calloutMatches = filterSlashCommands(items, '提示框').map(item => item.id)
+    expect(calloutMatches).toContain('web-component:iw-callout')
+    expect(calloutMatches).not.toContain(`web-component:${TEST_TAG}`)
+
+    const calloutEnMatches = filterSlashCommands(items, 'callout').map(item => item.id)
+    expect(calloutEnMatches).toContain('web-component:iw-callout')
+    expect(calloutEnMatches).not.toContain(`web-component:${TEST_TAG}`)
+
+    const badgeMatches = filterSlashCommands(items, 'badge').map(item => item.id)
+    expect(badgeMatches).toContain(`web-component:${TEST_TAG}`)
   })
 })

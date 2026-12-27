@@ -52,7 +52,7 @@ import {
   unescapeHtmlText
 } from '../security'
 
-import { parseHtmlAttributes } from './fidelity'
+import { hasUnescapedPipe, isGfmTableHeaderPair, parseHtmlAttributes, splitTableRowCells } from './fidelity'
 
 /**
  * Safe link transformer replacing `@lexical/markdown`'s default `LINK`.
@@ -115,31 +115,9 @@ export const HR_TRANSFORMER: ElementTransformer = {
   type: 'element'
 }
 
-const TABLE_ROW_REG_EXP = /^\|(.+)\|\s*$/
-const TABLE_DIVIDER_REG_EXP = /^\|?(?:\s*:?-{3,}:?\s*\|)+\s*$/
-
-function splitTableRowCells(line: string): string[] {
-  const trimmed = line.trim()
-  const inner = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed
-  const withoutTrailing = inner.endsWith('|') ? inner.slice(0, -1) : inner
-
-  const cells: string[] = []
-  let current = ''
-  for (let i = 0; i < withoutTrailing.length; i++) {
-    const ch = withoutTrailing[i]
-    if (ch === '\\' && withoutTrailing[i + 1] === '|') {
-      current += '|'
-      i++
-    } else if (ch === '|') {
-      cells.push(current.trim())
-      current = ''
-    } else {
-      current += ch
-    }
-  }
-  cells.push(current.trim())
-  return cells
-}
+const TABLE_ROW_REG_EXP = /^(?=.*\|).+$/
+const TABLE_BODY_INTERRUPT_RE =
+  /^\s{0,3}(?:`{3,}|~{3,}|#{1,6}\s|>|(?:[-*+]|\d+[.)])\s+|(?:-\s*-\s*-+|\*\s*\*\s*\*+|_\s*_\s*_+)\s*$)/
 
 function escapeTableCell(text: string): string {
   return text.replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -195,7 +173,7 @@ export const TABLE_TRANSFORMER: MultilineElementTransformer = {
     const headerLine = lines[startLineIndex]
     const dividerLine = lines[startLineIndex + 1]
     if (!headerLine || !dividerLine) return null
-    if (!TABLE_ROW_REG_EXP.test(headerLine) || !TABLE_DIVIDER_REG_EXP.test(dividerLine.trim())) {
+    if (!isGfmTableHeaderPair(headerLine, dividerLine)) {
       return null
     }
 
@@ -213,7 +191,7 @@ export const TABLE_TRANSFORMER: MultilineElementTransformer = {
     let endLineIndex = startLineIndex + 1
     for (let i = startLineIndex + 2; i < lines.length; i++) {
       const line = lines[i] ?? ''
-      if (!TABLE_ROW_REG_EXP.test(line)) {
+      if (!line.trim() || TABLE_BODY_INTERRUPT_RE.test(line) || !hasUnescapedPipe(line)) {
         break
       }
       const rowCells = splitTableRowCells(line)

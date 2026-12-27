@@ -57,11 +57,15 @@ export function getSlashCommandItems(): SlashCommandItem[] {
   ]
 
   for (const def of listWebComponentDefinitions()) {
+    const isCallout = def.tag === 'iw-callout' || def.id === 'callout'
+    const keywords = isCallout
+      ? [def.tag, def.id, 'callout', 'component', 'widget', '提示框', '组件', '卡片']
+      : [def.tag, def.id]
     base.push({
       id: `web-component:${def.tag}`,
       kind: 'web-component',
       tag: def.tag,
-      keywords: [def.tag, def.id, 'callout', 'component', 'widget', '提示框', '组件', '卡片']
+      keywords
     })
   }
 

@@ -12,6 +12,9 @@ import {
 } from '../editor/block-ops'
 import { createRichTextEditor } from '../editor/create-rich-editor'
 import { RICH_TEXT_TRANSFORMERS } from '../editor/markdown/transformers'
+import { ensureBuiltinWebComponentsRegistered } from '../editor/nodes/builtin-widgets'
+import { $isHorizontalRuleNode } from '../editor/nodes/horizontal-rule-node'
+import { $isWebComponentNode } from '../editor/nodes/web-component-node'
 import { detectSlashTrigger, executeSlashCommand, getSlashCommandItems } from '../editor/slash-commands'
 
 describe('block operations & slash commands', () => {
@@ -112,6 +115,48 @@ describe('block operations & slash commands', () => {
       })
       expect(md).toContain('## **前缀**')
       expect(md).not.toContain('/h2')
+    } finally {
+      dispose()
+    }
+  })
+
+  it('replaces DecoratorNode blocks (HR / WebComponent) in place when turnBlockInto is called', () => {
+    ensureBuiltinWebComponentsRegistered()
+    const { editor, dispose } = createRichTextEditor({ editable: true })
+    try {
+      editor.update(
+        () => {
+          $convertFromMarkdownString('---\n\n<iw-callout type="info">提示</iw-callout>', RICH_TEXT_TRANSFORMERS)
+        },
+        { discrete: true }
+      )
+
+      let hrKey = ''
+      let wcKey = ''
+      editor.getEditorState().read(() => {
+        for (const child of $getRoot().getChildren()) {
+          if ($isHorizontalRuleNode(child)) hrKey = child.getKey()
+          if ($isWebComponentNode(child)) wcKey = child.getKey()
+        }
+      })
+      expect(hrKey).not.toBe('')
+      expect(wcKey).not.toBe('')
+
+      turnBlockInto(editor, hrKey, 'h1')
+      turnBlockInto(editor, wcKey, 'paragraph')
+
+      let hasHr = false
+      let hasWc = false
+      let blockCount = 0
+      editor.getEditorState().read(() => {
+        const children = $getRoot().getChildren()
+        blockCount = children.length
+        hasHr = children.some(c => $isHorizontalRuleNode(c))
+        hasWc = children.some(c => $isWebComponentNode(c))
+      })
+      expect(hasHr).toBe(false)
+      expect(hasWc).toBe(false)
+      expect(blockCount).toBe(2)
     } finally {
       dispose()
     }

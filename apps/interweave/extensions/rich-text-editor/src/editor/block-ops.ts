@@ -150,6 +150,7 @@ export function setSelectionBlockKind(editor: LexicalEditor, kind: BlockKind): v
 }
 
 export function turnBlockInto(editor: LexicalEditor, nodeKey: string, targetKind: BlockKind): void {
+  let shouldRunSetSelectionBlockKind = false
   editor.update(
     () => {
       const target = $getNodeByKey(nodeKey)
@@ -157,15 +158,39 @@ export function turnBlockInto(editor: LexicalEditor, nodeKey: string, targetKind
 
       if ($isElementNode(target)) {
         target.selectStart()
-      } else {
-        const p = $createParagraphNode()
-        target.insertAfter(p)
-        p.selectStart()
+        shouldRunSetSelectionBlockKind = true
+        return
       }
+
+      // DecoratorNode (e.g. HorizontalRuleNode, WebComponentNode): replace in place so the original node is not left behind
+      if (targetKind === 'hr') {
+        if ($isHorizontalRuleNode(target)) return
+        const hr = $createHorizontalRuleNode()
+        target.replace(hr)
+        return
+      }
+      if (targetKind === 'web-component') {
+        if ($isWebComponentNode(target)) return
+        const def = getWebComponentDefinition('iw-callout')
+        const wc = $createWebComponentNode(
+          'iw-callout',
+          def?.defaultAttributes ?? { type: 'info' },
+          def?.defaultContent ?? ''
+        )
+        target.replace(wc)
+        return
+      }
+
+      const p = $createParagraphNode()
+      target.replace(p)
+      p.selectStart()
+      shouldRunSetSelectionBlockKind = true
     },
     { discrete: true }
   )
-  setSelectionBlockKind(editor, targetKind)
+  if (shouldRunSetSelectionBlockKind) {
+    setSelectionBlockKind(editor, targetKind)
+  }
 }
 
 export function insertParagraphAfterBlock(editor: LexicalEditor, nodeKey: string, initialText = ''): void {
@@ -213,43 +238,25 @@ export function duplicateBlock(editor: LexicalEditor, nodeKey: string): boolean 
       }
 
       const serialized = target.exportJSON()
-      const parsedState = editor.parseEditorState({
-        root: {
-          children: [serialized],
-          direction: null,
-          format: '',
-          indent: 0,
-          type: 'root',
-          version: 1
-        }
-      })
-      let clonedNode: LexicalNode | null = null
-      parsedState.read(() => {
-        clonedNode = $getRoot().getFirstChild()
-      })
-      if (clonedNode) {
-        // Re-create via JSON import in current editor update by using paragraph fallback if needed
-        const cloneFn = (target.constructor as { importJSON?: (s: unknown) => LexicalNode }).importJSON
-        if (typeof cloneFn === 'function') {
-          const fresh = cloneFn(serialized)
-          if ($isElementNode(target) && $isElementNode(fresh)) {
-            // Recursively copy children via exportJSON -> importJSON
-            const copyChildren = (src: LexicalNode, dst: LexicalNode) => {
-              if (!$isElementNode(src) || !$isElementNode(dst)) return
-              for (const child of src.getChildren()) {
-                const childCtor = child.constructor as { importJSON?: (s: unknown) => LexicalNode }
-                if (typeof childCtor.importJSON === 'function') {
-                  const clonedChild = childCtor.importJSON(child.exportJSON())
-                  copyChildren(child, clonedChild)
-                  dst.append(clonedChild)
-                }
+      const cloneFn = (target.constructor as { importJSON?: (s: unknown) => LexicalNode }).importJSON
+      if (typeof cloneFn === 'function') {
+        const fresh = cloneFn(serialized)
+        if ($isElementNode(target) && $isElementNode(fresh)) {
+          const copyChildren = (src: LexicalNode, dst: LexicalNode) => {
+            if (!$isElementNode(src) || !$isElementNode(dst)) return
+            for (const child of src.getChildren()) {
+              const childCtor = child.constructor as { importJSON?: (s: unknown) => LexicalNode }
+              if (typeof childCtor.importJSON === 'function') {
+                const clonedChild = childCtor.importJSON(child.exportJSON())
+                copyChildren(child, clonedChild)
+                dst.append(clonedChild)
               }
             }
-            copyChildren(target, fresh)
           }
-          target.insertAfter(fresh)
-          duplicated = true
+          copyChildren(target, fresh)
         }
+        target.insertAfter(fresh)
+        duplicated = true
       }
     },
     { discrete: true }
