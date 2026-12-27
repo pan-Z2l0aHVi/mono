@@ -157,16 +157,38 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-13', content: "FAQ" },
-  { label: 'h3', id: 'section-14', content: "How do keyboard navigation and dragging work?" },
+  { label: 'h3', id: 'section-13', content: "CSS Variables" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Name" },
+      { label: 'th', content: "Description" },
+      { label: 'th', content: "Default" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-segmented-trigger-flex</code>" },
+      { label: 'td', content: "Controls the <code>flex</code> property of slotted <code>&lt;web-ui-segmented-trigger></code> items when <code>full</code> is set; use <code>1 1 auto</code> for content-proportional widths." },
+      { label: 'td', content: "<code>1 1 0%</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-14', content: "FAQ" },
+  { label: 'h3', id: 'section-15', content: "How do keyboard navigation and dragging work?" },
   { label: 'p', content: "Tab focuses the selected trigger (or the first enabled trigger when unselected), and only that item participates in the tab order. <code>ArrowLeft</code> / <code>ArrowRight</code> cycle focus and selection across enabled triggers, <code>Home</code> / <code>End</code> jump to the first / last enabled trigger (skipping disabled items), and <code>ArrowUp</code> / <code>ArrowDown</code> do not move focus. Holding the current item and dragging horizontally slides the indicator (matching the width of the nearest option on variable-width triggers) and snaps on release or fast flick, with <code>touch-action: none</code> preventing scroll interruption on touch devices." },
-  { label: 'h3', id: 'section-15', content: "Why should I use aria-label instead of aria-labelledby?" },
+  { label: 'h3', id: 'section-16', content: "Why should I use aria-label instead of aria-labelledby?" },
   { label: 'p', content: "<code>aria-label</code> is forwarded to the internal <code>role=\"listbox\"</code> element inside the shadow DOM. <code>aria-labelledby</code> IDREFs cannot resolve across the shadow DOM boundary, so use <code>aria-label</code> to name the group." },
-  { label: 'h3', id: 'section-16', content: "How do inset, raised, pressed states, and label colors differ?" },
+  { label: 'h3', id: 'section-17', content: "How do inset, raised, pressed states, and label colors differ?" },
   { label: 'p', content: "<code>inset</code> (default; invalid values fall back to <code>inset</code>) embeds the indicator in a bordered track, while <code>raised</code> floats the indicator above a borderless track. Both share the same translucent glass pressed/drag indicator state and use <code>--wui-color-text</code> for all labels (selection is indicated by the indicator rather than accent-colored text)." },
-  { label: 'h3', id: 'section-17', content: "How do group disabled and programmatic value updates behave?" },
+  { label: 'h3', id: 'section-18', content: "How do group disabled and programmatic value updates behave?" },
   { label: 'p', content: "Setting <code>disabled</code> on <code>&lt;web-ui-segmented></code> applies an inherited disabled state to all triggers without rewriting each trigger's own <code>disabled</code> attribute, removing them from the tab order and blocking interaction. Updating <code>value</code> programmatically syncs trigger <code>checked</code> states and moves the indicator without dispatching <code>input</code> or <code>change</code>." },
-  { label: 'h3', id: 'section-18', content: "How does form integration work?" },
+  { label: 'h3', id: 'section-19', content: "How does form integration work?" },
   { label: 'p', content: "When <code>name</code> is set, the selected value enters <code>FormData</code> under that field name (nothing is submitted when unselected), and <code>form.reset()</code> restores the initial mount value. <code>required</code> reflects the attribute only and does not participate in native validation." }
 ]
 

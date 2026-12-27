@@ -1,5 +1,5 @@
 import { THEME_ACCENT_PRESETS, type ThemeAccent, type ThemeAccentId, type ThemeMotion } from '@greypan/doc-demo-kit'
-import { lucideCheck, lucideSlidersHorizontal } from '@greypan/icons/lucide'
+import { lucideSlidersHorizontal } from '@greypan/icons/lucide'
 import type { WebUiPopover, WebUiSegmented } from '@greypan/web-ui'
 import { type CSSProperties, type Ref, useImperativeHandle, useRef } from 'react'
 
@@ -77,7 +77,7 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
         </web-ui-button>
       </web-ui-badge>
 
-      <div className="w-[324px] max-w-full">
+      <div className="w-[352px] max-w-full">
         <p className="mx-3.5 mt-0.5 mb-1.5 text-xs text-(--wui-color-text-secondary)">显示</p>
         <div className="rounded-[18px] bg-(--wui-color-surface)">
           <fieldset className="relative m-0 flex items-center gap-3 border-0 px-4 py-3">
@@ -85,7 +85,7 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
             <span aria-hidden="true" className="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">
               强调色
             </span>
-            <div data-accent-grid="" className="grid min-w-0 flex-1 grid-cols-8 items-center justify-items-center">
+            <div data-accent-grid="" className="flex min-w-0 flex-1 items-center justify-between">
               {THEME_ACCENT_PRESETS.map(preset => {
                 const isSelected = preset.value === accent
                 const label = getAccentName(preset.id)
@@ -93,12 +93,12 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
                   <label
                     key={preset.id}
                     title={label}
-                    className="relative flex size-6 cursor-default items-center justify-center rounded-full"
+                    className="relative grid size-5 shrink-0 cursor-default place-items-center"
                   >
                     <input
                       type="radio"
                       name="demo-header-accent"
-                      className="peer sr-only"
+                      className="peer absolute -inset-1 cursor-default opacity-0"
                       value={preset.value}
                       checked={isSelected}
                       aria-label={label}
@@ -107,11 +107,9 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
                     <span
                       data-accent-swatch=""
                       aria-hidden="true"
-                      className="flex size-5 items-center justify-center rounded-full bg-(--swatch-bg) text-(--swatch-fg) transition-transform duration-150 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--wui-color-accent) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent)"
-                      style={{ '--swatch-bg': preset.value, '--swatch-fg': preset.onAccent } as CSSProperties}
-                    >
-                      {isSelected ? <web-ui-icon icon={lucideCheck} size={11} aria-hidden="true"></web-ui-icon> : null}
-                    </span>
+                      className="size-5 rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                      style={{ '--swatch-bg': preset.value } as CSSProperties}
+                    />
                   </label>
                 )
               })}
@@ -126,10 +124,10 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
                 variant="raised"
                 value={motion}
                 aria-label="动效"
-                className="[--wui-segmented-trigger-px:6px]"
+                className="[--wui-segmented-trigger-flex:1_1_auto] [--wui-segmented-trigger-px:6px]"
                 onChange={handleMotionChange}
               >
-                <web-ui-segmented-trigger value="system">系统</web-ui-segmented-trigger>
+                <web-ui-segmented-trigger value="system">跟随系统</web-ui-segmented-trigger>
                 <web-ui-segmented-trigger value="full">完整</web-ui-segmented-trigger>
                 <web-ui-segmented-trigger value="reduced">减弱</web-ui-segmented-trigger>
               </web-ui-segmented>
