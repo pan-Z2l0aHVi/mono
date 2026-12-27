@@ -1,4 +1,5 @@
 import '..'
+import '@/components/badge'
 import '@/components/button'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -348,5 +349,46 @@ describe('WebUiPopover 组件（浏览器）', () => {
     expect(popover.open).toBe(false)
     expect(panel.hidden).toBe(true)
     expect(panel.getBoundingClientRect().height).toBe(0)
+  })
+
+  it('resolves nested web-ui-button inside web-ui-badge trigger for aria-expanded and Escape focus return', async () => {
+    const popover = document.createElement('web-ui-popover')
+    popover.setAttribute('aria-label', 'Preferences')
+
+    const badge = document.createElement('web-ui-badge')
+    badge.setAttribute('slot', 'trigger')
+    badge.dot = true
+
+    const button = document.createElement('web-ui-button')
+    button.setAttribute('aria-label', 'Open preferences')
+    button.textContent = 'Preferences'
+    badge.append(button)
+
+    const innerButton = document.createElement('button')
+    innerButton.type = 'button'
+    innerButton.textContent = 'Action'
+
+    popover.append(badge, innerButton)
+    document.body.append(popover)
+    await popover.updateComplete
+    await button.updateComplete
+
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(badge.hasAttribute('aria-expanded')).toBe(false)
+
+    await userEvent.click(button)
+    await popover.updateComplete
+    expect(popover.open).toBe(true)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+
+    innerButton.focus()
+    expect(document.activeElement).toBe(innerButton)
+
+    await userEvent.keyboard('{Escape}')
+    await popover.updateComplete
+    expect(popover.open).toBe(false)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(button)
+    expect(button.shadowRoot?.activeElement?.tagName).toBe('BUTTON')
   })
 })

@@ -299,9 +299,9 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     <h2 slot="header" class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
 
     <div class="flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3">
-      <web-ui-segmented class="shrink-0" :value="activeTab" aria-label="设置分区" @change="handleTabChange">
+      <web-ui-segmented full class="shrink-0" :value="activeTab" aria-label="设置分区" @change="handleTabChange">
         <web-ui-segmented-trigger v-for="tab in TABS" :key="tab.value" :value="tab.value">
-          <span class="inline-block w-[calc((min(90vw,480px)_-_120px)/3)] text-center">{{ tab.label }}</span>
+          {{ tab.label }}
         </web-ui-segmented-trigger>
       </web-ui-segmented>
 

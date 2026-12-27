@@ -23,7 +23,6 @@ import {
   NAV_SECTIONS,
   type NavSectionId
 } from '@greypan/doc-demo-kit/web-ui-catalog'
-import { icOutlineMotionPhotosOff } from '@greypan/icons/ic'
 import {
   lucideChevronRight,
   lucideLanguages,
@@ -32,10 +31,6 @@ import {
   lucideSunMoon,
   lucideX
 } from '@greypan/icons/lucide'
-import {
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons/material-symbols'
 import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiCollapse, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
@@ -53,7 +48,7 @@ import { DEMO_FOCUS_RING_INSET_CLASS } from '@/app/focus-ring'
 import { useLocale } from '@/i18n/locale'
 import { useUiStore } from '@/stores/ui'
 
-import { AccentPicker } from './components/accent-picker'
+import { PreferencesPopover, type PreferencesPopoverHandle } from './components/preferences-popover'
 import { RootErrorFallback } from './components/root-error-fallback'
 import { RouteProgressBar } from './components/route-progress-bar'
 import { Search } from './components/search'
@@ -277,6 +272,7 @@ export function Root() {
   const router = useRouter()
   const [bannerVisible, setBannerVisible] = useState(true)
   const controlsRef = useRef<HTMLDivElement>(null)
+  const preferencesPopoverRef = useRef<PreferencesPopoverHandle>(null)
   const docContentRef = useRef<HTMLDivElement>(null)
   const sectionHashRef = useRef<DocSectionHashController | null>(null)
   const navSidebarRef = useRef<OverlayScrollbarsComponentRef<'div'> | null>(null)
@@ -377,10 +373,6 @@ export function Root() {
     }
   }
 
-  const updateThemeMotion = (event: React.ChangeEvent<WebUiSelect>) => {
-    setMotion(event.currentTarget.value)
-  }
-
   // layout 的三个 sidebar 事件统一交给 shell 状态机：事件过滤（只采信自己层的冒泡）与提交都在 kit。
   const updateSidebarCollapsed = (event: CustomEvent<{ collapsed: boolean }>) => applyLayoutEvent(event)
 
@@ -417,6 +409,10 @@ export function Root() {
       rootStyle.removeProperty('--wui-color-on-accent')
     }
   }, [themeAccent, themeOnAccent])
+
+  useEffect(() => {
+    if (searchOpen) preferencesPopoverRef.current?.hide()
+  }, [searchOpen])
 
   return (
     <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
@@ -479,7 +475,7 @@ export function Root() {
                   className={
                     searchOpen
                       ? 'flex items-center gap-2 mobile:hidden'
-                      : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0 mobile:[--wui-space-3:4px] mobile:[--wui-space-2:2px]'
+                      : 'flex items-center gap-2 @max-xs/header:gap-1 @max-2xs/header:gap-0'
                   }
                 >
                   <web-ui-button
@@ -505,28 +501,6 @@ export function Root() {
                     </web-ui-option>
                     <web-ui-option value="en" label={EN_LABEL}>
                       {EN_LABEL}
-                    </web-ui-option>
-                  </web-ui-select>
-                  <web-ui-select icon value={themeMotion} aria-label="全局动效" onChange={updateThemeMotion}>
-                    <web-ui-icon
-                      slot="trigger"
-                      icon={
-                        themeMotion === 'full'
-                          ? materialSymbolsMotionPhotosOnOutlineRounded
-                          : themeMotion === 'reduced'
-                            ? icOutlineMotionPhotosOff
-                            : materialSymbolsMotionPhotosAutoOutlineRounded
-                      }
-                      size={18}
-                    ></web-ui-icon>
-                    <web-ui-option value="full" label="完整动效">
-                      完整动效
-                    </web-ui-option>
-                    <web-ui-option value="reduced" label="减弱动效">
-                      减弱动效
-                    </web-ui-option>
-                    <web-ui-option value="system" label="跟随系统">
-                      跟随系统
                     </web-ui-option>
                   </web-ui-select>
                   <web-ui-select
@@ -558,7 +532,13 @@ export function Root() {
                       跟随系统
                     </web-ui-option>
                   </web-ui-select>
-                  <AccentPicker value={themeAccent} onChange={setAccent} />
+                  <PreferencesPopover
+                    ref={preferencesPopoverRef}
+                    accent={themeAccent}
+                    motion={themeMotion}
+                    onAccentChange={setAccent}
+                    onMotionChange={setMotion}
+                  />
                   <span className="sr-only" role="status">
                     {localePending ? '正在切换语言' : ''}
                   </span>

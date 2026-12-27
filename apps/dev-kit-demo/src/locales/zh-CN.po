@@ -13,22 +13,6 @@ msgid "关闭横幅"
 msgstr "关闭横幅"
 
 #: src/app/index.vue
-msgid "全局动效"
-msgstr "全局动效"
-
-#: src/app/index.vue
-#: src/app/index.vue
-msgid "完整动效"
-msgstr "完整动效"
-
-#: src/app/index.vue
-#: src/app/index.vue
-msgid "减弱动效"
-msgstr "减弱动效"
-
-#: src/app/index.vue
-#: src/app/index.vue
-#: src/app/index.vue
 #: src/app/index.vue
 msgid "跟随系统"
 msgstr "跟随系统"
@@ -409,73 +393,37 @@ msgstr "重载失败"
 msgid "7 个模块"
 msgstr "7 个模块"
 
-#: src/app/components/accent-picker/index.vue
-msgid "蓝色（当前已选）"
-msgstr "蓝色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "蓝色"
 msgstr "蓝色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "紫色（当前已选）"
-msgstr "紫色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "紫色"
 msgstr "紫色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "粉色（当前已选）"
-msgstr "粉色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "粉色"
 msgstr "粉色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "红色（当前已选）"
-msgstr "红色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "红色"
 msgstr "红色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "橙色（当前已选）"
-msgstr "橙色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "橙色"
 msgstr "橙色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "黄色（当前已选）"
-msgstr "黄色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "黄色"
 msgstr "黄色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "绿色（当前已选）"
-msgstr "绿色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "绿色"
 msgstr "绿色"
 
-#: src/app/components/accent-picker/index.vue
-msgid "灰色（当前已选）"
-msgstr "灰色（当前已选）"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "灰色"
 msgstr "灰色"
-
-#: src/app/components/accent-picker/index.vue
-msgid "全局强调色"
-msgstr "全局强调色"
 
 #: src/pages/home/index.vue
 msgid "纯 TypeScript 工具库与构建插件，不依赖任何前端框架。"
@@ -508,3 +456,39 @@ msgstr "查看演示"
 #: src/pages/home/index.vue
 msgid "隔离视口"
 msgstr "隔离视口"
+
+#. 0: getAccentName(activePreset.id)
+#: src/app/components/preferences-popover/index.vue
+msgid "当前强调色：{0}"
+msgstr "当前强调色：{0}"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "界面偏好"
+msgstr "界面偏好"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "显示"
+msgstr "显示"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "强调色"
+msgstr "强调色"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "动效"
+msgstr "动效"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "系统"
+msgstr "系统"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "完整"
+msgstr "完整"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "减弱"
+msgstr "减弱"

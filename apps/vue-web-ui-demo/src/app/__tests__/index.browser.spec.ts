@@ -1,12 +1,18 @@
 import '@/assets/global.css'
 
 import { setViewport } from '@greypan/doc-demo-kit/testing/viewport'
-import { lucideLanguages, lucideMoon, lucidePalette, lucideSun, lucideSunMoon } from '@greypan/icons/lucide'
-import {
-  materialSymbolsMotionPhotosAutoOutlineRounded,
-  materialSymbolsMotionPhotosOnOutlineRounded
-} from '@greypan/icons/material-symbols'
-import type { WebUiButton, WebUiIcon, WebUiProgress, WebUiSelect, WebUiTheme, WebUiToast } from '@greypan/web-ui'
+import { lucideLanguages, lucideMoon, lucideSlidersHorizontal, lucideSun, lucideSunMoon } from '@greypan/icons/lucide'
+import type {
+  WebUiBadge,
+  WebUiButton,
+  WebUiIcon,
+  WebUiPopover,
+  WebUiProgress,
+  WebUiSegmented,
+  WebUiSelect,
+  WebUiTheme,
+  WebUiToast
+} from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { createHead } from '@unhead/vue/client'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -231,6 +237,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     wrapper = null
     localStorage.removeItem('theme-appearance')
     localStorage.removeItem('theme-accent')
+    localStorage.removeItem('theme-motion')
     document.documentElement.style.removeProperty('--wui-color-accent')
     document.documentElement.style.removeProperty('--wui-color-on-accent')
     document.documentElement.style.removeProperty('--wui-color-page')
@@ -255,11 +262,12 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(document.querySelector('[aria-label="Search results"] a[href="/components/input"]')).toBeTruthy()
     )
     await userEvent.clear(input)
-    await vi.waitFor(() => expect(document.querySelector('web-ui-popover')?.open).toBe(false))
+    const searchPopoverSelector = 'web-ui-popover:not([data-preferences-popover])'
+    await vi.waitFor(() => expect(document.querySelector<WebUiPopover>(searchPopoverSelector)?.open).toBe(false))
     expect(document.querySelector('[aria-label="Search results"] a[href="/components/input"]')).toBeTruthy()
     expect(document.querySelector('[aria-label="Search results"] web-ui-empty')).toBeNull()
     await userEvent.fill(input, '输入框')
-    const popover = document.querySelector('web-ui-popover')!
+    const popover = document.querySelector<WebUiPopover>(searchPopoverSelector)!
     await vi.waitFor(() => expect(popover.open).toBe(true))
     await popover.updateComplete
     await userEvent.keyboard('{Enter}')
@@ -495,7 +503,6 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
   it('全局选择器与导航暴露本地化的可访问名称和选项', async () => {
     await mountAppShell()
     const expectedOptions: Record<string, string[]> = {
-      'Global motion': ['Full motion', 'Reduced motion', 'Follow system'],
       'Global theme': ['Light', 'Dark', 'Follow system']
     }
 
@@ -566,7 +573,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(
       [...document.querySelectorAll('nav[aria-label="主导航"] h2')].map(heading => heading.textContent?.trim())
     ).toEqual(['通用', '布局', '表单', '展示', '反馈'])
-    expect(document.querySelector('web-ui-select[aria-label="全局动效"]')).not.toBeNull()
+    expect(document.querySelector('web-ui-button[aria-label="界面偏好"]')).not.toBeNull()
   })
 
   it('全局图标触发器与选中值同步', async () => {
@@ -584,12 +591,6 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await nextTick()
     }
-
-    await pick('Global motion', 'full')
-    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosOnOutlineRounded)
-
-    await pick('Global motion', 'system')
-    expect(iconOf('Global motion')?.icon).toBe(materialSymbolsMotionPhotosAutoOutlineRounded)
 
     expect(iconOf('Global theme')?.icon).toBe(lucideSunMoon)
     expect(iconOf('Global language')?.icon).toBe(lucideLanguages)
@@ -616,10 +617,12 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       const toggleRect = mobileToggle.getBoundingClientRect()
       const github = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="GitHub"]')!
       const selects = [...document.querySelectorAll<WebUiSelect>('[slot="header"] web-ui-select')]
-      const accent = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="Global accent"]')!
+      const preferences = document.querySelector<WebUiButton>(
+        '[slot="header"] web-ui-button[aria-label="Preferences"]'
+      )!
       const search = document.querySelector<WebUiButton>('[slot="header"] web-ui-button[aria-label="Search"]')!
-      expect(selects).toHaveLength(3)
-      const rects = [github, ...selects, accent, search].map(control => control.getBoundingClientRect())
+      expect(selects).toHaveLength(2)
+      const rects = [github, ...selects, preferences, search].map(control => control.getBoundingClientRect())
       for (const rect of rects) {
         expect(rect.width).toBeGreaterThan(0)
         expect(rect.left).toBeGreaterThanOrEqual(toggleRect.right - 0.5)
@@ -1162,87 +1165,85 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
   })
 
-  it('顶栏强调色选择器渲染调色盘图标、支持选色落盘、默认蓝回退原生主题与 4x2 键盘导航', async () => {
+  it('顶栏界面偏好 Popover 收纳强调色与动效，支持 badge 圆点同步、等宽 segmented、落盘与搜索互斥', async () => {
     await mountAppShell()
 
     const theme = document.querySelector<WebUiTheme>('web-ui-theme')!
-    const trigger = document.querySelector<WebUiButton>('web-ui-button[aria-label="Global accent"]')!
+    const popover = document.querySelector<WebUiPopover>('web-ui-popover[data-preferences-popover]')!
+    const badge = popover.querySelector<WebUiBadge>('web-ui-badge[slot="trigger"]')!
+    const trigger = badge.querySelector<WebUiButton>('web-ui-button[aria-label="Preferences"]')!
     const search = document.querySelector<WebUiButton>('web-ui-button[aria-label="Search"]')!
     expect(trigger).toBeTruthy()
+    expect(badge.getAttribute('aria-label')).toContain('Current accent:')
 
     const triggerIcon = trigger.querySelector<WebUiIcon>('web-ui-icon')!
-    expect(triggerIcon).toBeTruthy()
-    expect(triggerIcon.icon).toEqual(lucidePalette)
-    await triggerIcon.updateComplete
-    const triggerSvg = await vi.waitFor(() => {
-      const svg = triggerIcon.shadowRoot?.querySelector<SVGSVGElement>('svg')
-      if (!svg) throw new Error('调色盘图标 SVG 尚未渲染')
-      return svg
-    })
+    expect(triggerIcon.icon).toEqual(lucideSlidersHorizontal)
+    await badge.updateComplete
+    const badgeDot = badge.shadowRoot?.querySelector<HTMLElement>('.badge')
+    expect(badgeDot).toBeTruthy()
 
     const centerY = (rect: DOMRect) => rect.top + rect.height / 2
-    const triggerRect = trigger.getBoundingClientRect()
-    const searchRect = search.getBoundingClientRect()
-    const triggerIconRect = triggerIcon.getBoundingClientRect()
-    expect(Math.abs(centerY(triggerRect) - centerY(searchRect))).toBeLessThanOrEqual(1)
-    expect(Math.abs(centerY(triggerIconRect) - centerY(triggerRect))).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(centerY(trigger.getBoundingClientRect()) - centerY(search.getBoundingClientRect()))
+    ).toBeLessThanOrEqual(1)
 
     await userEvent.click(trigger)
-    const grid = await vi.waitFor(() => {
-      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
-      if (!el) throw new Error('强调色网格尚未迁入 overlay root')
-      return el
-    })
+    await vi.waitFor(() => expect(popover.open).toBe(true))
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+
+    const grid = popover.querySelector<HTMLElement>('[data-accent-grid]')!
     const swatches = Array.from(grid.querySelectorAll<HTMLElement>('[data-accent-swatch]'))
     expect(swatches).toHaveLength(8)
     for (const swatch of swatches) {
       const rect = swatch.getBoundingClientRect()
       expect(Math.abs(rect.width - rect.height)).toBeLessThanOrEqual(1)
-      expect(rect.width).toBeGreaterThanOrEqual(16)
+      expect(rect.width).toBeGreaterThan(0)
     }
-    const yellowItem = grid.querySelector<HTMLElement>('web-ui-dropdown-item[data-accent="#ffbe00"]')!
-    expect(yellowItem).toBeTruthy()
 
-    await userEvent.click(yellowItem)
+    // 动效 segmented full 等宽且英文不裁切
+    const segmented = popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="Motion"]')!
+    expect(segmented.full).toBe(true)
+    const segTriggers = Array.from(segmented.querySelectorAll<HTMLElement>('web-ui-segmented-trigger'))
+    expect(segTriggers).toHaveLength(3)
+    const segWidths = segTriggers.map(el => el.getBoundingClientRect().width)
+    expect(Math.max(...segWidths) - Math.min(...segWidths)).toBeLessThanOrEqual(1)
+    for (const segTrigger of segTriggers) {
+      const inner = segTrigger.shadowRoot?.querySelector<HTMLElement>('.wui-segmented-trigger')
+      expect(inner).toBeTruthy()
+      expect(inner!.scrollWidth).toBeLessThanOrEqual(inner!.clientWidth + 1)
+    }
+
+    // 切换动效并校验落盘
+    await userEvent.click(segTriggers[2]!)
+    await vi.waitFor(() => {
+      expect(theme.motion).toBe('reduced')
+      expect(JSON.parse(localStorage.getItem('theme-motion') ?? 'null')?.v).toBe('reduced')
+    })
+
+    // 切换强调色并校验 badge dot 同步与落盘
+    const yellowRadio = grid.querySelector<HTMLInputElement>('input[type="radio"][value="#ffbe00"]')!
+    await userEvent.click(yellowRadio.closest('label')!)
     await vi.waitFor(() => {
       expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
       expect(theme.style.getPropertyValue('--wui-color-on-accent')).toBe('#000000')
       expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('#ffbe00')
       expect(JSON.parse(localStorage.getItem('theme-accent') ?? 'null')?.v).toBe('#ffbe00')
-      expect(getComputedStyle(triggerSvg).color).toBe('rgb(255, 190, 0)')
+      expect(getComputedStyle(badgeDot!).backgroundColor).toBe('rgb(255, 190, 0)')
     })
 
-    await userEvent.click(trigger)
-    const openGrid = await vi.waitFor(() => {
-      const el = theme.getOverlayRoot()?.querySelector<HTMLElement>('[data-accent-grid]')
-      if (!el) throw new Error('强调色网格尚未重新打开')
-      return el
-    })
-    const items = Array.from(openGrid.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
-    expect(items).toHaveLength(8)
-
-    await userEvent.keyboard('{ArrowRight}')
-    await vi.waitFor(() => {
-      expect(items[1]!.hasAttribute('data-wui-menu-focus-suppressed')).toBe(false)
-      expect(items[1]!.shadowRoot?.activeElement).toBeTruthy()
-    })
-
-    await userEvent.keyboard('{ArrowDown}')
-    await vi.waitFor(() => {
-      expect(items[5]!.shadowRoot?.activeElement).toBeTruthy()
-    })
-
+    // 切回默认蓝后移除内联覆写，恢复 web-ui-theme 原生亮/暗分档
+    const blueRadio = grid.querySelector<HTMLInputElement>('input[type="radio"][value="#0088fe"]')!
     const accentProbe = document.createElement('span')
     accentProbe.style.color = 'var(--wui-color-accent)'
     theme.append(accentProbe)
     try {
-      await userEvent.click(items[0]!)
+      await userEvent.click(blueRadio.closest('label')!)
       let lightDefaultAccent = ''
       await vi.waitFor(() => {
         expect(theme.style.getPropertyValue('--wui-color-accent')).toBe('')
         expect(document.documentElement.style.getPropertyValue('--wui-color-accent')).toBe('')
         const expected = getComputedStyle(accentProbe).color
-        expect(getComputedStyle(triggerSvg).color).toBe(expected)
+        expect(getComputedStyle(badgeDot!).backgroundColor).toBe(expected)
         lightDefaultAccent = expected
       })
 
@@ -1250,12 +1251,16 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       await vi.waitFor(() => {
         expect(theme.resolvedAppearance).toBe('dark')
         const expectedDark = getComputedStyle(accentProbe).color
-        expect(getComputedStyle(triggerSvg).color).toBe(expectedDark)
+        expect(getComputedStyle(badgeDot!).backgroundColor).toBe(expectedDark)
         expect(expectedDark).not.toBe(lightDefaultAccent)
       })
     } finally {
       accentProbe.remove()
     }
+
+    // 展开搜索时自动收起偏好弹窗
+    await userEvent.click(search)
+    await vi.waitFor(() => expect(popover.open).toBe(false))
   })
 
   it('全局路由进度条轨道色在浅色、深色与跟随系统模式下与页面底色一致', async () => {

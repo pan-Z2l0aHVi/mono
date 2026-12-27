@@ -400,6 +400,14 @@ export default function Demo() {
 | --------- | ------------------------------------ |
 | `default` | 被装饰的内容，badge 叠加在它的一角。 |
 
+### CSS 变量
+
+| 名称                   | 说明                     | 默认值                             |
+| ---------------------- | ------------------------ | ---------------------------------- |
+| `--wui-badge-bg`       | 徽标与圆点的背景色。     | `var(--wui-color-danger, #dc2626)` |
+| `--wui-badge-size`     | 数字徽标的最小宽与高度。 | `18px`                             |
+| `--wui-badge-dot-size` | `dot` 模式下圆点的直径。 | `8px`                              |
+
 ## FAQ
 
 ### badge-hidden、dot、count 与 show-zero 的显示优先级是什么？
@@ -416,4 +424,4 @@ export default function Demo() {
 
 ### 如何自定义角标颜色和屏幕阅读器播报文案？
 
-角标配色由语义 token 控制，组件本身不提供颜色属性：背景取 `--wui-color-danger`，文字取 `--wui-color-on-danger`，描边取 `--wui-color-page`，在对应作用域覆盖这些 token 即可。无障碍方面，角标渲染为 `role="status"` 活跃区域（`badge-hidden` 时不渲染），未设置 `aria-label` 时默认播报 `Unread`（`dot`）、`<count> unread messages`（`count > 0`）或 `No unread messages`（`show-zero`）；设置 `aria-label`（支持 `{count}` 占位符）后会统一覆盖这三种状态。
+角标配色由 CSS 变量控制，组件本身不提供颜色属性：背景优先取 `--wui-badge-bg`（默认回落 `--wui-color-danger`），文字取 `--wui-color-on-danger`，描边取 `--wui-color-page`，在对应作用域覆盖这些 token 即可。无障碍方面，角标渲染为 `role="status"` 活跃区域（`badge-hidden` 时不渲染），未设置 `aria-label` 时默认播报 `Unread`（`dot`）、`<count> unread messages`（`count > 0`）或 `No unread messages`（`show-zero`）；设置 `aria-label`（支持 `{count}` 占位符）后会统一覆盖这三种状态。

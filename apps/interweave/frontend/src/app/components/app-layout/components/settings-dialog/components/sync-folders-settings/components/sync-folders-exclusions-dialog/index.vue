@@ -282,19 +282,16 @@ async function handleClearDeletedFiles() {
 
     <div v-if="renderedExclusionsFolder" class="flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3">
       <web-ui-segmented
+        full
         class="shrink-0"
         :value="exclusionsTab"
         aria-label="过滤规则分区"
         @change="handleExclusionsTabChange"
       >
-        <web-ui-segmented-trigger value="manual">
-          <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">排除列表</span>
-        </web-ui-segmented-trigger>
-        <web-ui-segmented-trigger value="deleted">
-          <span class="inline-block w-[calc((min(90vw,480px)_-_96px)/2)] text-center">{{
-            deletedFileExclusions.length > 0 ? `已移除（${deletedFileExclusions.length}）` : '已移除'
-          }}</span>
-        </web-ui-segmented-trigger>
+        <web-ui-segmented-trigger value="manual">排除列表</web-ui-segmented-trigger>
+        <web-ui-segmented-trigger value="deleted">{{
+          deletedFileExclusions.length > 0 ? `已移除（${deletedFileExclusions.length}）` : '已移除'
+        }}</web-ui-segmented-trigger>
       </web-ui-segmented>
       <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
         <div class="mx-3.5 mb-1.5 flex shrink-0 items-center">

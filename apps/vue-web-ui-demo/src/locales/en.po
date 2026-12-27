@@ -32,24 +32,8 @@ msgstr "Expand code"
 
 #: src/app/index.vue
 #: src/app/index.vue
-msgid "完整动效"
-msgstr "Full motion"
-
-#: src/app/index.vue
-#: src/app/index.vue
-msgid "减弱动效"
-msgstr "Reduced motion"
-
-#: src/app/index.vue
-#: src/app/index.vue
-#: src/app/index.vue
-#: src/app/index.vue
 msgid "跟随系统"
 msgstr "Follow system"
-
-#: src/app/index.vue
-msgid "全局动效"
-msgstr "Global motion"
 
 #: src/app/index.vue
 msgid "全局主题"
@@ -666,73 +650,37 @@ msgstr "Vertical slider"
 msgid "Peek 折叠"
 msgstr "Peek Collapse"
 
-#: src/app/components/accent-picker/index.vue
-msgid "蓝色（当前已选）"
-msgstr "Blue (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "蓝色"
 msgstr "Blue"
 
-#: src/app/components/accent-picker/index.vue
-msgid "紫色（当前已选）"
-msgstr "Purple (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "紫色"
 msgstr "Purple"
 
-#: src/app/components/accent-picker/index.vue
-msgid "粉色（当前已选）"
-msgstr "Pink (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "粉色"
 msgstr "Pink"
 
-#: src/app/components/accent-picker/index.vue
-msgid "红色（当前已选）"
-msgstr "Red (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "红色"
 msgstr "Red"
 
-#: src/app/components/accent-picker/index.vue
-msgid "橙色（当前已选）"
-msgstr "Orange (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "橙色"
 msgstr "Orange"
 
-#: src/app/components/accent-picker/index.vue
-msgid "黄色（当前已选）"
-msgstr "Yellow (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "黄色"
 msgstr "Yellow"
 
-#: src/app/components/accent-picker/index.vue
-msgid "绿色（当前已选）"
-msgstr "Green (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "绿色"
 msgstr "Green"
 
-#: src/app/components/accent-picker/index.vue
-msgid "灰色（当前已选）"
-msgstr "Gray (selected)"
-
-#: src/app/components/accent-picker/index.vue
+#: src/app/components/preferences-popover/index.vue
 msgid "灰色"
 msgstr "Gray"
-
-#: src/app/components/accent-picker/index.vue
-msgid "全局强调色"
-msgstr "Global accent"
 
 #: src/pages/components/index.vue
 msgid "放大"
@@ -1056,3 +1004,39 @@ msgstr "Official companion skill for AI coding agents to craft polished, consist
 #: src/pages/home/index.vue
 msgid "查看使用指南"
 msgstr "View guide"
+
+#. 0: getAccentName(activePreset.id)
+#: src/app/components/preferences-popover/index.vue
+msgid "当前强调色：{0}"
+msgstr "Current accent: {0}"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "界面偏好"
+msgstr "Preferences"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "显示"
+msgstr "Display"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "强调色"
+msgstr "Accent"
+
+#: src/app/components/preferences-popover/index.vue
+#: src/app/components/preferences-popover/index.vue
+msgid "动效"
+msgstr "Motion"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "系统"
+msgstr "System"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "完整"
+msgstr "Full"
+
+#: src/app/components/preferences-popover/index.vue
+msgid "减弱"
+msgstr "Reduced"

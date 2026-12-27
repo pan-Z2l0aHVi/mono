@@ -160,15 +160,53 @@ const meta = [
     }
     ]
   },
-  { label: 'h2', id: 'section-15', content: "FAQ" },
-  { label: 'h3', id: 'section-16', content: "How do badge-hidden, dot, count, and show-zero interact?" },
+  { label: 'h3', id: 'section-15', content: "CSS Variables" },
+  {
+    label: 'table',
+    children: [
+    {
+      label: 'tr',
+      children: [
+      { label: 'th', content: "Name" },
+      { label: 'th', content: "Description" },
+      { label: 'th', content: "Default" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-bg</code>" },
+      { label: 'td', content: "Background color of the badge and dot." },
+      { label: 'td', content: "<code>var(--wui-color-danger, #dc2626)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-size</code>" },
+      { label: 'td', content: "Minimum width and height of a numeric badge." },
+      { label: 'td', content: "<code>18px</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-badge-dot-size</code>" },
+      { label: 'td', content: "Diameter of the badge in <code>dot</code> mode." },
+      { label: 'td', content: "<code>8px</code>" }
+      ]
+    }
+    ]
+  },
+  { label: 'h2', id: 'section-16', content: "FAQ" },
+  { label: 'h3', id: 'section-17', content: "How do badge-hidden, dot, count, and show-zero interact?" },
   { label: 'p', content: "Visibility follows a strict priority chain: <code>badge-hidden</code> wins first and removes the badge completely; next, <code>dot</code> always renders a dot without a number; otherwise the badge renders when <code>count > 0 || show-zero</code> and displays <code>count > max ? 'max+' : count</code>." },
-  { label: 'h3', id: 'section-17', content: "How are invalid count, max, and placement values handled?" },
+  { label: 'h3', id: 'section-18', content: "How are invalid count, max, and placement values handled?" },
   { label: 'p', content: "Non-finite or non-numeric values for <code>count</code> and <code>max</code> fall back to <code>0</code> and <code>99</code>, while negative values and numbers above <code>Number.MAX_SAFE_INTEGER</code> are clamped into range (so <code>count={-5}</code> becomes <code>0</code> and hides the badge). Any <code>placement</code> outside the four supported corners (including an empty string) normalizes back to <code>top-right</code> and corrects the host attribute." },
-  { label: 'h3', id: 'section-18', content: "Why does plain text inside the default slot render the badge inline?" },
+  { label: 'h3', id: 'section-19', content: "Why does plain text inside the default slot render the badge inline?" },
   { label: 'p', content: "Corner positioning checks for element children in the <code>default</code> slot, so bare text nodes do not count as slotted content. Wrap text in an element such as <code>&lt;span></code> if you want the badge anchored to its corner." },
-  { label: 'h3', id: 'section-19', content: "How do I customize the badge colors and screen reader announcements?" },
-  { label: 'p', content: "Badge colors are driven by semantic theme tokens rather than component props: <code>--wui-color-danger</code> for the background, <code>--wui-color-on-danger</code> for the text, and <code>--wui-color-page</code> for the outline. For accessibility, the badge renders a <code>role=\"status\"</code> live region (omitted when <code>badge-hidden</code> is set) that defaults to <code>Unread</code> for <code>dot</code>, <code>&lt;count> unread messages</code> for <code>count > 0</code>, and <code>No unread messages</code> for <code>show-zero</code>; set <code>aria-label</code> (supporting <code>{count}</code>) to override all three states." }
+  { label: 'h3', id: 'section-20', content: "How do I customize the badge colors and screen reader announcements?" },
+  { label: 'p', content: "Badge colors are driven by CSS variables rather than component props: <code>--wui-badge-bg</code> for the background (falling back to <code>--wui-color-danger</code>), <code>--wui-color-on-danger</code> for the text, and <code>--wui-color-page</code> for the outline. For accessibility, the badge renders a <code>role=\"status\"</code> live region (omitted when <code>badge-hidden</code> is set) that defaults to <code>Unread</code> for <code>dot</code>, <code>&lt;count> unread messages</code> for <code>count > 0</code>, and <code>No unread messages</code> for <code>show-zero</code>; set <code>aria-label</code> (supporting <code>{count}</code>) to override all three states." }
 ]
 
 export default meta

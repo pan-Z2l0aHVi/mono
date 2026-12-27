@@ -75,6 +75,15 @@ const meta = [
     {
       label: 'tr',
       children: [
+      { label: 'td', content: "<code>full</code>" },
+      { label: 'td', content: "Stretches the track to fill its container and distributes all triggers equally." },
+      { label: 'td', content: "<code>boolean</code>" },
+      { label: 'td', content: "<code>false</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
       { label: 'td', content: "<code>required</code>" },
       { label: 'td', content: "Reflects the attribute only; not part of validation." },
       { label: 'td', content: "<code>boolean</code>" },

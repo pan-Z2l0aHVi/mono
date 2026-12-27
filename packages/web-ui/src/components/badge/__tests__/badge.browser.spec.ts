@@ -169,4 +169,24 @@ describe('WebUiBadge 指针命中（浏览器）', () => {
 
     expect(clickCount).toBe(1)
   })
+
+  it('supports custom background color via --wui-badge-bg and falls back to danger token', async () => {
+    const fallbackBadge = document.createElement('web-ui-badge')
+    fallbackBadge.dot = true
+    document.body.append(fallbackBadge)
+    await fallbackBadge.updateComplete
+
+    const customBadge = document.createElement('web-ui-badge')
+    customBadge.dot = true
+    customBadge.style.setProperty('--wui-badge-bg', 'rgb(0, 136, 254)')
+    document.body.append(customBadge)
+    await customBadge.updateComplete
+
+    const fallbackEl = fallbackBadge.shadowRoot?.querySelector<HTMLElement>('.badge')
+    const customEl = customBadge.shadowRoot?.querySelector<HTMLElement>('.badge')
+    if (!fallbackEl || !customEl) throw new Error('expected .badge elements')
+
+    expect(getComputedStyle(customEl).backgroundColor).toBe('rgb(0, 136, 254)')
+    expect(getComputedStyle(fallbackEl).backgroundColor).not.toBe('rgb(0, 136, 254)')
+  })
 })
