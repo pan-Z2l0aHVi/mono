@@ -11,7 +11,10 @@ import { __resetUndoToastManagerForTest } from '@/composables/use-undo-toast'
 import { useLibraryStore } from '@/stores/library'
 
 import type { ResourceDTO } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  IngestionOrigin,
+  ResourceKind
+} from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ResourceList from '../pages/library/-components/resource-list/index.vue'
 
 function resourceDto(id: string): ResourceDTO {
@@ -22,6 +25,7 @@ function resourceDto(id: string): ResourceDTO {
     kind: ResourceKind.ResourceKindImage,
     size_bytes: 0,
     manual: true,
+    ingestion_origin: IngestionOrigin.IngestionOriginManual,
     created_at: 1,
     updated_at: 1,
     sources: [],

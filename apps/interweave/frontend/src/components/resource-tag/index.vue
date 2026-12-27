@@ -12,6 +12,7 @@ const props = withDefaults(
   defineProps<{
     name: string
     color?: TagColor | string | null
+    locked?: boolean
     closable?: boolean
     disabled?: boolean
     interactive?: boolean
@@ -25,6 +26,7 @@ const props = withDefaults(
   }>(),
   {
     color: null,
+    locked: false,
     closable: false,
     disabled: false,
     interactive: false,
@@ -56,7 +58,8 @@ const removeAriaLabel = computed(() => `移除标签 ${props.name}`)
     :prefix="prefix"
     :prefix-tone="prefixTone"
     :count="count"
-    :closable="closable"
+    :locked="locked"
+    :closable="locked ? false : closable"
     :disabled="disabled"
     :interactive="interactive"
     :ghost-hover="ghostHover"

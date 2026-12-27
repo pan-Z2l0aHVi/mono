@@ -26,6 +26,7 @@ declare module "@wailsio/runtime" {
             "library:files-dropped": string[];
             "library:previews-revoked": string[];
             "library:resource-batch-progress": service$0.ResourceBatchProgressDTO;
+            "library:rss-feed-changed": service$0.RSSFeedEventDTO;
             "library:source-availability-changed": service$0.SourceAvailabilityEventDTO;
             "library:sync-batch-applied": service$0.SyncBatchEventDTO;
             "library:sync-folder-changed": service$0.SyncFolderEventDTO;

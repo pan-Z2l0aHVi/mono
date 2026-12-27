@@ -93,6 +93,9 @@ func (s *Library) AddSource(
 		location:   location,
 		probe:      outcome,
 		beforeTx:   beforeTx,
+		afterTx: func(tx *sql.Tx, _ int64) error {
+			return s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID)
+		},
 	}
 	if emptyOnlySourceID != "" {
 		writeReq.mode = ingestReplaceSource
@@ -237,6 +240,9 @@ func (s *Library) ReplaceSourceWithOptions(
 						return err
 					}
 				}
+				if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, c.ID, c.ResourceID, now); err != nil {
+					return err
+				}
 				if count > 1 {
 					if err := s.sources.Delete(ctx, tx, c.ID); err != nil {
 						return err
@@ -265,6 +271,9 @@ func (s *Library) ReplaceSourceWithOptions(
 				if err := fpStore.Delete(ctx, tx, sourceID); err != nil {
 					return err
 				}
+			}
+			if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, sourceID, existing.ResourceID, now); err != nil {
+				return err
 			}
 			link, ok, err := s.sync.GetSourceLink(ctx, tx, sourceID)
 			if err != nil || !ok {
@@ -491,6 +500,9 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 			}
 		}
 
+		if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, sourceID, src.ResourceID, now); err != nil {
+			return err
+		}
 		if err := s.sources.Delete(ctx, tx, sourceID); err != nil {
 			return err
 		}
@@ -695,4 +707,24 @@ func (s *Library) ReportSourceMediaMeta(ctx context.Context, sourceID string, lo
 		meta := filterMediaMeta(MediaMeta{Width: width, Height: height, DurationMs: durationMs}, fields)
 		return s.sources.FillMediaMetaMissing(ctx, tx, sourceID, meta.Width, meta.Height, meta.DurationMs, time.Now().UnixMilli())
 	})
+}
+
+// tombstoneAndUnbindRSSSourceTx 在替换或移除单个 Source 时，先为其关联的 RSS 条目写墓碑防回流，
+// 再解绑该 Source 的 rss_item_links，并将对应 RSS 新建资源标为 user_edited=1。
+func (s *Library) tombstoneAndUnbindRSSSourceTx(ctx context.Context, tx *sql.Tx, sourceID string, resourceID string, now int64) error {
+	rssLinks, err := s.rss.ListItemLinksBySource(ctx, tx, sourceID)
+	if err != nil {
+		return err
+	}
+	for _, link := range rssLinks {
+		if err := s.rss.InsertTombstoneOrIgnore(ctx, tx, link.FeedID, link.ItemKey, now); err != nil {
+			return err
+		}
+	}
+	if len(rssLinks) > 0 {
+		if err := s.rss.DeleteItemLinksBySource(ctx, tx, sourceID); err != nil {
+			return err
+		}
+	}
+	return s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID)
 }

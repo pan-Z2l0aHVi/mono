@@ -13,6 +13,33 @@ import * as core$0 from "../core/models.js";
 import * as storage$0 from "../storage/models.js";
 
 /**
+ * AddRSSFeedInputDTO 描述新增 RSS 订阅的输入参数。
+ */
+export class AddRSSFeedInputDTO {
+    "feed_url": string;
+    "tag_name"?: string;
+    "poll_interval_sec"?: number;
+    "initial_limit"?: number;
+
+    /** Creates a new AddRSSFeedInputDTO instance. */
+    constructor($$source: Partial<AddRSSFeedInputDTO> = {}) {
+        if (!("feed_url" in $$source)) {
+            this["feed_url"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AddRSSFeedInputDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AddRSSFeedInputDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AddRSSFeedInputDTO($$parsedSource as Partial<AddRSSFeedInputDTO>);
+    }
+}
+
+/**
  * AddSyncExclusionPathsResultDTO 汇报批量添加本地排除路径的结果。
  */
 export class AddSyncExclusionPathsResultDTO {
@@ -410,6 +437,11 @@ export class ImportExpansionDTO {
 }
 
 /**
+ * IngestionOrigin 是资源入库方式的正交闭集（与 sources.type 独立）。
+ */
+export type IngestionOrigin = storage$0.IngestionOrigin;
+
+/**
  * LibraryChangedEventDTO 描述由 core 写事务提交后发射的粗粒度资源库变更事件。
  */
 export class LibraryChangedEventDTO {
@@ -618,6 +650,176 @@ export class PlanetDTO {
     }
 }
 
+/**
+ * RSSFeedDTO 表示单个 RSS 订阅的配置、受保护标签、运行状态与入库计数。
+ */
+export class RSSFeedDTO {
+    "id": string;
+    "feed_url": string;
+    "title": string;
+    "site_url": string;
+    "tag_id": string;
+    "tag_name": string;
+    "tag_color": storage$0.TagColor;
+    "enabled": boolean;
+    "poll_interval_sec": number;
+    "initial_limit": number;
+    "status": RSSFeedStatus;
+    "last_error": string;
+    "consecutive_errors": number;
+    "last_polled_at": number;
+    "item_count": number;
+    "created_at": number;
+
+    /** Creates a new RSSFeedDTO instance. */
+    constructor($$source: Partial<RSSFeedDTO> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("feed_url" in $$source)) {
+            this["feed_url"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("site_url" in $$source)) {
+            this["site_url"] = "";
+        }
+        if (!("tag_id" in $$source)) {
+            this["tag_id"] = "";
+        }
+        if (!("tag_name" in $$source)) {
+            this["tag_name"] = "";
+        }
+        if (!("tag_color" in $$source)) {
+            this["tag_color"] = storage$0.TagColor.$zero;
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("poll_interval_sec" in $$source)) {
+            this["poll_interval_sec"] = 0;
+        }
+        if (!("initial_limit" in $$source)) {
+            this["initial_limit"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = storage$0.RSSFeedStatus.$zero;
+        }
+        if (!("last_error" in $$source)) {
+            this["last_error"] = "";
+        }
+        if (!("consecutive_errors" in $$source)) {
+            this["consecutive_errors"] = 0;
+        }
+        if (!("last_polled_at" in $$source)) {
+            this["last_polled_at"] = 0;
+        }
+        if (!("item_count" in $$source)) {
+            this["item_count"] = 0;
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RSSFeedDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RSSFeedDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RSSFeedDTO($$parsedSource as Partial<RSSFeedDTO>);
+    }
+}
+
+/**
+ * RSSFeedEventDTO 推送 RSS 订阅状态与抓取进度变更。
+ */
+export class RSSFeedEventDTO {
+    "feed": RSSFeedDTO;
+    "syncing": boolean;
+    "removed"?: boolean;
+
+    /** Creates a new RSSFeedEventDTO instance. */
+    constructor($$source: Partial<RSSFeedEventDTO> = {}) {
+        if (!("feed" in $$source)) {
+            this["feed"] = (new RSSFeedDTO());
+        }
+        if (!("syncing" in $$source)) {
+            this["syncing"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RSSFeedEventDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RSSFeedEventDTO {
+        const $$createField0_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("feed" in $$parsedSource) {
+            $$parsedSource["feed"] = $$createField0_0($$parsedSource["feed"]);
+        }
+        return new RSSFeedEventDTO($$parsedSource as Partial<RSSFeedEventDTO>);
+    }
+}
+
+/**
+ * RSSFeedPreviewDTO 表示添加 RSS 订阅前的无状态预检结果。
+ */
+export class RSSFeedPreviewDTO {
+    "feed_url": string;
+    "title": string;
+    "site_url": string;
+    "item_count": number;
+    "suggested_tag_name": string;
+    "existing_tag": boolean;
+    "tag_conflict": boolean;
+
+    /** Creates a new RSSFeedPreviewDTO instance. */
+    constructor($$source: Partial<RSSFeedPreviewDTO> = {}) {
+        if (!("feed_url" in $$source)) {
+            this["feed_url"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("site_url" in $$source)) {
+            this["site_url"] = "";
+        }
+        if (!("item_count" in $$source)) {
+            this["item_count"] = 0;
+        }
+        if (!("suggested_tag_name" in $$source)) {
+            this["suggested_tag_name"] = "";
+        }
+        if (!("existing_tag" in $$source)) {
+            this["existing_tag"] = false;
+        }
+        if (!("tag_conflict" in $$source)) {
+            this["tag_conflict"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RSSFeedPreviewDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RSSFeedPreviewDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RSSFeedPreviewDTO($$parsedSource as Partial<RSSFeedPreviewDTO>);
+    }
+}
+
+/**
+ * RSSFeedStatus 是 RSS 订阅的健康状态闭集。
+ */
+export type RSSFeedStatus = storage$0.RSSFeedStatus;
+
 export const RecoveryCandidateDTO = core$0.RecoveryCandidate;
 export type RecoveryCandidateDTO = core$0.RecoveryCandidate;
 
@@ -661,7 +863,7 @@ export class RecoveryScanUpdateDTO {
      * Creates a new RecoveryScanUpdateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): RecoveryScanUpdateDTO {
-        const $$createField0_0 = $$createType12;
+        const $$createField0_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("candidates" in $$parsedSource) {
             $$parsedSource["candidates"] = $$createField0_0($$parsedSource["candidates"]);
@@ -691,7 +893,7 @@ export class ReplaceSourceResultDTO {
     static createFrom($$source: any = {}): ReplaceSourceResultDTO {
         const $$createField0_0 = $$createType7;
         const $$createField1_0 = $$createType5;
-        const $$createField2_0 = $$createType14;
+        const $$createField2_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("resource" in $$parsedSource) {
             $$parsedSource["resource"] = $$createField0_0($$parsedSource["resource"]);
@@ -788,6 +990,11 @@ export class ResourceDTO {
      * Manual 区分用户手动导入（true）与目录自动同步导入（false）。
      */
     "manual": boolean;
+
+    /**
+     * IngestionOrigin 标识资源入库方式：manual | sync_folder | rss。
+     */
+    "ingestion_origin": IngestionOrigin;
     "note": string;
     "created_at": number;
     "updated_at": number;
@@ -804,6 +1011,9 @@ export class ResourceDTO {
         }
         if (!("manual" in $$source)) {
             this["manual"] = false;
+        }
+        if (!("ingestion_origin" in $$source)) {
+            this["ingestion_origin"] = storage$0.IngestionOrigin.$zero;
         }
         if (!("note" in $$source)) {
             this["note"] = "";
@@ -828,14 +1038,14 @@ export class ResourceDTO {
      * Creates a new ResourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ResourceDTO {
-        const $$createField8_0 = $$createType16;
         const $$createField9_0 = $$createType17;
+        const $$createField10_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
-            $$parsedSource["sources"] = $$createField8_0($$parsedSource["sources"]);
+            $$parsedSource["sources"] = $$createField9_0($$parsedSource["sources"]);
         }
         if ("tags" in $$parsedSource) {
-            $$parsedSource["tags"] = $$createField9_0($$parsedSource["tags"]);
+            $$parsedSource["tags"] = $$createField10_0($$parsedSource["tags"]);
         }
         return new ResourceDTO($$parsedSource as Partial<ResourceDTO>);
     }
@@ -998,7 +1208,7 @@ export class SourceDTO {
      * Creates a new SourceDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceDTO {
-        const $$createField9_0 = $$createType19;
+        const $$createField9_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("metadata" in $$parsedSource) {
             $$parsedSource["metadata"] = $$createField9_0($$parsedSource["metadata"]);
@@ -1131,7 +1341,7 @@ export class SourceProbeResultDTO {
      * Creates a new SourceProbeResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SourceProbeResultDTO {
-        const $$createField0_0 = $$createType20;
+        const $$createField0_0 = $$createType21;
         const $$createField1_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
@@ -1476,7 +1686,7 @@ export class SyncFolderDTO {
      * Creates a new SyncFolderDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncFolderDTO {
-        const $$createField8_0 = $$createType22;
+        const $$createField8_0 = $$createType23;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("exclusions" in $$parsedSource) {
             $$parsedSource["exclusions"] = $$createField8_0($$parsedSource["exclusions"]);
@@ -1557,7 +1767,7 @@ export class SyncPrescanResultDTO {
      * Creates a new SyncPrescanResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncPrescanResultDTO {
-        const $$createField2_0 = $$createType24;
+        const $$createField2_0 = $$createType25;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("subdirs" in $$parsedSource) {
             $$parsedSource["subdirs"] = $$createField2_0($$parsedSource["subdirs"]);
@@ -1656,6 +1866,11 @@ export class TagDTO {
      */
     "color": storage$0.TagColor;
 
+    /**
+     * Protected 标记该标签是否由活跃 RSS 订阅受保护（不可移除/重命名/合并）。
+     */
+    "protected": boolean;
+
     /** Creates a new TagDTO instance. */
     constructor($$source: Partial<TagDTO> = {}) {
         if (!("id" in $$source)) {
@@ -1669,6 +1884,9 @@ export class TagDTO {
         }
         if (!("color" in $$source)) {
             this["color"] = storage$0.TagColor.$zero;
+        }
+        if (!("protected" in $$source)) {
+            this["protected"] = false;
         }
 
         Object.assign(this, $$source);
@@ -1762,7 +1980,7 @@ export class UIFilterCommandDTO {
      * Creates a new UIFilterCommandDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UIFilterCommandDTO {
-        const $$createField4_0 = $$createType26;
+        const $$createField4_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("criteria" in $$parsedSource) {
             $$parsedSource["criteria"] = $$createField4_0($$parsedSource["criteria"]);
@@ -1793,6 +2011,11 @@ export class UIFilterCriteriaDTO {
      * "" | "file" | "url"
      */
     "sourceType"?: string;
+
+    /**
+     * "" | "manual" | "sync_folder" | "rss"
+     */
+    "origin"?: string;
     "available"?: boolean | null;
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder"?: boolean;
@@ -1821,7 +2044,7 @@ export class UIFilterCriteriaDTO {
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
         const $$createField7_0 = $$createType8;
-        const $$createField10_0 = $$createType28;
+        const $$createField11_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -1836,7 +2059,7 @@ export class UIFilterCriteriaDTO {
             $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField10_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField11_0($$parsedSource["aiFilter"]);
         }
         return new UIFilterCriteriaDTO($$parsedSource as Partial<UIFilterCriteriaDTO>);
     }
@@ -1854,6 +2077,7 @@ export class UIGalleryFilterStateDTO {
     "kind": string;
     "formats": string[];
     "sourceType": string;
+    "origin": string;
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder": boolean;
     "sortBy": string;
@@ -1885,6 +2109,9 @@ export class UIGalleryFilterStateDTO {
         if (!("sourceType" in $$source)) {
             this["sourceType"] = "";
         }
+        if (!("origin" in $$source)) {
+            this["origin"] = "";
+        }
         if (!("useAIOrder" in $$source)) {
             this["useAIOrder"] = false;
         }
@@ -1905,7 +2132,7 @@ export class UIGalleryFilterStateDTO {
         const $$createField1_0 = $$createType8;
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
-        const $$createField8_0 = $$createType28;
+        const $$createField9_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -1917,7 +2144,7 @@ export class UIGalleryFilterStateDTO {
             $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
         }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField8_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField9_0($$parsedSource["aiFilter"]);
         }
         return new UIGalleryFilterStateDTO($$parsedSource as Partial<UIGalleryFilterStateDTO>);
     }
@@ -1936,6 +2163,7 @@ export class UILibraryFilterStateDTO {
     "kinds": string[];
     "formats": string[];
     "sourceType": string;
+    "origin": string;
     "available"?: boolean | null;
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder": boolean;
@@ -1971,6 +2199,9 @@ export class UILibraryFilterStateDTO {
         if (!("sourceType" in $$source)) {
             this["sourceType"] = "";
         }
+        if (!("origin" in $$source)) {
+            this["origin"] = "";
+        }
         if (!("useAIOrder" in $$source)) {
             this["useAIOrder"] = false;
         }
@@ -1992,7 +2223,7 @@ export class UILibraryFilterStateDTO {
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
         const $$createField7_0 = $$createType8;
-        const $$createField10_0 = $$createType28;
+        const $$createField11_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -2007,7 +2238,7 @@ export class UILibraryFilterStateDTO {
             $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField10_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField11_0($$parsedSource["aiFilter"]);
         }
         return new UILibraryFilterStateDTO($$parsedSource as Partial<UILibraryFilterStateDTO>);
     }
@@ -2056,8 +2287,8 @@ export class UIViewStateDTO {
      * Creates a new UIViewStateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UIViewStateDTO {
-        const $$createField3_0 = $$createType29;
-        const $$createField4_0 = $$createType30;
+        const $$createField3_0 = $$createType30;
+        const $$createField4_0 = $$createType31;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("library" in $$parsedSource) {
             $$parsedSource["library"] = $$createField3_0($$parsedSource["library"]);
@@ -2164,12 +2395,12 @@ export class UniverseDTO {
      * Creates a new UniverseDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UniverseDTO {
-        const $$createField0_0 = $$createType32;
-        const $$createField1_0 = $$createType34;
-        const $$createField2_0 = $$createType36;
-        const $$createField3_0 = $$createType38;
-        const $$createField4_0 = $$createType40;
-        const $$createField9_0 = $$createType41;
+        const $$createField0_0 = $$createType33;
+        const $$createField1_0 = $$createType35;
+        const $$createField2_0 = $$createType37;
+        const $$createField3_0 = $$createType39;
+        const $$createField4_0 = $$createType41;
+        const $$createField9_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systems" in $$parsedSource) {
             $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
@@ -2205,34 +2436,35 @@ const $$createType7 = $Create.Nullable($$createType4);
 const $$createType8 = $Create.Array($Create.Any);
 const $$createType9 = CooccurringTagDTO.createFrom;
 const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = core$0.RecoveryCandidate.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = SourceLocationConflictDTO.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = SourceDTO.createFrom;
-const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = $Create.Array($$createType3);
-const $$createType18 = SourceMetadataDTO.createFrom;
-const $$createType19 = $Create.Nullable($$createType18);
-const $$createType20 = $Create.Nullable($$createType15);
-const $$createType21 = SyncExclusionDTO.createFrom;
-const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = SyncSubdirCountDTO.createFrom;
-const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = UIFilterCriteriaDTO.createFrom;
-const $$createType26 = $Create.Nullable($$createType25);
-const $$createType27 = UIAIFilterDTO.createFrom;
-const $$createType28 = $Create.Nullable($$createType27);
-const $$createType29 = UILibraryFilterStateDTO.createFrom;
-const $$createType30 = UIGalleryFilterStateDTO.createFrom;
-const $$createType31 = StarSystemDTO.createFrom;
-const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = StarDTO.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = PlanetDTO.createFrom;
-const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = CometDTO.createFrom;
-const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = GravityLinkDTO.createFrom;
-const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = UniverseBoundsDTO.createFrom;
+const $$createType11 = RSSFeedDTO.createFrom;
+const $$createType12 = core$0.RecoveryCandidate.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = SourceLocationConflictDTO.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = SourceDTO.createFrom;
+const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = $Create.Array($$createType3);
+const $$createType19 = SourceMetadataDTO.createFrom;
+const $$createType20 = $Create.Nullable($$createType19);
+const $$createType21 = $Create.Nullable($$createType16);
+const $$createType22 = SyncExclusionDTO.createFrom;
+const $$createType23 = $Create.Array($$createType22);
+const $$createType24 = SyncSubdirCountDTO.createFrom;
+const $$createType25 = $Create.Array($$createType24);
+const $$createType26 = UIFilterCriteriaDTO.createFrom;
+const $$createType27 = $Create.Nullable($$createType26);
+const $$createType28 = UIAIFilterDTO.createFrom;
+const $$createType29 = $Create.Nullable($$createType28);
+const $$createType30 = UILibraryFilterStateDTO.createFrom;
+const $$createType31 = UIGalleryFilterStateDTO.createFrom;
+const $$createType32 = StarSystemDTO.createFrom;
+const $$createType33 = $Create.Array($$createType32);
+const $$createType34 = StarDTO.createFrom;
+const $$createType35 = $Create.Array($$createType34);
+const $$createType36 = PlanetDTO.createFrom;
+const $$createType37 = $Create.Array($$createType36);
+const $$createType38 = CometDTO.createFrom;
+const $$createType39 = $Create.Array($$createType38);
+const $$createType40 = GravityLinkDTO.createFrom;
+const $$createType41 = $Create.Array($$createType40);
+const $$createType42 = UniverseBoundsDTO.createFrom;

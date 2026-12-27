@@ -26,14 +26,15 @@ function configure() {
         "library:files-dropped": $$createType2,
         "library:previews-revoked": $$createType2,
         "library:resource-batch-progress": $$createType3,
-        "library:source-availability-changed": $$createType4,
-        "library:sync-batch-applied": $$createType5,
-        "library:sync-folder-changed": $$createType6,
-        "library:ui-filter-command": $$createType7,
+        "library:rss-feed-changed": $$createType4,
+        "library:source-availability-changed": $$createType5,
+        "library:sync-batch-applied": $$createType6,
+        "library:sync-folder-changed": $$createType7,
+        "library:ui-filter-command": $$createType8,
         "library:urls-dropped": $$createType2,
-        "menu:command": $$createType8,
-        "menu:tree-changed": $$createType10,
-        "settings:changed": $$createType11,
+        "menu:command": $$createType9,
+        "menu:tree-changed": $$createType11,
+        "settings:changed": $$createType12,
     }));
 }
 
@@ -42,13 +43,14 @@ const $$createType0 = extensions$0.ExtensionEvent.createFrom;
 const $$createType1 = service$0.LibraryChangedEventDTO.createFrom;
 const $$createType2 = $Create.Array($Create.Any);
 const $$createType3 = service$0.ResourceBatchProgressDTO.createFrom;
-const $$createType4 = service$0.SourceAvailabilityEventDTO.createFrom;
-const $$createType5 = service$0.SyncBatchEventDTO.createFrom;
-const $$createType6 = service$0.SyncFolderEventDTO.createFrom;
-const $$createType7 = service$0.UIFilterCommandDTO.createFrom;
-const $$createType8 = menu$0.MenuCommand.createFrom;
-const $$createType9 = menu$0.MenuItem.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = settings$0.Snapshot.createFrom;
+const $$createType4 = service$0.RSSFeedEventDTO.createFrom;
+const $$createType5 = service$0.SourceAvailabilityEventDTO.createFrom;
+const $$createType6 = service$0.SyncBatchEventDTO.createFrom;
+const $$createType7 = service$0.SyncFolderEventDTO.createFrom;
+const $$createType8 = service$0.UIFilterCommandDTO.createFrom;
+const $$createType9 = menu$0.MenuCommand.createFrom;
+const $$createType10 = menu$0.MenuItem.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = settings$0.Snapshot.createFrom;
 
 configure();

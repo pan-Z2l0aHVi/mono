@@ -6,6 +6,7 @@ import type {
   TagDTO
 } from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
+  IngestionOrigin,
   ResourceKind,
   SourceType,
   TagColor
@@ -1043,7 +1044,8 @@ function projectTag(key: TagKey, locale: ResolvedLocale): TagDTO {
     id: seed.id,
     name: seed.names[locale],
     created_at: DEFAULT_NOW_SEC - seed.ageSec,
-    color: seed.color
+    color: seed.color,
+    protected: false
   }
 }
 
@@ -1079,6 +1081,7 @@ export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): Re
       kind: seed.kind,
       size_bytes: seed.sizeBytes,
       manual: true,
+      ingestion_origin: IngestionOrigin.IngestionOriginManual,
       note: copy.note,
       created_at: timestamp,
       updated_at: timestamp,

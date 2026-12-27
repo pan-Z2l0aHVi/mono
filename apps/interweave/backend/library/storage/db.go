@@ -178,6 +178,61 @@ func (d *DB) initSchema() error {
 		duration_ms INTEGER NOT NULL DEFAULT 0,
 		updated_at INTEGER NOT NULL
 	);
+
+	-- RSS 订阅与受保护标签伴生表：沿用零迁移伴生表约定，位于启动 PruneOrphans 之前。
+	CREATE TABLE IF NOT EXISTS rss_feeds (
+		id TEXT PRIMARY KEY,
+		feed_url TEXT NOT NULL UNIQUE,
+		title TEXT NOT NULL,
+		site_url TEXT NOT NULL DEFAULT '',
+		tag_id TEXT NOT NULL UNIQUE REFERENCES tags(id) ON DELETE RESTRICT,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'error', 'paused')),
+		poll_interval_sec INTEGER NOT NULL DEFAULT 1800 CHECK(poll_interval_sec >= 60),
+		initial_limit INTEGER NOT NULL DEFAULT 50 CHECK(initial_limit BETWEEN 1 AND 200),
+		etag TEXT NOT NULL DEFAULT '',
+		last_modified TEXT NOT NULL DEFAULT '',
+		last_polled_at INTEGER,
+		last_error TEXT,
+		consecutive_errors INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+
+	CREATE TABLE IF NOT EXISTS rss_item_links (
+		feed_id TEXT NOT NULL REFERENCES rss_feeds(id) ON DELETE CASCADE,
+		source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+		item_key TEXT NOT NULL,
+		item_guid TEXT NOT NULL DEFAULT '',
+		item_link TEXT NOT NULL DEFAULT '',
+		published_at INTEGER,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY(feed_id, source_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_rss_item_links_source_id ON rss_item_links(source_id);
+	CREATE INDEX IF NOT EXISTS idx_rss_item_links_feed_key ON rss_item_links(feed_id, item_key);
+
+	CREATE TABLE IF NOT EXISTS rss_item_tombstones (
+		feed_id TEXT NOT NULL REFERENCES rss_feeds(id) ON DELETE CASCADE,
+		item_key TEXT NOT NULL,
+		deleted_at INTEGER NOT NULL,
+		PRIMARY KEY(feed_id, item_key)
+	);
+
+	CREATE TABLE IF NOT EXISTS rss_resource_meta (
+		resource_id TEXT PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+		feed_id TEXT NOT NULL REFERENCES rss_feeds(id) ON DELETE CASCADE,
+		user_edited INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX IF NOT EXISTS idx_rss_resource_meta_feed_id ON rss_resource_meta(feed_id);
+
+	CREATE TABLE IF NOT EXISTS protected_tags (
+		tag_id TEXT PRIMARY KEY REFERENCES tags(id) ON DELETE CASCADE,
+		owner_kind TEXT NOT NULL CHECK(owner_kind IN ('rss_feed')),
+		owner_id TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_protected_tags_owner ON protected_tags(owner_kind, owner_id);
 	`
 	_, err := d.db.Exec(schema)
 	if err != nil {

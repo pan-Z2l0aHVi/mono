@@ -174,6 +174,7 @@ type Runtime struct {
 	gate               *watch.AvailabilityGate
 	watcher            *watch.Watcher
 	syncCoordinator    *SyncCoordinator
+	rssCoordinator     *RSSCoordinator
 	thumbs             *assets.ThumbnailStore
 	remoteImages       *assets.RemoteImageCache
 	media              *assets.Handler
@@ -228,7 +229,9 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		protectedDirs = append(protectedDirs, thumbDir)
 	}
 	coreLib.SetInternalProtectedDirs(protectedDirs)
-	coreLib.SetSafeFetcher(remote.NewSSRFSafeFetcherWithProxy(8*time.Second, fetcher.ProxyFunc()))
+	probeFetcher := remote.NewSSRFSafeFetcherWithProxy(8*time.Second, fetcher.ProxyFunc())
+	feedFetcher := remote.NewSSRFSafeFetcherWithProxy(30*time.Second, fetcher.ProxyFunc())
+	coreLib.SetSafeFetcher(probeFetcher)
 	coreLib.SetMediaMetaProber(fileMediaMetaProber{})
 	previews := assets.NewPendingPreviewRegistry()
 
@@ -238,6 +241,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 
 	syncManager := syncwatch.NewManager(coreLib)
 	syncCoordinator := NewSyncCoordinator(coreLib, syncManager)
+	rssCoordinator := NewRSSCoordinator(coreLib, feedFetcher, probeFetcher)
 
 	watcher, watchErr := watch.NewWatcher(gate)
 	if watchErr != nil {
@@ -339,6 +343,7 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 		gate:               gate,
 		watcher:            watcher,
 		syncCoordinator:    syncCoordinator,
+		rssCoordinator:     rssCoordinator,
 		thumbs:             thumbs,
 		remoteImages:       remoteImages,
 		media:              mediaHandler,
@@ -394,6 +399,14 @@ func (r *Runtime) SetSyncEventHandlers(onBatch func(core.SyncBatchEvent), onFold
 	r.core.SetSyncEventHandlers(onBatch, onFolder)
 }
 
+// RSSCoordinator 返回 RSS 订阅调度协调器，供 Wails 外观层与 MCP 共用。
+func (r *Runtime) RSSCoordinator() *RSSCoordinator { return r.rssCoordinator }
+
+// SetRSSEventHandler 晚绑定 RSS 订阅状态变更事件出口，须在 Start 之前调用。
+func (r *Runtime) SetRSSEventHandler(onFeed func(core.RSSFeedEvent)) {
+	r.core.SetRSSEventHandler(onFeed)
+}
+
 // Start 幂等启动后台任务：过期缩略图清理、独立增量哈希回填、同步目录编排与普通文件目录监听。
 func (r *Runtime) Start(ctx context.Context) {
 	r.stateMu.Lock()
@@ -419,6 +432,9 @@ func (r *Runtime) Start(ctx context.Context) {
 	r.core.StartMediaMetaBackfill()
 	if r.syncCoordinator != nil {
 		r.syncCoordinator.Start(ctx)
+	}
+	if r.rssCoordinator != nil {
+		r.rssCoordinator.Start(ctx)
 	}
 	deferMissingProbes := r.watcher != nil && r.gate != nil
 	if deferMissingProbes {
@@ -473,6 +489,9 @@ func (r *Runtime) Close() error {
 		if r.syncCoordinator != nil {
 			runCloseStage("syncCoordinator.Stop", r.syncCoordinator.Stop)
 		}
+		if r.rssCoordinator != nil {
+			runCloseStage("rssCoordinator.Stop", r.rssCoordinator.Stop)
+		}
 		runCloseStage("startWg.Wait", r.startWg.Wait)
 
 		// 先停媒体元数据回填，避免缩略图缓存关闭后仍写盘。
@@ -494,6 +513,9 @@ func (r *Runtime) Close() error {
 		}
 		if r.syncCoordinator != nil {
 			r.syncCoordinator.Stop()
+		}
+		if r.rssCoordinator != nil {
+			r.rssCoordinator.Stop()
 		}
 		runCloseStage("core.StopHashBackfill", r.core.StopHashBackfill)
 		runCloseStage("core.ShutdownRecoveryScans", r.core.ShutdownRecoveryScans)

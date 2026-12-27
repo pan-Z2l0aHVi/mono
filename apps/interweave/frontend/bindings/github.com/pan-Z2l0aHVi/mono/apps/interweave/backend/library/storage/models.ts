@@ -6,6 +6,34 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * IngestionOrigin 标明资源的入库方式（派生字段，不存储在 resources 核心表）。
+ */
+export enum IngestionOrigin {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    IngestionOriginManual = "manual",
+    IngestionOriginSyncFolder = "sync_folder",
+    IngestionOriginRSS = "rss",
+};
+
+/**
+ * RSSFeedStatus 是 RSS 订阅的运行状态闭集。
+ */
+export enum RSSFeedStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    RSSFeedStatusActive = "active",
+    RSSFeedStatusError = "error",
+    RSSFeedStatusPaused = "paused",
+};
+
+/**
  * ResourceKind 是 Resource 展示层的权威闭集词汇，不写入 Source 或 Resource 表。
  * 文件按扩展名映射，URL Source 固定为 web；未知文件扩展名归入 file。
  */

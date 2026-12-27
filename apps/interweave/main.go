@@ -409,6 +409,7 @@ func run() error {
 		Version:        version,
 		Library:        coreLib,
 		Sync:           rt.SyncCoordinator(),
+		RSS:            rt.RSSCoordinator(),
 		DBMaxOpenConns: rt.DBMaxOpenConns(),
 		ReadSettings:   mcpSettingsBridge.Read,
 		UpdateSettings: mcpSettingsBridge.Update,
@@ -450,12 +451,16 @@ func run() error {
 		mediaURLs,
 		libraryService.WithLocaleProvider(settingsService.ResolvedLocale),
 	)
-	tagService := libraryService.NewTagService(coreLib, mediaURLs)
+	tagService := libraryService.NewTagService(coreLib, mediaURLs, libraryService.WithLocaleProvider(settingsService.ResolvedLocale))
 	mapService := libraryService.NewMapService(coreLib, mediaURLs)
 	syncService := libraryService.NewSyncService(
 		rt.SyncCoordinator(),
 		libraryService.WithLocaleProvider(settingsService.ResolvedLocale),
 		libraryService.WithExclusionPathPicker(newSyncExclusionPicker(&appController, &windowController)),
+	)
+	rssService := libraryService.NewRSSService(
+		rt.RSSCoordinator(),
+		libraryService.WithLocaleProvider(settingsService.ResolvedLocale),
 	)
 	// macOS 上把 Dock 图标可见性与托盘状态绑定；其他平台这两个调用是 no-op。
 	dockService := dock.New()
@@ -488,6 +493,7 @@ func run() error {
 		application.NewService(tagService),
 		application.NewService(mapService),
 		application.NewService(syncService),
+		application.NewService(rssService),
 		application.NewService(osService),
 		application.NewService(settingsService),
 		application.NewService(menuService),
@@ -742,6 +748,13 @@ func run() error {
 			)
 		},
 	)
+	rt.SetRSSEventHandler(func(ev coreLibrary.RSSFeedEvent) {
+		emitToCurrentWindow(
+			windows,
+			libraryService.RSSFeedChangedEventName,
+			libraryService.NewRSSFeedEventDTO(ev),
+		)
+	})
 	// 异步启动目录对账与 fsnotify 监听，避免 Windows NTFS 初始全量扫描阻塞主窗口启动与首帧。
 	go rt.Start(context.Background())
 	if mcpServer != nil {

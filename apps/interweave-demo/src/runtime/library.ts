@@ -2,6 +2,7 @@ import {
   ResourceBatchStatus,
   SourceProbeOutcome,
   type AddSyncExclusionPathsResultDTO,
+  type AddRSSFeedInputDTO,
   type AddSyncFolderInputDTO,
   type BridgeResourcesDTO,
   type CometDTO,
@@ -18,6 +19,9 @@ import {
   type ResourceBatchProgressDTO,
   type ResourceDTO,
   type ResourceLocationMatchDTO,
+  type RSSFeedDTO,
+  type RSSFeedEventDTO,
+  type RSSFeedPreviewDTO,
   type SourceAvailabilityEventDTO,
   type SourceLocationConflictDTO,
   type SourceProbeResultDTO,
@@ -36,7 +40,9 @@ import {
   type UniverseDTO
 } from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
+  IngestionOrigin,
   ResourceKind,
+  RSSFeedStatus,
   SourceType,
   SyncFolderStatus,
   TagColor
@@ -45,6 +51,7 @@ import type { ClipboardContentDTO } from '../../../interweave/frontend/bindings/
 import type {
   LibraryEventCapabilities,
   LibraryMediaCapabilities,
+  LibraryRSSCapabilities,
   LibraryRuntime,
   LibrarySourceCapabilities,
   LibrarySyncCapabilities,
@@ -59,7 +66,9 @@ import { createSettingsRuntime, getDemoSettingsSnapshotSync, type ResolvedLocale
 export {
   isDownloadProgressEvent,
   isLibraryChangedEvent,
+  IngestionOrigin,
   isPreviewRevokedEvent,
+  isRSSFeedEvent,
   isResourceBatchProgressEvent,
   isSourceAvailabilityEvent,
   isSyncBatchEvent,
@@ -69,6 +78,7 @@ export {
   requireMapDTO,
   requireResourceDTO,
   requireSourceProbeResultDTO,
+  RSSFeedStatus,
   SyncExclusionKind,
   SyncFolderStatus,
   type DownloadProgressEventDTO,
@@ -80,6 +90,7 @@ export {
   type LibraryQueueItem,
   type LibraryQueueItemStatus,
   type LibraryResourceCapabilities,
+  type LibraryRSSCapabilities,
   type LibraryRuntime,
   type LibrarySourceCapabilities,
   type LibrarySyncCapabilities,
@@ -93,6 +104,7 @@ export {
 } from '../../../interweave/frontend/src/services/library/types'
 
 export type {
+  AddRSSFeedInputDTO,
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
   BridgeResourcesDTO,
@@ -111,6 +123,9 @@ export type {
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
+  RSSFeedDTO,
+  RSSFeedEventDTO,
+  RSSFeedPreviewDTO,
   SourceAvailabilityEventDTO,
   SourceLocationConflictDTO,
   SourceProbeResultDTO,
@@ -347,7 +362,8 @@ function resolveTags(tagNames: string[]): TagDTO[] {
         id: `tag-demo-${seq}`,
         name,
         created_at: now,
-        color: colorForTagName(name)
+        color: colorForTagName(name),
+        protected: false
       }
       knownTagsByName.set(key, tag)
     }
@@ -370,6 +386,7 @@ function createSingleResource(input: CreateResourceInputDTO): ResourceDTO {
     kind,
     size_bytes: input.kind === SourceType.SourceTypeFile ? 4096 : null,
     manual: true,
+    ingestion_origin: IngestionOrigin.IngestionOriginManual,
     note: '',
     created_at: now,
     updated_at: now,
@@ -457,6 +474,55 @@ const desktopSyncStubs: LibrarySyncCapabilities = {
   confirmMassDelete: emptyReconcileAsync
 }
 
+function emptyRSSFeed(overrides: Partial<RSSFeedDTO> = {}): RSSFeedDTO {
+  return {
+    id: '',
+    feed_url: '',
+    title: '',
+    site_url: '',
+    tag_id: '',
+    tag_name: '',
+    tag_color: TagColor.TagColorGray,
+    enabled: false,
+    poll_interval_sec: 1800,
+    initial_limit: 50,
+    status: RSSFeedStatus.RSSFeedStatusActive,
+    last_error: '',
+    consecutive_errors: 0,
+    last_polled_at: 0,
+    item_count: 0,
+    created_at: 0,
+    ...overrides
+  }
+}
+
+const desktopRSSStubs: LibraryRSSCapabilities = {
+  listFeeds: emptyArrayAsync,
+  previewFeed: async rawUrl => ({
+    feed_url: rawUrl,
+    title: rawUrl,
+    site_url: '',
+    item_count: 0,
+    suggested_tag_name: '',
+    existing_tag: false,
+    tag_conflict: false
+  }),
+  addFeed: async input =>
+    emptyRSSFeed({
+      id: 'demo-rss-feed',
+      feed_url: input.feed_url,
+      title: input.tag_name ?? input.feed_url,
+      tag_name: input.tag_name ?? '',
+      enabled: true,
+      poll_interval_sec: input.poll_interval_sec ?? 1800,
+      initial_limit: input.initial_limit ?? 50,
+      created_at: Math.floor(Date.now() / 1000)
+    }),
+  removeFeed: emptyArrayAsync,
+  setFeedEnabled: async (feedId, enabled) => emptyRSSFeed({ id: feedId, enabled }),
+  refreshFeed: async feedId => emptyRSSFeed({ id: feedId })
+}
+
 const desktopMediaStubs: LibraryMediaCapabilities = {
   saveThumbnail: noopAsync
 }
@@ -468,6 +534,7 @@ const desktopEventStubs: Omit<LibraryEventCapabilities, 'onResourceBatchProgress
   onPreviewRevoked: noopUnsubscribe,
   onSyncBatchApplied: noopUnsubscribe,
   onSyncFolderChanged: noopUnsubscribe,
+  onRSSFeedChanged: noopUnsubscribe,
   onDownloadProgress: noopUnsubscribe
 }
 
@@ -712,6 +779,7 @@ const demoLibraryRuntime: LibraryRuntime = {
   },
 
   sync: desktopSyncStubs,
+  rss: desktopRSSStubs,
   media: desktopMediaStubs,
 
   events: {

@@ -23,6 +23,8 @@ type ResourceSearchFilter struct {
 	SourceType SourceType
 	// SourceTypePreferredOnly 为 true 时 SourceType 仅匹配首选 Source（画廊语义）；否则匹配任意 Source。
 	SourceTypePreferredOnly bool
+	// IngestionOrigin 非空时按派生入库方式过滤："manual" | "sync_folder" | "rss"。
+	IngestionOrigin IngestionOrigin
 	// Available 非 nil 时按聚合可用性过滤：true 表示至少一个 Source 可用，false 表示无可用 Source。
 	Available *bool
 	// SortColumn 仅允许 "created_at" | "updated_at" | "title" | "tag_name"（由调用方规范化）。
@@ -112,6 +114,30 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 		args = append(args, string(filter.SourceType))
 	}
 
+	switch filter.IngestionOrigin {
+	case IngestionOriginSyncFolder:
+		conditions = append(conditions, `EXISTS (
+			SELECT 1 FROM sync_resource_meta sm
+			WHERE sm.resource_id = r.id
+		)`)
+	case IngestionOriginRSS:
+		conditions = append(conditions, `NOT EXISTS (
+			SELECT 1 FROM sync_resource_meta sm
+			WHERE sm.resource_id = r.id
+		) AND EXISTS (
+			SELECT 1 FROM rss_resource_meta rm
+			WHERE rm.resource_id = r.id
+		)`)
+	case IngestionOriginManual:
+		conditions = append(conditions, `NOT EXISTS (
+			SELECT 1 FROM sync_resource_meta sm
+			WHERE sm.resource_id = r.id
+		) AND NOT EXISTS (
+			SELECT 1 FROM rss_resource_meta rm
+			WHERE rm.resource_id = r.id
+		)`)
+	}
+
 	if filter.Available != nil {
 		if *filter.Available {
 			conditions = append(conditions, `EXISTS (
@@ -164,15 +190,9 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 	var querySQL string
 	queryArgs := append([]any{}, args...)
 	if filter.NoLimit {
-		querySQL = fmt.Sprintf(
-			"SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at FROM resources r LEFT JOIN sync_resource_meta m ON m.resource_id = r.id%s ORDER BY %s",
-			whereClause, orderClause,
-		)
+		querySQL = fmt.Sprintf("%s%s ORDER BY %s", resourceSelect, whereClause, orderClause)
 	} else {
-		querySQL = fmt.Sprintf(
-			"SELECT r.id, r.title, r.note, CASE WHEN m.resource_id IS NULL THEN 1 ELSE 0 END, r.created_at, r.updated_at FROM resources r LEFT JOIN sync_resource_meta m ON m.resource_id = r.id%s ORDER BY %s LIMIT ? OFFSET ?",
-			whereClause, orderClause,
-		)
+		querySQL = fmt.Sprintf("%s%s ORDER BY %s LIMIT ? OFFSET ?", resourceSelect, whereClause, orderClause)
 		queryArgs = append(queryArgs, filter.Limit, filter.Offset)
 	}
 

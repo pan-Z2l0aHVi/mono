@@ -15,6 +15,7 @@ import {
   type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
+  type IngestionOriginFilter,
   type ResourceKind,
   type SortDirection,
   type SortOption,
@@ -41,11 +42,13 @@ const props = withDefaults(
     excludeTags: string[]
     untaggedOnly: boolean
     selectedFormats: string[]
+    filterIngestionOrigin?: IngestionOriginFilter
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
     visibleCount?: number
     filterOrigin?: FilterOrigin
     tagColors?: Record<string, TagColor>
+    protectedTagNames?: Record<string, boolean>
     sort: SortOption
     sortDirection: SortDirection
     hasActiveFilter: boolean
@@ -56,11 +59,13 @@ const props = withDefaults(
     filterKinds: () => [],
     showAvailabilityFilter: false,
     filterAvailability: 'all',
+    filterIngestionOrigin: 'all',
     aiFilter: null,
     useAiOrder: false,
     visibleCount: undefined,
     filterOrigin: 'user',
-    tagColors: () => ({})
+    tagColors: () => ({}),
+    protectedTagNames: () => ({})
   }
 )
 
@@ -70,6 +75,7 @@ const emit = defineEmits<{
   'update:filterKinds': [value: ResourceKind[]]
   'update:filterAvailability': [value: AvailabilityFilter]
   'update:untaggedOnly': [value: boolean]
+  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -97,9 +103,16 @@ const advancedFilterCount = computed(() =>
     includeTags: props.includeTags,
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
-    selectedFormats: props.selectedFormats
+    selectedFormats: props.selectedFormats,
+    ingestionOrigin: props.filterIngestionOrigin
   })
 )
+
+const INGESTION_ORIGIN_LABELS: Record<Exclude<IngestionOriginFilter, 'all'>, string> = {
+  manual: '手动导入',
+  sync_folder: '自动同步',
+  rss: 'RSS 订阅'
+}
 
 const showAiChipsRow = computed(() => Boolean(props.aiFilter) || props.filterOrigin === 'mcp')
 
@@ -109,6 +122,7 @@ const showPanelFilterChips = computed(
     props.includeTags.length > 0 ||
     props.excludeTags.length > 0 ||
     props.selectedFormats.length > 0 ||
+    props.filterIngestionOrigin !== 'all' ||
     Boolean(props.searchQuery.trim())
 )
 
@@ -295,6 +309,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           class="max-w-60"
           :name="tag"
           :color="tagColors[tag]"
+          :locked="Boolean(protectedTagNames[tag])"
           prefix="包含"
           prefix-tone="muted"
           :disabled="selectionMode"
@@ -308,6 +323,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           class="max-w-60"
           :name="tag"
           :color="tagColors[tag]"
+          :locked="Boolean(protectedTagNames[tag])"
           prefix="排除"
           prefix-tone="muted"
           :disabled="selectionMode"
@@ -326,6 +342,17 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           closable
           :close-aria-label="`移除格式 .${fmt} 筛选`"
           @close="emit('toggleFormat', fmt)"
+        />
+
+        <TagPill
+          v-if="filterIngestionOrigin !== 'all'"
+          prefix="入库方式"
+          prefix-tone="muted"
+          :label="INGESTION_ORIGIN_LABELS[filterIngestionOrigin]"
+          :disabled="selectionMode"
+          closable
+          close-aria-label="移除入库方式筛选"
+          @close="emit('update:filterIngestionOrigin', 'all')"
         />
 
         <TagPill

@@ -1104,7 +1104,8 @@ export function buildLocalMapPage(resources: ResourceDTO[], tagId: string, limit
       id: tagId,
       name: tagId,
       created_at: 0,
-      color: TagColor.TagColorGray
+      color: TagColor.TagColorGray,
+      protected: false
     },
     resources: page,
     total,
@@ -1137,8 +1138,8 @@ export function buildBridgeResources(
   const hasMore = limit > 0 && offset + page.length < total
 
   return {
-    tag_a: tagA ?? { id: tagAId, name: tagAId, created_at: 0, color: TagColor.TagColorGray },
-    tag_b: tagB ?? { id: tagBId, name: tagBId, created_at: 0, color: TagColor.TagColorGray },
+    tag_a: tagA ?? { id: tagAId, name: tagAId, created_at: 0, color: TagColor.TagColorGray, protected: false },
+    tag_b: tagB ?? { id: tagBId, name: tagBId, created_at: 0, color: TagColor.TagColorGray, protected: false },
     resources: page,
     total,
     has_more: hasMore

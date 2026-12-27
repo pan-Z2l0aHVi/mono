@@ -67,10 +67,14 @@ export type ResourceKind = ResourceDTOKind | 'unknown'
  */
 export type TagColor = TagColorDTO
 
+export type IngestionOrigin = 'manual' | 'sync_folder' | 'rss'
+export type IngestionOriginFilter = 'all' | IngestionOrigin
+
 export interface TagView {
   id: string
   name: string
   color: TagColor
+  protected?: boolean
 }
 
 export interface ResourceSourceView {
@@ -115,6 +119,7 @@ export interface ResourceView {
   /** 至少一个入口可用即为可用。 */
   available: boolean
   manual?: boolean
+  ingestionOrigin?: IngestionOrigin
   kind: ResourceKind
   sizeBytes: number | null
 }
@@ -128,6 +133,7 @@ export type SortDirection = 'asc' | 'desc'
 export interface ListCriteria {
   searchQuery: string
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
@@ -183,13 +189,20 @@ export function toResourceView(dto: ResourceDTO): ResourceView {
     tagNames: dto.tags.map(tag => tag.name),
     available: sources.some(source => source.available),
     manual: dto.manual ?? true,
+    ingestionOrigin: normalizeResourceIngestionOrigin(dto.ingestion_origin, dto.manual),
     kind: dto.kind || 'unknown',
     sizeBytes: dto.size_bytes ?? null
   }
 }
 
+function normalizeResourceIngestionOrigin(raw?: string, manual?: boolean): IngestionOrigin {
+  if (raw === 'manual' || raw === 'sync_folder' || raw === 'rss') return raw
+  if (manual === false) return 'sync_folder'
+  return 'manual'
+}
+
 function toTagView(tag: ResourceDTO['tags'][number]): TagView {
-  return { id: tag.id, name: tag.name, color: tag.color }
+  return { id: tag.id, name: tag.name, color: tag.color, protected: Boolean(tag.protected) }
 }
 
 export function countAdvancedFilters(params: {
@@ -197,12 +210,14 @@ export function countAdvancedFilters(params: {
   excludeTags: readonly string[]
   untaggedOnly: boolean
   selectedFormats: readonly string[]
+  ingestionOrigin?: IngestionOriginFilter
 }): number {
   return (
     params.includeTags.length +
     params.excludeTags.length +
     (params.untaggedOnly ? 1 : 0) +
-    params.selectedFormats.length
+    params.selectedFormats.length +
+    (params.ingestionOrigin && params.ingestionOrigin !== 'all' ? 1 : 0)
   )
 }
 
@@ -224,6 +239,12 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
       if (!inTitle && !inNote && !inTags && !inLocation) return false
     }
     if (criteria.filterSource !== 'all' && !resource.sources.some(source => source.type === criteria.filterSource))
+      return false
+    if (
+      criteria.filterIngestionOrigin &&
+      criteria.filterIngestionOrigin !== 'all' &&
+      resource.ingestionOrigin !== criteria.filterIngestionOrigin
+    )
       return false
     if (criteria.filterKinds.length > 0 && !criteria.filterKinds.includes(resource.kind)) return false
     if (criteria.filterAvailability === 'available' && !resource.available) return false
@@ -259,6 +280,7 @@ interface LibraryState {
   hasLoaded: boolean
   searchQuery: string
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
@@ -281,6 +303,7 @@ export const useLibraryStore = defineStore('library', {
     hasLoaded: false,
     searchQuery: '',
     filterSource: 'all',
+    filterIngestionOrigin: 'all',
     filterKinds: [],
     filterAvailability: 'all',
     filterTags: [],
@@ -320,7 +343,8 @@ export const useLibraryStore = defineStore('library', {
         includeTags: state.filterTags,
         excludeTags: state.excludeTags,
         untaggedOnly: state.untaggedOnly,
-        selectedFormats: state.selectedFormats
+        selectedFormats: state.selectedFormats,
+        ingestionOrigin: state.filterIngestionOrigin
       })
     },
     /**
@@ -337,10 +361,20 @@ export const useLibraryStore = defineStore('library', {
       }
       return colors
     },
+    protectedTagNames(): Record<string, boolean> {
+      const result: Record<string, boolean> = {}
+      for (const resource of this.activeResources) {
+        for (const tag of resource.tags) {
+          if (tag.protected) result[tag.name] = true
+        }
+      }
+      return result
+    },
     hasActiveFilter(state): boolean {
       return (
         state.searchQuery.trim() !== '' ||
         state.filterSource !== 'all' ||
+        state.filterIngestionOrigin !== 'all' ||
         state.filterKinds.length > 0 ||
         state.filterAvailability !== 'all' ||
         state.filterTags.length > 0 ||
@@ -354,6 +388,7 @@ export const useLibraryStore = defineStore('library', {
       return filterAndSort(this.activeResources, {
         searchQuery: state.searchQuery,
         filterSource: state.filterSource,
+        filterIngestionOrigin: state.filterIngestionOrigin,
         filterKinds: state.filterKinds,
         filterAvailability: state.filterAvailability,
         filterTags: state.filterTags,
@@ -494,6 +529,10 @@ export const useLibraryStore = defineStore('library', {
       this.filterOrigin = 'user'
       this.filterKinds = [...new Set(kinds)]
     },
+    setFilterIngestionOrigin(origin: IngestionOriginFilter) {
+      this.filterOrigin = 'user'
+      this.filterIngestionOrigin = origin
+    },
     toggleIncludeTag(tag: string) {
       this.filterOrigin = 'user'
       this.untaggedOnly = false
@@ -532,6 +571,7 @@ export const useLibraryStore = defineStore('library', {
       this.filterKinds = [...patch.filterKinds]
       this.selectedFormats = [...patch.selectedFormats]
       this.filterSource = patch.filterSource
+      this.filterIngestionOrigin = patch.filterIngestionOrigin ?? 'all'
       this.filterAvailability = patch.filterAvailability
       this.aiFilter = cloneAiFilter(patch.aiFilter)
       this.useAiOrder = Boolean(this.aiFilter && patch.useAiOrder)
@@ -545,6 +585,7 @@ export const useLibraryStore = defineStore('library', {
     resetFilters() {
       this.searchQuery = ''
       this.filterSource = 'all'
+      this.filterIngestionOrigin = 'all'
       this.filterKinds = []
       this.filterAvailability = 'all'
       this.filterTags = []

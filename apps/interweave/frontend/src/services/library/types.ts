@@ -1,6 +1,7 @@
 import type { RecoveryScanUpdate } from '@/utils/library/restore'
 
 import type {
+  AddRSSFeedInputDTO,
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
   BridgeResourcesDTO,
@@ -18,6 +19,9 @@ import type {
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
+  RSSFeedDTO,
+  RSSFeedEventDTO,
+  RSSFeedPreviewDTO,
   SourceAvailabilityEventDTO,
   SourceLocationConflictDTO,
   SourceProbeResultDTO,
@@ -40,6 +44,8 @@ import type {
   UniverseDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
+  IngestionOrigin,
+  RSSFeedStatus,
   SyncExclusionKind,
   SyncFolderStatus,
   type ResourceKind,
@@ -59,9 +65,12 @@ export type { ReplaceSourceResultDTO, SourceAvailabilityEventDTO, SourceLocation
 /** 批量纳入的逐项结果与逐项进度；类型取生成绑定，前后端契约只有 Go 一份源。 */
 export type { CreateResourceBatchResultDTO, ResourceBatchProgressDTO }
 
-export { SyncExclusionKind, SyncFolderStatus }
+export { IngestionOrigin, RSSFeedStatus, SyncExclusionKind, SyncFolderStatus }
 
 /** 本地文件夹自动同步 DTO 与事件载荷；类型取生成绑定。 */
+/** RSS/Atom/JSON Feed 订阅 DTO 与事件载荷；类型取生成绑定。 */
+export type { AddRSSFeedInputDTO, RSSFeedDTO, RSSFeedEventDTO, RSSFeedPreviewDTO }
+
 export type {
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
@@ -188,6 +197,16 @@ export interface LibrarySyncCapabilities {
   confirmMassDelete(folderId: string, generation: number): Promise<SyncReconcileResultDTO>
 }
 
+/** RSS/Atom/JSON Feed 订阅管理能力。 */
+export interface LibraryRSSCapabilities {
+  listFeeds(): Promise<RSSFeedDTO[]>
+  previewFeed(rawUrl: string): Promise<RSSFeedPreviewDTO>
+  addFeed(input: AddRSSFeedInputDTO): Promise<RSSFeedDTO>
+  removeFeed(feedId: string, removeUnedited?: boolean): Promise<string[]>
+  setFeedEnabled(feedId: string, enabled: boolean): Promise<RSSFeedDTO>
+  refreshFeed(feedId: string): Promise<RSSFeedDTO>
+}
+
 export interface LibraryMediaCapabilities {
   /** 回填前端捕获的缩略图（JPEG）；地址来自 SourceDTO.thumbnail_url。 */
   saveThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<void>
@@ -215,6 +234,8 @@ export interface LibraryEventCapabilities {
   onLibraryChanged(listener: (event: LibraryChangedEventDTO) => void): () => void
   /** 同步文件夹状态、进度与诊断信息变更事件。 */
   onSyncFolderChanged(listener: (event: SyncFolderEventDTO) => void): () => void
+  /** RSS 订阅状态与轮询进度变更事件。 */
+  onRSSFeedChanged?(listener: (event: RSSFeedEventDTO) => void): () => void
   /** 网络链接资源的实时下载进度事件。 */
   onDownloadProgress?(listener: (event: DownloadProgressEventDTO) => void): () => void
   /** 内嵌 MCP 下发的资源库/画廊筛选同步指令事件。 */
@@ -283,6 +304,7 @@ export interface LibraryRuntime {
   readonly resources: LibraryResourceCapabilities
   readonly sources: LibrarySourceCapabilities
   readonly sync: LibrarySyncCapabilities
+  readonly rss?: LibraryRSSCapabilities
   readonly media: LibraryMediaCapabilities
   readonly events: LibraryEventCapabilities
   readonly system: LibrarySystemCapabilities
@@ -351,6 +373,17 @@ export function isSyncFolderEvent(value: unknown): value is SyncFolderEventDTO {
   if (typeof folder.root_path !== 'string') return false
   if (typeof event.syncing !== 'boolean') return false
   return typeof event.progress_done === 'number' && typeof event.progress_total === 'number'
+}
+
+/** RSS 订阅状态事件载荷守卫。 */
+export function isRSSFeedEvent(value: unknown): value is RSSFeedEventDTO {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const event = value as Record<string, unknown>
+  if (typeof event.feed !== 'object' || event.feed === null || Array.isArray(event.feed)) return false
+  const feed = event.feed as Record<string, unknown>
+  if (typeof feed.id !== 'string' || !feed.id) return false
+  if (typeof feed.feed_url !== 'string') return false
+  return typeof event.syncing === 'boolean'
 }
 
 /** 队列项在提交过程中的状态：失败项留在队列里可重试。 */

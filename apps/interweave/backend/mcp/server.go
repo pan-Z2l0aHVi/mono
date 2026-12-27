@@ -35,6 +35,7 @@ type Options struct {
 	Version        string
 	Library        LibraryReader
 	Sync           SyncCoordinator
+	RSS            RSSCoordinator
 	ReadSettings   SettingsReader
 	UpdateSettings SettingsUpdater
 	OS             OSExecutor
@@ -112,6 +113,9 @@ func NewServer(opts Options) (*Server, error) {
 	}
 	if opts.Sync != nil {
 		registerSyncTools(sdkSrv, opts.Sync, heavySem, logf)
+	}
+	if opts.RSS != nil {
+		registerRSSTools(sdkSrv, opts.RSS, heavySem, logf)
 	}
 	registerSettingsTools(sdkSrv, opts.ReadSettings, opts.UpdateSettings, logf)
 	registerOSTools(sdkSrv, opts.Library, opts.OS, heavySem, logf)

@@ -16,4 +16,6 @@ var (
 	ErrSyncFolderNotFound = errors.New("sync folder not found")
 	// 目标同步排除规则不存在。
 	ErrSyncExclusionNotFound = errors.New("sync exclusion not found")
+	// 目标 RSS 订阅不存在。
+	ErrRSSFeedNotFound = errors.New("rss feed not found")
 )

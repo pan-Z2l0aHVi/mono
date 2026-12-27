@@ -19,6 +19,7 @@ func init() {
 	application.RegisterEvent[libraryService.ResourceBatchProgressDTO](libraryService.ResourceBatchProgressEventName)
 	application.RegisterEvent[libraryService.SyncBatchEventDTO](libraryService.SyncBatchAppliedEventName)
 	application.RegisterEvent[libraryService.SyncFolderEventDTO](libraryService.SyncFolderChangedEventName)
+	application.RegisterEvent[libraryService.RSSFeedEventDTO](libraryService.RSSFeedChangedEventName)
 	application.RegisterEvent[libraryService.LibraryChangedEventDTO](libraryService.LibraryChangedEventName)
 	application.RegisterEvent[libraryService.UIFilterCommandDTO](libraryService.UIFilterCommandEventName)
 	application.RegisterEvent[menucontract.MenuCommand](menucontract.CommandEventName)

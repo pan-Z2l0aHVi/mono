@@ -4,6 +4,7 @@ import {
   LibraryFilesDropped,
   LibraryPreviewsRevoked,
   LibraryResourceBatchProgress,
+  LibraryRssFeedChanged,
   LibrarySourceAvailabilityChanged,
   LibraryChanged,
   LibrarySyncBatchApplied,
@@ -14,9 +15,11 @@ import {
 import {
   MapService,
   ResourceService,
+  RSSService,
   SourceService,
   SyncService,
   TagService,
+  type AddRSSFeedInputDTO,
   type AddSyncFolderInputDTO,
   type CreateResourceInputDTO,
   type SyncExclusionInputDTO,
@@ -33,6 +36,7 @@ import {
   isSourceAvailabilityEvent,
   isLibraryChangedEvent,
   isSyncBatchEvent,
+  isRSSFeedEvent,
   isSyncFolderEvent,
   isUIFilterCommandEvent,
   requireFilePreviewDTO,
@@ -46,6 +50,7 @@ import {
   type SourceAvailabilityEventDTO,
   type LibraryChangedEventDTO,
   type SyncBatchEventDTO,
+  type RSSFeedEventDTO,
   type SyncFolderEventDTO,
   type UIFilterCommandDTO,
   type UIViewStateDTO
@@ -175,6 +180,15 @@ class WailsLibraryRuntime implements LibraryRuntime {
       SyncService.ConfirmSyncFolderMassDelete(folderId, generation)
   }
 
+  readonly rss = {
+    listFeeds: () => RSSService.ListRSSFeeds(),
+    previewFeed: (rawUrl: string) => RSSService.PreviewRSSFeed(rawUrl),
+    addFeed: (input: AddRSSFeedInputDTO) => RSSService.AddRSSFeed(input),
+    removeFeed: (feedId: string, removeUnedited = false) => RSSService.RemoveRSSFeed(feedId, removeUnedited),
+    setFeedEnabled: (feedId: string, enabled: boolean) => RSSService.SetRSSFeedEnabled(feedId, enabled),
+    refreshFeed: (feedId: string) => RSSService.RefreshRSSFeed(feedId)
+  }
+
   readonly map = {
     getUniverse: async () => requireMapDTO(await MapService.GetUniverse(), '加载星图'),
     getLocalMapPage: async (tagId: string, limit: number, offset: number) =>
@@ -246,6 +260,12 @@ class WailsLibraryRuntime implements LibraryRuntime {
       if (!this.isAvailable) return () => {}
       return Events.On(LibrarySyncFolderChanged, event => {
         if (isSyncFolderEvent(event.data)) listener(event.data)
+      })
+    },
+    onRSSFeedChanged: (listener: (event: RSSFeedEventDTO) => void) => {
+      if (!this.isAvailable) return () => {}
+      return Events.On(LibraryRssFeedChanged, event => {
+        if (isRSSFeedEvent(event.data)) listener(event.data)
       })
     },
     onDownloadProgress: (listener: (event: DownloadProgressEventDTO) => void) => {

@@ -1,6 +1,7 @@
 import type { GalleryKindTab, GallerySortOption, GalleryTagMatchMode } from '@/stores/gallery'
 import type {
   AvailabilityFilter,
+  IngestionOriginFilter,
   ResourceKind,
   SortDirection,
   SortOption,
@@ -26,6 +27,7 @@ export interface LibraryMcpFilterPatch {
   filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   filterAvailability: AvailabilityFilter
   aiFilter: AiFilterState | null
   useAiOrder: boolean
@@ -42,6 +44,7 @@ export interface GalleryMcpFilterPatch {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   aiFilter: AiFilterState | null
   useAiOrder: boolean
   sort: GallerySortOption
@@ -120,6 +123,11 @@ function normalizeSourceType(sourceType?: string): SourceType | 'all' {
   return 'all'
 }
 
+function normalizeIngestionOriginFilter(origin?: string): IngestionOriginFilter {
+  if (origin === 'manual' || origin === 'sync_folder' || origin === 'rss') return origin
+  return 'all'
+}
+
 function normalizeFormats(formats?: string[] | null): string[] {
   if (!Array.isArray(formats)) return []
   return formats.map(item => item.trim().replace(/^\.+/, '').toLowerCase()).filter(Boolean)
@@ -156,6 +164,7 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
     filterKinds,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
+    filterIngestionOrigin: normalizeIngestionOriginFilter(dto?.origin),
     filterAvailability: mapAvailabilityFromMcp(dto?.available),
     aiFilter,
     useAiOrder,
@@ -182,6 +191,7 @@ export function mcpCriteriaToGalleryPatch(dto?: UIFilterCriteriaDTO | null): Gal
     selectedKind,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
+    filterIngestionOrigin: normalizeIngestionOriginFilter(dto?.origin),
     aiFilter,
     useAiOrder,
     sort: mapGallerySortByFromMcp(dto?.sortBy),
@@ -208,6 +218,7 @@ export function libraryStateToMcpDTO(state: {
   filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   filterAvailability: AvailabilityFilter
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
@@ -226,6 +237,7 @@ export function libraryStateToMcpDTO(state: {
     kinds: validKinds,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
+    origin: state.filterIngestionOrigin && state.filterIngestionOrigin !== 'all' ? state.filterIngestionOrigin : '',
     available: mapAvailabilityToMcp(state.filterAvailability),
     aiFilter,
     useAIOrder: Boolean(aiFilter && state.useAiOrder),
@@ -243,6 +255,7 @@ export function galleryStateToMcpDTO(state: {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
   sort: GallerySortOption
@@ -258,6 +271,7 @@ export function galleryStateToMcpDTO(state: {
     kind: state.selectedKind === 'all' ? '' : state.selectedKind,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
+    origin: state.filterIngestionOrigin && state.filterIngestionOrigin !== 'all' ? state.filterIngestionOrigin : '',
     aiFilter,
     useAIOrder: Boolean(aiFilter && state.useAiOrder),
     sortBy: mapSortByToMcp(state.sort),

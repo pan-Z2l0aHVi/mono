@@ -8,6 +8,7 @@ import { applyAiFilterAndSort, cloneAiFilter, type AiFilterState } from '@/utils
 import {
   useLibraryStore,
   type FilterOrigin,
+  type IngestionOriginFilter,
   type ResourceView,
   type SortDirection,
   type SortOption,
@@ -49,6 +50,7 @@ export interface GalleryCriteria {
   excludeTags: string[]
   untaggedOnly: boolean
   filterSource: SourceType | 'all'
+  filterIngestionOrigin?: IngestionOriginFilter
   selectedFormats: string[]
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
@@ -101,6 +103,10 @@ export function filterAndSortGallery(resources: ResourceView[], criteria: Galler
       if ((resource.preferred?.type ?? null) !== criteria.filterSource) return false
     }
 
+    if (criteria.filterIngestionOrigin && criteria.filterIngestionOrigin !== 'all') {
+      if (resource.ingestionOrigin !== criteria.filterIngestionOrigin) return false
+    }
+
     if (formatSet) {
       const fmt = extractSourceFormat(resource)
       if (!fmt || !formatSet.has(fmt)) return false
@@ -147,6 +153,7 @@ export const useGalleryStore = defineStore('gallery', () => {
   const excludeTags = ref<string[]>([])
   const untaggedOnly = ref(false)
   const filterSource = ref<SourceType | 'all'>('all')
+  const filterIngestionOrigin = ref<IngestionOriginFilter>('all')
   const selectedFormats = ref<string[]>([])
   const aiFilter = ref<AiFilterState | null>(null)
   const useAiOrder = ref(false)
@@ -198,6 +205,7 @@ export const useGalleryStore = defineStore('gallery', () => {
       excludeTags.value.length > 0 ||
       untaggedOnly.value ||
       filterSource.value !== 'all' ||
+      filterIngestionOrigin.value !== 'all' ||
       selectedFormats.value.length > 0 ||
       aiFilter.value !== null
   )
@@ -211,6 +219,7 @@ export const useGalleryStore = defineStore('gallery', () => {
       excludeTags: excludeTags.value,
       untaggedOnly: untaggedOnly.value,
       filterSource: filterSource.value,
+      filterIngestionOrigin: filterIngestionOrigin.value,
       selectedFormats: selectedFormats.value,
       aiFilter: aiFilter.value,
       useAiOrder: useAiOrder.value,
@@ -244,6 +253,11 @@ export const useGalleryStore = defineStore('gallery', () => {
   function setKind(kind: GalleryKindTab) {
     filterOrigin.value = 'user'
     selectedKind.value = kind
+  }
+
+  function setFilterIngestionOrigin(origin: IngestionOriginFilter) {
+    filterOrigin.value = 'user'
+    filterIngestionOrigin.value = origin
   }
 
   function toggleIncludeTag(tag: string) {
@@ -287,6 +301,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     excludeTags.value = [...patch.excludeTags]
     untaggedOnly.value = patch.untaggedOnly
     filterSource.value = patch.filterSource
+    filterIngestionOrigin.value = patch.filterIngestionOrigin ?? 'all'
     selectedFormats.value = [...patch.selectedFormats]
     aiFilter.value = cloneAiFilter(patch.aiFilter)
     useAiOrder.value = Boolean(aiFilter.value && patch.useAiOrder)
@@ -307,6 +322,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     excludeTags.value = []
     untaggedOnly.value = false
     filterSource.value = 'all'
+    filterIngestionOrigin.value = 'all'
     selectedFormats.value = []
     aiFilter.value = null
     useAiOrder.value = false
@@ -321,6 +337,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     excludeTags,
     untaggedOnly,
     filterSource,
+    filterIngestionOrigin,
     selectedFormats,
     aiFilter,
     useAiOrder,
@@ -339,6 +356,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     setSortDirection,
     clearAiFilter,
     setKind,
+    setFilterIngestionOrigin,
     toggleIncludeTag,
     setUntaggedOnly,
     toggleExcludeTag,

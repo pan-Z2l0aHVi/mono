@@ -196,7 +196,11 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
     )!
     await userEvent.click(libraryTab)
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('自动同步文件夹')
+      expect(host.querySelector('[data-settings-library-entry="sync"]')).not.toBeNull()
+    })
+    await userEvent.click(query<HTMLElement>(host, '[data-settings-library-entry="sync"]'))
+    await vi.waitFor(() => {
+      expect(host.querySelector('web-ui-button[aria-label="自动同步文件夹说明"]')).not.toBeNull()
     })
 
     const syncBtn = query<WebUiButton>(host, 'web-ui-button[aria-label="自动同步文件夹说明"]')

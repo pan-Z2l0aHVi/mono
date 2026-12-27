@@ -47,6 +47,7 @@ type SearchResourcesQuery struct {
 	Formats                 []string
 	SourceType              storage.SourceType
 	SourceTypePreferredOnly bool
+	Origin                  storage.IngestionOrigin
 	Available               *bool
 	GalleryOnly             bool
 	ResourceIDs             []string
@@ -321,6 +322,7 @@ type NormalizedSearchQuery struct {
 	Kinds        []string
 	Formats      []string
 	SourceType   storage.SourceType
+	Origin       storage.IngestionOrigin
 	Available    *bool
 	ResourceIDs  []string
 	SortBy       string
@@ -399,6 +401,11 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sourceType %q", ErrInvalidQuery, query.SourceType)
 	}
 
+	origin := storage.IngestionOrigin(strings.ToLower(strings.TrimSpace(string(query.Origin))))
+	if origin != "" && origin != storage.IngestionOriginManual && origin != storage.IngestionOriginSyncFolder && origin != storage.IngestionOriginRSS {
+		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported origin %q", ErrInvalidQuery, query.Origin)
+	}
+
 	sortBy := strings.ToLower(strings.TrimSpace(query.SortBy))
 	if sortBy == "" {
 		sortBy = "created_at"
@@ -434,6 +441,7 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		Kinds:        normalizedKinds,
 		Formats:      normalizedFormats,
 		SourceType:   sourceType,
+		Origin:       origin,
 		Available:    avail,
 		ResourceIDs:  normalizedResourceIDs,
 		SortBy:       sortBy,
@@ -488,6 +496,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			UntaggedOnly:            query.UntaggedOnly,
 			SourceType:              query.SourceType,
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
+			IngestionOrigin:         norm.Origin,
 			Available:               query.Available,
 			SortColumn:              sortBy,
 			SortDesc:                sortDesc,
@@ -529,6 +538,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			UntaggedOnly:            query.UntaggedOnly,
 			SourceType:              query.SourceType,
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
+			IngestionOrigin:         norm.Origin,
 			Available:               sqlAvailable,
 			SortColumn:              sqlSortCol,
 			SortDesc:                sortDesc,
