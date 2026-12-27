@@ -777,6 +777,7 @@ describe('PlainTextEditor (builtin.document-editor)', () => {
           }
         },
         source: 'builtin',
+        installed: true,
         enabled: true
       }
 

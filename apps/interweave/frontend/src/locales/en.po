@@ -785,6 +785,7 @@ msgstr "This file is already in your library"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 msgid "已复制"
@@ -796,18 +797,22 @@ msgid "复制路径"
 msgstr "Copy Path"
 
 #. 0: itemSource.location
+#. 0: renderedExtension.manifest.id
 #. 0: item.location
 #. 0: match.location
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 msgid "已复制 {0}"
 msgstr "Copied {0}"
 
 #. 0: itemSource.location
+#. 0: renderedExtension.manifest.id
 #. 0: item.location
 #. 0: match.location
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 msgid "复制 {0}"
@@ -875,6 +880,7 @@ msgid "找回资源"
 msgstr "Restore Resource"
 
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "来源"
 msgstr "Source"
 
@@ -891,6 +897,7 @@ msgid "已失效"
 msgstr "Unavailable"
 
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "详细信息"
 msgstr "Information"
 
@@ -2093,6 +2100,7 @@ msgid "仍要接管"
 msgstr "Take over anyway"
 
 #: src/components/resource-row/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/gallery/-components/gallery-masonry/components/gallery-card/components/gallery-card-download-overlay/index.vue
 msgid "下载中"
 msgstr "Downloading"
@@ -2371,34 +2379,21 @@ msgstr "Closing the preview will discard unsaved edits. Continue?"
 msgid "退出扩展视图"
 msgstr "Exit Extension View"
 
-#: src/pages/extensions/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "内置"
 msgstr "Built-in"
 
-#: src/pages/extensions/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "三方"
 msgstr "Third-party"
 
-#: src/pages/extensions/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "联网"
 msgstr "Online"
 
-#: src/pages/extensions/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "离线"
 msgstr "Offline"
-
-#: src/pages/extensions/index.vue
-msgid "已启用"
-msgstr "Enabled"
-
-#: src/pages/extensions/index.vue
-msgid "未启用"
-msgstr "Disabled"
-
-#. 0: message
-#: src/pages/extensions/index.vue
-msgid "切换扩展状态失败：{0}"
-msgstr "Failed to toggle extension: {0}"
 
 #: src/app/components/app-layout/components/app-nav/index.vue
 #: src/pages/extensions/index.vue
@@ -2408,10 +2403,6 @@ msgstr "Extensions"
 #: src/components/preview-drawer/index.vue
 msgid "该扩展已被禁用，当前处于只读抢救模式，请复制内容后退出。"
 msgstr "This extension was disabled. Copy your unsaved changes before leaving read-only salvage mode."
-
-#: src/pages/extensions/index.vue
-msgid "该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？"
-msgstr "This extension has unsaved edits. Disabling it will switch to read-only salvage mode. Continue?"
 
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
@@ -2585,8 +2576,10 @@ msgstr "{0} filter(s) applied"
 msgid "导入扩展包"
 msgstr "Import extension"
 
-#. 0: item.manifest.name
-#. 0: item.manifest.name
+#. 0: localized.name
+#. 0: localizedText(item.manifest).name
+#. 0: localizedText(item.manifest).name
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "{0} 图标"
@@ -2636,55 +2629,51 @@ msgstr "Filter tags…"
 msgid "粘贴链接或包含链接的文本…"
 msgstr "Paste links or text containing links…"
 
-#. 0: item.manifest.name
+#. 0: displayName
+#. 0: displayName
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "已安装「{0}」"
 msgstr "Installed “{0}”"
 
-#. 0: item.manifest.name
+#. 0: localizedText(item.manifest).name
 #: src/pages/extensions/index.vue
 msgid "「{0}」检查更新功能即将支持"
 msgstr "Checking updates for “{0}” is coming soon"
 
-#. 0: item.manifest.name
+#. 0: localizedText(item.manifest).name
 #: src/pages/extensions/index.vue
 msgid "「{0}」导出扩展包功能即将支持"
 msgstr "Exporting package for “{0}” is coming soon"
 
-#. 0: target.manifest.name
+#. 0: displayName
+#. 0: displayName
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "已卸载「{0}」"
 msgstr "Uninstalled “{0}”"
 
-#. 0: target.manifest.name
-#: src/pages/extensions/index.vue
-msgid "「{0}」卸载功能即将支持"
-msgstr "Uninstalling “{0}” is coming soon"
-
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 msgid "已安装"
 msgstr "Installed"
 
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 msgid "未安装"
 msgstr "Available"
 
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 msgid "安装"
 msgstr "Install"
 
-#: src/pages/extensions/index.vue
-msgid "更多扩展即将上线"
-msgstr "More extensions coming soon"
-
-#: src/pages/extensions/index.vue
-msgid "将陆续支持更多格式与工具能力"
-msgstr "More formats and tools will be available on demand"
-
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 msgid "更新"
 msgstr "Update"
 
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 msgid "导出"
 msgstr "Export"
@@ -2693,15 +2682,6 @@ msgstr "Export"
 #: src/pages/extensions/index.vue
 msgid "卸载"
 msgstr "Uninstall"
-
-#. 0: uninstallTarget?.manifest.name ?? ''
-#: src/pages/extensions/index.vue
-msgid "卸载「{0}」？"
-msgstr "Uninstall “{0}”?"
-
-#: src/pages/extensions/index.vue
-msgid "卸载后将无法继续使用该扩展，相关数据可能被清理，是否继续？"
-msgstr "This extension will no longer be available and related data may be removed. Continue?"
 
 #: src/pages/library/-components/toolbar/index.vue
 msgid "搜索资源…"
@@ -2734,11 +2714,6 @@ msgstr "Select extension package (.zip)"
 #: src/services/extensions/index.ts
 msgid "扩展包 (*.zip)"
 msgstr "Extension package (*.zip)"
-
-#. 0: pending.existing.manifest.name; 1: pending.existing.manifest.version; 2: pending.incoming.version
-#: src/pages/extensions/index.vue
-msgid "已安装第三方扩展「{0}」（v{1}），是否用新包（v{2}）覆盖并保持启用？"
-msgstr "Third-party extension \"{0}\" (v{1}) is already installed. Overwrite it with the new package (v{2}) and keep it enabled?"
 
 #. 0: base
 #: src/pages/extensions/index.vue
@@ -2782,24 +2757,10 @@ msgstr "Failed to import extension package: {0}"
 msgid "当前运行环境不支持导入本地扩展包"
 msgstr "Importing local extension packages is not supported in this environment"
 
-#. 0: result.extension.manifest.name
-#: src/pages/extensions/index.vue
-msgid "已导入并启用「{0}」"
-msgstr "Imported and enabled \"{0}\""
-
-#. 0: result.extension.manifest.name
-#: src/pages/extensions/index.vue
-msgid "已覆盖并启用「{0}」"
-msgstr "Overwrote and enabled \"{0}\""
-
-#. 0: pendingOverwrite?.existing.manifest.name ?? ''
+#. 0: pendingOverwrite ? localizedText(pendingOverwrite.existing.manifest).name \\: ''
 #: src/pages/extensions/index.vue
 msgid "覆盖已安装的「{0}」？"
 msgstr "Overwrite installed \"{0}\"?"
-
-#: src/pages/extensions/index.vue
-msgid "覆盖并启用"
-msgstr "Overwrite & enable"
 
 #: ../extensions/rich-text-editor/src/preview.vue
 msgid "富文本编辑器"
@@ -3119,3 +3080,132 @@ msgstr "Table column alignment"
 #: ../extensions/rich-text-editor/src/preview.vue
 msgid "文件超过 512KB 上限，无法在编辑器中打开"
 msgstr "File exceeds the 512KB limit and cannot be opened in the editor"
+
+#: src/pages/extensions/index.vue
+msgid "下载中..."
+msgstr "Downloading..."
+
+#: src/pages/extensions/index.vue
+msgid "安装失败：GitHub Releases 访问频率受限，请稍后重试"
+msgstr "Installation failed: GitHub Releases rate limit exceeded, please try again later"
+
+#: src/pages/extensions/index.vue
+msgid "安装失败：暂未找到该扩展的正式发布版本"
+msgstr "Installation failed: no official release found for this extension"
+
+#: src/pages/extensions/index.vue
+msgid "安装失败：当前发布版本缺少适用于本平台的扩展包"
+msgstr "Installation failed: current release has no package for this platform"
+
+#: src/pages/extensions/index.vue
+msgid "安装失败：下载的扩展包校验失败，请重试"
+msgstr "Installation failed: downloaded extension package checksum verification failed, please try again"
+
+#: src/pages/extensions/index.vue
+msgid "该扩展正在安装中，请稍候"
+msgstr "This extension is currently installing, please wait"
+
+#: src/pages/extensions/index.vue
+msgid "安装失败：下载扩展包失败，请检查网络连接后重试"
+msgstr "Installation failed: failed to download extension package, please check your network and try again"
+
+#. 0: raw
+#: src/pages/extensions/index.vue
+msgid "安装扩展失败：{0}"
+msgstr "Failed to install extension: {0}"
+
+#. 0: displayName
+#: src/pages/extensions/index.vue
+msgid "已卸载「{0}」，未保存编辑已切换至只读保护模式"
+msgstr "Uninstalled \"{0}\". Unsaved edits are preserved in read-only mode"
+
+#. 0: raw
+#: src/pages/extensions/index.vue
+msgid "卸载扩展失败：{0}"
+msgstr "Failed to uninstall extension: {0}"
+
+#. 0: existingName; 1: target.existing.manifest.version; 2: target.incoming.version
+#: src/pages/extensions/index.vue
+msgid "已安装第三方扩展「{0}」（v{1}），是否用新包（v{2}）覆盖？"
+msgstr "Third-party extension \"{0}\" (v{1}) is already installed. Overwrite with the new package (v{2})?"
+
+#. 0: localizedText(result.extension.manifest).name
+#: src/pages/extensions/index.vue
+msgid "已导入并安装「{0}」"
+msgstr "Imported and installed \"{0}\""
+
+#. 0: localizedText(result.extension.manifest).name
+#: src/pages/extensions/index.vue
+msgid "已覆盖并安装「{0}」"
+msgstr "Overwrote and installed \"{0}\""
+
+#: src/pages/extensions/index.vue
+msgid "暂未安装任何扩展"
+msgstr "No extensions installed yet"
+
+#: src/pages/extensions/index.vue
+msgid "覆盖并安装"
+msgstr "Overwrite & Install"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "文件预览与编辑"
+msgstr "File Preview & Editing"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "扩展详情"
+msgstr "Extension Details"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "正在下载…"
+msgstr "Downloading…"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "简介"
+msgstr "Overview"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "支持能力"
+msgstr "Capabilities"
+
+#. 0: cap.formats.length
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "{0} 种格式"
+msgstr "{0} formats"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "收起"
+msgstr "Show less"
+
+#. 0: cap.formats.length
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "展开全部（{0} 种）"
+msgstr "Show all ({0})"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "状态"
+msgstr "Status"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "版本"
+msgstr "Version"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "运行方式"
+msgstr "Connectivity"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "扩展 ID"
+msgstr "Extension ID"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "复制扩展 ID"
+msgstr "Copy extension ID"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "正在卸载…"
+msgstr "Uninstalling…"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "卸载扩展"
+msgstr "Uninstall Extension"
