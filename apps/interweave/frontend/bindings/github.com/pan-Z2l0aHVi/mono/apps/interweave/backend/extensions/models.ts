@@ -76,10 +76,12 @@ export class ExtensionEvent {
 
 /**
  * ExtensionState 是暴露给前端的单个扩展完整运行态。
+ * 两态模型下已安装即启用（Installed == Enabled）。
  */
 export class ExtensionState {
     "manifest": Manifest;
     "source": Source;
+    "installed": boolean;
     "enabled": boolean;
 
     /** Creates a new ExtensionState instance. */
@@ -89,6 +91,9 @@ export class ExtensionState {
         }
         if (!("source" in $$source)) {
             this["source"] = Source.$zero;
+        }
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
         }
         if (!("enabled" in $$source)) {
             this["enabled"] = false;
@@ -198,7 +203,9 @@ export class Manifest {
     "id": string;
     "name": string;
     "version": string;
+    "summary"?: string;
     "description": string;
+    "locales"?: { [_ in string]?: ManifestLocale };
     "logo"?: string;
     "connectivity": Connectivity;
     "frontend"?: { [_ in string]?: FrontendSlotConfig };
@@ -232,16 +239,43 @@ export class Manifest {
      * Creates a new Manifest instance from a string or object.
      */
     static createFrom($$source: any = {}): Manifest {
-        const $$createField7_0 = $$createType5;
-        const $$createField8_0 = $$createType7;
+        const $$createField6_0 = $$createType5;
+        const $$createField9_0 = $$createType7;
+        const $$createField10_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("locales" in $$parsedSource) {
+            $$parsedSource["locales"] = $$createField6_0($$parsedSource["locales"]);
+        }
         if ("frontend" in $$parsedSource) {
-            $$parsedSource["frontend"] = $$createField7_0($$parsedSource["frontend"]);
+            $$parsedSource["frontend"] = $$createField9_0($$parsedSource["frontend"]);
         }
         if ("backend" in $$parsedSource) {
-            $$parsedSource["backend"] = $$createField8_0($$parsedSource["backend"]);
+            $$parsedSource["backend"] = $$createField10_0($$parsedSource["backend"]);
         }
         return new Manifest($$parsedSource as Partial<Manifest>);
+    }
+}
+
+/**
+ * ManifestLocale 描述单个语种下的扩展清单本地化文案，由扩展自行提供。
+ */
+export class ManifestLocale {
+    "name"?: string;
+    "summary"?: string;
+    "description"?: string;
+
+    /** Creates a new ManifestLocale instance. */
+    constructor($$source: Partial<ManifestLocale> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ManifestLocale instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ManifestLocale {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ManifestLocale($$parsedSource as Partial<ManifestLocale>);
     }
 }
 
@@ -374,7 +408,9 @@ const $$createType0 = Manifest.createFrom;
 const $$createType1 = ExtensionState.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
 const $$createType3 = $Create.Nullable($$createType0);
-const $$createType4 = FrontendSlotConfig.createFrom;
+const $$createType4 = ManifestLocale.createFrom;
 const $$createType5 = $Create.Map($Create.Any, $$createType4);
-const $$createType6 = BackendConfig.createFrom;
-const $$createType7 = $Create.Nullable($$createType6);
+const $$createType6 = FrontendSlotConfig.createFrom;
+const $$createType7 = $Create.Map($Create.Any, $$createType6);
+const $$createType8 = BackendConfig.createFrom;
+const $$createType9 = $Create.Nullable($$createType8);

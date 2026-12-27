@@ -462,15 +462,23 @@ func run() error {
 	dockPresence := newPlatformDockPresence(runtime.GOOS, dockService)
 
 	extUserDir := extensionsDir()
-	extensionsService := extensions.NewService(extensions.ServiceOptions{
+	extOpts := extensions.ServiceOptions{
 		BuiltinManifestFS: builtinManifestSubFS(),
 		UserDir:           extUserDir,
+		Proxy:             nativeService.SystemProxy,
 		EventEmitter: func(name string, data any) {
 			if controller := windowController.Load(); controller != nil {
 				emitToCurrentWindow(controller, name, data)
 			}
 		},
-	})
+	}
+	if !isProductionBuild {
+		if devAPI := strings.TrimSpace(os.Getenv("INTERWEAVE_DEV_EXTENSIONS_API_URL")); devAPI != "" {
+			extOpts.ReleasesAPIBaseURL = devAPI
+			extOpts.AllowCustomHost = true
+		}
+	}
+	extensionsService := extensions.NewService(extOpts)
 	extensionsHostService := extensions.NewHostService(libraryResourceFileResolver{lib: coreLib})
 
 	// 仅暴露产品与受控原生能力，避免基础设施绕过后端边界。

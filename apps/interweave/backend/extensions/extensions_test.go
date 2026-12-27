@@ -133,23 +133,20 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 		t.Fatalf("unexpected third-party state: %+v", list[1])
 	}
 
-	// 切换内置扩展启用态。
-	if err := svc.SetEnabled("builtin.document-editor", true); err != nil {
+	// 未安装的内置扩展不可直接 SetEnabled，必须先安装。
+	if err := svc.SetEnabled("builtin.document-editor", true); !errors.Is(err, ErrExtensionNotInstalled) {
+		t.Fatalf("expected ErrExtensionNotInstalled for uninstalled builtin, got %v", err)
+	}
+
+	// 已安装的第三方扩展可切换启用态并广播事件。
+	if err := svc.SetEnabled("community.markdown-plus", false); err != nil {
 		t.Fatalf("SetEnabled failed: %v", err)
 	}
 	if len(events) != 1 || events[0].Action != "enabled" || events[0].Revision != 1 {
 		t.Fatalf("unexpected emitted events: %+v", events)
 	}
-
-	// 重新加载服务确认持久化生效。
-	reloaded := NewService(ServiceOptions{
-		BuiltinManifestFS: sampleBuiltinFS(),
-		UserDir:           userDir,
-	})
-	for _, st := range reloaded.List() {
-		if st.Manifest.ID == "builtin.document-editor" && !st.Enabled {
-			t.Fatal("expected builtin.document-editor to stay enabled after reload")
-		}
+	if err := svc.SetEnabled("community.markdown-plus", true); err != nil {
+		t.Fatalf("SetEnabled restore failed: %v", err)
 	}
 
 	// 非法 ID / 不存在的扩展。
@@ -160,10 +157,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 		t.Fatalf("expected ErrExtensionNotFound, got %v", err)
 	}
 
-	// Invoke 校验禁用态与未配置 backend。
-	if err := svc.SetEnabled("builtin.document-editor", false); err != nil {
-		t.Fatal(err)
-	}
+	// Invoke 校验未安装态与未配置 backend。
 	if _, err := svc.Invoke(context.Background(), "builtin.document-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
 		t.Fatalf("expected ErrExtensionDisabled, got %v", err)
 	}
@@ -527,5 +521,90 @@ func TestAssetMiddlewareETagAndCachePolicy(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("404 response missing nosniff: code=%d headers=%v", rec.Code, rec.Header())
+	}
+}
+
+func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
+	builtinFS := fstest.MapFS{
+		"text-editor/manifest.json": &fstest.MapFile{
+			Data: []byte(`{
+				"schemaVersion": 1,
+				"id": "builtin.document-editor",
+				"name": "纯文本编辑",
+				"version": "0.2.0",
+				"summary": "在预览中直接编辑纯文本，支持自动保存",
+				"description": "在预览中直接编辑纯文本文件。",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"summary": "在预览中直接编辑纯文本，支持自动保存",
+						"description": "在预览中直接编辑纯文本文件。"
+					},
+					"en": {
+						"name": "Text Editor",
+						"summary": "Edit plain text inline",
+						"description": "Edit plain text files directly in preview."
+					}
+				},
+				"logo": "./logo.svg",
+				"connectivity": "offline"
+			}`),
+		},
+	}
+
+	userDir := t.TempDir()
+	// 模拟历史已安装的内置扩展（尚未携带 summary 与 locales）
+	legacyDir := filepath.Join(userDir, "builtin.document-editor")
+	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "builtin.document-editor",
+		"name": "纯文本编辑",
+		"version": "0.1.9",
+		"description": "旧版本描述",
+		"connectivity": "offline"
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(ServiceOptions{
+		BuiltinManifestFS: builtinFS,
+		UserDir:           userDir,
+	})
+	list := svc.List()
+	if len(list) != 1 {
+		t.Fatalf("expected 1 extension, got %d", len(list))
+	}
+	got := list[0].Manifest
+	if got.Summary != "在预览中直接编辑纯文本，支持自动保存" {
+		t.Fatalf("expected fallback summary from builtin catalog, got %q", got.Summary)
+	}
+	if got.Locales["en"].Name != "Text Editor" {
+		t.Fatalf("expected fallback en locale from builtin catalog, got %+v", got.Locales)
+	}
+
+	// 验证 cloneExtensionState 深拷贝 locales（修改返回值不影响内部状态）
+	got.Locales["en"] = ManifestLocale{Name: "Mutated"}
+	listAgain := svc.List()
+	if listAgain[0].Manifest.Locales["en"].Name != "Text Editor" {
+		t.Fatalf("expected cloned locales to isolate internal state, got %+v", listAgain[0].Manifest.Locales)
+	}
+
+	// 验证非法 locale key 被拒绝
+	invalid := Manifest{
+		SchemaVersion: 1,
+		ID:            "third.bad-locale",
+		Name:          "Bad",
+		Version:       "0.1.0",
+		Description:   "desc",
+		Connectivity:  ConnectivityOffline,
+		Locales: map[string]ManifestLocale{
+			"zh CN": {Name: "bad key"},
+		},
+	}
+	if err := validateManifest(invalid, ""); err == nil {
+		t.Fatal("expected validateManifest to reject locale key containing whitespace")
 	}
 }

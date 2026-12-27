@@ -49,10 +49,15 @@ describe('code-editor language coverage & manifest parity', () => {
     expect(manifest.id).toBe('builtin.code-editor')
   })
 
-  it('lists every supported extension from manifest.frontend.preview.arg1 in manifest.description', () => {
-    const arg1 = manifest.frontend.preview.arg1
-    const mentioned = manifest.description.match(/\.[a-z0-9]+/gi) ?? []
-    expect(new Set(mentioned.map(ext => ext.toLowerCase()))).toEqual(new Set(arg1.map(ext => ext.toLowerCase())))
+  it('declares localized manifest summary and description metadata for zh-CN and en', () => {
+    expect(manifest.summary.trim().length).toBeGreaterThan(0)
+    expect(manifest.description.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales['zh-CN'].name.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales['zh-CN'].summary.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales['zh-CN'].description.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales.en.name.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales.en.summary.trim().length).toBeGreaterThan(0)
+    expect(manifest.locales.en.description.trim().length).toBeGreaterThan(0)
   })
 
   it('resolves language ids across casings, paths, queries, and Dockerfile fallback', () => {

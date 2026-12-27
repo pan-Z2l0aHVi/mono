@@ -1,18 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="paper" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#F2F2F7"/>
+    <linearGradient id="t3-top" x1="64" y1="0" x2="64" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD84D"/>
+      <stop offset="100%" stop-color="#F5B700"/>
     </linearGradient>
-    <linearGradient id="header" x1="32" y1="0" x2="32" y2="19" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFD60A"/>
-      <stop offset="1" stop-color="#FFCA00"/>
+    <linearGradient id="t3-paper" x1="64" y1="36" x2="64" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F3F4F6"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" fill="url(#paper)"/>
-  <rect width="64" height="19" fill="url(#header)"/>
-  <line x1="0" y1="22.5" x2="64" y2="22.5" stroke="#D1D1D6" stroke-width="1" stroke-dasharray="2.5 2.5"/>
-  <rect x="12" y="30" width="40" height="2" rx="1" fill="#D1D1D6"/>
-  <rect x="12" y="39" width="40" height="2" rx="1" fill="#D1D1D6"/>
-  <rect x="12" y="48" width="26" height="2" rx="1" fill="#D1D1D6"/>
+  <rect width="128" height="128" fill="url(#t3-paper)"/>
+  <rect width="128" height="36" fill="url(#t3-top)"/>
+  <rect x="0" y="36" width="128" height="3" fill="#E5E7EB" fill-opacity="0.7"/>
+  <rect x="20" y="54" width="54" height="7" rx="3.5" fill="#1F2937" fill-opacity="0.82"/>
+  <rect x="20" y="73" width="88" height="5.5" rx="2.75" fill="#9CA3AF" fill-opacity="0.55"/>
+  <rect x="20" y="89" width="88" height="5.5" rx="2.75" fill="#9CA3AF" fill-opacity="0.45"/>
+  <rect x="20" y="105" width="60" height="5.5" rx="2.75" fill="#F59E0B" fill-opacity="0.75"/>
 </svg>

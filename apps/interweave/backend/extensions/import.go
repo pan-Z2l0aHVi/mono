@@ -33,7 +33,13 @@ type normalizedZipEntry struct {
 	relPath string
 }
 
-// ImportPackage 校验并从本地 .zip 包原子导入第三方扩展，导入成功后默认启用。
+type manifestValidationOptions struct {
+	allowBuiltinEntries     bool
+	allowMissingBuiltinLogo bool
+	expectedID              string
+}
+
+// ImportPackage 校验并从本地 .zip 包原子导入第三方扩展，导入成功后直接处于已安装启用态。
 //
 // 行为契约：
 //   - 与内置扩展 ID 冲突时无论 overwrite 真假均硬拦截，返回 ErrBuiltinExtensionConflict；
@@ -91,7 +97,10 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 		return ImportPackageResult{}, err
 	}
 
-	manifest, err := loadAndValidateImportedManifest(stagingDir)
+	manifest, err := loadAndValidateManifest(stagingDir, manifestValidationOptions{
+		allowBuiltinEntries:     false,
+		allowMissingBuiltinLogo: false,
+	})
 	if err != nil {
 		return ImportPackageResult{}, err
 	}
@@ -101,6 +110,10 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 	}
 
 	s.mu.Lock()
+	if _, busy := s.installing[manifest.ID]; busy {
+		s.mu.Unlock()
+		return ImportPackageResult{}, fmt.Errorf("%w: %s", ErrInstallInProgress, manifest.ID)
+	}
 	existing, exists := s.states[manifest.ID]
 	if exists && existing.Source == SourceBuiltin {
 		s.mu.Unlock()
@@ -130,9 +143,10 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 	committed = true
 
 	installed := ExtensionState{
-		Manifest: manifest,
-		Source:   SourceThirdParty,
-		Enabled:  true,
+		Manifest:  manifest,
+		Source:    SourceThirdParty,
+		Installed: true,
+		Enabled:   true,
 	}
 	s.states[manifest.ID] = installed
 	s.revision++
@@ -147,6 +161,7 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 			Revision: rev,
 			Payload: map[string]any{
 				"id":          manifest.ID,
+				"installed":   true,
 				"enabled":     true,
 				"overwritten": overwritten,
 			},
@@ -347,7 +362,7 @@ func extractSingleZipEntry(f *zip.File, destPath string, limit int64) (int64, er
 	return written, nil
 }
 
-func loadAndValidateImportedManifest(stagingDir string) (Manifest, error) {
+func loadAndValidateManifest(stagingDir string, opts manifestValidationOptions) (Manifest, error) {
 	manifestPath := filepath.Join(stagingDir, "manifest.json")
 	raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to stagingDir
 	if err != nil {
@@ -361,10 +376,16 @@ func loadAndValidateImportedManifest(stagingDir string) (Manifest, error) {
 	if err := validateManifest(m, ""); err != nil {
 		return Manifest{}, fmt.Errorf("%w: %v", ErrInvalidManifest, err)
 	}
+	if expectedID := strings.TrimSpace(opts.expectedID); expectedID != "" && m.ID != expectedID {
+		return Manifest{}, fmt.Errorf("%w: expected manifest id %q, got %q", ErrInvalidManifest, expectedID, m.ID)
+	}
 
 	for slot, cfg := range m.Frontend {
 		trimmedEntry := strings.TrimSpace(cfg.Entry)
 		if strings.HasPrefix(strings.ToLower(trimmedEntry), "builtin:") {
+			if opts.allowBuiltinEntries {
+				continue
+			}
 			return Manifest{}, fmt.Errorf("%w: third-party frontend slot %q cannot use builtin entry", ErrDisallowedEntry, slot)
 		}
 		cleanEntry, err := sanitizeAssetEntry(trimmedEntry)
@@ -385,7 +406,7 @@ func loadAndValidateImportedManifest(stagingDir string) (Manifest, error) {
 		if err != nil {
 			return Manifest{}, fmt.Errorf("%w: logo path %q is disallowed", ErrDisallowedEntry, m.Logo)
 		}
-		if err := ensureStagingRegularFile(stagingDir, cleanLogo); err != nil {
+		if err := ensureStagingRegularFile(stagingDir, cleanLogo); err != nil && !opts.allowMissingBuiltinLogo {
 			return Manifest{}, fmt.Errorf("%w: logo %q not found", ErrMissingExtensionAsset, m.Logo)
 		}
 	}

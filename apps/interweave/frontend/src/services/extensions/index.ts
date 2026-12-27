@@ -4,6 +4,7 @@ import {
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
+  type ExtensionManifestLocale,
   type ExtensionModule,
   type ExtensionMountFn,
   type ExtensionMountHandle,
@@ -13,9 +14,11 @@ import {
   type ExtensionTheme,
   type ExtensionThemeTokens,
   type FrontendSlotConfig,
+  type ResolvedExtensionManifestText,
   type ResourceTextDocument,
   type WriteResourceTextInput,
-  type WriteResourceTextResult
+  type WriteResourceTextResult,
+  resolveExtensionManifestText
 } from '@greypan/interweave-extension-sdk'
 import { Dialogs, Events } from '@wailsio/runtime'
 
@@ -36,6 +39,7 @@ export {
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
+  type ExtensionManifestLocale,
   type ExtensionModule,
   type ExtensionMountFn,
   type ExtensionMountHandle,
@@ -45,9 +49,23 @@ export {
   type ExtensionTheme,
   type ExtensionThemeTokens,
   type FrontendSlotConfig,
+  type ResolvedExtensionManifestText,
   type ResourceTextDocument,
   type WriteResourceTextInput,
-  type WriteResourceTextResult
+  type WriteResourceTextResult,
+  resolveExtensionManifestText
+}
+
+export interface ExtensionInstallProgressPayload {
+  id: string
+  downloaded: number
+  total: number
+  percent: number
+}
+
+export interface ExtensionUninstalledPayload {
+  id: string
+  source: ExtensionSource
 }
 
 export type ImportExtensionResult =
@@ -66,6 +84,8 @@ export interface ExtensionsRuntime {
   readonly isAvailable: boolean
   list(): Promise<ExtensionState[]>
   setEnabled(id: string, enabled: boolean): Promise<void>
+  installBuiltin(id: string): Promise<ExtensionState>
+  uninstall(id: string): Promise<void>
   chooseExtensionPackage(): Promise<string | null>
   importPackage(zipPath: string, overwrite?: boolean, expectedId?: string): Promise<ImportExtensionResult>
   invoke<T = unknown>(extensionId: string, action: string, payload?: unknown): Promise<T>
@@ -75,6 +95,26 @@ export interface ExtensionsRuntime {
   loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule>
 }
 
+function normalizeManifestLocales(
+  raw?: Record<string, { name?: string; summary?: string; description?: string } | undefined>
+): Record<string, ExtensionManifestLocale> | undefined {
+  if (!raw) return undefined
+  const entries = Object.entries(raw).filter(
+    (entry): entry is [string, { name?: string; summary?: string; description?: string }] => Boolean(entry[1])
+  )
+  if (entries.length === 0) return undefined
+  return Object.fromEntries(
+    entries.map(([locale, value]) => [
+      locale,
+      {
+        name: value.name || undefined,
+        summary: value.summary || undefined,
+        description: value.description || undefined
+      }
+    ])
+  )
+}
+
 function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
   const connectivity: ExtensionConnectivity = dto.connectivity === 'online' ? 'online' : 'offline'
   return {
@@ -82,7 +122,9 @@ function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
     id: dto.id,
     name: dto.name,
     version: dto.version,
+    summary: dto.summary || undefined,
     description: dto.description,
+    locales: normalizeManifestLocales(dto.locales),
     logo: dto.logo || undefined,
     connectivity,
     frontend: dto.frontend
@@ -96,10 +138,12 @@ function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
 
 function normalizeState(dto: ExtensionStateDTO): ExtensionState {
   const source: ExtensionSource = dto.source === 'third-party' ? 'third-party' : 'builtin'
+  const installed = Boolean(dto.installed)
   return {
     manifest: normalizeManifest(dto.manifest),
     source,
-    enabled: Boolean(dto.enabled)
+    installed,
+    enabled: installed && Boolean(dto.enabled)
   }
 }
 
@@ -142,6 +186,21 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     if (!this.isAvailable) return
     await ExtensionsService.SetEnabled(id, enabled)
+  }
+
+  async installBuiltin(id: string): Promise<ExtensionState> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    const dto = await ExtensionsService.InstallBuiltin(id)
+    return normalizeState(dto)
+  }
+
+  async uninstall(id: string): Promise<void> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    await ExtensionsService.Uninstall(id)
   }
 
   async chooseExtensionPackage(): Promise<string | null> {

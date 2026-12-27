@@ -46,13 +46,22 @@ type BackendConfig struct {
 	Entry string `json:"entry"`
 }
 
+// ManifestLocale 描述单个语种下的扩展清单本地化文案，由扩展自行提供。
+type ManifestLocale struct {
+	Name        string `json:"name,omitempty"`
+	Summary     string `json:"summary,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
 // Manifest 是扩展根目录 manifest.json 的强类型表示。
 type Manifest struct {
 	SchemaVersion int                           `json:"schemaVersion"`
 	ID            string                        `json:"id"`
 	Name          string                        `json:"name"`
 	Version       string                        `json:"version"`
+	Summary       string                        `json:"summary,omitempty"`
 	Description   string                        `json:"description"`
+	Locales       map[string]ManifestLocale     `json:"locales,omitempty"`
 	Logo          string                        `json:"logo,omitempty"`
 	Connectivity  Connectivity                  `json:"connectivity"`
 	Frontend      map[string]FrontendSlotConfig `json:"frontend,omitempty"`
@@ -60,10 +69,12 @@ type Manifest struct {
 }
 
 // ExtensionState 是暴露给前端的单个扩展完整运行态。
+// 两态模型下已安装即启用（Installed == Enabled）。
 type ExtensionState struct {
-	Manifest Manifest `json:"manifest"`
-	Source   Source   `json:"source"`
-	Enabled  bool     `json:"enabled"`
+	Manifest  Manifest `json:"manifest"`
+	Source    Source   `json:"source"`
+	Installed bool     `json:"installed"`
+	Enabled   bool     `json:"enabled"`
 }
 
 // ExtensionEvent 是通过 extensions:event 推送给前端的统一事件载荷。
@@ -71,6 +82,14 @@ type ExtensionEvent struct {
 	Action   string `json:"action"`
 	Revision uint64 `json:"revision"`
 	Payload  any    `json:"payload"`
+}
+
+// InstallProgressPayload 描述内置扩展从 GitHub Releases 下载时的进度事件载荷。
+type InstallProgressPayload struct {
+	ID         string `json:"id"`
+	Downloaded int64  `json:"downloaded"`
+	Total      int64  `json:"total"`
+	Percent    int    `json:"percent"`
 }
 
 // ImportStatus 表示扩展包导入的结果状态。
@@ -126,6 +145,7 @@ type ResourceFileResolver interface {
 var (
 	ErrInvalidExtensionID       = errors.New("invalid extension id")
 	ErrExtensionNotFound        = errors.New("extension not found")
+	ErrExtensionNotInstalled    = errors.New("EXTENSION_NOT_INSTALLED: extension is not installed")
 	ErrExtensionDisabled        = errors.New("extension is disabled")
 	ErrBackendNotFound          = errors.New("extension backend is not configured")
 	ErrResourceNotFound         = errors.New("resource not found")
@@ -142,4 +162,11 @@ var (
 	ErrMissingExtensionAsset    = errors.New("EXTENSION_IMPORT_MISSING_ASSET: declared extension asset is missing")
 	ErrDisallowedEntry          = errors.New("EXTENSION_IMPORT_DISALLOWED_ENTRY: disallowed extension entry")
 	ErrImportTargetMismatch     = errors.New("EXTENSION_IMPORT_TARGET_MISMATCH: extension package id changed before overwrite")
+	ErrNotBuiltinExtension      = errors.New("EXTENSION_INSTALL_NOT_BUILTIN: extension is not a builtin extension")
+	ErrInstallInProgress        = errors.New("EXTENSION_INSTALL_IN_PROGRESS: extension installation is already in progress")
+	ErrReleaseNotFound          = errors.New("EXTENSION_INSTALL_RELEASE_NOT_FOUND: no published release found for extension")
+	ErrReleaseAssetNotFound     = errors.New("EXTENSION_INSTALL_ASSET_NOT_FOUND: no compatible zip asset found in release")
+	ErrReleaseRateLimited       = errors.New("EXTENSION_INSTALL_RATE_LIMITED: github api rate limit exceeded")
+	ErrReleaseChecksumMismatch  = errors.New("EXTENSION_INSTALL_CHECKSUM_MISMATCH: downloaded package checksum mismatch")
+	ErrReleaseNetwork           = errors.New("EXTENSION_INSTALL_NETWORK_ERROR: failed to download extension release")
 )
