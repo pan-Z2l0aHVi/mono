@@ -38,3 +38,21 @@
   height: auto;
   padding: var(--wui-space-1, 4px) 0;
 }
+
+/*
+ * WebKit 下状态态 backdrop 提亮收敛（原因与系数见 classes/glass.css）：成员按钮在
+ * Light DOM 的 slot 里，Shadow DOM 的 :host(:has(...)) 在 Chromium 不命中，因此由组件只在
+ * 指针实际悬停或按压启用成员时同步 data-wui-glass-hover / data-wui-glass-active；空白区与
+ * 禁用成员不会误改轨道提亮。回收容器提亮后成员上的 4%/10% 透明状态层才能按原色显色。
+ */
+@media (hover: hover) and (pointer: fine) {
+  :host([data-wui-glass-hover]) .wui-button-group-inner.wui-glass {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+}
+
+:host([data-wui-glass-active]) .wui-button-group-inner.wui-glass {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
+}

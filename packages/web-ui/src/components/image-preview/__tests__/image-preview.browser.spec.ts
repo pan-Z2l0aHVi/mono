@@ -350,6 +350,35 @@ describe('imagePreview 命令式 API（浏览器）', () => {
     await handle.closed
   })
 
+  it('toolbar 内 ghost 按钮悬停/按压时收敛玻璃提亮', async () => {
+    const { handle, host } = await openPreview({ toolbar: true })
+    const readBrightness = (el: HTMLElement) => {
+      const filter = getComputedStyle(el).backdropFilter
+      const match = /brightness\(([-\d.]+)\)/.exec(filter)
+      if (!match) throw new Error(`backdrop-filter 应包含可解析的 brightness：${filter}`)
+      return Number(match[1])
+    }
+
+    try {
+      const toolbar = query<HTMLElement>(host.shadowRoot, '.wui-image-preview-toolbar')
+      const button = query<HTMLElement>(toolbar, 'web-ui-button:not([disabled])')
+      expect(readBrightness(toolbar)).toBeCloseTo(1.06, 2)
+
+      await userEvent.hover(button)
+      expect(readBrightness(toolbar)).toBeCloseTo(1.06 * 0.943, 3)
+
+      await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+      expect(readBrightness(toolbar)).toBeCloseTo(1.06 * 0.943, 3)
+      await userEvent.pointer([{ target: button, keys: '[/MouseLeft]' }])
+
+      await userEvent.hover(toolbar)
+      expect(readBrightness(toolbar)).toBeCloseTo(1.06, 2)
+    } finally {
+      handle.close()
+      await handle.closed
+    }
+  })
+
   it('放大后拖拽平移并释放不关闭 overlay', async () => {
     const { handle, host } = await openPreview()
     const image = currentImage(host)

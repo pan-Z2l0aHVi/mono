@@ -292,6 +292,19 @@ dialog::backdrop {
   -webkit-touch-callout: none;
 }
 
+/* toolbar 复用 .wui-glass，内部 ghost 按钮的透明状态层需要同源收紧 backdrop 提亮。 */
+@media (hover: hover) and (pointer: fine) {
+  .wui-image-preview-toolbar.wui-glass:has(web-ui-button:not([disabled]):hover) {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+}
+
+.wui-image-preview-toolbar.wui-glass:has(web-ui-button:not([disabled]):active) {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
+}
+
 .wui-image-preview-toolbar-divider {
   flex: none;
 

@@ -106,11 +106,22 @@
   :host(:not([disabled])) .select-trigger:hover {
     background-color: var(--wui-select-bg-hover);
   }
+
+  :host(:not([disabled])) .select-trigger.wui-glass:hover {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-hover));
+  }
 }
 
 :host(:not([disabled])) .select-trigger:active,
 :host([open]:not([disabled])) .select-trigger {
   background-color: var(--wui-select-bg-active);
+}
+
+:host(:not([disabled])) .select-trigger.wui-glass:active,
+:host([open]:not([disabled])) .select-trigger.wui-glass {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
 }
 
 .select-trigger[data-custom-trigger] {

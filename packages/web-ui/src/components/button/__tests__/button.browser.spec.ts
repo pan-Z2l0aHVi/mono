@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { resetPointerFocusState } from '@/shared/focus/pointer-focus'
-import { flush, mountElement, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
+import { flush, mountElement, pollUntil, query, queryA11y, waitForUpdate } from '@/shared/test-utils'
 
 import type { WebUiButton } from '..'
 import buttonStyleCss from '../style.css?raw'
@@ -146,6 +146,122 @@ describe('WebUiButton 组件（浏览器）', () => {
 
     await userEvent.hover(explicitGlass)
     expect(implicitHoverBg).toBe(getComputedStyle(explicitInner).backgroundColor)
+  })
+
+  it.each([
+    ['light', 1.06],
+    ['dark', 1.02]
+  ] as const)(
+    '%s glass 的 hover/active 会按比例收回收敛的 backdrop 提亮，避免 WebKit 过曝洗白状态层',
+    async (appearance, restBrightness) => {
+      const theme = document.createElement('web-ui-theme')
+      theme.setAttribute('appearance', appearance)
+      theme.setAttribute('motion', 'reduced')
+      theme.style.padding = '64px'
+      const button = document.createElement('web-ui-button')
+      button.textContent = 'Glass'
+      const primary = document.createElement('web-ui-button')
+      primary.variant = 'primary'
+      primary.textContent = 'Primary'
+      const outside = document.createElement('div')
+      outside.textContent = 'Outside'
+      outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+      theme.append(button, primary, outside)
+      document.body.append(theme)
+      await Promise.all([waitForUpdate(theme), waitForUpdate(button), waitForUpdate(primary)])
+
+      const inner = query<HTMLButtonElement>(button.shadowRoot, 'button')
+      const readBrightness = (el: HTMLElement) => {
+        const filter = getComputedStyle(el).backdropFilter
+        const match = /brightness\(([-\d.]+)\)/.exec(filter)
+        if (!match) throw new Error(`backdrop-filter 应包含可解析的 brightness：${filter}`)
+        return Number(match[1])
+      }
+
+      await userEvent.hover(outside)
+      const restingBrightness = readBrightness(inner)
+      expect(restingBrightness).toBeCloseTo(restBrightness, 2)
+      expect(getComputedStyle(query(primary.shadowRoot, 'button')).backdropFilter).toBe('none')
+
+      await userEvent.hover(button)
+      expect(readBrightness(inner)).toBeCloseTo(restBrightness * 0.962, 3)
+      expect(getComputedStyle(query(primary.shadowRoot, 'button')).backdropFilter).toBe('none')
+
+      await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+      expect(readBrightness(inner)).toBeCloseTo(restBrightness * 0.943, 3)
+      await userEvent.pointer([{ target: button, keys: '[/MouseLeft]' }])
+      await userEvent.hover(outside)
+      expect(readBrightness(inner)).toBeCloseTo(restBrightness, 2)
+    }
+  )
+
+  it('button-group 仅在启用成员悬停/按压时收敛容器 backdrop 提亮，禁用成员与空白区不误触发', async () => {
+    const theme = document.createElement('web-ui-theme')
+    theme.setAttribute('appearance', 'light')
+    theme.setAttribute('motion', 'reduced')
+    theme.style.padding = '64px'
+    const group = document.createElement('web-ui-button-group')
+    const button = document.createElement('web-ui-button')
+    button.textContent = 'Glass'
+    const disabled = document.createElement('web-ui-button')
+    disabled.textContent = 'Disabled'
+    disabled.disabled = true
+    group.append(button, disabled)
+    const outside = document.createElement('div')
+    outside.textContent = 'Outside'
+    outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+    theme.append(group, outside)
+    document.body.append(theme)
+    await Promise.all([waitForUpdate(theme), waitForUpdate(group), waitForUpdate(button), waitForUpdate(disabled)])
+
+    const track = query<HTMLElement>(group.shadowRoot, '.wui-button-group-inner')
+    const readBrightness = () => {
+      const filter = getComputedStyle(track).backdropFilter
+      const match = /brightness\(([-\d.]+)\)/.exec(filter)
+      if (!match) throw new Error(`backdrop-filter 应包含可解析的 brightness：${filter}`)
+      return Number(match[1])
+    }
+
+    await userEvent.hover(outside)
+    const resting = readBrightness()
+    expect(resting).toBeCloseTo(1.06, 2)
+
+    await userEvent.hover(disabled)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+    expect(readBrightness()).toBeCloseTo(resting, 2)
+
+    await userEvent.hover(group)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+    expect(readBrightness()).toBeCloseTo(resting, 2)
+
+    await userEvent.pointer([{ target: group, keys: '[MouseLeft>]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
+    expect(readBrightness()).toBeCloseTo(resting, 2)
+    await userEvent.pointer([{ target: group, keys: '[/MouseLeft]' }])
+
+    await userEvent.hover(button)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(true)
+    const hover = readBrightness()
+    expect(hover).toBeCloseTo(resting * 0.943, 3)
+
+    button.disabled = true
+    await waitForUpdate(button)
+    await pollUntil(() => !group.hasAttribute('data-wui-glass-hover'), '成员禁用后应撤销悬停收敛')
+    expect(readBrightness()).toBeCloseTo(resting, 2)
+
+    button.disabled = false
+    await waitForUpdate(button)
+    await pollUntil(() => group.hasAttribute('data-wui-glass-hover'), '成员恢复启用且指针停留时应恢复悬停收敛')
+    expect(readBrightness()).toBeCloseTo(resting * 0.943, 3)
+
+    await userEvent.pointer([{ target: button, keys: '[MouseLeft>]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(true)
+    expect(readBrightness()).toBeCloseTo(resting * 0.943, 3)
+    await userEvent.pointer([{ target: button, keys: '[/MouseLeft]' }])
+    await userEvent.hover(outside)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
+    expect(readBrightness()).toBeCloseTo(resting, 2)
   })
 
   it('接受裸 px 数值与带单位的 CSS 长度，并保持 icon button 正方形', async () => {
