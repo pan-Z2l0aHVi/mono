@@ -1165,7 +1165,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
   })
 
-  it('顶栏界面偏好 Popover 收纳强调色与动效，支持 badge 圆点同步、等宽 segmented、落盘与搜索互斥', async () => {
+  it('顶栏界面偏好 Popover 收纳强调色与动效，支持 badge 圆点同步、自适应宽度 segmented、落盘与搜索互斥', async () => {
     await mountAppShell()
 
     const theme = document.querySelector<WebUiTheme>('web-ui-theme')!

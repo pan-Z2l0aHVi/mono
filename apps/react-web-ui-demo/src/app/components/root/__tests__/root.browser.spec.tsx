@@ -1160,7 +1160,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
   })
 
-  it('顶栏界面偏好 Popover 收纳强调色与动效，支持 badge 圆点同步、等宽 segmented、落盘与搜索互斥', async () => {
+  it('顶栏界面偏好 Popover 收纳强调色与动效，支持 badge 圆点同步、自适应宽度 segmented、落盘与搜索互斥', async () => {
     await mountAppShell()
 
     const theme = document.querySelector<WebUiTheme>('web-ui-theme')!
@@ -1208,6 +1208,11 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     expect(segTriggers).toHaveLength(3)
     const segWidths = segTriggers.map(el => el.getBoundingClientRect().width)
     expect(segWidths[0]).toBeGreaterThan(segWidths[1])
+    for (const segTrigger of segTriggers) {
+      const inner = segTrigger.shadowRoot?.querySelector<HTMLElement>('.wui-segmented-trigger')
+      expect(inner).toBeTruthy()
+      expect(inner!.scrollWidth).toBeLessThanOrEqual(inner!.clientWidth + 1)
+    }
 
     await act(async () => {
       await userEvent.click(segTriggers[2]!)

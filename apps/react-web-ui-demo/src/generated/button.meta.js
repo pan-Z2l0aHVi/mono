@@ -238,7 +238,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>--wui-button-bg-active</code>" },
-      { label: 'td', content: "Pressed background color, effective on <code>:active</code> when not disabled and regardless of pointer device; for primary / secondary it is derived from <code>--wui-button-bg</code>, for danger from <code>--wui-button-color</code>." },
+      { label: 'td', content: "Pressed and expanded background color, effective on <code>:active</code> or <code>aria-expanded=\"true\"</code> when not disabled (glass variant also switches to active brightness), regardless of pointer device; for primary / secondary it is derived from <code>--wui-button-bg</code>, for danger from <code>--wui-button-color</code>." },
       { label: 'td', content: "Depends on variant" }
       ]
     },
