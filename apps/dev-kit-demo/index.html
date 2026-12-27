@@ -17,18 +17,22 @@
        * 差异项仅限：挂载点（#app / #root）、默认侧栏宽（240px / 260px）、标题宽、特性网格列数与断点。
        * 仅在骨架节点存在时通过 :has(.app-skel) 接管画布底色，挂载替换后自动失活。
        */
+      .app-skel,
+      .app-skel * {
+        box-sizing: border-box;
+      }
+
       html:has(.app-skel) {
         background: #fff;
       }
 
       .app-skel {
         --sk-bg: #fff;
-        --sk-sidebar: rgb(247 248 252 / 0.82);
+        --sk-sidebar: #f7f8fc;
+        --sk-sidebar-border: rgb(0 0 0 / 0.06);
+        --sk-sidebar-shadow: 0 2px 12px rgb(0 0 0 / 0.03);
         --sk-card: #f5f6fa;
         --sk-block: #ebebf2;
-        --sk-accent: var(--sk-accent-override, #0088fe);
-        --sk-banner-fallback: rgb(0 136 254 / 0.1);
-        --sk-banner-pill: rgb(0 136 254 / 0.22);
         --sk-sidebar-w-default: 260px;
         --sk-w: var(--sk-sidebar-w, var(--sk-sidebar-w-default));
 
@@ -42,50 +46,17 @@
         background: var(--sk-bg);
       }
 
+      .app-skel-block {
+        border-radius: 8px;
+        background: var(--sk-block);
+        animation: app-skel-pulse 1.5s ease-in-out infinite;
+      }
+
       .app-skel-banner {
-        display: grid;
-        grid-template-columns: 24px minmax(0, 1fr) 24px;
         flex: 0 0 auto;
-        gap: 8px;
-        align-items: center;
-
+        width: 100%;
         height: 36px;
-        padding: 0 12px;
-
-        background: var(--sk-banner-fallback);
-      }
-
-      .app-skel-banner-pill {
-        grid-column: 2;
-        justify-self: center;
-
-        width: min(210px, 60%);
-        height: 14px;
-        border-radius: 999px;
-
-        background: var(--sk-banner-pill);
-      }
-
-      .app-skel-banner-close {
-        grid-column: 3;
-        justify-self: end;
-
-        width: 14px;
-        height: 14px;
-        border-radius: 999px;
-
-        background: var(--sk-banner-pill);
-      }
-
-      @supports (background: color-mix(in srgb, red, blue)) {
-        .app-skel-banner {
-          background: color-mix(in srgb, var(--sk-accent) 10%, var(--sk-bg));
-        }
-
-        .app-skel-banner-pill,
-        .app-skel-banner-close {
-          background: color-mix(in srgb, var(--sk-accent) 24%, transparent);
-        }
+        background: var(--sk-block);
       }
 
       .app-skel-shell {
@@ -100,7 +71,7 @@
 
         width: var(--sk-w);
         max-width: 50vw;
-        padding: 8px 0 8px 8px;
+        padding: 8px;
       }
 
       .app-skel-side-card {
@@ -109,9 +80,11 @@
         flex-direction: column;
 
         min-height: 0;
+        border: 1px solid var(--sk-sidebar-border);
         border-radius: 24px;
 
         background: var(--sk-sidebar);
+        box-shadow: var(--sk-sidebar-shadow);
       }
 
       .app-skel-brand {
@@ -232,12 +205,6 @@
         padding: 32px 0;
       }
 
-      .app-skel-block {
-        border-radius: 8px;
-        background: var(--sk-block);
-        animation: app-skel-pulse 1.5s ease-in-out infinite;
-      }
-
       .app-skel-logo {
         width: 112px;
         height: 112px;
@@ -339,7 +306,6 @@
       @media (width >= 640px) {
         .app-skel-banner {
           height: 40px;
-          padding: 0 16px;
         }
 
         .app-skel-content {
@@ -420,12 +386,11 @@
 
         html:not([data-skel-theme='light']) .app-skel {
           --sk-bg: #111113;
-          --sk-sidebar: rgb(26 26 29 / 0.84);
+          --sk-sidebar: rgb(26 26 29 / 0.92);
+          --sk-sidebar-border: rgb(255 255 255 / 0.08);
+          --sk-sidebar-shadow: 0 2px 12px rgb(0 0 0 / 0.24);
           --sk-card: #1a1a1e;
           --sk-block: #28282c;
-          --sk-accent: var(--sk-accent-override, #0a84ff);
-          --sk-banner-fallback: rgb(10 132 255 / 0.12);
-          --sk-banner-pill: rgb(10 132 255 / 0.28);
         }
       }
 
@@ -435,12 +400,11 @@
 
       html[data-skel-theme='dark'] .app-skel {
         --sk-bg: #111113;
-        --sk-sidebar: rgb(26 26 29 / 0.84);
+        --sk-sidebar: rgb(26 26 29 / 0.92);
+        --sk-sidebar-border: rgb(255 255 255 / 0.08);
+        --sk-sidebar-shadow: 0 2px 12px rgb(0 0 0 / 0.24);
         --sk-card: #1a1a1e;
         --sk-block: #28282c;
-        --sk-accent: var(--sk-accent-override, #0a84ff);
-        --sk-banner-fallback: rgb(10 132 255 / 0.12);
-        --sk-banner-pill: rgb(10 132 255 / 0.28);
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -478,36 +442,18 @@
           var n = Math.min(400, Math.max(120, parseFloat(sw)))
           root.style.setProperty('--sk-sidebar-w', n + 'px')
         }
-        var accent = readPkgString('theme-accent')
-        if (accent) {
-          var hex = accent.toLowerCase()
-          if (
-            hex === '#a54ca4' ||
-            hex === '#f54096' ||
-            hex === '#ff4b53' ||
-            hex === '#ff8616' ||
-            hex === '#ffbe00' ||
-            hex === '#61bf45' ||
-            hex === '#8c8c8c'
-          ) {
-            root.style.setProperty('--sk-accent-override', hex)
-          }
-        }
       })()
     </script>
   </head>
   <body data-overlayscrollbars-initialize>
     <div id="app">
       <div class="app-skel" aria-hidden="true">
-        <div class="app-skel-banner">
-          <div class="app-skel-banner-pill"></div>
-          <div class="app-skel-banner-close"></div>
-        </div>
+        <div class="app-skel-banner"></div>
         <div class="app-skel-shell">
           <div class="app-skel-side">
             <div class="app-skel-side-card">
               <div class="app-skel-brand">
-                <div class="app-skel-block" style="width: 20px; height: 20px; border-radius: 6px"></div>
+                <div class="app-skel-block" style="width: 20px; height: 20px; border-radius: 999px"></div>
                 <div class="app-skel-block" style="width: 72px; height: 16px; border-radius: 6px"></div>
               </div>
               <div class="app-skel-nav">
