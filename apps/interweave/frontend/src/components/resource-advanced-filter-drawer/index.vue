@@ -96,15 +96,15 @@ const tagStatusSummary = computed(() => {
   return parts.join(' · ')
 })
 
-const INGESTION_ORIGIN_OPTIONS: ReadonlyArray<{ value: IngestionOriginFilter; label: string }> = [
+const ingestionOriginOptions = computed<ReadonlyArray<{ value: IngestionOriginFilter; label: string }>>(() => [
   { value: 'all', label: '全部' },
   { value: 'manual', label: '手动导入' },
   { value: 'sync_folder', label: '自动同步' },
   { value: 'rss', label: 'RSS 订阅' }
-]
+])
 
 const ingestionOriginLabel = computed(
-  () => INGESTION_ORIGIN_OPTIONS.find(option => option.value === props.filterIngestionOrigin)?.label ?? '全部'
+  () => ingestionOriginOptions.value.find(option => option.value === props.filterIngestionOrigin)?.label ?? '全部'
 )
 
 const cardGroupClass = 'overflow-hidden rounded-[20px] bg-(--wui-color-surface) shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
@@ -344,7 +344,7 @@ function handleTagClick(tag: string) {
         <div :class="[cardGroupClass, 'px-4 py-3.5']" data-ingestion-origin-filter-card>
           <div class="flex flex-wrap gap-2" role="group" aria-label="入库方式筛选">
             <TagPill
-              v-for="opt in INGESTION_ORIGIN_OPTIONS"
+              v-for="opt in ingestionOriginOptions"
               :key="opt.value"
               interactive
               :data-ingestion-origin-option="opt.value"

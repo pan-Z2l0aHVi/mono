@@ -147,8 +147,12 @@ func (c *RSSCoordinator) PreviewRSSFeed(ctx context.Context, rawURL string) (cor
 	suggested := deriveSuggestedTagName(fetched.Title, normURL)
 	stdTag, existingTag, tagConflict, inspectErr := c.coreLib.InspectRSSTagName(ctx, suggested)
 	if inspectErr != nil {
-		stdTag = deriveHostFallbackTag(normURL)
-		stdTag, existingTag, tagConflict, _ = c.coreLib.InspectRSSTagName(ctx, stdTag)
+		fallback := deriveHostFallbackTag(normURL)
+		if nextStd, nextExisting, nextConflict, fallbackErr := c.coreLib.InspectRSSTagName(ctx, fallback); fallbackErr == nil {
+			stdTag, existingTag, tagConflict = nextStd, nextExisting, nextConflict
+		} else {
+			stdTag = fallback
+		}
 	}
 
 	title := strings.TrimSpace(fetched.Title)
@@ -395,8 +399,7 @@ func (c *RSSCoordinator) releaseFeedRun(feedID string, run *rssFeedRun) {
 }
 
 func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, preFetched *rss.FetchResult) error {
-	// 注意：若来自 acquireFeedRun，wg.Done 在外层不好漏调，这里统一检查：
-	// startFeedPollAsync 已在 goroutine 顶部 defer c.wg.Done()，RefreshRSSFeed 需在调用处 defer c.wg.Done()。
+	// 调用方通过 startFeedPollAsync / acquireFeedRun 统一执行 wg.Add(1)，并 defer c.releaseFeedRun 配平 wg.Done()。
 	feed, err := c.coreLib.GetRSSFeed(ctx, feedID)
 	if err != nil {
 		return err
@@ -547,7 +550,11 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 			continue
 		}
 		if out.Skipped {
-			// 订阅在写事务期间已被停用或退订，中止剩余条目写入。
+			// 订阅在写事务期间已被停用或退订，先将此前已提交的资源变更通知前端再中止剩余条目写入。
+			if len(addedIDs) > 0 || len(updatedIDs) > 0 {
+				c.coreLib.EmitRSSBatchApplied(feedID, addedIDs, updatedIDs, nil)
+				c.coreLib.NotifyRSSLibraryChanged(core.LibraryChangeScopeTags, append(addedIDs, updatedIDs...))
+			}
 			return nil
 		}
 		if out.Created {

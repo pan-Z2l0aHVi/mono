@@ -108,11 +108,11 @@ const advancedFilterCount = computed(() =>
   })
 )
 
-const INGESTION_ORIGIN_LABELS: Record<Exclude<IngestionOriginFilter, 'all'>, string> = {
+const ingestionOriginLabels = computed<Record<Exclude<IngestionOriginFilter, 'all'>, string>>(() => ({
   manual: '手动导入',
   sync_folder: '自动同步',
   rss: 'RSS 订阅'
-}
+}))
 
 const showAiChipsRow = computed(() => Boolean(props.aiFilter) || props.filterOrigin === 'mcp')
 
@@ -348,7 +348,7 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           v-if="filterIngestionOrigin !== 'all'"
           prefix="入库方式"
           prefix-tone="muted"
-          :label="INGESTION_ORIGIN_LABELS[filterIngestionOrigin]"
+          :label="ingestionOriginLabels[filterIngestionOrigin]"
           :disabled="selectionMode"
           closable
           close-aria-label="移除入库方式筛选"

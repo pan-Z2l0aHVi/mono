@@ -1992,6 +1992,7 @@ msgid "标签 {0}（未选中）"
 msgstr "标签 {0}（未选中）"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "全部"
 msgstr "全部"
@@ -3279,6 +3280,8 @@ msgstr "持续监听本地目录并同步新增与变更文件"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "RSS 订阅"
 msgstr "RSS 订阅"
 
@@ -3500,3 +3503,13 @@ msgstr "每 6 小时"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "每 24 小时"
 msgstr "每 24 小时"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "手动导入"
+msgstr "手动导入"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
+msgid "自动同步"
+msgstr "自动同步"
