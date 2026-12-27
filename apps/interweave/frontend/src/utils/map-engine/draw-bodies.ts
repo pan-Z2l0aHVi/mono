@@ -1351,10 +1351,21 @@ export function drawStars(
   }
 
   if (lod !== 'micro') {
-    // macro/meso：同色号、同强调态与同描边档位的恒星合批成单条 path，避免万级 save/restore 与逐颗渐变。
+    // macro/meso：同色号、同强调态与同细节档位的恒星合批成单条 path，避免万级 save/restore 与逐颗渐变；
+    // 中缩放档仍以廉价的同心高光/内缘描边保留光球立体感。
     const buckets = new Map<
       string,
-      { fill: string; haloFill: string; innerFill: string; strokeFill: string | null; dim: boolean; pts: number[] }
+      {
+        fill: string
+        haloFill: string
+        innerFill: string
+        strokeFill: string | null
+        highlightFill: string | null
+        rimFill: string | null
+        rimWidth: number
+        dim: boolean
+        pts: number[]
+      }
     >()
     const detailed: RenderStar[] = []
     for (const s of visibleStars) {
@@ -1369,14 +1380,21 @@ export function drawStars(
       const spec = getNodeColorSpec(theme, s.color)
       const dim = hl.hasActive
       const outline = s.radius * zoom >= 6
-      const key = `${s.color}|${dim ? 1 : 0}|${outline ? 1 : 0}`
+      const lit = s.radius * zoom >= 3.5
+      // 描边宽度量化到 1/4 px 档位，避免连续半径把合批桶打散成上千个。
+      const rimWidth = s.radius * zoom >= 7 ? Math.round(Math.max(0.65, s.radius * 0.04) * 4) / 4 : 0
+      const key = `${s.color}|${dim ? 1 : 0}|${outline ? 1 : 0}|${lit ? 1 : 0}|${rimWidth.toFixed(2)}`
       let bucket = buckets.get(key)
       if (!bucket) {
+        const hotCenter = mixHex(spec.fill, '#ffffff', isDark ? 0.44 : 0.42)
         bucket = {
           fill: spec.fill,
           haloFill: hexToRgba(spec.fill, isDark ? 0.1 : 0.08),
           innerFill: hexToRgba(isDark ? spec.ring : spec.fill, isDark ? 0.2 : 0.16),
           strokeFill: outline ? hexToRgba(isDark ? spec.ring : spec.stroke, isDark ? 0.24 : 0.2) : null,
+          highlightFill: lit ? hexToRgba(hotCenter, 0.5) : null,
+          rimFill: rimWidth > 0 ? (isDark ? hexToRgba(spec.ring, 0.32) : 'rgba(255, 255, 255, 0.38)') : null,
+          rimWidth,
           dim,
           pts: []
         }
@@ -1421,6 +1439,33 @@ export function drawStars(
         ctx.arc(x, y, rr, 0, Math.PI * 2)
       }
       ctx.fill()
+
+      if (bucket.highlightFill) {
+        ctx.fillStyle = bucket.highlightFill
+        ctx.beginPath()
+        for (let i = 0; i < bucket.pts.length; i += 3) {
+          const x = bucket.pts[i]! - bucket.pts[i + 2]! * 0.18
+          const y = bucket.pts[i + 1]! - bucket.pts[i + 2]! * 0.18
+          const rr = bucket.pts[i + 2]! * 0.55
+          ctx.moveTo(x + rr, y)
+          ctx.arc(x, y, rr, 0, Math.PI * 2)
+        }
+        ctx.fill()
+      }
+
+      if (bucket.rimFill) {
+        ctx.strokeStyle = bucket.rimFill
+        ctx.lineWidth = bucket.rimWidth
+        ctx.beginPath()
+        for (let i = 0; i < bucket.pts.length; i += 3) {
+          const x = bucket.pts[i]!
+          const y = bucket.pts[i + 1]!
+          const rr = bucket.pts[i + 2]! - bucket.rimWidth * 0.5
+          ctx.moveTo(x + rr, y)
+          ctx.arc(x, y, rr, 0, Math.PI * 2)
+        }
+        ctx.stroke()
+      }
 
       if (bucket.strokeFill) {
         ctx.strokeStyle = bucket.strokeFill

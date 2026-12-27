@@ -442,4 +442,86 @@ describe('DetailDrawer', () => {
       mounted.close()
     }
   })
+
+  it('多来源资源仍保留非首选来源的更换入口，并回传对应的来源对象', async () => {
+    const fileSource: ResourceSourceView = {
+      id: 'source-file',
+      type: 'file',
+      location: '/tmp/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: '/resource-media/source-file',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const urlSource: ResourceSourceView = {
+      id: 'source-url',
+      type: 'url',
+      location: 'https://example.com/sample.png',
+      available: true,
+      isPreferred: false,
+      orderIndex: 1,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ preferred: fileSource, sources: [fileSource, urlSource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { onReplaceSource })
+    try {
+      await nextTick()
+      const buttons = [...mounted.host.querySelectorAll<WebUiButton>('.detail-replace-source')]
+      expect(buttons).toHaveLength(2)
+      const secondary = buttons.find(button => button.textContent?.trim() === '更换')
+      expect(secondary).toBeDefined()
+      expect(secondary?.querySelector('web-ui-icon')).toBeNull()
+      secondary!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(urlSource)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('多来源资源的非首选空来源也可单独更换，不抢占首选标题行入口', async () => {
+    const fileSource: ResourceSourceView = {
+      id: 'source-file',
+      type: 'file',
+      location: '/tmp/sample.png',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: '/resource-media/source-file',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const emptySource: ResourceSourceView = {
+      id: 'source-empty',
+      type: 'url',
+      location: '',
+      available: false,
+      isPreferred: false,
+      orderIndex: 1,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ preferred: fileSource, sources: [fileSource, emptySource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { onReplaceSource })
+    try {
+      await nextTick()
+      const emptyCard = mounted.host.querySelector('[data-testid="detail-empty-source"]')!
+      const emptyReplace = emptyCard.querySelector<WebUiButton>('.detail-replace-source')
+      expect(emptyReplace).not.toBeNull()
+      expect(emptyReplace?.textContent?.trim()).toBe('更换')
+      expect(emptyReplace?.querySelector('web-ui-icon')).toBeNull()
+      emptyReplace!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
+      const headerButtons = [...mounted.host.querySelectorAll<WebUiButton>('.detail-replace-source')]
+      expect(headerButtons).toHaveLength(2)
+    } finally {
+      mounted.close()
+    }
+  })
 })

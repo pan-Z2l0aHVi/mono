@@ -782,7 +782,7 @@ export function evaluateUniversePositions(
     }
 
     const spinAngle = pTime === 0 ? 0 : pk.spinSpeed * pTime
-    const off = hierarchy ? undefined : transitionOffsets?.get(`res:${planet.id}`)
+    const off = transitionOffsets?.get(`res:${planet.id}`)
     if (reuse) {
       const obj = pool.planetObjs[i]!
       obj.x = off ? px + off.x : px

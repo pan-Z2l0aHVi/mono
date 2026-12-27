@@ -9,6 +9,7 @@ import { evaluateUniversePositions, planetOrbitKey, systemClockKey } from '../ki
 import type { HighlightSets } from '../metrics'
 import { MAP_PALETTES } from '../palette'
 import { buildSystemClockKeyMap, computeHasUnpausedMotion, resolveMotionPauseScope } from '../pause-scope'
+import { __transitionInternals } from '../renderer'
 import type {
   EvaluatedUniversePositions,
   RenderPlanet,
@@ -378,6 +379,68 @@ describe('map/engine 层级多恒星运动学', () => {
     expect(sMoved.x - sBase.x).toBeCloseTo(15, 9)
     expect(sMoved.y - sBase.y).toBeCloseTo(-7, 9)
   })
+
+  it('层级模式行星轨道几何变化时补齐锚点相对位移，过渡首帧从旧位置平滑出发', () => {
+    const prevUniverse = makeHierarchyUniverse()
+    const nextUniverse = makeHierarchyUniverse()
+    nextUniverse.topologyHash = 'hierarchy-spec-orbits'
+    const target = nextUniverse.planets.find(planet => planet.id === 'p-root')!
+    target.orbit = { ...target.orbit, semiMajor: 260, semiMinor: 190, initialPhase: 2.2 }
+    const prevPos = evaluateUniversePositions(prevUniverse, 0)
+    const nextPos = evaluateUniversePositions(nextUniverse, 0)
+    const nodeDeltas = __transitionInternals.buildHierarchyNodeTransitionDeltas(nextUniverse, prevPos, nextPos)
+    const planetDeltas = __transitionInternals.buildPlanetAnchorRelativeTransitionDeltas(
+      nextUniverse,
+      prevPos,
+      nextPos,
+      nodeDeltas
+    )
+    const resDelta = planetDeltas.get('res:p-root')
+    expect(resDelta).toBeDefined()
+    const merged = new Map(nodeDeltas)
+    for (const [key, delta] of planetDeltas) merged.set(key, delta)
+    const bridged = evaluateUniversePositions(nextUniverse, 0, merged)
+    expect(bridged.planets.get('p-root')!.x).toBeCloseTo(prevPos.planets.get('p-root')!.x, 6)
+    expect(bridged.planets.get('p-root')!.y).toBeCloseTo(prevPos.planets.get('p-root')!.y, 6)
+  })
+
+  it('聚焦行星时拓扑刷新改变轨道键会迁移暂停相位，避免被聚焦行星瞬移重启', () => {
+    const prevUniverse = makeHierarchyUniverse()
+    const nextUniverse = makeHierarchyUniverse()
+    const prevPlanet = prevUniverse.planets.find(planet => planet.id === 'p-root')!
+    const nextPlanet = nextUniverse.planets.find(planet => planet.id === 'p-root')!
+    nextPlanet.anchorNodeId = 'right'
+    nextPlanet.orbit = { ...nextPlanet.orbit, semiMajor: 240, semiMinor: 170, initialPhase: 0.3, angularSpeed: 0.6 }
+    const masterTime = 12
+    const prevSysKeys = buildSystemClockKeyMap(prevUniverse)
+    const nextSysKeys = buildSystemClockKeyMap(nextUniverse)
+    const oldKey = planetOrbitKey(prevPlanet, prevSysKeys.get(prevPlanet.systemId))
+    const newKey = planetOrbitKey(nextPlanet, nextSysKeys.get(nextPlanet.systemId))
+    expect(newKey).not.toBe(oldKey)
+    const offsets = {
+      systemCore: new Map<string, number>(),
+      node: new Map<string, number>(),
+      planetOrbit: new Map<string, number>([[oldKey, 5]]),
+      comet: new Map<string, number>()
+    }
+    __transitionInternals.migrateTransitionPauseOffsets(
+      prevUniverse,
+      nextUniverse,
+      prevSysKeys,
+      nextSysKeys,
+      masterTime,
+      offsets,
+      [null],
+      new Set(),
+      new Set([newKey])
+    )
+    expect(offsets.planetOrbit.has(oldKey)).toBe(false)
+    const newOffset = offsets.planetOrbit.get(newKey)
+    expect(newOffset).toBeDefined()
+    const oldPhase = __transitionInternals.planetOrbitPhase(prevPlanet, masterTime - 5)
+    const newPhase = __transitionInternals.planetOrbitPhase(nextPlanet, masterTime - newOffset!)
+    expect(newPhase).toBeCloseTo(oldPhase, 9)
+  })
 })
 
 describe('map/engine 10k 性能缓冲复用与标签网格', () => {
@@ -557,7 +620,7 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
   })
 
   it('macro 合批将万级恒星与 P 型行星的绘制调用收敛到颜色桶数量级', () => {
-    const counts = { fill: 0, stroke: 0, save: 0, restore: 0, arc: 0 }
+    const counts = { fill: 0, stroke: 0, save: 0, restore: 0, arc: 0, moveTo: 0 }
     const ctx = fromPartial<CanvasRenderingContext2D>({
       fillStyle: '',
       strokeStyle: '',
@@ -565,7 +628,9 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
       lineWidth: 1,
       lineCap: 'butt',
       beginPath: () => {},
-      moveTo: () => {},
+      moveTo: () => {
+        counts.moveTo++
+      },
       arc: () => {
         counts.arc++
       },
@@ -627,6 +692,8 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
     expect(counts.fill).toBe(3)
     expect(counts.stroke).toBe(0)
     expect(counts.save).toBe(1)
+    expect(counts.arc).toBe(15000)
+    expect(counts.moveTo).toBe(15000)
 
     const planets: RenderPlanet[] = []
     const planetPositions = new Map<string, { x: number; y: number; spinAngle: number }>()
@@ -656,7 +723,7 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
       })
       planetPositions.set(`p-${i}`, { x: i, y: 0, spinAngle: 0 })
     }
-    const countBefore = { fill: counts.fill, save: counts.save }
+    const countBefore = { fill: counts.fill, save: counts.save, arc: counts.arc, moveTo: counts.moveTo }
     const starById = new Map(stars.map(s => [s.id, s]))
     const planetPositionsTyped = fromPartial<EvaluatedUniversePositions>({
       stars: starPositions,
@@ -681,5 +748,7 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
     )
     expect(counts.fill - countBefore.fill).toBe(1)
     expect(counts.save - countBefore.save).toBe(1)
+    expect(counts.arc - countBefore.arc).toBe(5000)
+    expect(counts.moveTo - countBefore.moveTo).toBe(5000)
   })
 })

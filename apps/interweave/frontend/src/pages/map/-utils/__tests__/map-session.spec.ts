@@ -632,4 +632,57 @@ describe('map/mapSession', () => {
     session.dispose()
     scope.stop()
   })
+
+  it('抽屉切换标签请求失败时清空旧标签内容，不把错配列表留在新标题下', async () => {
+    const h = createHarness()
+    const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
+    const resA = {
+      id: 'res-1',
+      title: 'Alpha Resource',
+      note: '',
+      kind: 'document' as ResourceKind,
+      created_at: 1,
+      updated_at: 1,
+      sources: [],
+      tags: []
+    }
+    h.getLocalMapPage.mockReset()
+    h.getLocalMapPage
+      .mockResolvedValueOnce(
+        fromPartial<LocalMapDTO>({
+          focused_tag: { id: 'tag-a', name: 'Alpha', color: 'blue' as TagColor },
+          resources: [resA],
+          total: 1,
+          has_more: false,
+          cooccurring_tags: [{ tag_id: 'tag-b', name: 'Beta', color: 'pink' as TagColor, resource_count: 1 }]
+        })
+      )
+      .mockRejectedValueOnce(new Error('network down'))
+
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useMapSession(h.runtime, {
+        hasOpenOverlays: () => false,
+        reportError
+      })
+    )!
+
+    await session.loadUniverse()
+    session.openStarDrawer('tag-a')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerResources.value.map(resource => resource.id)).toEqual(['res-1'])
+
+    session.openStarDrawer('tag-b')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.drawerMode.value).toMatchObject({ kind: 'tag', tagId: 'tag-b' })
+    expect(session.drawerResources.value).toEqual([])
+    expect(session.drawerTotal.value).toBe(0)
+    expect(session.drawerCooccurring.value).toEqual([])
+    expect(reportError).toHaveBeenCalled()
+
+    session.dispose()
+    scope.stop()
+  })
 })

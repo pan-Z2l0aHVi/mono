@@ -32,7 +32,8 @@ import {
   nodePauseKey,
   prunePauseOffsets,
   resolveMotionPauseScope,
-  type MotionPauseScope
+  type MotionPauseScope,
+  type PauseOffsetMaps
 } from './pause-scope'
 import { easeOutCubic, stepLinearProgress, stepSpring, type SpringState } from './spring'
 import { createMapThumbnailStore } from './thumbnail-store'
@@ -224,6 +225,138 @@ function buildHierarchyNodeTransitionDeltas(
   }
   for (const node of nodes) visit(node)
   return deltas
+}
+
+function planetAnchorNodeDelta(
+  planet: RenderPlanet,
+  starById: ReadonlyMap<string, RenderStar>,
+  nodeDeltas: ReadonlyMap<string, WorldPoint>
+): WorldPoint | null {
+  if (planet.shared) {
+    return planet.anchorNodeId ? (nodeDeltas.get(`node:${planet.anchorNodeId}`) ?? null) : null
+  }
+  const starId = planet.starIds[0]
+  if (!starId) return null
+  const star = starById.get(starId)
+  return star ? (nodeDeltas.get(`node:${star.nodeId}`) ?? null) : null
+}
+
+/**
+ * 返回行星轨道当前的平均近点角（与 kinematics 的 m0 + ωt 同口径，不是偏近点角 E），
+ * 供拓扑键变化时迁移暂停时钟，保持轨道相位连续。
+ */
+function planetOrbitPhase(planet: RenderPlanet, pTime: number): number {
+  const { orbit } = planet
+  if (!planet.shared && orbit.semiMajor > 0 && Math.abs(orbit.focusShift) > 1e-6) {
+    const e = orbit.focusShift / orbit.semiMajor
+    return orbit.initialPhase + e * Math.sin(orbit.initialPhase) + orbit.angularSpeed * pTime
+  }
+  return orbit.initialPhase + orbit.angularSpeed * pTime
+}
+
+/**
+ * 聚焦行星时若拓扑刷新改变了锚点或轨道几何，planetOrbitKey 会变化；把旧轨道当前相位迁移到新键，
+ * 避免 prune 删除旧偏移后被聚焦行星瞬移重启。
+ */
+function migratePlanetPauseOffsets(
+  prevUniverse: RenderUniverse,
+  nextUniverse: RenderUniverse,
+  prevSysKeys: ReadonlyMap<number, string>,
+  nextSysKeys: ReadonlyMap<number, string>,
+  masterTime: number,
+  offsets: Map<string, number>,
+  nextPausedOrbitKeys: ReadonlySet<string>
+): void {
+  const nextById = new Map(nextUniverse.planets.map(planet => [planet.id, planet]))
+  for (const prevPlanet of prevUniverse.planets) {
+    const oldKey = planetOrbitKey(prevPlanet, prevSysKeys.get(prevPlanet.systemId))
+    const oldOffset = offsets.get(oldKey)
+    if (oldOffset === undefined) continue
+    const nextPlanet = nextById.get(prevPlanet.id)
+    if (!nextPlanet) continue
+    const newKey = planetOrbitKey(nextPlanet, nextSysKeys.get(nextPlanet.systemId))
+    if (newKey === oldKey || !nextPausedOrbitKeys.has(newKey)) continue
+    const oldPhase = planetOrbitPhase(prevPlanet, masterTime - oldOffset)
+    const { orbit } = nextPlanet
+    if (orbit.angularSpeed === 0) {
+      offsets.set(newKey, 0)
+      continue
+    }
+    const pTime = (oldPhase - planetOrbitPhase(nextPlanet, 0)) / orbit.angularSpeed
+    offsets.set(newKey, masterTime - pTime)
+  }
+}
+
+/**
+ * 层级模式下节点位移只覆盖锚点；行星轨道几何/锚点变化时的剩余位置差按锚点相对量补齐，
+ * 避免拓扑刷新首帧行星从旧位置直接跳到新轨道。
+ */
+function buildPlanetAnchorRelativeTransitionDeltas(
+  nextUniverse: RenderUniverse,
+  prevPos: EvaluatedUniversePositions,
+  nextPos: EvaluatedUniversePositions,
+  nodeDeltas: ReadonlyMap<string, WorldPoint>
+): Map<string, WorldPoint> {
+  const deltas = new Map<string, WorldPoint>()
+  const starById = new Map(nextUniverse.stars.map(star => [star.id, star]))
+  for (const planet of nextUniverse.planets) {
+    const nextPoint = nextPos.planets.get(planet.id)
+    if (!nextPoint) continue
+    const prevPoint = prevPos.planets.get(planet.id) ?? prevPos.comets.get(planet.id)
+    if (!prevPoint) continue
+    const anchorDelta = planetAnchorNodeDelta(planet, starById, nodeDeltas)
+    const dx = prevPoint.x - nextPoint.x - (anchorDelta?.x ?? 0)
+    const dy = prevPoint.y - nextPoint.y - (anchorDelta?.y ?? 0)
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) deltas.set(`res:${planet.id}`, { x: dx, y: dy })
+  }
+  return deltas
+}
+
+/**
+ * 拓扑刷新时的暂停偏移编排：必须先迁移存续/重分叉目标到新键，再剪枝失效键，
+ * 否则旧 planetOrbitKey 会先被 prune 删除而无法迁移相位。
+ */
+function migrateTransitionPauseOffsets(
+  prevUniverse: RenderUniverse,
+  nextUniverse: RenderUniverse,
+  prevSysKeys: ReadonlyMap<number, string>,
+  nextSysKeys: ReadonlyMap<number, string>,
+  masterTime: number,
+  offsets: PauseOffsetMaps,
+  targets: readonly (UniverseFocusTarget | null)[],
+  nextPausedNodeKeys: ReadonlySet<string>,
+  nextPausedPlanetOrbitKeys: ReadonlySet<string>
+): void {
+  if (prevUniverse.nodes?.length && nextUniverse.nodes?.length) {
+    migrateHierarchyPauseOffsets(
+      prevUniverse,
+      nextUniverse,
+      prevSysKeys,
+      nextSysKeys,
+      masterTime,
+      offsets.node,
+      targets,
+      nextPausedNodeKeys
+    )
+  }
+  migratePlanetPauseOffsets(
+    prevUniverse,
+    nextUniverse,
+    prevSysKeys,
+    nextSysKeys,
+    masterTime,
+    offsets.planetOrbit,
+    nextPausedPlanetOrbitKeys
+  )
+  prunePauseOffsets(nextUniverse, nextSysKeys, offsets)
+}
+
+export const __transitionInternals = {
+  buildHierarchyNodeTransitionDeltas,
+  buildPlanetAnchorRelativeTransitionDeltas,
+  migratePlanetPauseOffsets,
+  migrateTransitionPauseOffsets,
+  planetOrbitPhase
 }
 
 function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cameraZoom: number): HighlightSets {
@@ -452,23 +585,31 @@ export const defineMapCanvasRenderer = () =>
         nextUniverse.totalResourceCount > 0
       ) {
         const prevPos = evaluateUniversePositions(prevUniverse, buildClockState(), computeActiveTransitionOffsets())
-        if (prevUniverse.nodes?.length && nextUniverse.nodes?.length) {
-          migrateHierarchyPauseOffsets(
-            prevUniverse,
-            nextUniverse,
-            sysClockKeyById,
-            nextSysKeyById,
-            masterTime,
-            nodePauseOffsets,
-            [state.focusedTarget, state.hoveredTarget, flyToTrackTarget, next.focusedTarget, next.hoveredTarget],
-            nextPauseScope.pausedNodeKeys
-          )
-        }
-        prunePauseOffsets(nextUniverse, nextSysKeyById, pauseOffsetMaps)
+        migrateTransitionPauseOffsets(
+          prevUniverse,
+          nextUniverse,
+          sysClockKeyById,
+          nextSysKeyById,
+          masterTime,
+          pauseOffsetMaps,
+          [state.focusedTarget, state.hoveredTarget, flyToTrackTarget, next.focusedTarget, next.hoveredTarget],
+          nextPauseScope.pausedNodeKeys,
+          nextPauseScope.pausedPlanetOrbitKeys
+        )
         const nextPos = evaluateUniversePositions(nextUniverse, buildClockState())
         const deltas = nextUniverse.nodes?.length
           ? buildHierarchyNodeTransitionDeltas(nextUniverse, prevPos, nextPos)
           : new Map<string, WorldPoint>()
+        if (nextUniverse.nodes?.length) {
+          for (const [key, delta] of buildPlanetAnchorRelativeTransitionDeltas(
+            nextUniverse,
+            prevPos,
+            nextPos,
+            deltas
+          )) {
+            deltas.set(key, delta)
+          }
+        }
 
         if (!nextUniverse.nodes?.length) {
           for (const [starId, np] of nextPos.stars) {

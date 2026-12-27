@@ -60,7 +60,16 @@ func layoutComets(
 		bucketTree.insert(sb.centerX, sb.centerY, sb.coarseR, i)
 	}
 	cometReq := 2*cometVisualRadius + minBodyClearance
-	cometTree := newCircleBVH(len(cometResources) * 2)
+	// 已放彗星按碰撞半径做空间哈希：相位候选点只需查相邻 3×3 格，避免大偏心率 AABB 互相包含导致 O(n²) 扫描。
+	cometCell := cometReq
+	if cometCell <= 0 {
+		cometCell = 1
+	}
+	cometHeads := make(map[[2]int]int, len(cometResources))
+	cometNext := make([]int, len(cometResources))
+	cometCellKey := func(x, y float64) [2]int {
+		return [2]int{int(math.Floor(x / cometCell)), int(math.Floor(y / cometCell))}
+	}
 
 	cometOuterR := 0.0
 	twoPi := 2 * math.Pi
@@ -148,16 +157,23 @@ func layoutComets(
 				}
 				return false
 			})
-			cometTree.query(cx, cy, 0, func(item int) bool {
-				prev := out.Comets[item]
-				dx := cx - prev.X
-				dy := cy - prev.Y
-				clear := math.Sqrt(dx*dx+dy*dy) - cometReq
-				if clear < minClear {
-					minClear = clear
+			cell := cometCellKey(cx, cy)
+			cellX, cellY := cell[0], cell[1]
+			for offsetX := -1; offsetX <= 1; offsetX++ {
+				for offsetY := -1; offsetY <= 1; offsetY++ {
+					for itemPlus := cometHeads[[2]int{cellX + offsetX, cellY + offsetY}]; itemPlus != 0; {
+						item := itemPlus - 1
+						prev := out.Comets[item]
+						itemPlus = cometNext[item]
+						dx := cx - prev.X
+						dy := cy - prev.Y
+						clear := math.Sqrt(dx*dx+dy*dy) - cometReq
+						if clear < minClear {
+							minClear = clear
+						}
+					}
 				}
-				return false
-			})
+			}
 
 			if minClear >= 0 {
 				bestTheta = theta
@@ -199,7 +215,10 @@ func layoutComets(
 				AngularSpeed: omega,
 			},
 		})
-		cometTree.insert(bestX, bestY, cometReq, len(out.Comets)-1)
+		cell := cometCellKey(bestX, bestY)
+		idx := len(out.Comets) - 1
+		cometNext[idx] = cometHeads[cell]
+		cometHeads[cell] = idx + 1
 		if ext := rApo + cometRadius + 60.0; ext > cometOuterR {
 			cometOuterR = ext
 		}

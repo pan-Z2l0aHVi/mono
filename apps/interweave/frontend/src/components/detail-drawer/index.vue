@@ -385,6 +385,16 @@ const quickButtonClass =
                   </span>
                   <strong class="text-sm font-medium text-(--wui-color-text)">未关联来源</strong>
                 </div>
+                <web-ui-button
+                  v-if="primaryResourceSource && itemSource.id !== primaryResourceSource.id"
+                  class="detail-replace-source ml-auto -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+                  variant="ghost"
+                  size="24"
+                  :disabled="replacingSourceIds.includes(itemSource.id)"
+                  @click="emit('replaceSource', itemSource)"
+                >
+                  更换
+                </web-ui-button>
               </div>
               <p class="m-0 text-xs leading-5 text-(--wui-color-text-secondary)">
                 该资源的来源已清空，可重新指定本地文件或网络链接，原有名称、标签与备注均会保留。
@@ -400,6 +410,16 @@ const quickButtonClass =
                   :class="itemSource.available ? 'text-(--wui-color-success)' : 'text-(--wui-color-danger)'"
                   >{{ itemSource.available ? '正常' : '已失效' }}</em
                 >
+                <web-ui-button
+                  v-if="primaryResourceSource && itemSource.id !== primaryResourceSource.id"
+                  class="detail-replace-source ml-auto -mr-2 [--wui-button-color:var(--wui-color-accent)] [--wui-font-size:13px]"
+                  variant="ghost"
+                  size="24"
+                  :disabled="replacingSourceIds.includes(itemSource.id)"
+                  @click="emit('replaceSource', itemSource)"
+                >
+                  更换
+                </web-ui-button>
               </div>
               <div class="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-x-2">
                 <small

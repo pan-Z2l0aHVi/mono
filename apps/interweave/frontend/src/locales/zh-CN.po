@@ -3215,3 +3215,7 @@ msgstr "已应用筛选"
 #: src/app/components/app-layout/components/app-nav/index.vue
 msgid "全部资源"
 msgstr "全部资源"
+
+#: src/components/detail-drawer/index.vue
+msgid "更换"
+msgstr "更换"

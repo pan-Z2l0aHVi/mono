@@ -458,7 +458,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     drawerCooccurring.value = []
   }
 
-  async function fetchDrawerAll(mode: MapDrawerMode) {
+  async function fetchDrawerAll(mode: MapDrawerMode, options?: { keepStaleOnError?: boolean }) {
     if (!runtime.isAvailable || !runtime.map) return
     const seq = ++internal.drawerReqSeq
     drawerLoading.value = true
@@ -485,6 +485,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
         return
       }
       ports.reportError(cause, '加载资源列表失败')
+      // 切换目标后内容仍是上一个标签的旧列表：失败时不能把错配内容留在新标题下。
+      if (!options?.keepStaleOnError) clearDrawerToEmptyState()
     } finally {
       if (!internal.disposed && seq === internal.drawerReqSeq) {
         drawerLoading.value = false
@@ -500,7 +502,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       clearDrawerToEmptyState()
       return
     }
-    await fetchDrawerAll(mode)
+    await fetchDrawerAll(mode, { keepStaleOnError: true })
   }
 
   async function refreshAllSilent() {
