@@ -190,10 +190,10 @@ describe('图像预览抽屉的控制组', () => {
   })
 })
 
-function createSilentWavUrl(durationSeconds = 20, sampleRate = 8000): string {
+function createSilentWavDataUrl(durationSeconds = 15, sampleRate = 8000): string {
   const numSamples = durationSeconds * sampleRate
-  const buffer = new ArrayBuffer(44 + numSamples)
-  const view = new DataView(buffer)
+  const bytes = new Uint8Array(44 + numSamples)
+  const view = new DataView(bytes.buffer)
   const writeString = (offset: number, value: string) => {
     for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i))
   }
@@ -210,63 +210,64 @@ function createSilentWavUrl(durationSeconds = 20, sampleRate = 8000): string {
   view.setUint16(34, 8, true)
   writeString(36, 'data')
   view.setUint32(40, numSamples, true)
-  new Uint8Array(buffer, 44).fill(128)
-  return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }))
+  bytes.fill(128, 44)
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
+  return `data:audio/wav;base64,${btoa(binary)}`
 }
 
 describe('媒体预览抽屉的焦点态、快捷键与视频画幅贴合', () => {
   it('原生媒体元素聚焦时，Space / ArrowRight / ArrowUp 只触发一次，不与 Chromium 原生控件双重触发', async () => {
-    const wavUrl = createSilentWavUrl(20)
-    try {
-      const preferred = imageSource({
-        id: 'source-audio',
-        location: '/tmp/sample.wav',
-        mediaUrl: wavUrl
-      })
-      const audioRes: ResourceView = {
-        id: 'resource-audio',
-        title: '音频目标',
-        note: '',
-        createdAt: 0,
-        updatedAt: 0,
-        sources: [preferred],
-        preferred,
-        tags: [],
-        tagNames: [],
-        available: true,
-        kind: ResourceKind.ResourceKindAudio,
-        sizeBytes: 16000
-      }
-      const { host } = await mountOpenDrawer({ resource: audioRes })
-      const audio = await vi.waitFor(() => {
-        const el = host.querySelector<HTMLAudioElement>('audio')
-        expect(el).not.toBeNull()
-        expect(el!.readyState).toBeGreaterThanOrEqual(2)
-        return el!
-      })
-
-      // 显式将焦点移入原生 <audio controls> 本身，复现 Chromium 原生 MediaControlsImpl 冲突路径
-      audio.pause()
-      audio.currentTime = 5
-      audio.volume = 0.5
-      audio.focus()
-      expect(document.activeElement).toBe(audio)
-
-      await userEvent.keyboard(' ')
-      await vi.waitFor(() => expect(audio.paused).toBe(false))
-
-      await userEvent.keyboard(' ')
-      await vi.waitFor(() => expect(audio.paused).toBe(true))
-
-      const beforeSeek = audio.currentTime
-      await userEvent.keyboard('{ArrowRight}')
-      expect(audio.currentTime - beforeSeek).toBeCloseTo(5, 1)
-
-      await userEvent.keyboard('{ArrowUp}')
-      expect(audio.volume).toBeCloseTo(0.55, 2)
-    } finally {
-      URL.revokeObjectURL(wavUrl)
+    const wavUrl = createSilentWavDataUrl(15)
+    const preferred = imageSource({
+      id: 'source-audio',
+      location: '/tmp/sample.wav',
+      mediaUrl: wavUrl
+    })
+    const audioRes: ResourceView = {
+      id: 'resource-audio',
+      title: '音频目标',
+      note: '',
+      createdAt: 0,
+      updatedAt: 0,
+      sources: [preferred],
+      preferred,
+      tags: [],
+      tagNames: [],
+      available: true,
+      kind: ResourceKind.ResourceKindAudio,
+      sizeBytes: 16000
     }
+    const { host } = await mountOpenDrawer({ resource: audioRes })
+    const audio = await vi.waitFor(() => {
+      const el = host.querySelector<HTMLAudioElement>('audio')
+      expect(el).not.toBeNull()
+      expect(el!.readyState).toBeGreaterThanOrEqual(2)
+      return el!
+    })
+
+    // 显式将焦点移入原生 <audio controls> 本身，复现 Chromium 原生 MediaControlsImpl 冲突路径
+    audio.pause()
+    audio.currentTime = 5
+    audio.volume = 0.5
+    audio.focus()
+    expect(document.activeElement).toBe(audio)
+
+    await userEvent.keyboard(' ')
+    await vi.waitFor(() => expect(audio.paused).toBe(false))
+
+    await userEvent.keyboard(' ')
+    await vi.waitFor(() => expect(audio.paused).toBe(true))
+
+    const beforeSeek = audio.currentTime
+    await userEvent.keyboard('{ArrowRight}')
+    expect(audio.currentTime - beforeSeek).toBeCloseTo(5, 1)
+
+    await userEvent.keyboard('{ArrowUp}')
+    expect(audio.volume).toBeCloseTo(0.55, 2)
   })
 
   it('画幅受纵轴约束时，视频外框与内发光焦点层严格贴合视频真实比例而不出现黑边分离', async () => {
