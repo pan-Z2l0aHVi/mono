@@ -1,9 +1,12 @@
+import { createScrollSpyNavigationGuard } from '@greypan/doc-demo-kit'
 import { resolveLegacyComponentRedirect } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
 import { ensureRouteData } from './prefetch'
 import type { routeProgress } from './progress'
+
+export const scrollSpyNavigationGuard = createScrollSpyNavigationGuard()
 
 type Progress = typeof routeProgress
 

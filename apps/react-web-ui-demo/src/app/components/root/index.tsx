@@ -1,6 +1,8 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
+  createDocSectionHashController,
+  decodeHashId,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   GITHUB_LABEL,
@@ -12,6 +14,7 @@ import {
   webUiBackTopAriaLabel,
   webUiLayoutAriaLabels,
   scrollActiveSidebarLink,
+  type DocSectionHashController,
   type NavItem
 } from '@greypan/doc-demo-kit'
 import {
@@ -36,7 +39,7 @@ import {
 import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiCollapse, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import {
   OverlayScrollbarsComponent,
   useOverlayScrollbars,
@@ -271,11 +274,17 @@ export function Root() {
     }))
   )
   const navigate = useNavigate()
+  const router = useRouter()
   const [bannerVisible, setBannerVisible] = useState(true)
   const controlsRef = useRef<HTMLDivElement>(null)
+  const docContentRef = useRef<HTMLDivElement>(null)
+  const sectionHashRef = useRef<DocSectionHashController | null>(null)
   const navSidebarRef = useRef<OverlayScrollbarsComponentRef<'div'> | null>(null)
   const pathname = useRouterState({
     select: s => (s.resolvedLocation ?? s.location).pathname
+  })
+  const locationHash = useRouterState({
+    select: s => (s.resolvedLocation ?? s.location).hash
   })
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
@@ -323,6 +332,32 @@ export function Root() {
     })
     return () => cancelAnimationFrame(id)
   }, [pathname])
+
+  useEffect(() => {
+    const controller = createDocSectionHashController({
+      getContainer: () => docContentRef.current,
+      replaceHash: nextHash =>
+        router.navigate({
+          to: '.',
+          params: true,
+          search: true,
+          hash: decodeHashId(nextHash),
+          replace: true,
+          resetScroll: false,
+          hashScrollIntoView: false
+        })
+    })
+    sectionHashRef.current = controller
+    controller.start()
+    return () => {
+      controller.stop()
+      sectionHashRef.current = null
+    }
+  }, [router])
+
+  useEffect(() => {
+    sectionHashRef.current?.syncRoute()
+  }, [pathname, locationHash])
 
   const routeTitle = useRouterState({
     select: s => {
@@ -641,6 +676,7 @@ export function Root() {
             </div>
             {/* 正文 gutter 归 shell 所有：`web-ui-layout` 的 main 不带 padding，逐页加会漏页。 */}
             <div
+              ref={docContentRef}
               className={DOC_CONTENT_CLASS}
               style={{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) } as CSSProperties}
             >

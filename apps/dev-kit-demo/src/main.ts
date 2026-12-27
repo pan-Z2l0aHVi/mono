@@ -12,7 +12,7 @@ import { handleHotUpdate, routes } from 'vue-router/auto-routes'
 import BootError from '@/app/components/boot-error/index.vue'
 import App from '@/app/index.vue'
 import { bootstrapLocale, bootDegraded, loadShellLocale } from '@/i18n/locale'
-import { installRouteGuards } from '@/router/guards'
+import { installRouteGuards, scrollSpyNavigationGuard } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
 
 if (import.meta.env.PROD) {
@@ -27,6 +27,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior(to, _from, savedPosition) {
+    if (scrollSpyNavigationGuard.consume(to.fullPath)) return false
     if (savedPosition) return savedPosition
     // 标题 permalink 是页内 hash 导航：交给路由滚动到目标，并留出吸顶 header 的高度；
     // 不处理 hash 会被下面这行统一滚回页首，点击锚点看起来毫无反应。

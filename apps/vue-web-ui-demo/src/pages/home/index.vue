@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
+import { NAV_SECTIONS, WEB_UI_AGENT_SKILL_SECTION_ID, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { codexSidebar } from '@greypan/icons/codex'
 import { icBaselinePhonelink } from '@greypan/icons/ic'
 import {
@@ -355,7 +355,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
         <web-ui-button
           size="32"
           class="shrink-0 self-start sm:self-end [--wui-button-cursor:pointer]"
-          @click="router.push('/getting-started')"
+          @click="router.push({ path: '/getting-started', hash: `#${WEB_UI_AGENT_SKILL_SECTION_ID}` })"
         >
           查看使用指南
           <web-ui-icon slot="suffix" :icon="lucideArrowRight" :size="14"></web-ui-icon>

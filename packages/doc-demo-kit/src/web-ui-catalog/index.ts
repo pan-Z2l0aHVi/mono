@@ -3,6 +3,9 @@ import { createNavSearchItems, type SearchItem } from '../search/items'
 
 export type NavSectionId = 'general' | 'layout' | 'form' | 'display' | 'feedback'
 
+/** `@greypan/web-ui` README（快速开始页）中 `## Agent Skill` 章节的稳定锚点 id。 */
+export const WEB_UI_AGENT_SKILL_SECTION_ID = 'section-18'
+
 /**
  * 章节标题的中文文案（通用 / 布局 / 表单 / 展示 / 反馈）留在宿主：wuchale 只扫宿主 src，
  * 文案进了共享包就既提取不到、也翻译不了。这里只给结构与顺序。

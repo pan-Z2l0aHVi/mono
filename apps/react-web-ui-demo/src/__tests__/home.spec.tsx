@@ -1,8 +1,11 @@
+import { WEB_UI_AGENT_SKILL_SECTION_ID } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
+import readmeZh from '@/generated/readme/README.CN.meta'
+import readmeEn from '@/generated/readme/README.meta'
 import { loadShellLocale } from '@/i18n/locale'
 import Home from '@/pages/home/-components/home'
 
@@ -77,6 +80,7 @@ describe('首页壳文案跟随语种', () => {
     })
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/getting-started')
+      expect(router.state.location.hash).toBe(WEB_UI_AGENT_SKILL_SECTION_ID)
     })
 
     await act(async () => {
@@ -93,5 +97,51 @@ describe('首页壳文案跟随语种', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/components')
     })
+  })
+
+  it('README.CN.meta 与 README.meta 的 Agent Skill 标题与 WEB_UI_AGENT_SKILL_SECTION_ID 一致', () => {
+    const zhNode = readmeZh.find(node => node.id === WEB_UI_AGENT_SKILL_SECTION_ID)
+    const enNode = readmeEn.find(node => node.id === WEB_UI_AGENT_SKILL_SECTION_ID)
+    expect(zhNode, `README.CN.meta 缺少 id=${WEB_UI_AGENT_SKILL_SECTION_ID}`).toBeTruthy()
+    expect(zhNode?.content, 'README.CN.meta 章节序号漂移').toBe('Agent Skill')
+    expect(enNode, `README.meta 缺少 id=${WEB_UI_AGENT_SKILL_SECTION_ID}`).toBeTruthy()
+    expect(enNode?.content, 'README.meta 章节序号漂移').toBe('Agent Skill')
+  })
+
+  it('TanStack Router 滚动同步替换 hash 时保留 search 且清空 hash 不残留孤立 #', async () => {
+    const rootRoute = createRootRoute()
+    const gettingStartedRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/getting-started',
+      component: () => <div />
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([gettingStartedRoute]),
+      history: createMemoryHistory({ initialEntries: ['/getting-started?tab=api#section-18'] })
+    })
+    await router.load()
+
+    await router.navigate({
+      to: '.',
+      params: true,
+      search: true,
+      hash: 'section-5',
+      replace: true,
+      resetScroll: false,
+      hashScrollIntoView: false
+    })
+    expect(router.state.location.href).toBe('/getting-started?tab=api#section-5')
+
+    await router.navigate({
+      to: '.',
+      params: true,
+      search: true,
+      hash: '',
+      replace: true,
+      resetScroll: false,
+      hashScrollIntoView: false
+    })
+    expect(router.state.location.hash).toBe('')
+    expect(router.state.location.href).toBe('/getting-started?tab=api')
   })
 })
