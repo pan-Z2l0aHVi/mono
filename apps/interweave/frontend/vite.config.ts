@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
@@ -85,6 +86,8 @@ export default defineConfig(({ command, mode }) => ({
   },
   test: {
     ...baseTestConfig(),
+    // <=2 核低配环境同时跑 jsdom + 双 Chromium project 容易触发渲染进程 OOM，收敛到单 worker。
+    ...(availableParallelism() <= 2 ? { maxWorkers: 1 } : {}),
     projects: [
       {
         extends: true,
