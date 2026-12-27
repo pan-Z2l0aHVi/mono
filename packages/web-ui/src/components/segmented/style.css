@@ -37,8 +37,8 @@
   padding: var(--wui-space-1, 4px);
   border-radius: var(--wui-radius-control, calc(infinity * 1px));
 
-  /* inset 变体（默认，「凹」）：track 底色、backdrop-filter 磨砂、描边环（::before）与投影
-     均直接复用 .wui-glass，与 glass 按钮保持一致且静止/按压/拖拽全状态同值。 */
+  /* inset 变体（默认，「凹」）：track 底色、描边环（::before）与投影直接复用 .wui-glass，
+     静止/按压/拖拽全状态同值；backdrop-filter 亮度恒定取 glass 的 hover 档，见下方规则。 */
 
   &.is-disabled {
     cursor: not-allowed;
@@ -53,6 +53,19 @@
 :host([full]) .wui-segmented {
   display: flex;
   width: 100%;
+}
+
+/*
+ * 默认凹变体的 track 位于未选中 trigger 的透明 hover/active 状态层之下。WebKit 不会把
+ * backdrop-filter 的 brightness(1.06) 剪裁回 1.0（原因与系数见 classes/glass.css），会把
+ * 4%/10% 状态层洗白；把 track 恒定亮度降到 glass 的 hover 档（1.06 × 0.962 ≈ 1.02）后，
+ * 状态层在实时合成下即可按原色显色。亮度不随 trigger 悬停/按压变化，整条轨道在静止与
+ * 交互态保持同色，仅悬停项自己叠状态层。
+ * raised 变体没有 backdrop-filter，由下方 variant='raised' 规则显式覆盖为 none。
+ */
+.wui-segmented.wui-glass {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-hover));
 }
 
 /* raised 变体（「凸」）：经典形态的 flat 灰 track——surface-segmented-track 实色，无描边环、无投影
@@ -197,22 +210,6 @@
 .wui-segmented.is-dragging:not(.is-disabled) {
   --wui-internal-segmented-trigger-cursor: grabbing;
   cursor: grabbing;
-}
-
-/*
- * 默认凹变体的 track 复用 .wui-glass：未选中 trigger 的透明 hover/active 状态层会被
- * WebKit 未剪裁的 backdrop 提亮洗白（原因与系数见 classes/glass.css）。trigger 在
- * Light DOM slot 中，Shadow DOM 的 :host(:has(...)) 在 Chromium 不命中，因此由组件
- * 在悬停未选中 trigger 时（状态机见 shared/glass-state-sync）挂 data-wui-glass-hover
- * （选中项不挂），样式据此收回 track 提亮；raised 变体没有 backdrop-filter，显式排除
- * 以免高特异性规则重新打开它。按压/拖拽中的 indicator 自身不叠半透明状态层，保留其
- * 原有玻璃配方。
- */
-@media (hover: hover) and (pointer: fine) {
-  :host([data-wui-glass-hover]:not([variant='raised'], [disabled])) .wui-segmented.wui-glass:not(.is-disabled) {
-    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-      brightness(var(--wui-internal-glass-brightness-active));
-  }
 }
 
 @media (forced-colors: active) {
