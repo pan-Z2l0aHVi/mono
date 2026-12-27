@@ -2,6 +2,7 @@
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
+  createDocSectionHashController,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   GITHUB_LABEL,
@@ -35,6 +36,7 @@ import { computed, onMounted, onScopeDispose, onUnmounted, ref, watch } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 
 import { bootDegraded, currentLocale, loadDemoLocale, localePending } from '@/i18n/locale'
+import { scrollSpyNavigationGuard } from '@/router/guards'
 import { useUiStore } from '@/stores/ui'
 
 import AccentPicker from './components/accent-picker/index.vue'
@@ -129,6 +131,7 @@ function closeSidebar() {
 
 const bannerVisible = ref(true)
 const controlsRef = ref<HTMLElement | null>(null)
+const docContentRef = ref<HTMLElement | null>(null)
 const shellLayout = ref<WebUiLayout | null>(null)
 
 const route = useRoute()
@@ -206,14 +209,37 @@ watch(
 
 ensureActiveGroupExpanded(route.path)
 
+const sectionHash = createDocSectionHashController({
+  getContainer: () => docContentRef.value,
+  replaceHash: nextHash => {
+    const targetLocation = { path: route.path, query: route.query, hash: nextHash }
+    const targetFullPath = router.resolve(targetLocation).fullPath
+    return scrollSpyNavigationGuard.track(targetFullPath, () => router.replace(targetLocation))
+  }
+})
+
+watch(
+  () => route.fullPath,
+  () => {
+    sectionHash.syncRoute()
+  },
+  { flush: 'post' }
+)
+
+let disposed = false
+
 onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
+  if (disposed) return
   scheduleSidebarScroll('center')
+  sectionHash.start()
 })
 
 onUnmounted(() => {
+  disposed = true
   cancelAnimationFrame(pendingSidebarScrollRaf)
+  sectionHash.stop()
 })
 </script>
 
@@ -450,6 +476,7 @@ onUnmounted(() => {
           </OverlayScrollbarsComponent>
         </div>
         <div
+          ref="docContentRef"
           :class="DOC_CONTENT_CLASS"
           :style="{ '--demo-content-end-gutter': contentEndGutter(sidebarWidth, navCollapsed) }"
         >

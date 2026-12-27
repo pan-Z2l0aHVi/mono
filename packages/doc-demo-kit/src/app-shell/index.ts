@@ -17,6 +17,19 @@ export { findDropdownItemFromEvent, navigateDropdownGridKeydown } from './accent
 export { GITHUB_LABEL, MONO_GITHUB_REPO_URL, openGithubRepo } from './github'
 export { contentEndGutter, DOC_CONTENT_CLASS } from './layout'
 export {
+  createDocSectionHashController,
+  createScrollSpyNavigationGuard,
+  decodeHashId,
+  DOC_SECTION_HEADING_SELECTOR,
+  resolveActiveSectionId,
+  type ActiveSectionHeadingInput,
+  type DocSectionHashController,
+  type DocSectionHashControllerOptions,
+  type ResolveActiveSectionOptions,
+  type ScrollSpyNavigationGuard,
+  type SyncRouteOptions
+} from './section-hash'
+export {
   scrollActiveSidebarLink,
   type OverlayScrollbarsElementsLike,
   type OverlayScrollbarsInstanceLike,

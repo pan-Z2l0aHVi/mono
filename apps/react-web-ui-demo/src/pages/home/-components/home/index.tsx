@@ -1,4 +1,4 @@
-import { NAV_SECTIONS, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
+import { NAV_SECTIONS, WEB_UI_AGENT_SKILL_SECTION_ID, type NavSectionId } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { codexSidebar } from '@greypan/icons/codex'
 import { icBaselinePhonelink } from '@greypan/icons/ic'
 import {
@@ -623,7 +623,7 @@ function Home() {
           <web-ui-button
             size="32"
             className="shrink-0 self-start sm:self-end [--wui-button-cursor:pointer]"
-            onClick={() => void navigate({ to: '/getting-started' })}
+            onClick={() => void navigate({ to: '/getting-started', hash: WEB_UI_AGENT_SKILL_SECTION_ID })}
           >
             <span>查看使用指南</span>
             <web-ui-icon slot="suffix" icon={lucideArrowRight} size={14}></web-ui-icon>
