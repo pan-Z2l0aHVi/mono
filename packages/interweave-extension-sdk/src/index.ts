@@ -28,6 +28,7 @@ export interface ExtensionManifest {
 export interface ExtensionState {
   manifest: ExtensionManifest
   source: ExtensionSource
+  installed: boolean
   enabled: boolean
 }
 

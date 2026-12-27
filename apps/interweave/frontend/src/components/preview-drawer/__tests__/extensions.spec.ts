@@ -6,6 +6,7 @@ import { createApp, h, nextTick, ref } from 'vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import {
   EXTENSION_THEME_TOKENS,
+  type ExtensionEvent,
   type ExtensionHost,
   type ExtensionsRuntime,
   type ExtensionState
@@ -45,7 +46,7 @@ function makeMarkdownResource(): ResourceView {
   })
 }
 
-function makeBuiltinDocEditor(enabled: boolean): ExtensionState {
+function makeBuiltinDocEditor(enabled: boolean, installed = enabled): ExtensionState {
   return {
     manifest: {
       schemaVersion: 1,
@@ -62,7 +63,26 @@ function makeBuiltinDocEditor(enabled: boolean): ExtensionState {
       }
     },
     source: 'builtin',
+    installed,
     enabled
+  }
+}
+
+function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRuntime {
+  return {
+    isAvailable: true,
+    list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
+    setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    installBuiltin: vi.fn<(...args: any[]) => any>(),
+    uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
+    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    importPackage: vi.fn<(...args: any[]) => any>(),
+    invoke: vi.fn<(...args: any[]) => any>(),
+    readResourceText: vi.fn<(...args: any[]) => any>(),
+    writeResourceText: vi.fn<(...args: any[]) => any>(),
+    onEvent: () => () => {},
+    loadModule: vi.fn<(...args: any[]) => any>(),
+    ...overrides
   }
 }
 
@@ -92,16 +112,7 @@ describe('PreviewDrawer extension preview slot', () => {
     const store = useExtensionsStore()
 
     const dirtySetterBox: { current: ((dirty: boolean) => void) | null } = { current: null }
-    const runtime: ExtensionsRuntime = {
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
-      importPackage: vi.fn<(...args: any[]) => any>(),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
+    const runtime = makeRuntime({
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         mount(el: HTMLElement, host: { setDirty: (dirty: boolean) => void }) {
           dirtySetterBox.current = host.setDirty
@@ -112,7 +123,7 @@ describe('PreviewDrawer extension preview slot', () => {
           return () => div.remove()
         }
       }))
-    }
+    })
     store.setRuntimeForTest(runtime)
     await store.ensureLoaded()
 
@@ -163,20 +174,11 @@ describe('PreviewDrawer extension preview slot', () => {
     setActivePinia(pinia)
     const store = useExtensionsStore()
 
-    const runtime: ExtensionsRuntime = {
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
-      importPackage: vi.fn<(...args: any[]) => any>(),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
+    const runtime = makeRuntime({
       loadModule: vi.fn<(...args: any[]) => any>(async () => {
         throw new Error('module load failed')
       })
-    }
+    })
     store.setRuntimeForTest(runtime)
     await store.ensureLoaded()
 
@@ -200,6 +202,87 @@ describe('PreviewDrawer extension preview slot', () => {
     app.unmount()
   })
 
+  it('keeps unsaved edits in read-only salvage mode without remounting when extension is uninstalled', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    let backendList: ExtensionState[] = [makeBuiltinDocEditor(true, true)]
+    const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
+    let mountCount = 0
+    const editorHandle: { edit: ((nextText: string) => void) | null } = { edit: null }
+
+    const runtime = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i }))),
+      uninstall: vi.fn<(...args: any[]) => any>(async () => {
+        backendList = [makeBuiltinDocEditor(false, false)]
+      }),
+      onEvent: listener => {
+        listenerBox.current = listener
+        return () => {
+          listenerBox.current = null
+        }
+      },
+      loadModule: vi.fn<(...args: any[]) => any>(async () => ({
+        mount(el: HTMLElement, host: { setDirty: (dirty: boolean) => void }) {
+          mountCount += 1
+          const div = document.createElement('div')
+          div.dataset.draft = 'initial'
+          el.appendChild(div)
+          editorHandle.edit = text => {
+            div.dataset.draft = text
+            host.setDirty(true)
+          }
+          return () => {
+            editorHandle.edit = null
+            div.remove()
+          }
+        }
+      }))
+    })
+
+    store.setRuntimeForTest(runtime)
+    const unbind = store.bindEvents()
+    await store.ensureLoaded()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          resource: makeMarkdownResource(),
+          mobile: false,
+          openExternal: async () => {},
+          extensionsRuntime: runtime
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    expect(mountCount).toBe(1)
+    editorHandle.edit?.('unsaved draft before uninstall')
+    await flush()
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+
+    // 卸载扩展并触发后端 uninstalled 事件：编辑器不得重新挂载，草稿保留
+    await store.uninstall('builtin.document-editor')
+    listenerBox.current?.({
+      action: 'uninstalled',
+      revision: 3,
+      payload: { id: 'builtin.document-editor', source: 'builtin' }
+    })
+    await flush()
+
+    expect(mountCount).toBe(1)
+    expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe('unsaved draft before uninstall')
+    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+
+    unbind()
+    app.unmount()
+  })
+
   it('guards dirty edits on resource switch and parent-driven close with real v-model round-trip', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -207,16 +290,7 @@ describe('PreviewDrawer extension preview slot', () => {
 
     let mountCount = 0
     const editorHandle: { edit: ((nextText: string) => void) | null } = { edit: null }
-    const runtime: ExtensionsRuntime = {
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
-      importPackage: vi.fn<(...args: any[]) => any>(),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
+    const runtime = makeRuntime({
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         mount(el: HTMLElement, host: { context: { resource?: { id: string } }; setDirty: (dirty: boolean) => void }) {
           mountCount += 1
@@ -249,7 +323,7 @@ describe('PreviewDrawer extension preview slot', () => {
           }
         }
       }))
-    }
+    })
     store.setRuntimeForTest(runtime)
     await store.ensureLoaded()
 
@@ -350,16 +424,7 @@ describe('PreviewDrawer extension preview slot', () => {
     const store = useExtensionsStore()
 
     const flushSpy = vi.fn<() => Promise<void>>(async () => {})
-    const runtime: ExtensionsRuntime = {
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
-      importPackage: vi.fn<(...args: any[]) => any>(),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
+    const runtime = makeRuntime({
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         default: {
           props: { host: { type: Object, required: true } },
@@ -375,7 +440,7 @@ describe('PreviewDrawer extension preview slot', () => {
           }
         }
       }))
-    }
+    })
     store.setRuntimeForTest(runtime)
     await store.ensureLoaded()
 
@@ -437,16 +502,7 @@ describe('PreviewDrawer extension preview slot', () => {
     let mountCount = 0
     const draftValue = 'unsaved-local-draft'
 
-    const runtime: ExtensionsRuntime = {
-      isAvailable: true,
-      list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
-      setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
-      chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
-      importPackage: vi.fn<(...args: any[]) => any>(),
-      invoke: vi.fn<(...args: any[]) => any>(),
-      readResourceText: vi.fn<(...args: any[]) => any>(),
-      writeResourceText: vi.fn<(...args: any[]) => any>(),
-      onEvent: () => () => {},
+    const runtime = makeRuntime({
       loadModule: vi.fn<(...args: any[]) => any>(async () => ({
         mount(el: HTMLElement, host: ExtensionHost) {
           mountCount += 1
@@ -464,7 +520,7 @@ describe('PreviewDrawer extension preview slot', () => {
           }
         }
       }))
-    }
+    })
     store.setRuntimeForTest(runtime)
     await store.ensureLoaded()
 

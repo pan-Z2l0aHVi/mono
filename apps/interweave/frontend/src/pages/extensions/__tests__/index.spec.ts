@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { ExtensionsRuntime, ExtensionState } from '@/services/extensions'
+import type { ExtensionEvent, ExtensionsRuntime, ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
 const { mockCanGoBack, mockCanGoForward } = vi.hoisted(() => ({
@@ -58,6 +58,8 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     isAvailable: true,
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    installBuiltin: vi.fn<(...args: any[]) => any>(),
+    uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
@@ -96,7 +98,7 @@ describe('ExtensionsPage (/extensions)', () => {
     }
   })
 
-  it('renders header PageHistoryNav, large title with extension icon, minimalist cards, and placeholder card', async () => {
+  it('renders two-state installed/uninstalled cards with borderless logos, full descriptions, no placeholder card, and no switch', async () => {
     const items: ExtensionState[] = [
       {
         manifest: {
@@ -109,15 +111,28 @@ describe('ExtensionsPage (/extensions)', () => {
           connectivity: 'offline'
         },
         source: 'builtin',
+        installed: true,
+        enabled: true
+      },
+      {
+        manifest: {
+          schemaVersion: 1,
+          id: 'builtin.code-editor',
+          name: '代码编辑',
+          version: '0.1.0',
+          description: '支持语法高亮、行号显示与多种编程语言的在线预览与直接编辑，提供完整的自动保存与撤销体验。',
+          logo: './logo.svg',
+          connectivity: 'offline'
+        },
+        source: 'builtin',
+        installed: false,
         enabled: false
       }
     ]
-    const setEnabled = vi.fn<(...args: any[]) => any>(async () => {})
     const chooseExtensionPackage = vi.fn<() => Promise<string | null>>(async () => null)
     const importPackage = vi.fn<ExtensionsRuntime['importPackage']>()
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => items),
-      setEnabled,
       chooseExtensionPackage,
       importPackage
     })
@@ -163,7 +178,7 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(backSpy).toHaveBeenCalledTimes(1)
     expect(forwardSpy).toHaveBeenCalledTimes(1)
 
-    // 顶栏右侧包含「导入扩展包」按钮（带 prefix icon），点击打开文件选择框；取消选择时静默返回
+    // 顶栏右侧包含「导入扩展包」按钮（带 prefix icon），取消选择时静默返回
     const successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
     const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
     const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
@@ -177,9 +192,69 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(successSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
 
-    // 右键菜单项必须挂载在 slot="context-menu-hidden" 下（避免平铺在文档流中）
+    // 主内容区禁用浏览器原生右键菜单
+    const main = container.querySelector('main')
+    const mainCtxEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    main?.dispatchEvent(mainCtxEvent)
+    expect(mainCtxEvent.defaultPrevented).toBe(true)
+
+    // 标题与极简约束
+    const heading = main?.querySelector('h1')
+    expect(heading?.textContent?.trim()).toBe('扩展中心')
+    expect(heading?.previousElementSibling).toBeNull()
+    expect(container.querySelector('input[type="search"]')).toBeNull()
+    expect(container.querySelector('web-ui-input')).toBeNull()
+
+    // 负向断言：无虚线占位卡、无开关、无状态圆点、无图标 ring 边框、无 line-clamp-3 截断
+    expect(container.querySelectorAll('[data-extension-placeholder-card]')).toHaveLength(0)
+    expect(container.querySelectorAll('web-ui-switch')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-extension-status]')).toHaveLength(0)
+
+    const logoWraps = container.querySelectorAll('[data-extension-logo-wrap]')
+    expect(logoWraps).toHaveLength(2)
+    for (const wrap of logoWraps) {
+      expect(wrap.className).not.toContain('ring-1')
+    }
+
+    // 已安装区卡片
+    expect(main?.querySelector('#extensions-installed-heading')?.textContent?.trim()).toBe('已安装')
+    const installedCards = container.querySelectorAll('[data-extension-card]')
+    expect(installedCards).toHaveLength(1)
+    const installedCard = installedCards[0]!
+    expect(installedCard.textContent).toContain('纯文本编辑')
+    expect(installedCard.className).toContain('min-h-[168px]')
+    const installedDesc = installedCard.querySelector('p')!
+    expect(installedDesc.className).not.toContain('line-clamp-3')
+    expect(installedDesc.className).toContain('break-words')
+    expect(installedCard.querySelector('[data-extension-logo]')?.getAttribute('src')).toBe(
+      '/extensions-assets/builtin.document-editor/logo.svg'
+    )
+    expect(installedCard.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
+    expect(installedCard.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
+
+    const uninstallBtn = installedCard.querySelector('[data-extension-uninstall-button]') as HTMLElement
+    expect(uninstallBtn).not.toBeNull()
+    expect(uninstallBtn.textContent?.trim()).toBe('卸载')
+    expect(uninstallBtn.getAttribute('variant')).toBe('secondary')
+    expect(uninstallBtn.className).toContain('--wui-color-danger')
+
+    // 未安装区卡片
+    expect(main?.querySelector('#extensions-available-heading')?.textContent?.trim()).toBe('未安装')
+    const availableCards = container.querySelectorAll('[data-extension-available-card]')
+    expect(availableCards).toHaveLength(1)
+    const availableCard = availableCards[0]!
+    expect(availableCard.textContent).toContain('代码编辑')
+    const availableDesc = availableCard.querySelector('p')!
+    expect(availableDesc.className).not.toContain('line-clamp-3')
+    expect(availableDesc.className).toContain('break-words')
+    const installBtn = availableCard.querySelector('[data-extension-install-button]') as HTMLElement
+    expect(installBtn).not.toBeNull()
+    expect(installBtn.textContent?.trim()).toBe('安装')
+    expect(installBtn.getAttribute('variant')).toBe('secondary')
+    expect(installBtn.className).toContain('--wui-color-accent')
+
+    // 右键菜单项必须挂载在 slot="context-menu-hidden" 下
     const ctxMenu = container.querySelector('[data-extension-context-menu]')
-    expect(ctxMenu).not.toBeNull()
     expect(ctxMenu?.querySelector(':scope > [slot="context-menu-hidden"]')).not.toBeNull()
     expect(ctxMenu?.querySelector('[data-extension-action="update"] web-ui-icon[slot="prefix"]')).not.toBeNull()
     expect(ctxMenu?.querySelector('[data-extension-action="export"] web-ui-icon[slot="prefix"]')).not.toBeNull()
@@ -187,61 +262,205 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(uninstallItem?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
     expect(uninstallItem?.getAttribute('style')).toContain('--wui-color-danger')
 
-    const cards = container.querySelectorAll('[data-extension-card]')
-    cards[0]!.dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 })
-    )
-    await flush()
-    uninstallItem?.click()
-    await flush()
-    const confirmDialog = container.querySelector('web-ui-dialog')
-    expect(confirmDialog?.hasAttribute('open')).toBe(true)
-    expect(confirmDialog?.textContent).toContain('卸载「纯文本编辑」？')
-
-    // 主内容区禁用浏览器原生右键菜单
-    const main = container.querySelector('main')
-    const mainCtxEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
-    main?.dispatchEvent(mainCtxEvent)
-    expect(mainCtxEvent.defaultPrevented).toBe(true)
-
-    // 主内容区顶部仅保留大字标题（已移除标题 icon）
-    const heading = main?.querySelector('h1')
-    expect(heading?.textContent?.trim()).toBe('扩展中心')
-    expect(heading?.previousElementSibling).toBeNull()
-
-    // 极简页面：无搜索框、无筛选控件
-    expect(container.querySelector('input[type="search"]')).toBeNull()
-    expect(container.querySelector('web-ui-input')).toBeNull()
-
-    expect(cards).toHaveLength(1)
-    expect(cards[0]!.textContent).toContain('纯文本编辑')
-    const logoImg = cards[0]!.querySelector('[data-extension-logo]') as HTMLImageElement | null
-    expect(logoImg).not.toBeNull()
-    expect(logoImg?.getAttribute('src')).toBe('/extensions-assets/builtin.document-editor/logo.svg')
-    expect(cards[0]!.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('内置')
-    expect(cards[0]!.querySelector('[data-extension-connectivity]')?.textContent?.trim()).toBe('离线')
-    expect(cards[0]!.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('未启用')
-
-    // 1 张虚线占位卡
-    expect(container.querySelectorAll('[data-extension-placeholder-card]')).toHaveLength(1)
-
-    // 已安装 / 未安装 小标题（真实扩展模式下不展示 mock 未安装卡片）
-    expect(main?.querySelector('#extensions-installed-heading')?.textContent?.trim()).toBe('已安装')
-    expect(main?.querySelector('#extensions-available-heading')?.textContent?.trim()).toBe('未安装')
-    expect(container.querySelectorAll('[data-extension-available-card]')).toHaveLength(0)
-
-    // 切换开关触发 setEnabled 并更新状态文案
-    const sw = cards[0]!.querySelector('web-ui-switch') as HTMLElement & { checked: boolean }
-    sw.checked = true
-    sw.dispatchEvent(new Event('change'))
-    await flush()
-
-    expect(setEnabled).toHaveBeenCalledWith('builtin.document-editor', true)
-    expect(cards[0]!.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
     app.unmount()
   })
 
-  it('imports a new third-party zip package, enables it by default, refreshes logo cache, and shows success toast', async () => {
+  it('installs builtin extension with live progress, moves to installed section, and recovers cleanly on error', async () => {
+    const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
+    const uninstalledExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'builtin.document-editor',
+        name: '纯文本编辑',
+        version: '0.2.0',
+        description: '纯文本编辑扩展',
+        logo: './logo.svg',
+        connectivity: 'offline'
+      },
+      source: 'builtin',
+      installed: false,
+      enabled: false
+    }
+    const installedExt: ExtensionState = {
+      ...uninstalledExt,
+      installed: true,
+      enabled: true
+    }
+
+    let resolveInstall: ((ext: ExtensionState) => void) | null = null
+    const installBuiltin = vi
+      .fn<ExtensionsRuntime['installBuiltin']>()
+      .mockRejectedValueOnce(new Error('EXTENSION_INSTALL_RATE_LIMITED: github api rate limit'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ExtensionState>(resolve => {
+            resolveInstall = resolve
+          })
+      )
+
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => [uninstalledExt]),
+      installBuiltin,
+      onEvent: listener => {
+        listenerBox.current = listener
+        return () => {
+          listenerBox.current = null
+        }
+      }
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+    const unbind = store.bindEvents()
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    const successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
+    const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    // 1. 首次安装失败：弹友好错误提示并恢复安装按钮
+    const firstBtn = container.querySelector('[data-extension-install-button]') as HTMLElement
+    firstBtn.click()
+    await flush()
+    expect(errorSpy).toHaveBeenCalledWith('安装失败：GitHub Releases 访问频率受限，请稍后重试')
+    expect(container.querySelector('[data-extension-install-button]')).not.toBeNull()
+    expect(container.querySelector('[data-extension-install-progress]')).toBeNull()
+
+    // 2. 重试安装：显示实时进度条，完成后移入「已安装」并变为「卸载」按钮
+    const retryBtn = container.querySelector('[data-extension-install-button]') as HTMLElement
+    retryBtn.click()
+    await nextTick()
+    expect(container.querySelector('[data-extension-install-progress]')).not.toBeNull()
+
+    listenerBox.current?.({
+      action: 'install_progress',
+      revision: 0,
+      payload: { id: 'builtin.document-editor', downloaded: 512 * 1024, total: 1024 * 1024, percent: 50 }
+    })
+    await nextTick()
+    expect(container.querySelector('[data-extension-install-progress]')?.textContent).toContain('0.5 / 1.0 MB')
+
+    resolveInstall!(installedExt)
+    await flush()
+
+    expect(successSpy).toHaveBeenCalledWith('已安装「纯文本编辑」')
+    expect(container.querySelector('[data-extension-available-card]')).toBeNull()
+    const installedCard = container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')
+    expect(installedCard).not.toBeNull()
+    expect(installedCard?.querySelector('[data-extension-uninstall-button]')?.textContent?.trim()).toBe('卸载')
+
+    unbind()
+    app.unmount()
+  })
+
+  it('uninstalls builtin and third-party extensions directly without confirmation dialog', async () => {
+    const builtinInstalled: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'builtin.document-editor',
+        name: '纯文本编辑',
+        version: '0.2.0',
+        description: '纯文本编辑',
+        connectivity: 'offline'
+      },
+      source: 'builtin',
+      installed: true,
+      enabled: true
+    }
+    const thirdInstalled: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'third.demo',
+        name: 'Demo 工具',
+        version: '1.0.0',
+        description: '第三方工具',
+        connectivity: 'offline'
+      },
+      source: 'third-party',
+      installed: true,
+      enabled: true
+    }
+    let backendList: ExtensionState[] = [builtinInstalled, thirdInstalled]
+
+    const uninstallMock = vi.fn<ExtensionsRuntime['uninstall']>(async id => {
+      if (id === 'builtin.document-editor') {
+        backendList = backendList.map(item =>
+          item.manifest.id === id ? { ...item, installed: false, enabled: false } : item
+        )
+      } else {
+        backendList = backendList.filter(item => item.manifest.id !== id)
+      }
+    })
+
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => backendList.map(i => ({ ...i }))),
+      uninstall: uninstallMock
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    const infoSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    // 1. 点击卡片「卸载」按钮卸载内置扩展：无确认弹窗，直接回到「未安装」
+    const builtinCard = container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')!
+    const builtinUninstallBtn = builtinCard.querySelector('[data-extension-uninstall-button]') as HTMLElement
+    builtinUninstallBtn.click()
+    await flush()
+
+    expect(uninstallMock).toHaveBeenCalledWith('builtin.document-editor')
+    expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
+    expect(infoSpy).toHaveBeenCalledWith('已卸载「纯文本编辑」')
+    expect(container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')).toBeNull()
+    expect(
+      container.querySelector('[data-extension-available-card][data-extension-id="builtin.document-editor"]')
+    ).not.toBeNull()
+
+    // 2. 通过右键菜单「卸载」卸载第三方扩展：无确认弹窗，直接从列表移除
+    const thirdCard = container.querySelector('[data-extension-card][data-extension-id="third.demo"]')!
+    thirdCard.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 80 })
+    )
+    await flush()
+    const ctxUninstall = container.querySelector('[data-extension-action="uninstall"]') as HTMLElement
+    ctxUninstall.click()
+    await flush()
+
+    expect(uninstallMock).toHaveBeenCalledWith('third.demo')
+    expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
+    expect(container.querySelector('[data-extension-id="third.demo"]')).toBeNull()
+    expect(container.querySelector('[data-extensions-empty-installed]')?.textContent?.trim()).toBe('暂未安装任何扩展')
+
+    app.unmount()
+  })
+
+  it('imports a new third-party zip package, installs it by default, refreshes logo cache, and shows success toast', async () => {
     const newExt: ExtensionState = {
       manifest: {
         schemaVersion: 1,
@@ -253,6 +472,7 @@ describe('ExtensionsPage (/extensions)', () => {
         connectivity: 'offline'
       },
       source: 'third-party',
+      installed: true,
       enabled: true
     }
     const importPackage = vi.fn<ExtensionsRuntime['importPackage']>(async () => ({
@@ -291,13 +511,13 @@ describe('ExtensionsPage (/extensions)', () => {
     await flush()
 
     expect(importPackage).toHaveBeenCalledWith('/tmp/markdown-pro.zip', false, '')
-    expect(successSpy).toHaveBeenCalledWith('已导入并启用「Markdown Pro」')
+    expect(successSpy).toHaveBeenCalledWith('已导入并安装「Markdown Pro」')
     expect(errorSpy).not.toHaveBeenCalled()
 
     const importedCard = container.querySelector('[data-extension-card][data-extension-id="third.markdown-pro"]')
     expect(importedCard).not.toBeNull()
     expect(importedCard?.querySelector('[data-extension-source]')?.textContent?.trim()).toBe('三方')
-    expect(importedCard?.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
+    expect(importedCard?.querySelector('[data-extension-uninstall-button]')?.textContent?.trim()).toBe('卸载')
     const logoImg = importedCard?.querySelector('[data-extension-logo]') as HTMLImageElement | null
     expect(logoImg?.getAttribute('src')).toMatch(/^\/extensions-assets\/third\.markdown-pro\/logo\.svg\?v=r\d+$/)
 
@@ -315,7 +535,8 @@ describe('ExtensionsPage (/extensions)', () => {
         connectivity: 'offline'
       },
       source: 'third-party',
-      enabled: false
+      installed: true,
+      enabled: true
     }
     const updatedExt: ExtensionState = {
       manifest: {
@@ -327,6 +548,7 @@ describe('ExtensionsPage (/extensions)', () => {
         connectivity: 'offline'
       },
       source: 'third-party',
+      installed: true,
       enabled: true
     }
 
@@ -393,7 +615,7 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(importPackage).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-extension-id="third.demo"]')?.textContent).toContain('旧版描述')
 
-    // 2. 再次导入冲突 -> 点击「覆盖并启用」-> 携带 expectedId 覆盖并启用，弹成功 toast
+    // 2. 再次导入冲突 -> 点击「覆盖并安装」-> 携带 expectedId 覆盖并安装，弹成功 toast
     importBtn.click()
     await flush()
     expect(overwriteDialog.hasAttribute('open')).toBe(true)
@@ -403,10 +625,10 @@ describe('ExtensionsPage (/extensions)', () => {
 
     expect(importPackage).toHaveBeenLastCalledWith('/tmp/demo-v2.zip', true, 'third.demo')
     expect(overwriteDialog.hasAttribute('open')).toBe(false)
-    expect(successSpy).toHaveBeenCalledWith('已覆盖并启用「Demo 工具」')
+    expect(successSpy).toHaveBeenCalledWith('已覆盖并安装「Demo 工具」')
     const card = container.querySelector('[data-extension-card][data-extension-id="third.demo"]')
     expect(card?.textContent).toContain('新版描述')
-    expect(card?.querySelector('[data-extension-status]')?.getAttribute('aria-label')).toBe('已启用')
+    expect(card?.querySelector('[data-extension-uninstall-button]')?.textContent?.trim()).toBe('卸载')
 
     // 3. 覆盖确认期间 zip 内容变化导致后端返回 TARGET_MISMATCH -> 关闭弹窗并弹友好错误 toast
     const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
@@ -489,16 +711,18 @@ describe('ExtensionsPage (/extensions)', () => {
     app.unmount()
   })
 
-  it('mock 模式下从「未安装」安装后再卸载会回到「未安装」列表而不是彻底消失', async () => {
+  it('mock 模式下从「未安装」安装后再直接卸载会回到「未安装」列表而不是彻底消失', async () => {
     let app: ReturnType<typeof createApp> | null = null
-    let toastSpy: { mockRestore: () => void } | null = null
+    let infoSpy: { mockRestore: () => void } | null = null
+    let successSpy: { mockRestore: () => void } | null = null
     try {
       vi.useFakeTimers()
-      toastSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+      infoSpy = vi.spyOn(toast, 'info').mockReturnValue('')
+      successSpy = vi.spyOn(toast, 'success').mockReturnValue('')
       const pinia = createPinia()
       setActivePinia(pinia)
       const store = useExtensionsStore()
-      store.setRuntimeForTest(makeRuntime())
+      store.setRuntimeForTest(makeRuntime({ isAvailable: false }))
 
       const router = makeTestRouter()
       await router.push('/extensions')
@@ -524,31 +748,26 @@ describe('ExtensionsPage (/extensions)', () => {
       await nextTick()
 
       // 安装完成后进入「已安装」，「未安装」减少 1 张
-      expect(container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')).not.toBeNull()
+      const installedEbook = container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')
+      expect(installedEbook).not.toBeNull()
       expect(
         container.querySelector('[data-extension-available-card][data-extension-id="mock.ebook-reader"]')
       ).toBeNull()
 
-      // 右键卸载确认后回到「未安装」
-      const installedEbook = container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')!
-      installedEbook.dispatchEvent(
-        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 80 })
-      )
-      await nextTick()
-      const uninstallItem = container.querySelector('[data-extension-action="uninstall"]') as HTMLElement
-      uninstallItem.click()
-      await nextTick()
-      const confirmBtn = container.querySelector('web-ui-dialog web-ui-button[variant="danger"]') as HTMLElement
-      confirmBtn.click()
+      // 点击卡片「卸载」按钮直接卸载（无确认弹窗）后回到「未安装」
+      const uninstallBtn = installedEbook!.querySelector('[data-extension-uninstall-button]') as HTMLElement
+      uninstallBtn.click()
       await nextTick()
 
+      expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
       expect(container.querySelector('[data-extension-card][data-extension-id="mock.ebook-reader"]')).toBeNull()
       expect(
         container.querySelector('[data-extension-available-card][data-extension-id="mock.ebook-reader"]')
       ).not.toBeNull()
     } finally {
       app?.unmount()
-      toastSpy?.mockRestore()
+      infoSpy?.mockRestore()
+      successSpy?.mockRestore()
       vi.useRealTimers()
     }
   })

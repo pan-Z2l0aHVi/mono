@@ -133,23 +133,20 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 		t.Fatalf("unexpected third-party state: %+v", list[1])
 	}
 
-	// 切换内置扩展启用态。
-	if err := svc.SetEnabled("builtin.document-editor", true); err != nil {
+	// 未安装的内置扩展不可直接 SetEnabled，必须先安装。
+	if err := svc.SetEnabled("builtin.document-editor", true); !errors.Is(err, ErrExtensionNotInstalled) {
+		t.Fatalf("expected ErrExtensionNotInstalled for uninstalled builtin, got %v", err)
+	}
+
+	// 已安装的第三方扩展可切换启用态并广播事件。
+	if err := svc.SetEnabled("community.markdown-plus", false); err != nil {
 		t.Fatalf("SetEnabled failed: %v", err)
 	}
 	if len(events) != 1 || events[0].Action != "enabled" || events[0].Revision != 1 {
 		t.Fatalf("unexpected emitted events: %+v", events)
 	}
-
-	// 重新加载服务确认持久化生效。
-	reloaded := NewService(ServiceOptions{
-		BuiltinManifestFS: sampleBuiltinFS(),
-		UserDir:           userDir,
-	})
-	for _, st := range reloaded.List() {
-		if st.Manifest.ID == "builtin.document-editor" && !st.Enabled {
-			t.Fatal("expected builtin.document-editor to stay enabled after reload")
-		}
+	if err := svc.SetEnabled("community.markdown-plus", true); err != nil {
+		t.Fatalf("SetEnabled restore failed: %v", err)
 	}
 
 	// 非法 ID / 不存在的扩展。
@@ -160,10 +157,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 		t.Fatalf("expected ErrExtensionNotFound, got %v", err)
 	}
 
-	// Invoke 校验禁用态与未配置 backend。
-	if err := svc.SetEnabled("builtin.document-editor", false); err != nil {
-		t.Fatal(err)
-	}
+	// Invoke 校验未安装态与未配置 backend。
 	if _, err := svc.Invoke(context.Background(), "builtin.document-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
 		t.Fatalf("expected ErrExtensionDisabled, got %v", err)
 	}

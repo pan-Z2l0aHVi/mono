@@ -76,10 +76,12 @@ export class ExtensionEvent {
 
 /**
  * ExtensionState 是暴露给前端的单个扩展完整运行态。
+ * 两态模型下已安装即启用（Installed == Enabled）。
  */
 export class ExtensionState {
     "manifest": Manifest;
     "source": Source;
+    "installed": boolean;
     "enabled": boolean;
 
     /** Creates a new ExtensionState instance. */
@@ -89,6 +91,9 @@ export class ExtensionState {
         }
         if (!("source" in $$source)) {
             this["source"] = Source.$zero;
+        }
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
         }
         if (!("enabled" in $$source)) {
             this["enabled"] = false;

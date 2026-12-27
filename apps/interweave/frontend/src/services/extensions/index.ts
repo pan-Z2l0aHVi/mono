@@ -50,6 +50,18 @@ export {
   type WriteResourceTextResult
 }
 
+export interface ExtensionInstallProgressPayload {
+  id: string
+  downloaded: number
+  total: number
+  percent: number
+}
+
+export interface ExtensionUninstalledPayload {
+  id: string
+  source: ExtensionSource
+}
+
 export type ImportExtensionResult =
   | {
       status: 'imported'
@@ -66,6 +78,8 @@ export interface ExtensionsRuntime {
   readonly isAvailable: boolean
   list(): Promise<ExtensionState[]>
   setEnabled(id: string, enabled: boolean): Promise<void>
+  installBuiltin(id: string): Promise<ExtensionState>
+  uninstall(id: string): Promise<void>
   chooseExtensionPackage(): Promise<string | null>
   importPackage(zipPath: string, overwrite?: boolean, expectedId?: string): Promise<ImportExtensionResult>
   invoke<T = unknown>(extensionId: string, action: string, payload?: unknown): Promise<T>
@@ -96,10 +110,12 @@ function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
 
 function normalizeState(dto: ExtensionStateDTO): ExtensionState {
   const source: ExtensionSource = dto.source === 'third-party' ? 'third-party' : 'builtin'
+  const installed = Boolean(dto.installed)
   return {
     manifest: normalizeManifest(dto.manifest),
     source,
-    enabled: Boolean(dto.enabled)
+    installed,
+    enabled: installed && Boolean(dto.enabled)
   }
 }
 
@@ -142,6 +158,21 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     if (!this.isAvailable) return
     await ExtensionsService.SetEnabled(id, enabled)
+  }
+
+  async installBuiltin(id: string): Promise<ExtensionState> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    const dto = await ExtensionsService.InstallBuiltin(id)
+    return normalizeState(dto)
+  }
+
+  async uninstall(id: string): Promise<void> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    await ExtensionsService.Uninstall(id)
   }
 
   async chooseExtensionPackage(): Promise<string | null> {

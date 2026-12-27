@@ -29,6 +29,7 @@ function makeExtensionState(id = 'builtin.document-editor'): ExtensionState {
       }
     },
     source: 'builtin',
+    installed: true,
     enabled: true
   }
 }
@@ -84,6 +85,8 @@ function makeRuntime(loader: ExtensionsRuntime['loadModule']): ExtensionsRuntime
     isAvailable: true,
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
+    installBuiltin: vi.fn<(...args: any[]) => any>(),
+    uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),

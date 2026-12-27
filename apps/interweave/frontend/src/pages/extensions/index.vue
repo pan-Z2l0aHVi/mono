@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { lucidePackageOpen, lucidePlus, lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
+import { lucidePackageOpen, lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
 import { octiconTrash16 } from '@greypan/icons/octicon'
-import type { WebUiContextMenu, WebUiEvent, WebUiSwitch } from '@greypan/web-ui'
+import type { WebUiContextMenu } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
@@ -15,7 +15,12 @@ import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
-import { resolveExtensionLogoUrl, type ExtensionManifest, type ExtensionState } from '@/services/extensions'
+import {
+  resolveExtensionLogoUrl,
+  type ExtensionInstallProgressPayload,
+  type ExtensionManifest,
+  type ExtensionState
+} from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
 definePage({
@@ -24,13 +29,17 @@ definePage({
 
 const router = useRouter()
 const extensionsStore = useExtensionsStore()
-const { items, loading, importing, togglingIds, assetVersionMap } = storeToRefs(extensionsStore)
+const {
+  items,
+  loading,
+  importing,
+  isAvailable,
+  installingIds,
+  installingProgressMap,
+  uninstallingIds,
+  assetVersionMap
+} = storeToRefs(extensionsStore)
 const failedLogos = reactive<Record<string, boolean>>({})
-const mockEnabledMap = reactive<Record<string, boolean>>({
-  'mock.document-editor': true,
-  'mock.markdown-preview': true,
-  'mock.pdf-annotator': false
-})
 
 const MOCK_EXTENSIONS: ExtensionState[] = [
   {
@@ -43,6 +52,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline'
     },
     source: 'builtin',
+    installed: true,
     enabled: true
   },
   {
@@ -55,6 +65,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline'
     },
     source: 'builtin',
+    installed: true,
     enabled: true
   },
   {
@@ -67,7 +78,8 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'online'
     },
     source: 'third-party',
-    enabled: false
+    installed: true,
+    enabled: true
   }
 ]
 
@@ -81,8 +93,9 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
       description: '沉浸式排版阅读与书签进度同步，支持章节目录跳转。支持格式：.epub',
       connectivity: 'offline'
     },
-    source: 'third-party',
-    enabled: true
+    source: 'builtin',
+    installed: false,
+    enabled: false
   },
   {
     manifest: {
@@ -93,8 +106,9 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
       description: '基于资源内容进行智能摘要、关键词提取与语义问答检索。',
       connectivity: 'online'
     },
-    source: 'third-party',
-    enabled: true
+    source: 'builtin',
+    installed: false,
+    enabled: false
   }
 ]
 
@@ -108,18 +122,41 @@ const MOCK_EXTENSION_LOGOS: Record<string, string> = {
 
 const removedMockIds = ref<string[]>([])
 const installedMockIds = ref<string[]>([])
-const installProgressMap = reactive<Record<string, number>>({})
+const mockInstallProgressMap = reactive<Record<string, ExtensionInstallProgressPayload>>({})
 const installTimers = new Map<string, ReturnType<typeof setInterval>>()
 
-const MOCK_PACKAGE_SIZES_MB: Record<string, number> = {
-  'mock.ebook-reader': 3.4,
-  'mock.ai-assistant': 12.8
+const MOCK_PACKAGE_SIZES_BYTES: Record<string, number> = {
+  'mock.ebook-reader': Math.round(3.4 * 1024 * 1024),
+  'mock.ai-assistant': Math.round(12.8 * 1024 * 1024),
+  'mock.document-editor': Math.round(1.6 * 1024 * 1024),
+  'mock.markdown-preview': Math.round(4.2 * 1024 * 1024)
 }
 
-function formatInstallProgress(id: string, percent: number): string {
-  const total = MOCK_PACKAGE_SIZES_MB[id] ?? 4.0
-  const downloaded = ((total * percent) / 100).toFixed(1)
-  return `${downloaded} / ${total.toFixed(1)} MB`
+function formatByteSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`
+  }
+  return `${Math.max(0, Math.round(bytes))} B`
+}
+
+function formatInstallProgress(progress: ExtensionInstallProgressPayload): string {
+  if (progress.total > 0) {
+    if (progress.total >= 1024 * 1024) {
+      const downloadedMb = (progress.downloaded / (1024 * 1024)).toFixed(1)
+      const totalMb = (progress.total / (1024 * 1024)).toFixed(1)
+      return `${downloadedMb} / ${totalMb} MB`
+    }
+    const downloadedKb = Math.max(0, Math.round(progress.downloaded / 1024))
+    const totalKb = Math.max(1, Math.round(progress.total / 1024))
+    return `${downloadedKb} / ${totalKb} KB`
+  }
+  if (progress.downloaded > 0) {
+    return formatByteSize(progress.downloaded)
+  }
+  return '下载中...'
 }
 
 function clearInstallTimer(id: string) {
@@ -135,43 +172,137 @@ onBeforeUnmount(() => {
   installTimers.clear()
 })
 
-const isShowingMock = computed(() => items.value.length === 0)
-const displayItems = computed<ExtensionState[]>(() => {
-  if (items.value.length > 0) return items.value
-  const promoted = AVAILABLE_MOCK_EXTENSIONS.filter(item => installedMockIds.value.includes(item.manifest.id))
-  return [...MOCK_EXTENSIONS, ...promoted]
-    .filter(item => !removedMockIds.value.includes(item.manifest.id))
-    .map(item => ({
-      ...item,
-      enabled: mockEnabledMap[item.manifest.id] ?? item.enabled
-    }))
-})
-const availableItems = computed<ExtensionState[]>(() =>
-  isShowingMock.value
-    ? AVAILABLE_MOCK_EXTENSIONS.filter(item => !installedMockIds.value.includes(item.manifest.id))
-    : []
-)
+const isShowingMock = computed(() => !isAvailable.value)
 
-function handleInstallExtension(item: ExtensionState) {
+const installedItems = computed<ExtensionState[]>(() => {
+  if (!isShowingMock.value) {
+    return items.value.filter(item => item.installed)
+  }
+  const promoted = AVAILABLE_MOCK_EXTENSIONS.filter(item => installedMockIds.value.includes(item.manifest.id)).map(
+    item => ({ ...item, installed: true, enabled: true })
+  )
+  return [...MOCK_EXTENSIONS, ...promoted].filter(item => !removedMockIds.value.includes(item.manifest.id))
+})
+
+const availableItems = computed<ExtensionState[]>(() => {
+  if (!isShowingMock.value) {
+    return items.value.filter(item => !item.installed)
+  }
+  const uninstalledBuiltins = MOCK_EXTENSIONS.filter(
+    item => item.source === 'builtin' && removedMockIds.value.includes(item.manifest.id)
+  ).map(item => ({ ...item, installed: false, enabled: false }))
+  const remainingAvailable = AVAILABLE_MOCK_EXTENSIONS.filter(
+    item => !installedMockIds.value.includes(item.manifest.id)
+  )
+  return [...uninstalledBuiltins, ...remainingAvailable]
+})
+
+function isInstalling(id: string): boolean {
+  if (isShowingMock.value) {
+    return id in mockInstallProgressMap
+  }
+  return installingIds.value.has(id)
+}
+
+function getInstallProgress(id: string): ExtensionInstallProgressPayload {
+  if (isShowingMock.value) {
+    return mockInstallProgressMap[id] ?? { id, downloaded: 0, total: 0, percent: 0 }
+  }
+  return installingProgressMap.value[id] ?? { id, downloaded: 0, total: 0, percent: 0 }
+}
+
+function formatInstallError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  if (raw.includes('EXTENSION_INSTALL_RATE_LIMITED')) {
+    return '安装失败：GitHub Releases 访问频率受限，请稍后重试'
+  }
+  if (raw.includes('EXTENSION_INSTALL_RELEASE_NOT_FOUND')) {
+    return '安装失败：暂未找到该扩展的正式发布版本'
+  }
+  if (raw.includes('EXTENSION_INSTALL_ASSET_NOT_FOUND')) {
+    return '安装失败：当前发布版本缺少适用于本平台的扩展包'
+  }
+  if (raw.includes('EXTENSION_INSTALL_CHECKSUM_MISMATCH')) {
+    return '安装失败：下载的扩展包校验失败，请重试'
+  }
+  if (raw.includes('EXTENSION_INSTALL_IN_PROGRESS')) {
+    return '该扩展正在安装中，请稍候'
+  }
+  if (raw.includes('EXTENSION_INSTALL_NETWORK_ERROR')) {
+    return '安装失败：下载扩展包失败，请检查网络连接后重试'
+  }
+  return `安装扩展失败：${raw}`
+}
+
+async function handleInstallExtension(item: ExtensionState) {
   const id = item.manifest.id
-  if (id in installProgressMap) return
-  installProgressMap[id] = 0
-  clearInstallTimer(id)
-  const timer = setInterval(() => {
-    const next = Math.min((installProgressMap[id] ?? 0) + 12, 100)
-    installProgressMap[id] = next
-    if (next >= 100) {
-      clearInstallTimer(id)
-      delete installProgressMap[id]
-      if (!installedMockIds.value.includes(id)) {
-        installedMockIds.value = [...installedMockIds.value, id]
+  if (isInstalling(id)) return
+
+  if (isShowingMock.value) {
+    const total = MOCK_PACKAGE_SIZES_BYTES[id] ?? Math.round(4.0 * 1024 * 1024)
+    mockInstallProgressMap[id] = { id, downloaded: 0, total, percent: 0 }
+    clearInstallTimer(id)
+    const timer = setInterval(() => {
+      const current = mockInstallProgressMap[id]?.percent ?? 0
+      const next = Math.min(current + 12, 100)
+      mockInstallProgressMap[id] = {
+        id,
+        downloaded: Math.round((total * next) / 100),
+        total,
+        percent: next
       }
-      removedMockIds.value = removedMockIds.value.filter(removedId => removedId !== id)
-      mockEnabledMap[id] = true
-      toast.info(`已安装「${item.manifest.name}」`)
+      if (next >= 100) {
+        clearInstallTimer(id)
+        delete mockInstallProgressMap[id]
+        if (AVAILABLE_MOCK_EXTENSIONS.some(ext => ext.manifest.id === id) && !installedMockIds.value.includes(id)) {
+          installedMockIds.value = [...installedMockIds.value, id]
+        }
+        removedMockIds.value = removedMockIds.value.filter(removedId => removedId !== id)
+        delete failedLogos[id]
+        toast.success(`已安装「${item.manifest.name}」`)
+      }
+    }, 180)
+    installTimers.set(id, timer)
+    return
+  }
+
+  try {
+    await extensionsStore.installBuiltin(id)
+    delete failedLogos[id]
+    toast.success(`已安装「${item.manifest.name}」`)
+  } catch (error) {
+    toast.error(formatInstallError(error))
+  }
+}
+
+async function handleUninstallExtension(item: ExtensionState) {
+  const id = item.manifest.id
+  if (uninstallingIds.value.has(id)) return
+
+  if (isShowingMock.value) {
+    if (AVAILABLE_MOCK_EXTENSIONS.some(ext => ext.manifest.id === id)) {
+      installedMockIds.value = installedMockIds.value.filter(installedId => installedId !== id)
+    } else if (!removedMockIds.value.includes(id)) {
+      removedMockIds.value = [...removedMockIds.value, id]
     }
-  }, 180)
-  installTimers.set(id, timer)
+    delete failedLogos[id]
+    toast.info(`已卸载「${item.manifest.name}」`)
+    return
+  }
+
+  const wasDirty = extensionsStore.isExtensionDirty(id)
+  try {
+    await extensionsStore.uninstall(id)
+    delete failedLogos[id]
+    if (wasDirty) {
+      toast.info(`已卸载「${item.manifest.name}」，未保存编辑已切换至只读保护模式`)
+    } else {
+      toast.info(`已卸载「${item.manifest.name}」`)
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    toast.error(`卸载扩展失败：${message}`)
+  }
 }
 
 onMounted(() => {
@@ -184,10 +315,6 @@ function sourceLabel(item: ExtensionState): string {
 
 function connectivityLabel(item: ExtensionState): string {
   return item.manifest.connectivity === 'online' ? '联网' : '离线'
-}
-
-function statusLabel(item: ExtensionState): string {
-  return item.enabled ? '已启用' : '未启用'
 }
 
 function logoUrl(item: ExtensionState): string | null {
@@ -203,8 +330,6 @@ function handleLogoError(id: string) {
 
 const contextMenuRef = ref<WebUiContextMenu | null>(null)
 const contextExtension = ref<ExtensionState | null>(null)
-const uninstallTarget = ref<ExtensionState | null>(null)
-const uninstallConfirmOpen = ref(false)
 
 interface PendingOverwrite {
   zipPath: string
@@ -218,7 +343,7 @@ const overwriteConfirmOpen = ref(false)
 const overwriteConfirmMessage = computed(() => {
   const pending = pendingOverwrite.value
   if (!pending) return ''
-  const base = `已安装第三方扩展「${pending.existing.manifest.name}」（v${pending.existing.manifest.version}），是否用新包（v${pending.incoming.version}）覆盖并保持启用？`
+  const base = `已安装第三方扩展「${pending.existing.manifest.name}」（v${pending.existing.manifest.version}），是否用新包（v${pending.incoming.version}）覆盖？`
   if (extensionsStore.isExtensionDirty(pending.existing.manifest.id)) {
     return `${base} 当前该扩展存在未保存的编辑内容，覆盖后将重新加载。`
   }
@@ -270,32 +395,10 @@ function handleExtensionExport() {
   toast.info(`「${item.manifest.name}」导出扩展包功能即将支持`)
 }
 
-function handleExtensionUninstall() {
+function handleContextMenuUninstall() {
   const item = contextExtension.value
   if (!item) return
-  uninstallTarget.value = item
-  uninstallConfirmOpen.value = true
-}
-
-function confirmUninstall() {
-  const target = uninstallTarget.value
-  uninstallConfirmOpen.value = false
-  if (!target) return
-  if (isShowingMock.value) {
-    const id = target.manifest.id
-    if (AVAILABLE_MOCK_EXTENSIONS.some(item => item.manifest.id === id)) {
-      installedMockIds.value = installedMockIds.value.filter(installedId => installedId !== id)
-    } else {
-      removedMockIds.value = [...removedMockIds.value, id]
-    }
-    toast.info(`已卸载「${target.manifest.name}」`)
-    return
-  }
-  toast.info(`「${target.manifest.name}」卸载功能即将支持`)
-}
-
-function cancelUninstall() {
-  uninstallConfirmOpen.value = false
+  void handleUninstallExtension(item)
 }
 
 async function handleImportPackage() {
@@ -324,7 +427,7 @@ async function handleImportPackage() {
       return
     }
     delete failedLogos[result.extension.manifest.id]
-    toast.success(`已导入并启用「${result.extension.manifest.name}」`)
+    toast.success(`已导入并安装「${result.extension.manifest.name}」`)
   } catch (error) {
     toast.error(formatImportError(error))
   }
@@ -338,7 +441,7 @@ async function confirmOverwrite() {
     overwriteConfirmOpen.value = false
     if (result.status === 'imported') {
       delete failedLogos[result.extension.manifest.id]
-      toast.success(`已覆盖并启用「${result.extension.manifest.name}」`)
+      toast.success(`已覆盖并安装「${result.extension.manifest.name}」`)
     }
   } catch (error) {
     overwriteConfirmOpen.value = false
@@ -354,31 +457,6 @@ function cancelOverwrite() {
 function handleOverwriteDialogClosed() {
   if (!overwriteConfirmOpen.value) {
     pendingOverwrite.value = null
-  }
-}
-
-async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch, 'change'>) {
-  const nextEnabled = Boolean(event.target.checked)
-  if (nextEnabled === item.enabled) return
-  if (isShowingMock.value) {
-    mockEnabledMap[item.manifest.id] = nextEnabled
-    return
-  }
-  if (!nextEnabled && extensionsStore.isExtensionDirty(item.manifest.id)) {
-    const confirmed =
-      typeof window !== 'undefined' && typeof window.confirm === 'function'
-        ? window.confirm('该扩展当前存在未保存的编辑内容，禁用后将进入只读抢救模式，是否继续？')
-        : true
-    if (!confirmed) {
-      event.target.checked = item.enabled
-      return
-    }
-  }
-  try {
-    await extensionsStore.setEnabled(item.manifest.id, nextEnabled)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    toast.error(`切换扩展状态失败：${message}`)
   }
 }
 </script>
@@ -430,18 +508,22 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
           >
             已安装
           </h2>
-          <div class="grid auto-rows-fr grid-cols-1 gap-7 @md:grid-cols-2" data-extensions-grid>
+          <div
+            v-if="installedItems.length > 0"
+            class="grid auto-rows-fr grid-cols-1 gap-7 @md:grid-cols-2"
+            data-extensions-grid
+          >
             <article
-              v-for="item in displayItems"
+              v-for="item in installedItems"
               :key="item.manifest.id"
               data-extension-card
               :data-extension-id="item.manifest.id"
-              class="wui-glass flex flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
+              class="wui-glass flex min-h-[168px] flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
               @contextmenu="handleCardContextMenu(item, $event)"
             >
               <div class="flex items-start gap-4">
                 <div
-                  class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)] ring-1 ring-inset ring-black/6 dark:ring-white/10"
+                  class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
                   data-extension-logo-wrap
                 >
                   <img
@@ -465,7 +547,7 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                   <h3 class="truncate text-base font-semibold tracking-[-0.015em] text-(--wui-color-text)">
                     {{ item.manifest.name }}
                   </h3>
-                  <p class="line-clamp-3 text-sm leading-relaxed text-(--wui-color-text-secondary)">
+                  <p class="break-words text-sm leading-relaxed text-(--wui-color-text-secondary)">
                     {{ item.manifest.description }}
                   </p>
                 </div>
@@ -484,33 +566,26 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                 >
                   {{ connectivityLabel(item) }}
                 </span>
-                <div class="ml-auto flex shrink-0 items-center gap-2.5">
-                  <span
-                    data-extension-status
-                    role="img"
-                    :title="statusLabel(item)"
-                    :aria-label="statusLabel(item)"
-                    class="inline-flex items-center"
-                  >
-                    <span
-                      class="size-1.5 rounded-full"
-                      :class="item.enabled ? 'bg-[#34c759]' : 'bg-[#ffcc00]'"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <web-ui-switch
-                    :checked="item.enabled"
-                    :disabled="togglingIds.has(item.manifest.id)"
-                    :aria-label="item.manifest.name"
-                    @change="handleToggle(item, $event)"
-                  />
-                </div>
+                <web-ui-button
+                  class="ml-auto shrink-0 [--wui-button-color:var(--wui-color-danger)]"
+                  variant="secondary"
+                  size="24"
+                  data-extension-uninstall-button
+                  :disabled="uninstallingIds.has(item.manifest.id)"
+                  :loading="uninstallingIds.has(item.manifest.id)"
+                  @click="handleUninstallExtension(item)"
+                >
+                  卸载
+                </web-ui-button>
               </div>
             </article>
           </div>
+          <p v-else data-extensions-empty-installed class="text-sm text-(--wui-color-text-tertiary)">
+            暂未安装任何扩展
+          </p>
         </section>
 
-        <section class="mt-9" aria-labelledby="extensions-available-heading">
+        <section v-if="availableItems.length > 0" class="mt-9" aria-labelledby="extensions-available-heading">
           <h2
             id="extensions-available-heading"
             class="mb-3.5 text-[12px] leading-4 font-medium text-(--wui-color-text-secondary)"
@@ -523,11 +598,11 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
               :key="item.manifest.id"
               data-extension-available-card
               :data-extension-id="item.manifest.id"
-              class="wui-glass flex h-full flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
+              class="wui-glass flex min-h-[168px] flex-col justify-between gap-4 rounded-[28px] p-5 [--wui-glass-corner-radius:28px] transition-transform duration-200"
             >
               <div class="flex items-start gap-4">
                 <div
-                  class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)] ring-1 ring-inset ring-black/6 dark:ring-white/10"
+                  class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
                   data-extension-logo-wrap
                 >
                   <img
@@ -551,7 +626,7 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                   <h3 class="truncate text-base font-semibold tracking-[-0.015em] text-(--wui-color-text)">
                     {{ item.manifest.name }}
                   </h3>
-                  <p class="line-clamp-3 text-sm leading-relaxed text-(--wui-color-text-secondary)">
+                  <p class="break-words text-sm leading-relaxed text-(--wui-color-text-secondary)">
                     {{ item.manifest.description }}
                   </p>
                 </div>
@@ -571,19 +646,26 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                   {{ connectivityLabel(item) }}
                 </span>
                 <div
-                  v-if="item.manifest.id in installProgressMap"
+                  v-if="isInstalling(item.manifest.id)"
                   data-extension-install-progress
-                  class="ml-auto inline-flex h-6 shrink-0 items-center"
+                  class="ml-auto inline-flex h-6 shrink-0 items-center gap-1.5"
                 >
                   <web-ui-progress-circle
+                    v-if="getInstallProgress(item.manifest.id).total > 0"
                     variant="ring"
                     value-placement="left"
-                    :value="installProgressMap[item.manifest.id] ?? 0"
+                    :value="getInstallProgress(item.manifest.id).percent"
                     :max="100"
                     class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
                   >
-                    {{ formatInstallProgress(item.manifest.id, installProgressMap[item.manifest.id] ?? 0) }}
+                    {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                   </web-ui-progress-circle>
+                  <template v-else>
+                    <span class="text-xs font-medium tabular-nums text-(--wui-color-text-secondary)">
+                      {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
+                    </span>
+                    <web-ui-spinner :size="14" />
+                  </template>
                 </div>
                 <web-ui-button
                   v-else
@@ -596,15 +678,6 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
                   安装
                 </web-ui-button>
               </div>
-            </article>
-
-            <article
-              data-extension-placeholder-card
-              class="flex h-full min-h-36 flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-(--wui-color-border) bg-(--wui-color-surface)/40 p-5 text-center text-(--wui-color-text-tertiary)"
-            >
-              <web-ui-icon :icon="lucidePlus" :size="20" />
-              <p class="text-sm font-medium text-(--wui-color-text-secondary)">更多扩展即将上线</p>
-              <p class="text-xs">将陆续支持更多格式与工具能力</p>
             </article>
           </div>
         </section>
@@ -624,8 +697,9 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
         <web-ui-dropdown-divider />
         <web-ui-dropdown-item
           data-extension-action="uninstall"
+          :disabled="contextExtension ? uninstallingIds.has(contextExtension.manifest.id) : false"
           style="--wui-icon-color: var(--wui-color-danger); color: var(--wui-color-danger)"
-          @click="handleExtensionUninstall"
+          @click="handleContextMenuUninstall"
         >
           <web-ui-icon slot="prefix" :icon="octiconTrash16" />
           卸载
@@ -634,24 +708,11 @@ async function handleToggle(item: ExtensionState, event: WebUiEvent<WebUiSwitch,
     </web-ui-context-menu>
 
     <ConfirmDialog
-      :open="uninstallConfirmOpen"
-      :title="`卸载「${uninstallTarget?.manifest.name ?? ''}」？`"
-      message="卸载后将无法继续使用该扩展，相关数据可能被清理，是否继续？"
-      confirm-label="卸载"
-      :busy="false"
-      danger
-      compact
-      @confirm="confirmUninstall"
-      @cancel="cancelUninstall"
-      @closed="uninstallTarget = null"
-    />
-
-    <ConfirmDialog
       data-overwrite-extension-dialog
       :open="overwriteConfirmOpen"
       :title="`覆盖已安装的「${pendingOverwrite?.existing.manifest.name ?? ''}」？`"
       :message="overwriteConfirmMessage"
-      confirm-label="覆盖并启用"
+      confirm-label="覆盖并安装"
       :busy="importing"
       :danger="false"
       compact
