@@ -1200,9 +1200,9 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(rect.width).toBeGreaterThan(0)
     }
 
-    // 动效 segmented full 占满行宽、按文案自适应分配宽度（Follow system 更宽）且英文不裁切，色卡右侧与 segmented 右侧对齐
+    // 动效 segmented 按文案自然宽度右对齐（Follow system 更宽）且英文不裁切，色卡右侧与 segmented 右侧对齐
     const segmented = popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="Motion"]')!
-    expect(segmented.full).toBe(true)
+    expect(segmented.full).toBe(false)
     const lastSwatch = swatches.at(-1)!
     const checkedSwatch = swatches.find(s => s.closest('label')?.querySelector<HTMLInputElement>('input')?.checked)
     expect(checkedSwatch).toBeTruthy()

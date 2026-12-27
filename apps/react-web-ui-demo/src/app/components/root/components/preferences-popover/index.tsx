@@ -77,15 +77,15 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
         </web-ui-button>
       </web-ui-badge>
 
-      <div className="w-[352px] max-w-full">
+      <div className="w-[344px] max-w-full">
         <p className="mx-3.5 mt-0.5 mb-1.5 text-xs text-(--wui-color-text-secondary)">显示</p>
         <div className="rounded-[18px] bg-(--wui-color-surface)">
           <fieldset className="relative m-0 flex items-center gap-3 border-0 px-4 py-3">
             <legend className="sr-only">强调色</legend>
-            <span aria-hidden="true" className="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">
+            <span aria-hidden="true" className="shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">
               强调色
             </span>
-            <div data-accent-grid="" className="flex min-w-0 flex-1 items-center justify-between">
+            <div data-accent-grid="" className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
               {THEME_ACCENT_PRESETS.map(preset => {
                 const isSelected = preset.value === accent
                 const label = getAccentName(preset.id)
@@ -93,7 +93,7 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
                   <label
                     key={preset.id}
                     title={label}
-                    className="relative grid size-5 shrink-0 cursor-default place-items-center"
+                    className="relative grid size-[18px] shrink-0 cursor-default place-items-center"
                   >
                     <input
                       type="radio"
@@ -107,7 +107,7 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
                     <span
                       data-accent-swatch=""
                       aria-hidden="true"
-                      className="size-5 rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                      className="size-[18px] rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
                       style={{ '--swatch-bg': preset.value } as CSSProperties}
                     />
                   </label>
@@ -116,17 +116,10 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
             </div>
           </fieldset>
 
-          <div className="relative flex items-center gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']">
-            <span className="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">动效</span>
-            <div className="min-w-0 flex-1">
-              <web-ui-segmented
-                full
-                variant="raised"
-                value={motion}
-                aria-label="动效"
-                className="[--wui-segmented-trigger-flex:1_1_auto] [--wui-segmented-trigger-px:6px]"
-                onChange={handleMotionChange}
-              >
+          <div className="relative flex items-center justify-between gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']">
+            <span className="shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">动效</span>
+            <div className="flex min-w-0 justify-end">
+              <web-ui-segmented variant="raised" value={motion} aria-label="动效" onChange={handleMotionChange}>
                 <web-ui-segmented-trigger value="system">跟随系统</web-ui-segmented-trigger>
                 <web-ui-segmented-trigger value="full">完整</web-ui-segmented-trigger>
                 <web-ui-segmented-trigger value="reduced">减弱</web-ui-segmented-trigger>

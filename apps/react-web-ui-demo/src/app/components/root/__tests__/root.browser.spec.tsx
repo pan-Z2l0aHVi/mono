@@ -1198,7 +1198,7 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
     }
 
     const segmented = popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="动效"]')!
-    expect(segmented.full).toBe(true)
+    expect(segmented.full).toBe(false)
     const lastSwatch = swatches.at(-1)!
     const checkedSwatch = swatches.find(s => s.closest('label')?.querySelector<HTMLInputElement>('input')?.checked)
     expect(checkedSwatch).toBeTruthy()

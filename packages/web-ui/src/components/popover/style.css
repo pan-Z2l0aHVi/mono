@@ -40,7 +40,7 @@
 
   box-sizing: border-box;
   width: max-content;
-  max-width: min(90vw, 400px);
+  max-width: min(calc(100vw - 24px), 400px);
 
   /*
    * opt-in 限高：默认 none，面板随内容撑高（与既往一致）。消费者设

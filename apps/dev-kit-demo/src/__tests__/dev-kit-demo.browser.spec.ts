@@ -385,7 +385,7 @@ describe('dev-kit-demo 浏览器端冒烟测试', () => {
       const segmented = await waitFor(() =>
         popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="动效"]')
       )
-      expect(segmented.full).toBe(true)
+      expect(segmented.full).toBe(false)
 
       const pick = async (value: string) => {
         segmented.value = value
