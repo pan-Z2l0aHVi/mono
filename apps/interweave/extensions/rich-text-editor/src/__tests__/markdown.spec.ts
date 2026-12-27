@@ -111,7 +111,7 @@ describe('GFM Markdown round-trip', () => {
     expect(out).toContain('> 这是一段引用内容')
     expect(out).toContain('```ts')
     expect(out).toContain('const greeting = "hello"')
-    expect(out).toContain('---')
+    expect(out).toMatch(/^---$/m)
     expect(out).toContain('| 名称 | 状态 |')
     expect(out).toContain('| Lexical | 就绪 |')
   })
@@ -139,6 +139,28 @@ describe('GFM Markdown round-trip', () => {
     const report = detectLossyMarkdown(borderlessWithBr)
     expect(report.isLossy).toBe(true)
     expect(report.findings.some(f => f.kind === 'table_br')).toBe(true)
+
+    const alignedBordered = ['| A | B |', '| ---: | :---: |', '| 1 | 2 |'].join('\n')
+    const alignedReport = detectLossyMarkdown(alignedBordered)
+    expect(alignedReport.isLossy).toBe(true)
+    expect(alignedReport.findings.some(f => f.kind === 'table_alignment')).toBe(true)
+
+    const alignedBorderless = ['A | B', ':--- | ---:', '1 | 2'].join('\n')
+    const alignedBorderlessReport = detectLossyMarkdown(alignedBorderless)
+    expect(alignedBorderlessReport.isLossy).toBe(true)
+    expect(alignedBorderlessReport.findings.some(f => f.kind === 'table_alignment')).toBe(true)
+  })
+
+  it('flags invalid enum attributes on registered web components as lossy and does not misclassify leading HR as frontmatter', () => {
+    ensureBuiltinWebComponentsRegistered()
+    const invalidEnumReport = detectLossyMarkdown('<iw-callout type="bogus">内容</iw-callout>')
+    expect(invalidEnumReport.isLossy).toBe(true)
+    expect(invalidEnumReport.findings.some(f => f.kind === 'web_component_extra_attrs')).toBe(true)
+
+    const leadingHr = ['---', '', '普通段落含 ![图](a.png)', '', '---'].join('\n')
+    const hrReport = detectLossyMarkdown(leadingHr)
+    expect(hrReport.findings.some(f => f.kind === 'frontmatter')).toBe(false)
+    expect(hrReport.findings.some(f => f.kind === 'image')).toBe(true)
   })
 
   it('degrades unsafe markdown link protocols to plain text during import', () => {

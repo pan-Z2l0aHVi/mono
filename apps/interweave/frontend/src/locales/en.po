@@ -3111,3 +3111,7 @@ msgstr "Content"
 #: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 msgid "保存"
 msgstr "Save"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "表格列对齐"
+msgstr "Table column alignment"

@@ -11,6 +11,7 @@ export type LossySyntaxKind =
   | 'setext_heading'
   | 'autolink'
   | 'table_br'
+  | 'table_alignment'
   | 'raw_html'
   | 'web_component_extra_attrs'
   | 'web_component_nested_html'
@@ -159,19 +160,32 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
 
   let i = 0
 
-  // 1. Frontmatter at top of document
+  // 1. Frontmatter at top of document (require YAML/TOML-like key/value lines so leading `---` HRs aren't misclassified)
   if (lines.length >= 3 && FRONTMATTER_DELIM_RE.test(lines[0] ?? '')) {
     const delim = (lines[0] ?? '').trim()
+    const maxScan = Math.min(lines.length, 100)
     let endIdx = -1
-    for (let j = 1; j < lines.length; j++) {
+    for (let j = 1; j < maxScan; j++) {
       if ((lines[j] ?? '').trim() === delim) {
         endIdx = j
         break
       }
     }
-    if (endIdx !== -1) {
-      addFinding('frontmatter', 1)
-      i = endIdx + 1
+    if (endIdx >= 2) {
+      const inner = lines.slice(1, endIdx)
+      const hasKeyValue = inner.some(line => /^\s*[\w.-]+\s*(?::|=)/.test(line))
+      const allFrontmatterLike = inner.every(
+        line =>
+          !line.trim() ||
+          /^\s*[\w.-]+\s*(?::|=)/.test(line) ||
+          /^\s*#/.test(line) ||
+          /^\s*-\s+/.test(line) ||
+          /^\s+\S/.test(line)
+      )
+      if (hasKeyValue && allFrontmatterLike) {
+        addFinding('frontmatter', 1)
+        i = endIdx + 1
+      }
     }
   }
 
@@ -366,6 +380,9 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
     if (!inTable) {
       if (!startsBlockInterrupt && isGfmTableHeaderPair(rawLine, lines[i + 1])) {
         inTable = true
+        if (splitTableRowCells(lines[i + 1] ?? '').some(cell => cell.includes(':'))) {
+          addFinding('table_alignment', 1)
+        }
       }
     } else if (startsBlockInterrupt || !hasUnescapedPipe(rawLine)) {
       inTable = false

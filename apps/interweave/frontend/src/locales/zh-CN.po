@@ -3111,3 +3111,7 @@ msgstr "内容"
 #: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 msgid "保存"
 msgstr "保存"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "表格列对齐"
+msgstr "表格列对齐"

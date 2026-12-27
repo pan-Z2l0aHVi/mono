@@ -238,9 +238,10 @@ export function sanitizeComponentAttributes(
     if (field.type === 'enum') {
       if (field.options && field.options.includes(strVal)) {
         result[lowerKey] = strVal
-      } else if (field.defaultValue !== undefined) {
-        result[lowerKey] = field.defaultValue
       } else {
+        if (field.defaultValue !== undefined) {
+          result[lowerKey] = field.defaultValue
+        }
         rejectedAttributes.push(rawKey)
       }
     } else if (field.type === 'url') {

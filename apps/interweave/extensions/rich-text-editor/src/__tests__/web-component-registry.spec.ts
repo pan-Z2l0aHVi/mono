@@ -75,6 +75,10 @@ describe('WebComponentRegistry & WebComponentNode', () => {
     expect(rejectedAttributes).toContain('onclick')
     expect(rejectedAttributes).toContain('style')
     expect(rejectedAttributes).toContain('href')
+
+    const invalidEnum = sanitizeComponentAttributes({ type: 'bogus' }, schema)
+    expect(invalidEnum.attributes.type).toBe('info')
+    expect(invalidEnum.rejectedAttributes).toContain('type')
   })
 
   it('round-trips <iw-callout> single-line, multi-line, and escaped closing tag bodies', () => {

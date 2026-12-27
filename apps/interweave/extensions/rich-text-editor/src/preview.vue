@@ -128,6 +128,8 @@ function labelForLossyKind(kind: LossySyntaxKind): string {
       return '尖括号自动链接'
     case 'table_br':
       return '表格内换行标签'
+    case 'table_alignment':
+      return '表格列对齐'
     case 'raw_html':
       return '原始 HTML 标签'
     case 'web_component_extra_attrs':
