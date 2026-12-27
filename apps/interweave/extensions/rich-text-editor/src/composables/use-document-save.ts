@@ -2,6 +2,9 @@ import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-ext
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 import { detectLossyMarkdown, type LossySyntaxFinding } from '../editor/markdown/fidelity'
+import { ensureBuiltinWebComponentsRegistered } from '../editor/nodes/builtin-widgets'
+
+ensureBuiltinWebComponentsRegistered()
 
 export const AUTOSAVE_DEBOUNCE_MS = 300
 export const SAVING_INDICATOR_DELAY_MS = 180

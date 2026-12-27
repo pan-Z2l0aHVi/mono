@@ -95,6 +95,7 @@ function closeAllPopovers() {
 function formatErrorToast(code: DocumentErrorCode, rawDetail?: string): string {
   switch (code) {
     case 'file_too_large':
+      return '文件超过 512KB 上限，无法在编辑器中打开'
     case 'save_too_large':
       return '文件内容超过 512KB 上限，无法自动保存'
     case 'conflict':

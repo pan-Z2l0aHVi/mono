@@ -3115,3 +3115,7 @@ msgstr "保存"
 #: ../extensions/rich-text-editor/src/preview.vue
 msgid "表格列对齐"
 msgstr "表格列对齐"
+
+#: ../extensions/rich-text-editor/src/preview.vue
+msgid "文件超过 512KB 上限，无法在编辑器中打开"
+msgstr "文件超过 512KB 上限，无法在编辑器中打开"

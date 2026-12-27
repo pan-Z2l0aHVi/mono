@@ -120,16 +120,32 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
       hasBOM: true
     })
 
-    const { container: el } = mountPreview(mock.host)
+    const { container: el, vm } = mountPreview(mock.host)
     await flushMicrotasks()
 
     const surface = el.querySelector('[data-testid="rich-text-editor-surface"]')
     expect(surface).not.toBeNull()
-    expect(surface?.textContent).toContain('文档标题')
+    expect(surface?.querySelector('h1')?.textContent).toBe('文档标题')
+    expect(surface?.textContent).not.toContain('\uFEFF')
     expect(surface?.textContent).toContain('段落内容')
     // Zero top bar: no permanent status pill when idle
     expect(el.querySelector('[data-testid="status-saving"]')).toBeNull()
     expect(el.querySelector('[data-testid="status-protected"]')).toBeNull()
+
+    // Edit and flush: CRLF + BOM metadata must be passed through to writeText
+    editMountedEditorText(el, '# 文档标题\n\n已修改段落')
+    await flushMicrotasks()
+    await vm.flush()
+    expect(mock.writeText).toHaveBeenCalledWith(
+      'doc-1',
+      expect.any(String),
+      'rev-1',
+      expect.objectContaining({
+        sourceId: 'src-1',
+        lineEnding: '\r\n',
+        hasBOM: true
+      })
+    )
   })
 
   it('rejects files exceeding MAX_TEXT_FILE_BYTES using UTF-8 byte length (multibyte Chinese)', async () => {

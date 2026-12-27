@@ -53,28 +53,19 @@ describe('WebComponentRegistry & WebComponentNode', () => {
       { name: 'title', type: 'string' as const }
     ]
 
-    const { attributes, rejectedAttributes } = sanitizeComponentAttributes(
-      {
-        TYPE: 'tip',
-        title: '说明',
-        href: 'javascript:alert(1)',
-        onclick: 'evil()',
-        style: 'color:red',
-        srcdoc: '<script>',
-        __proto__: 'polluted'
-      },
-      schema
-    )
+    const rawAttrs = JSON.parse(
+      '{"TYPE":"tip","title":"说明","href":"javascript:alert(1)","onclick":"evil()","style":"color:red","srcdoc":"<script>","__proto__":"polluted","constructor":"x"}'
+    ) as Record<string, string>
+    const { attributes, rejectedAttributes } = sanitizeComponentAttributes(rawAttrs, schema)
 
     expect(Object.getPrototypeOf(attributes)).toBeNull()
+    expect(Object.keys(attributes)).not.toContain('__proto__')
     expect(attributes.type).toBe('tip')
     expect(attributes.title).toBe('说明')
     expect(attributes.href).toBeUndefined()
     expect(attributes.onclick).toBeUndefined()
     expect(attributes.style).toBeUndefined()
-    expect(rejectedAttributes).toContain('onclick')
-    expect(rejectedAttributes).toContain('style')
-    expect(rejectedAttributes).toContain('href')
+    expect(rejectedAttributes).toEqual(expect.arrayContaining(['onclick', 'style', 'href', '__proto__', 'constructor']))
 
     const invalidEnum = sanitizeComponentAttributes({ type: 'bogus' }, schema)
     expect(invalidEnum.attributes.type).toBe('info')
