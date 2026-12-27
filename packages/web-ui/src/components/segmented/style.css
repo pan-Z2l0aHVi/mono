@@ -184,6 +184,21 @@
   cursor: grabbing;
 }
 
+/*
+ * 默认凹变体的 track 复用 .wui-glass：未选中 trigger 的透明 hover/active 状态层会被
+ * WebKit 未剪裁的 backdrop 提亮洗白（原因与系数见 classes/glass.css）。trigger 在
+ * Light DOM slot 中，Shadow DOM 的 :host(:has(...)) 在 Chromium 不命中，因此由组件
+ * 在悬停未选中 trigger 时挂 data-wui-glass-hover（选中项不挂），样式据此收回 track
+ * 提亮；raised 变体没有 backdrop-filter，显式排除以免高特异性规则重新打开它。
+ * 按压/拖拽中的 indicator 自身不叠半透明状态层，保留其原有玻璃配方。
+ */
+@media (hover: hover) and (pointer: fine) {
+  :host([data-wui-glass-hover]:not([variant='raised'], [disabled])) .wui-segmented.wui-glass:not(.is-disabled) {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+}
+
 @media (forced-colors: active) {
   .wui-segmented {
     outline: 1px solid ButtonText;

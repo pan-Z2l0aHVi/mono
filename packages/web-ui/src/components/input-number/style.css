@@ -193,6 +193,11 @@ input {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .wui-input-inner.wui-glass:has(.num-btn:hover:not(:disabled)) {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+
   .num-btn:hover:not(:disabled) {
     background: var(--wui-internal-num-btn-bg-hover);
   }
@@ -200,6 +205,11 @@ input {
 
 .num-btn:active:not(:disabled) {
   background: var(--wui-internal-num-btn-bg-active);
+}
+
+.wui-input-inner.wui-glass:has(.num-btn:active:not(:disabled)) {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
 }
 
 :host([disabled]) .num-btn:disabled,

@@ -192,9 +192,19 @@ slot.empty {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .wui-textarea-inner.wui-glass:has(web-ui-button[variant='ghost']:not([disabled]):hover) {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+
   .wui-textarea-inner web-ui-button[variant='ghost']:hover {
     --wui-button-color: color-mix(in srgb, var(--wui-textarea-clear-color) 75%, var(--wui-color-text, #1b1b20));
   }
+}
+
+.wui-textarea-inner.wui-glass:has(web-ui-button[variant='ghost']:not([disabled]):active) {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
 }
 
 :host(:not([data-wui-pointer-focus])) .wui-textarea-inner web-ui-button[variant='ghost']:focus-within {

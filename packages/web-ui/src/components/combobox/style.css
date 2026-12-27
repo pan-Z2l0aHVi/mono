@@ -201,9 +201,29 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  :host(:not([disabled], [data-form-disabled]))
+    .combobox-control.wui-glass:has(
+      .clear-button:not([disabled]):hover,
+      .token-remove:not(:disabled):hover,
+      .token-overflow:not(:disabled):hover
+    ) {
+    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+      brightness(var(--wui-internal-glass-brightness-active));
+  }
+
   .clear-button:hover {
     --wui-button-color: color-mix(in srgb, var(--wui-input-clear-color) 75%, var(--wui-color-text, #1b1b20));
   }
+}
+
+:host(:not([disabled], [data-form-disabled]))
+  .combobox-control.wui-glass:has(
+    .clear-button:not([disabled]):active,
+    .token-remove:not(:disabled):active,
+    .token-overflow:not(:disabled):active
+  ) {
+  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
+    brightness(var(--wui-internal-glass-brightness-active));
 }
 
 .clear-button web-ui-icon {

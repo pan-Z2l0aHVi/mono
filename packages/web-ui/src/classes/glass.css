@@ -18,6 +18,22 @@
     0 10px 24px -3px rgb(0 0 0 / 0.006)
   );
 
+  /*
+   * WebKit（macOS WKWebView / Safari）合成 backdrop-filter 时不会把提亮结果剪裁回 1.0：
+   * 浅色主题纯白页面上 brightness(1.06) 会把背景推到 1.06，并透过本元素的半透明状态底色
+   * 或内部玻璃表面上的透明状态层，把 hover/active 实时画面洗白，直到截屏等强制重绘才显示
+   * 正确颜色。状态态按比例回落：hover 改自身玻璃底时收到 1.06 × 0.962 ≈ 1.02，active 以及
+   * 玻璃父级为内部透明状态层让路时收到 1.06 × 0.943 ≈ 1.00；白底上 Chrome 的合成结果与
+   * 这两档一致，深色主题 1.02 同比例回落差异不到 0.2 色阶。
+   *
+   * 回落系数全引擎统一生效，不做 UA 嗅探：浅色非纯白/图片背景上 hover/active 会比旧值略深，
+   * 但各引擎保持同一状态公式且方向仍为「hover 加重」。高透明度面板（menu/select 等 α≥0.76、
+   * sidebar α≥0.82、dialog/drawer/toast α≥0.88）不复用此回落：WKWebView 实测实时与截帧偏差
+   * ≤1.2 灰阶，低于可感知阈值，保持各自原有玻璃配方。
+   */
+  --wui-internal-glass-brightness-hover: calc(var(--wui-glass-brightness, 1.06) * 0.962);
+  --wui-internal-glass-brightness-active: calc(var(--wui-glass-brightness, 1.06) * 0.943);
+
   border: none;
 
   background-color: var(--wui-color-surface-glass, rgb(250 250 253 / 0.34));
