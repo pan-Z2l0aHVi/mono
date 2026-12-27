@@ -116,9 +116,9 @@ export function PreferencesPopover({ ref, accent, motion, onAccentChange, onMoti
             </div>
           </fieldset>
 
-          <div className="relative flex items-center justify-between gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']">
+          <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-3 not-first:before:pointer-events-none not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--wui-color-border) not-first:before:content-['']">
             <span className="shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">动效</span>
-            <div className="flex min-w-0 justify-end">
+            <div className="ml-auto flex min-w-0 max-w-full justify-end">
               <web-ui-segmented variant="raised" value={motion} aria-label="动效" onChange={handleMotionChange}>
                 <web-ui-segmented-trigger value="system">跟随系统</web-ui-segmented-trigger>
                 <web-ui-segmented-trigger value="full">完整</web-ui-segmented-trigger>
