@@ -28,6 +28,12 @@ function createScrollablePage(sectionIds: string[], sectionHeight = 900): HTMLDi
 
 describe('section-hash (browser)', () => {
   let container: HTMLDivElement | null = null
+  const activeControllers: Array<{ stop(): void }> = []
+
+  function trackController<T extends { stop(): void }>(controller: T): T {
+    activeControllers.push(controller)
+    return controller
+  }
 
   beforeEach(() => {
     window.history.replaceState(null, '', INITIAL_URL)
@@ -35,6 +41,9 @@ describe('section-hash (browser)', () => {
   })
 
   afterEach(() => {
+    while (activeControllers.length > 0) {
+      activeControllers.pop()?.stop()
+    }
     vi.useRealTimers()
     vi.restoreAllMocks()
     container?.remove()
@@ -50,13 +59,15 @@ describe('section-hash (browser)', () => {
     const qsaSpy = vi.spyOn(container, 'querySelectorAll')
     const replaceHash = vi.fn<(nextHash: string) => void>()
 
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: 80,
-      scrollCommitDebounceMs: 150,
-      replaceHash
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: 80,
+        scrollCommitDebounceMs: 150,
+        replaceHash
+      })
+    )
     controller.start()
 
     const highlightsEl = document.getElementById('highlights')!
@@ -85,7 +96,7 @@ describe('section-hash (browser)', () => {
   })
 
   it('支持按目标元素动态解析 scrollMargin 并在初始直达锚点时精确对齐', () => {
-    container = createScrollablePage(['intro', 'faq'])
+    container = createScrollablePage(['intro', 'faq', 'after'])
     const faqSection = document.getElementById('faq')!
     const faqItem = document.createElement('div')
     faqItem.id = 'faq-3'
@@ -95,11 +106,13 @@ describe('section-hash (browser)', () => {
 
     window.history.replaceState(null, '', `${INITIAL_URL}#faq-3`)
 
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: target => (target?.id.startsWith('faq-') ? 96 : 80)
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: target => (target?.id.startsWith('faq-') ? 96 : 80)
+      })
+    )
     controller.start()
 
     expect(Math.abs(faqItem.getBoundingClientRect().top - 96)).toBeLessThanOrEqual(2)
@@ -122,17 +135,19 @@ describe('section-hash (browser)', () => {
       window.history.replaceState(null, '', `${INITIAL_URL}${nextHash}`)
     })
 
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: 80,
-      scrollCommitDebounceMs: 100,
-      shouldReplaceHash: (currentId, nextId, els) => {
-        if (currentId.startsWith('faq-')) return nextId !== 'faq'
-        return els.some(el => el.id === currentId)
-      },
-      replaceHash
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: 80,
+        scrollCommitDebounceMs: 100,
+        shouldReplaceHash: (currentId, nextId, els) => {
+          if (currentId.startsWith('faq-')) return nextId !== 'faq'
+          return els.some(el => el.id === currentId)
+        },
+        replaceHash
+      })
+    )
     controller.start()
 
     // 释放恢复锁并在 #faq 区块内小幅滚动：应保留 #faq-3 不降级为 #faq
@@ -164,15 +179,17 @@ describe('section-hash (browser)', () => {
     window.history.replaceState(null, '', `${INITIAL_URL}#highlights`)
     const replaceHash = vi.fn<(nextHash: string) => void>()
 
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: 80,
-      scrollCommitDebounceMs: 100,
-      shouldCancelRecoveryOnPointerDown: event =>
-        event.composedPath().some(node => node instanceof Element && node.classList.contains('custom-scrollbar')),
-      replaceHash
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: 80,
+        scrollCommitDebounceMs: 100,
+        shouldCancelRecoveryOnPointerDown: event =>
+          event.composedPath().some(node => node instanceof Element && node.classList.contains('custom-scrollbar')),
+        replaceHash
+      })
+    )
     controller.start()
 
     // 处于恢复锁时滚动到 intro：被锁定不提交
@@ -193,13 +210,15 @@ describe('section-hash (browser)', () => {
     container = createScrollablePage(['intro', 'highlights'])
 
     const replaceHash = vi.fn<(nextHash: string) => void>()
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: 80,
-      scrollCommitDebounceMs: 150,
-      replaceHash
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: 80,
+        scrollCommitDebounceMs: 150,
+        replaceHash
+      })
+    )
     controller.start()
 
     const highlightsEl = document.getElementById('highlights')!
@@ -224,12 +243,14 @@ describe('section-hash (browser)', () => {
     container = createScrollablePage(['intro'])
     window.history.replaceState(null, '', `${INITIAL_URL}#late-target`)
 
-    const controller = createSectionHashController({
-      getContainer: () => container,
-      selector: 'section[id]',
-      scrollMargin: 80,
-      restoreWaitMs: 2000
-    })
+    const controller = trackController(
+      createSectionHashController({
+        getContainer: () => container,
+        selector: 'section[id]',
+        scrollMargin: 80,
+        restoreWaitMs: 2000
+      })
+    )
     controller.start()
 
     const lateEl = document.createElement('section')
