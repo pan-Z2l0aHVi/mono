@@ -87,24 +87,6 @@ func (TagStore) IsProtected(ctx context.Context, q Queryer, tagID string) (bool,
 	return exists != 0, err
 }
 
-// ListProtectedByResource 列出目标资源当前已绑定的所有受保护标签。
-func (TagStore) ListProtectedByResource(ctx context.Context, q Queryer, resourceID string) ([]TagModel, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.name, COALESCE(c.color, ''), 1, t.created_at
-		FROM tags t
-		INNER JOIN taggings tg ON tg.tag_id = t.id
-		INNER JOIN protected_tags pt ON pt.tag_id = t.id
-		LEFT JOIN tag_colors c ON c.name = t.name
-		WHERE tg.resource_id = ?
-		ORDER BY tg.created_at ASC, t.id ASC
-	`, resourceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return collectRows(rows, scanTag)
-}
-
 // 为库里尚无颜色的标签各补一个颜色。存量库在升级后第一次启动时走这条路，
 // 之后每次启动都是幂等重放（OR IGNORE 全部命中），已确定的颜色不会变。
 // 一次补完而不是等下次打标再补：后者会让用户看到「半灰的库 + 偶尔跳色的标签」。

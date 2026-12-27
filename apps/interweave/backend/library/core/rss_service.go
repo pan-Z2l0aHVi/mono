@@ -121,6 +121,8 @@ func (s *Library) EmitRSSFeedRemoved(feedID string) {
 }
 
 // EmitRSSBatchApplied 复用同步增量批量事件通道，通知前端按 ID 增量拉取新增或更新的资源。
+// 注意：前端 createSyncBatchConsumer 仅消费 added_ids / updated_ids / removed_ids，忽略 folder_id 字段；
+// 这里将 feedID 填入 FolderID 仅作来源标识与日志追踪，不代表同步文件夹实体。
 func (s *Library) EmitRSSBatchApplied(feedID string, addedIDs []string, updatedIDs []string, removedIDs []string) {
 	if len(addedIDs) == 0 && len(updatedIDs) == 0 && len(removedIDs) == 0 {
 		return

@@ -3469,3 +3469,23 @@ msgstr "Initial backfill limit"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "轮询间隔"
 msgstr "Poll interval"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 15 分钟"
+msgstr "Every 15 min"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 30 分钟"
+msgstr "Every 30 min"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 1 小时"
+msgstr "Every 1 hr"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 6 小时"
+msgstr "Every 6 hr"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 24 小时"
+msgstr "Every 24 hr"

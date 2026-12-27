@@ -2,8 +2,9 @@ package library
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
-	"math/rand/v2"
+	"math/big"
 	"net/url"
 	"strings"
 	"sync"
@@ -94,7 +95,7 @@ func (c *RSSCoordinator) Start(ctx context.Context) {
 	go func() {
 		defer c.wg.Done()
 		// 启动随机抖动（1-4s），避免应用启动瞬间与本地缩略图/索引并发抢占网络。
-		jitter := time.Duration(1000+rand.IntN(3000)) * time.Millisecond
+		jitter := rssStartJitter()
 		select {
 		case <-runCtx.Done():
 			return
@@ -324,8 +325,8 @@ func (c *RSSCoordinator) isFeedDue(feedID string, lastPolledAt *int64, pollInter
 	if c.closed || c.removing[feedID] || c.inFlight[feedID] != nil {
 		return false
 	}
-	if retryAt, ok := c.nextRetry[feedID]; ok && now.Before(retryAt) {
-		return false
+	if retryAt, ok := c.nextRetry[feedID]; ok {
+		return !now.Before(retryAt)
 	}
 	if lastPolledAt == nil {
 		return true
@@ -461,6 +462,7 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 	type probedCandidate struct {
 		item  rss.ParsedItem
 		probe core.RSSProbeResult
+		err   error
 		ok    bool
 	}
 	probed := make([]probedCandidate, len(candidates))
@@ -485,7 +487,12 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 					it := candidates[idx]
 					res, pErr := c.coreLib.ProbeRSSURL(ctx, it.TargetURL, c.probeFetcher, rssItemProbeBudget)
 					if pErr != nil {
-						// 命中 SSRF 拒绝或上下文取消时直接跳过该条目。
+						if errors.Is(pErr, remote.ErrSSRFBlocked) {
+							// SSRF 策略拦截属于永久拒绝，跳过该条目且不毒化健康订阅的 ETag。
+							continue
+						}
+						// 其余探测失败（非永久 SSRF 拒绝）记录下来，避免推进 ETag/Last-Modified 导致后续 304 漏抓。
+						probed[idx] = probedCandidate{item: it, err: pErr}
 						continue
 					}
 					probed[idx] = probedCandidate{item: it, probe: res, ok: true}
@@ -501,10 +508,18 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 
 	var addedIDs []string
 	var updatedIDs []string
+	var probeErrCount int
+	var firstProbeErr error
 	var commitErrCount int
 	var firstCommitErr error
 	for _, pc := range probed {
 		if !pc.ok {
+			if pc.err != nil {
+				probeErrCount++
+				if firstProbeErr == nil {
+					firstProbeErr = pc.err
+				}
+			}
 			continue
 		}
 		if ctx.Err() != nil {
@@ -542,13 +557,22 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 		}
 	}
 
-	if commitErrCount > 0 {
+	if probeErrCount > 0 || commitErrCount > 0 {
 		if len(addedIDs) > 0 || len(updatedIDs) > 0 {
 			c.coreLib.EmitRSSBatchApplied(feedID, addedIDs, updatedIDs, nil)
 		}
-		// 部分或全部条目写入失败：不推进 ETag / Last-Modified，保留下次轮询重试机会。
-		_ = c.coreLib.MarkRSSFeedPollError(ctx, feedID, firstCommitErr.Error(), nowMs)
-		return firstCommitErr
+		firstErr := firstCommitErr
+		if firstErr == nil {
+			firstErr = firstProbeErr
+		}
+		// 部分或全部条目探测/写入失败：不推进 ETag / Last-Modified，保留下次轮询重试机会。
+		now := time.Now()
+		backoff := computeRSSBackoff(firstErr, feed.ConsecutiveErrors)
+		c.lifecycleMu.Lock()
+		c.nextRetry[feedID] = now.Add(backoff)
+		c.lifecycleMu.Unlock()
+		_ = c.coreLib.MarkRSSFeedPollError(ctx, feedID, firstErr.Error(), now.UnixMilli())
+		return firstErr
 	}
 
 	if err := c.coreLib.MarkRSSFeedPollSuccess(
@@ -608,4 +632,12 @@ func deriveHostFallbackTag(feedURL string) string {
 		return parsed.Hostname()
 	}
 	return "rss"
+}
+
+func rssStartJitter() time.Duration {
+	n, err := rand.Int(rand.Reader, big.NewInt(3000))
+	if err != nil {
+		return 1500 * time.Millisecond
+	}
+	return time.Duration(1000+n.Int64()) * time.Millisecond
 }

@@ -3469,3 +3469,23 @@ msgstr "首次入库上限"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "轮询间隔"
 msgstr "轮询间隔"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 15 分钟"
+msgstr "每 15 分钟"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 30 分钟"
+msgstr "每 30 分钟"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 1 小时"
+msgstr "每 1 小时"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 6 小时"
+msgstr "每 6 小时"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+msgid "每 24 小时"
+msgstr "每 24 小时"

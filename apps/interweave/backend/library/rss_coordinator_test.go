@@ -136,3 +136,132 @@ func TestRSSCoordinator_AddRefresh304AndConcurrentRemove(t *testing.T) {
 		t.Fatal("timed out waiting for cancelled RefreshRSSFeed to return")
 	}
 }
+
+func TestRSSCoordinator_FailedFirstPollPreservesInitialLimit(t *testing.T) {
+	ctx := context.Background()
+	var failFeed atomic.Bool
+	failFeed.Store(true)
+
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/feed.xml" {
+			if failFeed.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "application/rss+xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Backoff Feed</title><link>` + srvURL + `</link>
+  <item><guid>b1</guid><title>Item 1</title><link>` + srvURL + `/1</link></item>
+  <item><guid>b2</guid><title>Item 2</title><link>` + srvURL + `/2</link></item>
+  <item><guid>b3</guid><title>Item 3</title><link>` + srvURL + `/3</link></item>
+</channel></rss>`))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><title>OK</title></head></html>`))
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	db, err := storage.Open(filepath.Join(t.TempDir(), "rss-backoff.db"))
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	fetcher := remote.NewFetcher()
+	coreLib := core.NewLibrary(db, fetcher)
+	coreLib.SetSafeFetcher(fetcher)
+	coord := library.NewRSSCoordinator(coreLib, fetcher, fetcher)
+	defer coord.Stop()
+
+	feed, err := coreLib.CreateRSSFeed(ctx, srv.URL+"/feed.xml", "Backoff Feed", srv.URL, "BackoffFeed", 1800, 2)
+	if err != nil {
+		t.Fatalf("CreateRSSFeed: %v", err)
+	}
+
+	if _, err := coord.RefreshRSSFeed(ctx, feed.ID); err == nil {
+		t.Fatalf("expected initial poll to fail on 503")
+	}
+
+	afterErr, err := coreLib.GetRSSFeed(ctx, feed.ID)
+	if err != nil {
+		t.Fatalf("GetRSSFeed after error: %v", err)
+	}
+	if afterErr.LastPolledAt != nil {
+		t.Fatalf("LastPolledAt should remain nil after failed poll, got %v", *afterErr.LastPolledAt)
+	}
+	if afterErr.ConsecutiveErrors != 1 {
+		t.Fatalf("ConsecutiveErrors = %d, want 1", afterErr.ConsecutiveErrors)
+	}
+
+	failFeed.Store(false)
+	afterSuccess, err := coord.RefreshRSSFeed(ctx, feed.ID)
+	if err != nil {
+		t.Fatalf("RefreshRSSFeed after recovery: %v", err)
+	}
+	if afterSuccess.ResourceCount != 2 {
+		t.Fatalf("ResourceCount = %d, want 2 (InitialLimit must still apply on first successful poll)", afterSuccess.ResourceCount)
+	}
+	if afterSuccess.LastPolledAt == nil {
+		t.Fatal("expected LastPolledAt to be set after successful poll")
+	}
+}
+
+func TestRSSCoordinator_TransientProbeFailureStillCommitsWithoutSilentlyDropping(t *testing.T) {
+	ctx := context.Background()
+
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/feed.xml":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			w.Header().Set("ETag", `"etag-probe-v1"`)
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Probe Graceful Feed</title><link>` + srvURL + `</link>
+  <item><guid>p1</guid><title>OK Item</title><link>` + srvURL + `/ok</link></item>
+  <item><guid>p2</guid><title>Flaky Item</title><link>` + srvURL + `/flaky</link></item>
+</channel></rss>`))
+		case "/ok":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html><head><title>OK</title></head></html>`))
+		case "/flaky":
+			if hj, ok := w.(http.Hijacker); ok {
+				conn, _, err := hj.Hijack()
+				if err == nil {
+					_ = conn.Close()
+					return
+				}
+			}
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	db, err := storage.Open(filepath.Join(t.TempDir(), "rss-probe-graceful.db"))
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	fetcher := remote.NewFetcher()
+	coreLib := core.NewLibrary(db, fetcher)
+	coreLib.SetSafeFetcher(fetcher)
+	coord := library.NewRSSCoordinator(coreLib, fetcher, fetcher)
+	defer coord.Stop()
+
+	feed, err := coreLib.CreateRSSFeed(ctx, srv.URL+"/feed.xml", "Probe Graceful Feed", srv.URL, "ProbeGraceful", 1800, 50)
+	if err != nil {
+		t.Fatalf("CreateRSSFeed: %v", err)
+	}
+
+	after, err := coord.RefreshRSSFeed(ctx, feed.ID)
+	if err != nil {
+		t.Fatalf("RefreshRSSFeed: %v", err)
+	}
+	if after.ResourceCount != 2 {
+		t.Fatalf("ResourceCount = %d, want 2 (transient probe failure must degrade gracefully instead of dropping)", after.ResourceCount)
+	}
+}

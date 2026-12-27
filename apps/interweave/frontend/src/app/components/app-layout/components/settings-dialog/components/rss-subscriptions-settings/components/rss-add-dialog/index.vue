@@ -18,13 +18,13 @@ const emit = defineEmits<{
   submit: [input: AddRSSFeedInputDTO]
 }>()
 
-const POLL_INTERVAL_OPTIONS = [
+const pollIntervalOptions = computed(() => [
   { value: '900', label: '每 15 分钟' },
   { value: '1800', label: '每 30 分钟' },
   { value: '3600', label: '每 1 小时' },
   { value: '21600', label: '每 6 小时' },
   { value: '86400', label: '每 24 小时' }
-] as const
+])
 
 const feedUrl = ref('')
 const tagName = ref('')
@@ -212,7 +212,7 @@ function handleSubmit() {
             class="w-full"
             @change="handlePollIntervalChange"
           >
-            <web-ui-option v-for="opt in POLL_INTERVAL_OPTIONS" :key="opt.value" :value="opt.value" :label="opt.label">
+            <web-ui-option v-for="opt in pollIntervalOptions" :key="opt.value" :value="opt.value" :label="opt.label">
               {{ opt.label }}
             </web-ui-option>
           </web-ui-select>

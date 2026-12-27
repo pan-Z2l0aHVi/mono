@@ -183,16 +183,17 @@ func (RSSStore) UpdateFeedPollNotModified(
 }
 
 // UpdateFeedPollError 记录抓取/解析失败并递增连续错误次数。
+// 故意不推进 last_polled_at：保留其「最近一次成功轮询时间」语义，
+// 既保证首次成功前仍按 initial_limit 截断，也避免较短退避/Retry-After 被 poll_interval_sec 遮蔽。
 func (RSSStore) UpdateFeedPollError(ctx context.Context, q Queryer, id string, errMsg string, polledAt int64) error {
 	return execAffected(ctx, q, ErrRSSFeedNotFound, `
 		UPDATE rss_feeds
-		SET last_polled_at = ?,
-		    last_error = ?,
+		SET last_error = ?,
 		    consecutive_errors = consecutive_errors + 1,
 		    status = CASE WHEN enabled = 1 THEN 'error' ELSE 'paused' END,
 		    updated_at = ?
 		WHERE id = ?
-	`, polledAt, errMsg, polledAt, id)
+	`, errMsg, polledAt, id)
 }
 
 // DeleteFeed 删除订阅配置行（级联删除 rss_item_links / rss_item_tombstones / 剩余 rss_resource_meta）。
