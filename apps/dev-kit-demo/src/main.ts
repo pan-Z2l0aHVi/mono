@@ -2,7 +2,7 @@ import '@/assets/global.css'
 import '@/locales/main.loader.js'
 import 'virtual:mdm-theme.css'
 
-import { DOC_HEADING_SCROLL_MARGIN } from '@greypan/doc-demo-kit'
+import { createDocScrollBehavior } from '@greypan/doc-demo-kit'
 import { createHead } from '@unhead/vue/client'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -26,14 +26,7 @@ if (import.meta.env.PROD) {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(to, _from, savedPosition) {
-    if (scrollSpyNavigationGuard.consume(to.fullPath)) return false
-    if (savedPosition) return savedPosition
-    // 标题 permalink 是页内 hash 导航：交给路由滚动到目标，并留出吸顶 header 的高度；
-    // 不处理 hash 会被下面这行统一滚回页首，点击锚点看起来毫无反应。
-    if (to.hash) return { el: to.hash, top: DOC_HEADING_SCROLL_MARGIN }
-    return { top: 0 }
-  }
+  scrollBehavior: createDocScrollBehavior(scrollSpyNavigationGuard)
 })
 
 if (import.meta.hot) {

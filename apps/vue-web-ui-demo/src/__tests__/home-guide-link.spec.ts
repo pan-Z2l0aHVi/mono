@@ -1,6 +1,7 @@
+import { createDocScrollBehavior, createVueRouterSectionHashReplace, isHashOnlyNavigation } from '@greypan/doc-demo-kit'
 import { WEB_UI_AGENT_SKILL_SECTION_ID } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createPinia } from 'pinia'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
@@ -20,15 +21,22 @@ describe('首页查看使用指南锚点与 README 契约', () => {
     expect(enNode?.content, 'README.meta 章节序号漂移').toBe('Agent Skill')
   })
 
-  it('点击“查看使用指南”跳转到 /getting-started#section-18，且 scrollSpyNavigationGuard 仅跳过对应 replace 滚动', async () => {
+  it('点击“查看使用指南”跳转到 /getting-started#section-18，且真实 Vue Router 与统一适配器协作跳过 scroll-spy 滚动', async () => {
     localStorage.setItem('locale', 'zh-CN')
     await loadShellLocale()
+    const scrollBehaviorResults: unknown[] = []
+    const baseScrollBehavior = createDocScrollBehavior(scrollSpyNavigationGuard)
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: Home },
         { path: '/getting-started', component: { render: () => h('div', { 'data-testid': 'gs' }) } }
-      ]
+      ],
+      scrollBehavior(to, from, savedPosition) {
+        const result = baseScrollBehavior(to, from, savedPosition)
+        scrollBehaviorResults.push({ fullPath: to.fullPath, hashOnly: isHashOnlyNavigation(to, from), result })
+        return result
+      }
     })
     await router.push('/')
     await router.isReady()
@@ -44,19 +52,23 @@ describe('首页查看使用指南锚点与 README 契约', () => {
       expect(guideBtn).toBeTruthy()
       guideBtn!.click()
 
-      await new Promise(resolve => setTimeout(resolve, 20))
-      expect(router.currentRoute.value.path).toBe('/getting-started')
-      expect(router.currentRoute.value.hash).toBe(`#${WEB_UI_AGENT_SKILL_SECTION_ID}`)
-
-      const targetLocation = { path: '/getting-started', query: {}, hash: '#section-5' }
-      const targetFullPath = router.resolve(targetLocation).fullPath
-      let consumed = false
-      await scrollSpyNavigationGuard.track(targetFullPath, async () => {
-        await router.replace(targetLocation)
-        consumed = scrollSpyNavigationGuard.consume(router.currentRoute.value.fullPath)
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe('/getting-started')
+        expect(router.currentRoute.value.hash).toBe(`#${WEB_UI_AGENT_SKILL_SECTION_ID}`)
       })
-      expect(consumed).toBe(true)
+
+      scrollBehaviorResults.length = 0
+      const replaceHash = createVueRouterSectionHashReplace(router, scrollSpyNavigationGuard)
+      await replaceHash('#section-5')
+
       expect(router.currentRoute.value.hash).toBe('#section-5')
+      await vi.waitFor(() => {
+        expect(scrollBehaviorResults).toContainEqual({
+          fullPath: '/getting-started#section-5',
+          hashOnly: true,
+          result: false
+        })
+      })
     } finally {
       app.unmount()
       host.remove()

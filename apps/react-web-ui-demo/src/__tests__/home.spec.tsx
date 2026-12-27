@@ -1,3 +1,4 @@
+import { createTanStackRouterSectionHashReplace } from '@greypan/doc-demo-kit'
 import { WEB_UI_AGENT_SKILL_SECTION_ID } from '@greypan/doc-demo-kit/web-ui-catalog'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -106,7 +107,7 @@ describe('首页壳文案跟随语种', () => {
     expect(enNode?.content, 'README.meta 章节序号漂移').toBe('Agent Skill')
   })
 
-  it('TanStack Router 滚动同步替换 hash 时保留 search 且清空 hash 不残留孤立 #', async () => {
+  it('createTanStackRouterSectionHashReplace 替换 hash 时保留 search 且清空 hash 不残留孤立 #', async () => {
     const rootRoute = createRootRoute()
     const gettingStartedRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -119,26 +120,12 @@ describe('首页壳文案跟随语种', () => {
     })
     await router.load()
 
-    await router.navigate({
-      to: '.',
-      params: true,
-      search: true,
-      hash: 'section-5',
-      replace: true,
-      resetScroll: false,
-      hashScrollIntoView: false
-    })
+    const replaceHash = createTanStackRouterSectionHashReplace(router)
+
+    await replaceHash('#section-5')
     expect(router.state.location.href).toBe('/getting-started?tab=api#section-5')
 
-    await router.navigate({
-      to: '.',
-      params: true,
-      search: true,
-      hash: '',
-      replace: true,
-      resetScroll: false,
-      hashScrollIntoView: false
-    })
+    await replaceHash('')
     expect(router.state.location.hash).toBe('')
     expect(router.state.location.href).toBe('/getting-started?tab=api')
   })

@@ -2,7 +2,7 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   createDocSectionHashController,
-  decodeHashId,
+  createTanStackRouterSectionHashReplace,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   GITHUB_LABEL,
@@ -336,16 +336,7 @@ export function Root() {
   useEffect(() => {
     const controller = createDocSectionHashController({
       getContainer: () => docContentRef.current,
-      replaceHash: nextHash =>
-        router.navigate({
-          to: '.',
-          params: true,
-          search: true,
-          hash: decodeHashId(nextHash),
-          replace: true,
-          resetScroll: false,
-          hashScrollIntoView: false
-        })
+      replaceHash: createTanStackRouterSectionHashReplace(router)
     })
     sectionHashRef.current = controller
     controller.start()
