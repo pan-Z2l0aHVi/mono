@@ -222,7 +222,11 @@ function toViewportPoint(x: number, y: number): { x: number; y: number } {
   return { x: rect.left + x * scaleX, y: rect.top + y * scaleY }
 }
 
-async function realTouchPress(target: Element, holdMs: number): Promise<{ x: number; y: number }> {
+async function realTouchPress(
+  target: Element,
+  holdMs: number,
+  onHold?: () => Promise<void> | void
+): Promise<{ x: number; y: number }> {
   const client = fromAny<CdpSession, unknown>(cdp())
   const rect = target.getBoundingClientRect()
   // 触点取行中心，但宿主比测试视口宽时中心可能落在视口外（CDP 对视口外的触点命中不到
@@ -243,7 +247,11 @@ async function realTouchPress(target: Element, holdMs: number): Promise<{ x: num
   try {
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint] })
     if (!sawTouchStart) throw new Error('realTouchPress 没收到 touchstart：mouse-only 输入环境，结论无效')
-    await new Promise(resolve => setTimeout(resolve, holdMs))
+    if (onHold) {
+      await onHold()
+    } else if (holdMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, holdMs))
+    }
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   } finally {
     window.removeEventListener('touchstart', record, { capture: true })
@@ -255,6 +263,7 @@ async function realTouchPress(target: Element, holdMs: number): Promise<{ x: num
 const apps: Mounted[] = []
 
 afterEach(() => {
+  vi.useRealTimers()
   for (const mounted of apps.splice(0)) mounted.app.unmount()
   document.body.replaceChildren()
 })
@@ -332,7 +341,18 @@ describe('ResourceList：触屏长按 menu 与补发 click 吸收（真实浏览
     await nextTick()
     await waitForRows(mounted.host)
 
-    await realTouchPress(rowById(mounted.host, 'r1'), 80)
+    // 只在触控按住→抬手窗口冻结 setTimeout/clearTimeout，避免 CI 负载下 80ms 墙钟等待
+    // 叠加 CDP 往返跨过 500ms 长按阈值（既防组件长按定时器误触，也让 Chromium 尽快收到
+    // touchend 正常补发 compat click）；抬手后再推进 500ms 实证长按定时器已被取消。
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await realTouchPress(rowById(mounted.host, 'r1'), 0, async () => {
+        await vi.advanceTimersByTimeAsync(80)
+      })
+      await vi.advanceTimersByTimeAsync(500)
+    } finally {
+      vi.useRealTimers()
+    }
 
     await vi.waitFor(() => expect(drawerOpen(mounted.host, '资源预览'), '轻点行打开预览 drawer').toBe(true), {
       timeout: 5000,
