@@ -157,7 +157,7 @@ describe('webUiCodeSplittingGroups', () => {
           '/repo/packages/web-ui/dist/components/button/index.js',
           '/repo/packages/web-ui/dist/components/index.js',
           '/repo/packages/web-ui/dist/classes/style.css',
-          '/repo/packages/icons/dist/generated/lucide-check.js',
+          '/repo/packages/icons/dist/sets/lucide.js',
           '/repo/packages/web-ui/dist/shared/theme/transition.d.ts',
           '\0@greypan/web-ui/dist/shared/floating.js',
           '\0/repo/packages/web-ui/dist/shared/floating.js'
@@ -183,7 +183,7 @@ describe('webUiCodeSplittingGroups', () => {
           '/repo/packages/web-ui/dist/components/button/index.d.ts',
           '/repo/packages/web-ui/dist/components/button/style.css',
           '/repo/packages/web-ui/dist/shared/floating.js',
-          '/repo/packages/icons/dist/generated/lucide-check.js',
+          '/repo/packages/icons/dist/sets/lucide.js',
           '\0@greypan/web-ui/dist/components/button/index.js',
           '\0/repo/packages/web-ui/dist/components/button/index.js'
         ]

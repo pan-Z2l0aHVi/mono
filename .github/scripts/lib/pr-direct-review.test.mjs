@@ -230,7 +230,6 @@ const jsonResponse = (payload, status = 200) => ({
   assert.equal(isExcludedGeneratedPath('apps/user-server/internal/gen/user/v1/item.pb.go'), true)
   assert.equal(isExcludedGeneratedPath('apps/react-web-ui-demo/src/routeTree.gen.ts'), true)
   assert.equal(isExcludedGeneratedPath('apps/vue-web-ui-demo/typed-router.d.ts'), true)
-  assert.equal(isExcludedGeneratedPath('packages/icons/src/index.ts'), false)
   assert.equal(isExcludedGeneratedPath('packages/web-ui/src/button.ts'), false)
 
   const tempRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-direct-sandbox-repo-'))

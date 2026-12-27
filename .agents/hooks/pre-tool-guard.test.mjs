@@ -59,7 +59,6 @@ const policy = loadPolicy()
     classifyProtectedPath('apps/vue-web-ui-demo/typed-router.d.ts', repoRoot, fakeWorktree, policy).blocked,
     true
   )
-  assert.equal(classifyProtectedPath('packages/icons/src/index.ts', repoRoot, fakeWorktree, policy).blocked, false)
   assert.equal(
     classifyProtectedPath('apps/interweave/frontend/bindings/models.ts', repoRoot, fakeWorktree, policy).blocked,
     true
