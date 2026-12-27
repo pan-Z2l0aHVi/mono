@@ -13,9 +13,10 @@ msgid "关闭横幅"
 msgstr "Dismiss banner"
 
 #: src/app/index.vue
+#: src/app/components/preferences-popover/index.vue
 #: src/app/index.vue
 msgid "跟随系统"
-msgstr "System"
+msgstr "Follow system"
 
 #: src/app/index.vue
 msgid "全局主题"
@@ -475,10 +476,6 @@ msgstr "Accent"
 #: src/app/components/preferences-popover/index.vue
 msgid "动效"
 msgstr "Motion"
-
-#: src/app/components/preferences-popover/index.vue
-msgid "系统"
-msgstr "System"
 
 #: src/app/components/preferences-popover/index.vue
 msgid "完整"

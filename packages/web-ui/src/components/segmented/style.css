@@ -18,7 +18,7 @@
 }
 
 :host([full]) ::slotted(web-ui-segmented-trigger) {
-  flex: 1 1 0%;
+  flex: var(--wui-segmented-trigger-flex, 1 1 0%);
   min-width: 0;
 }
 

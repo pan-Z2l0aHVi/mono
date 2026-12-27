@@ -31,6 +31,7 @@ msgid "展开代码"
 msgstr "Expand code"
 
 #: src/app/components/root/index.tsx
+#: src/app/components/root/components/preferences-popover/index.tsx
 #: src/app/components/root/index.tsx
 msgid "跟随系统"
 msgstr "Follow system"
@@ -1032,10 +1033,6 @@ msgstr "Preferences"
 #: src/app/components/root/components/preferences-popover/index.tsx
 msgid "强调色"
 msgstr "Accent"
-
-#: src/app/components/root/components/preferences-popover/index.tsx
-msgid "系统"
-msgstr "System"
 
 #: src/app/components/root/components/preferences-popover/index.tsx
 msgid "完整"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { THEME_ACCENT_PRESETS, type ThemeAccent, type ThemeAccentId, type ThemeMotion } from '@greypan/doc-demo-kit'
-import { lucideCheck, lucideSlidersHorizontal } from '@greypan/icons/lucide'
+import { lucideSlidersHorizontal } from '@greypan/icons/lucide'
 import type { WebUiEvent, WebUiPopover, WebUiSegmented } from '@greypan/web-ui'
 import { computed, ref } from 'vue'
 
@@ -78,23 +78,23 @@ defineExpose({ hide })
       </web-ui-button>
     </web-ui-badge>
 
-    <div class="w-[324px] max-w-full">
+    <div class="w-[352px] max-w-full">
       <p class="mx-3.5 mt-0.5 mb-1.5 text-xs text-(--wui-color-text-secondary)">显示</p>
       <div class="rounded-[18px] bg-(--wui-color-surface)">
         <fieldset class="relative m-0 flex items-center gap-3 border-0 px-4 py-3">
           <legend class="sr-only">强调色</legend>
           <span aria-hidden="true" class="w-12 shrink-0 whitespace-nowrap text-sm text-(--wui-color-text)">强调色</span>
-          <div data-accent-grid="" class="grid min-w-0 flex-1 grid-cols-8 items-center justify-items-center">
+          <div data-accent-grid="" class="flex min-w-0 flex-1 items-center justify-between">
             <label
               v-for="preset in THEME_ACCENT_PRESETS"
               :key="preset.id"
               :title="getAccentName(preset.id)"
-              class="relative flex size-6 cursor-default items-center justify-center rounded-full"
+              class="relative grid size-5 shrink-0 cursor-default place-items-center"
             >
               <input
                 type="radio"
                 name="demo-header-accent"
-                class="peer sr-only"
+                class="peer absolute -inset-1 cursor-default opacity-0"
                 :value="preset.value"
                 :checked="preset.value === accent"
                 :aria-label="getAccentName(preset.id)"
@@ -103,11 +103,9 @@ defineExpose({ hide })
               <span
                 data-accent-swatch=""
                 aria-hidden="true"
-                class="flex size-5 items-center justify-center rounded-full bg-(--swatch-bg) text-(--swatch-fg) transition-transform duration-150 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--wui-color-accent) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent)"
-                :style="{ '--swatch-bg': preset.value, '--swatch-fg': preset.onAccent }"
-              >
-                <web-ui-icon v-if="preset.value === accent" :icon="lucideCheck" :size="11" aria-hidden="true" />
-              </span>
+                class="size-5 rounded-full bg-(--swatch-bg) peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-(--wui-color-accent) peer-focus-visible:ring-3 peer-focus-visible:ring-(--wui-color-focus-ring) peer-focus-visible:ring-offset-4"
+                :style="{ '--swatch-bg': preset.value }"
+              />
             </label>
           </div>
         </fieldset>
@@ -122,10 +120,10 @@ defineExpose({ hide })
               variant="raised"
               :value="motion"
               aria-label="动效"
-              class="[--wui-segmented-trigger-px:6px]"
+              class="[--wui-segmented-trigger-flex:1_1_auto] [--wui-segmented-trigger-px:6px]"
               @change="onMotionChange"
             >
-              <web-ui-segmented-trigger value="system">系统</web-ui-segmented-trigger>
+              <web-ui-segmented-trigger value="system">跟随系统</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="full">完整</web-ui-segmented-trigger>
               <web-ui-segmented-trigger value="reduced">减弱</web-ui-segmented-trigger>
             </web-ui-segmented>

@@ -1200,13 +1200,18 @@ describe('应用外壳（浏览器）：导航 collapsed state 不跨视口泄�
       expect(rect.width).toBeGreaterThan(0)
     }
 
-    // 动效 segmented full 等宽且英文不裁切
+    // 动效 segmented full 占满行宽、按文案自适应分配宽度（Follow system 更宽）且英文不裁切，色卡右侧与 segmented 右侧对齐
     const segmented = popover.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="Motion"]')!
     expect(segmented.full).toBe(true)
+    const lastSwatch = swatches.at(-1)!
+    expect(lastSwatch.querySelector('web-ui-icon')).toBeNull()
+    expect(
+      Math.abs(lastSwatch.getBoundingClientRect().right - segmented.getBoundingClientRect().right)
+    ).toBeLessThanOrEqual(1.5)
     const segTriggers = Array.from(segmented.querySelectorAll<HTMLElement>('web-ui-segmented-trigger'))
     expect(segTriggers).toHaveLength(3)
     const segWidths = segTriggers.map(el => el.getBoundingClientRect().width)
-    expect(Math.max(...segWidths) - Math.min(...segWidths)).toBeLessThanOrEqual(1)
+    expect(segWidths[0]).toBeGreaterThan(segWidths[1])
     for (const segTrigger of segTriggers) {
       const inner = segTrigger.shadowRoot?.querySelector<HTMLElement>('.wui-segmented-trigger')
       expect(inner).toBeTruthy()

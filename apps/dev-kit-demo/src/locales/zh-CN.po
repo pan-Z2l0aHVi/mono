@@ -13,6 +13,7 @@ msgid "关闭横幅"
 msgstr "关闭横幅"
 
 #: src/app/index.vue
+#: src/app/components/preferences-popover/index.vue
 #: src/app/index.vue
 msgid "跟随系统"
 msgstr "跟随系统"
@@ -475,10 +476,6 @@ msgstr "强调色"
 #: src/app/components/preferences-popover/index.vue
 msgid "动效"
 msgstr "动效"
-
-#: src/app/components/preferences-popover/index.vue
-msgid "系统"
-msgstr "系统"
 
 #: src/app/components/preferences-popover/index.vue
 msgid "完整"

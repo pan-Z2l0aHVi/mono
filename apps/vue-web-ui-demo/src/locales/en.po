@@ -31,6 +31,7 @@ msgid "展开代码"
 msgstr "Expand code"
 
 #: src/app/index.vue
+#: src/app/components/preferences-popover/index.vue
 #: src/app/index.vue
 msgid "跟随系统"
 msgstr "Follow system"
@@ -1028,10 +1029,6 @@ msgstr "Accent"
 #: src/app/components/preferences-popover/index.vue
 msgid "动效"
 msgstr "Motion"
-
-#: src/app/components/preferences-popover/index.vue
-msgid "系统"
-msgstr "System"
 
 #: src/app/components/preferences-popover/index.vue
 msgid "完整"
