@@ -17,17 +17,32 @@ export { findDropdownItemFromEvent, navigateDropdownGridKeydown } from './accent
 export { GITHUB_LABEL, MONO_GITHUB_REPO_URL, openGithubRepo } from './github'
 export { contentEndGutter, DOC_CONTENT_CLASS } from './layout'
 export {
+  createDocScrollBehavior,
   createDocSectionHashController,
+  createHeadingTracker,
   createScrollSpyNavigationGuard,
+  createTanStackRouterSectionHashReplace,
+  createVueRouterSectionHashReplace,
   decodeHashId,
   DOC_SECTION_HEADING_SELECTOR,
+  encodeHashFragment,
+  escapeCssId,
+  formatLocationKey,
+  isHashOnlyNavigation,
   resolveActiveSectionId,
   type ActiveSectionHeadingInput,
+  type DocScrollBehaviorResult,
   type DocSectionHashController,
   type DocSectionHashControllerOptions,
+  type HeadingTracker,
+  type HeadingTrackerOptions,
   type ResolveActiveSectionOptions,
+  type RouteLocationLike,
+  type ScrollBehaviorSavedPosition,
   type ScrollSpyNavigationGuard,
-  type SyncRouteOptions
+  type SyncRouteOptions,
+  type TanStackRouterLike,
+  type VueRouterLike
 } from './section-hash'
 export {
   scrollActiveSidebarLink,

@@ -3,6 +3,7 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   createDocSectionHashController,
+  createVueRouterSectionHashReplace,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
   GITHUB_LABEL,
@@ -190,11 +191,7 @@ watch(
 
 const sectionHash = createDocSectionHashController({
   getContainer: () => docContentRef.value,
-  replaceHash: nextHash => {
-    const targetLocation = { path: route.path, query: route.query, hash: nextHash }
-    const targetFullPath = router.resolve(targetLocation).fullPath
-    return scrollSpyNavigationGuard.track(targetFullPath, () => router.replace(targetLocation))
-  }
+  replaceHash: createVueRouterSectionHashReplace(router, scrollSpyNavigationGuard)
 })
 
 watch(

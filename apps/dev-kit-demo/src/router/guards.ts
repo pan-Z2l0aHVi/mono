@@ -1,4 +1,4 @@
-import { createScrollSpyNavigationGuard } from '@greypan/doc-demo-kit'
+import { createScrollSpyNavigationGuard, isHashOnlyNavigation } from '@greypan/doc-demo-kit'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
@@ -23,14 +23,14 @@ export function installRouteGuards(router: Router, progress: Progress) {
   }
 
   router.beforeEach((to, from) => {
-    if (to.path === from.path && to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) return
+    if (isHashOnlyNavigation(to, from)) return
     const id = ++latestId
     navIds.set(to, id)
     progress.start(id)
   })
 
   router.beforeResolve(async (to, from) => {
-    if (to.path === from.path && to.fullPath.split('#')[0] === from.fullPath.split('#')[0]) return
+    if (isHashOnlyNavigation(to, from)) return
     try {
       await ensureRouteData(to)
     } catch (error) {
