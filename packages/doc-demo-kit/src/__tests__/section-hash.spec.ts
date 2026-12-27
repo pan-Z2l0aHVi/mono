@@ -30,7 +30,10 @@ describe('resolveActiveSectionId & 纯函数契约', () => {
     expect(encodeHashFragment('中文')).toBe('#%E4%B8%AD%E6%96%87')
     expect(formatLocationKey('/docs', '?a=1', 'section-2')).toBe('/docs?a=1#section-2')
     expect(formatLocationKey('/docs', '', '')).toBe('/docs')
-    expect(escapeCssId('1-overview')).toContain('1-overview'.slice(1))
+    expect(escapeCssId('1-overview')).toBe('\\31 -overview')
+    expect(escapeCssId('-1-top')).toBe('-\\31 -top')
+    expect(escapeCssId('-')).toBe('\\-')
+    expect(escapeCssId('v2.0')).toBe('v2\\.0')
   })
 
   it('无可见标题时返回 undefined（非文档页不修改 hash）', () => {
@@ -181,7 +184,7 @@ describe('路由适配器契约', () => {
       { path: '/', fullPath: '/' },
       null
     )
-    expect(unmounted).toEqual({ el: `#${escapeCssId('v2.0')}`, top: 72 })
+    expect(unmounted).toEqual({ el: '#v2\\.0', top: 72 })
   })
 
   it('createVueRouterSectionHashReplace 与 createTanStackRouterSectionHashReplace 透传规范参数', async () => {
