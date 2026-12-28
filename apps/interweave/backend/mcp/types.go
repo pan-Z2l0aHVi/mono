@@ -125,7 +125,8 @@ type SearchResourcesInput struct {
 	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument): image, video, audio, document, json, archive, web, or file"`
 	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type (any source): file or url"`
-	Origin       string   `json:"origin,omitempty" jsonschema:"Optional filter by ingestion origin: manual, sync_folder, or rss"`
+	Origin       string   `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, or rss"`
+	Origins      []string `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, or rss"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
 	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O, missing/URL ranked as -1)"`
 	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
@@ -621,6 +622,7 @@ type UIFilterCriteria struct {
 	Formats      []string
 	SourceType   string
 	Origin       string
+	Origins      []string
 	Available    *bool
 	AIFilter     *UIAIFilter
 	UseAIOrder   bool
@@ -639,6 +641,7 @@ type UILibraryFilterState struct {
 	Formats      []string                `json:"formats"`
 	SourceType   string                  `json:"sourceType"`
 	Origin       string                  `json:"origin"`
+	Origins      []string                `json:"origins"`
 	Available    *bool                   `json:"available,omitempty"`
 	AIFilter     *UIAIFilter             `json:"-"`
 	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
@@ -657,6 +660,7 @@ type UIGalleryFilterState struct {
 	Formats      []string                `json:"formats"`
 	SourceType   string                  `json:"sourceType"`
 	Origin       string                  `json:"origin"`
+	Origins      []string                `json:"origins"`
 	AIFilter     *UIAIFilter             `json:"-"`
 	AIFilterView *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
 	UseAIOrder   bool                    `json:"useAIOrder"`
@@ -693,7 +697,8 @@ type UIApplyFilterInput struct {
 	Kinds        []string         `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
 	Formats      []string         `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string           `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
-	Origin       string           `json:"origin,omitempty" jsonschema:"Optional filter by ingestion origin: manual, sync_folder, or rss"`
+	Origin       string           `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, or rss"`
+	Origins      []string         `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, or rss"`
 	Available    *bool            `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
 	AIFilter     *UIAIFilterInput `json:"aiFilter,omitempty" jsonschema:"Optional AI Filter specifying an ordered list of resourceIds (1..1000) and label; intersected with any other criteria. Preserves resourceIds order unless sortBy or sortOrder is explicitly set."`
 	SortBy       string           `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`
@@ -713,6 +718,7 @@ type UIAppliedCriteriaDTO struct {
 	SourceType      string                  `json:"sourceType"`
 	SourceTypeScope string                  `json:"sourceTypeScope"`
 	Origin          string                  `json:"origin"`
+	Origins         []string                `json:"origins"`
 	Available       *bool                   `json:"available"`
 	AIFilter        *UIAIFilterStateSummary `json:"aiFilter,omitempty"`
 	UseAIOrder      bool                    `json:"useAIOrder"`

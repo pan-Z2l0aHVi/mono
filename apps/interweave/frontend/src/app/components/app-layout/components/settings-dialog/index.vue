@@ -70,6 +70,7 @@ type LibrarySubPage = 'root' | 'sync' | 'rss'
 /** panel 选择在会话内保持，不入存储：重开设置回到「常规」才是预期的落点。 */
 const activeTab = ref<SettingsTab>('general')
 const librarySubPage = ref<LibrarySubPage>('root')
+const isLibrarySubpage = computed(() => activeTab.value === 'library' && librarySubPage.value !== 'root')
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
 const mcpPortDraft = ref<number>(mcpPort.value)
@@ -179,6 +180,21 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
 function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
   const next = event.currentTarget.value
   if (isSettingsTab(next)) activeTab.value = next
+}
+
+/**
+ * 已激活的 segmented trigger 再次激活时不会派发 change（组件只在值变化时派发），
+ * 在 trigger 自身上监听 click 与 Enter/Space，补上「再点一次资源库 Tab 回到资源库列表」。
+ */
+function handleTabTriggerActivate(tab: SettingsTab) {
+  if (tab === 'library' && activeTab.value === 'library' && librarySubPage.value !== 'root') {
+    librarySubPage.value = 'root'
+  }
+}
+
+function handleTabTriggerKeydown(tab: SettingsTab, event: KeyboardEvent) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  handleTabTriggerActivate(tab)
 }
 
 function handleLocaleChange(event: WebUiEvent<WebUiSelect, 'change'>) {
@@ -311,20 +327,74 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
     @open-change="handleOpenChange"
   >
-    <h2 slot="header" class="m-0 font-semibold text-(--wui-color-text)">设置</h2>
+    <div slot="header" data-settings-dialog-header class="flex min-w-0 flex-1 items-center gap-1">
+      <web-ui-tooltip v-if="isLibrarySubpage" portal content="返回资源库列表">
+        <web-ui-button
+          icon
+          variant="ghost"
+          size="28"
+          data-settings-library-back
+          aria-label="返回资源库列表"
+          @click="librarySubPage = 'root'"
+        >
+          <web-ui-icon :icon="lucideChevronLeft" :size="16" />
+        </web-ui-button>
+      </web-ui-tooltip>
+      <HelpTooltip
+        v-if="isLibrarySubpage && librarySubPage === 'sync'"
+        content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
+        label="自动同步文件夹说明"
+      >
+        <h2
+          key="sync"
+          data-settings-dialog-title
+          class="m-0 min-w-0 truncate font-semibold text-(--wui-color-text) animate-dialog-title-in motion-reduce:animate-none"
+        >
+          自动同步文件夹
+        </h2>
+      </HelpTooltip>
+      <HelpTooltip
+        v-else-if="isLibrarySubpage && librarySubPage === 'rss'"
+        content="定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
+        label="RSS 订阅说明"
+      >
+        <h2
+          key="rss"
+          data-settings-dialog-title
+          class="m-0 min-w-0 truncate font-semibold text-(--wui-color-text) animate-dialog-title-in motion-reduce:animate-none"
+        >
+          RSS 订阅
+        </h2>
+      </HelpTooltip>
+      <h2
+        v-else
+        key="root"
+        data-settings-dialog-title
+        class="m-0 font-semibold text-(--wui-color-text) animate-dialog-title-in motion-reduce:animate-none"
+      >
+        设置
+      </h2>
+    </div>
 
-    <div class="flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3">
+    <div class="flex h-(--wui-dialog-max-height) min-h-0 min-w-0 flex-col gap-3">
       <web-ui-segmented full class="shrink-0" :value="activeTab" aria-label="设置分区" @change="handleTabChange">
-        <web-ui-segmented-trigger v-for="tab in TABS" :key="tab.value" :value="tab.value">
+        <web-ui-segmented-trigger
+          v-for="tab in TABS"
+          :key="tab.value"
+          :value="tab.value"
+          @click="handleTabTriggerActivate(tab.value)"
+          @keydown="handleTabTriggerKeydown(tab.value, $event)"
+        >
           {{ tab.label }}
         </web-ui-segmented-trigger>
       </web-ui-segmented>
 
       <OverlayScrollbarsComponent
         :options="appScrollbarsOptions"
-        class="-mx-1.5 min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
+        class="-mx-1.5 min-h-0 min-w-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
       >
-        <div class="flex min-h-full flex-col p-1.5 pb-0">
+        <!-- w-0 min-w-full：占位宽归零，避免英文长文案的 max-content 撑宽 dialog 的隐式网格列。 -->
+        <div :class="['flex w-0 min-w-full flex-col p-1.5 pb-0', isLibrarySubpage ? 'h-full' : 'min-h-full']">
           <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
           <div v-if="activeTab === 'general'" class="flex flex-col">
             <p :class="settingsCaptionClass">通用</p>
@@ -602,8 +672,8 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
             </div>
           </div>
 
-          <div v-else data-settings-library-panel>
-            <div v-if="librarySubPage === 'root'" data-settings-library-root>
+          <div v-else data-settings-library-panel class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div v-if="librarySubPage === 'root'" data-settings-library-root class="min-w-0">
               <p :class="settingsCaptionClass">自动入库</p>
               <div :class="settingsGroupClass">
                 <button
@@ -611,13 +681,13 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                   data-settings-library-entry="sync"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full cursor-pointer border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="librarySubPage = 'sync'"
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     <span
-                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-text)"
+                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-accent)"
                     >
                       <web-ui-icon :icon="lucideFolderSync" :size="16" aria-hidden="true" />
                     </span>
@@ -641,13 +711,13 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                   data-settings-library-entry="rss"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full cursor-pointer border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="librarySubPage = 'rss'"
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     <span
-                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-text)"
+                      class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-accent)"
                     >
                       <web-ui-icon :icon="lucideRss" :size="16" aria-hidden="true" />
                     </span>
@@ -668,24 +738,11 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
             </div>
 
-            <div v-else data-settings-library-subpage class="flex flex-col gap-3">
-              <div class="flex items-center gap-2 px-0.5">
-                <web-ui-button
-                  variant="ghost"
-                  size="28"
-                  data-settings-library-back
-                  aria-label="返回资源库设置"
-                  @click="librarySubPage = 'root'"
-                >
-                  <web-ui-icon slot="prefix" :icon="lucideChevronLeft" :size="15" />
-                  <span>资源库</span>
-                </web-ui-button>
-                <span class="text-xs text-(--wui-color-text-tertiary)" aria-hidden="true">/</span>
-                <span class="text-sm font-medium text-(--wui-color-text)">
-                  {{ librarySubPage === 'sync' ? '自动同步文件夹' : 'RSS 订阅' }}
-                </span>
-              </div>
-
+            <div
+              v-else
+              data-settings-library-subpage
+              class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
+            >
               <SyncFoldersSettings v-if="librarySubPage === 'sync'" />
               <RssSubscriptionsSettings v-else-if="librarySubPage === 'rss'" />
             </div>

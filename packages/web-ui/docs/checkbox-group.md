@@ -99,7 +99,7 @@ export default function Demo() {
 
 ### Member gap
 
-Override `--wui-checkbox-group-gap` (default `var(--wui-space-2)`, `8px`) to adjust spacing between member checkboxes.
+Vertical spacing is controlled by `--wui-checkbox-group-vertical-gap` (default `var(--wui-space-2)`, `8px`). Horizontal spacing is controlled by `--wui-checkbox-group-horizontal-gap` (default `var(--wui-space-4)`, `16px`, wider than the `8px` internal gap between box and label so adjacent boxes stay visually paired with their own labels). Override either token to tune that direction.
 
 ```tsx
 export default function Demo() {
@@ -111,7 +111,11 @@ export default function Demo() {
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
       </web-ui-checkbox-group>
 
-      <web-ui-checkbox-group direction="horizontal" className="[--wui-checkbox-group-gap:16px]" value={['apple']}>
+      <web-ui-checkbox-group
+        direction="horizontal"
+        className="[--wui-checkbox-group-horizontal-gap:24px]"
+        value={['apple']}
+      >
         <web-ui-checkbox value="apple">Apple</web-ui-checkbox>
         <web-ui-checkbox value="banana">Banana</web-ui-checkbox>
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
@@ -130,7 +134,7 @@ export default function Demo() {
       <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
     </web-ui-checkbox-group>
 
-    <web-ui-checkbox-group direction="horizontal" class="[--wui-checkbox-group-gap:16px]" :value="['apple']">
+    <web-ui-checkbox-group direction="horizontal" class="[--wui-checkbox-group-horizontal-gap:24px]" :value="['apple']">
       <web-ui-checkbox value="apple">Apple</web-ui-checkbox>
       <web-ui-checkbox value="banana">Banana</web-ui-checkbox>
       <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
@@ -192,9 +196,10 @@ export default function Demo() {
 
 ### CSS Custom Properties
 
-| Name                       | Description                   | Default              |
-| -------------------------- | ----------------------------- | -------------------- |
-| `--wui-checkbox-group-gap` | Gap between member checkboxes | `var(--wui-space-2)` |
+| Name                                  | Description                              | Default              |
+| ------------------------------------- | ---------------------------------------- | -------------------- |
+| `--wui-checkbox-group-vertical-gap`   | Gap between members in vertical layout   | `var(--wui-space-2)` |
+| `--wui-checkbox-group-horizontal-gap` | Gap between members in horizontal layout | `var(--wui-space-4)` |
 
 ## FAQ
 
@@ -206,12 +211,16 @@ In HTML markup, the `value` attribute accepts a comma-separated string such as `
 
 Setting `disabled` on `<web-ui-checkbox-group>` disables all child checkboxes through an inherited effective state without mutating each child's own `disabled` attribute. Any `direction` value other than `horizontal` or `vertical` falls back to `vertical`.
 
-### Where should I set --wui-checkbox-group-gap so it takes effect?
+### Where should I set the group gap tokens so they take effect?
 
-Define `--wui-checkbox-group-gap` on `<web-ui-checkbox-group>` itself or on an ancestor inside the same `<web-ui-theme>` scope; overrides placed outside `<web-ui-theme>` do not reach the group:
+Define `--wui-checkbox-group-vertical-gap` (vertical) or `--wui-checkbox-group-horizontal-gap` (horizontal) on `<web-ui-checkbox-group>` itself or on an ancestor inside the same `<web-ui-theme>` scope; overrides placed outside `<web-ui-theme>` do not reach the group:
 
 ```css
 web-ui-checkbox-group {
-  --wui-checkbox-group-gap: 16px;
+  --wui-checkbox-group-vertical-gap: 16px;
+}
+
+web-ui-checkbox-group[direction='horizontal'] {
+  --wui-checkbox-group-horizontal-gap: 20px;
 }
 ```

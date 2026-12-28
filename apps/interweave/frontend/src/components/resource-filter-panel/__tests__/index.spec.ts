@@ -7,6 +7,7 @@ import { createApp, h, nextTick } from 'vue'
 import type {
   AiFilterState,
   AvailabilityFilter,
+  IngestionOrigin,
   ResourceKind,
   SortDirection,
   SortOption,
@@ -37,6 +38,7 @@ interface PanelOverrides {
   excludeTags?: string[]
   untaggedOnly?: boolean
   selectedFormats?: string[]
+  filterIngestionOrigins?: IngestionOrigin[]
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
   visibleCount?: number
@@ -45,6 +47,7 @@ interface PanelOverrides {
   sortDirection?: SortDirection
   hasActiveFilter?: boolean
   onUpdateKinds?: (kinds: ResourceKind[]) => void
+  onUpdateIngestionOrigins?: (origins: IngestionOrigin[]) => void
   onUpdateSort?: (sort: SortOption) => void
   onUpdateSortDirection?: (dir: SortDirection) => void
   onClearAiFilter?: () => void
@@ -74,6 +77,7 @@ async function mountPanel(overrides: PanelOverrides = {}) {
         excludeTags: overrides.excludeTags ?? [],
         untaggedOnly: overrides.untaggedOnly ?? false,
         selectedFormats: overrides.selectedFormats ?? [],
+        filterIngestionOrigins: overrides.filterIngestionOrigins ?? [],
         aiFilter: overrides.aiFilter ?? null,
         useAiOrder: overrides.useAiOrder ?? false,
         visibleCount: overrides.visibleCount,
@@ -82,6 +86,7 @@ async function mountPanel(overrides: PanelOverrides = {}) {
         sortDirection: overrides.sortDirection ?? 'desc',
         hasActiveFilter: overrides.hasActiveFilter ?? false,
         'onUpdate:filterKinds': overrides.onUpdateKinds,
+        'onUpdate:filterIngestionOrigins': overrides.onUpdateIngestionOrigins,
         'onUpdate:sort': overrides.onUpdateSort,
         'onUpdate:sortDirection': overrides.onUpdateSortDirection,
         onClearAiFilter: overrides.onClearAiFilter,
@@ -188,6 +193,52 @@ describe('ResourceFilterPanel', () => {
     }
   })
 
+  it('入库方式多选以可关闭 Chips 展示，关闭单个 Chip 只移除该项', async () => {
+    const emitted: IngestionOrigin[][] = []
+    const mounted = await mountPanel({
+      filterIngestionOrigins: ['manual', 'rss'],
+      hasActiveFilter: true,
+      onUpdateIngestionOrigins: origins => emitted.push(origins)
+    })
+
+    try {
+      const chips = [...mounted.host.querySelectorAll<HTMLElement>('[data-tag-pill="chip"]')].filter(el =>
+        el.textContent?.includes('入库方式')
+      )
+      expect(chips).toHaveLength(2)
+      expect(chips.map(el => el.textContent)).toEqual(
+        expect.arrayContaining([expect.stringContaining('手动导入'), expect.stringContaining('RSS 订阅')])
+      )
+
+      const closeManual = chips
+        .find(el => el.textContent?.includes('手动导入'))!
+        .querySelector<HTMLElement>('web-ui-button[aria-label="移除手动导入入库方式筛选"]')
+      expect(closeManual).not.toBeNull()
+      closeManual!.click()
+      await nextTick()
+      expect(emitted).toEqual([['rss']])
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('关键词 Chip 仅展示搜索词，不渲染「关键词」前缀', async () => {
+    const mounted = await mountPanel({
+      searchQuery: 'button',
+      hasActiveFilter: true
+    })
+
+    try {
+      const chips = [...mounted.host.querySelectorAll<HTMLElement>('[data-tag-pill="chip"]')]
+      const keywordChip = chips.find(el => el.getAttribute('title') === '关键词: button')
+      expect(keywordChip).toBeTruthy()
+      expect(keywordChip?.textContent?.trim()).toBe('button')
+      expect(keywordChip?.textContent).not.toContain('关键词')
+    } finally {
+      mounted.unmount()
+    }
+  })
+
   it('来源、类型与状态不在 Chips 行重复展示，高级筛选位于排序之前，Chips 与重置筛选均归属筛选/排序栏', async () => {
     const onOpenAdvancedFilter = vi.fn<() => void>()
     const onReset = vi.fn<() => void>()
@@ -232,6 +283,10 @@ describe('ResourceFilterPanel', () => {
       expect(chipsRow.textContent).toContain('design')
       expect(chipsRow.textContent).toContain('old')
       expect(chipsRow.textContent).toContain('.pdf')
+      const formatChip = [...chipsRow.querySelectorAll<HTMLElement>('[data-tag-pill="chip"]')].find(el =>
+        el.textContent?.includes('.pdf')
+      )
+      expect(formatChip?.textContent).toContain('格式')
       expect(chipsRow.textContent).not.toContain('正常')
       expect(chipsRow.textContent).not.toContain('本地文件')
       expect(chipsRow.textContent).not.toContain('图像')

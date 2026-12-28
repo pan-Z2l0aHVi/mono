@@ -205,10 +205,25 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
 
     const syncBtn = query<WebUiButton>(host, 'web-ui-button[aria-label="自动同步文件夹说明"]')
     await syncBtn.updateComplete
-    const syncRow = syncBtn.closest<HTMLElement>('div')!
-    const syncText = query<HTMLElement>(syncRow, 'span.text-xs')
-    expect(
-      Math.abs(syncRow.getBoundingClientRect().height - syncText.getBoundingClientRect().height)
-    ).toBeLessThanOrEqual(0.5)
+    const syncTitle = query<HTMLElement>(host, '[data-settings-dialog-title]')
+    const syncHeader = query<HTMLElement>(host, '[data-settings-dialog-header]')
+    const backBtn = query<WebUiButton>(host, 'web-ui-button[data-settings-library-back]')
+    await backBtn.updateComplete
+    const helpAnchor = syncBtn.closest<HTMLElement>('span')!
+
+    const titleRect = syncTitle.getBoundingClientRect()
+    const headerRect = syncHeader.getBoundingClientRect()
+    const backRect = backBtn.getBoundingClientRect()
+    const btnRect = syncBtn.getBoundingClientRect()
+    const helpAnchorRect = helpAnchor.getBoundingClientRect()
+
+    // ? 按钮脱离文档流：锚点与标题等高，标题行高度只由返回按钮与标题决定，不被 ? 按钮撑大
+    expect(Math.abs(helpAnchorRect.height - titleRect.height)).toBeLessThanOrEqual(0.5)
+    expect(headerRect.height).toBeLessThanOrEqual(Math.max(backRect.height, titleRect.height) + 0.5)
+    // ? 按钮位于标题右侧，与返回按钮、标题文字均不重叠，且落在标题行内
+    expect(backRect.right).toBeLessThanOrEqual(titleRect.left)
+    expect(btnRect.left).toBeGreaterThanOrEqual(titleRect.right)
+    expect(btnRect.top).toBeGreaterThanOrEqual(headerRect.top)
+    expect(btnRect.bottom).toBeLessThanOrEqual(headerRect.bottom)
   })
 })

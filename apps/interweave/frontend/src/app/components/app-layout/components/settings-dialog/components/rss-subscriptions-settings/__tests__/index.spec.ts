@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@greypan/web-ui'
 
-import type { WebUiCheckbox, WebUiInput, WebUiSwitch } from '@greypan/web-ui'
+import type { WebUiButton, WebUiCheckbox, WebUiInput, WebUiSwitch } from '@greypan/web-ui'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -146,10 +146,30 @@ describe('RssSubscriptionsSettings', () => {
     cleanup = () => app.unmount()
     await flushPromises()
 
-    expect(host.querySelector('[data-rss-empty-state]')).not.toBeNull()
+    const emptyState = host.querySelector<HTMLElement>('[data-rss-empty-state]')
+    expect(emptyState).not.toBeNull()
+    expect(emptyState?.querySelector('web-ui-empty')?.getAttribute('title')).toBe('尚未添加 RSS 订阅')
+    expect(emptyState?.querySelector('web-ui-icon[slot="icon"]')).not.toBeNull()
+    expect(emptyState?.querySelector('.rounded-full')).toBeNull()
 
-    host.querySelector<HTMLElement>('[data-rss-open-add-btn]')!.click()
+    const openAddButton = host.querySelector<HTMLElement>('[data-rss-open-add-btn]')!
+    const removeButton = host.querySelector<WebUiButton>('[data-rss-remove-selected-btn]')!
+    expect(openAddButton.closest('web-ui-button-group')?.getAttribute('aria-label')).toBe('RSS 订阅操作')
+    expect(removeButton.closest('web-ui-button-group')).toBe(openAddButton.closest('web-ui-button-group'))
+    expect(openAddButton.closest('web-ui-button-group')?.parentElement?.className).toContain('mt-2.5')
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
+    openAddButton.click()
     await nextTick()
+
+    const addOptions = host.querySelector<HTMLElement>('[data-rss-add-options]')!
+    const addOptionRows = addOptions.querySelectorAll<HTMLElement>('[data-rss-add-option]')
+    expect(addOptionRows).toHaveLength(2)
+    const limitInput = host.querySelector<HTMLElement>('web-ui-input-number[aria-label="首次入库上限"]')!
+    const pollSelect = host.querySelector<HTMLElement>('web-ui-select[aria-label="轮询间隔"]')!
+    expect(addOptionRows[0]?.contains(limitInput)).toBe(true)
+    expect(addOptionRows[1]?.contains(pollSelect)).toBe(true)
+    expect(limitInput.getAttribute('variant')).toBe('ghost')
+    expect(pollSelect.getAttribute('variant')).toBe('ghost')
 
     const urlInput = host.querySelector<WebUiInput>('web-ui-input[aria-label="RSS 订阅地址"]')!
     urlInput.value = 'https://tech.example.com/rss.xml'
@@ -174,6 +194,9 @@ describe('RssSubscriptionsSettings', () => {
     })
     expect(host.querySelectorAll('[data-rss-feed-row]')).toHaveLength(1)
     expect(host.querySelector('[data-protected-tag-icon]')).not.toBeNull()
+    const createdRow = host.querySelector<HTMLElement>('[data-rss-feed-row]')!
+    expect(createdRow.getAttribute('aria-selected')).toBe('true')
+    expect(removeButton.hasAttribute('disabled')).toBe(false)
   })
 
   it('支持启停、手动刷新、实时状态事件更新与退订勾选清理未编辑资源', async () => {
@@ -204,8 +227,28 @@ describe('RssSubscriptionsSettings', () => {
     await nextTick()
     expect(host.textContent).toContain('正在拉取')
 
+    // 未选中时底部「-」禁用；选中订阅行后启用
+    const row = host.querySelector<HTMLElement>('[data-rss-feed-row]')!
+    const removeButton = host.querySelector<WebUiButton>('[data-rss-remove-selected-btn]')!
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
+    row.click()
+    await nextTick()
+    expect(row.getAttribute('aria-selected')).toBe('true')
+    expect(row.hasAttribute('data-active')).toBe(true)
+    expect(removeButton.hasAttribute('disabled')).toBe(false)
+
+    // 点击列表外清空选中态，底部「-」重新禁用
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(row.getAttribute('aria-selected')).toBe('false')
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
+
+    row.click()
+    await nextTick()
+    expect(removeButton.hasAttribute('disabled')).toBe(false)
+
     // 退订并勾选清理未编辑资源
-    host.querySelector<HTMLElement>('[data-rss-remove-btn]')!.click()
+    removeButton.click()
     await nextTick()
     const checkbox = host.querySelector<WebUiCheckbox>('[data-rss-remove-unedited-checkbox]')!
     checkbox.checked = true
@@ -216,6 +259,24 @@ describe('RssSubscriptionsSettings', () => {
     await flushPromises()
     expect(rss.removeFeed).toHaveBeenCalledWith('feed-1', true)
     expect(host.querySelector('[data-rss-empty-state]')).not.toBeNull()
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
+  })
+
+  it('运行时不可用时增减入口自动禁用', async () => {
+    const { runtime } = makeRuntime({ feeds: [] })
+    const unavailableRuntime: LibraryRuntime = { ...runtime, isAvailable: false, rss: undefined }
+    host = document.createElement('div')
+    document.body.append(host)
+
+    const app = createApp({ render: () => h(RssSubscriptionsSettings, { runtime: unavailableRuntime }) })
+    app.mount(host)
+    cleanup = () => app.unmount()
+    await flushPromises()
+
+    const addButton = host.querySelector<WebUiButton>('[data-rss-open-add-btn]')!
+    const removeButton = host.querySelector<WebUiButton>('[data-rss-remove-selected-btn]')!
+    expect(addButton.hasAttribute('disabled') || addButton.disabled).toBe(true)
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
   })
 
   it('收到 removed=true 的订阅事件时从列表移除对应行而非渲染空占位行', async () => {
@@ -240,5 +301,67 @@ describe('RssSubscriptionsSettings', () => {
 
     expect(host.querySelectorAll('[data-rss-feed-row]')).toHaveLength(0)
     expect(host.querySelector('[data-rss-empty-state]')).not.toBeNull()
+  })
+
+  it('列表支持方向键/Home/End 导航，Tab 离开与弹窗内交互保持预期选中态', async () => {
+    const feeds = [
+      makeFeed({ id: 'feed-a', title: 'Feed A' }),
+      makeFeed({ id: 'feed-b', title: 'Feed B' }),
+      makeFeed({ id: 'feed-c', title: 'Feed C' })
+    ]
+    const { runtime } = makeRuntime({ feeds })
+    host = document.createElement('div')
+    document.body.append(host)
+
+    const app = createApp({ render: () => h(RssSubscriptionsSettings, { runtime }) })
+    app.mount(host)
+    cleanup = () => app.unmount()
+    await flushPromises()
+
+    const rows = [...host.querySelectorAll<HTMLElement>('[data-rss-feed-row]')]
+    expect(rows).toHaveLength(3)
+    const removeButton = host.querySelector<WebUiButton>('[data-rss-remove-selected-btn]')!
+
+    rows[0]!.focus()
+    rows[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    expect(rows[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(rows[1])
+
+    rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    await nextTick()
+    expect(rows[2]!.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(rows[2])
+
+    rows[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await nextTick()
+    expect(rows[0]!.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(rows[0])
+
+    // Delete 打开移除弹窗后，焦点移到弹窗内控件不清空选中态
+    rows[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+    await nextTick()
+    const dialogControl = host.querySelector<HTMLElement>('[data-rss-remove-unedited-checkbox]')
+    expect(dialogControl).not.toBeNull()
+    rows[0]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: dialogControl }))
+    await nextTick()
+    expect(rows[0]!.getAttribute('aria-selected')).toBe('true')
+    // 取消弹窗保留选中态
+    const cancelButton = [...host.querySelectorAll<WebUiButton>('[data-rss-remove-dialog] web-ui-button')].find(
+      button => button.textContent?.trim() === '取消'
+    )
+    expect(cancelButton).toBeTruthy()
+    cancelButton!.click()
+    await nextTick()
+    expect(rows[0]!.getAttribute('aria-selected')).toBe('true')
+    expect(removeButton.hasAttribute('disabled')).toBe(false)
+
+    // Tab 离开列表末尾：清空选中态并立即禁用「-」，避免 Tab 误聚焦到移除按钮
+    const lastSwitch = rows[2]!.querySelector<HTMLElement>('web-ui-switch')!
+    lastSwitch.focus()
+    lastSwitch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    await nextTick()
+    expect(rows[2]!.getAttribute('aria-selected')).toBe('false')
+    expect(removeButton.hasAttribute('disabled') || removeButton.disabled).toBe(true)
   })
 })

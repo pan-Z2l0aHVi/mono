@@ -506,3 +506,56 @@ func TestMcpUIViewBridge_AIFilterSyncAndSummaryTruncation(t *testing.T) {
 		t.Fatalf("expected ClearFilter to clear aiFilter and useAIOrder on both views, got %+v", st)
 	}
 }
+
+func TestMcpUIViewBridge_OriginsRoundTrip(t *testing.T) {
+	var emitted []libraryService.UIFilterCommandDTO
+	bridge := newMcpUIViewBridge(
+		func() bool { return true },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitted = append(emitted, cmd)
+			return true
+		},
+	)
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		ActiveView:       "library",
+		Library: libraryService.UILibraryFilterStateDTO{
+			Origin:  "",
+			Origins: []string{"manual", "rss"},
+		},
+		Gallery: libraryService.UIGalleryFilterStateDTO{
+			Origin:  "sync_folder",
+			Origins: []string{"sync_folder"},
+		},
+	})
+	st := bridge.GetViewState()
+	if st.Library.Origin != "" || len(st.Library.Origins) != 2 || st.Library.Origins[0] != "manual" || st.Library.Origins[1] != "rss" {
+		t.Fatalf("unexpected library origins state: %+v", st.Library)
+	}
+	if st.Gallery.Origin != "sync_folder" || len(st.Gallery.Origins) != 1 || st.Gallery.Origins[0] != "sync_folder" {
+		t.Fatalf("unexpected gallery origins state: %+v", st.Gallery)
+	}
+
+	if !bridge.ApplyFilter("library", interweaveMCP.UIFilterCriteria{
+		Origins: []string{"rss", "MANUAL", "rss"},
+	}) {
+		t.Fatalf("expected ApplyFilter=true")
+	}
+	if len(emitted) != 1 || emitted[0].Criteria == nil || emitted[0].Criteria.Origin != "" ||
+		len(emitted[0].Criteria.Origins) != 2 || emitted[0].Criteria.Origins[0] != "rss" || emitted[0].Criteria.Origins[1] != "manual" {
+		t.Fatalf("unexpected emitted origins criteria: %+v", emitted)
+	}
+	st = bridge.GetViewState()
+	if st.Library.Origin != "" || len(st.Library.Origins) != 2 {
+		t.Fatalf("unexpected optimistic library origins: %+v", st.Library)
+	}
+
+	if !bridge.ClearFilter("all", false) {
+		t.Fatalf("expected ClearFilter=true")
+	}
+	st = bridge.GetViewState()
+	if len(st.Library.Origins) != 0 || len(st.Gallery.Origins) != 0 || st.Library.Origin != "" || st.Gallery.Origin != "" {
+		t.Fatalf("expected ClearFilter to reset origins on both views, got %+v", st)
+	}
+}

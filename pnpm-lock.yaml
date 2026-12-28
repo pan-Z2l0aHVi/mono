@@ -299,6 +299,9 @@ catalogs:
     '@iconify-json/icon-park-solid':
       specifier: ^1.2.2
       version: 1.2.4
+    '@iconify-json/iconaut':
+      specifier: ^1.2.7
+      version: 1.2.7
     '@iconify-json/iconmind':
       specifier: ^1.2.3
       version: 1.2.3
@@ -1750,6 +1753,9 @@ importers:
       '@iconify-json/icon-park-solid':
         specifier: 'catalog:'
         version: 1.2.4
+      '@iconify-json/iconaut':
+        specifier: 'catalog:'
+        version: 1.2.7
       '@iconify-json/iconmind':
         specifier: 'catalog:'
         version: 1.2.3
@@ -2718,6 +2724,9 @@ packages:
 
   '@iconify-json/icon-park-solid@1.2.4':
     resolution: {integrity: sha512-030MChSP6lCY7N+U5J5R7YguHTGcm7qQEI/ivBjk77El/i8yJatoj568cwwXGM8c6HEU/kIxEE4m3O/6w0WBGg==}
+
+  '@iconify-json/iconaut@1.2.7':
+    resolution: {integrity: sha512-r2d2zXO0y8SMxKUaUsv89HuJecg9Mx9tGe80whrvnQ6HKkLbiY0JPDoIKwDyg6K7TWCwO8PZHTKP1nxdkvLHkA==}
 
   '@iconify-json/iconmind@1.2.3':
     resolution: {integrity: sha512-hPUIWLK4vuWf7wnC8Bjobpeo+0+QAnR33tqB4LRKHX8RLq4NVrOLeIl+U95x5qCECd292FPWR7V4Hno1TehDTw==}
@@ -7975,6 +7984,10 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/icon-park-solid@1.2.4':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/iconaut@1.2.7':
     dependencies:
       '@iconify/types': 2.0.0
 

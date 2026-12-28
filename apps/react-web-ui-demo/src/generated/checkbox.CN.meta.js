@@ -135,7 +135,7 @@ const meta = [
   { label: 'h3', id: 'section-13', content: "如何在视觉隐藏标签时既保留无障碍名称又不留多余间距？" },
   { label: 'p', content: "当 <code>default</code> slot 的渲染宽度为 0（留空，或仅放入 <code>.sr-only</code> 等视觉隐藏元素）时，indicator 与标签之间的间距会自动收起。不要使用 <code>display: none</code> 隐藏标签，否则会把无障碍名称从无障碍树中移除。" },
   { label: 'h3', id: 'section-14', content: "如何自定义 indicator 尺寸、圆角、对勾图标和动画？" },
-  { label: 'p', content: "可通过 <code>--wui-selection-control-size</code>（默认 <code>18px</code>）调整 indicator 宽高，通过 <code>--wui-checkbox-radius</code>（默认 <code>6px</code>，例如设为 <code>9999px</code> 呈现圆形多选角标）调整圆角，并通过 <code>--wui-checkbox-icon-size</code> 单独控制对勾尺寸。设置 <code>motion=\"reduced\"</code> 可关闭勾选绘制与收回动画直接切换状态；挂载时已选中的控件显示静态对勾。" }
+  { label: 'p', content: "可通过 <code>--wui-selection-control-size</code>（默认 <code>18px</code>）调整 indicator 宽高，通过 <code>--wui-selection-control-gap</code>（默认 <code>8px</code>）调整 indicator 与 label 的间距，通过 <code>--wui-checkbox-radius</code>（默认 <code>6px</code>，例如设为 <code>9999px</code> 呈现圆形多选角标）调整圆角，并通过 <code>--wui-checkbox-icon-size</code> 单独控制对勾尺寸。设置 <code>motion=\"reduced\"</code> 可关闭勾选绘制与收回动画直接切换状态；挂载时已选中的控件显示静态对勾。" }
 ]
 
 export default meta

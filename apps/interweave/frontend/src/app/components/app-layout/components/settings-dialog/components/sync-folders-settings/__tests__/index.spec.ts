@@ -399,9 +399,6 @@ describe('SyncFoldersSettings', () => {
     app.mount(host)
     try {
       await flushPromises()
-      const helpBtn = host.querySelector<WebUiButton>('web-ui-button[aria-label="自动同步文件夹说明"]')
-      expect(helpBtn?.closest('web-ui-tooltip')?.getAttribute('trigger')).toBe('hover,focus')
-
       const filterBtn = host.querySelector<HTMLElement>('web-ui-button[aria-label="管理 Docs 过滤规则"]')!
       filterBtn.click()
       await nextTick()

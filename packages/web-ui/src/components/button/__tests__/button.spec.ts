@@ -122,6 +122,20 @@ describe('WebUiButton 组件', () => {
       panel.remove()
     })
 
+    it('将按下状态映射到内部 button', async () => {
+      const el = createButton()
+      el.setAttribute('aria-pressed', 'false')
+      await waitForUpdate(el)
+
+      const inner = el.shadowRoot?.querySelector('button')
+      expect(inner?.getAttribute('aria-pressed')).toBe('false')
+
+      el.setAttribute('aria-pressed', 'mixed')
+      await waitForUpdate(el)
+      expect(inner?.getAttribute('aria-pressed')).toBe('mixed')
+      cleanupElement(el)
+    })
+
     // 禁用只有 disabled 一条路径：aria-disabled 既不转发也不参与行为判断。
     it('不转发 aria-disabled，也不因此阻断 click', async () => {
       const el = createButton()

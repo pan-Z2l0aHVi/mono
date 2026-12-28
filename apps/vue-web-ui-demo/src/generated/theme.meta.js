@@ -412,17 +412,41 @@ const meta = [
     {
       label: 'tr',
       children: [
-      { label: 'td', content: "<code>--wui-radio-group-gap</code>" },
-      { label: 'td', content: "Member gap of <code>&lt;web-ui-radio-group></code>" },
+      { label: 'td', content: "<code>--wui-selection-control-gap</code>" },
+      { label: 'td', content: "Gap between the indicator and its label" },
       { label: 'td', content: "<code>var(--wui-space-2)</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
-      { label: 'td', content: "<code>--wui-checkbox-group-gap</code>" },
-      { label: 'td', content: "Member gap of <code>&lt;web-ui-checkbox-group></code>" },
+      { label: 'td', content: "<code>--wui-radio-group-vertical-gap</code>" },
+      { label: 'td', content: "Vertical member gap of <code>&lt;web-ui-radio-group></code>" },
       { label: 'td', content: "<code>var(--wui-space-2)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-radio-group-horizontal-gap</code>" },
+      { label: 'td', content: "Horizontal member gap of <code>&lt;web-ui-radio-group></code>" },
+      { label: 'td', content: "<code>var(--wui-space-4)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-checkbox-group-vertical-gap</code>" },
+      { label: 'td', content: "Vertical member gap of <code>&lt;web-ui-checkbox-group></code>" },
+      { label: 'td', content: "<code>var(--wui-space-2)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-checkbox-group-horizontal-gap</code>" },
+      { label: 'td', content: "Horizontal member gap of <code>&lt;web-ui-checkbox-group></code>" },
+      { label: 'td', content: "<code>var(--wui-space-4)</code>" }
       ]
     }
     ]

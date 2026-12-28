@@ -15,7 +15,8 @@ import {
   type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
-  type IngestionOriginFilter,
+  type IngestionOrigin,
+  type IngestionOriginSelection,
   type ResourceKind,
   type SortDirection,
   type SortOption,
@@ -42,7 +43,7 @@ const props = withDefaults(
     excludeTags: string[]
     untaggedOnly: boolean
     selectedFormats: string[]
-    filterIngestionOrigin?: IngestionOriginFilter
+    filterIngestionOrigins?: IngestionOriginSelection
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
     visibleCount?: number
@@ -59,7 +60,7 @@ const props = withDefaults(
     filterKinds: () => [],
     showAvailabilityFilter: false,
     filterAvailability: 'all',
-    filterIngestionOrigin: 'all',
+    filterIngestionOrigins: () => [],
     aiFilter: null,
     useAiOrder: false,
     visibleCount: undefined,
@@ -75,7 +76,7 @@ const emit = defineEmits<{
   'update:filterKinds': [value: ResourceKind[]]
   'update:filterAvailability': [value: AvailabilityFilter]
   'update:untaggedOnly': [value: boolean]
-  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
+  'update:filterIngestionOrigins': [value: IngestionOriginSelection]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -104,11 +105,11 @@ const advancedFilterCount = computed(() =>
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
     selectedFormats: props.selectedFormats,
-    ingestionOrigin: props.filterIngestionOrigin
+    ingestionOrigins: props.filterIngestionOrigins
   })
 )
 
-const ingestionOriginLabels = computed<Record<Exclude<IngestionOriginFilter, 'all'>, string>>(() => ({
+const ingestionOriginLabels = computed<Record<IngestionOrigin, string>>(() => ({
   manual: '手动导入',
   sync_folder: '自动同步',
   rss: 'RSS 订阅'
@@ -122,7 +123,7 @@ const showPanelFilterChips = computed(
     props.includeTags.length > 0 ||
     props.excludeTags.length > 0 ||
     props.selectedFormats.length > 0 ||
-    props.filterIngestionOrigin !== 'all' ||
+    props.filterIngestionOrigins.length > 0 ||
     Boolean(props.searchQuery.trim())
 )
 
@@ -335,6 +336,8 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
           v-for="fmt in selectedFormats"
           :key="`fmt-${fmt}`"
           class="max-w-40"
+          prefix="格式"
+          prefix-tone="muted"
           :label="`.${fmt}`"
           :title="`.${fmt}`"
           mono
@@ -345,21 +348,25 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
         />
 
         <TagPill
-          v-if="filterIngestionOrigin !== 'all'"
+          v-for="origin in filterIngestionOrigins"
+          :key="`origin-${origin}`"
           prefix="入库方式"
           prefix-tone="muted"
-          :label="ingestionOriginLabels[filterIngestionOrigin]"
+          :label="ingestionOriginLabels[origin]"
           :disabled="selectionMode"
           closable
-          close-aria-label="移除入库方式筛选"
-          @close="emit('update:filterIngestionOrigin', 'all')"
+          :close-aria-label="`移除${ingestionOriginLabels[origin]}入库方式筛选`"
+          @close="
+            emit(
+              'update:filterIngestionOrigins',
+              filterIngestionOrigins.filter(item => item !== origin)
+            )
+          "
         />
 
         <TagPill
           v-if="searchQuery.trim()"
           class="max-w-60"
-          prefix="关键词"
-          prefix-tone="muted"
           :label="searchQuery.trim()"
           :title="`关键词: ${searchQuery.trim()}`"
           :disabled="selectionMode"

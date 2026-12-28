@@ -33,3 +33,19 @@ it('外框尺寸改变时对勾和圆点按比例变化，内部图形可以独�
   expect(query(checkbox.shadowRoot, '.wui-checkbox-box').getBoundingClientRect().width).toBe(30)
   expect(query(radio.shadowRoot, '.wui-radio-circle').getBoundingClientRect().width).toBe(30)
 })
+
+it('indicator 与 label 间距默认 8px，checkbox 与 radio 同步并可通过 token 覆盖', async () => {
+  const checkbox = mountElement<WebUiCheckbox>('web-ui-checkbox', { html: '选项' })
+  const radio = mountElement<WebUiRadio>('web-ui-radio', { html: '选项' })
+  await Promise.all([waitForUpdate(checkbox), waitForUpdate(radio)])
+  const checkboxControl = query<HTMLElement>(checkbox.shadowRoot, '.wui-checkbox')
+  const radioControl = query<HTMLElement>(radio.shadowRoot, '.wui-radio')
+
+  expect(getComputedStyle(checkboxControl).columnGap).toBe('8px')
+  expect(getComputedStyle(radioControl).columnGap).toBe('8px')
+
+  checkbox.style.setProperty('--wui-selection-control-gap', '4px')
+  radio.style.setProperty('--wui-selection-control-gap', '4px')
+  expect(getComputedStyle(checkboxControl).columnGap).toBe('4px')
+  expect(getComputedStyle(radioControl).columnGap).toBe('4px')
+})

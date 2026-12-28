@@ -242,6 +242,52 @@ func TestUITools_GetApplyClearAndRouting(t *testing.T) {
 		t.Fatalf("unexpected multi-kinds output: %+v", multiOut)
 	}
 
+	// 3d. Library multi-select origins union with singular backward-compatible field
+	originRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "ui_apply_filter",
+		Arguments: map[string]any{
+			"targetView": "library",
+			"origin":     "rss",
+			"origins":    []string{"manual", "rss", "MANUAL"},
+		},
+	})
+	if err != nil || originRes.IsError {
+		t.Fatalf("ui_apply_filter library multi-origins failed: err=%v res=%+v", err, originRes)
+	}
+	var originOut UIApplyFilterOutput
+	if err := json.Unmarshal([]byte(originRes.Content[0].(*mcpSDK.TextContent).Text), &originOut); err != nil {
+		t.Fatalf("unmarshal originOut: %v", err)
+	}
+	if originOut.AppliedView != "library" || originOut.MatchedTotal != 2 ||
+		originOut.AppliedCriteria.Origin != "" || len(originOut.AppliedCriteria.Origins) != 2 ||
+		originOut.AppliedCriteria.Origins[0] != "rss" || originOut.AppliedCriteria.Origins[1] != "manual" {
+		t.Fatalf("unexpected multi-origins output: %+v", originOut)
+	}
+	ui.mu.Lock()
+	lastApplied := ui.appliedCalls[len(ui.appliedCalls)-1].criteria
+	ui.mu.Unlock()
+	if lastApplied.Origin != "" || len(lastApplied.Origins) != 2 ||
+		lastApplied.Origins[0] != "rss" || lastApplied.Origins[1] != "manual" {
+		t.Fatalf("expected normalized criteria emitted to UI, got %+v", lastApplied)
+	}
+
+	// 3e. Single origin remains backward compatible and backfills origins
+	singleOriginRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "ui_apply_filter",
+		Arguments: map[string]any{"targetView": "library", "origin": "manual"},
+	})
+	if err != nil || singleOriginRes.IsError {
+		t.Fatalf("ui_apply_filter single origin failed: err=%v res=%+v", err, singleOriginRes)
+	}
+	var singleOriginOut UIApplyFilterOutput
+	if err := json.Unmarshal([]byte(singleOriginRes.Content[0].(*mcpSDK.TextContent).Text), &singleOriginOut); err != nil {
+		t.Fatalf("unmarshal singleOriginOut: %v", err)
+	}
+	if singleOriginOut.AppliedCriteria.Origin != "manual" || len(singleOriginOut.AppliedCriteria.Origins) != 1 ||
+		singleOriginOut.AppliedCriteria.Origins[0] != "manual" {
+		t.Fatalf("unexpected single-origin output: %+v", singleOriginOut.AppliedCriteria)
+	}
+
 	// 4. previewLimit=0 returns matchedTotal without items and hasMore=true
 	zeroRes, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
 		Name: "ui_apply_filter",
@@ -352,6 +398,23 @@ func TestNormalizeKindsPairAndAutoRouting(t *testing.T) {
 	// unsynced multi-kinds -> library
 	if got := resolveAutoTargetView(unsynced, UIFilterCriteria{Kinds: []string{"image", "video"}}, false); got != "library" {
 		t.Fatalf("expected multi-kinds to route to library, got %q", got)
+	}
+}
+
+func TestNormalizeOriginsPair(t *testing.T) {
+	single, list := NormalizeOriginsPair("manual", nil)
+	if single != "manual" || len(list) != 1 || list[0] != "manual" {
+		t.Fatalf("unexpected single origin result: single=%q list=%v", single, list)
+	}
+
+	single, list = NormalizeOriginsPair("rss", []string{"MANUAL", "rss", " "})
+	if single != "" || len(list) != 2 || list[0] != "rss" || list[1] != "manual" {
+		t.Fatalf("unexpected multi origin result: single=%q list=%v", single, list)
+	}
+
+	single, list = NormalizeOriginsPair("", nil)
+	if single != "" || list == nil || len(list) != 0 {
+		t.Fatalf("expected non-nil empty list, got single=%q list=%#v", single, list)
 	}
 }
 

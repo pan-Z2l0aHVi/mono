@@ -586,9 +586,19 @@ describe('SettingsDialog', () => {
       const rssEntry = mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="rss"]')
       expect(syncEntry).not.toBeNull()
       expect(rssEntry).not.toBeNull()
+      expect(syncEntry!.querySelector('web-ui-icon')?.parentElement?.className).toContain('text-(--wui-color-accent)')
+      expect(rssEntry!.querySelector('web-ui-icon')?.parentElement?.className).toContain('text-(--wui-color-accent)')
 
       syncEntry!.click()
       await nextTick()
+      const backButton = buttonByLabel(mounted.host, '返回资源库列表')
+      expect(backButton.textContent?.trim()).toBe('')
+      expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('自动同步文件夹')
+      expect(dialogElement(mounted.host).ariaDialogLabel).toBe('设置')
+      const syncHelp = buttonByLabel(mounted.host, '自动同步文件夹说明').closest<WebUiTooltip>('web-ui-tooltip')
+      expect(syncHelp?.content).toBe(
+        '单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。'
+      )
       const empty = mounted.host.querySelector('web-ui-empty')
       expect(empty?.getAttribute('title')).toBe('尚未添加同步文件夹')
       expect(empty?.getAttribute('description')).toContain('点击左下角「+」')
@@ -597,11 +607,44 @@ describe('SettingsDialog', () => {
       // 返回一级目录并进入 RSS 订阅子页
       mounted.host.querySelector<HTMLElement>('[data-settings-library-back]')!.click()
       await nextTick()
+      expect(mounted.host.querySelector('[data-settings-library-root]')).not.toBeNull()
+      expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('设置')
       mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="rss"]')!.click()
       await nextTick()
       expect(mounted.host.querySelector('[data-rss-subscriptions-settings]')).not.toBeNull()
+      expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('RSS 订阅')
+      const rssHelp = buttonByLabel(mounted.host, 'RSS 订阅说明').closest<WebUiTooltip>('web-ui-tooltip')
+      expect(rssHelp?.content).toBe('定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。')
+      expect(mounted.host.querySelector('[data-rss-empty-state] web-ui-empty')?.getAttribute('title')).toBe(
+        '尚未添加 RSS 订阅'
+      )
+      expect(mounted.host.querySelector('[data-rss-empty-state] [slot="icon"]')).not.toBeNull()
+      const rssAddButton = buttonByLabel(mounted.host, '添加 RSS 订阅')
+      expect(rssAddButton.closest('web-ui-button-group')?.getAttribute('aria-label')).toBe('RSS 订阅操作')
+      expect(mounted.host.querySelector('[data-rss-subscriptions-settings]')?.textContent).not.toContain('添加订阅')
+
+      // 再次点击已激活的「资源库」Tab 回到一级目录
+      const libraryTrigger = [
+        ...segmentedByLabel(mounted.host, '设置分区').querySelectorAll<HTMLElement>('web-ui-segmented-trigger')
+      ].find(item => (item as HTMLElement & { value?: string }).value === 'library')
+      expect(libraryTrigger).toBeTruthy()
+      libraryTrigger!.click()
+      await nextTick()
+      expect(mounted.host.querySelector('[data-settings-library-root]')).not.toBeNull()
+      expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('设置')
+
+      // 键盘再次激活已选中的「资源库」Tab 同样回到一级目录
+      mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="rss"]')!.click()
+      await nextTick()
+      expect(mounted.host.querySelector('[data-rss-subscriptions-settings]')).not.toBeNull()
+      libraryTrigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+      await nextTick()
+      expect(mounted.host.querySelector('[data-settings-library-root]')).not.toBeNull()
 
       // 切换 Tab 再切回时回到一级目录
+      mounted.host.querySelector<HTMLButtonElement>('[data-settings-library-entry="sync"]')!.click()
+      await nextTick()
+      expect(mounted.host.querySelector('[data-settings-library-subpage]')).not.toBeNull()
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'general')
       await nextTick()
       selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'library')

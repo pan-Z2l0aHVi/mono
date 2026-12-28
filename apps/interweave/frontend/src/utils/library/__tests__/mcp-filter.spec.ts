@@ -73,7 +73,7 @@ describe('mcp-filter mapping', () => {
       filterKinds: ['document', 'image'],
       selectedFormats: ['pdf', 'md'],
       filterSource: 'file',
-      filterIngestionOrigin: 'all',
+      filterIngestionOrigins: [],
       filterAvailability: 'unavailable',
       aiFilter: null,
       useAiOrder: false,
@@ -175,6 +175,7 @@ describe('mcp-filter mapping', () => {
       formats: ['pdf'],
       sourceType: '',
       origin: '',
+      origins: [],
       available: true,
       aiFilter: null,
       useAIOrder: false,
@@ -205,6 +206,7 @@ describe('mcp-filter mapping', () => {
       formats: ['jpg'],
       sourceType: 'file',
       origin: '',
+      origins: [],
       aiFilter: null,
       useAIOrder: false,
       sortBy: 'size_bytes',
@@ -264,5 +266,38 @@ describe('mcp-filter mapping', () => {
     })
     expect(libDto.aiFilter).toEqual({ resourceIds: ['r2', 'r1'], label: '精选', description: '说明' })
     expect(libDto.useAIOrder).toBe(true)
+  })
+
+  it('maps multi-select ingestion origins bidirectionally and keeps singular origin only for single selection', () => {
+    const libPatch = mcpCriteriaToLibraryPatch({
+      origin: 'rss',
+      origins: ['MANUAL', 'rss', 'manual', 'bogus']
+    })
+    expect(libPatch.filterIngestionOrigins).toEqual(['rss', 'manual'])
+
+    const multiDto = libraryStateToMcpDTO({
+      ...libPatch,
+      filterIngestionOrigins: libPatch.filterIngestionOrigins
+    })
+    expect(multiDto.origin).toBe('')
+    expect(multiDto.origins).toEqual(['rss', 'manual'])
+
+    const singleDto = libraryStateToMcpDTO({
+      ...libPatch,
+      filterIngestionOrigins: ['sync_folder']
+    })
+    expect(singleDto.origin).toBe('sync_folder')
+    expect(singleDto.origins).toEqual(['sync_folder'])
+
+    const galPatch = mcpCriteriaToGalleryPatch({
+      origins: ['sync_folder', 'rss']
+    })
+    expect(galPatch.filterIngestionOrigins).toEqual(['sync_folder', 'rss'])
+    const galDto = galleryStateToMcpDTO({
+      ...galPatch,
+      filterIngestionOrigins: galPatch.filterIngestionOrigins
+    })
+    expect(galDto.origin).toBe('')
+    expect(galDto.origins).toEqual(['sync_folder', 'rss'])
   })
 })

@@ -276,4 +276,54 @@ describe('useMcpUiFilterSync', () => {
 
     scope.stop()
   })
+
+  it('reports multi-select origins changes and applies origins from apply commands', async () => {
+    const router = createTestRouter('/library')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+    const library = useLibraryStore()
+    const gallery = useGalleryStore()
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({ router, runtime, settingsOpen, debounceMs: 120 })
+    })
+
+    library.filterIngestionOrigins = ['manual', 'rss']
+    gallery.filterIngestionOrigins = ['sync_folder']
+    await nextTick()
+    vi.advanceTimersByTime(120)
+
+    const reported = reportViewState.mock.calls.at(-1)![0]
+    expect(reported.library.origin).toBe('')
+    expect(reported.library.origins).toEqual(['manual', 'rss'])
+    expect(reported.gallery.origin).toBe('sync_folder')
+    expect(reported.gallery.origins).toEqual(['sync_folder'])
+
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      cb(0)
+      return 1
+    })
+
+    emitCommand({
+      windowGeneration: 5,
+      commandSeq: 31,
+      source: 'mcp',
+      action: 'apply',
+      targetView: 'library',
+      criteria: { origins: ['rss', 'manual'] },
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(library.filterIngestionOrigins).toEqual(['rss', 'manual'])
+      const latest = reportViewState.mock.calls.at(-1)![0]
+      expect(latest.library.origin).toBe('')
+      expect(latest.library.origins).toEqual(['rss', 'manual'])
+    })
+
+    scope.stop()
+  })
 })

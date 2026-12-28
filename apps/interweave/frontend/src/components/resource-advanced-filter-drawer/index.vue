@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { lucideListRestart } from '@greypan/icons/lucide'
+import { cooliconsHash } from '@greypan/icons/coolicons'
+import { lucideListRestart, lucideLock } from '@greypan/icons/lucide'
 import { uixHashtagSearch } from '@greypan/icons/uix'
-import type { WebUiCombobox, WebUiDrawer, WebUiEvent, WebUiSegmented, WebUiSwitch } from '@greypan/web-ui'
-import { computed, ref, watch } from 'vue'
+import type {
+  WebUiCheckboxGroup,
+  WebUiDrawer,
+  WebUiEvent,
+  WebUiInput,
+  WebUiSegmented,
+  WebUiSwitch
+} from '@greypan/web-ui'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
-import ResourceTag from '@/components/resource-tag/index.vue'
-import TagPill from '@/components/tag-pill/index.vue'
 import { webUiClearLabel } from '@/i18n'
-import type { IngestionOriginFilter, TagColor, TagMatchMode } from '@/stores/library'
+import type { IngestionOrigin, IngestionOriginSelection, TagColor, TagMatchMode } from '@/stores/library'
+import { tagIconClass } from '@/utils/library/presentation'
 
 type TagClickAction = 'include' | 'exclude'
 
@@ -22,7 +29,7 @@ const props = withDefaults(
     tagMatchMode: TagMatchMode
     untaggedOnly: boolean
     selectedFormats: string[]
-    filterIngestionOrigin?: IngestionOriginFilter
+    filterIngestionOrigins?: IngestionOriginSelection
     allTagNames: string[]
     tagColors: Record<string, TagColor>
     protectedTagNames?: Record<string, boolean>
@@ -30,7 +37,7 @@ const props = withDefaults(
     hasActiveFilter: boolean
   }>(),
   {
-    filterIngestionOrigin: 'all',
+    filterIngestionOrigins: () => [],
     protectedTagNames: () => ({})
   }
 )
@@ -39,7 +46,7 @@ const emit = defineEmits<{
   'update:open': [value: boolean]
   'update:tagMatchMode': [value: TagMatchMode]
   'update:untaggedOnly': [value: boolean]
-  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
+  'update:filterIngestionOrigins': [value: IngestionOriginSelection]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -49,21 +56,32 @@ const emit = defineEmits<{
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const tagClickAction = ref<TagClickAction>('include')
 const tagSearchQuery = ref('')
-const tagComboboxRef = ref<WebUiCombobox | null>(null)
 
-function resetTagCombobox() {
+type LazyIconautIcons = typeof import('@/utils/library/iconaut-icons')
+const tagsEmptyIcon = shallowRef<LazyIconautIcons['iconautTagsDuotone'] | null>(null)
+let tagsEmptyIconRequested = false
+
+function ensureTagsEmptyIcon() {
+  if (tagsEmptyIconRequested) return
+  tagsEmptyIconRequested = true
+  void import('@/utils/library/iconaut-icons')
+    .then(icons => {
+      tagsEmptyIcon.value = icons.iconautTagsDuotone
+    })
+    .catch(() => {
+      tagsEmptyIconRequested = false
+    })
+}
+
+function resetTagSearch() {
   tagSearchQuery.value = ''
-  if (tagComboboxRef.value) {
-    tagComboboxRef.value.open = false
-    tagComboboxRef.value.inputValue = ''
-  }
 }
 
 watch(
   () => props.open,
   open => {
     if (!open) {
-      resetTagCombobox()
+      resetTagSearch()
       tagClickAction.value = 'include'
     }
   }
@@ -73,18 +91,24 @@ watch(
   () => props.untaggedOnly,
   untagged => {
     if (untagged) {
-      resetTagCombobox()
+      resetTagSearch()
     }
   }
 )
-
-const activeModeTags = computed(() => (tagClickAction.value === 'exclude' ? props.excludeTags : props.includeTags))
 
 const filteredTagNames = computed(() => {
   const q = tagSearchQuery.value.trim().toLowerCase()
   if (!q) return props.allTagNames
   return props.allTagNames.filter(tag => tag.toLowerCase().includes(q))
 })
+
+watch(
+  () => props.open && filteredTagNames.value.length === 0,
+  shouldLoad => {
+    if (shouldLoad) ensureTagsEmptyIcon()
+  },
+  { immediate: true }
+)
 
 const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.length > 0 || props.excludeTags.length > 0)
 
@@ -96,16 +120,28 @@ const tagStatusSummary = computed(() => {
   return parts.join(' · ')
 })
 
-const ingestionOriginOptions = computed<ReadonlyArray<{ value: IngestionOriginFilter; label: string }>>(() => [
-  { value: 'all', label: '全部' },
+const ingestionOriginOptions = computed<ReadonlyArray<{ value: IngestionOrigin; label: string }>>(() => [
   { value: 'manual', label: '手动导入' },
   { value: 'sync_folder', label: '自动同步' },
   { value: 'rss', label: 'RSS 订阅' }
 ])
 
-const ingestionOriginLabel = computed(
-  () => ingestionOriginOptions.value.find(option => option.value === props.filterIngestionOrigin)?.label ?? '全部'
-)
+function handleIngestionOriginsChange(event: WebUiEvent<WebUiCheckboxGroup, 'change'>) {
+  emit('update:filterIngestionOrigins', [...event.currentTarget.value] as IngestionOriginSelection)
+}
+
+function handleFormatsChange(event: WebUiEvent<WebUiCheckboxGroup, 'change'>) {
+  const next = event.currentTarget.value
+  const nextSet = new Set(next)
+  const current = [...props.selectedFormats]
+  const currentSet = new Set(current)
+  for (const format of next) {
+    if (!currentSet.has(format)) emit('toggleFormat', format)
+  }
+  for (const format of current) {
+    if (!nextSet.has(format)) emit('toggleFormat', format)
+  }
+}
 
 const cardGroupClass = 'overflow-hidden rounded-[20px] bg-(--wui-color-surface) shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 const sectionHeaderClass =
@@ -113,6 +149,8 @@ const sectionHeaderClass =
 const rowTopDividerClass =
   "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
 const cardRowClass = `relative box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2 ${rowTopDividerClass}`
+const filterOptionButtonClass =
+  'max-w-full min-w-0 font-medium tracking-[-0.01em] [--wui-button-px:10px] [--wui-font-size:12px]'
 
 function tagState(tag: string): 'default' | 'include' | 'exclude' {
   if (props.includeTags.includes(tag)) return 'include'
@@ -130,6 +168,16 @@ function tagAriaLabel(tag: string): string {
   if (props.includeTags.includes(tag)) return `标签 ${tag}（已包含）`
   if (props.excludeTags.includes(tag)) return `标签 ${tag}（已排除）`
   return `标签 ${tag}（未选中）`
+}
+
+function tagHashClass(tag: string): string {
+  if (tagState(tag) === 'exclude') return 'opacity-90'
+  return tagIconClass(props.tagColors[tag])
+}
+
+function tagTitle(tag: string): string {
+  if (tagClickAction.value === 'exclude') return `排除标签 ${tag}`
+  return `包含标签 ${tag}`
 }
 
 function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
@@ -152,29 +200,8 @@ function handleTagClickActionChange(event: WebUiEvent<WebUiSegmented, 'change'>)
   }
 }
 
-function handleTagInputValueChange(event: CustomEvent<{ value: string }>) {
-  tagSearchQuery.value = event.detail.value
-}
-
-function handleTagComboboxChange(event: WebUiEvent<WebUiCombobox, 'change'>) {
-  const next = event.target.value
-  const current = activeModeTags.value
-  const currentSet = new Set(current)
-  const nextSet = new Set(next)
-  const toggle = (tag: string) => {
-    if (tagClickAction.value === 'exclude') {
-      emit('toggleExcludeTag', tag)
-    } else {
-      emit('toggleIncludeTag', tag)
-    }
-  }
-
-  for (const tag of next) {
-    if (!currentSet.has(tag)) toggle(tag)
-  }
-  for (const tag of current) {
-    if (!nextSet.has(tag)) toggle(tag)
-  }
+function handleTagSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
+  tagSearchQuery.value = event.target.value
 }
 
 function handleTagClick(tag: string) {
@@ -208,7 +235,7 @@ function handleTagClick(tag: string) {
     </div>
 
     <div class="filter-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)">
-      <div class="pb-5">
+      <div>
         <p
           class="mx-3.5 mt-1 mb-2 flex items-center justify-between gap-2 text-xs font-medium text-(--wui-color-text-secondary)"
         >
@@ -224,66 +251,81 @@ function handleTagClick(tag: string) {
         >
           <web-ui-collapse :open="!untaggedOnly">
             <div slot="content">
-              <div v-if="allTagNames.length > 0" class="px-4 pt-4">
-                <web-ui-combobox
-                  ref="tagComboboxRef"
+              <div v-if="allTagNames.length > 0" class="px-4 pt-4 pb-3">
+                <web-ui-input
+                  :value="tagSearchQuery"
                   variant="secondary"
-                  portal
                   clearable
-                  .value="activeModeTags"
-                  .inputValue="tagSearchQuery"
-                  .ariaLabels="{ clear: webUiClearLabel() }"
-                  placeholder="筛选标签…"
-                  aria-label="筛选标签"
-                  class="block w-full [--wui-combobox-max-width:100%] [--wui-input-width:100%]"
-                  @change="handleTagComboboxChange"
-                  @input-value-change="handleTagInputValueChange"
+                  .ariaClearLabel="webUiClearLabel()"
+                  placeholder="搜索标签…"
+                  aria-label="搜索标签"
+                  class="block w-full [--wui-input-width:100%]"
+                  @input="handleTagSearchInput"
                 >
                   <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />
-                  <web-ui-option v-for="tag in allTagNames" :key="tag" :value="tag" :label="tag">
-                    {{ tag }}
-                  </web-ui-option>
-                </web-ui-combobox>
-              </div>
-
-              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-3' : 'pt-3.5'">
-                <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
-                  <ResourceTag
-                    v-for="tag in filteredTagNames"
-                    :key="tag"
-                    interactive
-                    ghost-hover
-                    :name="tag"
-                    :color="tagColors[tag]"
-                    :locked="Boolean(protectedTagNames[tag])"
-                    :state="tagState(tag)"
-                    :aria-pressed="tagAriaPressed(tag)"
-                    :aria-label="tagAriaLabel(tag)"
-                    @click="handleTagClick(tag)"
-                    @contextmenu.prevent="emit('toggleExcludeTag', tag)"
-                  />
-                </div>
-                <span v-else-if="allTagNames.length > 0" class="text-xs text-(--wui-color-text-secondary)">
-                  没有匹配的标签
-                </span>
-                <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用标签</span>
-
-                <p v-if="allTagNames.length > 0" class="mt-2.5 mb-0 text-xs text-(--wui-color-text-tertiary)">
-                  {{ mobile ? '切换下方「包含 / 排除」后点选标签' : '点选标签可快速切换排除' }}
-                </p>
+                </web-ui-input>
               </div>
 
               <div :class="cardRowClass">
-                <span class="text-sm text-(--wui-color-text)">点选操作</span>
+                <span class="text-sm text-(--wui-color-text)">点击标签</span>
                 <web-ui-segmented
                   variant="raised"
-                  aria-label="标签点选操作"
+                  aria-label="标签点选"
                   :value="tagClickAction"
                   @change="handleTagClickActionChange"
                 >
                   <web-ui-segmented-trigger value="include">包含</web-ui-segmented-trigger>
                   <web-ui-segmented-trigger value="exclude">排除</web-ui-segmented-trigger>
                 </web-ui-segmented>
+              </div>
+
+              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-3' : 'pt-3.5'">
+                <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
+                  <web-ui-button
+                    v-for="tag in filteredTagNames"
+                    :key="tag"
+                    :variant="tagState(tag) === 'default' ? 'ghost' : 'secondary'"
+                    :data-tag-option="tag"
+                    :data-tag-state="tagState(tag)"
+                    :aria-pressed="tagAriaPressed(tag)"
+                    :aria-label="tagAriaLabel(tag)"
+                    :title="tagTitle(tag)"
+                    size="26"
+                    :class="[
+                      filterOptionButtonClass,
+                      tagState(tag) === 'exclude' ? '[--wui-button-color:var(--wui-color-danger)]' : ''
+                    ]"
+                    @click="handleTagClick(tag)"
+                  >
+                    <web-ui-icon
+                      slot="prefix"
+                      :icon="cooliconsHash"
+                      :size="13"
+                      class="shrink-0"
+                      :class="tagHashClass(tag)"
+                    />
+                    <span
+                      class="min-w-0 truncate"
+                      :class="tagState(tag) === 'exclude' ? 'line-through decoration-current/50' : ''"
+                    >
+                      {{ tag }}
+                    </span>
+                    <web-ui-icon
+                      v-if="protectedTagNames[tag]"
+                      slot="suffix"
+                      :icon="lucideLock"
+                      :size="11"
+                      class="shrink-0 opacity-65"
+                    />
+                  </web-ui-button>
+                </div>
+                <web-ui-empty
+                  v-else
+                  :title="allTagNames.length > 0 ? '没有匹配的标签' : '暂无可用标签'"
+                  class="[--wui-empty-min-height:0px] [--wui-empty-padding:8px_0px] [--wui-empty-icon-size:32px] [--wui-empty-title-font-size:13px] [--wui-empty-title-margin-top:8px] [--wui-empty-title-color:var(--wui-color-text-secondary)]"
+                >
+                  <web-ui-icon slot="icon" :icon="tagsEmptyIcon ?? undefined" :size="32" aria-hidden="true" />
+                </web-ui-empty>
               </div>
 
               <div :class="cardRowClass">
@@ -294,8 +336,8 @@ function handleTagClick(tag: string) {
                   :value="tagMatchMode"
                   @change="handleTagMatchModeChange"
                 >
-                  <web-ui-segmented-trigger value="and">交集 (AND)</web-ui-segmented-trigger>
-                  <web-ui-segmented-trigger value="or">并集 (OR)</web-ui-segmented-trigger>
+                  <web-ui-segmented-trigger value="and">交集</web-ui-segmented-trigger>
+                  <web-ui-segmented-trigger value="or">并集</web-ui-segmented-trigger>
                 </web-ui-segmented>
               </div>
             </div>
@@ -313,54 +355,52 @@ function handleTagClick(tag: string) {
         </div>
 
         <p :class="sectionHeaderClass">
-          <span>格式</span>
-          <span v-if="selectedFormats.length > 0" class="font-normal">
-            <MonoDigits :text="`已选 ${selectedFormats.length}`" />
-          </span>
+          <span>入库方式</span>
         </p>
-        <div :class="[cardGroupClass, 'px-4 py-3.5']">
-          <div v-if="availableFormats.length > 0" class="flex flex-wrap gap-2">
-            <TagPill
-              v-for="fmt in availableFormats"
-              :key="fmt"
-              interactive
-              mono
-              :label="`.${fmt}`"
-              :title="`.${fmt}`"
-              :state="selectedFormats.includes(fmt) ? 'include' : 'default'"
-              :aria-pressed="selectedFormats.includes(fmt) ? 'true' : 'false'"
-              @click="emit('toggleFormat', fmt)"
-            />
-          </div>
-          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
+        <div :class="[cardGroupClass, 'px-4 py-3.5']" data-ingestion-origin-filter-card>
+          <web-ui-checkbox-group
+            direction="horizontal"
+            aria-label="入库方式筛选"
+            data-ingestion-origin-filter-group
+            class="flex [--wui-font-size:13px]"
+            :value="filterIngestionOrigins"
+            @change="handleIngestionOriginsChange"
+          >
+            <web-ui-checkbox
+              v-for="opt in ingestionOriginOptions"
+              :key="opt.value"
+              :value="opt.value"
+              :data-ingestion-origin-option="opt.value"
+            >
+              {{ opt.label }}
+            </web-ui-checkbox>
+          </web-ui-checkbox-group>
         </div>
 
         <p :class="sectionHeaderClass">
-          <span>入库方式</span>
-          <span v-if="filterIngestionOrigin !== 'all'" class="font-normal">
-            {{ ingestionOriginLabel }}
-          </span>
+          <span>格式</span>
         </p>
-        <div :class="[cardGroupClass, 'px-4 py-3.5']" data-ingestion-origin-filter-card>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="入库方式筛选">
-            <TagPill
-              v-for="opt in ingestionOriginOptions"
-              :key="opt.value"
-              interactive
-              :data-ingestion-origin-option="opt.value"
-              :label="opt.label"
-              :title="opt.label"
-              :state="filterIngestionOrigin === opt.value ? 'include' : 'default'"
-              :aria-pressed="filterIngestionOrigin === opt.value ? 'true' : 'false'"
-              @click="emit('update:filterIngestionOrigin', opt.value)"
-            />
-          </div>
+        <div :class="[cardGroupClass, 'px-4 py-3.5']" data-format-filter-card>
+          <web-ui-checkbox-group
+            v-if="availableFormats.length > 0"
+            direction="horizontal"
+            aria-label="格式筛选"
+            data-format-filter-group
+            class="flex [--wui-font-size:13px]"
+            :value="selectedFormats"
+            @change="handleFormatsChange"
+          >
+            <web-ui-checkbox v-for="fmt in availableFormats" :key="fmt" :value="fmt" :data-format-option="fmt">
+              <span class="font-mono uppercase">{{ `.${fmt}` }}</span>
+            </web-ui-checkbox>
+          </web-ui-checkbox-group>
+          <span v-else class="text-xs text-(--wui-color-text-secondary)">暂无可用格式</span>
         </div>
 
         <div v-if="hasActiveFilter" :class="[cardGroupClass, 'mt-5']">
           <button
             type="button"
-            class="flex min-h-11 w-full items-center justify-start gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+            class="flex min-h-11 w-full items-center justify-start gap-1.5 rounded-[20px] border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--interweave-ios-destructive) [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
             @click="emit('reset')"
           >
             <web-ui-icon :icon="lucideListRestart" :size="15" />

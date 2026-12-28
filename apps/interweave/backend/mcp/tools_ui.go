@@ -115,6 +115,7 @@ func registerUITools(
 				SourceType:              storage.SourceType(criteria.SourceType),
 				SourceTypePreferredOnly: forGallery,
 				Origin:                  storage.IngestionOrigin(criteria.Origin),
+				Origins:                 ingestionOriginsFromStrings(criteria.Origins),
 				Available:               criteria.Available,
 				GalleryOnly:             forGallery,
 				ResourceIDs:             aiResourceIDs,
@@ -212,6 +213,7 @@ func registerUITools(
 				SourceType:      criteria.SourceType,
 				SourceTypeScope: sourceTypeScope,
 				Origin:          criteria.Origin,
+				Origins:         criteria.Origins,
 				Available:       criteria.Available,
 				AIFilter:        summarizeAIFilter(criteria.AIFilter),
 				UseAIOrder:      criteria.UseAIOrder,
@@ -345,6 +347,7 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		Formats:      in.Formats,
 		SourceType:   storage.SourceType(in.SourceType),
 		Origin:       storage.IngestionOrigin(in.Origin),
+		Origins:      ingestionOriginsFromStrings(in.Origins),
 		Available:    in.Available,
 		ResourceIDs:  rawResourceIDs,
 		SortBy:       in.SortBy,
@@ -378,6 +381,7 @@ func normalizeUIFilterCriteria(in UIApplyFilterInput) (UIFilterCriteria, string)
 		Formats:      norm.Formats,
 		SourceType:   string(norm.SourceType),
 		Origin:       string(norm.Origin),
+		Origins:      ingestionOriginStrings(norm.Origins),
 		Available:    norm.Available,
 		AIFilter:     aiFilter,
 		UseAIOrder:   useAIOrder,
@@ -443,6 +447,52 @@ func NormalizeKindsPair(kind string, kinds []string) (string, []string) {
 	return single, out
 }
 
+// NormalizeOriginsPair 将视图状态中的单选 origin 与多选 origins 归一化为互洽对：
+// 去重保序且过滤空项，始终返回非 nil slice；仅当恰有 1 项时回填 single origin。
+func NormalizeOriginsPair(origin string, origins []string) (string, []string) {
+	out := make([]string, 0, len(origins)+1)
+	seen := make(map[string]struct{}, len(origins)+1)
+	appendIfValid := func(raw string) {
+		o := strings.ToLower(strings.TrimSpace(raw))
+		if o == "" {
+			return
+		}
+		if _, dup := seen[o]; dup {
+			return
+		}
+		seen[o] = struct{}{}
+		out = append(out, o)
+	}
+	appendIfValid(origin)
+	for _, item := range origins {
+		appendIfValid(item)
+	}
+	single := ""
+	if len(out) == 1 {
+		single = out[0]
+	}
+	return single, out
+}
+
+func ingestionOriginsFromStrings(raw []string) []storage.IngestionOrigin {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make([]storage.IngestionOrigin, len(raw))
+	for i, item := range raw {
+		out[i] = storage.IngestionOrigin(item)
+	}
+	return out
+}
+
+func ingestionOriginStrings(raw []storage.IngestionOrigin) []string {
+	out := make([]string, len(raw))
+	for i, item := range raw {
+		out[i] = string(item)
+	}
+	return out
+}
+
 func emptyUILibraryFilterState() UILibraryFilterState {
 	return UILibraryFilterState{
 		Tags:         []string{},
@@ -450,6 +500,7 @@ func emptyUILibraryFilterState() UILibraryFilterState {
 		ExcludeTags:  []string{},
 		Kinds:        []string{},
 		Formats:      []string{},
+		Origins:      []string{},
 		SortBy:       "created_at",
 		SortOrder:    "desc",
 	}
@@ -461,6 +512,7 @@ func emptyUIGalleryFilterState() UIGalleryFilterState {
 		TagMatchMode: "and",
 		ExcludeTags:  []string{},
 		Formats:      []string{},
+		Origins:      []string{},
 		SortBy:       "created_at",
 		SortOrder:    "desc",
 	}
@@ -477,6 +529,7 @@ func normalizeUIViewState(st UIViewState) UIViewState {
 		st.Library.ExcludeTags = []string{}
 	}
 	st.Library.Kind, st.Library.Kinds = NormalizeKindsPair(st.Library.Kind, st.Library.Kinds)
+	st.Library.Origin, st.Library.Origins = NormalizeOriginsPair(st.Library.Origin, st.Library.Origins)
 	if st.Library.Formats == nil {
 		st.Library.Formats = []string{}
 	}
@@ -498,6 +551,7 @@ func normalizeUIViewState(st UIViewState) UIViewState {
 	if st.Gallery.Formats == nil {
 		st.Gallery.Formats = []string{}
 	}
+	st.Gallery.Origin, st.Gallery.Origins = NormalizeOriginsPair(st.Gallery.Origin, st.Gallery.Origins)
 	if st.Gallery.TagMatchMode == "" {
 		st.Gallery.TagMatchMode = "and"
 	}

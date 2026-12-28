@@ -99,7 +99,7 @@ export default function Demo() {
 
 ### 成员间距
 
-覆盖 `--wui-checkbox-group-gap`（默认 `var(--wui-space-2)`，即 `8px`）可调整成员复选框之间的间距。
+纵向间距由 `--wui-checkbox-group-vertical-gap` 控制（默认 `var(--wui-space-2)`，即 `8px`）；横向间距由 `--wui-checkbox-group-horizontal-gap` 控制（默认 `var(--wui-space-4)`，即 `16px`，大于框与 label 之间 `8px` 的内部间距，避免相邻项的框与文字归属混淆）。覆盖任一 token 即可调整对应方向的成员间距。
 
 ```tsx
 export default function Demo() {
@@ -111,7 +111,11 @@ export default function Demo() {
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
       </web-ui-checkbox-group>
 
-      <web-ui-checkbox-group direction="horizontal" className="[--wui-checkbox-group-gap:16px]" value={['apple']}>
+      <web-ui-checkbox-group
+        direction="horizontal"
+        className="[--wui-checkbox-group-horizontal-gap:24px]"
+        value={['apple']}
+      >
         <web-ui-checkbox value="apple">Apple</web-ui-checkbox>
         <web-ui-checkbox value="banana">Banana</web-ui-checkbox>
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
@@ -130,7 +134,7 @@ export default function Demo() {
       <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
     </web-ui-checkbox-group>
 
-    <web-ui-checkbox-group direction="horizontal" class="[--wui-checkbox-group-gap:16px]" :value="['apple']">
+    <web-ui-checkbox-group direction="horizontal" class="[--wui-checkbox-group-horizontal-gap:24px]" :value="['apple']">
       <web-ui-checkbox value="apple">Apple</web-ui-checkbox>
       <web-ui-checkbox value="banana">Banana</web-ui-checkbox>
       <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
@@ -192,9 +196,10 @@ export default function Demo() {
 
 ### CSS 自定义属性
 
-| 名称                       | 说明                 | 默认值               |
-| -------------------------- | -------------------- | -------------------- |
-| `--wui-checkbox-group-gap` | 成员复选框之间的间距 | `var(--wui-space-2)` |
+| 名称                                  | 说明                     | 默认值               |
+| ------------------------------------- | ------------------------ | -------------------- |
+| `--wui-checkbox-group-vertical-gap`   | 纵向排列时成员之间的间距 | `var(--wui-space-2)` |
+| `--wui-checkbox-group-horizontal-gap` | 横向排列时成员之间的间距 | `var(--wui-space-4)` |
 
 ## FAQ
 
@@ -206,12 +211,16 @@ export default function Demo() {
 
 在 `<web-ui-checkbox-group>` 上设置 `disabled` 会通过继承的有效禁用态禁用所有子复选框，不会改写子项自身的 `disabled` 属性。`direction` 传入 `horizontal` 或 `vertical` 之外的值时会回退为 `vertical`。
 
-### 应该在哪里设置 --wui-checkbox-group-gap 才能生效？
+### 应该在哪里设置成员间距 token 才能生效？
 
-请将 `--wui-checkbox-group-gap` 写在 `<web-ui-checkbox-group>` 自身，或同一个 `<web-ui-theme>` 作用域内的祖先元素上；写在 `<web-ui-theme>` 之外的覆盖不会传递到组内：
+请将 `--wui-checkbox-group-vertical-gap`（纵向）或 `--wui-checkbox-group-horizontal-gap`（横向）写在 `<web-ui-checkbox-group>` 自身，或同一个 `<web-ui-theme>` 作用域内的祖先元素上；写在 `<web-ui-theme>` 之外的覆盖不会传递到组内：
 
 ```css
 web-ui-checkbox-group {
-  --wui-checkbox-group-gap: 16px;
+  --wui-checkbox-group-vertical-gap: 16px;
+}
+
+web-ui-checkbox-group[direction='horizontal'] {
+  --wui-checkbox-group-horizontal-gap: 20px;
 }
 ```

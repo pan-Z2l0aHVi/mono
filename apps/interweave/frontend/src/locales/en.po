@@ -446,7 +446,6 @@ msgid "外观"
 msgstr "Appearance"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "资源库"
 msgstr "Library"
 
@@ -551,7 +550,6 @@ msgstr "Degraded to periodic sync"
 msgid "已同步 {0} 项"
 msgstr "{0} synced"
 
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动同步文件夹"
@@ -1497,10 +1495,6 @@ msgid "减少动画"
 msgstr "Reduce Motion"
 
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
-msgid "自动同步文件夹说明"
-msgstr "About auto-sync folders"
-
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
 msgid "点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
 msgstr "Click \"+\" at the bottom left to choose a local directory. Added, renamed, or removed files will sync to your library automatically."
 
@@ -1589,10 +1583,6 @@ msgstr "Exclude Files"
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
 msgid "目录不可用"
 msgstr "Folder unavailable"
-
-#: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue
-msgid "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
-msgstr "Monitors local changes one-way without modifying local files. Pauses automatically if the folder becomes unavailable and resumes once it returns."
 
 #: src/utils/library/presentation.ts
 msgid "拷贝文件路径"
@@ -1876,18 +1866,11 @@ msgid "高级筛选"
 msgstr "Filters"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-msgid "交集 (AND)"
-msgstr "All (AND)"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "并集 (OR)"
-msgstr "Any (OR)"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "暂无可用标签"
 msgstr "No tags available"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-filter-panel/index.vue
 msgid "格式"
 msgstr "Format"
 
@@ -1991,8 +1974,6 @@ msgstr "Tag {0} (excluded)"
 msgid "标签 {0}（未选中）"
 msgstr "Tag {0} (unselected)"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/pages/gallery/-components/gallery-toolbar/index.vue
 msgid "全部"
 msgstr "All"
@@ -2000,14 +1981,6 @@ msgstr "All"
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "匹配方式"
 msgstr "Match Mode"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "点选操作"
-msgstr "Click Action"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "标签点选操作"
-msgstr "Tag Click Action"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
@@ -2020,17 +1993,8 @@ msgid "排除"
 msgstr "Exclude"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-msgid "筛选标签"
-msgstr "Filter tags"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "没有匹配的标签"
 msgstr "No matching tags"
-
-#. 0: selectedFormats.length
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "已选 {0}"
-msgstr "{0} selected"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/detail-drawer/index.vue
@@ -2251,14 +2215,6 @@ msgstr "Remove .{0} format filter"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除关键词筛选"
 msgstr "Remove keyword filter"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "切换下方「包含 / 排除」后点选标签"
-msgstr "Switch Include / Exclude below, then click tags"
-
-#: src/components/resource-filter-panel/index.vue
-msgid "关键词"
-msgstr "Keyword"
 
 #. 0: props.includeTags.length
 #: src/components/resource-advanced-filter-drawer/index.vue
@@ -2516,10 +2472,6 @@ msgstr "File saved, but the target path is already used by another resource. Use
 msgid "无标签"
 msgstr "Untagged"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "点选标签可快速切换排除"
-msgstr "Click a tag to quickly toggle exclusion"
-
 #: src/components/resource-filter-panel/index.vue
 msgid "移除无标签筛选"
 msgstr "Remove untagged filter"
@@ -2620,10 +2572,6 @@ msgstr "Add a note…"
 #: src/components/edit-tags-dialog/index.vue
 msgid "添加标签…"
 msgstr "Add tags…"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "筛选标签…"
-msgstr "Filter tags…"
 
 #: src/components/resource-link-dialog/index.vue
 msgid "粘贴链接或包含链接的文本…"
@@ -3261,10 +3209,6 @@ msgstr "Ingestion origin"
 msgid "入库方式筛选"
 msgstr "Filter by ingestion origin"
 
-#: src/components/resource-filter-panel/index.vue
-msgid "移除入库方式筛选"
-msgstr "Clear ingestion origin filter"
-
 #. 0: base
 #: src/components/tag-pill/index.vue
 msgid "{0}（RSS 订阅受保护标签，不可删除或改名）"
@@ -3288,10 +3232,6 @@ msgstr "RSS subscriptions"
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签"
 msgstr "Periodically fetch RSS, Atom, and JSON Feeds to archive and tag items automatically"
-
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "返回资源库设置"
-msgstr "Back to Library settings"
 
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "读取 RSS 订阅列表失败"
@@ -3366,12 +3306,7 @@ msgstr "Unsubscribed"
 msgid "取消订阅失败"
 msgstr "Failed to unsubscribe"
 
-#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
-msgid "定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
-msgstr "Periodically fetch articles and media from RSS, Atom, or JSON Feeds and tag them automatically."
-
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "添加订阅"
 msgstr "Add subscription"
 
@@ -3394,16 +3329,13 @@ msgstr "Refresh {0} now"
 
 #. 0: feed.title || feed.feed_url
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
-msgid "取消订阅 {0}"
-msgstr "Unsubscribe from {0}"
-
-#. 0: feed.title || feed.feed_url
-#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "启用或暂停 {0}"
 msgstr "Enable or pause {0}"
 
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "取消 RSS 订阅"
 msgstr "Unsubscribe from RSS feed"
 
@@ -3426,6 +3358,8 @@ msgstr "Failed to parse feed; check that the URL is reachable"
 
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "添加 RSS 订阅"
 msgstr "Add RSS subscription"
 
@@ -3513,3 +3447,75 @@ msgstr "Manual import"
 #: src/components/resource-filter-panel/index.vue
 msgid "自动同步"
 msgstr "Auto sync"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "RSS 订阅操作"
+msgstr "RSS subscription actions"
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "RSS 订阅列表"
+msgstr "RSS subscription list"
+
+#. 0: ingestionOriginLabels[origin]
+#: src/components/resource-filter-panel/index.vue
+msgid "移除{0}入库方式筛选"
+msgstr "Remove {0} ingestion-origin filter"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "返回资源库列表"
+msgstr "Back to library list"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
+msgstr "Monitors local changes one-way without modifying local files. Pauses automatically if the folder becomes unavailable and resumes once it returns."
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "自动同步文件夹说明"
+msgstr "About auto-sync folders"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
+msgstr "Periodically fetch articles and media from RSS, Atom, or JSON Feeds and tag them automatically."
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "RSS 订阅说明"
+msgstr "About RSS subscriptions"
+
+#. 0: tag
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "排除标签 {0}"
+msgstr "Exclude tag {0}"
+
+#. 0: tag
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "包含标签 {0}"
+msgstr "Include tag {0}"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "搜索标签…"
+msgstr "Search tags…"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "搜索标签"
+msgstr "Search tags"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "点击标签"
+msgstr "Click tag"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "标签点选"
+msgstr "Tag click action"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "交集"
+msgstr "All"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "并集"
+msgstr "Any"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "格式筛选"
+msgstr "Format filter"

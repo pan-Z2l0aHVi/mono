@@ -99,7 +99,7 @@ export default function Demo() {
 
 ### 成员间距
 
-通过 `--wui-radio-group-gap` 调整成员之间的间距。
+纵向间距由 `--wui-radio-group-vertical-gap` 控制（默认 `var(--wui-space-2)`，即 `8px`）；横向间距由 `--wui-radio-group-horizontal-gap` 控制（默认 `var(--wui-space-4)`，即 `16px`，大于圆点与 label 之间 `8px` 的内部间距，避免相邻项的圆点与文字归属混淆）。覆盖任一 token 即可调整对应方向的成员间距。
 
 ```tsx
 export default function Demo() {
@@ -111,7 +111,7 @@ export default function Demo() {
         <web-ui-radio value="l">大</web-ui-radio>
       </web-ui-radio-group>
 
-      <web-ui-radio-group direction="horizontal" className="[--wui-radio-group-gap:16px]" value="s">
+      <web-ui-radio-group direction="horizontal" className="[--wui-radio-group-horizontal-gap:24px]" value="s">
         <web-ui-radio value="s">小</web-ui-radio>
         <web-ui-radio value="m">中</web-ui-radio>
         <web-ui-radio value="l">大</web-ui-radio>
@@ -130,7 +130,7 @@ export default function Demo() {
       <web-ui-radio value="l">大</web-ui-radio>
     </web-ui-radio-group>
 
-    <web-ui-radio-group direction="horizontal" class="[--wui-radio-group-gap:16px]" value="s">
+    <web-ui-radio-group direction="horizontal" class="[--wui-radio-group-horizontal-gap:24px]" value="s">
       <web-ui-radio value="s">小</web-ui-radio>
       <web-ui-radio value="m">中</web-ui-radio>
       <web-ui-radio value="l">大</web-ui-radio>
@@ -192,9 +192,10 @@ export default function Demo() {
 
 ### CSS 自定义属性
 
-| 名称                    | 说明                   | 默认值               |
-| ----------------------- | ---------------------- | -------------------- |
-| `--wui-radio-group-gap` | 成员单选按钮之间的间距 | `var(--wui-space-2)` |
+| 名称                               | 说明                     | 默认值               |
+| ---------------------------------- | ------------------------ | -------------------- |
+| `--wui-radio-group-vertical-gap`   | 纵向排列时成员之间的间距 | `var(--wui-space-2)` |
+| `--wui-radio-group-horizontal-gap` | 横向排列时成员之间的间距 | `var(--wui-space-4)` |
 
 ## FAQ
 
@@ -210,12 +211,16 @@ Tab 进入组时焦点落在已选中的成员（若尚无选中项则落在第�
 
 容器提供 `radiogroup` 语义，将 `direction` 同步为 `aria-orientation`（非法值回退为 `vertical`），并暴露 `aria-disabled` 与 `aria-required`。可通过 `aria-label` 或 `aria-labelledby` 设置组的无障碍名称。
 
-### --wui-radio-group-gap 应该写在哪里？
+### 成员间距 token 应该写在哪里？
 
-写在 `web-ui-radio-group` 元素本身或同一 `<web-ui-theme>` 作用域内的祖先元素上；写在 theme 宿主之外的覆盖无法生效。其默认值经 `--wui-space-2`（`8px`）解析。
+将 `--wui-radio-group-vertical-gap`（纵向）或 `--wui-radio-group-horizontal-gap`（横向）写在 `web-ui-radio-group` 元素本身或同一 `<web-ui-theme>` 作用域内的祖先元素上；写在 theme 宿主之外的覆盖无法生效。纵向默认值经 `--wui-space-2`（`8px`）解析，横向默认值经 `--wui-space-4`（`16px`）解析。
 
 ```css
 web-ui-radio-group {
-  --wui-radio-group-gap: 16px;
+  --wui-radio-group-vertical-gap: 16px;
+}
+
+web-ui-radio-group[direction='horizontal'] {
+  --wui-radio-group-horizontal-gap: 20px;
 }
 ```

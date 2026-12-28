@@ -205,4 +205,4 @@ function reset() {
 
 ### 如何自定义 radio 的 indicator 尺寸？
 
-indicator 宽高取 `--wui-selection-control-size`，内部圆点默认为其三分之一，可通过 `--wui-radio-dot-size` 单独覆盖。默认插槽为空时，indicator 与标签之间的间距会自动收起。
+indicator 宽高取 `--wui-selection-control-size`，内部圆点默认为其三分之一，可通过 `--wui-radio-dot-size` 单独覆盖；indicator 与标签的间距可通过 `--wui-selection-control-gap`（默认 `8px`）调整。默认插槽为空时，indicator 与标签之间的间距会自动收起。

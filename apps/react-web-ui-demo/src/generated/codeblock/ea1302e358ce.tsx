@@ -7,7 +7,11 @@ export default function Demo() {
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>
       </web-ui-checkbox-group>
 
-      <web-ui-checkbox-group direction="horizontal" className="[--wui-checkbox-group-gap:16px]" value={['apple']}>
+      <web-ui-checkbox-group
+        direction="horizontal"
+        className="[--wui-checkbox-group-horizontal-gap:24px]"
+        value={['apple']}
+      >
         <web-ui-checkbox value="apple">Apple</web-ui-checkbox>
         <web-ui-checkbox value="banana">Banana</web-ui-checkbox>
         <web-ui-checkbox value="cherry">Cherry</web-ui-checkbox>

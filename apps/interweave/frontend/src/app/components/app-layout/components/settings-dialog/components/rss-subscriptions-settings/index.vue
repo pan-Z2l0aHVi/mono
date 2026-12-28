@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { lucidePlus, lucideRefreshCw, lucideRss, lucideTrash2 } from '@greypan/icons/lucide'
+import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { lucideMinus, lucidePlus, lucideRefreshCw } from '@greypan/icons/lucide'
 import type { WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import RssAddDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue'
 import RssRemoveDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue'
 import ResourceTag from '@/components/resource-tag/index.vue'
+import { useListboxSelection } from '@/composables/use-listbox-selection'
 import {
   createLibraryRuntime,
   RSSFeedStatus,
@@ -31,7 +34,82 @@ const removingFeedId = ref<string | null>(null)
 const rootRef = ref<HTMLElement | null>(null)
 const dialogTeleportTarget = ref<HTMLElement | null>(null)
 
+type LazyIconautIcons = typeof import('@/utils/library/iconaut-icons')
+const rssEmptyIcon = shallowRef<LazyIconautIcons['iconautRssDuotone'] | null>(null)
+let rssEmptyIconRequested = false
+
+function ensureRssEmptyIcon() {
+  if (rssEmptyIconRequested) return
+  rssEmptyIconRequested = true
+  void import('@/utils/library/iconaut-icons')
+    .then(icons => {
+      rssEmptyIcon.value = icons.iconautRssDuotone
+    })
+    .catch(() => {
+      rssEmptyIconRequested = false
+    })
+}
+
+const {
+  listboxRef,
+  removeButtonRef,
+  selectedId: selectedFeedId,
+  handleListboxFocusOut,
+  handleListboxKeydown
+} = useListboxSelection({ isModalOpen: () => removingFeedId.value !== null })
+
+const selectedFeed = computed(() => feeds.value.find(feed => feed.id === selectedFeedId.value) ?? null)
 const removingFeed = computed(() => feeds.value.find(feed => feed.id === removingFeedId.value) ?? null)
+
+watch(feeds, list => {
+  if (selectedFeedId.value && !list.some(feed => feed.id === selectedFeedId.value)) {
+    selectedFeedId.value = null
+  }
+})
+
+watch(
+  () => !loading.value && feeds.value.length === 0,
+  isEmpty => {
+    if (isEmpty) ensureRssEmptyIcon()
+  },
+  { immediate: true }
+)
+
+function selectFeed(feed: RSSFeedDTO) {
+  selectedFeedId.value = feed.id
+}
+
+function handleFeedRowKeydown(index: number, event: KeyboardEvent) {
+  if (event.target !== event.currentTarget) return
+  const feed = feeds.value[index]
+  if (!feed) return
+
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    removingFeedId.value = feed.id
+    return
+  }
+
+  let nextIndex = -1
+  if (event.key === 'ArrowDown') {
+    nextIndex = index < feeds.value.length - 1 ? index + 1 : -1
+  } else if (event.key === 'ArrowUp') {
+    nextIndex = index > 0 ? index - 1 : -1
+  } else if (event.key === 'Home') {
+    nextIndex = 0
+  } else if (event.key === 'End') {
+    nextIndex = feeds.value.length - 1
+  }
+
+  if (nextIndex >= 0 && nextIndex !== index) {
+    event.preventDefault()
+    const nextFeed = feeds.value[nextIndex]
+    if (!nextFeed) return
+    selectedFeedId.value = nextFeed.id
+    const listbox = (event.currentTarget as HTMLElement).parentElement
+    listbox?.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]?.focus()
+  }
+}
 
 function upsertFeed(next: RSSFeedDTO) {
   const idx = feeds.value.findIndex(item => item.id === next.id)
@@ -60,6 +138,7 @@ const stopRSSFeedChanged =
   rt.events.onRSSFeedChanged?.(event => {
     if (event.removed) {
       feeds.value = feeds.value.filter(item => item.id !== event.feed.id)
+      if (selectedFeedId.value === event.feed.id) selectedFeedId.value = null
       const next = { ...syncingByFeedId.value }
       delete next[event.feed.id]
       syncingByFeedId.value = next
@@ -104,6 +183,7 @@ async function handleAddFeed(input: AddRSSFeedInputDTO) {
   try {
     const created = await rt.rss.addFeed(input)
     upsertFeed(created)
+    selectedFeedId.value = created.id
     addOpen.value = false
     toast.success(`已订阅「${created.title || created.feed_url}」`)
   } catch (err) {
@@ -148,6 +228,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
   try {
     await rt.rss.removeFeed(payload.feedId, payload.removeUnedited)
     feeds.value = feeds.value.filter(item => item.id !== payload.feedId)
+    if (selectedFeedId.value === payload.feedId) selectedFeedId.value = null
     removingFeedId.value = null
     toast.success('已取消订阅')
   } catch (err) {
@@ -159,27 +240,10 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
 </script>
 
 <template>
-  <div ref="rootRef" data-rss-subscriptions-settings class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-3 px-1">
-      <p class="m-0 text-xs text-(--wui-color-text-secondary)">
-        定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。
-      </p>
-      <web-ui-button
-        size="32"
-        variant="primary"
-        data-rss-open-add-btn
-        :disabled="!rt.isAvailable || !rt.rss"
-        class="shrink-0"
-        @click="addOpen = true"
-      >
-        <web-ui-icon slot="prefix" :icon="lucidePlus" :size="15" />
-        <span>添加订阅</span>
-      </web-ui-button>
-    </div>
-
+  <div ref="rootRef" data-rss-subscriptions-settings class="flex min-h-0 min-w-0 flex-1 flex-col">
     <div
       v-if="loading && feeds.length === 0"
-      class="rounded-[18px] bg-(--wui-color-surface) px-4 py-8 text-center text-sm text-(--wui-color-text-secondary)"
+      class="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[18px] bg-(--wui-color-surface) px-4 py-8 text-center text-sm text-(--wui-color-text-secondary)"
     >
       正在加载订阅列表…
     </div>
@@ -187,79 +251,134 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
     <div
       v-else-if="feeds.length === 0"
       data-rss-empty-state
-      class="flex flex-col items-center gap-2 rounded-[18px] bg-(--wui-color-surface) px-5 py-8 text-center"
+      class="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[18px] bg-(--wui-color-surface)"
     >
-      <div
-        class="flex size-10 items-center justify-center rounded-full bg-(--wui-color-surface-secondary) text-(--wui-color-text-secondary)"
+      <web-ui-empty
+        title="尚未添加 RSS 订阅"
+        description="支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
+        class="my-auto w-full [--wui-empty-min-height:0]"
       >
-        <web-ui-icon :icon="lucideRss" :size="18" aria-hidden="true" />
-      </div>
-      <div class="text-sm font-medium text-(--wui-color-text)">尚未添加 RSS 订阅</div>
-      <p class="m-0 max-w-xs text-xs text-(--wui-color-text-secondary)">
-        支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。
-      </p>
+        <web-ui-icon slot="icon" :icon="rssEmptyIcon ?? undefined" :size="48" aria-hidden="true" />
+      </web-ui-empty>
     </div>
 
-    <div v-else data-rss-feed-list class="overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
-      <div
-        v-for="feed in feeds"
-        :key="feed.id"
-        data-rss-feed-row
-        class="relative box-border flex items-center justify-between gap-3 px-4 py-3 not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--interweave-divider) not-first:before:content-['']"
+    <div
+      v-else
+      data-rss-feed-list
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-(--wui-color-surface)"
+    >
+      <OverlayScrollbarsComponent
+        :options="appScrollbarsOptions"
+        class="min-h-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:8px]"
       >
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <div class="flex min-w-0 items-center gap-2">
-            <span class="truncate text-sm font-medium text-(--wui-color-text)">
-              {{ feed.title || feed.feed_url }}
-            </span>
-            <ResourceTag v-if="feed.tag_name" :name="feed.tag_name" :color="feed.tag_color" locked class="shrink-0" />
-          </div>
-          <div class="truncate text-xs text-(--wui-color-text-tertiary)" :title="feed.feed_url">
-            {{ feed.feed_url }}
-          </div>
+        <div
+          ref="listboxRef"
+          role="listbox"
+          aria-label="RSS 订阅列表"
+          class="flex flex-col"
+          @focusout="handleListboxFocusOut"
+          @keydown="handleListboxKeydown"
+        >
           <div
-            class="truncate text-xs"
-            :class="
-              feed.status === RSSFeedStatus.RSSFeedStatusError
-                ? 'text-(--wui-color-danger)'
-                : 'text-(--wui-color-text-secondary)'
-            "
-            :title="feedStatusText(feed)"
+            v-for="(feed, index) in feeds"
+            :key="feed.id"
+            role="option"
+            tabindex="0"
+            data-rss-feed-row
+            :data-active="selectedFeedId === feed.id ? '' : undefined"
+            :aria-selected="selectedFeedId === feed.id"
+            class="relative box-border flex cursor-default items-center justify-between gap-3 px-4 py-3 transition-colors not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--interweave-divider) not-first:before:content-['']"
+            :class="selectedFeedId === feed.id ? 'bg-(--wui-color-state-layer-active)' : ''"
+            @click="selectFeed(feed)"
+            @focusin="selectFeed(feed)"
+            @keydown="handleFeedRowKeydown(index, $event)"
           >
-            {{ feedStatusText(feed) }}
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="truncate text-sm font-medium text-(--wui-color-text)">
+                  {{ feed.title || feed.feed_url }}
+                </span>
+                <ResourceTag
+                  v-if="feed.tag_name"
+                  :name="feed.tag_name"
+                  :color="feed.tag_color"
+                  locked
+                  class="shrink-0"
+                />
+              </div>
+              <div class="truncate text-xs text-(--wui-color-text-tertiary)" :title="feed.feed_url">
+                {{ feed.feed_url }}
+              </div>
+              <div
+                class="truncate text-xs"
+                :class="
+                  feed.status === RSSFeedStatus.RSSFeedStatusError
+                    ? 'text-(--wui-color-danger)'
+                    : 'text-(--wui-color-text-secondary)'
+                "
+                :title="feedStatusText(feed)"
+              >
+                {{ feedStatusText(feed) }}
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1.5">
+              <web-ui-button
+                icon
+                variant="ghost"
+                size="28"
+                :disabled="Boolean(syncingByFeedId[feed.id])"
+                :aria-label="`立即刷新 ${feed.title || feed.feed_url}`"
+                data-rss-refresh-btn
+                @click.stop="handleRefreshFeed(feed)"
+              >
+                <web-ui-icon
+                  :icon="lucideRefreshCw"
+                  :size="14"
+                  :class="syncingByFeedId[feed.id] ? 'animate-spin' : ''"
+                />
+              </web-ui-button>
+              <web-ui-switch
+                :checked="feed.enabled"
+                :aria-label="`启用或暂停 ${feed.title || feed.feed_url}`"
+                data-rss-enable-switch
+                @click.stop
+                @change="handleToggleEnabled(feed, $event)"
+              />
+            </div>
           </div>
         </div>
+      </OverlayScrollbarsComponent>
+    </div>
 
-        <div class="flex shrink-0 items-center gap-1.5">
+    <div class="mt-2.5 flex shrink-0 items-center">
+      <web-ui-button-group aria-label="RSS 订阅操作">
+        <web-ui-tooltip portal content="取消 RSS 订阅">
+          <web-ui-button
+            ref="removeButtonRef"
+            icon
+            variant="ghost"
+            data-rss-remove-selected-btn
+            :disabled="!selectedFeed || busy"
+            aria-label="取消 RSS 订阅"
+            @click="selectedFeed && (removingFeedId = selectedFeed.id)"
+          >
+            <web-ui-icon :icon="lucideMinus" />
+          </web-ui-button>
+        </web-ui-tooltip>
+        <web-ui-tooltip portal content="添加 RSS 订阅">
           <web-ui-button
             icon
             variant="ghost"
-            size="28"
-            :disabled="Boolean(syncingByFeedId[feed.id])"
-            :aria-label="`立即刷新 ${feed.title || feed.feed_url}`"
-            data-rss-refresh-btn
-            @click="handleRefreshFeed(feed)"
+            data-rss-open-add-btn
+            :disabled="!rt.isAvailable || !rt.rss || busy"
+            aria-label="添加 RSS 订阅"
+            @click="addOpen = true"
           >
-            <web-ui-icon :icon="lucideRefreshCw" :size="14" :class="syncingByFeedId[feed.id] ? 'animate-spin' : ''" />
+            <web-ui-icon :icon="lucidePlus" />
           </web-ui-button>
-          <web-ui-button
-            icon
-            variant="ghost"
-            size="28"
-            :aria-label="`取消订阅 ${feed.title || feed.feed_url}`"
-            data-rss-remove-btn
-            @click="removingFeedId = feed.id"
-          >
-            <web-ui-icon :icon="lucideTrash2" :size="14" />
-          </web-ui-button>
-          <web-ui-switch
-            :checked="feed.enabled"
-            :aria-label="`启用或暂停 ${feed.title || feed.feed_url}`"
-            data-rss-enable-switch
-            @change="handleToggleEnabled(feed, $event)"
-          />
-        </div>
-      </div>
+        </web-ui-tooltip>
+      </web-ui-button-group>
     </div>
 
     <Teleport v-if="dialogTeleportTarget" :to="dialogTeleportTarget">

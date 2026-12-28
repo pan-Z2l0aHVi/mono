@@ -1,15 +1,20 @@
 import '@/assets/global.css'
 import '@greypan/web-ui'
 
-import type { WebUiDialog, WebUiRadio, WebUiSegmented } from '@greypan/web-ui'
+import type { WebUiDialog, WebUiEmpty, WebUiRadio, WebUiSegmented } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { createApp, h, nextTick } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
+import { applyLocale } from '@/i18n'
+import { RSSFeedStatus, type LibraryRuntime, type RSSFeedDTO } from '@/services/library'
 import { useSettingsStore } from '@/stores/settings'
 
+import RssAddDialog from '../components/rss-subscriptions-settings/components/rss-add-dialog/index.vue'
+import RssSubscriptionsSettings from '../components/rss-subscriptions-settings/index.vue'
 import SettingsDialog from '../index.vue'
 
 const hosts: HTMLElement[] = []
@@ -20,8 +25,8 @@ afterEach(() => {
   for (const host of hosts.splice(0)) host.remove()
 })
 
-async function mountSettingsDialog() {
-  await page.viewport(1280, 520)
+async function mountSettingsDialog(viewportHeight = 520) {
+  await page.viewport(1280, viewportHeight)
   setActivePinia(createPinia())
   const settings = useSettingsStore()
   settings.snapshot = { ...settings.snapshot, mcpEnabled: true }
@@ -43,6 +48,30 @@ async function mountSettingsDialog() {
     expect(dialogBody.getAnimations().length).toBe(0)
     // 等入场缩放从 1.1 收敛到 1，否则几何测量会被 transform 放大。
     expect(Math.abs(dialogBody.getBoundingClientRect().width - 480)).toBeLessThanOrEqual(1)
+  })
+  return { host, dialog, dialogBody }
+}
+
+async function mountRssAddDialog() {
+  await page.viewport(1280, 520)
+  const host = document.createElement('div')
+  document.body.append(host)
+  hosts.push(host)
+
+  const runtime = fromPartial<LibraryRuntime>({ isAvailable: true })
+  const app = createApp({
+    render: () => h(RssAddDialog, { open: true, runtime, busy: false })
+  })
+  apps.push(app)
+  app.mount(host)
+  await nextTick()
+
+  const dialog = query<WebUiDialog>(host, 'web-ui-dialog')
+  await dialog.updateComplete
+  const dialogBody = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
+  await vi.waitFor(() => {
+    expect(dialogBody.getAnimations().length).toBe(0)
+    expect(Math.abs(dialogBody.getBoundingClientRect().width - 440)).toBeLessThanOrEqual(1)
   })
   return { host, dialog, dialogBody }
 }
@@ -125,5 +154,172 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
     expect(Math.abs(dialogBody.getBoundingClientRect().height - initialHeight)).toBeLessThanOrEqual(1)
     assertCardsAligned()
     assertViewportBottomAligned()
+  })
+
+  it('资源库子页空态撑满并保持等边距；RSS 空态复用 web-ui-empty 默认外观', async () => {
+    const { host, dialogBody } = await mountSettingsDialog(720)
+    const segmented = query<WebUiSegmented>(host, 'web-ui-segmented[aria-label="设置分区"]')
+
+    await userEvent.click(findTabTrigger(segmented, 'library'))
+    await vi.waitFor(() => {
+      expect(host.querySelector('[data-settings-library-entry="sync"]')).not.toBeNull()
+    })
+    await userEvent.click(query<HTMLButtonElement>(host, '[data-settings-library-entry="sync"]'))
+    await vi.waitFor(() => {
+      expect(host.querySelector('[data-sync-empty-state]')).not.toBeNull()
+    })
+    await nextFrame()
+
+    const viewport = query<HTMLElement>(host, '[data-overlayscrollbars-viewport]')
+    const subpage = query<HTMLElement>(host, '[data-settings-library-subpage]')
+    const emptyCard = query<HTMLElement>(host, '[data-sync-empty-state]')
+    const actionGroup = query<HTMLElement>(subpage, 'web-ui-button-group')
+    const viewportRect = viewport.getBoundingClientRect()
+    const subpageRect = subpage.getBoundingClientRect()
+    const emptyRect = emptyCard.getBoundingClientRect()
+    const actionGroupRect = actionGroup.getBoundingClientRect()
+    const bodyRect = dialogBody.getBoundingClientRect()
+    const sideGap = emptyRect.left - bodyRect.left
+    const bottomGap = bodyRect.bottom - actionGroupRect.bottom
+    expect(Math.abs(subpageRect.bottom - viewportRect.bottom)).toBeLessThanOrEqual(1)
+    expect(sideGap).toBeGreaterThan(0)
+    expect(Math.abs(bottomGap - sideGap)).toBeLessThanOrEqual(1)
+    expect(actionGroupRect.top - emptyRect.bottom).toBeGreaterThan(0)
+    expect(emptyRect.height).toBeGreaterThan(120)
+
+    const backButton = query<HTMLElement>(host, '[data-settings-library-back]')
+    expect(backButton.getAttribute('aria-label')).toBe('返回资源库列表')
+    expect(query<HTMLElement>(host, '[data-settings-dialog-title]').textContent?.trim()).toBe('自动同步文件夹')
+    await userEvent.click(backButton)
+    await vi.waitFor(() => {
+      expect(query<HTMLElement>(host, '[data-settings-dialog-title]').textContent?.trim()).toBe('设置')
+    })
+    await userEvent.click(query<HTMLButtonElement>(host, '[data-settings-library-entry="rss"]'))
+    await vi.waitFor(() => {
+      expect(host.querySelector('[data-rss-empty-state]')).not.toBeNull()
+    })
+
+    const rssEmpty = query<HTMLElement>(host, '[data-rss-empty-state]')
+    const emptyElement = query<WebUiEmpty>(rssEmpty, 'web-ui-empty')
+    await emptyElement.updateComplete
+    const emptySection = query<HTMLElement>(emptyElement.shadowRoot, '.empty')
+    const emptyStyle = getComputedStyle(emptySection)
+    expect(emptyStyle.minHeight).toBe('0px')
+    expect(emptyStyle.paddingTop).toBe('32px')
+    expect(emptyStyle.paddingLeft).toBe('24px')
+
+    const iconBox = query<HTMLElement>(emptyElement.shadowRoot, '.empty-icon')
+    const iconStyle = getComputedStyle(iconBox)
+    expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(iconStyle.backgroundColor)
+    expect(iconStyle.borderTopWidth).toBe('0px')
+    expect(query<HTMLElement>(rssEmpty, 'web-ui-icon[slot="icon"]')).toBeTruthy()
+
+    // 空态撑满卡片区且不触发外层滚动，底部操作区固定在卡片外
+    const rssEmptyRect = rssEmpty.getBoundingClientRect()
+    const rssActionGroup = query<HTMLElement>(host, '[data-rss-subscriptions-settings] web-ui-button-group')
+    const rssActionGroupRect = rssActionGroup.getBoundingClientRect()
+    expect(rssEmptyRect.height).toBeGreaterThan(120)
+    expect(rssActionGroupRect.top - rssEmptyRect.bottom).toBeGreaterThan(0)
+    expect(viewport.scrollHeight).toBeLessThanOrEqual(viewport.clientHeight + 1)
+    const rssButtons = [...rssActionGroup.querySelectorAll<HTMLElement>('web-ui-button')]
+    expect(rssButtons).toHaveLength(2)
+  })
+
+  it('RSS 订阅列表在卡片内部滚动，底部操作区不随列表滚动', async () => {
+    await page.viewport(1280, 520)
+    const feeds: RSSFeedDTO[] = Array.from({ length: 8 }, (_, index) =>
+      fromPartial<RSSFeedDTO>({
+        id: `feed-${index}`,
+        feed_url: `https://example.com/${index}.xml`,
+        title: `Feed ${index}`,
+        enabled: true,
+        status: RSSFeedStatus.RSSFeedStatusActive,
+        item_count: 12
+      })
+    )
+    const runtime = fromPartial<LibraryRuntime>({
+      isAvailable: true,
+      rss: fromPartial<LibraryRuntime['rss']>({
+        listFeeds: async () => feeds
+      }),
+      events: fromPartial<LibraryRuntime['events']>({})
+    })
+
+    const host = document.createElement('div')
+    host.style.cssText = 'display:flex;flex-direction:column;width:440px;height:280px'
+    document.body.append(host)
+    const app = createApp({
+      render: () => h(RssSubscriptionsSettings, { runtime })
+    })
+    apps.push(app)
+    app.mount(host)
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('[data-rss-feed-row]')).toHaveLength(8)
+    })
+    await nextFrame()
+
+    const card = query<HTMLElement>(host, '[data-rss-feed-list]')
+    const viewport = query<HTMLElement>(card, '[data-overlayscrollbars-viewport]')
+    const actionGroup = query<HTMLElement>(host, 'web-ui-button-group')
+    const cardRect = card.getBoundingClientRect()
+    const actionGroupRect = actionGroup.getBoundingClientRect()
+    const hostRect = host.getBoundingClientRect()
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
+    expect(cardRect.height).toBeLessThan(hostRect.height)
+    expect(actionGroupRect.top - cardRect.bottom).toBeGreaterThan(0)
+    expect(Math.abs(hostRect.bottom - actionGroupRect.bottom)).toBeLessThanOrEqual(1)
+    expect(host.scrollHeight).toBeLessThanOrEqual(host.clientHeight + 1)
+
+    viewport.scrollTop = viewport.scrollHeight
+    await nextFrame()
+    expect(Math.abs(card.getBoundingClientRect().top - cardRect.top)).toBeLessThanOrEqual(1)
+    expect(Math.abs(actionGroup.getBoundingClientRect().top - actionGroupRect.top)).toBeLessThanOrEqual(1)
+    expect(viewport.scrollTop).toBeGreaterThan(0)
+  })
+
+  it('添加 RSS 弹窗把两个选项放在同一卡片内上下排列并使用 ghost 控件', async () => {
+    const { host } = await mountRssAddDialog()
+
+    const optionsCard = query<HTMLElement>(host, '[data-rss-add-options]')
+    const optionRows = [...optionsCard.querySelectorAll<HTMLElement>('[data-rss-add-option]')]
+    expect(optionRows).toHaveLength(2)
+    const firstRect = optionRows[0]!.getBoundingClientRect()
+    const secondRect = optionRows[1]!.getBoundingClientRect()
+    const cardRect = optionsCard.getBoundingClientRect()
+    expect(Math.abs(firstRect.left - secondRect.left)).toBeLessThanOrEqual(1)
+    expect(Math.abs(firstRect.width - secondRect.width)).toBeLessThanOrEqual(1)
+    expect(secondRect.top - firstRect.bottom).toBeGreaterThanOrEqual(11)
+    expect(secondRect.top - firstRect.bottom).toBeLessThanOrEqual(13)
+    expect(firstRect.left - cardRect.left).toBeGreaterThanOrEqual(11)
+    expect(firstRect.left - cardRect.left).toBeLessThanOrEqual(13)
+
+    const limitInput = query<HTMLElement>(host, 'web-ui-input-number[aria-label="首次入库上限"]')
+    const pollSelect = query<HTMLElement>(host, 'web-ui-select[aria-label="轮询间隔"]')
+    expect(limitInput.getAttribute('variant')).toBe('ghost')
+    expect(pollSelect.getAttribute('variant')).toBe('ghost')
+  })
+
+  it('英文长文案下资源库总览不撑破弹窗宽度', async () => {
+    await applyLocale('en')
+    try {
+      const { host, dialogBody } = await mountSettingsDialog(720)
+      const segmented = query<WebUiSegmented>(host, 'web-ui-segmented')
+      await userEvent.click(findTabTrigger(segmented, 'library'))
+      await vi.waitFor(() => {
+        expect(host.querySelector('[data-settings-library-entry="sync"]')?.textContent).toContain('Auto-Sync Folders')
+      })
+      await nextFrame()
+
+      const bodyRect = dialogBody.getBoundingClientRect()
+      const segRect = segmented.getBoundingClientRect()
+      expect(segRect.right).toBeLessThanOrEqual(bodyRect.right + 1)
+      for (const entry of host.querySelectorAll<HTMLElement>('[data-settings-library-entry]')) {
+        const rect = entry.getBoundingClientRect()
+        expect(rect.left).toBeGreaterThanOrEqual(bodyRect.left - 1)
+        expect(rect.right).toBeLessThanOrEqual(bodyRect.right + 1)
+      }
+    } finally {
+      await applyLocale('zh-CN')
+    }
   })
 })

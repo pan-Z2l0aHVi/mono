@@ -239,40 +239,64 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(advDrawer.textContent).toContain('高级筛选')
     expect(advDrawer.textContent).toContain('摄影')
     expect(advDrawer.textContent).toContain('.png')
-    // 筛选标签 combobox 使用 secondary 变体，且外边缘对齐卡片内容边（顶/左/右等宽 16px）
+    // 标签搜索框使用 secondary 变体，且外边缘对齐卡片内容边（顶/左/右等宽 16px）
     const tagFilterCard = query<HTMLElement>(advDrawer, '[data-gallery-tag-filter-card]')
-    const tagCombobox = query<HTMLElement>(advDrawer, 'web-ui-combobox[aria-label="筛选标签"]')
+    const tagSearchInput = query<HTMLElement>(advDrawer, 'web-ui-input[aria-label="搜索标签"]')
     const tagCollapse = query<HTMLElement>(tagFilterCard, 'web-ui-collapse')
-    expect(tagCombobox.getAttribute('variant')).toBe('secondary')
+    expect(advDrawer.querySelector('web-ui-combobox')).toBeNull()
+    expect(tagSearchInput.getAttribute('variant')).toBe('secondary')
     await waitFor(
       () => Boolean(tagCollapse.shadowRoot?.querySelector('.wui-collapse-track[data-wui-settled]')),
       '等待标签筛选折叠区展开进入稳态'
     )
     const cardRect = tagFilterCard.getBoundingClientRect()
-    const comboboxRect = tagCombobox.getBoundingClientRect()
-    const topGap = comboboxRect.top - cardRect.top
-    const leftGap = comboboxRect.left - cardRect.left
-    const rightGap = cardRect.right - comboboxRect.right
+    const searchRect = tagSearchInput.getBoundingClientRect()
+    const topGap = searchRect.top - cardRect.top
+    const leftGap = searchRect.left - cardRect.left
+    const rightGap = cardRect.right - searchRect.right
     expect(Math.abs(topGap - 16)).toBeLessThanOrEqual(1)
     expect(Math.abs(leftGap - 16)).toBeLessThanOrEqual(1)
     expect(Math.abs(rightGap - 16)).toBeLessThanOrEqual(1)
     expect(Math.abs(topGap - leftGap)).toBeLessThanOrEqual(1)
     expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1)
-    // 在抽屉内勾选标签与格式可实际过滤相册，已选标签呈现为灰底胶囊 + 主文字色且字重无抖动，清空后恢复
-    const photoTagBtn = Array.from(advDrawer.querySelectorAll<HTMLButtonElement>('button[data-tag-pill="tag"]')).find(
-      b => b.textContent?.trim() === '摄影'
-    )!
+    // 入库方式与格式的 checkbox group 在卡片内垂直居中，不因 inline-flex 基线产生底部留白
+    for (const cardSelector of ['[data-ingestion-origin-filter-card]', '[data-format-filter-card]']) {
+      const card = query<HTMLElement>(advDrawer, cardSelector)
+      const group = query<HTMLElement>(card, 'web-ui-checkbox-group')
+      const cardRect = card.getBoundingClientRect()
+      const groupRect = group.getBoundingClientRect()
+      const groupTopGap = groupRect.top - cardRect.top
+      const groupBottomGap = cardRect.bottom - groupRect.bottom
+      expect(getComputedStyle(group).display).toBe('flex')
+      expect(getComputedStyle(group).columnGap).toBe('16px')
+      expect(Math.abs(groupTopGap - groupBottomGap)).toBeLessThanOrEqual(1)
+    }
+    // 在抽屉内勾选标签与格式可实际过滤相册：标签按钮 ghost -> secondary，无背景过渡且字重无抖动，清空后恢复
+    const photoTagBtn = query<HTMLElement>(advDrawer, '[data-tag-option="摄影"]')
+    const photoTagInner = photoTagBtn.shadowRoot!.querySelector('button')!
+    expect(photoTagBtn.getAttribute('variant')).toBe('ghost')
     const widthBeforeSelect = photoTagBtn.offsetWidth
-    expect(getComputedStyle(photoTagBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(getComputedStyle(photoTagInner).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     photoTagBtn.click()
     await waitFor(() => host.querySelectorAll('article').length === 1, '高级筛选按 #摄影 过滤出 1 张卡片')
+    // 末尾重置卡片之后不再叠加额外的 pb-5 内边距
+    const filterDrawer = advDrawer.querySelector<HTMLElement>('.filter-drawer')!
+    const resetCard = Array.from(advDrawer.querySelectorAll<HTMLElement>('button')).find(btn =>
+      btn.textContent?.includes('重置筛选')
+    )!.parentElement!
+    const filterDrawerRect = filterDrawer.getBoundingClientRect()
+    const resetCardRect = resetCard.getBoundingClientRect()
+    expect(Math.abs(filterDrawerRect.bottom - resetCardRect.bottom)).toBeLessThanOrEqual(1)
+    expect(getComputedStyle(filterDrawer.firstElementChild!).paddingBottom).toBe('0px')
     const drawerTextCS = getComputedStyle(advDrawer.querySelector<HTMLElement>('.filter-drawer')!)
     await waitFor(
       () =>
-        getComputedStyle(photoTagBtn).color === drawerTextCS.color &&
-        getComputedStyle(photoTagBtn).backgroundColor !== 'rgba(0, 0, 0, 0)',
-      '已选标签过渡至灰底胶囊与主文字色'
+        photoTagBtn.getAttribute('variant') === 'secondary' &&
+        getComputedStyle(photoTagInner).color === drawerTextCS.color &&
+        getComputedStyle(photoTagInner).backgroundColor !== 'rgba(0, 0, 0, 0)',
+      '已选标签直接切换至 secondary 底色与主文字色'
     )
+    expect(photoTagInner.getAnimations().some(animation => animation instanceof CSSTransition)).toBe(false)
     expect(photoTagBtn.offsetWidth).toBe(widthBeforeSelect)
     expect(advancedFilterBtn?.closest('web-ui-badge')?.getAttribute('count')).toBe('1')
     expect(advancedFilterBtn?.textContent?.trim()).toBe('高级筛选')

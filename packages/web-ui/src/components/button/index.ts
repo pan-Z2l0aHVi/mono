@@ -69,6 +69,7 @@ export class WebUiButton extends FormAssociated(LitElement) {
    */
   @property({ type: String, attribute: 'aria-label' }) override ariaLabel: string | null = null
   @property({ type: String, attribute: 'aria-expanded' }) override ariaExpanded: string | null = null
+  @property({ type: String, attribute: 'aria-pressed' }) override ariaPressed: string | null = null
 
   /*
    * 同步宿主 `tabindex` 到内部原生 button，使外层通过 `tabindex="-1"` 将按钮移出 Tab 序时
@@ -192,6 +193,7 @@ export class WebUiButton extends FormAssociated(LitElement) {
         tabindex=${this._tabindex ?? nothing}
         aria-label=${ifDefined(this.ariaLabel)}
         aria-expanded=${ifDefined(this.ariaExpanded)}
+        aria-pressed=${ifDefined(this.ariaPressed ?? undefined)}
         class=${classMap(btnClass)}
         part="button"
         style=${Object.keys(this._sizeStyle).length > 0 ? styleMap(this._sizeStyle) : nothing}

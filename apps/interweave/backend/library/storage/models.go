@@ -19,6 +19,23 @@ const (
 	IngestionOriginRSS        IngestionOrigin = "rss"
 )
 
+// allIngestionOrigins 是入库方式闭集的全集；多选覆盖全集时等价于不过滤。
+var allIngestionOrigins = [...]IngestionOrigin{
+	IngestionOriginManual,
+	IngestionOriginSyncFolder,
+	IngestionOriginRSS,
+}
+
+// IsValidIngestionOrigin 校验入库方式是否在闭集枚举内。
+func IsValidIngestionOrigin(origin IngestionOrigin) bool {
+	for _, candidate := range allIngestionOrigins {
+		if origin == candidate {
+			return true
+		}
+	}
+	return false
+}
+
 // RSSFeedStatus 是 RSS 订阅的运行状态闭集。
 type RSSFeedStatus string
 

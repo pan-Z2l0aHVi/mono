@@ -217,4 +217,4 @@ function reset() {
 
 ### 如何自定义 indicator 尺寸、圆角、对勾图标和动画？
 
-可通过 `--wui-selection-control-size`（默认 `18px`）调整 indicator 宽高，通过 `--wui-checkbox-radius`（默认 `6px`，例如设为 `9999px` 呈现圆形多选角标）调整圆角，并通过 `--wui-checkbox-icon-size` 单独控制对勾尺寸。设置 `motion="reduced"` 可关闭勾选绘制与收回动画直接切换状态；挂载时已选中的控件显示静态对勾。
+可通过 `--wui-selection-control-size`（默认 `18px`）调整 indicator 宽高，通过 `--wui-selection-control-gap`（默认 `8px`）调整 indicator 与 label 的间距，通过 `--wui-checkbox-radius`（默认 `6px`，例如设为 `9999px` 呈现圆形多选角标）调整圆角，并通过 `--wui-checkbox-icon-size` 单独控制对勾尺寸。设置 `motion="reduced"` 可关闭勾选绘制与收回动画直接切换状态；挂载时已选中的控件显示静态对勾。

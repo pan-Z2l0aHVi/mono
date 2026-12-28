@@ -14,7 +14,7 @@ import {
   type AiFilterState,
   type AvailabilityFilter,
   type FilterOrigin,
-  type IngestionOriginFilter,
+  type IngestionOriginSelection,
   type ResourceKind,
   type SortDirection,
   type SortOption,
@@ -32,7 +32,7 @@ const props = withDefaults(
     excludeTags?: string[]
     untaggedOnly?: boolean
     selectedFormats?: string[]
-    filterIngestionOrigin?: IngestionOriginFilter
+    filterIngestionOrigins?: IngestionOriginSelection
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
     filterOrigin?: FilterOrigin
@@ -58,7 +58,7 @@ const props = withDefaults(
     excludeTags: () => [],
     untaggedOnly: false,
     selectedFormats: () => [],
-    filterIngestionOrigin: 'all',
+    filterIngestionOrigins: () => [],
     aiFilter: null,
     useAiOrder: false,
     filterOrigin: 'user',
@@ -73,7 +73,7 @@ const emit = defineEmits<{
   'update:filterKinds': [value: ResourceKind[]]
   'update:filterAvailability': [value: AvailabilityFilter]
   'update:untaggedOnly': [value: boolean]
-  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
+  'update:filterIngestionOrigins': [value: IngestionOriginSelection]
   toggleIncludeTag: [tag: string]
   toggleExcludeTag: [tag: string]
   toggleFormat: [format: string]
@@ -106,7 +106,7 @@ const advancedFilterCount = computed(() =>
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
     selectedFormats: props.selectedFormats,
-    ingestionOrigin: props.filterIngestionOrigin
+    ingestionOrigins: props.filterIngestionOrigins
   })
 )
 
@@ -272,7 +272,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
-      :filter-ingestion-origin="filterIngestionOrigin"
+      :filter-ingestion-origins="filterIngestionOrigins"
       :ai-filter="aiFilter"
       :use-ai-order="useAiOrder"
       :visible-count="visibleCount"
@@ -287,7 +287,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
       @update:filter-kinds="emit('update:filterKinds', $event)"
       @update:filter-availability="emit('update:filterAvailability', $event)"
       @update:untagged-only="emit('update:untaggedOnly', $event)"
-      @update:filter-ingestion-origin="emit('update:filterIngestionOrigin', $event)"
+      @update:filter-ingestion-origins="emit('update:filterIngestionOrigins', $event)"
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"

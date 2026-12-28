@@ -854,6 +854,8 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(drawer.querySelector('[data-extension-detail-row="source"]')?.textContent).toContain('内置')
     expect(drawer.querySelector('[data-extension-detail-row="connectivity"]')?.textContent).toContain('离线')
     expect(drawer.querySelector('[data-extension-detail-row="id"]')?.textContent).toContain('builtin.code-editor')
+    expect(drawer.querySelector('.pb-4')).toBeNull()
+    expect((drawer.querySelector('[data-extension-detail-info]') as HTMLElement).className).not.toContain('mb-3')
 
     // 超过 12 种格式默认折叠，点击展开全部可展开
     const formatsWrap = drawer.querySelector('[data-extension-detail-formats]')!

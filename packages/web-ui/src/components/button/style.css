@@ -52,6 +52,7 @@ button {
   box-sizing: border-box;
   width: var(--wui-button-width, max-content);
   min-width: var(--wui-control-size, 36px);
+  max-width: 100%;
   height: var(--wui-control-size, 36px);
   padding: 0 var(--wui-button-px, var(--wui-space-3, 12px));
   border: none;
@@ -78,6 +79,13 @@ button {
       var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
     outline-offset: 2px;
   }
+}
+
+/* 宿主宽度被约束时（如 max-width: 100%），标签以省略号收尾；前缀与后缀图标保持完整。 */
+.label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 @media (hover: hover) and (pointer: fine) {

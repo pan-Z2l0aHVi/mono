@@ -417,6 +417,136 @@ func TestNormalizeSearchKindsAndMultiKindSearch(t *testing.T) {
 	}
 }
 
+func TestNormalizeSearchOriginsAndUnionSearch(t *testing.T) {
+	// invalid origin with empty origins must error
+	if _, _, err := core.NormalizeSearchOrigins("unknown", nil); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for unknown origin, got %v", err)
+	}
+	if _, _, err := core.NormalizeSearchOrigins("foo", []storage.IngestionOrigin{storage.IngestionOriginManual}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for invalid origin with valid origins, got %v", err)
+	}
+	// empty entry in origins must error
+	if _, _, err := core.NormalizeSearchOrigins("", []storage.IngestionOrigin{storage.IngestionOriginManual, "   "}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for blank entry in origins, got %v", err)
+	}
+	// whitespace-only single origin is ignored
+	origin, origins, err := core.NormalizeSearchOrigins("   ", nil)
+	if err != nil || origin != "" || origins == nil || len(origins) != 0 {
+		t.Fatalf("expected empty non-nil origins, got origin=%q origins=%#v err=%v", origin, origins, err)
+	}
+	// deduplicated union preserving order
+	origin, origins, err = core.NormalizeSearchOrigins(" MANUAL ", []storage.IngestionOrigin{
+		storage.IngestionOriginRSS,
+		storage.IngestionOriginManual,
+		storage.IngestionOriginRSS,
+	})
+	if err != nil || origin != "" || len(origins) != 2 ||
+		origins[0] != storage.IngestionOriginManual || origins[1] != storage.IngestionOriginRSS {
+		t.Fatalf("unexpected union: origin=%q origins=%v err=%v", origin, origins, err)
+	}
+	// single origin backfills Origin
+	origin, origins, err = core.NormalizeSearchOrigins("", []storage.IngestionOrigin{storage.IngestionOriginSyncFolder})
+	if err != nil || origin != storage.IngestionOriginSyncFolder || len(origins) != 1 || origins[0] != storage.IngestionOriginSyncFolder {
+		t.Fatalf("unexpected single origin: origin=%q origins=%v err=%v", origin, origins, err)
+	}
+
+	// Integration: SearchResources with multi-select Origins union
+	ctx := context.Background()
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	lib := core.NewLibrary(db, remote.NewFetcher())
+
+	tmpDir := t.TempDir()
+	createResource := func(name string) *core.ResourceView {
+		t.Helper()
+		path := filepath.Join(tmpDir, name)
+		if err := os.WriteFile(path, []byte(name), 0o644); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+		view, err := lib.CreateResource(ctx, core.CreateResourceInput{
+			InitialTitle: name,
+			Kind:         storage.SourceTypeFile,
+			Location:     path,
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+		return view
+	}
+
+	manualView := createResource("manual.txt")
+	syncView := createResource("sync.txt")
+	rssView := createResource("rss.txt")
+	if _, err := db.SqlDB().ExecContext(ctx, `INSERT INTO sync_resource_meta (resource_id, title_edited) VALUES (?, 0)`, syncView.Resource.ID); err != nil {
+		t.Fatalf("insert sync_resource_meta: %v", err)
+	}
+	feed, err := lib.CreateRSSFeed(ctx, "https://example.com/origin-feed.xml", "Origin Feed", "https://example.com", "OriginFeedTag", 1800, 50)
+	if err != nil {
+		t.Fatalf("CreateRSSFeed: %v", err)
+	}
+	if _, err := db.SqlDB().ExecContext(ctx, `INSERT INTO rss_resource_meta (resource_id, feed_id, user_edited) VALUES (?, ?, 0)`, rssView.Resource.ID, feed.ID); err != nil {
+		t.Fatalf("insert rss_resource_meta: %v", err)
+	}
+
+	// 1. backward-compatible single Origin
+	res, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Origin: storage.IngestionOriginSyncFolder})
+	if err != nil {
+		t.Fatalf("SearchResources single origin: %v", err)
+	}
+	if res.Total != 1 || res.Items[0].Resource.ID != syncView.Resource.ID {
+		t.Fatalf("expected only sync resource, got total=%d", res.Total)
+	}
+
+	// 2. multi Origins union: manual + rss matches manual & rss, excludes sync_folder
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{Origins: []storage.IngestionOrigin{
+		storage.IngestionOriginManual,
+		storage.IngestionOriginRSS,
+	}})
+	if err != nil {
+		t.Fatalf("SearchResources origins union: %v", err)
+	}
+	if res.Total != 2 {
+		t.Fatalf("expected 2 matches for [manual, rss], got total=%d", res.Total)
+	}
+	gotIDs := map[string]bool{}
+	for _, item := range res.Items {
+		gotIDs[item.Resource.ID] = true
+	}
+	if !gotIDs[manualView.Resource.ID] || !gotIDs[rssView.Resource.ID] || gotIDs[syncView.Resource.ID] {
+		t.Fatalf("unexpected union ids: %v", gotIDs)
+	}
+
+	// 3. singular + plural merged and deduplicated
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{
+		Origin:  storage.IngestionOriginSyncFolder,
+		Origins: []storage.IngestionOrigin{storage.IngestionOriginSyncFolder, storage.IngestionOriginManual},
+	})
+	if err != nil {
+		t.Fatalf("SearchResources merged origin/origins: %v", err)
+	}
+	if res.Total != 2 {
+		t.Fatalf("expected 2 matches for merged [sync_folder, manual], got total=%d", res.Total)
+	}
+
+	// 4. selecting all three origins matches everything (no redundant filter)
+	res, err = lib.SearchResources(ctx, core.SearchResourcesQuery{Origins: []storage.IngestionOrigin{
+		storage.IngestionOriginManual,
+		storage.IngestionOriginSyncFolder,
+		storage.IngestionOriginRSS,
+	}})
+	if err != nil {
+		t.Fatalf("SearchResources all origins: %v", err)
+	}
+	if res.Total != 3 {
+		t.Fatalf("expected 3 matches for all origins, got total=%d", res.Total)
+	}
+
+	// 5. invalid origin entry rejected
+	if _, err := lib.SearchResources(ctx, core.SearchResourcesQuery{Origins: []storage.IngestionOrigin{"bogus"}}); !errors.Is(err, core.ErrInvalidQuery) {
+		t.Fatalf("expected ErrInvalidQuery for invalid origin entry, got %v", err)
+	}
+}
+
 func TestSearchResourcesAIFilterAndPreserveOrder(t *testing.T) {
 	ctx := context.Background()
 	db, cleanup := setupTestDB(t)

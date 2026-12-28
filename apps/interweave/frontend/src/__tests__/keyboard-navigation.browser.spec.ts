@@ -1,3 +1,6 @@
+// 预加载 AppLayout 挂载期触发的 defineAsyncComponent，避免并发负载下冷态动态导入拖慢首次挂载。
+import '../app/components/app-layout/components/replace-resource-dialog/index.vue'
+import '../app/components/app-layout/components/settings-dialog/index.vue'
 import '@/assets/global.css'
 import '@greypan/web-ui'
 

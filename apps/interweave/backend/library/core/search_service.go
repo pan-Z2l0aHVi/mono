@@ -48,6 +48,7 @@ type SearchResourcesQuery struct {
 	SourceType              storage.SourceType
 	SourceTypePreferredOnly bool
 	Origin                  storage.IngestionOrigin
+	Origins                 []storage.IngestionOrigin // 可选多选入库方式，与 Origin 取去重并集
 	Available               *bool
 	GalleryOnly             bool
 	ResourceIDs             []string
@@ -208,6 +209,44 @@ func IsValidResourceKind(kind string) bool {
 	}
 }
 
+// NormalizeSearchOrigins 校验并归一化单选 origin 与多选 origins：
+// origin 纯空白视作未传，非空非法返回 ErrInvalidQuery；
+// origins 中任何空元素或非法入库方式均返回 ErrInvalidQuery；
+// 按出现顺序去重合并为非 nil slice，若恰有 1 项则回填 normalizedOrigin，否则为空字符串。
+func NormalizeSearchOrigins(origin storage.IngestionOrigin, origins []storage.IngestionOrigin) (storage.IngestionOrigin, []storage.IngestionOrigin, error) {
+	normalized := make([]storage.IngestionOrigin, 0, len(origins)+1)
+	seen := make(map[storage.IngestionOrigin]struct{}, len(origins)+1)
+
+	originTrimmed := storage.IngestionOrigin(strings.ToLower(strings.TrimSpace(string(origin))))
+	if originTrimmed != "" {
+		if !storage.IsValidIngestionOrigin(originTrimmed) {
+			return "", nil, fmt.Errorf("%w: unsupported origin %q", ErrInvalidQuery, origin)
+		}
+		seen[originTrimmed] = struct{}{}
+		normalized = append(normalized, originTrimmed)
+	}
+
+	for _, item := range origins {
+		trimmed := storage.IngestionOrigin(strings.ToLower(strings.TrimSpace(string(item))))
+		if trimmed == "" {
+			return "", nil, fmt.Errorf("%w: origin entry cannot be empty", ErrInvalidQuery)
+		}
+		if !storage.IsValidIngestionOrigin(trimmed) {
+			return "", nil, fmt.Errorf("%w: unsupported origin %q", ErrInvalidQuery, item)
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		normalized = append(normalized, trimmed)
+	}
+
+	if len(normalized) == 1 {
+		return normalized[0], normalized, nil
+	}
+	return "", normalized, nil
+}
+
 // NormalizeSearchKinds 校验并归一化单选 kind 与多选 kinds：
 // kind 纯空白视作未传，非空非法返回 ErrInvalidQuery；
 // kinds 中任何空元素或非法类型均返回 ErrInvalidQuery；
@@ -323,6 +362,7 @@ type NormalizedSearchQuery struct {
 	Formats      []string
 	SourceType   storage.SourceType
 	Origin       storage.IngestionOrigin
+	Origins      []storage.IngestionOrigin
 	Available    *bool
 	ResourceIDs  []string
 	SortBy       string
@@ -401,9 +441,9 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported sourceType %q", ErrInvalidQuery, query.SourceType)
 	}
 
-	origin := storage.IngestionOrigin(strings.ToLower(strings.TrimSpace(string(query.Origin))))
-	if origin != "" && origin != storage.IngestionOriginManual && origin != storage.IngestionOriginSyncFolder && origin != storage.IngestionOriginRSS {
-		return NormalizedSearchQuery{}, fmt.Errorf("%w: unsupported origin %q", ErrInvalidQuery, query.Origin)
+	normalizedOrigin, normalizedOrigins, err := NormalizeSearchOrigins(query.Origin, query.Origins)
+	if err != nil {
+		return NormalizedSearchQuery{}, err
 	}
 
 	sortBy := strings.ToLower(strings.TrimSpace(query.SortBy))
@@ -441,7 +481,8 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		Kinds:        normalizedKinds,
 		Formats:      normalizedFormats,
 		SourceType:   sourceType,
-		Origin:       origin,
+		Origin:       normalizedOrigin,
+		Origins:      normalizedOrigins,
 		Available:    avail,
 		ResourceIDs:  normalizedResourceIDs,
 		SortBy:       sortBy,
@@ -497,6 +538,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			SourceType:              query.SourceType,
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
 			IngestionOrigin:         norm.Origin,
+			IngestionOrigins:        norm.Origins,
 			Available:               query.Available,
 			SortColumn:              sortBy,
 			SortDesc:                sortDesc,
@@ -539,6 +581,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			SourceType:              query.SourceType,
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
 			IngestionOrigin:         norm.Origin,
+			IngestionOrigins:        norm.Origins,
 			Available:               sqlAvailable,
 			SortColumn:              sqlSortCol,
 			SortDesc:                sortDesc,

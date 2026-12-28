@@ -14,7 +14,7 @@ import {
   countAdvancedFilters,
   type AiFilterState,
   type FilterOrigin,
-  type IngestionOriginFilter,
+  type IngestionOriginSelection,
   type SortDirection,
   type SourceType,
   type TagColor
@@ -28,7 +28,7 @@ const props = withDefaults(
     excludeTags: string[]
     untaggedOnly: boolean
     filterSource: SourceType | 'all'
-    filterIngestionOrigin?: IngestionOriginFilter
+    filterIngestionOrigins?: IngestionOriginSelection
     selectedFormats: string[]
     aiFilter?: AiFilterState | null
     useAiOrder?: boolean
@@ -50,7 +50,7 @@ const props = withDefaults(
     filterOrigin?: FilterOrigin
   }>(),
   {
-    filterIngestionOrigin: 'all',
+    filterIngestionOrigins: () => [],
     aiFilter: null,
     useAiOrder: false,
     tagColors: () => ({}),
@@ -66,7 +66,7 @@ const emit = defineEmits<{
   toggleExcludeTag: [tag: string]
   'update:untaggedOnly': [value: boolean]
   'update:filterSource': [value: SourceType | 'all']
-  'update:filterIngestionOrigin': [value: IngestionOriginFilter]
+  'update:filterIngestionOrigins': [value: IngestionOriginSelection]
   toggleFormat: [format: string]
   clearAiFilter: []
   'update:sort': [value: GallerySortOption]
@@ -95,7 +95,7 @@ const advancedFilterCount = computed(() =>
     excludeTags: props.excludeTags,
     untaggedOnly: props.untaggedOnly,
     selectedFormats: props.selectedFormats,
-    ingestionOrigin: props.filterIngestionOrigin
+    ingestionOrigins: props.filterIngestionOrigins
   })
 )
 
@@ -291,7 +291,7 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
       :exclude-tags="excludeTags"
       :untagged-only="untaggedOnly"
       :selected-formats="selectedFormats"
-      :filter-ingestion-origin="filterIngestionOrigin"
+      :filter-ingestion-origins="filterIngestionOrigins"
       :ai-filter="aiFilter"
       :use-ai-order="useAiOrder"
       :visible-count="visibleCount"
@@ -304,7 +304,7 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
       @update:search-query="emit('update:searchQuery', $event)"
       @update:filter-source="emit('update:filterSource', $event)"
       @update:untagged-only="emit('update:untaggedOnly', $event)"
-      @update:filter-ingestion-origin="emit('update:filterIngestionOrigin', $event)"
+      @update:filter-ingestion-origins="emit('update:filterIngestionOrigins', $event)"
       @toggle-include-tag="emit('toggleIncludeTag', $event)"
       @toggle-exclude-tag="emit('toggleExcludeTag', $event)"
       @toggle-format="emit('toggleFormat', $event)"
