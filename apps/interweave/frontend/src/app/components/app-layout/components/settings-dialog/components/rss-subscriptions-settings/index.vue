@@ -4,7 +4,7 @@ import { lucideMinus, lucidePlus, lucideRefreshCw } from '@greypan/icons/lucide'
 import type { WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import RssAddDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue'
 import RssRemoveDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue'
@@ -18,7 +18,6 @@ import {
   type RSSFeedDTO
 } from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
-import { rssDuotone } from '@/utils/library/icons'
 
 const props = defineProps<{
   runtime?: LibraryRuntime
@@ -34,6 +33,18 @@ const addOpen = ref(false)
 const removingFeedId = ref<string | null>(null)
 const rootRef = ref<HTMLElement | null>(null)
 const dialogTeleportTarget = ref<HTMLElement | null>(null)
+
+type LazyIconautIcons = typeof import('@/utils/library/iconaut-icons')
+const rssEmptyIcon = shallowRef<LazyIconautIcons['iconautRssDuotone'] | null>(null)
+let rssEmptyIconRequested = false
+
+function ensureRssEmptyIcon() {
+  if (rssEmptyIconRequested) return
+  rssEmptyIconRequested = true
+  void import('@/utils/library/iconaut-icons').then(icons => {
+    rssEmptyIcon.value = icons.iconautRssDuotone
+  })
+}
 
 const {
   listboxRef,
@@ -51,6 +62,14 @@ watch(feeds, list => {
     selectedFeedId.value = null
   }
 })
+
+watch(
+  () => !loading.value && feeds.value.length === 0,
+  isEmpty => {
+    if (isEmpty) ensureRssEmptyIcon()
+  },
+  { immediate: true }
+)
 
 function selectFeed(feed: RSSFeedDTO) {
   selectedFeedId.value = feed.id
@@ -235,7 +254,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
         description="支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
         class="my-auto w-full [--wui-empty-min-height:0]"
       >
-        <web-ui-icon slot="icon" :icon="rssDuotone" :size="48" aria-hidden="true" />
+        <web-ui-icon slot="icon" :icon="rssEmptyIcon ?? undefined" :size="48" aria-hidden="true" />
       </web-ui-empty>
     </div>
 

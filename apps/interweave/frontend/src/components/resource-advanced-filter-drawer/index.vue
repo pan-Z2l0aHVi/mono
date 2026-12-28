@@ -10,12 +10,11 @@ import type {
   WebUiSegmented,
   WebUiSwitch
 } from '@greypan/web-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { webUiClearLabel } from '@/i18n'
 import type { IngestionOrigin, IngestionOriginSelection, TagColor, TagMatchMode } from '@/stores/library'
-import { tagsDuotone } from '@/utils/library/icons'
 import { tagIconClass } from '@/utils/library/presentation'
 
 type TagClickAction = 'include' | 'exclude'
@@ -58,6 +57,18 @@ const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const tagClickAction = ref<TagClickAction>('include')
 const tagSearchQuery = ref('')
 
+type LazyIconautIcons = typeof import('@/utils/library/iconaut-icons')
+const tagsEmptyIcon = shallowRef<LazyIconautIcons['iconautTagsDuotone'] | null>(null)
+let tagsEmptyIconRequested = false
+
+function ensureTagsEmptyIcon() {
+  if (tagsEmptyIconRequested) return
+  tagsEmptyIconRequested = true
+  void import('@/utils/library/iconaut-icons').then(icons => {
+    tagsEmptyIcon.value = icons.iconautTagsDuotone
+  })
+}
+
 function resetTagSearch() {
   tagSearchQuery.value = ''
 }
@@ -87,6 +98,13 @@ const filteredTagNames = computed(() => {
   return props.allTagNames.filter(tag => tag.toLowerCase().includes(q))
 })
 
+watch(
+  () => props.open && filteredTagNames.value.length === 0,
+  shouldLoad => {
+    if (shouldLoad) ensureTagsEmptyIcon()
+  }
+)
+
 const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.length > 0 || props.excludeTags.length > 0)
 
 const tagStatusSummary = computed(() => {
@@ -110,11 +128,12 @@ function handleIngestionOriginsChange(event: WebUiEvent<WebUiCheckboxGroup, 'cha
 function handleFormatsChange(event: WebUiEvent<WebUiCheckboxGroup, 'change'>) {
   const next = event.currentTarget.value
   const nextSet = new Set(next)
-  const currentSet = new Set(props.selectedFormats)
+  const current = [...props.selectedFormats]
+  const currentSet = new Set(current)
   for (const format of next) {
     if (!currentSet.has(format)) emit('toggleFormat', format)
   }
-  for (const format of props.selectedFormats) {
+  for (const format of current) {
     if (!nextSet.has(format)) emit('toggleFormat', format)
   }
 }
@@ -300,7 +319,7 @@ function handleTagClick(tag: string) {
                   :title="allTagNames.length > 0 ? '没有匹配的标签' : '暂无可用标签'"
                   class="[--wui-empty-min-height:0px] [--wui-empty-padding:8px_0px] [--wui-empty-icon-size:32px] [--wui-empty-title-font-size:13px] [--wui-empty-title-margin-top:8px] [--wui-empty-title-color:var(--wui-color-text-secondary)]"
                 >
-                  <web-ui-icon slot="icon" :icon="tagsDuotone" :size="32" aria-hidden="true" />
+                  <web-ui-icon slot="icon" :icon="tagsEmptyIcon ?? undefined" :size="32" aria-hidden="true" />
                 </web-ui-empty>
               </div>
 
