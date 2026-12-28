@@ -1,3 +1,4 @@
+// cspell:words llms
 import {
   COMPONENT_SUBDOC_CATALOG,
   NAV_SECTIONS,
