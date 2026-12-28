@@ -578,6 +578,11 @@ export const defineMapCanvasRenderer = () =>
     const cometPauseOffsets = new Map<string, number>()
     let sysClockKeyById = new Map<number, string>()
     let cachedStarById = new Map<string, RenderStar>()
+    let cachedStarsBySystem = new Map<number, RenderStar[]>()
+    let cachedPlanetsBySystem = new Map<number, RenderPlanet[]>()
+    let cachedHighlightSets: HighlightSets | null = null
+    let cachedHighlightLod: LodTier | null = null
+    let cachedHighlightCanHoverOrbit = false
     let hierarchyStructure: HierarchyRenderStructure = { rings: [], barycenters: [], links: [] }
     let maxPlanetRadius = 8
     let lastVisibleSystemIds: Set<number> | null = null
@@ -743,14 +748,31 @@ export const defineMapCanvasRenderer = () =>
       sysClockKeyById = nextSysKeyById
       if (nextUniverse !== prevUniverse) {
         cachedStarById = new Map()
-        for (const s of nextUniverse.stars) cachedStarById.set(s.id, s)
-        hierarchyStructure = buildHierarchyRenderStructure(nextUniverse)
+        cachedStarsBySystem = new Map()
+        for (const s of nextUniverse.stars) {
+          cachedStarById.set(s.id, s)
+          let starsBucket = cachedStarsBySystem.get(s.systemId)
+          if (!starsBucket) {
+            starsBucket = []
+            cachedStarsBySystem.set(s.systemId, starsBucket)
+          }
+          starsBucket.push(s)
+        }
+        cachedPlanetsBySystem = new Map()
         let maxR = 8
         for (const pl of nextUniverse.planets) {
           if (pl.radius > maxR) maxR = pl.radius
+          let planetsBucket = cachedPlanetsBySystem.get(pl.systemId)
+          if (!planetsBucket) {
+            planetsBucket = []
+            cachedPlanetsBySystem.set(pl.systemId, planetsBucket)
+          }
+          planetsBucket.push(pl)
         }
+        hierarchyStructure = buildHierarchyRenderStructure(nextUniverse)
         maxPlanetRadius = maxR
       }
+      cachedHighlightSets = null
       state = next
       motionPauseScope = nextPauseScope
       hasUnpausedMotion = computeHasUnpausedMotion(state.universe, sysClockKeyById, motionPauseScope)
@@ -950,8 +972,17 @@ export const defineMapCanvasRenderer = () =>
         }
       }
       if (skipSubpixelPlanets && activeStarIds.size > 0) {
-        for (const pl of state.universe.planets) {
-          if (pl.starIds.some(sid => activeStarIds.has(sid))) includedPlanetIds.add(pl.id)
+        const activeSysIds = new Set<number>()
+        for (const sid of activeStarIds) {
+          const st = cachedStarById.get(sid)
+          if (st) activeSysIds.add(st.systemId)
+        }
+        for (const sysId of activeSysIds) {
+          const sysPlanets = cachedPlanetsBySystem.get(sysId)
+          if (!sysPlanets) continue
+          for (const pl of sysPlanets) {
+            if (pl.starIds.some(sid => activeStarIds.has(sid))) includedPlanetIds.add(pl.id)
+          }
         }
       }
 
@@ -1096,7 +1127,14 @@ export const defineMapCanvasRenderer = () =>
       const lod = currentLod
       const uni = state.universe
       const pos = lastPositions
-      const hl = buildHighlightSets(state, lod, z)
+      const canHoverOrbit = canHoverPlanetOrbits(z, lod)
+      let hl = cachedHighlightSets
+      if (hl === null || cachedHighlightLod !== lod || cachedHighlightCanHoverOrbit !== canHoverOrbit) {
+        hl = __highlightInternals.buildHighlightSets(state, lod, z)
+        cachedHighlightSets = hl
+        cachedHighlightLod = lod
+        cachedHighlightCanHoverOrbit = canHoverOrbit
+      }
       const focusAlpha = easeOutCubic(focusProgress)
 
       // 视口世界坐标包围盒（用于两级视锥裁剪）
@@ -1110,33 +1148,40 @@ export const defineMapCanvasRenderer = () =>
       const visibleStars = drawScratch.visibleStars
       const visiblePlanets = drawScratch.visiblePlanets
       const visibleComets = drawScratch.visibleComets
-      for (const s of uni.stars) {
-        if (!visibleSystemIds.has(s.systemId)) continue
-        const p = pos.stars.get(s.id)
-        if (!p) continue
-        const pad = Math.max(s.radius, 14 / z) + 40 / z
-        if (
-          p.x + pad >= viewBounds.minX &&
-          p.x - pad <= viewBounds.maxX &&
-          p.y + pad >= viewBounds.minY &&
-          p.y - pad <= viewBounds.maxY
-        ) {
-          visibleStars.push(s)
+      for (const sysId of visibleSystemIds) {
+        const sysStars = cachedStarsBySystem.get(sysId)
+        if (sysStars) {
+          for (let i = 0; i < sysStars.length; i++) {
+            const s = sysStars[i]!
+            const p = pos.stars.get(s.id)
+            if (!p) continue
+            const pad = Math.max(s.radius, 14 / z) + 40 / z
+            if (
+              p.x + pad >= viewBounds.minX &&
+              p.x - pad <= viewBounds.maxX &&
+              p.y + pad >= viewBounds.minY &&
+              p.y - pad <= viewBounds.maxY
+            ) {
+              visibleStars.push(s)
+            }
+          }
         }
-      }
-
-      for (const pl of uni.planets) {
-        if (!visibleSystemIds.has(pl.systemId)) continue
-        const p = pos.planets.get(pl.id)
-        if (!p) continue
-        const pad = Math.max(pl.radius + 22, 30) + 24 / z
-        if (
-          p.x + pad >= viewBounds.minX &&
-          p.x - pad <= viewBounds.maxX &&
-          p.y + pad >= viewBounds.minY &&
-          p.y - pad <= viewBounds.maxY
-        ) {
-          visiblePlanets.push(pl)
+        const sysPlanets = cachedPlanetsBySystem.get(sysId)
+        if (sysPlanets) {
+          for (let i = 0; i < sysPlanets.length; i++) {
+            const pl = sysPlanets[i]!
+            const p = pos.planets.get(pl.id)
+            if (!p) continue
+            const pad = Math.max(pl.radius + 22, 30) + 24 / z
+            if (
+              p.x + pad >= viewBounds.minX &&
+              p.x - pad <= viewBounds.maxX &&
+              p.y + pad >= viewBounds.minY &&
+              p.y - pad <= viewBounds.maxY
+            ) {
+              visiblePlanets.push(pl)
+            }
+          }
         }
       }
 
