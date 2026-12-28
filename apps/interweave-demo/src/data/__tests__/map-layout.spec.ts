@@ -173,8 +173,8 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         const orbitMass = left.mass + right.mass
         const rawOmega = Math.sqrt(orbitMass / distance ** 3)
         const expectedAbs = Math.min(
-          6,
-          Math.abs(root.angular_speed) * (rawOmega / rootRawOmega) * Math.pow(2.2, depthById.get(node.id) ?? 0)
+          0.55,
+          Math.abs(root.angular_speed) * (rawOmega / rootRawOmega) * Math.pow(1.15, depthById.get(node.id) ?? 0)
         )
         expect(Math.abs(Math.abs(node.angular_speed) - expectedAbs)).toBeLessThanOrEqual(
           1e-9 * Math.max(1, expectedAbs)

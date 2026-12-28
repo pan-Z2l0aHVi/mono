@@ -176,8 +176,8 @@ const (
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
 	hierarchyCorridor        = 32.0
-	hierarchyMaxNodeOmega    = 6.0
-	hierarchyDepthContrast   = 2.2 // 每深入一层放大角速度对比，让紧凑层级系统呈现更明显的周期差异
+	hierarchyMaxNodeOmega    = 0.55 // 限制深层级内圈恒星最高角速度（周期 ≥ 11.4s），避免相对行星失控狂转
+	hierarchyDepthContrast   = 1.15 // 在开普勒自然角速度比基础上做克制对比放大，保留内快外慢的层级节奏
 	hierarchyMinOrbitDepth   = 16
 	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0
