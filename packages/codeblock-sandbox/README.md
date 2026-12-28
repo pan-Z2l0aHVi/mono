@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/codeblock-sandbox)](https://bundlephobia.com/package/@greypan/codeblock-sandbox)
 [![node version](https://img.shields.io/node/v/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
@@ -131,6 +132,13 @@ host.ping()
 - [Host SDK](./docs/host.md): `createSandboxHost`, single-call `attach`, `withLoadTimeout`, and `withHostConsoleBridge`
 - [Client runtime](./docs/client.md): `mountSandboxClient`, deferred `ready` handshake, and `withClientConsoleBridge`
 - [Vite plugin](./docs/vite.md): Custom `entries`, `*.meta.js` scanning, and `clientEntry` normalization
+
+## Related packages
+
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS.
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — Framework-free TypeScript utilities and composable plugin builder.
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — Lightweight browser utilities for storage, telemetry, clipboard, files, and history.
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — Vite and Webpack plugin for on-demand Web Component auto-imports.
 
 ## License
 

@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/browser-kit)](https://bundlephobia.com/package/@greypan/browser-kit)
 [![node version](https://img.shields.io/node/v/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
@@ -135,7 +136,12 @@ stop()
 - `copyToClipboard()` delegates to `copy-to-clipboard`, using `navigator.clipboard` in secure contexts and falling back to `document.execCommand('copy')`. For a `Blob`, it reads the text and picks the MIME type from `options.format || blob.type || 'text/plain'`.
 - `defineHistoryNav()` is an idempotent singleton that tracks same-document navigation (`pushState`, `replaceState`, `popstate`, `hashchange`) in its own stack saved to `sessionStorage` (or memory if blocked), without touching `history.state`. Cross-document loads and `'reload'` detection are out of scope. Call `dispose()` to restore native `history.pushState` and `history.replaceState`.
 
-> Runtime-agnostic helpers such as `definePlugin`, `parseUrl`, `formatFileSize`, and `debounce` live in [`@greypan/js-kit`](../js-kit/README.md).
+## Related packages
+
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — Framework-free TypeScript utilities and composable plugin builder.
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS.
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin.
+- [`@greypan/deps-reload`](https://www.npmjs.com/package/@greypan/deps-reload) — Vite and Webpack dev-server plugin for auto-reloading local dependency builds.
 
 ## License
 

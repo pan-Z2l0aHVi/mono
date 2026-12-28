@@ -1,7 +1,7 @@
 {
   "name": "@greypan/web-ui",
   "version": "18.0.0",
-  "description": "Lit-based web components for React, Vue, and vanilla JS",
+  "description": "Cross-framework UI component library built with Lit 3 Web Components for React, Vue 3, and vanilla JS with full TypeScript support.",
   "license": "MIT",
   "author": {
     "name": "grey",
@@ -20,13 +20,15 @@
   "keywords": [
     "web-components",
     "lit",
+    "lit-element",
     "custom-elements",
-    "ui",
+    "ui-library",
     "ui-components",
     "component-library",
     "design-system",
+    "cross-framework",
     "react",
-    "vue",
+    "vue3",
     "typescript",
     "vite"
   ],

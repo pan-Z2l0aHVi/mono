@@ -4,6 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/web-ui)](https://bundlephobia.com/package/@greypan/web-ui)
 [![node version](https://img.shields.io/node/v/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)
@@ -373,6 +374,14 @@ npx skills update
 - [SKILL.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/SKILL.md) 包含完整规则与交付前检查项。
 - [tokens-and-elevation.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/tokens-and-elevation.md) 列出公开的 `--wui-*` 变量、明暗层级配色和 Tailwind v4 配置示例。
 - [overlay-recipes.md](https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md) 提供弹窗、抽屉、分组卡片、移动端底部抽屉和右键菜单的代码范例，以及 Vue 和 React 的绑定对照。
+
+## 相关包
+
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。
+- [`@greypan/deps-reload`](https://www.npmjs.com/package/@greypan/deps-reload) — 监听本地依赖构建产物变化并自动刷新页面的 Vite/Webpack 插件。
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — 轻量级浏览器工具库，覆盖存储、埋点上报、剪贴板、文件与历史导航。
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。
 
 ## License
 

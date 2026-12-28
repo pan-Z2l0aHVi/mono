@@ -1,7 +1,7 @@
 {
   "name": "@greypan/browser-kit",
   "version": "4.2.0",
-  "description": "Browser utility functions",
+  "description": "Lightweight TypeScript browser utilities for namespaced storage, telemetry tracking, DOM metrics, clipboard, files, and history.",
   "license": "MIT",
   "author": {
     "name": "grey",
@@ -20,6 +20,7 @@
   "keywords": [
     "browser",
     "dom",
+    "web-api",
     "storage",
     "localstorage",
     "telemetry",

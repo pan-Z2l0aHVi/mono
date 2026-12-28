@@ -117,7 +117,17 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/webpack.md\">Webpack</a>: <code>contextDependencies</code>, Dev Server settings, and Vite differences" }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "License" },
+  { label: 'h2', id: 'section-10', content: "Related packages" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/unplugin-web-components\"><code>@greypan/unplugin-web-components</code></a> — Vite and Webpack plugin for on-demand Web Component auto-imports." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — Framework-free TypeScript utilities and composable plugin builder." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><code>@greypan/browser-kit</code></a> — Lightweight browser utilities for storage, telemetry, clipboard, files, and history." }
+    ]
+  },
+  { label: 'h2', id: 'section-11', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

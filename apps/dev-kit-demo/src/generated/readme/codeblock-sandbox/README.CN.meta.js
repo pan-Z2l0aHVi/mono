@@ -4,7 +4,7 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/v/@greypan/codeblock-sandbox\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/dm/@greypan/codeblock-sandbox\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/node/v/@greypan/codeblock-sandbox\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/l/@greypan/codeblock-sandbox\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/v/@greypan/codeblock-sandbox\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/dm/@greypan/codeblock-sandbox\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/codeblock-sandbox\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/node/v/@greypan/codeblock-sandbox\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/l/@greypan/codeblock-sandbox\" alt=\"License: MIT\"></a>" },
   {
     label: 'blockquote',
     children: [
@@ -117,7 +117,17 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/vite.CN.md\">Vite 插件</a>：自定义 <code>entries</code>、<code>*.meta.js</code> 扫描与 <code>clientEntry</code> 路径规范化" }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "License" },
+  { label: 'h2', id: 'section-10', content: "相关包" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — 框架无关的 TypeScript 工具函数与可组合插件构建器。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><code>@greypan/browser-kit</code></a> — 轻量级浏览器工具库，覆盖存储、埋点上报、剪贴板、文件与历史导航。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/unplugin-web-components\"><code>@greypan/unplugin-web-components</code></a> — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。" }
+    ]
+  },
+  { label: 'h2', id: 'section-11', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

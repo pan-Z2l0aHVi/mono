@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/js-kit)](https://bundlephobia.com/package/@greypan/js-kit)
 [![node version](https://img.shields.io/node/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
@@ -115,7 +116,12 @@ All module directories (`plugin-system`, `url`, `date`, `number`, `string`, `tim
 - `safeCall(fn, { onError })` catches both sync throws and rejected promises, and suppresses errors thrown inside `onError` itself. It works well in cleanup hooks and event listeners.
 - Imports from `@greypan/js-kit/utility-types` emit zero runtime JavaScript.
 
-> Looking for browser-specific helpers (storage, telemetry tracking, environment detection, DOM, files, clipboard, history)? See [`@greypan/browser-kit`](../browser-kit/README.md).
+## Related packages
+
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — Lightweight browser utilities for storage, telemetry, clipboard, files, and history.
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS.
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin.
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — Vite and Webpack plugin for on-demand Web Component auto-imports.
 
 ## License
 

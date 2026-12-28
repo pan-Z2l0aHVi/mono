@@ -4,7 +4,7 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/js-kit" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/js-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/js-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/node/v/@greypan/js-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/js-kit\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/js-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/js-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/js-kit\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/node/v/@greypan/js-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/js-kit\" alt=\"License: MIT\"></a>" },
   {
     label: 'blockquote',
     children: [
@@ -144,13 +144,17 @@ const meta = [
     { label: 'li', content: "Imports from <code>@greypan/js-kit/utility-types</code> emit zero runtime JavaScript." }
     ]
   },
+  { label: 'h2', id: 'section-9', content: "Related packages" },
   {
-    label: 'blockquote',
+    label: 'ul',
     children: [
-    { label: 'p', content: "Looking for browser-specific helpers (storage, telemetry tracking, environment detection, DOM, files, clipboard, history)? See <a href=\"../browser-kit/README.md\"><code>@greypan/browser-kit</code></a>." }
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><code>@greypan/browser-kit</code></a> — Lightweight browser utilities for storage, telemetry, clipboard, files, and history." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/unplugin-web-components\"><code>@greypan/unplugin-web-components</code></a> — Vite and Webpack plugin for on-demand Web Component auto-imports." }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "License" },
+  { label: 'h2', id: 'section-10', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

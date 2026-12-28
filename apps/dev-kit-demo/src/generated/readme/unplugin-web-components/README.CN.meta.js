@@ -137,7 +137,17 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/html-injection.CN.md\">HTML 注入</a>：Vite <code>transformIndexHtml</code> 注入规则、忽略区域与边界说明" }
     ]
   },
-  { label: 'h2', id: 'section-11', content: "License" },
+  { label: 'h2', id: 'section-11', content: "相关包" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/deps-reload\"><code>@greypan/deps-reload</code></a> — 监听本地依赖构建产物变化并自动刷新页面的 Vite/Webpack 插件。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — 框架无关的 TypeScript 工具函数与可组合插件构建器。" }
+    ]
+  },
+  { label: 'h2', id: 'section-12', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

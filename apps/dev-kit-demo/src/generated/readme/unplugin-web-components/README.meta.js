@@ -137,7 +137,17 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/html-injection.md\">HTML injection</a>: Vite <code>transformIndexHtml</code> rules, ignored regions, and boundaries" }
     ]
   },
-  { label: 'h2', id: 'section-11', content: "License" },
+  { label: 'h2', id: 'section-11', content: "Related packages" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/deps-reload\"><code>@greypan/deps-reload</code></a> — Vite and Webpack dev-server plugin for auto-reloading local dependency builds." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — Framework-free TypeScript utilities and composable plugin builder." }
+    ]
+  },
+  { label: 'h2', id: 'section-12', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

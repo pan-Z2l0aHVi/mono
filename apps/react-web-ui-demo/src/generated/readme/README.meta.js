@@ -5,7 +5,7 @@
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/web-ui" },
   { label: 'p', content: "<img src=\"https://cdn.greypan.com/markdown/bo-transparent.png\" alt=\"web-ui-logo\" width=\"160\" />" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/v/@greypan/web-ui\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/dm/@greypan/web-ui\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/node/v/@greypan/web-ui\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/l/@greypan/web-ui\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/v/@greypan/web-ui\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/dm/@greypan/web-ui\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/web-ui\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/node/v/@greypan/web-ui\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><img src=\"https://img.shields.io/npm/l/@greypan/web-ui\" alt=\"License: MIT\"></a>" },
   { label: 'p', content: "English | <a href=\"./README.CN.md\">简体中文</a>" },
   { label: 'h2', id: 'section-2', content: "Live demos" },
   { label: 'img', src: "https://cdn.greypan.com/components-family-en.webp", alt: "overview", href: "https://greypan.com/mono/react-web-ui-demo" },
@@ -292,7 +292,18 @@ const meta = [
     { label: 'li', content: "<a href=\"https://github.com/pan-Z2l0aHVi/mono/blob/main/skills/greypan-ui/references/overlay-recipes.md\">overlay-recipes.md</a> provides code examples for controlled dialogs, drawers, grouped cards, mobile bottom sheets, context menus, and Vue versus React bindings." }
     ]
   },
-  { label: 'h2', id: 'section-22', content: "License" },
+  { label: 'h2', id: 'section-22', content: "Related packages" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/unplugin-web-components\"><code>@greypan/unplugin-web-components</code></a> — Vite and Webpack plugin for on-demand Web Component auto-imports." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/deps-reload\"><code>@greypan/deps-reload</code></a> — Vite and Webpack dev-server plugin for auto-reloading local dependency builds." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — Framework-free TypeScript utilities and composable plugin builder." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><code>@greypan/browser-kit</code></a> — Lightweight browser utilities for storage, telemetry, clipboard, files, and history." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin." }
+    ]
+  },
+  { label: 'h2', id: 'section-23', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

@@ -32,6 +32,13 @@ import { lucideSearch } from '@greypan/icons/lucide'
 1. 在 `packages/icons/package.json` 的 `devDependencies` 中添加 `@iconify-json/<set>`（通过工作区 `catalog:`）。
 2. 运行 `pnpm exec turbo build --filter=@greypan/icons` 生成 `dist/sets/<set>.{js,d.ts}` 与 `dist/index.{js,d.ts}`。
 
-## 许可证
+## 相关包
+
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。
+- [`@greypan/interweave-extension-sdk`](https://www.npmjs.com/package/@greypan/interweave-extension-sdk) — Interweave 扩展开发的 TypeScript SDK、宿主契约与主题 CSS token。
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+
+## License
 
 MIT

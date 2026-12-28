@@ -4,7 +4,7 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/browser-kit" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/browser-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/browser-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/node/v/@greypan/browser-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/browser-kit\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/browser-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/browser-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/browser-kit\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/node/v/@greypan/browser-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/browser-kit\" alt=\"License: MIT\"></a>" },
   {
     label: 'blockquote',
     children: [
@@ -146,13 +146,17 @@ const meta = [
     { label: 'li', content: "<code>defineHistoryNav()</code> is an idempotent singleton that tracks same-document navigation (<code>pushState</code>, <code>replaceState</code>, <code>popstate</code>, <code>hashchange</code>) in its own stack saved to <code>sessionStorage</code> (or memory if blocked), without touching <code>history.state</code>. Cross-document loads and <code>'reload'</code> detection are out of scope. Call <code>dispose()</code> to restore native <code>history.pushState</code> and <code>history.replaceState</code>." }
     ]
   },
+  { label: 'h2', id: 'section-9', content: "Related packages" },
   {
-    label: 'blockquote',
+    label: 'ul',
     children: [
-    { label: 'p', content: "Runtime-agnostic helpers such as <code>definePlugin</code>, <code>parseUrl</code>, <code>formatFileSize</code>, and <code>debounce</code> live in <a href=\"../js-kit/README.md\"><code>@greypan/js-kit</code></a>." }
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — Framework-free TypeScript utilities and composable plugin builder." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/deps-reload\"><code>@greypan/deps-reload</code></a> — Vite and Webpack dev-server plugin for auto-reloading local dependency builds." }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "License" },
+  { label: 'h2', id: 'section-10', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

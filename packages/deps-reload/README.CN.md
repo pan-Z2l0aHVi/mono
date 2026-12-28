@@ -109,6 +109,13 @@ Webpack 插件会把每个产物目录加入 `compilation.contextDependencies`�
 - [Vite](./docs/vite.CN.md)：模块图失效、防抖刷新机制与 monorepo `fs.allow`
 - [Webpack](./docs/webpack.CN.md)：`contextDependencies`、Dev Server 配置与 Vite 差异
 
+## 相关包
+
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — 轻量级浏览器工具库，覆盖存储、埋点上报、剪贴板、文件与历史导航。
+
 ## License
 
 MIT
