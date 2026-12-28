@@ -19,6 +19,7 @@ import {
 } from '@greypan/doc-demo-kit'
 import {
   findComponentRoute,
+  COMPONENT_SUBDOC_CATALOG,
   findComponentSubdoc,
   NAV_SECTIONS,
   type NavSectionId
@@ -384,7 +385,28 @@ export function Root() {
   const baseTitle =
     routeTitle === 'Home' ? '首页' : routeTitle === 'Components' ? '组件总览' : (routeTitle ?? '页面未找到')
   const resolvedTitle = `${baseTitle} · Web UI (React)`
+  const brandLogoWebpSrc = `${import.meta.env.BASE_URL}bo-transparent.webp`
   const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
+  const routeSeoInfo = (() => {
+    const origin = (import.meta.env.VITE_SITE_ORIGIN || 'https://greypan.com').trim().replace(/\/+$/, '')
+    const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+    const slug = pathname.replace(/^\/+/, '').replace(/\/+$/, '')
+    const subdocMatch = slug.match(/^components\/([^/]+)\/([^/]+)$/)
+    if (subdocMatch) {
+      const meta = COMPONENT_SUBDOC_CATALOG.find(item => item.slug === subdocMatch[2])
+      if (meta && meta.canonicalParent !== subdocMatch[1]) {
+        return {
+          canonicalUrl: `${origin}${base}components/${meta.canonicalParent}/${meta.slug}/`,
+          isAlias: true
+        }
+      }
+    }
+    return {
+      canonicalUrl: slug ? `${origin}${base}${slug}/` : `${origin}${base}home/`,
+      isAlias: false
+    }
+  })()
+  const { canonicalUrl, isAlias: isAliasRoute } = routeSeoInfo
 
   const themeAccentStyle: CSSProperties | undefined =
     themeAccent === DEFAULT_THEME_ACCENT
@@ -413,6 +435,42 @@ export function Root() {
   useEffect(() => {
     if (searchOpen) preferencesPopoverRef.current?.hide()
   }, [searchOpen])
+
+  useEffect(() => {
+    const existingCanonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!routeTitle) {
+      existingCanonical?.remove()
+    } else {
+      let canonicalLink = existingCanonical
+      if (!canonicalLink) {
+        canonicalLink = document.createElement('link')
+        canonicalLink.setAttribute('rel', 'canonical')
+        document.head.appendChild(canonicalLink)
+      }
+      canonicalLink.setAttribute('href', canonicalUrl)
+    }
+
+    let ogUrlMeta = document.head.querySelector<HTMLMetaElement>('meta[property="og:url"]')
+    if (!ogUrlMeta) {
+      ogUrlMeta = document.createElement('meta')
+      ogUrlMeta.setAttribute('property', 'og:url')
+      document.head.appendChild(ogUrlMeta)
+    }
+    ogUrlMeta.setAttribute('content', canonicalUrl)
+
+    let robotsMeta = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]')
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta')
+      robotsMeta.setAttribute('name', 'robots')
+      document.head.appendChild(robotsMeta)
+    }
+    robotsMeta.setAttribute(
+      'content',
+      routeTitle && !isAliasRoute
+        ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
+        : 'noindex,follow'
+    )
+  }, [canonicalUrl, isAliasRoute, routeTitle])
 
   return (
     <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
@@ -557,7 +615,16 @@ export function Root() {
                       aria-label={/* @wc-ignore */ 'Web UI · React'}
                       onClick={closeSidebar}
                     >
-                      <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                      <picture className="shrink-0">
+                        <source srcSet={brandLogoWebpSrc} type="image/webp" />
+                        <img
+                          src={brandLogoSrc}
+                          alt=""
+                          width={20}
+                          height={20}
+                          className="h-5 w-5 shrink-0 object-contain"
+                        />
+                      </picture>
                     </Link>
                   </web-ui-tooltip>
                 ) : (
@@ -567,7 +634,16 @@ export function Root() {
                     className={`${DEMO_FOCUS_RING_INSET_CLASS} flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-(--wui-color-text)`}
                     onClick={closeSidebar}
                   >
-                    <img src={brandLogoSrc} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                    <picture className="shrink-0">
+                      <source srcSet={brandLogoWebpSrc} type="image/webp" />
+                      <img
+                        src={brandLogoSrc}
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="h-5 w-5 shrink-0 object-contain"
+                      />
+                    </picture>
                     <span className="truncate">{/* @wc-ignore */ 'Web UI'}</span>
                     <span className="text-xs font-normal text-(--wui-color-text-secondary)">
                       {/* @wc-ignore */ 'React'}

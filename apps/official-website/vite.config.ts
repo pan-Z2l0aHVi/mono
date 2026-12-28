@@ -7,6 +7,7 @@ import {
   baseTestConfig,
   resolveAppLogLevel,
   resolveBuildEnv,
+  seoStaticPagesPlugin,
   testPorts,
   vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
@@ -18,6 +19,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
+
+import { createOfficialWebsiteSeoOptions } from './seo-config.ts'
 
 const { isVerbose } = resolveBuildEnv()
 const appDir = path.dirname(fileURLToPath(import.meta.url))
@@ -218,7 +221,8 @@ export default defineConfig(({ command, mode }) => ({
       compiler: true,
       exclude: [/\/node_modules\//, /\/packages\/[^/]+\/dist\//]
     }),
-    tailwindcss()
+    tailwindcss(),
+    seoStaticPagesPlugin(createOfficialWebsiteSeoOptions(undefined, process.env.GITHUB_BASE_PATH || '/'))
   ],
   base: process.env.GITHUB_BASE_PATH || '/',
   css: {

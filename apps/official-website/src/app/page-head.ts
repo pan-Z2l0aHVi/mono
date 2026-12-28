@@ -2,11 +2,14 @@ import { useEffect } from 'react'
 
 export const DEFAULT_SITE_DESCRIPTION = 'Official product websites for GreyPan apps and tools.'
 export const DEFAULT_SITE_ICON = `${import.meta.env.BASE_URL}favicon.svg`
+const DEFAULT_ROBOTS = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
 
 export interface PageHeadOptions {
   title: string
   description?: string
   icon?: string
+  canonicalPath?: string
+  noIndex?: boolean
 }
 
 function resolveIconType(href: string): string | undefined {
@@ -34,29 +37,69 @@ function removeLink(rel: string) {
   document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)?.remove()
 }
 
-function upsertMetaDescription(content: string) {
-  let meta = document.head.querySelector<HTMLMetaElement>('meta[name="description"]')
+function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
+  let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
   if (!meta) {
     meta = document.createElement('meta')
-    meta.name = 'description'
+    meta.setAttribute(attr, key)
     document.head.appendChild(meta)
   }
   meta.content = content
 }
 
+export function buildRuntimeCanonicalUrl(
+  canonicalPath?: string,
+  pathname: string = window.location.pathname,
+  baseUrl: string = import.meta.env.BASE_URL,
+  siteOrigin: string = import.meta.env.VITE_SITE_ORIGIN || 'https://greypan.com'
+): string {
+  const origin = siteOrigin.trim().replace(/\/+$/, '') || 'https://greypan.com'
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  const baseNoSlash = base === '/' ? '' : base.slice(0, -1)
+  let rawPath = canonicalPath
+  if (rawPath === undefined) {
+    if (pathname.startsWith(base)) {
+      rawPath = pathname.slice(base.length)
+    } else if (baseNoSlash && pathname === baseNoSlash) {
+      rawPath = ''
+    } else {
+      rawPath = pathname
+    }
+  }
+  const slug = rawPath.replace(/^\/+/, '').replace(/\/+$/, '')
+  return slug ? `${origin}${base}${slug}/` : `${origin}${base}`
+}
+
 /**
- * Sync per-product route metadata (`<title>`, `<meta name="description">`, and favicon)
- * so each sub-route under `src/pages/<product>/` owns its own browser identity while
- * falling back to site-level defaults when fields are omitted (e.g. 404).
+ * Sync per-product route metadata (`<title>`, `<meta name="description">`, canonical, robots,
+ * Open Graph / Twitter Card, and favicon) so each sub-route under `src/pages/<product>/` owns
+ * its own browser & SEO identity while falling back to site-level defaults when fields are omitted (e.g. 404).
  */
-export function usePageHead({ title, description, icon }: PageHeadOptions) {
+export function usePageHead({ title, description, icon, canonicalPath, noIndex }: PageHeadOptions) {
+  const resolvedDescription = description ?? DEFAULT_SITE_DESCRIPTION
+
   useEffect(() => {
     document.title = title
+    upsertMeta('property', 'og:title', title)
+    upsertMeta('name', 'twitter:title', title)
   }, [title])
 
   useEffect(() => {
-    upsertMetaDescription(description ?? DEFAULT_SITE_DESCRIPTION)
-  }, [description])
+    upsertMeta('name', 'description', resolvedDescription)
+    upsertMeta('property', 'og:description', resolvedDescription)
+    upsertMeta('name', 'twitter:description', resolvedDescription)
+  }, [resolvedDescription])
+
+  useEffect(() => {
+    upsertMeta('name', 'robots', noIndex ? 'noindex,follow' : DEFAULT_ROBOTS)
+    if (noIndex) {
+      removeLink('canonical')
+    } else {
+      const canonicalUrl = buildRuntimeCanonicalUrl(canonicalPath)
+      upsertLink('canonical', canonicalUrl)
+      upsertMeta('property', 'og:url', canonicalUrl)
+    }
+  }, [canonicalPath, noIndex])
 
   useEffect(() => {
     const resolvedIcon = icon ?? DEFAULT_SITE_ICON

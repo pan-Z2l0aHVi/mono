@@ -4,13 +4,14 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
+  createHttp2CodeSplitting,
   devHttpsPlugin,
   iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
-  testPorts,
-  vendorCodeSplittingGroups
+  seoStaticPagesPlugin,
+  testPorts
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -22,6 +23,8 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
 import { wuchale } from 'wuchale/vite'
+
+import { createVueWebUiSeoOptions } from './seo-config.ts'
 
 // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
@@ -45,6 +48,7 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 ]
 
 const { isVerbose } = resolveBuildEnv()
+const base = process.env.GITHUB_BASE_PATH || '/'
 
 export default defineConfig(({ command, mode }) => ({
   logLevel: resolveAppLogLevel(command, mode),
@@ -55,15 +59,11 @@ export default defineConfig(({ command, mode }) => ({
     reportCompressedSize: isVerbose,
     rolldownOptions: {
       output: {
-        codeSplitting: {
-          groups: [
-            ...webUiCodeSplittingGroups(),
-            ...vendorCodeSplittingGroups({
-              framework: 'vue',
-              thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue']
-            })
-          ]
-        }
+        codeSplitting: createHttp2CodeSplitting({
+          framework: 'vue',
+          thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue'],
+          webUiGroups: webUiCodeSplittingGroups()
+        })
       }
     }
   },
@@ -207,11 +207,12 @@ export default defineConfig(({ command, mode }) => ({
     ]),
     tailwindcss(),
     preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
+    seoStaticPagesPlugin(createVueWebUiSeoOptions(undefined, base)),
     // dev/preview 用本机 mkcert 证书提供 HTTPS；测试档在证书存在时沿用同一份配置，
     // CI 没有本机证书时才回退 HTTP。准备步骤见 docs/agents/environment.md。
     devHttpsPlugin()
   ],
-  base: process.env.GITHUB_BASE_PATH || '/',
+  base,
   css: {
     transformer: 'lightningcss'
   },

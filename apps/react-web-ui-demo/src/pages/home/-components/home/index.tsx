@@ -560,14 +560,17 @@ function Home() {
     <div className="max-w-4xl mx-auto py-8 sm:py-12 flex flex-col items-center text-center">
       <div className="group relative mb-7">
         <div className="absolute -inset-1.5 rounded-[34px] bg-linear-to-tr from-[#d96bd9] via-[#9076f5] to-[#4e7ef5] opacity-35 blur-xl transition-opacity duration-[calc(var(--wui-duration-focus,200ms)*2.5)] group-hover:opacity-65 motion-reduce:transition-none sm:rounded-[38px]"></div>
-        <img
-          src={`${import.meta.env.BASE_URL}bo-transparent.png`}
-          alt={LOGO_ALT}
-          width={144}
-          height={144}
-          fetchPriority="high"
-          className="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
-        />
+        <picture className="relative block">
+          <source srcSet={`${import.meta.env.BASE_URL}bo-transparent.webp`} type="image/webp" />
+          <img
+            src={`${import.meta.env.BASE_URL}bo-transparent.png`}
+            alt={LOGO_ALT}
+            width={144}
+            height={144}
+            fetchPriority="high"
+            className="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
+          />
+        </picture>
       </div>
 
       <h1 className="text-[32px] font-bold tracking-tight text-(--wui-color-text) mb-4 text-balance">{PRODUCT_NAME}</h1>

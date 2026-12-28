@@ -16,7 +16,12 @@ import {
   webUiLayoutAriaLabels,
   scrollActiveSidebarLink
 } from '@greypan/doc-demo-kit'
-import { findComponentRoute, findComponentSubdoc, NAV_SECTIONS } from '@greypan/doc-demo-kit/web-ui-catalog'
+import {
+  COMPONENT_SUBDOC_CATALOG,
+  findComponentRoute,
+  findComponentSubdoc,
+  NAV_SECTIONS
+} from '@greypan/doc-demo-kit/web-ui-catalog'
 import { lucideLanguages, lucideMoon, lucideSun, lucideSunMoon, lucideX } from '@greypan/icons/lucide'
 import { octiconMarkGithub24 } from '@greypan/icons/octicon'
 import type { WebUiEvent, WebUiLayout, WebUiSelect } from '@greypan/web-ui'
@@ -134,7 +139,40 @@ const shellLayout = ref<WebUiLayout | null>(null)
 const route = useRoute()
 const router = useRouter()
 
+const brandLogoWebpSrc = `${import.meta.env.BASE_URL}bo-transparent.webp`
 const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
+const isKnownRoute = computed(() => {
+  if (route.meta.title) return true
+  const slug =
+    'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
+  const subdoc = 'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+  if (slug && subdoc) return Boolean(findComponentSubdoc(slug, subdoc))
+  if (slug) return Boolean(findComponentRoute(slug))
+  return false
+})
+const DEFAULT_ROBOTS = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
+const SITE_ORIGIN = (import.meta.env.VITE_SITE_ORIGIN || 'https://greypan.com').trim().replace(/\/+$/, '')
+const routeSeoInfo = computed(() => {
+  const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  const componentSlug =
+    'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
+  const subdocSlug =
+    'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+  if (componentSlug && subdocSlug) {
+    const meta = COMPONENT_SUBDOC_CATALOG.find(item => item.slug === subdocSlug)
+    if (meta && meta.canonicalParent !== componentSlug) {
+      return {
+        canonicalUrl: `${SITE_ORIGIN}${base}components/${meta.canonicalParent}/${meta.slug}/`,
+        isAlias: true
+      }
+    }
+  }
+  const slug = route.path.replace(/^\/+/, '').replace(/\/+$/, '')
+  return {
+    canonicalUrl: slug ? `${SITE_ORIGIN}${base}${slug}/` : `${SITE_ORIGIN}${base}home/`,
+    isAlias: false
+  }
+})
 
 useHead({
   title: () => {
@@ -153,8 +191,25 @@ useHead({
     }
     return currentLocale.value === 'en' ? 'Page Not Found' : '页面未找到'
   },
-  titleTemplate: title => (title ? `${title} · Web UI (Vue)` : 'Web UI (Vue)')
+  titleTemplate: title => (title ? `${title} · Web UI (Vue)` : 'Web UI (Vue)'),
+  link: () => (isKnownRoute.value ? [{ rel: 'canonical', href: routeSeoInfo.value.canonicalUrl }] : []),
+  meta: [
+    { property: 'og:url', content: () => routeSeoInfo.value.canonicalUrl },
+    {
+      name: 'robots',
+      content: () => (isKnownRoute.value && !routeSeoInfo.value.isAlias ? DEFAULT_ROBOTS : 'noindex,follow')
+    }
+  ]
 })
+watch(
+  isKnownRoute,
+  known => {
+    if (!known && typeof document !== 'undefined') {
+      document.head.querySelector('link[rel="canonical"]')?.remove()
+    }
+  },
+  { immediate: true }
+)
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 
 const expandedGroups = ref<Record<string, boolean>>({})
@@ -364,7 +419,10 @@ onUnmounted(() => {
                 aria-label="Web UI · Vue"
                 @click="closeSidebar"
               >
-                <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+                <picture class="shrink-0"
+                  ><source :srcset="brandLogoWebpSrc" type="image/webp" />
+                  <img :src="brandLogoSrc" alt="" width="20" height="20" class="h-5 w-5 shrink-0 object-contain"
+                /></picture>
               </RouterLink>
             </web-ui-tooltip>
             <RouterLink
@@ -377,7 +435,10 @@ onUnmounted(() => {
               ]"
               @click="closeSidebar"
             >
-              <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              <picture class="shrink-0"
+                ><source :srcset="brandLogoWebpSrc" type="image/webp" />
+                <img :src="brandLogoSrc" alt="" width="20" height="20" class="h-5 w-5 shrink-0 object-contain"
+              /></picture>
               <span class="truncate">Web UI</span>
               <span class="text-xs font-normal text-(--wui-color-text-secondary)">Vue</span>
             </RouterLink>
