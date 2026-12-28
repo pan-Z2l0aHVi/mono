@@ -8,11 +8,13 @@ Standalone interactive web demo for [`apps/interweave`](../interweave), built fo
 
 - Reuses `apps/interweave/frontend/src` directly at build time with zero writes to `apps/interweave/frontend/`.
 - Replaces Wails desktop runtime services (`@/services/library`, `@/services/settings`, `@/services/runtime`, and `@wailsio/runtime`) with pure browser in-memory implementations and silent no-op stubs, while letting upstream `services/extensions`, `services/menu/*`, and generated Go `bindings/*` pass through directly via `hasWailsRuntime() === false`.
-- Ships curated sample media backed by Cloudflare R2 (`https://cdn.greypan.com/interweave/samples/`) and a deterministic TypeScript universe layout generator (`src/data/map-layout.ts`) so `/library`, `/gallery`, `/map`, and preview drawers work standalone without Go or Wails.
+- Ships curated sample media backed by Cloudflare R2 (`https://cdn.greypan.com/interweave/samples/`) and a WebAssembly build of the desktop app's Go `maplayout` (`apps/interweave/backend/library/core/maplayout`, compiled by `scripts/build-wasm.mjs` into `src/generated/maplayout.wasm`) so `/library`, `/gallery`, `/map`, and preview drawers work standalone without a Wails backend and share the exact same star-map layout algorithm as the desktop app.
 - Uses Cloudflare Images WebP transforms (`width=<tier>,quality=95,format=webp`) for gallery/list thumbnails and adaptive width tiers, while detail and full-screen previews keep requesting the original R2 image URL.
 - Supports initial theme and language synchronization via query string (`?theme=light|dark&lang=zh-CN|en`) and `postMessage` (`{ type: 'interweave-demo:settings', theme, lang }`).
 
 ## Scripts
+
+Requires the repository Go toolchain (`mise install`) because the map layout WASM is built from `apps/interweave/backend/library/core/maplayout`. The `dev`, `build`, `typecheck`, and `test` package scripts rebuild it automatically; if you run a single Vite+ spec directly, run `node scripts/build-wasm.mjs` once first.
 
 ```bash
 pnpm dev:interweave-demo

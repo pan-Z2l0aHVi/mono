@@ -36,6 +36,8 @@
   "words": [
     "UIAI",
     "adrs",
+    "barycenter",
+    "barycenters",
     "wght",
     "punct",
     "unacked",
@@ -109,6 +111,8 @@
     "GOCACHE",
     "gocache",
     "GOARCH",
+    "GOROOT",
+    "buildvcs",
     "gpgsign",
     "ACMR",
     "ACMRD",

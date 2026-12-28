@@ -240,20 +240,21 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		sys.coreAngularSpeed = 0
 		return
 	}
-	maxRaw := 0.0
-	for _, node := range nodes {
-		if node.rawOmega > maxRaw {
-			maxRaw = node.rawOmega
-		}
-	}
-	targetRoot := 0.045 + hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*0.065
+	targetRoot := coreMinAngularSpeed +
+		hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
 	scale := targetRoot / root.rawOmega
-	if maxRaw > 0 && maxRaw*scale > hierarchyMaxNodeOmega {
-		scale = hierarchyMaxNodeOmega / maxRaw
-	}
 	spin := spinDirection(sys.minTagID + ":system-spin")
+	// 根层落在设计区间；内层按深度放大周期对比（同层同步、内快外慢），
+	// 更贴近真实层级多星系统的轨道周期差，并限制最大角速度避免视觉失控。
 	for _, node := range nodes {
-		node.angularSpeed = node.rawOmega * scale * spin
+		speed := node.rawOmega * scale
+		if node.depth > 0 {
+			speed *= math.Pow(hierarchyDepthContrast, float64(node.depth))
+		}
+		if speed > hierarchyMaxNodeOmega {
+			speed = hierarchyMaxNodeOmega
+		}
+		node.angularSpeed = speed * spin
 	}
 	sys.coreAngularSpeed = root.angularSpeed
 }

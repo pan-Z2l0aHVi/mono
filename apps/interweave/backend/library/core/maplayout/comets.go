@@ -52,7 +52,7 @@ func layoutComets(
 
 	starTree := newCircleBVH(len(out.Stars) * 2)
 	for i, st := range out.Stars {
-		req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
+		req := starVisualRadius(st.Radius) + cometVisualRadius + minBodyClearance
 		starTree.insert(st.X, st.Y, req, i)
 	}
 	bucketTree := newCircleBVH(len(systemBuckets) * 2)
@@ -130,7 +130,7 @@ func layoutComets(
 			minClear := math.Inf(1)
 			starTree.query(cx, cy, 0, func(item int) bool {
 				st := out.Stars[item]
-				req := st.Radius*starVisualHaloFactor + cometVisualRadius + minBodyClearance
+				req := starVisualRadius(st.Radius) + cometVisualRadius + minBodyClearance
 				dx := cx - st.X
 				dy := cy - st.Y
 				distSq := dx*dx + dy*dy

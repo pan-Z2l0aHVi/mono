@@ -298,7 +298,7 @@ func TestComputeUniverse_ZeroOverlapAndInvariants(t *testing.T) {
 		for _, s := range res.Stars {
 			sp := starPos[s.TagID]
 			sx, sy := sp[0], sp[1]
-			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius, visR: s.Radius * starVisualHaloFactor, sys: s.SystemID, star: true})
+			bodies = append(bodies, body{id: s.TagID, x: sx, y: sy, r: s.Radius, visR: starVisualRadius(s.Radius), sys: s.SystemID, star: true})
 		}
 		for _, p := range res.Planets {
 			var theta float64

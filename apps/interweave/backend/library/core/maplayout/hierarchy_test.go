@@ -97,7 +97,7 @@ func findSystemWithStars(res *UniverseLayout, minStars int) StarSystemLayout {
 	return StarSystemLayout{}
 }
 
-func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
+func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 	tags := tagList(8)
 	stars, resources := exclusiveStarInput(tags, 2)
 	// 相邻对 + 三元组 + 全体共享，保证 8 颗恒星进入同一连通系统且在各层级产生 LCA 行星。
@@ -153,8 +153,10 @@ func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
 
 	// 树平衡：叶子深度差 ≤ 1，且所有内部节点左右子树结构完整。
 	leafDepths := make([]int, 0, 8)
+	depthByID := make(map[string]int, len(nodes))
 	var walk func(nodeID string, depth int)
 	walk = func(nodeID string, depth int) {
+		depthByID[nodeID] = depth
 		node := byID[nodeID]
 		if node.Kind == "leaf" {
 			leafDepths = append(leafDepths, depth)
@@ -197,8 +199,15 @@ func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
 		t.Fatalf("hierarchy not height-balanced: depths %v", leafDepths)
 	}
 
-	var keplerConst float64
 	const relTol = 1e-9
+	rootLeft, rootRight := byID[root.LeftID], byID[root.RightID]
+	rootDist := math.Hypot(rootLeft.LocalX-rootRight.LocalX, rootLeft.LocalY-rootRight.LocalY)
+	rootOrbitMass := rootLeft.Mass + rootRight.Mass
+	rootRawOmega := math.Sqrt(rootOrbitMass / (rootDist * rootDist * rootDist))
+	if absRootSpeed := math.Abs(root.AngularSpeed); absRootSpeed < coreMinAngularSpeed-1e-9 ||
+		absRootSpeed > coreMaxAngularSpeed+1e-9 {
+		t.Fatalf("root angular speed %f out of [%f, %f]", absRootSpeed, coreMinAngularSpeed, coreMaxAngularSpeed)
+	}
 	starByTag := make(map[string]StarLayout, len(res.Stars))
 	for _, s := range res.Stars {
 		starByTag[s.TagID] = s
@@ -218,6 +227,9 @@ func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
 			if node.X != star.X || node.Y != star.Y {
 				t.Fatalf("leaf %s world pos (%f,%f) != star (%f,%f)", node.ID, node.X, node.Y, star.X, star.Y)
 			}
+			if node.AngularSpeed != 0 {
+				t.Fatalf("leaf %s angular speed %f should be 0", node.ID, node.AngularSpeed)
+			}
 			continue
 		}
 		left, right := byID[node.LeftID], byID[node.RightID]
@@ -236,11 +248,17 @@ func TestHierarchyBalancedTreeMassAndKeplerInvariants(t *testing.T) {
 			t.Fatalf("node %s child separation=%f want=%f", node.ID, dist, wantDist)
 		}
 		orbitMass := left.Mass + right.Mass
-		k := node.AngularSpeed * node.AngularSpeed * dist * dist * dist / orbitMass
-		if keplerConst == 0 {
-			keplerConst = k
-		} else if math.Abs(k-keplerConst) > relTol*math.Abs(keplerConst) {
-			t.Fatalf("node %s Kepler invariant %g != %g", node.ID, k, keplerConst)
+		rawOmega := math.Sqrt(orbitMass / (dist * dist * dist))
+		wantSpeed := math.Abs(root.AngularSpeed) * (rawOmega / rootRawOmega) *
+			math.Pow(hierarchyDepthContrast, float64(depthByID[node.ID]))
+		if wantSpeed > hierarchyMaxNodeOmega {
+			wantSpeed = hierarchyMaxNodeOmega
+		}
+		if math.Abs(math.Abs(node.AngularSpeed)-wantSpeed) > relTol*math.Max(1, wantSpeed) {
+			t.Fatalf("node %s angular speed %f want %f (rawKepler*contrast^depth)", node.ID, node.AngularSpeed, wantSpeed)
+		}
+		if node.AngularSpeed*root.AngularSpeed <= 0 {
+			t.Fatalf("node %s angular speed %f spin mismatch root %f", node.ID, node.AngularSpeed, root.AngularSpeed)
 		}
 		if step := math.Abs(node.AngularSpeed) / 60.0; step > 0.105 {
 			t.Fatalf("node %s 60Hz phase step %f exceeds safe bound", node.ID, step)

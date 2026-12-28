@@ -25,6 +25,14 @@ export interface CanvasThemePalette {
   gravityMacro: string
   gravityMeso: string
   gravityDim: string
+  hierarchyOrbit: string
+  hierarchyOrbitActive: string
+  hierarchyLinkActive: string
+  hierarchyBarycenter: string
+  hierarchyBarycenterActive: string
+  hierarchyBarycenterRoot: string
+  hierarchyBarycenterRootActive: string
+  hierarchyBarycenterDot: string
   cometBody: string
   cometBodyFg: string
   cometTail: string
@@ -361,6 +369,14 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     gravityMacro: 'rgba(98, 108, 140, 0.16)',
     gravityMeso: 'rgba(116, 126, 156, 0.11)',
     gravityDim: 'rgba(120, 126, 148, 0.05)',
+    hierarchyOrbit: 'rgba(98, 108, 140, 0.16)',
+    hierarchyOrbitActive: 'rgba(59, 113, 232, 0.46)',
+    hierarchyLinkActive: 'rgba(59, 113, 232, 0.42)',
+    hierarchyBarycenter: 'rgba(98, 108, 140, 0.28)',
+    hierarchyBarycenterActive: 'rgba(44, 95, 212, 0.58)',
+    hierarchyBarycenterRoot: 'rgba(60, 78, 120, 0.5)',
+    hierarchyBarycenterRootActive: 'rgba(28, 82, 196, 0.68)',
+    hierarchyBarycenterDot: '#ffffff',
     cometBody: '#84c6fa',
     cometBodyFg: '#ffffff',
     cometTail: 'rgba(128, 198, 252, 0.56)',
@@ -384,6 +400,14 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     gravityMacro: 'rgba(192, 206, 245, 0.30)',
     gravityMeso: 'rgba(192, 206, 245, 0.22)',
     gravityDim: 'rgba(176, 188, 226, 0.08)',
+    hierarchyOrbit: 'rgba(192, 206, 245, 0.19)',
+    hierarchyOrbitActive: 'rgba(138, 186, 255, 0.56)',
+    hierarchyLinkActive: 'rgba(138, 186, 255, 0.5)',
+    hierarchyBarycenter: 'rgba(170, 186, 224, 0.3)',
+    hierarchyBarycenterActive: 'rgba(164, 196, 244, 0.62)',
+    hierarchyBarycenterRoot: 'rgba(200, 214, 242, 0.55)',
+    hierarchyBarycenterRootActive: 'rgba(196, 216, 248, 0.76)',
+    hierarchyBarycenterDot: '#dbe5fa',
     cometBody: '#9ad2ff',
     cometBodyFg: '#0f172a',
     cometTail: 'rgba(154, 212, 255, 0.58)',

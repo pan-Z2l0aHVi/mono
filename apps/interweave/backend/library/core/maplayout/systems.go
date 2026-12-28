@@ -67,7 +67,7 @@ func layoutExclusiveOrbits(stars []*starWork) {
 		sort.Slice(sw.exclusivePlanets, func(i, j int) bool {
 			return compareResourceOrder(sw.exclusivePlanets[i], sw.exclusivePlanets[j])
 		})
-		starVisR := sw.radius * starVisualHaloFactor
+		starVisR := starVisualRadius(sw.radius)
 		minEnv := starVisR + labelSafeBand + 20.0
 		if len(sw.exclusivePlanets) == 0 {
 			sw.envRadius = minEnv
