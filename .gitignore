@@ -82,6 +82,8 @@ stats.html
 report.html
 *.tsbuildinfo
 *.metadata.json
+# interweave-demo 从 Go maplayout 编译的 WASM 生成物（apps/interweave-demo/scripts/build-wasm.mjs）
+apps/interweave-demo/src/generated/
 
 # -----------------------------------------------------------------------------
 # 7. 工具链缓存

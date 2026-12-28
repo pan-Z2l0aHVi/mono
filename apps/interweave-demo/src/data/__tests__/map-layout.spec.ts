@@ -7,9 +7,9 @@ import { buildBridgeResources, buildLocalMapPage, buildUniverseDTO } from '../ma
 import { createInitialDemoResources } from '../resources'
 
 describe('map-layout', () => {
-  it('satisfies all map-engine geometric and topological invariants', () => {
+  it('satisfies all map-engine geometric and topological invariants', async () => {
     const resources = createInitialDemoResources()
-    const dto = buildUniverseDTO(resources)
+    const dto = await buildUniverseDTO(resources)
 
     expect(dto.systems.length).toBeGreaterThan(0)
     expect(dto.stars.length).toBeGreaterThan(0)
@@ -22,12 +22,12 @@ describe('map-layout', () => {
     expect(dto.systems_envelope_radius).toBeGreaterThanOrEqual(maxSystemReach)
 
     // Topology hash must be deterministic for identical input and change when tag topology changes.
-    const repeatedDto = buildUniverseDTO(createInitialDemoResources())
+    const repeatedDto = await buildUniverseDTO(createInitialDemoResources())
     expect(dto.topology_hash).toBe(repeatedDto.topology_hash)
     const mutatedResources = createInitialDemoResources().map((res, idx) =>
       idx === 0 ? Object.assign({}, res, { tags: [] }) : res
     )
-    const mutatedDto = buildUniverseDTO(mutatedResources)
+    const mutatedDto = await buildUniverseDTO(mutatedResources)
     expect(mutatedDto.topology_hash).not.toBe(dto.topology_hash)
 
     const starMap = new Map(dto.stars.map(s => [s.tag_id, s]))
@@ -73,5 +73,189 @@ describe('map-layout', () => {
     expect(bridge.tag_a.id).toBe('tag-design')
     expect(bridge.tag_b.id).toBe('tag-visual')
     expect(bridge.total).toBeGreaterThan(0)
+  })
+})
+
+type NodeDTO = Awaited<ReturnType<typeof buildUniverseDTO>>['nodes'][number]
+
+function nodeAncestorPath(byId: Map<string, NodeDTO>, nodeId: string): string[] {
+  const path: string[] = []
+  let cursor: string | undefined = nodeId
+  while (cursor) {
+    const node = byId.get(cursor)
+    if (!node) break
+    path.push(node.id)
+    cursor = node.parent_id || undefined
+  }
+  return path
+}
+
+function lcaOfNodes(byId: Map<string, NodeDTO>, a: string, b: string): string {
+  const pa = nodeAncestorPath(byId, a).reverse()
+  const pb = nodeAncestorPath(byId, b).reverse()
+  let lca = ''
+  for (let i = 0; i < pa.length && i < pb.length; i += 1) {
+    if (pa[i] !== pb[i]) break
+    lca = pa[i]!
+  }
+  return lca
+}
+
+describe('map-layout hierarchy parity with Go maplayout', () => {
+  it('emits a balanced mass-weighted hierarchy with LCA-anchored planets for every multi-star system', async () => {
+    const resources = createInitialDemoResources()
+    const dto = await buildUniverseDTO(resources)
+    const multiStarSystems = dto.systems.filter(sys => sys.multi_star)
+    expect(multiStarSystems.length).toBeGreaterThan(0)
+    expect(dto.nodes.length).toBeGreaterThan(0)
+
+    const starById = new Map(dto.stars.map(star => [star.tag_id, star]))
+    const nodesBySystem = new Map<number, Map<string, NodeDTO>>()
+    for (const sys of dto.systems) {
+      const nodes = dto.nodes.filter(node => node.system_id === sys.id)
+      nodesBySystem.set(sys.id, new Map(nodes.map(node => [node.id, node])))
+      expect(nodes.length).toBe(sys.multi_star ? 2 * sys.star_ids.length - 1 : 1)
+    }
+
+    for (const sys of multiStarSystems) {
+      const byId = nodesBySystem.get(sys.id)!
+      const roots = [...byId.values()].filter(node => node.parent_id === '')
+      expect(roots.length).toBe(1)
+      const root = roots[0]!
+      expect(root.kind).toBe('cluster')
+      expect(Math.abs(root.angular_speed)).toBeGreaterThan(0)
+      expect(root.angular_speed).toBeCloseTo(sys.core_angular_speed, 9)
+
+      const leafDepths: number[] = []
+      const walk = (node: NodeDTO, depth: number): void => {
+        if (node.kind === 'leaf') {
+          leafDepths.push(depth)
+          return
+        }
+        const left = byId.get(node.left_id)
+        const right = byId.get(node.right_id)
+        expect(left).toBeDefined()
+        expect(right).toBeDefined()
+        expect(left!.parent_id).toBe(node.id)
+        expect(right!.parent_id).toBe(node.id)
+        walk(left!, depth + 1)
+        walk(right!, depth + 1)
+      }
+      walk(root, 0)
+      expect(leafDepths.length).toBe(sys.star_ids.length)
+      expect(Math.max(...leafDepths) - Math.min(...leafDepths)).toBeLessThanOrEqual(1)
+
+      const nodes = [...byId.values()]
+      for (const node of nodes.filter(node => node.kind === 'leaf')) {
+        const star = starById.get(node.star_id)!
+        expect(star).toBeDefined()
+        expect(star.node_id).toBe(node.id)
+        expect(star.x).toBeCloseTo(node.x, 6)
+        expect(star.y).toBeCloseTo(node.y, 6)
+        expect(star.local_x).toBeCloseTo(node.x - sys.center_x, 6)
+        expect(star.local_y).toBeCloseTo(node.y - sys.center_y, 6)
+      }
+
+      const keplerConstants: number[] = []
+      for (const node of nodes.filter(node => node.kind !== 'leaf')) {
+        const left = byId.get(node.left_id)!
+        const right = byId.get(node.right_id)!
+        expect(Math.abs(left.mass * left.local_x + right.mass * right.local_x)).toBeLessThan(1e-6)
+        expect(Math.abs(left.mass * left.local_y + right.mass * right.local_y)).toBeLessThan(1e-6)
+        const distance = Math.hypot(left.local_x - right.local_x, left.local_y - right.local_y)
+        expect(distance).toBeCloseTo(left.envelope_radius + right.envelope_radius + 32, 6)
+        const orbitMass = left.mass + right.mass
+        const k = (node.angular_speed * node.angular_speed * distance * distance * distance) / orbitMass
+        keplerConstants.push(k)
+        expect(Math.abs(node.angular_speed) / 60).toBeLessThanOrEqual(0.105)
+      }
+      expect(keplerConstants.length).toBeGreaterThan(0)
+      const keplerConst = keplerConstants[0]!
+      for (const k of keplerConstants) {
+        expect(Math.abs(k - keplerConst)).toBeLessThanOrEqual(1e-7 * Math.abs(keplerConst))
+      }
+    }
+
+    for (const planet of dto.planets.filter(planet => !planet.shared)) {
+      const byId = nodesBySystem.get(planet.system_id)!
+      expect(planet.anchor_node_id).toBe(`star:${planet.star_ids[0]}`)
+      expect(byId.get(planet.anchor_node_id)?.kind).toBe('leaf')
+    }
+    for (const planet of dto.planets.filter(planet => planet.shared)) {
+      const byId = nodesBySystem.get(planet.system_id)!
+      let expectedAnchor = `star:${planet.star_ids[0]}`
+      for (const starId of planet.star_ids.slice(1)) {
+        expectedAnchor = lcaOfNodes(byId, expectedAnchor, `star:${starId}`)
+      }
+      expect(planet.anchor_node_id).toBe(expectedAnchor)
+      expect(byId.get(planet.anchor_node_id)?.kind).toBe('cluster')
+    }
+
+    const repeated = await buildUniverseDTO(createInitialDemoResources())
+    expect(repeated.nodes).toEqual(dto.nodes)
+  })
+
+  it('rotates multi-star systems along hierarchy nodes instead of freezing stars', async () => {
+    const dto = await buildUniverseDTO(createInitialDemoResources())
+    const renderUniverse = toRenderUniverse(dto)
+    const dt = 0.5
+    const atZero = evaluateUniversePositions(renderUniverse, 0)
+    const atLater = evaluateUniversePositions(renderUniverse, dt)
+
+    for (const star of dto.stars) {
+      const pos = atZero.stars.get(star.tag_id)!
+      expect(pos.x).toBeCloseTo(star.x, 6)
+      expect(pos.y).toBeCloseTo(star.y, 6)
+    }
+
+    const multiStarSystems = dto.systems.filter(sys => sys.multi_star)
+    const distinctDeltaSystems: number[] = []
+    for (const sys of multiStarSystems) {
+      const byId = new Map(dto.nodes.filter(node => node.system_id === sys.id).map(node => [node.id, node] as const))
+      const root = [...byId.values()].find(node => node.parent_id === '')!
+      const sysZero = atZero.systems.get(sys.id)!
+      const sysLater = atLater.systems.get(sys.id)!
+      const angularDeltas: number[] = []
+      const rootChildDeltas: number[] = []
+      for (const starId of sys.star_ids) {
+        const p0 = atZero.stars.get(starId)!
+        const p1 = atLater.stars.get(starId)!
+        const v0x = p0.x - sysZero.x
+        const v0y = p0.y - sysZero.y
+        const v1x = p1.x - sysLater.x
+        const v1y = p1.y - sysLater.y
+        expect(Math.hypot(v1x - v0x, v1y - v0y)).toBeGreaterThan(0.5)
+        let delta = Math.atan2(v1y, v1x) - Math.atan2(v0y, v0x)
+        while (delta > Math.PI) delta -= 2 * Math.PI
+        while (delta < -Math.PI) delta += 2 * Math.PI
+        angularDeltas.push(delta)
+        const leaf = byId.get(`star:${starId}`)!
+        if (leaf.parent_id === root.id) {
+          rootChildDeltas.push(delta)
+        }
+      }
+      for (const delta of rootChildDeltas) {
+        expect(delta).toBeCloseTo(root.angular_speed * dt, 6)
+      }
+      if (sys.star_ids.length >= 3) {
+        const spread = Math.max(...angularDeltas) - Math.min(...angularDeltas)
+        if (spread > 1e-4) distinctDeltaSystems.push(sys.id)
+      }
+    }
+    expect(distinctDeltaSystems.length).toBeGreaterThan(0)
+  })
+
+  it('spreads same-system planet angular speeds across a 20x dynamic range', async () => {
+    const dto = await buildUniverseDTO(createInitialDemoResources())
+    let checkedSystems = 0
+    for (const sys of dto.systems) {
+      const speeds = dto.planets
+        .filter(planet => planet.system_id === sys.id)
+        .map(planet => Math.abs(planet.orbit.angular_speed))
+      if (speeds.length < 2) continue
+      checkedSystems += 1
+      expect(Math.max(...speeds) / Math.min(...speeds)).toBeCloseTo(20, 5)
+    }
+    expect(checkedSystems).toBeGreaterThan(0)
   })
 })

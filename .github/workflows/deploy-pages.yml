@@ -31,11 +31,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pages 部署只需要 JavaScript 工具链，避免在 Ubuntu 部署 runner 上
-      # 编译 Wails 平台专属 CLI。
+      # Pages 部署只需要 JavaScript 工具链 + Go（把 apps/interweave 的 maplayout 编译成
+      # interweave-demo 使用的 WASM），避免在 Ubuntu 部署 runner 上编译 Wails 平台专属 CLI。
       - uses: ./.github/actions/setup-deps
         with:
-          mise-install: 'node pnpm'
+          mise-install: 'node pnpm go'
 
       - name: Build demo apps
         env:

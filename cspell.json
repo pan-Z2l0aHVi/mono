@@ -109,6 +109,8 @@
     "GOCACHE",
     "gocache",
     "GOARCH",
+    "GOROOT",
+    "buildvcs",
     "gpgsign",
     "ACMR",
     "ACMRD",
