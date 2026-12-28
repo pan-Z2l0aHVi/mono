@@ -1,17 +1,17 @@
-# 令牌角色、海拔关系与样式入口
+# CSS 变量、背景层级与样式接线
 
-> 唯一权威源：`packages/web-ui/src/components/theme/style.css` 及各组件 `style.css`。本文件只记录**令牌角色、层级极性与接线方式**，不复抄具体色值、像素或时长字面量；取值一律以源码为准。
+具体色值、像素和时长都在 `packages/web-ui/src/components/theme/style.css` 和各组件 `style.css` 里。本文件只写变量用途、背景层级顺序和样式接线方法，不抄写具体数值。
 
-## 1. Tailwind v4 最小 `global.css` 接线
+## 1. Tailwind v4 最小 `global.css` 配置
 
 ```css
 @import 'tailwindcss';
 @import '@greypan/web-ui/classes.css' layer(components);
 
-/* 绑定 web-ui-theme 派生的 resolved-appearance，确保应用内手动切换亮/暗同步生效 */
+/* 绑定 web-ui-theme 算出的 resolved-appearance，手动切亮暗主题时同步生效 */
 @custom-variant dark (&:where(web-ui-theme[resolved-appearance='dark'], web-ui-theme[resolved-appearance='dark'] *));
 
-/* 同时响应应用内 motion="reduced" 与系统 prefers-reduced-motion */
+/* 同时响应应用内 motion="reduced" 和系统 prefers-reduced-motion */
 @custom-variant motion-reduce {
   &:where(web-ui-theme[motion='reduced'], web-ui-theme[motion='reduced'] *) {
     @slot;
@@ -22,59 +22,80 @@
   }
 }
 
-/* 可选：仅匹配 web-ui-layout[mobile] 及其后代；同级 Dialog/Drawer 请由宿主 JS mobile 状态驱动 */
+/* 可选：只匹配 web-ui-layout[mobile] 和它的后代；mobile 需宿主自行维护，portal/平级浮层作用域见 framework-integration.md */
 @custom-variant mobile (&:where(web-ui-layout[mobile], web-ui-layout[mobile] *));
 
-/* 可选：将 Tailwind 字号工具类对齐 web-ui 四档角色令牌 */
+/* 可选：把 Tailwind 字号工具类映射到 web-ui 的四档字号变量 */
 @theme inline {
   --text-xs: var(--wui-font-size-caption);
   --text-readout: var(--wui-font-size-readout);
   --text-sm: var(--wui-font-size);
   --text-title: var(--wui-font-size-title);
 }
+
+/* 默认推荐：让页面自写的原生控件焦点框对齐 web-ui，放进 @layer base 便于 Tailwind 工具类直接覆盖 */
+@layer base {
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex='-1'], web-ui-switch),
+    [contenteditable]:not([contenteditable='false'])
+  ):focus-visible {
+    outline: var(--wui-focus-ring-width, 3px) solid
+      var(--wui-color-focus-ring, color-mix(in srgb, var(--wui-color-accent, #0088fe) 55%, transparent));
+    outline-offset: 2px;
+  }
+}
 ```
 
-## 2. Elevated Grouped 海拔极性
+## 2. 从底层到浮层的背景色顺序
 
-由低到高的容器层级关系（浅/深色保持同一逻辑顺序，深色靠明度抬升，浅色靠实底卡片与半透明浮层分层）：
+浅色和深色主题用同一套从底到顶的层级顺序。深色主题靠提高亮度拉开层次，浅色主题靠实底卡片和半透明浮层拉开层次。
 
-| 层级序 | 令牌 | 角色定位 |
+| 层级 | CSS 变量 | 用途 |
 | --- | --- | --- |
-| 0 | `--wui-color-page` | 页面底层画布 |
-| 1 | `--wui-color-surface-sidebar` | 侧边导航或辅助容器表面（半透明分层） |
-| 2 | `--wui-color-surface-overlay` | `Dialog` / `Drawer` 浮层卡片底色（毛玻璃半透明） |
-| 3 | `--wui-color-surface` | 浮层内分组卡片与快捷动作块（与浮层底形成清晰分组） |
-| 3+ | `--wui-color-surface-raised` | 抬升内层区域或嵌套预览容器 |
-| 4 | `--wui-color-surface-menu` | `ContextMenu` / 下拉等锚定浮动菜单 |
+| 0 | `--wui-color-page` | 页面最底层背景 |
+| 1 | `--wui-color-surface-sidebar` | 侧边栏或辅助区域背景，半透明 |
+| 2 | `--wui-color-surface-overlay` | `Dialog` 和 `Drawer` 的浮层卡片底色，毛玻璃半透明 |
+| 3 | `--wui-color-surface` | 浮层里面的分组卡片和快捷按钮块背景 |
+| 3+ | `--wui-color-surface-raised` | 卡片内部再抬高一层的区域或嵌套预览区 |
+| 4 | `--wui-color-surface-menu` | `ContextMenu` 和下拉菜单等浮动菜单底色 |
 
-配套中性与交互令牌：
-- `--wui-color-surface-secondary` / `--wui-color-surface-control`：次级底面与控件槽底。
-- `--wui-color-state-layer-hover` / `--wui-color-state-layer-active`：中性叠加交互态，用于避免各处自造 hover/active 色。
-- `--wui-color-border`：发丝线分隔（如分组卡片行间的 `inset hairline`）。
-- `--wui-color-backdrop`：模态遮罩层。
+配套的背景、交互和边框变量：
 
-## 3. 文字、语义色与焦点环角色
+- `--wui-color-surface-secondary` 和 `--wui-color-surface-control` 用于次级底面和控件槽底。
+- `--wui-color-state-layer-hover` 和 `--wui-color-state-layer-active` 用于中性悬停和按下态，不要各处自己写死 hover 或 active 颜色。
+- `--wui-color-border` 用于 1px 细分割线，比如分组卡片行与行之间的左右内缩分割线。
+- `--wui-color-backdrop` 用于模态弹窗背后的遮罩层。
 
-- **文字阶梯**：`--wui-color-text`（主内容）→ `--wui-color-text-secondary`（分区标题/辅助说明）→ `--wui-color-text-tertiary`（弱提示）→ `--wui-color-text-disabled` / `--wui-color-text-placeholder`。
-- **语义色源**：`--wui-color-accent`、`--wui-color-success`、`--wui-color-warning`、`--wui-color-danger`、`--wui-color-danger-tint`（轻量危险文字档）、`--wui-color-info`。
-- **前景配对**：`--wui-color-on-accent`、`--wui-color-on-danger`、`--wui-color-on-control`（与对应填充成组消费；深色模式下 `--wui-color-on-danger` 的黑字例外以源码为准）。
-- **焦点环**：`--wui-focus-ring-width`、`--wui-color-focus-ring`（统一组件 shadow 与页面自绘原生控件的键盘焦点语言）。
+## 3. 文字、状态色和焦点框变量
 
-## 4. 其余公开令牌族索引
+- 文字颜色从深到浅依次是 `--wui-color-text`（正文）、`--wui-color-text-secondary`（分区标题和说明）、`--wui-color-text-tertiary`（弱提示）、`--wui-color-text-disabled` 和 `--wui-color-text-placeholder`。
+- 状态色包括 `--wui-color-accent`、`--wui-color-success`、`--wui-color-warning`、`--wui-color-danger`、`--wui-color-danger-tint`（较轻的危险文字色）和 `--wui-color-info`。
+- 彩色背景上的文字和图标配 `--wui-color-on-accent`、`--wui-color-on-danger`、`--wui-color-on-control`。深色模式下 `--wui-color-on-danger` 是黑字，具体值以源码为准。
+- 焦点框用 `--wui-focus-ring-width` 和 `--wui-color-focus-ring`。`web-ui` 的焦点环写在 Shadow DOM 里管不到原生元素，默认推荐按第 1 节在 `@layer base` 中对齐；如果项目有自定义焦点样式，按项目规范覆盖即可。
 
-| 维度 | 令牌族 | 设计意图 |
+## 4. 其他常用公开变量
+
+| 分类 | CSS 变量 | 用途 |
 | --- | --- | --- |
-| 排版 | `--wui-font-size-caption` / `-readout` / `--wui-font-size` / `-title`；`--wui-font-weight-medium` / `-semibold`；`--wui-line-height-tight` / `-snug` / `-normal` / `-relaxed` | 按内容角色分级，而非无语义数字号 |
-| 间距 | `--wui-space-1` ~ `--wui-space-6` | 统一节奏杠杆（局部光学微调不强求入阶） |
-| 圆角 | `--wui-radius-control` / `-menu` / `-overlay` | 三档角色递增：控件胶囊、浮动菜单、大型浮层卡片 |
-| 阴影 | `--wui-shadow-overlay` / `-panel` / `-glass` | 按承载层高度区分外投影强度 |
-| 层级 | `--wui-layer-inline-overlay` ~ `--wui-layer-sidebar`；`--wui-layer-menu` / `-nested` / `-toast` / `-loading` | 布局层与浮动层分离，避免应用内容越级压住浮层 |
-| 动效 | `--wui-duration-*`（`press`/`feedback`/`trigger`/`focus`/`float-*`/`dialog-*`/`drawer-*`/`collapse-*`）；`--wui-ease-*`（`enter`/`dialog`/`slide`/`float`/`swipe`） | 进出场节奏分离（通常出场快于入场），统一接入 `motion="reduced"` |
-| `Dialog` 几何 | `--wui-dialog-width`、`--wui-dialog-max-height`（**内容区**上限）、`--wui-dialog-inline-padding`、`--wui-dialog-padding-top`/`-bottom`、`--wui-dialog-title-gap`、`--wui-dialog-desc-focus-padding`/`-gap`、`--wui-dialog-footer-gap`/`-justify`、`--wui-dialog-close-top`/`-right`/`-size`、`--wui-dialog-bg`/`-overlay-bg` | 浮层尺寸与留白外部覆写口 |
-| `Drawer` 几何 | `--wui-drawer-width`、`--wui-drawer-height`、`--wui-drawer-inset`（及各向）、`--wui-drawer-radius`、`--wui-drawer-header-padding`/`-content-padding`/`-footer-padding`、`--wui-drawer-close-top`/`-right`/`-size`、`--wui-drawer-bg`/`-overlay-bg` | 浮动留边、窄屏贴边与内距外部覆写口 |
+| 字体与行高 | `--wui-font-size-caption`、`--wui-font-size-readout`、`--wui-font-size`、`--wui-font-size-title`；`--wui-font-weight-medium`、`--wui-font-weight-semibold`；`--wui-line-height-tight`、`--wui-line-height-snug`、`--wui-line-height-normal`、`--wui-line-height-relaxed` | 按文字角色选字号，不按像素号硬凑 |
+| 间距 | `--wui-space-1` 到 `--wui-space-6` | 常用间距档位，局部微调不必强凑档位 |
+| 圆角 | `--wui-radius-control`、`--wui-radius-menu`、`--wui-radius-overlay` | 从小到大分别用于按钮和输入框、浮动菜单、弹窗和抽屉 |
+| 阴影 | `--wui-shadow-overlay`、`--wui-shadow-panel`、`--wui-shadow-glass` | 按浮层大小选对应的外投影 |
+| 层级 | `--wui-layer-inline-overlay` 到 `--wui-layer-sidebar`；`--wui-layer-menu`、`--wui-layer-menu-nested`、`--wui-layer-toast`、`--wui-layer-loading` | 把页面层和浮动层分开，防止页面内容盖住菜单或弹窗 |
+| 动效 | `--wui-duration-*`（`press`、`feedback`、`trigger`、`focus`、`float-*`、`dialog-*`、`drawer-*`、`collapse-*`）；`--wui-ease-*`（`enter`、`dialog`、`slide`、`float`、`swipe`） | 进场和出场时长分开，通常出场更快，且会自动响应 `motion="reduced"` |
+| `Dialog` 尺寸与间距 | `--wui-dialog-width`、`--wui-dialog-max-height`（只限内容区）、`--wui-dialog-inline-padding`、`--wui-dialog-padding-top`、`--wui-dialog-padding-bottom`、`--wui-dialog-title-gap`、`--wui-dialog-desc-focus-padding`、`--wui-dialog-desc-gap`、`--wui-dialog-footer-gap`、`--wui-dialog-footer-justify`、`--wui-dialog-close-top`、`--wui-dialog-close-right`、`--wui-dialog-close-size`、`--wui-dialog-bg`、`--wui-dialog-overlay-bg` | 外部调整弹窗宽高、内边距和背景 |
+| `Drawer` 尺寸与间距 | `--wui-drawer-width`、`--wui-drawer-height`、`--wui-drawer-inset`（以及 `-top`、`-bottom`、`-left`，没有 `-right`）、`--wui-drawer-radius`、`--wui-drawer-header-padding`、`--wui-drawer-content-padding`、`--wui-drawer-footer-padding`、`--wui-drawer-close-top`、`--wui-drawer-close-right`、`--wui-drawer-close-size`、`--wui-drawer-bg`、`--wui-drawer-overlay-bg` | 外部调整抽屉留边、圆角和内边距 |
 
-## 5. 公共工具类（`@greypan/web-ui/classes.css`）
+## 5. 公共工具类
 
-- **`.wui-glass`**：毛玻璃底面与描边环，配合 `--wui-glass-corner-radius` 与宿主圆角同心，可按需调 `--wui-glass-blur` / `-saturation` / `-brightness` / `-shadow`。
-- **`.wui-glow`**（方向修饰类 `-top` / `-bottom` / `-left` / `-right`）：渐进羽化边缘；宿主须保持 `overflow: visible` 以免裁切羽化尾巴。
-- **`.wui-no-select` / `.wui-selectable`**：成对声明 `user-select` 与 `-webkit-touch-callout`，区分交互 chrome 与可复制正文。
+以下类来自 `@greypan/web-ui/classes.css`：
+
+- `.wui-glass` 提供毛玻璃背景和描边。用 `--wui-glass-corner-radius` 让它和外层圆角对齐，也可以按需调 `--wui-glass-blur`、`--wui-glass-saturation`、`--wui-glass-brightness` 和 `--wui-glass-shadow`。
+- `.wui-glow` 配合 `-top`、`-bottom`、`-left`、`-right` 在边缘加渐变羽化效果。加了这个类的元素必须保持 `overflow: visible`，否则边缘渐变会被裁掉。
+- `.wui-no-select` 和 `.wui-selectable` 通过 `:where(...)` 以零优先级同时设置 `user-select` 和 `-webkit-touch-callout`，用来区分不能选中的界面按钮和可以复制的正文，业务样式可以直接覆盖。
