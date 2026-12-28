@@ -386,4 +386,39 @@ describe('official-website Interweave components', () => {
     expect(screen.getByText('私有云流媒体播放')).toBeTruthy()
     expect(screen.getByText('RSS / Atom 订阅')).toBeTruthy()
   })
+
+  it('marks below-the-fold images lazy and async while keeping SiteHeader logo eager', () => {
+    const features = renderWithProviders(<FeaturesSection />)
+    const featureImgs = Array.from(features.container.querySelectorAll('img'))
+    expect(featureImgs).toHaveLength(9)
+    for (const img of featureImgs) {
+      expect(img.getAttribute('loading')).toBe('lazy')
+      expect(img.getAttribute('decoding')).toBe('async')
+    }
+    features.unmount()
+
+    siteStorage.set('interweave:latest-release:v4', SAMPLE_RELEASE)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const downloads = renderWithProviders(<DownloadSection />)
+    const downloadImgs = Array.from(downloads.container.querySelectorAll('img'))
+    expect(downloadImgs).toHaveLength(3)
+    for (const img of downloadImgs) {
+      expect(img.getAttribute('loading')).toBe('lazy')
+      expect(img.getAttribute('decoding')).toBe('async')
+    }
+    downloads.unmount()
+
+    const footer = renderWithProviders(<SiteFooter />)
+    const footerImgs = Array.from(footer.container.querySelectorAll('img'))
+    expect(footerImgs).toHaveLength(1)
+    expect(footerImgs[0].getAttribute('loading')).toBe('lazy')
+    expect(footerImgs[0].getAttribute('decoding')).toBe('async')
+    footer.unmount()
+
+    const header = renderWithProviders(<SiteHeader />)
+    const headerImgs = Array.from(header.container.querySelectorAll('img'))
+    expect(headerImgs).toHaveLength(1)
+    expect(headerImgs[0].getAttribute('loading')).toBeNull()
+    header.unmount()
+  })
 })

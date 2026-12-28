@@ -130,6 +130,8 @@ export function DownloadSection() {
                     alt=""
                     width={44}
                     height={44}
+                    loading="lazy"
+                    decoding="async"
                     className={`object-contain ${isFeatured ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-[30px] w-[30px]'}`}
                   />
                 </div>

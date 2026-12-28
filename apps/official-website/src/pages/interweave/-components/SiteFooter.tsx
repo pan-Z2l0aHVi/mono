@@ -16,7 +16,15 @@ export function SiteFooter() {
     <footer className="bg-[var(--site-bg-elevated)] py-10">
       <div className="mx-auto flex max-w-[1160px] flex-col gap-5 px-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex items-center gap-2.5 text-[13px] text-[var(--site-ink-secondary)]">
-          <img src={logoSrc} alt="" width={20} height={20} className="h-5 w-5 object-contain" />
+          <img
+            src={logoSrc}
+            alt=""
+            width={20}
+            height={20}
+            loading="lazy"
+            decoding="async"
+            className="h-5 w-5 object-contain"
+          />
           <span className="font-semibold text-[var(--site-ink)]">Interweave</span>
           <span className="text-[var(--site-ink-muted)]">·</span>
           <span>轻量、离线、隐私优先的资源库</span>

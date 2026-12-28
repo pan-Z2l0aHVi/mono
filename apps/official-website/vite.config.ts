@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import {
   baseTestConfig,
+  preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
@@ -222,6 +223,7 @@ export default defineConfig(({ command, mode }) => ({
       exclude: [/\/node_modules\//, /\/packages\/[^/]+\/dist\//]
     }),
     tailwindcss(),
+    preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
     seoStaticPagesPlugin(createOfficialWebsiteSeoOptions(undefined, process.env.GITHUB_BASE_PATH || '/'))
   ],
   base: process.env.GITHUB_BASE_PATH || '/',
