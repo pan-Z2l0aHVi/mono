@@ -135,35 +135,65 @@ func TestValidateTargetAppBundleIDAndRunApplyUpdateFailClosed(t *testing.T) {
 		}
 	})
 
+	t.Run("matching target bundle id passes gate and reaches dmg verification", func(t *testing.T) {
+		dir := t.TempDir()
+		appDir := createTestMacApp(t, dir, "Interweave.app", makeInfoPlist("com.greypan.interweave", "0.3.0", true, true))
+		sourceDMG := filepath.Join(dir, "Interweave-0.4.0.dmg")
+		if err := os.WriteFile(sourceDMG, []byte("dummy-dmg-payload"), 0o600); err != nil {
+			t.Fatalf("write sourceDMG: %v", err)
+		}
+		doneFile := filepath.Join(dir, "done.status")
+		err := runApplyUpdate(ApplyUpdateArgs{
+			SourcePath:   sourceDMG,
+			TargetPath:   appDir,
+			ExpectedHash: strings.Repeat("0", 64),
+			BundleID:     "com.greypan.interweave",
+			Version:      "0.4.0",
+			DoneFile:     doneFile,
+		})
+		if err == nil {
+			t.Fatal("expected sha256 verification error after passing target bundle id gate, got nil")
+		}
+		if !strings.Contains(err.Error(), "re-verify dmg sha256") {
+			t.Fatalf("expected error from dmg sha256 stage after passing bundle id gate, got: %v", err)
+		}
+	})
+
 	cases := []struct {
 		name           string
 		plistXML       string
 		expectedBundle string
+		wantErrSubstr  string
 	}{
 		{
 			name:           "empty expected bundle id",
 			plistXML:       makeInfoPlist("com.greypan.interweave", "0.3.0", true, true),
 			expectedBundle: "",
+			wantErrSubstr:  "expected target bundle id must not be empty",
 		},
 		{
 			name:           "missing Info.plist",
 			plistXML:       "",
 			expectedBundle: "com.greypan.interweave",
+			wantErrSubstr:  "read target CFBundleIdentifier",
 		},
 		{
 			name:           "missing CFBundleIdentifier key",
 			plistXML:       makeInfoPlist("", "0.3.0", false, true),
 			expectedBundle: "com.greypan.interweave",
+			wantErrSubstr:  "read target CFBundleIdentifier",
 		},
 		{
 			name:           "empty CFBundleIdentifier value",
 			plistXML:       makeInfoPlist("", "0.3.0", true, true),
 			expectedBundle: "com.greypan.interweave",
+			wantErrSubstr:  "target bundle id mismatch",
 		},
 		{
 			name:           "mismatched CFBundleIdentifier value",
 			plistXML:       makeInfoPlist("com.other.app", "0.3.0", true, true),
 			expectedBundle: "com.greypan.interweave",
+			wantErrSubstr:  "target bundle id mismatch",
 		},
 	}
 
@@ -171,14 +201,24 @@ func TestValidateTargetAppBundleIDAndRunApplyUpdateFailClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			appDir := createTestMacApp(t, dir, "Interweave.app", tc.plistXML)
+			sourceDMG := filepath.Join(dir, "Interweave-0.4.0.dmg")
+			if err := os.WriteFile(sourceDMG, []byte("dummy-dmg-payload"), 0o600); err != nil {
+				t.Fatalf("write sourceDMG: %v", err)
+			}
 			doneFile := filepath.Join(dir, "done.status")
 			err := runApplyUpdate(ApplyUpdateArgs{
-				TargetPath: appDir,
-				BundleID:   tc.expectedBundle,
-				DoneFile:   doneFile,
+				SourcePath:   sourceDMG,
+				TargetPath:   appDir,
+				ExpectedHash: strings.Repeat("0", 64),
+				BundleID:     tc.expectedBundle,
+				Version:      "0.4.0",
+				DoneFile:     doneFile,
 			})
 			if err == nil {
 				t.Fatalf("expected runApplyUpdate error for %s, got nil", tc.name)
+			}
+			if !strings.Contains(err.Error(), tc.wantErrSubstr) {
+				t.Fatalf("runApplyUpdate error = %q, want substring %q", err.Error(), tc.wantErrSubstr)
 			}
 			gotDone, readErr := os.ReadFile(doneFile)
 			if readErr != nil {
