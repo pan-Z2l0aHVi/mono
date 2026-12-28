@@ -4,14 +4,14 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
-  createHttp2CodeSplitting,
   devHttpsPlugin,
   iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
-  testPorts
+  testPorts,
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -57,12 +57,21 @@ export default defineConfig(({ command, mode }) => ({
     reportCompressedSize: isVerbose,
     rolldownOptions: {
       output: {
-        codeSplitting: createHttp2CodeSplitting({
-          framework: 'react',
-          routerPackages: ['@tanstack/react-router'],
-          thirdParty: ['zustand', 'react-error-boundary', 'overlayscrollbars', 'overlayscrollbars-react'],
-          webUiGroups: webUiCodeSplittingGroups()
-        })
+        codeSplitting: {
+          groups: [
+            ...webUiCodeSplittingGroups(),
+            ...vendorCodeSplittingGroups({
+              framework: 'react',
+              thirdParty: [
+                '@tanstack/react-router',
+                'zustand',
+                'react-error-boundary',
+                'overlayscrollbars',
+                'overlayscrollbars-react'
+              ]
+            })
+          ]
+        }
       }
     }
   },

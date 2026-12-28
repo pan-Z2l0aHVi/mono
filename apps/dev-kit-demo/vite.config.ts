@@ -6,13 +6,13 @@ import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
-  createHttp2CodeSplitting,
   devHttpsPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
-  testPorts
+  testPorts,
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -108,11 +108,15 @@ export default defineConfig(({ command, mode }) => ({
         main: fileURLToPath(new URL('./index.html', import.meta.url))
       },
       output: {
-        codeSplitting: createHttp2CodeSplitting({
-          framework: 'vue',
-          thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue'],
-          webUiGroups: webUiCodeSplittingGroups()
-        })
+        codeSplitting: {
+          groups: [
+            ...webUiCodeSplittingGroups(),
+            ...vendorCodeSplittingGroups({
+              framework: 'vue',
+              thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue']
+            })
+          ]
+        }
       }
     }
   },
