@@ -284,6 +284,13 @@
     "clike",
     // Interweave RSS/Atom/JSON Feed 解析器依赖（github.com/mmcdole/gofeed/v2）。
     "gofeed",
-    "mmcdole"
+    "mmcdole",
+    // rss-gateway-server 专有名词、RSSHub 路由示例、探针路径与 L2 envelope magic 标识。
+    "rsshub",
+    "RSSHUB",
+    "bilibili",
+    "healthz",
+    "readyz",
+    "RSGW"
   ]
 }

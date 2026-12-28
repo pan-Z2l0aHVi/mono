@@ -1,0 +1,295 @@
+package feedproxy
+
+import (
+	"bytes"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/source"
+)
+
+func newTestProxy(t *testing.T, rsshubURL, accessKey, token string, maxBody int64, maxConc int, draining *atomic.Bool, logBuf *bytes.Buffer) *Proxy {
+	t.Helper()
+	norm, err := source.NewNormalizer(source.Options{
+		PublicBaseURL:         "https://rss.greypan.com",
+		RSSHubBaseURL:         rsshubURL,
+		FeedProxyBaseURL:      "http://gateway:8087",
+		MinifluxBaseURL:       "http://miniflux:8080",
+		MinifluxPublicBaseURL: "https://read.greypan.com",
+		BlockedPrefixes:       []string{"/transform", "/rsshub/transform"},
+	})
+	if err != nil {
+		t.Fatalf("NewNormalizer: %v", err)
+	}
+	var logger *slog.Logger
+	if logBuf != nil {
+		logger = slog.New(slog.NewJSONHandler(logBuf, nil))
+	}
+	p, err := New(Options{
+		Normalizer:     norm,
+		RSSHubBaseURL:  rsshubURL,
+		AccessKey:      accessKey,
+		BasicToken:     token,
+		Timeout:        2 * time.Second,
+		MaxBodyBytes:   maxBody,
+		MaxConcurrency: maxConc,
+		Draining:       draining,
+		Logger:         logger,
+	})
+	if err != nil {
+		t.Fatalf("New proxy: %v", err)
+	}
+	return p
+}
+
+func TestProxyAuthMethodAndKeyInjection(t *testing.T) {
+	const accessKey = "super-rsshub-key-xyz"
+	const basicToken = "feed-proxy-token-at-least-32-bytes-long"
+
+	var gotQuery url.Values
+	var gotAuth string
+	var gotCookie string
+	var gotAE string
+	var gotAccept string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.Query()
+		gotAuth = r.Header.Get("Authorization")
+		gotCookie = r.Header.Get("Cookie")
+		gotAE = r.Header.Get("Accept-Encoding")
+		gotAccept = r.Header.Get("Accept")
+		w.Header().Set("Content-Type", "application/xml")
+		w.Header().Set("Set-Cookie", "evil=1")
+		w.Header().Set("ETag", `"u1"`)
+		w.Header().Set("Server", "upstream-secret")
+		_, _ = w.Write([]byte("<rss></rss>"))
+	}))
+	defer upstream.Close()
+
+	var logBuf bytes.Buffer
+	p := newTestProxy(t, upstream.URL, accessKey, basicToken, 1024, 2, nil, &logBuf)
+
+	// Missing auth -> 401.
+	w := httptest.NewRecorder()
+	p.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/bilibili/popular/all", nil))
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", w.Code)
+	}
+
+	// Wrong auth -> 401.
+	w2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodGet, "/bilibili/popular/all", nil)
+	req2.SetBasicAuth(BasicAuthUsername, "wrong-token")
+	p.ServeHTTP(w2, req2)
+	if w2.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong basic auth, got %d", w2.Code)
+	}
+
+	// HEAD -> 405.
+	w3 := httptest.NewRecorder()
+	req3 := httptest.NewRequest(http.MethodHead, "/bilibili/popular/all", nil)
+	req3.SetBasicAuth(BasicAuthUsername, basicToken)
+	p.ServeHTTP(w3, req3)
+	if w3.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405 for HEAD, got %d", w3.Code)
+	}
+
+	// Valid GET strips inbound key/token, injects current access key, drops Auth/Cookie, allowlists response headers.
+	w4 := httptest.NewRecorder()
+	req4 := httptest.NewRequest(http.MethodGet, "/bilibili/popular/all?limit=20&key=old&token=tok", nil)
+	req4.SetBasicAuth(BasicAuthUsername, basicToken)
+	req4.Header.Set("Cookie", "sid=secret")
+	req4.Header.Set("Accept", "application/rss+xml")
+	p.ServeHTTP(w4, req4)
+
+	if w4.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w4.Code)
+	}
+	if gotQuery.Get("key") != accessKey || gotQuery.Get("token") != "" || gotQuery.Get("limit") != "20" {
+		t.Fatalf("unexpected upstream query: %v", gotQuery)
+	}
+	if gotAuth != "" || gotCookie != "" {
+		t.Fatalf("must not forward Authorization or Cookie (auth=%q cookie=%q)", gotAuth, gotCookie)
+	}
+	if gotAE != "identity" || gotAccept != "application/rss+xml" {
+		t.Fatalf("unexpected forwarded headers: accept-encoding=%q accept=%q", gotAE, gotAccept)
+	}
+	if w4.Header().Get("Set-Cookie") != "" || w4.Header().Get("Server") != "" {
+		t.Fatalf("disallowed response headers leaked: %v", w4.Header())
+	}
+	if w4.Header().Get("ETag") != `"u1"` {
+		t.Fatalf("expected ETag forwarded, got %q", w4.Header().Get("ETag"))
+	}
+
+	// Verify logs never contain query, Authorization, key, or URL.
+	logText := logBuf.String()
+	for _, forbidden := range []string{accessKey, basicToken, "limit=20", "old", "Authorization"} {
+		if strings.Contains(logText, forbidden) {
+			t.Fatalf("feedproxy log leaked %q: %s", forbidden, logText)
+		}
+	}
+}
+
+func TestProxyRedirectsAndSecurityBounds(t *testing.T) {
+	const accessKey = "my/secret+key=1"
+	const basicToken = "feed-proxy-token-at-least-32-bytes-long"
+
+	var hopCount atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/redirect-ok":
+			hopCount.Add(1)
+			http.Redirect(w, r, "/final?key=stale&x=1", http.StatusFound)
+		case "/final":
+			if r.URL.Query().Get("key") != accessKey {
+				http.Error(w, "bad key", http.StatusForbidden)
+				return
+			}
+			_, _ = w.Write([]byte("<rss>ok</rss>"))
+		case "/redirect-external":
+			http.Redirect(w, r, "https://evil.example/feed", http.StatusFound)
+		case "/redirect-loop":
+			http.Redirect(w, r, "/redirect-loop", http.StatusFound)
+		case "/echo-raw":
+			_, _ = w.Write([]byte("<rss>" + accessKey + "</rss>"))
+		case "/echo-encoded":
+			_, _ = w.Write([]byte("<rss>" + url.QueryEscape(accessKey) + "</rss>"))
+		case "/echo-201":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte("<rss>" + accessKey + "</rss>"))
+		case "/compressed":
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = w.Write([]byte{0x1f, 0x8b, 0x08})
+		case "/compressed-multi":
+			w.Header().Add("Content-Encoding", "identity")
+			w.Header().Add("Content-Encoding", "gzip")
+			_, _ = w.Write([]byte{0x1f, 0x8b, 0x08})
+		case "/too-big":
+			_, _ = w.Write(bytes.Repeat([]byte("a"), 2048))
+		case "/err-body":
+			w.Header().Set("Retry-After", "10")
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte("error containing " + accessKey))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	var logBuf bytes.Buffer
+	p := newTestProxy(t, upstream.URL, accessKey, basicToken, 512, 2, nil, &logBuf)
+
+	do := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.SetBasicAuth(BasicAuthUsername, basicToken)
+		p.ServeHTTP(w, req)
+		return w
+	}
+
+	if w := do("/redirect-ok"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<rss>ok</rss>") {
+		t.Fatalf("same-origin redirect failed: code=%d body=%q", w.Code, w.Body.String())
+	}
+	if hopCount.Load() != 1 {
+		t.Fatalf("expected exactly 1 redirect hop, got %d", hopCount.Load())
+	}
+	if w := do("/redirect-external"); w.Code != http.StatusBadGateway || w.Header().Get("Location") != "" {
+		t.Fatalf("external redirect must return 502 without Location: code=%d loc=%q", w.Code, w.Header().Get("Location"))
+	}
+	if w := do("/redirect-loop"); w.Code != http.StatusBadGateway {
+		t.Fatalf("redirect loop must return 502, got %d", w.Code)
+	}
+	if w := do("/echo-raw"); w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+		t.Fatalf("raw secret echo must return empty 502, got %d %q", w.Code, w.Body.String())
+	}
+	if w := do("/echo-encoded"); w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+		t.Fatalf("url-encoded secret echo must return empty 502, got %d %q", w.Code, w.Body.String())
+	}
+	if w := do("/echo-201"); w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+		t.Fatalf("non-200 2xx secret echo must return empty 502, got %d %q", w.Code, w.Body.String())
+	}
+	if w := do("/compressed"); w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+		t.Fatalf("compressed upstream response must return empty 502, got %d %q", w.Code, w.Body.String())
+	}
+	if w := do("/compressed-multi"); w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+		t.Fatalf("multi-header compressed upstream response must return empty 502, got %d %q", w.Code, w.Body.String())
+	}
+	if !strings.Contains(logBuf.String(), "upstream_secret_echo_blocked") {
+		t.Fatalf("expected upstream_secret_echo_blocked log event")
+	}
+	// Early-rejection path must not log raw invalid path (which may carry a secret).
+	unauthW := httptest.NewRecorder()
+	p.ServeHTTP(unauthW, httptest.NewRequest(http.MethodGet, "/secret-path-marker", nil))
+	if unauthW.Code != http.StatusUnauthorized || strings.Contains(logBuf.String(), "secret-path-marker") {
+		t.Fatalf("unauthenticated request must return 401 and must not log raw path")
+	}
+	if w := do("/too-big"); w.Code != http.StatusBadGateway {
+		t.Fatalf("oversized body must return 502, got %d", w.Code)
+	}
+	if w := do("/err-body"); w.Code != http.StatusInternalServerError || w.Body.Len() != 0 || w.Header().Get("Retry-After") != "10" {
+		t.Fatalf("non-2xx must return empty body with allowlisted headers: code=%d body=%q retry=%q", w.Code, w.Body.String(), w.Header().Get("Retry-After"))
+	}
+	if w := do("/transform/html"); w.Code != http.StatusBadRequest {
+		t.Fatalf("blocked path must return 400, got %d", w.Code)
+	}
+	if w := do("/rsshub/transform/json/https://example.com"); w.Code != http.StatusBadRequest {
+		t.Fatalf("rsshub transform path must return 400, got %d", w.Code)
+	}
+}
+
+func TestProxyDrainingAndConcurrencyLimit(t *testing.T) {
+	const basicToken = "feed-proxy-token-at-least-32-bytes-long"
+	started := make(chan struct{})
+	release := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		_, _ = w.Write([]byte("<rss>ok</rss>"))
+	}))
+	defer upstream.Close()
+
+	var draining atomic.Bool
+	p := newTestProxy(t, upstream.URL, "k", basicToken, 1024, 1, &draining, nil)
+
+	w1 := httptest.NewRecorder()
+	reqDone := make(chan struct{})
+	go func() {
+		defer close(reqDone)
+		req := httptest.NewRequest(http.MethodGet, "/route/a", nil)
+		req.SetBasicAuth(BasicAuthUsername, basicToken)
+		p.ServeHTTP(w1, req)
+	}()
+
+	select {
+	case <-started:
+	case <-reqDone:
+		t.Fatalf("first request finished before reaching upstream: code=%d", w1.Code)
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for upstream handler to start")
+	}
+
+	w2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodGet, "/route/b", nil)
+	req2.SetBasicAuth(BasicAuthUsername, basicToken)
+	p.ServeHTTP(w2, req2)
+	if w2.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when saturated, got %d", w2.Code)
+	}
+
+	close(release)
+	<-reqDone
+
+	draining.Store(true)
+	w3 := httptest.NewRecorder()
+	req3 := httptest.NewRequest(http.MethodGet, "/route/c", nil)
+	req3.SetBasicAuth(BasicAuthUsername, basicToken)
+	p.ServeHTTP(w3, req3)
+	if w3.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when draining, got %d", w3.Code)
+	}
+}

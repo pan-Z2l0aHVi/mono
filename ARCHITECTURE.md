@@ -35,6 +35,7 @@
 | [`apps/official-website`](apps/official-website)                                             | `@greypan/official-website`                | 私有应用 | Interweave 产品官网（GitHub Pages 部署，内嵌 `interweave-demo` 体验）                       |
 | [`apps/user-server`](apps/user-server)                                                       | `@greypan/user-server`                     | 私有后端 | 生态级用户与认证中心（Gin HTTP、gRPC、PostgreSQL）                                          |
 | [`apps/analytics-server`](apps/analytics-server)                                             | `@greypan/analytics-server`                | 私有后端 | 产品分析采集、清洗、聚合与查询服务（Gin HTTP、PostgreSQL）                                  |
+| [`apps/rss-gateway-server`](apps/rss-gateway-server)                                         | `@greypan/rss-gateway-server`              | 私有后端 | 共享 RSS 归档 JSON 网关（Gin HTTP、内网 feed proxy、image-only 发布）                       |
 
 ## 边界分工
 

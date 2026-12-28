@@ -1914,7 +1914,7 @@ for (const [file, workflow] of Object.entries(parsed)) {
   const backendResolveJob = workflowJob(workflowText['backend-verify.yml'], 'resolve')
   assert.match(
     backendResolveJob,
-    /grep -Evq '\(\\.md\|_test\\.go\)\$'/,
+    /\$0 !~ \/\(\\\.md\|_test\\\.go\)\$\//,
     'backend-verify.yml resolve job must exclude .md and _test.go when selecting per-service builds'
   )
   assert.match(

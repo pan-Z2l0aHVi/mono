@@ -1,0 +1,128 @@
+package service
+
+import (
+	"sync"
+	"time"
+)
+
+type feedCandidate struct {
+	ID             int64
+	Title          string
+	SiteURL        string
+	Description    string
+	Language       string
+	CheckedAt      time.Time
+	Disabled       bool
+	ExactCanonical bool
+}
+
+// feedRegistry holds a thread-safe, generation-guarded snapshot of Miniflux feeds.
+// Reads return cloned slices/structs so callers can never mutate shared state.
+type feedRegistry struct {
+	mu         sync.RWMutex
+	ttl        time.Duration
+	now        func() time.Time
+	generation uint64
+	loadedAt   time.Time
+	candidates map[string][]feedCandidate
+	legacyKeys map[string]int
+	chosen     map[string]int64
+}
+
+func newFeedRegistry(ttl time.Duration, nowFn func() time.Time) *feedRegistry {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	return &feedRegistry{
+		ttl:        ttl,
+		now:        nowFn,
+		candidates: make(map[string][]feedCandidate),
+		legacyKeys: make(map[string]int),
+		chosen:     make(map[string]int64),
+	}
+}
+
+type lookupResult struct {
+	generation  uint64
+	fresh       bool
+	hasLegacy   bool
+	candidates  []feedCandidate
+	chosenID    int64
+	hasChosenID bool
+}
+
+func (r *feedRegistry) currentGeneration() uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.generation
+}
+
+func (r *feedRegistry) lookup(key string) lookupResult {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	fresh := !r.loadedAt.IsZero() && r.now().Sub(r.loadedAt) < r.ttl
+	res := lookupResult{
+		generation: r.generation,
+		fresh:      fresh,
+		hasLegacy:  r.legacyKeys[key] > 0,
+	}
+	if items := r.candidates[key]; len(items) > 0 {
+		cp := make([]feedCandidate, len(items))
+		copy(cp, items)
+		res.candidates = cp
+	}
+	if id, ok := r.chosen[key]; ok {
+		res.chosenID = id
+		res.hasChosenID = true
+	}
+	return res
+}
+
+// replaceIfUnchanged installs a rebuilt snapshot only if no newer write bumped generation.
+func (r *feedRegistry) replaceIfUnchanged(expectedGen uint64, candidates map[string][]feedCandidate, legacyKeys map[string]int) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.generation != expectedGen {
+		return false
+	}
+	r.generation++
+	r.loadedAt = r.now()
+	r.candidates = candidates
+	r.legacyKeys = legacyKeys
+	r.chosen = make(map[string]int64)
+	return true
+}
+
+func (r *feedRegistry) setChosenIfGeneration(expectedGen uint64, key string, id int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.generation != expectedGen {
+		return
+	}
+	r.chosen[key] = id
+}
+
+func (r *feedRegistry) upsertCanonical(key string, cand feedCandidate) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.generation++
+	existing := r.candidates[key]
+	updated := false
+	for i := range existing {
+		if existing[i].ID == cand.ID {
+			existing[i] = cand
+			updated = true
+			break
+		}
+	}
+	if !updated {
+		r.candidates[key] = append(existing, cand)
+	}
+	r.chosen[key] = cand.ID
+}

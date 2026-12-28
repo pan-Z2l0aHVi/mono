@@ -1,0 +1,11 @@
+{
+  "name": "@greypan/rss-gateway-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "go build -o bin/rss-gateway-server ./cmd/server",
+    "dev": "go run ./cmd/server",
+    "test": "node ../../scripts/lib/run-go-test.mjs -race -count=1 ./..."
+  }
+}

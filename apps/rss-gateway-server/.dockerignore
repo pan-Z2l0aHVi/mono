@@ -1,0 +1,24 @@
+# Local secrets and environment files
+.env
+.env.*
+
+# Tests, coverage, and local development files
+**/*_test.go
+**/*.md
+coverage.*
+*.out
+compose.yaml
+package.json
+turbo.json
+deploy/
+scripts/
+
+# VCS, cache, and build artifacts
+.git
+.gitignore
+.DS_Store
+*.log
+bin/
+.turbo/
+tmp/
+dist/

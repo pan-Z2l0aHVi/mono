@@ -35,7 +35,8 @@
     "dev:interweave-demo": "turbo run dev --filter=@greypan/interweave-demo... --concurrency=20",
     "dev:official-website": "turbo run dev --filter=@greypan/official-website... --concurrency=20",
     "dev:user-server": "pnpm --filter @greypan/user-server dev",
-    "dev:analytics-server": "pnpm --filter @greypan/analytics-server dev"
+    "dev:analytics-server": "pnpm --filter @greypan/analytics-server dev",
+    "dev:rss-gateway-server": "pnpm --filter @greypan/rss-gateway-server dev"
   },
   "devDependencies": {
     "@greypan/monorepo-kit": "workspace:*",
