@@ -1,4 +1,7 @@
 {
   "extends": "@greypan/tsconfig/node.json",
-  "include": ["vite.config.*"]
+  "include": ["vite.config.*"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  }
 }

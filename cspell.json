@@ -280,6 +280,8 @@
     "clike",
     // Interweave RSS/Atom/JSON Feed 解析器依赖（github.com/mmcdole/gofeed/v2）。
     "gofeed",
-    "mmcdole"
+    "mmcdole",
+    // AI 搜索发现规范（llms.txt）标识符。
+    "llms"
   ]
 }

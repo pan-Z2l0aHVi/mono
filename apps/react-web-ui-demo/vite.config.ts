@@ -4,13 +4,14 @@ import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
+  createHttp2CodeSplitting,
   devHttpsPlugin,
   iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
-  testPorts,
-  vendorCodeSplittingGroups
+  seoStaticPagesPlugin,
+  testPorts
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -20,6 +21,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import { wuchale } from 'wuchale/vite'
+
+import { createReactWebUiSeoOptions } from './seo-config.ts'
 
 // 深浅外观源是 web-ui-theme 的派生属性；切外观不需要重新生成高亮 HTML。
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
@@ -43,6 +46,7 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 ]
 
 const { isVerbose } = resolveBuildEnv()
+const base = process.env.GITHUB_BASE_PATH || '/'
 
 export default defineConfig(({ command, mode }) => ({
   logLevel: resolveAppLogLevel(command, mode),
@@ -53,21 +57,12 @@ export default defineConfig(({ command, mode }) => ({
     reportCompressedSize: isVerbose,
     rolldownOptions: {
       output: {
-        codeSplitting: {
-          groups: [
-            ...webUiCodeSplittingGroups(),
-            ...vendorCodeSplittingGroups({
-              framework: 'react',
-              thirdParty: [
-                '@tanstack/react-router',
-                'zustand',
-                'react-error-boundary',
-                'overlayscrollbars',
-                'overlayscrollbars-react'
-              ]
-            })
-          ]
-        }
+        codeSplitting: createHttp2CodeSplitting({
+          framework: 'react',
+          routerPackages: ['@tanstack/react-router'],
+          thirdParty: ['zustand', 'react-error-boundary', 'overlayscrollbars', 'overlayscrollbars-react'],
+          webUiGroups: webUiCodeSplittingGroups()
+        })
       }
     }
   },
@@ -210,6 +205,7 @@ export default defineConfig(({ command, mode }) => ({
     ]),
     tailwindcss(),
     preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
+    seoStaticPagesPlugin(createReactWebUiSeoOptions(undefined, base)),
     // dev/preview 用本机 mkcert 证书提供 HTTPS；测试档在证书存在时沿用同一份配置，
     // CI 没有本机证书时才回退 HTTP。准备步骤见 docs/agents/environment.md。
     devHttpsPlugin()
@@ -218,7 +214,7 @@ export default defineConfig(({ command, mode }) => ({
     // 的误报——产物里调用点为 0，`browserslist` 基线原生覆盖全部实际用到的 API。不装它顺带把 Babel
     // 留在依赖图外，加载体积少 17.66 KB gzip。真要补某个老 API 就在入口显式 import 对应模块。
   ],
-  base: process.env.GITHUB_BASE_PATH || '/',
+  base,
   css: {
     transformer: 'lightningcss'
   },

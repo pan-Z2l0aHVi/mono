@@ -13,6 +13,12 @@ export {
 } from './defaults'
 export { devHttpsPlugin, resolveDevCertDir, type DevHttpsOptions } from './dev-https'
 export {
+  createHttp2CodeSplitting,
+  type Http2CodeSplittingConfig,
+  type Http2CodeSplittingGroup,
+  type Http2CodeSplittingOptions
+} from './http2-code-splitting'
+export {
   iconsSubpathPlugin,
   rewriteBareIconsImports,
   type IconsSubpathPlugin,
@@ -20,6 +26,29 @@ export {
 } from './icons-subpath'
 export { testPorts, type TestPortsPluginOptions } from './ports'
 export { preloadChunksPlugin, type PreloadChunksOptions } from './preload-chunks'
+export {
+  buildCanonicalUrl,
+  escapeHtmlAttr,
+  escapeHtmlText,
+  escapeXml,
+  injectNoindexMeta,
+  isIndexableRoute,
+  normalizeBasePath,
+  normalizeRouteSlug,
+  normalizeSiteOrigin,
+  renderLlmsTxt,
+  renderRobotsTxt,
+  renderSeoRouteHtml,
+  renderSitemapXml,
+  resolveAbsoluteAssetUrl,
+  seoStaticPagesPlugin,
+  serializeJsonLd,
+  stripImagePreloadLinks,
+  type RenderSeoHtmlInput,
+  type SeoOgImage,
+  type SeoRouteEntry,
+  type SeoStaticPagesOptions
+} from './seo-static-pages'
 export {
   vendorCodeSplittingGroups,
   type VendorCodeSplittingFramework,

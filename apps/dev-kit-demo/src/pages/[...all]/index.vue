@@ -4,7 +4,9 @@ import { useRouter } from 'vue-router'
 
 import { useUiStore } from '@/stores/ui'
 
-useHead({ title: () => '页面未找到' })
+useHead({
+  title: () => '页面未找到'
+})
 
 const router = useRouter()
 const ui = useUiStore()

@@ -6,12 +6,13 @@ import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
+  createHttp2CodeSplitting,
   devHttpsPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
-  testPorts,
-  vendorCodeSplittingGroups
+  seoStaticPagesPlugin,
+  testPorts
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -23,6 +24,8 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import vueRouter from 'vue-router/vite'
 import { wuchale } from 'wuchale/vite'
+
+import { createDevKitSeoOptions } from './seo-config.ts'
 
 const DARK_SELECTOR = "web-ui-theme[resolved-appearance='dark']"
 
@@ -77,6 +80,7 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 ]
 
 const { isVerbose } = resolveBuildEnv()
+const base = process.env.GITHUB_BASE_PATH || '/'
 
 export default defineConfig(({ command, mode }) => ({
   logLevel: resolveAppLogLevel(command, mode),
@@ -104,15 +108,11 @@ export default defineConfig(({ command, mode }) => ({
         main: fileURLToPath(new URL('./index.html', import.meta.url))
       },
       output: {
-        codeSplitting: {
-          groups: [
-            ...webUiCodeSplittingGroups(),
-            ...vendorCodeSplittingGroups({
-              framework: 'vue',
-              thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue']
-            })
-          ]
-        }
+        codeSplitting: createHttp2CodeSplitting({
+          framework: 'vue',
+          thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue'],
+          webUiGroups: webUiCodeSplittingGroups()
+        })
       }
     }
   },
@@ -215,9 +215,10 @@ export default defineConfig(({ command, mode }) => ({
     ]),
     tailwindcss(),
     preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
+    seoStaticPagesPlugin(createDevKitSeoOptions(undefined, base)),
     devHttpsPlugin()
   ],
-  base: process.env.GITHUB_BASE_PATH || '/',
+  base,
   css: {
     transformer: 'lightningcss'
   },

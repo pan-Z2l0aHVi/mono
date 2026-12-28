@@ -158,8 +158,24 @@ watch(
   { immediate: true }
 )
 
+const brandLogoWebpSrc = `${import.meta.env.BASE_URL}kit-transparent.webp`
 const brandLogoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
-useHead({ titleTemplate: title => (title ? `${title} · Dev Kit` : 'Dev Kit') })
+const DEFAULT_ROBOTS = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
+const SITE_ORIGIN = (import.meta.env.VITE_SITE_ORIGIN || 'https://greypan.com').trim().replace(/\/+$/, '')
+const isNotFoundRoute = computed(() => route.matched.some(record => record.path.includes(':all')))
+const canonicalUrl = computed(() => {
+  const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  const slug = route.path.replace(/^\/+/, '').replace(/\/+$/, '')
+  return slug ? `${SITE_ORIGIN}${base}${slug}/` : `${SITE_ORIGIN}${base}home/`
+})
+useHead({
+  titleTemplate: title => (title ? `${title} · Dev Kit` : 'Dev Kit'),
+  link: () => (isNotFoundRoute.value ? [] : [{ rel: 'canonical', href: canonicalUrl.value }]),
+  meta: [
+    { property: 'og:url', content: canonicalUrl },
+    { name: 'robots', content: () => (isNotFoundRoute.value ? 'noindex,follow' : DEFAULT_ROBOTS) }
+  ]
+})
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 
@@ -335,7 +351,10 @@ onUnmounted(() => {
                 aria-label="Dev Kit"
                 @click="closeSidebar"
               >
-                <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+                <picture class="shrink-0"
+                  ><source :srcset="brandLogoWebpSrc" type="image/webp" />
+                  <img :src="brandLogoSrc" alt="" width="20" height="20" class="h-5 w-5 shrink-0 object-contain"
+                /></picture>
               </RouterLink>
             </web-ui-tooltip>
             <RouterLink
@@ -348,7 +367,10 @@ onUnmounted(() => {
               ]"
               @click="closeSidebar"
             >
-              <img :src="brandLogoSrc" alt="" class="h-5 w-5 shrink-0 object-contain" />
+              <picture class="shrink-0"
+                ><source :srcset="brandLogoWebpSrc" type="image/webp" />
+                <img :src="brandLogoSrc" alt="" width="20" height="20" class="h-5 w-5 shrink-0 object-contain"
+              /></picture>
               <span class="truncate">Dev Kit</span>
             </RouterLink>
           </div>

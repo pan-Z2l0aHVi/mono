@@ -94,6 +94,7 @@ const moduleGroups: ModuleGroup[] = [
 ]
 
 // 子路径部署（GITHUB_BASE_PATH）下必须带上 BASE_URL 前缀，避免图标 404。
+const logoWebpSrc = `${import.meta.env.BASE_URL}kit-transparent.webp`
 const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
 </script>
 
@@ -104,14 +105,17 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
         <div
           class="absolute -inset-1.5 rounded-[34px] bg-linear-to-tr from-[#d96bd9] via-[#9076f5] to-[#4e7ef5] opacity-35 blur-xl transition-opacity duration-[calc(var(--wui-duration-focus,200ms)*2.5)] group-hover:opacity-65 motion-reduce:transition-none sm:rounded-[38px]"
         ></div>
-        <img
-          :src="logoSrc"
-          alt="Dev Kit Logo"
-          width="144"
-          height="144"
-          fetchpriority="high"
-          class="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
-        />
+        <picture class="relative block">
+          <source :srcset="logoWebpSrc" type="image/webp" />
+          <img
+            :src="logoSrc"
+            alt="Dev Kit Logo"
+            width="144"
+            height="144"
+            fetchpriority="high"
+            class="relative h-28 w-28 rounded-[28px] border border-(--wui-color-border) bg-(--wui-color-surface) object-contain p-3.5 shadow-xl transition-transform duration-[calc(var(--wui-duration-focus,200ms)*1.5)] group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:h-36 sm:w-36 sm:rounded-[32px] sm:p-4"
+          />
+        </picture>
       </div>
 
       <h1 class="mb-4 text-[32px] font-bold tracking-tight text-(--wui-color-text) text-balance">@greypan Dev Kit</h1>

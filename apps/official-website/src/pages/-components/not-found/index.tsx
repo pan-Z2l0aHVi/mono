@@ -7,7 +7,8 @@ export function NotFound() {
   const notFoundTitle = '页面未找到'
 
   usePageHead({
-    title: `404 · ${notFoundTitle}`
+    title: `404 · ${notFoundTitle}`,
+    noIndex: true
   })
 
   return (
