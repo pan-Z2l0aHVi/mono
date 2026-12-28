@@ -67,6 +67,7 @@ export interface HighlightSets {
   highlightedLinks: Set<string>
   highlightedOrbits: Set<string>
   highlightedCometOrbits: Set<string>
+  highlightedNodeIds?: Set<string>
   forcedLabelIds: Set<string>
 }
 

@@ -5,6 +5,7 @@
     "build": {
       "dependsOn": ["$TURBO_EXTENDS$", "@greypan/interweave-frontend#generate:bindings"],
       "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH"],
+      "outputs": ["dist/**", "src/generated/**"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
@@ -20,7 +21,10 @@
         "$TURBO_ROOT$/apps/interweave/frontend/typed-router.d.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/extensions-vite-plugin.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/src/**",
-        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
+        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**",
+        "$TURBO_ROOT$/apps/interweave/backend/library/core/maplayout/**",
+        "$TURBO_ROOT$/apps/interweave/go.mod",
+        "$TURBO_ROOT$/apps/interweave/go.sum"
       ]
     },
     "test": {
@@ -30,7 +34,10 @@
         "!**/*.md",
         "$TURBO_ROOT$/apps/interweave/frontend/extensions-vite-plugin.ts",
         "$TURBO_ROOT$/apps/interweave/frontend/src/**",
-        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**"
+        "!$TURBO_ROOT$/apps/interweave/frontend/src/**/__tests__/**",
+        "$TURBO_ROOT$/apps/interweave/backend/library/core/maplayout/**",
+        "$TURBO_ROOT$/apps/interweave/go.mod",
+        "$TURBO_ROOT$/apps/interweave/go.sum"
       ]
     }
   }
