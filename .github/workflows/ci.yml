@@ -358,7 +358,7 @@ jobs:
             exit 0
           fi
           CHANGED="$(git diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}")"
-          if echo "$CHANGED" | grep -Eq '(^apps/(user-server|analytics-server|interweave)/.*\.go$|go\.(mod|sum|work|work\.sum)$|^\.?mise\.(toml|lock)$|^\.golangci\.yml$|^\.github/workflows/ci\.yml$)'; then
+          if echo "$CHANGED" | grep -Eq '(^apps/(user-server|analytics-server|rss-gateway-server|interweave)/.*\.go$|go\.(mod|sum|work|work\.sum)$|^\.?mise\.(toml|lock)$|^\.golangci\.yml$|^\.github/workflows/ci\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

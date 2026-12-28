@@ -46,10 +46,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          ALLOWLIST=("user-server" "analytics-server")
-          is_allowed() {
+          IMAGE_SERVICES=("user-server" "analytics-server" "rss-gateway-server")
+          DEPLOY_SERVICES=("user-server" "analytics-server")
+          contains_service() {
             local candidate="$1"
-            for svc in "${ALLOWLIST[@]}"; do
+            shift
+            for svc in "$@"; do
               if [ "$svc" = "$candidate" ]; then
                 return 0
               fi
@@ -62,17 +64,21 @@ jobs:
           docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
           COMPOSE_SERVICES="$(docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --services)"
 
-          # Verify every apps/*-server/Dockerfile is registered across workflows, deploy-remote.sh, and deploy/compose.yaml.
+          # Verify every apps/*-server/Dockerfile is registered for image builds; only DEPLOY_SERVICES
+          # must also be registered in backend-deploy.yml, deploy-remote.sh, and deploy/compose.yaml.
           for df in apps/*-server/Dockerfile; do
             [ -f "$df" ] || continue
             svc="$(basename "$(dirname "$df")")"
-            if ! is_allowed "$svc"; then
-              echo "::error::Service '${svc}' has a Dockerfile but is missing from backend-verify.yml ALLOWLIST"
+            if ! contains_service "$svc" "${IMAGE_SERVICES[@]}"; then
+              echo "::error::Service '${svc}' has a Dockerfile but is missing from backend-verify.yml IMAGE_SERVICES"
               exit 1
             fi
             if ! grep -Fq "\"${svc}\"" .github/workflows/backend-images.yml; then
               echo "::error::Service '${svc}' is missing from backend-images.yml ALLOWLIST"
               exit 1
+            fi
+            if ! contains_service "$svc" "${DEPLOY_SERVICES[@]}"; then
+              continue
             fi
             if ! grep -Fq "\"${svc}\"" .github/workflows/backend-deploy.yml; then
               echo "::error::Service '${svc}' is missing from backend-deploy.yml ALLOWLIST"
@@ -115,10 +121,10 @@ jobs:
           CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
           SELECTED=()
           if echo "$CHANGED" | grep -Eq '^(\.github/workflows/backend-(verify|images|deploy)\.yml|\.mise\.toml)$'; then
-            SELECTED=("${ALLOWLIST[@]}")
+            SELECTED=("${IMAGE_SERVICES[@]}")
           else
-            for svc in "${ALLOWLIST[@]}"; do
-              if echo "$CHANGED" | grep -E "^apps/${svc}/" | grep -Evq '(\.md|_test\.go)$'; then
+            for svc in "${IMAGE_SERVICES[@]}"; do
+              if printf '%s\n' "$CHANGED" | awk -v prefix="apps/${svc}/" 'index($0, prefix) == 1 && $0 !~ /(\.md|_test\.go)$/ { found=1 } END { exit(found ? 0 : 1) }'; then
                 SELECTED+=("$svc")
               fi
             done

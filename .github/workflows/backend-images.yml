@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ALLOWLIST=("user-server" "analytics-server")
+          ALLOWLIST=("user-server" "analytics-server" "rss-gateway-server")
           BASE_SHA="$(git rev-parse "${MERGE_SHA}^1")"
           SHORT_SHA="$(git rev-parse --short=7 "$MERGE_SHA")"
           OWNER_LOWER="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"

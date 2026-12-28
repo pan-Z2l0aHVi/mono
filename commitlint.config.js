@@ -86,6 +86,7 @@ export default {
       'vue-web-ui-demo',
       'dev-kit-demo',
       'analytics-server',
+      'rss-gateway-server',
       'user-server',
       'app-scrollbars',
       'asset-cdn',
