@@ -421,6 +421,67 @@ describe('map/engine 层级多恒星运动学', () => {
     expect(focused.strokes[6]?.moveTos).toBe(2)
   })
 
+  it('仅搜索预览时补齐层级路径、参考环与共现连线，且不改变其余恒星的常态视觉', () => {
+    const uni = makeHierarchyUniverse()
+    uni.gravityLinks = [{ id: 'gl-ac', sourceId: 'a', targetId: 'c', systemId: 1, weight: 2 }]
+    const pos = evaluateUniversePositions(uni, 0)
+    const structure = buildHierarchyRenderStructure(uni)
+    const viewBounds = { minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }
+    const visibleSystemIds = new Set([1])
+
+    const starHl = __highlightInternals.buildHighlightSets(
+      { ...makeState(uni), searchPreviewIds: new Set(['a']) },
+      'meso',
+      1
+    )
+    expect(starHl.hasActive).toBe(false)
+    expect(starHl.highlightedStars.size).toBe(0)
+    expect([...(starHl.highlightedNodeIds ?? new Set<string>())].sort()).toEqual(['la', 'left', 'root'])
+    expect([...starHl.highlightedLinks]).toEqual(['gl-ac'])
+
+    const previewStrokes = createRecordingStrokeContext()
+    drawHierarchyStructure(
+      previewStrokes.ctx,
+      MAP_PALETTES.dark,
+      pos,
+      1,
+      'meso',
+      starHl,
+      viewBounds,
+      visibleSystemIds,
+      structure
+    )
+    const previewStyles = previewStrokes.strokes.map(stroke => stroke.style)
+    expect(previewStyles).toContain(MAP_PALETTES.dark.hierarchyLinkActive)
+    expect(previewStyles).toContain(MAP_PALETTES.dark.hierarchyOrbitActive)
+    expect(previewStyles).toContain(MAP_PALETTES.dark.hierarchyBarycenterRootActive)
+
+    const starById = new Map(uni.stars.map(star => [star.id, star]))
+    const previewLinks = createRecordingStrokeContext()
+    drawGravityLinks(previewLinks.ctx, 'dark', MAP_PALETTES.dark, uni, pos, starById, 1, 'meso', 1, starHl)
+    expect(previewLinks.strokes).toHaveLength(2)
+
+    const planetHl = __highlightInternals.buildHighlightSets(
+      { ...makeState(uni), searchPreviewIds: new Set(['p-root']) },
+      'meso',
+      1
+    )
+    expect(planetHl.hasActive).toBe(false)
+    expect(planetHl.highlightedPlanets.size).toBe(0)
+    expect(planetHl.highlightedOrbits.has('p-root')).toBe(true)
+    expect(planetHl.highlightedLinks.has('gl-ac')).toBe(true)
+    expect([...(planetHl.highlightedNodeIds ?? new Set<string>())].sort()).toEqual(['left', 'right', 'root'])
+
+    const exclusiveHl = __highlightInternals.buildHighlightSets(
+      { ...makeState(uni), searchPreviewIds: new Set(['s-a']) },
+      'meso',
+      1
+    )
+    expect(exclusiveHl.highlightedOrbits.has('s-a')).toBe(true)
+    expect(exclusiveHl.highlightedLinks.size).toBe(0)
+    expect([...(exclusiveHl.highlightedNodeIds ?? new Set<string>())].sort()).toEqual(['la', 'left', 'root'])
+  })
+
   it('恒星样式对齐原型：单层外光晕 + 平涂核心 + 白色细描边，无径向渐变与拖尾', () => {
     const uni = makeHierarchyUniverse()
     const pos = evaluateUniversePositions(uni, 0)

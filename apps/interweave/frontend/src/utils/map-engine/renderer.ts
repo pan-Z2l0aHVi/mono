@@ -386,7 +386,7 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
   if (focusedTarget) forcedLabelIds.add(focusedTarget.id)
   if (hoveredTarget && currentLod !== 'macro') forcedLabelIds.add(hoveredTarget.id)
 
-  if (!active) {
+  if (!active && searchPreviewIds.size === 0) {
     return {
       hasActive: false,
       highlightedStars,
@@ -421,6 +421,60 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
     if (!anchor) return
     if (anchor.leftId) highlightedNodeIds.add(anchor.leftId)
     if (anchor.rightId) highlightedNodeIds.add(anchor.rightId)
+  }
+
+  if (!active) {
+    const previewStarIds = new Set<string>()
+    const previewPlanets: RenderPlanet[] = []
+    for (const star of universe.stars) {
+      if (searchPreviewIds.has(star.id)) previewStarIds.add(star.id)
+    }
+    for (const planet of universe.planets) {
+      if (searchPreviewIds.has(planet.id)) previewPlanets.push(planet)
+    }
+    for (const comet of universe.comets) {
+      if (searchPreviewIds.has(comet.id)) highlightedCometOrbits.add(comet.id)
+    }
+    for (const starId of previewStarIds) addStarAncestors(starId)
+
+    const previewPlanetStarPairs = new Set<string>()
+    for (const planet of previewPlanets) {
+      highlightedOrbits.add(planet.id)
+      if (planet.shared) {
+        addSharedPlanetAnchor(planet.anchorNodeId)
+      } else if (planet.starIds[0]) {
+        addStarAncestors(planet.starIds[0])
+      }
+      for (const sourceId of planet.starIds) {
+        for (const targetId of planet.starIds) {
+          if (sourceId !== targetId) previewPlanetStarPairs.add(`${sourceId}\u0000${targetId}`)
+        }
+      }
+    }
+
+    if (previewStarIds.size > 0 || previewPlanetStarPairs.size > 0) {
+      for (const link of universe.gravityLinks) {
+        if (
+          previewStarIds.has(link.sourceId) ||
+          previewStarIds.has(link.targetId) ||
+          previewPlanetStarPairs.has(`${link.sourceId}\u0000${link.targetId}`)
+        ) {
+          highlightedLinks.add(link.id)
+        }
+      }
+    }
+
+    return {
+      hasActive: false,
+      highlightedStars,
+      highlightedPlanets,
+      highlightedComets,
+      highlightedLinks,
+      highlightedOrbits,
+      highlightedCometOrbits,
+      highlightedNodeIds,
+      forcedLabelIds
+    }
   }
 
   if (active.kind === 'star') {
