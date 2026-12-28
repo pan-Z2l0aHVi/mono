@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { cooliconsHash } from '@greypan/icons/coolicons'
-import { iconautTagsDuotone } from '@greypan/icons/iconaut'
 import { lucideListRestart, lucideLock } from '@greypan/icons/lucide'
 import { uixHashtagSearch } from '@greypan/icons/uix'
 import type {
@@ -16,6 +15,7 @@ import { computed, ref, watch } from 'vue'
 import { MonoDigits } from '@/components/mono-digits'
 import { webUiClearLabel } from '@/i18n'
 import type { IngestionOrigin, IngestionOriginSelection, TagColor, TagMatchMode } from '@/stores/library'
+import { tagsDuotone } from '@/utils/library/icons'
 import { tagIconClass } from '@/utils/library/presentation'
 
 type TagClickAction = 'include' | 'exclude'
@@ -300,7 +300,7 @@ function handleTagClick(tag: string) {
                   :title="allTagNames.length > 0 ? '没有匹配的标签' : '暂无可用标签'"
                   class="[--wui-empty-min-height:0px] [--wui-empty-padding:8px_0px] [--wui-empty-icon-size:32px] [--wui-empty-title-font-size:13px] [--wui-empty-title-margin-top:8px] [--wui-empty-title-color:var(--wui-color-text-secondary)]"
                 >
-                  <web-ui-icon slot="icon" :icon="iconautTagsDuotone" :size="32" aria-hidden="true" />
+                  <web-ui-icon slot="icon" :icon="tagsDuotone" :size="32" aria-hidden="true" />
                 </web-ui-empty>
               </div>
 

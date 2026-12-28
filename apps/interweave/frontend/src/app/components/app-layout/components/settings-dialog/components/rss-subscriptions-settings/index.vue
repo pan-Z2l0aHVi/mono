@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
-import { iconautRssDuotone } from '@greypan/icons/iconaut'
 import { lucideMinus, lucidePlus, lucideRefreshCw } from '@greypan/icons/lucide'
 import type { WebUiSwitch } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
@@ -19,6 +18,7 @@ import {
   type RSSFeedDTO
 } from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
+import { rssDuotone } from '@/utils/library/icons'
 
 const props = defineProps<{
   runtime?: LibraryRuntime
@@ -235,7 +235,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
         description="支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
         class="my-auto w-full [--wui-empty-min-height:0]"
       >
-        <web-ui-icon slot="icon" :icon="iconautRssDuotone" :size="48" aria-hidden="true" />
+        <web-ui-icon slot="icon" :icon="rssDuotone" :size="48" aria-hidden="true" />
       </web-ui-empty>
     </div>
 
