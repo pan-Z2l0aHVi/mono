@@ -11,12 +11,10 @@ import { handleHotUpdate, routes } from 'vue-router/auto-routes'
 
 import BootError from '@/app/components/boot-error/index.vue'
 import App from '@/app/index.vue'
-import { isSafeRedirectRoute, restoreGithubPagesRedirect } from '@/app/redirect'
+import { restoreGithubPagesRedirect } from '@/app/redirect'
 import { bootstrapLocale, bootDegraded, loadShellLocale } from '@/i18n/locale'
 import { installRouteGuards, scrollSpyNavigationGuard } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
-
-export { isSafeRedirectRoute, restoreGithubPagesRedirect }
 
 if (import.meta.env.PROD) {
   restoreGithubPagesRedirect()

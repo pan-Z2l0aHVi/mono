@@ -14,12 +14,10 @@ import App from '@/app/index.vue'
 // GitHub Pages 子路径 SPA
 // 通过其根 404 页面在 `redirect` 中保留了未匹配的 history 路由。
 // 在 Vue 路由器读取浏览器位置之前替换。
-import { isSafeRedirectRoute, restoreGithubPagesRedirect } from '@/app/redirect'
+import { restoreGithubPagesRedirect } from '@/app/redirect'
 import { bootstrapLocale, bootDegraded, loadShellLocale } from '@/i18n/locale'
 import { installRouteGuards, scrollSpyNavigationGuard } from '@/router/guards'
 import { routeProgress } from '@/router/progress'
-
-export { isSafeRedirectRoute, restoreGithubPagesRedirect }
 
 if (import.meta.env.PROD) {
   restoreGithubPagesRedirect()

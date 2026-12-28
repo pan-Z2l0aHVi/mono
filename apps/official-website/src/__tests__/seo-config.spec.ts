@@ -1,3 +1,4 @@
+// cspell:words llms
 import { describe, expect, it } from 'vite-plus/test'
 
 import { restoreGithubPagesRedirect } from '@/app'
@@ -64,10 +65,16 @@ describe('official-website basePath and runtime canonical consistency', () => {
     expect(rootGraph).toContain('https://greypan.com/interweave/')
     expect(rootGraph).toContain('https://greypan.com/interweave/og-cover.png')
     expect(rootGraph).not.toContain('/mono/official-website/')
+    expect(rootOpts.llmsHighlights?.join('\n')).toContain('https://greypan.com/interweave-demo/')
+    expect(rootOpts.llmsHighlights?.join('\n')).not.toContain('/mono/')
+    expect(rootOpts.routes[0]?.noscriptHtml).toContain('https://greypan.com/dev-kit-demo/')
+    expect(rootOpts.routes[0]?.noscriptHtml).not.toContain('/mono/')
 
     const subOpts = createOfficialWebsiteSeoOptions('https://greypan.com', '/mono/official-website/')
     const subGraph = JSON.stringify(subOpts.routes[0]?.jsonLd)
     expect(subGraph).toContain('https://greypan.com/mono/official-website/interweave/')
+    expect(subOpts.llmsHighlights?.join('\n')).toContain('https://greypan.com/mono/interweave-demo/')
+    expect(subOpts.routes[0]?.noscriptHtml).toContain('https://greypan.com/mono/dev-kit-demo/')
   })
 
   it('handles base without trailing slash without duplicating prefix', () => {
