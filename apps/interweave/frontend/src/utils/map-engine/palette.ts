@@ -328,27 +328,27 @@ const DARK_NODES: Record<TagColor, NodeColorSpec> = {
   }
 }
 
-// 与 components/library/presentation.ts 的 ResourceKind 语义色逐一对齐
+// 与 utils/library/presentation.ts 的 ResourceKind 语义色逐一对齐
 const LIGHT_KINDS: Record<string, KindColorSpec> = {
-  image: { fill: '#60a5fa', fg: '#ffffff' },
-  video: { fill: '#a855f7', fg: '#ffffff' },
-  audio: { fill: '#f87171', fg: '#ffffff' },
-  document: { fill: '#f59e0b', fg: '#ffffff' },
-  archive: { fill: '#6366f1', fg: '#ffffff' },
-  web: { fill: '#06b6d4', fg: '#ffffff' },
-  json: { fill: '#22c55e', fg: '#ffffff' },
-  file: { fill: '#fb923c', fg: '#ffffff' }
+  image: { fill: '#2EB857', fg: '#ffffff' },
+  video: { fill: '#AF52DE', fg: '#ffffff' },
+  audio: { fill: '#FF2D55', fg: '#ffffff' },
+  document: { fill: '#007AFF', fg: '#ffffff' },
+  archive: { fill: '#FF9500', fg: '#ffffff' },
+  web: { fill: '#1FA2C4', fg: '#ffffff' },
+  json: { fill: '#1D6F63', fg: '#ffffff' },
+  file: { fill: '#E6A100', fg: '#ffffff' }
 }
 
 const DARK_KINDS: Record<string, KindColorSpec> = {
-  image: { fill: '#60a5fa', fg: '#0f172a' },
-  video: { fill: '#c084fc', fg: '#0f172a' },
-  audio: { fill: '#f87171', fg: '#0f172a' },
-  document: { fill: '#fbbf24', fg: '#0f172a' },
-  archive: { fill: '#818cf8', fg: '#0f172a' },
-  web: { fill: '#22d3ee', fg: '#0f172a' },
-  json: { fill: '#4ade80', fg: '#0f172a' },
-  file: { fill: '#fb923c', fg: '#0f172a' }
+  image: { fill: '#30D158', fg: '#ffffff' },
+  video: { fill: '#BF5AF2', fg: '#ffffff' },
+  audio: { fill: '#FF375F', fg: '#ffffff' },
+  document: { fill: '#0A84FF', fg: '#ffffff' },
+  archive: { fill: '#FF9F0A', fg: '#ffffff' },
+  web: { fill: '#32B4D6', fg: '#ffffff' },
+  json: { fill: '#258577', fg: '#ffffff' },
+  file: { fill: '#F2B01E', fg: '#ffffff' }
 }
 
 export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {

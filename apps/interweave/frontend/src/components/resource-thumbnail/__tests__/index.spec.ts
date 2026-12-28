@@ -552,4 +552,92 @@ describe('ResourceThumbnail（纯后端缩略图架构）', () => {
       mounted.unmount()
     }
   })
+
+  it('图片兜底加载失败后回退图标保持满不透明度，缩略图与 favicon 就绪后切回中性底面', async () => {
+    const imgSource = fileSource({
+      id: 'img-fail-surface',
+      location: '/tmp/broken.png',
+      mediaUrl: '/resource-media/img-fail-surface',
+      thumbnailUrl: null
+    })
+    const failed = mountThumbnail({
+      kind: ResourceKind.ResourceKindImage,
+      source: imgSource,
+      mediaUrl: imgSource.mediaUrl,
+      thumbnailUrl: null
+    })
+    try {
+      const img = failed.host.querySelector('img')
+      expect(img).toBeTruthy()
+      img!.dispatchEvent(new Event('error'))
+      await nextTick()
+
+      const surface = failed.host.querySelector<HTMLElement>(':scope > div > div')
+      const icon = failed.host.querySelector<HTMLElement>('web-ui-icon')
+      expect(surface?.className).toContain('bg-[#2EB857]')
+      expect(icon).toBeTruthy()
+      expect(icon?.className).not.toContain('opacity-60')
+    } finally {
+      failed.unmount()
+    }
+
+    const webSource = fileSource({
+      id: 'web-ready-surface',
+      type: 'url',
+      location: 'https://example.com',
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: {
+        title: 'Example',
+        siteName: 'Example',
+        description: '',
+        faviconUrl: 'https://example.com/favicon.ico'
+      }
+    })
+    const ready = mountThumbnail({
+      kind: ResourceKind.ResourceKindWeb,
+      source: webSource,
+      mediaUrl: null,
+      thumbnailUrl: null
+    })
+    try {
+      const surface = ready.host.querySelector<HTMLElement>(':scope > div > div')
+      expect(surface?.className).toContain('bg-[#1FA2C4]')
+      const faviconImg = ready.host.querySelector('img')
+      expect(faviconImg).toBeTruthy()
+      faviconImg!.dispatchEvent(new Event('load'))
+      await nextTick()
+
+      expect(surface?.className).not.toContain('bg-[#1FA2C4]')
+      expect(surface?.className).toContain('bg-white')
+    } finally {
+      ready.unmount()
+    }
+
+    const thumbSource = fileSource({
+      id: 'thumb-ready-surface',
+      location: '/tmp/photo.png',
+      mediaUrl: '/resource-media/thumb-ready-surface',
+      thumbnailUrl: '/resource-thumbnail/thumb-ready-surface'
+    })
+    const thumbReady = mountThumbnail({
+      kind: ResourceKind.ResourceKindImage,
+      source: thumbSource,
+      mediaUrl: thumbSource.mediaUrl,
+      thumbnailUrl: thumbSource.thumbnailUrl
+    })
+    try {
+      const surface = thumbReady.host.querySelector<HTMLElement>(':scope > div > div')
+      expect(surface?.className).toContain('bg-[#2EB857]')
+      const thumbImg = thumbReady.host.querySelector('img')
+      expect(thumbImg).toBeTruthy()
+      thumbImg!.dispatchEvent(new Event('load'))
+      await nextTick()
+
+      expect(surface?.className).not.toContain('bg-[#2EB857]')
+      expect(surface?.className).toContain('bg-(--wui-color-state-layer-hover)')
+    } finally {
+      thumbReady.unmount()
+    }
+  })
 })

@@ -47,15 +47,23 @@ function getKindLabels(): Partial<Record<string, string>> {
   }
 }
 
+/**
+ * 资源类型 fallback icon 容器语义色（Apple 系统设置纯色白图标范式）：
+ * - 多媒体（image / video / audio）：鲜明高辨识度（Apple Green / Purple / Pink）；
+ * - 办公 / 网络（document / web）：文档经典 Apple Blue、网页 Safari 青蓝；
+ * - 封装 / 源码（archive / file / json）：压缩包暖橘、通用文件暖琥珀金、源码深松石青绿（零灰阶且与文档蓝零重叠）。
+ */
+const KIND_CONTAINER_BASE = 'text-white ring-1 ring-inset ring-black/6 dark:ring-white/10'
+
 const KIND_CONTAINERS: Partial<Record<string, string>> = {
-  image: 'bg-blue-100 text-blue-700 dark:bg-blue-400/15 dark:text-blue-200',
-  video: 'bg-purple-100 text-purple-700 dark:bg-purple-400/15 dark:text-purple-200',
-  audio: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-200',
-  document: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-200',
-  archive: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200',
-  web: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-200',
-  json: 'bg-green-100 text-green-700 dark:bg-green-400/15 dark:text-green-200',
-  file: 'bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-200'
+  image: `${KIND_CONTAINER_BASE} bg-[#2EB857] dark:bg-[#30D158]`,
+  video: `${KIND_CONTAINER_BASE} bg-[#AF52DE] dark:bg-[#BF5AF2]`,
+  audio: `${KIND_CONTAINER_BASE} bg-[#FF2D55] dark:bg-[#FF375F]`,
+  document: `${KIND_CONTAINER_BASE} bg-[#007AFF] dark:bg-[#0A84FF]`,
+  archive: `${KIND_CONTAINER_BASE} bg-[#FF9500] dark:bg-[#FF9F0A]`,
+  web: `${KIND_CONTAINER_BASE} bg-[#1FA2C4] dark:bg-[#32B4D6]`,
+  json: `${KIND_CONTAINER_BASE} bg-[#1D6F63] dark:bg-[#258577]`,
+  file: `${KIND_CONTAINER_BASE} bg-[#E6A100] dark:bg-[#F2B01E]`
 }
 
 export const DEFAULT_TAG_CLASS = 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
@@ -264,6 +272,9 @@ export function resourceKindLabel(kind: ResourceKind) {
 }
 
 export function resourceKindClass(kind: ResourceKind) {
+  if (!kind || !Object.hasOwn(KIND_CONTAINERS, kind)) {
+    return 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
+  }
   return KIND_CONTAINERS[kind] ?? 'bg-(--wui-color-state-layer-hover) text-(--wui-color-text-secondary)'
 }
 
