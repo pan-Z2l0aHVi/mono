@@ -719,6 +719,47 @@ func makeMixedTenThousandInput() UniverseInput {
 	return UniverseInput{Stars: stars, Resources: resources}
 }
 
+func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
+	for _, starCount := range []int{4, 8, 16} {
+		t.Run(fmt.Sprintf("%d-stars", starCount), func(t *testing.T) {
+			tags := tagList(starCount)
+			stars, resources := exclusiveStarInput(tags, 3)
+			for i := 1; i < len(tags); i++ {
+				resources = addShared(resources, fmt.Sprintf("res-bridge-%02d", i), int64(2650000000+i), tags[i-1], tags[i])
+			}
+			res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+			if err != nil {
+				t.Fatalf("ComputeUniverse failed: %v", err)
+			}
+			sys := findSystemWithStars(res, starCount)
+			if sys.ID == 0 {
+				t.Fatalf("missing %d-star system", starCount)
+			}
+			nodes := nodesForSystem(res, sys.ID)
+			rootAbs := math.Abs(sys.CoreAngularSpeed)
+			maxInnerAbs := 0.0
+			for _, node := range nodes {
+				if node.Kind != "cluster" {
+					continue
+				}
+				absW := math.Abs(node.AngularSpeed)
+				if absW > hierarchyMaxNodeOmega+1e-9 {
+					t.Fatalf("node %s angular speed %.4f exceeds calm cap %.4f", node.ID, absW, hierarchyMaxNodeOmega)
+				}
+				if period := 2 * math.Pi / absW; period < 11.0 {
+					t.Fatalf("node %s revolution period %.2fs too fast (< 11s)", node.ID, period)
+				}
+				if node.ParentID != "" && absW > maxInnerAbs {
+					maxInnerAbs = absW
+				}
+			}
+			if maxInnerAbs <= rootAbs {
+				t.Fatalf("expected inner cluster nodes to orbit faster than root (inner=%.4f <= root=%.4f)", maxInnerAbs, rootAbs)
+			}
+		})
+	}
+}
+
 func BenchmarkUniverse10kMixed(b *testing.B) {
 	benchmarkUniverseInput(b, makeMixedTenThousandInput())
 }
