@@ -1052,4 +1052,30 @@ describe('WebUiButton 组件（浏览器）', () => {
     expect(outline.outlineStyle, '键盘导航后环要画出来').not.toBe('none')
     expect(outline.outlineColor, '标记没被清掉时 ring 颜色仍是透明的').not.toBe('rgba(0, 0, 0, 0)')
   })
+
+  it('宿主宽度被约束时标签以省略号收尾，前缀与后缀保持完整', async () => {
+    const container = document.createElement('div')
+    container.style.width = '120px'
+    container.style.display = 'flex'
+    document.body.append(container)
+
+    const btn = document.createElement('web-ui-button') as WebUiButton
+    btn.style.maxWidth = '100%'
+    btn.style.minWidth = '0'
+    btn.innerHTML =
+      '<span slot="prefix" data-role="prefix" style="width: 12px; height: 12px; flex: none"></span><span data-role="label">这是一个非常非常长的标签名称</span><span slot="suffix" data-role="suffix" style="width: 12px; height: 12px; flex: none"></span>'
+    container.append(btn)
+    await waitForUpdate(btn)
+
+    const inner = query<HTMLButtonElement>(btn.shadowRoot, 'button')
+    const label = query<HTMLElement>(btn.shadowRoot, '.label')
+    expect(btn.getBoundingClientRect().width).toBeLessThanOrEqual(120)
+    expect(inner.getBoundingClientRect().width).toBeLessThanOrEqual(120)
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth)
+    expect(getComputedStyle(label).textOverflow).toBe('ellipsis')
+    expect(query(btn, '[data-role="prefix"]').getBoundingClientRect().width).toBeGreaterThan(0)
+    expect(query(btn, '[data-role="suffix"]').getBoundingClientRect().width).toBeGreaterThan(0)
+
+    container.remove()
+  })
 })

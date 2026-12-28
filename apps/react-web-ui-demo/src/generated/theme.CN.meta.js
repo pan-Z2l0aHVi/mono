@@ -412,17 +412,41 @@ const meta = [
     {
       label: 'tr',
       children: [
-      { label: 'td', content: "<code>--wui-radio-group-gap</code>" },
-      { label: 'td', content: "<code>&lt;web-ui-radio-group></code> 的成员间距" },
+      { label: 'td', content: "<code>--wui-selection-control-gap</code>" },
+      { label: 'td', content: "indicator 与 label 之间的间距" },
       { label: 'td', content: "<code>var(--wui-space-2)</code>" }
       ]
     },
     {
       label: 'tr',
       children: [
-      { label: 'td', content: "<code>--wui-checkbox-group-gap</code>" },
-      { label: 'td', content: "<code>&lt;web-ui-checkbox-group></code> 的成员间距" },
+      { label: 'td', content: "<code>--wui-radio-group-vertical-gap</code>" },
+      { label: 'td', content: "<code>&lt;web-ui-radio-group></code> 纵向成员间距" },
       { label: 'td', content: "<code>var(--wui-space-2)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-radio-group-horizontal-gap</code>" },
+      { label: 'td', content: "<code>&lt;web-ui-radio-group></code> 横向成员间距" },
+      { label: 'td', content: "<code>var(--wui-space-4)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-checkbox-group-vertical-gap</code>" },
+      { label: 'td', content: "<code>&lt;web-ui-checkbox-group></code> 纵向成员间距" },
+      { label: 'td', content: "<code>var(--wui-space-2)</code>" }
+      ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>--wui-checkbox-group-horizontal-gap</code>" },
+      { label: 'td', content: "<code>&lt;web-ui-checkbox-group></code> 横向成员间距" },
+      { label: 'td', content: "<code>var(--wui-space-4)</code>" }
       ]
     }
     ]

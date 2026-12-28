@@ -68,7 +68,8 @@ export type ResourceKind = ResourceDTOKind | 'unknown'
 export type TagColor = TagColorDTO
 
 export type IngestionOrigin = 'manual' | 'sync_folder' | 'rss'
-export type IngestionOriginFilter = 'all' | IngestionOrigin
+/** 空数组表示不按入库方式筛选；多选语义为并集（OR）。 */
+export type IngestionOriginSelection = IngestionOrigin[]
 
 export interface TagView {
   id: string
@@ -133,7 +134,7 @@ export type SortDirection = 'asc' | 'desc'
 export interface ListCriteria {
   searchQuery: string
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins?: IngestionOriginSelection
   filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
@@ -210,14 +211,14 @@ export function countAdvancedFilters(params: {
   excludeTags: readonly string[]
   untaggedOnly: boolean
   selectedFormats: readonly string[]
-  ingestionOrigin?: IngestionOriginFilter
+  ingestionOrigins?: readonly IngestionOrigin[]
 }): number {
   return (
     params.includeTags.length +
     params.excludeTags.length +
     (params.untaggedOnly ? 1 : 0) +
     params.selectedFormats.length +
-    (params.ingestionOrigin && params.ingestionOrigin !== 'all' ? 1 : 0)
+    (params.ingestionOrigins?.length ?? 0)
   )
 }
 
@@ -228,6 +229,7 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
   const formatSet = criteria.selectedFormats?.length
     ? new Set(criteria.selectedFormats.map(item => item.toLowerCase()))
     : null
+  const originSet = criteria.filterIngestionOrigins?.length ? new Set(criteria.filterIngestionOrigins) : null
   const untaggedOnly = Boolean(criteria.untaggedOnly)
 
   const filtered = resources.filter(resource => {
@@ -240,12 +242,7 @@ export function filterAndSort(resources: ResourceView[], criteria: ListCriteria)
     }
     if (criteria.filterSource !== 'all' && !resource.sources.some(source => source.type === criteria.filterSource))
       return false
-    if (
-      criteria.filterIngestionOrigin &&
-      criteria.filterIngestionOrigin !== 'all' &&
-      resource.ingestionOrigin !== criteria.filterIngestionOrigin
-    )
-      return false
+    if (originSet && (!resource.ingestionOrigin || !originSet.has(resource.ingestionOrigin))) return false
     if (criteria.filterKinds.length > 0 && !criteria.filterKinds.includes(resource.kind)) return false
     if (criteria.filterAvailability === 'available' && !resource.available) return false
     if (criteria.filterAvailability === 'unavailable' && resource.available) return false
@@ -280,7 +277,7 @@ interface LibraryState {
   hasLoaded: boolean
   searchQuery: string
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins: IngestionOriginSelection
   filterKinds: ResourceKind[]
   filterAvailability: AvailabilityFilter
   filterTags: string[]
@@ -303,7 +300,7 @@ export const useLibraryStore = defineStore('library', {
     hasLoaded: false,
     searchQuery: '',
     filterSource: 'all',
-    filterIngestionOrigin: 'all',
+    filterIngestionOrigins: [],
     filterKinds: [],
     filterAvailability: 'all',
     filterTags: [],
@@ -344,7 +341,7 @@ export const useLibraryStore = defineStore('library', {
         excludeTags: state.excludeTags,
         untaggedOnly: state.untaggedOnly,
         selectedFormats: state.selectedFormats,
-        ingestionOrigin: state.filterIngestionOrigin
+        ingestionOrigins: state.filterIngestionOrigins
       })
     },
     /**
@@ -374,7 +371,7 @@ export const useLibraryStore = defineStore('library', {
       return (
         state.searchQuery.trim() !== '' ||
         state.filterSource !== 'all' ||
-        state.filterIngestionOrigin !== 'all' ||
+        state.filterIngestionOrigins.length > 0 ||
         state.filterKinds.length > 0 ||
         state.filterAvailability !== 'all' ||
         state.filterTags.length > 0 ||
@@ -388,7 +385,7 @@ export const useLibraryStore = defineStore('library', {
       return filterAndSort(this.activeResources, {
         searchQuery: state.searchQuery,
         filterSource: state.filterSource,
-        filterIngestionOrigin: state.filterIngestionOrigin,
+        filterIngestionOrigins: state.filterIngestionOrigins,
         filterKinds: state.filterKinds,
         filterAvailability: state.filterAvailability,
         filterTags: state.filterTags,
@@ -529,9 +526,9 @@ export const useLibraryStore = defineStore('library', {
       this.filterOrigin = 'user'
       this.filterKinds = [...new Set(kinds)]
     },
-    setFilterIngestionOrigin(origin: IngestionOriginFilter) {
+    setFilterIngestionOrigins(origins: IngestionOriginSelection) {
       this.filterOrigin = 'user'
-      this.filterIngestionOrigin = origin
+      this.filterIngestionOrigins = [...new Set(origins)]
     },
     toggleIncludeTag(tag: string) {
       this.filterOrigin = 'user'
@@ -571,7 +568,7 @@ export const useLibraryStore = defineStore('library', {
       this.filterKinds = [...patch.filterKinds]
       this.selectedFormats = [...patch.selectedFormats]
       this.filterSource = patch.filterSource
-      this.filterIngestionOrigin = patch.filterIngestionOrigin ?? 'all'
+      this.filterIngestionOrigins = [...(patch.filterIngestionOrigins ?? [])]
       this.filterAvailability = patch.filterAvailability
       this.aiFilter = cloneAiFilter(patch.aiFilter)
       this.useAiOrder = Boolean(this.aiFilter && patch.useAiOrder)
@@ -585,7 +582,7 @@ export const useLibraryStore = defineStore('library', {
     resetFilters() {
       this.searchQuery = ''
       this.filterSource = 'all'
-      this.filterIngestionOrigin = 'all'
+      this.filterIngestionOrigins = []
       this.filterKinds = []
       this.filterAvailability = 'all'
       this.filterTags = []

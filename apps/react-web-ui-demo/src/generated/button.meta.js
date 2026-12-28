@@ -137,6 +137,15 @@ const meta = [
       { label: 'td', content: "<code>string | null</code>" },
       { label: 'td', content: "<code>null</code>" }
       ]
+    },
+    {
+      label: 'tr',
+      children: [
+      { label: 'td', content: "<code>aria-pressed</code>" },
+      { label: 'td', content: "Pressed state for toggle buttons, forwarded to the internal native button." },
+      { label: 'td', content: "<code>string | null</code>" },
+      { label: 'td', content: "<code>null</code>" }
+      ]
     }
     ]
   },
@@ -262,7 +271,7 @@ const meta = [
   { label: 'h3', id: 'section-20', content: "Why do inherited CSS color variables not override button colors?" },
   { label: 'p', content: "Because each variant declares <code>--wui-button-color</code>, <code>--wui-button-bg</code>, <code>--wui-button-bg-hover</code>, and <code>--wui-button-bg-active</code> directly on the host, inherited values from ancestors do not override them—set these variables on the <code>&lt;web-ui-button></code> host itself (or via inline <code>style</code>). For <code>primary</code> and <code>secondary</code>, hover and active backgrounds derive automatically from <code>--wui-button-bg</code>, and for <code>danger</code> the tinted surface and states derive from <code>--wui-color-danger-tint</code>; for <code>glass</code>, supply <code>--wui-button-bg-hover</code> and <code>--wui-button-bg-active</code> manually when changing <code>--wui-button-bg</code>, and target <code>::part(button)</code> when you need direct access to the inner native button." },
   { label: 'h3', id: 'section-21', content: "How are invalid variant/type values and ARIA attributes handled?" },
-  { label: 'p', content: "Unsupported <code>variant</code> values fall back to <code>glass</code>, and unsupported <code>type</code> values normalize to <code>button</code>. <code>aria-label</code>, <code>aria-expanded</code>, and <code>tabindex</code> are delegated to the internal native button, while other ARIA attributes such as <code>aria-controls</code> remain on the host element; labels do not wrap, so narrow containers will overflow." }
+  { label: 'p', content: "Unsupported <code>variant</code> values fall back to <code>glass</code>, and unsupported <code>type</code> values normalize to <code>button</code>. <code>aria-label</code>, <code>aria-expanded</code>, <code>aria-pressed</code>, and <code>tabindex</code> are delegated to the internal native button, while other ARIA attributes such as <code>aria-controls</code> remain on the host element. Labels do not wrap; when the host width is constrained they truncate with an ellipsis while prefix and suffix icons remain visible." }
 ]
 
 export default meta

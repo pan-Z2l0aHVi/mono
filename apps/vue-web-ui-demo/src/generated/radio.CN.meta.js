@@ -135,7 +135,7 @@ const meta = [
   { label: 'h3', id: 'section-13', content: "ARIA 属性挂在哪个元素上？" },
   { label: 'p', content: "<code>role=\"radio\"</code>、<code>aria-checked</code>、<code>aria-disabled</code> 与 <code>tabindex</code> 挂在 shadow DOM 内的交互元素上，宿主自身不带 <code>role</code>；键盘支持 Enter / Space 激活。" },
   { label: 'h3', id: 'section-14', content: "如何自定义 radio 的 indicator 尺寸？" },
-  { label: 'p', content: "indicator 宽高取 <code>--wui-selection-control-size</code>，内部圆点默认为其三分之一，可通过 <code>--wui-radio-dot-size</code> 单独覆盖。默认插槽为空时，indicator 与标签之间的间距会自动收起。" }
+  { label: 'p', content: "indicator 宽高取 <code>--wui-selection-control-size</code>，内部圆点默认为其三分之一，可通过 <code>--wui-radio-dot-size</code> 单独覆盖；indicator 与标签的间距可通过 <code>--wui-selection-control-gap</code>（默认 <code>8px</code>）调整。默认插槽为空时，indicator 与标签之间的间距会自动收起。" }
 ]
 
 export default meta

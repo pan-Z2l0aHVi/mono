@@ -148,7 +148,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
     () => [
       libraryStore.searchQuery,
       libraryStore.filterSource,
-      libraryStore.filterIngestionOrigin,
+      libraryStore.filterIngestionOrigins.join('\0'),
       libraryStore.filterKinds.join('\0'),
       libraryStore.filterAvailability,
       libraryStore.filterTags.join('\0'),
@@ -169,7 +169,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       galleryStore.excludeTags.join('\0'),
       galleryStore.untaggedOnly,
       galleryStore.filterSource,
-      galleryStore.filterIngestionOrigin,
+      galleryStore.filterIngestionOrigins.join('\0'),
       galleryStore.selectedFormats.join('\0'),
       galleryStore.aiFilter,
       galleryStore.aiFilter?.resourceIds.length ?? 0,

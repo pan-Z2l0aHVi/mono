@@ -23,8 +23,10 @@ type ResourceSearchFilter struct {
 	SourceType SourceType
 	// SourceTypePreferredOnly 为 true 时 SourceType 仅匹配首选 Source（画廊语义）；否则匹配任意 Source。
 	SourceTypePreferredOnly bool
-	// IngestionOrigin 非空时按派生入库方式过滤："manual" | "sync_folder" | "rss"。
+	// IngestionOrigin 非空时按派生入库方式过滤："manual" | "sync_folder" | "rss"（单值兼容字段）。
 	IngestionOrigin IngestionOrigin
+	// IngestionOrigins 非空时按派生入库方式多选并集过滤，与 IngestionOrigin 合并去重。
+	IngestionOrigins []IngestionOrigin
 	// Available 非 nil 时按聚合可用性过滤：true 表示至少一个 Source 可用，false 表示无可用 Source。
 	Available *bool
 	// SortColumn 仅允许 "created_at" | "updated_at" | "title" | "tag_name"（由调用方规范化）。
@@ -114,28 +116,45 @@ func (ResourceStore) Search(ctx context.Context, q Queryer, filter ResourceSearc
 		args = append(args, string(filter.SourceType))
 	}
 
-	switch filter.IngestionOrigin {
-	case IngestionOriginSyncFolder:
-		conditions = append(conditions, `EXISTS (
-			SELECT 1 FROM sync_resource_meta sm
-			WHERE sm.resource_id = r.id
-		)`)
-	case IngestionOriginRSS:
-		conditions = append(conditions, `NOT EXISTS (
-			SELECT 1 FROM sync_resource_meta sm
-			WHERE sm.resource_id = r.id
-		) AND EXISTS (
-			SELECT 1 FROM rss_resource_meta rm
-			WHERE rm.resource_id = r.id
-		)`)
-	case IngestionOriginManual:
-		conditions = append(conditions, `NOT EXISTS (
-			SELECT 1 FROM sync_resource_meta sm
-			WHERE sm.resource_id = r.id
-		) AND NOT EXISTS (
-			SELECT 1 FROM rss_resource_meta rm
-			WHERE rm.resource_id = r.id
-		)`)
+	originSet := make(map[IngestionOrigin]struct{}, len(filter.IngestionOrigins)+1)
+	var originConditions []string
+	appendOrigin := func(origin IngestionOrigin) {
+		if _, dup := originSet[origin]; dup {
+			return
+		}
+		switch origin {
+		case IngestionOriginSyncFolder:
+			originSet[origin] = struct{}{}
+			originConditions = append(originConditions, `EXISTS (
+				SELECT 1 FROM sync_resource_meta sm
+				WHERE sm.resource_id = r.id
+			)`)
+		case IngestionOriginRSS:
+			originSet[origin] = struct{}{}
+			originConditions = append(originConditions, `NOT EXISTS (
+				SELECT 1 FROM sync_resource_meta sm
+				WHERE sm.resource_id = r.id
+			) AND EXISTS (
+				SELECT 1 FROM rss_resource_meta rm
+				WHERE rm.resource_id = r.id
+			)`)
+		case IngestionOriginManual:
+			originSet[origin] = struct{}{}
+			originConditions = append(originConditions, `NOT EXISTS (
+				SELECT 1 FROM sync_resource_meta sm
+				WHERE sm.resource_id = r.id
+			) AND NOT EXISTS (
+				SELECT 1 FROM rss_resource_meta rm
+				WHERE rm.resource_id = r.id
+			)`)
+		}
+	}
+	appendOrigin(filter.IngestionOrigin)
+	for _, origin := range filter.IngestionOrigins {
+		appendOrigin(origin)
+	}
+	if len(originSet) > 0 && len(originSet) < len(allIngestionOrigins) {
+		conditions = append(conditions, `(`+strings.Join(originConditions, ` OR `)+`)`)
 	}
 
 	if filter.Available != nil {

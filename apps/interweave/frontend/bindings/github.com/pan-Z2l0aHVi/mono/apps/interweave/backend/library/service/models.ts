@@ -2100,6 +2100,11 @@ export class UIFilterCriteriaDTO {
      * "" | "manual" | "sync_folder" | "rss"
      */
     "origin"?: string;
+
+    /**
+     * 多选入库方式，与 origin 取并集
+     */
+    "origins"?: string[];
     "available"?: boolean | null;
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder"?: boolean;
@@ -2128,7 +2133,8 @@ export class UIFilterCriteriaDTO {
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
         const $$createField7_0 = $$createType8;
-        const $$createField11_0 = $$createType29;
+        const $$createField10_0 = $$createType8;
+        const $$createField12_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -2142,8 +2148,11 @@ export class UIFilterCriteriaDTO {
         if ("formats" in $$parsedSource) {
             $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
+        if ("origins" in $$parsedSource) {
+            $$parsedSource["origins"] = $$createField10_0($$parsedSource["origins"]);
+        }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField11_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField12_0($$parsedSource["aiFilter"]);
         }
         return new UIFilterCriteriaDTO($$parsedSource as Partial<UIFilterCriteriaDTO>);
     }
@@ -2162,6 +2171,7 @@ export class UIGalleryFilterStateDTO {
     "formats": string[];
     "sourceType": string;
     "origin": string;
+    "origins": string[];
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder": boolean;
     "sortBy": string;
@@ -2196,6 +2206,9 @@ export class UIGalleryFilterStateDTO {
         if (!("origin" in $$source)) {
             this["origin"] = "";
         }
+        if (!("origins" in $$source)) {
+            this["origins"] = [];
+        }
         if (!("useAIOrder" in $$source)) {
             this["useAIOrder"] = false;
         }
@@ -2216,7 +2229,8 @@ export class UIGalleryFilterStateDTO {
         const $$createField1_0 = $$createType8;
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
-        const $$createField9_0 = $$createType29;
+        const $$createField9_0 = $$createType8;
+        const $$createField10_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -2227,8 +2241,11 @@ export class UIGalleryFilterStateDTO {
         if ("formats" in $$parsedSource) {
             $$parsedSource["formats"] = $$createField6_0($$parsedSource["formats"]);
         }
+        if ("origins" in $$parsedSource) {
+            $$parsedSource["origins"] = $$createField9_0($$parsedSource["origins"]);
+        }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField9_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField10_0($$parsedSource["aiFilter"]);
         }
         return new UIGalleryFilterStateDTO($$parsedSource as Partial<UIGalleryFilterStateDTO>);
     }
@@ -2248,6 +2265,7 @@ export class UILibraryFilterStateDTO {
     "formats": string[];
     "sourceType": string;
     "origin": string;
+    "origins": string[];
     "available"?: boolean | null;
     "aiFilter"?: UIAIFilterDTO | null;
     "useAIOrder": boolean;
@@ -2286,6 +2304,9 @@ export class UILibraryFilterStateDTO {
         if (!("origin" in $$source)) {
             this["origin"] = "";
         }
+        if (!("origins" in $$source)) {
+            this["origins"] = [];
+        }
         if (!("useAIOrder" in $$source)) {
             this["useAIOrder"] = false;
         }
@@ -2307,7 +2328,8 @@ export class UILibraryFilterStateDTO {
         const $$createField3_0 = $$createType8;
         const $$createField6_0 = $$createType8;
         const $$createField7_0 = $$createType8;
-        const $$createField11_0 = $$createType29;
+        const $$createField10_0 = $$createType8;
+        const $$createField12_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tags" in $$parsedSource) {
             $$parsedSource["tags"] = $$createField1_0($$parsedSource["tags"]);
@@ -2321,8 +2343,11 @@ export class UILibraryFilterStateDTO {
         if ("formats" in $$parsedSource) {
             $$parsedSource["formats"] = $$createField7_0($$parsedSource["formats"]);
         }
+        if ("origins" in $$parsedSource) {
+            $$parsedSource["origins"] = $$createField10_0($$parsedSource["origins"]);
+        }
         if ("aiFilter" in $$parsedSource) {
-            $$parsedSource["aiFilter"] = $$createField11_0($$parsedSource["aiFilter"]);
+            $$parsedSource["aiFilter"] = $$createField12_0($$parsedSource["aiFilter"]);
         }
         return new UILibraryFilterStateDTO($$parsedSource as Partial<UILibraryFilterStateDTO>);
     }

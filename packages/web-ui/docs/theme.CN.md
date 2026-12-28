@@ -808,11 +808,14 @@ Portal 类组件在未显式传入 `overlayContainer` 时，会解析到最近�
 
 ### 选择控件 token
 
-| 名称                           | 说明                                 | 默认值               |
-| ------------------------------ | ------------------------------------ | -------------------- |
-| `--wui-selection-control-size` | indicator（圆点 / 方框）宽高         | `18px`               |
-| `--wui-radio-group-gap`        | `<web-ui-radio-group>` 的成员间距    | `var(--wui-space-2)` |
-| `--wui-checkbox-group-gap`     | `<web-ui-checkbox-group>` 的成员间距 | `var(--wui-space-2)` |
+| 名称                                  | 说明                                   | 默认值               |
+| ------------------------------------- | -------------------------------------- | -------------------- |
+| `--wui-selection-control-size`        | indicator（圆点 / 方框）宽高           | `18px`               |
+| `--wui-selection-control-gap`         | indicator 与 label 之间的间距          | `var(--wui-space-2)` |
+| `--wui-radio-group-vertical-gap`      | `<web-ui-radio-group>` 纵向成员间距    | `var(--wui-space-2)` |
+| `--wui-radio-group-horizontal-gap`    | `<web-ui-radio-group>` 横向成员间距    | `var(--wui-space-4)` |
+| `--wui-checkbox-group-vertical-gap`   | `<web-ui-checkbox-group>` 纵向成员间距 | `var(--wui-space-2)` |
+| `--wui-checkbox-group-horizontal-gap` | `<web-ui-checkbox-group>` 横向成员间距 | `var(--wui-space-4)` |
 
 ### 圆角 token
 

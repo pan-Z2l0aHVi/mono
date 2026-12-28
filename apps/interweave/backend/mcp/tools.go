@@ -75,6 +75,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 			Formats:      in.Formats,
 			SourceType:   storage.SourceType(strings.TrimSpace(in.SourceType)),
 			Origin:       storage.IngestionOrigin(strings.TrimSpace(in.Origin)),
+			Origins:      ingestionOriginsFromStrings(in.Origins),
 			Available:    in.Available,
 			SortBy:       in.SortBy,
 			SortOrder:    in.SortOrder,

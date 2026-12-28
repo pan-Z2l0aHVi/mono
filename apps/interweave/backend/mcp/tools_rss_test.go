@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	mcpSDK "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
+	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/remote"
 )
 
@@ -119,6 +122,41 @@ func TestMCP_RSSToolsProtectedTagForbiddenAndOriginFilter(t *testing.T) {
 	}
 	if searchOut.Total != 1 || searchOut.Items[0].IngestionOrigin != "rss" {
 		t.Fatalf("unexpected searchOut: %+v", searchOut)
+	}
+
+	// 4b. library_search_resources with multi origins union (manual + rss)
+	manualPath := filepath.Join(t.TempDir(), "manual.txt")
+	if err := os.WriteFile(manualPath, []byte("manual"), 0o644); err != nil {
+		t.Fatalf("write manual file: %v", err)
+	}
+	if _, err := rt.Core().CreateResource(ctx, core.CreateResourceInput{
+		InitialTitle: "Manual Resource",
+		Kind:         storage.SourceTypeFile,
+		Location:     manualPath,
+	}); err != nil {
+		t.Fatalf("create manual resource: %v", err)
+	}
+	unionRes := callTool("library_search_resources", map[string]any{"origins": []string{"rss", "manual"}})
+	if unionRes.IsError {
+		t.Fatalf("library_search_resources(origins=rss,manual) failed: %+v", unionRes.Content)
+	}
+	var unionOut SearchResourcesOutput
+	if err := json.Unmarshal([]byte(unionRes.Content[0].(*mcpSDK.TextContent).Text), &unionOut); err != nil {
+		t.Fatalf("unmarshal unionOut: %v", err)
+	}
+	if unionOut.Total != 2 {
+		t.Fatalf("unexpected unionOut total=%d, want 2: %+v", unionOut.Total, unionOut)
+	}
+	originsSeen := map[string]bool{}
+	for _, item := range unionOut.Items {
+		originsSeen[item.IngestionOrigin] = true
+	}
+	if !originsSeen["rss"] || !originsSeen["manual"] || originsSeen["sync_folder"] {
+		t.Fatalf("unexpected origins in unionOut: %+v", unionOut.Items)
+	}
+	invalidOriginRes := callTool("library_search_resources", map[string]any{"origins": []string{"bogus"}})
+	if !invalidOriginRes.IsError || decodeToolError(t, invalidOriginRes).Code != "invalid_argument" {
+		t.Fatalf("expected invalid_argument for invalid origins, got %+v", invalidOriginRes)
 	}
 
 	// 5. library_list_tags exposes protected=true

@@ -844,11 +844,14 @@ An overlay without a theme scope cannot read the spacing scale and falls back to
 
 ### Selection control tokens
 
-| Name                           | Description                                   | Default              |
-| ------------------------------ | --------------------------------------------- | -------------------- |
-| `--wui-selection-control-size` | Width and height of the indicator (dot / box) | `18px`               |
-| `--wui-radio-group-gap`        | Member gap of `<web-ui-radio-group>`          | `var(--wui-space-2)` |
-| `--wui-checkbox-group-gap`     | Member gap of `<web-ui-checkbox-group>`       | `var(--wui-space-2)` |
+| Name                                  | Description                                        | Default              |
+| ------------------------------------- | -------------------------------------------------- | -------------------- |
+| `--wui-selection-control-size`        | Width and height of the indicator (dot / box)      | `18px`               |
+| `--wui-selection-control-gap`         | Gap between the indicator and its label            | `var(--wui-space-2)` |
+| `--wui-radio-group-vertical-gap`      | Vertical member gap of `<web-ui-radio-group>`      | `var(--wui-space-2)` |
+| `--wui-radio-group-horizontal-gap`    | Horizontal member gap of `<web-ui-radio-group>`    | `var(--wui-space-4)` |
+| `--wui-checkbox-group-vertical-gap`   | Vertical member gap of `<web-ui-checkbox-group>`   | `var(--wui-space-2)` |
+| `--wui-checkbox-group-horizontal-gap` | Horizontal member gap of `<web-ui-checkbox-group>` | `var(--wui-space-4)` |
 
 ### Radius tokens
 

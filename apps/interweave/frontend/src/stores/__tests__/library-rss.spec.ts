@@ -76,7 +76,7 @@ describe('RSS 入库方式与受保护标签前端 store 契约', () => {
     expect(view.tags[1]?.protected).toBe(false)
   })
 
-  it('library 与 gallery store 支持按 filterIngestionOrigin 筛选、计入高级筛选数并在 reset 后归零', () => {
+  it('library 与 gallery store 支持多选入库方式并集筛选、计入高级筛选数并在 reset 后归零', () => {
     const library = useLibraryStore()
     const gallery = useGalleryStore()
 
@@ -101,40 +101,54 @@ describe('RSS 入库方式与受保护标签前端 store 契约', () => {
     expect(library.advancedFilterCount).toBe(0)
     expect(library.hasActiveFilter).toBe(false)
 
-    library.setFilterIngestionOrigin('rss')
+    library.setFilterIngestionOrigins(['rss'])
     expect(library.filteredResources.map(item => item.id)).toEqual(['r1'])
     expect(library.advancedFilterCount).toBe(1)
     expect(library.hasActiveFilter).toBe(true)
 
-    gallery.setFilterIngestionOrigin('sync_folder')
-    expect(gallery.filteredResources.map(item => item.id)).toEqual(['s1'])
+    // 多选为并集：手动导入 + RSS 订阅同时命中，不含自动同步
+    library.setFilterIngestionOrigins(['manual', 'rss'])
+    expect(library.filteredResources.map(item => item.id).sort()).toEqual(['m1', 'r1'])
+    expect(library.advancedFilterCount).toBe(2)
+
+    gallery.setFilterIngestionOrigins(['sync_folder', 'rss'])
+    expect(gallery.filteredResources.map(item => item.id).sort()).toEqual(['r1', 's1'])
     expect(gallery.hasActiveFilter).toBe(true)
 
     library.resetFilters()
     gallery.resetFilters()
-    expect(library.filterIngestionOrigin).toBe('all')
+    expect(library.filterIngestionOrigins).toEqual([])
     expect(library.filteredResources).toHaveLength(3)
-    expect(gallery.filterIngestionOrigin).toBe('all')
+    expect(gallery.filterIngestionOrigins).toEqual([])
     expect(gallery.filteredResources).toHaveLength(3)
   })
 
-  it('MCP UI 筛选转换往返保留 origin ↔ filterIngestionOrigin', () => {
+  it('MCP UI 筛选转换往返保留 origin 兼容字段与多选 origins 并集', () => {
     const libPatch = mcpCriteriaToLibraryPatch({ origin: 'rss', sourceType: 'url' })
-    expect(libPatch.filterIngestionOrigin).toBe('rss')
+    expect(libPatch.filterIngestionOrigins).toEqual(['rss'])
 
     const libDto = libraryStateToMcpDTO({
       ...libPatch,
-      filterIngestionOrigin: libPatch.filterIngestionOrigin
+      filterIngestionOrigins: libPatch.filterIngestionOrigins
     })
     expect(libDto.origin).toBe('rss')
+    expect(libDto.origins).toEqual(['rss'])
+
+    const multiOriginDto = libraryStateToMcpDTO({
+      ...libPatch,
+      filterIngestionOrigins: ['manual', 'rss']
+    })
+    expect(multiOriginDto.origin).toBe('')
+    expect(multiOriginDto.origins).toEqual(['manual', 'rss'])
 
     const galPatch = mcpCriteriaToGalleryPatch({ origin: 'sync_folder' })
-    expect(galPatch.filterIngestionOrigin).toBe('sync_folder')
+    expect(galPatch.filterIngestionOrigins).toEqual(['sync_folder'])
 
     const galDto = galleryStateToMcpDTO({
       ...galPatch,
-      filterIngestionOrigin: galPatch.filterIngestionOrigin
+      filterIngestionOrigins: galPatch.filterIngestionOrigins
     })
     expect(galDto.origin).toBe('sync_folder')
+    expect(galDto.origins).toEqual(['sync_folder'])
   })
 })

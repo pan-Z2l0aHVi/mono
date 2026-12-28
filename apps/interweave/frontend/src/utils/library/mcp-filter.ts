@@ -1,7 +1,8 @@
 import type { GalleryKindTab, GallerySortOption, GalleryTagMatchMode } from '@/stores/gallery'
 import type {
   AvailabilityFilter,
-  IngestionOriginFilter,
+  IngestionOrigin,
+  IngestionOriginSelection,
   ResourceKind,
   SortDirection,
   SortOption,
@@ -27,7 +28,7 @@ export interface LibraryMcpFilterPatch {
   filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins?: IngestionOriginSelection
   filterAvailability: AvailabilityFilter
   aiFilter: AiFilterState | null
   useAiOrder: boolean
@@ -44,7 +45,7 @@ export interface GalleryMcpFilterPatch {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins?: IngestionOriginSelection
   aiFilter: AiFilterState | null
   useAiOrder: boolean
   sort: GallerySortOption
@@ -54,6 +55,8 @@ export interface GalleryMcpFilterPatch {
 const VALID_LIBRARY_KINDS = new Set<string>(['image', 'video', 'audio', 'document', 'json', 'archive', 'web', 'file'])
 
 const VALID_GALLERY_KINDS = new Set<string>(['image', 'video', 'audio'])
+
+const VALID_INGESTION_ORIGINS = new Set<string>(['manual', 'sync_folder', 'rss'])
 
 export function routePathToActiveView(path: string): ActiveUIView {
   if (path === '/library') return 'library'
@@ -123,9 +126,20 @@ function normalizeSourceType(sourceType?: string): SourceType | 'all' {
   return 'all'
 }
 
-function normalizeIngestionOriginFilter(origin?: string): IngestionOriginFilter {
-  if (origin === 'manual' || origin === 'sync_folder' || origin === 'rss') return origin
-  return 'all'
+function normalizeIngestionOriginSelection(origin?: string, origins?: string[]): IngestionOriginSelection {
+  const result: IngestionOriginSelection = []
+  const seen = new Set<string>()
+  const pushIfValid = (raw?: string) => {
+    const normalized = (raw ?? '').trim().toLowerCase()
+    if (!normalized || !VALID_INGESTION_ORIGINS.has(normalized) || seen.has(normalized)) return
+    seen.add(normalized)
+    result.push(normalized as IngestionOrigin)
+  }
+  pushIfValid(origin)
+  if (Array.isArray(origins)) {
+    for (const item of origins) pushIfValid(item)
+  }
+  return result
 }
 
 function normalizeFormats(formats?: string[] | null): string[] {
@@ -164,7 +178,7 @@ export function mcpCriteriaToLibraryPatch(dto?: UIFilterCriteriaDTO | null): Lib
     filterKinds,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
-    filterIngestionOrigin: normalizeIngestionOriginFilter(dto?.origin),
+    filterIngestionOrigins: normalizeIngestionOriginSelection(dto?.origin, dto?.origins),
     filterAvailability: mapAvailabilityFromMcp(dto?.available),
     aiFilter,
     useAiOrder,
@@ -191,7 +205,7 @@ export function mcpCriteriaToGalleryPatch(dto?: UIFilterCriteriaDTO | null): Gal
     selectedKind,
     selectedFormats: normalizeFormats(dto?.formats),
     filterSource: normalizeSourceType(dto?.sourceType),
-    filterIngestionOrigin: normalizeIngestionOriginFilter(dto?.origin),
+    filterIngestionOrigins: normalizeIngestionOriginSelection(dto?.origin, dto?.origins),
     aiFilter,
     useAiOrder,
     sort: mapGallerySortByFromMcp(dto?.sortBy),
@@ -218,7 +232,7 @@ export function libraryStateToMcpDTO(state: {
   filterKinds: ResourceKind[]
   selectedFormats: string[]
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins?: IngestionOriginSelection
   filterAvailability: AvailabilityFilter
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
@@ -226,6 +240,7 @@ export function libraryStateToMcpDTO(state: {
   sortDirection: SortDirection
 }): UILibraryFilterStateDTO {
   const validKinds = [...new Set(state.filterKinds.filter(kind => VALID_LIBRARY_KINDS.has(kind)))]
+  const validOrigins = normalizeIngestionOriginSelection('', state.filterIngestionOrigins)
   const aiFilter = serializeAiFilterToDTO(state.aiFilter)
   return {
     query: state.searchQuery,
@@ -237,7 +252,9 @@ export function libraryStateToMcpDTO(state: {
     kinds: validKinds,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
-    origin: state.filterIngestionOrigin && state.filterIngestionOrigin !== 'all' ? state.filterIngestionOrigin : '',
+    // origin 保留单值兼容字段；多选并集由 origins 承载。
+    origin: validOrigins.length === 1 ? validOrigins[0]! : '',
+    origins: validOrigins,
     available: mapAvailabilityToMcp(state.filterAvailability),
     aiFilter,
     useAIOrder: Boolean(aiFilter && state.useAiOrder),
@@ -255,13 +272,14 @@ export function galleryStateToMcpDTO(state: {
   selectedKind: GalleryKindTab
   selectedFormats: string[]
   filterSource: SourceType | 'all'
-  filterIngestionOrigin?: IngestionOriginFilter
+  filterIngestionOrigins?: IngestionOriginSelection
   aiFilter?: AiFilterState | null
   useAiOrder?: boolean
   sort: GallerySortOption
   sortDirection: SortDirection
 }): UIGalleryFilterStateDTO {
   const aiFilter = serializeAiFilterToDTO(state.aiFilter)
+  const validOrigins = normalizeIngestionOriginSelection('', state.filterIngestionOrigins)
   return {
     query: state.searchQuery,
     tags: [...state.includeTags],
@@ -271,7 +289,9 @@ export function galleryStateToMcpDTO(state: {
     kind: state.selectedKind === 'all' ? '' : state.selectedKind,
     formats: [...state.selectedFormats],
     sourceType: state.filterSource === 'all' ? '' : state.filterSource,
-    origin: state.filterIngestionOrigin && state.filterIngestionOrigin !== 'all' ? state.filterIngestionOrigin : '',
+    // origin 保留单值兼容字段；多选并集由 origins 承载。
+    origin: validOrigins.length === 1 ? validOrigins[0]! : '',
+    origins: validOrigins,
     aiFilter,
     useAIOrder: Boolean(aiFilter && state.useAiOrder),
     sortBy: mapSortByToMcp(state.sort),

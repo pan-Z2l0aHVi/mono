@@ -8,7 +8,7 @@
   user-select: none;
   display: inline-flex;
   flex-direction: column;
-  gap: var(--wui-checkbox-group-gap, var(--wui-space-2, 8px));
+  gap: var(--wui-checkbox-group-vertical-gap, var(--wui-space-2, 8px));
 }
 
 .wui-checkbox-group {
@@ -20,4 +20,5 @@
 :host([direction='horizontal']) {
   flex-direction: row;
   flex-wrap: wrap;
+  gap: var(--wui-checkbox-group-horizontal-gap, var(--wui-space-4, 16px));
 }

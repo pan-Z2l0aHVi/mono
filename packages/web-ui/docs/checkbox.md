@@ -223,4 +223,4 @@ When the `default` slot has zero rendered width—either empty or containing onl
 
 ### How do I customize the indicator size, border radius, check icon, and animation?
 
-Set `--wui-selection-control-size` (default `18px`) for the indicator dimensions, `--wui-checkbox-radius` (default `6px`, e.g. `9999px` for a circular indicator) for the corner radius, and `--wui-checkbox-icon-size` to size the check mark independently of the box. Setting `motion="reduced"` disables the draw/retract check animation so states switch immediately; controls that mount already checked render statically.
+Set `--wui-selection-control-size` (default `18px`) for the indicator dimensions, `--wui-selection-control-gap` (default `8px`) for the indicator-to-label gap, `--wui-checkbox-radius` (default `6px`, e.g. `9999px` for a circular indicator) for the corner radius, and `--wui-checkbox-icon-size` to size the check mark independently of the box. Setting `motion="reduced"` disables the draw/retract check animation so states switch immediately; controls that mount already checked render statically.

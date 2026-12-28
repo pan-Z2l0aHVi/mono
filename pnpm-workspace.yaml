@@ -50,6 +50,7 @@ catalog:
   '@iconify-json/gravity-ui': ^1.2.16
   '@iconify-json/heroicons': ^1.2.3
   '@iconify-json/ic': ^1.2.4
+  '@iconify-json/iconaut': ^1.2.7
   '@iconify-json/iconmind': ^1.2.3
   '@iconify-json/ix': ^1.2.14
   '@iconify-json/icon-park-solid': ^1.2.2

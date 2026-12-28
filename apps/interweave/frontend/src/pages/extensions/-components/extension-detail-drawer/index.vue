@@ -141,7 +141,7 @@ const quickButtonClass =
       v-if="renderedExtension"
       class="text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)"
     >
-      <div class="pb-4">
+      <div>
         <div class="flex items-center gap-4 pt-1 pb-3">
           <div
             class="wui-no-select grid size-[68px] shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
@@ -282,7 +282,11 @@ const quickButtonClass =
         </template>
 
         <p class="mx-3.5 mt-4 mb-1.5 text-xs text-(--wui-color-text-secondary)">详细信息</p>
-        <div class="mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface)">
+        <div
+          data-extension-detail-info
+          class="overflow-hidden rounded-[18px] bg-(--wui-color-surface)"
+          :class="renderedExtension.installed ? 'mb-3' : ''"
+        >
           <div
             data-extension-detail-row="status"
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
@@ -341,7 +345,7 @@ const quickButtonClass =
           </div>
         </div>
 
-        <div v-if="renderedExtension.installed" class="mb-3 rounded-[18px] bg-(--wui-color-surface)">
+        <div v-if="renderedExtension.installed" class="rounded-[18px] bg-(--wui-color-surface)">
           <button
             type="button"
             data-extension-detail-uninstall-button

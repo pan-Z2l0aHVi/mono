@@ -1,0 +1,7 @@
+web-ui-radio-group {
+  --wui-radio-group-vertical-gap: 16px;
+}
+
+web-ui-radio-group[direction='horizontal'] {
+  --wui-radio-group-horizontal-gap: 20px;
+}

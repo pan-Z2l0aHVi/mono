@@ -538,6 +538,7 @@ const fourStates = {
 | `type`          | 原生按钮的 `type`；非法值规范化成 `button`。                                                                       | `'button' \| 'submit' \| 'reset'`                            | `'button'` |
 | `aria-label`    | 无障碍名称。                                                                                                       | `string \| null`                                             | `null`     |
 | `aria-expanded` | 展开状态，供辅助技术读取。                                                                                         | `string \| null`                                             | `null`     |
+| `aria-pressed`  | 切换按钮的按下状态，转发到内部原生按钮。                                                                           | `string \| null`                                             | `null`     |
 
 ### Slot
 
@@ -580,4 +581,4 @@ const fourStates = {
 
 ### 非法的 variant/type 值与 ARIA 属性如何处理？
 
-集合外的 `variant` 会回退到 `glass`，非法 `type` 会规范为 `button`。`aria-label`、`aria-expanded` 与 `tabindex` 会委派到内部原生按钮，其他如 `aria-controls` 等属性保留在宿主上；按钮标签不会折行，容器过窄时会发生溢出。
+集合外的 `variant` 会回退到 `glass`，非法 `type` 会规范为 `button`。`aria-label`、`aria-expanded`、`aria-pressed` 与 `tabindex` 会委派到内部原生按钮，其他如 `aria-controls` 等属性保留在宿主上。按钮标签不会折行；宿主宽度被约束时标签以省略号收尾，前缀与后缀图标保持完整。

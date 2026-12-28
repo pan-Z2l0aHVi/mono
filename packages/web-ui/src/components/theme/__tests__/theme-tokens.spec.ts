@@ -83,6 +83,9 @@ const REMOVED_TOKENS = [
   '--wui-duration-overlay-exit',
   // 已被两个 group 各自的 gap token 取代的过渡版本
   '--wui-selection-group-gap',
+  // 单值 group gap 按方向拆分为 vertical / horizontal 后的旧名
+  '--wui-checkbox-group-gap',
+  '--wui-radio-group-gap',
   // 玻璃环按「画在哪一层」改名后的三枚旧名：环底色 / 角部受光 / 角部背光
   '--wui-color-glass-border',
   '--wui-color-glass-corner',

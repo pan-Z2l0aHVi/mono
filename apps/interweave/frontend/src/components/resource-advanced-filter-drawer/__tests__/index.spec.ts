@@ -1,6 +1,6 @@
 import '@greypan/web-ui'
 
-import type { WebUiCombobox } from '@greypan/web-ui'
+import type { WebUiCheckbox, WebUiCheckboxGroup, WebUiInput } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -12,6 +12,17 @@ const hosts: HTMLElement[] = []
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove()
 })
+
+function visibleTagNames(host: HTMLElement): string[] {
+  return [...host.querySelectorAll<HTMLElement>('[data-tag-option]')].map(el => el.textContent?.trim() ?? '')
+}
+
+async function clickCheckbox(host: HTMLElement, selector: string) {
+  const checkbox = host.querySelector<WebUiCheckbox>(selector)!
+  await checkbox.updateComplete
+  checkbox.shadowRoot!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
+  await nextTick()
+}
 
 async function mountDrawer(scope: 'library' | 'gallery', overrides: Record<string, unknown> = {}) {
   const host = document.createElement('div')
@@ -74,11 +85,20 @@ describe('ResourceAdvancedFilterDrawer', () => {
         for (const seg of segmentedList) {
           expect(seg.getAttribute('variant')).toBe('raised')
         }
-        // 高级筛选抽屉已统一移除来源区块，并更新桌面端排除提示文案
+
+        // 抽屉已统一移除来源区块、旧 combobox 与右键隐藏操作
         expect(mounted.host.querySelector('web-ui-segmented[aria-label="来源筛选"]')).toBeNull()
         expect(mounted.host.textContent).not.toContain('资源来源')
-        expect(mounted.host.textContent).toContain('点选标签可快速切换排除')
+        expect(mounted.host.querySelector('web-ui-combobox')).toBeNull()
+        expect(mounted.host.querySelector('web-ui-input[aria-label="搜索标签"]')).not.toBeNull()
         expect(mounted.host.textContent).not.toContain('右键点击标签可快速切换排除')
+
+        // 匹配方式仅使用中文文案，不带 AND / OR 后缀
+        const matchSegmented = mounted.host.querySelector('web-ui-segmented[aria-label="标签匹配模式"]')!
+        expect(matchSegmented.textContent).toContain('交集')
+        expect(matchSegmented.textContent).toContain('并集')
+        expect(matchSegmented.textContent).not.toContain('AND')
+        expect(matchSegmented.textContent).not.toContain('OR')
       } finally {
         mounted.unmount()
       }
@@ -136,7 +156,7 @@ describe('ResourceAdvancedFilterDrawer', () => {
   )
 
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域标签 combobox 在包含/排除模式间同步 value、触发对应 toggle 事件并支持输入过滤标签云',
+    '%s 作用域标签搜索仅过滤标签云，点选操作位于标签云上方并按当前模式触发 toggle 事件',
     async scope => {
       const included: string[] = []
       const excluded: string[] = []
@@ -148,37 +168,53 @@ describe('ResourceAdvancedFilterDrawer', () => {
       })
 
       try {
-        const combobox = mounted.host.querySelector<WebUiCombobox>('web-ui-combobox[aria-label="筛选标签"]')!
-        expect(combobox).not.toBeNull()
-        expect(combobox.value).toEqual(['design'])
+        const searchInput = mounted.host.querySelector<WebUiInput>('web-ui-input[aria-label="搜索标签"]')!
+        expect(searchInput).not.toBeNull()
+        expect(searchInput.getAttribute('variant')).toBe('secondary')
+        expect(searchInput.getAttribute('placeholder')).toBe('搜索标签…')
 
-        // 包含模式下通过 combobox 新增 travel
-        combobox.value = ['design', 'travel']
-        combobox.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+        // 输入关键词只过滤标签云，不直接改动已选标签
+        searchInput.value = 'travel'
+        searchInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        await nextTick()
+        expect(visibleTagNames(mounted.host)).toEqual(['travel'])
+        expect(included).toEqual([])
+        expect(excluded).toEqual([])
+
+        // 点选操作在标签云之前，先决定点击语义再点选标签
+        const actionModeSeg = mounted.host.querySelector<HTMLElement & { value?: string }>(
+          'web-ui-segmented[aria-label="标签点选"]'
+        )!
+        const firstTag = mounted.host.querySelector<HTMLElement>('[data-tag-option]')!
+        expect(actionModeSeg).not.toBeNull()
+        expect(actionModeSeg.compareDocumentPosition(firstTag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+        // 包含模式下点击 travel 触发 toggleIncludeTag
+        firstTag.click()
         await nextTick()
         expect(included).toEqual(['travel'])
         expect(excluded).toEqual([])
 
-        // 输入关键词过滤下方标签云
-        combobox.dispatchEvent(new CustomEvent('input-value-change', { detail: { value: 'travel' }, bubbles: true }))
+        // 无匹配结果时使用 web-ui-empty 空态
+        searchInput.value = 'not-found'
+        searchInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
         await nextTick()
-        const visibleTags = [...mounted.host.querySelectorAll<HTMLElement>('button[data-tag-pill="tag"]')].map(el =>
-          el.textContent?.trim()
-        )
-        expect(visibleTags).toEqual(['travel'])
+        expect(visibleTagNames(mounted.host)).toEqual([])
+        const empty = mounted.host.querySelector('web-ui-empty')!
+        expect(empty.getAttribute('title')).toBe('没有匹配的标签')
+        expect(empty.querySelector('web-ui-icon[slot="icon"]')).not.toBeNull()
 
-        // 切换点选操作到排除模式：combobox.value 同步切换为 excludeTags，变更触发 toggleExcludeTag
-        const actionModeSeg = mounted.host.querySelector<HTMLElement & { value?: string }>(
-          'web-ui-segmented[aria-label="标签点选操作"]'
-        )!
-        expect(actionModeSeg).not.toBeNull()
+        // 清空搜索后恢复完整标签云
+        searchInput.value = ''
+        searchInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        await nextTick()
+        expect(visibleTagNames(mounted.host)).toEqual(['design', 'travel', 'archive'])
+
+        // 切换到排除模式后点击标签触发 toggleExcludeTag
         actionModeSeg.value = 'exclude'
         actionModeSeg.dispatchEvent(new CustomEvent('change', { bubbles: true }))
         await nextTick()
-        expect(combobox.value).toEqual(['archive'])
-
-        combobox.value = ['archive', 'travel']
-        combobox.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+        mounted.host.querySelector<HTMLElement>('[data-tag-option="travel"]')!.click()
         await nextTick()
         expect(excluded).toEqual(['travel'])
       } finally {
@@ -187,8 +223,80 @@ describe('ResourceAdvancedFilterDrawer', () => {
     }
   )
 
+  it('无可用标签时使用 web-ui-empty 展示「暂无可用标签」', async () => {
+    const mounted = await mountDrawer('library', {
+      allTagNames: [],
+      includeTags: [],
+      excludeTags: []
+    })
+    try {
+      expect(visibleTagNames(mounted.host)).toEqual([])
+      const empty = mounted.host.querySelector('web-ui-empty')!
+      expect(empty.getAttribute('title')).toBe('暂无可用标签')
+      expect(empty.querySelector('web-ui-icon[slot="icon"]')).not.toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('抽屉内容末尾不额外叠加底部内边距', async () => {
+    const mounted = await mountDrawer('library')
+    try {
+      expect(mounted.host.querySelector('.filter-drawer > div.pb-5')).toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('入库方式移除「全部」选项，支持三选项多选并触发并集更新', async () => {
+    const emitted: string[][] = []
+    const mounted = await mountDrawer('library', {
+      filterIngestionOrigins: ['manual', 'sync_folder', 'rss'],
+      'onUpdate:filterIngestionOrigins': (origins: string[]) => emitted.push(origins)
+    })
+    try {
+      const card = mounted.host.querySelector<HTMLElement>('[data-ingestion-origin-filter-card]')!
+      const group = card.querySelector<WebUiCheckboxGroup>('web-ui-checkbox-group[aria-label="入库方式筛选"]')!
+      expect(group).not.toBeNull()
+      expect(group.direction).toBe('horizontal')
+      const options = [...group.querySelectorAll<WebUiCheckbox>('[data-ingestion-origin-option]')]
+      expect(options.map(el => el.value)).toEqual(['manual', 'sync_folder', 'rss'])
+      expect(card.textContent).not.toContain('全部')
+      expect(card.querySelector('web-ui-button')).toBeNull()
+      // section header must not duplicate selected origin labels as a summary
+      const originHeader = [...mounted.host.querySelectorAll('p')].find(el => el.textContent?.includes('入库方式'))
+      expect(originHeader?.textContent?.trim()).toBe('入库方式')
+      expect(mounted.host.textContent).not.toContain('手动导入 · 自动同步 · RSS 订阅')
+      await Promise.all(options.map(option => option.updateComplete))
+      expect(options.map(option => option.checked)).toEqual([true, true, true])
+      expect(options[0]!.textContent?.trim()).toBe('手动导入')
+
+      await clickCheckbox(mounted.host, '[data-ingestion-origin-option="sync_folder"]')
+      expect(emitted).toEqual([['manual', 'rss']])
+    } finally {
+      mounted.unmount()
+    }
+
+    const removing: string[][] = []
+    const selected = await mountDrawer('library', {
+      filterIngestionOrigins: ['rss'],
+      'onUpdate:filterIngestionOrigins': (origins: string[]) => removing.push(origins)
+    })
+    try {
+      const manual = selected.host.querySelector<WebUiCheckbox>('[data-ingestion-origin-option="manual"]')!
+      const rss = selected.host.querySelector<WebUiCheckbox>('[data-ingestion-origin-option="rss"]')!
+      await Promise.all([manual.updateComplete, rss.updateComplete])
+      expect(manual.checked).toBe(false)
+      expect(rss.checked).toBe(true)
+      await clickCheckbox(selected.host, '[data-ingestion-origin-option="rss"]')
+      expect(removing).toEqual([[]])
+    } finally {
+      selected.unmount()
+    }
+  })
+
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域标签按钮呈现包含/排除/未选中三态 aria-pressed、aria-label 与对应视觉类',
+    '%s 作用域标签按钮呈现包含/排除/未选中三态，使用 ghost/secondary 且无 accent 色',
     async scope => {
       const mounted = await mountDrawer(scope, {
         includeTags: ['design'],
@@ -196,30 +304,91 @@ describe('ResourceAdvancedFilterDrawer', () => {
       })
 
       try {
-        const includeBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 design（已包含）"]')!
-        const excludeBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 archive（已排除）"]')!
-        const idleBtn = mounted.host.querySelector<HTMLButtonElement>('[aria-label="标签 travel（未选中）"]')!
+        const includeBtn = mounted.host.querySelector<HTMLElement>('[data-tag-option="design"]')!
+        const excludeBtn = mounted.host.querySelector<HTMLElement>('[data-tag-option="archive"]')!
+        const idleBtn = mounted.host.querySelector<HTMLElement>('[data-tag-option="travel"]')!
 
         expect(includeBtn).not.toBeNull()
         expect(excludeBtn).not.toBeNull()
         expect(idleBtn).not.toBeNull()
+        expect(includeBtn.tagName).toBe('WEB-UI-BUTTON')
 
         expect(includeBtn.getAttribute('aria-pressed')).toBe('true')
         expect(excludeBtn.getAttribute('aria-pressed')).toBe('mixed')
         expect(idleBtn.getAttribute('aria-pressed')).toBe('false')
+        await Promise.all(
+          [includeBtn, excludeBtn, idleBtn].map(
+            btn => (btn as unknown as { updateComplete: Promise<unknown> }).updateComplete
+          )
+        )
+        for (const [btn, pressed] of [
+          [includeBtn, 'true'],
+          [excludeBtn, 'mixed'],
+          [idleBtn, 'false']
+        ] as const) {
+          expect(btn.shadowRoot?.querySelector('button')?.getAttribute('aria-pressed')).toBe(pressed)
+        }
+        expect(includeBtn.getAttribute('aria-label')).toBe('标签 design（已包含）')
+        expect(excludeBtn.getAttribute('aria-label')).toBe('标签 archive（已排除）')
+        expect(idleBtn.getAttribute('aria-label')).toBe('标签 travel（未选中）')
 
-        // 排除态使用 danger 语义色，包含态与未选中态不使用 danger 语义色且彼此样式不同
+        expect(includeBtn.getAttribute('variant')).toBe('secondary')
+        expect(excludeBtn.getAttribute('variant')).toBe('secondary')
+        expect(idleBtn.getAttribute('variant')).toBe('ghost')
+
+        // 排除态使用 danger 语义色与删除线，包含态与未选中态不使用 danger 或 accent 色
         expect(excludeBtn.className).toContain('--wui-color-danger')
+        expect(excludeBtn.textContent).toContain('archive')
+        expect(excludeBtn.querySelector('.line-through')).not.toBeNull()
         expect(includeBtn.className).not.toContain('--wui-color-danger')
         expect(idleBtn.className).not.toContain('--wui-color-danger')
-        expect(includeBtn.className).not.toBe(idleBtn.className)
+        for (const btn of [includeBtn, excludeBtn, idleBtn]) {
+          expect(btn.className).not.toContain('--wui-color-accent')
+        }
       } finally {
         mounted.unmount()
       }
     }
   )
 
-  it('触发标签包含/排除、格式切换与重置筛选事件', async () => {
+  it('入库方式卡片位于格式卡片之前，格式选项使用多选 checkbox group 且不带「已选 N」', async () => {
+    const formats: string[] = []
+    const mounted = await mountDrawer('library', {
+      selectedFormats: ['png'],
+      onToggleFormat: (fmt: string) => formats.push(fmt)
+    })
+
+    try {
+      const originCard = mounted.host.querySelector<HTMLElement>('[data-ingestion-origin-filter-card]')!
+      const formatCard = mounted.host.querySelector<HTMLElement>('[data-format-filter-card]')!
+      expect(originCard).not.toBeNull()
+      expect(formatCard).not.toBeNull()
+      expect(originCard.compareDocumentPosition(formatCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      const formatHeader = [...mounted.host.querySelectorAll('p')].find(el => el.textContent?.includes('格式'))
+      expect(formatHeader?.textContent?.trim()).toBe('格式')
+      expect(formatHeader?.textContent).not.toContain('已选')
+
+      const group = formatCard.querySelector<WebUiCheckboxGroup>('web-ui-checkbox-group[aria-label="格式筛选"]')!
+      expect(group).not.toBeNull()
+      expect(group.direction).toBe('horizontal')
+      expect(formatCard.querySelector('web-ui-button')).toBeNull()
+
+      const png = mounted.host.querySelector<WebUiCheckbox>('[data-format-option="png"]')!
+      const mp4 = mounted.host.querySelector<WebUiCheckbox>('[data-format-option="mp4"]')!
+      await Promise.all([png.updateComplete, mp4.updateComplete])
+      expect(png.value).toBe('png')
+      expect(png.checked).toBe(true)
+      expect(mp4.checked).toBe(false)
+
+      await clickCheckbox(mounted.host, '[data-format-option="mp4"]')
+      expect(formats).toEqual(['mp4'])
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('触发标签包含、格式切换与重置筛选事件，不再响应右键隐藏排除', async () => {
     const included: string[] = []
     const excluded: string[] = []
     const formats: string[] = []
@@ -240,11 +409,9 @@ describe('ResourceAdvancedFilterDrawer', () => {
       travelBtn!.click()
       travelBtn!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
 
-      const mp4Btn = [...mounted.host.querySelectorAll<HTMLElement>('button')].find(
-        el => el.textContent?.trim() === '.mp4'
-      )
-      expect(mp4Btn).toBeDefined()
-      mp4Btn!.click()
+      const mp4Btn = mounted.host.querySelector<HTMLElement>('[data-format-option="mp4"]')
+      expect(mp4Btn).not.toBeNull()
+      await clickCheckbox(mounted.host, '[data-format-option="mp4"]')
 
       const resetBtn = [...mounted.host.querySelectorAll<HTMLElement>('button')].find(el =>
         el.textContent?.includes('重置筛选')
@@ -253,7 +420,7 @@ describe('ResourceAdvancedFilterDrawer', () => {
       resetBtn!.click()
 
       expect(included).toEqual(['travel'])
-      expect(excluded).toEqual(['travel'])
+      expect(excluded).toEqual([])
       expect(formats).toEqual(['mp4'])
       expect(resetCount).toBe(1)
     } finally {

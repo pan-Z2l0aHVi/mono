@@ -62,12 +62,15 @@
   --wui-safe-area-left: env(safe-area-inset-left, 0px);
   --wui-safe-area-right: env(safe-area-inset-right, 0px);
 
-  /* radio / checkbox indicator 尺寸。宿主高度由内容撑开，不继承页面行高。 */
+  /* radio / checkbox indicator 尺寸与 indicator→label 间距。宿主高度由内容撑开，不继承页面行高。 */
   --wui-selection-control-size: 18px;
+  --wui-selection-control-gap: var(--wui-space-2);
 
-  /* radio-group / checkbox-group 成员间距，两个 group 各自可覆盖。 */
-  --wui-radio-group-gap: var(--wui-space-2);
-  --wui-checkbox-group-gap: var(--wui-space-2);
+  /* radio-group / checkbox-group 成员间距：纵向紧凑，横向拉大以区分相邻项与各自 label。 */
+  --wui-radio-group-vertical-gap: var(--wui-space-2);
+  --wui-radio-group-horizontal-gap: var(--wui-space-4);
+  --wui-checkbox-group-vertical-gap: var(--wui-space-2);
+  --wui-checkbox-group-horizontal-gap: var(--wui-space-4);
 
   /*
    * 层级 token 按十位递进：布局层占 10–500，浮动层从 1000 起。应用内容里的局部

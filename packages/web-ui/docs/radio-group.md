@@ -99,7 +99,7 @@ export default function Demo() {
 
 ### Member gap
 
-Adjust spacing between radio members with `--wui-radio-group-gap`.
+Vertical spacing is controlled by `--wui-radio-group-vertical-gap` (default `var(--wui-space-2)`, `8px`). Horizontal spacing is controlled by `--wui-radio-group-horizontal-gap` (default `var(--wui-space-4)`, `16px`, wider than the `8px` internal gap between circle and label so adjacent circles stay visually paired with their own labels). Override either token to tune that direction.
 
 ```tsx
 export default function Demo() {
@@ -111,7 +111,7 @@ export default function Demo() {
         <web-ui-radio value="l">Large</web-ui-radio>
       </web-ui-radio-group>
 
-      <web-ui-radio-group direction="horizontal" className="[--wui-radio-group-gap:16px]" value="s">
+      <web-ui-radio-group direction="horizontal" className="[--wui-radio-group-horizontal-gap:24px]" value="s">
         <web-ui-radio value="s">Small</web-ui-radio>
         <web-ui-radio value="m">Medium</web-ui-radio>
         <web-ui-radio value="l">Large</web-ui-radio>
@@ -130,7 +130,7 @@ export default function Demo() {
       <web-ui-radio value="l">Large</web-ui-radio>
     </web-ui-radio-group>
 
-    <web-ui-radio-group direction="horizontal" class="[--wui-radio-group-gap:16px]" value="s">
+    <web-ui-radio-group direction="horizontal" class="[--wui-radio-group-horizontal-gap:24px]" value="s">
       <web-ui-radio value="s">Small</web-ui-radio>
       <web-ui-radio value="m">Medium</web-ui-radio>
       <web-ui-radio value="l">Large</web-ui-radio>
@@ -192,9 +192,10 @@ export default function Demo() {
 
 ### CSS Custom Properties
 
-| Name                    | Description               | Default              |
-| ----------------------- | ------------------------- | -------------------- |
-| `--wui-radio-group-gap` | Gap between member radios | `var(--wui-space-2)` |
+| Name                               | Description                              | Default              |
+| ---------------------------------- | ---------------------------------------- | -------------------- |
+| `--wui-radio-group-vertical-gap`   | Gap between members in vertical layout   | `var(--wui-space-2)` |
+| `--wui-radio-group-horizontal-gap` | Gap between members in horizontal layout | `var(--wui-space-4)` |
 
 ## FAQ
 
@@ -210,12 +211,16 @@ A member's own `name` does not take part in form submission; the submitted field
 
 The container provides `radiogroup` semantics, mirrors `direction` to `aria-orientation` (invalid values fall back to `vertical`), and exposes `aria-disabled` and `aria-required`. Provide an accessible name with `aria-label` or `aria-labelledby`.
 
-### Where should I set --wui-radio-group-gap?
+### Where should I set the group gap tokens?
 
-Set `--wui-radio-group-gap` on the `web-ui-radio-group` element itself or an ancestor within the same `<web-ui-theme>` scope; overrides written outside the theme host do not reach the group. Its default resolves through `--wui-space-2` (`8px`).
+Set `--wui-radio-group-vertical-gap` (vertical) or `--wui-radio-group-horizontal-gap` (horizontal) on the `web-ui-radio-group` element itself or an ancestor within the same `<web-ui-theme>` scope; overrides written outside the theme host do not reach the group. The vertical default resolves through `--wui-space-2` (`8px`); the horizontal default resolves through `--wui-space-4` (`16px`).
 
 ```css
 web-ui-radio-group {
-  --wui-radio-group-gap: 16px;
+  --wui-radio-group-vertical-gap: 16px;
+}
+
+web-ui-radio-group[direction='horizontal'] {
+  --wui-radio-group-horizontal-gap: 20px;
 }
 ```

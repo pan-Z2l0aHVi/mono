@@ -135,7 +135,7 @@ const meta = [
   { label: 'h3', id: 'section-13', content: "Where are ARIA attributes placed?" },
   { label: 'p', content: "<code>role=\"radio\"</code>, <code>aria-checked</code>, <code>aria-disabled</code>, and <code>tabindex</code> live on the interactive element inside the shadow DOM rather than the host, and Enter / Space activates it from the keyboard." },
   { label: 'h3', id: 'section-14', content: "How do I customize the radio indicator size?" },
-  { label: 'p', content: "The indicator takes its width and height from <code>--wui-selection-control-size</code>, and its inner dot defaults to one third of that size (overridable via <code>--wui-radio-dot-size</code>). When the default slot is empty, the gap between the indicator and label collapses automatically." }
+  { label: 'p', content: "The indicator takes its width and height from <code>--wui-selection-control-size</code>, and its inner dot defaults to one third of that size (overridable via <code>--wui-radio-dot-size</code>); the indicator-to-label gap is tunable via <code>--wui-selection-control-gap</code> (default <code>8px</code>). When the default slot is empty, the gap between the indicator and label collapses automatically." }
 ]
 
 export default meta

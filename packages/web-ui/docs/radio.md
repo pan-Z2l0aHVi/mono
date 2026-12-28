@@ -207,4 +207,4 @@ Standalone, a selected radio enters `FormData` with its `name` and `value` (defa
 
 ### How do I customize the radio indicator size?
 
-The indicator takes its width and height from `--wui-selection-control-size`, and its inner dot defaults to one third of that size (overridable via `--wui-radio-dot-size`). When the default slot is empty, the gap between the indicator and label collapses automatically.
+The indicator takes its width and height from `--wui-selection-control-size`, and its inner dot defaults to one third of that size (overridable via `--wui-radio-dot-size`); the indicator-to-label gap is tunable via `--wui-selection-control-gap` (default `8px`). When the default slot is empty, the gap between the indicator and label collapses automatically.

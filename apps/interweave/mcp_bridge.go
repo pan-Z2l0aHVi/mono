@@ -164,6 +164,7 @@ func newMcpUIViewBridge(
 				ExcludeTags:  []string{},
 				Kinds:        []string{},
 				Formats:      []string{},
+				Origins:      []string{},
 				SortBy:       "created_at",
 				SortOrder:    "desc",
 			},
@@ -172,6 +173,7 @@ func newMcpUIViewBridge(
 				TagMatchMode: "and",
 				ExcludeTags:  []string{},
 				Formats:      []string{},
+				Origins:      []string{},
 				SortBy:       "created_at",
 				SortOrder:    "desc",
 			},
@@ -289,6 +291,7 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 		b.pendingCommandSeq = seq
 		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
 		b.state.ActiveView = targetView
+		normOrigin, normOrigins := interweaveMCP.NormalizeOriginsPair(criteria.Origin, criteria.Origins)
 		switch targetView {
 		case "library":
 			normKind, normKinds := interweaveMCP.NormalizeKindsPair(criteria.Kind, criteria.Kinds)
@@ -302,7 +305,8 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 				Kinds:        normKinds,
 				Formats:      cloneStrings(criteria.Formats),
 				SourceType:   criteria.SourceType,
-				Origin:       criteria.Origin,
+				Origin:       normOrigin,
+				Origins:      normOrigins,
 				Available:    cloneBoolPtr(criteria.Available),
 				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
 				UseAIOrder:   criteria.UseAIOrder,
@@ -319,7 +323,8 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 				Kind:         criteria.Kind,
 				Formats:      cloneStrings(criteria.Formats),
 				SourceType:   criteria.SourceType,
-				Origin:       criteria.Origin,
+				Origin:       normOrigin,
+				Origins:      normOrigins,
 				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
 				UseAIOrder:   criteria.UseAIOrder,
 				SortBy:       criteria.SortBy,
@@ -375,6 +380,7 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 				Formats:      []string{},
 				SourceType:   "",
 				Origin:       "",
+				Origins:      []string{},
 				Available:    nil,
 				AIFilter:     nil,
 				UseAIOrder:   false,
@@ -397,6 +403,7 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 				Formats:      []string{},
 				SourceType:   "",
 				Origin:       "",
+				Origins:      []string{},
 				AIFilter:     nil,
 				UseAIOrder:   false,
 				SortBy:       b.state.Gallery.SortBy,
@@ -409,6 +416,7 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 
 func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryService.UIFilterCriteriaDTO {
 	normKind, normKinds := interweaveMCP.NormalizeKindsPair(c.Kind, c.Kinds)
+	normOrigin, normOrigins := interweaveMCP.NormalizeOriginsPair(c.Origin, c.Origins)
 	return &libraryService.UIFilterCriteriaDTO{
 		Query:        c.Query,
 		Tags:         cloneStrings(c.Tags),
@@ -419,7 +427,8 @@ func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryServ
 		Kinds:        normKinds,
 		Formats:      cloneStrings(c.Formats),
 		SourceType:   c.SourceType,
-		Origin:       c.Origin,
+		Origin:       normOrigin,
+		Origins:      cloneStrings(normOrigins),
 		Available:    cloneBoolPtr(c.Available),
 		AIFilter:     toServiceUIAIFilterDTO(c.AIFilter),
 		UseAIOrder:   c.UseAIOrder,
@@ -434,6 +443,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 		active = "other"
 	}
 	libKind, libKinds := interweaveMCP.NormalizeKindsPair(dto.Library.Kind, dto.Library.Kinds)
+	libOrigin, libOrigins := interweaveMCP.NormalizeOriginsPair(dto.Library.Origin, dto.Library.Origins)
+	galOrigin, galOrigins := interweaveMCP.NormalizeOriginsPair(dto.Gallery.Origin, dto.Gallery.Origins)
 	return interweaveMCP.UIViewState{
 		ActiveView: active,
 		Library: interweaveMCP.UILibraryFilterState{
@@ -446,7 +457,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			Kinds:        libKinds,
 			Formats:      cloneStrings(dto.Library.Formats),
 			SourceType:   dto.Library.SourceType,
-			Origin:       dto.Library.Origin,
+			Origin:       libOrigin,
+			Origins:      libOrigins,
 			Available:    cloneBoolPtr(dto.Library.Available),
 			AIFilter:     dtoToMcpAIFilter(dto.Library.AIFilter),
 			UseAIOrder:   dto.Library.UseAIOrder && dto.Library.AIFilter != nil && len(dto.Library.AIFilter.ResourceIDs) > 0,
@@ -462,7 +474,8 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			Kind:         dto.Gallery.Kind,
 			Formats:      cloneStrings(dto.Gallery.Formats),
 			SourceType:   dto.Gallery.SourceType,
-			Origin:       dto.Gallery.Origin,
+			Origin:       galOrigin,
+			Origins:      galOrigins,
 			AIFilter:     dtoToMcpAIFilter(dto.Gallery.AIFilter),
 			UseAIOrder:   dto.Gallery.UseAIOrder && dto.Gallery.AIFilter != nil && len(dto.Gallery.AIFilter.ResourceIDs) > 0,
 			SortBy:       defaultString(dto.Gallery.SortBy, "created_at"),
@@ -477,11 +490,13 @@ func cloneMcpUIViewState(st interweaveMCP.UIViewState) interweaveMCP.UIViewState
 	out.Library.ExcludeTags = cloneStrings(st.Library.ExcludeTags)
 	out.Library.Kinds = cloneStrings(st.Library.Kinds)
 	out.Library.Formats = cloneStrings(st.Library.Formats)
+	out.Library.Origins = cloneStrings(st.Library.Origins)
 	out.Library.Available = cloneBoolPtr(st.Library.Available)
 	out.Library.AIFilter = cloneMcpAIFilter(st.Library.AIFilter)
 	out.Gallery.Tags = cloneStrings(st.Gallery.Tags)
 	out.Gallery.ExcludeTags = cloneStrings(st.Gallery.ExcludeTags)
 	out.Gallery.Formats = cloneStrings(st.Gallery.Formats)
+	out.Gallery.Origins = cloneStrings(st.Gallery.Origins)
 	out.Gallery.AIFilter = cloneMcpAIFilter(st.Gallery.AIFilter)
 	return out
 }

@@ -542,6 +542,7 @@ const fourStates = {
 | `type`          | The native button's `type`; invalid values normalize to `button`.                                                                                                               | `'button' \| 'submit' \| 'reset'`                            | `'button'` |
 | `aria-label`    | Accessible name.                                                                                                                                                                | `string \| null`                                             | `null`     |
 | `aria-expanded` | Expanded state for assistive technology to read.                                                                                                                                | `string \| null`                                             | `null`     |
+| `aria-pressed`  | Pressed state for toggle buttons, forwarded to the internal native button.                                                                                                      | `string \| null`                                             | `null`     |
 
 ### Slots
 
@@ -584,4 +585,4 @@ Because each variant declares `--wui-button-color`, `--wui-button-bg`, `--wui-bu
 
 ### How are invalid variant/type values and ARIA attributes handled?
 
-Unsupported `variant` values fall back to `glass`, and unsupported `type` values normalize to `button`. `aria-label`, `aria-expanded`, and `tabindex` are delegated to the internal native button, while other ARIA attributes such as `aria-controls` remain on the host element; labels do not wrap, so narrow containers will overflow.
+Unsupported `variant` values fall back to `glass`, and unsupported `type` values normalize to `button`. `aria-label`, `aria-expanded`, `aria-pressed`, and `tabindex` are delegated to the internal native button, while other ARIA attributes such as `aria-controls` remain on the host element. Labels do not wrap; when the host width is constrained they truncate with an ellipsis while prefix and suffix icons remain visible.

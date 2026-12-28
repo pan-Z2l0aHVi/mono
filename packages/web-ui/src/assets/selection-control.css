@@ -30,7 +30,7 @@
   user-select: none;
 
   display: inline-flex;
-  gap: 10px;
+  gap: var(--wui-selection-control-gap, var(--wui-space-2, 8px));
   align-items: center;
 
   font-size: var(--wui-font-size, 14px);

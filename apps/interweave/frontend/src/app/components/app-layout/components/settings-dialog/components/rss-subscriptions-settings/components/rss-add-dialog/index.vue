@@ -188,10 +188,11 @@ function handleSubmit() {
         </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div class="flex flex-col gap-1.5">
+      <div data-rss-add-options class="flex flex-col gap-3 rounded-[18px] bg-(--wui-color-surface) p-3">
+        <div data-rss-add-option class="flex flex-col gap-1.5">
           <span class="text-xs font-medium text-(--wui-color-text-secondary)">首次入库上限</span>
           <web-ui-input-number
+            variant="ghost"
             :value="initialLimit"
             :min="1"
             :max="200"
@@ -202,14 +203,15 @@ function handleSubmit() {
             @change="handleInitialLimitChange"
           />
         </div>
-        <div class="flex flex-col gap-1.5">
+        <div data-rss-add-option class="flex flex-col gap-1.5">
           <span class="text-xs font-medium text-(--wui-color-text-secondary)">轮询间隔</span>
           <web-ui-select
+            variant="ghost"
             :value="pollIntervalSec"
             portal
             :disabled="busy"
             aria-label="轮询间隔"
-            class="w-full"
+            class="w-full [--wui-input-width:100%]"
             @change="handlePollIntervalChange"
           >
             <web-ui-option v-for="opt in pollIntervalOptions" :key="opt.value" :value="opt.value" :label="opt.label">

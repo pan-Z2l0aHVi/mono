@@ -658,4 +658,31 @@ describe('WebUiRadioGroup 无障碍语义（浏览器）', () => {
     expect(document.activeElement).toBe(next)
     expect(radios[1]?.shadowRoot?.querySelector('[role="radio"]')?.getAttribute('tabindex')).toBe('-1')
   })
+
+  it('横向默认 16px、纵向默认 8px，并支持通过 CSS token 覆盖', async () => {
+    const horizontal = createGroup()
+    const vertical = document.createElement('web-ui-radio-group')
+    vertical.setAttribute('direction', 'vertical')
+    for (const [value, text] of [
+      ['a', '选项 A'],
+      ['b', '选项 B']
+    ]) {
+      const radio = document.createElement('web-ui-radio')
+      radio.setAttribute('value', value)
+      radio.textContent = text
+      vertical.append(radio)
+    }
+    document.body.append(vertical)
+    await waitForUpdate(horizontal)
+    await waitForUpdate(vertical)
+
+    expect(getComputedStyle(horizontal).columnGap).toBe('16px')
+    expect(getComputedStyle(vertical).rowGap).toBe('8px')
+
+    horizontal.style.setProperty('--wui-radio-group-horizontal-gap', '24px')
+    expect(getComputedStyle(horizontal).columnGap).toBe('24px')
+
+    vertical.style.setProperty('--wui-radio-group-vertical-gap', '12px')
+    expect(getComputedStyle(vertical).rowGap).toBe('12px')
+  })
 })

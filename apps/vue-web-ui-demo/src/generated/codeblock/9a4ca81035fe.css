@@ -1,0 +1,7 @@
+web-ui-checkbox-group {
+  --wui-checkbox-group-vertical-gap: 16px;
+}
+
+web-ui-checkbox-group[direction='horizontal'] {
+  --wui-checkbox-group-horizontal-gap: 20px;
+}
