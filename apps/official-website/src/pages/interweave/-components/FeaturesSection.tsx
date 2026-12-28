@@ -24,6 +24,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 object-contain"
         aria-hidden="true"
       />
@@ -39,6 +41,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 object-contain"
         aria-hidden="true"
       />
@@ -54,6 +58,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 object-contain"
         aria-hidden="true"
       />
@@ -69,6 +75,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 object-contain dark:invert"
         aria-hidden="true"
       />
@@ -84,6 +92,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 object-contain"
         aria-hidden="true"
       />
@@ -99,6 +109,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 rounded-full object-contain"
         aria-hidden="true"
       />
@@ -115,6 +127,8 @@ const AGENT_BADGES = [
           alt=""
           width={16}
           height={16}
+          loading="lazy"
+          decoding="async"
           className="h-4 w-4 object-contain dark:hidden"
           aria-hidden="true"
         />
@@ -123,6 +137,8 @@ const AGENT_BADGES = [
           alt=""
           width={16}
           height={16}
+          loading="lazy"
+          decoding="async"
           className="hidden h-4 w-4 object-contain dark:block"
           aria-hidden="true"
         />
@@ -139,6 +155,8 @@ const AGENT_BADGES = [
         alt=""
         width={16}
         height={16}
+        loading="lazy"
+        decoding="async"
         className="h-4 w-4 rounded-full object-cover"
         aria-hidden="true"
       />
