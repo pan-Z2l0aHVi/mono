@@ -406,6 +406,9 @@ other = "未在最近发布记录中找到 Interweave 正式版，请打开发�
 ["updater.err.incompleteRelease"]
 other = "最新版本发布文件尚未上传完整，请稍后重试"
 
+["updater.err.signatureInvalid"]
+other = "更新包数字签名校验失败，文件可能已被篡改，已中止安装"
+
 ["updater.err.platformAssetUnavailable"]
 other = "最新版本暂未提供当前平台的安装包，请前往发布页查看。"
 

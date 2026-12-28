@@ -45,7 +45,7 @@ try {
       name: 'turbo-cache-fixture',
       version: '1.0.0',
       private: true,
-      packageManager: 'pnpm@12.4.0',
+      packageManager: 'pnpm@12.31.0',
       scripts: { build: 'node build.mjs' }
     })
   )

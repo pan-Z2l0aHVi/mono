@@ -406,6 +406,9 @@ other = "No recent Interweave release found. Please check the releases page."
 ["updater.err.incompleteRelease"]
 other = "The latest release assets are still being uploaded. Please try again later."
 
+["updater.err.signatureInvalid"]
+other = "Update signature verification failed. The downloaded file may have been tampered with."
+
 ["updater.err.platformAssetUnavailable"]
 other = "The latest release does not include an installer for this platform yet. Please check the releases page."
 

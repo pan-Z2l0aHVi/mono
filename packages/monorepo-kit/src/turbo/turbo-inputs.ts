@@ -78,7 +78,7 @@ export const defineTurboInputs = (options: TurboInputsOptions): Chain => {
               writeFixture(
                 fixtureRoot,
                 'package.json',
-                JSON.stringify({ name: 'turbo-fixture', private: true, packageManager: 'pnpm@12.4.0' })
+                JSON.stringify({ name: 'turbo-fixture', private: true, packageManager: 'pnpm@12.31.0' })
               )
               writeFixture(fixtureRoot, 'pnpm-workspace.yaml', `packages:\n  - ${packageDir}\n`)
               writeFixture(

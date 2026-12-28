@@ -22,8 +22,10 @@ const expectedNames = [
   `interweave-${version}-macos-arm64.dmg`,
   `interweave-${version}-windows-x64.exe`,
   `interweave-${version}-linux-x64.deb`,
-  'checksums.txt'
+  'checksums.txt',
+  'checksums.txt.sig'
 ]
+const VALID_SIG_B64 = `${Buffer.alloc(64, 0x5a).toString('base64')}\n`
 
 function digest(value) {
   return createHash('sha256').update(value).digest('hex')
@@ -38,6 +40,7 @@ function makeAssets(directory, contents = ['mac dmg bytes', 'windows exe bytes',
     path.join(directory, 'checksums.txt'),
     `${digest(contents[0])}  ${expectedNames[0]}\n${digest(contents[1])}  ${expectedNames[1]}\n${digest(contents[2])}  ${expectedNames[2]}\n`
   )
+  fs.writeFileSync(path.join(directory, 'checksums.txt.sig'), VALID_SIG_B64)
 }
 
 function releaseAssetsFrom(directory, withDigests = true) {
@@ -95,8 +98,8 @@ try {
   const localAssets = path.join(root, 'local-assets')
   makeAssets(localAssets)
   const localInfo = await inspectReleaseDirectory(localAssets, version)
-  assert.equal(localInfo.digests.size, 4)
-  assert.equal(localInfo.sizes.size, 4)
+  assert.equal(localInfo.digests.size, 5)
+  assert.equal(localInfo.sizes.size, 5)
 
   // Local files must have an exact, nonempty asset set and checksums matching both desktop binaries.
   {
@@ -109,6 +112,11 @@ try {
     makeAssets(malformed)
     fs.writeFileSync(path.join(malformed, 'checksums.txt'), `${'0'.repeat(64)}  ${expectedNames[0]}\n`)
     await assert.rejects(inspectReleaseDirectory(malformed, version), /checksums.txt must list all|checksum mismatch/)
+
+    const badSig = path.join(root, 'bad-sig')
+    makeAssets(badSig)
+    fs.writeFileSync(path.join(badSig, 'checksums.txt.sig'), 'not-a-valid-signature\n')
+    await assert.rejects(inspectReleaseDirectory(badSig, version), /canonical Base64 Ed25519 signature/)
 
     const mismatch = path.join(root, 'checksum-mismatch')
     makeAssets(mismatch)
@@ -145,7 +153,7 @@ try {
   {
     const gh = fakeAdapter()
     const result = await publishWailsRelease(releaseOptions(localAssets, gh))
-    assert.deepEqual(result, { tag, assets: 4 })
+    assert.deepEqual(result, { tag, assets: 5 })
     assert.deepEqual(gh.tags.get(tag), { sha: mergeSha, annotated: true })
     assert.equal(gh.releases.get(tag).draft, false)
     assert.deepEqual(gh.calls.filter(([name]) => name === 'createAnnotatedTag').length, 1)

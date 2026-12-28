@@ -160,7 +160,10 @@ function selectLatestInterweaveRelease(payload: unknown): InterweaveReleaseInfo 
     const macosAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.dmg')) ?? null
     const windowsAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.exe')) ?? null
     const linuxAsset = assets.find(asset => asset.name.toLowerCase().endsWith('.deb')) ?? null
-    const checksumsAsset = assets.find(asset => /sha256|checksum/i.test(asset.name)) ?? null
+    const checksumsAsset =
+      assets.find(asset => asset.name.toLowerCase() === 'checksums.txt') ??
+      assets.find(asset => /sha256|checksum/i.test(asset.name) && !asset.name.toLowerCase().endsWith('.sig')) ??
+      null
 
     const releaseUrl =
       typeof item.html_url === 'string' && item.html_url.startsWith('https://') ? item.html_url : RELEASES_FALLBACK_URL

@@ -49,6 +49,7 @@ func TestExpectedAssetNameLinuxAndPlatformAssetUnavailable(t *testing.T) {
 		Assets: []githubAssetDTO{
 			{Name: "interweave-0.3.0-macos-arm64.dmg", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.3.0/interweave-0.3.0-macos-arm64.dmg", Size: 100},
 			{Name: "checksums.txt", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.3.0/checksums.txt", Size: 64},
+			{Name: "checksums.txt.sig", BrowserDownloadURL: "https://github.com/pan-Z2l0aHVi/mono/releases/download/interweave/v0.3.0/checksums.txt.sig", Size: 89},
 		},
 	}
 	if _, err := client.buildReleaseInfo(dto, v); !errors.Is(err, ErrPlatformAssetUnavailable) {

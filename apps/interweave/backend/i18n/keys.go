@@ -151,6 +151,7 @@ const (
 	KeyUpdaterErrRateLimited              Key = "updater.err.rateLimited"
 	KeyUpdaterErrNoReleaseFound           Key = "updater.err.noReleaseFound"
 	KeyUpdaterErrIncompleteRelease        Key = "updater.err.incompleteRelease"
+	KeyUpdaterErrSignatureInvalid         Key = "updater.err.signatureInvalid"
 	KeyUpdaterErrPlatformAssetUnavailable Key = "updater.err.platformAssetUnavailable"
 	KeyUpdaterErrInsufficientDisk         Key = "updater.err.insufficientDisk"
 	KeyUpdaterErrAuthCanceled             Key = "updater.err.authCanceled"

@@ -3,7 +3,10 @@ package updater
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,6 +23,20 @@ import (
 	"testing"
 	"time"
 )
+
+func newTestSigningKeyPair(t *testing.T) (ed25519.PublicKey, ed25519.PrivateKey) {
+	t.Helper()
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("generate test ed25519 key: %v", err)
+	}
+	return pub, priv
+}
+
+func signTestChecksums(priv ed25519.PrivateKey, checksumsBody string) string {
+	sig := ed25519.Sign(priv, []byte(checksumsBody))
+	return base64.StdEncoding.EncodeToString(sig) + "\n"
+}
 
 func TestParseChecksumForFile(t *testing.T) {
 	digestA := strings.Repeat("a", 64)
@@ -102,6 +119,7 @@ func TestFetchLatestStablePaginationAndETagCache(t *testing.T) {
 					Assets: []githubAssetDTO{
 						{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: srv.URL + "/dmg", Size: 1024},
 						{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/checksums", Size: 128},
+						{Name: "checksums.txt.sig", BrowserDownloadURL: srv.URL + "/checksums.sig", Size: 89},
 					},
 				},
 				{
@@ -162,6 +180,7 @@ func TestFetchLatestStableFallsBackToDirectWhenProxyUnreachable(t *testing.T) {
 				Assets: []githubAssetDTO{
 					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: srv.URL + "/dmg", Size: 1024},
 					{Name: "checksums.txt", BrowserDownloadURL: srv.URL + "/checksums", Size: 128},
+					{Name: "checksums.txt.sig", BrowserDownloadURL: srv.URL + "/checksums.sig", Size: 89},
 				},
 			},
 		})
@@ -237,19 +256,25 @@ func TestFetchLatestStableNoMatchAndRateLimit(t *testing.T) {
 }
 
 func TestDownloadAndVerifySuccessAndMismatch(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := []byte("interweave-binary-payload-v0.4.0")
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
 
 	var badChecksum atomic.Bool
+	checksumBody := func() string {
+		digest := sumHex
+		if badChecksum.Load() {
+			digest = strings.Repeat("0", 64)
+		}
+		return fmt.Sprintf("%s  interweave-0.4.0-windows-x64.exe\n", digest)
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/checksums.txt":
-			digest := sumHex
-			if badChecksum.Load() {
-				digest = strings.Repeat("0", 64)
-			}
-			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-windows-x64.exe\n", digest)
+			_, _ = io.WriteString(w, checksumBody())
+		case "/checksums.txt.sig":
+			_, _ = io.WriteString(w, signTestChecksums(priv, checksumBody()))
 		case "/asset.exe":
 			_, _ = w.Write(payload)
 		default:
@@ -259,18 +284,20 @@ func TestDownloadAndVerifySuccessAndMismatch(t *testing.T) {
 	defer srv.Close()
 
 	client := NewReleaseClient(ReleaseClientOptions{
-		GOOS:            "windows",
-		GOARCH:          "amd64",
-		AllowCustomHost: true,
-		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		GOOS:              "windows",
+		GOARCH:            "amd64",
+		AllowCustomHost:   true,
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 	})
 	info := &ReleaseInfo{
-		Version:      SemVer{0, 4, 0},
-		TagName:      "interweave/v0.4.0",
-		AssetName:    "interweave-0.4.0-windows-x64.exe",
-		AssetURL:     srv.URL + "/asset.exe",
-		AssetSize:    int64(len(payload)),
-		ChecksumsURL: srv.URL + "/checksums.txt",
+		Version:         SemVer{0, 4, 0},
+		TagName:         "interweave/v0.4.0",
+		AssetName:       "interweave-0.4.0-windows-x64.exe",
+		AssetURL:        srv.URL + "/asset.exe",
+		AssetSize:       int64(len(payload)),
+		ChecksumsURL:    srv.URL + "/checksums.txt",
+		ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
 	}
 
 	sessionDir := filepath.Join(t.TempDir(), "session-1")
@@ -348,6 +375,7 @@ func TestFetchLatestStableFallsBackToWebFeedOnRateLimit(t *testing.T) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(`<ul>
   <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/checksums.txt">checksums.txt</a></li>
+  <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/checksums.txt.sig">checksums.txt.sig</a></li>
   <li><a href="/pan-Z2l0aHVi/mono/releases/download/interweave/v0.4.0/interweave-0.4.0-windows-x64.exe">interweave-0.4.0-windows-x64.exe</a></li>
 </ul>`))
 		default:
@@ -590,6 +618,11 @@ func TestFetchLatestStableR2FirstAndSourceIsolatedETag(t *testing.T) {
 				DownloadURL: r2Srv.URL + "/interweave/v0.4.0/checksums.txt",
 				SizeBytes:   128,
 			},
+			ChecksumsSignatureAsset: &r2ReleaseAssetDTO{
+				Name:        "checksums.txt.sig",
+				DownloadURL: r2Srv.URL + "/interweave/v0.4.0/checksums.txt.sig",
+				SizeBytes:   89,
+			},
 		})
 	}))
 	defer r2Srv.Close()
@@ -606,6 +639,7 @@ func TestFetchLatestStableR2FirstAndSourceIsolatedETag(t *testing.T) {
 				Assets: []githubAssetDTO{
 					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: ghSrv.URL + "/dmg", Size: 2048},
 					{Name: "checksums.txt", BrowserDownloadURL: ghSrv.URL + "/checksums", Size: 128},
+					{Name: "checksums.txt.sig", BrowserDownloadURL: ghSrv.URL + "/checksums.sig", Size: 89},
 				},
 			},
 		})
@@ -659,6 +693,7 @@ func TestFetchLatestStableR2FirstAndSourceIsolatedETag(t *testing.T) {
 }
 
 func TestDownloadAndVerifyStrongETagRangeResume(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := bytes.Repeat([]byte("0123456789abcdef"), 1024)
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
@@ -671,6 +706,8 @@ func TestDownloadAndVerifyStrongETagRangeResume(t *testing.T) {
 		switch r.URL.Path {
 		case "/checksums.txt":
 			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/checksums.txt.sig":
+			_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 		case "/asset.dmg":
 			n := assetAttempts.Add(1)
 			if n == 1 {
@@ -697,20 +734,22 @@ func TestDownloadAndVerifyStrongETagRangeResume(t *testing.T) {
 	defer srv.Close()
 
 	client := NewReleaseClient(ReleaseClientOptions{
-		GOOS:            "darwin",
-		GOARCH:          "arm64",
-		AllowCustomHost: true,
-		RetryDelays:     []time.Duration{0, 0, 0},
-		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		GOOS:              "darwin",
+		GOARCH:            "arm64",
+		AllowCustomHost:   true,
+		RetryDelays:       []time.Duration{0, 0, 0},
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 	})
 	info := &ReleaseInfo{
-		Version:      SemVer{0, 4, 0},
-		TagName:      "interweave/v0.4.0",
-		AssetName:    "interweave-0.4.0-macos-arm64.dmg",
-		AssetURL:     srv.URL + "/asset.dmg",
-		AssetSize:    int64(len(payload)),
-		AssetSHA256:  sumHex,
-		ChecksumsURL: srv.URL + "/checksums.txt",
+		Version:         SemVer{0, 4, 0},
+		TagName:         "interweave/v0.4.0",
+		AssetName:       "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:        srv.URL + "/asset.dmg",
+		AssetSize:       int64(len(payload)),
+		AssetSHA256:     sumHex,
+		ChecksumsURL:    srv.URL + "/checksums.txt",
+		ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
 	}
 
 	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "resume"), nil)
@@ -736,6 +775,7 @@ func TestDownloadAndVerifyStrongETagRangeResume(t *testing.T) {
 }
 
 func TestDownloadAndVerifyWeakETagRestartsFromZero(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := bytes.Repeat([]byte("weak-etag-test!!"), 512)
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
@@ -747,6 +787,8 @@ func TestDownloadAndVerifyWeakETagRestartsFromZero(t *testing.T) {
 		switch r.URL.Path {
 		case "/checksums.txt":
 			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/checksums.txt.sig":
+			_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 		case "/asset.dmg":
 			n := attempts.Add(1)
 			if n == 1 {
@@ -765,19 +807,21 @@ func TestDownloadAndVerifyWeakETagRestartsFromZero(t *testing.T) {
 	defer srv.Close()
 
 	client := NewReleaseClient(ReleaseClientOptions{
-		GOOS:            "darwin",
-		GOARCH:          "arm64",
-		AllowCustomHost: true,
-		RetryDelays:     []time.Duration{0, 0, 0},
-		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		GOOS:              "darwin",
+		GOARCH:            "arm64",
+		AllowCustomHost:   true,
+		RetryDelays:       []time.Duration{0, 0, 0},
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 	})
 	info := &ReleaseInfo{
-		Version:      SemVer{0, 4, 0},
-		TagName:      "interweave/v0.4.0",
-		AssetName:    "interweave-0.4.0-macos-arm64.dmg",
-		AssetURL:     srv.URL + "/asset.dmg",
-		AssetSize:    int64(len(payload)),
-		ChecksumsURL: srv.URL + "/checksums.txt",
+		Version:         SemVer{0, 4, 0},
+		TagName:         "interweave/v0.4.0",
+		AssetName:       "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:        srv.URL + "/asset.dmg",
+		AssetSize:       int64(len(payload)),
+		ChecksumsURL:    srv.URL + "/checksums.txt",
+		ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
 	}
 
 	if _, _, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "weak"), nil); err != nil {
@@ -789,6 +833,7 @@ func TestDownloadAndVerifyWeakETagRestartsFromZero(t *testing.T) {
 }
 
 func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := []byte("fallback-installer-bytes-v0.4.0")
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
@@ -800,6 +845,8 @@ func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) 
 		switch r.URL.Path {
 		case "/checksums.txt":
 			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/checksums.txt.sig":
+			_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 		case "/r2-asset-404.dmg":
 			assetDownloaded.Store(true)
 			w.WriteHeader(http.StatusNotFound)
@@ -814,11 +861,12 @@ func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) 
 	defer srv.Close()
 
 	client := NewReleaseClient(ReleaseClientOptions{
-		GOOS:            "darwin",
-		GOARCH:          "arm64",
-		AllowCustomHost: true,
-		RetryDelays:     []time.Duration{0, 0, 0},
-		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		GOOS:              "darwin",
+		GOARCH:            "arm64",
+		AllowCustomHost:   true,
+		RetryDelays:       []time.Duration{0, 0, 0},
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 	})
 
 	badInfo := &ReleaseInfo{
@@ -828,6 +876,7 @@ func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) 
 		AssetURL:         srv.URL + "/r2-asset-404.dmg",
 		AssetSHA256:      strings.Repeat("f", 64),
 		ChecksumsURL:     srv.URL + "/checksums.txt",
+		ChecksumsSigURL:  srv.URL + "/checksums.txt.sig",
 		FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
 	}
 	if _, _, err := client.DownloadAndVerify(context.Background(), badInfo, filepath.Join(t.TempDir(), "cross-check"), nil); err == nil {
@@ -845,6 +894,7 @@ func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) 
 		AssetSize:        int64(len(payload)),
 		AssetSHA256:      sumHex,
 		ChecksumsURL:     srv.URL + "/checksums.txt",
+		ChecksumsSigURL:  srv.URL + "/checksums.txt.sig",
 		FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
 	}
 	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), okInfo, filepath.Join(t.TempDir(), "fallback"), nil)
@@ -863,6 +913,7 @@ func TestDownloadAndVerifyCrossCheckMismatchAndAssetFallbackReset(t *testing.T) 
 }
 
 func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := bytes.Repeat([]byte("r2-partial-then-fallback-"), 256)
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
@@ -874,6 +925,8 @@ func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testin
 		switch r.URL.Path {
 		case "/checksums.txt":
 			_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+		case "/checksums.txt.sig":
+			_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 		case "/r2-asset.dmg":
 			if r2Calls.Add(1) == 1 {
 				w.Header().Set("ETag", `"r2-strong-1"`)
@@ -895,11 +948,12 @@ func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testin
 	defer srv.Close()
 
 	client := NewReleaseClient(ReleaseClientOptions{
-		GOOS:            "darwin",
-		GOARCH:          "arm64",
-		AllowCustomHost: true,
-		RetryDelays:     []time.Duration{0, 0, 0},
-		DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+		GOOS:              "darwin",
+		GOARCH:            "arm64",
+		AllowCustomHost:   true,
+		RetryDelays:       []time.Duration{0, 0, 0},
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 	})
 	info := &ReleaseInfo{
 		Version:          SemVer{0, 4, 0},
@@ -909,6 +963,7 @@ func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testin
 		AssetSize:        int64(len(payload)),
 		AssetSHA256:      sumHex,
 		ChecksumsURL:     srv.URL + "/checksums.txt",
+		ChecksumsSigURL:  srv.URL + "/checksums.txt.sig",
 		FallbackAssetURL: srv.URL + "/gh-asset.dmg",
 	}
 
@@ -928,6 +983,7 @@ func TestDownloadAndVerifyPartialR2ThenFallbackTruncatesAndClearsRange(t *testin
 }
 
 func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
 	payload := bytes.Repeat([]byte("range-200-416-check!"), 256)
 	sum := sha256.Sum256(payload)
 	sumHex := hex.EncodeToString(sum[:])
@@ -938,6 +994,8 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 			switch r.URL.Path {
 			case "/checksums.txt":
 				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/checksums.txt.sig":
+				_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 			case "/asset.dmg":
 				if attempts.Add(1) == 1 {
 					w.Header().Set("ETag", `"strong-200"`)
@@ -954,19 +1012,21 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 		defer srv.Close()
 
 		client := NewReleaseClient(ReleaseClientOptions{
-			GOOS:            "darwin",
-			GOARCH:          "arm64",
-			AllowCustomHost: true,
-			RetryDelays:     []time.Duration{0, 0, 0},
-			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+			GOOS:              "darwin",
+			GOARCH:            "arm64",
+			AllowCustomHost:   true,
+			RetryDelays:       []time.Duration{0, 0, 0},
+			SigningPublicKeys: []ed25519.PublicKey{pub},
+			DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 		})
 		info := &ReleaseInfo{
-			Version:      SemVer{0, 4, 0},
-			TagName:      "interweave/v0.4.0",
-			AssetName:    "interweave-0.4.0-macos-arm64.dmg",
-			AssetURL:     srv.URL + "/asset.dmg",
-			AssetSize:    int64(len(payload)),
-			ChecksumsURL: srv.URL + "/checksums.txt",
+			Version:         SemVer{0, 4, 0},
+			TagName:         "interweave/v0.4.0",
+			AssetName:       "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:        srv.URL + "/asset.dmg",
+			AssetSize:       int64(len(payload)),
+			ChecksumsURL:    srv.URL + "/checksums.txt",
+			ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
 		}
 		gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "r200"), nil)
 		if err != nil || gotHash != sumHex {
@@ -983,6 +1043,8 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 			switch r.URL.Path {
 			case "/checksums.txt":
 				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/checksums.txt.sig":
+				_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 			case "/asset.dmg":
 				switch attempts.Add(1) {
 				case 1:
@@ -1003,19 +1065,21 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 		defer srv.Close()
 
 		client := NewReleaseClient(ReleaseClientOptions{
-			GOOS:            "darwin",
-			GOARCH:          "arm64",
-			AllowCustomHost: true,
-			RetryDelays:     []time.Duration{0, 0, 0},
-			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+			GOOS:              "darwin",
+			GOARCH:            "arm64",
+			AllowCustomHost:   true,
+			RetryDelays:       []time.Duration{0, 0, 0},
+			SigningPublicKeys: []ed25519.PublicKey{pub},
+			DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 		})
 		info := &ReleaseInfo{
-			Version:      SemVer{0, 4, 0},
-			TagName:      "interweave/v0.4.0",
-			AssetName:    "interweave-0.4.0-macos-arm64.dmg",
-			AssetURL:     srv.URL + "/asset.dmg",
-			AssetSize:    int64(len(payload)),
-			ChecksumsURL: srv.URL + "/checksums.txt",
+			Version:         SemVer{0, 4, 0},
+			TagName:         "interweave/v0.4.0",
+			AssetName:       "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:        srv.URL + "/asset.dmg",
+			AssetSize:       int64(len(payload)),
+			ChecksumsURL:    srv.URL + "/checksums.txt",
+			ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
 		}
 		gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "r416"), nil)
 		if err != nil || gotHash != sumHex {
@@ -1035,6 +1099,8 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 			switch r.URL.Path {
 			case "/checksums.txt":
 				_, _ = fmt.Fprintf(w, "%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+			case "/checksums.txt.sig":
+				_, _ = io.WriteString(w, signTestChecksums(priv, fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)))
 			case "/tampered-r2.dmg":
 				_, _ = w.Write([]byte("corrupted-payload-bytes"))
 			case "/gh-fallback.dmg":
@@ -1045,11 +1111,12 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 		defer srv.Close()
 
 		client := NewReleaseClient(ReleaseClientOptions{
-			GOOS:            "darwin",
-			GOARCH:          "arm64",
-			AllowCustomHost: true,
-			RetryDelays:     []time.Duration{0, 0, 0},
-			DiskSpace:       func(string) (uint64, error) { return 1 << 30, nil },
+			GOOS:              "darwin",
+			GOARCH:            "arm64",
+			AllowCustomHost:   true,
+			RetryDelays:       []time.Duration{0, 0, 0},
+			SigningPublicKeys: []ed25519.PublicKey{pub},
+			DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
 		})
 		sessionDir := filepath.Join(t.TempDir(), "mismatch-no-fb")
 		info := &ReleaseInfo{
@@ -1059,6 +1126,7 @@ func TestDownloadAndVerifyRange200And416Boundaries(t *testing.T) {
 			AssetURL:         srv.URL + "/tampered-r2.dmg",
 			AssetSHA256:      sumHex,
 			ChecksumsURL:     srv.URL + "/checksums.txt",
+			ChecksumsSigURL:  srv.URL + "/checksums.txt.sig",
 			FallbackAssetURL: srv.URL + "/gh-fallback.dmg",
 		}
 		if _, _, err := client.DownloadAndVerify(context.Background(), info, sessionDir, nil); err == nil {
@@ -1099,5 +1167,266 @@ func TestFetchLatestStablePreservesR2ErrorWhenFallbackFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "HTTP 503") {
 		t.Fatalf("expected merged error to preserve R2 503 context, got %q", err.Error())
+	}
+}
+
+func TestDownloadAndVerifySignatureFailClosed(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
+	_, otherPriv := newTestSigningKeyPair(t)
+	payload := []byte("signed-payload-v0.4.0")
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+	checksumsText := fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+	validSig := signTestChecksums(priv, checksumsText)
+	wrongKeySig := signTestChecksums(otherPriv, checksumsText)
+
+	cases := []struct {
+		name      string
+		checksums string
+		sig       string
+	}{
+		{
+			name:      "tampered checksums rejected before download",
+			checksums: fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", strings.Repeat("0", 64)),
+			sig:       validSig,
+		},
+		{
+			name:      "wrong signing key rejected before download",
+			checksums: checksumsText,
+			sig:       wrongKeySig,
+		},
+		{
+			name:      "non-canonical base64 signature rejected",
+			checksums: checksumsText,
+			sig:       validSig + "\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var assetRequested atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/checksums.txt":
+					_, _ = io.WriteString(w, tc.checksums)
+				case "/checksums.txt.sig":
+					_, _ = io.WriteString(w, tc.sig)
+				case "/asset.dmg":
+					assetRequested.Store(true)
+					_, _ = w.Write(payload)
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer srv.Close()
+
+			client := NewReleaseClient(ReleaseClientOptions{
+				GOOS:              "darwin",
+				GOARCH:            "arm64",
+				AllowCustomHost:   true,
+				SigningPublicKeys: []ed25519.PublicKey{pub},
+				DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
+			})
+			info := &ReleaseInfo{
+				Version:         SemVer{0, 4, 0},
+				TagName:         "interweave/v0.4.0",
+				AssetName:       "interweave-0.4.0-macos-arm64.dmg",
+				AssetURL:        srv.URL + "/asset.dmg",
+				AssetSize:       int64(len(payload)),
+				ChecksumsURL:    srv.URL + "/checksums.txt",
+				ChecksumsSigURL: srv.URL + "/checksums.txt.sig",
+			}
+			_, _, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "sig-fail"), nil)
+			if !errors.Is(err, ErrSignatureInvalid) {
+				t.Fatalf("expected ErrSignatureInvalid, got: %v", err)
+			}
+			if assetRequested.Load() {
+				t.Fatal("installer binary must not be downloaded when signature verification fails")
+			}
+		})
+	}
+}
+
+func TestDownloadAndVerifyPairedChecksumsFallback(t *testing.T) {
+	pub, priv := newTestSigningKeyPair(t)
+	payload := []byte("paired-fallback-payload-v0.4.0")
+	sum := sha256.Sum256(payload)
+	sumHex := hex.EncodeToString(sum[:])
+	checksumsText := fmt.Sprintf("%s  interweave-0.4.0-macos-arm64.dmg\n", sumHex)
+	validSig := signTestChecksums(priv, checksumsText)
+
+	var fallbackChecksumsHits atomic.Int32
+	var fallbackSigHits atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/primary/checksums.txt":
+			_, _ = io.WriteString(w, checksumsText)
+		case "/primary/checksums.txt.sig":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case "/fallback/checksums.txt":
+			fallbackChecksumsHits.Add(1)
+			_, _ = io.WriteString(w, checksumsText)
+		case "/fallback/checksums.txt.sig":
+			fallbackSigHits.Add(1)
+			_, _ = io.WriteString(w, validSig)
+		case "/asset.dmg":
+			_, _ = w.Write(payload)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		GOOS:              "darwin",
+		GOARCH:            "arm64",
+		AllowCustomHost:   true,
+		SigningPublicKeys: []ed25519.PublicKey{pub},
+		DiskSpace:         func(string) (uint64, error) { return 1 << 30, nil },
+	})
+	info := &ReleaseInfo{
+		Version:                 SemVer{0, 4, 0},
+		TagName:                 "interweave/v0.4.0",
+		AssetName:               "interweave-0.4.0-macos-arm64.dmg",
+		AssetURL:                srv.URL + "/asset.dmg",
+		AssetSize:               int64(len(payload)),
+		ChecksumsURL:            srv.URL + "/primary/checksums.txt",
+		ChecksumsSigURL:         srv.URL + "/primary/checksums.txt.sig",
+		FallbackChecksumsURL:    srv.URL + "/fallback/checksums.txt",
+		FallbackChecksumsSigURL: srv.URL + "/fallback/checksums.txt.sig",
+	}
+
+	gotPath, gotHash, err := client.DownloadAndVerify(context.Background(), info, filepath.Join(t.TempDir(), "paired-fb"), nil)
+	if err != nil {
+		t.Fatalf("expected paired fallback to succeed, got: %v", err)
+	}
+	if gotHash != sumHex {
+		t.Fatalf("gotHash=%q want %q", gotHash, sumHex)
+	}
+	if fallbackChecksumsHits.Load() != 1 || fallbackSigHits.Load() != 1 {
+		t.Fatalf("expected both fallback checksums and sig to be fetched as a pair, got checksums=%d sig=%d",
+			fallbackChecksumsHits.Load(), fallbackSigHits.Load())
+	}
+	if _, err := os.Stat(gotPath); err != nil {
+		t.Fatalf("downloaded file missing: %v", err)
+	}
+}
+
+func TestFetchLatestStableRejectsMissingSignatureAsset(t *testing.T) {
+	var r2Srv *httptest.Server
+	r2Srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(r2ReleaseManifestDTO{
+			Version: "v0.4.0",
+			TagName: "interweave/v0.4.0",
+			MacOSAsset: &r2ReleaseAssetDTO{
+				Name:        "interweave-0.4.0-macos-arm64.dmg",
+				DownloadURL: r2Srv.URL + "/dmg",
+				SizeBytes:   1024,
+			},
+			ChecksumsAsset: &r2ReleaseAssetDTO{
+				Name:        "checksums.txt",
+				DownloadURL: r2Srv.URL + "/checksums.txt",
+				SizeBytes:   128,
+			},
+		})
+	}))
+	defer r2Srv.Close()
+
+	var ghSrv *httptest.Server
+	ghSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]githubReleaseDTO{
+			{
+				TagName: "interweave/v0.4.0",
+				HTMLURL: ghSrv.URL + "/releases/tag/interweave/v0.4.0",
+				Assets: []githubAssetDTO{
+					{Name: "interweave-0.4.0-macos-arm64.dmg", BrowserDownloadURL: ghSrv.URL + "/dmg", Size: 1024},
+					{Name: "checksums.txt", BrowserDownloadURL: ghSrv.URL + "/checksums.txt", Size: 128},
+				},
+			},
+		})
+	}))
+	defer ghSrv.Close()
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		ManifestBaseURL: r2Srv.URL,
+		APIBaseURL:      ghSrv.URL,
+		WebBaseURL:      ghSrv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		AllowCustomHost: true,
+	})
+	if _, err := client.FetchLatestStable(context.Background()); !errors.Is(err, ErrIncompleteRelease) {
+		t.Fatalf("expected ErrIncompleteRelease when checksums.txt.sig is missing, got: %v", err)
+	}
+}
+
+func TestFetchLatestStableInvalidatesSchemaV2Cache(t *testing.T) {
+	var sawIfNoneMatch atomic.Value
+	var r2Srv *httptest.Server
+	r2Srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawIfNoneMatch.Store(r.Header.Get("If-None-Match"))
+		w.Header().Set("ETag", `"r2-etag-v3"`)
+		_ = json.NewEncoder(w).Encode(r2ReleaseManifestDTO{
+			Version: "v0.4.0",
+			TagName: "interweave/v0.4.0",
+			MacOSAsset: &r2ReleaseAssetDTO{
+				Name:        "interweave-0.4.0-macos-arm64.dmg",
+				DownloadURL: r2Srv.URL + "/dmg",
+				SizeBytes:   1024,
+			},
+			ChecksumsAsset: &r2ReleaseAssetDTO{
+				Name:        "checksums.txt",
+				DownloadURL: r2Srv.URL + "/checksums.txt",
+				SizeBytes:   128,
+			},
+			ChecksumsSignatureAsset: &r2ReleaseAssetDTO{
+				Name:        "checksums.txt.sig",
+				DownloadURL: r2Srv.URL + "/checksums.txt.sig",
+				SizeBytes:   89,
+			},
+		})
+	}))
+	defer r2Srv.Close()
+
+	cacheDir := t.TempDir()
+	staleV2 := releaseCacheRecord{
+		SchemaVersion: 2,
+		Source:        "r2",
+		ManifestURL:   r2Srv.URL + "/interweave/latest.json",
+		ETag:          `"stale-v2-etag"`,
+		LatestRelease: &ReleaseInfo{
+			Version:      SemVer{0, 4, 0},
+			TagName:      "interweave/v0.4.0",
+			AssetName:    "interweave-0.4.0-macos-arm64.dmg",
+			AssetURL:     r2Srv.URL + "/dmg",
+			ChecksumsURL: r2Srv.URL + "/checksums.txt",
+		},
+		CheckedAt: time.Now().UTC(),
+	}
+	raw, err := json.Marshal(staleV2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cacheDir, releaseCacheFileName), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	client := NewReleaseClient(ReleaseClientOptions{
+		ManifestBaseURL: r2Srv.URL,
+		GOOS:            "darwin",
+		GOARCH:          "arm64",
+		CacheDir:        cacheDir,
+		AllowCustomHost: true,
+	})
+	info, err := client.FetchLatestStable(context.Background())
+	if err != nil {
+		t.Fatalf("FetchLatestStable failed: %v", err)
+	}
+	if got, _ := sawIfNoneMatch.Load().(string); got != "" {
+		t.Fatalf("expected schema v2 cache to be ignored (empty If-None-Match), got %q", got)
+	}
+	if info.ChecksumsSigURL != r2Srv.URL+"/checksums.txt.sig" {
+		t.Fatalf("expected ChecksumsSigURL to be populated from fresh v3 fetch, got %q", info.ChecksumsSigURL)
 	}
 }

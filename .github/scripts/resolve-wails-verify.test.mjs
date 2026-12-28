@@ -78,7 +78,7 @@ const BASE_PACKAGE_JSON = {
   engines: {
     node: '>=24.18.0'
   },
-  packageManager: 'pnpm@12.4.0'
+  packageManager: 'pnpm@12.31.0'
 }
 
 const BASE_TURBO_JSON = {
@@ -167,7 +167,7 @@ const BASE_TURBO_JSON = {
     { label: 'dependencies', mutated: { ...BASE_PACKAGE_JSON, dependencies: { foo: '1.0.0' } } },
     { label: 'devDependencies', mutated: { ...BASE_PACKAGE_JSON, devDependencies: { turbo: '2.0.0' } } },
     { label: 'engines', mutated: { ...BASE_PACKAGE_JSON, engines: { node: '>=25.0.0' } } },
-    { label: 'packageManager', mutated: { ...BASE_PACKAGE_JSON, packageManager: 'pnpm@12.5.0' } },
+    { label: 'packageManager', mutated: { ...BASE_PACKAGE_JSON, packageManager: 'pnpm@12.32.0' } },
     { label: 'type', mutated: { ...BASE_PACKAGE_JSON, type: 'commonjs' } },
     { label: 'pnpm', mutated: { ...BASE_PACKAGE_JSON, pnpm: { overrides: {} } } },
     { label: 'unknown key', mutated: { ...BASE_PACKAGE_JSON, customField: true } }
