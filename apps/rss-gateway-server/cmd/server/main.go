@@ -1,3 +1,4 @@
+// cspell:ignore nolint gosec
 package main
 
 import (
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -53,15 +55,20 @@ func runHealthcheck() error {
 	if err != nil {
 		return fmt.Errorf("invalid HTTP_ADDR")
 	}
+	portNum, err := strconv.Atoi(port)
+	if err != nil || portNum < 1 || portNum > 65535 {
+		return fmt.Errorf("invalid HTTP_ADDR port")
+	}
+	healthURL := fmt.Sprintf("http://127.0.0.1:%d/health/live", portNum)
 	client := &http.Client{Timeout: 2 * time.Second}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/health/live", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, healthURL, nil) //nolint:gosec // G704: loopback health probe with validated numeric port.
 	if err != nil {
 		return err
 	}
-	resp, err := client.Do(req)
+	resp, err := client.Do(req) //nolint:gosec // G704: loopback health probe with validated numeric port.
 	if err != nil {
 		return fmt.Errorf("request failed")
 	}

@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	envelopeMagic = "RSGW2\n"
-	envelopeHdr   = len(envelopeMagic) + sha256.Size // 38 bytes
-	tooLargeToken = "__RSGW2_TOO_LARGE__"
+	envelopeMagic  = "RSGW2\n"
+	envelopeHdr    = len(envelopeMagic) + sha256.Size // 38 bytes
+	tooLargeMarker = "__RSGW2_TOO_LARGE__"
 )
 
 // L2Cache defines the optional distributed cache interface.
@@ -153,7 +153,7 @@ func (r *RedisL2) Get(ctx context.Context, cacheKey string) ([]byte, bool, error
 	defer cancel()
 
 	fullKey := r.keyFor(cacheKey)
-	res, err := getBoundedScript.Run(opCtx, r.client, []string{fullKey}, strconv.FormatInt(r.maxRawBytes, 10), tooLargeToken).Result()
+	res, err := getBoundedScript.Run(opCtx, r.client, []string{fullKey}, strconv.FormatInt(r.maxRawBytes, 10), tooLargeMarker).Result()
 	if errors.Is(err, redis.Nil) {
 		r.breaker.recordSuccess()
 		return nil, false, nil
@@ -172,7 +172,7 @@ func (r *RedisL2) Get(ctx context.Context, cacheKey string) ([]byte, bool, error
 	if !ok {
 		return nil, false, nil
 	}
-	if raw == tooLargeToken {
+	if raw == tooLargeMarker {
 		r.logger.Warn("l2_entry_too_large")
 		_ = r.deleteDirect(ctx, fullKey)
 		return nil, false, nil

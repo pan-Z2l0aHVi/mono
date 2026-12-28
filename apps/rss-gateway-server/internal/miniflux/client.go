@@ -1,3 +1,4 @@
+// cspell:ignore nolint gosec
 package miniflux
 
 import (
@@ -216,7 +217,7 @@ func (c *Client) GetFeed(ctx context.Context, feedID int64) (Feed, error) {
 
 // CreateFeed calls POST /v1/feeds with a secret-free feed_url and feed-proxy Basic Auth credentials.
 func (c *Client) CreateFeed(ctx context.Context, feedURL, username, password string) (int64, error) {
-	bodyBytes, err := json.Marshal(createFeedRequest{
+	bodyBytes, err := json.Marshal(createFeedRequest{ //nolint:gosec // G117: Miniflux POST /v1/feeds requires the Basic Auth password field.
 		FeedURL:  feedURL,
 		Username: username,
 		Password: password,
