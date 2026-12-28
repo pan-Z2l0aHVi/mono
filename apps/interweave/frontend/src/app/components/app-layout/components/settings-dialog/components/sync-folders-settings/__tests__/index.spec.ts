@@ -429,7 +429,7 @@ describe('SyncFoldersSettings', () => {
       expect(middleEllipsisTexts(filterDialog)).toContain('sub/clip.mp4')
       // 手动排除列表：文件夹与同步文件夹卡片共用 FolderTileIcon，文件复用 ResourceThumbnail
       expect(filterDialog.innerHTML).toContain('from-[#4aa8ff]')
-      expect(filterDialog.innerHTML).toContain('bg-purple-100')
+      expect(filterDialog.innerHTML).toContain('bg-[#AF52DE]')
 
       // 点击垃圾桶移除按钮：不弹确认弹窗，立即隐藏并弹出撤销 toast
       const removeExclBtn = filterDialog.querySelector<HTMLElement>(
@@ -469,7 +469,7 @@ describe('SyncFoldersSettings', () => {
       segmented.dispatchEvent(new CustomEvent('change', { bubbles: true }))
       await nextTick()
       expect(middleEllipsisTexts(filterDialog)).toContain('removed.mp4')
-      expect(filterDialog.innerHTML).toContain('bg-purple-100')
+      expect(filterDialog.innerHTML).toContain('bg-[#AF52DE]')
 
       // 关闭弹窗后，退场期间仍保留渲染内容，不瞬间塌陷
       filterDialog.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))

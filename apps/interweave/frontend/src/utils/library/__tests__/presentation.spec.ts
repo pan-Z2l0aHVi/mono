@@ -10,6 +10,7 @@ import {
   ResourceKind,
   TagColor
 } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import { MAP_PALETTES } from '../../map-engine/palette'
 import {
   DEFAULT_TAG_CLASS,
   DEFAULT_TAG_ICON_CLASS,
@@ -21,6 +22,7 @@ import {
   inferResourceKindFromPath,
   inferResourceKindFromURL,
   resourceIcon,
+  resourceKindClass,
   resourceKindLabel,
   unavailableResourceIcon,
   tagClass,
@@ -97,6 +99,20 @@ describe('library presentation', () => {
     expect(inferResourceKindFromPath('/tmp/bundle.zip')).toBe(ResourceKind.ResourceKindArchive)
     expect(resourceKindLabel('unknown')).toBe('其他')
     expect(resourceIcon('unknown')).toBe(resourceIcon(ResourceKind.ResourceKindFile))
+  })
+
+  it('每个已知 ResourceKind 都映射到互不重复的语义底色并与 map-engine 调色板对齐，unknown/原型键回退中性档', () => {
+    const knownKinds = Object.values(ResourceKind).filter(value => value !== ResourceKind.$zero)
+    const fallbackClass = resourceKindClass('unknown')
+    const classes = knownKinds.map(kind => resourceKindClass(kind))
+    for (const [index, kind] of knownKinds.entries()) {
+      const cls = classes[index]
+      expect(cls, `${kind} 应具备独立语义底色`).not.toBe(fallbackClass)
+      expect(cls).toContain(`bg-[${MAP_PALETTES.light.kinds[kind]!.fill}]`)
+      expect(cls).toContain(`dark:bg-[${MAP_PALETTES.dark.kinds[kind]!.fill}]`)
+    }
+    expect(new Set(classes).size).toBe(knownKinds.length)
+    expect(resourceKindClass('constructor' as ResourceKind)).toBe(fallbackClass)
   })
 
   it('闭集内每个颜色都映射到非空中性档的 chip', () => {

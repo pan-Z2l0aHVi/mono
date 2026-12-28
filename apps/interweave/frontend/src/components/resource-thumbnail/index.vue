@@ -157,6 +157,17 @@ const showFallback = computed(() => {
   return true
 })
 
+// 真实缩略图或网站 favicon 就绪后切回中性底面，避免高饱和 fallback 底色从透明图、favicon 或圆角边缘透出。
+const surfaceClass = computed(() => {
+  if (faviconIsReady.value) {
+    return 'bg-white ring-1 ring-inset ring-black/6 dark:bg-white/10 dark:ring-white/10'
+  }
+  if (serverThumbIsReady.value || imageFallbackIsReady.value) {
+    return 'bg-(--wui-color-state-layer-hover)'
+  }
+  return resourceKindClass(props.kind)
+})
+
 function clearPendingIndicators() {
   if (pendingRevealTimer !== null) {
     clearTimeout(pendingRevealTimer)
@@ -248,7 +259,7 @@ function handleMediaError() {
   <div ref="containerRef" class="relative size-10 shrink-0 rounded-[10px]">
     <div
       class="relative grid size-full place-items-center overflow-hidden rounded-[inherit]"
-      :class="[resourceKindClass(kind), unavailable && !detail ? 'opacity-60' : '']"
+      :class="[surfaceClass, unavailable && !detail ? 'opacity-60' : '']"
     >
       <img
         v-if="faviconActive"
@@ -298,20 +309,20 @@ function handleMediaError() {
         v-if="showFallback"
         :icon="unavailable || source?.available === false ? unavailableResourceIcon(kind) : resourceIcon(kind)"
         :size="detail ? 32 : 20"
-        :class="showLoadingSpinner ? 'opacity-25 brightness-110 dark:brightness-75' : mediaFailed ? 'opacity-60' : ''"
+        :class="showLoadingSpinner ? 'opacity-25 brightness-110 dark:brightness-75' : ''"
       />
       <web-ui-spinner
         v-if="showLoadingSpinner"
         data-thumbnail-spinner
         :size="detail ? 22 : 16"
-        class="pointer-events-none absolute text-(--wui-color-text)"
+        class="pointer-events-none absolute text-current"
         aria-hidden="true"
       />
     </div>
     <span
       v-if="unavailable"
       data-unavailable-badge
-      class="pointer-events-none absolute flex items-center justify-center rounded-full bg-orange-100/95 text-orange-600 shadow-[0_1px_3px_rgb(0_0_0/0.14)] backdrop-blur-xs dark:bg-orange-950/90 dark:text-orange-400"
+      class="pointer-events-none absolute flex items-center justify-center rounded-full bg-orange-100/95 text-orange-600 ring-1 ring-white/80 shadow-[0_1px_3px_rgb(0_0_0/0.14)] backdrop-blur-xs dark:bg-orange-950/90 dark:text-orange-400 dark:ring-black/50"
       :class="detail ? 'bottom-1.5 left-1.5 size-6' : 'bottom-[3px] left-[3px] size-4'"
     >
       <web-ui-icon :icon="lucideTriangleAlert" :size="detail ? 14 : 11" class="block" />
