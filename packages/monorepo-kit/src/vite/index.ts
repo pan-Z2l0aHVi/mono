@@ -14,12 +14,6 @@ export {
 } from './defaults'
 export { devHttpsPlugin, resolveDevCertDir, type DevHttpsOptions } from './dev-https'
 export {
-  createHttp2CodeSplitting,
-  type Http2CodeSplittingConfig,
-  type Http2CodeSplittingGroup,
-  type Http2CodeSplittingOptions
-} from './http2-code-splitting'
-export {
   iconsSubpathPlugin,
   rewriteBareIconsImports,
   type IconsSubpathPlugin,
