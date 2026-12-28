@@ -11,7 +11,7 @@ import {
   LABEL_HIDE_BELOW_ZOOM
 } from '../metrics'
 import { MAP_PALETTES } from '../palette'
-import { defineMapCanvasRenderer, type MapCanvasRendererApi } from '../renderer'
+import { __highlightInternals, defineMapCanvasRenderer, type MapCanvasRendererApi } from '../renderer'
 import type { RenderUniverse } from '../types'
 
 type StarColor = RenderUniverse['stars'][number]['color']
@@ -994,6 +994,75 @@ describe('map/engine/renderer', () => {
           }
         }
       } finally {
+        renderer?.destroy()
+      }
+    })
+  })
+
+  it('高亮集合在连续动画帧间复用，并在 setState 原地改写 Set 或缩放跨阈值时失效重算', () => {
+    withMockRaf(queuedFrames => {
+      let renderer: MapCanvasRendererApi | null = null
+      const spy = vi.spyOn(__highlightInternals, 'buildHighlightSets')
+      try {
+        const uni = createSampleUniverse()
+        const { canvas, drawnTexts, drawLog } = createMockCanvas()
+        renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
+        renderer.resize(1200, 800, 1)
+        renderer.setCameraImmediate({ x: 180, y: 0, zoom: 0.5 })
+
+        const searchIds = new Set<string>()
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          hoveredOrbitPlanetId: 'pl-gamma',
+          searchPreviewIds: searchIds,
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+
+        // 1. 连续推进 5 帧动画：状态、LOD、canHoverOrbit 均未变化，仅构建 1 次高亮集合且绘制了悬停轨道
+        for (let i = 0; i < 5; i++) {
+          drawLog.length = 0
+          queuedFrames.shift()?.(16 + i * 32)
+        }
+        expect(spy).toHaveBeenCalledTimes(1)
+        expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(1)
+
+        // 2. 仅变更相机缩放跨越 canHoverOrbit / macro 阈值（不调用 setState）：缓存必须失效并重算，悬停轨道消失
+        drawLog.length = 0
+        drawnTexts.length = 0
+        renderer.setCameraImmediate({ x: 180, y: 0, zoom: 0.2 })
+        queuedFrames.shift()?.(200)
+        expect(spy).toHaveBeenCalledTimes(2)
+        expect(drawLog.filter(e => e.op === 'ellipse' && e.style === MAP_PALETTES.light.orbitHighlight)).toHaveLength(0)
+        expect(drawnTexts).toHaveLength(0)
+
+        // 缩放稳定后再推进多帧：恢复缓存复用
+        queuedFrames.shift()?.(232)
+        queuedFrames.shift()?.(264)
+        expect(spy).toHaveBeenCalledTimes(2)
+
+        // 3. 原地修改同一 searchPreviewIds Set 引用并调用 setState：缓存必须失效，低缩放下 Gamma 标签显现
+        searchIds.add('star-c')
+        drawnTexts.length = 0
+        renderer.setState({
+          universe: uni,
+          focusedTarget: null,
+          hoveredTarget: null,
+          hoveredOrbitPlanetId: 'pl-gamma',
+          searchPreviewIds: searchIds,
+          motionEnabled: true,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        queuedFrames.shift()?.(296)
+        expect(spy).toHaveBeenCalledTimes(3)
+        expect(spy.mock.results[2]?.value.forcedLabelIds.has('star-c')).toBe(true)
+        expect(drawnTexts.some(t => t.startsWith('Gamma'))).toBe(true)
+      } finally {
+        spy.mockRestore()
         renderer?.destroy()
       }
     })
