@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/js-kit)](https://bundlephobia.com/package/@greypan/js-kit)
 [![node version](https://img.shields.io/node/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)
@@ -115,7 +116,12 @@ import { parseUrl, stringifyUrl } from '@greypan/js-kit/url'
 - 安全调用：`safeCall(fn, { onError })` 会同时捕获同步异常和异步 rejection，即使 `onError` 自己抛错也会吞掉，适合清理钩子和事件监听。
 - 纯编译期类型：从 `@greypan/js-kit/utility-types` 导入不会生成任何运行时代码。
 
-> 面向浏览器的存储、埋点上报、环境检测、DOM、文件、剪贴板和历史导航工具位于 [`@greypan/browser-kit`](../browser-kit/README.CN.md)。
+## 相关包
+
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — 轻量级浏览器工具库，覆盖存储、埋点上报、剪贴板、文件与历史导航。
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。
 
 ## License
 

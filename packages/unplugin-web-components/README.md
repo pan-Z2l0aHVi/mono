@@ -119,6 +119,13 @@ Only `/vite` and `/webpack` subpath exports are published:
 - [Module transforms](./docs/module-transforms.md): Vue SFC & React JSX/TSX injection, directive prologues, and import modes
 - [HTML injection](./docs/html-injection.md): Vite `transformIndexHtml` rules, ignored regions, and boundaries
 
+## Related packages
+
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS.
+- [`@greypan/deps-reload`](https://www.npmjs.com/package/@greypan/deps-reload) — Vite and Webpack dev-server plugin for auto-reloading local dependency builds.
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin.
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — Framework-free TypeScript utilities and composable plugin builder.
+
 ## License
 
 MIT

@@ -4,7 +4,7 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/browser-kit" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/browser-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/browser-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/node/v/@greypan/browser-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/browser-kit\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/v/@greypan/browser-kit\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/dm/@greypan/browser-kit\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/browser-kit\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/node/v/@greypan/browser-kit\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><img src=\"https://img.shields.io/npm/l/@greypan/browser-kit\" alt=\"License: MIT\"></a>" },
   {
     label: 'blockquote',
     children: [
@@ -146,13 +146,17 @@ const meta = [
     { label: 'li', content: "历史导航范围：<code>defineHistoryNav()</code> 是幂等单例，独立记录同文档内的导航变化（<code>pushState</code>、<code>replaceState</code>、<code>popstate</code>、<code>hashchange</code>），默认存到 <code>sessionStorage</code>（受限时退回内存），不会改动 <code>history.state</code>。它不负责跨文档整页跳转或 <code>'reload'</code> 检测。调用 <code>dispose()</code> 可以还原原生的 <code>history.pushState</code> 和 <code>history.replaceState</code>。" }
     ]
   },
+  { label: 'h2', id: 'section-9', content: "相关包" },
   {
-    label: 'blockquote',
+    label: 'ul',
     children: [
-    { label: 'p', content: "<code>definePlugin</code>、<code>parseUrl</code>、<code>formatFileSize</code>、<code>debounce</code> 等跨运行时纯 JS 工具位于 <a href=\"../js-kit/README.CN.md\"><code>@greypan/js-kit</code></a>。" }
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — 框架无关的 TypeScript 工具函数与可组合插件构建器。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><code>@greypan/codeblock-sandbox</code></a> — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。" },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/deps-reload\"><code>@greypan/deps-reload</code></a> — 监听本地依赖构建产物变化并自动刷新页面的 Vite/Webpack 插件。" }
     ]
   },
-  { label: 'h2', id: 'section-9', content: "License" },
+  { label: 'h2', id: 'section-10', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

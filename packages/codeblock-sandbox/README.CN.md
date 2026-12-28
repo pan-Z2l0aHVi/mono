@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/codeblock-sandbox)](https://bundlephobia.com/package/@greypan/codeblock-sandbox)
 [![node version](https://img.shields.io/node/v/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/codeblock-sandbox)](https://www.npmjs.com/package/@greypan/codeblock-sandbox)
@@ -131,6 +132,13 @@ host.ping()
 - [Host SDK](./docs/host.CN.md)：`createSandboxHost`、`attach` 生命周期、`withLoadTimeout` 与 `withHostConsoleBridge`
 - [Client 运行时](./docs/client.CN.md)：`mountSandboxClient`、延迟 `ready` 握手与 `withClientConsoleBridge`
 - [Vite 插件](./docs/vite.CN.md)：自定义 `entries`、`*.meta.js` 扫描与 `clientEntry` 路径规范化
+
+## 相关包
+
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — 轻量级浏览器工具库，覆盖存储、埋点上报、剪贴板、文件与历史导航。
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — 按标签自动按需导入 Web Components 的 Vite/Webpack 插件。
 
 ## License
 

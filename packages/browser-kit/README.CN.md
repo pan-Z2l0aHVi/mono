@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 [![npm downloads](https://img.shields.io/npm/dm/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/@greypan/browser-kit)](https://bundlephobia.com/package/@greypan/browser-kit)
 [![node version](https://img.shields.io/node/v/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/@greypan/browser-kit)](https://www.npmjs.com/package/@greypan/browser-kit)
@@ -135,7 +136,12 @@ stop()
 - 剪贴板回退：`copyToClipboard()` 基于 `copy-to-clipboard`，安全上下文下优先用 `navigator.clipboard`，否则回退到 `document.execCommand('copy')`。传入 `Blob` 时会自动读取文本内容，并按 `options.format || blob.type || 'text/plain'` 决定 MIME 类型。
 - 历史导航范围：`defineHistoryNav()` 是幂等单例，独立记录同文档内的导航变化（`pushState`、`replaceState`、`popstate`、`hashchange`），默认存到 `sessionStorage`（受限时退回内存），不会改动 `history.state`。它不负责跨文档整页跳转或 `'reload'` 检测。调用 `dispose()` 可以还原原生的 `history.pushState` 和 `history.replaceState`。
 
-> `definePlugin`、`parseUrl`、`formatFileSize`、`debounce` 等跨运行时纯 JS 工具位于 [`@greypan/js-kit`](../js-kit/README.CN.md)。
+## 相关包
+
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。
+- [`@greypan/deps-reload`](https://www.npmjs.com/package/@greypan/deps-reload) — 监听本地依赖构建产物变化并自动刷新页面的 Vite/Webpack 插件。
 
 ## License
 

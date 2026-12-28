@@ -1,14 +1,14 @@
 {
   "name": "@greypan/interweave-extension-sdk",
   "version": "0.1.0",
-  "description": "TypeScript SDK, host contracts, and shared runtime constants for Interweave extensions",
+  "description": "TypeScript SDK, host contracts, theme CSS tokens, and shared importmap runtime constants for building Interweave extensions.",
   "license": "MIT",
   "author": {
     "name": "grey",
     "email": "qq1350210100@gmail.com",
     "url": "https://github.com/pan-Z2l0aHVi"
   },
-  "homepage": "https://github.com/pan-Z2l0aHVi/mono/tree/main/packages/interweave-extension-sdk",
+  "homepage": "https://greypan.com/mono/official-website/interweave",
   "bugs": {
     "url": "https://github.com/pan-Z2l0aHVi/mono/issues"
   },
@@ -23,6 +23,10 @@
     "plugin",
     "sdk",
     "typescript",
+    "theme-tokens",
+    "importmap",
+    "vue3",
+    "web-components",
     "esm"
   ],
   "type": "module",

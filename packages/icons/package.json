@@ -1,7 +1,7 @@
 {
   "name": "@greypan/icons",
   "version": "0.1.0",
-  "description": "Tree-shakeable Iconify icon data modules for @greypan/web-ui and monorepo apps",
+  "description": "Tree-shakeable Iconify icon data modules with per-set subpath exports for @greypan/web-ui and Iconify-compatible Web Component renderers.",
   "license": "MIT",
   "author": {
     "name": "grey",
@@ -21,9 +21,13 @@
     "icons",
     "iconify",
     "svg",
+    "web-components",
+    "ui-icons",
+    "lucide",
     "typescript",
     "esm",
-    "tree-shakeable"
+    "tree-shakeable",
+    "subpath-exports"
   ],
   "type": "module",
   "files": [

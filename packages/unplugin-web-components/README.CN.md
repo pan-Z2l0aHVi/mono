@@ -119,6 +119,13 @@ function App() {
 - [模块转换](./docs/module-transforms.CN.md)：Vue SFC 与 React JSX/TSX 注入、指令序言保留与导入模式
 - [HTML 注入](./docs/html-injection.CN.md)：Vite `transformIndexHtml` 注入规则、忽略区域与边界说明
 
+## 相关包
+
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — 基于 Lit 3 的跨框架 Web Components，支持 React、Vue 3 与原生 JS。
+- [`@greypan/deps-reload`](https://www.npmjs.com/package/@greypan/deps-reload) — 监听本地依赖构建产物变化并自动刷新页面的 Vite/Webpack 插件。
+- [`@greypan/codeblock-sandbox`](https://www.npmjs.com/package/@greypan/codeblock-sandbox) — 框架无关的同源 iframe 代码块沙箱 SDK 与 Vite 插件。
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — 框架无关的 TypeScript 工具函数与可组合插件构建器。
+
 ## License
 
 MIT

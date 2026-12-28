@@ -1,7 +1,7 @@
 {
   "name": "@greypan/deps-reload",
   "version": "1.5.0",
-  "description": "A Plugin that watches dist folder for changes and reloads the page",
+  "description": "Vite and Webpack dev-server plugin that watches local workspace or linked npm dependency builds and triggers automatic reload.",
   "license": "MIT",
   "author": {
     "name": "grey",
@@ -25,9 +25,11 @@
     "webpack-plugin",
     "monorepo",
     "hmr",
+    "hot-reload",
     "live-reload",
     "dev-server",
-    "watch"
+    "dev-tools",
+    "local-dependencies"
   ],
   "type": "module",
   "files": [

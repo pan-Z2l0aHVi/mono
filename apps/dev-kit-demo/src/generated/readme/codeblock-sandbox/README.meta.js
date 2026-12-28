@@ -4,7 +4,7 @@
 
 const meta = [
   { label: 'h1', id: 'section-1', content: "@greypan/codeblock-sandbox" },
-  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/v/@greypan/codeblock-sandbox\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/dm/@greypan/codeblock-sandbox\" alt=\"npm downloads\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/node/v/@greypan/codeblock-sandbox\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/l/@greypan/codeblock-sandbox\" alt=\"License: MIT\"></a>" },
+  { label: 'p', content: "<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/v/@greypan/codeblock-sandbox\" alt=\"npm version\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/dm/@greypan/codeblock-sandbox\" alt=\"npm downloads\"></a>\n<a href=\"https://bundlephobia.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/bundlephobia/minzip/@greypan/codeblock-sandbox\" alt=\"bundle size\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/node/v/@greypan/codeblock-sandbox\" alt=\"node version\"></a>\n<a href=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml\"><img src=\"https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<a href=\"https://www.npmjs.com/package/@greypan/codeblock-sandbox\"><img src=\"https://img.shields.io/npm/l/@greypan/codeblock-sandbox\" alt=\"License: MIT\"></a>" },
   {
     label: 'blockquote',
     children: [
@@ -117,7 +117,17 @@ const meta = [
     { label: 'li', content: "<a href=\"./docs/vite.md\">Vite plugin</a>: Custom <code>entries</code>, <code>*.meta.js</code> scanning, and <code>clientEntry</code> normalization" }
     ]
   },
-  { label: 'h2', id: 'section-10', content: "License" },
+  { label: 'h2', id: 'section-10', content: "Related packages" },
+  {
+    label: 'ul',
+    children: [
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/web-ui\"><code>@greypan/web-ui</code></a> — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/js-kit\"><code>@greypan/js-kit</code></a> — Framework-free TypeScript utilities and composable plugin builder." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/browser-kit\"><code>@greypan/browser-kit</code></a> — Lightweight browser utilities for storage, telemetry, clipboard, files, and history." },
+    { label: 'li', content: "<a href=\"https://www.npmjs.com/package/@greypan/unplugin-web-components\"><code>@greypan/unplugin-web-components</code></a> — Vite and Webpack plugin for on-demand Web Component auto-imports." }
+    ]
+  },
+  { label: 'h2', id: 'section-11', content: "License" },
   { label: 'p', content: "MIT" }
 ]
 

@@ -109,6 +109,13 @@ Matching notes:
 - [Vite](./docs/vite.md): Module graph invalidation, debounce behavior, and monorepo `fs.allow`
 - [Webpack](./docs/webpack.md): `contextDependencies`, Dev Server settings, and Vite differences
 
+## Related packages
+
+- [`@greypan/unplugin-web-components`](https://www.npmjs.com/package/@greypan/unplugin-web-components) — Vite and Webpack plugin for on-demand Web Component auto-imports.
+- [`@greypan/web-ui`](https://www.npmjs.com/package/@greypan/web-ui) — Cross-framework Lit 3 Web Components for React, Vue 3, and vanilla JS.
+- [`@greypan/js-kit`](https://www.npmjs.com/package/@greypan/js-kit) — Framework-free TypeScript utilities and composable plugin builder.
+- [`@greypan/browser-kit`](https://www.npmjs.com/package/@greypan/browser-kit) — Lightweight browser utilities for storage, telemetry, clipboard, files, and history.
+
 ## License
 
 MIT
