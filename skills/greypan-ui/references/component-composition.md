@@ -97,7 +97,7 @@
 ## 5. `popover`、`select[icon]` 和 `dropdown`
 
 - 可展开搜索框。收起时是一个 `tooltip[portal]` 包 `button[icon]`。展开后换成 `web-ui-popover[trigger="none" placement="bottom-end" :open="resultsOpen"]`，里面放 `web-ui-input[slot="trigger" clearable autocomplete="off"]` 和 `slot="prefix"` 搜索图标。注意 `web-ui-popover` 没有 `controlled` 属性，要靠 `trigger="none"` 加 `:open`、`show()`、`hide()` 从外部控制。
-- 搜索结果的 `popover` 设 `[--wui-popover-padding:0px]`，把内边距交给里面的结果滚动容器 `p-(--search-padding)`，外框圆角设为 `[--wui-radius-menu:calc(var(--search-radius)+var(--search-padding))]`。里面放 `<web-ui-empty>` 时重置 `[--wui-empty-min-height:0px] [--wui-empty-padding:12px]`。移动端展开搜索框要隐藏同级辅助按钮时，可以用 `mobile:hidden`，前提是按 `tokens-and-elevation.md` 配好了 `@custom-variant mobile`，且工具栏在 `web-ui-layout` 里面。
+- 搜索结果的 `popover` 设 `[--wui-popover-padding:0px]`，把内边距交给里面的结果滚动容器 `p-(--search-padding)`，外框圆角设为 `[--wui-radius-menu:calc(var(--search-radius)_+_var(--search-padding))]`。里面放 `<web-ui-empty>` 时重置 `[--wui-empty-min-height:0px] [--wui-empty-padding:12px]`。移动端展开搜索框要隐藏同级辅助按钮时，可以用 `mobile:hidden`，前提是按 `tokens-and-elevation.md` 配好了 `@custom-variant mobile`，且工具栏在 `web-ui-layout` 里面。
 - 放分组卡片的 `popover`。要把面板底色和圆角对齐到浮层级别：`[--wui-color-surface-menu:var(--wui-color-surface-overlay)]`、`[--wui-radius-menu:var(--wui-radius-overlay,28px)]`、`[--wui-popover-padding:10px]`。里面的分组卡片圆角用 `calc(var(--wui-radius-overlay, 28px) - 10px)`（默认 `18px`），卡片里的分段选择器用 `web-ui-segmented[variant="raised"]`。
 - 什么时候用 `select[icon]`，什么时候用 `dropdown`：
   - 单选一项配置（语言、主题、视图密度、排序字段和方向）用 `web-ui-select[icon portal aria-label="..."]` 配 `web-ui-icon[slot="trigger" :size="18"]`，直接复用内置的选中勾和键盘导航。
