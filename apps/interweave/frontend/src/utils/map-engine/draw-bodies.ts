@@ -12,7 +12,7 @@ import {
   type HighlightSets,
   type ViewWorldBounds
 } from './metrics'
-import { getKindColorSpec, getNodeColorSpec, hexToRgba, mixHex, type CanvasThemePalette } from './palette'
+import { getKindColorSpec, getNodeColorSpec, hexToRgba, type CanvasThemePalette } from './palette'
 import type {
   EvaluatedUniversePositions,
   LodTier,
@@ -20,10 +20,316 @@ import type {
   RenderComet,
   RenderPlanet,
   RenderStar,
+  RenderStarNode,
   RenderUniverse
 } from './types'
 
 export type ThumbnailLoader = (baseUrl: string, screenDiameter: number) => HTMLImageElement | null
+
+export interface HierarchyOrbitRing {
+  parentId: string
+  childIds: string[]
+  systemId: number
+  radius: number
+}
+
+export interface HierarchyBarycenter {
+  id: string
+  systemId: number
+  extent: number
+  isRoot: boolean
+}
+
+export interface HierarchyLink {
+  parentId: string
+  leftId: string
+  rightId: string
+  systemId: number
+  isRoot: boolean
+}
+
+export interface HierarchyRenderStructure {
+  rings: readonly HierarchyOrbitRing[]
+  barycenters: readonly HierarchyBarycenter[]
+  links: readonly HierarchyLink[]
+}
+
+const EMPTY_HIERARCHY_STRUCTURE: HierarchyRenderStructure = { rings: [], barycenters: [], links: [] }
+
+const hierarchyNodeMapCache = new WeakMap<readonly RenderStarNode[], Map<string, RenderStarNode>>()
+
+function getHierarchyNodeMap(nodes: readonly RenderStarNode[] | undefined): Map<string, RenderStarNode> | null {
+  if (!nodes || nodes.length === 0) return null
+  let map = hierarchyNodeMapCache.get(nodes)
+  if (!map) {
+    map = new Map()
+    for (const node of nodes) map.set(node.id, node)
+    hierarchyNodeMapCache.set(nodes, map)
+  }
+  return map
+}
+
+function isSameOrbitRadius(a: number, b: number): boolean {
+  return Math.abs(a - b) <= Math.max(1e-6, Math.max(a, b) * 1e-4)
+}
+
+/**
+ * 从层级节点树提取可绘制的轨道环与质心标记描述（每个宇宙拓扑只构建一次）：
+ * - 每个非根节点相对父节点质心绕转，其轨道半径由 localX/localY 模长决定；
+ * - 等质量兄弟节点轨道半径重合时合并为同一圆环，并保留全部 childIds 供聚焦高亮；
+ * - 内部 cluster 节点的质心标记以求值时的 parent 节点位置为准。
+ */
+export function buildHierarchyRenderStructure(universe: RenderUniverse): HierarchyRenderStructure {
+  const nodes = universe.nodes
+  if (!nodes || nodes.length === 0) return EMPTY_HIERARCHY_STRUCTURE
+
+  const nodeById = getHierarchyNodeMap(nodes)!
+
+  const ringsByParent = new Map<string, HierarchyOrbitRing[]>()
+  const rings: HierarchyOrbitRing[] = []
+  for (const node of nodes) {
+    if (!node.parentId) continue
+    const parent = nodeById.get(node.parentId)
+    if (!parent || parent.kind !== 'cluster') continue
+    const radius = Math.hypot(node.localX, node.localY)
+    if (!Number.isFinite(radius) || radius <= 1e-6) continue
+    let parentRings = ringsByParent.get(parent.id)
+    if (!parentRings) {
+      parentRings = []
+      ringsByParent.set(parent.id, parentRings)
+    }
+    const existing = parentRings.find(ring => isSameOrbitRadius(ring.radius, radius))
+    if (existing) {
+      if (!existing.childIds.includes(node.id)) existing.childIds.push(node.id)
+      continue
+    }
+    const ring: HierarchyOrbitRing = {
+      parentId: parent.id,
+      childIds: [node.id],
+      systemId: node.systemId,
+      radius
+    }
+    parentRings.push(ring)
+    rings.push(ring)
+  }
+
+  const barycenters: HierarchyBarycenter[] = []
+  const links: HierarchyLink[] = []
+  for (const node of nodes) {
+    if (node.kind !== 'cluster') continue
+    const isRoot = !node.parentId
+    if (node.leftId && node.rightId && nodeById.has(node.leftId) && nodeById.has(node.rightId)) {
+      links.push({
+        parentId: node.id,
+        leftId: node.leftId,
+        rightId: node.rightId,
+        systemId: node.systemId,
+        isRoot
+      })
+    }
+    const parentRings = ringsByParent.get(node.id)
+    let extent = 0
+    if (parentRings) {
+      for (const ring of parentRings) {
+        if (ring.radius > extent) extent = ring.radius
+      }
+    }
+    if (extent <= 0) extent = node.envelopeRadius
+    barycenters.push({ id: node.id, systemId: node.systemId, extent, isRoot })
+  }
+
+  return { rings, barycenters, links }
+}
+
+const HIERARCHY_RING_MIN_SCREEN_RADIUS = 8
+const HIERARCHY_ACTIVE_RING_MIN_SCREEN_RADIUS = 2.5
+const HIERARCHY_LINK_ROOT_WIDTH = 0.9
+const HIERARCHY_LINK_CHILD_WIDTH = 0.7
+const HIERARCHY_LINK_ROOT_DASH = 4
+const HIERARCHY_LINK_CHILD_DASH = 2
+const HIERARCHY_LINK_DASH_GAP = 4
+const HIERARCHY_LINK_MIN_SCREEN_LENGTH = 2.5
+const HIERARCHY_LINK_ACTIVE_MIN_SCREEN_LENGTH = 1
+const HIERARCHY_ROOT_TICK_SCREEN_LENGTH = 6.5
+const HIERARCHY_CHILD_TICK_SCREEN_LENGTH = 3.6
+const HIERARCHY_ROOT_DOT_SCREEN_RADIUS = 2.2
+const HIERARCHY_IDLE_GUIDE_ALPHA = 0.55
+
+/**
+ * 层级轨道环、子树质心连线与质心标记：
+ * - 常态仅在 meso / micro 低调绘制轨道环与质心十字，不绘制子树连线，避免双重参考线干扰视线；
+ * - 悬停 / 聚焦恒星、行星或共现边时才显示子树质心虚线并高亮祖先路径与 LCA 分支；
+ * - 同样式路径合批，并做屏幕半径/线段长度与视口 AABB 裁剪，控制 10k 场景开销。
+ */
+export function drawHierarchyStructure(
+  ctx: CanvasRenderingContext2D,
+  palette: CanvasThemePalette,
+  positions: EvaluatedUniversePositions,
+  zoom: number,
+  lod: LodTier,
+  hl: HighlightSets,
+  viewBounds: ViewWorldBounds,
+  visibleSystemIds: ReadonlySet<number>,
+  structure: HierarchyRenderStructure
+): void {
+  const nodePositions = positions.nodes
+  if (!nodePositions || nodePositions.size === 0) return
+  if (structure.rings.length === 0 && structure.barycenters.length === 0 && structure.links.length === 0) return
+
+  const safeZoom = Math.max(1e-4, zoom)
+  const activeNodeIds = hl.highlightedNodeIds
+  const hasActiveNodes = !!activeNodeIds && activeNodeIds.size > 0
+  const dimmed = hl.hasActive
+  const idleGuideAlpha = dimmed ? FOCUS_DIM_ALPHAS.orbit : HIERARCHY_IDLE_GUIDE_ALPHA
+  const ringLineWidthFor = (active: boolean) =>
+    (active ? 1.35 : lod === 'micro' ? 0.8 : 0.7) / Math.max(0.45, Math.sqrt(safeZoom))
+
+  ctx.save()
+
+  const drawLinks = (active: boolean, root: boolean) => {
+    if (!active) return
+    if (active && !hasActiveNodes) return
+    let count = 0
+    ctx.beginPath()
+    for (const link of structure.links) {
+      if (link.isRoot !== root) continue
+      if (!visibleSystemIds.has(link.systemId)) continue
+      const isActive = activeNodeIds ? activeNodeIds.has(link.parentId) : false
+      if (isActive !== active) continue
+      const a = nodePositions.get(link.leftId)
+      const b = nodePositions.get(link.rightId)
+      if (!a || !b) continue
+      const minX = Math.min(a.x, b.x)
+      const maxX = Math.max(a.x, b.x)
+      const minY = Math.min(a.y, b.y)
+      const maxY = Math.max(a.y, b.y)
+      if (maxX < viewBounds.minX || minX > viewBounds.maxX || maxY < viewBounds.minY || minY > viewBounds.maxY) {
+        continue
+      }
+      const lengthPx = Math.hypot(b.x - a.x, b.y - a.y) * safeZoom
+      if (lengthPx < (active ? HIERARCHY_LINK_ACTIVE_MIN_SCREEN_LENGTH : HIERARCHY_LINK_MIN_SCREEN_LENGTH)) {
+        continue
+      }
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      count++
+    }
+    if (count === 0) return
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = active ? palette.hierarchyLinkActive : palette.hierarchyLink
+    ctx.lineWidth = (root ? HIERARCHY_LINK_ROOT_WIDTH : HIERARCHY_LINK_CHILD_WIDTH) / safeZoom
+    const dash = root ? HIERARCHY_LINK_ROOT_DASH : HIERARCHY_LINK_CHILD_DASH
+    ctx.setLineDash([dash / safeZoom, HIERARCHY_LINK_DASH_GAP / safeZoom])
+    ctx.globalAlpha = 1
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+
+  const drawRings = (active: boolean) => {
+    if (!active && lod === 'macro') return
+    if (active && !hasActiveNodes) return
+    let count = 0
+    ctx.beginPath()
+    for (const ring of structure.rings) {
+      if (!visibleSystemIds.has(ring.systemId)) continue
+      const isActive = activeNodeIds ? ring.childIds.some(id => activeNodeIds.has(id)) : false
+      if (isActive !== active) continue
+      const screenRadius = ring.radius * safeZoom
+      if (screenRadius < (active ? HIERARCHY_ACTIVE_RING_MIN_SCREEN_RADIUS : HIERARCHY_RING_MIN_SCREEN_RADIUS)) {
+        continue
+      }
+      const center = nodePositions.get(ring.parentId)
+      if (!center) continue
+      const r = ring.radius
+      if (
+        center.x + r < viewBounds.minX ||
+        center.x - r > viewBounds.maxX ||
+        center.y + r < viewBounds.minY ||
+        center.y - r > viewBounds.maxY
+      ) {
+        continue
+      }
+      ctx.moveTo(center.x + r, center.y)
+      ctx.arc(center.x, center.y, r, 0, Math.PI * 2)
+      count++
+    }
+    if (count === 0) return
+    ctx.lineCap = 'butt'
+    ctx.strokeStyle = active ? palette.hierarchyOrbitActive : palette.hierarchyOrbit
+    ctx.lineWidth = ringLineWidthFor(active)
+    ctx.globalAlpha = active ? 1 : idleGuideAlpha
+    ctx.stroke()
+  }
+
+  const drawBarycenters = (active: boolean, root: boolean) => {
+    if (!active && lod === 'macro') return
+    if (active && !hasActiveNodes) return
+    let count = 0
+    const dotPts: number[] = []
+    ctx.beginPath()
+    for (const marker of structure.barycenters) {
+      if (marker.isRoot !== root) continue
+      if (!visibleSystemIds.has(marker.systemId)) continue
+      const isActive = activeNodeIds?.has(marker.id) ?? false
+      if (isActive !== active) continue
+      if (!active) {
+        if (marker.extent * safeZoom < HIERARCHY_RING_MIN_SCREEN_RADIUS) continue
+      }
+      const center = nodePositions.get(marker.id)
+      if (!center) continue
+      const tick = (root ? HIERARCHY_ROOT_TICK_SCREEN_LENGTH : HIERARCHY_CHILD_TICK_SCREEN_LENGTH) / safeZoom
+      if (
+        center.x + tick < viewBounds.minX ||
+        center.x - tick > viewBounds.maxX ||
+        center.y + tick < viewBounds.minY ||
+        center.y - tick > viewBounds.maxY
+      ) {
+        continue
+      }
+      ctx.moveTo(center.x - tick, center.y)
+      ctx.lineTo(center.x + tick, center.y)
+      ctx.moveTo(center.x, center.y - tick)
+      ctx.lineTo(center.x, center.y + tick)
+      if (root) dotPts.push(center.x, center.y)
+      count++
+    }
+    if (count === 0) return
+    ctx.lineCap = 'butt'
+    ctx.strokeStyle = active
+      ? root
+        ? palette.hierarchyBarycenterRootActive
+        : palette.hierarchyBarycenterActive
+      : root
+        ? palette.hierarchyBarycenterRoot
+        : palette.hierarchyBarycenter
+    ctx.lineWidth = (root ? (active ? 1.35 : 1.2) : active ? 1.05 : 0.9) / safeZoom
+    ctx.globalAlpha = active ? 1 : idleGuideAlpha
+    ctx.stroke()
+
+    if (root && dotPts.length > 0) {
+      const dotR = HIERARCHY_ROOT_DOT_SCREEN_RADIUS / safeZoom
+      ctx.fillStyle = palette.hierarchyBarycenterDot
+      ctx.beginPath()
+      for (let i = 0; i < dotPts.length; i += 2) {
+        const x = dotPts[i]!
+        const y = dotPts[i + 1]!
+        ctx.moveTo(x + dotR, y)
+        ctx.arc(x, y, dotR, 0, Math.PI * 2)
+      }
+      ctx.fill()
+    }
+  }
+
+  drawLinks(true, false)
+  drawLinks(true, true)
+  drawRings(false)
+  drawRings(true)
+  drawBarycenters(false, false)
+  drawBarycenters(false, true)
+  drawBarycenters(true, false)
+  drawBarycenters(true, true)
+  ctx.restore()
+}
 
 function drawKindGlyph(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, color: string) {
   const s = r * 0.45
@@ -621,14 +927,17 @@ export function drawHighlightedPlanetOrbits(
   ctx.save()
   const baseAlpha = hoveredOrbitPlanetId && !hl.hasActive ? 0.78 : 0.58 + 0.42 * focusAlpha
   const coreWidth = 1.35 / Math.max(0.45, Math.sqrt(zoom))
+  const zoomScale = Math.max(0.25, zoom)
   ctx.lineCap = 'round'
 
   const drawnHlOrbits = new Set<string>()
+  const lcaReferenceAnchors = new Set<string>()
   for (const pl of universe.planets) {
     if (!hl.highlightedOrbits.has(pl.id)) continue
     const key = orbitGeomKey(pl)
     if (drawnHlOrbits.has(key)) continue
     drawnHlOrbits.add(key)
+    if (pl.shared && pl.anchorNodeId) lcaReferenceAnchors.add(pl.anchorNodeId)
 
     const cosR = Math.cos(pl.orbit.rotation)
     const sinR = Math.sin(pl.orbit.rotation)
@@ -686,18 +995,45 @@ export function drawHighlightedPlanetOrbits(
     ctx.stroke()
 
     // Pass 2: 锐利核心轨道线
-    ctx.setLineDash(pl.shared ? [5, 5] : [])
+    const orbitDash = 5 / zoomScale
+    ctx.setLineDash(pl.shared ? [orbitDash, orbitDash] : [])
     ctx.strokeStyle = coreStroke
     ctx.globalAlpha = baseAlpha
     ctx.lineWidth = coreWidth
     ctx.stroke()
   }
   ctx.setLineDash([])
+
+  if (lcaReferenceAnchors.size > 0) {
+    const nodeById = getHierarchyNodeMap(universe.nodes)
+    const nodePositions = positions.nodes
+    if (nodeById && nodePositions) {
+      ctx.setLineDash([5 / zoomScale, 5 / zoomScale])
+      ctx.strokeStyle = palette.hierarchyOrbitActive
+      ctx.lineWidth = 1.05 / Math.max(0.45, Math.sqrt(zoom))
+      ctx.globalAlpha = baseAlpha * 0.42
+      ctx.beginPath()
+      let refCount = 0
+      for (const anchorId of lcaReferenceAnchors) {
+        const anchorNode = nodeById.get(anchorId)
+        const center = nodePositions.get(anchorId)
+        if (!anchorNode || anchorNode.kind !== 'cluster' || !center) continue
+        const radius = anchorNode.envelopeRadius
+        if (!(radius > 0) || radius * zoom < 12) continue
+        ctx.moveTo(center.x + radius, center.y)
+        ctx.arc(center.x, center.y, radius, 0, Math.PI * 2)
+        refCount++
+      }
+      if (refCount > 0) ctx.stroke()
+      ctx.setLineDash([])
+    }
+  }
   ctx.restore()
 }
 
 /**
- * 4. 引力线（GravityLinks）：克制精密的星宿连线，常态低饱和双端星色细丝，高亮态锐利清晰连桥。
+ * 4. 共现连线（GravityLinks）：按需展示——常态隐藏，仅在悬停 / 聚焦恒星、行星或连线时
+ *    以克制微光晕 + 双端星色细桥呈现，避免多恒星星系内部始终被连线切割。
  */
 export function drawGravityLinks(
   ctx: CanvasRenderingContext2D,
@@ -709,109 +1045,59 @@ export function drawGravityLinks(
   zoom: number,
   lod: LodTier,
   focusAlpha: number,
-  hl: HighlightSets,
-  visibleSystemIds: ReadonlySet<number>
+  hl: HighlightSets
 ): void {
+  if (hl.highlightedLinks.size === 0) return
   ctx.save()
   ctx.lineCap = 'round'
   const idleLinkWidth =
     (lod === 'macro' ? 1.0 : 0.8) / (lod === 'macro' ? Math.max(0.22, zoom) : Math.max(0.6, Math.sqrt(zoom)))
-
-  const idleLinks: Array<(typeof universe.gravityLinks)[number]> = []
+  const hlAlpha = 0.65 + 0.35 * focusAlpha
+  const coreW = idleLinkWidth * 1.45
   for (const link of universe.gravityLinks) {
-    if (visibleSystemIds.has(link.systemId) && !hl.highlightedLinks.has(link.id)) {
-      idleLinks.push(link)
-    }
-  }
+    if (!hl.highlightedLinks.has(link.id)) continue
+    const a = positions.stars.get(link.sourceId)
+    const b = positions.stars.get(link.targetId)
+    if (!a || !b) continue
 
-  if (idleLinks.length > 0) {
-    if (!hl.hasActive && idleLinks.length <= 96 && typeof ctx.createLinearGradient === 'function') {
-      const endAlpha = lod === 'macro' ? (theme === 'dark' ? 0.24 : 0.22) : theme === 'dark' ? 0.19 : 0.18
-      const midAlpha = lod === 'macro' ? (theme === 'dark' ? 0.11 : 0.1) : theme === 'dark' ? 0.08 : 0.08
-      const midColor = theme === 'dark' ? `rgba(216, 218, 226, ${midAlpha})` : `rgba(116, 120, 134, ${midAlpha})`
-      for (const link of idleLinks) {
-        const a = positions.stars.get(link.sourceId)
-        const b = positions.stars.get(link.targetId)
-        if (!a || !b) continue
-        const starA = starById.get(link.sourceId)
-        const starB = starById.get(link.targetId)
-        const specA = getNodeColorSpec(theme, starA?.color)
-        const specB = getNodeColorSpec(theme, starB?.color)
-        const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
-        grad.addColorStop(0, hexToRgba(specA.fill, endAlpha))
-        grad.addColorStop(0.5, midColor)
-        grad.addColorStop(1, hexToRgba(specB.fill, endAlpha))
-        ctx.strokeStyle = grad
-        ctx.lineWidth = idleLinkWidth * Math.min(1.35, 0.9 + Math.log1p(link.weight) * 0.18)
-        ctx.beginPath()
-        ctx.moveTo(a.x, a.y)
-        ctx.lineTo(b.x, b.y)
-        ctx.stroke()
-      }
+    const starA = starById.get(link.sourceId)
+    const starB = starById.get(link.targetId)
+    const specA = getNodeColorSpec(theme, starA?.color)
+    const specB = getNodeColorSpec(theme, starB?.color)
+
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x, b.y)
+
+    // Pass 1: 极克制微光晕
+    if (typeof ctx.createLinearGradient === 'function') {
+      const glowGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
+      glowGrad.addColorStop(0, hexToRgba(specA.fill, theme === 'dark' ? 0.18 : 0.14))
+      glowGrad.addColorStop(0.5, palette.orbitGlow)
+      glowGrad.addColorStop(1, hexToRgba(specB.fill, theme === 'dark' ? 0.18 : 0.14))
+      ctx.strokeStyle = glowGrad
     } else {
-      ctx.strokeStyle = hl.hasActive ? palette.gravityDim : lod === 'macro' ? palette.gravityMacro : palette.gravityMeso
-      if (hl.hasActive) ctx.globalAlpha = FOCUS_DIM_ALPHAS.gravity
-      ctx.lineWidth = idleLinkWidth
-      ctx.beginPath()
-      for (const link of idleLinks) {
-        const a = positions.stars.get(link.sourceId)
-        const b = positions.stars.get(link.targetId)
-        if (!a || !b) continue
-        ctx.moveTo(a.x, a.y)
-        ctx.lineTo(b.x, b.y)
-      }
-      ctx.stroke()
+      ctx.strokeStyle = palette.orbitGlow
     }
-  }
+    ctx.lineWidth = coreW * 2.2
+    ctx.globalAlpha = hlAlpha * 0.45
+    ctx.stroke()
 
-  if (hl.highlightedLinks.size > 0) {
-    const hlAlpha = 0.65 + 0.35 * focusAlpha
-    const coreW = idleLinkWidth * 1.45
-    for (const link of universe.gravityLinks) {
-      if (!hl.highlightedLinks.has(link.id)) continue
-      const a = positions.stars.get(link.sourceId)
-      const b = positions.stars.get(link.targetId)
-      if (!a || !b) continue
-
-      const starA = starById.get(link.sourceId)
-      const starB = starById.get(link.targetId)
-      const specA = getNodeColorSpec(theme, starA?.color)
-      const specB = getNodeColorSpec(theme, starB?.color)
-
-      ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.lineTo(b.x, b.y)
-
-      // Pass 1: 极克制微光晕
-      if (typeof ctx.createLinearGradient === 'function') {
-        const glowGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
-        glowGrad.addColorStop(0, hexToRgba(specA.fill, theme === 'dark' ? 0.18 : 0.14))
-        glowGrad.addColorStop(0.5, palette.orbitGlow)
-        glowGrad.addColorStop(1, hexToRgba(specB.fill, theme === 'dark' ? 0.18 : 0.14))
-        ctx.strokeStyle = glowGrad
-      } else {
-        ctx.strokeStyle = palette.orbitGlow
-      }
-      ctx.lineWidth = coreW * 2.2
-      ctx.globalAlpha = hlAlpha * 0.45
-      ctx.stroke()
-
-      // Pass 2: 锐利清晰星色细桥
-      if (typeof ctx.createLinearGradient === 'function') {
-        const coreGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
-        coreGrad.addColorStop(0, theme === 'dark' ? specA.ring : specA.stroke)
-        coreGrad.addColorStop(0.5, theme === 'dark' ? '#e8ebf4' : palette.orbitHighlight)
-        coreGrad.addColorStop(1, theme === 'dark' ? specB.ring : specB.stroke)
-        ctx.strokeStyle = coreGrad
-      } else {
-        ctx.strokeStyle = palette.orbitHighlight
-      }
-      ctx.lineWidth = coreW
-      ctx.globalAlpha = hlAlpha
-      ctx.stroke()
+    // Pass 2: 锐利清晰星色细桥
+    if (typeof ctx.createLinearGradient === 'function') {
+      const coreGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
+      coreGrad.addColorStop(0, theme === 'dark' ? specA.ring : specA.stroke)
+      coreGrad.addColorStop(0.5, theme === 'dark' ? '#e8ebf4' : palette.orbitHighlight)
+      coreGrad.addColorStop(1, theme === 'dark' ? specB.ring : specB.stroke)
+      ctx.strokeStyle = coreGrad
+    } else {
+      ctx.strokeStyle = palette.orbitHighlight
     }
-    ctx.globalAlpha = 1
+    ctx.lineWidth = coreW
+    ctx.globalAlpha = hlAlpha
+    ctx.stroke()
   }
+  ctx.globalAlpha = 1
   ctx.restore()
 }
 
@@ -1262,7 +1548,8 @@ export function drawCometsAndPlanets(
 }
 
 /**
- * 6. 恒星绘制（抽象双层同心几何光晕 + 立体自发光光球层 + 内缘细轮廓 + 干净单细环聚焦态）。
+ * 6. 恒星绘制（对齐多恒星原型：单层外光晕 + 平涂核心 + 白色细描边 + 干净单细环聚焦态；
+ *    恒星不绘制任何拖尾/轨迹）。
  */
 export function drawStars(
   ctx: CanvasRenderingContext2D,
@@ -1276,6 +1563,11 @@ export function drawStars(
   searchPreviewIds: ReadonlySet<string>
 ): void {
   const isDark = theme === 'dark'
+  const safeZoom = Math.max(1e-4, zoom)
+  const haloPad = 3 / safeZoom
+  const coreStrokeWidth = 0.7 / safeZoom
+  const coreStrokeColor = isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.82)'
+  const haloAlpha = (highlighted: boolean) => (isDark ? (highlighted ? 0.22 : 0.17) : highlighted ? 0.19 : 0.15)
 
   const drawDetailedStar = (s: RenderStar) => {
     const p = positions.stars.get(s.id)
@@ -1288,61 +1580,33 @@ export function drawStars(
     ctx.save()
     ctx.globalAlpha = hl.hasActive && !isHl && !isSearch ? FOCUS_DIM_ALPHAS.body : 1
 
-    // 1) 抽象几何阶梯光晕：两层清晰利落的同心半透明晕环 + 外缘极细轮廓线（无模糊羽化）
-    const outerHaloR = r * (isHl ? 1.72 : 1.58)
-    const innerHaloR = r * (isHl ? 1.34 : 1.26)
-
-    ctx.fillStyle = hexToRgba(spec.fill, isDark ? (isHl ? 0.15 : 0.1) : isHl ? 0.12 : 0.08)
+    // 1) 单层外光晕（原型：r * 2.1 + 3 CSS px，统一星色半透明，无双层阶梯与径向渐变）
+    const haloR = r * 2.1 + haloPad
+    ctx.fillStyle = hexToRgba(spec.fill, haloAlpha(isHl || isSearch))
     ctx.beginPath()
-    ctx.arc(p.x, p.y, outerHaloR, 0, Math.PI * 2)
+    ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = hexToRgba(isDark ? spec.ring : spec.fill, isDark ? (isHl ? 0.28 : 0.2) : isHl ? 0.22 : 0.16)
-    ctx.beginPath()
-    ctx.arc(p.x, p.y, innerHaloR, 0, Math.PI * 2)
-    ctx.fill()
-
-    if (r * zoom >= 6) {
-      ctx.strokeStyle = hexToRgba(isDark ? spec.ring : spec.stroke, isDark ? (isHl ? 0.38 : 0.24) : isHl ? 0.3 : 0.2)
-      ctx.lineWidth = 0.85 / Math.max(0.45, Math.sqrt(zoom))
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, outerHaloR, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-
-    // 2) 立体自发光光球层（温润微亮核心 → 饱满色相 → 柔和临边昏暗，无过曝白斑与十字星芒）
-    if (typeof ctx.createRadialGradient === 'function' && r * zoom >= 3.5) {
-      const hotCenter = mixHex(spec.fill, '#ffffff', isDark ? 0.44 : 0.42)
-      const midGlow = mixHex(spec.fill, '#ffffff', isDark ? 0.12 : 0.1)
-      const limbEdge = isDark ? mixHex(spec.fill, '#09090d', 0.3) : spec.stroke
-      const coreGrad = ctx.createRadialGradient(p.x - r * 0.18, p.y - r * 0.18, r * 0.05, p.x, p.y, r)
-      coreGrad.addColorStop(0, hotCenter)
-      coreGrad.addColorStop(0.34, midGlow)
-      coreGrad.addColorStop(0.76, spec.fill)
-      coreGrad.addColorStop(1, limbEdge)
-      ctx.fillStyle = coreGrad
-    } else {
-      ctx.fillStyle = spec.fill
-    }
+    // 2) 平涂核心 + 白色细描边（原型 core）
+    ctx.fillStyle = spec.fill
     ctx.beginPath()
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
     ctx.fill()
 
-    // 3) 极细光球内缘轮廓
-    if (r * zoom >= 7) {
-      ctx.strokeStyle = isDark ? hexToRgba(spec.ring, 0.32) : 'rgba(255, 255, 255, 0.38)'
-      ctx.lineWidth = Math.max(0.65, r * 0.04)
+    if (r * zoom >= 3.5) {
+      ctx.strokeStyle = coreStrokeColor
+      ctx.lineWidth = coreStrokeWidth
       ctx.beginPath()
-      ctx.arc(p.x, p.y, r - ctx.lineWidth * 0.5, 0, Math.PI * 2)
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
       ctx.stroke()
     }
 
-    // 4) 聚焦 / 搜索命中：外扩单层锐利细环（包裹抽象光晕，无十字准星）
+    // 3) 聚焦 / 搜索命中：外扩单层锐利细环（包裹外光晕，无十字准星）
     if (isHl || isSearch) {
-      const invZ = 1 / Math.max(0.35, zoom)
-      const ringR = Math.max(outerHaloR + 3.2 * invZ, r + 5.5 * invZ)
+      const invZ = 1 / safeZoom
+      const ringR = Math.max(haloR + 2.6 * invZ, r + 5.5 * invZ)
       ctx.strokeStyle = isSearch ? palette.searchRing : spec.ring
-      ctx.lineWidth = 1.5 * invZ
+      ctx.lineWidth = 1.5 / safeZoom
       ctx.beginPath()
       ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2)
       ctx.stroke()
@@ -1351,18 +1615,14 @@ export function drawStars(
   }
 
   if (lod !== 'micro') {
-    // macro/meso：同色号、同强调态与同细节档位的恒星合批成单条 path，避免万级 save/restore 与逐颗渐变；
-    // 中缩放档仍以廉价的同心高光/内缘描边保留光球立体感。
+    // macro/meso：同色号、同强调态与同描边档位的恒星合批成单条 path，避免万级 save/restore 与逐颗渐变；
+    // 单层光晕 + 平涂核心 + 可选白色细描边，与原型一致且只需 2 次 fill + 至多 1 次 stroke。
     const buckets = new Map<
       string,
       {
         fill: string
         haloFill: string
-        innerFill: string
         strokeFill: string | null
-        highlightFill: string | null
-        rimFill: string | null
-        rimWidth: number
         dim: boolean
         pts: number[]
       }
@@ -1379,22 +1639,14 @@ export function drawStars(
       }
       const spec = getNodeColorSpec(theme, s.color)
       const dim = hl.hasActive
-      const outline = s.radius * zoom >= 6
-      const lit = s.radius * zoom >= 3.5
-      // 描边宽度量化到 1/4 px 档位，避免连续半径把合批桶打散成上千个。
-      const rimWidth = s.radius * zoom >= 7 ? Math.round(Math.max(0.65, s.radius * 0.04) * 4) / 4 : 0
-      const key = `${s.color}|${dim ? 1 : 0}|${outline ? 1 : 0}|${lit ? 1 : 0}|${rimWidth.toFixed(2)}`
+      const outline = s.radius * zoom >= 3.5
+      const key = `${s.color}|${dim ? 1 : 0}|${outline ? 1 : 0}`
       let bucket = buckets.get(key)
       if (!bucket) {
-        const hotCenter = mixHex(spec.fill, '#ffffff', isDark ? 0.44 : 0.42)
         bucket = {
           fill: spec.fill,
-          haloFill: hexToRgba(spec.fill, isDark ? 0.1 : 0.08),
-          innerFill: hexToRgba(isDark ? spec.ring : spec.fill, isDark ? 0.2 : 0.16),
-          strokeFill: outline ? hexToRgba(isDark ? spec.ring : spec.stroke, isDark ? 0.24 : 0.2) : null,
-          highlightFill: lit ? hexToRgba(hotCenter, 0.5) : null,
-          rimFill: rimWidth > 0 ? (isDark ? hexToRgba(spec.ring, 0.32) : 'rgba(255, 255, 255, 0.38)') : null,
-          rimWidth,
+          haloFill: hexToRgba(spec.fill, haloAlpha(false)),
+          strokeFill: outline ? coreStrokeColor : null,
           dim,
           pts: []
         }
@@ -1412,18 +1664,7 @@ export function drawStars(
       for (let i = 0; i < bucket.pts.length; i += 3) {
         const x = bucket.pts[i]!
         const y = bucket.pts[i + 1]!
-        const rr = bucket.pts[i + 2]! * 1.58
-        ctx.moveTo(x + rr, y)
-        ctx.arc(x, y, rr, 0, Math.PI * 2)
-      }
-      ctx.fill()
-
-      ctx.fillStyle = bucket.innerFill
-      ctx.beginPath()
-      for (let i = 0; i < bucket.pts.length; i += 3) {
-        const x = bucket.pts[i]!
-        const y = bucket.pts[i + 1]!
-        const rr = bucket.pts[i + 2]! * 1.26
+        const rr = bucket.pts[i + 2]! * 2.1 + haloPad
         ctx.moveTo(x + rr, y)
         ctx.arc(x, y, rr, 0, Math.PI * 2)
       }
@@ -1440,41 +1681,14 @@ export function drawStars(
       }
       ctx.fill()
 
-      if (bucket.highlightFill) {
-        ctx.fillStyle = bucket.highlightFill
-        ctx.beginPath()
-        for (let i = 0; i < bucket.pts.length; i += 3) {
-          const x = bucket.pts[i]! - bucket.pts[i + 2]! * 0.18
-          const y = bucket.pts[i + 1]! - bucket.pts[i + 2]! * 0.18
-          const rr = bucket.pts[i + 2]! * 0.55
-          ctx.moveTo(x + rr, y)
-          ctx.arc(x, y, rr, 0, Math.PI * 2)
-        }
-        ctx.fill()
-      }
-
-      if (bucket.rimFill) {
-        ctx.strokeStyle = bucket.rimFill
-        ctx.lineWidth = bucket.rimWidth
-        ctx.beginPath()
-        for (let i = 0; i < bucket.pts.length; i += 3) {
-          const x = bucket.pts[i]!
-          const y = bucket.pts[i + 1]!
-          const rr = bucket.pts[i + 2]! - bucket.rimWidth * 0.5
-          ctx.moveTo(x + rr, y)
-          ctx.arc(x, y, rr, 0, Math.PI * 2)
-        }
-        ctx.stroke()
-      }
-
       if (bucket.strokeFill) {
         ctx.strokeStyle = bucket.strokeFill
-        ctx.lineWidth = 0.85 / Math.max(0.45, Math.sqrt(zoom))
+        ctx.lineWidth = coreStrokeWidth
         ctx.beginPath()
         for (let i = 0; i < bucket.pts.length; i += 3) {
           const x = bucket.pts[i]!
           const y = bucket.pts[i + 1]!
-          const rr = bucket.pts[i + 2]! * 1.58
+          const rr = bucket.pts[i + 2]!
           ctx.moveTo(x + rr, y)
           ctx.arc(x, y, rr, 0, Math.PI * 2)
         }

@@ -158,8 +158,8 @@ type UniverseLayout struct {
 const (
 	planetRadius             = 7.5
 	sharedPlanetRadius       = 8.0
-	starMinRadius            = planetRadius * 2.0 // 15.0：恒星直径最小为行星 2 倍
-	starMaxRadius            = planetRadius * 4.0 // 30.0：恒星直径最大为行星 4 倍
+	starMinRadius            = planetRadius * 1.6 // 12.0：整体收敛恒星体积，仍明显大于行星本体
+	starMaxRadius            = planetRadius * 2.8 // 21.0：恒星视觉半径上限（最小/最大星比 1.75×）
 	starVisualHaloFactor     = 1.74               // 覆盖外层同心几何光晕 + 描边 + 高亮余量
 	planetVisualRadius       = 25.5               // 覆盖微观行星外环 + 装饰环/微缩卫星最大包络
 	sharedPlanetVisualRadius = 28.0               // 覆盖微观共享行星外环 + 装饰环/微缩卫星最大包络
@@ -176,6 +176,7 @@ const (
 	innerCorridor            = 240.0
 	hierarchyCorridor        = 32.0
 	hierarchyMaxNodeOmega    = 6.0
+	hierarchyDepthContrast   = 2.2 // 每深入一层放大角速度对比，让紧凑层级系统呈现更明显的周期差异
 	hierarchyMinOrbitDepth   = 16
 	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0

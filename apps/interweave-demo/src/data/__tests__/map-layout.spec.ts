@@ -124,10 +124,13 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
       const root = roots[0]!
       expect(root.kind).toBe('cluster')
       expect(Math.abs(root.angular_speed)).toBeGreaterThan(0)
+      expect(Math.abs(root.angular_speed)).toBeLessThanOrEqual(0.14 + 1e-9)
       expect(root.angular_speed).toBeCloseTo(sys.core_angular_speed, 9)
 
       const leafDepths: number[] = []
+      const depthById = new Map<string, number>()
       const walk = (node: NodeDTO, depth: number): void => {
+        depthById.set(node.id, depth)
         if (node.kind === 'leaf') {
           leafDepths.push(depth)
           return
@@ -156,7 +159,10 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         expect(star.local_y).toBeCloseTo(node.y - sys.center_y, 6)
       }
 
-      const keplerConstants: number[] = []
+      const rootLeft = byId.get(root.left_id)!
+      const rootRight = byId.get(root.right_id)!
+      const rootDistance = Math.hypot(rootLeft.local_x - rootRight.local_x, rootLeft.local_y - rootRight.local_y)
+      const rootRawOmega = Math.sqrt((rootLeft.mass + rootRight.mass) / rootDistance ** 3)
       for (const node of nodes.filter(node => node.kind !== 'leaf')) {
         const left = byId.get(node.left_id)!
         const right = byId.get(node.right_id)!
@@ -165,14 +171,16 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         const distance = Math.hypot(left.local_x - right.local_x, left.local_y - right.local_y)
         expect(distance).toBeCloseTo(left.envelope_radius + right.envelope_radius + 32, 6)
         const orbitMass = left.mass + right.mass
-        const k = (node.angular_speed * node.angular_speed * distance * distance * distance) / orbitMass
-        keplerConstants.push(k)
+        const rawOmega = Math.sqrt(orbitMass / distance ** 3)
+        const expectedAbs = Math.min(
+          6,
+          Math.abs(root.angular_speed) * (rawOmega / rootRawOmega) * Math.pow(2.2, depthById.get(node.id) ?? 0)
+        )
+        expect(Math.abs(Math.abs(node.angular_speed) - expectedAbs)).toBeLessThanOrEqual(
+          1e-9 * Math.max(1, expectedAbs)
+        )
+        expect(node.angular_speed * root.angular_speed).toBeGreaterThan(0)
         expect(Math.abs(node.angular_speed) / 60).toBeLessThanOrEqual(0.105)
-      }
-      expect(keplerConstants.length).toBeGreaterThan(0)
-      const keplerConst = keplerConstants[0]!
-      for (const k of keplerConstants) {
-        expect(Math.abs(k - keplerConst)).toBeLessThanOrEqual(1e-7 * Math.abs(keplerConst))
       }
     }
 

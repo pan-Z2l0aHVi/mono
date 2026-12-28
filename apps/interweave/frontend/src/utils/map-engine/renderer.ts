@@ -8,12 +8,15 @@ import {
   resolveLodTier
 } from './camera'
 import {
+  buildHierarchyRenderStructure,
   drawCometsAndPlanets,
   drawGravityLinks,
+  drawHierarchyStructure,
   drawHighlightedCometOrbits,
   drawHighlightedPlanetOrbits,
   drawSpiralBackground,
-  drawStars
+  drawStars,
+  type HierarchyRenderStructure
 } from './draw-bodies'
 import { drawUniverseLabels } from './draw-labels'
 import { canHoverPlanetOrbits } from './hit-test'
@@ -359,6 +362,10 @@ export const __transitionInternals = {
   planetOrbitPhase
 }
 
+export const __highlightInternals = {
+  buildHighlightSets
+}
+
 function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cameraZoom: number): HighlightSets {
   const { universe, focusedTarget, hoveredTarget, hoveredOrbitPlanetId, searchPreviewIds } = state
   const active = hoveredTarget ?? focusedTarget
@@ -369,7 +376,35 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
   const highlightedLinks = new Set<string>()
   const highlightedOrbits = new Set<string>()
   const highlightedCometOrbits = new Set<string>()
+  const highlightedNodeIds = new Set<string>()
   const forcedLabelIds = new Set<string>(searchPreviewIds)
+  const hierarchyNodeById = new Map<string, RenderStarNode>()
+  const leafNodeIdByStarId = new Map<string, string>()
+  for (const node of universe.nodes ?? []) {
+    hierarchyNodeById.set(node.id, node)
+    if (node.kind === 'leaf' && node.starId) leafNodeIdByStarId.set(node.starId, node.id)
+  }
+  const addNodeAncestors = (startId: string | undefined) => {
+    let cursorId = startId
+    let guard = 0
+    while (cursorId && guard++ < 128) {
+      if (highlightedNodeIds.has(cursorId)) break
+      highlightedNodeIds.add(cursorId)
+      cursorId = hierarchyNodeById.get(cursorId)?.parentId
+    }
+  }
+  const addStarAncestors = (starId: string) => {
+    const leafId = leafNodeIdByStarId.get(starId)
+    if (leafId) addNodeAncestors(leafId)
+  }
+  const addSharedPlanetAnchor = (anchorNodeId: string | undefined) => {
+    if (!anchorNodeId) return
+    addNodeAncestors(anchorNodeId)
+    const anchor = hierarchyNodeById.get(anchorNodeId)
+    if (!anchor) return
+    if (anchor.leftId) highlightedNodeIds.add(anchor.leftId)
+    if (anchor.rightId) highlightedNodeIds.add(anchor.rightId)
+  }
 
   if (hoveredOrbitPlanetId && canHoverPlanetOrbits(cameraZoom, currentLod)) {
     highlightedOrbits.add(hoveredOrbitPlanetId)
@@ -387,12 +422,14 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
       highlightedLinks,
       highlightedOrbits,
       highlightedCometOrbits,
+      highlightedNodeIds,
       forcedLabelIds
     }
   }
 
   if (active.kind === 'star') {
     highlightedStars.add(active.id)
+    addStarAncestors(active.id)
     for (const link of universe.gravityLinks) {
       if (link.sourceId === active.id || link.targetId === active.id) {
         highlightedLinks.add(link.id)
@@ -410,6 +447,8 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
     highlightedLinks.add(active.id)
     highlightedStars.add(active.sourceId)
     highlightedStars.add(active.targetId)
+    addStarAncestors(active.sourceId)
+    addStarAncestors(active.targetId)
     for (const planet of universe.planets) {
       if (planet.starIds.includes(active.sourceId) && planet.starIds.includes(active.targetId)) {
         highlightedPlanets.add(planet.id)
@@ -423,6 +462,11 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
     if (pl) {
       const starSet = new Set(pl.starIds)
       for (const sid of pl.starIds) highlightedStars.add(sid)
+      if (pl.shared) {
+        addSharedPlanetAnchor(pl.anchorNodeId)
+      } else if (pl.starIds[0]) {
+        addStarAncestors(pl.starIds[0])
+      }
       for (const link of universe.gravityLinks) {
         if (starSet.has(link.sourceId) && starSet.has(link.targetId)) {
           highlightedLinks.add(link.id)
@@ -442,6 +486,7 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
     highlightedLinks,
     highlightedOrbits,
     highlightedCometOrbits,
+    highlightedNodeIds,
     forcedLabelIds
   }
 }
@@ -483,6 +528,7 @@ export const defineMapCanvasRenderer = () =>
     const cometPauseOffsets = new Map<string, number>()
     let sysClockKeyById = new Map<number, string>()
     let cachedStarById = new Map<string, RenderStar>()
+    let hierarchyStructure: HierarchyRenderStructure = { rings: [], barycenters: [], links: [] }
     let maxPlanetRadius = 8
     let lastVisibleSystemIds: Set<number> | null = null
     const drawScratch = {
@@ -648,6 +694,7 @@ export const defineMapCanvasRenderer = () =>
       if (nextUniverse !== prevUniverse) {
         cachedStarById = new Map()
         for (const s of nextUniverse.stars) cachedStarById.set(s.id, s)
+        hierarchyStructure = buildHierarchyRenderStructure(nextUniverse)
         let maxR = 8
         for (const pl of nextUniverse.planets) {
           if (pl.radius > maxR) maxR = pl.radius
@@ -1067,6 +1114,7 @@ export const defineMapCanvasRenderer = () =>
       ctx.scale(z, z)
 
       drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, viewBounds)
+      drawHierarchyStructure(ctx, palette, pos, z, lod, hl, viewBounds, visibleSystemIds, hierarchyStructure)
       drawHighlightedCometOrbits(ctx, palette, uni, z, focusAlpha, hl.highlightedCometOrbits)
       drawHighlightedPlanetOrbits(
         ctx,
@@ -1082,7 +1130,7 @@ export const defineMapCanvasRenderer = () =>
         state.hoveredOrbitPlanetId,
         sysClockKeyById
       )
-      drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl, visibleSystemIds)
+      drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl)
       // 原子层级：恒星层（含两层同心几何光晕）整体在下，行星/彗星层（含行星环/卫星）整体在上
       drawStars(ctx, theme, palette, z, lod, visibleStars, pos, hl, state.searchPreviewIds)
       drawCometsAndPlanets(

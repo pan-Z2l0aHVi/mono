@@ -3,20 +3,28 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { ResourceKind, TagColor } from '@/stores/library'
 
-import { drawCometsAndPlanets, drawStars } from '../draw-bodies'
+import {
+  buildHierarchyRenderStructure,
+  drawCometsAndPlanets,
+  drawGravityLinks,
+  drawHierarchyStructure,
+  drawHighlightedPlanetOrbits,
+  drawStars
+} from '../draw-bodies'
 import { __labelCollisionInternals } from '../draw-labels'
 import { evaluateUniversePositions, planetOrbitKey, systemClockKey } from '../kinematics'
 import type { HighlightSets } from '../metrics'
 import { MAP_PALETTES } from '../palette'
 import { buildSystemClockKeyMap, computeHasUnpausedMotion, resolveMotionPauseScope } from '../pause-scope'
-import { __transitionInternals } from '../renderer'
+import { __highlightInternals, __transitionInternals } from '../renderer'
 import type {
   EvaluatedUniversePositions,
   RenderPlanet,
   RenderStar,
   RenderStarNode,
   RenderUniverse,
-  UniverseClockState
+  UniverseClockState,
+  UniverseVisualState
 } from '../types'
 
 function rotate(x: number, y: number, angle: number): { x: number; y: number } {
@@ -224,6 +232,378 @@ function makeHierarchyUniverse(): RenderUniverse {
 }
 
 describe('map/engine 层级多恒星运动学', () => {
+  function createRecordingStrokeContext() {
+    const strokes: Array<{
+      style: string
+      alpha: number
+      lineWidth: number
+      arcs: number
+      moveTos: number
+      lineTos: number
+      dash: number[]
+    }> = []
+    let arcs = 0
+    let moveTos = 0
+    let lineTos = 0
+    let dash: number[] = []
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1,
+      save: () => {},
+      restore: () => {},
+      setLineDash: (segments: number[]) => {
+        dash = [...segments]
+      },
+      fill: () => {},
+      beginPath: () => {
+        arcs = 0
+        moveTos = 0
+        lineTos = 0
+      },
+      moveTo: () => {
+        moveTos += 1
+      },
+      lineTo: () => {
+        lineTos += 1
+      },
+      arc: () => {
+        arcs += 1
+      },
+      stroke: () => {
+        strokes.push({
+          style: typeof ctx.strokeStyle === 'string' ? ctx.strokeStyle : 'gradient',
+          alpha: ctx.globalAlpha,
+          lineWidth: ctx.lineWidth,
+          arcs,
+          moveTos,
+          lineTos,
+          dash
+        })
+      },
+      createLinearGradient: () => ({ addColorStop: () => {} })
+    })
+    return { ctx, strokes }
+  }
+
+  function makeState(
+    universe: RenderUniverse,
+    focusedTarget: UniverseVisualState['focusedTarget'] = null
+  ): UniverseVisualState {
+    return {
+      universe,
+      focusedTarget,
+      hoveredTarget: null,
+      searchPreviewIds: new Set(),
+      motionEnabled: false,
+      pausedByOverlay: false,
+      thumbVersion: 0
+    }
+  }
+
+  it('层级渲染结构合并等半径兄弟轨道并保留全部子节点，质心仅覆盖内部 cluster', () => {
+    const uni = makeHierarchyUniverse()
+    const structure = buildHierarchyRenderStructure(uni)
+
+    // root -> left/right 等半径合并为 1 环；left -> la/lb 与 right -> lc/ld 各 1 环。
+    expect(structure.rings).toHaveLength(3)
+    const rootRing = structure.rings.find(ring => ring.parentId === 'root')!
+    expect(rootRing.childIds.sort()).toEqual(['left', 'right'])
+    expect(rootRing.radius).toBeCloseTo(100, 9)
+    expect(structure.rings.find(ring => ring.parentId === 'left')!.childIds.sort()).toEqual(['la', 'lb'])
+    expect(structure.rings.find(ring => ring.parentId === 'right')!.childIds.sort()).toEqual(['lc', 'ld'])
+    expect(structure.barycenters.map(marker => marker.id).sort()).toEqual(['left', 'right', 'root'])
+    expect(structure.barycenters.find(marker => marker.id === 'root')!.isRoot).toBe(true)
+    expect(structure.barycenters.find(marker => marker.id === 'left')!.isRoot).toBe(false)
+    expect(structure.links.map(link => link.parentId).sort()).toEqual(['left', 'right', 'root'])
+    expect(structure.links.find(link => link.parentId === 'root')).toMatchObject({
+      leftId: 'left',
+      rightId: 'right',
+      isRoot: true
+    })
+    expect(structure.links.find(link => link.parentId === 'left')).toMatchObject({
+      leftId: 'la',
+      rightId: 'lb',
+      isRoot: false
+    })
+  })
+
+  it('常态只低调绘制轨道环与分级质心十字（不显示子树连线），macro 隐藏；聚焦时显示祖先路径连线', () => {
+    const uni = makeHierarchyUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    const structure = buildHierarchyRenderStructure(uni)
+    const viewBounds = { minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }
+    const visibleSystemIds = new Set([1])
+
+    const idle = createRecordingStrokeContext()
+    const idleHl = __highlightInternals.buildHighlightSets(makeState(uni), 'meso', 1)
+    drawHierarchyStructure(idle.ctx, MAP_PALETTES.dark, pos, 1, 'meso', idleHl, viewBounds, visibleSystemIds, structure)
+    expect(idle.strokes).toHaveLength(3)
+    expect(idle.strokes.every(stroke => !stroke.style.includes('Link'))).toBe(true)
+    expect(idle.strokes[0]).toMatchObject({
+      style: MAP_PALETTES.dark.hierarchyOrbit,
+      arcs: 3,
+      lineTos: 0,
+      alpha: 0.55
+    })
+    expect(idle.strokes[1]).toMatchObject({
+      style: MAP_PALETTES.dark.hierarchyBarycenter,
+      moveTos: 4,
+      lineTos: 4,
+      alpha: 0.55
+    })
+    expect(idle.strokes[2]).toMatchObject({
+      style: MAP_PALETTES.dark.hierarchyBarycenterRoot,
+      moveTos: 2,
+      lineTos: 2,
+      alpha: 0.55
+    })
+
+    const macro = createRecordingStrokeContext()
+    drawHierarchyStructure(
+      macro.ctx,
+      MAP_PALETTES.dark,
+      pos,
+      0.1,
+      'macro',
+      idleHl,
+      viewBounds,
+      visibleSystemIds,
+      structure
+    )
+    expect(macro.strokes).toHaveLength(0)
+
+    const focusedState = makeState(uni, { kind: 'star', id: 'a' })
+    const focusedHl = __highlightInternals.buildHighlightSets(focusedState, 'meso', 1)
+    expect(focusedHl.highlightedNodeIds?.has('la')).toBe(true)
+    expect(focusedHl.highlightedNodeIds?.has('left')).toBe(true)
+    expect(focusedHl.highlightedNodeIds?.has('root')).toBe(true)
+    expect(focusedHl.highlightedNodeIds?.has('lb')).toBe(false)
+    expect(focusedHl.highlightedNodeIds?.has('right')).toBe(false)
+
+    const focused = createRecordingStrokeContext()
+    drawHierarchyStructure(
+      focused.ctx,
+      MAP_PALETTES.dark,
+      pos,
+      1,
+      'meso',
+      focusedHl,
+      viewBounds,
+      visibleSystemIds,
+      structure
+    )
+    const styles = focused.strokes.map(stroke => stroke.style)
+    expect(styles).toEqual([
+      MAP_PALETTES.dark.hierarchyLinkActive,
+      MAP_PALETTES.dark.hierarchyLinkActive,
+      MAP_PALETTES.dark.hierarchyOrbit,
+      MAP_PALETTES.dark.hierarchyOrbitActive,
+      MAP_PALETTES.dark.hierarchyBarycenter,
+      MAP_PALETTES.dark.hierarchyBarycenterActive,
+      MAP_PALETTES.dark.hierarchyBarycenterRootActive
+    ])
+    expect(focused.strokes[0]).toMatchObject({ moveTos: 1, lineTos: 1, dash: [2, 4] })
+    expect(focused.strokes[1]).toMatchObject({ moveTos: 1, lineTos: 1, dash: [4, 4] })
+    expect(focused.strokes[2]?.arcs).toBe(1)
+    expect(focused.strokes[3]?.arcs).toBe(2)
+    expect(focused.strokes[4]?.moveTos).toBe(2)
+    expect(focused.strokes[5]?.moveTos).toBe(2)
+    expect(focused.strokes[6]?.moveTos).toBe(2)
+  })
+
+  it('恒星样式对齐原型：单层外光晕 + 平涂核心 + 白色细描边，无径向渐变与拖尾', () => {
+    const uni = makeHierarchyUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    const star = uni.stars[0]!
+    const hl = __highlightInternals.buildHighlightSets(makeState(uni), 'micro', 1)
+    const arcRadii: number[] = []
+    const fills: string[] = []
+    const strokes: Array<{ style: string; width: number }> = []
+    let radialGradientCalls = 0
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1,
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      arc: (_x: number, _y: number, radius: number) => {
+        arcRadii.push(radius)
+      },
+      moveTo: () => {},
+      lineTo: () => {},
+      fill: () => {
+        fills.push(typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '')
+      },
+      stroke: () => {
+        strokes.push({
+          style: typeof ctx.strokeStyle === 'string' ? ctx.strokeStyle : '',
+          width: ctx.lineWidth
+        })
+      },
+      createRadialGradient: () => {
+        radialGradientCalls++
+        return { addColorStop: () => {} }
+      },
+      setLineDash: () => {}
+    })
+
+    drawStars(ctx, 'dark', MAP_PALETTES.dark, 1, 'micro', [star], pos, hl, new Set())
+
+    expect(radialGradientCalls).toBe(0)
+    expect(fills).toHaveLength(2)
+    expect(strokes).toHaveLength(1)
+    expect(strokes[0]).toEqual({ style: 'rgba(255, 255, 255, 0.72)', width: 0.7 })
+    expect(arcRadii[0]).toBeCloseTo(star.radius * 2.1 + 3, 9)
+    expect(arcRadii[1]).toBeCloseTo(star.radius, 9)
+    expect(arcRadii[2]).toBeCloseTo(star.radius, 9)
+  })
+
+  it('行星聚焦：S 型实线、P 型虚线，共享行星按 LCA 绘制低对比参考环', () => {
+    const uni = makeHierarchyUniverse()
+    const pos = evaluateUniversePositions(uni, 0)
+    const starById = new Map(uni.stars.map(star => [star.id, star]))
+    const sysClockKeyById = buildSystemClockKeyMap(uni)
+    const makeRecorder = () => {
+      const dashes: number[][] = []
+      let ellipses = 0
+      let arcs = 0
+      let strokes = 0
+      let fills = 0
+      const ctx = fromPartial<CanvasRenderingContext2D>({
+        strokeStyle: '',
+        fillStyle: '',
+        lineWidth: 1,
+        lineCap: 'butt',
+        globalAlpha: 1,
+        save: () => {},
+        restore: () => {},
+        setLineDash: (segments: number[]) => {
+          dashes.push([...segments])
+        },
+        beginPath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        ellipse: () => {
+          ellipses++
+        },
+        arc: () => {
+          arcs++
+        },
+        fill: () => {
+          fills++
+        },
+        stroke: () => {
+          strokes++
+        },
+        createLinearGradient: () => ({ addColorStop: () => {} })
+      })
+      return { ctx, dashes, counts: () => ({ ellipses, arcs, strokes, fills }) }
+    }
+
+    const sharedHl = __highlightInternals.buildHighlightSets(
+      makeState(uni, { kind: 'planet', id: 'p-root' }),
+      'meso',
+      1
+    )
+    const shared = makeRecorder()
+    drawHighlightedPlanetOrbits(
+      shared.ctx,
+      'dark',
+      MAP_PALETTES.dark,
+      uni,
+      pos,
+      starById,
+      1,
+      'meso',
+      1,
+      sharedHl,
+      null,
+      sysClockKeyById
+    )
+    expect(shared.counts().ellipses).toBe(1)
+    expect(shared.counts().arcs).toBe(1)
+    expect(shared.counts().strokes).toBe(3)
+    expect(shared.dashes.some(dash => dash.length === 2 && dash[0] === 5 && dash[1] === 5)).toBe(true)
+
+    const exclusiveHl = __highlightInternals.buildHighlightSets(
+      makeState(uni, { kind: 'planet', id: 's-a' }),
+      'meso',
+      1
+    )
+    const exclusive = makeRecorder()
+    drawHighlightedPlanetOrbits(
+      exclusive.ctx,
+      'dark',
+      MAP_PALETTES.dark,
+      uni,
+      pos,
+      starById,
+      1,
+      'meso',
+      1,
+      exclusiveHl,
+      null,
+      sysClockKeyById
+    )
+    expect(exclusive.counts().ellipses).toBe(1)
+    expect(exclusive.counts().arcs).toBe(0)
+    expect(exclusive.counts().strokes).toBe(2)
+    expect(exclusive.dashes.every(dash => dash.length === 0)).toBe(true)
+  })
+
+  it('共享行星聚焦高亮 LCA 两条子分支轨道，共现连线仅按需绘制', () => {
+    const uni = makeHierarchyUniverse()
+    uni.gravityLinks = [{ id: 'gl-ac', sourceId: 'a', targetId: 'c', systemId: 1, weight: 2 }]
+    const pos = evaluateUniversePositions(uni, 0)
+    const starById = new Map(uni.stars.map(star => [star.id, star]))
+
+    const sharedHl = __highlightInternals.buildHighlightSets(
+      makeState(uni, { kind: 'planet', id: 'p-root' }),
+      'meso',
+      1
+    )
+    expect(sharedHl.highlightedNodeIds?.has('root')).toBe(true)
+    expect(sharedHl.highlightedNodeIds?.has('left')).toBe(true)
+    expect(sharedHl.highlightedNodeIds?.has('right')).toBe(true)
+    expect(sharedHl.highlightedNodeIds?.has('la')).toBe(false)
+
+    const linkHl = __highlightInternals.buildHighlightSets(
+      makeState(uni, { kind: 'gravityLink', id: 'gl-ac', sourceId: 'a', targetId: 'c' }),
+      'meso',
+      1
+    )
+    expect(linkHl.highlightedLinks.has('gl-ac')).toBe(true)
+    expect(linkHl.highlightedNodeIds?.has('la')).toBe(true)
+    expect(linkHl.highlightedNodeIds?.has('lc')).toBe(true)
+    expect(linkHl.highlightedNodeIds?.has('root')).toBe(true)
+
+    const idle = createRecordingStrokeContext()
+    drawGravityLinks(
+      idle.ctx,
+      'dark',
+      MAP_PALETTES.dark,
+      uni,
+      pos,
+      starById,
+      1,
+      'meso',
+      1,
+      __highlightInternals.buildHighlightSets(makeState(uni), 'meso', 1)
+    )
+    expect(idle.strokes).toHaveLength(0)
+
+    const active = createRecordingStrokeContext()
+    drawGravityLinks(active.ctx, 'dark', MAP_PALETTES.dark, uni, pos, starById, 1, 'meso', 1, linkHl)
+    expect(active.strokes).toHaveLength(2)
+    expect(active.strokes.every(stroke => stroke.moveTos === 1 && stroke.lineTos === 1)).toBe(true)
+  })
+
   it('t=0 与后端静态坐标一致，节点/恒星/P 型/S 型锚定关系正确', () => {
     const uni = makeHierarchyUniverse()
     const pos = evaluateUniversePositions(uni, 0)
@@ -689,11 +1069,11 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
       comets: new Map()
     })
     drawStars(ctx, 'light', MAP_PALETTES.light, 0.05, 'macro', stars, positions, hl, new Set())
-    expect(counts.fill).toBe(3)
+    expect(counts.fill).toBe(2)
     expect(counts.stroke).toBe(0)
     expect(counts.save).toBe(1)
-    expect(counts.arc).toBe(15000)
-    expect(counts.moveTo).toBe(15000)
+    expect(counts.arc).toBe(10000)
+    expect(counts.moveTo).toBe(10000)
 
     const planets: RenderPlanet[] = []
     const planetPositions = new Map<string, { x: number; y: number; spinAngle: number }>()
