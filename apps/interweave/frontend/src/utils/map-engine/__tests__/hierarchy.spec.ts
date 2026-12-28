@@ -9,7 +9,8 @@ import {
   drawGravityLinks,
   drawHierarchyStructure,
   drawHighlightedPlanetOrbits,
-  drawStars
+  drawStars,
+  getHierarchyNodeIndex
 } from '../draw-bodies'
 import { __labelCollisionInternals } from '../draw-labels'
 import { evaluateUniversePositions, planetOrbitKey, systemClockKey } from '../kinematics'
@@ -328,6 +329,12 @@ describe('map/engine 层级多恒星运动学', () => {
       rightId: 'lb',
       isRoot: false
     })
+
+    const indexA = getHierarchyNodeIndex(uni.nodes)
+    const indexB = getHierarchyNodeIndex(uni.nodes)
+    expect(indexA).toBe(indexB)
+    expect(indexA?.leafIdByStarId.get('a')).toBe('la')
+    expect(__highlightInternals.buildHighlightSets(makeState(uni), 'meso', 1).highlightedNodeIds).toBeUndefined()
   })
 
   it('常态只低调绘制轨道环与分级质心十字（不显示子树连线），macro 隐藏；聚焦时显示祖先路径连线', () => {

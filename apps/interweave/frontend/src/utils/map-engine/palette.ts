@@ -27,7 +27,6 @@ export interface CanvasThemePalette {
   gravityDim: string
   hierarchyOrbit: string
   hierarchyOrbitActive: string
-  hierarchyLink: string
   hierarchyLinkActive: string
   hierarchyBarycenter: string
   hierarchyBarycenterActive: string
@@ -372,7 +371,6 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     gravityDim: 'rgba(120, 126, 148, 0.05)',
     hierarchyOrbit: 'rgba(98, 108, 140, 0.16)',
     hierarchyOrbitActive: 'rgba(59, 113, 232, 0.46)',
-    hierarchyLink: 'rgba(98, 108, 140, 0.22)',
     hierarchyLinkActive: 'rgba(59, 113, 232, 0.42)',
     hierarchyBarycenter: 'rgba(98, 108, 140, 0.28)',
     hierarchyBarycenterActive: 'rgba(44, 95, 212, 0.58)',
@@ -404,7 +402,6 @@ export const MAP_PALETTES: Record<MapTheme, CanvasThemePalette> = {
     gravityDim: 'rgba(176, 188, 226, 0.08)',
     hierarchyOrbit: 'rgba(192, 206, 245, 0.19)',
     hierarchyOrbitActive: 'rgba(138, 186, 255, 0.56)',
-    hierarchyLink: 'rgba(205, 218, 255, 0.2)',
     hierarchyLinkActive: 'rgba(138, 186, 255, 0.5)',
     hierarchyBarycenter: 'rgba(170, 186, 224, 0.3)',
     hierarchyBarycenterActive: 'rgba(164, 196, 244, 0.62)',

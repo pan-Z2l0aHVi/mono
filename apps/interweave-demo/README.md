@@ -14,6 +14,8 @@ Standalone interactive web demo for [`apps/interweave`](../interweave), built fo
 
 ## Scripts
 
+Requires the repository Go toolchain (`mise install`) because the map layout WASM is built from `apps/interweave/backend/library/core/maplayout`. The `dev`, `build`, `typecheck`, and `test` package scripts rebuild it automatically; if you run a single Vite+ spec directly, run `node scripts/build-wasm.mjs` once first.
+
 ```bash
 pnpm dev:interweave-demo
 pnpm exec turbo build --filter=@greypan/interweave-demo

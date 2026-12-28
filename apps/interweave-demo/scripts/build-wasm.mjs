@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -23,11 +23,29 @@ function runGo(args, options = {}) {
   return result.stdout
 }
 
+function writeIfChanged(target, content) {
+  const next = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8')
+  if (existsSync(target) && readFileSync(target).equals(next)) return false
+  const tmp = `${target}.${process.pid}.tmp`
+  writeFileSync(tmp, next)
+  renameSync(tmp, target)
+  return true
+}
+
 mkdirSync(outDir, { recursive: true })
 
-runGo(['build', '-trimpath', '-buildvcs=false', '-o', wasmOut, './backend/library/core/maplayout/cmd/maplayout-wasm'], {
-  env: { ...process.env, GOOS: 'js', GOARCH: 'wasm', CGO_ENABLED: '0' }
-})
+const tmpWasmOut = `${wasmOut}.${process.pid}.tmp`
+try {
+  runGo(
+    ['build', '-trimpath', '-buildvcs=false', '-o', tmpWasmOut, './backend/library/core/maplayout/cmd/maplayout-wasm'],
+    {
+      env: { ...process.env, GOOS: 'js', GOARCH: 'wasm', CGO_ENABLED: '0' }
+    }
+  )
+  writeIfChanged(wasmOut, readFileSync(tmpWasmOut))
+} finally {
+  rmSync(tmpWasmOut, { force: true })
+}
 
 const goRoot = runGo(['env', 'GOROOT']).trim()
 const wasmExecCandidates = [path.join(goRoot, 'lib/wasm/wasm_exec.js'), path.join(goRoot, 'misc/wasm/wasm_exec.js')]
@@ -39,8 +57,8 @@ if (!wasmExecPath) {
 // Go 自带 wasm_exec.js 是 IIFE 脚本；追加默认导出即可作为 ESM 直接 import，
 // 避免 CSP 敏感的 eval / 动态 <script> 注入，浏览器与 Node 测试共用同一加载路径。
 const wasmExecSource = readFileSync(wasmExecPath, 'utf8')
-writeFileSync(wasmExecOut, `${wasmExecSource}\nexport default globalThis.Go\n`, 'utf8')
-writeFileSync(
+writeIfChanged(wasmExecOut, `${wasmExecSource}\nexport default globalThis.Go\n`)
+writeIfChanged(
   wasmExecDtsOut,
   [
     'declare const Go: {',
@@ -51,8 +69,7 @@ writeFileSync(
     '}',
     'export default Go',
     ''
-  ].join('\n'),
-  'utf8'
+  ].join('\n')
 )
 
 const sizeMb = (statSync(wasmOut).size / 1024 / 1024).toFixed(2)

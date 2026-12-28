@@ -54,19 +54,29 @@ export interface HierarchyRenderStructure {
   links: readonly HierarchyLink[]
 }
 
+export interface HierarchyNodeIndex {
+  byId: Map<string, RenderStarNode>
+  leafIdByStarId: Map<string, string>
+}
+
 const EMPTY_HIERARCHY_STRUCTURE: HierarchyRenderStructure = { rings: [], barycenters: [], links: [] }
 
-const hierarchyNodeMapCache = new WeakMap<readonly RenderStarNode[], Map<string, RenderStarNode>>()
+const hierarchyNodeIndexCache = new WeakMap<readonly RenderStarNode[], HierarchyNodeIndex>()
 
-function getHierarchyNodeMap(nodes: readonly RenderStarNode[] | undefined): Map<string, RenderStarNode> | null {
+export function getHierarchyNodeIndex(nodes: readonly RenderStarNode[] | undefined): HierarchyNodeIndex | null {
   if (!nodes || nodes.length === 0) return null
-  let map = hierarchyNodeMapCache.get(nodes)
-  if (!map) {
-    map = new Map()
-    for (const node of nodes) map.set(node.id, node)
-    hierarchyNodeMapCache.set(nodes, map)
+  let index = hierarchyNodeIndexCache.get(nodes)
+  if (!index) {
+    const byId = new Map<string, RenderStarNode>()
+    const leafIdByStarId = new Map<string, string>()
+    for (const node of nodes) {
+      byId.set(node.id, node)
+      if (node.kind === 'leaf' && node.starId) leafIdByStarId.set(node.starId, node.id)
+    }
+    index = { byId, leafIdByStarId }
+    hierarchyNodeIndexCache.set(nodes, index)
   }
-  return map
+  return index
 }
 
 function isSameOrbitRadius(a: number, b: number): boolean {
@@ -83,7 +93,7 @@ export function buildHierarchyRenderStructure(universe: RenderUniverse): Hierarc
   const nodes = universe.nodes
   if (!nodes || nodes.length === 0) return EMPTY_HIERARCHY_STRUCTURE
 
-  const nodeById = getHierarchyNodeMap(nodes)!
+  const nodeById = getHierarchyNodeIndex(nodes)!.byId
 
   const ringsByParent = new Map<string, HierarchyOrbitRing[]>()
   const rings: HierarchyOrbitRing[] = []
@@ -148,7 +158,6 @@ const HIERARCHY_LINK_CHILD_WIDTH = 0.7
 const HIERARCHY_LINK_ROOT_DASH = 4
 const HIERARCHY_LINK_CHILD_DASH = 2
 const HIERARCHY_LINK_DASH_GAP = 4
-const HIERARCHY_LINK_MIN_SCREEN_LENGTH = 2.5
 const HIERARCHY_LINK_ACTIVE_MIN_SCREEN_LENGTH = 1
 const HIERARCHY_ROOT_TICK_SCREEN_LENGTH = 6.5
 const HIERARCHY_CHILD_TICK_SCREEN_LENGTH = 3.6
@@ -186,16 +195,15 @@ export function drawHierarchyStructure(
 
   ctx.save()
 
-  const drawLinks = (active: boolean, root: boolean) => {
-    if (!active) return
-    if (active && !hasActiveNodes) return
+  const drawLinks = (root: boolean) => {
+    if (!hasActiveNodes) return
     let count = 0
     ctx.beginPath()
     for (const link of structure.links) {
       if (link.isRoot !== root) continue
       if (!visibleSystemIds.has(link.systemId)) continue
       const isActive = activeNodeIds ? activeNodeIds.has(link.parentId) : false
-      if (isActive !== active) continue
+      if (!isActive) continue
       const a = nodePositions.get(link.leftId)
       const b = nodePositions.get(link.rightId)
       if (!a || !b) continue
@@ -207,16 +215,14 @@ export function drawHierarchyStructure(
         continue
       }
       const lengthPx = Math.hypot(b.x - a.x, b.y - a.y) * safeZoom
-      if (lengthPx < (active ? HIERARCHY_LINK_ACTIVE_MIN_SCREEN_LENGTH : HIERARCHY_LINK_MIN_SCREEN_LENGTH)) {
-        continue
-      }
+      if (lengthPx < HIERARCHY_LINK_ACTIVE_MIN_SCREEN_LENGTH) continue
       ctx.moveTo(a.x, a.y)
       ctx.lineTo(b.x, b.y)
       count++
     }
     if (count === 0) return
     ctx.lineCap = 'round'
-    ctx.strokeStyle = active ? palette.hierarchyLinkActive : palette.hierarchyLink
+    ctx.strokeStyle = palette.hierarchyLinkActive
     ctx.lineWidth = (root ? HIERARCHY_LINK_ROOT_WIDTH : HIERARCHY_LINK_CHILD_WIDTH) / safeZoom
     const dash = root ? HIERARCHY_LINK_ROOT_DASH : HIERARCHY_LINK_CHILD_DASH
     ctx.setLineDash([dash / safeZoom, HIERARCHY_LINK_DASH_GAP / safeZoom])
@@ -320,14 +326,16 @@ export function drawHierarchyStructure(
     }
   }
 
-  drawLinks(true, false)
-  drawLinks(true, true)
+  drawLinks(false)
+  drawLinks(true)
   drawRings(false)
-  drawRings(true)
+  if (hasActiveNodes) drawRings(true)
   drawBarycenters(false, false)
   drawBarycenters(false, true)
-  drawBarycenters(true, false)
-  drawBarycenters(true, true)
+  if (hasActiveNodes) {
+    drawBarycenters(true, false)
+    drawBarycenters(true, true)
+  }
   ctx.restore()
 }
 
@@ -1005,7 +1013,7 @@ export function drawHighlightedPlanetOrbits(
   ctx.setLineDash([])
 
   if (lcaReferenceAnchors.size > 0) {
-    const nodeById = getHierarchyNodeMap(universe.nodes)
+    const nodeById = getHierarchyNodeIndex(universe.nodes)?.byId
     const nodePositions = positions.nodes
     if (nodeById && nodePositions) {
       ctx.setLineDash([5 / zoomScale, 5 / zoomScale])

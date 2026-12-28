@@ -5,6 +5,7 @@
     "build": {
       "dependsOn": ["$TURBO_EXTENDS$", "@greypan/interweave-frontend#generate:bindings"],
       "env": ["$TURBO_EXTENDS$", "GITHUB_BASE_PATH"],
+      "outputs": ["dist/**", "src/generated/**"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",

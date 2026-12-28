@@ -16,6 +16,7 @@ import {
   drawHighlightedPlanetOrbits,
   drawSpiralBackground,
   drawStars,
+  getHierarchyNodeIndex,
   type HierarchyRenderStructure
 } from './draw-bodies'
 import { drawUniverseLabels } from './draw-labels'
@@ -376,35 +377,7 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
   const highlightedLinks = new Set<string>()
   const highlightedOrbits = new Set<string>()
   const highlightedCometOrbits = new Set<string>()
-  const highlightedNodeIds = new Set<string>()
   const forcedLabelIds = new Set<string>(searchPreviewIds)
-  const hierarchyNodeById = new Map<string, RenderStarNode>()
-  const leafNodeIdByStarId = new Map<string, string>()
-  for (const node of universe.nodes ?? []) {
-    hierarchyNodeById.set(node.id, node)
-    if (node.kind === 'leaf' && node.starId) leafNodeIdByStarId.set(node.starId, node.id)
-  }
-  const addNodeAncestors = (startId: string | undefined) => {
-    let cursorId = startId
-    let guard = 0
-    while (cursorId && guard++ < 128) {
-      if (highlightedNodeIds.has(cursorId)) break
-      highlightedNodeIds.add(cursorId)
-      cursorId = hierarchyNodeById.get(cursorId)?.parentId
-    }
-  }
-  const addStarAncestors = (starId: string) => {
-    const leafId = leafNodeIdByStarId.get(starId)
-    if (leafId) addNodeAncestors(leafId)
-  }
-  const addSharedPlanetAnchor = (anchorNodeId: string | undefined) => {
-    if (!anchorNodeId) return
-    addNodeAncestors(anchorNodeId)
-    const anchor = hierarchyNodeById.get(anchorNodeId)
-    if (!anchor) return
-    if (anchor.leftId) highlightedNodeIds.add(anchor.leftId)
-    if (anchor.rightId) highlightedNodeIds.add(anchor.rightId)
-  }
 
   if (hoveredOrbitPlanetId && canHoverPlanetOrbits(cameraZoom, currentLod)) {
     highlightedOrbits.add(hoveredOrbitPlanetId)
@@ -422,9 +395,32 @@ function buildHighlightSets(state: UniverseVisualState, currentLod: LodTier, cam
       highlightedLinks,
       highlightedOrbits,
       highlightedCometOrbits,
-      highlightedNodeIds,
       forcedLabelIds
     }
+  }
+
+  const highlightedNodeIds = new Set<string>()
+  const hierarchyIndex = getHierarchyNodeIndex(universe.nodes)
+  const addNodeAncestors = (startId: string | undefined) => {
+    let cursorId = startId
+    let guard = 0
+    while (cursorId && guard++ < 128) {
+      if (highlightedNodeIds.has(cursorId)) break
+      highlightedNodeIds.add(cursorId)
+      cursorId = hierarchyIndex?.byId.get(cursorId)?.parentId
+    }
+  }
+  const addStarAncestors = (starId: string) => {
+    const leafId = hierarchyIndex?.leafIdByStarId.get(starId)
+    if (leafId) addNodeAncestors(leafId)
+  }
+  const addSharedPlanetAnchor = (anchorNodeId: string | undefined) => {
+    if (!anchorNodeId) return
+    addNodeAncestors(anchorNodeId)
+    const anchor = hierarchyIndex?.byId.get(anchorNodeId)
+    if (!anchor) return
+    if (anchor.leftId) highlightedNodeIds.add(anchor.leftId)
+    if (anchor.rightId) highlightedNodeIds.add(anchor.rightId)
   }
 
   if (active.kind === 'star') {

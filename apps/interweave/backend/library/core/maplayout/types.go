@@ -160,7 +160,8 @@ const (
 	sharedPlanetRadius       = 8.0
 	starMinRadius            = planetRadius * 1.6 // 12.0：整体收敛恒星体积，仍明显大于行星本体
 	starMaxRadius            = planetRadius * 2.8 // 21.0：恒星视觉半径上限（最小/最大星比 1.75×）
-	starVisualHaloFactor     = 1.74               // 覆盖外层同心几何光晕 + 描边 + 高亮余量
+	starVisualHaloFactor     = 2.1                // 对齐前端单层光晕基值 r*2.1
+	starVisualHaloPad        = 3.0                // 覆盖光晕 3px 屏幕留白（按 1:1 缩放折算为世界单位）
 	planetVisualRadius       = 25.5               // 覆盖微观行星外环 + 装饰环/微缩卫星最大包络
 	sharedPlanetVisualRadius = 28.0               // 覆盖微观共享行星外环 + 装饰环/微缩卫星最大包络
 	cometRadius              = 5.2
@@ -200,6 +201,10 @@ const (
 	coreMinAngularSpeed      = 0.036
 	coreMaxAngularSpeed      = 0.140
 )
+
+func starVisualRadius(radius float64) float64 {
+	return radius*starVisualHaloFactor + starVisualHaloPad
+}
 
 var goldenAngle = math.Pi * (3 - math.Sqrt(5))
 
