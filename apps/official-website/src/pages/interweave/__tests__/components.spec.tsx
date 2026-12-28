@@ -397,6 +397,8 @@ describe('official-website Interweave components', () => {
     }
     features.unmount()
 
+    siteStorage.set('interweave:latest-release:v4', SAMPLE_RELEASE)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
     const downloads = renderWithProviders(<DownloadSection />)
     const downloadImgs = Array.from(downloads.container.querySelectorAll('img'))
     expect(downloadImgs).toHaveLength(3)
