@@ -102,6 +102,7 @@ interface PrecomputedUniverseKinematics {
   nodeScratchX: Float64Array
   nodeScratchY: Float64Array
   planetIndicesBySystem: Map<number, number[]>
+  planetIndexById: Map<string, number>
   systemCount: number
   nodeLength: number
   planetCount: number
@@ -196,8 +197,10 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     }
   }
   const planetIndicesBySystem = new Map<number, number[]>()
+  const planetIndexById = new Map<string, number>()
   for (let i = 0; i < universe.planets.length; i++) {
     const pl = universe.planets[i]!
+    planetIndexById.set(pl.id, i)
     let bucket = planetIndicesBySystem.get(pl.systemId)
     if (!bucket) {
       bucket = []
@@ -246,6 +249,7 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     nodeScratchX: new Float64Array(nodeCount),
     nodeScratchY: new Float64Array(nodeCount),
     planetIndicesBySystem,
+    planetIndexById,
     systemCount: universe.systems.length,
     nodeLength: rawNodes.length,
     planetCount: universe.planets.length,
@@ -739,12 +743,8 @@ export function evaluateUniversePositions(
   const planetList = universe.planets
   const prePlanets = pre.planets
 
-  for (let i = 0; i < planetList.length; i++) {
+  const evaluatePlanetAt = (i: number): void => {
     const planet = planetList[i]!
-    const isIncluded = includedPlanetIds !== undefined && includedPlanetIds.has(planet.id)
-    if (skipPlanets && !isIncluded) continue
-    if (visibleSystemIds !== undefined && !isIncluded && !visibleSystemIds.has(planet.systemId)) continue
-
     const pk = prePlanets[i]!
     const pTime = hasPlanetOffsets ? masterTime - (clocks.planetOrbitPauseOffsets!.get(pk.orbitKey) ?? 0) : masterTime
 
@@ -791,6 +791,36 @@ export function evaluateUniversePositions(
       planets.set(planet.id, obj)
     } else {
       planets.set(planet.id, off ? { x: px + off.x, y: py + off.y, spinAngle } : { x: px, y: py, spinAngle })
+    }
+  }
+
+  if (skipPlanets) {
+    if (includedPlanetIds && includedPlanetIds.size > 0) {
+      for (const id of includedPlanetIds) {
+        const idx = pre.planetIndexById.get(id)
+        if (idx !== undefined) evaluatePlanetAt(idx)
+      }
+    }
+  } else if (visibleSystemIds !== undefined) {
+    for (const sysId of visibleSystemIds) {
+      const indices = pre.planetIndicesBySystem.get(sysId)
+      if (!indices) continue
+      for (let k = 0; k < indices.length; k++) {
+        evaluatePlanetAt(indices[k]!)
+      }
+    }
+    if (includedPlanetIds && includedPlanetIds.size > 0) {
+      for (const id of includedPlanetIds) {
+        const idx = pre.planetIndexById.get(id)
+        if (idx === undefined) continue
+        if (!visibleSystemIds.has(planetList[idx]!.systemId)) {
+          evaluatePlanetAt(idx)
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < planetList.length; i++) {
+      evaluatePlanetAt(i)
     }
   }
 

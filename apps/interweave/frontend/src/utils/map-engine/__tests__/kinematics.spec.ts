@@ -578,4 +578,69 @@ describe('map/engine/kinematics', () => {
     expect(pos.planets.has('p2')).toBe(false)
     expect(pos.stars.has('s1')).toBe(true)
   })
+
+  it('索引路径（visibleSystemIds 与 skipPlanets + includedPlanetIds）与全量求值严格等价且忽略非行星 ID', () => {
+    const base = makeCosmologyUniverse()
+    const uni: RenderUniverse = {
+      ...base,
+      planets: [
+        ...base.planets,
+        {
+          id: 'sys2-planet',
+          title: 'System 2 Planet',
+          kind: 'image' as ResourceKind,
+          thumbnailUrl: '',
+          available: true,
+          systemId: 2,
+          starIds: ['star-single'],
+          shared: false,
+          x: -400 + 90,
+          y: 200,
+          radius: 11,
+          orbit: {
+            kind: 'exclusive',
+            semiMajor: 90,
+            semiMinor: 75,
+            focusShift: 12,
+            rotation: 0.4,
+            initialPhase: 0.3,
+            angularSpeed: 0.06
+          }
+        }
+      ]
+    }
+
+    const t = 12.75
+    const full = evaluateUniversePositions(uni, t)
+
+    // 仅 system 1 可见，但 includedPlanetIds 额外包含 system 2 的行星、已可见行星以及非行星 ID
+    const partial = evaluateUniversePositions(uni, t, undefined, {
+      visibleSystemIds: new Set([1]),
+      includedPlanetIds: new Set(['s-planet', 'sys2-planet', 'star-a', 'unknown-id'])
+    })
+    expect(partial.planets.size).toBe(3)
+    for (const id of ['s-planet', 'p-planet', 'sys2-planet']) {
+      expect(partial.planets.get(id)).toEqual(full.planets.get(id))
+    }
+
+    // 仅 system 2 可见且无 includedPlanetIds：只求值 system 2 行星
+    const sys2Only = evaluateUniversePositions(uni, t, undefined, {
+      visibleSystemIds: new Set([2])
+    })
+    expect([...sys2Only.planets.keys()]).toEqual(['sys2-planet'])
+    expect(sys2Only.planets.get('sys2-planet')).toEqual(full.planets.get('sys2-planet'))
+
+    // skipPlanets 模式下按 planetIndexById 仅求值 includedPlanetIds 中真实存在的行星
+    const skipOnly = evaluateUniversePositions(uni, t, undefined, {
+      skipPlanets: true,
+      includedPlanetIds: new Set(['p-planet', 'star-single', 'non-existent'])
+    })
+    expect([...skipOnly.planets.keys()]).toEqual(['p-planet'])
+    expect(skipOnly.planets.get('p-planet')).toEqual(full.planets.get('p-planet'))
+
+    // 空可见星系集合、不存在的 systemId 与无 includedPlanetIds 的 skipPlanets 均安全返回空行星映射
+    expect(evaluateUniversePositions(uni, t, undefined, { visibleSystemIds: new Set() }).planets.size).toBe(0)
+    expect(evaluateUniversePositions(uni, t, undefined, { visibleSystemIds: new Set([999]) }).planets.size).toBe(0)
+    expect(evaluateUniversePositions(uni, t, undefined, { skipPlanets: true }).planets.size).toBe(0)
+  })
 })

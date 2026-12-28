@@ -557,6 +557,201 @@ function drawPlanetDecorFront(
   drawPlanetMoonsLayer(ctx, x, y, r, planetId, ringColor, moonColor, t, zoom, 'front')
 }
 
+interface PlanetSpriteAtlas {
+  shade: HTMLCanvasElement
+  spinBase: HTMLCanvasElement
+  spinBanded: HTMLCanvasElement
+}
+
+const PLANET_SPRITE_SIZE = 128
+let planetSpritesInitAttempted = false
+let planetSpritesCache: PlanetSpriteAtlas | null = null
+
+function createOffscreenCanvas2D(size: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const offCtx = canvas.getContext('2d')
+    if (!offCtx || typeof offCtx.clip !== 'function' || typeof offCtx.arc !== 'function') return null
+    return { canvas, ctx: offCtx }
+  } catch {
+    return null
+  }
+}
+
+function getPlanetSprites(): PlanetSpriteAtlas | null {
+  if (planetSpritesInitAttempted) return planetSpritesCache
+  planetSpritesInitAttempted = true
+  const shadeTarget = createOffscreenCanvas2D(PLANET_SPRITE_SIZE)
+  if (!shadeTarget || typeof shadeTarget.ctx.createRadialGradient !== 'function') {
+    planetSpritesCache = null
+    return null
+  }
+  const baseTarget = createOffscreenCanvas2D(PLANET_SPRITE_SIZE)
+  const bandedTarget = createOffscreenCanvas2D(PLANET_SPRITE_SIZE)
+  if (!baseTarget || !bandedTarget) {
+    planetSpritesCache = null
+    return null
+  }
+
+  const r = PLANET_SPRITE_SIZE * 0.5
+  const cx = r
+  const cy = r
+
+  try {
+    // 1) 球面立体明暗（角度 0 基准，绘制时旋转 lightAngle 对齐宿主恒星）
+    {
+      const offCtx = shadeTarget.ctx
+      offCtx.beginPath()
+      offCtx.arc(cx, cy, r, 0, Math.PI * 2)
+      offCtx.clip()
+      const shade = offCtx.createRadialGradient(cx + r * 0.42, cy, r * 0.08, cx, cy, r * 1.04)
+      shade.addColorStop(0, 'rgba(255, 255, 255, 0.30)')
+      shade.addColorStop(0.44, 'rgba(255, 255, 255, 0.03)')
+      shade.addColorStop(0.76, 'rgba(0, 0, 0, 0.18)')
+      shade.addColorStop(1, 'rgba(0, 0, 0, 0.46)')
+      offCtx.fillStyle = shade
+      offCtx.beginPath()
+      offCtx.arc(cx, cy, r, 0, Math.PI * 2)
+      offCtx.fill()
+    }
+
+    // 2) 自转表面斑纹（基础版 + 云带版，已预裁至圆形边界）
+    const paintSpinSpots = (offCtx: CanvasRenderingContext2D, withBands: boolean) => {
+      offCtx.translate(cx, cy)
+      offCtx.beginPath()
+      offCtx.arc(0, 0, r, 0, Math.PI * 2)
+      offCtx.clip()
+
+      offCtx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+      offCtx.beginPath()
+      offCtx.arc(r * 0.32, -r * 0.24, r * 0.2, 0, Math.PI * 2)
+      offCtx.fill()
+
+      offCtx.fillStyle = 'rgba(0, 0, 0, 0.15)'
+      offCtx.beginPath()
+      offCtx.arc(-r * 0.28, r * 0.26, r * 0.16, 0, Math.PI * 2)
+      offCtx.fill()
+
+      if (withBands) {
+        offCtx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+        offCtx.lineWidth = r * 0.12
+        offCtx.lineCap = 'round'
+        offCtx.beginPath()
+        offCtx.moveTo(-r * 0.76, -r * 0.14)
+        offCtx.quadraticCurveTo(0, r * 0.05, r * 0.76, -r * 0.14)
+        offCtx.stroke()
+
+        offCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
+        offCtx.lineWidth = r * 0.08
+        offCtx.beginPath()
+        offCtx.moveTo(-r * 0.7, r * 0.22)
+        offCtx.quadraticCurveTo(0, r * 0.32, r * 0.7, r * 0.22)
+        offCtx.stroke()
+      }
+    }
+    paintSpinSpots(baseTarget.ctx, false)
+    paintSpinSpots(bandedTarget.ctx, true)
+
+    planetSpritesCache = {
+      shade: shadeTarget.canvas,
+      spinBase: baseTarget.canvas,
+      spinBanded: bandedTarget.canvas
+    }
+    return planetSpritesCache
+  } catch {
+    planetSpritesCache = null
+    return null
+  }
+}
+
+const circularThumbCache = new WeakMap<HTMLImageElement, HTMLCanvasElement>()
+const circularThumbFailed = new WeakSet<HTMLImageElement>()
+
+function getCircularThumbnailSprite(img: HTMLImageElement): HTMLCanvasElement | null {
+  const cached = circularThumbCache.get(img)
+  if (cached) return cached
+  if (circularThumbFailed.has(img)) return null
+  const iw = img.naturalWidth
+  const ih = img.naturalHeight
+  if (!(iw > 0 && ih > 0)) return null
+  const size = Math.min(512, Math.max(32, Math.min(iw, ih)))
+  const target = createOffscreenCanvas2D(size)
+  if (!target || typeof target.ctx.drawImage !== 'function') {
+    circularThumbFailed.add(img)
+    return null
+  }
+  try {
+    const offCtx = target.ctx
+    const half = size * 0.5
+    offCtx.beginPath()
+    offCtx.arc(half, half, half, 0, Math.PI * 2)
+    offCtx.clip()
+    const scale = Math.max(size / iw, size / ih)
+    const dw = iw * scale
+    const dh = ih * scale
+    offCtx.drawImage(img, (size - dw) * 0.5, (size - dh) * 0.5, dw, dh)
+    circularThumbCache.set(img, target.canvas)
+    return target.canvas
+  } catch {
+    circularThumbFailed.add(img)
+    return null
+  }
+}
+
+interface UniverseEntityLookup {
+  planetCount: number
+  cometCount: number
+  linkCount: number
+  topologyHash: string
+  planetById: Map<string, RenderPlanet>
+  cometById: Map<string, RenderComet>
+  gravityLinkById: Map<string, RenderUniverse['gravityLinks'][number]>
+}
+
+const universeEntityLookupCache = new WeakMap<RenderUniverse, UniverseEntityLookup>()
+
+function getUniverseEntityLookup(universe: RenderUniverse): UniverseEntityLookup {
+  const cached = universeEntityLookupCache.get(universe)
+  if (
+    cached &&
+    cached.planetCount === universe.planets.length &&
+    cached.cometCount === universe.comets.length &&
+    cached.linkCount === universe.gravityLinks.length &&
+    cached.topologyHash === universe.topologyHash
+  ) {
+    return cached
+  }
+  const planetById = new Map<string, RenderPlanet>()
+  for (let i = 0; i < universe.planets.length; i++) {
+    const pl = universe.planets[i]!
+    planetById.set(pl.id, pl)
+  }
+  const cometById = new Map<string, RenderComet>()
+  for (let i = 0; i < universe.comets.length; i++) {
+    const cm = universe.comets[i]!
+    cometById.set(cm.id, cm)
+  }
+  const gravityLinkById = new Map<string, RenderUniverse['gravityLinks'][number]>()
+  for (let i = 0; i < universe.gravityLinks.length; i++) {
+    const link = universe.gravityLinks[i]!
+    gravityLinkById.set(link.id, link)
+  }
+  const next: UniverseEntityLookup = {
+    planetCount: universe.planets.length,
+    cometCount: universe.comets.length,
+    linkCount: universe.gravityLinks.length,
+    topologyHash: universe.topologyHash,
+    planetById,
+    cometById,
+    gravityLinkById
+  }
+  universeEntityLookupCache.set(universe, next)
+  return next
+}
+
 function drawPlanetShadingOverlay(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -567,7 +762,23 @@ function drawPlanetShadingOverlay(
   atmosphereColor?: string
 ): void {
   if (r * zoom < 4.5 || typeof ctx.createRadialGradient !== 'function') return
-  // 球面立体明暗（受光面朝向宿主恒星 → 晨昏线深影）+ 克制向光面大气亮弧
+  const sprites = typeof ctx.drawImage === 'function' ? getPlanetSprites() : null
+  if (sprites) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(lightAngle)
+    ctx.drawImage(sprites.shade, -r, -r, r * 2, r * 2)
+    ctx.strokeStyle = atmosphereColor ? hexToRgba(atmosphereColor, 0.55) : 'rgba(255, 255, 255, 0.42)'
+    ctx.lineWidth = Math.max(0.75, r * 0.07)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(0, 0, r - ctx.lineWidth * 0.5, -0.95, 0.95)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
+  // 回退路径（无离屏 Canvas 环境如 jsdom / mock）
   const lx = x + Math.cos(lightAngle) * r * 0.42
   const ly = y + Math.sin(lightAngle) * r * 0.42
   const shade = ctx.createRadialGradient(lx, ly, r * 0.08, x, y, r * 1.04)
@@ -601,6 +812,17 @@ function drawSpinSurfaceDetail(
 ): void {
   if (r * zoom < 4) return
   const h = bodyId ? hashString32(bodyId) : 0
+  const useBands = (h & 3) === 1 && r * zoom >= 6.5
+  const sprites = typeof ctx.drawImage === 'function' ? getPlanetSprites() : null
+  if (sprites) {
+    ctx.save()
+    ctx.translate(x, y)
+    if (spinAngle !== 0) ctx.rotate(spinAngle)
+    ctx.drawImage(useBands ? sprites.spinBanded : sprites.spinBase, -r, -r, r * 2, r * 2)
+    ctx.restore()
+    return
+  }
+
   ctx.save()
   ctx.translate(x, y)
   ctx.beginPath()
@@ -618,7 +840,7 @@ function drawSpinSurfaceDetail(
   ctx.arc(-r * 0.28, r * 0.26, r * 0.16, 0, Math.PI * 2)
   ctx.fill()
 
-  if ((h & 3) === 1 && r * zoom >= 6.5) {
+  if (useBands) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
     ctx.lineWidth = Math.max(0.9, r * 0.12)
     ctx.lineCap = 'round'
@@ -712,6 +934,26 @@ function drawResourceDisc(
 
   const thumb = lod === 'micro' && thumbnailUrl ? getOrRequestThumbnail(thumbnailUrl, r * 2 * zoom) : null
   if (thumb && thumb.naturalWidth > 0 && thumb.naturalHeight > 0) {
+    const dpr = typeof window !== 'undefined' ? Math.max(1, Math.min(3, window.devicePixelRatio || 1)) : 1
+    const maxSpriteDim = Math.min(512, Math.max(32, Math.min(thumb.naturalWidth, thumb.naturalHeight)))
+    const sprite =
+      typeof ctx.drawImage === 'function' && r * 2 * zoom * dpr <= maxSpriteDim
+        ? getCircularThumbnailSprite(thumb)
+        : null
+    if (sprite) {
+      ctx.save()
+      ctx.translate(x, y)
+      if (spinAngle !== 0) ctx.rotate(spinAngle)
+      ctx.drawImage(sprite, -r, -r, r * 2, r * 2)
+      if (!available) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'
+        ctx.beginPath()
+        ctx.arc(0, 0, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+      return
+    }
     ctx.save()
     ctx.translate(x, y)
     ctx.beginPath()
@@ -879,8 +1121,10 @@ export function drawHighlightedCometOrbits(
   const coreWidth = 1.35 / zoomScale
   ctx.lineCap = 'round'
 
-  for (const cm of universe.comets) {
-    if (!highlightedCometOrbits.has(cm.id)) continue
+  const { cometById } = getUniverseEntityLookup(universe)
+  for (const cometId of highlightedCometOrbits) {
+    const cm = cometById.get(cometId)
+    if (!cm) continue
     if (cm.orbit.semiMajor <= 0 || cm.orbit.semiMinor <= 0) continue
     const cosR = Math.cos(cm.orbit.rotation)
     const sinR = Math.sin(cm.orbit.rotation)
@@ -940,8 +1184,10 @@ export function drawHighlightedPlanetOrbits(
 
   const drawnHlOrbits = new Set<string>()
   const lcaReferenceAnchors = new Set<string>()
-  for (const pl of universe.planets) {
-    if (!hl.highlightedOrbits.has(pl.id)) continue
+  const { planetById } = getUniverseEntityLookup(universe)
+  for (const planetId of hl.highlightedOrbits) {
+    const pl = planetById.get(planetId)
+    if (!pl) continue
     const key = orbitGeomKey(pl)
     if (drawnHlOrbits.has(key)) continue
     drawnHlOrbits.add(key)
@@ -1062,8 +1308,10 @@ export function drawGravityLinks(
     (lod === 'macro' ? 1.0 : 0.8) / (lod === 'macro' ? Math.max(0.22, zoom) : Math.max(0.6, Math.sqrt(zoom)))
   const hlAlpha = 0.65 + 0.35 * focusAlpha
   const coreW = idleLinkWidth * 1.45
-  for (const link of universe.gravityLinks) {
-    if (!hl.highlightedLinks.has(link.id)) continue
+  const { gravityLinkById } = getUniverseEntityLookup(universe)
+  for (const linkId of hl.highlightedLinks) {
+    const link = gravityLinkById.get(linkId)
+    if (!link) continue
     const a = positions.stars.get(link.sourceId)
     const b = positions.stars.get(link.targetId)
     if (!a || !b) continue
