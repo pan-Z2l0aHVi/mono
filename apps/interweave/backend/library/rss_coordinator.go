@@ -457,8 +457,15 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 		candidates = append(candidates, it)
 	}
 
-	// 首次拉取按发布时间倒序截断至 initial_limit（默认 50，范围 1-200）。
+	// 首次拉取按发布时间倒序截断至 initial_limit（默认 50，范围 1-200），
+	// 并记录溢出条目的 item_key，在首轮成功提交 last_polled_at 时一并写入墓碑防止后续增量刷新补录回流。
+	var overflowTombstoneKeys []string
 	if feed.LastPolledAt == nil && feed.InitialLimit > 0 && len(candidates) > feed.InitialLimit {
+		overflow := candidates[feed.InitialLimit:]
+		overflowTombstoneKeys = make([]string, 0, len(overflow))
+		for _, it := range overflow {
+			overflowTombstoneKeys = append(overflowTombstoneKeys, it.ItemKey)
+		}
 		candidates = candidates[:feed.InitialLimit]
 	}
 
@@ -582,6 +589,9 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 		return firstErr
 	}
 
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err := c.coreLib.MarkRSSFeedPollSuccess(
 		ctx,
 		feedID,
@@ -590,6 +600,7 @@ func (c *RSSCoordinator) executeFeedPoll(ctx context.Context, feedID string, pre
 		fetched.ETag,
 		fetched.LastModified,
 		nowMs,
+		overflowTombstoneKeys,
 	); err != nil {
 		return err
 	}

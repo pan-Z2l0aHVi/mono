@@ -584,7 +584,7 @@ func (s *Library) CommitRSSItem(ctx context.Context, in RSSItemCommitInput) (RSS
 	return outcome, nil
 }
 
-// MarkRSSFeedPollSuccess 更新 200 OK 轮询成功状态。
+// MarkRSSFeedPollSuccess 更新 200 OK 轮询成功状态，并在同一事务内写入需要跳过的溢出墓碑键。
 func (s *Library) MarkRSSFeedPollSuccess(
 	ctx context.Context,
 	feedID string,
@@ -593,9 +593,18 @@ func (s *Library) MarkRSSFeedPollSuccess(
 	etag string,
 	lastModified string,
 	polledAt int64,
+	tombstoneItemKeys []string,
 ) error {
 	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		return mapNotFound(s.rss.UpdateFeedPollSuccess(ctx, tx, feedID, title, siteURL, etag, lastModified, polledAt))
+		if err := mapNotFound(s.rss.UpdateFeedPollSuccess(ctx, tx, feedID, title, siteURL, etag, lastModified, polledAt)); err != nil {
+			return err
+		}
+		for _, itemKey := range tombstoneItemKeys {
+			if err := s.rss.InsertTombstoneOrIgnore(ctx, tx, feedID, itemKey, polledAt); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
