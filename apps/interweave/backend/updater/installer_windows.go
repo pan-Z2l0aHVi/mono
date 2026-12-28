@@ -223,9 +223,9 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 	targetPath := filepath.Clean(args.TargetPath)
 	targetDir := filepath.Dir(targetPath)
 
-	// 1. 拒绝目标路径或父目录为 NTFS 重解析点（防止符号链接/联接点劫持）。
-	if isReparsePoint(targetPath) || isReparsePoint(targetDir) {
-		return errors.New("refusing to update reparse point target")
+	// 1. 拒绝目标路径或父目录为 NTFS 重解析点（属性查询失败亦严格 Fail-Closed）。
+	if err := rejectReparsePoints(isReparsePoint, targetPath, targetDir); err != nil {
+		return err
 	}
 
 	// 2. 精确等待旧主进程 PID 退出（15–30s 超时，已退出视为成功）。
@@ -316,22 +316,65 @@ func runCleanupBackup(args CleanupBackupArgs) error {
 	}
 	cleanupBackupFiles(exePath, 15*time.Second, true)
 	bakPath := filepath.Clean(exePath) + ".bak"
-	if _, statErr := os.Lstat(bakPath); statErr == nil && !isReparsePoint(bakPath) && !isReparsePoint(filepath.Dir(bakPath)) {
+	if exists, safe := isSafeToDeleteBackup(bakPath, os.Lstat, isReparsePoint); exists && safe {
 		scheduleDeleteOnReboot(bakPath)
 	}
 	return nil
 }
 
+func rejectReparsePoints(checkFn func(string) (bool, error), paths ...string) error {
+	for _, p := range paths {
+		isRP, err := checkFn(p)
+		if err != nil {
+			return fmt.Errorf("check reparse point for %q: %w", p, err)
+		}
+		if isRP {
+			return fmt.Errorf("refusing to update reparse point target: %q", p)
+		}
+	}
+	return nil
+}
+
+// isSafeToDeleteBackup 检查备份路径是否存在且确认非重解析点（先查父目录再查目标）。
+// 仅 os.IsNotExist(err) 返回 exists=false；任何其他 Lstat 错误或重解析点检查失败均 Fail-Safe 返回 safe=false。
+func isSafeToDeleteBackup(
+	path string,
+	lstatFn func(string) (os.FileInfo, error),
+	reparseFn func(string) (bool, error),
+) (exists bool, safe bool) {
+	if _, err := lstatFn(path); err != nil {
+		if os.IsNotExist(err) {
+			return false, false
+		}
+		return true, false
+	}
+	if isRP, err := reparseFn(filepath.Dir(path)); err != nil || isRP {
+		return true, false
+	}
+	if isRP, err := reparseFn(path); err != nil || isRP {
+		return true, false
+	}
+	return true, true
+}
+
 func removeBackupIfSafe(path string, timeout time.Duration) {
+	removeBackupIfSafeWith(path, timeout, os.Lstat, isReparsePoint, os.Remove)
+}
+
+func removeBackupIfSafeWith(
+	path string,
+	timeout time.Duration,
+	lstatFn func(string) (os.FileInfo, error),
+	reparseFn func(string) (bool, error),
+	removeFn func(string) error,
+) {
 	deadline := time.Now().Add(timeout)
 	for {
-		if _, err := os.Lstat(path); os.IsNotExist(err) {
+		exists, safe := isSafeToDeleteBackup(path, lstatFn, reparseFn)
+		if !exists || !safe {
 			return
 		}
-		if isReparsePoint(path) || isReparsePoint(filepath.Dir(path)) {
-			return
-		}
-		if err := os.Remove(path); err == nil || os.IsNotExist(err) {
+		if err := removeFn(path); err == nil || os.IsNotExist(err) {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -481,16 +524,16 @@ func waitProcessExit(pid int, timeout time.Duration) error {
 	return nil
 }
 
-func isReparsePoint(path string) bool {
+func isReparsePoint(path string) (bool, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return false
+		return false, err
 	}
 	attrs, err := windows.GetFileAttributes(p)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return attrs&fileAttrReparsePoint != 0
+	return attrs&fileAttrReparsePoint != 0, nil
 }
 
 func copyFileExclusive(src, dst string) error {

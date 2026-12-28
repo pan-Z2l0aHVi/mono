@@ -188,12 +188,10 @@ func runApplyUpdate(args ApplyUpdateArgs) error {
 		writeDone("err")
 		return err
 	}
-	// 核验待替换目标 .app 的 CFBundleIdentifier。
-	if args.BundleID != "" {
-		if bid, err := readPlistValue(filepath.Join(targetApp, "Contents", "Info.plist"), "CFBundleIdentifier"); err == nil && bid != args.BundleID {
-			writeDone("err")
-			return fmt.Errorf("target bundle id mismatch: got %q, want %q", bid, args.BundleID)
-		}
+	// 核验待替换目标 .app 的 CFBundleIdentifier（严格 Fail-Closed）。
+	if err := validateTargetAppBundleID(targetApp, args.BundleID); err != nil {
+		writeDone("err")
+		return err
 	}
 
 	// 2. 在当前（提权）属主独占 0700 临时目录中拷贝 .dmg 副本并复核 SHA-256，闭合 TOCTOU 窗口。
@@ -387,23 +385,44 @@ func validateDMGAppBundle(mountPoint string, expectedBundleID string, expectedVe
 		return "", errors.New("DMG 中未找到 Interweave.app")
 	}
 
-	plistPath := filepath.Join(found, "Contents", "Info.plist")
-	if expectedBundleID != "" {
-		bid, err := readPlistValue(plistPath, "CFBundleIdentifier")
-		if err != nil {
-			return "", fmt.Errorf("读取安装包 CFBundleIdentifier 失败: %w", err)
-		}
-		if bid != expectedBundleID {
-			return "", fmt.Errorf("安装包 CFBundleIdentifier 不匹配: got %q, want %q", bid, expectedBundleID)
-		}
+	if strings.TrimSpace(expectedBundleID) == "" {
+		return "", errors.New("expected bundle id must not be empty")
 	}
-	if expectedVersion != "" {
-		ver, err := readPlistValue(plistPath, "CFBundleShortVersionString")
-		if err == nil && ver != "" && ver != expectedVersion {
-			return "", fmt.Errorf("安装包版本不匹配: got %q, want %q", ver, expectedVersion)
-		}
+	if strings.TrimSpace(expectedVersion) == "" {
+		return "", errors.New("expected version must not be empty")
+	}
+
+	plistPath := filepath.Join(found, "Contents", "Info.plist")
+	bid, err := readPlistValue(plistPath, "CFBundleIdentifier")
+	if err != nil {
+		return "", fmt.Errorf("读取安装包 CFBundleIdentifier 失败: %w", err)
+	}
+	if bid == "" || bid != expectedBundleID {
+		return "", fmt.Errorf("安装包 CFBundleIdentifier 不匹配: got %q, want %q", bid, expectedBundleID)
+	}
+
+	ver, err := readPlistValue(plistPath, "CFBundleShortVersionString")
+	if err != nil {
+		return "", fmt.Errorf("读取安装包 CFBundleShortVersionString 失败: %w", err)
+	}
+	if ver == "" || ver != expectedVersion {
+		return "", fmt.Errorf("安装包版本不匹配: got %q, want %q", ver, expectedVersion)
 	}
 	return found, nil
+}
+
+func validateTargetAppBundleID(targetApp string, expectedBundleID string) error {
+	if strings.TrimSpace(expectedBundleID) == "" {
+		return errors.New("expected target bundle id must not be empty")
+	}
+	bid, err := readPlistValue(filepath.Join(targetApp, "Contents", "Info.plist"), "CFBundleIdentifier")
+	if err != nil {
+		return fmt.Errorf("read target CFBundleIdentifier: %w", err)
+	}
+	if bid == "" || bid != expectedBundleID {
+		return fmt.Errorf("target bundle id mismatch: got %q, want %q", bid, expectedBundleID)
+	}
+	return nil
 }
 
 func readPlistValue(plistPath string, key string) (string, error) {

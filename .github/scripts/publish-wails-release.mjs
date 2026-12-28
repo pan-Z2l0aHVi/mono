@@ -5,18 +5,21 @@ import path from 'node:path'
 
 import { createGitHubApi, run } from './lib/github.mjs'
 import { buildReleaseNotes as buildSharedReleaseNotes, extractChangelogSection } from './lib/release-notes.mjs'
+import { isValidCanonicalEd25519Signature } from './sign-wails-checksums.mjs'
 
 export { extractChangelogSection }
 
 const DEFAULT_CHANGELOG_PATH = 'apps/interweave/CHANGELOG.md'
 const TAG_PREFIX = 'interweave/v'
+const METADATA_ASSETS = new Set(['checksums.txt', 'checksums.txt.sig'])
 
 function expectedAssets(version) {
   return [
     `interweave-${version}-macos-arm64.dmg`,
     `interweave-${version}-windows-x64.exe`,
     `interweave-${version}-linux-x64.deb`,
-    'checksums.txt'
+    'checksums.txt',
+    'checksums.txt.sig'
   ]
 }
 
@@ -37,7 +40,7 @@ async function sha256(file) {
 }
 
 function parseChecksums(content, version) {
-  const expected = expectedAssets(version).filter(name => name !== 'checksums.txt')
+  const expected = expectedAssets(version).filter(name => !METADATA_ASSETS.has(name))
   const parsed = new Map()
   for (const line of content.trim().split(/\r?\n/)) {
     const match = line.match(/^([a-f\d]{64})\s+\*?([^/\\]+)$/i)
@@ -66,8 +69,16 @@ export async function inspectReleaseDirectory(directory, version) {
 
   const checksumContent = await readFile(path.join(directory, 'checksums.txt'), 'utf8')
   const checksums = parseChecksums(checksumContent, version)
-  const digests = new Map([['checksums.txt', createHash('sha256').update(checksumContent).digest('hex')]])
-  for (const name of expected.filter(asset => asset !== 'checksums.txt')) {
+  const signatureContent = await readFile(path.join(directory, 'checksums.txt.sig'), 'utf8')
+  if (!isValidCanonicalEd25519Signature(signatureContent)) {
+    throw new Error('checksums.txt.sig must be a valid canonical Base64 Ed25519 signature')
+  }
+
+  const digests = new Map([
+    ['checksums.txt', createHash('sha256').update(checksumContent).digest('hex')],
+    ['checksums.txt.sig', createHash('sha256').update(signatureContent).digest('hex')]
+  ])
+  for (const name of expected.filter(asset => !METADATA_ASSETS.has(asset))) {
     const actual = await sha256(path.join(directory, name))
     if (actual !== checksums.get(name)) throw new Error(`checksum mismatch for ${name}`)
     digests.set(name, actual)

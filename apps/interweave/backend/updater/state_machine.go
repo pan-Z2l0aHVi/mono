@@ -779,6 +779,8 @@ func (c *Controller) localizeError(err error) string {
 		return i18n.T(loc, i18n.KeyUpdaterErrNoReleaseFound)
 	case errors.Is(err, ErrIncompleteRelease):
 		return i18n.T(loc, i18n.KeyUpdaterErrIncompleteRelease)
+	case errors.Is(err, ErrSignatureInvalid):
+		return i18n.T(loc, i18n.KeyUpdaterErrSignatureInvalid)
 	case errors.Is(err, ErrPlatformAssetUnavailable):
 		return i18n.T(loc, i18n.KeyUpdaterErrPlatformAssetUnavailable)
 	case errors.Is(err, ErrInsufficientDiskSpace):

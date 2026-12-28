@@ -241,6 +241,12 @@ jobs:
           cd release-assets/publish
           shasum -a 256 interweave-* > checksums.txt
 
+      - name: Sign release checksums
+        env:
+          ASSETS_DIRECTORY: release-assets/publish
+          INTERWEAVE_UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.INTERWEAVE_UPDATE_SIGNING_PRIVATE_KEY }}
+        run: node .github/scripts/sign-wails-checksums.mjs
+
       - name: Upload prepared release assets for R2 sync
         uses: actions/upload-artifact@v6
         with:

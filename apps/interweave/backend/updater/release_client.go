@@ -2,6 +2,7 @@ package updater
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -31,11 +32,12 @@ const (
 	releasesPerPage        = 100
 	maxManifestBytes       = 1 << 20   // 1 MiB
 	maxChecksumsBytes      = 1 << 20   // 1 MiB
+	maxSignatureBytes      = 1024      // 1 KiB
 	maxInstallerBytes      = 512 << 20 // 512 MiB
 	maxDownloadAttempts    = 4
 	checkTimeout           = 15 * time.Second
 	downloadIdleTimeout    = 30 * time.Second
-	releaseCacheSchema     = 2
+	releaseCacheSchema     = 3
 	releaseCacheFileName   = "release-cache.json"
 	updaterUserAgent       = "Interweave-Updater/1.0"
 )
@@ -80,17 +82,19 @@ type ProxyFunc func(*http.Request) (*url.URL, error)
 
 // ReleaseInfo 表示已筛选、已校验资产完整性的 Interweave 正式版发布信息。
 type ReleaseInfo struct {
-	Version              SemVer `json:"version"`
-	TagName              string `json:"tagName"`
-	HTMLURL              string `json:"htmlUrl"`
-	Body                 string `json:"body"`
-	AssetName            string `json:"assetName"`
-	AssetURL             string `json:"assetUrl"`
-	AssetSize            int64  `json:"assetSize"`
-	AssetSHA256          string `json:"assetSha256,omitempty"`
-	ChecksumsURL         string `json:"checksumsUrl"`
-	FallbackAssetURL     string `json:"fallbackAssetUrl,omitempty"`
-	FallbackChecksumsURL string `json:"fallbackChecksumsUrl,omitempty"`
+	Version                 SemVer `json:"version"`
+	TagName                 string `json:"tagName"`
+	HTMLURL                 string `json:"htmlUrl"`
+	Body                    string `json:"body"`
+	AssetName               string `json:"assetName"`
+	AssetURL                string `json:"assetUrl"`
+	AssetSize               int64  `json:"assetSize"`
+	AssetSHA256             string `json:"assetSha256,omitempty"`
+	ChecksumsURL            string `json:"checksumsUrl"`
+	ChecksumsSigURL         string `json:"checksumsSigUrl"`
+	FallbackAssetURL        string `json:"fallbackAssetUrl,omitempty"`
+	FallbackChecksumsURL    string `json:"fallbackChecksumsUrl,omitempty"`
+	FallbackChecksumsSigURL string `json:"fallbackChecksumsSigUrl,omitempty"`
 }
 
 // DownloadProgress 描述下载进度回调数据。
@@ -116,15 +120,16 @@ type r2ReleaseAssetDTO struct {
 }
 
 type r2ReleaseManifestDTO struct {
-	Version        string             `json:"version"`
-	TagName        string             `json:"tagName"`
-	ReleaseURL     string             `json:"releaseUrl"`
-	PublishedAt    string             `json:"publishedAt"`
-	ReleaseNotes   string             `json:"releaseNotes"`
-	MacOSAsset     *r2ReleaseAssetDTO `json:"macosAsset"`
-	WindowsAsset   *r2ReleaseAssetDTO `json:"windowsAsset"`
-	LinuxAsset     *r2ReleaseAssetDTO `json:"linuxAsset"`
-	ChecksumsAsset *r2ReleaseAssetDTO `json:"checksumsAsset"`
+	Version                 string             `json:"version"`
+	TagName                 string             `json:"tagName"`
+	ReleaseURL              string             `json:"releaseUrl"`
+	PublishedAt             string             `json:"publishedAt"`
+	ReleaseNotes            string             `json:"releaseNotes"`
+	MacOSAsset              *r2ReleaseAssetDTO `json:"macosAsset"`
+	WindowsAsset            *r2ReleaseAssetDTO `json:"windowsAsset"`
+	LinuxAsset              *r2ReleaseAssetDTO `json:"linuxAsset"`
+	ChecksumsAsset          *r2ReleaseAssetDTO `json:"checksumsAsset"`
+	ChecksumsSignatureAsset *r2ReleaseAssetDTO `json:"checksumsSignatureAsset"`
 }
 
 type githubReleaseDTO struct {
@@ -144,34 +149,36 @@ type githubAssetDTO struct {
 
 // ReleaseClientOptions 配置 R2 清单与 GitHub Releases 检查与下载客户端。
 type ReleaseClientOptions struct {
-	Repository      string
-	ManifestBaseURL string
-	APIBaseURL      string
-	WebBaseURL      string
-	GOOS            string
-	GOARCH          string
-	CacheDir        string
-	Proxy           ProxyFunc
-	DiskSpace       func(path string) (uint64, error)
-	RetryDelays     []time.Duration // 可选，供测试覆盖退避延迟
-	AllowCustomHost bool            // 仅用于本地 httptest 单测；生产环境始终为 false
+	Repository        string
+	ManifestBaseURL   string
+	APIBaseURL        string
+	WebBaseURL        string
+	GOOS              string
+	GOARCH            string
+	CacheDir          string
+	Proxy             ProxyFunc
+	DiskSpace         func(path string) (uint64, error)
+	RetryDelays       []time.Duration     // 可选，供测试覆盖退避延迟
+	SigningPublicKeys []ed25519.PublicKey // 可选，供单测注入临时公钥；生产默认内置受信任公钥列表
+	AllowCustomHost   bool                // 仅用于本地 httptest 单测；生产环境始终为 false
 }
 
 // ReleaseClient 负责优先从 R2 清单检索最新稳定版并支持双层 GitHub 回退与断点续传下载校验。
 type ReleaseClient struct {
-	repo            string
-	manifestBaseURL string
-	manifestHost    string
-	apiBaseURL      string
-	webBaseURL      string
-	goos            string
-	goarch          string
-	cacheDir        string
-	checkClient     *http.Client
-	downloadClient  *http.Client
-	diskSpace       func(path string) (uint64, error)
-	retryDelays     []time.Duration
-	allowCustomHost bool
+	repo              string
+	manifestBaseURL   string
+	manifestHost      string
+	apiBaseURL        string
+	webBaseURL        string
+	goos              string
+	goarch            string
+	cacheDir          string
+	checkClient       *http.Client
+	downloadClient    *http.Client
+	diskSpace         func(path string) (uint64, error)
+	retryDelays       []time.Duration
+	signingPublicKeys []ed25519.PublicKey
+	allowCustomHost   bool
 }
 
 // NewReleaseClient 创建更新检查与下载客户端，默认优先走 R2 静态清单并强制 HTTPS 与域白名单。
@@ -237,18 +244,27 @@ func NewReleaseClient(opts ReleaseClientOptions) *ReleaseClient {
 		newReleaseTransport(nil, true),
 	)
 
+	var signingKeys []ed25519.PublicKey
+	if len(opts.SigningPublicKeys) > 0 {
+		signingKeys = make([]ed25519.PublicKey, len(opts.SigningPublicKeys))
+		copy(signingKeys, opts.SigningPublicKeys)
+	} else if defaultKeys, err := DefaultUpdateSigningPublicKeys(); err == nil {
+		signingKeys = defaultKeys
+	}
+
 	c := &ReleaseClient{
-		repo:            repo,
-		manifestBaseURL: manifestBaseURL,
-		manifestHost:    manifestHost,
-		apiBaseURL:      baseURL,
-		webBaseURL:      webBaseURL,
-		goos:            opts.GOOS,
-		goarch:          opts.GOARCH,
-		cacheDir:        opts.CacheDir,
-		diskSpace:       diskFn,
-		retryDelays:     retryDelays,
-		allowCustomHost: opts.AllowCustomHost,
+		repo:              repo,
+		manifestBaseURL:   manifestBaseURL,
+		manifestHost:      manifestHost,
+		apiBaseURL:        baseURL,
+		webBaseURL:        webBaseURL,
+		goos:              opts.GOOS,
+		goarch:            opts.GOARCH,
+		cacheDir:          opts.CacheDir,
+		diskSpace:         diskFn,
+		retryDelays:       retryDelays,
+		signingPublicKeys: signingKeys,
+		allowCustomHost:   opts.AllowCustomHost,
 	}
 
 	checkRedirect := c.validateRedirect
@@ -468,6 +484,11 @@ func (c *ReleaseClient) buildR2ReleaseInfo(dto *r2ReleaseManifestDTO) (*ReleaseI
 	if dto.ChecksumsAsset == nil || strings.TrimSpace(dto.ChecksumsAsset.DownloadURL) == "" {
 		return nil, ErrIncompleteRelease
 	}
+	if dto.ChecksumsSignatureAsset == nil ||
+		strings.TrimSpace(dto.ChecksumsSignatureAsset.DownloadURL) == "" ||
+		dto.ChecksumsSignatureAsset.Name != "checksums.txt.sig" {
+		return nil, ErrIncompleteRelease
+	}
 
 	var platformAsset *r2ReleaseAssetDTO
 	switch c.goos {
@@ -490,6 +511,10 @@ func (c *ReleaseClient) buildR2ReleaseInfo(dto *r2ReleaseManifestDTO) (*ReleaseI
 	if err != nil || !c.isAllowedURL(parsedChecksums) {
 		return nil, fmt.Errorf("R2 校验文件下载地址不受信任: %q", dto.ChecksumsAsset.DownloadURL)
 	}
+	parsedChecksumsSig, err := url.Parse(dto.ChecksumsSignatureAsset.DownloadURL)
+	if err != nil || !c.isAllowedURL(parsedChecksumsSig) {
+		return nil, fmt.Errorf("R2 签名文件下载地址不受信任: %q", dto.ChecksumsSignatureAsset.DownloadURL)
+	}
 
 	assetSHA := strings.TrimSpace(platformAsset.SHA256)
 	if assetSHA != "" && !strictSHA256Pattern.MatchString(assetSHA) {
@@ -503,19 +528,26 @@ func (c *ReleaseClient) buildR2ReleaseInfo(dto *r2ReleaseManifestDTO) (*ReleaseI
 
 	fallbackAssetURL := fmt.Sprintf("%s/%s/releases/download/%s/%s", c.webBaseURL, c.repo, dto.TagName, url.PathEscape(wantAsset))
 	fallbackChecksumsURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt", c.webBaseURL, c.repo, dto.TagName)
+	fallbackChecksumsSigURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt.sig", c.webBaseURL, c.repo, dto.TagName)
+	if parsedFallbackSig, parseErr := url.Parse(fallbackChecksumsSigURL); parseErr != nil || !c.isAllowedURL(parsedFallbackSig) {
+		fallbackChecksumsURL = ""
+		fallbackChecksumsSigURL = ""
+	}
 
 	return &ReleaseInfo{
-		Version:              ver,
-		TagName:              dto.TagName,
-		HTMLURL:              htmlURL,
-		Body:                 dto.ReleaseNotes,
-		AssetName:            wantAsset,
-		AssetURL:             platformAsset.DownloadURL,
-		AssetSize:            platformAsset.SizeBytes,
-		AssetSHA256:          assetSHA,
-		ChecksumsURL:         dto.ChecksumsAsset.DownloadURL,
-		FallbackAssetURL:     fallbackAssetURL,
-		FallbackChecksumsURL: fallbackChecksumsURL,
+		Version:                 ver,
+		TagName:                 dto.TagName,
+		HTMLURL:                 htmlURL,
+		Body:                    dto.ReleaseNotes,
+		AssetName:               wantAsset,
+		AssetURL:                platformAsset.DownloadURL,
+		AssetSize:               platformAsset.SizeBytes,
+		AssetSHA256:             assetSHA,
+		ChecksumsURL:            dto.ChecksumsAsset.DownloadURL,
+		ChecksumsSigURL:         dto.ChecksumsSignatureAsset.DownloadURL,
+		FallbackAssetURL:        fallbackAssetURL,
+		FallbackChecksumsURL:    fallbackChecksumsURL,
+		FallbackChecksumsSigURL: fallbackChecksumsSigURL,
 	}, nil
 }
 
@@ -827,9 +859,10 @@ func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) 
 	}
 
 	var (
-		assetURL     string
-		assetSize    int64
-		checksumsURL string
+		assetURL        string
+		assetSize       int64
+		checksumsURL    string
+		checksumsSigURL string
 	)
 	for _, a := range dto.Assets {
 		switch a.Name {
@@ -838,9 +871,11 @@ func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) 
 			assetSize = a.Size
 		case "checksums.txt":
 			checksumsURL = a.BrowserDownloadURL
+		case "checksums.txt.sig":
+			checksumsSigURL = a.BrowserDownloadURL
 		}
 	}
-	if checksumsURL == "" {
+	if checksumsURL == "" || checksumsSigURL == "" {
 		return nil, ErrIncompleteRelease
 	}
 	if assetURL == "" {
@@ -854,16 +889,21 @@ func (c *ReleaseClient) buildReleaseInfo(dto *githubReleaseDTO, version SemVer) 
 	if err != nil || !c.isAllowedURL(parsedChecksums) {
 		return nil, fmt.Errorf("校验文件下载地址不受信任: %q", checksumsURL)
 	}
+	parsedChecksumsSig, err := url.Parse(checksumsSigURL)
+	if err != nil || !c.isAllowedURL(parsedChecksumsSig) {
+		return nil, fmt.Errorf("签名文件下载地址不受信任: %q", checksumsSigURL)
+	}
 
 	return &ReleaseInfo{
-		Version:      version,
-		TagName:      dto.TagName,
-		HTMLURL:      dto.HTMLURL,
-		Body:         dto.Body,
-		AssetName:    wantAsset,
-		AssetURL:     assetURL,
-		AssetSize:    assetSize,
-		ChecksumsURL: checksumsURL,
+		Version:         version,
+		TagName:         dto.TagName,
+		HTMLURL:         dto.HTMLURL,
+		Body:            dto.Body,
+		AssetName:       wantAsset,
+		AssetURL:        assetURL,
+		AssetSize:       assetSize,
+		ChecksumsURL:    checksumsURL,
+		ChecksumsSigURL: checksumsSigURL,
 	}, nil
 }
 
@@ -898,15 +938,24 @@ func (c *ReleaseClient) DownloadAndVerify(
 		return "", "", fmt.Errorf("清单内嵌 SHA-256 格式非法: %q", manifestSHA)
 	}
 
-	// 2. 下载并解析 checksums.txt（严格限制 ≤ 1 MiB），失败时可回退至 FallbackChecksumsURL。
-	checksumBytes, err := c.downloadBytes(ctx, info.ChecksumsURL, maxChecksumsBytes)
+	// 2. 成对下载 checksums.txt 与 checksums.txt.sig，先完成 Ed25519 验签再解析摘要。
+	if strings.TrimSpace(info.ChecksumsURL) == "" || strings.TrimSpace(info.ChecksumsSigURL) == "" {
+		return "", "", ErrIncompleteRelease
+	}
+	checksumBytes, sigBytes, err := c.downloadChecksumsPair(ctx, info.ChecksumsURL, info.ChecksumsSigURL)
 	if err != nil {
-		if ctx.Err() == nil && info.FallbackChecksumsURL != "" && info.FallbackChecksumsURL != info.ChecksumsURL {
-			checksumBytes, err = c.downloadBytes(ctx, info.FallbackChecksumsURL, maxChecksumsBytes)
+		if ctx.Err() == nil &&
+			info.FallbackChecksumsURL != "" &&
+			info.FallbackChecksumsSigURL != "" &&
+			(info.FallbackChecksumsURL != info.ChecksumsURL || info.FallbackChecksumsSigURL != info.ChecksumsSigURL) {
+			checksumBytes, sigBytes, err = c.downloadChecksumsPair(ctx, info.FallbackChecksumsURL, info.FallbackChecksumsSigURL)
 		}
 		if err != nil {
 			return "", "", fmt.Errorf("下载校验文件失败: %w", err)
 		}
+	}
+	if err := VerifyChecksumsSignature(c.signingPublicKeys, checksumBytes, sigBytes); err != nil {
+		return "", "", err
 	}
 	expectedSHA256, err = ParseChecksumForFile(string(checksumBytes), info.AssetName)
 	if err != nil {
@@ -938,6 +987,18 @@ func (c *ReleaseClient) DownloadAndVerify(
 		return "", "", err
 	}
 	return destPath, expectedSHA256, nil
+}
+
+func (c *ReleaseClient) downloadChecksumsPair(ctx context.Context, checksumsURL, sigURL string) ([]byte, []byte, error) {
+	checksumBytes, err := c.downloadBytes(ctx, checksumsURL, maxChecksumsBytes)
+	if err != nil {
+		return nil, nil, err
+	}
+	sigBytes, err := c.downloadBytes(ctx, sigURL, maxSignatureBytes)
+	if err != nil {
+		return nil, nil, err
+	}
+	return checksumBytes, sigBytes, nil
 }
 
 func (c *ReleaseClient) downloadBytes(ctx context.Context, targetURL string, limit int64) ([]byte, error) {

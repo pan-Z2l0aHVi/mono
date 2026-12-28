@@ -17,6 +17,7 @@ import {
   truncateUtf8Bytes
 } from './lib/r2.mjs'
 import { buildReleaseNotes, extractChangelogSection } from './lib/release-notes.mjs'
+import { isValidCanonicalEd25519Signature } from './sign-wails-checksums.mjs'
 
 export { DEFAULT_R2_PUBLIC_BASE_URL, createAwsR2Client, normalizePublicBaseUrl }
 
@@ -51,6 +52,13 @@ export function expectedR2Assets(version) {
     {
       key: 'checksumsAsset',
       name: 'checksums.txt',
+      contentType: 'text/plain; charset=utf-8',
+      attachment: false,
+      binary: false
+    },
+    {
+      key: 'checksumsSignatureAsset',
+      name: 'checksums.txt.sig',
       contentType: 'text/plain; charset=utf-8',
       attachment: false,
       binary: false
@@ -113,7 +121,8 @@ export function buildR2ReleaseManifest({
     macosAsset: null,
     windowsAsset: null,
     linuxAsset: null,
-    checksumsAsset: null
+    checksumsAsset: null,
+    checksumsSignatureAsset: null
   }
 
   for (const asset of assets) {
@@ -187,6 +196,12 @@ export async function syncWailsReleaseToR2({
   const checksumsPath = path.join(assetsDirectory, 'checksums.txt')
   const checksumsContent = await readFile(checksumsPath, 'utf8')
   const declaredChecksums = parseChecksumsFile(checksumsContent, version)
+
+  const checksumsSigPath = path.join(assetsDirectory, 'checksums.txt.sig')
+  const checksumsSigContent = await readFile(checksumsSigPath, 'utf8')
+  if (!isValidCanonicalEd25519Signature(checksumsSigContent)) {
+    throw new Error('checksums.txt.sig must be a valid canonical Base64 Ed25519 signature')
+  }
 
   for (const asset of assets) {
     const localPath = path.join(assetsDirectory, asset.name)

@@ -15,6 +15,7 @@ import {
 } from './sync-wails-r2.mjs'
 
 const TEST_ENDPOINT = 'https://r2.example.com'
+const VALID_SIG_B64 = `${Buffer.alloc(64, 0x5a).toString('base64')}\n`
 
 function sha256Hex(text) {
   return createHash('sha256').update(text).digest('hex')
@@ -37,6 +38,8 @@ async function writeReleaseFixtures(dir, version) {
   const checksumsContent = `${checksumLines.join('\n')}\n`
   await writeFile(path.join(dir, 'checksums.txt'), checksumsContent)
   digests.set('checksums.txt', sha256Hex(checksumsContent))
+  await writeFile(path.join(dir, 'checksums.txt.sig'), VALID_SIG_B64)
+  digests.set('checksums.txt.sig', sha256Hex(VALID_SIG_B64))
   return digests
 }
 
@@ -45,7 +48,8 @@ await test('buildR2ReleaseManifest normalizes trailing slash and embeds sha256 +
     ['interweave-0.1.9-macos-arm64.dmg', 10_115_649],
     ['interweave-0.1.9-windows-x64.exe', 29_071_360],
     ['interweave-0.1.9-linux-x64.deb', 10_768_192],
-    ['checksums.txt', 295]
+    ['checksums.txt', 295],
+    ['checksums.txt.sig', 89]
   ])
   const digests = new Map([
     ['interweave-0.1.9-macos-arm64.dmg', 'a'.repeat(64)],
@@ -91,6 +95,11 @@ await test('buildR2ReleaseManifest normalizes trailing slash and embeds sha256 +
       name: 'checksums.txt',
       downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/checksums.txt`,
       sizeBytes: 295
+    },
+    checksumsSignatureAsset: {
+      name: 'checksums.txt.sig',
+      downloadUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/interweave/v0.1.9/checksums.txt.sig`,
+      sizeBytes: 89
     }
   })
 })
@@ -137,7 +146,8 @@ await test('syncWailsReleaseToR2 uploads immutable assets before conditional lat
         'interweave/v0.1.9/interweave-0.1.9-macos-arm64.dmg',
         'interweave/v0.1.9/interweave-0.1.9-windows-x64.exe',
         'interweave/v0.1.9/interweave-0.1.9-linux-x64.deb',
-        'interweave/v0.1.9/checksums.txt'
+        'interweave/v0.1.9/checksums.txt',
+        'interweave/v0.1.9/checksums.txt.sig'
       ]
     )
     assert.equal(pointerPuts.length, 1)
@@ -313,7 +323,37 @@ await test('syncWailsReleaseToR2 skips latest.json update for prerelease version
     assert.equal(result.updatedLatest, false)
     assert.equal(result.reason, 'prerelease')
     assert.equal(pointerTouched, false)
-    assert.equal(uploadedKeys.length, 4)
+    assert.equal(uploadedKeys.length, 5)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+await test('syncWailsReleaseToR2 rejects invalid checksums.txt.sig before uploading anything', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wails-r2-badsig-'))
+  try {
+    await writeReleaseFixtures(dir, '0.1.9')
+    await writeFile(path.join(dir, 'checksums.txt.sig'), 'invalid-signature\n')
+
+    let uploaded = false
+    const client = {
+      async uploadImmutableAsset() {
+        uploaded = true
+      }
+    }
+
+    await assert.rejects(
+      () =>
+        syncWailsReleaseToR2({
+          repository: 'pan-Z2l0aHVi/mono',
+          version: '0.1.9',
+          assetsDirectory: dir,
+          publicBaseUrl: DEFAULT_R2_PUBLIC_BASE_URL,
+          client
+        }),
+      /canonical Base64 Ed25519 signature/
+    )
+    assert.equal(uploaded, false)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
