@@ -41,9 +41,13 @@ let rssEmptyIconRequested = false
 function ensureRssEmptyIcon() {
   if (rssEmptyIconRequested) return
   rssEmptyIconRequested = true
-  void import('@/utils/library/iconaut-icons').then(icons => {
-    rssEmptyIcon.value = icons.iconautRssDuotone
-  })
+  void import('@/utils/library/iconaut-icons')
+    .then(icons => {
+      rssEmptyIcon.value = icons.iconautRssDuotone
+    })
+    .catch(() => {
+      rssEmptyIconRequested = false
+    })
 }
 
 const {

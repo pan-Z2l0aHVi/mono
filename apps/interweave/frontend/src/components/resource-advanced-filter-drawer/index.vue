@@ -64,9 +64,13 @@ let tagsEmptyIconRequested = false
 function ensureTagsEmptyIcon() {
   if (tagsEmptyIconRequested) return
   tagsEmptyIconRequested = true
-  void import('@/utils/library/iconaut-icons').then(icons => {
-    tagsEmptyIcon.value = icons.iconautTagsDuotone
-  })
+  void import('@/utils/library/iconaut-icons')
+    .then(icons => {
+      tagsEmptyIcon.value = icons.iconautTagsDuotone
+    })
+    .catch(() => {
+      tagsEmptyIconRequested = false
+    })
 }
 
 function resetTagSearch() {
@@ -102,7 +106,8 @@ watch(
   () => props.open && filteredTagNames.value.length === 0,
   shouldLoad => {
     if (shouldLoad) ensureTagsEmptyIcon()
-  }
+  },
+  { immediate: true }
 )
 
 const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.length > 0 || props.excludeTags.length > 0)
