@@ -1,3 +1,6 @@
+// 预热 CodeMirror 预览扩展的动态导入模块图，避免并发负载下冷态编译耗时触及 vi.waitFor 默认等待。
+import '@greypan/interweave-ext-code-editor/preview'
+
 import PlainTextEditor from '@greypan/interweave-ext-text-editor/preview'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
