@@ -94,6 +94,7 @@ export default {
       'codeblock-sandbox',
       'deps-reload',
       'doc-demo-kit',
+      'http',
       'icons',
       'interweave-extension-sdk',
       'js-kit',

@@ -194,6 +194,7 @@ export default defineConfig(({ command, mode }) => {
         { name: '@greypan/md-to-meta', path: '../../../packages/md-to-meta', extensions: ['.mjs'] },
         { name: '@greypan/route-progress', path: '../../../packages/route-progress', extensions: ['.mjs'] },
         { name: '@greypan/web-ui', path: '../../../packages/web-ui' },
+        { name: '@greypan/http', path: '../../../packages/http' },
         { name: '@greypan/js-kit', path: '../../../packages/js-kit' },
         { name: '@greypan/browser-kit', path: '../../../packages/browser-kit' },
         { name: '@greypan/interweave-extension-sdk', path: '../../../packages/interweave-extension-sdk' }

@@ -14,6 +14,7 @@
     "@greypan/app-scrollbars": "workspace:*",
     "@greypan/asset-cdn": "workspace:*",
     "@greypan/browser-kit": "workspace:*",
+    "@greypan/http": "workspace:*",
     "@greypan/icons": "workspace:*",
     "@greypan/interweave-ext-code-editor": "workspace:*",
     "@greypan/interweave-ext-text-editor": "workspace:*",

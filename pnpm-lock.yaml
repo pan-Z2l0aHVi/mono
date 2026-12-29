@@ -432,6 +432,9 @@ catalogs:
     '@tailwindcss/vite':
       specifier: ^4.3.5
       version: 4.3.5
+    '@tanstack/query-core':
+      specifier: ^5.108.9
+      version: 5.108.9
     '@tanstack/react-router':
       specifier: ^1.172.1
       version: 1.172.1
@@ -513,6 +516,9 @@ catalogs:
     cz-git:
       specifier: ^1.14.1
       version: 1.14.1
+    eventsource-parser:
+      specifier: ^4.1.3
+      version: 4.1.4
     glob:
       specifier: ^15.0.12
       version: 15.0.12
@@ -522,6 +528,9 @@ catalogs:
     jsdom:
       specifier: ^31.3.0
       version: 31.3.0
+    ky:
+      specifier: ^2.3.0
+      version: 2.3.0
     lexical:
       specifier: 0.54.0
       version: 0.54.0
@@ -860,6 +869,9 @@ importers:
       '@greypan/browser-kit':
         specifier: workspace:*
         version: link:../../packages/browser-kit
+      '@greypan/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@greypan/icons':
         specifier: workspace:*
         version: link:../../packages/icons
@@ -1170,6 +1182,9 @@ importers:
       '@greypan/browser-kit':
         specifier: workspace:*
         version: link:../../../packages/browser-kit
+      '@greypan/http':
+        specifier: workspace:*
+        version: link:../../../packages/http
       '@greypan/icons':
         specifier: workspace:*
         version: link:../../../packages/icons
@@ -1711,6 +1726,34 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.35(typescript@6.0.3))(@vue/language-core@3.4.4)(jiti@2.7.0)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@volar/typescript@2.4.35(typescript@6.0.3))(@vue/language-core@3.4.4)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(vue-tsc@3.4.4(typescript@6.0.3))(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(playwright@1.66.1)(terser@5.51.4)(typescript@6.0.3)(vue-tsc@3.4.4(typescript@6.0.3))(yaml@2.9.1)
+
+  packages/http:
+    dependencies:
+      '@greypan/js-kit':
+        specifier: workspace:*
+        version: link:../js-kit
+      '@tanstack/query-core':
+        specifier: 'catalog:'
+        version: 5.108.9
+      eventsource-parser:
+        specifier: 'catalog:'
+        version: 4.1.4
+      ky:
+        specifier: 'catalog:'
+        version: 2.3.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@greypan/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@total-typescript/shoehorn':
+        specifier: 'catalog:'
+        version: 0.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.35(typescript@6.0.3))(@vue/language-core@3.4.4)(jiti@2.7.0)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@volar/typescript@2.4.35(typescript@6.0.3))(@vue/language-core@3.4.4)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(vue-tsc@3.4.4(typescript@6.0.3))(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(playwright@1.66.1)(terser@5.51.4)(typescript@6.0.3)(vue-tsc@3.4.4(typescript@6.0.3))(yaml@2.9.1)
@@ -5017,6 +5060,10 @@ packages:
     resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
     engines: {node: '>=0.8.x'}
 
+  eventsource-parser@4.1.4:
+    resolution: {integrity: sha512-oBat9MkUJyVGLgg5EKCanCi0biP4cLLVkTHJz5hkvbjNeaYsGrg7avIlq1s0HzK8CvQgmWIjUzD5rG6JvleTIQ==}
+    engines: {node: '>=22.12'}
+
   expand-tilde@2.0.2:
     resolution: {integrity: sha512-A5EmesHW6rfnZ9ysHQjPdJRni0SRar0tjtG5MNtm9n5TUvsYU8oozprtRD4AqHxcZWWlVuAmQo2nWKfN9oyjTw==}
     engines: {node: '>=0.10.0'}
@@ -5350,6 +5397,10 @@ packages:
 
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
+
+  ky@2.3.0:
+    resolution: {integrity: sha512-xHHet508jUmMN2J7v50YZLirF6+exNSm9EfBWZ3mDyO3bEhV6c77AWKws51SX7VIElm8UHU5TvDZCQ3mTnScIw==}
+    engines: {node: '>=22'}
 
   launch-editor@2.14.2:
     resolution: {integrity: sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==}
@@ -9633,6 +9684,8 @@ snapshots:
 
   events@3.3.0: {}
 
+  eventsource-parser@4.1.4: {}
+
   expand-tilde@2.0.2:
     dependencies:
       homedir-polyfill: 1.0.3
@@ -9963,6 +10016,8 @@ snapshots:
       universalify: 2.0.1
     optionalDependencies:
       graceful-fs: 4.2.11
+
+  ky@2.3.0: {}
 
   launch-editor@2.14.2:
     dependencies:
