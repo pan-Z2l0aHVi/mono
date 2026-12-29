@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { lucidePackageOpen, lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
+import { cooliconsBoxImport } from '@greypan/icons/coolicons'
+import { keylineIconsPuzzleOffDuotone } from '@greypan/icons/keyline-icons'
+import { lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
 import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiContextMenu } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
@@ -14,6 +16,7 @@ import pdfAnnotatorIcon from '@/assets/mock-extensions/pdf-annotator.svg'
 import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
+import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLingering } from '@/composables/use-lingering'
 import { currentLocale } from '@/i18n'
@@ -26,6 +29,8 @@ import {
 } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 import { useUiStore } from '@/stores/ui'
+
+import codeEditorIcon from '../../../../extensions/code-editor/logo.svg'
 
 import ExtensionDetailDrawer from './-components/extension-detail-drawer/index.vue'
 
@@ -47,6 +52,7 @@ const {
   uninstallingIds,
   assetVersionMap
 } = storeToRefs(extensionsStore)
+const showExtensionsLoadingSpinner = useDelayedLoading(loading)
 const failedLogos = reactive<Record<string, boolean>>({})
 
 const MOCK_EXTENSIONS: ExtensionState[] = [
@@ -87,21 +93,21 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.markdown-preview',
-      name: 'Markdown 增强预览',
+      name: 'Markdown 编辑器',
       version: '0.4.1',
       summary: '目录大纲、公式与 Mermaid 图表渲染',
       description: '提供目录大纲、数学公式、Mermaid 图表与代码高亮增强渲染，适合长文阅读与技术文档预览。',
       locales: {
         'zh-CN': {
-          name: 'Markdown 增强预览',
+          name: 'Markdown 编辑器',
           summary: '目录大纲、公式与 Mermaid 图表渲染',
           description: '提供目录大纲、数学公式、Mermaid 图表与代码高亮增强渲染，适合长文阅读与技术文档预览。'
         },
         en: {
-          name: 'Markdown Preview',
+          name: 'Markdown Editor',
           summary: 'Outline, math, and Mermaid diagram rendering',
           description:
-            'Enhanced Markdown preview with outline navigation, math formulas, Mermaid diagrams, and syntax highlighting.'
+            'Enhanced Markdown editor with outline navigation, math formulas, Mermaid diagrams, and syntax highlighting.'
         }
       },
       connectivity: 'offline',
@@ -109,6 +115,85 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
         preview: {
           entry: 'builtin:preview',
           arg1: ['.md', '.mdx']
+        }
+      }
+    },
+    source: 'builtin',
+    installed: true,
+    enabled: true
+  },
+  {
+    manifest: {
+      schemaVersion: 1,
+      id: 'mock.code-editor',
+      name: '代码编辑',
+      version: '0.1.0',
+      summary: '多语言代码编辑，高亮与自动保存',
+      description:
+        '轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。',
+      locales: {
+        'zh-CN': {
+          name: '代码编辑',
+          summary: '多语言代码编辑，高亮与自动保存',
+          description:
+            '轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。'
+        },
+        en: {
+          name: 'Code Editor',
+          summary: 'Multi-language code editing with auto-save',
+          description:
+            'Fast, lightweight code editor with syntax highlighting, line numbers, light/dark theme syncing, auto-save, and undo/redo across common languages and config formats.'
+        }
+      },
+      connectivity: 'offline',
+      frontend: {
+        preview: {
+          entry: 'builtin:preview',
+          arg1: [
+            '.bash',
+            '.c',
+            '.cc',
+            '.cpp',
+            '.cs',
+            '.css',
+            '.cxx',
+            '.diff',
+            '.dockerfile',
+            '.geojson',
+            '.go',
+            '.h',
+            '.hpp',
+            '.htm',
+            '.html',
+            '.ini',
+            '.java',
+            '.js',
+            '.json',
+            '.jsonl',
+            '.jsx',
+            '.kt',
+            '.less',
+            '.lua',
+            '.mjs',
+            '.ndjson',
+            '.patch',
+            '.php',
+            '.py',
+            '.rb',
+            '.rs',
+            '.scss',
+            '.sh',
+            '.sql',
+            '.swift',
+            '.toml',
+            '.ts',
+            '.tsx',
+            '.vue',
+            '.xml',
+            '.yaml',
+            '.yml',
+            '.zsh'
+          ]
         }
       }
     },
@@ -190,18 +275,19 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
       id: 'mock.ai-assistant',
       name: 'AI 助手',
       version: '1.0.0',
-      summary: '基于资源内容的智能摘要与问答',
-      description: '基于资源内容进行智能摘要、关键词提取与语义问答检索。',
+      summary: '用自然语言对话管理所有资源',
+      description: '以自然语言对话的方式管理应用内所有资源，支持检索、打标、新增与删除等操作。',
       locales: {
         'zh-CN': {
           name: 'AI 助手',
-          summary: '基于资源内容的智能摘要与问答',
-          description: '基于资源内容进行智能摘要、关键词提取与语义问答检索。'
+          summary: '用自然语言对话管理所有资源',
+          description: '以自然语言对话的方式管理应用内所有资源，支持检索、打标、新增与删除等操作。'
         },
         en: {
           name: 'AI Assistant',
-          summary: 'Smart summaries and Q&A over your resources',
-          description: 'Generate summaries, extract keywords, and run semantic Q&A over your library resources.'
+          summary: 'Manage all resources through natural language',
+          description:
+            'Manage all your library resources through natural language chat, including search, tagging, adding, and deleting.'
         }
       },
       connectivity: 'online'
@@ -215,6 +301,7 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
 const MOCK_EXTENSION_LOGOS: Record<string, string> = {
   'mock.document-editor': textEditorIcon,
   'mock.markdown-preview': markdownPreviewIcon,
+  'mock.code-editor': codeEditorIcon,
   'mock.pdf-annotator': pdfAnnotatorIcon,
   'mock.ebook-reader': ebookReaderIcon,
   'mock.ai-assistant': aiAssistantIcon
@@ -521,6 +608,10 @@ function notifyExtensionUpdate(item: ExtensionState) {
   toast.info(`「${localizedText(item.manifest).name}」检查更新功能即将支持`)
 }
 
+function handleUpdateAllExtensions() {
+  toast.info('检查更新功能即将支持')
+}
+
 function notifyExtensionExport(item: ExtensionState) {
   toast.info(`「${localizedText(item.manifest).name}」导出扩展包功能即将支持`)
 }
@@ -605,7 +696,8 @@ function handleOverwriteDialogClosed() {
 }
 
 const compactCardClass =
-  'wui-glass flex cursor-pointer items-center gap-3.5 rounded-[22px] px-4 py-3.5 [--wui-glass-corner-radius:22px] wui-no-select transition-[background-color,transform] duration-(--wui-duration-press) hover:bg-(--wui-color-state-layer-hover) active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
+  'wui-glass flex cursor-default items-center gap-3.5 rounded-[22px] px-4 py-3.5 [--wui-glass-corner-radius:22px] wui-no-select transition-[background-color] duration-(--wui-duration-press) hover:not-has-[[data-extension-action-wrap]:hover]:bg-(--wui-color-state-layer-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
+const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-x-8 gap-y-6'
 </script>
 
 <template>
@@ -623,14 +715,21 @@ const compactCardClass =
     />
     <div class="ml-auto flex min-w-0 shrink-0 items-center gap-3">
       <web-ui-button
+        variant="ghost"
         class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
+        data-update-all-extensions-button
+        @click="handleUpdateAllExtensions"
+      >
+        更新全部
+      </web-ui-button>
+      <web-ui-button
         data-import-extension-button
         :disabled="importing"
         :loading="importing"
         @click="handleImportPackage"
       >
-        <web-ui-icon slot="prefix" :icon="lucidePackageOpen" />
-        导入扩展包
+        <web-ui-icon slot="prefix" :icon="cooliconsBoxImport" class="text-(--wui-color-accent)" />
+        导入扩展
       </web-ui-button>
     </div>
   </header>
@@ -644,7 +743,7 @@ const compactCardClass =
       </h1>
 
       <div v-if="loading && items.length === 0" class="grid min-h-48 place-items-center">
-        <web-ui-spinner :size="28" />
+        <web-ui-spinner v-if="showExtensionsLoadingSpinner" :size="28" />
       </div>
 
       <template v-else>
@@ -655,11 +754,7 @@ const compactCardClass =
           >
             已安装
           </h2>
-          <div
-            v-if="installedItems.length > 0"
-            class="grid grid-cols-1 gap-x-8 gap-y-6 @md:grid-cols-2"
-            data-extensions-grid
-          >
+          <div v-if="installedItems.length > 0" :class="extensionsGridClass" data-extensions-grid>
             <article
               v-for="item in installedItems"
               :key="item.manifest.id"
@@ -674,7 +769,7 @@ const compactCardClass =
               @contextmenu="handleCardContextMenu(item, $event)"
             >
               <div
-                class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+                class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control)"
                 data-extension-logo-wrap
               >
                 <img
@@ -708,7 +803,7 @@ const compactCardClass =
                 </p>
               </div>
 
-              <div class="shrink-0" @click.stop @keydown.stop>
+              <div class="shrink-0" data-extension-action-wrap @click.stop @keydown.stop>
                 <web-ui-button
                   class="[--wui-button-color:var(--wui-color-danger)]"
                   variant="secondary"
@@ -723,9 +818,15 @@ const compactCardClass =
               </div>
             </article>
           </div>
-          <p v-else data-extensions-empty-installed class="text-sm text-(--wui-color-text-tertiary)">
-            暂未安装任何扩展
-          </p>
+          <web-ui-empty
+            v-else
+            data-extensions-empty-installed
+            title="暂未安装任何扩展"
+            description="从下方列表选择安装，或点击右上角「导入扩展」。"
+            class="[--wui-empty-min-height:0px] [--wui-empty-padding:24px_0px]"
+          >
+            <web-ui-icon slot="icon" :icon="keylineIconsPuzzleOffDuotone" :size="48" aria-hidden="true" />
+          </web-ui-empty>
         </section>
 
         <section v-if="availableItems.length > 0" class="mt-10" aria-labelledby="extensions-available-heading">
@@ -735,7 +836,7 @@ const compactCardClass =
           >
             未安装
           </h2>
-          <div class="grid grid-cols-1 gap-x-8 gap-y-6 @md:grid-cols-2" data-extensions-available-grid>
+          <div :class="extensionsGridClass" data-extensions-available-grid>
             <article
               v-for="item in availableItems"
               :key="item.manifest.id"
@@ -749,7 +850,7 @@ const compactCardClass =
               @keydown.space.self.prevent="openDetail(item)"
             >
               <div
-                class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+                class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control)"
                 data-extension-logo-wrap
               >
                 <img
@@ -783,7 +884,7 @@ const compactCardClass =
                 </p>
               </div>
 
-              <div class="shrink-0" @click.stop @keydown.stop>
+              <div class="shrink-0" data-extension-action-wrap @click.stop @keydown.stop>
                 <div
                   v-if="isInstalling(item.manifest.id)"
                   data-extension-install-progress

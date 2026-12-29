@@ -127,6 +127,17 @@ watch(
   },
   { immediate: true }
 )
+
+watch(
+  () => [settings.uiFontSize, settings.codeFontSize] as const,
+  ([uiFontSize, codeFontSize]) => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement.style
+    root.setProperty('--wui-font-size', `${uiFontSize}px`)
+    root.setProperty('--interweave-code-font-size', `${codeFontSize}px`)
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

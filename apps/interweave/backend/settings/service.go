@@ -31,6 +31,8 @@ type SettingsPatch struct {
 	AutoLaunch                *bool       `json:"autoLaunch"`
 	AutoCheckUpdates          *bool       `json:"autoCheckUpdates"`
 	Zoom                      *int        `json:"zoom"`
+	UIFontSize                *int        `json:"uiFontSize"`
+	CodeFontSize              *int        `json:"codeFontSize"`
 	MCPEnabled                *bool       `json:"mcpEnabled"`
 	MCPPort                   *int        `json:"mcpPort"`
 }
@@ -49,6 +51,10 @@ type Snapshot struct {
 	AutoCheckUpdates          bool           `json:"autoCheckUpdates"`
 	// Zoom 是界面缩放百分比，取值来自 ZoomPresets。
 	Zoom int `json:"zoom"`
+	// UIFontSize 是界面正文字号（px，12–18），默认 14。
+	UIFontSize int `json:"uiFontSize"`
+	// CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+	CodeFontSize int `json:"codeFontSize"`
 	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
 	MCPEnabled bool `json:"mcpEnabled"`
 	MCPPort    int  `json:"mcpPort"`
@@ -235,6 +241,12 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 		}
 		if patch.Zoom != nil {
 			current.Zoom = *patch.Zoom
+		}
+		if patch.UIFontSize != nil {
+			current.UIFontSize = *patch.UIFontSize
+		}
+		if patch.CodeFontSize != nil {
+			current.CodeFontSize = *patch.CodeFontSize
 		}
 		if patch.MCPEnabled != nil {
 			current.MCPEnabled = *patch.MCPEnabled
@@ -426,6 +438,8 @@ func (s *Service) snapshotLocked(consumeWarnings bool) Snapshot {
 		AutoLaunch:                s.settings.AutoLaunch,
 		AutoCheckUpdates:          s.settings.AutoCheckUpdates,
 		Zoom:                      s.settings.Zoom,
+		UIFontSize:                s.settings.UIFontSize,
+		CodeFontSize:              s.settings.CodeFontSize,
 		MCPEnabled:                s.settings.MCPEnabled,
 		MCPPort:                   s.settings.MCPPort,
 		Warnings:                  warnings,
@@ -452,6 +466,12 @@ func (s *Service) UpdateSettingsStrict(ctx context.Context, patch SettingsPatch)
 	}
 	if patch.Zoom != nil && !isZoomPreset(*patch.Zoom) {
 		return Snapshot{}, fmt.Errorf("%w: unsupported zoom %d", ErrInvalidSetting, *patch.Zoom)
+	}
+	if patch.UIFontSize != nil && !isValidUIFontSize(*patch.UIFontSize) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported uiFontSize %d", ErrInvalidSetting, *patch.UIFontSize)
+	}
+	if patch.CodeFontSize != nil && !isValidCodeFontSize(*patch.CodeFontSize) {
+		return Snapshot{}, fmt.Errorf("%w: unsupported codeFontSize %d", ErrInvalidSetting, *patch.CodeFontSize)
 	}
 	if patch.MCPPort != nil && !IsValidMCPPort(*patch.MCPPort) {
 		return Snapshot{}, fmt.Errorf("%w: invalid mcpPort %d", ErrInvalidSetting, *patch.MCPPort)

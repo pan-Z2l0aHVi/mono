@@ -1,10 +1,11 @@
+import { boxiconsFile } from '@greypan/icons/boxicons'
 import { cooliconsBoxOffRound, cooliconsBoxTaped } from '@greypan/icons/coolicons'
 import { fluentFolder24Filled, fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
 import { hugeiconsFileNotFound, hugeiconsLicenseNo, hugeiconsNoInternet } from '@greypan/icons/hugeicons'
 import { iconParkOutlineMacFinder } from '@greypan/icons/icon-park-outline'
+import type { lucideFile } from '@greypan/icons/lucide'
 import {
   lucideCode,
-  lucideFile,
   lucideFileText,
   lucideFilm,
   lucideFolderOpen,
@@ -29,8 +30,8 @@ const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
   archive: cooliconsBoxTaped,
   web: lucideGlobe,
   json: lucideCode,
-  file: lucideFile,
-  unknown: lucideFile
+  file: boxiconsFile,
+  unknown: boxiconsFile
 }
 
 function getKindLabels(): Partial<Record<string, string>> {
@@ -326,7 +327,7 @@ export function sourceTypeLabel(source: ResourceSourceView) {
 }
 
 export function sourceTypeIcon(source: ResourceSourceView) {
-  return source.type === 'file' ? lucideFile : lucideLink
+  return source.type === 'file' ? boxiconsFile : lucideLink
 }
 
 export function sourceTypeDisplayLabel(source: ResourceSourceView) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
-  lucideChevronLeft,
+  lucideArrowLeft,
   lucideChevronRight,
   lucideFolderSync,
   lucideRefreshCw,
@@ -54,6 +54,8 @@ const {
   mcpStatus,
   presets,
   zoom,
+  uiFontSize,
+  codeFontSize,
   zoomPresets
 } = storeToRefs(settings)
 const settingsGroupClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) last:mb-0'
@@ -302,6 +304,16 @@ function zoomTickStyle(value: number): Record<string, string> {
 function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
   void settings.setZoom(event.currentTarget.value)
 }
+
+function handleUIFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
+  const next = Number(event.currentTarget.value)
+  if (Number.isFinite(next)) void settings.setUIFontSize(Math.round(Math.min(18, Math.max(12, next))))
+}
+
+function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
+  const next = Number(event.currentTarget.value)
+  if (Number.isFinite(next)) void settings.setCodeFontSize(Math.round(Math.min(20, Math.max(10, next))))
+}
 </script>
 
 <template>
@@ -327,45 +339,18 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
     @open-change="handleOpenChange"
   >
-    <div slot="header" data-settings-dialog-header class="flex min-w-0 flex-1 items-center gap-1">
-      <web-ui-tooltip v-if="isLibrarySubpage" portal content="返回资源库列表">
-        <web-ui-button
-          icon
-          variant="ghost"
-          size="28"
-          data-settings-library-back
-          aria-label="返回资源库列表"
-          @click="librarySubPage = 'root'"
-        >
-          <web-ui-icon :icon="lucideChevronLeft" :size="16" />
-        </web-ui-button>
-      </web-ui-tooltip>
-      <HelpTooltip
-        v-if="isLibrarySubpage && librarySubPage === 'sync'"
-        content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
-        label="自动同步文件夹说明"
+    <div slot="header" data-settings-dialog-header class="flex h-7 min-h-7 min-w-0 flex-1 items-center gap-1">
+      <web-ui-button
+        v-if="isLibrarySubpage"
+        variant="ghost"
+        size="28"
+        data-settings-library-back
+        aria-label="返回上级"
+        @click="librarySubPage = 'root'"
       >
-        <h2
-          key="sync"
-          data-settings-dialog-title
-          class="m-0 min-w-0 truncate font-semibold text-(--wui-color-text) animate-dialog-title-in motion-reduce:animate-none"
-        >
-          自动同步文件夹
-        </h2>
-      </HelpTooltip>
-      <HelpTooltip
-        v-else-if="isLibrarySubpage && librarySubPage === 'rss'"
-        content="定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
-        label="RSS 订阅说明"
-      >
-        <h2
-          key="rss"
-          data-settings-dialog-title
-          class="m-0 min-w-0 truncate font-semibold text-(--wui-color-text) animate-dialog-title-in motion-reduce:animate-none"
-        >
-          RSS 订阅
-        </h2>
-      </HelpTooltip>
+        <web-ui-icon slot="prefix" :icon="lucideArrowLeft" :size="16" />
+        返回上级
+      </web-ui-button>
       <h2
         v-else
         key="root"
@@ -572,14 +557,15 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                 </web-ui-segmented>
               </div>
 
-              <fieldset
+              <div
                 data-settings-card-row
+                role="radiogroup"
+                aria-label="颜色"
                 :class="[
                   'relative box-border m-0 flex min-h-10 flex-wrap items-center justify-between gap-3 border-0 px-4 py-1',
                   settingsRowDividerClass
                 ]"
               >
-                <legend class="sr-only">颜色</legend>
                 <span class="text-sm text-(--wui-color-text)" aria-hidden="true">颜色</span>
                 <div class="flex flex-wrap items-center justify-end gap-2.5">
                   <label
@@ -604,7 +590,7 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                     />
                   </label>
                 </div>
-              </fieldset>
+              </div>
 
               <!--
             与其它设置行同一布局：标题与轨道同行，控件在右侧。轨道宽 224px，右端从内容右缘
@@ -643,6 +629,32 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
                     >
                   </div>
                 </div>
+              </div>
+
+              <div data-settings-card-row :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">界面字体大小</span>
+                <web-ui-input-number
+                  :value="uiFontSize"
+                  :min="12"
+                  :max="18"
+                  :step="1"
+                  aria-label="界面字体大小"
+                  class="[--wui-input-number-width:116px]"
+                  @change="handleUIFontSizeChange"
+                />
+              </div>
+
+              <div data-settings-card-row :class="settingsRowClass">
+                <span class="text-sm text-(--wui-color-text)">代码字体大小</span>
+                <web-ui-input-number
+                  :value="codeFontSize"
+                  :min="10"
+                  :max="20"
+                  :step="1"
+                  aria-label="代码字体大小"
+                  class="[--wui-input-number-width:116px]"
+                  @change="handleCodeFontSizeChange"
+                />
               </div>
             </div>
 
@@ -738,13 +750,29 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
               </div>
             </div>
 
-            <div
-              v-else
-              data-settings-library-subpage
-              class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
-            >
-              <SyncFoldersSettings v-if="librarySubPage === 'sync'" />
-              <RssSubscriptionsSettings v-else-if="librarySubPage === 'rss'" />
+            <div v-else data-settings-library-subpage class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <template v-if="librarySubPage === 'sync'">
+                <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
+                  <HelpTooltip
+                    content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
+                    label="自动同步文件夹说明"
+                  >
+                    <span data-settings-dialog-title>自动同步文件夹</span>
+                  </HelpTooltip>
+                </div>
+                <SyncFoldersSettings />
+              </template>
+              <template v-else-if="librarySubPage === 'rss'">
+                <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
+                  <HelpTooltip
+                    content="定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
+                    label="RSS 订阅说明"
+                  >
+                    <span data-settings-dialog-title>RSS 订阅</span>
+                  </HelpTooltip>
+                </div>
+                <RssSubscriptionsSettings />
+              </template>
             </div>
           </div>
         </div>

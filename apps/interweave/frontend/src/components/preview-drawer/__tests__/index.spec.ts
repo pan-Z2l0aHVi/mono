@@ -11,6 +11,7 @@ import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 import { query } from '@/__tests__/test-utils'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useMediaMemoryStore } from '@/stores/media-memory'
+import { recordLoadedThumbnail, resetThumbnailState } from '@/utils/library/thumbnail-state'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import PreviewDrawer from '../index.vue'
@@ -290,14 +291,29 @@ describe('PreviewDrawer', () => {
     const original = 'https://cdn.greypan.com/interweave/samples/alpine-lake.webp'
     const cloudflareThumb =
       'https://cdn.greypan.com/cdn-cgi/image/width=800,quality=95,format=webp/interweave/samples/alpine-lake.webp'
-    const cfImage = await mountDrawer(
-      resourceOf(fileSource({ mediaUrl: original, thumbnailUrl: cloudflareThumb }), ResourceKind.ResourceKindImage)
-    )
-    expect(cfImage.host.querySelector('img[data-preview-image-thumbnail]')?.getAttribute('src')).toBe(cloudflareThumb)
-    expect(cfImage.host.querySelector('img[data-preview-image-main]')?.getAttribute('src')).toBe(original)
-    query(cfImage.host, 'img[data-preview-image-main]').dispatchEvent(new Event('load'))
-    await nextTick()
-    expect(cfImage.host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
+    const cloudflareSmall =
+      'https://cdn.greypan.com/cdn-cgi/image/width=160,quality=95,format=webp/interweave/samples/alpine-lake.webp'
+    recordLoadedThumbnail('source-1', '/tmp/a.png', cloudflareSmall, 160, 0)
+    try {
+      const cfImage = await mountDrawer(
+        resourceOf(fileSource({ mediaUrl: original, thumbnailUrl: cloudflareThumb }), ResourceKind.ResourceKindImage)
+      )
+      await nextTick()
+      const cfLayers = [...cfImage.host.querySelectorAll('img')]
+      expect(cfLayers.map(el => el.getAttribute('data-preview-image-thumbnail'))).toEqual(['cached', 'fit', null])
+      expect(cfLayers[0]?.getAttribute('src')).toBe(cloudflareSmall)
+      expect(cfLayers[0]?.getAttribute('crossorigin')).toBe('anonymous')
+      expect(cfLayers[0]?.getAttribute('referrerpolicy')).toBe('no-referrer')
+      expect(cfLayers[1]?.getAttribute('crossorigin')).toBe('anonymous')
+      expect(cfLayers[2]?.getAttribute('data-preview-image-main')).toBe('')
+      expect(cfLayers[2]?.getAttribute('src')).toBe(original)
+      expect(cfLayers[2]?.hasAttribute('crossorigin')).toBe(false)
+      query(cfImage.host, 'img[data-preview-image-main]').dispatchEvent(new Event('load'))
+      await nextTick()
+      expect(cfImage.host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
+    } finally {
+      resetThumbnailState()
+    }
 
     const video = await mountDrawer(resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo))
     expect(video.host.querySelector('video')?.hasAttribute('controls')).toBe(true)
@@ -633,61 +649,84 @@ describe('PreviewDrawer', () => {
     )
   })
 
-  it('图片渐进加载期间保留主图可见、展示缩略图底层与去遮罩居中 spinner，加载完成后卸载缩略图并显示控制栏', async () => {
-    const image = resourceOf(
-      fileSource({
-        id: 'src-img-load',
-        location: '/tmp/photo.png',
-        available: true,
-        mediaUrl: '/resource-media/src-img-load',
-        thumbnailUrl: '/resource-thumbnail/src-img-load'
-      }),
-      ResourceKind.ResourceKindImage
-    )
-    const { host } = await mountDrawer(image)
-    await nextTick()
+  it('图片渐进加载期间保留主图可见、展示缩略图底层与防闪烁去遮罩居中 spinner，加载完成后卸载缩略图并显示控制栏', async () => {
+    vi.useFakeTimers()
+    try {
+      const image = resourceOf(
+        fileSource({
+          id: 'src-img-load',
+          location: '/tmp/photo.png',
+          available: true,
+          mediaUrl: '/resource-media/src-img-load',
+          thumbnailUrl: '/resource-thumbnail/src-img-load'
+        }),
+        ResourceKind.ResourceKindImage
+      )
+      const { host } = await mountDrawer(image)
+      await nextTick()
 
-    const videoLoading = await mountDrawer(
-      resourceOf(fileSource({ id: 'src-vid-load', location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
-    )
-    const videoSpinner = videoLoading.host.querySelector('web-ui-spinner')
-    const videoSpinnerSize = Number(videoSpinner?.getAttribute('size'))
-    expect(videoSpinner?.getAttribute('variant')).toBe('box')
+      const videoLoading = await mountDrawer(
+        resourceOf(fileSource({ id: 'src-vid-load', location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
+      )
 
-    const spinner = host.querySelector('web-ui-spinner')
-    expect(spinner).not.toBeNull()
-    expect(spinner?.getAttribute('variant')).toBe('box')
-    expect(Number(spinner?.getAttribute('size'))).toBeGreaterThan(0)
-    expect(Number(spinner?.getAttribute('size'))).toBeLessThan(videoSpinnerSize)
-    expect(spinner?.parentElement?.className).toContain('z-[5]')
-    expect(spinner?.parentElement?.className).toContain('pointer-events-none')
-    expect(spinner?.parentElement?.className).not.toContain('backdrop-blur')
-    expect(host.querySelector('[data-preview-controls]')).toBeNull()
+      // 250ms 内不展示 spinner（防闪烁），缩略图与主图均立即可见
+      expect(host.querySelector('web-ui-spinner')).toBeNull()
+      expect(videoLoading.host.querySelector('web-ui-spinner')).toBeNull()
+      const thumb = host.querySelector('img[data-preview-image-thumbnail="cached"]')
+      expect(thumb?.getAttribute('src')).toBe('/resource-thumbnail/src-img-load')
 
-    const thumb = host.querySelector('img[data-preview-image-thumbnail]')
-    expect(thumb?.getAttribute('src')).toBe('/resource-thumbnail/src-img-load')
+      // 超过 250ms 后展示 box 变体 spinner
+      vi.advanceTimersByTime(250)
+      await nextTick()
 
-    const img = host.querySelector('img[data-preview-image-main]')
-    expect(img).not.toBeNull()
-    expect(img?.closest('.invisible')).toBeNull()
-    img!.dispatchEvent(new Event('load'))
-    await nextTick()
+      const videoSpinner = videoLoading.host.querySelector('web-ui-spinner')
+      const videoSpinnerSize = Number(videoSpinner?.getAttribute('size'))
+      expect(videoSpinner?.getAttribute('variant')).toBe('box')
 
-    expect(host.querySelector('web-ui-spinner')).toBeNull()
-    expect(host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
-    expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+      const spinner = host.querySelector('web-ui-spinner')
+      expect(spinner).not.toBeNull()
+      expect(spinner?.getAttribute('variant')).toBe('box')
+      expect(Number(spinner?.getAttribute('size'))).toBeGreaterThan(0)
+      expect(Number(spinner?.getAttribute('size'))).toBeLessThan(videoSpinnerSize)
+      expect(spinner?.parentElement?.className).toContain('z-[5]')
+      expect(spinner?.parentElement?.className).toContain('pointer-events-none')
+      expect(spinner?.parentElement?.className).not.toContain('backdrop-blur')
+      expect(host.querySelector('[data-preview-controls]')).toBeNull()
+
+      const img = host.querySelector('img[data-preview-image-main]')
+      expect(img).not.toBeNull()
+      expect(img?.closest('.invisible')).toBeNull()
+      img!.dispatchEvent(new Event('load'))
+      await nextTick()
+
+      expect(host.querySelector('web-ui-spinner')).toBeNull()
+      expect(host.querySelector('img[data-preview-image-thumbnail]')).toBeNull()
+      expect(host.querySelector('[data-preview-controls]')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('音频与文本预览加载态 spinner 统一使用 box 变体', async () => {
-    const audioLoading = await mountDrawer(
-      resourceOf(fileSource({ id: 'src-aud-load', location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
-    )
-    expect(audioLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
+  it('音频与文本预览加载态 spinner 统一使用 box 变体并支持防闪烁延迟', async () => {
+    vi.useFakeTimers()
+    try {
+      const audioLoading = await mountDrawer(
+        resourceOf(fileSource({ id: 'src-aud-load', location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
+      )
+      const textLoading = await mountDrawer(
+        resourceOf(fileSource({ id: 'src-txt-load', location: '/tmp/notes.txt' }), ResourceKind.ResourceKindDocument)
+      )
+      expect(audioLoading.host.querySelector('web-ui-spinner')).toBeNull()
+      expect(textLoading.host.querySelector('web-ui-spinner')).toBeNull()
 
-    const textLoading = await mountDrawer(
-      resourceOf(fileSource({ id: 'src-txt-load', location: '/tmp/notes.txt' }), ResourceKind.ResourceKindDocument)
-    )
-    expect(textLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
+      vi.advanceTimersByTime(250)
+      await nextTick()
+
+      expect(audioLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
+      expect(textLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('关闭抽屉、切换媒体或卸载时立即停止 video 与 audio 播放并清空 src', async () => {

@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import ResourceContextMenuItems from '@/components/resource-context-menu-items/index.vue'
 import ResourceRow from '@/components/resource-row/index.vue'
 import { getResourceDownloadProgress } from '@/composables/download-progress'
+import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { copyShortcutHint as getCopyShortcutHint } from '@/services/runtime'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import type { NameEditorRef } from '@/utils/library/rename'
@@ -76,6 +77,7 @@ const VIRTUAL_BUFFER = 256
 const contextMenuRef = ref<WebUiContextMenu>()
 const rowsRef = ref<HTMLElement | null>(null)
 const listSizerRef = ref<HTMLElement | null>(null)
+const showLoadingSpinner = useDelayedLoading(() => props.loading)
 const virtualizerRef = ref<InstanceType<typeof WindowVirtualizer> | null>(null)
 
 const emptyTitle = computed(
@@ -227,7 +229,10 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       @contextmenu="handleBlankContextMenu"
     >
       <div v-if="loading" class="grid min-h-64 place-items-center" aria-live="polite">
-        <div class="grid justify-items-center gap-3 text-sm text-(--wui-color-text-secondary)">
+        <div
+          v-if="showLoadingSpinner"
+          class="grid justify-items-center gap-3 text-sm text-(--wui-color-text-secondary)"
+        >
           <web-ui-spinner :size="28" />
           <span>正在载入资源库</span>
         </div>

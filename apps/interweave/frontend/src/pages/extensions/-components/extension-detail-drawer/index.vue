@@ -144,7 +144,7 @@ const quickButtonClass =
       <div>
         <div class="flex items-center gap-4 pt-1 pb-3">
           <div
-            class="wui-no-select grid size-[68px] shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control) shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+            class="wui-no-select grid size-[68px] shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control)"
           >
             <img
               v-if="logoUrl"
@@ -262,7 +262,7 @@ const quickButtonClass =
                 <span
                   v-for="extName in formatsExpanded ? cap.formats : cap.formats.slice(0, MAX_COLLAPSED_FORMATS)"
                   :key="extName"
-                  class="rounded-md bg-(--wui-color-surface-control) px-2 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)"
+                  class="rounded-full bg-(--wui-color-surface-control) px-2 py-0.5 font-mono text-xs text-(--wui-color-text-secondary)"
                 >
                   {{ extName }}
                 </span>
@@ -275,7 +275,7 @@ const quickButtonClass =
                 size="24"
                 @click="formatsExpanded = !formatsExpanded"
               >
-                {{ formatsExpanded ? '收起' : `展开全部（${cap.formats.length} 种）` }}
+                {{ formatsExpanded ? '收起' : '展开全部' }}
               </web-ui-button>
             </div>
           </div>

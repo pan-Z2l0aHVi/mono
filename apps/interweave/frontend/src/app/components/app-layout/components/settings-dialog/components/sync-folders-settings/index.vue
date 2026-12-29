@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { cooliconsFolderOpenDuocolor } from '@greypan/icons/coolicons'
 import { lucideListFilter, lucideMinus, lucidePlus } from '@greypan/icons/lucide'
 import type { WebUiSwitch } from '@greypan/web-ui'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
@@ -318,7 +319,9 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
         title="尚未添加同步文件夹"
         description="点击左下角「+」选择本地目录，目录内的新增、重命名或移除将自动同步到资源库。"
         class="my-auto [--wui-empty-min-height:0] [--wui-empty-padding:0]"
-      />
+      >
+        <web-ui-icon slot="icon" :icon="cooliconsFolderOpenDuocolor" :size="48" aria-hidden="true" />
+      </web-ui-empty>
     </div>
 
     <OverlayScrollbarsComponent

@@ -18,7 +18,8 @@ import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
   markThumbnailKnownCached,
-  markThumbnailKnownFailed
+  markThumbnailKnownFailed,
+  recordLoadedThumbnail
 } from '@/utils/library/thumbnail-state'
 
 import GalleryCardAudioControls from './components/gallery-card-audio-controls/index.vue'
@@ -126,6 +127,17 @@ const hintHeight = computed(() => {
   return Math.round(hintWidth.value * 0.75)
 })
 
+let sourceEpoch = 0
+const slotSourceEpochs: [number, number] = [0, 0]
+
+watch(
+  () => [preferredSource.value?.id ?? '', preferredSource.value?.location ?? ''] as const,
+  () => {
+    sourceEpoch += 1
+  },
+  { flush: 'sync' }
+)
+
 const adaptive = useAdaptiveThumbnailUrl({
   targetRef: thumbTargetRef,
   baseUrl: () => preferredSource.value?.thumbnailUrl ?? null,
@@ -136,10 +148,12 @@ const adaptive = useAdaptiveThumbnailUrl({
   sourceHeight: () => effectiveDimensions.value?.height,
   version: thumbVersion,
   skip: skipServerThumb,
-  onLoad: () => {
+  onLoad: loaded => {
     const preferred = preferredSource.value
     if (preferred?.id) {
+      if (slotSourceEpochs[loaded.slotIdx] !== sourceEpoch) return
       markThumbnailKnownCached(preferred.id, preferred.location, isVideo.value)
+      recordLoadedThumbnail(preferred.id, preferred.location, loaded.url, loaded.width, loaded.version, isVideo.value)
     }
   },
   onError: () => {
@@ -335,6 +349,7 @@ function handlePointerLeave() {
 function setAdaptiveImgRef(el: unknown, slotIdx: 0 | 1) {
   const img = el instanceof HTMLImageElement ? el : null
   if (img) {
+    slotSourceEpochs[slotIdx] = sourceEpoch
     adaptive.syncCachedComplete(img, slotIdx)
   }
 }

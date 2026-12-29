@@ -198,6 +198,24 @@ var windowsZoomPresets = []zoomPresetDef{
 // defaultZoom 是标准档：缺省、非法值与「默认缩放」命令都落到它。
 const defaultZoom = 100
 
+// 界面字体大小与代码字体大小范围及默认值。
+const (
+	defaultUIFontSize   = 14
+	minUIFontSize       = 12
+	maxUIFontSize       = 18
+	defaultCodeFontSize = 12
+	minCodeFontSize     = 10
+	maxCodeFontSize     = 20
+)
+
+func isValidUIFontSize(value int) bool {
+	return value >= minUIFontSize && value <= maxUIFontSize
+}
+
+func isValidCodeFontSize(value int) bool {
+	return value >= minCodeFontSize && value <= maxCodeFontSize
+}
+
 // ZoomBoundsForOS 返回指定平台缩放白名单的最小值、最大值与默认值，
 // 供顶部菜单实时判定放大/缩小/默认缩放的禁用态。
 func ZoomBoundsForOS(goos string) (minZoom, maxZoom, defZoom int) {
@@ -310,6 +328,10 @@ type Settings struct {
 	SkippedUpdateVersion string `json:"skippedUpdateVersion,omitempty"`
 	// Zoom 是界面缩放的百分比，只能取 zoomPresets 里的值。
 	Zoom int `json:"zoom"`
+	// UIFontSize 是界面正文字号（px，12–18），默认 14。
+	UIFontSize int `json:"uiFontSize"`
+	// CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+	CodeFontSize int `json:"codeFontSize"`
 	// MCPEnabled 控制是否启用本机内嵌 MCP Streamable HTTP 服务，默认关闭。
 	MCPEnabled bool `json:"mcpEnabled"`
 	// MCPPort 是本机 MCP 服务监听端口（1024–65535），dev 与 prod 默认端口错开。
@@ -325,6 +347,8 @@ func Defaults() Settings {
 		AutoLaunch:       false,
 		AutoCheckUpdates: false,
 		Zoom:             defaultZoom,
+		UIFontSize:       defaultUIFontSize,
+		CodeFontSize:     defaultCodeFontSize,
 		MCPEnabled:       false,
 		MCPPort:          defaultMCPPort,
 	}
@@ -360,6 +384,16 @@ func (s Settings) normalize() (Settings, i18n.Locale, []string) {
 	} else if !isZoomPreset(s.Zoom) {
 		warnings = append(warnings, i18n.TData(resolved, i18n.KeySettingsWarnZoom, i18n.Data{"Value": s.Zoom, "Fallback": defaultZoom}))
 		s.Zoom = defaultZoom
+	}
+	if s.UIFontSize == 0 {
+		s.UIFontSize = defaultUIFontSize
+	} else if !isValidUIFontSize(s.UIFontSize) {
+		s.UIFontSize = defaultUIFontSize
+	}
+	if s.CodeFontSize == 0 {
+		s.CodeFontSize = defaultCodeFontSize
+	} else if !isValidCodeFontSize(s.CodeFontSize) {
+		s.CodeFontSize = defaultCodeFontSize
 	}
 	// 0 是旧版设置文件缺少 mcpPort 键时的零值：静默补齐为当前构建默认端口，不报警告。
 	if s.MCPPort == 0 {

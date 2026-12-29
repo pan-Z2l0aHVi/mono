@@ -9,7 +9,8 @@ import {
   getThumbnailVersion,
   isThumbnailKnownFailed,
   markThumbnailKnownCached,
-  markThumbnailKnownFailed
+  markThumbnailKnownFailed,
+  recordLoadedThumbnail
 } from '@/utils/library/thumbnail-state'
 
 import AdaptiveThumbnailSlots from '../adaptive-thumbnail-slots/index.vue'
@@ -45,6 +46,16 @@ const mediaKey = ref(0)
 
 let unmounted = false
 let pendingRevealTimer: ReturnType<typeof setTimeout> | null = null
+let sourceEpoch = 0
+const slotSourceEpochs: [number, number] = [0, 0]
+
+watch(
+  () => [props.source?.id ?? '', props.source?.location ?? ''] as const,
+  () => {
+    sourceEpoch += 1
+  },
+  { flush: 'sync' }
+)
 
 const thumbVersion = computed(() => getThumbnailVersion(props.source?.id, props.kind === 'video'))
 const fallbackEdge = computed(() => (props.hintSize && props.hintSize > 0 ? props.hintSize : props.detail ? 96 : 40))
@@ -76,9 +87,12 @@ const adaptive = useAdaptiveThumbnailUrl({
   sourceHeight: () => props.source?.height,
   version: thumbVersion,
   skip: skipServerThumb,
-  onLoad: () => {
+  onLoad: loaded => {
     if (props.source?.id) {
-      markThumbnailKnownCached(props.source.id, props.source.location, props.kind === 'video')
+      if (slotSourceEpochs[loaded.slotIdx] !== sourceEpoch) return
+      const isVideo = props.kind === 'video'
+      markThumbnailKnownCached(props.source.id, props.source.location, isVideo)
+      recordLoadedThumbnail(props.source.id, props.source.location, loaded.url, loaded.width, loaded.version, isVideo)
     }
   },
   onError: () => {
@@ -240,6 +254,7 @@ function setSlotImgRef(el: unknown, slotIdx: 0 | 1) {
   const img = el instanceof HTMLImageElement ? el : null
   slotImgRefs.value[slotIdx] = img
   if (img) {
+    slotSourceEpochs[slotIdx] = sourceEpoch
     adaptive.syncCachedComplete(img, slotIdx)
   }
 }

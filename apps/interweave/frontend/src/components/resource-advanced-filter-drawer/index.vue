@@ -113,7 +113,7 @@ watch(
 const hasTagFilter = computed(() => props.untaggedOnly || props.includeTags.length > 0 || props.excludeTags.length > 0)
 
 const tagStatusSummary = computed(() => {
-  if (props.untaggedOnly) return '无标签'
+  if (props.untaggedOnly) return '只看无标签'
   const parts: string[] = []
   if (props.includeTags.length > 0) parts.push(`包含 ${props.includeTags.length}`)
   if (props.excludeTags.length > 0) parts.push(`排除 ${props.excludeTags.length}`)
@@ -266,7 +266,7 @@ function handleTagClick(tag: string) {
                 </web-ui-input>
               </div>
 
-              <div :class="cardRowClass">
+              <div :class="[cardRowClass, 'pb-1']">
                 <span class="text-sm text-(--wui-color-text)">点击标签</span>
                 <web-ui-segmented
                   variant="raised"
@@ -279,7 +279,7 @@ function handleTagClick(tag: string) {
                 </web-ui-segmented>
               </div>
 
-              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-3' : 'pt-3.5'">
+              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-1.5' : 'pt-2.5'">
                 <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
                   <web-ui-button
                     v-for="tag in filteredTagNames"
@@ -329,7 +329,7 @@ function handleTagClick(tag: string) {
               </div>
 
               <div :class="cardRowClass">
-                <span class="text-sm text-(--wui-color-text)">匹配方式</span>
+                <span class="text-sm text-(--wui-color-text)">标签匹配</span>
                 <web-ui-segmented
                   variant="raised"
                   aria-label="标签匹配模式"
@@ -349,8 +349,8 @@ function handleTagClick(tag: string) {
               !untaggedOnly ? rowTopDividerClass : ''
             ]"
           >
-            <span class="text-sm text-(--wui-color-text)">无标签</span>
-            <web-ui-switch :checked="untaggedOnly" aria-label="无标签" @change="handleUntaggedChange" />
+            <span class="text-sm text-(--wui-color-text)">只看无标签</span>
+            <web-ui-switch :checked="untaggedOnly" aria-label="只看无标签" @change="handleUntaggedChange" />
           </div>
         </div>
 

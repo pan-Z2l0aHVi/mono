@@ -75,6 +75,8 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   autoLaunch: false,
   autoCheckUpdates: false,
   zoom: 100,
+  uiFontSize: 14,
+  codeFontSize: 12,
   mcpEnabled: false,
   mcpPort: 38416,
   warnings: [],
@@ -107,6 +109,8 @@ export interface SettingsPatchInput {
   autoLaunch?: boolean
   autoCheckUpdates?: boolean
   zoom?: number
+  uiFontSize?: number
+  codeFontSize?: number
   mcpEnabled?: boolean
   mcpPort?: number
 }
@@ -146,6 +150,8 @@ function toSnapshot(value: SnapshotDTO): Snapshot {
     autoLaunch: value.autoLaunch ?? false,
     autoCheckUpdates: value.autoCheckUpdates ?? false,
     zoom: value.zoom,
+    uiFontSize: value.uiFontSize ?? 14,
+    codeFontSize: value.codeFontSize ?? 12,
     mcpEnabled: value.mcpEnabled ?? false,
     mcpPort: value.mcpPort ?? 38416,
     warnings: value.warnings ?? [],
@@ -187,6 +193,8 @@ class WailsSettingsRuntime implements SettingsRuntime {
         autoLaunch: patch.autoLaunch ?? null,
         autoCheckUpdates: patch.autoCheckUpdates ?? null,
         zoom: patch.zoom ?? null,
+        uiFontSize: patch.uiFontSize ?? null,
+        codeFontSize: patch.codeFontSize ?? null,
         mcpEnabled: patch.mcpEnabled ?? null,
         mcpPort: patch.mcpPort ?? null
       })
@@ -240,6 +248,8 @@ class PreviewSettingsRuntime implements SettingsRuntime {
       ...(patch.autoLaunch === undefined ? {} : { autoLaunch: patch.autoLaunch }),
       ...(patch.autoCheckUpdates === undefined ? {} : { autoCheckUpdates: patch.autoCheckUpdates }),
       ...(patch.zoom === undefined ? {} : { zoom: patch.zoom }),
+      ...(patch.uiFontSize === undefined ? {} : { uiFontSize: patch.uiFontSize }),
+      ...(patch.codeFontSize === undefined ? {} : { codeFontSize: patch.codeFontSize }),
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }

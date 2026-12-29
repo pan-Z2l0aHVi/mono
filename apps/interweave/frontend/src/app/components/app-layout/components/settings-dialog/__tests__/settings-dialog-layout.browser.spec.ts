@@ -188,7 +188,7 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
     expect(emptyRect.height).toBeGreaterThan(120)
 
     const backButton = query<HTMLElement>(host, '[data-settings-library-back]')
-    expect(backButton.getAttribute('aria-label')).toBe('返回资源库列表')
+    expect(backButton.getAttribute('aria-label')).toBe('返回上级')
     expect(query<HTMLElement>(host, '[data-settings-dialog-title]').textContent?.trim()).toBe('自动同步文件夹')
     await userEvent.click(backButton)
     await vi.waitFor(() => {

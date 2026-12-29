@@ -150,6 +150,8 @@ export class SettingsPatch {
     "autoLaunch": boolean | null;
     "autoCheckUpdates": boolean | null;
     "zoom": number | null;
+    "uiFontSize": number | null;
+    "codeFontSize": number | null;
     "mcpEnabled": boolean | null;
     "mcpPort": number | null;
 
@@ -181,6 +183,12 @@ export class SettingsPatch {
         }
         if (!("zoom" in $$source)) {
             this["zoom"] = null;
+        }
+        if (!("uiFontSize" in $$source)) {
+            this["uiFontSize"] = null;
+        }
+        if (!("codeFontSize" in $$source)) {
+            this["codeFontSize"] = null;
         }
         if (!("mcpEnabled" in $$source)) {
             this["mcpEnabled"] = null;
@@ -220,6 +228,16 @@ export class Snapshot {
      * Zoom 是界面缩放百分比，取值来自 ZoomPresets。
      */
     "zoom": number;
+
+    /**
+     * UIFontSize 是界面正文字号（px，12–18），默认 14。
+     */
+    "uiFontSize": number;
+
+    /**
+     * CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+     */
+    "codeFontSize": number;
 
     /**
      * MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
@@ -273,6 +291,12 @@ export class Snapshot {
         if (!("zoom" in $$source)) {
             this["zoom"] = 0;
         }
+        if (!("uiFontSize" in $$source)) {
+            this["uiFontSize"] = 0;
+        }
+        if (!("codeFontSize" in $$source)) {
+            this["codeFontSize"] = 0;
+        }
         if (!("mcpEnabled" in $$source)) {
             this["mcpEnabled"] = false;
         }
@@ -302,26 +326,26 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField12_0 = $$createType0;
-        const $$createField13_0 = $$createType2;
-        const $$createField14_0 = $$createType3;
-        const $$createField15_0 = $$createType4;
-        const $$createField16_0 = $$createType6;
+        const $$createField14_0 = $$createType0;
+        const $$createField15_0 = $$createType2;
+        const $$createField16_0 = $$createType3;
+        const $$createField17_0 = $$createType4;
+        const $$createField18_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField12_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField14_0($$parsedSource["warnings"]);
         }
         if ("presets" in $$parsedSource) {
-            $$parsedSource["presets"] = $$createField13_0($$parsedSource["presets"]);
+            $$parsedSource["presets"] = $$createField15_0($$parsedSource["presets"]);
         }
         if ("appearances" in $$parsedSource) {
-            $$parsedSource["appearances"] = $$createField14_0($$parsedSource["appearances"]);
+            $$parsedSource["appearances"] = $$createField16_0($$parsedSource["appearances"]);
         }
         if ("locales" in $$parsedSource) {
-            $$parsedSource["locales"] = $$createField15_0($$parsedSource["locales"]);
+            $$parsedSource["locales"] = $$createField17_0($$parsedSource["locales"]);
         }
         if ("zoomPresets" in $$parsedSource) {
-            $$parsedSource["zoomPresets"] = $$createField16_0($$parsedSource["zoomPresets"]);
+            $$parsedSource["zoomPresets"] = $$createField18_0($$parsedSource["zoomPresets"]);
         }
         return new Snapshot($$parsedSource as Partial<Snapshot>);
     }

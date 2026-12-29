@@ -602,6 +602,81 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
     ]
   },
   {
+    id: 'res-release-checklist',
+    kind: ResourceKind.ResourceKindDocument,
+    sizeBytes: 560,
+    ageSec: 10 * DAY + 22 * HOUR,
+    copy: {
+      'zh-CN': {
+        title: '发布检查清单 (release-checklist.txt)',
+        note: '纯文本格式示例，包含核心功能冒烟、跨平台核对与发布前收尾项。'
+      },
+      en: {
+        title: 'Release Checklist (release-checklist.txt)',
+        note: 'Plain text sample covering core smoke checks, cross-platform checks, and release wrap-up.'
+      }
+    },
+    tags: ['engineering'],
+    sources: [
+      {
+        id: 'src-release-checklist',
+        type: SourceType.SourceTypeFile,
+        location: '/Users/demo/Projects/interweave/docs/release-checklist.txt',
+        sampleFile: 'release-checklist.txt'
+      }
+    ]
+  },
+  {
+    id: 'res-http-server-go',
+    kind: ResourceKind.ResourceKindFile,
+    sizeBytes: 860,
+    ageSec: 10 * DAY + 23 * HOUR,
+    copy: {
+      'zh-CN': {
+        title: '轻量健康检查服务 (http_server.go)',
+        note: 'Go 标准库 HTTP 健康检查示例，用于展示 Go 语法高亮预览。'
+      },
+      en: {
+        title: 'Lightweight Health Check Server (http_server.go)',
+        note: 'Go stdlib HTTP health check sample showcasing Go syntax highlighting.'
+      }
+    },
+    tags: ['engineering', 'mcp'],
+    sources: [
+      {
+        id: 'src-http-server-go',
+        type: SourceType.SourceTypeFile,
+        location: '/Users/demo/Projects/interweave/cmd/http_server.go',
+        sampleFile: 'http_server.go'
+      }
+    ]
+  },
+  {
+    id: 'res-orbit-analyzer-py',
+    kind: ResourceKind.ResourceKindFile,
+    sizeBytes: 740,
+    ageSec: 11 * DAY,
+    copy: {
+      'zh-CN': {
+        title: '轨道动能分析脚本 (orbit_analyzer.py)',
+        note: 'Python dataclass 与类型标注示例，用于展示 Python 语法高亮预览。'
+      },
+      en: {
+        title: 'Orbital Kinetic Analyzer (orbit_analyzer.py)',
+        note: 'Python dataclass and type annotation sample showcasing Python syntax highlighting.'
+      }
+    },
+    tags: ['engineering', 'ai'],
+    sources: [
+      {
+        id: 'src-orbit-analyzer-py',
+        type: SourceType.SourceTypeFile,
+        location: '/Users/demo/Projects/interweave/scripts/orbit_analyzer.py',
+        sampleFile: 'orbit_analyzer.py'
+      }
+    ]
+  },
+  {
     id: 'res-kingfisher',
     kind: ResourceKind.ResourceKindImage,
     sizeBytes: 19456,

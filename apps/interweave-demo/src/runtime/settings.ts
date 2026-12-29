@@ -37,6 +37,8 @@ export interface SettingsPatchInput {
   autoLaunch?: boolean
   autoCheckUpdates?: boolean
   zoom?: number
+  uiFontSize?: number
+  codeFontSize?: number
   mcpEnabled?: boolean
   mcpPort?: number
 }
@@ -115,6 +117,8 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   autoLaunch: false,
   autoCheckUpdates: false,
   zoom: 100,
+  uiFontSize: 14,
+  codeFontSize: 12,
   mcpEnabled: false,
   mcpPort: 38416,
   warnings: [],
@@ -194,6 +198,8 @@ class DemoSettingsRuntime implements SettingsRuntime {
       ...(patch.autoLaunch === undefined ? {} : { autoLaunch: patch.autoLaunch }),
       ...(patch.autoCheckUpdates === undefined ? {} : { autoCheckUpdates: patch.autoCheckUpdates }),
       ...(patch.zoom === undefined ? {} : { zoom: patch.zoom }),
+      ...(patch.uiFontSize === undefined ? {} : { uiFontSize: patch.uiFontSize }),
+      ...(patch.codeFontSize === undefined ? {} : { codeFontSize: patch.codeFontSize }),
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }

@@ -6,6 +6,7 @@ import {
   bumpThumbnailVersion,
   bumpVideoThumbnailVersion,
   clearThumbnailStateForSource,
+  getBestLoadedThumbnail,
   getThumbnailVersion,
   isThumbnailBackfillAttempted,
   isThumbnailKnownCached,
@@ -13,6 +14,7 @@ import {
   markThumbnailBackfillAttempted,
   markThumbnailKnownCached,
   markThumbnailKnownFailed,
+  recordLoadedThumbnail,
   resetThumbnailState
 } from '../thumbnail-state'
 
@@ -94,5 +96,64 @@ describe('bumpVideoThumbnailVersion', () => {
     // 非视频条目不受影响
     expect(isThumbnailKnownCached('img-1', '/c.jpg')).toBe(true)
     expect(isThumbnailKnownFailed('img-2', '/d.jpg', t0 + 1)).toBe(true)
+  })
+})
+
+describe('thumbnailState loadedThumbnails', () => {
+  afterEach(() => {
+    resetThumbnailState()
+  })
+
+  it('保留同版本更高档位，忽略低档位覆盖并支持 LRU 淘汰', () => {
+    recordLoadedThumbnail('img-1', '/a.jpg', '/resource-thumbnail/img-1?size=160', 160, 0)
+    recordLoadedThumbnail('img-1', '/a.jpg', '/resource-thumbnail/img-1?size=640', 640, 0)
+    recordLoadedThumbnail('img-1', '/a.jpg', '/resource-thumbnail/img-1?size=320', 320, 0)
+
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')).toEqual({
+      url: '/resource-thumbnail/img-1?size=640',
+      width: 640,
+      version: 0
+    })
+
+    recordLoadedThumbnail('img-bad', '/bad.jpg', '/bad', Number.NaN, 0)
+    recordLoadedThumbnail('img-bad', '/bad.jpg', '/bad', Number.POSITIVE_INFINITY, 0)
+    recordLoadedThumbnail('img-bad', '/bad.jpg', '/bad', 0, 0)
+    expect(getBestLoadedThumbnail('img-bad', '/bad.jpg')).toBeNull()
+
+    for (let i = 0; i < THUMBNAIL_FAILED_MAX_ENTRIES - 1; i++) {
+      recordLoadedThumbnail(`lru-${i}`, `/${i}.jpg`, `/t/${i}?size=160`, 160, 0)
+    }
+    // 命中 img-1 将其刷新至队尾；再插入新条目达到上限溢出时应淘汰最早未访问的 lru-0，而非 img-1。
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')?.width).toBe(640)
+    recordLoadedThumbnail('lru-new', '/new.jpg', '/t/new?size=160', 160, 0)
+    expect(getBestLoadedThumbnail('lru-0', '/0.jpg')).toBeNull()
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')?.width).toBe(640)
+    expect(getBestLoadedThumbnail('lru-new', '/new.jpg')?.url).toBe('/t/new?size=160')
+  })
+
+  it('校验版本号防止旧异步回调复活，并在失败/版本递增/清理时同步移除', () => {
+    recordLoadedThumbnail('img-1', '/a.jpg', '/t/1?size=160', 160, 0)
+    bumpThumbnailVersion('img-1')
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')).toBeNull()
+
+    // 旧版本号 0 回调不得复活写入
+    recordLoadedThumbnail('img-1', '/a.jpg', '/t/1?size=640', 640, 0)
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')).toBeNull()
+
+    // 新版本号 1 可正常写入，随后 markThumbnailKnownFailed 立即清理
+    recordLoadedThumbnail('img-1', '/a.jpg', '/t/1?size=320&v=1', 320, 1)
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')?.width).toBe(320)
+    markThumbnailKnownFailed('img-1', '/a.jpg')
+    expect(getBestLoadedThumbnail('img-1', '/a.jpg')).toBeNull()
+
+    // 视频条目随 bumpVideoThumbnailVersion 在 videoTrackedKeys.clear() 前被清理
+    recordLoadedThumbnail('vid-1', '/v.mp4', '/t/v1?size=320', 320, 0, true)
+    recordLoadedThumbnail('img-keep', '/k.jpg', '/t/k?size=320', 320, 0, false)
+    bumpVideoThumbnailVersion()
+    expect(getBestLoadedThumbnail('vid-1', '/v.mp4', true)).toBeNull()
+    expect(getBestLoadedThumbnail('img-keep', '/k.jpg', false)?.width).toBe(320)
+
+    clearThumbnailStateForSource('img-keep')
+    expect(getBestLoadedThumbnail('img-keep', '/k.jpg', false)).toBeNull()
   })
 })

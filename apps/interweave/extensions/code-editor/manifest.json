@@ -3,18 +3,18 @@
   "id": "builtin.code-editor",
   "name": "代码编辑",
   "version": "0.1.0",
-  "summary": "基于 CodeMirror 6 的多语言代码编辑器",
-  "description": "基于 CodeMirror 6 的轻量代码编辑器，提供按需语法高亮、行号、明暗主题适配、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。",
+  "summary": "多语言代码编辑，高亮与自动保存",
+  "description": "轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。",
   "locales": {
     "zh-CN": {
       "name": "代码编辑",
-      "summary": "基于 CodeMirror 6 的多语言代码编辑器",
-      "description": "基于 CodeMirror 6 的轻量代码编辑器，提供按需语法高亮、行号、明暗主题适配、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。"
+      "summary": "多语言代码编辑，高亮与自动保存",
+      "description": "轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。"
     },
     "en": {
       "name": "Code Editor",
-      "summary": "Multi-language code editor powered by CodeMirror 6",
-      "description": "Lightweight CodeMirror 6 code editor with on-demand syntax highlighting, line numbers, light/dark theme syncing, auto-save, and undo/redo across common languages and config formats."
+      "summary": "Multi-language code editing with auto-save",
+      "description": "Fast, lightweight code editor with syntax highlighting, line numbers, light/dark theme syncing, auto-save, and undo/redo across common languages and config formats."
     }
   },
   "logo": "./logo.svg",
