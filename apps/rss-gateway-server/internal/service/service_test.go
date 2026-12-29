@@ -306,8 +306,7 @@ func TestGetEntries404SelfHealsStaleFeed(t *testing.T) {
 	canon, _ := norm.ParseClientSource("/heal/route")
 
 	// Case 1: Feed 10 exists initially, then is deleted in Miniflux -> 404 -> refreshed + recreated as 11 -> succeeds.
-	var mf *fakeMiniflux
-	mf = &fakeMiniflux{
+	mf := &fakeMiniflux{
 		nextID: 10,
 		feeds:  []miniflux.Feed{{ID: 10, FeedURL: canon.FeedURL, Title: "Old Feed"}},
 		entriesByID: map[int64]miniflux.EntriesPage{
@@ -354,7 +353,7 @@ func TestGetEntries404SelfHealsStaleFeed(t *testing.T) {
 		t.Fatalf("expected exactly 1 CreateFeed recreation call, got %d", mf.createCalls.Load())
 	}
 
-	// Case 2: Persistent 404 even after recreation stops after at most 1 retry (no infinite loop).
+	// Case 2: Persistent 404 returning the same feed ID stops after at most 1 retry (no infinite loop).
 	mfAlways404 := &fakeMiniflux{
 		nextID: 20,
 		feeds:  []miniflux.Feed{{ID: 20, FeedURL: canon.FeedURL}},
