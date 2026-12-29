@@ -1928,9 +1928,6 @@ importers:
         specifier: 'catalog:'
         version: 11.0.23
     devDependencies:
-      '@greypan/icons':
-        specifier: workspace:*
-        version: link:../icons
       '@greypan/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

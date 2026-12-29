@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -88,14 +89,18 @@ function makeFixture() {
       }
     })
 
+    const batchIcons = Object.fromEntries(
+      Array.from({ length: 51 }, (_, i) => [`i${i}`, { body: `<path d="M${i} 0h1v1z"/>` }])
+    )
     writeIconSet('bare', {
       icons: {
-        dot: { body: '<circle cx="8" cy="8" r="8"/>' }
+        dot: { body: '<circle cx="8" cy="8" r="8"/>' },
+        ...batchIcons
       }
     })
 
     const output = run()
-    assert.match(output, /Built 8 icons across 2 sets/)
+    assert.match(output, /Built 59 icons across 2 sets/)
     assert.match(output, /deduped 2 same-set collisions/)
     assert.match(output, /skipped 3 transformed aliases/)
 
@@ -121,11 +126,62 @@ function makeFixture() {
     assert.deepEqual(rootMod.alphaHome, alphaMod.alphaHome)
 
     const alphaDts = fs.readFileSync(path.join(fixture, 'dist/sets/alpha.d.ts'), 'utf8')
-    assert.match(alphaDts, /^import type \{ IconifyIcon \} from '@iconify\/types'/m)
-    assert.match(alphaDts, /^export declare const alphaHome: IconifyIcon$/m)
+    assert.match(alphaDts, /^import type \{ IconifyIcon as I \} from '@iconify\/types'/m)
+    assert.match(alphaDts, /^export declare const .*\balphaHome: I\b/m)
+    assert.match(alphaDts, /^export declare const .*\balphaSizedGrandchild: I\b/m)
+    assert.match(alphaDts, /^export declare const .*\balphaFlip01: I\b/m)
+    assert.doesNotMatch(alphaDts, /\balphaTurnedMid\b/)
     const rootDts = fs.readFileSync(path.join(fixture, 'dist/index.d.ts'), 'utf8')
     assert.match(rootDts, /export \* from '\.\/sets\/alpha\.js'/)
     assert.match(rootDts, /export \* from '\.\/sets\/bare\.js'/)
+
+    // 验证 DTS_EXPORTS_PER_LINE (50) 分批换行：bare 含 52 条导出（50 + 2），无尾逗号或空声明
+    const bareDtsLines = fs
+      .readFileSync(path.join(fixture, 'dist/sets/bare.d.ts'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(line => line.startsWith('export declare const '))
+    assert.equal(bareDtsLines.length, 2)
+    assert.equal(bareDtsLines[0].split(', ').length, 50)
+    assert.equal(bareDtsLines[1].split(', ').length, 2)
+    assert.doesNotMatch(bareDtsLines.join('\n'), /,\s*$|const\s*$/)
+
+    // 验证合并声明 .d.ts 可被仓根 TypeScript 严格校验解析（经 JS 入口执行兼容 Windows）
+    const requireFromHere = createRequire(import.meta.url)
+    const tscEntry = requireFromHere.resolve('typescript/bin/tsc')
+    const typesPkgDir = path.join(fixture, 'node_modules/@iconify/types')
+    fs.mkdirSync(typesPkgDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(typesPkgDir, 'package.json'),
+      JSON.stringify({ name: '@iconify/types', version: '2.0.0', types: 'index.d.ts' })
+    )
+    fs.writeFileSync(
+      path.join(typesPkgDir, 'index.d.ts'),
+      'export interface IconifyIcon { body: string; left?: number; top?: number; width?: number; height?: number }\n'
+    )
+    fs.writeFileSync(
+      path.join(fixture, 'consumer.ts'),
+      "import { alphaHome, bareDot, bareI50 } from './dist/index.js'\nimport { alphaSizedGrandchild } from './dist/sets/alpha.js'\nexport const ok: [string, number, number, string] = [alphaHome.body, alphaSizedGrandchild.width ?? 0, bareDot.height ?? 0, bareI50.body]\n"
+    )
+    fs.writeFileSync(
+      path.join(fixture, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noEmit: true,
+          module: 'NodeNext',
+          moduleResolution: 'NodeNext',
+          target: 'ES2022',
+          skipLibCheck: true
+        },
+        include: ['consumer.ts']
+      })
+    )
+    execFileSync(process.execPath, [tscEntry, '--noEmit', '-p', path.join(fixture, 'tsconfig.json')], {
+      cwd: fixture,
+      encoding: 'utf8',
+      stdio: 'pipe'
+    })
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true })
   }

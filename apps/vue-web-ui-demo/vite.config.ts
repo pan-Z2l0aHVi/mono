@@ -1,18 +1,17 @@
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
   devHttpsPlugin,
-  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
   testPorts,
-  vendorCodeSplittingGroups,
-  withoutIconOptimizeDeps
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -141,7 +140,7 @@ export default defineConfig(({ command, mode }) => {
       // strictPort 一起给出：本应用顶层 `server.host` 是 `true`，不显式钉回 loopback 时测试服务器
       // 会跟着绑通配地址。分配表与偏移见 docs/agents/build.md「浏览器测试端口与本地 HTTPS」。
       testPorts({ project: 'vue-web-ui-demo', testName: 'browser' }),
-      iconsSubpathPlugin(),
+      iconsDevPlugin(),
       wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
       // 文档：markdown 是唯一来源，dev 与 build 都由这个插件生成 `src/generated/**`。
       // 生成物同样受版本控制，测试档只判不改（不一致就让这次的测试红）；CI 在 Build 步之前还经

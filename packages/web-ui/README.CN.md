@@ -193,6 +193,8 @@ export default defineConfig({
 })
 ```
 
+> 在 Vite 中搭配 `@greypan/icons` 使用时，请参见[其他导出入口](#其他导出入口)接入 `iconsDevPlugin()` 与 `withoutIconOptimizeDeps()`。
+
 ### Vue
 
 #### Vue 3.5 及以上
@@ -305,6 +307,8 @@ export default defineConfig({
   ]
 })
 ```
+
+> 在 Vite 中搭配 `@greypan/icons` 使用时，请参见[其他导出入口](#其他导出入口)接入 `iconsDevPlugin()` 与 `withoutIconOptimizeDeps()`。
 
 组件的属性、事件及完整示例见对应文档，例如 [Button](./docs/button.CN.md) 和 [Input](./docs/input.CN.md)。
 

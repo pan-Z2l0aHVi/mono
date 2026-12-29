@@ -13,14 +13,6 @@ export {
   type BuildEnv
 } from './defaults'
 export { devHttpsPlugin, resolveDevCertDir, type DevHttpsOptions } from './dev-https'
-export {
-  iconsSubpathPlugin,
-  rewriteIconsToVirtualModules,
-  VIRTUAL_ICON_PREFIX,
-  withoutIconOptimizeDeps,
-  type IconsSubpathPlugin,
-  type IconsSubpathPluginOptions
-} from './icons-subpath'
 export { testPorts, type TestPortsPluginOptions } from './ports'
 export { preloadChunksPlugin, type PreloadChunksOptions } from './preload-chunks'
 export {

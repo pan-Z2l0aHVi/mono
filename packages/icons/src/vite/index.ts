@@ -24,20 +24,18 @@ interface MinimalModuleNode {
   id: string | null
 }
 
-interface MinimalModuleGraph {
-  idToModuleMap?: Map<string, MinimalModuleNode>
-  invalidateModule?: (mod: MinimalModuleNode) => void
+interface MinimalModuleGraph<M extends MinimalModuleNode = MinimalModuleNode> {
+  idToModuleMap?: ReadonlyMap<string, M>
+  invalidateModule?(mod: M): void
 }
 
-interface MinimalEnvironment {
-  moduleGraph?: MinimalModuleGraph
+interface MinimalEnvironment<M extends MinimalModuleNode = MinimalModuleNode> {
+  moduleGraph?: MinimalModuleGraph<M>
 }
 
 interface HotUpdateContext {
   file: string
-  server: {
-    environments?: Record<string, MinimalEnvironment>
-  }
+  type?: 'create' | 'update' | 'delete'
 }
 
 /**
@@ -48,10 +46,14 @@ export interface IconsDevPlugin {
   name: string
   apply: 'serve'
   enforce: 'pre'
+  config?(): { optimizeDeps: { exclude: string[] } }
   configResolved(config: { root: string }): void
   resolveId(source: string): string | null
   load(id: string): { code: string; map: { mappings: '' } } | null
-  hotUpdate(ctx: HotUpdateContext): MinimalModuleNode[] | undefined
+  hotUpdate<M extends MinimalModuleNode = MinimalModuleNode>(
+    this: { environment: MinimalEnvironment<M> },
+    ctx: HotUpdateContext
+  ): M[] | undefined
   transform(code: string, id: string): { code: string; map: null } | null
 }
 
@@ -64,6 +66,11 @@ const RESERVED_SUBPATHS = new Set(['vite'])
 const NON_SCRIPT_QUERY_RE = /(?:^|&)(?:raw|url|worker|sharedworker)(?:=|&|$)/
 const TRANSFORM_EXT_RE = /\.(?:[cm]?js|[cm]?ts|tsx|jsx|vue)$/
 const EXPORT_LINE_RE = /^export const ([a-zA-Z_$][a-zA-Z0-9_$]*) = /
+const WINDOWS_DRIVE_RE = /^[a-zA-Z]:\//
+const DTS_DECL_LINE_RE = /^export declare const (.+)$/gm
+const DTS_EXPORT_NAME_RE = /(?:^|,\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)\s*:\s*(?:IconifyIcon|I)(?=\s*(?:,|;|$))/g
+const LINE_COMMENT_RE = /(?:^|[^:])\/\//
+const BLOCK_COMMENT_CONT_RE = /^\s*\*/
 
 function normalizePosixPath(value: string): string {
   const normalized = value.replaceAll('\\', '/')
@@ -79,8 +86,12 @@ function tryRealpath(targetPath: string): string | null {
 }
 
 function isPathInsideDir(filePath: string, dirPath: string): boolean {
-  const normalizedFile = normalizePosixPath(filePath)
-  const normalizedDir = normalizePosixPath(dirPath)
+  let normalizedFile = normalizePosixPath(filePath)
+  let normalizedDir = normalizePosixPath(dirPath)
+  if (process.platform === 'win32' || WINDOWS_DRIVE_RE.test(normalizedFile) || WINDOWS_DRIVE_RE.test(normalizedDir)) {
+    normalizedFile = normalizedFile.toLowerCase()
+    normalizedDir = normalizedDir.toLowerCase()
+  }
   return normalizedFile === normalizedDir || normalizedFile.startsWith(`${normalizedDir}/`)
 }
 
@@ -186,8 +197,12 @@ function loadSetExportsFromDts(setsDir: string, setName: string, cache: Map<stri
   const dtsPath = path.join(setsDir, `${setName}.d.ts`)
   if (fs.existsSync(dtsPath)) {
     const content = fs.readFileSync(dtsPath, 'utf8')
-    for (const match of content.matchAll(/^export declare const ([a-zA-Z_$][a-zA-Z0-9_$]*):/gm)) {
-      cached.add(match[1])
+    for (const lineMatch of content.matchAll(DTS_DECL_LINE_RE)) {
+      const declBody = lineMatch[1]
+      if (!declBody) continue
+      for (const match of declBody.matchAll(DTS_EXPORT_NAME_RE)) {
+        cached.add(match[1])
+      }
     }
   }
   cache.set(setName, cached)
@@ -226,7 +241,9 @@ function parseVirtualIconTarget(raw: string, prefix: string, sep: string): { set
 function isMatchInsideLineCommentOrMember(code: string, matchIndex: number): boolean {
   const lineStart = code.lastIndexOf('\n', matchIndex - 1) + 1
   const beforeOnLine = code.slice(lineStart, matchIndex)
-  if (beforeOnLine.includes('//')) return true
+  if (LINE_COMMENT_RE.test(beforeOnLine)) return true
+  if (BLOCK_COMMENT_CONT_RE.test(beforeOnLine)) return true
+  if (beforeOnLine.lastIndexOf('/*') > beforeOnLine.lastIndexOf('*/')) return true
   const trimmedBefore = code.slice(0, matchIndex).trimEnd()
   if (trimmedBefore.endsWith('.')) return true
   return false
@@ -252,6 +269,9 @@ export function withoutIconOptimizeDeps(entries: readonly string[]): string[] {
  * 10–15 MB 的整集模块及 Vite 8 兜底内联 SourceMap（实测放大 5–6.5×）。
  *
  * 仅在 `serve`（dev 与 test）生效；生产构建由 Rolldown 原生 tree-shaking 裁剪。
+ * 边界说明：本实现保持零运行时依赖，仅针对静态具名 `import { ... } from '@greypan/icons[/<set>]'`，
+ * 不解析完整 JS AST（不支持无前导 `*` 的多行块注释/多行模板字符串或正则字面量内含裸导入文本，
+ * 亦不改写 `export { ... } from` re-export）。
  */
 export function rewriteIconsToVirtualModules(
   code: string,
@@ -378,24 +398,37 @@ export function iconsDevPlugin(options: IconsDevPluginOptions = {}): IconsDevPlu
     initialized = true
   }
 
+  function resolveNearestAncestorRealpath(targetPath: string): string | null {
+    const tail: string[] = []
+    let current = path.resolve(targetPath)
+    while (true) {
+      const real = tryRealpath(current)
+      if (real) {
+        return tail.length === 0 ? real : path.join(real, ...tail.reverse())
+      }
+      const parent = path.dirname(current)
+      if (parent === current) return null
+      tail.push(path.basename(current))
+      current = parent
+    }
+  }
+
   function isInsideSetsDir(filePath: string): boolean {
     if (!setsDir || !realSetsDir) return false
     if (isPathInsideDir(filePath, setsDir) || isPathInsideDir(filePath, realSetsDir)) return true
-    const realFile = tryRealpath(filePath)
-    if (realFile) {
-      return isPathInsideDir(realFile, setsDir) || isPathInsideDir(realFile, realSetsDir)
-    }
-    // 文件已被 unlink（如原子目录切换瞬间）时，回退对父目录做 realpath（兼容 macOS /var -> /private/var）。
-    const realParent = tryRealpath(path.dirname(filePath))
-    if (!realParent) return false
-    const resolvedFromParent = path.join(realParent, path.basename(filePath))
-    return isPathInsideDir(resolvedFromParent, setsDir) || isPathInsideDir(resolvedFromParent, realSetsDir)
+    const resolved = resolveNearestAncestorRealpath(filePath)
+    if (!resolved) return false
+    return isPathInsideDir(resolved, setsDir) || isPathInsideDir(resolved, realSetsDir)
   }
 
   return {
     name: 'greypan:icons-dev',
     apply: 'serve',
     enforce: 'pre',
+    config() {
+      // 阻止 Vite dev dep scanner 扫描并预打包整集 `@greypan/icons` / `@greypan/icons/*`。
+      return { optimizeDeps: { exclude: ['@greypan/icons'] } }
+    },
     configResolved(config) {
       resolvedRoot = config.root
       if (!options.setsDir && !options.root) {
@@ -440,32 +473,32 @@ export function iconsDevPlugin(options: IconsDevPluginOptions = {}): IconsDevPlu
       const setName = path.basename(filePath, '.js')
       if (!SET_NAME_RE.test(setName)) return
 
-      // 原子目录切换会先 unlink 再 add；仅在目标文件当前可读并成功刷新缓存后再失效模块图。
-      let refreshed = false
-      if (tryRealpath(filePath)) {
-        try {
-          const nextMap = loadSetModuleLines(realSetsDir, setName)
-          const nextPrefixes = readSetPrefixes(realSetsDir)
-          setCache.set(setName, nextMap)
-          exportCache.delete(setName)
-          if (nextPrefixes.length > 0) prefixes = nextPrefixes
-          refreshed = true
-        } catch {
-          // 瞬态切换失败时保留旧缓存
+      // 两阶段目录切换会短暂 unlink；仅非 delete 的瞬态不可读保留旧缓存并短路。
+      const isDelete = ctx.type === 'delete'
+      if (!isDelete && !tryRealpath(filePath)) return []
+
+      // 解耦缓存驱逐与当前 environment 模块图失效，避免 client/ssr 顺序调用时后一环境漏失效。
+      setCache.delete(setName)
+      exportCache.delete(setName)
+      try {
+        prefixes = readSetPrefixes(realSetsDir)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          prefixes = []
+        } else {
+          throw error
         }
       }
-      if (!refreshed) return []
+
+      const graph = this.environment.moduleGraph
+      if (!graph?.idToModuleMap || !graph.invalidateModule) return []
 
       const idPrefix = `${RESOLVED_ICON_PREFIX}${setName}:`
-      const invalidated: MinimalModuleNode[] = []
-      for (const environment of Object.values(ctx.server.environments ?? {})) {
-        const graph = environment.moduleGraph
-        if (!graph?.idToModuleMap || !graph.invalidateModule) continue
-        for (const [modId, mod] of graph.idToModuleMap) {
-          if (modId.startsWith(idPrefix)) {
-            graph.invalidateModule(mod)
-            invalidated.push(mod)
-          }
+      const invalidated: typeof graph.idToModuleMap extends ReadonlyMap<string, infer M> ? M[] : never = []
+      for (const [modId, mod] of graph.idToModuleMap) {
+        if (modId.startsWith(idPrefix)) {
+          graph.invalidateModule(mod)
+          invalidated.push(mod)
         }
       }
       return invalidated
@@ -479,12 +512,12 @@ export function iconsDevPlugin(options: IconsDevPluginOptions = {}): IconsDevPlu
 
       const normalizedPath = normalizePosixPath(filePath)
       if (!TRANSFORM_EXT_RE.test(normalizedPath)) return null
+      if (normalizedPath.endsWith('.vue') && query) {
+        const typeParam = new URLSearchParams(query).get('type')
+        if (typeParam !== null && typeParam !== 'script') return null
+      }
       if (isExternalNodeModule(normalizedPath) && !shouldIncludeId(normalizedPath, options.include)) return null
-      if (
-        normalizedPath.includes('/@greypan/icons/dist/') ||
-        normalizedPath.includes('/packages/icons/dist/') ||
-        normalizedPath.includes('/packages/monorepo-kit/dist/')
-      ) {
+      if (normalizedPath.includes('/@greypan/icons/dist/') || normalizedPath.includes('/packages/icons/dist/')) {
         return null
       }
 

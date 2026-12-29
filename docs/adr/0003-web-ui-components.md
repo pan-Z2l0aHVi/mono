@@ -54,7 +54,7 @@ slot-trigger 组件（popover、dropdown、collapse）把 `aria-expanded` / `ari
 
 ## 4. Icon 系统
 
-独立包 `@greypan/icons`（`packages/icons`）在构建期全量读取 `devDependencies` 中的 `@iconify-json/*` 数据包，直接输出按集拆分的 `dist/sets/<set>.{js,d.ts}` 与根入口 `dist/index.{js,d.ts}`（产物不入库 Git，带完整类型并支持按单图标 Tree Shaking），不引入 `iconify-icon` 运行时依赖；`@greypan/web-ui` 通过常规依赖消费该包。
+独立包 `@greypan/icons`（`packages/icons`）在构建期全量读取 `devDependencies` 中的 `@iconify-json/*` 数据包，直接输出按集拆分的 `dist/sets/<set>.{js,d.ts}` 与根入口 `dist/index.{js,d.ts}`（产物不入库 Git，带完整类型并支持按单图标 Tree Shaking），不引入 `iconify-icon` 运行时依赖；`@greypan/web-ui` 通过常规依赖消费该包。此外，`@greypan/icons` 提供可选零运行时依赖子入口 `@greypan/icons/vite`（`iconsDevPlugin`、`withoutIconOptimizeDeps`，`peerDependencies.vite >= 6.0.0`，仅 `serve` 生效），在 Vite 开发期将静态命名导入改写为单图标虚拟模块并返回空 sourcemap。
 
 ## 5. 契约验证
 

@@ -193,6 +193,8 @@ export default defineConfig({
 })
 ```
 
+> Using `@greypan/icons` with Vite? See [Additional exports](#additional-exports) for `iconsDevPlugin()` and `withoutIconOptimizeDeps()`.
+
 ### Vue
 
 #### Vue 3.5 and later
@@ -305,6 +307,8 @@ export default defineConfig({
   ]
 })
 ```
+
+> Using `@greypan/icons` with Vite? See [Additional exports](#additional-exports) for `iconsDevPlugin()` and `withoutIconOptimizeDeps()`.
 
 For properties, events, and complete examples, see the component documentation, such as [Button](./docs/button.md) and [Input](./docs/input.md).
 

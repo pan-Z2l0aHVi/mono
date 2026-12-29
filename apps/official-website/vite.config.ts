@@ -4,16 +4,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
 import {
   baseTestConfig,
-  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
   testPorts,
-  vendorCodeSplittingGroups,
-  withoutIconOptimizeDeps
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -204,7 +203,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       testPorts({ project: 'official-website', testName: 'browser' }),
-      iconsSubpathPlugin(),
+      iconsDevPlugin(),
       siblingDemoStaticMountPlugin(SIBLING_DEMO_MOUNTS),
       wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
       tanstackRouter({

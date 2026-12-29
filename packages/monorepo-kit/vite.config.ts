@@ -33,10 +33,6 @@ export default {
         'vite/index': resolve(import.meta.dirname, 'src/vite/index.ts')
       },
       clean: true,
-      // 禁止将 @greypan/icons/vite 内联进 monorepo-kit，避免 import.meta.dirname/../sets 指错目录。
-      deps: {
-        neverBundle: ['@greypan/icons/vite']
-      },
       tsconfig: './tsconfig.node.json'
     },
     {
