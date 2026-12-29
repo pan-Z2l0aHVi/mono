@@ -1,6 +1,6 @@
 ---
 name: greypan-ui
-description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`、`web-ui-*`）页面的 CSS 变量、框架接入、组件组合、弹窗抽屉写法和样式细节。代码或需求出现这些名字时调用。
+description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`、`web-ui-*`）页面的 CSS 变量、框架接入、组件组合、弹窗抽屉、交互加载与样式细节。代码或需求出现这些名字时调用。
 ---
 
 # greypan-ui
@@ -45,4 +45,5 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 - 接入 Vite（`unpluginWebComponents` 顺序、`@greypan/icons` 子路径导入与 `@greypan/icons/vite` `iconsDevPlugin` / `withoutIconOptimizeDeps`）、Vue 3 动态布尔与 `shouldSetAsProp`、React 19+ `aria*` ref 与事件、`<web-ui-theme>` ShadowRoot 内挂载第三方库（如 CodeMirror 6），或 `web-ui-layout[mobile]` 与 `portal` 作用域时，读 [`references/framework-integration.md`](./references/framework-integration.md)。
 - 写输入框前后缀按钮、隐藏焦点框时补 `--wui-color-caret`、`button-group`、`tooltip`、`badge` 配图标按钮、展开式搜索框、`select[icon]`、`dropdown`、`popover` 触发器，或 `collapse`、`segmented`、`editable-text` 组合时，读 [`references/component-composition.md`](./references/component-composition.md)。
 - 写受控 `Dialog`、`Drawer`（含 `slot="header"`、危险行防焦点框裁切、模态内 `toast`）、分组卡片、移动端底部抽屉、`ContextMenu`，或处理焦点框覆盖与动画防闪时，读 [`references/overlay-recipes.md`](./references/overlay-recipes.md)。
-- 调整嵌套圆角、四边留白、滚动边缘对齐、标题对齐、防高度跳动、异步切换防闪烁、按钮变体选择、展开态样式、`web-ui-svg-draw-lines` 或鼠标指针样式时，读 [`references/layout-and-polish.md`](./references/layout-and-polish.md)。
+- 调整嵌套圆角、四边留白、滚动边缘对齐、标题对齐、防高度跳动、按钮变体选择、展开态样式、`web-ui-svg-draw-lines` 或鼠标指针样式时，读 [`references/layout-and-polish.md`](./references/layout-and-polish.md)。
+- 处理缓存回显、分区渐进加载、`loading` 防闪烁与防重入、乐观更新、撤回 `toast` 与确认弹窗分流、就地编辑边界或图像按需引用时，读 [`references/interaction-patterns.md`](./references/interaction-patterns.md)。
