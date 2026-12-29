@@ -582,7 +582,12 @@ describe('AddDialog', () => {
   })
 
   it('图片项按队列顺序打开预览，桌面启用 toolbar 且非图片项不响应', async () => {
-    const first = queueItem({ id: 'first', title: '第一张', location: '/tmp/first.png' })
+    const first = queueItem({
+      id: 'first',
+      title: '第一张',
+      location: '/tmp/first.png',
+      thumbnailUrl: '/pending-resource-media/first-thumb'
+    })
     const video = queueItem({
       id: 'video',
       resourceKind: ResourceKind.ResourceKindVideo,
@@ -620,7 +625,11 @@ describe('AddDialog', () => {
       expect(openPreview).toHaveBeenCalledOnce()
       expect(openPreview).toHaveBeenCalledWith({
         images: [
-          { src: '/pending-resource-media/opaque-token', alt: '第一张' },
+          {
+            src: '/pending-resource-media/opaque-token',
+            alt: '第一张',
+            placeholder: '/pending-resource-media/first-thumb'
+          },
           { src: '/pending-resource-media/second-token', alt: '第二张' }
         ],
         index: 1,

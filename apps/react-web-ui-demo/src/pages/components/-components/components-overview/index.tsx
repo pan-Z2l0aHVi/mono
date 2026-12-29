@@ -54,9 +54,22 @@ const gradientImage = (label: string, from: string, to: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="960" height="640" fill="url(#g)"/><text x="480" y="336" fill="#fff" font-family="sans-serif" font-size="64" text-anchor="middle">${label}</text></svg>`
   )}`
 
+const gradientPlaceholder = (from: string, to: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="96" height="64" fill="url(#g)"/></svg>`
+  )}`
+
 const PREVIEW_IMAGES = [
-  { src: gradientImage('01', '#0a84ff', '#5e5ce6'), alt: 'Preview 1' },
-  { src: gradientImage('02', '#30d158', '#0a84ff'), alt: 'Preview 2' }
+  {
+    src: gradientImage('01', '#0a84ff', '#5e5ce6'),
+    alt: 'Preview 1',
+    placeholder: gradientPlaceholder('#0a84ff', '#5e5ce6')
+  },
+  {
+    src: gradientImage('02', '#30d158', '#0a84ff'),
+    alt: 'Preview 2',
+    placeholder: gradientPlaceholder('#30d158', '#0a84ff')
+  }
 ]
 
 const GROUPED_CARD_VALUE = '6222021234567890'

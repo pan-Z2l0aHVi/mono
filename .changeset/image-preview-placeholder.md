@@ -2,4 +2,4 @@
 '@greypan/web-ui': minor
 ---
 
-`imagePreview` 的 `images` 项新增可选 `placeholder`：原图加载完成前先展示占位图（如缩略图），原图就绪后淡入覆盖。
+Support optional `placeholder`, `width`, and `height` fields on `ImagePreviewItem` so thumbnails can display immediately while the full image loads and fade away after it finishes.

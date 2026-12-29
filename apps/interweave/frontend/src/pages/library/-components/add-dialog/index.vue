@@ -221,7 +221,10 @@ function openImagePreview(item: LibraryQueueItem, event: Event) {
   const entries = props.queue.flatMap(candidate => {
     if (candidate.resourceKind !== ResourceKind.ResourceKindImage) return []
     const mediaUrl = itemMediaUrl(candidate)
-    return mediaUrl ? [{ item: candidate, image: { src: mediaUrl, alt: candidate.title } }] : []
+    const placeholder = itemThumbnailUrl(candidate)
+    return mediaUrl
+      ? [{ item: candidate, image: { src: mediaUrl, alt: candidate.title, ...(placeholder ? { placeholder } : {}) } }]
+      : []
   })
   const index = entries.findIndex(candidate => candidate.item.id === item.id)
   if (index < 0) return

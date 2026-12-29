@@ -29,6 +29,13 @@ export interface ImagePreviewItem {
    * 适用于从 thumbnail 触发原图预览。占位图仅作视觉过渡（aria-hidden），不参与缩放/手势。
    */
   placeholder?: string
+  /**
+   * 原图固有像素宽度（可选）。与 `height` 同时提供且均为正有限数时，占位图按 `min(原图, 舞台)`
+   * 精确对齐渲染框，避免小于视口的原图在加载前后发生尺寸跳变。
+   */
+  width?: number
+  /** 原图固有像素高度（可选），须与 `width` 同时提供且均为正有限数。 */
+  height?: number
 }
 
 /** imagePreview 的无障碍名成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0003）。 */
@@ -334,6 +341,22 @@ class WebUiImagePreview extends LitElement {
 
   private _renderPlaceholder(item: ImagePreviewItem) {
     if (!item.placeholder) return nothing
+    const hasDimensions =
+      typeof item.width === 'number' &&
+      Number.isFinite(item.width) &&
+      item.width > 0 &&
+      typeof item.height === 'number' &&
+      Number.isFinite(item.height) &&
+      item.height > 0
+    const placeholderStyle = hasDimensions
+      ? {
+          width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width! / item.height!}))`,
+          height: 'auto',
+          maxWidth: '100%',
+          maxHeight: '100%',
+          aspectRatio: `${item.width} / ${item.height}`
+        }
+      : {}
     return html`<img
       class=${classMap({
         'wui-image-preview-placeholder': true,
@@ -343,6 +366,7 @@ class WebUiImagePreview extends LitElement {
       alt=""
       aria-hidden="true"
       draggable="false"
+      style=${styleMap(placeholderStyle)}
     />`
   }
 
@@ -574,7 +598,9 @@ export function imagePreview(options: ImagePreviewOptions): ImagePreviewHandle {
   const images = (options.images ?? []).map(item => ({
     src: item.src,
     alt: item.alt ?? '',
-    placeholder: item.placeholder
+    ...(item.placeholder !== undefined ? { placeholder: item.placeholder } : {}),
+    ...(item.width !== undefined ? { width: item.width } : {}),
+    ...(item.height !== undefined ? { height: item.height } : {})
   }))
   if (images.length === 0) {
     throw new Error('[web-ui-image-preview] imagePreview requires at least one image')

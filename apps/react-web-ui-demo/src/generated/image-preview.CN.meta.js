@@ -49,7 +49,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>images</code>" },
-      { label: 'td', content: "图片列表，至少一项；每项为 <code>{ src, alt? }</code>。" },
+      { label: 'td', content: "图片列表，至少一项；每项为 <code>{ src, alt?, placeholder?, width?, height? }</code>。<code>placeholder</code> 为可选占位图（如缩略图）URL，原图加载完成前先展示，就绪后淡入覆盖；同时提供正有限数 <code>width</code> 与 <code>height</code>（原图固有像素宽高）时，占位图按 <code>min(原图, 舞台)</code> 精确对齐渲染框，避免小原图跳变。" },
       { label: 'td', content: "<code>ImagePreviewItem[]</code>" },
       { label: 'td', content: "—" }
       ]
