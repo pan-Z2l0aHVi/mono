@@ -1,4 +1,5 @@
 {
   "extends": "@greypan/tsconfig/node.json",
-  "include": ["scripts/**/*"]
+  "include": ["scripts/**/*", "src/vite/**/*", "vite.config.ts"],
+  "exclude": ["src/**/__tests__/**/*"]
 }

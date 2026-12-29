@@ -40,6 +40,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite/index.js"
+    },
     "./*": {
       "types": "./dist/sets/*.d.ts",
       "import": "./dist/sets/*.js"
@@ -51,10 +55,19 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "node --experimental-strip-types scripts/build-icons.ts"
+    "build": "node --experimental-strip-types scripts/build-icons.ts && vp pack",
+    "test": "vp test run"
   },
   "dependencies": {
     "@iconify/types": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": ">=6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@greypan/tsconfig": "workspace:*",

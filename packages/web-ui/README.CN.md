@@ -345,7 +345,18 @@ import '@greypan/web-ui/classes.css'
 
 - **`@greypan/web-ui/vite`**：导出 Vite `optimizeDeps.include` 所需的 `webUiOptimizeDeps`，以及适用于 Vite 8+（Rolldown）`output.codeSplitting.groups` 的 `webUiCodeSplittingGroups()`。
 
-需要配合 `<web-ui-icon>` 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 `@greypan/icons`。
+需要配合 `<web-ui-icon>` 使用内置可按需 Tree Shaking 图标数据时，请安装独立包 `@greypan/icons`。在 pnpm 等严格依赖解析环境下，接入 `@greypan/icons/vite` 前需在项目 `dependencies`/`devDependencies` 中直接声明 `@greypan/icons`（`>=0.2.0`）：
+
+```ts
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  optimizeDeps: { include: [...withoutIconOptimizeDeps(webUiOptimizeDeps)] },
+  plugins: [iconsDevPlugin()]
+})
+```
 
 ## Agent Skill
 

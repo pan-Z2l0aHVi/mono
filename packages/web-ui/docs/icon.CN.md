@@ -8,10 +8,10 @@
 
 ### 基础用法
 
-从 `@greypan/icons` 导入图标对象，并通过 `icon` property 传入。
+从按图标集拆分的子路径（如 `@greypan/icons/lucide`）导入图标对象，并通过 `icon` property 传入。
 
 ```tsx
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -52,7 +52,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -111,7 +111,7 @@ const clock = {
 通过 `size`（像素，默认 `16`）按资产自身 viewBox 等比缩放图标。
 
 ```tsx
-import { lucideStar } from '@greypan/icons'
+import { lucideStar } from '@greypan/icons/lucide'
 
 const sizes = [14, 18, 24, 32]
 
@@ -140,7 +140,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideStar } from '@greypan/icons'
+import { lucideStar } from '@greypan/icons/lucide'
 
 const sizes = [14, 18, 24, 32]
 </script>
@@ -151,7 +151,7 @@ const sizes = [14, 18, 24, 32]
 通过 `color` 属性、`--wui-icon-color` 变量或继承文字颜色来设置图标配色。
 
 ```tsx
-import { lucideHeart } from '@greypan/icons'
+import { lucideHeart } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -182,7 +182,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideHeart } from '@greypan/icons'
+import { lucideHeart } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -191,7 +191,7 @@ import { lucideHeart } from '@greypan/icons'
 开启 `spin` 为图标添加无限循环旋转动画，常用于加载指示。
 
 ```tsx
-import { lucideLoaderCircle } from '@greypan/icons'
+import { lucideLoaderCircle } from '@greypan/icons/lucide'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -217,7 +217,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLoaderCircle } from '@greypan/icons'
+import { lucideLoaderCircle } from '@greypan/icons/lucide'
 import { ref } from 'vue'
 
 const spinning = ref(true)
@@ -229,7 +229,7 @@ const spinning = ref(true)
 在 `<web-ui-button>` 的 `prefix` / `suffix` 插槽中使用图标，或搭配 `aria-label` 构成纯图标按钮。
 
 ```tsx
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -268,7 +268,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -311,3 +311,7 @@ import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
 ### 自定义图标被裁切或偏移怎么排查？
 
 SVG 的 `viewBox` 取自 `IconifyIcon` 对象的 `left` / `top` / `width` / `height`，缺省为 `0 0 16 16`。手写图标对象时，请确保 `width` 与 `height` 与 SVG 路径的真实坐标系一致。
+
+### 使用 `@greypan/icons` 后 Vite dev 启动变慢怎么办？
+
+Vite dev 默认以未打包 ESM 下发整个图标集模块，在 Vite 8 下还会叠加兜底内联 sourcemap 放大体积。推荐始终使用按图标集子路径导入（如 `@greypan/icons/lucide`），并在 `vite.config.ts` 中配合 `@greypan/icons/vite` 的 `iconsDevPlugin()` 与 `withoutIconOptimizeDeps()`（要求 `vite >= 6.0.0`，仅 `serve` 阶段生效，生产构建由 Rolldown/Rollup 原生 Tree Shaking）。

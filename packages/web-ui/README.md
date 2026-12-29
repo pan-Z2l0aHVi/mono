@@ -345,7 +345,18 @@ All JavaScript entry points (`@greypan/web-ui`, `@greypan/web-ui/components/*`, 
 
 - **`@greypan/web-ui/vite`**: Exports `webUiOptimizeDeps` for Vite `optimizeDeps.include` and `webUiCodeSplittingGroups()` for Rolldown `output.codeSplitting.groups` on Vite 8+.
 
-For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install the standalone `@greypan/icons` package.
+For tree-shakeable built-in icon definitions to pass to `<web-ui-icon>`, install the standalone `@greypan/icons` package. Under strict package managers such as pnpm, declare `@greypan/icons` (`>=0.2.0`) directly in your project's `dependencies`/`devDependencies` before importing `@greypan/icons/vite`:
+
+```ts
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  optimizeDeps: { include: [...withoutIconOptimizeDeps(webUiOptimizeDeps)] },
+  plugins: [iconsDevPlugin()]
+})
+```
 
 ## Agent Skill
 

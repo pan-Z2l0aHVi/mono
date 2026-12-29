@@ -2,7 +2,7 @@ import '@/components/button'
 import '@/components/drawer'
 import '@/components/icon'
 
-import { iconmindSidebarOutlineRegular } from '@greypan/icons/iconmind'
+import type { IconifyIcon } from '@iconify/types'
 import { html, LitElement, nothing, type PropertyValues, unsafeCSS } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { classMap } from 'lit/directives/class-map.js'
@@ -19,6 +19,13 @@ import { defineVisibleAreaTracker, VisibleAreaController } from '@/shared/visibl
 import { HeaderGlowScrollController } from './header-glow-scroll'
 import { SidebarResizer } from './sidebar-resizer'
 import style from './style.css?inline'
+
+// Derived from @iconify-json/iconmind (MIT): sidebar-outline-regular
+const SIDEBAR_TOGGLE_ICON: IconifyIcon = {
+  body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14 4h5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3H5a3 3 0 0 1 -3 -3V7a3 3 0 0 1 3 -3h5"/><path d="M9 4v16"/></g>',
+  width: 24,
+  height: 24
+}
 
 /**
  * Layout 组件 - 提供页面布局框架，支持 collapsible sidebar 与无 sidebar 模式
@@ -147,13 +154,12 @@ export class WebUiLayout extends LitElement {
   mobile = false
 
   /*
-   * 两侧 Toggle 用同一枚 codex:sidebar。它的 24 画布自带约 5px 内缩（主体 14×14），
-   * 16px 会读成比同尺寸满幅图标小一档，所以显式抬到 18px：主体约 12px、描边 1.5px，
-   * 与 36px icon button 里的其它图标同一视觉量级（checkbox 的 codex:check 同样用 18）。
-   * 图形不带方向语义，故不再按 collapse 状态镜像翻转——镜像后分隔线跑到右侧，
-   * 会被读成「右侧栏」（移动端那枚原本就是静态的）。
+   * 两侧 Toggle 共用同一枚内联的 iconmind:sidebar-outline-regular（MIT）图标：
+   * 它的 24 画布自带约 5px 内缩（主体 14×14），16px 会读成比同尺寸满幅图标小一档，
+   * 所以显式抬到 18px。图形不带方向语义，故不再按 collapse 状态镜像翻转——镜像后
+   * 分隔线跑到右侧，会被读成「右侧栏」（移动端那枚原本就是静态的）。
    */
-  private readonly _sidebarToggleIcon = html`<web-ui-icon .icon=${iconmindSidebarOutlineRegular}></web-ui-icon>`
+  private readonly _sidebarToggleIcon = html`<web-ui-icon .icon=${SIDEBAR_TOGGLE_ICON}></web-ui-icon>`
 
   private readonly _visibleBanner = defineVisibleAreaTracker({
     onVisibleAreaChange: area => {

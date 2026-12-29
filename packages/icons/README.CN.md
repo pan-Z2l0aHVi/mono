@@ -27,6 +27,31 @@ import { lucideSearch } from '@greypan/icons/lucide'
 <web-ui-icon icon={lucideSearch}></web-ui-icon>
 ```
 
+## Vite 开发性能优化（`@greypan/icons/vite`）
+
+Vite dev 采用未打包 ESM，直接请求单个图标会向浏览器下发整个图标集模块（如 `fluent`、`iconmind` 等大型集合可达 10–15 MB）；在 Vite 8 下，若响应缺少显式空 sourcemap，还会触发兜底 `MagicString` 内联 sourcemap，使实际传输体积膨胀 5–6.5×。
+
+推荐在 Vite 项目中接入零额外运行时依赖的 `@greypan/icons/vite`（需 `vite >= 6.0.0`，仅 `apply: 'serve'` 生效，生产构建仍由 Rolldown/Rollup 原生 Tree Shaking 裁剪）：
+
+```ts
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  optimizeDeps: {
+    // 移除 @greypan/icons 相关条目，避免 Vite 预打包整集图标
+    include: [...withoutIconOptimizeDeps(webUiOptimizeDeps)]
+  },
+  plugins: [iconsDevPlugin()]
+})
+```
+
+- `iconsDevPlugin({ setsDir?, root?, include? })` 将 `@greypan/icons` 与 `@greypan/icons/<set>` 静态命名导入改写为单图标虚拟模块，并返回 `{ map: { mappings: '' } }` 短路 Vite 8 兜底 sourcemap。
+- `withoutIconOptimizeDeps(entries)` 用于从 `optimizeDeps.include` 中剔除 `@greypan/icons` 及 `@greypan/icons/*` 条目。
+- `include` 仅覆盖默认的 `node_modules` 跳过判定，不会绕过 `\0`、`?raw`/`?url`/`?worker`、扩展名、包 `dist/` 或 `setsDir` 安全防护。
+- Webpack 开发模式本身会打包，无需接入该插件。
+
 ## 新增图标集
 
 1. 在 `packages/icons/package.json` 的 `devDependencies` 中添加 `@iconify-json/<set>`（通过工作区 `catalog:`）。
