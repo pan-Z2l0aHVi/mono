@@ -126,3 +126,37 @@ func (r *feedRegistry) upsertCanonical(key string, cand feedCandidate) {
 	}
 	r.chosen[key] = cand.ID
 }
+
+// removeCandidate removes a specific feedID from the snapshot if present.
+// Generation is incremented only when the snapshot actually changes.
+func (r *feedRegistry) removeCandidate(key string, feedID int64) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	changed := false
+	if items := r.candidates[key]; len(items) > 0 {
+		filtered := make([]feedCandidate, 0, len(items))
+		for _, c := range items {
+			if c.ID == feedID {
+				changed = true
+				continue
+			}
+			filtered = append(filtered, c)
+		}
+		if changed {
+			if len(filtered) == 0 {
+				delete(r.candidates, key)
+			} else {
+				r.candidates[key] = filtered
+			}
+		}
+	}
+	if chosenID, ok := r.chosen[key]; ok && chosenID == feedID {
+		delete(r.chosen, key)
+		changed = true
+	}
+	if changed {
+		r.generation++
+	}
+	return changed
+}

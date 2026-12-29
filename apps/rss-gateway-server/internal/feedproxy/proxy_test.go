@@ -2,6 +2,7 @@ package feedproxy
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -291,5 +292,131 @@ func TestProxyDrainingAndConcurrencyLimit(t *testing.T) {
 	p.ServeHTTP(w3, req3)
 	if w3.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503 when draining, got %d", w3.Code)
+	}
+}
+
+type panicRoundTripper struct {
+	panicVal any
+}
+
+func (p panicRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	panic(p.panicVal)
+}
+
+type panicOnWriteRecorder struct {
+	*httptest.ResponseRecorder
+	panicVal any
+}
+
+func (p *panicOnWriteRecorder) Write([]byte) (int, error) {
+	panic(p.panicVal)
+}
+
+func TestProxyPanicRecoveryBeforeAndAfterHeader(t *testing.T) {
+	const accessKey = "super-secret-rsshub-key"
+	const basicToken = "feed-proxy-token-at-least-32-bytes-long"
+	const panicMarker = "panic-secret-value-should-never-be-logged"
+
+	norm, err := source.NewNormalizer(source.Options{
+		PublicBaseURL:         "https://rss.greypan.com",
+		RSSHubBaseURL:         "http://rsshub:1200",
+		FeedProxyBaseURL:      "http://gateway:8087",
+		MinifluxBaseURL:       "http://miniflux:8080",
+		MinifluxPublicBaseURL: "https://read.greypan.com",
+	})
+	if err != nil {
+		t.Fatalf("NewNormalizer: %v", err)
+	}
+
+	// 1. Panic before writing headers -> 500 + no-store + sanitized logs.
+	var logBuf bytes.Buffer
+	pBefore, err := New(Options{
+		Normalizer:    norm,
+		RSSHubBaseURL: "http://rsshub:1200",
+		AccessKey:     accessKey,
+		BasicToken:    basicToken,
+		Logger:        slog.New(slog.NewJSONHandler(&logBuf, nil)),
+		Transport:     panicRoundTripper{panicVal: panicMarker + " " + accessKey},
+	})
+	if err != nil {
+		t.Fatalf("New proxy: %v", err)
+	}
+
+	w1 := httptest.NewRecorder()
+	req1 := httptest.NewRequest(http.MethodGet, "/bilibili/popular/all?limit=20&key=client-key", nil)
+	req1.SetBasicAuth(BasicAuthUsername, basicToken)
+	pBefore.ServeHTTP(w1, req1)
+
+	if w1.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 on panic before header, got %d", w1.Code)
+	}
+	if w1.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected Cache-Control: no-store, got %q", w1.Header().Get("Cache-Control"))
+	}
+	if w1.Body.Len() != 0 {
+		t.Fatalf("expected empty body on panic recovery, got %q", w1.Body.String())
+	}
+
+	lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 structured log lines, got %d: %s", len(lines), logBuf.String())
+	}
+	var panicLog, reqLog map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &panicLog); err != nil {
+		t.Fatalf("unmarshal panic log: %v", err)
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &reqLog); err != nil {
+		t.Fatalf("unmarshal request log: %v", err)
+	}
+	if panicLog["msg"] != "feedproxy_panic_recovered" || panicLog["panic_type"] != "string" || panicLog["path"] != "/bilibili/popular/all" {
+		t.Fatalf("unexpected panic log: %v", panicLog)
+	}
+	if stack, _ := panicLog["stack"].(string); stack == "" {
+		t.Fatalf("expected non-empty stack in panic log: %v", panicLog)
+	}
+	if reqLog["msg"] != "feedproxy_request" || reqLog["status"] != float64(http.StatusInternalServerError) || reqLog["panicked"] != true {
+		t.Fatalf("unexpected request log after panic: %v", reqLog)
+	}
+	for _, forbidden := range []string{panicMarker, accessKey, basicToken, "limit=20", "client-key"} {
+		if strings.Contains(logBuf.String(), forbidden) {
+			t.Fatalf("panic recovery log leaked %q: %s", forbidden, logBuf.String())
+		}
+	}
+
+	// 2. Panic after WriteHeader(200) -> preserves wire status 200 and logs panicked:true.
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte("<rss>ok</rss>"))
+	}))
+	defer upstream.Close()
+
+	var logBuf2 bytes.Buffer
+	pAfter := newTestProxy(t, upstream.URL, accessKey, basicToken, 1024, 2, nil, &logBuf2)
+	rec := &panicOnWriteRecorder{
+		ResponseRecorder: httptest.NewRecorder(),
+		panicVal:         panicMarker + " " + basicToken,
+	}
+	req2 := httptest.NewRequest(http.MethodGet, "/bilibili/popular/all", nil)
+	req2.SetBasicAuth(BasicAuthUsername, basicToken)
+	pAfter.ServeHTTP(rec, req2)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected wire status 200 preserved after panic in Write, got %d", rec.Code)
+	}
+	lines2 := strings.Split(strings.TrimSpace(logBuf2.String()), "\n")
+	if len(lines2) != 2 {
+		t.Fatalf("expected 2 structured log lines, got %d: %s", len(lines2), logBuf2.String())
+	}
+	var reqLog2 map[string]any
+	if err := json.Unmarshal([]byte(lines2[1]), &reqLog2); err != nil {
+		t.Fatalf("unmarshal second request log: %v", err)
+	}
+	if reqLog2["status"] != float64(http.StatusOK) || reqLog2["panicked"] != true {
+		t.Fatalf("expected status=200 and panicked=true, got %v", reqLog2)
+	}
+	for _, forbidden := range []string{panicMarker, accessKey, basicToken} {
+		if strings.Contains(logBuf2.String(), forbidden) {
+			t.Fatalf("post-header panic log leaked %q: %s", forbidden, logBuf2.String())
+		}
 	}
 }
