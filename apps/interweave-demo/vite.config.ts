@@ -1,15 +1,19 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import depsReload from '@greypan/deps-reload/vite'
 import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
+  iconsSubpathPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
-  vendorCodeSplittingGroups
+  vendorCodeSplittingGroups,
+  withoutIconOptimizeDeps
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
-import { webUiCodeSplittingGroups } from '@greypan/web-ui/vite'
+import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import autoImport from 'unplugin-auto-import/vite'
@@ -25,6 +29,14 @@ const upstreamFrontendDir = path.resolve(demoDir, '../interweave/frontend')
 const upstreamSrcDir = path.resolve(upstreamFrontendDir, 'src')
 const upstreamRuntimeFile = path.resolve(upstreamSrcDir, 'services/runtime.ts').replaceAll('\\', '/')
 const demoRuntimeFile = path.resolve(demoDir, 'src/runtime/runtime.ts').replaceAll('\\', '/')
+
+// Vite 依赖预打包基于 config.root（upstreamFrontendDir）解析，因此从上游 manifest 派生外部运行时依赖。
+const upstreamPkg = JSON.parse(readFileSync(path.resolve(upstreamFrontendDir, 'package.json'), 'utf8')) as {
+  dependencies?: Record<string, string>
+}
+const externalRuntimeDeps = Object.keys(upstreamPkg.dependencies ?? {}).filter(
+  name => !name.startsWith('@greypan/') && name !== '@wailsio/runtime'
+)
 
 const EMPTY_EVENTCREATE_VIRTUAL_ID = '\0demo-empty-eventcreate'
 const EVENTCREATE_SUFFIX_RE = /\/wails\/v3\/internal\/eventcreate(?:\.(?:js|ts))?$/
@@ -125,6 +137,16 @@ export default defineConfig(({ command, mode }) => ({
       }
     ]
   },
+  optimizeDeps: {
+    include: [
+      ...withoutIconOptimizeDeps(webUiOptimizeDeps),
+      ...externalRuntimeDeps,
+      'virtua/vue',
+      '@greypan/md-to-meta > shiki/core',
+      '@greypan/md-to-meta > shiki/engine/javascript',
+      '@greypan/md-to-meta > @shikijs/transformers'
+    ]
+  },
   test: {
     ...baseTestConfig(),
     root: demoDir,
@@ -136,6 +158,7 @@ export default defineConfig(({ command, mode }) => ({
     }
   },
   plugins: [
+    iconsSubpathPlugin(),
     demoVirtualInterceptPlugin(),
     wuchale({ configPath: path.resolve(demoDir, 'wuchale.config.js') }),
     mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
@@ -164,6 +187,35 @@ export default defineConfig(({ command, mode }) => ({
       packageName: '@greypan/web-ui',
       sideEffects: true
     }),
+    depsReload([
+      {
+        name: '@greypan/app-scrollbars',
+        path: path.resolve(demoDir, '../../packages/app-scrollbars'),
+        extensions: ['.mjs', '.css']
+      },
+      {
+        name: '@greypan/asset-cdn',
+        path: path.resolve(demoDir, '../../packages/asset-cdn'),
+        extensions: ['.mjs']
+      },
+      {
+        name: '@greypan/md-to-meta',
+        path: path.resolve(demoDir, '../../packages/md-to-meta'),
+        extensions: ['.mjs']
+      },
+      {
+        name: '@greypan/route-progress',
+        path: path.resolve(demoDir, '../../packages/route-progress'),
+        extensions: ['.mjs']
+      },
+      { name: '@greypan/web-ui', path: path.resolve(demoDir, '../../packages/web-ui') },
+      { name: '@greypan/js-kit', path: path.resolve(demoDir, '../../packages/js-kit') },
+      { name: '@greypan/browser-kit', path: path.resolve(demoDir, '../../packages/browser-kit') },
+      {
+        name: '@greypan/interweave-extension-sdk',
+        path: path.resolve(demoDir, '../../packages/interweave-extension-sdk')
+      }
+    ]),
     interweaveExtensionsRuntimePlugin(),
     tailwindcss()
   ],

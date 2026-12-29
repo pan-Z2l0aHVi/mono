@@ -3,14 +3,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import depsReload from '@greypan/deps-reload/vite'
 import {
   baseTestConfig,
+  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
   testPorts,
-  vendorCodeSplittingGroups
+  vendorCodeSplittingGroups,
+  withoutIconOptimizeDeps
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -133,107 +136,125 @@ function siblingDemoStaticMountPlugin(mounts: SiblingDemoMount[]): Plugin {
   }
 }
 
-export default defineConfig(({ command, mode }) => ({
-  logLevel: resolveAppLogLevel(command, mode),
-  resolve: {
-    tsconfigPaths: true
-  },
-  build: {
-    reportCompressedSize: isVerbose,
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            ...webUiCodeSplittingGroups(),
-            ...vendorCodeSplittingGroups({
-              framework: 'react',
-              thirdParty: ['@tanstack/react-router', 'overlayscrollbars', 'overlayscrollbars-react']
-            })
-          ]
-        }
-      }
-    }
-  },
-  optimizeDeps: {
-    include: [
-      'react',
-      'react-dom/client',
-      '@tanstack/react-router',
-      '@testing-library/react',
-      'overlayscrollbars',
-      'overlayscrollbars-react',
-      'wuchale',
-      ...webUiOptimizeDeps,
-      '@greypan/web-ui > @greypan/browser-kit > copy-to-clipboard',
-      '@greypan/web-ui > @greypan/browser-kit > nanoid',
-      '@greypan/web-ui > @greypan/js-kit > remeda',
-      'axe-core'
-    ]
-  },
-  test: {
-    ...baseTestConfig(),
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: 'jsdom',
-          environment: 'jsdom',
-          include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
-          exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
-        }
-      },
-      {
-        extends: true,
-        test: {
-          name: 'browser',
-          include: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx'],
-          setupFiles: ['./src/__tests__/act-setup.ts'],
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: 'chromium' }]
+export default defineConfig(({ command, mode }) => {
+  const isTest = mode === 'test' || Boolean(process.env.VITEST)
+  return {
+    logLevel: resolveAppLogLevel(command, mode),
+    resolve: {
+      tsconfigPaths: true
+    },
+    build: {
+      reportCompressedSize: isVerbose,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              ...webUiCodeSplittingGroups(),
+              ...vendorCodeSplittingGroups({
+                framework: 'react',
+                thirdParty: ['@tanstack/react-router', 'overlayscrollbars', 'overlayscrollbars-react']
+              })
+            ]
           }
         }
       }
-    ]
-  },
-  plugins: [
-    testPorts({ project: 'official-website', testName: 'browser' }),
-    siblingDemoStaticMountPlugin(SIBLING_DEMO_MOUNTS),
-    wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
-    tanstackRouter({
-      target: 'react',
-      routesDirectory: './src/pages',
-      routeFileIgnorePrefix: '-',
-      routeFileIgnorePattern: '__tests__',
-      autoCodeSplitting: true,
-      codeSplittingOptions: {
-        // 首屏实际路由为 /interweave（由 / 重定向而来）：保持同步不拆 chunk，其余产品子路由自动拆分。
-        splitBehavior: ({ routeId }) => (routeId === '/interweave/' ? [] : undefined)
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom/client',
+        '@tanstack/react-router',
+        'overlayscrollbars',
+        'overlayscrollbars-react',
+        'wuchale',
+        ...withoutIconOptimizeDeps(webUiOptimizeDeps),
+        '@greypan/web-ui > @greypan/browser-kit > copy-to-clipboard',
+        '@greypan/web-ui > @greypan/browser-kit > nanoid',
+        '@greypan/web-ui > @greypan/js-kit > remeda',
+        ...(isTest ? ['@testing-library/react', 'axe-core'] : [])
+      ]
+    },
+    test: {
+      ...baseTestConfig(),
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'jsdom',
+            environment: 'jsdom',
+            include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
+            exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
+          }
+        },
+        {
+          extends: true,
+          test: {
+            name: 'browser',
+            include: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx'],
+            setupFiles: ['./src/__tests__/act-setup.ts'],
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright(),
+              instances: [{ browser: 'chromium' }]
+            }
+          }
+        }
+      ]
+    },
+    plugins: [
+      testPorts({ project: 'official-website', testName: 'browser' }),
+      iconsSubpathPlugin(),
+      siblingDemoStaticMountPlugin(SIBLING_DEMO_MOUNTS),
+      wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
+      tanstackRouter({
+        target: 'react',
+        routesDirectory: './src/pages',
+        routeFileIgnorePrefix: '-',
+        routeFileIgnorePattern: '__tests__',
+        autoCodeSplitting: true,
+        codeSplittingOptions: {
+          // 首屏实际路由为 /interweave（由 / 重定向而来）：保持同步不拆 chunk，其余产品子路由自动拆分。
+          splitBehavior: ({ routeId }) => (routeId === '/interweave/' ? [] : undefined)
+        }
+      }),
+      unpluginWebComponents({
+        tagPrefix: 'web-ui',
+        packageName: '@greypan/web-ui',
+        sideEffects: true
+      }),
+      react({
+        compiler: true,
+        exclude: [/\/node_modules\//, /\/packages\/[^/]+\/dist\//]
+      }),
+      depsReload([
+        {
+          name: '@greypan/app-scrollbars',
+          path: path.resolve(appDir, '../../packages/app-scrollbars'),
+          extensions: ['.mjs', '.css']
+        },
+        {
+          name: '@greypan/asset-cdn',
+          path: path.resolve(appDir, '../../packages/asset-cdn'),
+          extensions: ['.mjs']
+        },
+        { name: '@greypan/web-ui', path: path.resolve(appDir, '../../packages/web-ui') },
+        { name: '@greypan/js-kit', path: path.resolve(appDir, '../../packages/js-kit') },
+        { name: '@greypan/browser-kit', path: path.resolve(appDir, '../../packages/browser-kit') }
+      ]),
+      tailwindcss(),
+      preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
+      seoStaticPagesPlugin(createOfficialWebsiteSeoOptions(undefined, process.env.GITHUB_BASE_PATH || '/'))
+    ],
+    base: process.env.GITHUB_BASE_PATH || '/',
+    css: {
+      transformer: 'lightningcss'
+    },
+    server: {
+      host: true,
+      fs: {
+        allow: [searchForWorkspaceRoot(process.cwd())]
       }
-    }),
-    unpluginWebComponents({
-      tagPrefix: 'web-ui',
-      packageName: '@greypan/web-ui',
-      sideEffects: true
-    }),
-    react({
-      compiler: true,
-      exclude: [/\/node_modules\//, /\/packages\/[^/]+\/dist\//]
-    }),
-    tailwindcss(),
-    preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
-    seoStaticPagesPlugin(createOfficialWebsiteSeoOptions(undefined, process.env.GITHUB_BASE_PATH || '/'))
-  ],
-  base: process.env.GITHUB_BASE_PATH || '/',
-  css: {
-    transformer: 'lightningcss'
-  },
-  server: {
-    host: true,
-    fs: {
-      allow: [searchForWorkspaceRoot(process.cwd())]
     }
   }
-}))
+})

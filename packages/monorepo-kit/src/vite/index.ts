@@ -15,7 +15,9 @@ export {
 export { devHttpsPlugin, resolveDevCertDir, type DevHttpsOptions } from './dev-https'
 export {
   iconsSubpathPlugin,
-  rewriteBareIconsImports,
+  rewriteIconsToVirtualModules,
+  VIRTUAL_ICON_PREFIX,
+  withoutIconOptimizeDeps,
   type IconsSubpathPlugin,
   type IconsSubpathPluginOptions
 } from './icons-subpath'

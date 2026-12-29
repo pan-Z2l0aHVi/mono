@@ -14,15 +14,86 @@ export interface IconsSubpathPluginOptions {
   root?: string
 }
 
+interface MinimalModuleNode {
+  id: string | null
+}
+
+interface MinimalModuleGraph {
+  idToModuleMap?: Map<string, MinimalModuleNode>
+  invalidateModule?: (mod: MinimalModuleNode) => void
+}
+
+interface MinimalEnvironment {
+  moduleGraph?: MinimalModuleGraph
+}
+
+interface HotUpdateContext {
+  file: string
+  server: {
+    environments?: Record<string, MinimalEnvironment>
+  }
+}
+
 export interface IconsSubpathPlugin {
   name: string
   apply: 'serve'
   enforce: 'pre'
   configResolved(config: { root: string }): void
+  resolveId(source: string): string | null
+  load(id: string): { code: string; map: { mappings: '' } } | null
+  hotUpdate(ctx: HotUpdateContext): MinimalModuleNode[] | undefined
   transform(code: string, id: string): { code: string; map: null } | null
 }
 
-const BARE_ICONS_IMPORT_RE = /import\s*\{([^}]+)\}\s*from\s*(['"])@greypan\/icons\2/g
+export const VIRTUAL_ICON_PREFIX = 'virtual:greypan-icon/'
+const RESOLVED_ICON_PREFIX = '\0greypan-icon:'
+const SET_NAME_RE = /^[a-z0-9-]+$/
+const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/
+const ICON_IMPORT_RE = /\bimport\s*\{([^}]+)\}\s*from\s*(['"])@greypan\/icons(?:\/([a-z0-9-]+))?\2/g
+const NON_SCRIPT_QUERY_RE = /(?:^|&)(?:raw|url|worker|sharedworker)(?:=|&|$)/
+const TRANSFORM_EXT_RE = /\.(?:[cm]?js|[cm]?ts|tsx|jsx|vue)$/
+const EXPORT_LINE_RE = /^export const ([a-zA-Z_$][a-zA-Z0-9_$]*) = /
+
+function normalizePosixPath(value: string): string {
+  const normalized = value.replaceAll('\\', '/')
+  return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized
+}
+
+function tryRealpath(targetPath: string): string | null {
+  try {
+    return fs.realpathSync(targetPath)
+  } catch {
+    return null
+  }
+}
+
+function isPathInsideDir(filePath: string, dirPath: string): boolean {
+  const normalizedFile = normalizePosixPath(filePath)
+  const normalizedDir = normalizePosixPath(dirPath)
+  return normalizedFile === normalizedDir || normalizedFile.startsWith(`${normalizedDir}/`)
+}
+
+function stripHashAndQuery(id: string): { filePath: string; query: string } {
+  const noHash = id.split('#', 1)[0] ?? id
+  const queryIdx = noHash.indexOf('?')
+  if (queryIdx === -1) return { filePath: noHash, query: '' }
+  return {
+    filePath: noHash.slice(0, queryIdx),
+    query: noHash.slice(queryIdx + 1)
+  }
+}
+
+function isExternalNodeModule(normalizedPath: string): boolean {
+  const marker = '/node_modules/'
+  const idx = normalizedPath.lastIndexOf(marker)
+  if (idx === -1) return false
+  const rest = normalizedPath.slice(idx + marker.length)
+  // 放行 pnpm 虚拟 store 或未 realpath 的 workspace `@greypan/*` 包（排除 `@greypan/icons` 自身）。
+  if (rest.startsWith('@greypan/') && !rest.startsWith('@greypan/icons/')) {
+    return false
+  }
+  return true
+}
 
 function toCamel(setName: string): string {
   return setName.replace(/-([a-z0-9])/gi, (_, ch: string) => ch.toUpperCase())
@@ -83,14 +154,14 @@ function resolveIconsSetsDir(options: IconsSubpathPluginOptions, resolvedRoot: s
   return setsDir
 }
 
-function loadSetExports(setsDir: string, setName: string, cache: Map<string, Set<string>>): Set<string> {
+function loadSetExportsFromDts(setsDir: string, setName: string, cache: Map<string, Set<string>>): Set<string> {
   let cached = cache.get(setName)
   if (cached) return cached
   cached = new Set<string>()
   const dtsPath = path.join(setsDir, `${setName}.d.ts`)
   if (fs.existsSync(dtsPath)) {
     const content = fs.readFileSync(dtsPath, 'utf8')
-    for (const match of content.matchAll(/^export declare const (\w+):/gm)) {
+    for (const match of content.matchAll(/^export declare const ([a-zA-Z_$][a-zA-Z0-9_$]*):/gm)) {
       cached.add(match[1])
     }
   }
@@ -98,93 +169,171 @@ function loadSetExports(setsDir: string, setName: string, cache: Map<string, Set
   return cached
 }
 
+function loadSetModuleLines(realSetsDir: string, setName: string): Map<string, string> {
+  const filePath = path.join(realSetsDir, `${setName}.js`)
+  const content = fs.readFileSync(filePath, 'utf8')
+  const map = new Map<string, string>()
+  for (const line of content.split('\n')) {
+    const match = EXPORT_LINE_RE.exec(line)
+    if (match) {
+      map.set(match[1], line)
+    }
+  }
+  return map
+}
+
+function parseVirtualIconTarget(raw: string, prefix: string, sep: string): { set: string; exportName: string } | null {
+  const { filePath } = stripHashAndQuery(raw)
+  if (!filePath.startsWith(prefix)) return null
+  const rest = filePath.slice(prefix.length)
+  const sepIdx = rest.indexOf(sep)
+  if (sepIdx === -1 || rest.indexOf(sep, sepIdx + 1) !== -1) {
+    throw new Error(`[greypan:icons-subpath-dev] Invalid virtual icon module id: "${raw}"`)
+  }
+  const set = rest.slice(0, sepIdx)
+  const exportName = rest.slice(sepIdx + 1)
+  if (!SET_NAME_RE.test(set) || !IDENT_RE.test(exportName)) {
+    throw new Error(`[greypan:icons-subpath-dev] Invalid virtual icon set or export name in "${raw}"`)
+  }
+  return { set, exportName }
+}
+
+function isMatchInsideLineCommentOrMember(code: string, matchIndex: number): boolean {
+  const lineStart = code.lastIndexOf('\n', matchIndex - 1) + 1
+  const beforeOnLine = code.slice(lineStart, matchIndex)
+  if (beforeOnLine.includes('//')) return true
+  const trimmedBefore = code.slice(0, matchIndex).trimEnd()
+  if (trimmedBefore.endsWith('.')) return true
+  return false
+}
+
 /**
- * 将 dev / Vitest 期间的根入口导入 `import { lucideSearch } from '@greypan/icons'`
- * 改写为按集子路径导入 `import { lucideSearch } from '@greypan/icons/lucide'`，
- * 避免未打包 ESM 模式下把全量 40 个图标集（~145 MB）一次性拉入每个 Vite/Vitest worker。
+ * 从 `optimizeDeps.include` 列表中剔除指向 `@greypan/icons` 或 `@greypan/icons/*` 的条目。
+ *
+ * 公开包 `@greypan/web-ui` 的 `webUiOptimizeDeps` 须继续保留图标条目（供未接入本插件的外部 npm
+ * 消费者使用）；本仓应用接入 `iconsSubpathPlugin()` 后调用本 helper，避免 Vite 预打包整集图标
+ * （例如 14 MB 的 `iconmind.js` 及其 17 MB `.map`）。
+ */
+export function withoutIconOptimizeDeps(entries: readonly string[]): string[] {
+  return entries.filter(entry => {
+    const segments = entry.split('>')
+    const leaf = segments[segments.length - 1]?.trim() ?? ''
+    return leaf !== '@greypan/icons' && !leaf.startsWith('@greypan/icons/')
+  })
+}
+
+/**
+ * 将 dev / Vitest 期间的 `@greypan/icons`（根入口）与 `@greypan/icons/<set>`（子路径）静态命名导入
+ * 改写为单图标虚拟模块 `virtual:greypan-icon/<set>/<exportName>`，避免未打包 ESM 模式下向浏览器下发
+ * 10–15 MB 的整集模块及 Vite 8 兜底内联 SourceMap（实测放大 5–6.5×）。
  *
  * 仅在 `serve`（dev 与 test）生效；生产构建由 Rolldown 原生 tree-shaking 裁剪。
  */
-export function rewriteBareIconsImports(
+export function rewriteIconsToVirtualModules(
   code: string,
   setsDir: string | null,
   prefixes: readonly SetPrefix[],
-  exportCache: Map<string, Set<string>>
+  exportCache: Map<string, Set<string>>,
+  onUnresolved?: (spec: string) => void
 ): string | null {
-  if (!code.includes('@greypan/icons') || prefixes.length === 0) return null
+  if (!code.includes('@greypan/icons')) return null
 
   let changed = false
-  const next = code.replace(BARE_ICONS_IMPORT_RE, (full, body: string, quote: string) => {
-    const specs = body
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-    if (specs.length === 0) return full
+  const next = code.replace(
+    ICON_IMPORT_RE,
+    (full, body: string, quote: string, explicitSet: string | undefined, offset: number) => {
+      if (isMatchInsideLineCommentOrMember(code, offset)) return full
+      if (body.includes('/*') || body.includes('//')) return full
 
-    const byTarget = new Map<string, string[]>()
-    let localChanged = false
+      const rawSpecs = body
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+      if (rawSpecs.length === 0) return full
 
-    for (const spec of specs) {
-      if (spec.startsWith('type ')) {
-        const list = byTarget.get('@greypan/icons') ?? []
-        list.push(spec)
-        byTarget.set('@greypan/icons', list)
-        continue
-      }
+      const outLines: string[] = []
+      const preservedSpecs: string[] = []
+      const preservedTarget = explicitSet ? `@greypan/icons/${explicitSet}` : '@greypan/icons'
 
-      const orig = spec.split(/\s+as\s+/)[0]!.trim()
-      const candidates = prefixes.filter(
-        p => orig.startsWith(p.prefix) && orig.length > p.prefix.length && /[A-Z0-9]/.test(orig[p.prefix.length]!)
-      )
+      for (const spec of rawSpecs) {
+        // 保留 inline type specifier，但避免误判 `import { type as x }`。
+        if (/^type\s+/.test(spec) && !/^type\s+as\s+/.test(spec)) {
+          preservedSpecs.push(spec)
+          continue
+        }
 
-      let resolvedSet: string | null = null
-      if (candidates.length === 1) {
-        resolvedSet = candidates[0]!.set
-      } else if (candidates.length > 1 && setsDir) {
-        for (const candidate of candidates) {
-          if (loadSetExports(setsDir, candidate.set, exportCache).has(orig)) {
-            resolvedSet = candidate.set
-            break
+        const aliasParts = spec.split(/\s+as\s+/)
+        if (aliasParts.length > 2) return full
+        const orig = aliasParts[0]!.trim()
+        const local = aliasParts[1]?.trim()
+        if (!IDENT_RE.test(orig) || (local !== undefined && !IDENT_RE.test(local))) {
+          return full
+        }
+
+        let resolvedSet: string | null = explicitSet ?? null
+        if (!resolvedSet && prefixes.length > 0) {
+          const candidates = prefixes.filter(
+            p => orig.startsWith(p.prefix) && orig.length > p.prefix.length && /[A-Z0-9]/.test(orig[p.prefix.length]!)
+          )
+          if (candidates.length === 1) {
+            resolvedSet = candidates[0]!.set
+          } else if (candidates.length > 1 && setsDir) {
+            for (const candidate of candidates) {
+              if (loadSetExportsFromDts(setsDir, candidate.set, exportCache).has(orig)) {
+                resolvedSet = candidate.set
+                break
+              }
+            }
           }
         }
+
+        if (!resolvedSet) {
+          onUnresolved?.(orig)
+          preservedSpecs.push(spec)
+          continue
+        }
+
+        outLines.push(`import { ${spec} } from ${quote}${VIRTUAL_ICON_PREFIX}${resolvedSet}/${orig}${quote}`)
       }
 
-      const target = resolvedSet ? `@greypan/icons/${resolvedSet}` : '@greypan/icons'
-      if (resolvedSet) localChanged = true
-      const list = byTarget.get(target) ?? []
-      list.push(spec)
-      byTarget.set(target, list)
+      if (outLines.length === 0) return full
+      changed = true
+      if (preservedSpecs.length > 0) {
+        outLines.unshift(`import { ${preservedSpecs.join(', ')} } from ${quote}${preservedTarget}${quote}`)
+      }
+      return outLines.join('\n')
     }
-
-    if (!localChanged) return full
-    changed = true
-    return [...byTarget.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([target, list]) => `import { ${list.join(', ')} } from ${quote}${target}${quote}`)
-      .join('\n')
-  })
+  )
 
   return changed ? next : null
+}
+
+function readSetPrefixes(setsDir: string): SetPrefix[] {
+  return fs
+    .readdirSync(setsDir)
+    .filter(name => name.endsWith('.js'))
+    .map(name => {
+      const set = name.slice(0, -3)
+      return { set, prefix: toCamel(set) }
+    })
+    .sort((a, b) => b.prefix.length - a.prefix.length)
 }
 
 export function iconsSubpathPlugin(options: IconsSubpathPluginOptions = {}): IconsSubpathPlugin {
   let initialized = false
   let resolvedRoot: string | null = null
   let setsDir: string | null = null
+  let realSetsDir: string | null = null
   let prefixes: SetPrefix[] = []
   const exportCache = new Map<string, Set<string>>()
+  const setCache = new Map<string, Map<string, string>>()
+  const warnedUnresolved = new Set<string>()
 
   function ensureInitialized(): void {
     if (initialized) return
     const nextSetsDir = resolveIconsSetsDir(options, resolvedRoot)
-    const nextPrefixes = fs
-      .readdirSync(nextSetsDir)
-      .filter(name => name.endsWith('.js'))
-      .map(name => {
-        const set = name.slice(0, -3)
-        return { set, prefix: toCamel(set) }
-      })
-      .sort((a, b) => b.prefix.length - a.prefix.length)
+    const nextRealSetsDir = tryRealpath(nextSetsDir) ?? nextSetsDir
+    const nextPrefixes = readSetPrefixes(nextRealSetsDir)
 
     if (nextPrefixes.length === 0) {
       throw new Error(
@@ -193,8 +342,23 @@ export function iconsSubpathPlugin(options: IconsSubpathPluginOptions = {}): Ico
     }
 
     setsDir = nextSetsDir
+    realSetsDir = nextRealSetsDir
     prefixes = nextPrefixes
     initialized = true
+  }
+
+  function isInsideSetsDir(filePath: string): boolean {
+    if (!setsDir || !realSetsDir) return false
+    if (isPathInsideDir(filePath, setsDir) || isPathInsideDir(filePath, realSetsDir)) return true
+    const realFile = tryRealpath(filePath)
+    if (realFile) {
+      return isPathInsideDir(realFile, setsDir) || isPathInsideDir(realFile, realSetsDir)
+    }
+    // 文件已被 unlink（如原子目录切换瞬间）时，回退对父目录做 realpath（兼容 macOS /var -> /private/var）。
+    const realParent = tryRealpath(path.dirname(filePath))
+    if (!realParent) return false
+    const resolvedFromParent = path.join(realParent, path.basename(filePath))
+    return isPathInsideDir(resolvedFromParent, setsDir) || isPathInsideDir(resolvedFromParent, realSetsDir)
   }
 
   return {
@@ -206,15 +370,101 @@ export function iconsSubpathPlugin(options: IconsSubpathPluginOptions = {}): Ico
       if (!options.setsDir && !options.root) {
         initialized = false
         setsDir = null
+        realSetsDir = null
         prefixes = []
         exportCache.clear()
+        setCache.clear()
+        warnedUnresolved.clear()
       }
     },
-    transform(code, id) {
-      if (id.includes('/node_modules/') || id.includes('\\node_modules\\')) return null
-      if (!code.includes('@greypan/icons')) return null
+    resolveId(source) {
+      const target = parseVirtualIconTarget(source, VIRTUAL_ICON_PREFIX, '/')
+      if (!target) return null
+      return `${RESOLVED_ICON_PREFIX}${target.set}:${target.exportName}`
+    },
+    load(id) {
+      const target = parseVirtualIconTarget(id, RESOLVED_ICON_PREFIX, ':')
+      if (!target) return null
       ensureInitialized()
-      const rewritten = rewriteBareIconsImports(code, setsDir, prefixes, exportCache)
+      const activeSetsDir = realSetsDir!
+
+      let exportsMap = setCache.get(target.set)
+      if (!exportsMap) {
+        exportsMap = loadSetModuleLines(activeSetsDir, target.set)
+        setCache.set(target.set, exportsMap)
+      }
+
+      const line = exportsMap.get(target.exportName)
+      if (!line) {
+        throw new Error(
+          `[greypan:icons-subpath-dev] Export "${target.exportName}" not found in icon set "${target.set}".`
+        )
+      }
+      // 显式返回空 mappings，短路 Vite 8 send() 的 MagicString.generateMap() 兜底。
+      return { code: `${line}\n`, map: { mappings: '' } }
+    },
+    hotUpdate(ctx) {
+      if (!initialized || !realSetsDir) return
+      const { filePath } = stripHashAndQuery(ctx.file)
+      if (!filePath.endsWith('.js') || !isInsideSetsDir(filePath)) return
+
+      const setName = path.basename(filePath, '.js')
+      if (!SET_NAME_RE.test(setName)) return
+
+      // 原子目录切换会先 unlink 再 add；仅在目标文件当前可读并成功刷新缓存后再失效模块图。
+      let refreshed = false
+      if (tryRealpath(filePath)) {
+        try {
+          const nextMap = loadSetModuleLines(realSetsDir, setName)
+          const nextPrefixes = readSetPrefixes(realSetsDir)
+          setCache.set(setName, nextMap)
+          exportCache.delete(setName)
+          if (nextPrefixes.length > 0) prefixes = nextPrefixes
+          refreshed = true
+        } catch {
+          // 瞬态切换失败时保留旧缓存
+        }
+      }
+      if (!refreshed) return []
+
+      const idPrefix = `${RESOLVED_ICON_PREFIX}${setName}:`
+      const invalidated: MinimalModuleNode[] = []
+      for (const environment of Object.values(ctx.server.environments ?? {})) {
+        const graph = environment.moduleGraph
+        if (!graph?.idToModuleMap || !graph.invalidateModule) continue
+        for (const [modId, mod] of graph.idToModuleMap) {
+          if (modId.startsWith(idPrefix)) {
+            graph.invalidateModule(mod)
+            invalidated.push(mod)
+          }
+        }
+      }
+      return invalidated
+    },
+    transform(code, id) {
+      if (!code.includes('@greypan/icons')) return null
+      if (id.startsWith('\0')) return null
+
+      const { filePath, query } = stripHashAndQuery(id)
+      if (query && NON_SCRIPT_QUERY_RE.test(query)) return null
+
+      const normalizedPath = normalizePosixPath(filePath)
+      if (!TRANSFORM_EXT_RE.test(normalizedPath)) return null
+      if (isExternalNodeModule(normalizedPath)) return null
+      if (normalizedPath.includes('/packages/icons/dist/') || normalizedPath.includes('/packages/monorepo-kit/dist/')) {
+        return null
+      }
+
+      ensureInitialized()
+      if (isInsideSetsDir(filePath)) return null
+
+      const rewritten = rewriteIconsToVirtualModules(code, realSetsDir, prefixes, exportCache, unresolved => {
+        if (warnedUnresolved.has(unresolved)) return
+        warnedUnresolved.add(unresolved)
+        console.warn(
+          `[greypan:icons-subpath-dev] Unable to resolve icon "${unresolved}" from "@greypan/icons" in ${filePath}; leaving bare import intact.`
+        )
+      })
       if (!rewritten) return null
       return { code: rewritten, map: null }
     }
