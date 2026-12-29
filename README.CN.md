@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/design/mono-banner.png" alt="Mono — All-in-One Monorepo" width="640" />
+<img src="./docs/design/mono-banner.png" alt="Mono: All-in-One Monorepo" width="640" />
 
 # Mono
 
@@ -8,7 +8,7 @@
 [![Deploy Pages](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/pan-Z2l0aHVi/mono)
 
-> 基于 Turborepo、pnpm、vite-plus 与 TypeScript 的一站式（All-in-One）Monorepo，汇集 @greypan/* 公开包、设计系统、开发工具链、Interweave 与 Web/Go 服务。
+> 集设计、开发工具、应用与服务于一体的 All-in-One Monorepo
 
 [English](./README.md) | 简体中文
 
@@ -21,6 +21,7 @@
 | 包名                                                                                    | npm                                                                                                                                       | 提供什么                                                                                     | 在线文档                                                                                                                  |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [`@greypan/web-ui`](./packages/web-ui/README.CN.md)                                     | [![npm](https://img.shields.io/npm/v/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)                                     | 基于 Lit 3 的跨框架 Web Components、主题 token、图标与 React/Vue 类型。                      | [Vue demo](https://greypan.com/mono/vue-web-ui-demo/home) · [React demo](https://greypan.com/mono/react-web-ui-demo/home) |
+| [`@greypan/icons`](./packages/icons/README.CN.md)                                       | [![npm](https://img.shields.io/npm/v/@greypan/icons)](https://www.npmjs.com/package/@greypan/icons)                                       | 面向 `<web-ui-icon>` 的按需 Tree Shaking Iconify 图标数据模块，支持按图标集子路径导出。      | [README](./packages/icons/README.CN.md)                                                                                   |
 | [`@greypan/unplugin-web-components`](./packages/unplugin-web-components/README.CN.md)   | [![npm](https://img.shields.io/npm/v/@greypan/unplugin-web-components)](https://www.npmjs.com/package/@greypan/unplugin-web-components)   | 在标签出现时自动导入 Web Components 的 Vite/Webpack 插件。                                   | [在线文档](https://greypan.com/mono/dev-kit-demo/unplugin-web-components/getting-started)                                 |
 | [`@greypan/deps-reload`](./packages/deps-reload/README.CN.md)                           | [![npm](https://img.shields.io/npm/v/@greypan/deps-reload)](https://www.npmjs.com/package/@greypan/deps-reload)                           | 本地依赖构建产物变化时自动刷新页面的 Vite/Webpack 插件。                                     | [在线文档](https://greypan.com/mono/dev-kit-demo/deps-reload/getting-started)                                             |
 | [`@greypan/js-kit`](./packages/js-kit/README.CN.md)                                     | [![npm](https://img.shields.io/npm/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)                                     | 框架无关的 TypeScript 工具函数与可组合插件构建器，不依赖 DOM。                               | [文档与示例](https://greypan.com/mono/dev-kit-demo/js-kit/getting-started)                                                |
@@ -62,8 +63,3 @@
 ## 开发
 
 仓库要求 Node.js 24.18 或更高版本，以及 pnpm 12.4 或更高版本。环境准备、构建与测试命令见 [CONTRIBUTING.md](./CONTRIBUTING.md)，目录结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
-
-## AI 与 LLM 文档
-
-- [`llms.txt`](./llms.txt) — 面向 AI 编程助手与 LLM 爬虫的精简仓库索引。
-- [`context7.json`](./context7.json) — 面向公开 `@greypan/*` 包的 Context7 文档索引配置。

@@ -15,12 +15,22 @@
  *     检测循环引用与悬空 parent 并抛错，按 `child > parent > base icon > root` 继承画布尺寸，缺省补 16×16。
  *   - 跨集冲突或非法 JS 标识符立即抛错阻断构建。
  *
- * CLI: node --experimental-strip-types scripts/build-icons.ts
+ * CLI: node --experimental-strip-types scripts/build-icons.ts [--watch]
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  type FSWatcher,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  watch,
+  writeFileSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** Iconify 规范：icon 与 icon 集都未声明 width/height 时，画布按 16×16 计（见 @iconify/types README）。 */
@@ -310,10 +320,169 @@ export function buildIcons(pkgRoot: string): BuildIconsResult {
   }
 }
 
+export interface WatchIconsOptions {
+  debounceMs?: number
+  onBuild?: (result: BuildIconsResult) => void
+  onError?: (error: unknown) => void
+}
+
+export interface IconsWatcher {
+  initialResult: BuildIconsResult
+  close: () => void
+}
+
+function resolveIconSetDirs(pkgRoot: string): string[] {
+  const sets = readIconSetNames(pkgRoot)
+  const requireFromPkg = createRequire(resolve(pkgRoot, 'package.json'))
+  const dirs = new Set<string>()
+  for (const set of sets) {
+    const jsonPath = requireFromPkg.resolve(`${ICONIFY_PKG_PREFIX}${set}/icons.json`)
+    dirs.add(dirname(jsonPath))
+  }
+  return [...dirs]
+}
+
+function formatBuildSummary(result: BuildIconsResult): string {
+  return `📦 Built ${result.exportCount} icons across ${result.setCount} sets (deduped ${result.sameSetCollisions} same-set collisions, skipped ${result.skippedTransformAliases} transformed aliases)`
+}
+
+/**
+ * 监听 `package.json` 与已解析的 `@iconify-json/*` 目录，在变更时自动重建 `dist/`。
+ */
+export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): IconsWatcher {
+  const debounceMs = options.debounceMs ?? 100
+  const initialResult = buildIcons(pkgRoot)
+  options.onBuild?.(initialResult)
+
+  let closed = false
+  let isBuilding = false
+  let pendingRebuild = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const setWatchers = new Map<string, FSWatcher>()
+
+  const scheduleRebuild = () => {
+    if (closed) return
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(runRebuild, debounceMs)
+  }
+
+  const syncSetWatchers = () => {
+    if (closed) return
+    let nextDirs: Set<string>
+    try {
+      nextDirs = new Set(resolveIconSetDirs(pkgRoot))
+    } catch {
+      return
+    }
+
+    for (const [dir, watcher] of setWatchers) {
+      if (!nextDirs.has(dir)) {
+        watcher.close()
+        setWatchers.delete(dir)
+      }
+    }
+
+    for (const dir of nextDirs) {
+      if (setWatchers.has(dir) || !existsSync(dir)) continue
+      try {
+        const watcher = watch(dir, (_eventType, filename) => {
+          if (!filename || filename === 'icons.json') {
+            scheduleRebuild()
+          }
+        })
+        watcher.on('error', error => {
+          options.onError?.(error)
+        })
+        setWatchers.set(dir, watcher)
+      } catch (error) {
+        options.onError?.(error)
+      }
+    }
+  }
+
+  const runRebuild = () => {
+    timer = null
+    if (closed) return
+    if (isBuilding) {
+      pendingRebuild = true
+      return
+    }
+    isBuilding = true
+    try {
+      const result = buildIcons(pkgRoot)
+      syncSetWatchers()
+      options.onBuild?.(result)
+    } catch (error) {
+      options.onError?.(error)
+    } finally {
+      isBuilding = false
+      if (pendingRebuild && !closed) {
+        pendingRebuild = false
+        scheduleRebuild()
+      }
+    }
+  }
+
+  let rootWatcher: FSWatcher | null = null
+  const close = () => {
+    if (closed) return
+    closed = true
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    rootWatcher?.close()
+    rootWatcher = null
+    for (const watcher of setWatchers.values()) {
+      watcher.close()
+    }
+    setWatchers.clear()
+  }
+
+  try {
+    syncSetWatchers()
+
+    rootWatcher = watch(pkgRoot, (_eventType, filename) => {
+      if (!filename || filename === 'package.json') {
+        scheduleRebuild()
+      }
+    })
+    rootWatcher.on('error', error => {
+      options.onError?.(error)
+    })
+  } catch (error) {
+    close()
+    throw error
+  }
+
+  return {
+    initialResult,
+    close
+  }
+}
+
 const isCLI = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 if (isCLI) {
-  const result = buildIcons(resolve(import.meta.dirname, '..'))
-  console.log(
-    `📦 Built ${result.exportCount} icons across ${result.setCount} sets (deduped ${result.sameSetCollisions} same-set collisions, skipped ${result.skippedTransformAliases} transformed aliases)`
-  )
+  const pkgRoot = resolve(import.meta.dirname, '..')
+  const watchMode = process.argv.slice(2).some(arg => arg === '--watch' || arg === '-w')
+  if (watchMode) {
+    const watcher = watchIcons(pkgRoot, {
+      onBuild(result) {
+        console.log(formatBuildSummary(result))
+      },
+      onError(error) {
+        console.error(`❌ Failed to rebuild @greypan/icons:`, error)
+      }
+    })
+    console.log('👀 Watching @greypan/icons inputs for changes...')
+    const shutdown = () => {
+      watcher.close()
+      process.exit(0)
+    }
+    process.on('SIGINT', shutdown)
+    process.on('SIGTERM', shutdown)
+  } else {
+    const result = buildIcons(pkgRoot)
+    console.log(formatBuildSummary(result))
+  }
 }

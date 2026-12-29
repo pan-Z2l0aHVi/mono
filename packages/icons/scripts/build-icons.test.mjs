@@ -325,4 +325,80 @@ function makeFixture() {
   }
 }
 
+// 4. watchIcons 自动刷新：图标内容变更、package.json 新增图标集、非法 JSON 错误恢复
+{
+  const { watchIcons } = await import(pathToFileURL(scriptSource).href)
+  const { fixture, writePackageJson, writeIconSet } = makeFixture()
+
+  const waitFor = async (predicate, timeoutMs = 5000) => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (predicate()) return
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    assert.fail('timed out waiting for watchIcons rebuild')
+  }
+
+  let watcher
+  try {
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: { '@iconify-json/alpha': '1.0.0' }
+    })
+    writeIconSet('alpha', { width: 24, height: 24, icons: { home: { body: '<path d="v1"/>' } } })
+
+    const builds = []
+    const errors = []
+    watcher = watchIcons(fixture, {
+      debounceMs: 30,
+      onBuild(result) {
+        builds.push(result)
+      },
+      onError(error) {
+        errors.push(error)
+      }
+    })
+
+    assert.equal(builds.length, 1)
+    assert.equal(builds[0].setCount, 1)
+    assert.match(fs.readFileSync(path.join(fixture, 'dist/sets/alpha.js'), 'utf8'), /v1/)
+
+    // 修改已有图标集内容应自动触发重建
+    writeIconSet('alpha', { width: 24, height: 24, icons: { home: { body: '<path d="v2"/>' } } })
+    await waitFor(() => builds.length >= 2)
+    assert.match(fs.readFileSync(path.join(fixture, 'dist/sets/alpha.js'), 'utf8'), /v2/)
+
+    // 新增图标集到 package.json 应自动输出新子路径并刷新根入口
+    const buildsBeforeAdd = builds.length
+    writeIconSet('beta', { width: 16, height: 16, icons: { star: { body: '<circle r="4"/>' } } })
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: { '@iconify-json/alpha': '1.0.0', '@iconify-json/beta': '1.0.0' }
+    })
+    await waitFor(() => builds.length > buildsBeforeAdd && fs.existsSync(path.join(fixture, 'dist/sets/beta.js')))
+    assert.match(fs.readFileSync(path.join(fixture, 'dist/index.js'), 'utf8'), /sets\/beta\.js/)
+
+    // 临时写入损坏 JSON 不应崩溃，修复后可继续自动重建
+    const errorsBeforeBroken = errors.length
+    fs.writeFileSync(path.join(fixture, 'package.json'), '{ invalid json')
+    await waitFor(() => errors.length > errorsBeforeBroken)
+
+    const buildsBeforeRecover = builds.length
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: { '@iconify-json/alpha': '1.0.0', '@iconify-json/beta': '1.0.0' }
+    })
+    await waitFor(() => builds.length > buildsBeforeRecover)
+  } finally {
+    watcher?.close()
+    fs.rmSync(fixture, { recursive: true, force: true })
+  }
+}
+
 console.log('packages/icons/scripts/build-icons.test.mjs: all assertions passed')

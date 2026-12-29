@@ -1,9 +1,10 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { generateCustomElementsManifest } from '../../scripts/generate-cem'
+import { generateCustomElementsManifest, writeCustomElementsManifest } from '../../scripts/generate-cem'
 
 const packageRoot = path.resolve(import.meta.dirname, '..', '..')
 const componentsRoot = path.join(packageRoot, 'src', 'components')
@@ -102,4 +103,64 @@ describe('custom-elements.json manifest', () => {
       }
     }
   )
+
+  it('writes custom-elements.json atomically and skips unchanged rewrites', () => {
+    const tmpPkg = fs.mkdtempSync(path.join(os.tmpdir(), 'web-ui-cem-write-'))
+    try {
+      const compDir = path.join(tmpPkg, 'src', 'components', 'sample')
+      fs.mkdirSync(compDir, { recursive: true })
+      const compFile = path.join(compDir, 'index.ts')
+      fs.writeFileSync(
+        compFile,
+        [
+          "import { LitElement } from 'lit'",
+          "import { customElement, property } from 'lit/decorators.js'",
+          "@customElement('web-ui-sample')",
+          'export class WebUiSample extends LitElement {',
+          '  @property({ type: Boolean }) disabled = false',
+          '}',
+          ''
+        ].join('\n')
+      )
+
+      writeCustomElementsManifest(tmpPkg)
+      const outPath = path.join(tmpPkg, 'dist', 'custom-elements.json')
+      expect(fs.existsSync(outPath)).toBe(true)
+      const firstJson = JSON.parse(fs.readFileSync(outPath, 'utf8'))
+      expect(firstJson.modules[0]?.declarations[0]?.tagName).toBe('web-ui-sample')
+      expect(firstJson.modules[0]?.declarations[0]?.attributes?.map((a: { name: string }) => a.name)).toEqual([
+        'disabled'
+      ])
+
+      // Pin mtime to the past and re-run with identical source: file should not be rewritten.
+      const past = new Date(2020, 0, 1)
+      fs.utimesSync(outPath, past, past)
+      writeCustomElementsManifest(tmpPkg)
+      expect(fs.statSync(outPath).mtimeMs).toBe(past.getTime())
+
+      // Update source component and re-run: file should refresh with new attribute.
+      fs.writeFileSync(
+        compFile,
+        [
+          "import { LitElement } from 'lit'",
+          "import { customElement, property } from 'lit/decorators.js'",
+          "@customElement('web-ui-sample')",
+          'export class WebUiSample extends LitElement {',
+          '  @property({ type: Boolean }) disabled = false',
+          "  @property({ type: String }) label = ''",
+          '}',
+          ''
+        ].join('\n')
+      )
+      writeCustomElementsManifest(tmpPkg)
+      const secondJson = JSON.parse(fs.readFileSync(outPath, 'utf8'))
+      expect(secondJson.modules[0]?.declarations[0]?.attributes?.map((a: { name: string }) => a.name)).toEqual([
+        'disabled',
+        'label'
+      ])
+      expect(fs.readdirSync(path.join(tmpPkg, 'dist')).filter(name => name.startsWith('.custom-elements'))).toEqual([])
+    } finally {
+      fs.rmSync(tmpPkg, { recursive: true, force: true })
+    }
+  })
 })
