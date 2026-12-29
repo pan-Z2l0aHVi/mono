@@ -170,6 +170,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     <button
       v-if="thumbnailPreviewable"
       type="button"
+      tabindex="-1"
       class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${resource.title}`"
       aria-haspopup="dialog"

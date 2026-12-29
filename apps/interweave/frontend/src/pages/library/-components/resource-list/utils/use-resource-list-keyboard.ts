@@ -24,6 +24,7 @@ export interface UseResourceListKeyboardOptions {
   scrollIndexIntoView: (index: number) => void
   onActivate: (resource: ResourceView) => void
   onSelect: (resource: ResourceView) => void
+  onThumbnailPreview?: (resource: ResourceView) => void
   onSelectAll: () => void
   onExitSelection: () => void
   onCopy: (resource: ResourceView) => void
@@ -100,6 +101,16 @@ export function useResourceListKeyboard(options: UseResourceListKeyboardOptions)
   }
 
   function handleRowKeydown(event: KeyboardEvent, row: HTMLElement) {
+    if (event.key.toLowerCase() === 'p' && !event.shiftKey) {
+      if (event.repeat) return
+      const resource = resourceForRow(row)
+      if (!resource) return
+      event.preventDefault()
+      const index = indexOfRow(row)
+      if (index >= 0) void navigator.navigateToIndex(index)
+      options.onThumbnailPreview?.(resource)
+      return
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       if (event.repeat || (event.key === ' ' && event.shiftKey)) return
       const resource = resourceForRow(row)
@@ -165,6 +176,16 @@ export function useResourceListKeyboard(options: UseResourceListKeyboardOptions)
     }
 
     if (target === rowsRef.value) {
+      if (event.key.toLowerCase() === 'p' && !event.shiftKey && !event.repeat) {
+        const list = options.resources()
+        const active = list.findIndex(resource => resource.id === options.activeResourceId())
+        const resource = active >= 0 ? list[active] : list[0]
+        if (resource) {
+          event.preventDefault()
+          options.onThumbnailPreview?.(resource)
+          return
+        }
+      }
       enterList(event)
       return
     }

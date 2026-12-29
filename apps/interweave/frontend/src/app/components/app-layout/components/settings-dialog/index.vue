@@ -703,7 +703,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
             </div>
           </div>
 
-          <div v-else data-settings-library-panel class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div v-else data-settings-library-panel class="flex min-h-0 min-w-0 flex-1 flex-col">
             <div v-if="librarySubPage === 'root'" data-settings-library-root class="min-w-0">
               <p :class="settingsCaptionClass">自动入库</p>
               <div :class="settingsGroupClass">
@@ -712,7 +712,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   data-settings-library-entry="sync"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 rounded-t-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="librarySubPage = 'sync'"
                 >
@@ -742,7 +742,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   data-settings-library-entry="rss"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] transition-colors hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 rounded-b-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="librarySubPage = 'rss'"
                 >
@@ -769,7 +769,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               </div>
             </div>
 
-            <div v-else data-settings-library-subpage class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div v-else data-settings-library-subpage class="flex min-h-0 min-w-0 flex-1 flex-col">
               <template v-if="librarySubPage === 'sync'">
                 <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
                   <HelpTooltip

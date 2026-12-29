@@ -168,7 +168,9 @@ body {
   [data-gallery-card-trigger],
   [data-media-focus-surface],
   [data-audio-native-control],
-  [data-code-editor-content]
+  [data-code-editor-content],
+  [data-code] pre,
+  [data-preview-markdown] pre
 ):focus-visible {
   outline: none;
 }
@@ -186,6 +188,15 @@ body {
 }
 
 [data-audio-progress-bar]:focus-visible {
+  outline-offset: -3px;
+}
+
+/*
+ * 设置 → 资源库入口行位于 overflow-hidden 圆角卡片内，外扩 focus ring 会被裁成压在分隔线上的横条。
+ * 同层（@layer 外）覆盖全局外扩规则，改用内缩 2px 描边贴合按钮圆角。
+ */
+[data-settings-library-entry]:focus-visible {
+  outline-width: var(--wui-focus-ring-width, 3px);
   outline-offset: -3px;
 }
 

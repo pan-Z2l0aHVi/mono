@@ -5,6 +5,7 @@ import { useForm } from '@tanstack/vue-form'
 import { computed, ref, watch } from 'vue'
 import { z } from 'zod'
 
+import HelpTooltip from '@/components/help-tooltip/index.vue'
 import { webUiClearLabel } from '@/i18n'
 import type { AddRSSFeedInputDTO, LibraryRuntime, RSSFeedPreviewDTO } from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
@@ -150,30 +151,43 @@ function handleSubmit() {
     .noEscapeClose="busy"
     .ariaDialogLabel="'添加 RSS 订阅'"
     data-rss-add-dialog
-    class="[--wui-dialog-max-height:min(90vh,90dvh)] [--wui-dialog-width:min(92vw,440px)]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:20px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_116px_-_var(--wui-control-size,36px)))]"
     @open-change="handleOpenChange"
   >
     <span slot="header">添加 RSS 订阅</span>
 
-    <div class="flex flex-col gap-3.5 text-sm">
+    <div
+      class="-mx-1.5 flex h-(--wui-dialog-max-height) min-h-0 flex-col gap-3.5 overflow-y-auto px-1.5 pt-1.5 pb-1 text-sm"
+    >
       <div class="flex flex-col gap-1.5">
-        <span class="text-xs font-medium text-(--wui-color-text-secondary)">订阅地址 (RSS / Atom / JSON Feed)</span>
-        <div class="flex items-center gap-2">
-          <web-ui-input
-            :value="feedUrl"
-            clearable
-            .ariaLabels="{ clear: webUiClearLabel() }"
-            :disabled="busy || previewing"
-            placeholder="https://example.com/feed.xml"
-            aria-label="RSS 订阅地址"
-            class="min-w-0 flex-1 [--wui-input-width:100%]"
-            @input="handleFeedUrlInput"
-            @keydown.enter.prevent="runPreview"
-          />
-          <web-ui-button variant="secondary" :disabled="!canPreview" data-rss-preview-btn @click="runPreview">
+        <div class="flex min-h-6 items-center">
+          <HelpTooltip content="支持 RSS / Atom / JSON Feed" label="订阅地址说明">
+            <span class="text-xs font-medium text-(--wui-color-text-secondary)">订阅地址</span>
+          </HelpTooltip>
+        </div>
+        <web-ui-input
+          :value="feedUrl"
+          clearable
+          .ariaLabels="{ clear: webUiClearLabel() }"
+          :disabled="busy || previewing"
+          placeholder="https://example.com/feed.xml"
+          aria-label="RSS 订阅地址"
+          class="w-full [--wui-input-width:100%]"
+          @input="handleFeedUrlInput"
+          @keydown.enter.prevent="runPreview"
+        >
+          <web-ui-button
+            slot="suffix"
+            variant="secondary"
+            size="28"
+            class="-my-[3.5px] -mr-2 shrink-0"
+            :disabled="!canPreview"
+            data-rss-preview-btn
+            @click.stop="runPreview"
+          >
             {{ previewing ? '解析中…' : '解析' }}
           </web-ui-button>
-        </div>
+        </web-ui-input>
         <p v-if="previewError" class="m-0 flex items-center gap-1.5 text-xs text-(--wui-color-danger)">
           <web-ui-icon :icon="lucideCircleAlert" :size="13" class="shrink-0" aria-hidden="true" />
           <span class="min-w-0 wrap-anywhere">{{ previewError }}</span>
@@ -190,7 +204,7 @@ function handleSubmit() {
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <span class="text-xs font-medium text-(--wui-color-text-secondary)">统一受保护标签（可选，留空自动生成）</span>
+        <span class="text-xs font-medium text-(--wui-color-text-secondary)">受保护标签，留空自动生成</span>
         <web-ui-input
           :value="tagName"
           clearable
@@ -215,9 +229,12 @@ function handleSubmit() {
         </p>
       </div>
 
-      <div data-rss-add-options class="flex flex-col gap-3 rounded-[18px] bg-(--wui-color-surface) p-3">
-        <div data-rss-add-option class="flex flex-col gap-1.5">
-          <span class="text-xs font-medium text-(--wui-color-text-secondary)">首次入库上限</span>
+      <div data-rss-add-options class="rounded-[18px] bg-(--wui-color-surface)">
+        <div
+          data-rss-add-option
+          class="relative box-border flex min-h-11 items-center justify-between gap-4 px-4 py-1.5"
+        >
+          <span class="text-sm text-(--wui-color-text)">首次入库上限</span>
           <web-ui-input-number
             variant="ghost"
             :value="initialLimit"
@@ -226,20 +243,24 @@ function handleSubmit() {
             :step="10"
             :disabled="busy"
             aria-label="首次入库上限"
-            class="w-full [--wui-input-number-width:100%]"
             @input="handleInitialLimitChange"
             @change="handleInitialLimitChange"
           />
         </div>
-        <div data-rss-add-option class="flex flex-col gap-1.5">
-          <span class="text-xs font-medium text-(--wui-color-text-secondary)">轮询间隔</span>
+        <div
+          data-rss-add-option
+          class="relative box-border flex min-h-11 items-center justify-between gap-4 px-4 py-1.5 before:absolute before:inset-x-4 before:top-0 before:h-px before:bg-(--interweave-divider) before:content-['']"
+        >
+          <span class="text-sm text-(--wui-color-text)">轮询间隔</span>
           <web-ui-select
             variant="ghost"
+            align="right"
+            placement="bottom-end"
             :value="pollIntervalSec"
             portal
             :disabled="busy"
             aria-label="轮询间隔"
-            class="w-full [--wui-input-width:100%]"
+            class="[--wui-input-width:auto]"
             @change="handlePollIntervalChange"
           >
             <web-ui-option v-for="opt in pollIntervalOptions" :key="opt.value" :value="opt.value" :label="opt.label">

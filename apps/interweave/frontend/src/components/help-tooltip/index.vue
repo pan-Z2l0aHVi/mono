@@ -23,7 +23,7 @@ const props = withDefaults(
   {
     side: 'right',
     align: 'center',
-    offsetX: 4,
+    offsetX: 8,
     offsetY: 0,
     triggerClass: ''
   }
@@ -60,7 +60,7 @@ const tooltipStyle = computed<CSSProperties>(() => {
       portal
       trigger="hover,focus"
       :content="content"
-      class="absolute inline-flex items-center leading-none"
+      class="absolute z-10 inline-flex items-center leading-none"
       :class="triggerClass"
       :style="tooltipStyle"
     >

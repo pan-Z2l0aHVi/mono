@@ -696,7 +696,7 @@ function handleOverwriteDialogClosed() {
 }
 
 const compactCardClass =
-  'wui-glass flex cursor-default items-center gap-3.5 rounded-[22px] px-4 py-3.5 [--wui-glass-corner-radius:22px] wui-no-select transition-[background-color] duration-(--wui-duration-press) hover:not-has-[[data-extension-action-wrap]:hover]:bg-(--wui-color-state-layer-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
+  'wui-glass flex cursor-default items-center gap-3.5 rounded-[22px] px-4 py-3.5 [--wui-glass-corner-radius:22px] wui-no-select transition-[background-color] duration-(--wui-duration-press) hover:not-has-[[data-extension-action-wrap]:hover]:bg-(--wui-color-state-layer-hover) focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)'
 const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-x-8 gap-y-6'
 </script>
 

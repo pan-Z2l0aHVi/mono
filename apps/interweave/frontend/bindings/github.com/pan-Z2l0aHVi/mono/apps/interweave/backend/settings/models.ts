@@ -235,7 +235,7 @@ export class Snapshot {
     "uiFontSize": number;
 
     /**
-     * CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+     * CodeFontSize 是代码与纯文本预览字号（px，12–18），默认 12。
      */
     "codeFontSize": number;
 

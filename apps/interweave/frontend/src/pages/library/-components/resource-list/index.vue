@@ -109,6 +109,7 @@ const { navigator, rowElementAt, resourceForRow, focusNearest, handleRowsKeydown
   scrollIndexIntoView,
   onActivate: resource => emit('activate', resource),
   onSelect: resource => emit('select', resource),
+  onThumbnailPreview: resource => emit('thumbnailPreview', resource),
   onSelectAll: () => emit('selectAll'),
   onExitSelection: () => emit('exitSelection'),
   onCopy: resource => interactions.handleCopy(resource)
