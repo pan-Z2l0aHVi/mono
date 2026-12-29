@@ -90,6 +90,33 @@ describe('imagePreview 命令式 API', () => {
     await handle.closed
   })
 
+  it('placeholder：原图加载前渲染占位图，原图 load 后标记隐藏；无 placeholder 时不渲染', async () => {
+    const handle = await openPreview({
+      images: [{ src: 'https://example.test/full.png', alt: '原图', placeholder: 'https://example.test/thumb.png' }]
+    })
+    const host = hostElement()
+    const placeholder = query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-placeholder')
+
+    expect(placeholder.getAttribute('src')).toBe('https://example.test/thumb.png')
+    expect(placeholder.getAttribute('aria-hidden')).toBe('true')
+    expect(placeholder.classList.contains('is-hidden')).toBe(false)
+    expect(handle.images[0].placeholder).toBe('https://example.test/thumb.png')
+
+    currentImage(host).dispatchEvent(new Event('load'))
+    await host.updateComplete
+    expect(
+      query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-placeholder').classList.contains('is-hidden')
+    ).toBe(true)
+
+    handle.close()
+    await handle.closed
+
+    const plain = await openPreview()
+    expect(hostElement().shadowRoot?.querySelector('.wui-image-preview-placeholder')).toBeNull()
+    plain.close()
+    await plain.closed
+  })
+
   it('初始索引越界时钳制到有效区间', async () => {
     const handle = await openPreview({ index: 99 })
     expect(handle.index).toBe(IMAGES.length - 1)
