@@ -202,12 +202,14 @@ dialog::backdrop {
 
   object-fit: contain;
 
-  transition: opacity 0ms linear var(--wui-duration-trigger, 160ms);
+  transition: none;
 }
 
-/* 原图淡入完成后再撤掉占位图，避免透明 PNG 或淡入中途露底闪烁 */
+/* 原图淡入完成后再撤掉占位图，避免透明 PNG 或淡入中途露底闪烁；延迟仅作用于隐藏方向，
+   从已加载图切到未加载图时占位图可立即显示（opacity 0→1 无延迟）。 */
 .wui-image-preview-placeholder.is-hidden {
   opacity: 0;
+  transition: opacity 0ms linear var(--wui-duration-trigger, 160ms);
 }
 
 .wui-image-preview-image.is-loaded {
@@ -229,7 +231,7 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wui-image-preview-placeholder {
+  .wui-image-preview-placeholder.is-hidden {
     transition: opacity 0ms linear var(--wui-duration-feedback, 100ms);
   }
 

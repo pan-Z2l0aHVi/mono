@@ -129,7 +129,10 @@ describe('imagePreview 命令式 API', () => {
       ]
     })
     const ph = query<HTMLImageElement>(hostElement().shadowRoot, '.wui-image-preview-placeholder')
-    expect(ph.getAttribute('style')).toContain(`width:min(100cqw, 400px, calc(100cqh * ${400 / 300}))`)
+    const styleAttr = ph.getAttribute('style') ?? ''
+    const widthMatch = styleAttr.match(/width:\s*min\(100cqw,\s*400px,\s*calc\(100cqh\s*\*\s*([\d.]+)\)\)/)
+    expect(widthMatch).not.toBeNull()
+    expect(Number(widthMatch![1])).toBeCloseTo(4 / 3, 5)
     expect(ph.style.height).toBe('auto')
     expect(ph.style.maxWidth).toBe('100%')
     expect(ph.style.maxHeight).toBe('100%')
