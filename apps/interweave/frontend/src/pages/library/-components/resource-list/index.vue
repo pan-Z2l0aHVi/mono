@@ -266,6 +266,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
                 :editing-name-key="editingNameKey"
                 :editor-ref="editorRefFor(resource.id)"
                 :tabbable="index === activeIndex"
+                :thumbnail-tabbable="false"
                 :download-progress="getResourceDownloadProgress(resource.id)"
                 @select="onRowSelect"
                 @contextmenu="openContextMenu"

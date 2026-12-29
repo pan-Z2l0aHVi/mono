@@ -30,6 +30,10 @@ export interface UseResourceListKeyboardOptions {
   onCopy: (resource: ResourceView) => void
 }
 
+function isThumbnailPreviewable(resource: ResourceView): boolean {
+  return resource.kind === 'image' && resource.available && Boolean(resource.preferred?.mediaUrl)
+}
+
 export function useResourceListKeyboard(options: UseResourceListKeyboardOptions) {
   const { rowsRef, checkedSet, scrollIndexIntoView } = options
 
@@ -104,7 +108,7 @@ export function useResourceListKeyboard(options: UseResourceListKeyboardOptions)
     if (event.key.toLowerCase() === 'p' && !event.shiftKey) {
       if (event.repeat) return
       const resource = resourceForRow(row)
-      if (!resource) return
+      if (!resource || !isThumbnailPreviewable(resource)) return
       event.preventDefault()
       const index = indexOfRow(row)
       if (index >= 0) void navigator.navigateToIndex(index)
@@ -180,7 +184,7 @@ export function useResourceListKeyboard(options: UseResourceListKeyboardOptions)
         const list = options.resources()
         const active = list.findIndex(resource => resource.id === options.activeResourceId())
         const resource = active >= 0 ? list[active] : list[0]
-        if (resource) {
+        if (resource && isThumbnailPreviewable(resource)) {
           event.preventDefault()
           options.onThumbnailPreview?.(resource)
           return

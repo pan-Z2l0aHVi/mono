@@ -21,37 +21,44 @@ import type { NameEditorRef } from '@/utils/library/rename'
 import ResourceTag from '../resource-tag/index.vue'
 import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
-const props = defineProps<{
-  resource: ResourceView
-  /**
-   * 数据下标。虚拟化之后 DOM 顺序不等于列表顺序，方向键、aria-posinset 都按它算。
-   * 它同时被渲染成 data-resource-index：父级要从 focusin 事件反查是哪一行拿到了焦点。
-   */
-  index: number
-  /** 列表总条数。aria-setsize 要报它，否则读屏会把长度念成窗口内的行数。 */
-  total: number
-  mediaUrl: string | null
-  /** 服务端缩略图地址；缺省时回退原图/视频捕获（测试与浏览器预览）。 */
-  thumbnailUrl?: string | null
-  active: boolean
-  checked: boolean
-  checkedAbove: boolean
-  checkedBelow: boolean
-  selectionMode: boolean
-  editingNameKey: string | null
-  editorRef: NameEditorRef
-  /**
-   * roving tabindex：只有当前活动行是 tab stop，其余是 -1。列表是虚拟化的，只有窗口内的行在
-   * DOM 里，逐行 tabindex="0" 的话 Tab 会在窗口边界直接跳出列表，而视觉上还剩几百行——那是
-   * 个陷阱。列表用单一 tab stop，方向键在行间移动焦点。
-   *
-   * 它只管行本身。行内的勾选框与改名编辑器是各自独立的可聚焦元素，不受这个值影响，
-   * 两层要分开：把行移出 Tab 序列是为了让「跳过整个列表」和「进列表」这两跳说得清，
-   * 不是要把行内控件也一并藏起来。
-   */
-  tabbable: boolean
-  downloadProgress?: ResourceDownloadProgress | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    resource: ResourceView
+    /**
+     * 数据下标。虚拟化之后 DOM 顺序不等于列表顺序，方向键、aria-posinset 都按它算。
+     * 它同时被渲染成 data-resource-index：父级要从 focusin 事件反查是哪一行拿到了焦点。
+     */
+    index: number
+    /** 列表总条数。aria-setsize 要报它，否则读屏会把长度念成窗口内的行数。 */
+    total: number
+    mediaUrl: string | null
+    /** 服务端缩略图地址；缺省时回退原图/视频捕获（测试与浏览器预览）。 */
+    thumbnailUrl?: string | null
+    active: boolean
+    checked: boolean
+    checkedAbove: boolean
+    checkedBelow: boolean
+    selectionMode: boolean
+    editingNameKey: string | null
+    editorRef: NameEditorRef
+    /**
+     * roving tabindex：只有当前活动行是 tab stop，其余是 -1。列表是虚拟化的，只有窗口内的行在
+     * DOM 里，逐行 tabindex="0" 的话 Tab 会在窗口边界直接跳出列表，而视觉上还剩几百行——那是
+     * 个陷阱。列表用单一 tab stop，方向键在行间移动焦点。
+     *
+     * 它只管行本身。行内的勾选框与改名编辑器是各自独立的可聚焦元素，不受这个值影响，
+     * 两层要分开：把行移出 Tab 序列是为了让「跳过整个列表」和「进列表」这两跳说得清，
+     * 不是要把行内控件也一并藏起来。
+     */
+    tabbable: boolean
+    downloadProgress?: ResourceDownloadProgress | null
+    /** 是否让缩略图预览按钮参与 Tab 序列（共享组件；library 行由 P 键替代，map 抽屉保留 Tab 可达性）。 */
+    thumbnailTabbable?: boolean
+  }>(),
+  {
+    thumbnailTabbable: true
+  }
+)
 
 const sourcesCountSuffix = computed(() => ' 个来源')
 const kindLabel = computed(() => resourceKindLabel(props.resource.kind))
@@ -170,7 +177,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     <button
       v-if="thumbnailPreviewable"
       type="button"
-      tabindex="-1"
+      :tabindex="thumbnailTabbable ? undefined : -1"
       class="grid size-10 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-[10px] p-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-focus-ring)"
       :aria-label="`预览 ${resource.title}`"
       aria-haspopup="dialog"
