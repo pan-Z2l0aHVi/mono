@@ -395,6 +395,25 @@ function makeFixture() {
       devDependencies: { '@iconify-json/alpha': '1.0.0', '@iconify-json/beta': '1.0.0' }
     })
     await waitFor(() => builds.length > buildsBeforeRecover)
+
+    // 先在 package.json 声明新图标集（尚未安装导致构建报错），再落地 node_modules/@iconify-json/gamma 后应自动恢复
+    const errorsBeforeInstall = errors.length
+    writePackageJson({
+      name: '@test/icons',
+      type: 'module',
+      dependencies: { '@iconify/types': '^2.0.0' },
+      devDependencies: {
+        '@iconify-json/alpha': '1.0.0',
+        '@iconify-json/beta': '1.0.0',
+        '@iconify-json/gamma': '1.0.0'
+      }
+    })
+    await waitFor(() => errors.length > errorsBeforeInstall)
+
+    const buildsBeforeInstall = builds.length
+    writeIconSet('gamma', { width: 20, height: 20, icons: { spark: { body: '<path d="v3"/>' } } })
+    await waitFor(() => builds.length > buildsBeforeInstall && fs.existsSync(path.join(fixture, 'dist/sets/gamma.js')))
+    assert.match(fs.readFileSync(path.join(fixture, 'dist/index.js'), 'utf8'), /sets\/gamma\.js/)
   } finally {
     watcher?.close()
     fs.rmSync(fixture, { recursive: true, force: true })

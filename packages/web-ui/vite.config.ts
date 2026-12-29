@@ -4,8 +4,6 @@ import { BROWSER_TARGET, baseTestConfig, resolveBuildEnv, testPorts } from '@gre
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-import { writeCustomElementsManifest } from './scripts/generate-cem'
-
 const { isCI, isVerbose } = resolveBuildEnv()
 
 export default defineConfig({
@@ -82,7 +80,8 @@ export default defineConfig({
       // `@iconify/types` 声明文件按 node_modules 路径写进产物。
       neverBundle: ['@iconify/types']
     },
-    onSuccess() {
+    async onSuccess() {
+      const { writeCustomElementsManifest } = await import('./scripts/generate-cem')
       writeCustomElementsManifest(import.meta.dirname)
     }
   },

@@ -351,14 +351,24 @@ function formatBuildSummary(result: BuildIconsResult): string {
  */
 export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): IconsWatcher {
   const debounceMs = options.debounceMs ?? 100
+  const pkgJsonPath = resolve(pkgRoot, 'package.json')
+  const readPkgJsonRaw = (): string | null => {
+    try {
+      return readFileSync(pkgJsonPath, 'utf8')
+    } catch {
+      return null
+    }
+  }
+
+  let lastPkgJsonRaw = readPkgJsonRaw()
   const initialResult = buildIcons(pkgRoot)
   options.onBuild?.(initialResult)
 
   let closed = false
-  let isBuilding = false
-  let pendingRebuild = false
   let timer: ReturnType<typeof setTimeout> | null = null
   const setWatchers = new Map<string, FSWatcher>()
+  let scopeWatcher: FSWatcher | null = null
+  let rootWatcher: FSWatcher | null = null
 
   const scheduleRebuild = () => {
     if (closed) return
@@ -366,8 +376,26 @@ export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): Ic
     timer = setTimeout(runRebuild, debounceMs)
   }
 
+  const syncScopeWatcher = () => {
+    if (closed || scopeWatcher) return
+    const scopeDir = resolve(pkgRoot, 'node_modules', '@iconify-json')
+    if (!existsSync(scopeDir)) return
+    try {
+      scopeWatcher = watch(scopeDir, () => {
+        scheduleRebuild()
+      })
+      scopeWatcher.on('error', error => {
+        options.onError?.(error)
+      })
+    } catch (error) {
+      options.onError?.(error)
+    }
+  }
+
   const syncSetWatchers = () => {
     if (closed) return
+    syncScopeWatcher()
+
     let nextDirs: Set<string>
     try {
       nextDirs = new Set(resolveIconSetDirs(pkgRoot))
@@ -400,30 +428,20 @@ export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): Ic
     }
   }
 
+  // buildIcons 为纯同步构建，timer 回调不会重入。
   const runRebuild = () => {
     timer = null
     if (closed) return
-    if (isBuilding) {
-      pendingRebuild = true
-      return
-    }
-    isBuilding = true
     try {
       const result = buildIcons(pkgRoot)
-      syncSetWatchers()
       options.onBuild?.(result)
     } catch (error) {
       options.onError?.(error)
     } finally {
-      isBuilding = false
-      if (pendingRebuild && !closed) {
-        pendingRebuild = false
-        scheduleRebuild()
-      }
+      syncSetWatchers()
     }
   }
 
-  let rootWatcher: FSWatcher | null = null
   const close = () => {
     if (closed) return
     closed = true
@@ -433,6 +451,8 @@ export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): Ic
     }
     rootWatcher?.close()
     rootWatcher = null
+    scopeWatcher?.close()
+    scopeWatcher = null
     for (const watcher of setWatchers.values()) {
       watcher.close()
     }
@@ -443,9 +463,14 @@ export function watchIcons(pkgRoot: string, options: WatchIconsOptions = {}): Ic
     syncSetWatchers()
 
     rootWatcher = watch(pkgRoot, (_eventType, filename) => {
-      if (!filename || filename === 'package.json') {
-        scheduleRebuild()
+      if (filename) {
+        if (filename === 'dist' || filename.startsWith('.dist-')) return
+        if (filename !== 'package.json') return
       }
+      const nextRaw = readPkgJsonRaw()
+      if (!filename && nextRaw === lastPkgJsonRaw) return
+      lastPkgJsonRaw = nextRaw
+      scheduleRebuild()
     })
     rootWatcher.on('error', error => {
       options.onError?.(error)

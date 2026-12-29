@@ -56,7 +56,7 @@
   },
   "scripts": {
     "build": "node --experimental-strip-types scripts/build-icons.ts && vp pack",
-    "dev": "node --experimental-strip-types scripts/build-icons.ts --watch",
+    "dev": "vp pack && node --experimental-strip-types scripts/build-icons.ts --watch",
     "test": "vp test run"
   },
   "dependencies": {
