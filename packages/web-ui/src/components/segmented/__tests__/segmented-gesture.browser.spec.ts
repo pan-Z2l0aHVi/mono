@@ -4,7 +4,7 @@ import '@/components/segmented-trigger'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import type { WebUiSegmentedTrigger } from '@/components/segmented-trigger'
-import { query, afterRenderStep, pollUntil, queryA11y } from '@/shared/test-utils'
+import { query, afterRenderStep, pollUntil, queryA11y, waitForFrame } from '@/shared/test-utils'
 
 import type { WebUiSegmented } from '..'
 
@@ -114,10 +114,51 @@ function createUnequalSegmented(): {
  * indicator 的布局宽度：读**计算值**而不是 getBoundingClientRect——拖拽态的 indicator 带
  * `scale(1.5)`，rect 量到的是放大后的可视盒，与 trigger 的 rect 不同量纲。
  */
-function indicatorWidth(segmented: WebUiSegmented): number {
+function getIndicator(segmented: WebUiSegmented): HTMLElement {
   const indicator = queryA11y(segmented, '.wui-segmented-indicator')
   if (!(indicator instanceof HTMLElement)) throw new Error('未找到 indicator')
-  return Number.parseFloat(getComputedStyle(indicator).width)
+  return indicator
+}
+
+function indicatorWidth(segmented: WebUiSegmented): number {
+  return Number.parseFloat(getComputedStyle(getIndicator(segmented)).width)
+}
+
+function runningTransitions(indicator: HTMLElement, property: string): CSSTransition[] {
+  return indicator
+    .getAnimations()
+    .filter((anim): anim is CSSTransition => anim instanceof CSSTransition && anim.transitionProperty === property)
+}
+
+/** 3 项不等宽 trigger 组（窄 - 宽 - 窄），中点远离轨道两端，便于观测无夹紧干扰的跨中点形变。 */
+function createThreeUnequalSegmented(options: { disabledMiddle?: boolean } = {}): {
+  segmented: WebUiSegmented
+  t1: WebUiSegmentedTrigger
+  t2: WebUiSegmentedTrigger
+  t3: WebUiSegmentedTrigger
+} {
+  const segmented = document.createElement('web-ui-segmented')
+  segmented.value = 'first'
+
+  const t1 = document.createElement('web-ui-segmented-trigger')
+  t1.value = 'first'
+  t1.textContent = 'A'
+  t1.style.width = '64px'
+
+  const t2 = document.createElement('web-ui-segmented-trigger')
+  t2.value = 'middle'
+  t2.textContent = 'A significantly wider middle option'
+  t2.style.width = '184px'
+  if (options.disabledMiddle) t2.disabled = true
+
+  const t3 = document.createElement('web-ui-segmented-trigger')
+  t3.value = 'last'
+  t3.textContent = 'B'
+  t3.style.width = '64px'
+
+  segmented.append(t1, t2, t3)
+  document.body.appendChild(segmented)
+  return { segmented, t1, t2, t3 }
 }
 
 /**
@@ -139,7 +180,7 @@ async function dragFromTo(
 
   inner.dispatchEvent(pointer('pointerdown', { clientX: fromRect.left + fromRect.width / 2, clientY: y }))
   await segmented.updateComplete
-  // 越过 6px 意图死区即进入拖拽；宽度在拖拽态无过渡，落定后读到的是这一帧的值。
+  // 越过 6px 意图死区即进入拖拽；宽度在拖拽态带 CSS 过渡，需由调用方按需观察过渡态或等待落定。
   window.dispatchEvent(pointer('pointermove', { clientX: toRect.left + toRect.width / 2, clientY: y }))
   await segmented.updateComplete
   return y
@@ -150,6 +191,7 @@ async function releaseOn(segmented: WebUiSegmented, at: WebUiSegmentedTrigger, y
   const rect = at.getBoundingClientRect()
   window.dispatchEvent(pointer('pointerup', { clientX: rect.left + rect.width / 2, clientY: y }))
   await segmented.updateComplete
+  await afterRenderStep()
 }
 
 describe('WebUiSegmented 手势拖拽与吸附（浏览器）', () => {
@@ -431,26 +473,263 @@ describe('WebUiSegmented 手势拖拽与吸附（浏览器）', () => {
    * 新选中项的宽度，只在松手后断言的话，一条什么都不改的实现同样能过。
    * 双向：滑到宽项变宽、滑回窄项收窄——只钉一个方向的话，「宽度恒等于最宽项」也能过。
    */
-  it('不等宽 trigger：拖拽中 indicator 宽度跟随 hover 的 trigger', async () => {
+  it('不等宽 trigger：拖拽中 indicator 宽度平滑过渡跟随 hover 的 trigger，且 left 无延迟跟手', async () => {
     const { segmented, t1, t2 } = createUnequalSegmented()
     await segmented.updateComplete
     await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
 
+    const indicator = getIndicator(segmented)
     const narrowWidth = t1.getBoundingClientRect().width
     const wideWidth = t2.getBoundingClientRect().width
-    // 可证伪：前提是两项宽度真的不等，否则下面两条断言恒真。
+    // 可证伪：前提是两项宽度真的不等，否则下面断言恒真。
     expect(wideWidth - narrowWidth, '前提：两个 trigger 宽度不等').toBeGreaterThan(20)
     expect(indicatorWidth(segmented), '静止态 indicator 对齐选中项的宽度').toBeCloseTo(narrowWidth, 0)
 
     const y = await dragFromTo(segmented, t1, t2)
+    // 拖拽跨项应启动 width 过渡（平滑形变），而不启动 left 过渡（保持零延迟跟手）。
+    expect(runningTransitions(indicator, 'width').length, '拖拽跨不等宽项应启动 width 过渡').toBeGreaterThan(0)
+    expect(runningTransitions(indicator, 'left'), '拖拽中 left 不应有过渡延迟').toHaveLength(0)
+
+    await pollUntil(
+      () => Math.abs(indicatorWidth(segmented) - wideWidth) <= 0.5,
+      '滑到宽项上时 indicator 宽度未平滑落定到目标宽项'
+    )
     expect(indicatorWidth(segmented), '滑到宽项上时 indicator 应取该 trigger 的宽度').toBeCloseTo(wideWidth, 0)
 
-    // 松手落定后反向拖回：宽度跟着换回去，两个方向都钉住。
+    // 松手落定后反向拖回：宽度平滑换回去，两个方向都钉住。
     await releaseOn(segmented, t2, y)
     expect(segmented.value, '松手应吸附到宽项').toBe('wide')
 
     await dragFromTo(segmented, t2, t1)
+    expect(runningTransitions(indicator, 'width').length, '反向拖回窄项也应启动 width 过渡').toBeGreaterThan(0)
+    expect(runningTransitions(indicator, 'left'), '反向拖拽中 left 不应有过渡延迟').toHaveLength(0)
+    await pollUntil(
+      () => Math.abs(indicatorWidth(segmented) - narrowWidth) <= 0.5,
+      '滑回窄项上时 indicator 宽度未平滑落定到目标窄项'
+    )
     expect(indicatorWidth(segmented), '滑回窄项上时 indicator 应取该 trigger 的宽度').toBeCloseTo(narrowWidth, 0)
+  })
+
+  it('不等宽 trigger：拖拽跨中点时视觉中心紧跟指针不跳位（窄→宽 与 宽→窄）', async () => {
+    const { segmented, t1, t2 } = createThreeUnequalSegmented()
+    await segmented.updateComplete
+    await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const indicator = getIndicator(segmented)
+    const inner = gestureSurface(segmented)
+    const t1Rect = t1.getBoundingClientRect()
+    const t2Rect = t2.getBoundingClientRect()
+    const c1 = t1Rect.left + t1Rect.width / 2
+    const c2 = t2Rect.left + t2Rect.width / 2
+    const midpoint = (c1 + c2) / 2
+    const y = t1Rect.top + t1Rect.height / 2
+    const step = 4
+    const halfWidthDelta = Math.abs(t2Rect.width - t1Rect.width) / 2
+
+    // 从第一项中心按下，拖到中点左侧 step 处稳定下来
+    inner.dispatchEvent(pointer('pointerdown', { clientX: c1, clientY: y }))
+    await segmented.updateComplete
+    window.dispatchEvent(pointer('pointermove', { clientX: midpoint - step, clientY: y }))
+    await segmented.updateComplete
+    await waitForFrame()
+
+    const beforeCross = indicator.getBoundingClientRect()
+    const centerBefore = beforeCross.left + beforeCross.width / 2
+
+    // 跨过中点右侧 step 处（总位移 2 * step，远小于 halfWidthDelta）
+    window.dispatchEvent(pointer('pointermove', { clientX: midpoint + step, clientY: y }))
+    await segmented.updateComplete
+    const afterCross = indicator.getBoundingClientRect()
+    const centerAfter = afterCross.left + afterCross.width / 2
+
+    expect(runningTransitions(indicator, 'width').length, '跨中点应启动 width 平滑过渡').toBeGreaterThan(0)
+    expect(runningTransitions(indicator, 'left'), '跨中点 left 应保持零延迟无过渡').toHaveLength(0)
+    // 若退化回「left 跳变 delta width/2、width 过渡」，中心会瞬移接近 halfWidthDelta；居中定位下中心仅随指针移动 2*step。
+    expect(Math.abs(centerAfter - centerBefore - 2 * step), '窄→宽跨中点瞬间视觉中心不应发生偏移跳变').toBeLessThan(
+      halfWidthDelta / 4
+    )
+
+    // 等待宽项宽度落定后，反向跨回中点左侧（宽→窄）
+    await pollUntil(() => Math.abs(indicatorWidth(segmented) - t2Rect.width) <= 0.5, '宽项宽度未落定')
+    const wideBefore = indicator.getBoundingClientRect()
+    const wideCenterBefore = wideBefore.left + wideBefore.width / 2
+
+    window.dispatchEvent(pointer('pointermove', { clientX: midpoint - step, clientY: y }))
+    await segmented.updateComplete
+    const wideAfter = indicator.getBoundingClientRect()
+    const wideCenterAfter = wideAfter.left + wideAfter.width / 2
+
+    expect(runningTransitions(indicator, 'width').length, '宽→窄跨中点应启动 width 平滑过渡').toBeGreaterThan(0)
+    expect(
+      Math.abs(wideCenterBefore - wideCenterAfter - 2 * step),
+      '宽→窄跨中点瞬间视觉中心不应发生偏移跳变'
+    ).toBeLessThan(halfWidthDelta / 4)
+
+    window.dispatchEvent(pointer('pointerup', { clientX: midpoint - step, clientY: y }))
+    await segmented.updateComplete
+  })
+
+  it('不等宽 trigger：width 过渡中途折返可平滑反转并正确落定', async () => {
+    const { segmented, t1, t2 } = createThreeUnequalSegmented()
+    await segmented.updateComplete
+    await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const indicator = getIndicator(segmented)
+    const inner = gestureSurface(segmented)
+    const t1Rect = t1.getBoundingClientRect()
+    const t2Rect = t2.getBoundingClientRect()
+    const c1 = t1Rect.left + t1Rect.width / 2
+    const c2 = t2Rect.left + t2Rect.width / 2
+    const y = t1Rect.top + t1Rect.height / 2
+
+    inner.dispatchEvent(pointer('pointerdown', { clientX: c1, clientY: y }))
+    await segmented.updateComplete
+    // 拖到宽项启动 width 过渡，不等落定立即折返回窄项
+    window.dispatchEvent(pointer('pointermove', { clientX: c2, clientY: y }))
+    await segmented.updateComplete
+    expect(runningTransitions(indicator, 'width').length, '拖入宽项应启动 width 过渡').toBeGreaterThan(0)
+
+    await waitForFrame()
+    window.dispatchEvent(pointer('pointermove', { clientX: c1, clientY: y }))
+    await segmented.updateComplete
+    window.dispatchEvent(pointer('pointerup', { clientX: c1, clientY: y }))
+    await segmented.updateComplete
+
+    expect(segmented.value, '折返后松手应吸附回原窄项').toBe('first')
+    await pollUntil(
+      () =>
+        runningTransitions(indicator, 'width').length === 0 &&
+        runningTransitions(indicator, 'transform').length === 0 &&
+        Math.abs(indicator.getBoundingClientRect().width - t1Rect.width) <= 0.5,
+      '折返松手后 indicator 未恢复原窄项尺寸'
+    )
+    expect(Math.abs(indicator.getBoundingClientRect().left - t1Rect.left)).toBeLessThanOrEqual(0.5)
+  })
+
+  it('不等宽 trigger：点击切换时 left 与 width 同步过渡，落定后可视盒与目标项对齐', async () => {
+    const { segmented, t1, t2 } = createUnequalSegmented()
+    await segmented.updateComplete
+    await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const indicator = getIndicator(segmented)
+    const t1Rect = t1.getBoundingClientRect()
+    const t2Rect = t2.getBoundingClientRect()
+
+    // 静止态初始对齐验证（确保 calc + translateX(-50%) 在静止态无偏移）
+    expect(Math.abs(indicator.getBoundingClientRect().left - t1Rect.left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(indicator.getBoundingClientRect().width - t1Rect.width)).toBeLessThanOrEqual(0.5)
+
+    optionSurface(t2).click()
+    await segmented.updateComplete
+    await pollUntil(
+      () => runningTransitions(indicator, 'left').length > 0 && runningTransitions(indicator, 'width').length > 0,
+      '点击切换不等宽项应同时启动 left 与 width 过渡'
+    )
+
+    await pollUntil(
+      () =>
+        runningTransitions(indicator, 'left').length === 0 &&
+        runningTransitions(indicator, 'width').length === 0 &&
+        Math.abs(indicator.getBoundingClientRect().width - t2Rect.width) <= 0.5,
+      '点击切换不等宽项后 indicator 未落定到目标宽项'
+    )
+    expect(Math.abs(indicator.getBoundingClientRect().left - t2Rect.left)).toBeLessThanOrEqual(0.5)
+  })
+
+  it('不等宽 trigger：reduced-motion（0ms 时长）下拖拽直接落定不启动 width 过渡', async () => {
+    const { segmented, t1, t2 } = createUnequalSegmented()
+    segmented.style.setProperty('--wui-duration-trigger', '0ms')
+    await segmented.updateComplete
+    await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const indicator = getIndicator(segmented)
+    const wideWidth = t2.getBoundingClientRect().width
+
+    const y = await dragFromTo(segmented, t1, t2)
+    expect(runningTransitions(indicator, 'width'), '0ms 时长下不应产生运行中的 width 过渡').toHaveLength(0)
+    expect(indicatorWidth(segmented), '0ms 时长下宽度应立即落定到目标宽项').toBeCloseTo(wideWidth, 0)
+
+    await releaseOn(segmented, t2, y)
+    expect(segmented.value).toBe('wide')
+  })
+
+  it('不等宽 trigger：跨越 disabled 中间项拖向对侧项时宽度平滑过渡并吸附', async () => {
+    const { segmented, t1, t3 } = createThreeUnequalSegmented({ disabledMiddle: true })
+    // 让第三项更宽，确认跳过 disabled 后仍能平滑过渡到目标项宽度
+    t3.style.width = '140px'
+    await segmented.updateComplete
+    await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const indicator = getIndicator(segmented)
+    const t3Rect = t3.getBoundingClientRect()
+
+    const y = await dragFromTo(segmented, t1, t3)
+    expect(
+      runningTransitions(indicator, 'width').length,
+      '跨 disabled 项拖至不等宽项应启动 width 过渡'
+    ).toBeGreaterThan(0)
+    await pollUntil(() => Math.abs(indicatorWidth(segmented) - t3Rect.width) <= 0.5, '跨 disabled 拖拽后宽度未落定')
+
+    await releaseOn(segmented, t3, y)
+    expect(segmented.value, '松手应跳过 disabled 项并吸附到末项').toBe('last')
+  })
+
+  it('不等宽 trigger：从宽项拖超左端夹紧后落定不越出 track 且松手对齐首项', async () => {
+    const { segmented, t1, t2 } = createUnequalSegmented()
+    segmented.value = 'wide'
+    await segmented.updateComplete
+    await pollUntil(
+      () => Math.abs(indicatorWidth(segmented) - t2.getBoundingClientRect().width) <= 0.5,
+      'indicator 未定位到宽项'
+    )
+    await afterRenderStep()
+    await afterRenderStep()
+
+    const track = gestureSurface(segmented).getBoundingClientRect()
+    const t1Rect = t1.getBoundingClientRect()
+    const t2Rect = t2.getBoundingClientRect()
+    const y = t2Rect.top + t2Rect.height / 2
+    const inner = gestureSurface(segmented)
+
+    inner.dispatchEvent(pointer('pointerdown', { clientX: t2Rect.left + t2Rect.width / 2, clientY: y }))
+    await segmented.updateComplete
+
+    window.dispatchEvent(pointer('pointermove', { clientX: t1Rect.left - 400, clientY: y }))
+    await segmented.updateComplete
+
+    const indicator = getIndicator(segmented)
+    await pollUntil(() => Math.abs(indicatorWidth(segmented) - t1Rect.width) <= 0.5, '拖超左端后宽度未收窄至首项')
+
+    const box = indicator.getBoundingClientRect()
+    const laidOut = {
+      left: box.left + (box.width - box.width / 1.5) / 2,
+      right: box.right - (box.width - box.width / 1.5) / 2
+    }
+    expect(laidOut.left, 'indicator 左沿越出 track').toBeGreaterThanOrEqual(track.left - 0.5)
+    expect(laidOut.right, 'indicator 右沿越出 track').toBeLessThanOrEqual(track.right + 0.5)
+
+    window.dispatchEvent(pointer('pointerup', { clientX: t1Rect.left - 400, clientY: y }))
+    await segmented.updateComplete
+    expect(segmented.value).toBe('narrow')
+    await pollUntil(
+      () =>
+        runningTransitions(indicator, 'transform').length === 0 &&
+        Math.abs(indicator.getBoundingClientRect().width - t1Rect.width) <= 0.5,
+      '松手后 indicator 未恢复首项尺寸'
+    )
+    expect(Math.abs(indicator.getBoundingClientRect().left - t1Rect.left)).toBeLessThanOrEqual(0.5)
   })
 
   /*
@@ -461,6 +740,8 @@ describe('WebUiSegmented 手势拖拽与吸附（浏览器）', () => {
     const { segmented, t1, t2 } = createUnequalSegmented()
     await segmented.updateComplete
     await pollUntil(() => indicatorWidth(segmented) > 0, 'indicator 未完成定位')
+    await afterRenderStep()
+    await afterRenderStep()
 
     const track = gestureSurface(segmented).getBoundingClientRect()
     const t1Rect = t1.getBoundingClientRect()
