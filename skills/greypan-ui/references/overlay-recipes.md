@@ -6,6 +6,8 @@
 
 ### 1.1 确认弹窗（底部左右等宽双按钮）
 
+仅用于不可逆或高破坏性操作；可逆或软删除操作优先用 `toast` 撤回（见 [`interaction-patterns.md`](./interaction-patterns.md)）。
+
 ```vue
 <script setup lang="ts">
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
