@@ -3,18 +3,17 @@ import { fileURLToPath } from 'node:url'
 import codeblockSandbox from '@greypan/codeblock-sandbox/vite'
 import depsReload from '@greypan/deps-reload/vite'
 import { tsToJs } from '@greypan/doc-demo-kit/ts-to-js'
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
 import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
   devHttpsPlugin,
-  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
   testPorts,
-  vendorCodeSplittingGroups,
-  withoutIconOptimizeDeps
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -154,7 +153,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       testPorts({ project: 'dev-kit-demo', testName: 'browser' }),
-      iconsSubpathPlugin(),
+      iconsDevPlugin(),
       wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
       mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
       mdToMeta(mdToMetaOptions),

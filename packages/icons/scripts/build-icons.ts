@@ -37,10 +37,7 @@ import { pathToFileURL } from 'node:url'
 const ICONIFY_DEFAULT_CANVAS = 16
 const ICONIFY_PKG_PREFIX = '@iconify-json/'
 const JS_IDENTIFIER_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/
-
-function compareCodeUnit(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0
-}
+const DTS_EXPORTS_PER_LINE = 50
 
 export function toCamelCase(kebab: string): string {
   return kebab.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
@@ -186,7 +183,7 @@ function readIconSetNames(pkgRoot: string): string[] {
   const sets = Object.keys(pkg.devDependencies ?? {})
     .filter(name => name.startsWith(ICONIFY_PKG_PREFIX))
     .map(name => name.slice(ICONIFY_PKG_PREFIX.length))
-    .sort(compareCodeUnit)
+    .sort()
 
   if (sets.length === 0) {
     throw new Error('No @iconify-json/* packages found in devDependencies')
@@ -232,7 +229,14 @@ export function buildIcons(pkgRoot: string): BuildIconsResult {
 
       const setExports = new Map<string, string>()
       const jsLines: string[] = []
-      const dtsLines: string[] = ["import type { IconifyIcon } from '@iconify/types'"]
+      const dtsLines: string[] = ["import type { IconifyIcon as I } from '@iconify/types'"]
+      const dtsBatch: string[] = []
+
+      const flushDtsBatch = () => {
+        if (dtsBatch.length === 0) return
+        dtsLines.push(`export declare const ${dtsBatch.join(', ')}`)
+        dtsBatch.length = 0
+      }
 
       const register = (sourceName: string, kind: 'icon' | 'alias', data: IconData) => {
         const camelName = toCamelCase(`${set}-${sourceName}`)
@@ -255,15 +259,16 @@ export function buildIcons(pkgRoot: string): BuildIconsResult {
 
         const normalized = normalizeIconData(data, root)
         jsLines.push(`export const ${camelName} = ${JSON.stringify(normalized)}`)
-        dtsLines.push(`export declare const ${camelName}: IconifyIcon`)
+        dtsBatch.push(`${camelName}: I`)
+        if (dtsBatch.length >= DTS_EXPORTS_PER_LINE) flushDtsBatch()
         exportCount += 1
       }
 
-      for (const name of Object.keys(icons).sort(compareCodeUnit)) {
+      for (const name of Object.keys(icons).sort()) {
         register(name, 'icon', icons[name])
       }
 
-      for (const name of Object.keys(aliases).sort(compareCodeUnit)) {
+      for (const name of Object.keys(aliases).sort()) {
         const resolved = resolveAliasData(set, name, icons, aliases)
         if (resolved === null) {
           skippedTransformAliases += 1
@@ -271,6 +276,8 @@ export function buildIcons(pkgRoot: string): BuildIconsResult {
         }
         register(name, 'alias', resolved)
       }
+
+      flushDtsBatch()
 
       writeFileSync(resolve(stagingSetsDir, `${set}.js`), `${jsLines.join('\n')}\n`, 'utf8')
       writeFileSync(resolve(stagingSetsDir, `${set}.d.ts`), `${dtsLines.join('\n')}\n`, 'utf8')

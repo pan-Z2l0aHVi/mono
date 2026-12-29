@@ -3,15 +3,14 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
 import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
-  iconsSubpathPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   testPorts,
-  vendorCodeSplittingGroups,
-  withoutIconOptimizeDeps
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -156,7 +155,7 @@ export default defineConfig(({ command, mode }) => {
       // 回 loopback 时测试服务器会跟着绑通配地址。分配表与偏移见 docs/agents/build.md「浏览器测试端口与本地 HTTPS」。
       testPorts({ project: 'interweave-frontend', testName: 'browser' }),
       testPorts({ project: 'interweave-frontend-touch', testName: 'browser-touch' }),
-      iconsSubpathPlugin(),
+      iconsDevPlugin(),
       wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
       // 预览抽屉的 markdown/代码样式：与生成产物同一份 renderCss（构建期落地，不经运行时注入 head）。
       mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),

@@ -61,3 +61,21 @@ useLayoutEffect(() => {
 
 - `web-ui-layout` 的 `mobile` 默认是 `false`，它是纯受控属性：组件自己不测量视口宽度，也不派发 `mobile-change` 事件。断点监听和清理必须由宿主应用自己实现，再把布尔值传给 `<web-ui-layout :mobile="mobile">`。
 - `global.css` 里的 `@custom-variant mobile` 只匹配 `web-ui-layout[mobile]` 和它的后代。通过 `portal` 挂到布局外的浮层，以及和 `web-ui-layout` 平级的 `Dialog`、`Drawer`、`ContextMenu`，都不在它的子树里，`mobile:` 变体匹配不到。这些浮层的移动端样式必须由宿主 JS 的 `mobile` 状态直接切换。
+
+## 6. `@greypan/icons` 导入与 Vite 开发插件
+
+- 优先按图标集子路径导入（如 `import { lucideSearch } from '@greypan/icons/lucide'`），避免大型项目从根入口 `@greypan/icons` 全量拉起类型检查与开发预打包开销。
+- Vite 项目接入 `@greypan/icons/vite` 的 `iconsDevPlugin()` 与 `withoutIconOptimizeDeps(webUiOptimizeDeps)`（要求 `vite >= 6.0.0`，仅 `serve` 阶段生效，生产构建由 Rolldown/Rollup 原生 Tree Shaking）：
+
+```ts
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
+import { webUiOptimizeDeps } from '@greypan/web-ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  optimizeDeps: { include: [...withoutIconOptimizeDeps(webUiOptimizeDeps)] },
+  plugins: [iconsDevPlugin()]
+})
+```
+
+- 在 pnpm 等严格依赖管理环境下，使用 `@greypan/icons/vite` 前需在消费项目 `dependencies` 或 `devDependencies` 中直接声明 `@greypan/icons >= 0.2.0`。

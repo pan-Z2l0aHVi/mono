@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import type { Plugin } from 'vite'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test'
 
 import iconsDevPluginDefault, {
   iconsDevPlugin,
@@ -83,9 +84,17 @@ describe('rewriteIconsToVirtualModules', () => {
     )
   })
 
-  it('重叠前缀（uix vs uix-sharp）通过 .d.ts 精确归属不误判 uixSharpPain', () => {
+  it('重叠前缀（uix vs uix-sharp）通过紧凑或单行 .d.ts 精确归属且不误提对象/函数/联合类型字段', () => {
     const setsDir = makeTempSetsDir({
-      'uix.d.ts': 'export declare const uixSharpPain: IconifyIcon;\n',
+      'uix.d.ts': [
+        "import type { IconifyIcon as I } from '@iconify/types'",
+        'export declare const uixOther: I, uixSharpPain: I',
+        'export declare const fakeObj: { uixSharpHome: number, uixSharpObjField: string }',
+        'export declare const fakeFn: (a: number, uixSharpArg: string) => void',
+        'export declare const fakeUnion: I | null',
+        'export declare const fakeObjI: { uixSharpObjI: I, uixSharpObjI2: I }',
+        ''
+      ].join('\n'),
       'uix-sharp.d.ts': 'export declare const uixSharpHome: IconifyIcon;\n'
     })
     const input = `import { uixSharpPain, uixSharpHome } from '@greypan/icons'`
@@ -95,6 +104,17 @@ describe('rewriteIconsToVirtualModules', () => {
         `import { uixSharpHome } from '${VIRTUAL_ICON_PREFIX}uix-sharp/uixSharpHome'`
       ].join('\n')
     )
+    const unresolved: string[] = []
+    expect(
+      rewriteIconsToVirtualModules(
+        `import { uixSharpObjField, uixSharpArg, uixSharpObjI } from '@greypan/icons'`,
+        setsDir,
+        prefixes,
+        new Map(),
+        name => unresolved.push(name)
+      )
+    ).toBeNull()
+    expect(unresolved).toEqual(['uixSharpObjField', 'uixSharpArg', 'uixSharpObjI'])
   })
 
   it('保留 inline type 与 type\n specifier，同时不误判 import { type as x }', () => {
@@ -132,6 +152,43 @@ describe('rewriteIconsToVirtualModules', () => {
     expect(
       rewriteIconsToVirtualModules(`// import { lucideSearch } from '@greypan/icons/lucide'`, null, prefixes, new Map())
     ).toBeNull()
+    expect(
+      rewriteIconsToVirtualModules(
+        `const ok = true // example: import { lucideA, lucideB } from '@greypan/icons/lucide'`,
+        null,
+        prefixes,
+        new Map()
+      )
+    ).toBeNull()
+    expect(
+      rewriteIconsToVirtualModules(
+        `/* note */ /* import { lucideA, lucideB } from '@greypan/icons/lucide' */`,
+        null,
+        prefixes,
+        new Map()
+      )
+    ).toBeNull()
+    expect(
+      rewriteIconsToVirtualModules(` * import { lucideSearch } from '@greypan/icons/lucide'`, null, prefixes, new Map())
+    ).toBeNull()
+    expect(
+      rewriteIconsToVirtualModules(
+        `const url = 'https://example.com'; import { lucideSearch } from '@greypan/icons/lucide'`,
+        null,
+        prefixes,
+        new Map()
+      )
+    ).toBe(
+      `const url = 'https://example.com'; import { lucideSearch } from '${VIRTUAL_ICON_PREFIX}lucide/lucideSearch'`
+    )
+    expect(
+      rewriteIconsToVirtualModules(
+        `/* note */ import { lucideSearch } from '@greypan/icons/lucide'`,
+        null,
+        prefixes,
+        new Map()
+      )
+    ).toBe(`/* note */ import { lucideSearch } from '${VIRTUAL_ICON_PREFIX}lucide/lucideSearch'`)
     expect(
       rewriteIconsToVirtualModules(
         `import { /* note */ lucideSearch } from '@greypan/icons/lucide'`,
@@ -176,9 +233,11 @@ describe('rewriteIconsToVirtualModules', () => {
 })
 
 describe('iconsDevPlugin', () => {
-  it('默认导出与具名导出指向同一插件工厂函数', () => {
+  it('默认导出与具名导出指向同一插件工厂函数且类型兼容 vite.Plugin', () => {
     expect(iconsDevPluginDefault).toBe(iconsDevPlugin)
-    expect(iconsDevPlugin().name).toBe('greypan:icons-dev')
+    const plugin = iconsDevPlugin()
+    expect(plugin.name).toBe('greypan:icons-dev')
+    expectTypeOf(plugin).toExtend<Plugin>()
   })
 
   it('完成 resolveId / load 单图标加载并返回空 mappings，同时校验非法 ID 与缺失导出', () => {
@@ -230,8 +289,32 @@ describe('iconsDevPlugin', () => {
     expect(plugin.transform(input, `${consumerRoot}/src/a.ts?sharedworker`)).toBeNull()
     expect(plugin.transform(input, `${consumerRoot}/node_modules/some-lib/index.js`)).toBeNull()
     expect(plugin.transform(input, `/repo/packages/icons/dist/index.js`)).toBeNull()
-    expect(plugin.transform(input, `/repo/packages/monorepo-kit/dist/vite/icons-subpath.js`)).toBeNull()
     expect(plugin.transform(input, path.join(setsDir, 'lucide.js'))).toBeNull()
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?vue&type=script&setup=true&lang.ts`)).toEqual({
+      code: `import { lucideSearch } from '${VIRTUAL_ICON_PREFIX}lucide/lucideSearch'`,
+      map: null
+    })
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?vue&type=template&lang.js`)).toBeNull()
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?vue&type=style&index=0&lang.js`)).toBeNull()
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?vue&type=i18n&index=0&lang.ts`)).toBeNull()
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?vue&type=docs&index=0&lang.ts`)).toBeNull()
+    expect(plugin.transform(input, `${consumerRoot}/src/App.vue?customType=foo`)).toEqual({
+      code: `import { lucideSearch } from '${VIRTUAL_ICON_PREFIX}lucide/lucideSearch'`,
+      map: null
+    })
+    // Windows 盘符大小写不敏感匹配 setsDir（模拟 win32 盘符路径验证真实比较分支）
+    const fakeSetsDirUpper = 'C:\\custom-icons\\sets'
+    const existsSpy = vi
+      .spyOn(fs, 'existsSync')
+      .mockImplementation(p => String(p) === fakeSetsDirUpper || p === setsDir)
+    const readdirSpy = vi.spyOn(fs, 'readdirSync').mockImplementation(() => ['lucide.js'] as never)
+    try {
+      const winPlugin = iconsDevPlugin({ setsDir: fakeSetsDirUpper })
+      expect(winPlugin.transform(input, 'c:/custom-icons/sets/lucide.js')).toBeNull()
+    } finally {
+      existsSpy.mockRestore()
+      readdirSpy.mockRestore()
+    }
 
     // pnpm 虚拟 store 下的 @greypan/web-ui 应被改写，而 @greypan/icons 不应被改写
     expect(
@@ -294,7 +377,6 @@ describe('iconsDevPlugin', () => {
     expect(allowAll.transform(input, `${consumerRoot}/node_modules/my-ui/style.css`)).toBeNull()
     expect(allowAll.transform(input, `/repo/node_modules/@greypan/icons/dist/index.js`)).toBeNull()
     expect(allowAll.transform(input, `/repo/packages/icons/dist/index.js`)).toBeNull()
-    expect(allowAll.transform(input, `/repo/packages/monorepo-kit/dist/vite/icons-subpath.js`)).toBeNull()
     expect(allowAll.transform(input, path.join(setsDir, 'lucide.js'))).toBeNull()
   })
 
@@ -363,46 +445,69 @@ describe('iconsDevPlugin', () => {
     // 首次 load 建立缓存
     expect(plugin.load('\0greypan-icon:lucide:lucideSearch')?.code).toContain('<old/>')
 
-    const invalidateModule = vi.fn<(mod: { id: string | null }) => void>()
+    const clientInvalidate = vi.fn<(mod: { id: string | null }) => void>()
+    const ssrInvalidate = vi.fn<(mod: { id: string | null }) => void>()
     const modSearch = { id: '\0greypan-icon:lucide:lucideSearch' }
+    const modSsrSearch = { id: '\0greypan-icon:lucide:lucideSearch' }
     const modOther = { id: '\0greypan-icon:other:otherIcon' }
-    const server = {
-      environments: {
-        client: {
-          moduleGraph: {
-            idToModuleMap: new Map([
-              [modSearch.id, modSearch],
-              [modOther.id, modOther]
-            ]),
-            invalidateModule
-          }
-        }
+    const clientEnv = {
+      moduleGraph: {
+        idToModuleMap: new Map([
+          [modSearch.id, modSearch],
+          [modOther.id, modOther]
+        ]),
+        invalidateModule: clientInvalidate
+      }
+    }
+    const ssrEnv = {
+      moduleGraph: {
+        idToModuleMap: new Map([
+          [modSsrSearch.id, modSsrSearch],
+          [modOther.id, modOther]
+        ]),
+        invalidateModule: ssrInvalidate
       }
     }
 
     // 无关文件 / 非 .js / 非法 set 名应早退，不触发失效
-    expect(plugin.hotUpdate({ file: path.join(realSetsDir, 'lucide.d.ts'), server })).toBeUndefined()
-    expect(plugin.hotUpdate({ file: path.join(baseDir, 'other.js'), server })).toBeUndefined()
-    expect(plugin.hotUpdate({ file: path.join(realSetsDir, 'Bad_Name.js'), server })).toBeUndefined()
-    expect(invalidateModule).not.toHaveBeenCalled()
+    expect(
+      plugin.hotUpdate.call({ environment: clientEnv }, { file: path.join(realSetsDir, 'lucide.d.ts') })
+    ).toBeUndefined()
+    expect(plugin.hotUpdate.call({ environment: clientEnv }, { file: path.join(baseDir, 'other.js') })).toBeUndefined()
+    expect(
+      plugin.hotUpdate.call({ environment: clientEnv }, { file: path.join(realSetsDir, 'Bad_Name.js') })
+    ).toBeUndefined()
+    expect(clientInvalidate).not.toHaveBeenCalled()
 
     // 原子切换瞬态 unlink：经由独立软链路径传入已删除文件，确保 Linux/macOS 均覆盖父目录 realpath 回退分支
     const aliasPkgDir = path.join(baseDir, 'alias-icons-pkg')
     fs.symlinkSync(realPkgDir, aliasPkgDir, 'dir')
     const aliasLucideFile = path.join(aliasPkgDir, 'dist', 'sets', 'lucide.js')
     fs.rmSync(realLucideFile)
-    expect(plugin.hotUpdate({ file: aliasLucideFile, server })).toEqual([])
-    expect(invalidateModule).not.toHaveBeenCalled()
+    expect(plugin.hotUpdate.call({ environment: clientEnv }, { file: aliasLucideFile, type: 'update' })).toEqual([])
+    expect(clientInvalidate).not.toHaveBeenCalled()
     expect(plugin.load('\0greypan-icon:lucide:lucideSearch')?.code).toContain('<old/>')
 
     // 模拟重编更新真实路径文件
     fs.writeFileSync(realLucideFile, 'export const lucideSearch = {"body":"<new/>","width":24,"height":24}\n')
-    const result = plugin.hotUpdate({ file: realLucideFile, server })
+    const clientResult = plugin.hotUpdate.call({ environment: clientEnv }, { file: realLucideFile, type: 'update' })
+    const ssrResult = plugin.hotUpdate.call({ environment: ssrEnv }, { file: realLucideFile, type: 'update' })
 
-    expect(result).toEqual([modSearch])
-    expect(invalidateModule).toHaveBeenCalledTimes(1)
-    expect(invalidateModule).toHaveBeenCalledWith(modSearch)
+    expect(clientResult).toEqual([modSearch])
+    expect(ssrResult).toEqual([modSsrSearch])
+    expect(clientInvalidate).toHaveBeenCalledTimes(1)
+    expect(clientInvalidate).toHaveBeenCalledWith(modSearch)
+    expect(ssrInvalidate).toHaveBeenCalledTimes(1)
+    expect(ssrInvalidate).toHaveBeenCalledWith(modSsrSearch)
     expect(plugin.load('\0greypan-icon:lucide:lucideSearch')?.code).toContain('<new/>')
+
+    // 真实 delete（含整个 setsDir 被删除）不应抛 ENOENT，且清空缓存并失效当前环境
+    fs.rmSync(realSetsDir, { recursive: true, force: true })
+    expect(plugin.hotUpdate.call({ environment: clientEnv }, { file: realLucideFile, type: 'delete' })).toEqual([
+      modSearch
+    ])
+    expect(clientInvalidate).toHaveBeenCalledTimes(2)
+    expect(() => plugin.load('\0greypan-icon:lucide:lucideSearch')).toThrow(/ENOENT/)
 
     // 未固定 setsDir/root 时，重新 configResolved 应重置缓存并读取新 root 下的图标集
     const nextAppDir = path.join(baseDir, 'apps', 'other')

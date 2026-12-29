@@ -1,6 +1,6 @@
 # `@greypan/web-ui` 组件组合写法
 
-本文件整理组件嵌套顺序、样式搭配和事件处理上的约定。基础属性、色值和尺寸以 `packages/web-ui/src/` 源码为准。
+本文件整理组件嵌套顺序、样式搭配和事件处理上的约定。基础属性、色值和尺寸以 `packages/web-ui/src/` 源码为准。示例中的 `lucide*` / `octicon*` 图标导入方式与 Vite 开发插件配置见 [`framework-integration.md`](./framework-integration.md)。
 
 ## 1. `input` / `textarea` 配插槽按钮
 

@@ -42,7 +42,7 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 ## 按需查阅的参考文档
 
 - 配置 Tailwind v4 `global.css`（含 `@layer base` 焦点环对齐）、查 `--wui-*` 变量用途、背景分层顺序或 `.wui-glass` / `.wui-glow` / `.wui-no-select` 工具类时，读 [`references/tokens-and-elevation.md`](./references/tokens-and-elevation.md)。
-- 接入 Vite（`unpluginWebComponents` 顺序）、Vue 3 动态布尔与 `shouldSetAsProp`、React 19+ `aria*` ref 与事件、`<web-ui-theme>` ShadowRoot 内挂载第三方库（如 CodeMirror 6），或 `web-ui-layout[mobile]` 与 `portal` 作用域时，读 [`references/framework-integration.md`](./references/framework-integration.md)。
+- 接入 Vite（`unpluginWebComponents` 顺序、`@greypan/icons` 子路径导入与 `@greypan/icons/vite` `iconsDevPlugin` / `withoutIconOptimizeDeps`）、Vue 3 动态布尔与 `shouldSetAsProp`、React 19+ `aria*` ref 与事件、`<web-ui-theme>` ShadowRoot 内挂载第三方库（如 CodeMirror 6），或 `web-ui-layout[mobile]` 与 `portal` 作用域时，读 [`references/framework-integration.md`](./references/framework-integration.md)。
 - 写输入框前后缀按钮、隐藏焦点框时补 `--wui-color-caret`、`button-group`、`tooltip`、`badge` 配图标按钮、展开式搜索框、`select[icon]`、`dropdown`、`popover` 触发器，或 `collapse`、`segmented`、`editable-text` 组合时，读 [`references/component-composition.md`](./references/component-composition.md)。
 - 写受控 `Dialog`、`Drawer`（含 `slot="header"`、危险行防焦点框裁切、模态内 `toast`）、分组卡片、移动端底部抽屉、`ContextMenu`，或处理焦点框覆盖与动画防闪时，读 [`references/overlay-recipes.md`](./references/overlay-recipes.md)。
 - 调整嵌套圆角、四边留白、滚动边缘对齐、标题对齐、防高度跳动、异步切换防闪烁、按钮变体选择、展开态样式、`web-ui-svg-draw-lines` 或鼠标指针样式时，读 [`references/layout-and-polish.md`](./references/layout-and-polish.md)。

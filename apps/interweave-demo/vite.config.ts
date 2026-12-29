@@ -3,14 +3,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
+import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
 import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
-  iconsSubpathPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
-  vendorCodeSplittingGroups,
-  withoutIconOptimizeDeps
+  vendorCodeSplittingGroups
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -158,7 +157,7 @@ export default defineConfig(({ command, mode }) => ({
     }
   },
   plugins: [
-    iconsSubpathPlugin(),
+    iconsDevPlugin(),
     demoVirtualInterceptPlugin(),
     wuchale({ configPath: path.resolve(demoDir, 'wuchale.config.js') }),
     mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
