@@ -267,12 +267,14 @@ describe('useReplaceResourceHost', () => {
     ;(confirmButton as HTMLElement).click()
     await nextTick()
 
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        targetType: SourceType.SourceTypeFile,
-        location: '/tmp/poster.png',
-        forceTakeover: false
-      })
-    )
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetType: SourceType.SourceTypeFile,
+          location: '/tmp/poster.png',
+          forceTakeover: false
+        })
+      )
+    })
   })
 })

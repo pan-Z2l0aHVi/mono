@@ -128,14 +128,6 @@ msgid "当前文件格式无法直接预览，可在系统默认应用中打开�
 msgstr "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
 
 #: src/utils/library/preview-session.ts
-msgid "部分文件的文字可能无法正常显示。"
-msgstr "部分文件的文字可能无法正常显示。"
-
-#: src/utils/library/preview-session.ts
-msgid "文件过大，仅显示开头部分。部分文件的文字可能无法正常显示。"
-msgstr "文件过大，仅显示开头部分。部分文件的文字可能无法正常显示。"
-
-#: src/utils/library/preview-session.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "文件过大，仅显示开头部分。"
 
@@ -1979,10 +1971,6 @@ msgid "全部"
 msgstr "全部"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-msgid "匹配方式"
-msgstr "匹配方式"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "包含"
 msgstr "包含"
@@ -2101,6 +2089,7 @@ msgstr "复制链接地址"
 msgid "复制文件路径"
 msgstr "复制文件路径"
 
+#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "请输入有效的 http:// 或 https:// 链接"
 msgstr "请输入有效的 http:// 或 https:// 链接"
@@ -2465,9 +2454,6 @@ msgstr "已转换为本地文件"
 msgid "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
 msgstr "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "无标签"
 msgstr "无标签"
@@ -2523,10 +2509,6 @@ msgstr "移除 AI 筛选"
 #: src/components/resource-filter-panel/index.vue
 msgid "已应用 {0} 项高级筛选"
 msgstr "已应用 {0} 项高级筛选"
-
-#: src/pages/extensions/index.vue
-msgid "导入扩展包"
-msgstr "导入扩展包"
 
 #. 0: localized.name
 #. 0: localizedText(item.manifest).name
@@ -3125,11 +3107,6 @@ msgstr "{0} 种格式"
 msgid "收起"
 msgstr "收起"
 
-#. 0: cap.formats.length
-#: src/pages/extensions/-components/extension-detail-drawer/index.vue
-msgid "展开全部（{0} 种）"
-msgstr "展开全部（{0} 种）"
-
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "状态"
 msgstr "状态"
@@ -3462,11 +3439,6 @@ msgid "移除{0}入库方式筛选"
 msgstr "移除{0}入库方式筛选"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "返回资源库列表"
-msgstr "返回资源库列表"
-
-#: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
 msgstr "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
 
@@ -3519,3 +3491,52 @@ msgstr "并集"
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "格式筛选"
 msgstr "格式筛选"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "只看无标签"
+msgstr "只看无标签"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "标签匹配"
+msgstr "标签匹配"
+
+#: src/pages/extensions/index.vue
+msgid "检查更新功能即将支持"
+msgstr "检查更新功能即将支持"
+
+#: src/pages/extensions/index.vue
+msgid "更新全部"
+msgstr "更新全部"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展"
+msgstr "导入扩展"
+
+#: src/pages/extensions/index.vue
+msgid "从下方列表选择安装，或点击右上角「导入扩展」。"
+msgstr "从下方列表选择安装，或点击右上角「导入扩展」。"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "展开全部"
+msgstr "展开全部"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "返回上级"
+msgstr "返回上级"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "文字"
+msgstr "文字"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "文本字体大小"
+msgstr "文本字体大小"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "代码字体大小"
+msgstr "代码字体大小"

@@ -128,14 +128,6 @@ msgid "当前文件格式无法直接预览，可在系统默认应用中打开�
 msgstr "This file format cannot be previewed here. Open it in your default app to view it."
 
 #: src/utils/library/preview-session.ts
-msgid "部分文件的文字可能无法正常显示。"
-msgstr "Text in some files may not display properly."
-
-#: src/utils/library/preview-session.ts
-msgid "文件过大，仅显示开头部分。部分文件的文字可能无法正常显示。"
-msgstr "File is too large; showing only the beginning. Text in some files may not display properly."
-
-#: src/utils/library/preview-session.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "File is too large; showing only the beginning."
 
@@ -1979,10 +1971,6 @@ msgid "全部"
 msgstr "All"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-msgid "匹配方式"
-msgstr "Match Mode"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "包含"
 msgstr "Include"
@@ -2101,6 +2089,7 @@ msgstr "Copy link address"
 msgid "复制文件路径"
 msgstr "Copy file path"
 
+#: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 msgid "请输入有效的 http:// 或 https:// 链接"
 msgstr "Please enter a valid http:// or https:// link"
@@ -2465,9 +2454,6 @@ msgstr "Converted to local file"
 msgid "文件已保存，但目标路径已被其他资源占用，请稍后通过「更换资源」处理"
 msgstr "File saved, but the target path is already used by another resource. Use Replace resource later to finish"
 
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "无标签"
 msgstr "Untagged"
@@ -2523,10 +2509,6 @@ msgstr "Remove AI filter"
 #: src/components/resource-filter-panel/index.vue
 msgid "已应用 {0} 项高级筛选"
 msgstr "{0} filter(s) applied"
-
-#: src/pages/extensions/index.vue
-msgid "导入扩展包"
-msgstr "Import extension"
 
 #. 0: localized.name
 #. 0: localizedText(item.manifest).name
@@ -3125,11 +3107,6 @@ msgstr "{0} formats"
 msgid "收起"
 msgstr "Show less"
 
-#. 0: cap.formats.length
-#: src/pages/extensions/-components/extension-detail-drawer/index.vue
-msgid "展开全部（{0} 种）"
-msgstr "Show all ({0})"
-
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "状态"
 msgstr "Status"
@@ -3462,11 +3439,6 @@ msgid "移除{0}入库方式筛选"
 msgstr "Remove {0} ingestion-origin filter"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "返回资源库列表"
-msgstr "Back to library list"
-
-#: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
 msgstr "Monitors local changes one-way without modifying local files. Pauses automatically if the folder becomes unavailable and resumes once it returns."
 
@@ -3519,3 +3491,52 @@ msgstr "Any"
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "格式筛选"
 msgstr "Format filter"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "只看无标签"
+msgstr "Untagged only"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "标签匹配"
+msgstr "Tag Match"
+
+#: src/pages/extensions/index.vue
+msgid "检查更新功能即将支持"
+msgstr "Check for updates coming soon"
+
+#: src/pages/extensions/index.vue
+msgid "更新全部"
+msgstr "Update all"
+
+#: src/pages/extensions/index.vue
+msgid "导入扩展"
+msgstr "Import extension"
+
+#: src/pages/extensions/index.vue
+msgid "从下方列表选择安装，或点击右上角「导入扩展」。"
+msgstr "Choose from the list below to install, or click \"Import extension\" in the top right."
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "展开全部"
+msgstr "Show all"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "返回上级"
+msgstr "Back"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "文字"
+msgstr "Typography"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "文本字体大小"
+msgstr "Text font size"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "代码字体大小"
+msgstr "Code font size"

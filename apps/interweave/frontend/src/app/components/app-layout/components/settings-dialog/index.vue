@@ -350,7 +350,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
     data-settings-dialog
     .ariaDialogLabel="'设置'"
     .ariaCloseLabel="webUiCloseLabel()"
-    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_108px))]"
+    class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:14px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:6px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_114px))]"
     @open-change="handleOpenChange"
   >
     <div slot="header" data-settings-dialog-header class="flex h-7 min-h-7 min-w-0 flex-1 items-center gap-1">
