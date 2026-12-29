@@ -853,8 +853,8 @@ func TestComputeUniverse_MultiStarCoreRotationAndKeplerInvariants(t *testing.T) 
 		}
 		multiCount++
 		absW := math.Abs(sys.CoreAngularSpeed)
-		if absW < coreMinAngularSpeed-1e-9 || absW > coreMaxAngularSpeed+1e-9 {
-			t.Fatalf("multi-star system %d CoreAngularSpeed=%f out of [%f, %f]", sys.ID, sys.CoreAngularSpeed, coreMinAngularSpeed, coreMaxAngularSpeed)
+		if absW <= 0 || absW > coreMaxAngularSpeed+1e-9 {
+			t.Fatalf("multi-star system %d CoreAngularSpeed=%f out of (0, %f]", sys.ID, sys.CoreAngularSpeed, coreMaxAngularSpeed)
 		}
 
 		// 验证多星系统主旋向与独立计算的预期系统盘旋向一致

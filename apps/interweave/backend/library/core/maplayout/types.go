@@ -176,8 +176,11 @@ const (
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
 	hierarchyCorridor        = 32.0
-	hierarchyMaxNodeOmega    = 0.55 // 限制深层级内圈恒星最高角速度（周期 ≥ 11.4s），避免相对行星失控狂转
-	hierarchyDepthContrast   = 1.15 // 在开普勒自然角速度比基础上做克制对比放大，保留内快外慢的层级节奏
+	hierarchyMaxNodeOmega    = 0.14  // 单层集群节点角速度上限（周期 ≥ 44.8s）
+	hierarchyMaxNodeLinearV  = 48.0  // 单层集群节点对最远叶恒星的线速度贡献上限（wu/s）
+	hierarchyMaxCumOmega     = 0.16  // 任意叶恒星从根到父层的累计角速度上限（周期 ≥ 39.2s）
+	hierarchyMaxLeafLinearV  = 110.0 // 任意叶恒星在系统局部坐标系下的峰值叠加线速度上限（wu/s，中景 zoom=0.55 ≈ 60.5 px/s）
+	hierarchyDepthContrast   = 1.15  // 在开普勒自然角速度比基础上做克制对比放大，保留内快外慢的层级节奏
 	hierarchyMinOrbitDepth   = 16
 	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0

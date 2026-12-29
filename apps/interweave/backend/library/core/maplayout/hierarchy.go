@@ -244,9 +244,29 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
 	scale := targetRoot / root.rawOmega
 	spin := spinDirection(sys.minTagID + ":system-spin")
-	// 根层落在设计区间；内层按深度放大周期对比（同层同步、内快外慢），
-	// 更贴近真实层级多星系统的轨道周期差，并限制最大角速度避免视觉失控。
+
+	// 计算每个集群节点到其子树最远叶恒星的最坏情况共线杠杆半径（沿父链累加边长），
+	// 确保任意时刻 t≥0 即使各层相位共线对齐，叶恒星线速度也不会突破收敛上限。
+	maxLeafDist := make(map[*hierarchyNode]float64, len(nodes))
 	for _, node := range nodes {
+		if node.kind != "leaf" {
+			continue
+		}
+		pathDist := 0.0
+		for cur := node; cur.parent != nil; cur = cur.parent {
+			pathDist += math.Hypot(cur.localX, cur.localY)
+			if pathDist > maxLeafDist[cur.parent] {
+				maxLeafDist[cur.parent] = pathDist
+			}
+		}
+	}
+
+	// 第一段（单层限幅）：保留开普勒内快外慢比例，同时限制单节点角速度与对最远叶恒星的线速度贡献。
+	for _, node := range nodes {
+		if node.kind != "cluster" {
+			node.angularSpeed = 0
+			continue
+		}
 		speed := node.rawOmega * scale
 		if node.depth > 0 {
 			speed *= math.Pow(hierarchyDepthContrast, float64(node.depth))
@@ -254,8 +274,51 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		if speed > hierarchyMaxNodeOmega {
 			speed = hierarchyMaxNodeOmega
 		}
+		if r := maxLeafDist[node]; r > 1 && speed*r > hierarchyMaxNodeLinearV {
+			speed = hierarchyMaxNodeLinearV / r
+		}
 		node.angularSpeed = speed * spin
 	}
+
+	// 第二段（全星系统一收敛阻尼）：按任意叶恒星的累计角速度与叠加线速度峰值等比阻尼，
+	// 保证恒星数从 2 增至数十颗时屏幕最高移动速度收敛于常量上限，且不破坏内外层相对周期比。
+	peakCumOmega := 0.0
+	peakLeafLinearV := 0.0
+	for _, node := range nodes {
+		if node.kind != "leaf" {
+			continue
+		}
+		cumOmega := 0.0
+		leafLinearV := 0.0
+		pathDist := 0.0
+		for cur := node; cur.parent != nil; cur = cur.parent {
+			pathDist += math.Hypot(cur.localX, cur.localY)
+			aw := math.Abs(cur.parent.angularSpeed)
+			cumOmega += aw
+			leafLinearV += aw * pathDist
+		}
+		if cumOmega > peakCumOmega {
+			peakCumOmega = cumOmega
+		}
+		if leafLinearV > peakLeafLinearV {
+			peakLeafLinearV = leafLinearV
+		}
+	}
+	damp := 1.0
+	if peakCumOmega > hierarchyMaxCumOmega {
+		damp = math.Min(damp, hierarchyMaxCumOmega/peakCumOmega)
+	}
+	if peakLeafLinearV > hierarchyMaxLeafLinearV {
+		damp = math.Min(damp, hierarchyMaxLeafLinearV/peakLeafLinearV)
+	}
+	if damp < 1.0 {
+		for _, node := range nodes {
+			if node.kind == "cluster" {
+				node.angularSpeed *= damp
+			}
+		}
+	}
+
 	sys.coreAngularSpeed = root.angularSpeed
 }
 
@@ -306,8 +369,8 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork) error {
 		systemSpin := spinDirection(sys.minTagID + ":system-spin")
 		groups := collectSharedGroups(sys)
 		computeHierarchyGeometry(root, groups, systemSpin)
-		applyHierarchyClockScale(sys, nodes)
 		assignHierarchyWorldPositions(root)
+		applyHierarchyClockScale(sys, nodes)
 		sys.boundingR = root.envRadius
 	}
 	return nil
