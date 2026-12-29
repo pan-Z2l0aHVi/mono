@@ -578,7 +578,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   },
   {
     id: 'res-orbit-solver',
-    kind: ResourceKind.ResourceKindFile,
+    kind: ResourceKind.ResourceKindJSON,
     sizeBytes: 1420,
     ageSec: 10 * DAY + 20 * HOUR,
     copy: {
@@ -628,7 +628,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   },
   {
     id: 'res-http-server-go',
-    kind: ResourceKind.ResourceKindFile,
+    kind: ResourceKind.ResourceKindJSON,
     sizeBytes: 860,
     ageSec: 10 * DAY + 23 * HOUR,
     copy: {
@@ -653,7 +653,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   },
   {
     id: 'res-orbit-analyzer-py',
-    kind: ResourceKind.ResourceKindFile,
+    kind: ResourceKind.ResourceKindJSON,
     sizeBytes: 740,
     ageSec: 11 * DAY,
     copy: {

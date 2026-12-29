@@ -53,7 +53,7 @@ type Snapshot struct {
 	Zoom int `json:"zoom"`
 	// UIFontSize 是界面正文字号（px，12–18），默认 14。
 	UIFontSize int `json:"uiFontSize"`
-	// CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+	// CodeFontSize 是代码与纯文本预览字号（px，12–18），默认 12。
 	CodeFontSize int `json:"codeFontSize"`
 	// MCPEnabled 与 MCPPort 是 MCP 服务的持久化配置（运行态由 GetMCPStatus 独立暴露）。
 	MCPEnabled bool `json:"mcpEnabled"`

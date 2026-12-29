@@ -424,7 +424,7 @@ defineExpose({
 .iw-rte-editor {
   min-height: 384px;
 
-  font-size: 15.5px;
+  font-size: var(--interweave-text-font-size, 14px);
   line-height: 1.75;
   overflow-wrap: break-word;
 
@@ -438,7 +438,7 @@ defineExpose({
   top: 0;
   left: 0;
 
-  font-size: 15.5px;
+  font-size: var(--interweave-text-font-size, 14px);
   line-height: 1.75;
   color: var(--wui-color-text-secondary, #9ca3af);
 
@@ -604,7 +604,7 @@ defineExpose({
   border-radius: 8px;
 
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 13.6px;
+  font-size: var(--interweave-code-font-size, 12px);
   line-height: 1.6;
   white-space: pre;
 

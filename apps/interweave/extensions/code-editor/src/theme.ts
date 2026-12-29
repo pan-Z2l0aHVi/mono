@@ -95,7 +95,7 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
         minHeight: '0',
         backgroundColor: 'transparent',
         color: tokens.text,
-        fontSize: '13px'
+        fontSize: 'var(--interweave-code-font-size, 12px)'
       },
       '&.cm-focused': {
         outline: 'none'

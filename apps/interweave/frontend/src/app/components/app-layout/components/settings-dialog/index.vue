@@ -319,14 +319,14 @@ function handleUIFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
 
 function handleCodeFontSizeInput(event: WebUiEvent<WebUiInputNumber, 'input'>) {
   const next = Number(event.currentTarget.value)
-  if (Number.isInteger(next) && next >= 10 && next <= 20 && next !== codeFontSize.value) {
+  if (Number.isInteger(next) && next >= 12 && next <= 18 && next !== codeFontSize.value) {
     void settings.setCodeFontSize(next)
   }
 }
 
 function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
   const next = Number(event.currentTarget.value)
-  if (Number.isFinite(next)) void settings.setCodeFontSize(Math.round(Math.min(20, Math.max(10, next))))
+  if (Number.isFinite(next)) void settings.setCodeFontSize(Math.round(Math.min(18, Math.max(12, next))))
 }
 </script>
 
@@ -667,8 +667,8 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                 <web-ui-input-number
                   variant="ghost"
                   :value="codeFontSize"
-                  :min="10"
-                  :max="20"
+                  :min="12"
+                  :max="18"
                   :step="1"
                   aria-label="代码字体大小"
                   @input="handleCodeFontSizeInput"

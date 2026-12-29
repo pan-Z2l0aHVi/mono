@@ -204,8 +204,8 @@ const (
 	minUIFontSize       = 12
 	maxUIFontSize       = 18
 	defaultCodeFontSize = 12
-	minCodeFontSize     = 10
-	maxCodeFontSize     = 20
+	minCodeFontSize     = 12
+	maxCodeFontSize     = 18
 )
 
 func isValidUIFontSize(value int) bool {
@@ -330,7 +330,7 @@ type Settings struct {
 	Zoom int `json:"zoom"`
 	// UIFontSize 是界面正文字号（px，12–18），默认 14。
 	UIFontSize int `json:"uiFontSize"`
-	// CodeFontSize 是代码与纯文本预览字号（px，10–20），默认 12。
+	// CodeFontSize 是代码与纯文本预览字号（px，12–18），默认 12。
 	CodeFontSize int `json:"codeFontSize"`
 	// MCPEnabled 控制是否启用本机内嵌 MCP Streamable HTTP 服务，默认关闭。
 	MCPEnabled bool `json:"mcpEnabled"`
