@@ -176,11 +176,12 @@ const (
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
 	hierarchyCorridor        = 32.0
-	hierarchyMaxNodeOmega    = 0.14  // 单层集群节点角速度上限（周期 ≥ 44.8s）
-	hierarchyMaxNodeLinearV  = 48.0  // 单层集群节点对最远叶恒星的线速度贡献上限（wu/s）
-	hierarchyMaxCumOmega     = 0.16  // 任意叶恒星从根到父层的累计角速度上限（周期 ≥ 39.2s）
-	hierarchyMaxLeafLinearV  = 110.0 // 任意叶恒星在系统局部坐标系下的峰值叠加线速度上限（wu/s，中景 zoom=0.55 ≈ 60.5 px/s）
-	hierarchyDepthContrast   = 1.15  // 在开普勒自然角速度比基础上做克制对比放大，保留内快外慢的层级节奏
+	hierarchyMaxNodeOmega    = 0.14                                                  // 单层集群节点角速度上限（周期 ≥ 44.8s）
+	hierarchyMaxNodeLinearV  = 48.0                                                  // 最内层（height=1）单层集群节点对最远叶恒星的线速度贡献上限（wu/s）
+	hierarchyHeightDecay     = 0.65                                                  // 每向外一层（height+1）角速度目标衰减比，保证内快外慢且最内层不随树深衰减
+	hierarchyLinearVDecay    = 0.60                                                  // 每向外一层（height+1）单层线速预算衰减比，保证任意深度叠加线速几何级数收敛
+	hierarchyMaxCumOmega     = hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay)    // 任意叶恒星累计角速度解析上界（= 0.40 rad/s，60Hz 单帧步长 ≤ 0.00667 rad）
+	hierarchyMaxLeafLinearV  = hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) // 任意叶恒星最坏共线叠加线速解析上界（= 120.0 wu/s，均方根解析上界 < 60.0 wu/s）
 	hierarchyMinOrbitDepth   = 16
 	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0
@@ -265,17 +266,16 @@ type hierarchyNode struct {
 	left         *hierarchyNode
 	right        *hierarchyNode
 	depth        int
+	height       int
 	leafCount    int
 	minTagID     string
 	maxTagID     string
 	mass         float64
-	orbitMass    float64
 	envRadius    float64
 	localX       float64
 	localY       float64
 	x            float64
 	y            float64
-	rawOmega     float64
 	angularSpeed float64
 	pPlanets     []PlanetLayout
 	star         *starWork
