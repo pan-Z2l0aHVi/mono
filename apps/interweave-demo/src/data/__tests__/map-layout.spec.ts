@@ -129,11 +129,13 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
 
       const leafDepths: number[] = []
       const depthById = new Map<string, number>()
-      const walk = (node: NodeDTO, depth: number): void => {
+      const heightById = new Map<string, number>()
+      const walk = (node: NodeDTO, depth: number): number => {
         depthById.set(node.id, depth)
         if (node.kind === 'leaf') {
           leafDepths.push(depth)
-          return
+          heightById.set(node.id, 0)
+          return 0
         }
         const left = byId.get(node.left_id)
         const right = byId.get(node.right_id)
@@ -141,8 +143,9 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         expect(right).toBeDefined()
         expect(left!.parent_id).toBe(node.id)
         expect(right!.parent_id).toBe(node.id)
-        walk(left!, depth + 1)
-        walk(right!, depth + 1)
+        const h = 1 + Math.max(walk(left!, depth + 1), walk(right!, depth + 1))
+        heightById.set(node.id, h)
+        return h
       }
       walk(root, 0)
       expect(leafDepths.length).toBe(sys.star_ids.length)
@@ -171,24 +174,34 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         expect(node.angular_speed * root.angular_speed).toBeGreaterThan(0)
         expect(Math.abs(node.angular_speed) / 60).toBeLessThanOrEqual(0.105)
       }
-      // Convergent caps mirror Go maplayout/types.go (0.14 rad/s, 48 wu/s, 0.16 rad/s, 110 wu/s)
+      // Height-anchored convergent caps mirror Go maplayout/types.go
+      // (node omega <= 0.14 rad/s, per-level linearV <= 48 * 0.60^(h-1) wu/s,
+      // cumulative omega <= 0.40 rad/s, peak collinear linearV <= 120 wu/s)
       const innerClusters = nodes.filter(node => node.kind !== 'leaf' && node.parent_id !== '')
-      const maxInnerAbs = Math.max(0, ...innerClusters.map(node => Math.abs(node.angular_speed)))
-      expect(innerClusters.length === 0 || maxInnerAbs > Math.abs(root.angular_speed)).toBe(true)
+      for (const cluster of innerClusters) {
+        const parent = byId.get(cluster.parent_id)!
+        expect(Math.abs(cluster.angular_speed)).toBeGreaterThan(Math.abs(parent.angular_speed))
+      }
       for (const leaf of leaves) {
         let cumOmega = 0
         let leafLinearV = 0
+        let sumSqV = 0
         let pathDist = 0
         for (let cur = leaf; cur.parent_id; cur = byId.get(cur.parent_id)!) {
           pathDist += Math.hypot(cur.local_x, cur.local_y)
           const anc = byId.get(cur.parent_id)!
           const aw = Math.abs(anc.angular_speed)
-          expect(aw * pathDist).toBeLessThanOrEqual(48 + 1e-6)
+          const v = aw * pathDist
+          expect(heightById.has(anc.id)).toBe(true)
+          const levelCap = 48 * 0.6 ** (heightById.get(anc.id)! - 1)
+          expect(v).toBeLessThanOrEqual(levelCap + 1e-6)
           cumOmega += aw
-          leafLinearV += aw * pathDist
+          leafLinearV += v
+          sumSqV += v * v
         }
-        expect(cumOmega).toBeLessThanOrEqual(0.16 + 1e-9)
-        expect(leafLinearV).toBeLessThanOrEqual(110 + 1e-6)
+        expect(cumOmega).toBeLessThanOrEqual(0.4 + 1e-9)
+        expect(leafLinearV).toBeLessThanOrEqual(120 + 1e-6)
+        expect(Math.sqrt(sumSqV)).toBeLessThanOrEqual(60 + 1e-6)
       }
     }
 
