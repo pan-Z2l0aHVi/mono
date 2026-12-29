@@ -117,12 +117,13 @@ func collectSharedGroups(sys *systemWork) map[*hierarchyNode][]ResourceInput {
 
 func computeHierarchyGeometry(node *hierarchyNode, groups map[*hierarchyNode][]ResourceInput, systemSpin float64) {
 	if node.kind == "leaf" {
-		node.orbitMass = node.mass
+		node.height = 0
 		return
 	}
 	left, right := node.left, node.right
 	computeHierarchyGeometry(left, groups, systemSpin)
 	computeHierarchyGeometry(right, groups, systemSpin)
+	node.height = 1 + max(left.height, right.height)
 
 	distance := left.envRadius + right.envRadius + hierarchyCorridor
 	if distance <= 0 {
@@ -141,9 +142,7 @@ func computeHierarchyGeometry(node *hierarchyNode, groups map[*hierarchyNode][]R
 	right.localX = -rightRadius * cosPhase
 	right.localY = -rightRadius * sinPhase
 
-	node.orbitMass = totalOrbitMass
 	node.mass = totalOrbitMass
-	node.rawOmega = circleAngularSpeed(distance, totalOrbitMass)
 	node.envRadius = math.Max(leftRadius+left.envRadius, rightRadius+right.envRadius)
 
 	if anchored := groups[node]; len(anchored) > 0 {
@@ -236,17 +235,19 @@ func layoutSharedOrbitsAtNode(node *hierarchyNode, resources []ResourceInput, ma
 
 func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 	root := sys.root
-	if root == nil || !sys.multiStar || root.rawOmega <= 0 {
+	if root == nil || !sys.multiStar {
 		sys.coreAngularSpeed = 0
 		return
 	}
-	targetRoot := coreMinAngularSpeed +
+	targetBase := coreMinAngularSpeed +
 		hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
-	scale := targetRoot / root.rawOmega
 	spin := spinDirection(sys.minTagID + ":system-spin")
 
-	// 计算每个集群节点到其子树最远叶恒星的最坏情况共线杠杆半径（沿父链累加边长），
-	// 确保任意时刻 t≥0 即使各层相位共线对齐，叶恒星线速度也不会突破收敛上限。
+	// 计算每个集群节点到其子树最远叶恒星的最坏情况共线杠杆半径（沿父链累加边长）。
+	// 几何上每个集群两子质心间距至少为 hierarchyCorridor=32，故 maxLeafDist[node] >= 16 > 1；
+	// 结合按子树高度几何衰减的单层线速预算，任意深度下叶恒星叠加线速严格受限于
+	// hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) = 120.0 wu/s，累计角速度严格受限于
+	// hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay) = 0.40 rad/s。
 	maxLeafDist := make(map[*hierarchyNode]float64, len(nodes))
 	for _, node := range nodes {
 		if node.kind != "leaf" {
@@ -261,62 +262,22 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		}
 	}
 
-	// 第一段（单层限幅）：保留开普勒内快外慢比例，同时限制单节点角速度与对最远叶恒星的线速度贡献。
+	// 自底向上高度锚定：height=1 的最内层叶恒星父节点直接对齐 2 星小星系基准速率，
+	// 逐层向外按 hierarchyHeightDecay / hierarchyLinearVDecay 衰减，避免外层树深拖慢内层单星转速。
 	for _, node := range nodes {
 		if node.kind != "cluster" {
 			node.angularSpeed = 0
 			continue
 		}
-		speed := node.rawOmega * scale
-		if node.depth > 0 {
-			speed *= math.Pow(hierarchyDepthContrast, float64(node.depth))
-		}
+		speed := targetBase * math.Pow(hierarchyHeightDecay, float64(node.height-1))
 		if speed > hierarchyMaxNodeOmega {
 			speed = hierarchyMaxNodeOmega
 		}
-		if r := maxLeafDist[node]; r > 1 && speed*r > hierarchyMaxNodeLinearV {
-			speed = hierarchyMaxNodeLinearV / r
+		nodeLinearCap := hierarchyMaxNodeLinearV * math.Pow(hierarchyLinearVDecay, float64(node.height-1))
+		if r := maxLeafDist[node]; r > 1 && speed*r > nodeLinearCap {
+			speed = nodeLinearCap / r
 		}
 		node.angularSpeed = speed * spin
-	}
-
-	// 第二段（全星系统一收敛阻尼）：按任意叶恒星的累计角速度与叠加线速度峰值等比阻尼，
-	// 保证恒星数从 2 增至数十颗时屏幕最高移动速度收敛于常量上限，且不破坏内外层相对周期比。
-	peakCumOmega := 0.0
-	peakLeafLinearV := 0.0
-	for _, node := range nodes {
-		if node.kind != "leaf" {
-			continue
-		}
-		cumOmega := 0.0
-		leafLinearV := 0.0
-		pathDist := 0.0
-		for cur := node; cur.parent != nil; cur = cur.parent {
-			pathDist += math.Hypot(cur.localX, cur.localY)
-			aw := math.Abs(cur.parent.angularSpeed)
-			cumOmega += aw
-			leafLinearV += aw * pathDist
-		}
-		if cumOmega > peakCumOmega {
-			peakCumOmega = cumOmega
-		}
-		if leafLinearV > peakLeafLinearV {
-			peakLeafLinearV = leafLinearV
-		}
-	}
-	damp := 1.0
-	if peakCumOmega > hierarchyMaxCumOmega {
-		damp = math.Min(damp, hierarchyMaxCumOmega/peakCumOmega)
-	}
-	if peakLeafLinearV > hierarchyMaxLeafLinearV {
-		damp = math.Min(damp, hierarchyMaxLeafLinearV/peakLeafLinearV)
-	}
-	if damp < 1.0 {
-		for _, node := range nodes {
-			if node.kind == "cluster" {
-				node.angularSpeed *= damp
-			}
-		}
 	}
 
 	sys.coreAngularSpeed = root.angularSpeed
@@ -356,6 +317,7 @@ func layoutSystemInternals(ctx context.Context, systems []*systemWork) error {
 
 		if !sys.multiStar {
 			root.depth = 0
+			root.height = 0
 			root.x, root.y = 0, 0
 			root.angularSpeed = 0
 			if root.star != nil {

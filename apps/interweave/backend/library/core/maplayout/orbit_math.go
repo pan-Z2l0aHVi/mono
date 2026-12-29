@@ -212,13 +212,6 @@ func normalizeSystemPlanetSpeeds(sys *systemWork) {
 	}
 }
 
-func circleAngularSpeed(semiMajor, mass float64) float64 {
-	if semiMajor <= 0 || mass <= 0 {
-		return 0
-	}
-	return math.Sqrt(mass / (semiMajor * semiMajor * semiMajor))
-}
-
 // solveKeplerEccentricAnomaly 使用最多 8 步 Newton 迭代（|f| < 1e-12 早停）求解 M = E + e·sin(E)，
 // 确保高达 e=0.72 的高偏心彗星轨道与前端 kinematics.ts 精度完全一致。
 func solveKeplerEccentricAnomaly(meanAnomaly, ecc float64) float64 {
