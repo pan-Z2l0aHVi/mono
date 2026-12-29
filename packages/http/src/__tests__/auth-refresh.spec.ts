@@ -315,7 +315,7 @@ describe('auth-refresh single-flight and ADR-0018 semantics', () => {
     })
 
     const requests = [client.ky.get('v1/a').json(), client.ky.get('v1/b').json(), client.ky.get('v1/c').json()]
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await vi.waitFor(() => expect(refreshToken).toHaveBeenCalledTimes(1))
     rejectRefresh(new Error('refresh failed'))
 
     const results = await Promise.allSettled(requests)
@@ -360,6 +360,11 @@ describe('auth-refresh single-flight and ADR-0018 semantics', () => {
       return jsonResponse({ ok: true })
     })
 
+    let markTokenRequested!: () => void
+    const tokenRequested = new Promise<void>(resolve => {
+      markTokenRequested = resolve
+    })
+
     const client = createHttpClient({
       baseUrl: 'https://api.example.com',
       fetch: fetchMock,
@@ -367,17 +372,42 @@ describe('auth-refresh single-flight and ADR-0018 semantics', () => {
         getAccessToken: () =>
           new Promise<string>(resolve => {
             resolveToken = resolve
+            markTokenRequested()
           }),
         refreshToken: async () => 'fresh-token'
       }
     })
 
     const requestPromise = client.ky.get('v1/profile').json<{ ok: boolean }>()
-    await Promise.resolve()
+    await tokenRequested
     client.resetAuthState()
     resolveToken('stale-token-before-logout')
 
     await requestPromise
     expect(seenAuth).toBeNull()
+  })
+
+  it('resolves Ky v2 prefix option and attaches Authorization header to matching origin', async () => {
+    let seenUrl = ''
+    let seenAuth: string | null = null
+    const fetchMock = vi.fn<typeof globalThis.fetch>().mockImplementation(async request => {
+      const req = new Request(request)
+      seenUrl = req.url
+      seenAuth = req.headers.get('authorization')
+      return jsonResponse({ ok: true })
+    })
+
+    const client = createHttpClient({
+      prefix: 'https://api.example.com/v2',
+      fetch: fetchMock,
+      auth: {
+        getAccessToken: () => 'prefix-token',
+        refreshToken: async () => 'fresh-token'
+      }
+    })
+
+    await client.ky.get('/items').json<{ ok: boolean }>()
+    expect(seenUrl).toBe('https://api.example.com/v2/items')
+    expect(seenAuth).toBe('Bearer prefix-token')
   })
 })
