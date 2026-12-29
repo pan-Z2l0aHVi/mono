@@ -90,6 +90,75 @@ describe('imagePreview 命令式 API', () => {
     await handle.closed
   })
 
+  it('placeholder：原图加载前渲染占位图，原图 load 后标记隐藏；无 placeholder 时不渲染', async () => {
+    const handle = await openPreview({
+      images: [{ src: 'https://example.test/full.png', alt: '原图', placeholder: 'https://example.test/thumb.png' }]
+    })
+    const host = hostElement()
+    const placeholder = query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-placeholder')
+
+    expect(placeholder.getAttribute('src')).toBe('https://example.test/thumb.png')
+    expect(placeholder.getAttribute('aria-hidden')).toBe('true')
+    expect(placeholder.classList.contains('is-hidden')).toBe(false)
+    expect(handle.images[0].placeholder).toBe('https://example.test/thumb.png')
+
+    currentImage(host).dispatchEvent(new Event('load'))
+    await host.updateComplete
+    expect(
+      query<HTMLImageElement>(host.shadowRoot, '.wui-image-preview-placeholder').classList.contains('is-hidden')
+    ).toBe(true)
+
+    handle.close()
+    await handle.closed
+
+    const plain = await openPreview()
+    expect(hostElement().shadowRoot?.querySelector('.wui-image-preview-placeholder')).toBeNull()
+    plain.close()
+    await plain.closed
+  })
+
+  it('placeholder 传入有效 width / height 时按原图尺寸与宽高比设置内联样式，无效或缺失时不设置', async () => {
+    const sized = await openPreview({
+      images: [
+        {
+          src: 'https://example.test/small.png',
+          placeholder: 'https://example.test/small-thumb.png',
+          width: 400,
+          height: 300
+        }
+      ]
+    })
+    const ph = query<HTMLImageElement>(hostElement().shadowRoot, '.wui-image-preview-placeholder')
+    const styleAttr = ph.getAttribute('style') ?? ''
+    const widthMatch = styleAttr.match(/width:\s*min\(100cqw,\s*400px,\s*calc\(100cqh\s*\*\s*([\d.]+)\)\)/)
+    expect(widthMatch).not.toBeNull()
+    expect(Number(widthMatch![1])).toBeCloseTo(4 / 3, 5)
+    expect(ph.style.height).toBe('auto')
+    expect(ph.style.maxWidth).toBe('100%')
+    expect(ph.style.maxHeight).toBe('100%')
+    expect(ph.style.aspectRatio).toBe('400 / 300')
+    expect(sized.images[0].width).toBe(400)
+    expect(sized.images[0].height).toBe(300)
+    sized.close()
+    await sized.closed
+
+    const invalid = await openPreview({
+      images: [
+        {
+          src: 'https://example.test/invalid.png',
+          placeholder: 'https://example.test/invalid-thumb.png',
+          width: 0,
+          height: 300
+        }
+      ]
+    })
+    const invalidPh = query<HTMLImageElement>(hostElement().shadowRoot, '.wui-image-preview-placeholder')
+    expect(invalidPh.style.width).toBe('')
+    expect(invalidPh.style.aspectRatio).toBe('')
+    invalid.close()
+    await invalid.closed
+  })
+
   it('初始索引越界时钳制到有效区间', async () => {
     const handle = await openPreview({ index: 99 })
     expect(handle.index).toBe(IMAGES.length - 1)

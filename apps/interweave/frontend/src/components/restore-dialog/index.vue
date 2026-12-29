@@ -104,7 +104,13 @@ function openRowImagePreview(item: LibraryRestoreQueueItem) {
   if (!preview || preview.kind !== 'image' || !preview.mediaUrl) return
   closeRowImagePreview()
   const handle = imagePreview({
-    images: [{ src: preview.mediaUrl, alt: item.resourceTitle }],
+    images: [
+      {
+        src: preview.mediaUrl,
+        alt: item.resourceTitle,
+        ...(preview.thumbnailUrl ? { placeholder: preview.thumbnailUrl } : {})
+      }
+    ],
     index: 0,
     toolbar: !props.mobile,
     swipe: props.mobile

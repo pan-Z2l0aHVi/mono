@@ -1985,7 +1985,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       await nextTick()
       expect(imagePreviewMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          images: [{ src: original, alt: '原图预览' }],
+          images: [{ src: original, alt: '原图预览', placeholder: thumbnail }],
           index: 0
         })
       )

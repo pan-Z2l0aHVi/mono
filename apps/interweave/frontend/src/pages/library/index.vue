@@ -401,7 +401,13 @@ function openRowImagePreview(resource: ResourceView) {
   if (resource.kind !== 'image' || !src) return
   closeRowImagePreview()
   const handle = imagePreview({
-    images: [{ src, alt: resource.title }],
+    images: [
+      {
+        src,
+        alt: resource.title,
+        ...(resource.preferred?.thumbnailUrl ? { placeholder: resource.preferred.thumbnailUrl } : {})
+      }
+    ],
     index: 0,
     toolbar: !mobile.value,
     swipe: mobile.value

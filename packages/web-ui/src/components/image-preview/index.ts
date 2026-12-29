@@ -24,6 +24,18 @@ export interface ImagePreviewItem {
   src: string
   /** 无障碍替代文本；也用于图片加载失败时的回退展示。 */
   alt?: string
+  /**
+   * 占位图（如缩略图）src：原图加载完成前先显示它，原图就绪后淡入覆盖。
+   * 适用于从 thumbnail 触发原图预览。占位图仅作视觉过渡（aria-hidden），不参与缩放/手势。
+   */
+  placeholder?: string
+  /**
+   * 原图固有像素宽度（可选）。与 `height` 同时提供且均为正有限数时，占位图按 `min(原图, 舞台)`
+   * 精确对齐渲染框，避免小于视口的原图在加载前后发生尺寸跳变。
+   */
+  width?: number
+  /** 原图固有像素高度（可选），须与 `width` 同时提供且均为正有限数。 */
+  height?: number
 }
 
 /** imagePreview 的无障碍名成组覆盖；未提供的 key 回退内置英文文案（见 ADR-0003）。 */
@@ -327,6 +339,37 @@ class WebUiImagePreview extends LitElement {
     this._modal.handleTransitionEnd(event)
   }
 
+  private _renderPlaceholder(item: ImagePreviewItem) {
+    if (!item.placeholder) return nothing
+    const hasDimensions =
+      typeof item.width === 'number' &&
+      Number.isFinite(item.width) &&
+      item.width > 0 &&
+      typeof item.height === 'number' &&
+      Number.isFinite(item.height) &&
+      item.height > 0
+    const placeholderStyle = hasDimensions
+      ? {
+          width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width! / item.height!}))`,
+          height: 'auto',
+          maxWidth: '100%',
+          maxHeight: '100%',
+          aspectRatio: `${item.width} / ${item.height}`
+        }
+      : {}
+    return html`<img
+      class=${classMap({
+        'wui-image-preview-placeholder': true,
+        'is-hidden': this._loadedSources.has(item.src)
+      })}
+      src=${item.placeholder}
+      alt=""
+      aria-hidden="true"
+      draggable="false"
+      style=${styleMap(placeholderStyle)}
+    />`
+  }
+
   override render() {
     const count = this.images.length
     const { index, prevIndex, nextIndex, scale, offsetX, offsetY, swipeOffset, swipeSettling, dragging } =
@@ -381,6 +424,7 @@ class WebUiImagePreview extends LitElement {
                   prevIndex >= 0
                     ? html`
                         <div class="wui-image-preview-slide is-prev" aria-hidden="true">
+                          ${this._renderPlaceholder(this.images[prevIndex])}
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
@@ -402,6 +446,7 @@ class WebUiImagePreview extends LitElement {
                   count > 0
                     ? html`
                         <div class="wui-image-preview-slide is-current">
+                          ${this._renderPlaceholder(this.images[index])}
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
@@ -423,6 +468,7 @@ class WebUiImagePreview extends LitElement {
                   nextIndex >= 0
                     ? html`
                         <div class="wui-image-preview-slide is-next" aria-hidden="true">
+                          ${this._renderPlaceholder(this.images[nextIndex])}
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
@@ -549,7 +595,13 @@ class WebUiImagePreview extends LitElement {
  * 默认只渲染图片本身。
  */
 export function imagePreview(options: ImagePreviewOptions): ImagePreviewHandle {
-  const images = (options.images ?? []).map(item => ({ src: item.src, alt: item.alt ?? '' }))
+  const images = (options.images ?? []).map(item => ({
+    src: item.src,
+    alt: item.alt ?? '',
+    ...(item.placeholder !== undefined ? { placeholder: item.placeholder } : {}),
+    ...(item.width !== undefined ? { width: item.width } : {}),
+    ...(item.height !== undefined ? { height: item.height } : {})
+  }))
   if (images.length === 0) {
     throw new Error('[web-ui-image-preview] imagePreview requires at least one image')
   }

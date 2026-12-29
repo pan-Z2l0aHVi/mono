@@ -23,7 +23,7 @@ export interface ToastOptions {
   action?: ToastAction | null
   // 合并键：传入相同 id 的后续调用更新同一条 toast，而不是再建一条。
   id?: string
-  /** 标题（粗体单行）；`toast.success/info/warning/error(text)` 的 text 写在这里。 */
+  /** 标题（粗体，长文本自然换行不截断）；`toast.success/info/warning/error(text)` 的 text 写在这里。 */
   heading?: string
   // 用于解析最近 web-ui-theme 的触发元素。
   target?: Element

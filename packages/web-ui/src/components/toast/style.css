@@ -170,35 +170,45 @@ web-ui-button.toast-close-btn {
   min-width: 0;
 }
 
+/* 与主流库（Sonner / Ant Design / MUI / Element Plus）一致：长文本不截断，自然换行、
+   高度自适应；overflow-wrap: anywhere 让无空格长串（URL / hash）也能折行，并参与
+   min-content 计算，不会撑破 flex 容器。 */
 .toast-heading {
-  overflow: hidden;
-
   font-size: var(--wui-font-size, 14px);
   font-weight: var(--wui-font-weight-semibold, 600);
   line-height: var(--wui-line-height-snug, 1.4);
   color: var(--wui-color-text, #1b1b20);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .toast-message {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-
   font-size: calc(var(--wui-font-size, 14px) - 1px);
   line-height: var(--wui-line-height-snug, 1.4);
   color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 55%, transparent);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
+/* 单行 + 按钮：按钮（size=26）比首行文字高，图标 / 文字顶对齐会整体偏上。给左侧内容补上
+   「按钮高度 − 首行行高」的一半作为顶部偏移，使单行时首行与按钮同中线；多行时仍是顶部对齐，
+   仅整体下移 3~4px，不改变 toast 高度。26px 须与 toast.ts 中按钮 size 保持一致。 */
 .toast.has-action {
-  align-items: center;
+  --toast-action-size: 26px;
+  --toast-first-line: calc(var(--wui-font-size, 14px) * var(--wui-line-height-snug, 1.4));
+
+  /* 图标因上面的顶部偏移距顶 8+3px，左侧补同样的 3px，使图标左、上边距相等（与胶囊端帽同心） */
+  padding-left: calc(var(--wui-space-2, 8px) + (var(--toast-action-size) - 20px) / 2);
 }
 
 .toast.has-action .toast-icon {
-  margin-bottom: 0;
+  margin-top: calc((var(--toast-action-size) - 20px) / 2);
+}
+
+.toast.has-action .toast-body {
+  padding-top: calc((var(--toast-action-size) - var(--toast-first-line)) / 2);
+}
+
+.toast.has-action .toast-body.no-heading {
+  --toast-first-line: calc((var(--wui-font-size, 14px) - 1px) * var(--wui-line-height-snug, 1.4));
 }
 
 .toast-action-btn {
@@ -224,8 +234,36 @@ web-ui-button.toast-close-btn {
   white-space: nowrap;
 }
 
+/* 时间戳固定在正文列顶部右侧（与标题首行同行），与操作按钮、关闭按钮互不影响；
+   无标题时与正文首行同行。 */
+.toast-body.has-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--wui-space-2, 8px);
+  align-items: baseline;
+}
+
+.toast-body.has-time .toast-heading,
+.toast-body.has-time .toast-message {
+  grid-column: 1;
+}
+
+.toast-body.has-time .toast-heading {
+  grid-row: 1;
+}
+
+.toast-body.has-time.no-heading .toast-message {
+  grid-row: 1;
+}
+
+.toast-body.has-time:not(.no-heading) .toast-message {
+  grid-column: 1 / -1;
+}
+
 .toast-time {
-  flex-shrink: 0;
+  grid-column: 2;
+  grid-row: 1;
+
   font-size: var(--wui-font-size-caption, 12px);
   color: color-mix(in srgb, var(--wui-color-text, #1b1b20) 30%, transparent);
   white-space: nowrap;

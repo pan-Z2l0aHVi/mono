@@ -315,7 +315,7 @@ function openImagePreview(event: MouseEvent) {
   if (!item?.imagePreviewable || !item.mediaUrl) return
   closePendingImagePreview()
   const handle = imagePreview({
-    images: [{ src: item.mediaUrl, alt: item.title }],
+    images: [{ src: item.mediaUrl, alt: item.title, ...(item.thumbnailUrl ? { placeholder: item.thumbnailUrl } : {}) }],
     index: 0,
     target: event.currentTarget instanceof Element ? event.currentTarget : undefined
   })

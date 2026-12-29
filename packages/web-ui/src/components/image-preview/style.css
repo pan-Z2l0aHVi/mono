@@ -147,6 +147,7 @@ dialog::backdrop {
   top: 0;
   left: 0;
 
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -186,6 +187,31 @@ dialog::backdrop {
   -webkit-user-drag: none;
 }
 
+.wui-image-preview-placeholder {
+  pointer-events: none;
+  user-select: none;
+
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+  margin: auto;
+
+  object-fit: contain;
+
+  transition: none;
+}
+
+/* 原图淡入完成后再撤掉占位图，避免透明 PNG 或淡入中途露底闪烁；延迟仅作用于隐藏方向，
+   从已加载图切到未加载图时占位图可立即显示（opacity 0→1 无延迟）。 */
+.wui-image-preview-placeholder.is-hidden {
+  opacity: 0;
+  transition: opacity 0ms linear var(--wui-duration-trigger, 160ms);
+}
+
 .wui-image-preview-image.is-loaded {
   opacity: 1;
 }
@@ -205,6 +231,10 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wui-image-preview-placeholder.is-hidden {
+    transition: opacity 0ms linear var(--wui-duration-feedback, 100ms);
+  }
+
   .wui-image-preview-image,
   .wui-image-preview-stage.is-dragging .wui-image-preview-image,
   .wui-image-preview-stage.is-settling .wui-image-preview-track {
