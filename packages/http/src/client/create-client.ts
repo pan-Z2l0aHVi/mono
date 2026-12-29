@@ -8,8 +8,10 @@ import { createAuthHooks, type AuthRefreshConfig } from './auth-refresh'
 export const DEFAULT_HTTP_TIMEOUT_MS = 15_000
 export const DEFAULT_HTTP_TOTAL_TIMEOUT_MS = 30_000
 
-export interface CreateHttpClientOptions extends Omit<Options, 'prefixUrl' | 'retry'> {
+export interface CreateHttpClientOptions extends Omit<Options, 'retry'> {
+  /** Native Ky v2 `baseUrl` option (replaces Ky v1 `prefixUrl`). */
   baseUrl?: string | URL
+  /** Native Ky v2 `prefix` option (prepended before resolving against `baseUrl`). */
   prefix?: string | URL
   timeout?: number | false
   totalTimeout?: number | false
