@@ -211,6 +211,7 @@ export default defineConfig(({ command, mode }) => ({
         extensions: ['.mjs']
       },
       { name: '@greypan/web-ui', path: path.resolve(demoDir, '../../packages/web-ui') },
+      { name: '@greypan/http', path: path.resolve(demoDir, '../../packages/http') },
       { name: '@greypan/js-kit', path: path.resolve(demoDir, '../../packages/js-kit') },
       { name: '@greypan/browser-kit', path: path.resolve(demoDir, '../../packages/browser-kit') },
       {

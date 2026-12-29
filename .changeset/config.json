@@ -16,6 +16,7 @@
     "@greypan/asset-cdn",
     "@greypan/dev-kit-demo",
     "@greypan/doc-demo-kit",
+    "@greypan/http",
     "@greypan/interweave-demo",
     "@greypan/interweave-frontend",
     "@greypan/md-to-meta",

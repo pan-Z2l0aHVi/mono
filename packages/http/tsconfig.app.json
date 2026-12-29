@@ -1,0 +1,5 @@
+{
+  "extends": "@greypan/tsconfig/core.json",
+  "exclude": ["src/**/__tests__/**/*"],
+  "include": ["src/**/*"]
+}
