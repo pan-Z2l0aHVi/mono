@@ -404,11 +404,11 @@ export class WebUiToast extends LitElement {
         <span class="toast-icon" aria-hidden="true">
           <web-ui-icon .icon=${icon} size="14"></web-ui-icon>
         </span>
-        <div class="toast-body">
+        <div class=${`toast-body${this.heading ? '' : ' no-heading'}${this.showTimestamp ? ' has-time' : ''}`}>
           ${this.heading ? html`<div class="toast-heading">${this.heading}</div>` : nothing}
+          ${this.showTimestamp ? html`<span class="toast-time">${this._createdTime}</span>` : nothing}
           <div class="toast-message">${this.message}</div>
         </div>
-        ${this.showTimestamp ? html`<span class="toast-time">${this._createdTime}</span>` : nothing}
         ${
           hasAction && action
             ? html`
