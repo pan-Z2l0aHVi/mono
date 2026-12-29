@@ -24,6 +24,7 @@
     "wuchale": "catalog:"
   },
   "devDependencies": {
+    "@greypan/deps-reload": "workspace:*",
     "@greypan/monorepo-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/unplugin-web-components": "workspace:*",

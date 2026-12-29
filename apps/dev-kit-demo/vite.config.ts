@@ -7,12 +7,14 @@ import { mdToMetaTheme, mdToMeta, type MdToMetaOptions } from '@greypan/md-to-me
 import {
   baseTestConfig,
   devHttpsPlugin,
+  iconsSubpathPlugin,
   preloadChunksPlugin,
   resolveAppLogLevel,
   resolveBuildEnv,
   seoStaticPagesPlugin,
   testPorts,
-  vendorCodeSplittingGroups
+  vendorCodeSplittingGroups,
+  withoutIconOptimizeDeps
 } from '@greypan/monorepo-kit/vite'
 import unpluginWebComponents from '@greypan/unplugin-web-components/vite'
 import { webUiCodeSplittingGroups, webUiOptimizeDeps } from '@greypan/web-ui/vite'
@@ -82,154 +84,157 @@ export const mdToMetaOptions: MdToMetaOptions[] = [
 const { isVerbose } = resolveBuildEnv()
 const base = process.env.GITHUB_BASE_PATH || '/'
 
-export default defineConfig(({ command, mode }) => ({
-  logLevel: resolveAppLogLevel(command, mode),
-  resolve: {
-    tsconfigPaths: true
-  },
-  optimizeDeps: {
-    include: [
-      ...webUiOptimizeDeps,
-      'pinia',
-      'vue',
-      'vue-router',
-      '@unhead/vue/client',
-      '@vue/test-utils',
-      'overlayscrollbars',
-      'overlayscrollbars-vue',
-      'wuchale',
-      'axe-core'
-    ]
-  },
-  build: {
-    reportCompressedSize: isVerbose,
-    rolldownOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url))
-      },
-      output: {
-        codeSplitting: {
-          groups: [
-            ...webUiCodeSplittingGroups(),
-            ...vendorCodeSplittingGroups({
-              framework: 'vue',
-              thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue']
-            })
-          ]
-        }
-      }
-    }
-  },
-  test: {
-    ...baseTestConfig(),
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: 'jsdom',
-          environment: 'jsdom',
-          setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
-          include: ['src/**/*.spec.ts'],
-          exclude: ['src/**/*.browser.spec.ts']
-        }
-      },
-      {
-        extends: true,
-        test: {
-          name: 'browser',
-          setupFiles: ['./src/i18n/__tests__/setup.ts'],
-          include: ['src/**/*.browser.spec.ts'],
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: 'chromium' }]
+export default defineConfig(({ command, mode }) => {
+  const isTest = mode === 'test' || Boolean(process.env.VITEST)
+  return {
+    logLevel: resolveAppLogLevel(command, mode),
+    resolve: {
+      tsconfigPaths: true
+    },
+    optimizeDeps: {
+      include: [
+        ...withoutIconOptimizeDeps(webUiOptimizeDeps),
+        'pinia',
+        'vue',
+        'vue-router',
+        '@unhead/vue/client',
+        'overlayscrollbars',
+        'overlayscrollbars-vue',
+        'wuchale',
+        ...(isTest ? ['@vue/test-utils', 'axe-core'] : [])
+      ]
+    },
+    build: {
+      reportCompressedSize: isVerbose,
+      rolldownOptions: {
+        input: {
+          main: fileURLToPath(new URL('./index.html', import.meta.url))
+        },
+        output: {
+          codeSplitting: {
+            groups: [
+              ...webUiCodeSplittingGroups(),
+              ...vendorCodeSplittingGroups({
+                framework: 'vue',
+                thirdParty: ['@unhead', 'overlayscrollbars', 'overlayscrollbars-vue']
+              })
+            ]
           }
         }
       }
-    ]
-  },
-  plugins: [
-    testPorts({ project: 'dev-kit-demo', testName: 'browser' }),
-    wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
-    mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
-    mdToMeta(mdToMetaOptions),
-    codeblockSandbox({ clientEntry: '/src/sandbox-client.ts' }),
-    vueRouter({
-      caseSensitive: false,
-      exclude: ['**/-*/**', '**/__tests__/**'],
-      importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
-    }),
-    vue({
-      template: {
-        compilerOptions: {
-          isCustomElement: tag => tag.startsWith('web-ui-') || tag.startsWith('WebUi')
+    },
+    test: {
+      ...baseTestConfig(),
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'jsdom',
+            environment: 'jsdom',
+            setupFiles: ['./src/__tests__/setup.ts', './src/i18n/__tests__/setup.ts'],
+            include: ['src/**/*.spec.ts'],
+            exclude: ['src/**/*.browser.spec.ts']
+          }
+        },
+        {
+          extends: true,
+          test: {
+            name: 'browser',
+            setupFiles: ['./src/i18n/__tests__/setup.ts'],
+            include: ['src/**/*.browser.spec.ts'],
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright(),
+              instances: [{ browser: 'chromium' }]
+            }
+          }
         }
+      ]
+    },
+    plugins: [
+      testPorts({ project: 'dev-kit-demo', testName: 'browser' }),
+      iconsSubpathPlugin(),
+      wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
+      mdToMetaTheme({ darkSelector: DARK_SELECTOR }),
+      mdToMeta(mdToMetaOptions),
+      codeblockSandbox({ clientEntry: '/src/sandbox-client.ts' }),
+      vueRouter({
+        caseSensitive: false,
+        exclude: ['**/-*/**', '**/__tests__/**'],
+        importMode: filepath => (/[/\\]pages[/\\]home(?:[/\\]|$)/.test(filepath) ? 'sync' : 'async')
+      }),
+      vue({
+        template: {
+          compilerOptions: {
+            isCustomElement: tag => tag.startsWith('web-ui-') || tag.startsWith('WebUi')
+          }
+        }
+      }),
+      autoImport({
+        dts: true,
+        imports: ['vue', VueRouterAutoImports],
+        ignore: ['h'],
+        exclude: [/src[/\\]generated[/\\]/, /node_modules/]
+      }),
+      unpluginWebComponents({
+        tagPrefix: 'web-ui',
+        packageName: '@greypan/web-ui',
+        sideEffects: true
+      }),
+      depsReload([
+        {
+          name: '@greypan/app-scrollbars',
+          path: '../../packages/app-scrollbars',
+          extensions: ['.mjs', '.css']
+        },
+        {
+          name: '@greypan/doc-demo-kit',
+          path: '../../packages/doc-demo-kit',
+          extensions: ['.mjs']
+        },
+        {
+          name: '@greypan/codeblock-sandbox',
+          path: '../../packages/codeblock-sandbox',
+          extensions: ['.mjs']
+        },
+        {
+          name: '@greypan/md-to-meta',
+          path: '../../packages/md-to-meta',
+          extensions: ['.mjs']
+        },
+        {
+          name: '@greypan/route-progress',
+          path: '../../packages/route-progress',
+          extensions: ['.mjs']
+        },
+        {
+          name: '@greypan/web-ui',
+          path: '../../packages/web-ui'
+        },
+        {
+          name: '@greypan/js-kit',
+          path: '../../packages/js-kit'
+        },
+        {
+          name: '@greypan/browser-kit',
+          path: '../../packages/browser-kit'
+        }
+      ]),
+      tailwindcss(),
+      preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
+      seoStaticPagesPlugin(createDevKitSeoOptions(undefined, base)),
+      devHttpsPlugin()
+    ],
+    base,
+    css: {
+      transformer: 'lightningcss'
+    },
+    server: {
+      host: true,
+      fs: {
+        allow: [searchForWorkspaceRoot(process.cwd())]
       }
-    }),
-    autoImport({
-      dts: true,
-      imports: ['vue', VueRouterAutoImports],
-      ignore: ['h'],
-      exclude: [/src[/\\]generated[/\\]/, /node_modules/]
-    }),
-    unpluginWebComponents({
-      tagPrefix: 'web-ui',
-      packageName: '@greypan/web-ui',
-      sideEffects: true
-    }),
-    depsReload([
-      {
-        name: '@greypan/app-scrollbars',
-        path: '../../packages/app-scrollbars',
-        extensions: ['.mjs', '.css']
-      },
-      {
-        name: '@greypan/doc-demo-kit',
-        path: '../../packages/doc-demo-kit',
-        extensions: ['.mjs']
-      },
-      {
-        name: '@greypan/codeblock-sandbox',
-        path: '../../packages/codeblock-sandbox',
-        extensions: ['.mjs']
-      },
-      {
-        name: '@greypan/md-to-meta',
-        path: '../../packages/md-to-meta',
-        extensions: ['.mjs']
-      },
-      {
-        name: '@greypan/route-progress',
-        path: '../../packages/route-progress',
-        extensions: ['.mjs']
-      },
-      {
-        name: '@greypan/web-ui',
-        path: '../../packages/web-ui'
-      },
-      {
-        name: '@greypan/js-kit',
-        path: '../../packages/js-kit'
-      },
-      {
-        name: '@greypan/browser-kit',
-        path: '../../packages/browser-kit'
-      }
-    ]),
-    tailwindcss(),
-    preloadChunksPlugin({ patterns: [/(?:^|\/)main\.0\.zh-CN\.compiled-[^/]+\.js$/] }),
-    seoStaticPagesPlugin(createDevKitSeoOptions(undefined, base)),
-    devHttpsPlugin()
-  ],
-  base,
-  css: {
-    transformer: 'lightningcss'
-  },
-  server: {
-    host: true,
-    fs: {
-      allow: [searchForWorkspaceRoot(process.cwd())]
     }
   }
-}))
+})
