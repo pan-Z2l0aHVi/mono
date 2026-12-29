@@ -1,0 +1,23 @@
+# Mono (@greypan/*)
+
+> An all-in-one monorepo powered by Turborepo, pnpm, vite-plus, and TypeScript — home to @greypan/* packages, design, dev toolkits, Interweave, and web/Go services.
+
+- Repository: https://github.com/pan-Z2l0aHVi/mono
+- Website: https://greypan.com/
+- Context7 config: https://github.com/pan-Z2l0aHVi/mono/blob/main/context7.json
+
+## Published npm packages
+
+- [@greypan/web-ui](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/web-ui/README.md): Cross-framework Lit 3 Web Components UI library for React, Vue 3, and vanilla JS. Custom Elements Manifest: `@greypan/web-ui/custom-elements.json`. Demos: https://greypan.com/mono/react-web-ui-demo/home · https://greypan.com/mono/vue-web-ui-demo/home
+- [@greypan/unplugin-web-components](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/unplugin-web-components/README.md): Vite and Webpack plugin for on-demand auto-importing of Web Components. Docs: https://greypan.com/mono/dev-kit-demo/unplugin-web-components/getting-started
+- [@greypan/deps-reload](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/deps-reload/README.md): Vite and Webpack dev-server plugin for automatic reload on local dependency rebuilds. Docs: https://greypan.com/mono/dev-kit-demo/deps-reload/getting-started
+- [@greypan/js-kit](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/js-kit/README.md): Framework-free TypeScript utilities and composable plugin builder (no DOM dependency). Docs: https://greypan.com/mono/dev-kit-demo/js-kit/getting-started
+- [@greypan/browser-kit](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/browser-kit/README.md): Browser storage, telemetry tracking, environment detection, files, clipboard, and history helpers. Docs: https://greypan.com/mono/dev-kit-demo/browser-kit/getting-started
+- [@greypan/codeblock-sandbox](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/codeblock-sandbox/README.md): Framework-agnostic same-origin iframe codeblock sandbox SDK and Vite plugin. Docs: https://greypan.com/mono/dev-kit-demo/codeblock-sandbox/getting-started
+- [@greypan/icons](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/icons/README.md): Tree-shakeable Iconify icon data modules with per-set subpath exports.
+- [@greypan/interweave-extension-sdk](https://github.com/pan-Z2l0aHVi/mono/blob/main/packages/interweave-extension-sdk/README.md): TypeScript SDK, host contracts, theme tokens, and importmap runtime constants for Interweave extensions.
+
+## Applications
+
+- [Interweave](https://greypan.com/mono/official-website/interweave): Local-first, offline personal knowledge and file workspace (Wails 3 + Go + Vue 3 + local MCP). Web demo: https://greypan.com/mono/interweave-demo/
+- [Official Website](https://greypan.com/): Product hub and documentation entry.

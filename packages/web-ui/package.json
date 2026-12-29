@@ -40,6 +40,8 @@
     "./dist/components/**",
     "./dist/classes/**"
   ],
+  "types": "./dist/components/index.d.ts",
+  "customElements": "./dist/custom-elements.json",
   "exports": {
     ".": {
       "types": "./dist/components/index.d.ts",
@@ -55,14 +57,15 @@
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./custom-elements.json": "./dist/custom-elements.json"
   },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "vp pack",
+    "build": "vp pack && node --experimental-strip-types scripts/generate-cem.ts",
     "test": "vp test run",
     "dev": "vp pack --watch --clean=false"
   },

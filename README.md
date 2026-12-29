@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="./docs/design/mono-banner.png" alt="Mono — All-in-One Monorepo" width="640" />
+
 # Mono
 
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![Deploy Pages](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/pan-Z2l0aHVi/mono)
 
-> A TypeScript monorepo featuring `@greypan/web-ui` (Lit 3 cross-framework Web Components), `unplugin-web-components`, `deps-reload`, `codeblock-sandbox`, and lightweight JS/Browser toolkits.
+> An all-in-one monorepo powered by Turborepo, pnpm, vite-plus, and TypeScript — home to @greypan/* packages, design, dev toolkits, Interweave, and web/Go services.
 
 English | [简体中文](./README.CN.md)
 
@@ -60,3 +62,8 @@ These apps are not published to npm. They are integration surfaces and shippable
 ## Development
 
 The repository uses Node.js 24.18 or newer and pnpm 12.4 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, build, and test commands, and [ARCHITECTURE.md](./ARCHITECTURE.md) for the repository layout.
+
+## AI & LLM docs
+
+- [`llms.txt`](./llms.txt) — concise repository index for AI coding assistants and LLM crawlers.
+- [`context7.json`](./context7.json) — Context7 documentation indexing configuration for published `@greypan/*` packages.

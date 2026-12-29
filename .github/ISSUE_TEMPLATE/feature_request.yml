@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose a new feature, component, or enhancement
+labels: ['enhancement']
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Target package or app
+      options:
+        - '@greypan/web-ui'
+        - '@greypan/unplugin-web-components'
+        - '@greypan/deps-reload'
+        - '@greypan/js-kit'
+        - '@greypan/browser-kit'
+        - '@greypan/codeblock-sandbox'
+        - '@greypan/icons'
+        - '@greypan/interweave-extension-sdk'
+        - Interweave (Desktop / Demo)
+        - Monorepo / Docs / Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem does this feature solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, component behavior, or workflow you have in mind.
+    validations:
+      required: true

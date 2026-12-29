@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="./docs/design/mono-banner.png" alt="Mono — All-in-One Monorepo" width="640" />
+
 # Mono
 
 [![CI](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/ci.yml)
 [![Deploy Pages](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/pan-Z2l0aHVi/mono)
 
-> 基于 TypeScript 的开源 monorepo，包含 `@greypan/web-ui`（Lit 3 跨框架 Web Components）、`unplugin-web-components`、`deps-reload`、`codeblock-sandbox` 以及轻量 JS/Browser 工具库。
+> 基于 Turborepo、pnpm、vite-plus 与 TypeScript 的一站式（All-in-One）Monorepo，汇集 @greypan/* 公开包、设计系统、开发工具链、Interweave 与 Web/Go 服务。
 
 [English](./README.md) | 简体中文
 
@@ -60,3 +62,8 @@
 ## 开发
 
 仓库要求 Node.js 24.18 或更高版本，以及 pnpm 12.4 或更高版本。环境准备、构建与测试命令见 [CONTRIBUTING.md](./CONTRIBUTING.md)，目录结构见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+
+## AI 与 LLM 文档
+
+- [`llms.txt`](./llms.txt) — 面向 AI 编程助手与 LLM 爬虫的精简仓库索引。
+- [`context7.json`](./context7.json) — 面向公开 `@greypan/*` 包的 Context7 文档索引配置。
