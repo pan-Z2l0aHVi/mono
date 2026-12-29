@@ -65,7 +65,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "vp pack && node --experimental-strip-types scripts/generate-cem.ts",
+    "build": "vp pack",
     "test": "vp test run",
     "dev": "vp pack --watch --clean=false"
   },
@@ -87,6 +87,7 @@
     "lit": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vue": "catalog:"

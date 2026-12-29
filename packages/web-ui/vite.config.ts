@@ -79,6 +79,10 @@ export default defineConfig({
       // `types/iconify.ts` 只是 `export type *`，打包会让 rolldown 把依赖里的
       // `@iconify/types` 声明文件按 node_modules 路径写进产物。
       neverBundle: ['@iconify/types']
+    },
+    async onSuccess() {
+      const { writeCustomElementsManifest } = await import('./scripts/generate-cem')
+      writeCustomElementsManifest(import.meta.dirname)
     }
   },
   test: {

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/design/mono-banner.png" alt="Mono — All-in-One Monorepo" width="640" />
+<img src="./docs/design/mono-banner.png" alt="Mono: All-in-One Monorepo" width="640" />
 
 # Mono
 
@@ -8,7 +8,7 @@
 [![Deploy Pages](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/pan-Z2l0aHVi/mono/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/pan-Z2l0aHVi/mono)
 
-> An all-in-one monorepo powered by Turborepo, pnpm, vite-plus, and TypeScript — home to @greypan/* packages, design, dev toolkits, Interweave, and web/Go services.
+> All-in-One Monorepo for Design, Dev Toolkits, Apps & Services
 
 English | [简体中文](./README.CN.md)
 
@@ -21,6 +21,7 @@ This repository contains npm packages, workspace tooling, and integration apps. 
 | Package                                                                              | npm                                                                                                                                       | What it gives you                                                                                                   | Online docs                                                                                                               |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [`@greypan/web-ui`](./packages/web-ui/README.md)                                     | [![npm](https://img.shields.io/npm/v/@greypan/web-ui)](https://www.npmjs.com/package/@greypan/web-ui)                                     | Lit 3 cross-framework Web Components, theme tokens, icons, and React/Vue types.                                     | [Vue demo](https://greypan.com/mono/vue-web-ui-demo/home) · [React demo](https://greypan.com/mono/react-web-ui-demo/home) |
+| [`@greypan/icons`](./packages/icons/README.md)                                       | [![npm](https://img.shields.io/npm/v/@greypan/icons)](https://www.npmjs.com/package/@greypan/icons)                                       | Tree-shakeable Iconify icon data modules with per-set subpath exports for `<web-ui-icon>`.                          | [README](./packages/icons/README.md)                                                                                      |
 | [`@greypan/unplugin-web-components`](./packages/unplugin-web-components/README.md)   | [![npm](https://img.shields.io/npm/v/@greypan/unplugin-web-components)](https://www.npmjs.com/package/@greypan/unplugin-web-components)   | Vite and Webpack plugin that auto-imports Web Components when their tags appear.                                    | [Docs](https://greypan.com/mono/dev-kit-demo/unplugin-web-components/getting-started)                                     |
 | [`@greypan/deps-reload`](./packages/deps-reload/README.md)                           | [![npm](https://img.shields.io/npm/v/@greypan/deps-reload)](https://www.npmjs.com/package/@greypan/deps-reload)                           | Vite and Webpack dev-server plugin that reloads when a local dependency build changes.                              | [Docs](https://greypan.com/mono/dev-kit-demo/deps-reload/getting-started)                                                 |
 | [`@greypan/js-kit`](./packages/js-kit/README.md)                                     | [![npm](https://img.shields.io/npm/v/@greypan/js-kit)](https://www.npmjs.com/package/@greypan/js-kit)                                     | Framework-free TypeScript utilities and composable plugin builder. No DOM dependency.                               | [Docs & demos](https://greypan.com/mono/dev-kit-demo/js-kit/getting-started)                                              |
@@ -46,7 +47,7 @@ These packages stay inside the repository. Add them to a workspace app with the 
 
 ## Apps
 
-These apps are not published to npm. They are integration surfaces and shippable end-user software: the official website and web demos deploy to GitHub Pages, Interweave ships installers through GitHub Releases, and the Go backend services publish container images via GHCR and GitHub Releases.
+These apps are not published to npm. They are integration apps and shippable end-user software: the official website and web demos deploy to GitHub Pages, Interweave ships installers through GitHub Releases, and the Go backend services publish container images via GHCR and GitHub Releases.
 
 | App                                              | Stack                                                                               | Online                                                                                                                  |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -62,8 +63,3 @@ These apps are not published to npm. They are integration surfaces and shippable
 ## Development
 
 The repository uses Node.js 24.18 or newer and pnpm 12.4 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, build, and test commands, and [ARCHITECTURE.md](./ARCHITECTURE.md) for the repository layout.
-
-## AI & LLM docs
-
-- [`llms.txt`](./llms.txt) — concise repository index for AI coding assistants and LLM crawlers.
-- [`context7.json`](./context7.json) — Context7 documentation indexing configuration for published `@greypan/*` packages.

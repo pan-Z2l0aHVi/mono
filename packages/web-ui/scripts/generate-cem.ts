@@ -428,13 +428,34 @@ export function generateCustomElementsManifest(packageRoot: string): CustomEleme
   }
 }
 
+export function writeCustomElementsManifest(packageRoot: string): CustomElementsManifest {
+  const distDir = path.join(packageRoot, 'dist')
+  fs.mkdirSync(distDir, { recursive: true })
+  const manifest = generateCustomElementsManifest(packageRoot)
+  const serialized = `${JSON.stringify(manifest, null, 2)}\n`
+  const outPath = path.join(distDir, 'custom-elements.json')
+
+  if (fs.existsSync(outPath) && fs.readFileSync(outPath, 'utf8') === serialized) {
+    return manifest
+  }
+
+  const tmpPath = path.join(
+    distDir,
+    `.custom-elements.json.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  )
+  try {
+    fs.writeFileSync(tmpPath, serialized)
+    fs.renameSync(tmpPath, outPath)
+  } finally {
+    fs.rmSync(tmpPath, { force: true })
+  }
+  return manifest
+}
+
 const isDirectExecution =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 
 if (isDirectExecution) {
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  const distDir = path.join(packageRoot, 'dist')
-  fs.mkdirSync(distDir, { recursive: true })
-  const manifest = generateCustomElementsManifest(packageRoot)
-  fs.writeFileSync(path.join(distDir, 'custom-elements.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  writeCustomElementsManifest(packageRoot)
 }
