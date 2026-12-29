@@ -1103,7 +1103,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <span class="min-w-0 wrap-anywhere">{{ state.error }}</span>
           </div>
           <pre
-            class="m-0 p-4 font-mono text-[length:var(--interweave-code-font-size,12px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
+            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
             >{{ state.fallbackText }}</pre>
         </div>
         <PreviewEmptyState
@@ -1126,7 +1126,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           </div>
           <pre
             v-if="state.kind === 'text'"
-            class="m-0 p-4 font-mono text-[length:var(--interweave-code-font-size,12px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
+            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
             >{{ state.text }}</pre>
           <PreviewMarkdown
             v-else-if="state.kind === 'markdown'"

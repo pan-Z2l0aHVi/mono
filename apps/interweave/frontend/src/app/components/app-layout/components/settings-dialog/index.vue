@@ -305,9 +305,23 @@ function handleZoomChange(event: WebUiEvent<WebUiSlider, 'change'>) {
   void settings.setZoom(event.currentTarget.value)
 }
 
+function handleUIFontSizeInput(event: WebUiEvent<WebUiInputNumber, 'input'>) {
+  const next = Number(event.currentTarget.value)
+  if (Number.isInteger(next) && next >= 12 && next <= 18 && next !== uiFontSize.value) {
+    void settings.setUIFontSize(next)
+  }
+}
+
 function handleUIFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
   const next = Number(event.currentTarget.value)
   if (Number.isFinite(next)) void settings.setUIFontSize(Math.round(Math.min(18, Math.max(12, next))))
+}
+
+function handleCodeFontSizeInput(event: WebUiEvent<WebUiInputNumber, 'input'>) {
+  const next = Number(event.currentTarget.value)
+  if (Number.isInteger(next) && next >= 10 && next <= 20 && next !== codeFontSize.value) {
+    void settings.setCodeFontSize(next)
+  }
 }
 
 function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>) {
@@ -630,16 +644,20 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   </div>
                 </div>
               </div>
+            </div>
 
+            <p :class="settingsCaptionClass">文字</p>
+            <div :class="settingsGroupClass">
               <div data-settings-card-row :class="settingsRowClass">
-                <span class="text-sm text-(--wui-color-text)">界面字体大小</span>
+                <span class="text-sm text-(--wui-color-text)">文本字体大小</span>
                 <web-ui-input-number
+                  variant="ghost"
                   :value="uiFontSize"
                   :min="12"
                   :max="18"
                   :step="1"
-                  aria-label="界面字体大小"
-                  class="[--wui-input-number-width:116px]"
+                  aria-label="文本字体大小"
+                  @input="handleUIFontSizeInput"
                   @change="handleUIFontSizeChange"
                 />
               </div>
@@ -647,12 +665,13 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">代码字体大小</span>
                 <web-ui-input-number
+                  variant="ghost"
                   :value="codeFontSize"
                   :min="10"
                   :max="20"
                   :step="1"
                   aria-label="代码字体大小"
-                  class="[--wui-input-number-width:116px]"
+                  @input="handleCodeFontSizeInput"
                   @change="handleCodeFontSizeChange"
                 />
               </div>

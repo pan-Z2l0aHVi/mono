@@ -4,9 +4,11 @@ import { lucideClipboardPaste } from '@greypan/icons/lucide'
 import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiDialog, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
+import { useForm } from '@tanstack/vue-form'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { z } from 'zod'
 
 import { MonoDigits } from '@/components/mono-digits'
 import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
@@ -32,7 +34,39 @@ const {
 // 粘贴按钮与提交前立即同步，保证不提交过期候选。
 const PARSE_DEBOUNCE_MS = 80
 
-const draft = ref('')
+const resourceLinkSchema = z.object({
+  draft: z.string()
+})
+
+const form = useForm({
+  defaultValues: {
+    draft: ''
+  },
+  validators: {
+    onSubmit: resourceLinkSchema
+  },
+  onSubmit: ({ value }) => {
+    if (props.mode === 'restore') {
+      const url = normalizeLibraryURL(value.draft)
+      if (!url) {
+        toast.error('请输入有效的网络链接', { position: 'top-center' })
+        return
+      }
+      emit('submit', [url])
+      emit('update:open', false)
+      return
+    }
+    syncParsedDraftNow(value.draft)
+    if (!candidates.value.length) return
+    emit(
+      'submit',
+      candidates.value.map(candidate => candidate.url)
+    )
+    emit('update:open', false)
+  }
+})
+
+const draft = form.useSelector(state => state.values.draft)
 const parsedDraft = ref('')
 let parseTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -68,7 +102,7 @@ watch(
   open => {
     clearParseTimer()
     if (!open) return
-    draft.value = props.initialValue
+    form.reset({ draft: props.initialValue })
     parsedDraft.value = props.initialValue
     resetClipboardState()
   },
@@ -123,7 +157,7 @@ function handleInput(event: Event) {
   if (!target) return
   const next = target.value
   if (next === draft.value) return
-  draft.value = next
+  form.setFieldValue('draft', next)
   // 手动编辑后文本成为唯一事实来源，旧的剪贴板 HTML 与已删除项都作废。
   resetClipboardState()
   if (props.mode === 'add') scheduleParsedDraft()
@@ -146,7 +180,7 @@ async function pasteClipboard() {
   try {
     const content = await runtime.system.readClipboardContent()
     if (!props.open) return
-    draft.value = content.text
+    form.setFieldValue('draft', content.text)
     clipboardHTML.value = content.html ?? ''
     clipboardBaseURL.value = content.base_url ?? ''
     if (dismissed.value.size) dismissed.value = new Set()
@@ -159,23 +193,7 @@ function removeCandidate(url: string) {
   dismissed.value = new Set([...dismissed.value, url])
 }
 function submit() {
-  if (props.mode === 'restore') {
-    const url = normalizeLibraryURL(draft.value)
-    if (!url) {
-      toast.error('请输入有效的网络链接', { position: 'top-center' })
-      return
-    }
-    emit('submit', [url])
-    emit('update:open', false)
-    return
-  }
-  syncParsedDraftNow(draft.value)
-  if (!candidates.value.length) return
-  emit(
-    'submit',
-    candidates.value.map(candidate => candidate.url)
-  )
-  emit('update:open', false)
+  void form.handleSubmit()
 }
 </script>
 

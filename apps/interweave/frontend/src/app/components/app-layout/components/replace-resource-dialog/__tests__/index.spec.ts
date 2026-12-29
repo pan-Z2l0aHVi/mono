@@ -141,11 +141,13 @@ describe('ReplaceResourceDialog', () => {
       expect(preview?.querySelector('web-ui-button[aria-label="清除已选来源"]')).not.toBeNull()
 
       findButton(host, '确认替换').click()
-      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
-        targetType: SourceType.SourceTypeURL,
-        location: 'https://example.com/photo.png',
-        forceTakeover: false
-      })
+      await vi.waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+          targetType: SourceType.SourceTypeURL,
+          location: 'https://example.com/photo.png',
+          forceTakeover: false
+        })
+      )
     } finally {
       app.unmount()
       host.remove()
@@ -261,12 +263,14 @@ describe('ReplaceResourceDialog', () => {
       expect(host.querySelector('web-ui-editable-text')).toBeNull()
 
       findButton(host, '确认替换').click()
-      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
-        targetType: SourceType.SourceTypeURL,
-        location: 'https://example.com/renamed',
-        forceTakeover: false,
-        title: '重命名后的标题'
-      })
+      await vi.waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+          targetType: SourceType.SourceTypeURL,
+          location: 'https://example.com/renamed',
+          forceTakeover: false,
+          title: '重命名后的标题'
+        })
+      )
     } finally {
       app.unmount()
       host.remove()
@@ -301,11 +305,13 @@ describe('ReplaceResourceDialog', () => {
       await vi.waitFor(() => expect(fileInput.value).toBe('/tmp/taken.png'))
 
       findButton(host, '确认替换').click()
-      expect(onSubmit).toHaveBeenLastCalledWith({
-        targetType: SourceType.SourceTypeFile,
-        location: '/tmp/taken.png',
-        forceTakeover: false
-      })
+      await vi.waitFor(() =>
+        expect(onSubmit).toHaveBeenLastCalledWith({
+          targetType: SourceType.SourceTypeFile,
+          location: '/tmp/taken.png',
+          forceTakeover: false
+        })
+      )
 
       conflicts.value = [
         new SourceLocationConflictDTO({
@@ -325,11 +331,13 @@ describe('ReplaceResourceDialog', () => {
       expect(conflictFooterButtons.every(b => b.hasAttribute('full'))).toBe(true)
 
       findButton(host, '仍要替换并接管').click()
-      expect(onSubmit).toHaveBeenLastCalledWith({
-        targetType: SourceType.SourceTypeFile,
-        location: '/tmp/taken.png',
-        forceTakeover: true
-      })
+      await vi.waitFor(() =>
+        expect(onSubmit).toHaveBeenLastCalledWith({
+          targetType: SourceType.SourceTypeFile,
+          location: '/tmp/taken.png',
+          forceTakeover: true
+        })
+      )
 
       findButton(host, '返回修改').click()
       expect(onClearConflicts).toHaveBeenCalledOnce()

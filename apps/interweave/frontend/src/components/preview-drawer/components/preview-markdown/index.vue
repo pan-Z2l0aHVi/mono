@@ -37,7 +37,7 @@ function handleRootClick(event: MouseEvent) {
  * 2. 适度放宽正文行高与标题/段落/区块间距，避免中文混排显得局促。
  */
 .preview-markdown {
-  font-size: var(--wui-font-size, 14px);
+  font-size: var(--interweave-text-font-size, 14px);
   line-height: 1.65;
 }
 
