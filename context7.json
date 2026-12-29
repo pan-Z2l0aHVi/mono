@@ -1,0 +1,22 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "GreyPan Mono (@greypan/*)",
+  "description": "An all-in-one monorepo powered by Turborepo, pnpm, vite-plus, and TypeScript — home to @greypan/* packages, design, dev toolkits, Interweave, and web/Go services.",
+  "folders": [
+    "packages/web-ui",
+    "packages/unplugin-web-components",
+    "packages/deps-reload",
+    "packages/js-kit",
+    "packages/browser-kit",
+    "packages/codeblock-sandbox",
+    "packages/icons",
+    "packages/interweave-extension-sdk"
+  ],
+  "excludeFolders": ["__tests__", "dist", "node_modules"],
+  "excludeFiles": ["CHANGELOG.md", "AGENTS.md"],
+  "rules": [
+    "Use @greypan/web-ui custom elements with web-ui-* tags and import @greypan/web-ui/classes.css for theme tokens.",
+    "Use @greypan/unplugin-web-components/vite or @greypan/unplugin-web-components/webpack for on-demand auto-import of web-ui-* components.",
+    "Import @greypan/deps-reload via subpath exports @greypan/deps-reload/vite or @greypan/deps-reload/webpack (there is no root entry)."
+  ]
+}
