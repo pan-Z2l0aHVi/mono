@@ -106,12 +106,16 @@ onMounted(() => {
  * 对比度规则是与 macOS 色板绑定的产品事实，不该在前端再实现一遍。
  */
 const themeStyle = computed(() => {
-  // 默认蓝交回 web-ui-theme 自身分档（浅色 #0088fe / 深色 #0a84ff），非默认色才显式覆写。
-  if (settings.accent === PLACEHOLDER_SNAPSHOT.accent) return undefined
-  return {
-    '--wui-color-accent': settings.accent,
-    '--wui-color-on-accent': onAccentFor(settings.accent, settings.presets)
+  const style: Record<string, string> = {
+    '--interweave-text-font-size': `${settings.uiFontSize}px`,
+    '--interweave-code-font-size': `${settings.codeFontSize}px`
   }
+  // 默认蓝交回 web-ui-theme 自身分档（浅色 #0088fe / 深色 #0a84ff），非默认色才显式覆写。
+  if (settings.accent !== PLACEHOLDER_SNAPSHOT.accent) {
+    style['--wui-color-accent'] = settings.accent
+    style['--wui-color-on-accent'] = onAccentFor(settings.accent, settings.presets)
+  }
+  return style
 })
 
 /*
@@ -124,6 +128,17 @@ watch(
   zoom => {
     if (!hasWailsRuntime()) return
     void Window.SetZoom(zoom / 100)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [settings.uiFontSize, settings.codeFontSize] as const,
+  ([uiFontSize, codeFontSize]) => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement.style
+    root.setProperty('--interweave-text-font-size', `${uiFontSize}px`)
+    root.setProperty('--interweave-code-font-size', `${codeFontSize}px`)
   },
   { immediate: true }
 )

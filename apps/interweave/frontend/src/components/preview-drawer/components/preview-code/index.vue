@@ -25,12 +25,21 @@ defineProps<{
       <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
       <span class="min-w-0">文件过大，按纯文本显示开头部分，不着色。</span>
     </div>
-    <OverlayScrollbarsComponent :options="appScrollbarsOptions" class="w-full overflow-x-auto">
+    <OverlayScrollbarsComponent
+      :options="appScrollbarsOptions"
+      class="w-full overflow-x-auto [&_[data-overlayscrollbars-viewport]]:outline-none"
+    >
       <div class="w-max min-w-full">
-        <pre v-if="highlightedHtml === null" class="m-0 p-4 pt-3 font-mono text-xs leading-6 whitespace-pre">{{
-          code
-        }}</pre>
-        <div v-else class="p-4 pt-3 font-mono text-xs leading-6" data-code v-html="highlightedHtml"></div>
+        <pre
+          v-if="highlightedHtml === null"
+          class="m-0 p-4 pt-3 font-mono text-[length:var(--interweave-code-font-size,12px)] leading-[1.6] whitespace-pre"
+          >{{ code }}</pre>
+        <div
+          v-else
+          class="p-4 pt-3 font-mono text-[length:var(--interweave-code-font-size,12px)] leading-[1.6]"
+          data-code
+          v-html="highlightedHtml"
+        ></div>
       </div>
     </OverlayScrollbarsComponent>
   </div>

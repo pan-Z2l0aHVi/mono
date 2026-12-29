@@ -136,9 +136,8 @@ function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description:
   return map[reason]
 }
 
-function noticeFor(mode: 'text' | 'markdown' | 'code', truncated: boolean): string {
-  if (!truncated) return mode === 'text' ? '部分文件的文字可能无法正常显示。' : ''
-  return mode === 'text' ? '文件过大，仅显示开头部分。部分文件的文字可能无法正常显示。' : '文件过大，仅显示开头部分。'
+function noticeFor(_mode: 'text' | 'markdown' | 'code', truncated: boolean): string {
+  return truncated ? '文件过大，仅显示开头部分。' : ''
 }
 
 function sanitizeMarkdownNode(node: RawPreviewMarkdownNode): SafeMarkdownNode | null {
@@ -296,8 +295,9 @@ export function createPreviewSession(
         if (request !== generation) return
         const nodes = sanitizeMarkdownNodes(parsed.nodes)
         currentState.value = { kind: 'markdown', status: 'ready', nodes, truncated, notice }
-      } catch {
+      } catch (cause) {
         if (request !== generation) return
+        console.error('解析 Markdown 预览失败', cause)
         currentState.value = {
           kind: 'markdown',
           status: 'failed',

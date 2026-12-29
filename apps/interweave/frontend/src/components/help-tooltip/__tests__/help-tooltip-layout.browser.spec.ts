@@ -210,20 +210,23 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
     const backBtn = query<WebUiButton>(host, 'web-ui-button[data-settings-library-back]')
     await backBtn.updateComplete
     const helpAnchor = syncBtn.closest<HTMLElement>('span')!
+    const captionRow = helpAnchor.parentElement!
 
     const titleRect = syncTitle.getBoundingClientRect()
     const headerRect = syncHeader.getBoundingClientRect()
     const backRect = backBtn.getBoundingClientRect()
     const btnRect = syncBtn.getBoundingClientRect()
     const helpAnchorRect = helpAnchor.getBoundingClientRect()
+    const captionRect = captionRow.getBoundingClientRect()
 
-    // ? 按钮脱离文档流：锚点与标题等高，标题行高度只由返回按钮与标题决定，不被 ? 按钮撑大
+    // ? 按钮脱离文档流：锚点与标题等高，header 只由返回按钮决定，分组标题行不被 ? 按钮撑大
     expect(Math.abs(helpAnchorRect.height - titleRect.height)).toBeLessThanOrEqual(0.5)
-    expect(headerRect.height).toBeLessThanOrEqual(Math.max(backRect.height, titleRect.height) + 0.5)
-    // ? 按钮位于标题右侧，与返回按钮、标题文字均不重叠，且落在标题行内
-    expect(backRect.right).toBeLessThanOrEqual(titleRect.left)
+    expect(headerRect.height).toBeLessThanOrEqual(backRect.height + 0.5)
+    expect(captionRect.height).toBeLessThanOrEqual(titleRect.height + 0.5)
+    // 分组标题位于 header 下方，? 按钮位于标题右侧并与标题垂直居中、不与 header 重叠
+    expect(captionRect.top).toBeGreaterThanOrEqual(headerRect.bottom)
     expect(btnRect.left).toBeGreaterThanOrEqual(titleRect.right)
-    expect(btnRect.top).toBeGreaterThanOrEqual(headerRect.top)
-    expect(btnRect.bottom).toBeLessThanOrEqual(headerRect.bottom)
+    expect(btnRect.top).toBeGreaterThanOrEqual(headerRect.bottom)
+    expect(Math.abs((btnRect.top + btnRect.bottom) / 2 - (titleRect.top + titleRect.bottom) / 2)).toBeLessThanOrEqual(1)
   })
 })

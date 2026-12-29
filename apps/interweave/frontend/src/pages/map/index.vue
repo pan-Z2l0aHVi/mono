@@ -86,7 +86,7 @@ watch(reducedMotion, reduced => {
   motionEnabled.value = !reduced
 })
 const thumbVersion = ref(0)
-const canvasViewState = ref({ canZoomOut: true, canZoomIn: true, canFitView: false })
+const canvasViewState = ref({ canZoomOut: true, canZoomIn: true, canFitView: true })
 
 // ==================== 资源叠层与交互状态 ====================
 const replaceHost = useReplaceResourceHost()
@@ -566,8 +566,8 @@ const noopEditorRef = () => {}
 </script>
 
 <template>
-  <web-ui-theme slot="header" appearance="dark" no-reveal>
-    <header ref="headerRef" class="w-full">
+  <header ref="headerRef" slot="header" class="w-full">
+    <web-ui-theme appearance="dark" no-reveal class="block w-full">
       <MapHeader
         ref="headerCompRef"
         :candidates="searchCandidates"
@@ -589,8 +589,8 @@ const noopEditorRef = () => {}
         @preview-change="searchPreviewIds = $event"
         @commit-candidate="handleCommitSearchCandidate"
       />
-    </header>
-  </web-ui-theme>
+    </web-ui-theme>
+  </header>
 
   <div
     class="relative w-full overflow-hidden"

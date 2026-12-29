@@ -88,6 +88,9 @@ export default defineConfig(({ command, mode }) => ({
   cacheDir: path.resolve(demoDir, 'node_modules/.vite'),
   publicDir: path.resolve(demoDir, 'public'),
   logLevel: resolveAppLogLevel(command, mode),
+  define: {
+    'process.env.VSCODE_TEXTMATE_DEBUG': 'false'
+  },
   build: {
     outDir: path.resolve(demoDir, 'dist'),
     emptyOutDir: true,

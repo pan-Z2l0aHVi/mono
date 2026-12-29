@@ -1,10 +1,11 @@
+import { boxiconsFile } from '@greypan/icons/boxicons'
 import { cooliconsBoxOffRound, cooliconsBoxTaped } from '@greypan/icons/coolicons'
 import { fluentFolder24Filled, fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
 import { hugeiconsFileNotFound, hugeiconsLicenseNo, hugeiconsNoInternet } from '@greypan/icons/hugeicons'
 import { iconParkOutlineMacFinder } from '@greypan/icons/icon-park-outline'
+import type { lucideFile } from '@greypan/icons/lucide'
 import {
   lucideCode,
-  lucideFile,
   lucideFileText,
   lucideFilm,
   lucideFolderOpen,
@@ -29,8 +30,8 @@ const KIND_ICONS: Partial<Record<string, typeof lucideFile>> = {
   archive: cooliconsBoxTaped,
   web: lucideGlobe,
   json: lucideCode,
-  file: lucideFile,
-  unknown: lucideFile
+  file: boxiconsFile,
+  unknown: boxiconsFile
 }
 
 function getKindLabels(): Partial<Record<string, string>> {
@@ -164,10 +165,40 @@ const EXTENSION_KIND_MAP: Record<string, ResourceKind> = {
   xml: StorageResourceKind.ResourceKindDocument,
   yaml: StorageResourceKind.ResourceKindDocument,
   yml: StorageResourceKind.ResourceKindDocument,
+  c: StorageResourceKind.ResourceKindJSON,
+  cc: StorageResourceKind.ResourceKindJSON,
+  cpp: StorageResourceKind.ResourceKindJSON,
+  cs: StorageResourceKind.ResourceKindJSON,
+  css: StorageResourceKind.ResourceKindJSON,
   geojson: StorageResourceKind.ResourceKindJSON,
+  go: StorageResourceKind.ResourceKindJSON,
+  h: StorageResourceKind.ResourceKindJSON,
+  hpp: StorageResourceKind.ResourceKindJSON,
+  java: StorageResourceKind.ResourceKindJSON,
+  js: StorageResourceKind.ResourceKindJSON,
   json: StorageResourceKind.ResourceKindJSON,
   jsonl: StorageResourceKind.ResourceKindJSON,
+  jsx: StorageResourceKind.ResourceKindJSON,
+  kt: StorageResourceKind.ResourceKindJSON,
+  less: StorageResourceKind.ResourceKindJSON,
+  lua: StorageResourceKind.ResourceKindJSON,
+  mjs: StorageResourceKind.ResourceKindJSON,
   ndjson: StorageResourceKind.ResourceKindJSON,
+  php: StorageResourceKind.ResourceKindJSON,
+  py: StorageResourceKind.ResourceKindJSON,
+  rb: StorageResourceKind.ResourceKindJSON,
+  rs: StorageResourceKind.ResourceKindJSON,
+  sass: StorageResourceKind.ResourceKindJSON,
+  scss: StorageResourceKind.ResourceKindJSON,
+  sh: StorageResourceKind.ResourceKindJSON,
+  sql: StorageResourceKind.ResourceKindJSON,
+  svelte: StorageResourceKind.ResourceKindJSON,
+  swift: StorageResourceKind.ResourceKindJSON,
+  toml: StorageResourceKind.ResourceKindJSON,
+  ts: StorageResourceKind.ResourceKindJSON,
+  tsx: StorageResourceKind.ResourceKindJSON,
+  vue: StorageResourceKind.ResourceKindJSON,
+  zsh: StorageResourceKind.ResourceKindJSON,
   '7z': StorageResourceKind.ResourceKindArchive,
   ace: StorageResourceKind.ResourceKindArchive,
   alz: StorageResourceKind.ResourceKindArchive,
@@ -326,7 +357,7 @@ export function sourceTypeLabel(source: ResourceSourceView) {
 }
 
 export function sourceTypeIcon(source: ResourceSourceView) {
-  return source.type === 'file' ? lucideFile : lucideLink
+  return source.type === 'file' ? boxiconsFile : lucideLink
 }
 
 export function sourceTypeDisplayLabel(source: ResourceSourceView) {

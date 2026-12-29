@@ -37,6 +37,7 @@ function handleRootClick(event: MouseEvent) {
  * 2. 适度放宽正文行高与标题/段落/区块间距，避免中文混排显得局促。
  */
 .preview-markdown {
+  font-size: var(--interweave-text-font-size, 14px);
   line-height: 1.65;
 }
 
@@ -98,7 +99,7 @@ function handleRootClick(event: MouseEvent) {
   border-radius: 10px;
 
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  font-size: 13px;
+  font-size: var(--interweave-code-font-size, 12px);
   line-height: 1.6;
 
   background-color: var(--wui-color-surface-raised, #f2f2f7);

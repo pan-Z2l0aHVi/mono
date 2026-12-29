@@ -1,4 +1,4 @@
-import { selectCloudflareImageWidth } from '@greypan/asset-cdn'
+import { DEFAULT_CDN_ORIGIN, isCloudflareImageTransformUrl, selectCloudflareImageWidth } from '@greypan/asset-cdn'
 import { computed, type MaybeRefOrGetter, onMounted, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
 
 import { buildAdaptiveThumbnailUrl, selectThumbnailSizeTier } from '@/utils/library/thumbnail'
@@ -7,6 +7,17 @@ export interface ThumbnailSlotState {
   key: number
   src: string | null
   ready: boolean
+  /** 槽位发起请求时固化的宽度口径快照（Cloudflare 为 cloudflareWidthTier，后端动态缩略图为 sizeTier）。 */
+  width: number
+  /** 槽位发起请求时固化的版本号快照，防止异步 decode 完成后复活过期缓存。 */
+  version: number
+}
+
+export interface LoadedAdaptiveThumbnail {
+  url: string
+  width: number
+  version: number
+  slotIdx: 0 | 1
 }
 
 export interface UseAdaptiveThumbnailOptions {
@@ -20,8 +31,17 @@ export interface UseAdaptiveThumbnailOptions {
   version?: MaybeRefOrGetter<number | undefined>
   skip?: MaybeRefOrGetter<boolean>
   debounceMs?: number
-  onLoad?: () => void
+  onLoad?: (loaded: LoadedAdaptiveThumbnail) => void
   onError?: () => void
+}
+
+function resolveSnapshotWidth(
+  baseUrl: string | null | undefined,
+  sizeTier: number,
+  cloudflareWidthTier: number,
+  origin = DEFAULT_CDN_ORIGIN
+): number {
+  return baseUrl && isCloudflareImageTransformUrl(baseUrl, origin) ? cloudflareWidthTier : sizeTier
 }
 
 // ============================================================================
@@ -301,8 +321,8 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
 
   // 双槽位 A/B 状态机
   const slots = ref<[ThumbnailSlotState, ThumbnailSlotState]>([
-    { key: 0, src: null, ready: false },
-    { key: 0, src: null, ready: false }
+    { key: 0, src: null, ready: false, width: 0, version: 0 },
+    { key: 0, src: null, ready: false, width: 0, version: 0 }
   ])
   const activeSlot = ref<0 | 1>(0)
   const pendingSlot = ref<0 | 1 | null>(null)
@@ -330,6 +350,9 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     ([nextId, nextUrl]) => {
       const idChanged = nextId !== prevIdentity
       prevIdentity = nextId
+      const base = toValue(options.baseUrl)
+      const snapshotWidth = resolveSnapshotWidth(base, sizeTier.value, cloudflareWidthTier.value)
+      const snapshotVersion = options.version !== undefined ? (toValue(options.version) ?? 0) : 0
 
       if (idChanged) {
         failed.value = false
@@ -339,12 +362,16 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
         slots.value[0] = {
           key: slots.value[0].key + 1,
           src: nextUrl,
-          ready: false
+          ready: false,
+          width: nextUrl ? snapshotWidth : 0,
+          version: snapshotVersion
         }
         slots.value[1] = {
           key: slots.value[1].key + 1,
           src: null,
-          ready: false
+          ready: false,
+          width: 0,
+          version: 0
         }
         return
       }
@@ -365,7 +392,9 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
         slots.value[nextSlotIdx] = {
           key: slots.value[nextSlotIdx].key + 1,
           src: nextUrl,
-          ready: false
+          ready: false,
+          width: snapshotWidth,
+          version: snapshotVersion
         }
         pendingSlot.value = nextSlotIdx
       } else {
@@ -375,7 +404,9 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
         slots.value[activeSlot.value] = {
           key: currentActive.key + 1,
           src: nextUrl,
-          ready: false
+          ready: false,
+          width: snapshotWidth,
+          version: snapshotVersion
         }
       }
     },
@@ -385,6 +416,12 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
   function onSlotLoad(slotIdx: 0 | 1) {
     const slot = slots.value[slotIdx]
     if (!slot.src) return
+    const loaded: LoadedAdaptiveThumbnail = {
+      url: slot.src,
+      width: slot.width,
+      version: slot.version,
+      slotIdx
+    }
     slot.ready = true
 
     if (slotIdx === pendingSlot.value) {
@@ -394,18 +431,20 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
       slots.value[oldIdx] = {
         key: slots.value[oldIdx].key,
         src: null,
-        ready: false
+        ready: false,
+        width: 0,
+        version: 0
       }
       failed.value = false
       hasDisplayed.value = true
-      options.onLoad?.()
+      options.onLoad?.(loaded)
       return
     }
 
     if (slotIdx === activeSlot.value) {
       failed.value = false
       hasDisplayed.value = true
-      options.onLoad?.()
+      options.onLoad?.(loaded)
     }
   }
 
@@ -415,7 +454,9 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
       slots.value[slotIdx] = {
         key: slots.value[slotIdx].key,
         src: null,
-        ready: false
+        ready: false,
+        width: 0,
+        version: 0
       }
       pendingSlot.value = null
       return

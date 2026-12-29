@@ -63,6 +63,9 @@ export default defineConfig(({ command, mode }) => {
         }
       }
     },
+    define: {
+      'process.env.VSCODE_TEXTMATE_DEBUG': 'false'
+    },
     resolve: {
       tsconfigPaths: true,
       dedupe: ['vue']

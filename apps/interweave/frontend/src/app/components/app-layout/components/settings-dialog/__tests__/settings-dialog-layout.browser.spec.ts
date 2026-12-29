@@ -71,7 +71,8 @@ async function mountRssAddDialog() {
   const dialogBody = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
   await vi.waitFor(() => {
     expect(dialogBody.getAnimations().length).toBe(0)
-    expect(Math.abs(dialogBody.getBoundingClientRect().width - 440)).toBeLessThanOrEqual(1)
+    // 等入场缩放从 1.1 收敛到 1，否则几何测量会被 transform 放大。
+    expect(Math.abs(dialogBody.getBoundingClientRect().width - dialogBody.offsetWidth)).toBeLessThanOrEqual(0.5)
   })
   return { host, dialog, dialogBody }
 }
@@ -188,7 +189,7 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
     expect(emptyRect.height).toBeGreaterThan(120)
 
     const backButton = query<HTMLElement>(host, '[data-settings-library-back]')
-    expect(backButton.getAttribute('aria-label')).toBe('返回资源库列表')
+    expect(backButton.getAttribute('aria-label')).toBe('返回上级')
     expect(query<HTMLElement>(host, '[data-settings-dialog-title]').textContent?.trim()).toBe('自动同步文件夹')
     await userEvent.click(backButton)
     await vi.waitFor(() => {
@@ -277,8 +278,14 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
     expect(viewport.scrollTop).toBeGreaterThan(0)
   })
 
-  it('添加 RSS 弹窗把两个选项放在同一卡片内上下排列并使用 ghost 控件', async () => {
-    const { host } = await mountRssAddDialog()
+  it('添加 RSS 弹窗与设置弹窗尺寸一致，且两个选项在卡片内左右对齐排列并使用 ghost 控件', async () => {
+    const { dialogBody: settingsBody } = await mountSettingsDialog()
+    const { host, dialogBody: rssBody } = await mountRssAddDialog()
+
+    const sRect = settingsBody.getBoundingClientRect()
+    const rRect = rssBody.getBoundingClientRect()
+    expect(Math.abs(rRect.width - sRect.width)).toBeLessThanOrEqual(1.5)
+    expect(Math.abs(rRect.height - sRect.height)).toBeLessThanOrEqual(1.5)
 
     const optionsCard = query<HTMLElement>(host, '[data-rss-add-options]')
     const optionRows = [...optionsCard.querySelectorAll<HTMLElement>('[data-rss-add-option]')]
@@ -286,15 +293,21 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
     const firstRect = optionRows[0]!.getBoundingClientRect()
     const secondRect = optionRows[1]!.getBoundingClientRect()
     const cardRect = optionsCard.getBoundingClientRect()
-    expect(Math.abs(firstRect.left - secondRect.left)).toBeLessThanOrEqual(1)
-    expect(Math.abs(firstRect.width - secondRect.width)).toBeLessThanOrEqual(1)
-    expect(secondRect.top - firstRect.bottom).toBeGreaterThanOrEqual(11)
-    expect(secondRect.top - firstRect.bottom).toBeLessThanOrEqual(13)
-    expect(firstRect.left - cardRect.left).toBeGreaterThanOrEqual(11)
-    expect(firstRect.left - cardRect.left).toBeLessThanOrEqual(13)
+    expect(Math.abs(firstRect.left - cardRect.left)).toBeLessThanOrEqual(1)
+    expect(Math.abs(secondRect.left - cardRect.left)).toBeLessThanOrEqual(1)
+    expect(Math.abs(firstRect.right - cardRect.right)).toBeLessThanOrEqual(1)
+    expect(Math.abs(secondRect.right - cardRect.right)).toBeLessThanOrEqual(1)
+    expect(secondRect.top).toBeGreaterThanOrEqual(firstRect.bottom - 1)
 
     const limitInput = query<HTMLElement>(host, 'web-ui-input-number[aria-label="首次入库上限"]')
     const pollSelect = query<HTMLElement>(host, 'web-ui-select[aria-label="轮询间隔"]')
+    const limitLabel = query<HTMLElement>(optionRows[0]!, 'span')
+    const pollLabel = query<HTMLElement>(optionRows[1]!, 'span')
+    expect(limitLabel.getBoundingClientRect().right).toBeLessThanOrEqual(limitInput.getBoundingClientRect().left)
+    expect(pollLabel.getBoundingClientRect().right).toBeLessThanOrEqual(pollSelect.getBoundingClientRect().left)
+    expect(
+      Math.abs(limitInput.getBoundingClientRect().right - pollSelect.getBoundingClientRect().right)
+    ).toBeLessThanOrEqual(1)
     expect(limitInput.getAttribute('variant')).toBe('ghost')
     expect(pollSelect.getAttribute('variant')).toBe('ghost')
   })

@@ -74,6 +74,8 @@ export const useSettingsStore = defineStore('settings', {
     mcpPort: state => state.snapshot.mcpPort,
     presets: state => state.snapshot.presets,
     zoom: state => state.snapshot.zoom,
+    uiFontSize: state => state.snapshot.uiFontSize,
+    codeFontSize: state => state.snapshot.codeFontSize,
     zoomPresets: state => state.snapshot.zoomPresets,
     /** 启动期一次性警告；界面取走后由 takeWarnings 清空。 */
     warnings: state => state.snapshot.warnings
@@ -165,6 +167,12 @@ export const useSettingsStore = defineStore('settings', {
     },
     async setZoom(zoom: number, runtime?: SettingsRuntime) {
       await this.patch({ zoom }, runtime)
+    },
+    async setUIFontSize(uiFontSize: number, runtime?: SettingsRuntime) {
+      await this.patch({ uiFontSize }, runtime)
+    },
+    async setCodeFontSize(codeFontSize: number, runtime?: SettingsRuntime) {
+      await this.patch({ codeFontSize }, runtime)
     },
     /**
      * 写一次设置。成功后用返回的快照覆盖，失败则保留 Go 已回滚的状态并记下原因——

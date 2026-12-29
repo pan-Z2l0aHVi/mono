@@ -591,8 +591,8 @@ describe('SettingsDialog', () => {
 
       syncEntry!.click()
       await nextTick()
-      const backButton = buttonByLabel(mounted.host, '返回资源库列表')
-      expect(backButton.textContent?.trim()).toBe('')
+      const backButton = buttonByLabel(mounted.host, '返回上级')
+      expect(backButton.textContent?.trim()).toBe('返回上级')
       expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('自动同步文件夹')
       expect(dialogElement(mounted.host).ariaDialogLabel).toBe('设置')
       const syncHelp = buttonByLabel(mounted.host, '自动同步文件夹说明').closest<WebUiTooltip>('web-ui-tooltip')

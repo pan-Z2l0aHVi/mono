@@ -383,7 +383,7 @@ describe('createPreviewSession', () => {
         status: 'ready',
         text: 'hello world',
         truncated: false,
-        notice: '部分文件的文字可能无法正常显示。'
+        notice: ''
       })
     } finally {
       readySession.dispose()
@@ -401,7 +401,7 @@ describe('createPreviewSession', () => {
         status: 'ready',
         text: 'abcd',
         truncated: true,
-        notice: '文件过大，仅显示开头部分。部分文件的文字可能无法正常显示。'
+        notice: '文件过大，仅显示开头部分。'
       })
     } finally {
       truncatedSession.dispose()

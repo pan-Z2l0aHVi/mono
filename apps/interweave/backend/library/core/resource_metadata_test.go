@@ -138,6 +138,9 @@ func TestResourceKindForFileRepresentatives(t *testing.T) {
 		"content.rar": storage.ResourceKindArchive,
 		"archive.zst": storage.ResourceKindArchive,
 		"data.json":   storage.ResourceKindJSON,
+		"solver.ts":   storage.ResourceKindJSON,
+		"server.go":   storage.ResourceKindJSON,
+		"analyzer.py": storage.ResourceKindJSON,
 		"archive.bin": storage.ResourceKindFile,
 	}
 	for location, want := range tests {

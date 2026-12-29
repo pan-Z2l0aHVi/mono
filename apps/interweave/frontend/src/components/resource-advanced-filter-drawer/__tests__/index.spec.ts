@@ -144,9 +144,9 @@ describe('ResourceAdvancedFilterDrawer', () => {
         expect(collapse.open).toBe(false)
         expect(collapse.hasAttribute('open')).toBe(false)
 
-        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="无标签"]')
+        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="只看无标签"]')
         expect(untaggedSwitch).not.toBeNull()
-        expect(mounted.host.textContent).toContain('无标签')
+        expect(mounted.host.textContent).toContain('只看无标签')
         expect(mounted.host.textContent).not.toContain('仅看未打标')
         expect(mounted.host.textContent).not.toContain('仅未打标')
       } finally {

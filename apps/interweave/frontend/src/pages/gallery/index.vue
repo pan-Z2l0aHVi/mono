@@ -22,6 +22,7 @@ import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
+import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
@@ -92,6 +93,7 @@ const {
 
 const eventSync = createLibraryEventSync(runtime, libraryStore, { reportError })
 const { isLoading, loadResources } = eventSync
+const showGalleryLoadingSpinner = useDelayedLoading(isLoading)
 onScopeDispose(() => {
   eventSync.dispose()
 })
@@ -558,7 +560,7 @@ function goForward() {
       @contextmenu.prevent
     >
       <div v-if="isLoading && allGalleryResources.length === 0" class="flex-1 flex items-center justify-center py-20">
-        <web-ui-spinner />
+        <web-ui-spinner v-if="showGalleryLoadingSpinner" />
       </div>
 
       <div v-else-if="allGalleryResources.length === 0" class="grid flex-1 place-items-center py-12">

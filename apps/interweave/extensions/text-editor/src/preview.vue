@@ -582,7 +582,7 @@ defineExpose({
         :placeholder="editorPlaceholder"
         :aria-label="editorAriaLabel"
         :style="{ caretColor: editorCaretColor }"
-        class="box-border min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-6 pt-5 pb-16 font-mono text-[13px] leading-[1.7] text-inherit outline-none"
+        class="box-border min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-6 pt-5 pb-16 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.7] text-inherit outline-none"
         @input="onInput"
         @compositionstart="onCompositionStart"
         @compositionend="onCompositionEnd"

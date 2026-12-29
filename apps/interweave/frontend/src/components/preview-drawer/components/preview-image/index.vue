@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+
+import ProgressiveImage from '@/components/progressive-image/index.vue'
 
 const props = defineProps<{
   src: string
   alt: string
   thumbnailSrc?: string | null
+  sourceId?: string | null
+  sourceLocation?: string | null
   sourceWidth?: number | null
   sourceHeight?: number | null
-  loading?: boolean
+  version?: number
 }>()
 const emit = defineEmits<{ error: []; load: [] }>()
 const stage = ref<HTMLElement | null>(null)
-const image = ref<HTMLImageElement | null>(null)
-const natural = ref<{ width: number; height: number } | null>(null)
-const thumbNatural = ref<{ width: number; height: number } | null>(null)
-const thumbFailed = ref(false)
-let loadEmitted = false
+const progressiveImage = ref<InstanceType<typeof ProgressiveImage> | null>(null)
+const mountedTargetWidth = ref(0)
 const rotate = ref(0)
 const scale = ref(1)
 const x = ref(0)
@@ -23,21 +24,16 @@ const y = ref(0)
 const pointers = new Map<number, { x: number; y: number }>()
 let gesture: { x: number; y: number; distance: number; scale: number; offsetX: number; offsetY: number } | null = null
 
-watch(
-  () => props.src,
-  () => {
-    loadEmitted = false
-    natural.value = null
+onMounted(() => {
+  const measured = stage.value?.clientWidth ?? 0
+  if (measured > 0) {
+    mountedTargetWidth.value = measured
+    return
   }
-)
+  mountedTargetWidth.value = typeof window !== 'undefined' ? Math.max(window.innerWidth * 0.6, 320) : 320
+})
 
-watch(
-  () => props.thumbnailSrc,
-  () => {
-    thumbFailed.value = false
-    thumbNatural.value = null
-  }
-)
+const targetWidth = computed(() => mountedTargetWidth.value)
 
 /** 缩放边界与手势路径共用同一常量，按钮与双指捏合不会出现两套上限。 */
 const MAX_SCALE = 5
@@ -45,32 +41,25 @@ const MAX_SCALE = 5
 /*
  * 90°/270° 旋转把图块的视觉宽高对调：竖图转成横图后应改按宽度适配，
  * 否则旋转后的图会溢出舞台（overflow 只裁不缩，观感是「转完缺一角」）。
- * 主图尚未解码完成前优先使用后端记录的 sourceWidth/sourceHeight 或缩略图尺寸推算方向，
- * 避免加载阶段与完成瞬间发生横竖适配跳变。
+ * effectiveNatural 优先 main 真实尺寸，未解码前依次回退 sourceWidth/sourceHeight → fit → cached。
  */
 const rotatedQuarter = computed(() => ((rotate.value % 180) + 180) % 180 !== 0)
-const effectiveNatural = computed(() => {
-  if (natural.value) return natural.value
-  if (props.sourceWidth && props.sourceHeight && props.sourceWidth > 0 && props.sourceHeight > 0) {
-    return { width: props.sourceWidth, height: props.sourceHeight }
-  }
-  return thumbNatural.value
-})
+const effectiveNatural = computed(() => progressiveImage.value?.effectiveNatural ?? null)
 const portrait = computed(
   () =>
     effectiveNatural.value !== null &&
     effectiveNatural.value.height > effectiveNatural.value.width !== rotatedQuarter.value
 )
-const showThumbnailUnderlay = computed(() => Boolean(props.loading && props.thumbnailSrc && !thumbFailed.value))
 const transform = computed(
   () => `translate(-50%, -50%) translate(${x.value}px, ${y.value}px) rotate(${rotate.value}deg) scale(${scale.value})`
 )
 const pristine = computed(() => scale.value === 1 && rotate.value % 360 === 0 && x.value === 0 && y.value === 0)
 
 function setOffset(nextX: number, nextY: number, nextScale: number) {
-  if (!stage.value || !image.value) return
-  const maxX = Math.max(0, (image.value.offsetWidth * nextScale - stage.value.clientWidth) / 2)
-  const maxY = Math.max(0, (image.value.offsetHeight * nextScale - stage.value.clientHeight) / 2)
+  const mainEl = progressiveImage.value?.mainImageEl
+  if (!stage.value || !mainEl) return
+  const maxX = Math.max(0, (mainEl.offsetWidth * nextScale - stage.value.clientWidth) / 2)
+  const maxY = Math.max(0, (mainEl.offsetHeight * nextScale - stage.value.clientHeight) / 2)
   x.value = Math.max(-maxX, Math.min(maxX, nextX))
   y.value = Math.max(-maxY, Math.min(maxY, nextY))
 }
@@ -178,31 +167,6 @@ defineExpose({
   rotateBy,
   reset
 })
-
-function emitLoaded(el: HTMLImageElement) {
-  if (loadEmitted) return
-  loadEmitted = true
-  natural.value = { width: el.naturalWidth, height: el.naturalHeight }
-  emit('load')
-}
-
-function loaded(event: Event) {
-  emitLoaded(event.target as HTMLImageElement)
-}
-
-function thumbLoaded(event: Event) {
-  const el = event.target as HTMLImageElement
-  if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-    thumbNatural.value = { width: el.naturalWidth, height: el.naturalHeight }
-  }
-}
-
-onMounted(() => {
-  const el = image.value
-  if (el && el.complete && el.naturalWidth > 0) {
-    emitLoaded(el)
-  }
-})
 </script>
 
 <template>
@@ -217,31 +181,23 @@ onMounted(() => {
     @wheel.prevent="wheel"
     @dblclick="zoomAt(scale > 1 ? 1 : 2.5, 0, 0)"
   >
-    <img
-      v-if="showThumbnailUnderlay"
-      data-preview-image-thumbnail
-      :src="thumbnailSrc!"
-      alt=""
-      aria-hidden="true"
-      referrerpolicy="no-referrer"
-      draggable="false"
-      class="pointer-events-none absolute top-1/2 left-1/2 max-w-none [-webkit-user-drag:none]"
-      :class="portrait ? 'h-full w-auto' : 'h-auto w-full'"
-      :style="{ transform }"
-      @load="thumbLoaded"
-      @error="thumbFailed = true"
-    />
-    <img
-      ref="image"
-      data-preview-image-main
+    <ProgressiveImage
+      ref="progressiveImage"
       :src="src"
       :alt="alt"
-      referrerpolicy="no-referrer"
-      draggable="false"
-      class="absolute top-1/2 left-1/2 max-w-none [-webkit-user-drag:none]"
-      :class="portrait ? 'h-full w-auto' : 'h-auto w-full'"
-      :style="{ transform }"
-      @load="loaded"
+      :thumbnail-src="thumbnailSrc"
+      :source-id="sourceId"
+      :source-location="sourceLocation"
+      :source-width="sourceWidth"
+      :source-height="sourceHeight"
+      :target-width="targetWidth"
+      :version="version"
+      :img-class="[
+        'absolute top-1/2 left-1/2 max-w-none [-webkit-user-drag:none]',
+        portrait ? 'h-full w-auto' : 'h-auto w-full'
+      ]"
+      :img-style="{ transform }"
+      @load="emit('load')"
       @error="emit('error')"
     />
   </div>

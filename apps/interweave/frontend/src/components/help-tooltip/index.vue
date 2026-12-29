@@ -13,7 +13,7 @@ const props = withDefaults(
     side?: HelpTooltipSide
     /** 图标相对锚点容器的垂直对齐方式，默认垂直居中。 */
     align?: HelpTooltipAlign
-    /** 图标与锚点容器边缘的水平间距（px），默认 4。 */
+    /** 图标与锚点容器边缘的水平间距（px），默认 8。 */
     offsetX?: number
     /** 图标的垂直微调偏移量（px，正值向下、负值向上），默认 0。 */
     offsetY?: number
@@ -23,7 +23,7 @@ const props = withDefaults(
   {
     side: 'right',
     align: 'center',
-    offsetX: 4,
+    offsetX: 8,
     offsetY: 0,
     triggerClass: ''
   }
@@ -60,7 +60,7 @@ const tooltipStyle = computed<CSSProperties>(() => {
       portal
       trigger="hover,focus"
       :content="content"
-      class="absolute inline-flex items-center leading-none"
+      class="absolute z-10 inline-flex items-center leading-none"
       :class="triggerClass"
       :style="tooltipStyle"
     >

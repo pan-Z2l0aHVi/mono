@@ -184,7 +184,7 @@ describe('ExtensionsPage (/extensions)', () => {
     const errorSpy = vi.spyOn(toast, 'error').mockReturnValue('')
     const importBtn = header?.querySelector('[data-import-extension-button]') as HTMLElement | null
     expect(importBtn).not.toBeNull()
-    expect(importBtn?.textContent?.trim()).toBe('导入扩展包')
+    expect(importBtn?.textContent?.trim()).toBe('导入扩展')
     expect(importBtn?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
     importBtn?.click()
     await flush()
@@ -456,7 +456,7 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(uninstallMock).toHaveBeenCalledWith('third.demo')
     expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
     expect(container.querySelector('[data-extension-id="third.demo"]')).toBeNull()
-    expect(container.querySelector('[data-extensions-empty-installed]')?.textContent?.trim()).toBe('暂未安装任何扩展')
+    expect(container.querySelector('[data-extensions-empty-installed]')?.getAttribute('title')).toBe('暂未安装任何扩展')
 
     app.unmount()
   })

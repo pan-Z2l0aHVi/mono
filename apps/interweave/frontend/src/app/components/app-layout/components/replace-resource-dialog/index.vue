@@ -16,7 +16,9 @@ import type {
 } from '@greypan/web-ui'
 import { imagePreview } from '@greypan/web-ui/components/image-preview'
 import { toast } from '@greypan/web-ui/components/toast'
+import { useForm } from '@tanstack/vue-form'
 import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref, watch, type ComponentPublicInstance } from 'vue'
+import { z } from 'zod'
 
 import HelpTooltip from '@/components/help-tooltip/index.vue'
 import QueueResourceItem from '@/components/queue-resource-item/index.vue'
@@ -79,12 +81,53 @@ const emit = defineEmits<{
   clearConflicts: []
 }>()
 
-const targetType = ref<SourceType>(SourceType.SourceTypeFile)
-const filePath = ref('')
-const urlDraft = ref('')
+const replaceResourceSchema = z.object({
+  targetType: z.enum([SourceType.SourceTypeFile, SourceType.SourceTypeURL]),
+  filePath: z.string(),
+  urlDraft: z.string(),
+  titleDraft: z.string(),
+  tagsDraft: z.array(z.string())
+})
+
+let pendingForceTakeover = false
+const form = useForm({
+  defaultValues: {
+    targetType: SourceType.SourceTypeFile as SourceType,
+    filePath: '',
+    urlDraft: '',
+    titleDraft: '',
+    tagsDraft: [] as string[]
+  },
+  validators: {
+    onSubmit: replaceResourceSchema
+  },
+  onSubmit: ({ value }) => {
+    const fileMode = value.targetType === SourceType.SourceTypeFile
+    const normalized = normalizeLibraryURL(value.urlDraft)
+    const location = fileMode ? value.filePath.trim() : normalized
+    if (!location) {
+      if (!fileMode) toast.error('请输入有效的 http:// 或 https:// 链接', { position: 'top-center' })
+      return
+    }
+    const trimmedTitle = value.titleDraft.trim()
+    const titleOverride = trimmedTitle && trimmedTitle !== props.resource?.title ? trimmedTitle : undefined
+    const tagsOverride = tagsChanged() ? [...value.tagsDraft] : undefined
+    emit('submit', {
+      targetType: value.targetType,
+      location,
+      forceTakeover: pendingForceTakeover,
+      ...(titleOverride !== undefined ? { title: titleOverride } : {}),
+      ...(tagsOverride !== undefined ? { tags: tagsOverride } : {})
+    })
+  }
+})
+
+const targetType = form.useSelector(state => state.values.targetType)
+const filePath = form.useSelector(state => state.values.filePath)
+const urlDraft = form.useSelector(state => state.values.urlDraft)
 const pickingFile = ref(false)
-const titleDraft = ref('')
-const tagsDraft = ref<string[]>([])
+const titleDraft = form.useSelector(state => state.values.titleDraft)
+const tagsDraft = form.useSelector(state => state.values.tagsDraft)
 const editingTitle = ref(false)
 const editTagsOpen = ref(false)
 
@@ -123,12 +166,14 @@ watch(
     const src = props.source
     const resolvedType =
       props.initialTargetType ?? (src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile)
-    targetType.value = resolvedType
     const prefilled = props.initialLocation?.trim() ?? ''
-    filePath.value = resolvedType === SourceType.SourceTypeFile ? prefilled : ''
-    urlDraft.value = resolvedType === SourceType.SourceTypeURL ? prefilled : ''
-    titleDraft.value = props.resource?.title ?? ''
-    tagsDraft.value = (props.resource?.tags ?? []).map(tag => tag.name)
+    form.reset({
+      targetType: resolvedType,
+      filePath: resolvedType === SourceType.SourceTypeFile ? prefilled : '',
+      urlDraft: resolvedType === SourceType.SourceTypeURL ? prefilled : '',
+      titleDraft: props.resource?.title ?? '',
+      tagsDraft: (props.resource?.tags ?? []).map(tag => tag.name)
+    })
     editingTitle.value = false
     editTagsOpen.value = false
   },
@@ -296,12 +341,12 @@ function handleRenameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
   const shown = previewItem.value?.title ?? ''
   const nextTitle = trimmed || shown
   if (editor.value !== nextTitle) editor.value = nextTitle
-  if (trimmed) titleDraft.value = trimmed
+  if (trimmed) form.setFieldValue('titleDraft', trimmed)
   stopRename()
 }
 
 function handleSaveTags(_id: string, nextTags: string[]) {
-  tagsDraft.value = [...nextTags]
+  form.setFieldValue('tagsDraft', [...nextTags])
   editTagsOpen.value = false
 }
 
@@ -309,9 +354,9 @@ function handleClearSelection() {
   if (props.busy) return
   editingTitle.value = false
   if (isFileMode.value) {
-    filePath.value = ''
+    form.setFieldValue('filePath', '')
   } else {
-    urlDraft.value = ''
+    form.setFieldValue('urlDraft', '')
   }
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
@@ -319,7 +364,7 @@ function handleClearSelection() {
 function switchMode(next: SourceType) {
   if (props.busy || targetType.value === next) return
   editingTitle.value = false
-  targetType.value = next
+  form.setFieldValue('targetType', next)
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
 
@@ -336,7 +381,7 @@ async function handlePickFile() {
   try {
     const chosen = await props.chooseFilePath()
     if (chosen) {
-      filePath.value = chosen
+      form.setFieldValue('filePath', chosen)
       if (props.conflicts.length > 0) emit('clearConflicts')
     }
   } finally {
@@ -345,12 +390,12 @@ async function handlePickFile() {
 }
 
 function handleFilePathInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
-  filePath.value = event.target.value
+  form.setFieldValue('filePath', event.target.value)
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
 
 function handleUrlInput(event: WebUiEvent<WebUiTextarea, 'input'>) {
-  urlDraft.value = event.target.value
+  form.setFieldValue('urlDraft', event.target.value)
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
 
@@ -361,7 +406,7 @@ async function handlePasteUrl() {
     toast.warning('剪贴板中没有文本', { position: 'top-center' })
     return
   }
-  urlDraft.value = text
+  form.setFieldValue('urlDraft', text)
   if (props.conflicts.length > 0) emit('clearConflicts')
 }
 
@@ -381,17 +426,8 @@ function handleSubmit(forceTakeover: boolean) {
     if (!isFileMode.value) toast.error('请输入有效的 http:// 或 https:// 链接', { position: 'top-center' })
     return
   }
-  const location = isFileMode.value ? filePath.value.trim() : normalizedUrl.value!
-  const trimmedTitle = titleDraft.value.trim()
-  const titleOverride = trimmedTitle && trimmedTitle !== props.resource?.title ? trimmedTitle : undefined
-  const tagsOverride = tagsChanged() ? [...tagsDraft.value] : undefined
-  emit('submit', {
-    targetType: targetType.value,
-    location,
-    forceTakeover,
-    ...(titleOverride !== undefined ? { title: titleOverride } : {}),
-    ...(tagsOverride !== undefined ? { tags: tagsOverride } : {})
-  })
+  pendingForceTakeover = forceTakeover
+  void form.handleSubmit()
 }
 
 function handleSecondaryAction() {

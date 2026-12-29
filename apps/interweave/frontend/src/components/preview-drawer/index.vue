@@ -6,6 +6,7 @@ import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
+import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import {
   createExtensionsRuntime,
   EXTENSION_THEME_TOKENS,
@@ -316,6 +317,10 @@ const session = createPreviewSession(
   }
 )
 const state = session.state
+const isPreviewLoading = computed(
+  () => state.value.kind !== 'closed' && state.value.kind !== 'empty' && state.value.status === 'loading'
+)
+const showLoadingSpinner = useDelayedLoading(isPreviewLoading)
 
 const activePinia = getActivePinia()
 const extensionsStore = activePinia ? useExtensionsStore() : null
@@ -906,9 +911,10 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :src="state.src"
           :alt="committedResource.title"
           :thumbnail-src="session.source.value?.thumbnailUrl ?? null"
+          :source-id="session.source.value?.id ?? null"
+          :source-location="session.source.value?.location ?? null"
           :source-width="session.source.value?.width ?? null"
           :source-height="session.source.value?.height ?? null"
-          :loading="state.status === 'loading'"
           @load="session.onMediaLoaded(state.mediaKey)"
           @error="session.onMediaError(state.mediaKey)"
         />
@@ -924,7 +930,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           @reset="previewImageRef?.reset()"
         />
         <div
-          v-if="state.status === 'loading'"
+          v-if="state.status === 'loading' && showLoadingSpinner"
           class="pointer-events-none absolute inset-0 z-[5] grid place-items-center"
           role="status"
           aria-label="正在加载预览"
@@ -1000,7 +1006,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           />
         </div>
         <div
-          v-if="state.status === 'loading'"
+          v-if="state.status === 'loading' && showLoadingSpinner"
           :class="previewLoadingScrimClass"
           role="status"
           aria-label="正在加载预览"
@@ -1070,7 +1076,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           ></audio>
         </div>
         <div
-          v-if="state.status === 'loading'"
+          v-if="state.status === 'loading' && showLoadingSpinner"
           :class="previewLoadingScrimClass"
           role="status"
           aria-label="正在加载预览"
@@ -1086,13 +1092,19 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           role="status"
           aria-label="正在加载预览"
         >
-          <web-ui-spinner :size="40" variant="box" />
+          <web-ui-spinner v-if="showLoadingSpinner" :size="40" variant="box" />
         </div>
-        <div
-          v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined"
-          class="min-w-0 p-4 text-sm wrap-anywhere text-(--wui-color-text-secondary)"
-        >
-          {{ state.error }}
+        <div v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined">
+          <div
+            role="status"
+            class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
+          >
+            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
+            <span class="min-w-0 wrap-anywhere">{{ state.error }}</span>
+          </div>
+          <pre
+            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
+            >{{ state.fallbackText }}</pre>
         </div>
         <PreviewEmptyState
           v-else-if="state.status === 'failed'"
@@ -1114,7 +1126,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           </div>
           <pre
             v-if="state.kind === 'text'"
-            class="m-0 p-4 font-mono text-xs leading-5 whitespace-pre-wrap wrap-break-word"
+            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
             >{{ state.text }}</pre>
           <PreviewMarkdown
             v-else-if="state.kind === 'markdown'"
