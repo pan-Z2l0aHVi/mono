@@ -204,9 +204,73 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 	rootDist := math.Hypot(rootLeft.LocalX-rootRight.LocalX, rootLeft.LocalY-rootRight.LocalY)
 	rootOrbitMass := rootLeft.Mass + rootRight.Mass
 	rootRawOmega := math.Sqrt(rootOrbitMass / (rootDist * rootDist * rootDist))
-	if absRootSpeed := math.Abs(root.AngularSpeed); absRootSpeed < coreMinAngularSpeed-1e-9 ||
+	if absRootSpeed := math.Abs(root.AngularSpeed); absRootSpeed <= 0 ||
 		absRootSpeed > coreMaxAngularSpeed+1e-9 {
-		t.Fatalf("root angular speed %f out of [%f, %f]", absRootSpeed, coreMinAngularSpeed, coreMaxAngularSpeed)
+		t.Fatalf("root angular speed %f out of (0, %f]", absRootSpeed, coreMaxAngularSpeed)
+	}
+	maxLeafDistByID := make(map[string]float64, len(nodes))
+	for _, lf := range nodes {
+		if lf.Kind != "leaf" {
+			continue
+		}
+		pathDist := 0.0
+		for cur := lf; cur.ParentID != ""; cur = byID[cur.ParentID] {
+			pathDist += math.Hypot(cur.LocalX, cur.LocalY)
+			if pathDist > maxLeafDistByID[cur.ParentID] {
+				maxLeafDistByID[cur.ParentID] = pathDist
+			}
+		}
+	}
+	minTagID := sys.StarIDs[0]
+	for _, tid := range sys.StarIDs[1:] {
+		if tid < minTagID {
+			minTagID = tid
+		}
+	}
+	targetRoot := coreMinAngularSpeed +
+		hierarchyUnit(minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
+	stage1ByID := make(map[string]float64, len(nodes))
+	for _, n := range nodes {
+		if n.Kind != "cluster" {
+			continue
+		}
+		l, r := byID[n.LeftID], byID[n.RightID]
+		d := math.Hypot(l.LocalX-r.LocalX, l.LocalY-r.LocalY)
+		rawW := math.Sqrt((l.Mass + r.Mass) / (d * d * d))
+		w := targetRoot * (rawW / rootRawOmega) * math.Pow(hierarchyDepthContrast, float64(depthByID[n.ID]))
+		if w > hierarchyMaxNodeOmega {
+			w = hierarchyMaxNodeOmega
+		}
+		if dist := maxLeafDistByID[n.ID]; dist > 1 && w*dist > hierarchyMaxNodeLinearV {
+			w = hierarchyMaxNodeLinearV / dist
+		}
+		stage1ByID[n.ID] = w
+	}
+	peakCumW, peakLinV := 0.0, 0.0
+	for _, lf := range nodes {
+		if lf.Kind != "leaf" {
+			continue
+		}
+		cw, lv, pathDist := 0.0, 0.0, 0.0
+		for cur := lf; cur.ParentID != ""; cur = byID[cur.ParentID] {
+			pathDist += math.Hypot(cur.LocalX, cur.LocalY)
+			aw := stage1ByID[cur.ParentID]
+			cw += aw
+			lv += aw * pathDist
+		}
+		if cw > peakCumW {
+			peakCumW = cw
+		}
+		if lv > peakLinV {
+			peakLinV = lv
+		}
+	}
+	damp := 1.0
+	if peakCumW > hierarchyMaxCumOmega {
+		damp = math.Min(damp, hierarchyMaxCumOmega/peakCumW)
+	}
+	if peakLinV > hierarchyMaxLeafLinearV {
+		damp = math.Min(damp, hierarchyMaxLeafLinearV/peakLinV)
 	}
 	starByTag := make(map[string]StarLayout, len(res.Stars))
 	for _, s := range res.Stars {
@@ -247,15 +311,9 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 		if math.Abs(dist-wantDist) > 1e-6 {
 			t.Fatalf("node %s child separation=%f want=%f", node.ID, dist, wantDist)
 		}
-		orbitMass := left.Mass + right.Mass
-		rawOmega := math.Sqrt(orbitMass / (dist * dist * dist))
-		wantSpeed := math.Abs(root.AngularSpeed) * (rawOmega / rootRawOmega) *
-			math.Pow(hierarchyDepthContrast, float64(depthByID[node.ID]))
-		if wantSpeed > hierarchyMaxNodeOmega {
-			wantSpeed = hierarchyMaxNodeOmega
-		}
+		wantSpeed := stage1ByID[node.ID] * damp
 		if math.Abs(math.Abs(node.AngularSpeed)-wantSpeed) > relTol*math.Max(1, wantSpeed) {
-			t.Fatalf("node %s angular speed %f want %f (rawKepler*contrast^depth)", node.ID, node.AngularSpeed, wantSpeed)
+			t.Fatalf("node %s angular speed %f want %f (convergent two-stage)", node.ID, node.AngularSpeed, wantSpeed)
 		}
 		if node.AngularSpeed*root.AngularSpeed <= 0 {
 			t.Fatalf("node %s angular speed %f spin mismatch root %f", node.ID, node.AngularSpeed, root.AngularSpeed)
@@ -720,7 +778,7 @@ func makeMixedTenThousandInput() UniverseInput {
 }
 
 func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
-	for _, starCount := range []int{4, 8, 16} {
+	for _, starCount := range []int{2, 4, 6, 10, 16, 20, 50} {
 		t.Run(fmt.Sprintf("%d-stars", starCount), func(t *testing.T) {
 			tags := tagList(starCount)
 			stars, resources := exclusiveStarInput(tags, 3)
@@ -736,7 +794,14 @@ func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
 				t.Fatalf("missing %d-star system", starCount)
 			}
 			nodes := nodesForSystem(res, sys.ID)
+			byID := make(map[string]StarNodeLayout, len(nodes))
+			for _, n := range nodes {
+				byID[n.ID] = n
+			}
 			rootAbs := math.Abs(sys.CoreAngularSpeed)
+			if rootAbs <= 0 {
+				t.Fatalf("expected positive root angular speed for %d-star system", starCount)
+			}
 			maxInnerAbs := 0.0
 			for _, node := range nodes {
 				if node.Kind != "cluster" {
@@ -746,15 +811,37 @@ func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
 				if absW > hierarchyMaxNodeOmega+1e-9 {
 					t.Fatalf("node %s angular speed %.4f exceeds calm cap %.4f", node.ID, absW, hierarchyMaxNodeOmega)
 				}
-				if period := 2 * math.Pi / absW; period < 11.0 {
-					t.Fatalf("node %s revolution period %.2fs too fast (< 11s)", node.ID, period)
+				if period := 2 * math.Pi / absW; period < 44.0 {
+					t.Fatalf("node %s revolution period %.2fs too fast (< 44s)", node.ID, period)
 				}
 				if node.ParentID != "" && absW > maxInnerAbs {
 					maxInnerAbs = absW
 				}
 			}
-			if maxInnerAbs <= rootAbs {
+			if starCount >= 4 && maxInnerAbs <= rootAbs {
 				t.Fatalf("expected inner cluster nodes to orbit faster than root (inner=%.4f <= root=%.4f)", maxInnerAbs, rootAbs)
+			}
+			for _, lf := range nodes {
+				if lf.Kind != "leaf" {
+					continue
+				}
+				cumW, linV, pathDist := 0.0, 0.0, 0.0
+				for cur := lf; cur.ParentID != ""; cur = byID[cur.ParentID] {
+					pathDist += math.Hypot(cur.LocalX, cur.LocalY)
+					anc := byID[cur.ParentID]
+					aw := math.Abs(anc.AngularSpeed)
+					if aw*pathDist > hierarchyMaxNodeLinearV+1e-6 {
+						t.Fatalf("cluster %s linear contribution %.2f exceeds %.2f on leaf %s", anc.ID, aw*pathDist, hierarchyMaxNodeLinearV, lf.ID)
+					}
+					cumW += aw
+					linV += aw * pathDist
+				}
+				if cumW > hierarchyMaxCumOmega+1e-9 {
+					t.Fatalf("leaf %s cumulative omega %.4f exceeds %.4f", lf.ID, cumW, hierarchyMaxCumOmega)
+				}
+				if linV > hierarchyMaxLeafLinearV+1e-6 {
+					t.Fatalf("leaf %s peak linear speed %.2f exceeds convergent cap %.2f", lf.ID, linV, hierarchyMaxLeafLinearV)
+				}
 			}
 		})
 	}
