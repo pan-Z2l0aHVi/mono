@@ -26,10 +26,8 @@
  * 直接引用它，不要复制条目。
  */
 export const webUiOptimizeDeps: string[] = [
-  '@greypan/web-ui > @greypan/icons/andrsrxn',
   '@greypan/web-ui > @greypan/icons/codex',
   '@greypan/web-ui > @greypan/icons/heroicons',
-  '@greypan/web-ui > @greypan/icons/iconmind',
   '@greypan/web-ui > @greypan/icons/jam',
   '@greypan/web-ui > @greypan/icons/lucide',
   '@greypan/web-ui > @greypan/icons/ooui',

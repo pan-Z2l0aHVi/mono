@@ -18,7 +18,7 @@
  * CLI: node --experimental-strip-types scripts/build-icons.ts
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -271,6 +271,16 @@ export function buildIcons(pkgRoot: string): BuildIconsResult {
 
     writeFileSync(resolve(stagingDir, 'index.js'), `${indexJsLines.join('\n')}\n`, 'utf8')
     writeFileSync(resolve(stagingDir, 'index.d.ts'), `${indexDtsLines.join('\n')}\n`, 'utf8')
+
+    // 保留既有的 dist/vite/ 子入口产物；CI 模式下过滤 *.map，避免本地非 CI 构建切换 CI=true 时残留 map 击穿 check-pack。
+    const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
+    const existingViteDir = resolve(distDir, 'vite')
+    if (existsSync(existingViteDir)) {
+      cpSync(existingViteDir, resolve(stagingDir, 'vite'), {
+        recursive: true,
+        filter: src => !isCI || !/\.map$/i.test(src)
+      })
+    }
 
     // POSIX 安全两阶段目录切换：避免 renameSync 覆盖非空 dist 目录抛 ENOTEMPTY
     const hadExistingDist = existsSync(distDir)

@@ -27,11 +27,12 @@ function makeFixture() {
     fs.writeFileSync(path.join(dir, 'icons.json'), JSON.stringify(data))
   }
 
-  const run = () =>
+  const run = (envOverrides = {}) =>
     execFileSync(process.execPath, ['--experimental-strip-types', script], {
       cwd: fixture,
       encoding: 'utf8',
-      stdio: 'pipe'
+      stdio: 'pipe',
+      env: { ...process.env, ...envOverrides }
     })
 
   const runExpectingFailure = () => {
@@ -144,6 +145,28 @@ function makeFixture() {
     run()
     const baseline = fs.readFileSync(path.join(fixture, 'dist/sets/a.js'), 'utf8')
 
+    // 验证重编保留 dist/vite/index.js；CI=true 时过滤掉 *.map，且无 .dist-* 临时目录残留
+    const distViteDir = path.join(fixture, 'dist/vite')
+    fs.mkdirSync(distViteDir, { recursive: true })
+    fs.writeFileSync(path.join(distViteDir, 'index.js'), 'export const preserved = true\n')
+    fs.writeFileSync(path.join(distViteDir, 'index.js.map'), '{"version":3}\n')
+
+    run({ CI: '' })
+    assert.equal(fs.readFileSync(path.join(distViteDir, 'index.js'), 'utf8'), 'export const preserved = true\n')
+    assert.equal(fs.existsSync(path.join(distViteDir, 'index.js.map')), true)
+    assert.deepEqual(
+      fs.readdirSync(fixture).filter(name => name.startsWith('.dist-')),
+      []
+    )
+
+    run({ CI: 'true' })
+    assert.equal(fs.readFileSync(path.join(distViteDir, 'index.js'), 'utf8'), 'export const preserved = true\n')
+    assert.equal(fs.existsSync(path.join(distViteDir, 'index.js.map')), false)
+    assert.deepEqual(
+      fs.readdirSync(fixture).filter(name => name.startsWith('.dist-')),
+      []
+    )
+
     // 循环 alias（即便带 transform 也必须先检出环）
     writeIconSet('a', {
       icons: {},
@@ -209,7 +232,8 @@ function makeFixture() {
   assert.ok(pkg.dependencies && Object.hasOwn(pkg.dependencies, '@iconify/types'))
   assert.equal(pkg.sideEffects, false)
   assert.equal(fs.existsSync(path.join(repoPkgRoot, 'icons.used.json')), false)
-  assert.equal(fs.existsSync(path.join(repoPkgRoot, 'src')), false)
+  const srcDir = path.join(repoPkgRoot, 'src')
+  assert.deepEqual(fs.existsSync(srcDir) ? fs.readdirSync(srcDir) : [], ['vite'])
 
   const iconPrefix = '@iconify-json/'
   for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {

@@ -2,7 +2,6 @@ import '..'
 import '../../../classes/glow.css'
 import '../../theme'
 
-import { iconmindSidebarOutlineRegular } from '@greypan/icons/iconmind'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
@@ -1128,11 +1127,17 @@ describe('WebUiLayout 组件（浏览器）', () => {
    * 钉渲染宽度而不是只钉 size 属性，才能挡住「属性在、CSS 又覆盖回去」这类回归。
    */
   describe('Toggle 图标', () => {
+    const EXPECTED_SIDEBAR_TOGGLE_ICON = {
+      body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14 4h5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3H5a3 3 0 0 1 -3 -3V7a3 3 0 0 1 3 -3h5"/><path d="M9 4v16"/></g>',
+      width: 24,
+      height: 24
+    }
+
     const toggleIconSvg = (layout: WebUiLayout, selector: string) => {
       const button = query(layout.shadowRoot, selector)
       // 图标是 button 的 light DOM 子节点（经默认 slot 投影），不在它的 shadow root 里。
       const icon = query<WebUiIcon>(button, 'web-ui-icon')
-      expect(icon.icon).toBe(iconmindSidebarOutlineRegular)
+      expect(icon.icon).toEqual(EXPECTED_SIDEBAR_TOGGLE_ICON)
       return query(icon.shadowRoot, 'svg')
     }
 

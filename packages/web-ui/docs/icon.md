@@ -8,10 +8,10 @@ Renders an Iconify data object as an `aria-hidden="true"` `<svg>` with configura
 
 ### Basic
 
-Import icon objects from `@greypan/icons` and pass them to the `icon` property.
+Import icon objects from a per-set subpath such as `@greypan/icons/lucide` and pass them to the `icon` property.
 
 ```tsx
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -52,7 +52,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons'
+import { lucideFolderOpen, lucideSearch, lucideSettings } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -111,7 +111,7 @@ const clock = {
 Set `size` (in pixels, default `16`) to scale the icon proportionally using its viewBox.
 
 ```tsx
-import { lucideStar } from '@greypan/icons'
+import { lucideStar } from '@greypan/icons/lucide'
 
 const sizes = [14, 18, 24, 32]
 
@@ -140,7 +140,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideStar } from '@greypan/icons'
+import { lucideStar } from '@greypan/icons/lucide'
 
 const sizes = [14, 18, 24, 32]
 </script>
@@ -151,7 +151,7 @@ const sizes = [14, 18, 24, 32]
 Customize icon color via the `color` prop, `--wui-icon-color`, or inherited text color.
 
 ```tsx
-import { lucideHeart } from '@greypan/icons'
+import { lucideHeart } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -182,7 +182,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideHeart } from '@greypan/icons'
+import { lucideHeart } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -191,7 +191,7 @@ import { lucideHeart } from '@greypan/icons'
 Enable `spin` to rotate the icon continuously, useful for loading indicators.
 
 ```tsx
-import { lucideLoaderCircle } from '@greypan/icons'
+import { lucideLoaderCircle } from '@greypan/icons/lucide'
 import { useState } from 'react'
 
 export default function Demo() {
@@ -217,7 +217,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideLoaderCircle } from '@greypan/icons'
+import { lucideLoaderCircle } from '@greypan/icons/lucide'
 import { ref } from 'vue'
 
 const spinning = ref(true)
@@ -229,7 +229,7 @@ const spinning = ref(true)
 Place icons in `<web-ui-button>` `prefix`/`suffix` slots or inside an icon-only button with an `aria-label`.
 
 ```tsx
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons/lucide'
 
 export default function Demo() {
   return (
@@ -268,7 +268,7 @@ export default function Demo() {
 </template>
 
 <script setup lang="ts">
-import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons'
+import { lucideChevronLeft, lucideDownload, lucideUpload } from '@greypan/icons/lucide'
 </script>
 ```
 
@@ -311,3 +311,7 @@ Under `prefers-reduced-motion` or `motion="reduced"` on `<web-ui-theme>`, `--wui
 ### Why is my custom icon clipped or misaligned?
 
 The SVG `viewBox` comes from `left`, `top`, `width`, and `height` on the `IconifyIcon` object, defaulting to `0 0 16 16`. When hand-building an icon object, make sure `width` and `height` match your SVG path's actual coordinate system.
+
+### Why is Vite dev slow when importing `@greypan/icons`?
+
+In Vite dev mode, unbundled ESM loads the full icon set module even when you only import a single icon, and Vite 8 can generate large fallback inline sourcemaps for those files. Always import from per-set subpaths (for example `@greypan/icons/lucide`) and enable `iconsDevPlugin()` together with `withoutIconOptimizeDeps()` from `@greypan/icons/vite` (requires `vite >= 6.0.0`, dev/serve only; production builds are already tree-shaken by Rolldown/Rollup).
