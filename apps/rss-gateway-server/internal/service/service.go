@@ -47,7 +47,7 @@ type MinifluxAPI interface {
 	ListFeeds(ctx context.Context) ([]miniflux.Feed, error)
 	GetFeed(ctx context.Context, feedID int64) (miniflux.Feed, error)
 	CreateFeed(ctx context.Context, feedURL, username, password string) (int64, error)
-	ListFeedEntries(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error)
+	ListFeedEntries(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error)
 }
 
 type Options struct {
@@ -103,9 +103,14 @@ type Service struct {
 }
 
 type EntriesRequest struct {
-	Canonical source.Canonical
-	Limit     int
-	Offset    int
+	Canonical       source.Canonical
+	Limit           int
+	Offset          int
+	AfterID         int64
+	HasAfterID      bool
+	ChangedAfter    int64
+	HasChangedAfter bool
+	OmitContent     bool
 }
 
 type EntriesResult struct {
@@ -118,12 +123,14 @@ type EntriesResult struct {
 
 // Public wire types (strict allowlist; never include feed_url, user_id, username, or password).
 type entriesResponse struct {
-	Source  string         `json:"source"`
-	Feed    feedResponse   `json:"feed"`
-	Entries []entryPayload `json:"entries"`
-	Total   int            `json:"total"`
-	Limit   int            `json:"limit"`
-	Offset  int            `json:"offset"`
+	Source     string         `json:"source"`
+	Feed       feedResponse   `json:"feed"`
+	Entries    []entryPayload `json:"entries"`
+	Total      int            `json:"total"`
+	Limit      int            `json:"limit"`
+	Offset     int            `json:"offset"`
+	HasMore    bool           `json:"has_more"`
+	MaxEntryID int64          `json:"max_entry_id"`
 }
 
 type feedResponse struct {
@@ -143,7 +150,7 @@ type entryPayload struct {
 	Author      string             `json:"author,omitempty"`
 	PublishedAt string             `json:"published_at,omitempty"`
 	UpdatedAt   string             `json:"updated_at,omitempty"`
-	Content     string             `json:"content"`
+	Content     *string            `json:"content,omitempty"`
 	ReadingTime int                `json:"reading_time"`
 	Language    string             `json:"language,omitempty"`
 	Enclosures  []enclosurePayload `json:"enclosures"`
@@ -255,8 +262,8 @@ func (s *Service) WaitShutdown(ctx context.Context) bool {
 }
 
 func (s *Service) GetEntries(ctx context.Context, req EntriesRequest) (EntriesResult, error) {
-	cacheKey := req.Canonical.Key + "\n" + strconv.Itoa(req.Limit) + "\n" + strconv.Itoa(req.Offset)
-	cacheable := req.Offset == 0 && req.Limit <= 100
+	cacheKey := buildEntriesCacheKey(req)
+	cacheable := req.Offset == 0 && req.Limit <= 100 && !req.HasAfterID && !req.HasChangedAfter
 
 	if cacheable && s.l1 != nil {
 		if item, remaining, ok := s.l1.Get(cacheKey); ok {
@@ -382,7 +389,8 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 		return EntriesResult{}, err
 	}
 
-	page, err := s.miniflux.ListFeedEntries(ctx, feed.ID, req.Limit, req.Offset)
+	listOpts := buildListEntriesOptions(req)
+	page, err := s.miniflux.ListFeedEntries(ctx, feed.ID, listOpts)
 	if err != nil {
 		var upErr *miniflux.UpstreamError
 		if errors.As(err, &upErr) && upErr.Status == http.StatusNotFound {
@@ -400,7 +408,7 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 				return EntriesResult{}, refreshErr
 			}
 			feed = refreshedFeed
-			page, err = s.miniflux.ListFeedEntries(ctx, feed.ID, req.Limit, req.Offset)
+			page, err = s.miniflux.ListFeedEntries(ctx, feed.ID, listOpts)
 			if err != nil {
 				return EntriesResult{}, s.mapMinifluxError("list_entries", err)
 			}
@@ -411,6 +419,7 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 
 	// Media proxy boundary check (fail-closed) and strict field allowlisting.
 	entries := make([]entryPayload, 0, len(page.Entries))
+	var maxEntryID int64
 	for _, e := range page.Entries {
 		if s.normalizer.ContainsMinifluxOrigin(e.Content) {
 			s.logger.Warn("media_proxy_origin_blocked", "feed_id", feed.ID, "entry_id", e.ID, "field", "content")
@@ -437,11 +446,17 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 			URL:         e.URL,
 			CommentsURL: e.CommentsURL,
 			Author:      e.Author,
-			Content:     e.Content,
 			ReadingTime: e.ReadingTime,
 			Language:    e.Language,
 			Enclosures:  enclosures,
 			Tags:        tags,
+		}
+		if !req.OmitContent {
+			content := e.Content
+			ep.Content = &content
+		}
+		if e.ID > maxEntryID {
+			maxEntryID = e.ID
 		}
 		if !e.PublishedAt.IsZero() {
 			ep.PublishedAt = e.PublishedAt.UTC().Format(time.RFC3339)
@@ -465,13 +480,16 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 		feedResp.CheckedAt = feed.CheckedAt.UTC().Format(time.RFC3339)
 	}
 
+	hasMore := len(entries) > 0 && req.Offset+len(entries) < page.Total
 	respObj := entriesResponse{
-		Source:  req.Canonical.PublicURL,
-		Feed:    feedResp,
-		Entries: entries,
-		Total:   page.Total,
-		Limit:   req.Limit,
-		Offset:  req.Offset,
+		Source:     req.Canonical.PublicURL,
+		Feed:       feedResp,
+		Entries:    entries,
+		Total:      page.Total,
+		Limit:      req.Limit,
+		Offset:     req.Offset,
+		HasMore:    hasMore,
+		MaxEntryID: maxEntryID,
 	}
 
 	var buf bytes.Buffer
@@ -654,7 +672,7 @@ func (s *Service) selectBestCandidate(ctx context.Context, enabled []feedCandida
 
 	// Note: a 404 during multi-candidate scoring is a rare race and fails closed with ErrUpstreamError.
 	for _, c := range enabled {
-		page, err := s.miniflux.ListFeedEntries(ctx, c.ID, 1, 0)
+		page, err := s.miniflux.ListFeedEntries(ctx, c.ID, miniflux.ListEntriesOptions{Limit: 1, Offset: 0})
 		if err != nil {
 			return feedCandidate{}, s.mapMinifluxError("count_entries", err)
 		}
@@ -868,4 +886,43 @@ func containsAnyBytes(body []byte, forms [][]byte) bool {
 		}
 	}
 	return false
+}
+
+func buildEntriesCacheKey(req EntriesRequest) string {
+	afterPart := ""
+	if req.HasAfterID {
+		afterPart = strconv.FormatInt(req.AfterID, 10)
+	}
+	changedPart := ""
+	if req.HasChangedAfter {
+		changedPart = strconv.FormatInt(req.ChangedAfter, 10)
+	}
+	includeContentPart := "1"
+	if req.OmitContent {
+		includeContentPart = "0"
+	}
+	return req.Canonical.Key + "\n" +
+		strconv.Itoa(req.Limit) + "\n" +
+		strconv.Itoa(req.Offset) + "\n" +
+		afterPart + "\n" +
+		changedPart + "\n" +
+		includeContentPart
+}
+
+func buildListEntriesOptions(req EntriesRequest) miniflux.ListEntriesOptions {
+	opts := miniflux.ListEntriesOptions{
+		Limit:  req.Limit,
+		Offset: req.Offset,
+	}
+	if req.HasAfterID || req.HasChangedAfter {
+		opts.Order = "id"
+		opts.Direction = "asc"
+	}
+	if req.HasAfterID && req.AfterID > 0 {
+		opts.AfterEntryID = req.AfterID
+	}
+	if req.HasChangedAfter && req.ChangedAfter > 0 {
+		opts.ChangedAfter = req.ChangedAfter
+	}
+	return opts
 }

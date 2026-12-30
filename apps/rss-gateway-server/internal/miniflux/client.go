@@ -235,14 +235,39 @@ func (c *Client) CreateFeed(ctx context.Context, feedURL, username, password str
 	return out.FeedID, nil
 }
 
-// ListFeedEntries calls GET /v1/feeds/{id}/entries with explicit order=published_at&direction=desc.
-func (c *Client) ListFeedEntries(ctx context.Context, feedID int64, limit, offset int) (EntriesPage, error) {
+// ListEntriesOptions configures GET /v1/feeds/{id}/entries filtering and sorting.
+type ListEntriesOptions struct {
+	Limit        int
+	Offset       int
+	AfterEntryID int64
+	ChangedAfter int64
+	Order        string
+	Direction    string
+}
+
+// ListFeedEntries calls GET /v1/feeds/{id}/entries with explicit ordering and optional cursor filters.
+func (c *Client) ListFeedEntries(ctx context.Context, feedID int64, opts ListEntriesOptions) (EntriesPage, error) {
 	path := "/v1/feeds/" + strconv.FormatInt(feedID, 10) + "/entries"
+	order := opts.Order
+	if order == "" {
+		order = "published_at"
+	}
+	direction := opts.Direction
+	if direction == "" {
+		direction = "desc"
+	}
+
 	query := url.Values{}
-	query.Set("limit", strconv.Itoa(limit))
-	query.Set("offset", strconv.Itoa(offset))
-	query.Set("order", "published_at")
-	query.Set("direction", "desc")
+	query.Set("limit", strconv.Itoa(opts.Limit))
+	query.Set("offset", strconv.Itoa(opts.Offset))
+	query.Set("order", order)
+	query.Set("direction", direction)
+	if opts.AfterEntryID > 0 {
+		query.Set("after_entry_id", strconv.FormatInt(opts.AfterEntryID, 10))
+	}
+	if opts.ChangedAfter > 0 {
+		query.Set("changed_after", strconv.FormatInt(opts.ChangedAfter, 10))
+	}
 
 	var page EntriesPage
 	if err := c.doJSON(ctx, "list_entries", http.MethodGet, path, query, nil, http.StatusOK, &page); err != nil {
