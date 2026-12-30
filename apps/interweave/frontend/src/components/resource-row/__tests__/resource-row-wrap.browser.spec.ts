@@ -1,3 +1,4 @@
+import '@/assets/global.css'
 import '@greypan/web-ui/components/icon'
 import '@greypan/web-ui/components/theme'
 
@@ -26,7 +27,7 @@ describe('ResourceRow 窄宽元信息折行分隔符', () => {
     await page.viewport(800, 600)
 
     host = document.createElement('div')
-    host.style.width = '240px'
+    host.style.width = '210px'
     document.body.appendChild(host)
 
     const resource = fromPartial<ResourceView>({
@@ -51,6 +52,13 @@ describe('ResourceRow 窄宽元信息折行分隔符', () => {
           location: '/workspace/package-manifest.json',
           available: true,
           isPreferred: true
+        },
+        {
+          id: 'src-2',
+          type: 'url',
+          location: 'https://example.com/package-manifest.json',
+          available: true,
+          isPreferred: false
         }
       ]
     })
@@ -108,7 +116,9 @@ describe('ResourceRow 窄宽元信息折行分隔符', () => {
 
     // 每一行首个元素的前置 ::before 分隔符均被外层 overflow-hidden 裁到左边界之外，
     // 而实际正文内容紧贴可见容器左边缘，既无行尾孤点也无行首孤点。
-    const rowFirstItems = itemRects.filter((item, idx) => idx === 0 || item.rect.top > itemRects[idx - 1]!.rect.top + 1)
+    const rowFirstItems = itemRects.filter(
+      (item, idx) => idx === 0 || item.rect.top >= itemRects[idx - 1]!.rect.bottom - 1
+    )
     expect(rowFirstItems.length).toBeGreaterThanOrEqual(2)
     for (const first of rowFirstItems) {
       expect(first.rect.left).toBeLessThan(clipRect.left)

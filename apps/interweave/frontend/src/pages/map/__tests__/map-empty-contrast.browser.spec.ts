@@ -1,3 +1,4 @@
+import '@/assets/global.css'
 import '@greypan/web-ui/components/button'
 import '@greypan/web-ui/components/empty'
 import '@greypan/web-ui/components/icon'

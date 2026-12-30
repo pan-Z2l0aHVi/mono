@@ -1,3 +1,4 @@
+import '@/assets/global.css'
 import '@greypan/web-ui/components/checkbox'
 import '@greypan/web-ui/components/checkbox-group'
 import '@greypan/web-ui/components/drawer'
