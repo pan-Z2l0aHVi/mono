@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import type { ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { $convertFromMarkdownString, $convertToMarkdownString } from '@lexical/markdown'
-import { $getRoot, CLEAR_HISTORY_COMMAND, type LexicalEditor } from 'lexical'
+import {
+  $getRoot,
+  $getSelection,
+  $isNodeSelection,
+  $setSelection,
+  CLEAR_HISTORY_COMMAND,
+  type LexicalEditor
+} from 'lexical'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 
 import BlockGutter from './components/BlockGutter.vue'
+import ChecklistControls from './components/ChecklistControls.vue'
 import FloatingStatusPill from './components/FloatingStatusPill.vue'
 import FloatingToolbar from './components/FloatingToolbar.vue'
 import SlashCommandMenu from './components/SlashCommandMenu.vue'
@@ -212,7 +220,34 @@ function handleCompositionEnd() {
   slashMenuRef.value?.syncSlashMenu()
 }
 
+function clearNodeSelection(editor: LexicalEditor) {
+  editor.update(() => {
+    const selection = $getSelection()
+    if (!$isNodeSelection(selection)) return
+    for (const node of selection.getNodes()) {
+      node.markDirty()
+    }
+    $setSelection(null)
+  })
+}
+
+function handleDocumentPointerDown(event: Event) {
+  const editor = editorRef.value
+  const rootEl = editorRootRef.value
+  if (!editor || !rootEl) return
+  const target = event.target
+  if (target instanceof Node && rootEl.contains(target)) return
+  clearNodeSelection(editor)
+}
+
+function handleWindowBlur() {
+  const editor = editorRef.value
+  if (editor) clearNodeSelection(editor)
+}
+
 onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown, true)
+  window.addEventListener('blur', handleWindowBlur)
   editorInstance = createRichTextEditor({
     namespace: 'interweave-rich-text-editor',
     editable: false
@@ -250,6 +285,8 @@ watch(editorRootRef, el => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown, true)
+  window.removeEventListener('blur', handleWindowBlur)
   unregisterEditorUpdate?.()
   unregisterEditorUpdate = null
   editorInstance?.dispose()
@@ -327,6 +364,12 @@ defineExpose({
         :scroll-container="scrollContainerRef"
         :interactive="doc.isInteractive.value"
         :session-seq="dndSessionSeq"
+      />
+
+      <ChecklistControls
+        :editor="editorRef"
+        :scroll-container="scrollContainerRef"
+        :interactive="doc.isInteractive.value"
       />
 
       <TableControls
@@ -532,43 +575,6 @@ defineExpose({
   outline: none;
 }
 
-.iw-rte-editor :deep(.iw-rte-listitem-checked::before),
-.iw-rte-editor :deep(.iw-rte-listitem-unchecked::before) {
-  cursor: pointer;
-  content: '';
-
-  position: absolute;
-  top: 5.6px;
-  left: 0;
-
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--wui-color-border, rgb(128 128 128 / 0.5));
-  border-radius: 4px;
-
-  background: transparent;
-}
-
-.iw-rte-editor :deep(.iw-rte-listitem-checked::before) {
-  border-color: var(--wui-color-accent, #3b82f6);
-  background: var(--wui-color-accent, #3b82f6);
-}
-
-.iw-rte-editor :deep(.iw-rte-listitem-checked::after) {
-  pointer-events: none;
-  content: '';
-
-  position: absolute;
-  top: 8.32px;
-  left: 5.12px;
-  transform: rotate(45deg);
-
-  width: 5.12px;
-  height: 8.96px;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-}
-
 .iw-rte-editor :deep(.iw-rte-listitem-checked) {
   color: var(--wui-color-text-secondary, #6b7280);
   text-decoration: line-through;
@@ -710,11 +716,11 @@ defineExpose({
   height: 36%;
   min-height: 24px;
   max-height: 56px;
-  border: 1px solid rgb(255 255 255 / 0.85);
+  border: 1px solid color-mix(in srgb, var(--wui-color-page, #fff) 82%, transparent);
   border-radius: 9999px;
 
   opacity: 0;
-  background: rgb(0 0 0 / 0.52);
+  background: color-mix(in srgb, var(--wui-color-text, #111) 48%, transparent);
 
   transition: opacity 140ms ease;
 }
@@ -734,6 +740,8 @@ defineExpose({
 }
 
 .iw-rte-editor :deep(.iw-rte-img-toolbar) {
+  --wui-font-size: var(--wui-font-size-readout, 13px);
+
   pointer-events: none;
 
   position: absolute;
@@ -742,23 +750,9 @@ defineExpose({
   left: 50%;
   transform: translateX(-50%);
 
-  display: inline-flex;
-  gap: 2px;
-  align-items: center;
-
-  width: max-content;
   max-width: min(92vw, 420px);
-  padding: 4px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 9999px;
-
-  color: #f8fafc;
-  white-space: nowrap;
 
   opacity: 0;
-  background: rgb(24 24 27 / 0.84);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.24);
 
   transition: opacity 140ms ease;
 }
@@ -769,38 +763,15 @@ defineExpose({
   opacity: 1;
 }
 
-.iw-rte-editor :deep(.iw-rte-img-btn) {
-  cursor: pointer;
-
-  padding: 4px 8px;
-  border: none;
-  border-radius: 9999px;
-
-  font-size: 12px;
-  line-height: 1;
-  color: inherit;
-  white-space: nowrap;
-
-  background: transparent;
+.iw-rte-editor :deep(.iw-rte-img-toolbar web-ui-button[data-active='true']) {
+  --wui-button-color: var(--wui-color-accent);
 }
 
-.iw-rte-editor :deep(.iw-rte-img-btn:hover) {
-  background: rgb(255 255 255 / 0.16);
+.iw-rte-editor :deep(.iw-rte-img-toolbar web-ui-button[data-danger='true']) {
+  --wui-button-color: var(--wui-color-danger-tint, var(--wui-color-danger));
 }
 
-.iw-rte-editor :deep(.iw-rte-img-btn[data-active='true']) {
-  color: #fff;
-  background: var(--wui-color-accent, #0088fe);
-}
-
-.iw-rte-editor :deep(.iw-rte-img-btn[data-danger='true']) {
-  color: #ff6b6b;
-}
-
-.iw-rte-editor :deep(.iw-rte-img-sep) {
-  width: 1px;
-  height: 14px;
-  margin: 0 2px;
-  background: rgb(255 255 255 / 0.2);
+.iw-rte-editor :deep(.iw-rte-img-toolbar web-ui-button[data-active='true']::part(button)) {
+  background-color: color-mix(in srgb, var(--wui-color-accent) 16%, transparent);
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lucideEllipsis, lucideEllipsisVertical } from '@greypan/icons/lucide'
 import {
   $deleteTableColumn,
   $getTableCellNodeFromLexicalNode,
@@ -20,8 +21,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 
 const TABLE_ROW_DND_MIME = 'application/x-interweave-table-row'
 const TABLE_COL_DND_MIME = 'application/x-interweave-table-col'
-const HANDLE_THICKNESS = 10
-const HANDLE_GAP = 4
+const HANDLE_THICKNESS = 12
 const HIT_MARGIN_START = 32
 const HIT_MARGIN_END = 12
 
@@ -67,18 +67,15 @@ function updateHandlesPosition(target: ActiveTableTarget) {
   const container = props.scrollContainer
   if (!container) return
   const cRect = container.getBoundingClientRect()
-  const inset = 2
 
-  rowHandleTopPx.value = target.cellRect.top - cRect.top + container.scrollTop + inset
-  rowHandleHeightPx.value = Math.max(16, target.cellRect.height - inset * 2)
-  rowHandleLeftPx.value = Math.max(4, target.tableRect.left - cRect.left - HANDLE_THICKNESS - HANDLE_GAP)
+  // 手柄紧贴表格边缘，不留空隙；长度与当前行/列单元格对齐。
+  rowHandleTopPx.value = target.cellRect.top - cRect.top + container.scrollTop
+  rowHandleHeightPx.value = Math.max(16, target.cellRect.height)
+  rowHandleLeftPx.value = Math.max(0, target.tableRect.left - cRect.left - HANDLE_THICKNESS)
 
-  colHandleTopPx.value = Math.max(
-    4,
-    target.tableRect.top - cRect.top + container.scrollTop - HANDLE_THICKNESS - HANDLE_GAP
-  )
-  colHandleLeftPx.value = target.cellRect.left - cRect.left + inset
-  colHandleWidthPx.value = Math.max(20, target.cellRect.width - inset * 2)
+  colHandleTopPx.value = Math.max(0, target.tableRect.top - cRect.top + container.scrollTop - HANDLE_THICKNESS)
+  colHandleLeftPx.value = target.cellRect.left - cRect.left
+  colHandleWidthPx.value = Math.max(20, target.cellRect.width)
 }
 
 function resolveTargetFromElement(el: Element | null): ActiveTableTarget | null {
@@ -391,7 +388,9 @@ onBeforeUnmount(() => {
         aria-label="表格行操作（可拖拽排序）"
         @mousedown.stop
         @dragstart="handleDragStart('row', $event)"
-      />
+      >
+        <web-ui-icon :icon="lucideEllipsisVertical" :size="12" />
+      </button>
 
       <web-ui-dropdown-item @click="insertRow(false)">在上方插入行</web-ui-dropdown-item>
       <web-ui-dropdown-item @click="insertRow(true)">在下方插入行</web-ui-dropdown-item>
@@ -424,7 +423,9 @@ onBeforeUnmount(() => {
         aria-label="表格列操作（可拖拽排序）"
         @mousedown.stop
         @dragstart="handleDragStart('col', $event)"
-      />
+      >
+        <web-ui-icon :icon="lucideEllipsis" :size="12" />
+      </button>
 
       <web-ui-dropdown-item @click="insertColumn(false)">在左侧插入列</web-ui-dropdown-item>
       <web-ui-dropdown-item @click="insertColumn(true)">在右侧插入列</web-ui-dropdown-item>
@@ -457,21 +458,22 @@ onBeforeUnmount(() => {
 }
 
 .iw-rte-table-bar {
-  cursor: grab;
+  --wui-icon-color: var(--wui-color-text-secondary, rgb(128 128 128 / 0.9));
 
   position: relative;
 
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
   padding: 0;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.25));
-  border-radius: 5px;
+  border: none;
 
   background: var(--wui-color-surface-secondary, rgb(128 128 128 / 0.14));
 
   transition:
     background-color 140ms ease,
-    border-color 140ms ease;
+    color 140ms ease;
 }
 
 /* 扩大透明命中热区覆盖条与表格之间的缝隙，提升悬停/点击灵敏度 */
@@ -481,7 +483,8 @@ onBeforeUnmount(() => {
 }
 
 .iw-rte-table-bar-row {
-  width: 10px;
+  width: 12px;
+  border-radius: 6px 0 0 6px;
 }
 
 .iw-rte-table-bar-row::after {
@@ -489,7 +492,8 @@ onBeforeUnmount(() => {
 }
 
 .iw-rte-table-bar-col {
-  height: 10px;
+  height: 12px;
+  border-radius: 6px 6px 0 0;
 }
 
 .iw-rte-table-bar-col::after {
@@ -498,8 +502,9 @@ onBeforeUnmount(() => {
 
 .iw-rte-table-bar:hover,
 .iw-rte-table-bar[aria-expanded='true'] {
-  border-color: color-mix(in srgb, var(--wui-color-accent) 45%, transparent);
-  background: color-mix(in srgb, var(--wui-color-accent) 28%, var(--wui-color-surface-secondary, transparent));
+  --wui-icon-color: var(--wui-color-accent);
+
+  background: color-mix(in srgb, var(--wui-color-accent) 24%, var(--wui-color-surface-secondary, transparent));
 }
 
 .iw-rte-table-bar:active {

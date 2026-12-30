@@ -79,6 +79,47 @@ afterEach(() => {
   container = null
 })
 
+function deepQueryAll<T extends Element>(root: ParentNode, selector: string): T[] {
+  const found: T[] = []
+  const visit = (node: ParentNode) => {
+    for (const el of node.querySelectorAll<T>(selector)) found.push(el)
+    for (const el of node.querySelectorAll('*')) {
+      if (el.shadowRoot) visit(el.shadowRoot)
+    }
+  }
+  visit(root)
+  return found
+}
+
+async function mountEditor(content: string, appearance: 'light' | 'dark' = 'light') {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  const host = makeHost('md-feature', '/tmp/feature.md', content, appearance)
+  const app = createApp({
+    render: () =>
+      h(
+        'web-ui-theme',
+        {
+          appearance,
+          style: 'display:block;height:680px;width:900px;'
+        },
+        [
+          h('div', { style: 'height:680px;width:900px;display:flex;flex-direction:column;' }, [
+            h(RichTextEditorPreview, { host })
+          ])
+        ]
+      )
+  })
+  app.mount(container)
+  await nextTick()
+  await vi.waitFor(() => {
+    const surface = container!.querySelector<HTMLElement>('[data-testid="rich-text-editor-surface"]')
+    expect(surface?.textContent?.length ?? 0).toBeGreaterThan(0)
+  })
+  const surface = container.querySelector<HTMLElement>('[data-testid="rich-text-editor-surface"]')!
+  return { app, host, surface }
+}
+
 describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', () => {
   it('renders GFM + <iw-callout> Shadow DOM, opens floating toolbar on selection, supports slash menu & resource switch', async () => {
     container = document.createElement('div')
@@ -208,5 +249,150 @@ describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', 
     expect(scrollContainer.scrollWidth).toBeLessThanOrEqual(scrollContainer.clientWidth)
 
     app.unmount()
+  })
+})
+
+describe('builtin.rich-text-editor interactions (browser)', () => {
+  it('opens block conversion menu as a web-ui-dropdown and converts a block', async () => {
+    const { app, surface } = await mountEditor(SAMPLE_MD)
+    try {
+      const heading = surface.querySelector('h1')!
+      const rect = heading.getBoundingClientRect()
+      heading.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + 8, clientY: rect.top + rect.height / 2 })
+      )
+      await vi.waitFor(() => {
+        expect(container!.querySelector('[data-testid="block-gutter"]')).not.toBeNull()
+      })
+
+      const handle = container!.querySelector<HTMLElement>('[data-testid="gutter-handle-btn"]')!
+      await userEvent.click(handle)
+      await vi.waitFor(() => {
+        const headers = deepQueryAll<HTMLElement>(document, 'web-ui-dropdown-header')
+        expect(headers.some(header => header.textContent?.includes('转换为'))).toBe(true)
+      })
+      const items = deepQueryAll<HTMLElement>(document, 'web-ui-dropdown-item')
+      const labels = items.map(item => item.textContent?.trim() ?? '')
+      expect(labels).toEqual(expect.arrayContaining(['正文', '标题 1', '待办清单', '删除当前块']))
+      expect(container!.querySelector('.iw-rte-block-menu')).toBeNull()
+
+      const h2Item = items.find(item => item.textContent?.includes('标题 2'))!
+      await userEvent.click(h2Item)
+      await vi.waitFor(() => {
+        expect(container!.querySelector('[data-testid="rich-text-editor-surface"] h2')?.textContent).toContain(
+          'Interweave 富文本编辑器'
+        )
+      })
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('anchors table row/column handles to the table edge with outer-only radius and ellipsis icons', async () => {
+    const { app, surface } = await mountEditor(SAMPLE_MD)
+    try {
+      const cell = surface.querySelector('td')!
+      const cellRect = cell.getBoundingClientRect()
+      cell.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          clientX: cellRect.left + 8,
+          clientY: cellRect.top + 8
+        })
+      )
+      await vi.waitFor(() => {
+        expect(container!.querySelector('[data-testid="table-row-handle"]')).not.toBeNull()
+        expect(container!.querySelector('[data-testid="table-col-handle"]')).not.toBeNull()
+      })
+      const table = surface.querySelector('table')!
+      const tableRect = table.getBoundingClientRect()
+      const rowHandle = container!.querySelector<HTMLElement>('[data-testid="table-row-handle"]')!
+      const colHandle = container!.querySelector<HTMLElement>('[data-testid="table-col-handle"]')!
+
+      const rowRect = rowHandle.getBoundingClientRect()
+      expect(Math.abs(rowRect.right - tableRect.left)).toBeLessThanOrEqual(1)
+      const rowStyle = getComputedStyle(rowHandle)
+      expect(rowStyle.borderTopWidth).toBe('0px')
+      expect(parseFloat(rowStyle.borderTopLeftRadius)).toBeGreaterThan(0)
+      expect(parseFloat(rowStyle.borderBottomLeftRadius)).toBeGreaterThan(0)
+      expect(parseFloat(rowStyle.borderTopRightRadius)).toBe(0)
+      expect(parseFloat(rowStyle.borderBottomRightRadius)).toBe(0)
+      expect(rowHandle.querySelector('web-ui-icon')).not.toBeNull()
+
+      const colRect = colHandle.getBoundingClientRect()
+      expect(Math.abs(colRect.bottom - tableRect.top)).toBeLessThanOrEqual(1)
+      const colStyle = getComputedStyle(colHandle)
+      expect(parseFloat(colStyle.borderTopLeftRadius)).toBeGreaterThan(0)
+      expect(parseFloat(colStyle.borderTopRightRadius)).toBeGreaterThan(0)
+      expect(parseFloat(colStyle.borderBottomLeftRadius)).toBe(0)
+      expect(parseFloat(colStyle.borderBottomRightRadius)).toBe(0)
+      expect(colHandle.querySelector('web-ui-icon')).not.toBeNull()
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('renders checklist markers with web-ui-checkbox and toggles the list item', async () => {
+    const { app, surface } = await mountEditor(SAMPLE_MD)
+    try {
+      await vi.waitFor(() => {
+        expect(container!.querySelectorAll('web-ui-checkbox').length).toBeGreaterThanOrEqual(2)
+      })
+      const boxes = [...container!.querySelectorAll<HTMLElement & { checked: boolean }>('web-ui-checkbox')]
+      expect(boxes[0]!.checked).toBe(true)
+      expect(boxes[1]!.checked).toBe(false)
+
+      await userEvent.click(boxes[1]!)
+      await vi.waitFor(() => {
+        const items = [...surface.querySelectorAll('li[role="checkbox"]')]
+        expect(items[1]?.getAttribute('aria-checked')).toBe('true')
+        expect(container!.querySelectorAll<HTMLElement & { checked: boolean }>('web-ui-checkbox')[1]!.checked).toBe(
+          true
+        )
+      })
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('uses web-ui-button-group for image toolbar and clears image selection when clicking outside the editor', async () => {
+    const imageMd =
+      '![示例图](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==)'
+    const { app, surface } = await mountEditor(imageMd)
+    try {
+      await vi.waitFor(() => {
+        expect(surface.querySelector('[data-lexical-image-node]')).not.toBeNull()
+      })
+      const img = surface.querySelector<HTMLImageElement>('img.iw-rte-img-el')!
+      await userEvent.click(img)
+      await vi.waitFor(() => {
+        expect(surface.querySelector('.iw-rte-img-frame')?.hasAttribute('data-selected')).toBe(true)
+      })
+      const toolbar = surface.querySelector<HTMLElement>('web-ui-button-group.iw-rte-img-toolbar')!
+      expect(toolbar).not.toBeNull()
+      expect(toolbar.querySelectorAll('web-ui-button').length).toBe(7)
+      const activeBtn = toolbar.querySelector<HTMLElement>('web-ui-button[data-active="true"]')
+      expect(activeBtn).not.toBeNull()
+      const activeInner = activeBtn?.shadowRoot?.querySelector('button')
+      expect(activeInner).not.toBeNull()
+      expect(getComputedStyle(activeInner!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      await vi.waitFor(() => {
+        expect(Number(getComputedStyle(toolbar).opacity)).toBeGreaterThan(0.9)
+      })
+
+      const centerBtn = toolbar.querySelector<HTMLElement>('web-ui-button[aria-label="居中"]')!
+      centerBtn.click()
+      await vi.waitFor(() => {
+        expect(surface.querySelector('.iw-rte-img-frame')?.hasAttribute('data-selected')).toBe(true)
+        expect(toolbar.querySelector('web-ui-button[aria-label="居中"]')?.hasAttribute('data-active')).toBe(true)
+      })
+
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await vi.waitFor(() => {
+        expect(surface.querySelector('.iw-rte-img-frame')?.hasAttribute('data-selected')).toBe(false)
+      })
+    } finally {
+      app.unmount()
+    }
   })
 })

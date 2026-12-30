@@ -66,6 +66,8 @@ function selectImageNode(editor: LexicalEditor, nodeKey: NodeKey): void {
     const selection = $createNodeSelection()
     selection.add(nodeKey)
     $setSelection(selection)
+    const node = $getNodeByKey(nodeKey)
+    if ($isImageNode(node)) node.markDirty()
   })
 }
 
@@ -98,14 +100,14 @@ function createToolbarButton(
   onClick: () => void,
   isActive = false,
   isDanger = false
-): HTMLButtonElement {
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  btn.className = 'iw-rte-img-btn'
+): HTMLElement {
+  const btn = document.createElement('web-ui-button')
+  btn.setAttribute('variant', 'ghost')
+  btn.setAttribute('data-img-toolbar-btn', 'true')
   if (isActive) btn.setAttribute('data-active', 'true')
   if (isDanger) btn.setAttribute('data-danger', 'true')
   btn.setAttribute('aria-label', label)
-  btn.title = label
+  btn.setAttribute('title', label)
   btn.textContent = text
   btn.addEventListener('mousedown', event => {
     event.preventDefault()
@@ -239,14 +241,19 @@ export class ImageNode extends DecoratorNode<null> {
       const img = document.createElement('img')
       img.className = 'iw-rte-img-el'
       img.draggable = false
+      img.addEventListener('mousedown', event => {
+        event.preventDefault()
+        event.stopPropagation()
+      })
       img.addEventListener('click', event => {
+        event.preventDefault()
         event.stopPropagation()
         if (editor.isEditable()) {
           selectImageNode(editor, this.__key)
         }
       })
 
-      const toolbar = document.createElement('div')
+      const toolbar = document.createElement('web-ui-button-group')
       toolbar.className = 'iw-rte-img-toolbar wui-no-select'
       toolbar.setAttribute('role', 'toolbar')
       toolbar.setAttribute('aria-label', '图片排版工具栏')
@@ -332,41 +339,33 @@ export class ImageNode extends DecoratorNode<null> {
         '右',
         () => updateImageNodeAttrs(editor, nodeKey, { align: 'right' }),
         this.__align === 'right'
-      )
+      ),
+      createToolbarButton(
+        '宽度 50%',
+        '50%',
+        () => {
+          const containerWidth = wrapper.getBoundingClientRect().width || 720
+          updateImageNodeAttrs(editor, nodeKey, { width: Math.round(containerWidth * 0.5) })
+        },
+        false
+      ),
+      createToolbarButton(
+        '宽度 75%',
+        '75%',
+        () => {
+          const containerWidth = wrapper.getBoundingClientRect().width || 720
+          updateImageNodeAttrs(editor, nodeKey, { width: Math.round(containerWidth * 0.75) })
+        },
+        false
+      ),
+      createToolbarButton(
+        '自适应 100%',
+        '100%',
+        () => updateImageNodeAttrs(editor, nodeKey, { width: null }),
+        this.__width === null
+      ),
+      createToolbarButton('删除图片', '删除', () => removeImageNode(editor, nodeKey), false, true)
     )
-
-    const sep = document.createElement('span')
-    sep.className = 'iw-rte-img-sep'
-    toolbar.append(sep)
-
-    const presets = [
-      { label: '宽度 50%', text: '50%', factor: 0.5 },
-      { label: '宽度 75%', text: '75%', factor: 0.75 },
-      { label: '自适应 100%', text: '100%', factor: null }
-    ] as const
-    for (const preset of presets) {
-      toolbar.append(
-        createToolbarButton(
-          preset.label,
-          preset.text,
-          () => {
-            if (preset.factor === null) {
-              updateImageNodeAttrs(editor, nodeKey, { width: null })
-              return
-            }
-            const containerWidth = wrapper.getBoundingClientRect().width || 720
-            updateImageNodeAttrs(editor, nodeKey, { width: Math.round(containerWidth * preset.factor) })
-          },
-          preset.factor === null && this.__width === null
-        )
-      )
-    }
-
-    const sep2 = document.createElement('span')
-    sep2.className = 'iw-rte-img-sep'
-    toolbar.append(sep2)
-
-    toolbar.append(createToolbarButton('删除图片', '删除', () => removeImageNode(editor, nodeKey), false, true))
 
     // Sync selection highlight
     editor.getEditorState().read(() => {

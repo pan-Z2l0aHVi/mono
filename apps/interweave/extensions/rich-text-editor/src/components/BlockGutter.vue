@@ -2,9 +2,18 @@
 import {
   lucideArrowDown,
   lucideArrowUp,
+  lucideCheckSquare,
+  lucideCode,
   lucideCopy,
   lucideGripVertical,
+  lucideHeading1,
+  lucideHeading2,
+  lucideHeading3,
+  lucideList,
+  lucideListOrdered,
+  lucidePilcrow,
   lucidePlus,
+  lucideQuote,
   lucideTrash2
 } from '@greypan/icons/lucide'
 import { $getRoot, $getSelection, $isRangeSelection, type LexicalEditor } from 'lexical'
@@ -24,6 +33,23 @@ import {
 
 const BLOCK_DND_MIME = 'application/x-interweave-lexical-block'
 
+const TURN_INTO_OPTIONS = [
+  { kind: 'paragraph', label: '正文', icon: lucidePilcrow },
+  { kind: 'h1', label: '标题 1', icon: lucideHeading1 },
+  { kind: 'h2', label: '标题 2', icon: lucideHeading2 },
+  { kind: 'h3', label: '标题 3', icon: lucideHeading3 },
+  { kind: 'bullet', label: '无序列表', icon: lucideList },
+  { kind: 'number', label: '有序列表', icon: lucideListOrdered },
+  { kind: 'check', label: '待办清单', icon: lucideCheckSquare },
+  { kind: 'quote', label: '引用', icon: lucideQuote },
+  { kind: 'code', label: '代码块', icon: lucideCode }
+] as const satisfies ReadonlyArray<{ kind: BlockKind; label: string; icon: unknown }>
+
+type DropdownElement = HTMLElement & {
+  show?: (options?: { instant?: boolean; takeFocus?: boolean }) => void
+  hide?: (options?: { instant?: boolean }) => void
+}
+
 const props = defineProps<{
   editor: LexicalEditor | null
   scrollContainer: HTMLElement | null
@@ -36,8 +62,7 @@ const gutterTopPx = ref(0)
 const gutterLeftPx = ref(0)
 const isCompactMobile = ref(false)
 const menuOpen = ref(false)
-const menuTopPx = ref(0)
-const menuLeftPx = ref(0)
+const menuDropdownRef = ref<DropdownElement | null>(null)
 
 const dropIndicatorTopPx = ref<number | null>(null)
 let dropTargetKey: string | null = null
@@ -45,8 +70,14 @@ let dropPlacement: 'before' | 'after' = 'after'
 
 function close() {
   menuOpen.value = false
+  menuDropdownRef.value?.hide?.({ instant: true })
   dropIndicatorTopPx.value = null
   dropTargetKey = null
+}
+
+function handleMenuOpenChange(event: Event) {
+  if (event.target !== event.currentTarget) return
+  menuOpen.value = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open)
 }
 
 function hideAll() {
@@ -168,19 +199,6 @@ function handlePlusClick() {
   insertParagraphAfterBlock(props.editor, activeNodeKey.value, '/')
 }
 
-function toggleBlockMenu() {
-  if (!props.interactive || !activeNodeKey.value || !props.scrollContainer) return
-  if (menuOpen.value) {
-    menuOpen.value = false
-    return
-  }
-  const container = props.scrollContainer
-  const menuWidth = 200
-  menuTopPx.value = gutterTopPx.value + 28
-  menuLeftPx.value = Math.min(Math.max(8, gutterLeftPx.value), Math.max(8, container.clientWidth - menuWidth - 8))
-  menuOpen.value = true
-}
-
 function handleTurnInto(kind: BlockKind) {
   if (!props.editor || !activeNodeKey.value || !props.interactive) return
   turnBlockInto(props.editor, activeNodeKey.value, kind)
@@ -280,17 +298,6 @@ function handleDragLeave() {
   dropIndicatorTopPx.value = null
 }
 
-function handleDocumentPointerDown(event: PointerEvent) {
-  if (!menuOpen.value) return
-  const path = event.composedPath()
-  const clickedInside = path.some(
-    node => node instanceof HTMLElement && (node.dataset.blockGutter === 'true' || node.dataset.blockMenu === 'true')
-  )
-  if (!clickedInside) {
-    menuOpen.value = false
-  }
-}
-
 let unregisterUpdate: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
 
@@ -304,7 +311,6 @@ watch(
       prev[1].removeEventListener('dragover', handleDragOver)
       prev[1].removeEventListener('drop', handleDrop)
       prev[1].removeEventListener('dragleave', handleDragLeave)
-      prev[1].ownerDocument.removeEventListener('pointerdown', handleDocumentPointerDown)
     }
     resizeObserver?.disconnect()
     resizeObserver = null
@@ -321,7 +327,6 @@ watch(
     container.addEventListener('dragover', handleDragOver)
     container.addEventListener('drop', handleDrop)
     container.addEventListener('dragleave', handleDragLeave)
-    container.ownerDocument.addEventListener('pointerdown', handleDocumentPointerDown)
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
@@ -341,7 +346,6 @@ onBeforeUnmount(() => {
     props.scrollContainer.removeEventListener('dragover', handleDragOver)
     props.scrollContainer.removeEventListener('drop', handleDrop)
     props.scrollContainer.removeEventListener('dragleave', handleDragLeave)
-    props.scrollContainer.ownerDocument.removeEventListener('pointerdown', handleDocumentPointerDown)
   }
   resizeObserver?.disconnect()
 })
@@ -372,19 +376,65 @@ defineExpose({ close, hideAll })
       <web-ui-icon :icon="lucidePlus" :size="14" />
     </web-ui-button>
 
-    <web-ui-button
-      icon
-      variant="ghost"
-      size="24"
-      class="iw-rte-gutter-btn iw-rte-gutter-drag"
-      :draggable="!isCompactMobile"
-      aria-label="拖拽排序或打开块菜单"
-      data-testid="gutter-handle-btn"
-      @dragstart="handleDragStart"
-      @click="toggleBlockMenu"
+    <web-ui-dropdown
+      ref="menuDropdownRef"
+      class="iw-rte-block-dropdown"
+      placement="bottom-start"
+      data-testid="block-menu"
+      aria-label="块操作菜单"
+      @open-change="handleMenuOpenChange"
     >
-      <web-ui-icon :icon="lucideGripVertical" :size="14" />
-    </web-ui-button>
+      <web-ui-button
+        slot="trigger"
+        icon
+        variant="ghost"
+        size="24"
+        class="iw-rte-gutter-btn iw-rte-gutter-drag"
+        :draggable="!isCompactMobile"
+        aria-label="拖拽排序或打开块菜单"
+        data-testid="gutter-handle-btn"
+        @dragstart="handleDragStart"
+      >
+        <web-ui-icon :icon="lucideGripVertical" :size="14" />
+      </web-ui-button>
+
+      <web-ui-dropdown-header>转换为</web-ui-dropdown-header>
+      <web-ui-dropdown-item
+        v-for="option in TURN_INTO_OPTIONS"
+        :key="option.kind"
+        :data-testid="`block-menu-turn-${option.kind}`"
+        @click="handleTurnInto(option.kind)"
+      >
+        <web-ui-icon slot="prefix" :icon="option.icon" :size="14" />
+        <span>{{ option.label }}</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider />
+      <web-ui-dropdown-item v-if="isCompactMobile" @click="handlePlusClick">
+        <web-ui-icon slot="prefix" :icon="lucidePlus" :size="14" />
+        <span>在下方插入块</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item data-testid="block-menu-move-up" @click="handleMoveUp">
+        <web-ui-icon slot="prefix" :icon="lucideArrowUp" :size="14" />
+        <span>上移一块</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item data-testid="block-menu-move-down" @click="handleMoveDown">
+        <web-ui-icon slot="prefix" :icon="lucideArrowDown" :size="14" />
+        <span>下移一块</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-item data-testid="block-menu-duplicate" @click="handleDuplicate">
+        <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14" />
+        <span>复制当前块</span>
+      </web-ui-dropdown-item>
+      <web-ui-dropdown-divider />
+      <web-ui-dropdown-item
+        data-testid="block-menu-delete"
+        :style="{ color: 'var(--wui-color-danger-tint, var(--wui-color-danger))' }"
+        @click="handleDelete"
+      >
+        <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14" />
+        <span>删除当前块</span>
+      </web-ui-dropdown-item>
+    </web-ui-dropdown>
   </div>
 
   <div
@@ -393,57 +443,6 @@ defineExpose({ close, hideAll })
     data-testid="block-drop-indicator"
     :style="{ top: `${dropIndicatorTopPx}px` }"
   />
-
-  <div
-    v-if="menuOpen && interactive"
-    class="iw-rte-block-menu wui-glass wui-no-select"
-    data-block-menu="true"
-    data-testid="block-menu"
-    role="menu"
-    aria-label="块操作菜单"
-    :style="{ top: `${menuTopPx}px`, left: `${menuLeftPx}px` }"
-  >
-    <div class="iw-rte-menu-section-title">转换为</div>
-    <div class="iw-rte-menu-grid">
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('paragraph')">正文</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('h1')">标题 1</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('h2')">标题 2</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('h3')">标题 3</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('bullet')">无序列表</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('number')">有序列表</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('check')">待办清单</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('quote')">引用</button>
-      <button type="button" class="iw-rte-menu-chip" @click="handleTurnInto('code')">代码块</button>
-    </div>
-
-    <div class="iw-rte-menu-divider" />
-
-    <button v-if="isCompactMobile" type="button" class="iw-rte-menu-item" @click="handlePlusClick">
-      <web-ui-icon :icon="lucidePlus" :size="14" />
-      <span>在下方插入块</span>
-    </button>
-    <button type="button" class="iw-rte-menu-item" data-testid="block-menu-move-up" @click="handleMoveUp">
-      <web-ui-icon :icon="lucideArrowUp" :size="14" />
-      <span>上移一块</span>
-    </button>
-    <button type="button" class="iw-rte-menu-item" data-testid="block-menu-move-down" @click="handleMoveDown">
-      <web-ui-icon :icon="lucideArrowDown" :size="14" />
-      <span>下移一块</span>
-    </button>
-    <button type="button" class="iw-rte-menu-item" data-testid="block-menu-duplicate" @click="handleDuplicate">
-      <web-ui-icon :icon="lucideCopy" :size="14" />
-      <span>复制当前块</span>
-    </button>
-    <button
-      type="button"
-      class="iw-rte-menu-item iw-rte-menu-item-danger"
-      data-testid="block-menu-delete"
-      @click="handleDelete"
-    >
-      <web-ui-icon :icon="lucideTrash2" :size="14" />
-      <span>删除当前块</span>
-    </button>
-  </div>
 </template>
 
 <style scoped>
@@ -493,87 +492,8 @@ defineExpose({ close, hideAll })
   background: var(--wui-color-accent);
 }
 
-.iw-rte-block-menu {
-  --wui-glass-corner-radius: 16px;
-  position: absolute;
-  z-index: 45;
-
-  width: 212px;
-  padding: 6px;
-  border-radius: 16px;
-
-  color: var(--wui-color-text);
-}
-
-.iw-rte-menu-section-title {
-  padding: 4px 8px;
-  font-size: var(--wui-font-size-caption, 12px);
-  color: var(--wui-color-text-secondary);
-}
-
-.iw-rte-menu-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  padding: 2px;
-}
-
-.iw-rte-menu-chip {
-  cursor: pointer;
-
-  padding: 5px 4px;
-  border: none;
-  border-radius: 8px;
-
-  font-size: var(--wui-font-size-caption, 12px);
-  color: inherit;
-  text-align: center;
-
-  background: transparent;
-}
-
-.iw-rte-menu-chip:hover {
-  background: var(--wui-color-state-layer-hover);
-}
-
-.iw-rte-menu-chip:active {
-  background: var(--wui-color-state-layer-active);
-}
-
-.iw-rte-menu-divider {
-  height: 1px;
-  margin: 6px 4px;
-  background: var(--wui-color-border);
-}
-
-.iw-rte-menu-item {
-  cursor: pointer;
-
-  display: flex;
-  gap: 8px;
-  align-items: center;
-
-  width: 100%;
-  padding: 6px 8px;
-  border: none;
-  border-radius: 8px;
-
-  font-size: var(--wui-font-size-readout, 13px);
-  color: inherit;
-  text-align: left;
-
-  background: transparent;
-}
-
-.iw-rte-menu-item:hover {
-  background: var(--wui-color-state-layer-hover);
-}
-
-.iw-rte-menu-item:active {
-  background: var(--wui-color-state-layer-active);
-}
-
-.iw-rte-menu-item-danger {
-  color: var(--wui-color-danger);
+.iw-rte-block-dropdown {
+  --wui-overlay-min-width: 220px;
+  --wui-dropdown-max-height: 320px;
 }
 </style>
