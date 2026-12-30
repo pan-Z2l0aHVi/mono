@@ -130,6 +130,9 @@ const titleDraft = form.useSelector(state => state.values.titleDraft)
 const tagsDraft = form.useSelector(state => state.values.tagsDraft)
 const editingTitle = ref(false)
 const editTagsOpen = ref(false)
+// 关闭动画期间冻结冲突列表快照：打开态实时跟随 props.conflicts（确保「返回修改」立即生效），
+// 关闭瞬间若宿主同步清空 conflicts，退场帧仍保留原提示块与按钮文案，直至 @closed 释放。
+const closingConflictsSnapshot = ref<SourceLocationConflictDTO[]>([])
 
 let nameEditorEl: WebUiEditableText | null = null
 let renameButtonEl: HTMLElement | null = null
@@ -155,14 +158,22 @@ function closePendingImagePreview() {
 }
 
 watch(
+  () => props.conflicts,
+  next => {
+    if (props.open) closingConflictsSnapshot.value = next
+  },
+  { immediate: true }
+)
+
+watch(
   () => [props.open, props.source?.id] as const,
   ([isOpen]) => {
     if (!isOpen) {
       clearPreviewTimer()
       closePendingImagePreview()
-      void props.previewLease?.clear()
       return
     }
+    closingConflictsSnapshot.value = props.conflicts
     const src = props.source
     const resolvedType =
       props.initialTargetType ?? (src?.type === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile)
@@ -188,8 +199,8 @@ watch(
   [() => props.open, activeLocation],
   ([isOpen, location]) => {
     clearPreviewTimer()
-    if (!props.previewLease) return
-    if (!isOpen || !location) {
+    if (!props.previewLease || !isOpen) return
+    if (!location) {
       void props.previewLease.revoke(PREVIEW_LEASE_KEY)
       return
     }
@@ -285,10 +296,12 @@ const editTagsTarget = computed<LibraryQueueItem | null>(() => {
   }
 })
 
+const activeConflicts = computed(() => (props.open ? props.conflicts : closingConflictsSnapshot.value))
+
 const deduplicatedConflicts = computed(() => {
   const seen = new Set<string>()
   const list: { resourceId: string; title: string; location: string }[] = []
-  for (const item of props.conflicts) {
+  for (const item of activeConflicts.value) {
     if (seen.has(item.resource_id)) continue
     seen.add(item.resource_id)
     list.push({
@@ -415,6 +428,12 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   if (!event.detail.open && !props.busy) emit('update:open', false)
 }
 
+function handleClosed() {
+  if (props.open) return
+  closingConflictsSnapshot.value = []
+  void props.previewLease?.clear()
+}
+
 function tagsChanged(): boolean {
   const original = (props.resource?.tags ?? []).map(tag => tag.name)
   if (original.length !== tagsDraft.value.length) return true
@@ -440,10 +459,11 @@ function handleSecondaryAction() {
   <web-ui-dialog
     :open="open"
     controlled
-    .noBackdropClose="busy || conflicts.length > 0"
+    .noBackdropClose="busy || activeConflicts.length > 0"
     .noEscapeClose="busy"
     class="[--wui-dialog-width:440px]"
     @open-change="handleOpenChange"
+    @closed="handleClosed"
   >
     <div slot="header" class="flex items-center">
       <HelpTooltip :content="replaceHelpContent" label="替换资源说明">

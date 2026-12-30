@@ -109,7 +109,6 @@ watch(
       mcpPortDraft.value = mcpPort.value
       void settings.loadMCPStatus()
     } else {
-      librarySubPage.value = 'root'
       clearCopyTimer()
       clearPortCommitTimer()
     }

@@ -14,7 +14,7 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 - 模态 `web-ui-dialog` 和 `web-ui-drawer` 必须加 `controlled`。监听 `open-change` 时先判断 `event.target === event.currentTarget`，再更新外部状态。页面级的弹窗、抽屉和右键菜单要和 `web-ui-layout` 平级挂载，不要放进 `web-ui-layout` 的默认插槽。原生模态在浏览器 top layer，普通 `position: fixed` 盖不住，模态内提示用 `web-ui` 自带 `toast`，不要指定模态外 `container`。
 - Vue 项目要在 Vite 插件里把 `web-ui-*` 配进 `isCustomElement`，动态布尔属性和数组或对象属性用 `.propName` 或 `:attr="cond || undefined"` 绑定。React 项目里 `unpluginWebComponents` 排在 `react()` 之前，驼峰 `aria*` 属性通过 `ref` 写入。
 - 滚动容器或 `overflow: hidden` 容器里的 `select`、`combobox`、`multi-select`、`tooltip` 必须加 `portal`，防止浮层被裁切。在 `window` 或 `document` 上监听快捷键时，用 `event.composedPath()` 判断事件是不是来自输入框。
-- 键盘 Tab 必须有可见的 `:focus-visible` 焦点框，只用 `:focus-visible` 避免鼠标点击或移动端触摸误亮焦点框；交互动画不写 `transition-all`；滚动容器边缘和单行全宽按钮卡片不能裁切焦点框。
+- 键盘 Tab 必须有可见的 `:focus-visible` 焦点框，只用 `:focus-visible` 避免鼠标点击或移动端触摸误亮焦点框；交互动画不写 `transition-all`；滚动容器边缘和单行全宽按钮卡片上的焦点框保持完整可见（无裁切、无遮挡）。
 - 没有可见文字的按钮和浮层必须写 `aria-label`、`.ariaDialogLabel`、`.ariaCloseLabel` 或 `.ariaLabels`。组件内置无障碍文案只有英文回退，不读 `document.lang`，非英文页面必须显式覆盖。表达状态时加上文字或无障碍标签，不要只靠颜色区分。
 
 ## 2. 默认样式原则
@@ -35,7 +35,7 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 1. 只用了公开 `--wui-*` 变量，没有 `--wui-internal-*`。`classes.css` 在 Tailwind 之后引入，并带了 `layer(components)`。
 2. 切换亮暗主题和 `motion="reduced"` 时没有写死的颜色。强调色背景上的文字和图标对比度至少 `3:1`，深色 `danger` 按钮保留黑字。
 3. 模态 `dialog` 和 `drawer` 都加了 `controlled` 且和 `web-ui-layout` 平级，模态内提示用自带 `toast`。`open-change` 和 Enter 提交都判断了 `event.target === event.currentTarget`，Enter 提交还判断了 `event.isComposing`。全局快捷键走了 `event.composedPath()`。
-4. 滚动或裁切容器里的浮层都开了 `portal`。`.wui-glow` 宿主保持 `overflow: visible`。页面局部 `z-index` 低于 `--wui-layer-*`。滚动区边缘和单行按钮卡片的焦点框没有被裁切。
+4. 滚动或裁切容器里的浮层都开了 `portal`。`.wui-glow` 宿主保持 `overflow: visible`。页面局部 `z-index` 低于 `--wui-layer-*`。焦点框没有被容器裁切或被相邻元素/粘性栏遮挡。
 5. 纯图标按钮、浮层和非英文页面的内置控件都有本地化 `aria-label` 或 `.ariaLabels`。状态不只靠颜色。可复制内容标了 `.wui-selectable`。没有把示例业务词带进代码。
 6. 按本次改动的范围，核对过下面对应的参考文档。
 
@@ -44,6 +44,6 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 - 配置 Tailwind v4 `global.css`（含 `@layer base` 焦点环对齐）、查 `--wui-*` 变量用途、背景分层顺序或 `.wui-glass` / `.wui-glow` / `.wui-no-select` 工具类时，读 [`references/tokens-and-elevation.md`](./references/tokens-and-elevation.md)。
 - 接入 Vite（`unpluginWebComponents` 顺序、`@greypan/icons` 子路径导入与 `@greypan/icons/vite` `iconsDevPlugin` / `withoutIconOptimizeDeps`）、Vue 3 动态布尔与 `shouldSetAsProp`、React 19+ `aria*` ref 与事件、`<web-ui-theme>` ShadowRoot 内挂载第三方库（如 CodeMirror 6），或 `web-ui-layout[mobile]` 与 `portal` 作用域时，读 [`references/framework-integration.md`](./references/framework-integration.md)。
 - 写输入框前后缀按钮、隐藏焦点框时补 `--wui-color-caret`、`button-group`、`tooltip`、`badge` 配图标按钮、展开式搜索框、`select[icon]`、`dropdown`、`popover` 触发器，或 `collapse`、`segmented`、`editable-text` 组合时，读 [`references/component-composition.md`](./references/component-composition.md)。
-- 写受控 `Dialog`、`Drawer`（含 `slot="header"`、危险行防焦点框裁切、模态内 `toast`）、分组卡片、移动端底部抽屉、`ContextMenu`，或处理焦点框覆盖与动画防闪时，读 [`references/overlay-recipes.md`](./references/overlay-recipes.md)。
+- 写受控 `Dialog`、`Drawer`（含 `slot="header"`、危险行防焦点框裁切、模态内 `toast`）、分组卡片、移动端底部抽屉、`ContextMenu`，或处理退场保活（防关闭瞬间跳变）、焦点框覆盖、动画防闪、裁切与遮挡时，读 [`references/overlay-recipes.md`](./references/overlay-recipes.md)。
 - 调整嵌套圆角、四边留白、滚动边缘对齐、标题对齐、防高度跳动、按钮变体选择、展开态样式、`web-ui-svg-draw-lines` 或鼠标指针样式时，读 [`references/layout-and-polish.md`](./references/layout-and-polish.md)。
 - 处理缓存回显、分区渐进加载、`loading` 防闪烁与防重入、乐观更新、撤回 `toast` 与确认弹窗分流、就地编辑边界或图像按需引用时，读 [`references/interaction-patterns.md`](./references/interaction-patterns.md)。

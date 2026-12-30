@@ -162,7 +162,6 @@ export function useReplaceResourceHost() {
           if (tagged) store.upsertResource(tagged)
         }
       } catch (cause) {
-        void previewLease.clear()
         initialState.value = null
         conflicts.value = []
         open.value = false
@@ -170,7 +169,6 @@ export function useReplaceResourceHost() {
         return
       }
 
-      void previewLease.clear()
       initialState.value = null
       conflicts.value = []
       open.value = false
