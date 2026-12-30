@@ -1,3 +1,5 @@
+import { lucideArrowUpRight } from '@greypan/icons/lucide'
+
 import { useSiteLocale } from '@/i18n/locale'
 import { interweaveImageUrl } from '@/utils/media'
 import { useSiteTheme } from '@/utils/theme'
@@ -35,31 +37,28 @@ export function SiteFooter() {
             href={demoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>在线演示</span>
-            {'\u00a0'}
-            <span aria-hidden="true">↗</span>
+            <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
           </a>
           <a
             href={RELEASES_FALLBACK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>Release</span>
-            {'\u00a0'}
-            <span aria-hidden="true">↗</span>
+            <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
           </a>
           <a
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>GitHub 源码</span>
-            {'\u00a0'}
-            <span aria-hidden="true">↗</span>
+            <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
           </a>
         </div>
       </div>

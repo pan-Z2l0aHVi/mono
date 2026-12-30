@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "string" },
+  { label: 'h1', id: 'section-1', content: "String" },
   { label: 'p', content: "<a href=\"./string.md\">English</a> | 简体中文" },
   { label: 'p', content: "字符串辅助工具，提供文件名扩展名提取等能力。" },
   { label: 'h2', id: 'section-2', content: "示例" },

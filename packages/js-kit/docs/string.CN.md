@@ -1,4 +1,4 @@
-# string
+# String
 
 [English](./string.md) | 简体中文
 

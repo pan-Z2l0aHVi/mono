@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "timer" },
+  { label: 'h1', id: 'section-1', content: "Timer" },
   { label: 'p', content: "<a href=\"./timer.md\">English</a> | 简体中文" },
   { label: 'p', content: "时间控制工具：提供支持 <code>leading</code>/<code>trailing</code>/<code>both</code> 的 <code>debounce</code>、暂停时保留剩余周期的 <code>defineControllableInterval</code>，以及防闪烁延迟显隐控制器 <code>createDelayedVisibility</code>。" },
   { label: 'h2', id: 'section-2', content: "示例" },

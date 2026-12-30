@@ -108,6 +108,10 @@ const collapseOpen = ref(false)
 const collapsePeekOpen = ref(false)
 const collapseHorizontalOpen = ref(false)
 const editableValue = ref<string | null>(null)
+const secondaryInputValue = () => '次要输入'
+const disabledInputValue = () => '禁用输入'
+const disabledTextareaValue = () => '禁用多行'
+const editableDefaultText = () => '点击就地编辑'
 const dialogOpen = ref(false)
 const drawerLayers = ref<boolean[]>(Array(MAX_DRAWER_LAYERS).fill(false))
 
@@ -284,9 +288,14 @@ function replaySvgLines() {
     >
       <web-ui-icon slot="prefix" :icon="lucideSearch" :size="16"></web-ui-icon>
     </web-ui-input>
-    <web-ui-input class="[--wui-input-width:168px]" variant="secondary" value="次要输入" readonly></web-ui-input>
+    <web-ui-input
+      class="[--wui-input-width:168px]"
+      variant="secondary"
+      :value="secondaryInputValue()"
+      readonly
+    ></web-ui-input>
     <web-ui-input class="[--wui-input-width:160px]" variant="ghost" placeholder="幽灵输入"></web-ui-input>
-    <web-ui-input class="[--wui-input-width:160px]" value="禁用输入" disabled></web-ui-input>
+    <web-ui-input class="[--wui-input-width:160px]" :value="disabledInputValue()" disabled></web-ui-input>
 
     <web-ui-textarea
       data-overview-component="textarea"
@@ -307,7 +316,12 @@ function replaySvgLines() {
       :rows="2"
       placeholder="幽灵多行"
     ></web-ui-textarea>
-    <web-ui-textarea class="[--wui-textarea-width:176px]" :rows="2" value="禁用多行" disabled></web-ui-textarea>
+    <web-ui-textarea
+      class="[--wui-textarea-width:176px]"
+      :rows="2"
+      :value="disabledTextareaValue()"
+      disabled
+    ></web-ui-textarea>
 
     <web-ui-input-number
       data-overview-component="input-number"
@@ -621,7 +635,7 @@ function replaySvgLines() {
     <!-- 6. Text Display, Identity & Progress Indicators: EditableText, GroupedText, MiddleEllipsis, Avatar, Badge, Spinner, Progress -->
     <web-ui-editable-text
       data-overview-component="editable-text"
-      :value="editableValue ?? '点击就地编辑'"
+      :value="editableValue ?? editableDefaultText()"
       aria-label="可编辑文本"
       @change="onEditableChange"
     ></web-ui-editable-text>

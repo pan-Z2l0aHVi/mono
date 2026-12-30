@@ -59,7 +59,12 @@ import type {
 } from '../../../interweave/frontend/src/services/library/types'
 import type { RecoveryScanUpdate } from '../../../interweave/frontend/src/utils/library/restore'
 import { buildBridgeResources, buildLocalMapPage, buildUniverseDTO } from '../data/map-layout'
-import { createInitialDemoResources, getLocalizedDemoResourceCopy, getLocalizedDemoTagName } from '../data/resources'
+import {
+  createInitialDemoResources,
+  getLocalizedDemoResourceCopy,
+  getLocalizedDemoSourceMediaUrl,
+  getLocalizedDemoTagName
+} from '../data/resources'
 
 import { createSettingsRuntime, getDemoSettingsSnapshotSync, type ResolvedLocale } from './settings'
 
@@ -274,6 +279,7 @@ let unsubscribeSettings: (() => void) | null = null
 
 const customizedTitleIds = new Set<string>()
 const customizedNoteIds = new Set<string>()
+const customizedSourceIds = new Set<string>()
 const knownTagsByName = new Map<string, TagDTO>()
 const cancelledBatches = new Set<string>()
 const libraryChangedListeners = new Set<(event: LibraryChangedEventDTO) => void>()
@@ -303,6 +309,7 @@ function emitBatchProgress(event: ResourceBatchProgressDTO): void {
 
 function syncLocale(nextLocale: ResolvedLocale): void {
   if (nextLocale === currentLocale) return
+  const prevLocale = currentLocale
   currentLocale = nextLocale
   const existingTags = Array.from(knownTagsByName.values())
   knownTagsByName.clear()
@@ -319,9 +326,19 @@ function syncLocale(nextLocale: ResolvedLocale): void {
       knownTagsByName.set(nextName.toLowerCase(), copy(updatedTag))
       return updatedTag
     })
+    const nextSources = res.sources.map(source => {
+      if (customizedSourceIds.has(source.id)) return source
+      const prevMediaUrl = getLocalizedDemoSourceMediaUrl(res.id, source.id, prevLocale)
+      const nextMediaUrl = getLocalizedDemoSourceMediaUrl(res.id, source.id, currentLocale)
+      if (prevMediaUrl && nextMediaUrl && prevMediaUrl !== nextMediaUrl && source.media_url === prevMediaUrl) {
+        return copy(source, { media_url: nextMediaUrl })
+      }
+      return source
+    })
     resources[i] = copy(res, {
       title: !customizedTitleIds.has(res.id) && localized ? localized.title : res.title,
       note: !customizedNoteIds.has(res.id) && localized ? localized.note : res.note,
+      sources: nextSources,
       tags: nextTags
     })
   }
@@ -760,6 +777,10 @@ const demoLibraryRuntime: LibraryRuntime = {
       if (idx === -1) return { resource: null, displaced_resources: [], conflicts: [] }
       const now = Math.floor(Date.now() / 1000)
       const loc = normalizeLocation(input)
+      const existingSource = resources[idx].sources.find(s => s.id === sourceId)
+      if (existingSource && (targetType !== existingSource.type || loc !== existingSource.location)) {
+        customizedSourceIds.add(sourceId)
+      }
       const updated: ResourceDTO = copy(resources[idx], {
         updated_at: now,
         sources: resources[idx].sources.map(s =>
@@ -842,6 +863,7 @@ export function resetDemoLibraryState(): void {
   unsubscribeSettings = null
   customizedTitleIds.clear()
   customizedNoteIds.clear()
+  customizedSourceIds.clear()
   knownTagsByName.clear()
   cancelledBatches.clear()
   libraryChangedListeners.clear()

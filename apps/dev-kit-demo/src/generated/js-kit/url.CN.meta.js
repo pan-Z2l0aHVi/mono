@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "url" },
+  { label: 'h1', id: 'section-1', content: "URL" },
   { label: 'p', content: "<a href=\"./url.md\">English</a> | 简体中文" },
   { label: 'p', content: "解析与构建绝对路径、相对路径及协议相对 URL，支持结构化 <code>query</code> 参数与 <code>hash</code>。" },
   { label: 'h2', id: 'section-2', content: "示例" },
