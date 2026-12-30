@@ -15,6 +15,7 @@ import markdownPreviewIcon from '@/assets/mock-extensions/markdown-preview.svg'
 import pdfAnnotatorIcon from '@/assets/mock-extensions/pdf-annotator.svg'
 import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
+import { MONO_DIGITS_CLASS } from '@/components/mono-digits'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
@@ -29,6 +30,7 @@ import {
 } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 import { useUiStore } from '@/stores/ui'
+import { formatSize } from '@/utils/library/presentation'
 
 import codeEditorIcon from '../../../../extensions/code-editor/logo.svg'
 
@@ -62,7 +64,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
   {
     manifest: {
       schemaVersion: 1,
-      id: 'mock.document-editor',
+      id: 'mock.text-editor',
       name: '纯文本编辑',
       version: '0.2.0',
       summary: '纯文本快速编辑与自动保存',
@@ -299,7 +301,7 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
 ]
 
 const MOCK_EXTENSION_LOGOS: Record<string, string> = {
-  'mock.document-editor': textEditorIcon,
+  'mock.text-editor': textEditorIcon,
   'mock.markdown-preview': markdownPreviewIcon,
   'mock.code-editor': codeEditorIcon,
   'mock.pdf-annotator': pdfAnnotatorIcon,
@@ -315,7 +317,7 @@ const installTimers = new Map<string, ReturnType<typeof setInterval>>()
 const MOCK_PACKAGE_SIZES_BYTES: Record<string, number> = {
   'mock.ebook-reader': Math.round(3.4 * 1024 * 1024),
   'mock.ai-assistant': Math.round(12.8 * 1024 * 1024),
-  'mock.document-editor': Math.round(1.6 * 1024 * 1024),
+  'mock.text-editor': Math.round(1.6 * 1024 * 1024),
   'mock.markdown-preview': Math.round(4.2 * 1024 * 1024)
 }
 
@@ -411,7 +413,23 @@ watch(activeExtension, next => {
   }
 })
 
-function openDetail(item: ExtensionState) {
+const suppressCardFocusRingId = ref<string | null>(null)
+
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (
+    suppressCardFocusRingId.value &&
+    (event.key === 'Tab' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'ArrowDown' ||
+      event.key === 'ArrowLeft' ||
+      event.key === 'ArrowRight')
+  ) {
+    suppressCardFocusRingId.value = null
+  }
+}
+
+function openDetail(item: ExtensionState, fromKeyboard = false) {
+  suppressCardFocusRingId.value = fromKeyboard ? null : item.manifest.id
   activeExtensionId.value = item.manifest.id
   detailOpen.value = true
 }
@@ -421,6 +439,17 @@ function handleDetailOpenChange(open: boolean) {
   if (!open) {
     activeExtensionId.value = null
   }
+}
+
+function extensionSizeText(item: ExtensionState): string | null {
+  const bytes =
+    item.sizeBytes && item.sizeBytes > 0
+      ? item.sizeBytes
+      : isShowingMock.value
+        ? MOCK_PACKAGE_SIZES_BYTES[item.manifest.id]
+        : undefined
+  if (!bytes || bytes <= 0) return null
+  return formatSize(bytes)
 }
 
 function isInstalling(id: string): boolean {
@@ -550,10 +579,15 @@ async function handleUninstallExtension(item: ExtensionState) {
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', handleGlobalKeydown, true)
   await extensionsStore.ensureLoaded()
   if (isAvailable.value && items.value.some(item => item.source === 'builtin' && item.installed)) {
     void extensionsStore.checkUpdates().catch(() => {})
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown, true)
 })
 
 function logoUrl(item: ExtensionState): string | null {
@@ -758,6 +792,62 @@ function handleContextMenuUninstall() {
   void handleUninstallExtension(target)
 }
 
+const pendingImportQueue = ref<string[]>([])
+const importSummary = reactive({ imported: 0, overwritten: 0, failed: 0, skipped: 0 })
+
+function resetImportSummary() {
+  importSummary.imported = 0
+  importSummary.overwritten = 0
+  importSummary.failed = 0
+  importSummary.skipped = 0
+}
+
+function flushImportSummaryIfMultiple(hadMultiple: boolean) {
+  if (!hadMultiple) return
+  const parts: string[] = []
+  if (importSummary.imported > 0) parts.push(`已导入 ${importSummary.imported} 个`)
+  if (importSummary.overwritten > 0) parts.push(`覆盖 ${importSummary.overwritten} 个`)
+  if (importSummary.failed > 0) parts.push(`${importSummary.failed} 个失败`)
+  if (importSummary.skipped > 0) parts.push(`跳过 ${importSummary.skipped} 个`)
+  if (parts.length > 0) {
+    const msg = parts.join('，')
+    if (importSummary.failed > 0) toast.error(msg)
+    else toast.success(msg)
+  }
+}
+
+let currentImportHadMultiple = false
+
+async function processNextImportFromQueue() {
+  while (pendingImportQueue.value.length > 0) {
+    const zipPath = pendingImportQueue.value.shift()!
+    try {
+      const result = await extensionsStore.importPackage(zipPath, false)
+      if (result.status === 'conflict') {
+        pendingOverwrite.value = {
+          zipPath,
+          existing: result.existing,
+          incoming: result.incoming
+        }
+        overwriteConfirmOpen.value = true
+        return
+      }
+      delete failedLogos[result.extension.manifest.id]
+      importSummary.imported += 1
+      if (!currentImportHadMultiple) {
+        toast.success(`已导入并安装「${localizedText(result.extension.manifest).name}」`)
+      }
+    } catch (error) {
+      importSummary.failed += 1
+      if (!currentImportHadMultiple) {
+        toast.error(formatImportError(error))
+      }
+    }
+  }
+  flushImportSummaryIfMultiple(currentImportHadMultiple)
+  currentImportHadMultiple = false
+}
+
 async function handleImportPackage() {
   if (importing.value) return
   if (!extensionsStore.isAvailable) {
@@ -765,31 +855,19 @@ async function handleImportPackage() {
     return
   }
 
-  let zipPath: string | null = null
+  let zipPaths: string[] = []
   try {
-    zipPath = await extensionsStore.chooseExtensionPackage()
+    zipPaths = await extensionsStore.chooseExtensionPackages()
   } catch (error) {
     toast.error(formatImportError(error))
     return
   }
-  if (!zipPath) return
+  if (zipPaths.length === 0) return
 
-  try {
-    const result = await extensionsStore.importPackage(zipPath, false)
-    if (result.status === 'conflict') {
-      pendingOverwrite.value = {
-        zipPath,
-        existing: result.existing,
-        incoming: result.incoming
-      }
-      overwriteConfirmOpen.value = true
-      return
-    }
-    delete failedLogos[result.extension.manifest.id]
-    toast.success(`已导入并安装「${localizedText(result.extension.manifest).name}」`)
-  } catch (error) {
-    toast.error(formatImportError(error))
-  }
+  resetImportSummary()
+  currentImportHadMultiple = zipPaths.length > 1
+  pendingImportQueue.value = [...zipPaths]
+  await processNextImportFromQueue()
 }
 
 async function confirmOverwrite() {
@@ -800,22 +878,32 @@ async function confirmOverwrite() {
     overwriteConfirmOpen.value = false
     if (result.status === 'imported') {
       delete failedLogos[result.extension.manifest.id]
-      toast.success(`已覆盖并安装「${localizedText(result.extension.manifest).name}」`)
+      importSummary.overwritten += 1
+      if (!currentImportHadMultiple) {
+        toast.success(`已覆盖并安装「${localizedText(result.extension.manifest).name}」`)
+      }
     }
   } catch (error) {
     overwriteConfirmOpen.value = false
-    toast.error(formatImportError(error))
+    importSummary.failed += 1
+    if (!currentImportHadMultiple) {
+      toast.error(formatImportError(error))
+    }
   }
 }
 
 function cancelOverwrite() {
   if (importing.value) return
+  importSummary.skipped += 1
   overwriteConfirmOpen.value = false
 }
 
 function handleOverwriteDialogClosed() {
   if (!overwriteConfirmOpen.value) {
     pendingOverwrite.value = null
+    if (pendingImportQueue.value.length > 0 || currentImportHadMultiple) {
+      void processNextImportFromQueue()
+    }
   }
 }
 
@@ -888,10 +976,13 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               tabindex="0"
               data-extension-card
               :data-extension-id="item.manifest.id"
-              :class="compactCardClass"
-              @click="openDetail(item)"
-              @keydown.enter.self.prevent="openDetail(item)"
-              @keydown.space.self.prevent="openDetail(item)"
+              :class="[
+                compactCardClass,
+                suppressCardFocusRingId === item.manifest.id ? 'focus-visible:outline-none!' : ''
+              ]"
+              @click="openDetail(item, false)"
+              @keydown.enter.self.prevent="openDetail(item, true)"
+              @keydown.space.self.prevent="openDetail(item, true)"
               @contextmenu="handleCardContextMenu(item, $event)"
             >
               <div
@@ -916,11 +1007,23 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               </div>
 
               <div class="min-w-0 flex-1">
-                <h3
-                  class="m-0 truncate text-[15px] leading-snug font-semibold tracking-[-0.015em] text-(--wui-color-text)"
-                >
-                  {{ localizedText(item.manifest).name }}
-                </h3>
+                <div class="flex min-w-0 items-baseline gap-1.5">
+                  <h3
+                    class="m-0 min-w-0 truncate text-[15px] leading-snug font-semibold tracking-[-0.015em] text-(--wui-color-text)"
+                  >
+                    {{ localizedText(item.manifest).name }}
+                  </h3>
+                  <span
+                    v-if="extensionSizeText(item)"
+                    data-extension-size
+                    :class="[
+                      'shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)',
+                      MONO_DIGITS_CLASS
+                    ]"
+                  >
+                    {{ extensionSizeText(item) }}
+                  </span>
+                </div>
                 <p
                   data-extension-summary
                   class="m-0 mt-0.5 truncate text-[13px] leading-snug text-(--wui-color-text-secondary)"
@@ -941,12 +1044,15 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                     value-placement="left"
                     :value="getInstallProgress(item.manifest.id).percent"
                     :max="100"
-                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
+                    :class="[
+                      '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
+                      MONO_DIGITS_CLASS
+                    ]"
                   >
                     {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                   </web-ui-progress-circle>
                   <template v-else>
-                    <span class="text-xs font-medium tabular-nums text-(--wui-color-text-secondary)">
+                    <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
                       {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                     </span>
                     <web-ui-spinner :size="14" />
@@ -1002,10 +1108,13 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               tabindex="0"
               data-extension-available-card
               :data-extension-id="item.manifest.id"
-              :class="compactCardClass"
-              @click="openDetail(item)"
-              @keydown.enter.self.prevent="openDetail(item)"
-              @keydown.space.self.prevent="openDetail(item)"
+              :class="[
+                compactCardClass,
+                suppressCardFocusRingId === item.manifest.id ? 'focus-visible:outline-none!' : ''
+              ]"
+              @click="openDetail(item, false)"
+              @keydown.enter.self.prevent="openDetail(item, true)"
+              @keydown.space.self.prevent="openDetail(item, true)"
             >
               <div
                 class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control)"
@@ -1029,11 +1138,23 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               </div>
 
               <div class="min-w-0 flex-1">
-                <h3
-                  class="m-0 truncate text-[15px] leading-snug font-semibold tracking-[-0.015em] text-(--wui-color-text)"
-                >
-                  {{ localizedText(item.manifest).name }}
-                </h3>
+                <div class="flex min-w-0 items-baseline gap-1.5">
+                  <h3
+                    class="m-0 min-w-0 truncate text-[15px] leading-snug font-semibold tracking-[-0.015em] text-(--wui-color-text)"
+                  >
+                    {{ localizedText(item.manifest).name }}
+                  </h3>
+                  <span
+                    v-if="extensionSizeText(item)"
+                    data-extension-size
+                    :class="[
+                      'shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)',
+                      MONO_DIGITS_CLASS
+                    ]"
+                  >
+                    {{ extensionSizeText(item) }}
+                  </span>
+                </div>
                 <p
                   data-extension-summary
                   class="m-0 mt-0.5 truncate text-[13px] leading-snug text-(--wui-color-text-secondary)"
@@ -1054,12 +1175,15 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                     value-placement="left"
                     :value="getInstallProgress(item.manifest.id).percent"
                     :max="100"
-                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
+                    :class="[
+                      '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
+                      MONO_DIGITS_CLASS
+                    ]"
                   >
                     {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                   </web-ui-progress-circle>
                   <template v-else>
-                    <span class="text-xs font-medium tabular-nums text-(--wui-color-text-secondary)">
+                    <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
                       {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                     </span>
                     <web-ui-spinner :size="14" />
@@ -1087,6 +1211,7 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
       :extension="activeExtension"
       :mobile="mobile"
       :logo-url="drawerExtension ? logoUrl(drawerExtension) : null"
+      :size-text="drawerExtension ? extensionSizeText(drawerExtension) : null"
       :installing="drawerExtension ? isInstalling(drawerExtension.manifest.id) : false"
       :updating="drawerExtension ? isUpdating(drawerExtension.manifest.id) : false"
       :has-update="drawerExtension ? hasUpdate(drawerExtension.manifest.id) : false"

@@ -50,7 +50,7 @@ function makeBuiltinDocEditor(enabled: boolean, installed = enabled): ExtensionS
   return {
     manifest: {
       schemaVersion: 1,
-      id: 'builtin.document-editor',
+      id: 'builtin.text-editor',
       name: '文档编辑',
       version: '0.1.0',
       description: '在预览中直接编辑纯文本与 Markdown 文档',
@@ -77,7 +77,7 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
     updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
-    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    chooseExtensionPackages: vi.fn<(...args: any[]) => any>(async () => []),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
     readResourceText: vi.fn<(...args: any[]) => any>(),
@@ -266,20 +266,20 @@ describe('PreviewDrawer extension preview slot', () => {
     expect(mountCount).toBe(1)
     editorHandle.edit?.('unsaved draft before uninstall')
     await flush()
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
 
     // 卸载扩展并触发后端 uninstalled 事件：编辑器不得重新挂载，草稿保留
-    await store.uninstall('builtin.document-editor')
+    await store.uninstall('builtin.text-editor')
     listenerBox.current?.({
       action: 'uninstalled',
       revision: 3,
-      payload: { id: 'builtin.document-editor', source: 'builtin' }
+      payload: { id: 'builtin.text-editor', source: 'builtin' }
     })
     await flush()
 
     expect(mountCount).toBe(1)
     expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe('unsaved draft before uninstall')
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
 
     unbind()
     app.unmount()
@@ -370,7 +370,7 @@ describe('PreviewDrawer extension preview slot', () => {
     // 模拟用户在编辑器内产生未保存草稿
     editorHandle.edit?.('unsaved user draft')
     await flush()
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
     expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
       'unsaved user draft'
     )
@@ -393,7 +393,7 @@ describe('PreviewDrawer extension preview slot', () => {
     expect(onUpdateOpen).toHaveBeenCalledWith(true)
     expect(isOpen.value).toBe(true)
     expect(mountCount).toBe(1)
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
     expect(container.querySelector('[data-active-res="res-md-1"]')?.getAttribute('data-draft')).toBe(
       'unsaved user draft'
     )
@@ -415,7 +415,7 @@ describe('PreviewDrawer extension preview slot', () => {
     currentResource.value = resB
     await flush()
     expect(container.querySelector('[data-active-res="res-md-2"]')?.getAttribute('data-draft')).toBe('disk:res-md-2')
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(false)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(false)
 
     app.unmount()
   })
@@ -478,13 +478,13 @@ describe('PreviewDrawer extension preview slot', () => {
     app.use(pinia)
     app.mount(container)
     await flush()
-    expect(container.querySelector('[data-extension-id="builtin.document-editor"]')).toBeNull()
+    expect(container.querySelector('[data-extension-id="builtin.text-editor"]')).toBeNull()
 
     // 2. 切到 .txt 文件后扩展接管；关闭抽屉前自动 flush 成功后无确认弹窗
     currentRes.value = makeMarkdownResource()
     await flush()
     expect(container.querySelector('[data-flushable-editor="true"]')).not.toBeNull()
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
 
     isOpen.value = false
     await flush()
@@ -754,5 +754,63 @@ describe('PreviewDrawer extension preview slot', () => {
     app.unmount()
     vi.unstubAllGlobals()
     errorSpy.mockRestore()
+  })
+
+  it('does not write back after a failed flush when the user confirms discarding on close', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const readResourceText = vi.fn<ExtensionsRuntime['readResourceText']>(async () => ({
+      content: 'original content',
+      revision: 'rev-1',
+      lineEnding: '\n',
+      hasBOM: false
+    }))
+    const writeResourceText = vi
+      .fn<ExtensionsRuntime['writeResourceText']>()
+      .mockRejectedValue(new Error('disk temporarily busy'))
+    const runtime = makeRuntime({
+      list: vi.fn<ExtensionsRuntime['list']>(async () => []),
+      readResourceText,
+      writeResourceText
+    })
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          resource: makeMarkdownResource(),
+          extensionsRuntime: runtime,
+          openExternal: async () => {}
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+    await vi.waitFor(() => {
+      expect(container!.querySelector<HTMLTextAreaElement>('[data-preview-raw-editor] textarea')).not.toBeNull()
+    })
+
+    const textarea = container.querySelector<HTMLTextAreaElement>('[data-preview-raw-editor] textarea')!
+    textarea.value = 'discarded draft'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+
+    const drawer = container.querySelector('web-ui-drawer')!
+    drawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flush()
+    await flush()
+
+    expect(confirmSpy).toHaveBeenCalled()
+    expect(writeResourceText).toHaveBeenCalledTimes(1)
+    app.unmount()
+    confirmSpy.mockRestore()
   })
 })

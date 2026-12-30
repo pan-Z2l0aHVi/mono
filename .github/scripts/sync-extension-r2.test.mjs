@@ -33,7 +33,7 @@ await test('uploadExtensionReleaseAssets uploads universal zip + checksums.txt a
       path.join(extDir, 'manifest.json'),
       JSON.stringify({
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.2.0',
         description: 'Plain text editor',
@@ -42,7 +42,7 @@ await test('uploadExtensionReleaseAssets uploads universal zip + checksums.txt a
       })
     )
     const zipBytes = Buffer.from('fake-zip-content')
-    await writeFile(path.join(releaseDir, 'builtin.document-editor-v0.2.0.zip'), zipBytes)
+    await writeFile(path.join(releaseDir, 'builtin.text-editor-v0.2.0.zip'), zipBytes)
 
     const uploads = []
     const client = {
@@ -66,8 +66,8 @@ await test('uploadExtensionReleaseAssets uploads universal zip + checksums.txt a
     assert.deepEqual(
       uploads.map(u => u.objectKey),
       [
-        'extensions/builtin.document-editor/v0.2.0/builtin.document-editor-v0.2.0.zip',
-        'extensions/builtin.document-editor/v0.2.0/checksums.txt'
+        'extensions/builtin.text-editor/v0.2.0/builtin.text-editor-v0.2.0.zip',
+        'extensions/builtin.text-editor/v0.2.0/checksums.txt'
       ]
     )
     assert.deepEqual(Object.keys(descriptor.assets), ['universal'])
@@ -163,7 +163,7 @@ await test('updateExtensionIndexInR2 verifies R2 heads, handles 412 retry, prese
     zipBytes: 'beta-zip'
   })
   const olderDesc = makeDescriptor({
-    manifestId: 'builtin.document-editor',
+    manifestId: 'builtin.text-editor',
     version: '0.1.5',
     name: 'Old Name Should Not Replace',
     zipBytes: 'old-zip'
@@ -188,8 +188,8 @@ await test('updateExtensionIndexInR2 verifies R2 heads, handles 412 retry, prese
     schemaVersion: 1,
     updatedAt: '2026-12-20T00:00:00.000Z',
     extensions: {
-      'builtin.document-editor': {
-        id: 'builtin.document-editor',
+      'builtin.text-editor': {
+        id: 'builtin.text-editor',
         name: 'Current Stable Name',
         description: 'Current desc',
         connectivity: 'offline',
@@ -198,10 +198,10 @@ await test('updateExtensionIndexInR2 verifies R2 heads, handles 412 retry, prese
         versions: {
           '0.2.0': {
             version: '0.2.0',
-            tagName: 'ext/builtin.document-editor/v0.2.0',
-            releaseUrl: `${GH_RELEASE_TAG_BASE}/ext%2Fbuiltin.document-editor%2Fv0.2.0`,
+            tagName: 'ext/builtin.text-editor/v0.2.0',
+            releaseUrl: `${GH_RELEASE_TAG_BASE}/ext%2Fbuiltin.text-editor%2Fv0.2.0`,
             publishedAt: '2026-12-20T00:00:00.000Z',
-            checksumsUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/extensions/builtin.document-editor/v0.2.0/checksums.txt`,
+            checksumsUrl: `${DEFAULT_R2_PUBLIC_BASE_URL}/extensions/builtin.text-editor/v0.2.0/checksums.txt`,
             assets: {}
           }
         }
@@ -247,7 +247,7 @@ await test('updateExtensionIndexInR2 verifies R2 heads, handles 412 retry, prese
   assert.equal(index.extensions['builtin.alpha-only'].latestVersion, null)
   assert.ok(index.extensions['builtin.alpha-only'].versions['0.1.0-beta.1'])
 
-  const docEditor = index.extensions['builtin.document-editor']
+  const docEditor = index.extensions['builtin.text-editor']
   assert.equal(docEditor.latestVersion, '0.2.0')
   assert.equal(docEditor.name, 'Current Stable Name')
   assert.deepEqual(Object.keys(docEditor.versions), ['0.1.5', '0.2.0'])

@@ -2,6 +2,7 @@ import menuPortalStyle from '@/assets/menu-portal.css?inline'
 import overlayMotion from '@/assets/overlay-motion.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { applyOverlayVariables, MENU_ITEM_OVERLAY_VARIABLES, resolveOverlayContainer } from '@/shared/overlay/portal'
+import { bindWheelScrollContainment } from '@/shared/scroll-lock/contain-wheel'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 export interface MenuPortalOverlay {
@@ -43,6 +44,7 @@ export function createMenuPortalOverlay(className: string, target?: Element, scr
     ])
   const scroll = document.createElement('div')
   scroll.className = 'wui-menu-scroll wui-scroll'
+  bindWheelScrollContainment(scroll)
   const content = document.createElement('div')
   content.className = 'wui-menu-content'
   scroll.append(content)

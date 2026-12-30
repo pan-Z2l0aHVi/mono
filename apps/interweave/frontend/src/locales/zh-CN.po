@@ -585,6 +585,7 @@ msgid "{0} 个文件"
 msgstr "{0} 个文件"
 
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 #: ../extensions/rich-text-editor/src/components/WebComponentEditPopover.vue
 #: src/app/components/app-layout/components/replace-resource-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
@@ -765,10 +766,6 @@ msgstr "从左侧选择、粘贴或拖入后将列在这里"
 msgid "确认前可随时修改名称与标签"
 msgstr "确认前可随时修改名称与标签"
 
-#: src/components/preview-drawer/components/preview-code/index.vue
-msgid "文件过大，按纯文本显示开头部分，不着色。"
-msgstr "文件过大，按纯文本显示开头部分，不着色。"
-
 #: src/pages/library/-components/duplicate-confirm-dialog/index.vue
 msgid "资源库中已有这个链接"
 msgstr "资源库中已有这个链接"
@@ -900,6 +897,7 @@ msgid "类型"
 msgstr "类型"
 
 #: src/components/detail-drawer/index.vue
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "大小"
 msgstr "大小"
 
@@ -1453,8 +1451,10 @@ msgstr "复制 MCP 服务地址"
 msgid "重试启动 MCP 服务"
 msgstr "重试启动 MCP 服务"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "重试"
 msgstr "重试"
 
@@ -2358,7 +2358,7 @@ msgstr "该扩展已被禁用，当前处于只读抢救模式，请复制内容
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
 #: ../extensions/rich-text-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "文件内容超过 512KB 上限，无法自动保存"
 msgstr "文件内容超过 512KB 上限，无法自动保存"
 
@@ -2366,75 +2366,36 @@ msgstr "文件内容超过 512KB 上限，无法自动保存"
 #. 0: msg
 #. 0: rawDetail
 #. 0: msg
-#. 0: msg
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "自动保存失败：{0}"
 msgstr "自动保存失败：{0}"
 
 #: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "本地文件当前不可用，无法编辑。"
 msgstr "本地文件当前不可用，无法编辑。"
 
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
 #: src/composables/use-undo-toast.ts
 msgid "撤销"
 msgstr "撤销"
 
 #: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "重做"
-msgstr "重做"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "保存中…"
-msgstr "保存中…"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "保存失败 · 重试"
-msgstr "保存失败 · 重试"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "已保存"
-msgstr "已保存"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "撤销改动"
-msgstr "撤销改动"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
-msgstr "文件已被外部修改，自动保存已暂停，请重新加载最新内容。"
-
-#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
-#: ../extensions/text-editor/src/preview.vue
 #: src/components/preview-drawer/components/preview-more-menu/index.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "重新加载"
 msgstr "重新加载"
 
 #: ../extensions/rich-text-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
 msgid "正在加载文档…"
 msgstr "正在加载文档…"
 
-#: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "开始输入内容…"
 msgstr "开始输入内容…"
-
-#: ../extensions/text-editor/src/preview.vue
-msgid "纯文本编辑器"
-msgstr "纯文本编辑器"
 
 #: src/components/resource-context-menu-items/index.vue
 #: src/composables/use-resource-actions.ts
@@ -2462,26 +2423,6 @@ msgstr "无标签"
 #: src/components/resource-filter-panel/index.vue
 msgid "移除无标签筛选"
 msgstr "移除无标签筛选"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "编辑历史"
-msgstr "编辑历史"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "已暂停"
-msgstr "已暂停"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "只读 · 未保存"
-msgstr "只读 · 未保存"
-
-#: ../extensions/code-editor/src/preview.vue
-#: ../extensions/text-editor/src/preview.vue
-msgid "未保存"
-msgstr "未保存"
 
 #: src/composables/use-mcp-ui-filter-sync.ts
 msgid "已按 AI 筛选条件更新画廊视图"
@@ -2814,50 +2755,49 @@ msgstr "块操作菜单"
 msgid "转换为"
 msgstr "转换为"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "正文"
 msgstr "正文"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 1"
 msgstr "标题 1"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 2"
 msgstr "标题 2"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 3"
 msgstr "标题 3"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "无序列表"
 msgstr "无序列表"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "有序列表"
 msgstr "有序列表"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "待办清单"
 msgstr "待办清单"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "引用"
 msgstr "引用"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "代码块"
 msgstr "代码块"
@@ -2893,7 +2833,7 @@ msgstr "继续编辑"
 
 #: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
-#: ../extensions/text-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "只读"
 msgstr "只读"
 
@@ -2972,10 +2912,6 @@ msgstr "表格 (3×3)"
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "分隔线"
 msgstr "分隔线"
-
-#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
-msgid "提示框组件"
-msgstr "提示框组件"
 
 #. 0: item.tag
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
@@ -3582,6 +3518,8 @@ msgid "已更新 {0} 个扩展"
 msgstr "已更新 {0} 个扩展"
 
 #. 0: failedCount
+#. 0: importSummary.failed
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "{0} 个失败"
 msgstr "{0} 个失败"
@@ -3641,13 +3579,148 @@ msgid "尚未安装对应的预览扩展，请前往扩展中心安装，或使�
 msgstr "尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。"
 
 #: src/components/preview-drawer/index.vue
-msgid "对应的预览扩展未启用，当前为只读预览。"
-msgstr "对应的预览扩展未启用，当前为只读预览。"
-
-#: src/components/preview-drawer/index.vue
-msgid "对应的预览扩展未安装，当前为只读预览。"
-msgstr "对应的预览扩展未安装，当前为只读预览。"
-
-#: src/components/preview-drawer/index.vue
 msgid "空文件"
 msgstr "空文件"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未启用，当前使用内置文本编辑器。"
+msgstr "对应的预览扩展未启用，当前使用内置文本编辑器。"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未安装，当前使用内置文本编辑器。"
+msgstr "对应的预览扩展未安装，当前使用内置文本编辑器。"
+
+#. 0: importSummary.imported
+#: src/pages/extensions/index.vue
+msgid "已导入 {0} 个"
+msgstr "已导入 {0} 个"
+
+#. 0: importSummary.overwritten
+#: src/pages/extensions/index.vue
+msgid "覆盖 {0} 个"
+msgstr "覆盖 {0} 个"
+
+#. 0: importSummary.skipped
+#: src/pages/extensions/index.vue
+msgid "跳过 {0} 个"
+msgstr "跳过 {0} 个"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "文字颜色与背景色"
+msgstr "文字颜色与背景色"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "文字颜色"
+msgstr "文字颜色"
+
+#: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
+msgid "背景色"
+msgstr "背景色"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "图片"
+msgstr "图片"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "插入图片"
+msgstr "插入图片"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "输入图片 URL 或 data:image/..."
+msgstr "输入图片 URL 或 data:image/..."
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "图片地址"
+msgstr "图片地址"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "可选：图片说明（alt）"
+msgstr "可选：图片说明（alt）"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "图片说明"
+msgstr "图片说明"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "请输入有效的 http(s) 图片地址"
+msgstr "请输入有效的 http(s) 图片地址"
+
+#: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
+msgid "插入"
+msgstr "插入"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "表格行操作（可拖拽排序）"
+msgstr "表格行操作（可拖拽排序）"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "在上方插入行"
+msgstr "在上方插入行"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "在下方插入行"
+msgstr "在下方插入行"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "上移一行"
+msgstr "上移一行"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "下移一行"
+msgstr "下移一行"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "删除该行"
+msgstr "删除该行"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "删除表格"
+msgstr "删除表格"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "表格列操作（可拖拽排序）"
+msgstr "表格列操作（可拖拽排序）"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "在左侧插入列"
+msgstr "在左侧插入列"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "在右侧插入列"
+msgstr "在右侧插入列"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "左移一列"
+msgstr "左移一列"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "右移一列"
+msgstr "右移一列"
+
+#: ../extensions/rich-text-editor/src/components/TableControls.vue
+msgid "删除该列"
+msgstr "删除该列"
+
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
+msgid "原始文本编辑器"
+msgstr "原始文本编辑器"
+
+#: ../extensions/code-editor/src/preview.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
+msgid "文件已被外部修改，自动保存已暂停。"
+msgstr "文件已被外部修改，自动保存已暂停。"
+
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
+msgid "正在加载文档"
+msgstr "正在加载文档"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "取消勾选待办事项"
+msgstr "取消勾选待办事项"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "勾选待办事项"
+msgstr "勾选待办事项"

@@ -37,6 +37,14 @@ import {
 
 import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from '../nodes/horizontal-rule-node'
 import {
+  $createImageNode,
+  $isImageNode,
+  ImageNode,
+  normalizeImageAlignment,
+  normalizeImageWidth,
+  sanitizeImageUrl
+} from '../nodes/image-node'
+import {
   $createWebComponentNode,
   $isWebComponentNode,
   getWebComponentDefinition,
@@ -111,6 +119,55 @@ export const HR_TRANSFORMER: ElementTransformer = {
       parentNode.insertBefore(line)
     }
     line.selectNext()
+  },
+  type: 'element'
+}
+
+const IMAGE_MD_RE = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$/
+const IMAGE_HTML_RE = /^\s*<img\s+([^>]*?)\s*\/?>\s*$/i
+
+export const IMAGE_TRANSFORMER: ElementTransformer = {
+  dependencies: [ImageNode],
+  export: (node: LexicalNode) => {
+    if (!$isImageNode(node)) return null
+    const safeSrc = sanitizeImageUrl(node.getSrc())
+    if (!safeSrc) return null
+    const alt = node.getAlt()
+    const width = node.getWidth()
+    const align = node.getAlign()
+    if (width === null && align === 'left') {
+      return `![${alt}](${safeSrc})`
+    }
+    const widthAttr = width !== null ? ` width="${width}"` : ''
+    const alignAttr = align !== 'left' ? ` data-align="${align}"` : ''
+    return `<img src="${escapeHtmlAttr(safeSrc)}" alt="${escapeHtmlAttr(alt)}"${widthAttr}${alignAttr} />`
+  },
+  regExp: IMAGE_MD_RE,
+  replace: (parentNode, _children, match) => {
+    const alt = match[1] ?? ''
+    const safeSrc = sanitizeImageUrl(match[2])
+    if (!safeSrc) return false
+    const imgNode = $createImageNode({ src: safeSrc, alt, width: null, align: 'left' })
+    parentNode.replace(imgNode)
+  },
+  type: 'element'
+}
+
+export const IMAGE_HTML_TRANSFORMER: ElementTransformer = {
+  dependencies: [ImageNode],
+  export: () => null,
+  regExp: IMAGE_HTML_RE,
+  replace: (parentNode, _children, match) => {
+    const attrs = parseHtmlAttributes(match[1] ?? '')
+    const safeSrc = sanitizeImageUrl(unescapeHtmlAttr(attrs.src ?? ''))
+    if (!safeSrc) return false
+    const imgNode = $createImageNode({
+      src: safeSrc,
+      alt: unescapeHtmlAttr(attrs.alt ?? ''),
+      width: normalizeImageWidth(attrs.width),
+      align: normalizeImageAlignment(attrs['data-align'] ?? attrs.align)
+    })
+    parentNode.replace(imgNode)
   },
   type: 'element'
 }
@@ -323,6 +380,8 @@ export const RICH_TEXT_TRANSFORMERS: Transformer[] = [
   TABLE_TRANSFORMER,
   WEB_COMPONENT_TRANSFORMER,
   ...FILTERED_MULTILINE,
+  IMAGE_TRANSFORMER,
+  IMAGE_HTML_TRANSFORMER,
   HR_TRANSFORMER,
   CHECK_LIST,
   ...ELEMENT_TRANSFORMERS,

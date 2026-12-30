@@ -16,7 +16,7 @@ try {
   )
   fs.writeFileSync(
     path.join(extA, 'manifest.json'),
-    JSON.stringify({ id: 'builtin.document-editor', version: '0.2.0' }, null, 2) + '\n'
+    JSON.stringify({ id: 'builtin.text-editor', version: '0.2.0' }, null, 2) + '\n'
   )
 
   // --check detects drift

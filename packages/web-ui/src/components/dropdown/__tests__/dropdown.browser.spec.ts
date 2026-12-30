@@ -1696,4 +1696,53 @@ describe('WebUiDropdown 退场定位冻结', () => {
       `退场期间 panel 垂直跳变了 ${maxShiftY}px（${initialTop}px -> ${lastTop}px）`
     ).toBeLessThanOrEqual(1)
   })
+
+  it('滚轮到达菜单顶部/底部或不可滚动时阻止默认行为以防滚动穿透', async () => {
+    const items = Array.from(
+      { length: 16 },
+      (_, i) => `<web-ui-dropdown-item>Item ${i + 1}</web-ui-dropdown-item>`
+    ).join('')
+    const menu = createDropdown(`<button slot="trigger">Menu</button>${items}`)
+    menu.noScrollLock = true
+    await menu.updateComplete
+
+    menu.show({ instant: true })
+    const panels = await waitForMenuPanels(1)
+    expect(panels).toHaveLength(1)
+    const scroll = query<HTMLElement>(panels[0], '.wui-menu-scroll')
+    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
+
+    const topWheel = new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(topWheel)
+    expect(topWheel.defaultPrevented).toBe(true)
+
+    const midWheel = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(midWheel)
+    expect(midWheel.defaultPrevented).toBe(false)
+
+    scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight
+    const bottomWheel = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(bottomWheel)
+    expect(bottomWheel.defaultPrevented).toBe(true)
+
+    menu.hide({ instant: true })
+  })
+
+  it('show({ takeFocus: false }) 打开菜单时不抢占当前焦点', async () => {
+    const editor = document.createElement('input')
+    document.body.append(editor)
+    const menu = createDropdown(TWO_ITEMS)
+    menu.trigger = 'none'
+    await menu.updateComplete
+
+    editor.focus()
+    expect(document.activeElement).toBe(editor)
+
+    menu.show({ instant: true, takeFocus: false })
+    const panels = await waitForMenuPanels(1)
+    expect(panels).toHaveLength(1)
+    expect(document.activeElement).toBe(editor)
+
+    menu.hide({ instant: true })
+  })
 })

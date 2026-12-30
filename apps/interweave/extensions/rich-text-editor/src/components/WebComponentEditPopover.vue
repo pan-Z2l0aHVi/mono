@@ -63,7 +63,7 @@ function handleSubmit() {
 <template>
   <div
     v-if="request && definition"
-    class="iw-rte-wc-popover"
+    class="iw-rte-wc-popover wui-glass"
     data-testid="web-component-popover"
     role="dialog"
     aria-label="编辑自定义组件"
@@ -71,9 +71,9 @@ function handleSubmit() {
   >
     <div class="iw-rte-wc-header">
       <span class="iw-rte-wc-tag">&lt;{{ request.tag }}&gt;</span>
-      <button type="button" class="iw-rte-wc-close" aria-label="关闭" @click="emit('close')">
+      <web-ui-button icon variant="ghost" size="24" aria-label="关闭" @click="emit('close')">
         <web-ui-icon :icon="lucideX" :size="14" />
-      </button>
+      </web-ui-button>
     </div>
 
     <form class="iw-rte-wc-form" @submit.prevent="handleSubmit">
@@ -102,11 +102,11 @@ function handleSubmit() {
       </label>
 
       <div class="iw-rte-wc-actions">
-        <button type="button" class="iw-rte-wc-btn" @click="emit('close')">取消</button>
-        <button type="submit" class="iw-rte-wc-btn iw-rte-wc-btn-primary" data-testid="wc-save-btn">
-          <web-ui-icon :icon="lucideCheck" :size="14" />
-          <span>保存</span>
-        </button>
+        <web-ui-button variant="secondary" size="28" @click="emit('close')">取消</web-ui-button>
+        <web-ui-button variant="primary" size="28" data-testid="wc-save-btn" @click="handleSubmit">
+          <web-ui-icon slot="prefix" :icon="lucideCheck" :size="14" />
+          保存
+        </web-ui-button>
       </div>
     </form>
   </div>
@@ -114,51 +114,36 @@ function handleSubmit() {
 
 <style scoped>
 .iw-rte-wc-popover {
+  --wui-glass-corner-radius: 16px;
   position: absolute;
   z-index: 50;
 
   width: 300px;
   max-width: calc(100% - 16px);
-  padding: 12px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.28));
-  border-radius: 8px;
+  padding: 14px;
+  border-radius: 16px;
 
-  color: var(--wui-color-text, inherit);
-
-  background: var(--wui-color-surface, var(--wui-color-surface, #fff));
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  color: var(--wui-color-text);
 }
 
 .iw-rte-wc-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .iw-rte-wc-tag {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--wui-font-size-caption, 12px);
   font-weight: 600;
-  color: var(--wui-color-accent, #3b82f6);
-}
-
-.iw-rte-wc-close {
-  cursor: pointer;
-
-  padding: 2.4px;
-  border: none;
-  border-radius: 4px;
-
-  color: var(--wui-color-text-secondary, #6b7280);
-
-  background: transparent;
+  color: var(--wui-color-accent);
 }
 
 .iw-rte-wc-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .iw-rte-wc-field {
@@ -168,52 +153,36 @@ function handleSubmit() {
 }
 
 .iw-rte-wc-label {
-  font-size: 12px;
-  color: var(--wui-color-text-secondary, #6b7280);
+  font-size: var(--wui-font-size-caption, 12px);
+  color: var(--wui-color-text-secondary);
 }
 
 .iw-rte-wc-input,
 .iw-rte-wc-textarea {
   box-sizing: border-box;
   width: 100%;
-  padding: 5.6px 8px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.3));
-  border-radius: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: 10px;
 
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--wui-font-size-readout, 13px);
   color: inherit;
 
-  background: var(--wui-color-surface, transparent);
+  background: var(--wui-color-surface-control);
+}
+
+.iw-rte-wc-input:focus-visible,
+.iw-rte-wc-textarea:focus-visible {
+  border-color: var(--wui-color-accent);
+  outline: 2px solid var(--wui-color-focus-ring);
+  outline-offset: 0;
 }
 
 .iw-rte-wc-actions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   justify-content: flex-end;
   margin-top: 4px;
-}
-
-.iw-rte-wc-btn {
-  cursor: pointer;
-
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-
-  padding: 4.8px 10.4px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.3));
-  border-radius: 6px;
-
-  font-size: 12px;
-  color: inherit;
-
-  background: transparent;
-}
-
-.iw-rte-wc-btn-primary {
-  border-color: var(--wui-color-accent, #3b82f6);
-  color: #fff;
-  background: var(--wui-color-accent, #3b82f6);
 }
 </style>

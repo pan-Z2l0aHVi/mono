@@ -95,7 +95,8 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
         minHeight: '0',
         backgroundColor: 'transparent',
         color: tokens.text,
-        fontSize: 'var(--interweave-code-font-size, 12px)'
+        fontSize: 'var(--interweave-code-font-size, 12px)',
+        '--app-scrollbar-padding-axis': '20px'
       },
       '&.cm-focused': {
         outline: 'none'
@@ -138,7 +139,7 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
       },
       '.cm-lineNumbers .cm-gutterElement': {
         padding: '0 12px 0 16px',
-        minWidth: '3.2em',
+        minWidth: 'calc(4ch + 28px)',
         textAlign: 'right',
         fontVariantNumeric: 'tabular-nums',
         color: `color-mix(in srgb, ${tokens.textSecondary} 80%, transparent)`
@@ -159,19 +160,6 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
         backgroundColor: tokens.surface,
         color: tokens.text,
         borderColor: tokens.divider
-      },
-      '.cm-scroller::-webkit-scrollbar': {
-        width: '10px',
-        height: '10px'
-      },
-      '.cm-scroller::-webkit-scrollbar-thumb': {
-        backgroundColor: `color-mix(in srgb, ${tokens.textSecondary} 32%, transparent)`,
-        borderRadius: '9999px',
-        border: '2px solid transparent',
-        backgroundClip: 'content-box'
-      },
-      '.cm-scroller::-webkit-scrollbar-corner': {
-        backgroundColor: 'transparent'
       }
     },
     { dark: isDark }

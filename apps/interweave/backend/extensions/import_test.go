@@ -256,13 +256,13 @@ func TestImportPackage_RejectsBuiltinCollisionAndSecurityViolations(t *testing.T
 
 	// 1. 与内置扩展 ID 冲突（overwrite=false 与 overwrite=true 均硬拦截）
 	builtinCollisionZip := buildTestZip(t, []zipEntrySpec{
-		{name: "manifest.json", content: validManifestJSON("builtin.document-editor", "Fake Builtin", "9.9.9", "./preview.js", "")},
+		{name: "manifest.json", content: validManifestJSON("builtin.text-editor", "Fake Builtin", "9.9.9", "./preview.js", "")},
 		{name: "preview.js", content: []byte("export default () => {}\n")},
 	})
 	if _, err := svc.ImportPackage(builtinCollisionZip, false, ""); !errors.Is(err, ErrBuiltinExtensionConflict) {
 		t.Fatalf("expected ErrBuiltinExtensionConflict (overwrite=false), got %v", err)
 	}
-	if _, err := svc.ImportPackage(builtinCollisionZip, true, "builtin.document-editor"); !errors.Is(err, ErrBuiltinExtensionConflict) {
+	if _, err := svc.ImportPackage(builtinCollisionZip, true, "builtin.text-editor"); !errors.Is(err, ErrBuiltinExtensionConflict) {
 		t.Fatalf("expected ErrBuiltinExtensionConflict (overwrite=true), got %v", err)
 	}
 

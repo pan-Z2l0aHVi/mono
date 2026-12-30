@@ -22,7 +22,6 @@ export default defineConfig({
       files: {
         include: [
           'src/**/*.vue',
-          '../extensions/text-editor/src/**/*.vue',
           '../extensions/code-editor/src/**/*.vue',
           '../extensions/rich-text-editor/src/**/*.vue'
         ],

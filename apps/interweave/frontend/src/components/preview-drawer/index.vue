@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import appScrollbarsOptions from '@greypan/app-scrollbars'
 import { lucideInfo } from '@greypan/icons/lucide'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { getActivePinia } from 'pinia'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 
@@ -43,12 +45,11 @@ import {
 
 import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
-import PreviewCode from './components/preview-code/index.vue'
 import PreviewEmptyState from './components/preview-empty-state/index.vue'
 import PreviewImageControls from './components/preview-image-controls/index.vue'
 import PreviewImage from './components/preview-image/index.vue'
-import PreviewMarkdown from './components/preview-markdown/index.vue'
 import PreviewMoreMenu from './components/preview-more-menu/index.vue'
+import PreviewRawEditor from './components/preview-raw-editor/index.vue'
 import { MEDIA_KEY_SHORTCUTS, useMediaPreviewShortcuts } from './utils/use-media-preview-shortcuts'
 import { useVideoThumbnailBackfill } from './utils/use-video-thumbnail-backfill'
 
@@ -388,6 +389,7 @@ const isPreviewLoading = computed(
 )
 const showLoadingSpinner = useDelayedLoading(isPreviewLoading)
 
+const rawEditorRef = ref<InstanceType<typeof PreviewRawEditor> | null>(null)
 const extensionSlotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
 const extensionLoadFailed = ref(false)
 const extensionDirty = ref(false)
@@ -428,7 +430,7 @@ async function guardExtensionExit(options: {
 }): Promise<'proceed' | 'cancel' | 'stale'> {
   const epoch = ++pendingGuardEpoch
   try {
-    await extensionSlotRef.value?.flush()
+    await Promise.all([extensionSlotRef.value?.flush(), rawEditorRef.value?.flush()])
   } catch {
     // flush 内部异常由扩展自身上报并保留脏状态，由后续守卫决定是否弹窗。
   }
@@ -464,6 +466,7 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
         if (resourceChanged) emit('update:resource', committedResource.value)
         return
       }
+      rawEditorRef.value?.discardPendingSave()
       resetExtensionSessionState()
       committedOpen.value = false
       committedResource.value = nextResource
@@ -482,6 +485,7 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
         emit('update:resource', committedResource.value)
         return
       }
+      rawEditorRef.value?.discardPendingSave()
       resetExtensionSessionState()
       committedResource.value = nextResource
     })
@@ -652,6 +656,8 @@ function dismissSalvage() {
   salvagedExtension.value = null
 }
 
+const documentScrollbarsClass =
+  'h-full min-h-0 w-full [--app-scrollbar-padding-axis:20px] [&_[data-overlayscrollbars-viewport]]:outline-none'
 const isDocumentMode = computed(
   () =>
     !activePreviewExtension.value &&
@@ -673,6 +679,22 @@ const isDocumentEmpty = computed(() => {
     return current.nodes.length === 0 && !current.truncated
   }
   return false
+})
+const rawEditorNotice = computed(() => {
+  const current = state.value
+  if (current.kind === 'text' && current.status === 'ready') return current.notice
+  if (current.kind === 'code' && current.status === 'ready') return current.notice
+  if (current.kind === 'markdown') {
+    if (current.status === 'ready') return current.notice
+    if (current.status === 'failed' && current.fallbackText !== undefined) return current.error
+  }
+  return ''
+})
+// 源码与文档预览使用纯色页面底色：只覆盖当前 preview drawer 自身面板背景（--wui-drawer-bg），
+// 并通过内容容器重置变量，避免向嵌套 drawer / dialog 继承。
+const isDocumentOrSourceSurface = computed(() => {
+  const kind = committedResource.value?.kind
+  return kind === 'document' || kind === 'json'
 })
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
@@ -931,6 +953,7 @@ async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
       message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
     })
     if (result !== 'proceed') return
+    rawEditorRef.value?.discardPendingSave()
     resetExtensionSessionState()
   } else {
     pendingGuardEpoch += 1
@@ -990,6 +1013,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     fullable
     controlled
     class="mobile:[--wui-drawer-height:80vh] mobile:[--wui-drawer-inset:0px] mobile:[--wui-drawer-radius:28px_28px_0_0] [--wui-drawer-width:max(60vw,320px)] [--wui-drawer-content-padding:0px] [--wui-empty-padding:0px] [--wui-drawer-drag-zone-size:32px]"
+    :class="{ '[--wui-drawer-bg:var(--wui-color-page)]': isDocumentOrSourceSurface }"
     @open-change="handleOpenChange"
   >
     <!--
@@ -1001,12 +1025,9 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       ref="stageRef"
       tabindex="-1"
       autofocus
-      class="min-h-0 rounded-[var(--wui-drawer-radius,28px)] outline-none"
-      :class="
-        isDocumentMode
-          ? 'min-h-full w-full'
-          : 'grid h-full w-full grid-rows-[minmax(0,1fr)] overflow-hidden mobile:h-(--wui-drawer-height)'
-      "
+      class="grid h-full w-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[var(--wui-drawer-radius,28px)] outline-none mobile:h-(--wui-drawer-height)"
+      :class="{ '[--wui-drawer-bg:initial]': isDocumentOrSourceSurface }"
+      :data-document-mode="isDocumentMode || undefined"
     >
       <div
         v-if="activePreviewExtension && previewExtensionHost"
@@ -1039,7 +1060,11 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         />
       </div>
 
-      <div v-else-if="state.kind === 'empty'" class="min-h-0 overflow-y-auto">
+      <OverlayScrollbarsComponent
+        v-else-if="state.kind === 'empty'"
+        :options="appScrollbarsOptions"
+        :class="documentScrollbarsClass"
+      >
         <PreviewEmptyState
           fill="min-full"
           :title="state.title"
@@ -1052,7 +1077,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :action-label="emptyStateAction?.label"
           @action="emptyStateAction?.run()"
         />
-      </div>
+      </OverlayScrollbarsComponent>
 
       <div v-else-if="state.kind === 'image'" class="relative min-h-0 overflow-hidden">
         <PreviewEmptyState
@@ -1244,39 +1269,18 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         </div>
       </div>
 
-      <div v-else-if="state.kind === 'text' || state.kind === 'markdown' || state.kind === 'code'" class="min-h-full">
-        <div
-          v-if="state.status === 'loading'"
-          class="grid min-h-[calc(100vh-40px)] place-items-center mobile:min-h-(--wui-drawer-height)"
-          role="status"
-          aria-label="正在加载预览"
+      <div
+        v-else-if="state.kind === 'text' || state.kind === 'markdown' || state.kind === 'code'"
+        class="flex h-full min-h-0 w-full flex-col overflow-hidden"
+      >
+        <template
+          v-if="
+            session.source.value &&
+            session.source.value.type === 'file' &&
+            session.source.value.available &&
+            (state.status !== 'failed' || (state.kind === 'markdown' && state.fallbackText !== undefined))
+          "
         >
-          <web-ui-spinner v-if="showLoadingSpinner" :size="40" variant="box" />
-        </div>
-        <div v-else-if="state.kind === 'markdown' && state.status === 'failed' && state.fallbackText !== undefined">
-          <div
-            role="status"
-            class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
-          >
-            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
-            <span class="min-w-0 wrap-anywhere">{{ state.error }}</span>
-          </div>
-          <pre
-            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
-            >{{ state.fallbackText }}</pre>
-        </div>
-        <PreviewEmptyState
-          v-else-if="state.status === 'failed'"
-          fill="document"
-          :title="documentFailedView?.title ?? '无法读取这个文件'"
-          :description="documentFailedView?.description ?? state.error"
-          :icon="unavailableResourceIcon(committedResource.kind)"
-          :action-label="documentFailedView?.action?.label"
-          :secondary-action-label="documentFailedView?.secondaryAction?.label"
-          @action="documentFailedView?.action?.run()"
-          @secondary-action="documentFailedView?.secondaryAction?.run()"
-        />
-        <template v-else>
           <div
             v-if="inactivePreviewExtension"
             role="status"
@@ -1288,8 +1292,8 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               <span class="min-w-0 wrap-anywhere">
                 {{
                   inactivePreviewExtension.reason === 'disabled'
-                    ? '对应的预览扩展未启用，当前为只读预览。'
-                    : '对应的预览扩展未安装，当前为只读预览。'
+                    ? '对应的预览扩展未启用，当前使用内置文本编辑器。'
+                    : '对应的预览扩展未安装，当前使用内置文本编辑器。'
                 }}
               </span>
             </div>
@@ -1298,6 +1302,63 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             </web-ui-button>
           </div>
           <div
+            v-if="rawEditorNotice"
+            role="status"
+            data-raw-notice
+            class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
+          >
+            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
+            <span class="min-w-0 wrap-anywhere">{{ rawEditorNotice }}</span>
+          </div>
+          <span v-if="isDocumentEmpty" data-empty-document-state class="sr-only">空文件</span>
+          <div class="min-h-0 flex-1 overflow-hidden">
+            <PreviewRawEditor
+              ref="rawEditorRef"
+              :key="`${committedResource.id}|${session.source.value.id}`"
+              :resource="committedResource"
+              :source="session.source.value"
+              :runtime="resolvedExtensionsRuntime"
+              :no-wrap="state.kind === 'code'"
+              :fallback-text="
+                state.kind === 'text' && state.status === 'ready'
+                  ? state.text
+                  : state.kind === 'code' && state.status === 'ready'
+                    ? state.code
+                    : state.kind === 'markdown' && state.status === 'failed'
+                      ? state.fallbackText
+                      : undefined
+              "
+              @dirty-change="extensionDirty = $event"
+              @saved="extensionSavedSinceOpen = true"
+            />
+          </div>
+        </template>
+        <div
+          v-else-if="state.status === 'loading'"
+          class="grid h-full min-h-0 place-items-center"
+          role="status"
+          aria-label="正在加载预览"
+        >
+          <web-ui-spinner v-if="showLoadingSpinner" :size="40" variant="box" />
+        </div>
+        <OverlayScrollbarsComponent
+          v-else-if="state.status === 'failed'"
+          :options="appScrollbarsOptions"
+          :class="documentScrollbarsClass"
+        >
+          <PreviewEmptyState
+            fill="document"
+            :title="documentFailedView?.title ?? '无法读取这个文件'"
+            :description="documentFailedView?.description ?? state.error"
+            :icon="unavailableResourceIcon(committedResource.kind)"
+            :action-label="documentFailedView?.action?.label"
+            :secondary-action-label="documentFailedView?.secondaryAction?.label"
+            @action="documentFailedView?.action?.run()"
+            @secondary-action="documentFailedView?.secondaryAction?.run()"
+          />
+        </OverlayScrollbarsComponent>
+        <OverlayScrollbarsComponent v-else :options="appScrollbarsOptions" :class="documentScrollbarsClass">
+          <div
             v-if="state.notice"
             role="status"
             class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
@@ -1305,29 +1366,10 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
             <span class="min-w-0 wrap-anywhere">{{ state.notice }}</span>
           </div>
-          <div
-            v-if="isDocumentEmpty"
-            data-empty-document-state
-            class="grid min-h-48 place-items-center px-6 py-12 text-sm text-(--wui-color-text-tertiary)"
-          >
-            空文件
-          </div>
           <pre
-            v-else-if="state.kind === 'text'"
             class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
-            >{{ state.text }}</pre>
-          <PreviewMarkdown
-            v-else-if="state.kind === 'markdown'"
-            :nodes="state.nodes"
-            :open-link="session.openMarkdownLink"
-          />
-          <PreviewCode
-            v-else
-            :code="state.code"
-            :highlighted-html="state.highlightedHtml"
-            :over-highlight-limit="state.overHighlightLimit"
-          />
-        </template>
+            >{{ state.kind === 'text' ? state.text : state.kind === 'code' ? state.code : '' }}</pre>
+        </OverlayScrollbarsComponent>
       </div>
 
       <PreviewMoreMenu

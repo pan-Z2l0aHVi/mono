@@ -75,6 +75,7 @@ type ExtensionState struct {
 	Source    Source   `json:"source"`
 	Installed bool     `json:"installed"`
 	Enabled   bool     `json:"enabled"`
+	SizeBytes int64    `json:"sizeBytes,omitempty"`
 }
 
 // ExtensionEvent 是通过 extensions:event 推送给前端的统一事件载荷。

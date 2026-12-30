@@ -115,6 +115,7 @@ export interface ExtensionState {
   source: ExtensionSource
   installed: boolean
   enabled: boolean
+  sizeBytes?: number
 }
 
 export interface ExtensionEvent {

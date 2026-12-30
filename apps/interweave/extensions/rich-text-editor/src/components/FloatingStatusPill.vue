@@ -40,44 +40,44 @@ const hasVisiblePill = computed(
 
 <template>
   <div v-if="hasVisiblePill" class="iw-rte-status-layer" role="status" aria-live="polite">
-    <div v-if="conflictError" class="iw-rte-pill iw-rte-pill-danger" data-testid="status-conflict">
+    <div v-if="conflictError" class="iw-rte-pill wui-glass iw-rte-pill-danger" data-testid="status-conflict">
       <web-ui-icon :icon="lucideAlertTriangle" :size="15" />
       <span>文件已被外部修改，自动保存已暂停</span>
-      <button type="button" class="iw-rte-pill-btn" data-testid="btn-reload-conflict" @click="emit('reloadConflict')">
-        <web-ui-icon :icon="lucideRefreshCw" :size="14" />
-        <span>重新加载</span>
-      </button>
+      <web-ui-button variant="secondary" size="24" data-testid="btn-reload-conflict" @click="emit('reloadConflict')">
+        <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
+        重新加载
+      </web-ui-button>
     </div>
 
-    <div v-else-if="saveErrorCode" class="iw-rte-pill iw-rte-pill-danger" data-testid="status-save-error">
+    <div v-else-if="saveErrorCode" class="iw-rte-pill wui-glass iw-rte-pill-danger" data-testid="status-save-error">
       <web-ui-icon :icon="lucideAlertTriangle" :size="15" />
       <span>{{ saveErrorMessage }}</span>
-      <button
+      <web-ui-button
         v-if="saveErrorCode === 'save_failed'"
-        type="button"
-        class="iw-rte-pill-btn"
+        variant="secondary"
+        size="24"
         data-testid="btn-retry-save"
         @click="emit('retry')"
       >
-        <span>重试</span>
-      </button>
+        重试
+      </web-ui-button>
     </div>
 
-    <div v-else-if="isProtected" class="iw-rte-pill iw-rte-pill-warning" data-testid="status-protected">
+    <div v-else-if="isProtected" class="iw-rte-pill wui-glass iw-rte-pill-warning" data-testid="status-protected">
       <web-ui-icon :icon="lucideShieldAlert" :size="15" />
       <span>检测到 {{ lossyFindings.length }} 类扩展 Markdown 语法，当前为只读保护</span>
-      <button type="button" class="iw-rte-pill-btn" data-testid="btn-unlock-protected" @click="emit('requestUnlock')">
-        <span>继续编辑</span>
-      </button>
+      <web-ui-button variant="secondary" size="24" data-testid="btn-unlock-protected" @click="emit('requestUnlock')">
+        继续编辑
+      </web-ui-button>
     </div>
 
-    <div v-else-if="isReadonly" class="iw-rte-pill iw-rte-pill-muted" data-testid="status-readonly">
+    <div v-else-if="isReadonly" class="iw-rte-pill wui-glass iw-rte-pill-muted" data-testid="status-readonly">
       <web-ui-icon :icon="lucideLock" :size="14" />
       <span>只读</span>
     </div>
 
-    <div v-else-if="showSaving" class="iw-rte-pill iw-rte-pill-muted" data-testid="status-saving">
-      <span class="iw-rte-dot" aria-hidden="true" />
+    <div v-else-if="showSaving" class="iw-rte-pill wui-glass iw-rte-pill-muted" data-testid="status-saving">
+      <web-ui-spinner :size="14" />
       <span>正在保存…</span>
     </div>
   </div>
@@ -100,6 +100,7 @@ const hasVisiblePill = computed(
 }
 
 .iw-rte-pill {
+  --wui-glass-corner-radius: 9999px;
   pointer-events: auto;
 
   display: inline-flex;
@@ -108,74 +109,23 @@ const hasVisiblePill = computed(
 
   max-width: calc(100vw - 32px);
   height: fit-content;
-  padding: 6px 12px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.24));
+  padding: 5px 12px;
   border-radius: 9999px;
 
-  font-size: 12px;
+  font-size: var(--wui-font-size-caption, 12px);
   line-height: 1.4;
-  color: var(--wui-color-text, inherit);
-
-  background: var(--wui-color-surface, var(--wui-color-surface, #fff));
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  color: var(--wui-color-text);
 }
 
 .iw-rte-pill-muted {
-  color: var(--wui-color-text-secondary, #6b7280);
+  color: var(--wui-color-text-secondary);
 }
 
 .iw-rte-pill-warning {
-  border-color: color-mix(in srgb, #f59e0b 45%, transparent);
-  background: color-mix(in srgb, #f59e0b 12%, var(--wui-color-surface, #fff));
+  color: color-mix(in srgb, var(--wui-color-warning) 75%, var(--wui-color-text));
 }
 
 .iw-rte-pill-danger {
-  border-color: color-mix(in srgb, #ef4444 45%, transparent);
-  background: color-mix(in srgb, #ef4444 12%, var(--wui-color-surface, #fff));
-}
-
-.iw-rte-pill-btn {
-  cursor: pointer;
-
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-
-  padding: 2.4px 8px;
-  border: 1px solid currentcolor;
-  border-radius: 9999px;
-
-  font-size: 12px;
-  font-weight: 500;
-  color: inherit;
-  white-space: nowrap;
-
-  background: transparent;
-}
-
-.iw-rte-pill-btn:hover {
-  background: color-mix(in srgb, currentcolor 12%, transparent);
-}
-
-.iw-rte-dot {
-  width: 7.2px;
-  height: 7.2px;
-  border-radius: 9999px;
-
-  background: var(--wui-color-accent, #3b82f6);
-
-  animation: iw-rte-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes iw-rte-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-
-  50% {
-    opacity: 1;
-  }
+  color: var(--wui-color-danger);
 }
 </style>

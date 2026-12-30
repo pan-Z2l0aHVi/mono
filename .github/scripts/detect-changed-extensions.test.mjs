@@ -22,7 +22,7 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
     makeExt(root, 'text-editor', {
       name: '@greypan/interweave-ext-text-editor',
       version: '0.3.0',
-      manifestId: 'builtin.document-editor'
+      manifestId: 'builtin.text-editor'
     })
     makeExt(root, 'pdf-viewer', {
       name: '@greypan/interweave-ext-pdf-viewer',
@@ -47,7 +47,7 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
       {
         dirName: 'text-editor',
         packageName: '@greypan/interweave-ext-text-editor',
-        manifestId: 'builtin.document-editor',
+        manifestId: 'builtin.text-editor',
         version: '0.3.0',
         hasBackend: false,
         backendEntry: ''
@@ -92,7 +92,7 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
     makeExt(root, 'text-editor', {
       name: '@greypan/interweave-ext-text-editor',
       version: '0.3.0',
-      manifestId: 'builtin.document-editor',
+      manifestId: 'builtin.text-editor',
       manifestVersion: '0.2.0'
     })
 
@@ -112,7 +112,7 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
     makeExt(root, 'text-editor', {
       name: '@greypan/interweave-ext-text-editor',
       version: '0.2.0',
-      manifestId: 'builtin.document-editor'
+      manifestId: 'builtin.text-editor'
     })
     const outputFile = path.join(root, 'github_output.txt')
     fs.writeFileSync(outputFile, '', 'utf8')
@@ -131,7 +131,7 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
     assert.ok(match, `expected extensions= line in GITHUB_OUTPUT, got:\n${output}`)
     const parsed = JSON.parse(match[1])
     assert.equal(parsed.length, 1)
-    assert.equal(parsed[0].manifestId, 'builtin.document-editor')
+    assert.equal(parsed[0].manifestId, 'builtin.text-editor')
     assert.equal(parsed[0].version, '0.2.0')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })

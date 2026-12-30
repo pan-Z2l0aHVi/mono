@@ -160,7 +160,45 @@ func readInstalledManifest(userDir, id string) (Manifest, bool) {
 	return m, true
 }
 
-func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionState, map[string]Manifest) {
+func dirSizeBytes(dir string) int64 {
+	var total int64
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if d.Name() == "state.json" && filepath.Dir(p) == dir {
+			return nil
+		}
+		info, statErr := d.Info()
+		if statErr != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		total += info.Size()
+		return nil
+	})
+	return total
+}
+
+func fsSubdirSizeBytes(sourceFS fs.FS, subdir string) int64 {
+	if sourceFS == nil || strings.TrimSpace(subdir) == "" {
+		return 0
+	}
+	var total int64
+	_ = fs.WalkDir(sourceFS, subdir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		info, statErr := d.Info()
+		if statErr != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		total += info.Size()
+		return nil
+	})
+	return total
+}
+
+func discoverExtensions(builtinFS fs.FS, builtinAssetsFS fs.FS, userDir string) (map[string]ExtensionState, map[string]Manifest) {
 	result := make(map[string]ExtensionState)
 	builtinCatalog := make(map[string]Manifest)
 
@@ -183,7 +221,7 @@ func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionSt
 					log.Printf("interweave: extensions: parse builtin manifest %s failed: %v", dirName, err)
 					continue
 				}
-				// 内置扩展源码目录名可与 manifest.id 解耦（如 text-editor/ 承载 builtin.document-editor），
+				// 内置扩展源码目录名可与 manifest.id 解耦（如 text-editor/ 承载 builtin.text-editor），
 				// 运行时状态与资产仍统一以 manifest.id 为键。
 				if err := validateManifest(m, ""); err != nil {
 					log.Printf("interweave: extensions: invalid builtin manifest %s: %v", dirName, err)
@@ -210,6 +248,7 @@ func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionSt
 						Source:    SourceBuiltin,
 						Installed: true,
 						Enabled:   readEnabledState(userDir, m.ID),
+						SizeBytes: dirSizeBytes(filepath.Join(userDir, m.ID)),
 					}
 				} else {
 					result[m.ID] = ExtensionState{
@@ -217,6 +256,7 @@ func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionSt
 						Source:    SourceBuiltin,
 						Installed: false,
 						Enabled:   false,
+						SizeBytes: fsSubdirSizeBytes(builtinAssetsFS, m.ID),
 					}
 				}
 			}
@@ -250,6 +290,7 @@ func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionSt
 					Source:    SourceThirdParty,
 					Installed: true,
 					Enabled:   readEnabledState(userDir, m.ID),
+					SizeBytes: dirSizeBytes(filepath.Join(userDir, dirName)),
 				}
 			}
 		}

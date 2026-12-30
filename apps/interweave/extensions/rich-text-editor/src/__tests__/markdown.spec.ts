@@ -1,4 +1,5 @@
 import { $convertFromMarkdownString, $convertToMarkdownString } from '@lexical/markdown'
+import { $createParagraphNode, $getRoot, PASTE_COMMAND } from 'lexical'
 import { describe, expect, it } from 'vite-plus/test'
 
 import manifest from '../../manifest.json'
@@ -7,6 +8,7 @@ import { createRichTextEditor } from '../editor/create-rich-editor'
 import { detectLossyMarkdown } from '../editor/markdown/fidelity'
 import { RICH_TEXT_TRANSFORMERS } from '../editor/markdown/transformers'
 import { ensureBuiltinWebComponentsRegistered } from '../editor/nodes/builtin-widgets'
+import { sanitizeImageUrl } from '../editor/nodes/image-node'
 import { sanitizeUrl } from '../editor/security'
 
 function roundTripMarkdown(input: string): string {
@@ -200,7 +202,7 @@ describe('detectLossyMarkdown fidelity scanner', () => {
       'title: Doc',
       '---',
       '',
-      '![封面](./cover.png)',
+      '段落内嵌 ![封面](./cover.png) 图片',
       '',
       '<!-- hidden note -->',
       '',
@@ -252,5 +254,156 @@ describe('detectLossyMarkdown fidelity scanner', () => {
     const report3 = detectLossyMarkdown(consecutive)
     const nestedFinding = report3.findings.find(f => f.kind === 'web_component_nested_html')
     expect(nestedFinding?.count).toBe(2)
+  })
+})
+
+describe('Markdown paste conversion', () => {
+  it('converts pasted block Markdown and inline Markdown while ignoring code blocks and internal pastes', () => {
+    const { editor, dispose } = createRichTextEditor({ editable: true })
+    try {
+      const makePasteEvent = (plain: string, types: string[] = ['text/plain']) => {
+        let prevented = false
+        return {
+          clipboardData: {
+            types,
+            getData: (type: string) => (type === 'text/plain' ? plain : '')
+          },
+          preventDefault() {
+            prevented = true
+          },
+          get prevented() {
+            return prevented
+          }
+        } as unknown as ClipboardEvent & { readonly prevented: boolean }
+      }
+
+      // 1) Block Markdown paste converts heading + checklist into structured nodes
+      editor.update(
+        () => {
+          const p = $createParagraphNode()
+          $getRoot().clear().append(p)
+          p.selectEnd()
+        },
+        { discrete: true }
+      )
+      const blockEvent = makePasteEvent('# 粘贴标题\n\n- [ ] 任务项')
+      editor.update(
+        () => {
+          editor.dispatchCommand(PASTE_COMMAND, blockEvent)
+        },
+        { discrete: true }
+      )
+      expect(blockEvent.prevented).toBe(true)
+
+      let exported = ''
+      editor.getEditorState().read(() => {
+        exported = $convertToMarkdownString(RICH_TEXT_TRANSFORMERS)
+      })
+      expect(exported).toContain('# 粘贴标题')
+      expect(exported).toContain('- [ ] 任务项')
+      expect(
+        editor
+          .getEditorState()
+          .toJSON()
+          .root.children.some(c => c.type === 'heading')
+      ).toBe(true)
+
+      // 2) Inline Markdown paste keeps rich format inline
+      editor.update(
+        () => {
+          const p = $createParagraphNode()
+          $getRoot().clear().append(p)
+          p.selectEnd()
+        },
+        { discrete: true }
+      )
+      const inlineEvent = makePasteEvent('点击 **加粗** 和 [链接](https://example.com)')
+      editor.update(
+        () => {
+          editor.dispatchCommand(PASTE_COMMAND, inlineEvent)
+        },
+        { discrete: true }
+      )
+      expect(inlineEvent.prevented).toBe(true)
+      editor.getEditorState().read(() => {
+        exported = $convertToMarkdownString(RICH_TEXT_TRANSFORMERS)
+      })
+      expect(exported).toContain('**加粗**')
+      expect(exported).toContain('[链接](https://example.com)')
+
+      // 3) Plain text and internal Lexical clipboard pastes are left to default handling
+      const plainEvent = makePasteEvent('只是普通文本')
+      editor.dispatchCommand(PASTE_COMMAND, plainEvent)
+      expect(plainEvent.prevented).toBe(false)
+
+      const internalEvent = makePasteEvent('# 内部复制', ['text/plain', 'application/x-lexical-editor'])
+      editor.dispatchCommand(PASTE_COMMAND, internalEvent)
+      expect(internalEvent.prevented).toBe(false)
+
+      // 4) Inside a code block, pasted Markdown stays literal
+      editor.update(
+        () => {
+          $convertFromMarkdownString('```md\n\n```', RICH_TEXT_TRANSFORMERS)
+          const codeBlock = $getRoot().getFirstChild()
+          codeBlock?.selectEnd()
+        },
+        { discrete: true }
+      )
+      const codePasteEvent = makePasteEvent('# 不要转换')
+      editor.dispatchCommand(PASTE_COMMAND, codePasteEvent)
+      expect(codePasteEvent.prevented).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+})
+
+describe('ImageNode markdown & URL safety', () => {
+  it('round-trips Markdown image syntax and width/alignment HTML attributes', () => {
+    expect(roundTripMarkdown('![架构图](https://example.com/arch.png)')).toContain(
+      '![架构图](https://example.com/arch.png)'
+    )
+    const resized = roundTripMarkdown('<img src="/media/logo.png" alt="Logo" width="420" data-align="center" />')
+    expect(resized).toContain('src="/media/logo.png"')
+    expect(resized).toContain('alt="Logo"')
+    expect(resized).toContain('width="420"')
+    expect(resized).toContain('data-align="center"')
+  })
+
+  it('sanitizeImageUrl allows safe images and base64 raster data, rejects scripts and svg data URLs', () => {
+    expect(sanitizeImageUrl('https://example.com/a.png')).toBe('https://example.com/a.png')
+    expect(sanitizeImageUrl('/media/a.png')).toBe('/media/a.png')
+    expect(sanitizeImageUrl('data:image/png;base64,iVBORw0KGgo=')).toBe('data:image/png;base64,iVBORw0KGgo=')
+    expect(sanitizeImageUrl('javascript:alert(1)')).toBeNull()
+    expect(sanitizeImageUrl('data:text/html,<script>alert(1)</script>')).toBeNull()
+    expect(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBeNull()
+    expect(sanitizeImageUrl('   ')).toBeNull()
+  })
+
+  it('drops unsafe image URLs during import instead of emitting executable links', () => {
+    const out = roundTripMarkdown('![x](javascript:alert(1))')
+    expect(out).not.toContain('javascript:')
+  })
+})
+
+describe('fidelity for ImageNode-supported syntax', () => {
+  it('treats standalone Markdown images and supported <img> tags as lossless', () => {
+    const clean = [
+      '![架构图](https://example.com/arch.png)',
+      '',
+      '<img src="/media/logo.png" alt="Logo" width="420" data-align="center" />',
+      '',
+      '![示例](/tmp/a.png)'
+    ].join('\n')
+    const report = detectLossyMarkdown(clean)
+    expect(report.findings.some(f => f.kind === 'image' || f.kind === 'raw_html')).toBe(false)
+  })
+
+  it('keeps inline images, titles, unsafe sources, and extra <img> attributes lossy', () => {
+    expect(detectLossyMarkdown('文字 ![图](a.png) 文字').findings.some(f => f.kind === 'image')).toBe(true)
+    expect(detectLossyMarkdown('![图](a.png "标题")').findings.some(f => f.kind === 'image')).toBe(true)
+    expect(detectLossyMarkdown('![图](javascript:alert(1))').findings.some(f => f.kind === 'image')).toBe(true)
+    const extraAttr = detectLossyMarkdown('<img src="a.png" onclick="alert(1)" />')
+    expect(extraAttr.findings.some(f => f.kind === 'raw_html')).toBe(true)
   })
 })

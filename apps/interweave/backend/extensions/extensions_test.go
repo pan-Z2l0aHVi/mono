@@ -40,7 +40,7 @@ func sampleBuiltinFS() fstest.MapFS {
 		"text-editor/manifest.json": &fstest.MapFile{
 			Data: []byte(`{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "文档编辑",
 				"version": "0.1.0",
 				"description": "在预览中直接编辑纯文本与 Markdown 文档",
@@ -68,7 +68,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	userDir := t.TempDir()
 
 	// 写入损坏的 state.json 与遗留临时文件，启动时应安全回退 disabled 并清理临时文件。
-	builtinStateDir := filepath.Join(userDir, "builtin.document-editor")
+	builtinStateDir := filepath.Join(userDir, "builtin.text-editor")
 	if err := os.MkdirAll(builtinStateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("len(List) = %d, want 2", len(list))
 	}
-	if list[0].Manifest.ID != "builtin.document-editor" || list[0].Source != SourceBuiltin || list[0].Enabled {
+	if list[0].Manifest.ID != "builtin.text-editor" || list[0].Source != SourceBuiltin || list[0].Enabled {
 		t.Fatalf("unexpected builtin state: %+v", list[0])
 	}
 	if list[1].Manifest.ID != "community.markdown-plus" || list[1].Source != SourceThirdParty || !list[1].Enabled {
@@ -135,7 +135,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	}
 
 	// 未安装的内置扩展不可直接 SetEnabled，必须先安装。
-	if err := svc.SetEnabled("builtin.document-editor", true); !errors.Is(err, ErrExtensionNotInstalled) {
+	if err := svc.SetEnabled("builtin.text-editor", true); !errors.Is(err, ErrExtensionNotInstalled) {
 		t.Fatalf("expected ErrExtensionNotInstalled for uninstalled builtin, got %v", err)
 	}
 
@@ -159,7 +159,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	}
 
 	// Invoke 校验未安装态与未配置 backend。
-	if _, err := svc.Invoke(context.Background(), "builtin.document-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
+	if _, err := svc.Invoke(context.Background(), "builtin.text-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
 		t.Fatalf("expected ErrExtensionDisabled, got %v", err)
 	}
 	if _, err := svc.Invoke(context.Background(), "community.markdown-plus", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrBackendNotFound) {
@@ -423,10 +423,10 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 		UserDir:           userDir,
 	})
 	builtinAssets := fstest.MapFS{
-		"builtin.document-editor/frontend/dist/preview.js": &fstest.MapFile{
+		"builtin.text-editor/frontend/dist/preview.js": &fstest.MapFile{
 			Data: []byte("export function mount() {}\n"),
 		},
-		"builtin.document-editor/logo.svg": &fstest.MapFile{
+		"builtin.text-editor/logo.svg": &fstest.MapFile{
 			Data: []byte("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\n"),
 		},
 	}
@@ -439,7 +439,7 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 	handler := NewAssetMiddleware(svc, builtinAssets, userDir)(next)
 
 	// 1. 正常内置资产。
-	req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.document-editor/frontend/dist/preview.js", nil)
+	req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.text-editor/frontend/dist/preview.js", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -453,7 +453,7 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 	}
 
 	// 1b. 正常内置 SVG logo 资产，必须带 CSP sandbox 与 nosniff。
-	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.document-editor/logo.svg", nil)
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.text-editor/logo.svg", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -624,7 +624,7 @@ func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
 		"text-editor/manifest.json": &fstest.MapFile{
 			Data: []byte(`{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"summary": "在预览中直接编辑纯文本，支持自动保存",
@@ -649,13 +649,13 @@ func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
 
 	userDir := t.TempDir()
 	// 模拟历史已安装的内置扩展（尚未携带 summary 与 locales）
-	legacyDir := filepath.Join(userDir, "builtin.document-editor")
+	legacyDir := filepath.Join(userDir, "builtin.text-editor")
 	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(legacyDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
-		"id": "builtin.document-editor",
+		"id": "builtin.text-editor",
 		"name": "纯文本编辑",
 		"version": "0.1.9",
 		"description": "旧版本描述",

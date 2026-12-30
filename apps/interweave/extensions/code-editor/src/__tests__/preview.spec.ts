@@ -1,7 +1,7 @@
 import '@greypan/web-ui'
 
+import { redo, undo } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
-import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { EXTENSION_THEME_TOKENS, MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -85,7 +85,7 @@ afterEach(() => {
 })
 
 describe('builtin.code-editor preview UI & lifecycle', () => {
-  it('mounts CodeMirror 6 with line numbers, language badge, reset icon, and supports undo/redo/revert', async () => {
+  it('mounts chromeless CodeMirror 6 with line numbers and keyboard undo/redo, without top toolbar', async () => {
     const host = makeHost()
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -96,17 +96,10 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     const root = container.querySelector<HTMLElement>('[data-extension-id="builtin.code-editor"]')!
     expect(root).not.toBeNull()
     expect(root.className).not.toContain('bg-(--wui-color-surface)')
-    expect(root.querySelector('[data-language-badge]')?.textContent?.trim()).toBe('typescript')
+    expect(root.querySelector('[data-language-badge]')).toBeNull()
+    expect(root.querySelector('[data-action]')).toBeNull()
+    expect(root.querySelector('[data-save-status-slot]')).toBeNull()
     expect(root.querySelector('.cm-lineNumbers')).not.toBeNull()
-
-    const undoBtn = root.querySelector<HTMLElement>('[data-action="undo"]')!
-    const redoBtn = root.querySelector<HTMLElement>('[data-action="redo"]')!
-    const revertBtn = root.querySelector<HTMLElement>('[data-action="revert"]')!
-    const revertIcon = root.querySelector<HTMLElement & { icon?: unknown }>('[data-action="revert"] web-ui-icon')!
-    expect(revertIcon.icon).toBe(radixIconsReset)
-    expect(undoBtn.hasAttribute('disabled')).toBe(true)
-    expect(redoBtn.hasAttribute('disabled')).toBe(true)
-    expect(revertBtn.hasAttribute('disabled')).toBe(true)
 
     const view = getEditorView(root)
     expect(view.root).toBe(document)
@@ -114,46 +107,19 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
 
     replaceDoc(view, 'const greet = "world"\n')
     await flushMicrotasks()
-    expect(undoBtn.hasAttribute('disabled')).toBe(false)
-    expect(revertBtn.hasAttribute('disabled')).toBe(false)
-
-    // Undo
-    undoBtn.click()
+    undo(view)
     await flushMicrotasks()
     expect(view.state.doc.toString()).toBe('const greet = "hello"\n')
-    expect(redoBtn.hasAttribute('disabled')).toBe(false)
-
-    // Redo
-    redoBtn.click()
-    await flushMicrotasks()
-    expect(view.state.doc.toString()).toBe('const greet = "world"\n')
-
-    // Revert to initial (and revert itself is undoable)
-    revertBtn.click()
-    await flushMicrotasks()
-    expect(view.state.doc.toString()).toBe('const greet = "hello"\n')
-    expect(revertBtn.hasAttribute('disabled')).toBe(true)
-    expect(undoBtn.hasAttribute('disabled')).toBe(false)
-
-    undoBtn.click()
+    redo(view)
     await flushMicrotasks()
     expect(view.state.doc.toString()).toBe('const greet = "world"\n')
 
     app.unmount()
   })
 
-  it('keeps save status stable without flicker on fast saves and shows saving indicator only on slow saves', async () => {
+  it('auto-saves after debounce without any toolbar and reports dirty state through host.setDirty', async () => {
     vi.useFakeTimers()
-
-    let resolveWrite: ((result: { revision: string; sizeBytes: number }) => void) | null = null
-    let writeCount = 0
-    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => {
-      writeCount += 1
-      if (writeCount === 1) return { revision: 'rev-fast', sizeBytes: 15 }
-      return new Promise(resolve => {
-        resolveWrite = resolve
-      })
-    })
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-2', sizeBytes: 15 }))
     const host = makeHost({
       fs: {
         readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
@@ -172,37 +138,16 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     app.mount(container)
     await flushMicrotasks()
 
-    const statusSlot = container.querySelector('[data-save-status-slot]')!
-    expect(statusSlot.querySelector('[data-save-status="saved"]')?.textContent?.trim()).toBe('已保存')
-
     const view = getEditorView(container)
     replaceDoc(view, 'const n = 2')
     await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="unsaved"]')?.textContent?.trim()).toBe('未保存')
-    expect(statusSlot.querySelector('[data-save-status="saving"]')).toBeNull()
+    expect(host.setDirty).toHaveBeenLastCalledWith(true)
+    expect(writeText).not.toHaveBeenCalled()
 
-    // Fast save finishes before 180ms indicator threshold
     await vi.advanceTimersByTimeAsync(300)
     await flushMicrotasks()
     expect(writeText).toHaveBeenCalledTimes(1)
-    expect(statusSlot.querySelector('[data-save-status="saved"]')?.textContent?.trim()).toBe('已保存')
-    expect(statusSlot.querySelector('[data-save-status="saving"]')).toBeNull()
-
-    // Slow save shows indicator only after 180ms
-    replaceDoc(view, 'const n = 3')
-    await flushMicrotasks()
-    await vi.advanceTimersByTimeAsync(300)
-    await flushMicrotasks()
-    expect(writeText).toHaveBeenCalledTimes(2)
-    expect(statusSlot.querySelector('[data-save-status="saving"]')).toBeNull()
-
-    await vi.advanceTimersByTimeAsync(180)
-    await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="saving"]')?.textContent?.trim()).toBe('保存中…')
-
-    resolveWrite!({ revision: 'rev-slow', sizeBytes: 11 })
-    await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="saved"]')?.textContent?.trim()).toBe('已保存')
+    expect(host.setDirty).toHaveBeenLastCalledWith(false)
 
     app.unmount()
   })
@@ -230,15 +175,13 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     app.mount(container)
     await flushMicrotasks()
 
-    const statusSlot = container.querySelector('[data-save-status-slot]')!
     const view = getEditorView(container)
 
-    // Read-only salvage state cancels autosave and displays honest status
+    // Read-only salvage state cancels autosave
     replaceDoc(view, 'unsaved edit')
     await flushMicrotasks()
     activeHost.value = { ...activeHost.value, readonly: true }
     await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="readonly-unsaved"]')?.textContent?.trim()).toBe('只读 · 未保存')
     await vi.advanceTimersByTimeAsync(500)
     expect(writeText).not.toHaveBeenCalled()
 
@@ -250,7 +193,6 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushMicrotasks()
     expect(container.querySelector('[data-conflict-banner="true"]')).not.toBeNull()
-    expect(statusSlot.querySelector('[data-save-status="conflict"]')?.textContent?.trim()).toBe('已暂停')
 
     // Reload clears conflict and loads fresh content
     mode = 'error'
@@ -264,13 +206,14 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(300)
     await flushMicrotasks()
-    const retryBtn = statusSlot.querySelector<HTMLElement>('[data-action="retry-save"]')
+    const retryBtn = container.querySelector<HTMLElement>('[data-action="retry-save"]')
     expect(retryBtn).not.toBeNull()
 
     mode = 'ok'
     retryBtn!.click()
     await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="saved"]')?.textContent?.trim()).toBe('已保存')
+    expect(container.querySelector('[data-conflict-banner="true"]')).toBeNull()
+    expect(container.querySelector('[data-action="retry-save"]')).toBeNull()
 
     app.unmount()
   })
@@ -528,6 +471,7 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
   })
 
   it('resets saving and composing flags when switching resources mid-flight', async () => {
+    vi.useFakeTimers()
     let resolveFirstWrite: ((result: { revision: string; sizeBytes: number }) => void) | null = null
     let readCall = 0
     const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => {
@@ -574,6 +518,7 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     replaceDoc(view, 'const a = 2\n')
     await flushMicrotasks()
     const inFlightFlush = editorRef.value!.flush()
+    await vi.advanceTimersByTimeAsync(350)
     await flushMicrotasks()
 
     // Enter IME composition and immediately switch resource while writeText is still in flight.
@@ -587,13 +532,12 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     await inFlightFlush
     await flushMicrotasks()
 
-    const statusSlot = container.querySelector('[data-save-status-slot]')!
-    expect(statusSlot.querySelector('[data-save-status="saved"]')?.textContent?.trim()).toBe('已保存')
-
     // Subsequent edits on the new resource must NOT stay trapped by stale isComposing=true.
     replaceDoc(getEditorView(container), 'const b = 3\n')
     await flushMicrotasks()
-    expect(statusSlot.querySelector('[data-save-status="unsaved"]')?.textContent?.trim()).toBe('未保存')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushMicrotasks()
+    expect(writeText).toHaveBeenCalledTimes(2)
 
     app.unmount()
   })

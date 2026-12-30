@@ -44,6 +44,7 @@ export type BlockKind =
   | 'code'
   | 'hr'
   | 'table'
+  | 'image'
   | 'web-component'
 
 export function $getTopLevelBlock(node: LexicalNode | null | undefined): LexicalNode | null {
@@ -198,6 +199,17 @@ export function insertParagraphAfterBlock(editor: LexicalEditor, nodeKey: string
     () => {
       const target = $getNodeByKey(nodeKey)
       const root = $getRoot()
+      // 若当前块本身已是空段落，直接复用当前行并写入 trigger，避免点击「+」后多换一行。
+      if (target && target.getParent() === root && $isParagraphNode(target) && target.getTextContent().length === 0) {
+        target.selectEnd()
+        if (initialText) {
+          const sel = $getSelection()
+          if ($isRangeSelection(sel)) {
+            sel.insertText(initialText)
+          }
+        }
+        return
+      }
       const p = $createParagraphNode()
       if (target && target.getParent() === root) {
         target.insertAfter(p)

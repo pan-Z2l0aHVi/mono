@@ -553,8 +553,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
     }
   }
 
-  async function chooseExtensionPackage(): Promise<string | null> {
-    return getRuntime().chooseExtensionPackage()
+  async function chooseExtensionPackages(): Promise<string[]> {
+    return getRuntime().chooseExtensionPackages()
   }
 
   async function importPackage(zipPath: string, overwrite = false, expectedId = ''): Promise<ImportExtensionResult> {
@@ -615,7 +615,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
     checkUpdates,
     updateBuiltin,
     uninstall,
-    chooseExtensionPackage,
+    chooseExtensionPackages,
     importPackage,
     setRuntimeForTest
   }

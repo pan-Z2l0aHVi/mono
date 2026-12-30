@@ -102,8 +102,7 @@ function mountCodeSession(code: string, location = '/tmp/sample.ts') {
         session.state.value.kind === 'code' && session.state.value.status === 'ready'
           ? h(PreviewCode, {
               code: session.state.value.code,
-              highlightedHtml: session.state.value.highlightedHtml,
-              overHighlightLimit: session.state.value.overHighlightLimit
+              highlightedHtml: session.state.value.highlightedHtml
             })
           : null
     }
@@ -218,12 +217,13 @@ describe('PreviewCode（浏览器）', () => {
     }
   })
 
-  it('超过输入上限退回纯文本并提示，不进着色器', async () => {
+  it('超过输入上限直接退回纯文本，不进着色器且无提示条', async () => {
     const big = Array.from({ length: 5200 }, (_, index) => `const value${index} = ${index};`).join('\n')
     const mounted = mountCodeSession(big, '/tmp/big.ts')
     try {
-      await waitFor(() => mounted.host.textContent?.includes('文件过大') ?? false, '未出现纯文本提示')
+      await waitFor(() => !!mounted.host.querySelector('pre'), '未渲染纯文本')
       expect(mounted.host.querySelector('[data-code]')).toBeNull()
+      expect(mounted.host.querySelector('[role="status"]')).toBeNull()
       expect(mounted.host.querySelector('pre')).toBeTruthy()
     } finally {
       mounted.unmount()

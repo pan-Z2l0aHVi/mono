@@ -469,6 +469,7 @@ func run() error {
 	extUserDir := extensionsDir()
 	extOpts := extensions.ServiceOptions{
 		BuiltinManifestFS: builtinManifestSubFS(),
+		BuiltinAssetsFS:   builtinExtensionAssetsSubFS(),
 		UserDir:           extUserDir,
 		Proxy:             nativeService.SystemProxy,
 		EventEmitter: func(name string, data any) {

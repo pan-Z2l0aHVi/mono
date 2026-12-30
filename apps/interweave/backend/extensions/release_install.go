@@ -1139,6 +1139,7 @@ func (s *Service) installOrUpdateBuiltin(ctx context.Context, id string, isUpdat
 		Source:    SourceBuiltin,
 		Installed: true,
 		Enabled:   targetEnabled,
+		SizeBytes: dirSizeBytes(targetDir),
 	}
 	s.states[id] = installed
 	s.revision++

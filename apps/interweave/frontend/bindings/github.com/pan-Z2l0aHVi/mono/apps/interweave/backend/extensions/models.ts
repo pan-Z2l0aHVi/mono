@@ -83,6 +83,7 @@ export class ExtensionState {
     "source": Source;
     "installed": boolean;
     "enabled": boolean;
+    "sizeBytes"?: number;
 
     /** Creates a new ExtensionState instance. */
     constructor($$source: Partial<ExtensionState> = {}) {

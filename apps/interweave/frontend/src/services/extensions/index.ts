@@ -105,7 +105,7 @@ export interface ExtensionsRuntime {
   checkUpdates(): Promise<ExtensionUpdateInfo[]>
   updateBuiltin(id: string): Promise<UpdateExtensionResult>
   uninstall(id: string): Promise<void>
-  chooseExtensionPackage(): Promise<string | null>
+  chooseExtensionPackages(): Promise<string[]>
   importPackage(zipPath: string, overwrite?: boolean, expectedId?: string): Promise<ImportExtensionResult>
   invoke<T = unknown>(extensionId: string, action: string, payload?: unknown): Promise<T>
   readResourceText(resourceId: string, sourceId?: string): Promise<ResourceTextDocument>
@@ -158,11 +158,13 @@ function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
 function normalizeState(dto: ExtensionStateDTO): ExtensionState {
   const source: ExtensionSource = dto.source === 'third-party' ? 'third-party' : 'builtin'
   const installed = Boolean(dto.installed)
+  const rawSize = Number((dto as ExtensionStateDTO & { sizeBytes?: number }).sizeBytes ?? 0)
   return {
     manifest: normalizeManifest(dto.manifest),
     source,
     installed,
-    enabled: installed && Boolean(dto.enabled)
+    enabled: installed && Boolean(dto.enabled),
+    sizeBytes: Number.isFinite(rawSize) && rawSize > 0 ? rawSize : undefined
   }
 }
 
@@ -248,7 +250,7 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
     await ExtensionsService.Uninstall(id)
   }
 
-  async chooseExtensionPackage(): Promise<string | null> {
+  async chooseExtensionPackages(): Promise<string[]> {
     if (!this.isAvailable) {
       throw new Error('Extensions runtime is unavailable')
     }
@@ -256,15 +258,13 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
       Title: '选择扩展包 (.zip)',
       CanChooseFiles: true,
       CanChooseDirectories: false,
-      AllowsMultipleSelection: false,
+      AllowsMultipleSelection: true,
       Filters: [{ DisplayName: '扩展包 (*.zip)', Pattern: '*.zip' }]
     })
     if (Array.isArray(selected)) {
-      const first = selected[0]?.trim()
-      return first || null
+      return selected.map(item => item?.trim() ?? '').filter(Boolean)
     }
-    const trimmed = typeof selected === 'string' ? selected.trim() : ''
-    return trimmed || null
+    return []
   }
 
   async importPackage(zipPath: string, overwrite = false, expectedId = ''): Promise<ImportExtensionResult> {
