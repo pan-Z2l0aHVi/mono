@@ -2568,11 +2568,6 @@ msgstr "已安装「{0}」"
 
 #. 0: localizedText(item.manifest).name
 #: src/pages/extensions/index.vue
-msgid "「{0}」检查更新功能即将支持"
-msgstr "「{0}」检查更新功能即将支持"
-
-#. 0: localizedText(item.manifest).name
-#: src/pages/extensions/index.vue
 msgid "「{0}」导出扩展包功能即将支持"
 msgstr "「{0}」导出扩展包功能即将支持"
 
@@ -2599,6 +2594,7 @@ msgid "安装"
 msgstr "安装"
 
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "更新"
 msgstr "更新"
@@ -3495,10 +3491,6 @@ msgid "标签匹配"
 msgstr "标签匹配"
 
 #: src/pages/extensions/index.vue
-msgid "检查更新功能即将支持"
-msgstr "检查更新功能即将支持"
-
-#: src/pages/extensions/index.vue
 msgid "更新全部"
 msgstr "更新全部"
 
@@ -3548,3 +3540,63 @@ msgstr "订阅地址"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "受保护标签，留空自动生成"
 msgstr "受保护标签，留空自动生成"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "更新中"
+msgstr "更新中"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "正在更新…"
+msgstr "正在更新…"
+
+#: src/pages/extensions/index.vue
+msgid "更新扩展失败："
+msgstr "更新扩展失败："
+
+#. 0: displayName; 1: result.extension.manifest.version
+#: src/pages/extensions/index.vue
+msgid "已将「{0}」更新至 v{1}"
+msgstr "已将「{0}」更新至 v{1}"
+
+#. 0: displayName
+#: src/pages/extensions/index.vue
+msgid "「{0}」已是最新版本"
+msgstr "「{0}」已是最新版本"
+
+#: src/pages/extensions/index.vue
+#: src/pages/extensions/index.vue
+msgid "当前运行环境不支持检查扩展更新"
+msgstr "当前运行环境不支持检查扩展更新"
+
+#: src/pages/extensions/index.vue
+#: src/pages/extensions/index.vue
+msgid "所有内置扩展已是最新版本"
+msgstr "所有内置扩展已是最新版本"
+
+#. 0: updatedCount
+#: src/pages/extensions/index.vue
+msgid "已更新 {0} 个扩展"
+msgstr "已更新 {0} 个扩展"
+
+#. 0: failedCount
+#: src/pages/extensions/index.vue
+msgid "{0} 个失败"
+msgstr "{0} 个失败"
+
+#. 0: skippedDirtyCount
+#: src/pages/extensions/index.vue
+msgid "{0} 个因有未保存编辑已跳过"
+msgstr "{0} 个因有未保存编辑已跳过"
+
+#. 0: pendingUpdateExtension ? localizedText(pendingUpdateExtension.manifest).name \\: ''
+#: src/pages/extensions/index.vue
+msgid "更新「{0}」？"
+msgstr "更新「{0}」？"
+
+#: src/pages/extensions/index.vue
+msgid "当前该扩展存在未保存的编辑内容，更新后将重新加载，是否继续？"
+msgstr "当前该扩展存在未保存的编辑内容，更新后将重新加载，是否继续？"
+
+#: src/pages/extensions/index.vue
+msgid "继续更新"
+msgstr "继续更新"

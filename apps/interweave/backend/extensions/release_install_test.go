@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -555,3 +556,487 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		}
 	})
 }
+
+func sha256HexBytes(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
+	t.Run("isAllowedURL and validateReleaseIndexBaseURL enforce https, no userinfo, port 443", func(t *testing.T) {
+		d := newReleaseDownloader(releaseDownloaderOptions{AllowCustomHost: false})
+		allowed := []string{
+			"https://cdn.greypan.com/extensions/index.json",
+			"https://cdn.greypan.com:443/extensions/a/v1.0.0/a-v1.0.0.zip",
+			"https://api.github.com/repos/pan-Z2l0aHVi/mono/releases",
+			"https://objects.githubusercontent.com/file.zip",
+		}
+		for _, u := range allowed {
+			if err := d.isAllowedURL(u); err != nil {
+				t.Fatalf("expected %q to be allowed, got %v", u, err)
+			}
+		}
+		rejected := []string{
+			"http://cdn.greypan.com/extensions/index.json",
+			"https://user:pass@cdn.greypan.com/extensions/index.json",
+			"https://cdn.greypan.com:8443/extensions/index.json",
+			"https://evil.example.com/extensions/index.json",
+		}
+		for _, u := range rejected {
+			if err := d.isAllowedURL(u); err == nil {
+				t.Fatalf("expected %q to be rejected", u)
+			}
+		}
+		if _, _, err := validateReleaseIndexBaseURL("http://evil.example:8080", false); err == nil {
+			t.Fatal("expected invalid index base url to be rejected")
+		}
+	})
+
+	t.Run("CheckUpdates and UpdateBuiltin use R2 first, normalize uppercase sha256, preserve disabled state, and emit update events", func(t *testing.T) {
+		userDir := t.TempDir()
+		extDir := filepath.Join(userDir, "builtin.document-editor")
+		if err := os.MkdirAll(extDir, 0o750); err != nil {
+			t.Fatalf("mkdir extDir: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
+			"schemaVersion": 1,
+			"id": "builtin.document-editor",
+			"name": "纯文本编辑",
+			"version": "0.1.0",
+			"description": "old version",
+			"logo": "./logo.svg",
+			"connectivity": "offline"
+		}`), 0o600); err != nil {
+			t.Fatalf("write old manifest: %v", err)
+		}
+		// 显式置为禁用态，验证更新后不会被静默重新启用。
+		if err := writeEnabledState(userDir, "builtin.document-editor", false); err != nil {
+			t.Fatalf("write state.json: %v", err)
+		}
+		// 安装一个第三方扩展，验证 CheckUpdates 不会包含它。
+		thirdPartyDir := filepath.Join(userDir, "thirdparty.sample")
+		if err := os.MkdirAll(thirdPartyDir, 0o750); err != nil {
+			t.Fatalf("mkdir thirdPartyDir: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(thirdPartyDir, "manifest.json"), []byte(`{
+			"schemaVersion": 1,
+			"id": "thirdparty.sample",
+			"name": "三方扩展",
+			"version": "0.1.0",
+			"description": "third party",
+			"connectivity": "offline"
+		}`), 0o600); err != nil {
+			t.Fatalf("write third-party manifest: %v", err)
+		}
+
+		zipV2 := buildExtensionZipBytes(t, map[string]string{
+			"manifest.json": `{
+				"schemaVersion": 1,
+				"id": "builtin.document-editor",
+				"name": "纯文本编辑",
+				"version": "0.2.0",
+				"description": "new version",
+				"logo": "./logo.svg",
+				"connectivity": "offline"
+			}`,
+			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+		}, true)
+		upperSHA := strings.ToUpper(sha256HexBytes(zipV2))
+
+		var githubHits int
+		var srv *httptest.Server
+		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/extensions/index.json":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"schemaVersion": 1,
+					"updatedAt":     "2026-12-30T00:00:00Z",
+					"extensions": map[string]any{
+						"builtin.document-editor": map[string]any{
+							"id":            "builtin.document-editor",
+							"hasBackend":    false,
+							"latestVersion": "0.2.0",
+							"versions": map[string]any{
+								"0.2.0": map[string]any{
+									"version":    "0.2.0",
+									"releaseUrl": "https://github.com/pan-Z2l0aHVi/mono/releases/tag/ext%2Fbuiltin.document-editor%2Fv0.2.0",
+									"assets": map[string]any{
+										"universal": map[string]any{
+											"name":        "builtin.document-editor-v0.2.0.zip",
+											"downloadUrl": srv.URL + "/dl/v2.zip",
+											"sizeBytes":   len(zipV2),
+											"sha256":      upperSHA,
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+			case "/dl/v2.zip":
+				_, _ = w.Write(zipV2)
+			case "/repos/pan-Z2l0aHVi/mono/releases":
+				githubHits++
+				http.Error(w, "should not hit github", http.StatusInternalServerError)
+			}
+		}))
+		defer srv.Close()
+
+		var mu sync.Mutex
+		var events []ExtensionEvent
+		svc := NewService(ServiceOptions{
+			BuiltinManifestFS:    makeBuiltinTestFS(),
+			UserDir:              userDir,
+			ReleasesIndexBaseURL: srv.URL,
+			ReleasesAPIBaseURL:   srv.URL,
+			AllowCustomHost:      true,
+			EventEmitter: func(name string, data any) {
+				if name != EventName {
+					return
+				}
+				if ev, ok := data.(ExtensionEvent); ok {
+					mu.Lock()
+					events = append(events, ev)
+					mu.Unlock()
+				}
+			},
+		})
+
+		updates, err := svc.CheckUpdates(context.Background())
+		if err != nil {
+			t.Fatalf("CheckUpdates failed: %v", err)
+		}
+		if len(updates) != 1 || updates[0].ID != "builtin.document-editor" || !updates[0].HasUpdate || updates[0].LatestVersion != "0.2.0" || updates[0].Source != "r2" {
+			t.Fatalf("unexpected updates: %+v", updates)
+		}
+		if githubHits != 0 {
+			t.Fatalf("expected 0 github hits when R2 succeeded, got %d", githubHits)
+		}
+
+		res, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		if err != nil {
+			t.Fatalf("UpdateBuiltin failed: %v", err)
+		}
+		if !res.Updated || res.PreviousVersion != "0.1.0" || res.Extension.Manifest.Version != "0.2.0" {
+			t.Fatalf("unexpected update result: %+v", res)
+		}
+		if res.Extension.Enabled {
+			t.Fatal("expected UpdateBuiltin to preserve disabled state (enabled=false)")
+		}
+
+		// 再次调用 UpdateBuiltin 应幂等返回 Updated=false，不重复下载或报错。
+		res2, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		if err != nil {
+			t.Fatalf("second UpdateBuiltin failed: %v", err)
+		}
+		if res2.Updated {
+			t.Fatalf("expected second UpdateBuiltin to be no-op Updated=false, got %+v", res2)
+		}
+
+		var sawUpdateProgress, sawUpdatedEvent bool
+		for _, ev := range events {
+			if ev.Action == "install_progress" {
+				if p, ok := ev.Payload.(InstallProgressPayload); ok && p.Phase == "update" {
+					sawUpdateProgress = true
+				}
+			}
+			if ev.Action == "updated" {
+				sawUpdatedEvent = true
+			}
+		}
+		if !sawUpdateProgress || !sawUpdatedEvent {
+			t.Fatalf("expected update progress (phase=update) and updated event, got %+v", events)
+		}
+	})
+
+	t.Run("R2 invalid sha256 and download 404 both fall back to GitHub Releases", func(t *testing.T) {
+		userDir := t.TempDir()
+		extDir := filepath.Join(userDir, "builtin.document-editor")
+		if err := os.MkdirAll(extDir, 0o750); err != nil {
+			t.Fatalf("mkdir extDir: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
+			"schemaVersion": 1,
+			"id": "builtin.document-editor",
+			"name": "纯文本编辑",
+			"version": "0.1.0",
+			"description": "old",
+			"logo": "./logo.svg",
+			"connectivity": "offline"
+		}`), 0o600); err != nil {
+			t.Fatalf("write manifest: %v", err)
+		}
+
+		zipV2 := buildExtensionZipBytes(t, map[string]string{
+			"manifest.json": `{
+				"schemaVersion": 1,
+				"id": "builtin.document-editor",
+				"name": "纯文本编辑",
+				"version": "0.2.0",
+				"description": "from github",
+				"logo": "./logo.svg",
+				"connectivity": "offline"
+			}`,
+			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+		}, true)
+		validSHA := sha256HexBytes(zipV2)
+
+		var mode string
+		var srv *httptest.Server
+		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/extensions/index.json":
+				sha := "not-a-sha256"
+				dlURL := srv.URL + "/dl/r2-missing.zip"
+				if mode == "download404" {
+					sha = validSHA
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"schemaVersion": 1,
+					"extensions": map[string]any{
+						"builtin.document-editor": map[string]any{
+							"id":            "builtin.document-editor",
+							"hasBackend":    false,
+							"latestVersion": "0.2.0",
+							"versions": map[string]any{
+								"0.2.0": map[string]any{
+									"version": "0.2.0",
+									"assets": map[string]any{
+										"universal": map[string]any{
+											"name":        "builtin.document-editor-v0.2.0.zip",
+											"downloadUrl": dlURL,
+											"sizeBytes":   len(zipV2),
+											"sha256":      sha,
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+			case "/dl/r2-missing.zip":
+				http.NotFound(w, r)
+			case "/repos/pan-Z2l0aHVi/mono/releases":
+				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
+					{
+						TagName: "ext/builtin.document-editor/v0.2.0",
+						Assets: []githubReleaseAsset{
+							{
+								Name:               "builtin.document-editor-v0.2.0.zip",
+								Size:               int64(len(zipV2)),
+								BrowserDownloadURL: srv.URL + "/dl/gh.zip",
+							},
+						},
+					},
+				})
+			case "/dl/gh.zip":
+				_, _ = w.Write(zipV2)
+			}
+		}))
+		defer srv.Close()
+
+		svc := NewService(ServiceOptions{
+			BuiltinManifestFS:    makeBuiltinTestFS(),
+			UserDir:              userDir,
+			ReleasesIndexBaseURL: srv.URL,
+			ReleasesAPIBaseURL:   srv.URL,
+			AllowCustomHost:      true,
+		})
+
+		mode = "badsha"
+		updates, err := svc.CheckUpdates(context.Background())
+		if err != nil {
+			t.Fatalf("CheckUpdates badsha fallback failed: %v", err)
+		}
+		if len(updates) != 1 || updates[0].Source != "github" {
+			t.Fatalf("expected github fallback on bad sha256, got %+v", updates)
+		}
+
+		mode = "download404"
+		res, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		if err != nil {
+			t.Fatalf("UpdateBuiltin download404 fallback failed: %v", err)
+		}
+		if !res.Updated || res.Extension.Manifest.Description != "from github" {
+			t.Fatalf("expected github download fallback, got %+v", res)
+		}
+	})
+
+	t.Run("CheckUpdates supports partial success and shares single GitHub pagination pass", func(t *testing.T) {
+		builtinFS := fstest.MapFS{
+			"ext-a/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-a","name":"A","version":"0.1.0","description":"a","connectivity":"offline"}`)},
+			"ext-b/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-b","name":"B","version":"0.1.0","description":"b","connectivity":"offline"}`)},
+		}
+		userDir := t.TempDir()
+		for _, id := range []string{"builtin.ext-a", "builtin.ext-b"} {
+			dir := filepath.Join(userDir, id)
+			if err := os.MkdirAll(dir, 0o750); err != nil {
+				t.Fatalf("mkdir %s: %v", id, err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(fmt.Sprintf(`{"schemaVersion":1,"id":%q,"name":%q,"version":"0.1.0","description":"d","connectivity":"offline"}`, id, id)), 0o600); err != nil {
+				t.Fatalf("write manifest %s: %v", id, err)
+			}
+		}
+
+		var ghListHits int
+		var srv *httptest.Server
+		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/extensions/index.json":
+				http.Error(w, "down", http.StatusBadGateway)
+			case "/repos/pan-Z2l0aHVi/mono/releases":
+				ghListHits++
+				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
+					{
+						TagName: "ext/builtin.ext-a/v0.2.0",
+						Assets: []githubReleaseAsset{
+							{Name: "builtin.ext-a-v0.2.0.zip", Size: 100, BrowserDownloadURL: srv.URL + "/dl/a.zip"},
+						},
+					},
+				})
+			}
+		}))
+		defer srv.Close()
+
+		svc := NewService(ServiceOptions{
+			BuiltinManifestFS:    builtinFS,
+			UserDir:              userDir,
+			ReleasesIndexBaseURL: srv.URL,
+			ReleasesAPIBaseURL:   srv.URL,
+			AllowCustomHost:      true,
+		})
+
+		updates, err := svc.CheckUpdates(context.Background())
+		if err != nil {
+			t.Fatalf("expected partial success, got error: %v", err)
+		}
+		if len(updates) != 1 || updates[0].ID != "builtin.ext-a" || updates[0].LatestVersion != "0.2.0" {
+			t.Fatalf("unexpected partial updates: %+v", updates)
+		}
+		if ghListHits != 1 {
+			t.Fatalf("expected exactly 1 GitHub releases list call, got %d", ghListHits)
+		}
+	})
+
+	t.Run("R2 backend platform matching, schema/size/hash failures fall back, failed update preserves old dir, and cancelled ctx does not fall back", func(t *testing.T) {
+		userDir := t.TempDir()
+		extDir := filepath.Join(userDir, "builtin.document-editor")
+		if err := os.MkdirAll(extDir, 0o750); err != nil {
+			t.Fatalf("mkdir extDir: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
+			"schemaVersion": 1,
+			"id": "builtin.document-editor",
+			"name": "纯文本编辑",
+			"version": "0.1.0",
+			"description": "original",
+			"logo": "./logo.svg",
+			"connectivity": "offline"
+		}`), 0o600); err != nil {
+			t.Fatalf("write manifest: %v", err)
+		}
+
+		// 1. hasBackend=true 必须精确匹配 <goos>-<goarch>
+		d := newReleaseDownloader(releaseDownloaderOptions{
+			GOOS:            "darwin",
+			GOARCH:          "arm64",
+			IndexBaseURL:    "https://cdn.greypan.com",
+			AllowCustomHost: false,
+		})
+		validHash := strings.Repeat("a", 64)
+		rel, err := d.resolveReleaseFromR2Index(&r2ExtensionsIndexDTO{
+			SchemaVersion: 1,
+			Extensions: map[string]r2ExtensionCatalogDTO{
+				"builtin.document-editor": {
+					ID:            "builtin.document-editor",
+					HasBackend:    true,
+					LatestVersion: stringPtr("0.2.0"),
+					Versions: map[string]r2ExtensionVersionDTO{
+						"0.2.0": {
+							Version: "0.2.0",
+							Assets: map[string]r2ExtAssetDTO{
+								"darwin-arm64": {
+									Name:        "builtin.document-editor-v0.2.0-darwin-arm64.zip",
+									DownloadURL: "https://cdn.greypan.com/ext.zip",
+									SizeBytes:   123,
+									SHA256:      validHash,
+								},
+							},
+						},
+					},
+				},
+			},
+		}, "builtin.document-editor")
+		if err != nil || rel.asset.Name != "builtin.document-editor-v0.2.0-darwin-arm64.zip" {
+			t.Fatalf("expected darwin-arm64 match, got rel=%+v err=%v", rel, err)
+		}
+		if _, err := d.resolveReleaseFromR2Index(&r2ExtensionsIndexDTO{
+			SchemaVersion: 1,
+			Extensions: map[string]r2ExtensionCatalogDTO{
+				"builtin.document-editor": {
+					ID:            "builtin.document-editor",
+					HasBackend:    false,
+					LatestVersion: stringPtr("0.2.0"),
+					Versions: map[string]r2ExtensionVersionDTO{
+						"0.2.0": {
+							Version: "0.2.0",
+							Assets: map[string]r2ExtAssetDTO{
+								"universal": {
+									Name:        "builtin.document-editor-v0.2.0.zip",
+									DownloadURL: "https://cdn.greypan.com/ext.zip",
+									SizeBytes:   maxZipFileBytes + 1,
+									SHA256:      validHash,
+								},
+							},
+						},
+					},
+				},
+			},
+		}, "builtin.document-editor"); !errors.Is(err, ErrPackageTooLarge) {
+			t.Fatalf("expected ErrPackageTooLarge for oversized R2 asset, got %v", err)
+		}
+
+		// 2. 更新校验失败时不得破坏原目录；已取消 ctx 不得发起 GitHub 回退
+		var ghHits int
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/extensions/index.json":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"schemaVersion": 99,
+					"extensions":    map[string]any{},
+				})
+			case "/repos/pan-Z2l0aHVi/mono/releases":
+				ghHits++
+				http.Error(w, "gh down", http.StatusBadGateway)
+			}
+		}))
+		defer srv.Close()
+
+		svc := NewService(ServiceOptions{
+			BuiltinManifestFS:    makeBuiltinTestFS(),
+			UserDir:              userDir,
+			ReleasesIndexBaseURL: srv.URL,
+			ReleasesAPIBaseURL:   srv.URL,
+			AllowCustomHost:      true,
+		})
+		if _, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor"); err == nil {
+			t.Fatal("expected UpdateBuiltin to fail when both R2 and GitHub fail")
+		}
+		rawManifest, readErr := os.ReadFile(filepath.Join(extDir, "manifest.json"))
+		if readErr != nil || !strings.Contains(string(rawManifest), `"original"`) {
+			t.Fatalf("expected original manifest preserved after failed update, err=%v content=%s", readErr, string(rawManifest))
+		}
+
+		beforeHits := ghHits
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := svc.CheckUpdates(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
+		}
+		if ghHits != beforeHits {
+			t.Fatalf("expected no GitHub fallback after context cancellation, before=%d after=%d", beforeHits, ghHits)
+		}
+	})
+}
+
+func stringPtr(s string) *string { return &s }

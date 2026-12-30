@@ -61,6 +61,23 @@ export interface ExtensionInstallProgressPayload {
   downloaded: number
   total: number
   percent: number
+  phase?: 'install' | 'update'
+}
+
+export interface ExtensionUpdateInfo {
+  id: string
+  currentVersion: string
+  latestVersion: string
+  hasUpdate: boolean
+  sizeBytes?: number
+  releaseUrl?: string
+  source?: string
+}
+
+export interface UpdateExtensionResult {
+  extension: ExtensionState
+  updated: boolean
+  previousVersion: string
 }
 
 export interface ExtensionUninstalledPayload {
@@ -85,6 +102,8 @@ export interface ExtensionsRuntime {
   list(): Promise<ExtensionState[]>
   setEnabled(id: string, enabled: boolean): Promise<void>
   installBuiltin(id: string): Promise<ExtensionState>
+  checkUpdates(): Promise<ExtensionUpdateInfo[]>
+  updateBuiltin(id: string): Promise<UpdateExtensionResult>
   uninstall(id: string): Promise<void>
   chooseExtensionPackage(): Promise<string | null>
   importPackage(zipPath: string, overwrite?: boolean, expectedId?: string): Promise<ImportExtensionResult>
@@ -194,6 +213,32 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
     }
     const dto = await ExtensionsService.InstallBuiltin(id)
     return normalizeState(dto)
+  }
+
+  async checkUpdates(): Promise<ExtensionUpdateInfo[]> {
+    if (!this.isAvailable) return []
+    const items = (await ExtensionsService.CheckUpdates()) ?? []
+    return items.map(item => ({
+      id: item.id,
+      currentVersion: item.currentVersion,
+      latestVersion: item.latestVersion,
+      hasUpdate: Boolean(item.hasUpdate),
+      sizeBytes: item.sizeBytes || undefined,
+      releaseUrl: item.releaseUrl || undefined,
+      source: item.source || undefined
+    }))
+  }
+
+  async updateBuiltin(id: string): Promise<UpdateExtensionResult> {
+    if (!this.isAvailable) {
+      throw new Error('Extensions runtime is unavailable')
+    }
+    const dto = await ExtensionsService.UpdateBuiltin(id)
+    return {
+      extension: normalizeState(dto.extension),
+      updated: Boolean(dto.updated),
+      previousVersion: dto.previousVersion
+    }
   }
 
   async uninstall(id: string): Promise<void> {

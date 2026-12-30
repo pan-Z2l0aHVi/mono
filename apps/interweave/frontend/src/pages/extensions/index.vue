@@ -48,10 +48,13 @@ const {
   importing,
   isAvailable,
   installingIds,
+  updatingIds,
+  availableUpdates,
   installingProgressMap,
   uninstallingIds,
   assetVersionMap
 } = storeToRefs(extensionsStore)
+const updatingAll = ref(false)
 const showExtensionsLoadingSpinner = useDelayedLoading(loading)
 const failedLogos = reactive<Record<string, boolean>>({})
 
@@ -428,6 +431,22 @@ function isInstalling(id: string): boolean {
   return installingIds.value.has(id)
 }
 
+function isUpdating(id: string): boolean {
+  if (isShowingMock.value) return false
+  return updatingIds.value.has(id)
+}
+
+function hasUpdate(id: string): boolean {
+  if (isShowingMock.value) return false
+  return Boolean(availableUpdates.value[id]?.hasUpdate)
+}
+
+function formatUpdateError(error: unknown): string {
+  return formatInstallError(error)
+    .replace(/^安装失败：/, '更新失败：')
+    .replace(/^安装扩展失败：/, '更新扩展失败：')
+}
+
 function getInstallProgress(id: string): ExtensionInstallProgressPayload {
   if (isShowingMock.value) {
     return mockInstallProgressMap[id] ?? { id, downloaded: 0, total: 0, percent: 0 }
@@ -531,8 +550,11 @@ async function handleUninstallExtension(item: ExtensionState) {
   }
 }
 
-onMounted(() => {
-  void extensionsStore.ensureLoaded()
+onMounted(async () => {
+  await extensionsStore.ensureLoaded()
+  if (isAvailable.value && items.value.some(item => item.source === 'builtin' && item.installed)) {
+    void extensionsStore.checkUpdates().catch(() => {})
+  }
 })
 
 function logoUrl(item: ExtensionState): string | null {
@@ -604,12 +626,115 @@ function handleCardContextMenu(item: ExtensionState, event: MouseEvent) {
   contextMenuRef.value?.openAt(event.clientX, event.clientY)
 }
 
-function notifyExtensionUpdate(item: ExtensionState) {
-  toast.info(`「${localizedText(item.manifest).name}」检查更新功能即将支持`)
+const pendingUpdateExtension = ref<ExtensionState | null>(null)
+const dirtyUpdateConfirmOpen = ref(false)
+
+async function performUpdateExtension(item: ExtensionState) {
+  const id = item.manifest.id
+  if (item.source !== 'builtin' || !item.installed || isUpdating(id)) return
+  const displayName = localizedText(item.manifest).name
+  try {
+    const result = await extensionsStore.updateBuiltin(id)
+    delete failedLogos[id]
+    if (result.updated) {
+      toast.success(`已将「${displayName}」更新至 v${result.extension.manifest.version}`)
+    } else {
+      toast.info(`「${displayName}」已是最新版本`)
+    }
+  } catch (error) {
+    toast.error(formatUpdateError(error))
+  }
 }
 
-function handleUpdateAllExtensions() {
-  toast.info('检查更新功能即将支持')
+function handleUpdateExtension(item: ExtensionState) {
+  if (item.source !== 'builtin' || !item.installed) return
+  if (isUpdating(item.manifest.id)) return
+  if (!extensionsStore.isAvailable) {
+    toast.info('当前运行环境不支持检查扩展更新')
+    return
+  }
+  if (extensionsStore.isExtensionDirty(item.manifest.id)) {
+    pendingUpdateExtension.value = item
+    dirtyUpdateConfirmOpen.value = true
+    return
+  }
+  void performUpdateExtension(item)
+}
+
+async function confirmDirtyUpdate() {
+  const target = pendingUpdateExtension.value
+  dirtyUpdateConfirmOpen.value = false
+  if (!target) return
+  await performUpdateExtension(target)
+}
+
+function cancelDirtyUpdate() {
+  dirtyUpdateConfirmOpen.value = false
+}
+
+function handleDirtyUpdateDialogClosed() {
+  if (!dirtyUpdateConfirmOpen.value) {
+    pendingUpdateExtension.value = null
+  }
+}
+
+async function handleUpdateAllExtensions() {
+  if (updatingAll.value) return
+  if (!extensionsStore.isAvailable) {
+    toast.info('当前运行环境不支持检查扩展更新')
+    return
+  }
+  updatingAll.value = true
+  try {
+    let updates
+    try {
+      updates = await extensionsStore.checkUpdates({ force: true })
+    } catch (error) {
+      toast.error(formatUpdateError(error))
+      return
+    }
+    const candidates = updates.filter(entry => entry.hasUpdate)
+    if (candidates.length === 0) {
+      toast.info('所有内置扩展已是最新版本')
+      return
+    }
+    let updatedCount = 0
+    let failedCount = 0
+    let skippedDirtyCount = 0
+    for (const entry of candidates) {
+      const target = items.value.find(item => item.manifest.id === entry.id)
+      if (!target || target.source !== 'builtin' || !target.installed) continue
+      if (entry.currentVersion !== target.manifest.version) continue
+      if (extensionsStore.isExtensionDirty(entry.id)) {
+        skippedDirtyCount += 1
+        continue
+      }
+      try {
+        const res = await extensionsStore.updateBuiltin(entry.id)
+        if (res.updated) {
+          delete failedLogos[entry.id]
+          updatedCount += 1
+        }
+      } catch {
+        failedCount += 1
+      }
+    }
+    const parts: string[] = []
+    if (updatedCount > 0) parts.push(`已更新 ${updatedCount} 个扩展`)
+    if (failedCount > 0) parts.push(`${failedCount} 个失败`)
+    if (skippedDirtyCount > 0) parts.push(`${skippedDirtyCount} 个因有未保存编辑已跳过`)
+    if (parts.length === 0) {
+      toast.info('所有内置扩展已是最新版本')
+    } else if (failedCount > 0) {
+      toast.error(parts.join('，'))
+    } else if (skippedDirtyCount > 0) {
+      toast.info(parts.join('，'))
+    } else {
+      toast.success(parts.join('，'))
+    }
+  } finally {
+    updatingAll.value = false
+  }
 }
 
 function notifyExtensionExport(item: ExtensionState) {
@@ -619,7 +744,7 @@ function notifyExtensionExport(item: ExtensionState) {
 function handleExtensionUpdate() {
   const target = contextExtension.value
   if (!target) return
-  notifyExtensionUpdate(target)
+  handleUpdateExtension(target)
 }
 
 function handleExtensionExport() {
@@ -718,6 +843,8 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
         variant="ghost"
         class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
         data-update-all-extensions-button
+        :disabled="updatingAll"
+        :loading="updatingAll"
         @click="handleUpdateAllExtensions"
       >
         更新全部
@@ -803,13 +930,45 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                 </p>
               </div>
 
-              <div class="shrink-0" data-extension-action-wrap @click.stop @keydown.stop>
+              <div class="flex shrink-0 items-center gap-2" data-extension-action-wrap @click.stop @keydown.stop>
+                <div
+                  v-if="isUpdating(item.manifest.id)"
+                  data-extension-update-progress
+                  class="inline-flex h-6 items-center gap-1.5"
+                >
+                  <web-ui-progress-circle
+                    v-if="getInstallProgress(item.manifest.id).total > 0"
+                    variant="ring"
+                    value-placement="left"
+                    :value="getInstallProgress(item.manifest.id).percent"
+                    :max="100"
+                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
+                  >
+                    {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
+                  </web-ui-progress-circle>
+                  <template v-else>
+                    <span class="text-xs font-medium tabular-nums text-(--wui-color-text-secondary)">
+                      {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
+                    </span>
+                    <web-ui-spinner :size="14" />
+                  </template>
+                </div>
+                <web-ui-button
+                  v-else-if="item.source === 'builtin' && hasUpdate(item.manifest.id)"
+                  class="[--wui-button-color:var(--wui-color-accent)]"
+                  variant="secondary"
+                  size="24"
+                  data-extension-update-button
+                  @click="handleUpdateExtension(item)"
+                >
+                  更新
+                </web-ui-button>
                 <web-ui-button
                   class="[--wui-button-color:var(--wui-color-danger)]"
                   variant="secondary"
                   size="24"
                   data-extension-uninstall-button
-                  :disabled="uninstallingIds.has(item.manifest.id)"
+                  :disabled="uninstallingIds.has(item.manifest.id) || isUpdating(item.manifest.id)"
                   :loading="uninstallingIds.has(item.manifest.id)"
                   @click="handleUninstallExtension(item)"
                 >
@@ -930,6 +1089,8 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
       :mobile="mobile"
       :logo-url="drawerExtension ? logoUrl(drawerExtension) : null"
       :installing="drawerExtension ? isInstalling(drawerExtension.manifest.id) : false"
+      :updating="drawerExtension ? isUpdating(drawerExtension.manifest.id) : false"
+      :has-update="drawerExtension ? hasUpdate(drawerExtension.manifest.id) : false"
       :install-progress="
         drawerExtension
           ? getInstallProgress(drawerExtension.manifest.id)
@@ -942,14 +1103,18 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
       @update:open="handleDetailOpenChange"
       @install="handleInstallExtension"
       @uninstall="handleUninstallExtension"
-      @update="notifyExtensionUpdate"
+      @update="handleUpdateExtension"
       @export="notifyExtensionExport"
       @logo-error="handleLogoError"
     />
 
     <web-ui-context-menu ref="contextMenuRef" data-extension-context-menu>
       <div class="contents" slot="context-menu-hidden">
-        <web-ui-dropdown-item data-extension-action="update" @click="handleExtensionUpdate">
+        <web-ui-dropdown-item
+          v-if="contextExtension?.source === 'builtin' && contextExtension?.installed"
+          data-extension-action="update"
+          @click="handleExtensionUpdate"
+        >
           <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
           更新
         </web-ui-dropdown-item>
@@ -982,6 +1147,20 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
       @confirm="confirmOverwrite"
       @cancel="cancelOverwrite"
       @closed="handleOverwriteDialogClosed"
+    />
+
+    <ConfirmDialog
+      data-dirty-update-extension-dialog
+      :open="dirtyUpdateConfirmOpen"
+      :title="`更新「${pendingUpdateExtension ? localizedText(pendingUpdateExtension.manifest).name : ''}」？`"
+      message="当前该扩展存在未保存的编辑内容，更新后将重新加载，是否继续？"
+      confirm-label="继续更新"
+      :busy="false"
+      :danger="false"
+      compact
+      @confirm="confirmDirtyUpdate"
+      @cancel="cancelDirtyUpdate"
+      @closed="handleDirtyUpdateDialogClosed"
     />
   </main>
 </template>

@@ -13,6 +13,7 @@ export {
     Connectivity,
     ExtensionEvent,
     ExtensionState,
+    ExtensionUpdateInfo,
     FrontendSlotConfig,
     ImportPackageResult,
     ImportStatus,
@@ -20,6 +21,7 @@ export {
     ManifestLocale,
     ResourceTextDocument,
     Source,
+    UpdateExtensionResult,
     WriteResourceTextInput,
     WriteResourceTextResult
 } from "./models.js";

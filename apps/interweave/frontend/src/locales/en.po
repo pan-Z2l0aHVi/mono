@@ -2568,11 +2568,6 @@ msgstr "Installed “{0}”"
 
 #. 0: localizedText(item.manifest).name
 #: src/pages/extensions/index.vue
-msgid "「{0}」检查更新功能即将支持"
-msgstr "Checking updates for “{0}” is coming soon"
-
-#. 0: localizedText(item.manifest).name
-#: src/pages/extensions/index.vue
 msgid "「{0}」导出扩展包功能即将支持"
 msgstr "Exporting package for “{0}” is coming soon"
 
@@ -2599,6 +2594,7 @@ msgid "安装"
 msgstr "Install"
 
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
+#: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
 msgid "更新"
 msgstr "Update"
@@ -3495,10 +3491,6 @@ msgid "标签匹配"
 msgstr "Tag Match"
 
 #: src/pages/extensions/index.vue
-msgid "检查更新功能即将支持"
-msgstr "Check for updates coming soon"
-
-#: src/pages/extensions/index.vue
 msgid "更新全部"
 msgstr "Update all"
 
@@ -3548,3 +3540,63 @@ msgstr "Feed URL"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "受保护标签，留空自动生成"
 msgstr "Protected tag, auto-generated if empty"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "更新中"
+msgstr "Updating"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "正在更新…"
+msgstr "Updating…"
+
+#: src/pages/extensions/index.vue
+msgid "更新扩展失败："
+msgstr "Failed to update extension: "
+
+#. 0: displayName; 1: result.extension.manifest.version
+#: src/pages/extensions/index.vue
+msgid "已将「{0}」更新至 v{1}"
+msgstr "Updated “{0}” to v{1}"
+
+#. 0: displayName
+#: src/pages/extensions/index.vue
+msgid "「{0}」已是最新版本"
+msgstr "“{0}” is already up to date"
+
+#: src/pages/extensions/index.vue
+#: src/pages/extensions/index.vue
+msgid "当前运行环境不支持检查扩展更新"
+msgstr "Checking extension updates is not supported in this environment"
+
+#: src/pages/extensions/index.vue
+#: src/pages/extensions/index.vue
+msgid "所有内置扩展已是最新版本"
+msgstr "All built-in extensions are up to date"
+
+#. 0: updatedCount
+#: src/pages/extensions/index.vue
+msgid "已更新 {0} 个扩展"
+msgstr "Updated {0} extension(s)"
+
+#. 0: failedCount
+#: src/pages/extensions/index.vue
+msgid "{0} 个失败"
+msgstr "{0} failed"
+
+#. 0: skippedDirtyCount
+#: src/pages/extensions/index.vue
+msgid "{0} 个因有未保存编辑已跳过"
+msgstr "{0} skipped due to unsaved changes"
+
+#. 0: pendingUpdateExtension ? localizedText(pendingUpdateExtension.manifest).name \\: ''
+#: src/pages/extensions/index.vue
+msgid "更新「{0}」？"
+msgstr "Update “{0}”?"
+
+#: src/pages/extensions/index.vue
+msgid "当前该扩展存在未保存的编辑内容，更新后将重新加载，是否继续？"
+msgstr "This extension has unsaved edits and will reload after updating. Continue?"
+
+#: src/pages/extensions/index.vue
+msgid "继续更新"
+msgstr "Continue Updating"
