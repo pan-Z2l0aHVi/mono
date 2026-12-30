@@ -1,5 +1,79 @@
 # @greypan/web-ui
 
+## 19.0.0
+
+### Major Changes
+
+- ae1eb63: Remove the `./icons` subpath export, `iconGallery` export, and bundled icon generator from `@greypan/web-ui`. Components now consume icons from the standalone `@greypan/icons` package (`dependencies`), `webUiCodeSplittingGroups()` matches `@greypan/icons/dist/generated/*`, and the icon gallery demo section is retired.
+- 7510f77: Replace the single checkbox/radio group gap tokens with symmetric direction-specific tokens, add a shared selection-control gap token, and improve button accessibility and truncation.
+  
+  - Replace `--wui-checkbox-group-gap` with `--wui-checkbox-group-vertical-gap` (default `var(--wui-space-2)`, `8px`) and add `--wui-checkbox-group-horizontal-gap` (default `var(--wui-space-4)`, `16px`).
+  - Replace `--wui-radio-group-gap` with `--wui-radio-group-vertical-gap` (default `var(--wui-space-2)`, `8px`) and add `--wui-radio-group-horizontal-gap` (default `var(--wui-space-4)`, `16px`).
+  - The old `--wui-checkbox-group-gap` and `--wui-radio-group-gap` tokens are removed.
+  - Add `--wui-selection-control-gap` (default `var(--wui-space-2)`, `8px`) shared by checkbox and radio, tightening the indicator-to-label gap from `10px` to `8px`.
+  - All five tokens remain overridable on the control/group element or an ancestor inside `<web-ui-theme>`.
+  - `web-ui-button`: delegate `aria-pressed` to the internal native button, and truncate the label with an ellipsis when the host width is constrained while keeping prefix and suffix icons visible.
+
+### Minor Changes
+
+- b2276d6: Restore hover and active background feedback on `web-ui-button` when `aria-expanded="true"`: the attribute now conveys expansion semantics only and no longer pins the resting background to `--wui-button-bg-active` or suppresses the hover/active state.
+- 89124a7: Support optional `placeholder`, `width`, and `height` fields on `ImagePreviewItem` so thumbnails can display immediately while the full image loads and fade away after it finishes.
+- 729bd4d: - `web-ui-button`: apply active background and active glass brightness when `aria-expanded="true"` (non-disabled), matching `web-ui-select[open]`.
+  - `web-ui-segmented`: expose `--wui-segmented-trigger-flex` (default `1 1 0%`) so `full` callers can opt into content-proportional trigger widths.
+- b9d2005: Update `web-ui-popover` narrow-viewport `max-width` from `min(90vw, 400px)` to `min(calc(100vw - 24px), 400px)` so small screens keep a fixed 12px horizontal margin on each side instead of losing extra width proportionally.
+- 4c453b3: Keep the `web-ui-segmented` inset track backdrop brightness constant at the calibrated glass hover tier so hovering an unselected trigger shows its own state layer without dimming the entire track, including in WebKit.
+- 89124a7: Stop truncating `toast` headings and messages (use `overflow-wrap: anywhere` for natural wrapping), align icons to the top while keeping action buttons vertically centered with matching left padding, and pin timestamps to the top-right of the body column.
+- cea37db: Add `material-symbols:extension-outline-sharp` icon export (`materialSymbolsExtensionOutlineSharp`).
+- dbb5ae3: Contain wheel scrolling within open dropdown and select menus and add an optional `takeFocus` flag to `WebUiDropdown.show()`.
+- 6a6d7ab: - `web-ui-segmented`: add `full` boolean property to stretch to container width with equal-width `<web-ui-segmented-trigger>` items
+  - `web-ui-badge`: expose `--wui-badge-bg` CSS custom property for custom badge/dot background colors
+  - `web-ui-popover`: resolve interactive descendant trigger when `slot="trigger"` is a wrapper element (such as `<web-ui-badge>`) and reliably restore focus to inner shadow buttons on Escape
+- a12b702: Add a `variant` property (`'icon' | 'box'`, defaulting to `'icon'`) and matching `WebUiSpinner.show({ variant })` option to `web-ui-spinner` (`SPINNER_VARIANTS` / `SpinnerVariant`). `variant="box"` renders an iOS HUD-style translucent dark rounded backdrop with centered light foreground and vertical description layout so spinners remain legible over images and busy surfaces, customizable via `--wui-spinner-box-bg` and `--wui-spinner-box-color`.
+- 4d5ce8d: Add an optional `onClose` callback to `toast` options that fires once when a toast finishes closing, including the close reason (`auto`, `manual`, `programmatic`, or `clear`).
+
+### Patch Changes
+
+- 9200526: Improve npm package metadata (`description`, `keywords`) and README badges and related-package links for better discoverability.
+- 77c764e: Scale back the state backdrop-filter brightness of `.wui-glass` surfaces on hover/active so WebKit's unclamped background brightening no longer washes out the state tint on white pages. Covers standalone and grouped glass buttons, selection controls (checkbox/radio), field controls and their inner clear/step/token buttons (input, textarea, input-number, select, multi-select, combobox), segmented tracks, and the image-preview toolbar. High-opacity overlay panels keep the base brightening because their measured WebKit deviation is below the perceptible threshold.
+- 8674ec5: Fix three edge-case bugs in `web-ui-multi-select` and shared token selection:
+  
+  - Scroll the active option into view during keyboard navigation and keyboard-triggered overlay open in `web-ui-multi-select`.
+  - Enforce the `max-tags` upper bound (clamping negative values to `0`) in `resolveEffectiveVisibleCount` even when a previous layout measurement is cached.
+  - Align `web-ui-multi-select` portal dynamic node migration with initial content migration by migrating all child elements (`Array.from(this.children)`).
+- b70cf37: Make custom element registration idempotent via an internal `@customElement` decorator so re-importing the library under a shared host runtime logs a version-conflict warning instead of throwing `NotSupportedError`.
+- b3e55fa: Refactor glass hover/active state synchronization for `button-group` and `segmented` into a shared internal module without changing public API, behavior, or visuals.
+- 780bed3: Smoothly transition the `<web-ui-segmented>` indicator width around its center in pure CSS when dragging across unequal-width triggers, avoiding abrupt width jumps while keeping pointer tracking lag-free.
+- 1ebf19d: Support `--wui-button-focus-ring-offset` on `web-ui-button` and set it to `0px` inside `web-ui-button-group` so focus rings stay inside the inter-button gap without overlapping neighbors.
+- b736222: Inherit `flex-wrap` inside `web-ui-checkbox-group` Shadow DOM so horizontal checkbox groups wrap cleanly instead of clipping horizontally.
+- 08e8436: Switch internal `@greypan/icons` imports to per-set subpath imports (`@greypan/icons/<set>`) and update `webUiCodeSplittingGroups` and `webUiOptimizeDeps` accordingly.
+- 555ff6d: Inline the two built-in icons used by `web-ui-layout` (`iconmind:sidebar-outline-regular`) and `web-ui-empty` (`andrsrxn:inbox`) as module-private `IconifyIcon` constants (MIT licensed) and remove `@greypan/web-ui > @greypan/icons/iconmind` and `@greypan/web-ui > @greypan/icons/andrsrxn` from `webUiOptimizeDeps`. Public API is unchanged. Update icon docs and READMEs to recommend per-set imports and `@greypan/icons/vite`.
+- e3c86fe: Guard `import.meta.env.DEV` checks and imperative `toast` creation (`createToast`) against DOM-less Node.js / SSR environments so importing the root entry, component subpaths, icons, and Vite entry or invoking `toast` during SSR no longer throws.
+- 4419053: Add top-level `types` field and generate and publish `custom-elements.json` (Custom Elements Manifest) during build.
+- fe8800f: Upgrade `@floating-ui/dom` to `^1.8.1` and register side-effect-only Lit `ReactiveController` instances in component constructors for `oxlint@1.99.0` compatibility.
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [6072960]
+- Updated dependencies [e5b6239]
+- Updated dependencies [e3c86fe]
+- Updated dependencies [9200526]
+- Updated dependencies [9200526]
+- Updated dependencies [1ebf19d]
+- Updated dependencies [d9af25b]
+- Updated dependencies [a6fc6dc]
+- Updated dependencies [08e8436]
+- Updated dependencies [7510f77]
+- Updated dependencies [cbf053a]
+- Updated dependencies [555ff6d]
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [4419053]
+- Updated dependencies [4419053]
+- Updated dependencies [4419053]
+- Updated dependencies [fb835bf]
+  - @greypan/browser-kit@5.0.0
+  - @greypan/js-kit@6.0.0
+  - @greypan/icons@0.2.0
+
 ## 18.0.0
 
 ### Major Changes

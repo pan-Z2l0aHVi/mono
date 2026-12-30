@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "builtin.code-editor",
   "name": "代码编辑",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "多语言代码高亮与编辑",
   "description": "支持常见编程语言与配置文件的语法高亮、行号、明暗主题同步与自动保存。",
   "locales": {

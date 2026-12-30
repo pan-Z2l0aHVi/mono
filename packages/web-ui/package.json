@@ -1,6 +1,6 @@
 {
   "name": "@greypan/web-ui",
-  "version": "18.0.0",
+  "version": "19.0.0",
   "description": "Cross-framework UI component library built with Lit 3 Web Components for React, Vue 3, and vanilla JS with full TypeScript support.",
   "license": "MIT",
   "author": {

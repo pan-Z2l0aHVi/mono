@@ -1,5 +1,33 @@
 # @greypan/browser-kit
 
+## 5.0.0
+
+### Major Changes
+
+- 9cfffed: Rename `batch-track` transport chunk limits from `maxBatchKB` / `maxBatchSize` to `maxChunkKB` / `maxChunkItems` so they are distinct from batch queue sizing.
+
+### Minor Changes
+
+- 6072960: Export dynamic `canUseDOM()` and `isBrowserOrWorker()` runtime environment guards from `@greypan/browser-kit/env` (and the root entry), and converge internal SSR/DOM checks to use them alongside `globalThis` feature detection.
+- e5b6239: Add framework-agnostic `section-hash` module (`@greypan/browser-kit/section-hash`) for debounced scroll-spy URL hash synchronization and anchor recovery.
+
+### Patch Changes
+
+- a07d4de: Refactor tracker batch collection to use the shared batch queue scheduler while preserving chunking, persistence shape, retry semantics, and synchronous stop flushing.
+- e3c86fe: Harden file and tracker helpers for DOM-less Node.js / SSR environments:
+  
+  - Guard `downloadFile` and `beaconTransport` to return cleanly without throwing when `window` or `document` is unavailable.
+  - Reject `getImageInfo` with a descriptive error when `Image` is unavailable.
+  - Switch `isValidBase64` from `window.atob` to `globalThis.atob`.
+  - Add `Blob#arrayBuffer()` fallbacks for `fileToBase64` and `isSameFileType` (`getFileHeader`) when `FileReader` is unavailable.
+- 9200526: Improve npm package metadata (`description`, `keywords`) and README badges and related-package links for better discoverability.
+- 4419053: Add top-level `types` field matching the root export declaration in `package.json`.
+- Updated dependencies [9200526]
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [4419053]
+  - @greypan/js-kit@6.0.0
+
 ## 4.2.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@greypan/js-kit",
-  "version": "5.2.0",
+  "version": "6.0.0",
   "description": "Framework-free TypeScript utility library and composable plugin builder for browsers, Node.js, and edge workers with tree-shaking.",
   "license": "MIT",
   "author": {

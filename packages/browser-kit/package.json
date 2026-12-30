@@ -1,6 +1,6 @@
 {
   "name": "@greypan/browser-kit",
-  "version": "4.2.0",
+  "version": "5.0.0",
   "description": "Lightweight TypeScript browser utilities for namespaced storage, telemetry tracking, DOM metrics, clipboard, files, and history.",
   "license": "MIT",
   "author": {

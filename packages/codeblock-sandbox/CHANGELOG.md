@@ -1,5 +1,44 @@
 # @greypan/codeblock-sandbox
 
+## 2.1.3
+
+### Patch Changes
+
+- 9200526: Improve npm package metadata (`description`, `keywords`) and README badges and related-package links for better discoverability.
+- 4419053: Add top-level `types` field matching the root export declaration in `package.json`.
+- Updated dependencies [b2276d6]
+- Updated dependencies [9200526]
+- Updated dependencies [9200526]
+- Updated dependencies [77c764e]
+- Updated dependencies [8674ec5]
+- Updated dependencies [89124a7]
+- Updated dependencies [b70cf37]
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [729bd4d]
+- Updated dependencies [b9d2005]
+- Updated dependencies [b3e55fa]
+- Updated dependencies [780bed3]
+- Updated dependencies [4c453b3]
+- Updated dependencies [89124a7]
+- Updated dependencies [4419053]
+- Updated dependencies [1ebf19d]
+- Updated dependencies [b736222]
+- Updated dependencies [cea37db]
+- Updated dependencies [ae1eb63]
+- Updated dependencies [7510f77]
+- Updated dependencies [08e8436]
+- Updated dependencies [555ff6d]
+- Updated dependencies [dbb5ae3]
+- Updated dependencies [6a6d7ab]
+- Updated dependencies [a12b702]
+- Updated dependencies [e3c86fe]
+- Updated dependencies [4d5ce8d]
+- Updated dependencies [4419053]
+- Updated dependencies [fe8800f]
+  - @greypan/web-ui@19.0.0
+  - @greypan/js-kit@6.0.0
+
 ## 2.1.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@greypan/deps-reload",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Vite and Webpack dev-server plugin that watches local workspace or linked npm dependency builds and triggers automatic reload.",
   "license": "MIT",
   "author": {

@@ -1,5 +1,17 @@
 # @greypan/deps-reload
 
+## 1.5.1
+
+### Patch Changes
+
+- fe8800f: Upgrade `unplugin` runtime dependency to `^3.8.0`.
+- 9200526: Improve npm package metadata (`description`, `keywords`) and add related-package links in README for better discoverability.
+- Updated dependencies [9200526]
+- Updated dependencies [a07d4de]
+- Updated dependencies [9cfffed]
+- Updated dependencies [4419053]
+  - @greypan/js-kit@6.0.0
+
 ## 1.5.0
 
 ### Minor Changes
