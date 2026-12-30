@@ -37,6 +37,7 @@ describe('ResourceAdvancedFilterDrawer 格式选项折行布局', () => {
             scope: 'library',
             mobile: false,
             allTagNames: [],
+            tagColors: {},
             includeTags: [],
             excludeTags: [],
             tagMatchMode: 'and',
