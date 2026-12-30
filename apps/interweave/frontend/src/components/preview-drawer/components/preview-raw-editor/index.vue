@@ -167,7 +167,11 @@ async function runWrite(snapshot: SaveSnapshot): Promise<void> {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     if (!isCurrentSession()) return
-    if (msg.includes('EXTENSION_REVISION_CONFLICT')) {
+    if (msg.includes('EXTENSION_READ_ONLY_FILE')) {
+      readonlyMode.value = true
+      saveError.value = ''
+      pendingSave = false
+    } else if (msg.includes('EXTENSION_REVISION_CONFLICT')) {
       conflictError.value = true
       saveError.value = ''
       pendingSave = false
@@ -296,6 +300,7 @@ async function loadDocument() {
     revision.value = doc.revision
     lineEnding.value = doc.lineEnding || '\n'
     hasBOM.value = Boolean(doc.hasBOM)
+    readonlyMode.value = Boolean(doc.readOnly)
     loading.value = false
     syncDirtyState()
   } catch (error) {
@@ -439,6 +444,14 @@ defineExpose({
       >
         重试
       </web-ui-button>
+    </div>
+
+    <div
+      v-if="readonlyMode && !loading && !loadError"
+      class="wui-glass absolute right-4 bottom-4 z-30 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-text-secondary)"
+      data-testid="status-readonly"
+    >
+      只读
     </div>
 
     <div v-if="loading" class="grid h-full min-h-0 place-items-center" role="status" aria-label="正在加载文档">

@@ -14,10 +14,9 @@ import { useExtensionsStore } from '@/stores/extensions'
 
 import codeEditorManifest from '../../../../../extensions/code-editor/manifest.json'
 import richTextEditorManifest from '../../../../../extensions/rich-text-editor/manifest.json'
-import textEditorManifest from '../../../../../extensions/text-editor/manifest.json'
 import ExtensionsPage from '../index.vue'
 
-const BUILTIN_MANIFESTS = [codeEditorManifest, richTextEditorManifest, textEditorManifest] as ExtensionManifest[]
+const BUILTIN_MANIFESTS = [codeEditorManifest, richTextEditorManifest] as ExtensionManifest[]
 
 const apps: { unmount: () => void }[] = []
 const hosts: HTMLElement[] = []

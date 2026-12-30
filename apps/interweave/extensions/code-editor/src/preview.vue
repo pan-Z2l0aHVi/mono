@@ -600,6 +600,14 @@ defineExpose({
     data-extension-id="builtin.code-editor"
   >
     <div
+      v-if="isReadonly && !loading && !loadError && !conflictError && !saveError"
+      class="wui-glass absolute right-4 bottom-4 z-30 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-text-secondary)"
+      data-testid="status-readonly"
+    >
+      只读
+    </div>
+
+    <div
       v-if="conflictError || saveError"
       class="wui-glass absolute right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-danger-tint,var(--wui-color-danger))"
       :data-conflict-banner="conflictError ? 'true' : undefined"

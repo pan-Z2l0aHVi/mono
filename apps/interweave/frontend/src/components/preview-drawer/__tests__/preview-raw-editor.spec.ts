@@ -279,6 +279,35 @@ describe('PreviewRawEditor', () => {
     app.unmount()
   })
 
+  it('stays read-only and blocks input when the file is read-only', async () => {
+    vi.useFakeTimers()
+    const writeResourceText = vi.fn<ExtensionsRuntime['writeResourceText']>()
+    const runtime = makeRuntime({
+      readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(async () => ({
+        content: 'locked content',
+        revision: 'rev-1',
+        lineEnding: '\n',
+        hasBOM: false,
+        readOnly: true
+      })),
+      writeResourceText
+    })
+    const { app } = mountEditor({ runtime })
+    await settle()
+    const textarea = container!.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toBe('locked content')
+    expect(textarea.readOnly).toBe(true)
+    expect(container!.querySelector('[data-testid="status-readonly"]')?.textContent?.trim()).toBe('只读')
+
+    textarea.value = 'mutated'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(textarea.value).toBe('locked content')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(writeResourceText).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
   it('shows a box-variant loading spinner while reading the local file', async () => {
     const runtime = makeRuntime({
       readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(() => new Promise(() => {}))
