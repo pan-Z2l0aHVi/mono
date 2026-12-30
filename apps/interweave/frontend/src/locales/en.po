@@ -997,6 +997,7 @@ msgid "文件可能已被移动或编码不受支持，可尝试找回或在默�
 msgstr "The file may have been moved or use an unsupported codec. Try restoring it or playing it in your default app."
 
 #: src/components/preview-drawer/index.vue
+#: src/components/preview-drawer/index.vue
 msgid "无法读取这个文件"
 msgstr "Unable to read this file"
 
@@ -3602,6 +3603,7 @@ msgstr "This extension has unsaved edits and will reload after updating. Continu
 #: src/pages/extensions/index.vue
 msgid "继续更新"
 msgstr "Continue Updating"
+
 #: src/utils/library/preview-session.ts
 msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
 msgstr "This file exceeds the built-in preview limit (512KB). Open it in the default system app to view."

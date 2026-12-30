@@ -997,6 +997,7 @@ msgid "文件可能已被移动或编码不受支持，可尝试找回或在默�
 msgstr "文件可能已被移动或编码不受支持，可尝试找回或在默认应用中播放。"
 
 #: src/components/preview-drawer/index.vue
+#: src/components/preview-drawer/index.vue
 msgid "无法读取这个文件"
 msgstr "无法读取这个文件"
 
@@ -3602,6 +3603,7 @@ msgstr "当前该扩展存在未保存的编辑内容，更新后将重新加载
 #: src/pages/extensions/index.vue
 msgid "继续更新"
 msgstr "继续更新"
+
 #: src/utils/library/preview-session.ts
 msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
 msgstr "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
