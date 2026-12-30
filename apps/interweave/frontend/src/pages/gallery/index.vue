@@ -704,6 +704,12 @@ function goForward() {
       @download="downloadResource"
       @copy-location="copyResourceLocation"
       @media-playback-error="handleMediaPlaybackError"
+      @open-extensions="
+        () => {
+          previewOpen = false
+          void router.push('/extensions')
+        }
+      "
     />
 
     <EditTagsDialog

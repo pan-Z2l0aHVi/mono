@@ -1,5 +1,5 @@
 import type { WebUiDrawer } from '@greypan/web-ui'
-import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 import type { PreviewState } from '@/utils/library/preview-session'
 
@@ -82,9 +82,7 @@ export interface UseMediaPreviewShortcutsOptions {
   state: Ref<PreviewState>
   drawerRef: Ref<WebUiDrawer | null>
   videoRef: Ref<HTMLVideoElement | null>
-  videoFocusRef: Ref<HTMLElement | null>
   audioRef: Ref<HTMLAudioElement | null>
-  audioFocusRef: Ref<HTMLElement | null>
 }
 
 export function useMediaPreviewShortcuts(options: UseMediaPreviewShortcutsOptions) {
@@ -165,25 +163,6 @@ export function useMediaPreviewShortcuts(options: UseMediaPreviewShortcutsOption
       adjustMediaVolume(media, -MEDIA_VOLUME_STEP)
     }
   }
-
-  watch(
-    () => {
-      const current = options.state.value
-      if (!options.open() || !isMediaPreviewState(current) || current.status !== 'ready') return null
-      return `${current.kind}:${current.mediaKey}`
-    },
-    focusKey => {
-      if (!focusKey) return
-      void nextTick(() => {
-        const current = options.state.value
-        if (!options.open() || !isMediaPreviewState(current) || current.status !== 'ready') return
-        const target = current.kind === 'video' ? options.videoFocusRef.value : options.audioFocusRef.value
-        if (!target || !target.isConnected) return
-        target.focus({ preventScroll: true })
-      })
-    },
-    { immediate: true }
-  )
 
   onMounted(() => {
     window.addEventListener('keydown', handleMediaShortcutKeydown, { capture: true })

@@ -137,6 +137,7 @@ type ResourceTextDocument struct {
 	LineEnding string `json:"lineEnding"`
 	HasBOM     bool   `json:"hasBOM"`
 	SizeBytes  int64  `json:"sizeBytes"`
+	ReadOnly   bool   `json:"readOnly,omitempty"`
 }
 
 // WriteResourceTextInput 是 HostService.WriteResourceText 的入参结构。
@@ -173,6 +174,7 @@ var (
 	ErrFileTooLarge             = errors.New("file exceeds 512KB text editing limit")
 	ErrInvalidUTF8              = errors.New("file is not valid UTF-8 plain text")
 	ErrRevisionConflict         = errors.New("EXTENSION_REVISION_CONFLICT: file revision conflict")
+	ErrReadOnlyFile             = errors.New("EXTENSION_READ_ONLY_FILE: file is read-only")
 	ErrPathTraversal            = errors.New("invalid extension asset path")
 	ErrInvalidZipPackage        = errors.New("EXTENSION_IMPORT_INVALID_ZIP: invalid zip extension package")
 	ErrPackageTooLarge          = errors.New("EXTENSION_IMPORT_TOO_LARGE: extension package exceeds size or entry limit")

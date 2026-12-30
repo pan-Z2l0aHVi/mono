@@ -701,6 +701,12 @@ const noopEditorRef = () => {}
       @download="handleDownloadResource"
       @copy-location="handleCopyLocation"
       @media-playback-error="handleMediaPlaybackError"
+      @open-extensions="
+        () => {
+          previewOpen = false
+          void router.push('/extensions')
+        }
+      "
     />
 
     <!-- 叠层详情抽屉 -->

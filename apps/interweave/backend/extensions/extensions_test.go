@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -292,6 +293,100 @@ func TestHostServiceReadWriteAndGuards(t *testing.T) {
 	wg.Wait()
 	if successCount != 1 || conflictCount != 3 {
 		t.Fatalf("concurrent writes: success=%d conflict=%d, want 1 and 3", successCount, conflictCount)
+	}
+}
+
+func TestHostServiceReadOnlyProtection(t *testing.T) {
+	dir := t.TempDir()
+	roPath := filepath.Join(dir, "readonly.txt")
+	original := []byte("original readonly content\n")
+	if err := os.WriteFile(roPath, original, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(roPath, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(roPath, 0o644) }()
+
+	beforeInfo, err := os.Stat(roPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolver := &stubResolver{
+		files: map[string]struct {
+			sourceID string
+			path     string
+		}{
+			"res-ro": {sourceID: "src-ro", path: roPath},
+		},
+	}
+	host := NewHostService(resolver)
+
+	doc, err := host.ReadResourceText(context.Background(), "res-ro", "")
+	if err != nil {
+		t.Fatalf("ReadResourceText readonly failed: %v", err)
+	}
+	if !doc.ReadOnly {
+		t.Fatalf("expected ReadOnly=true for 0444 file")
+	}
+
+	if _, err := host.WriteResourceText(context.Background(), WriteResourceTextInput{
+		ResourceID: "res-ro",
+		Content:    "SHOULD_NOT_SAVE",
+		Revision:   doc.Revision,
+	}); !errors.Is(err, ErrReadOnlyFile) {
+		t.Fatalf("expected ErrReadOnlyFile, got %v", err)
+	}
+
+	afterBytes, err := os.ReadFile(roPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(afterBytes, original) {
+		t.Fatalf("readonly file was modified: got %q, want %q", afterBytes, original)
+	}
+	afterInfo, err := os.Stat(roPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !afterInfo.ModTime().Equal(beforeInfo.ModTime()) {
+		t.Fatalf("readonly file mtime changed: before=%v after=%v", beforeInfo.ModTime(), afterInfo.ModTime())
+	}
+
+	// 只读父目录场景：文件本身 0644 但父目录 0555，也应判定只读并拒绝写入。
+	roDir := filepath.Join(dir, "ro-dir")
+	if err := os.Mkdir(roDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dirFile := filepath.Join(roDir, "note.txt")
+	if err := os.WriteFile(dirFile, []byte("in readonly dir"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(roDir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(roDir, 0o755) }()
+
+	resolver.files["res-ro-dir"] = struct {
+		sourceID string
+		path     string
+	}{sourceID: "src-ro-dir", path: dirFile}
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
+		dirDoc, err := host.ReadResourceText(context.Background(), "res-ro-dir", "")
+		if err != nil {
+			t.Fatalf("ReadResourceText in readonly dir failed: %v", err)
+		}
+		if !dirDoc.ReadOnly {
+			t.Fatalf("expected ReadOnly=true for file in 0555 parent directory")
+		}
+		if _, err := host.WriteResourceText(context.Background(), WriteResourceTextInput{
+			ResourceID: "res-ro-dir",
+			Content:    "nope",
+			Revision:   dirDoc.Revision,
+		}); !errors.Is(err, ErrReadOnlyFile) {
+			t.Fatalf("expected ErrReadOnlyFile in readonly dir, got %v", err)
+		}
 	}
 }
 

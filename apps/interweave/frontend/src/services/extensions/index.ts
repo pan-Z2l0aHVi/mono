@@ -305,7 +305,14 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
     if (!this.isAvailable) {
       throw new Error('Extensions host service is unavailable')
     }
-    return ExtensionsHostService.ReadResourceText(resourceId, sourceId)
+    const doc = await ExtensionsHostService.ReadResourceText(resourceId, sourceId)
+    return {
+      content: doc.content,
+      revision: doc.revision,
+      lineEnding: doc.lineEnding,
+      hasBOM: Boolean(doc.hasBOM),
+      readOnly: Boolean(doc.readOnly)
+    }
   }
 
   async writeResourceText(input: WriteResourceTextInput): Promise<WriteResourceTextResult> {

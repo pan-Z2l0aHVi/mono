@@ -356,7 +356,7 @@ describe('PreviewDrawer', () => {
     expect(video.host.querySelector('video')).toBeNull()
   })
 
-  it('视频预览打开后聚焦视频，并支持快捷键控制播放暂停与进度跳转', async () => {
+  it('视频预览打开后不强制聚焦播放器容器，并支持快捷键控制播放暂停与进度跳转', async () => {
     const { host, setOpen } = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/clip.mp4' }), ResourceKind.ResourceKindVideo)
     )
@@ -373,7 +373,7 @@ describe('PreviewDrawer', () => {
     video.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     await nextTick()
-    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+    expect(focusSpy).not.toHaveBeenCalled()
 
     // Space 暂停，长按 repeat 不反复切换，k 恢复播放
     window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
@@ -427,7 +427,7 @@ describe('PreviewDrawer', () => {
     expect(play).toHaveBeenCalledTimes(playCallsAfterClose)
   })
 
-  it('音频预览打开后自动聚焦外层容器，并支持播放暂停、进度跳转、音量调节与静音快捷键', async () => {
+  it('音频预览打开后不强制聚焦外层容器，并支持播放暂停、进度跳转、音量调节与静音快捷键', async () => {
     const { host, setOpen } = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
     )
@@ -454,7 +454,7 @@ describe('PreviewDrawer', () => {
     audio.dispatchEvent(new Event('loadeddata'))
     await nextTick()
     await nextTick()
-    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+    expect(focusSpy).not.toHaveBeenCalled()
 
     // Space / k 播放暂停
     window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))

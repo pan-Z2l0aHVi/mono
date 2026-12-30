@@ -41,13 +41,13 @@ export type PreviewState =
   | { kind: 'video'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed'; portrait: boolean }
   | { kind: 'audio'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed' }
   | { kind: 'text'; status: 'loading' }
-  | { kind: 'text'; status: 'failed'; error: string }
+  | { kind: 'text'; status: 'failed'; error: string; failureKind?: PreviewTextFailureKind }
   | { kind: 'text'; status: 'ready'; text: string; truncated: boolean; notice: string }
   | { kind: 'markdown'; status: 'loading' }
-  | { kind: 'markdown'; status: 'failed'; error: string; fallbackText?: string }
+  | { kind: 'markdown'; status: 'failed'; error: string; fallbackText?: string; failureKind?: PreviewTextFailureKind }
   | { kind: 'markdown'; status: 'ready'; nodes: SafeMarkdownNode[]; truncated: boolean; notice: string }
   | { kind: 'code'; status: 'loading' }
-  | { kind: 'code'; status: 'failed'; error: string }
+  | { kind: 'code'; status: 'failed'; error: string; failureKind?: PreviewTextFailureKind }
   | {
       kind: 'code'
       status: 'ready'
@@ -58,13 +58,33 @@ export type PreviewState =
       notice: string
     }
 
+export type PreviewTextFailureKind = 'io' | 'too-large' | 'invalid-utf8' | 'transport'
+
+export interface PreviewTextFetchContext {
+  resourceId: string
+  sourceId: string
+  sourceType: 'file' | 'url'
+  location: string
+  available: boolean
+}
+
+export class PreviewTextFetchError extends Error {
+  readonly failureKind: PreviewTextFailureKind
+
+  constructor(failureKind: PreviewTextFailureKind, message: string) {
+    super(message)
+    this.name = 'PreviewTextFetchError'
+    this.failureKind = failureKind
+  }
+}
+
 export interface PreviewTextResponse extends TextPreviewBody {
   ok: boolean
   status: number
 }
 
 export interface PreviewSessionPorts {
-  fetchText(url: string, signal: AbortSignal): Promise<PreviewTextResponse>
+  fetchText(url: string, signal: AbortSignal, context?: PreviewTextFetchContext): Promise<PreviewTextResponse>
   renderer: PreviewRendererPort
   openExternal(target: string): Promise<void>
   limits?: {
@@ -138,6 +158,16 @@ function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description:
 
 function noticeFor(_mode: 'text' | 'markdown' | 'code', truncated: boolean): string {
   return truncated ? '文件过大，仅显示开头部分。' : ''
+}
+
+function textFailureDescription(kind: PreviewTextFailureKind): string {
+  if (kind === 'too-large') {
+    return '文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。'
+  }
+  if (kind === 'invalid-utf8') {
+    return '文件不是有效的 UTF-8 文本，无法在应用内预览。'
+  }
+  return '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
 }
 
 function sanitizeMarkdownNode(node: RawPreviewMarkdownNode): SafeMarkdownNode | null {
@@ -254,7 +284,8 @@ export function createPreviewSession(
     mode: 'text' | 'markdown' | 'code',
     mediaUrl: string,
     language: string | undefined,
-    request: number
+    request: number,
+    context?: PreviewTextFetchContext
   ): Promise<void> {
     const controller = new AbortController()
     abortController = controller
@@ -264,8 +295,8 @@ export function createPreviewSession(
     let truncated: boolean
     let byteLength: number
     try {
-      const response = await fetchText(mediaUrl, controller.signal)
-      if (!response.ok) throw new Error(`读取失败（HTTP ${response.status}）`)
+      const response = await fetchText(mediaUrl, controller.signal, context)
+      if (!response.ok) throw new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`)
       const preview = await readTextPreview(response, textByteLimit)
       if (request !== generation) return
       previewText = preview.text
@@ -274,10 +305,13 @@ export function createPreviewSession(
     } catch (cause) {
       if (request !== generation) return
       console.error('读取文件预览失败', cause)
+      const failureKind: PreviewTextFailureKind =
+        cause instanceof PreviewTextFetchError ? cause.failureKind : cause instanceof TypeError ? 'transport' : 'io'
       currentState.value = {
         kind: mode,
         status: 'failed',
-        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
+        error: textFailureDescription(failureKind),
+        failureKind
       }
       return
     }
@@ -427,7 +461,18 @@ export function createPreviewSession(
           (resolved.mode === 'text' || resolved.mode === 'markdown' || resolved.mode === 'code') &&
           resolved.mediaUrl
         ) {
-          void loadTextPipeline(resolved.mode, resolved.mediaUrl, resolved.language, request)
+          const currentResource = input.resource()
+          const context: PreviewTextFetchContext | undefined =
+            currentResource && resolved.source
+              ? {
+                  resourceId: currentResource.id,
+                  sourceId: resolved.source.id,
+                  sourceType: resolved.source.type,
+                  location: resolved.source.location,
+                  available: Boolean(resolved.source.available)
+                }
+              : undefined
+          void loadTextPipeline(resolved.mode, resolved.mediaUrl, resolved.language, request, context)
         }
       },
       { immediate: true }

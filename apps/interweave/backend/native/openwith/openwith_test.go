@@ -1,8 +1,10 @@
 package openwith
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -51,5 +53,19 @@ func TestDesktopEntryDirsPutsUserDirectoryFirst(t *testing.T) {
 	}
 	if dirs[len(dirs)-1] != filepath.Join("/usr/share", "applications") {
 		t.Fatalf("expected system applications directory last, got %v", dirs)
+	}
+}
+
+func TestLinuxIconsReturnEmptyWithoutError(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("linux-only icon fallback test")
+	}
+	icon, err := FileManagerIcon(context.Background())
+	if err != nil || icon != "" {
+		t.Fatalf("FileManagerIcon() = (%q, %v), want (empty, nil)", icon, err)
+	}
+	appIcon, err := DefaultIcon(context.Background(), "/tmp/example.txt")
+	if err != nil || appIcon != "" {
+		t.Fatalf("DefaultIcon() = (%q, %v), want (empty, nil)", appIcon, err)
 	}
 }

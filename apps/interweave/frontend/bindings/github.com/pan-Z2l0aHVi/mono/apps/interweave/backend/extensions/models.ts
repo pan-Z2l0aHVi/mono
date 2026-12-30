@@ -329,6 +329,7 @@ export class ResourceTextDocument {
     "lineEnding": string;
     "hasBOM": boolean;
     "sizeBytes": number;
+    "readOnly"?: boolean;
 
     /** Creates a new ResourceTextDocument instance. */
     constructor($$source: Partial<ResourceTextDocument> = {}) {

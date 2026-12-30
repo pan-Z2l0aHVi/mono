@@ -13,9 +13,9 @@ func defaultOpenWithName(_ context.Context, _ string, _ bool) (string, error) {
 }
 
 func defaultOpenWithIcon(_ context.Context, _ string, _ bool) (string, error) {
-	return "", fmt.Errorf("unsupported operating system: %s", runtime.GOOS)
+	return "", nil
 }
 
 func fileManagerIcon(_ context.Context) (string, error) {
-	return "", fmt.Errorf("unsupported operating system: %s", runtime.GOOS)
+	return "", nil
 }

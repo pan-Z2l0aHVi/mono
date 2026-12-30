@@ -128,6 +128,7 @@ export interface ResourceTextDocument {
   revision: string
   lineEnding: string
   hasBOM: boolean
+  readOnly?: boolean
 }
 
 export interface WriteResourceTextInput {
@@ -202,7 +203,7 @@ export const HOST_SHARED_RUNTIME_MODULES: readonly HostSharedRuntimeModule[] = O
   Object.freeze({
     specifier: '@greypan/interweave-extension-sdk',
     runtimePath: 'runtime/extension-sdk.js',
-    peerRange: '^0.1.0'
+    peerRange: '>=0.1.0 <1.0.0'
   })
 ])
 

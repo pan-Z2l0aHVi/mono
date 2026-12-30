@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -118,7 +119,7 @@ func (h *HostService) ReadResourceText(ctx context.Context, resourceID string, s
 	unlock := h.lockPath(localPath)
 	defer unlock()
 
-	raw, _, err := readAndValidateLocalText(localPath)
+	raw, info, err := readAndValidateLocalText(localPath)
 	if err != nil {
 		return ResourceTextDocument{}, err
 	}
@@ -141,6 +142,7 @@ func (h *HostService) ReadResourceText(ctx context.Context, resourceID string, s
 		LineEnding: lineEnding,
 		HasBOM:     hasBOM,
 		SizeBytes:  int64(len(raw)),
+		ReadOnly:   !isLocalFileWritable(localPath, info),
 	}, nil
 }
 
@@ -168,6 +170,9 @@ func (h *HostService) WriteResourceText(ctx context.Context, input WriteResource
 	if err != nil {
 		return WriteResourceTextResult{}, err
 	}
+	if !isLocalFileWritable(localPath, info) {
+		return WriteResourceTextResult{}, ErrReadOnlyFile
+	}
 	currentRevision := sha256Hex(currentRaw)
 	if currentRevision != input.Revision {
 		return WriteResourceTextResult{}, ErrRevisionConflict
@@ -191,6 +196,9 @@ func (h *HostService) WriteResourceText(ctx context.Context, input WriteResource
 	}
 
 	if err := atomicfile.WriteFile(localPath, outBytes, info.Mode().Perm()); err != nil {
+		if errors.Is(err, os.ErrPermission) {
+			return WriteResourceTextResult{}, fmt.Errorf("%w: %w", ErrReadOnlyFile, err)
+		}
 		return WriteResourceTextResult{}, fmt.Errorf("atomic write resource text: %w", err)
 	}
 

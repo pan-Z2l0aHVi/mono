@@ -27,7 +27,7 @@ import {
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import type { SourceType } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { OSService } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
-import { hasWailsRuntime } from '../runtime'
+import { hasWailsRuntime, isLinuxPlatform } from '../runtime'
 
 import {
   isPreviewRevokedEvent,
@@ -360,6 +360,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     defaultOpenWith: (target: string) => OSService.DefaultOpenWith(target),
     defaultOpenWithIcon: (target: string) => {
+      if (isLinuxPlatform()) return Promise.resolve(null)
       const hit = openWithIconCache.get(target)
       if (hit) {
         // 命中即刷新插入顺序，长时间会话里保留最近用到的图标。
@@ -379,6 +380,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
       return pending
     },
     fileManagerIcon: () => {
+      if (isLinuxPlatform()) return Promise.resolve(null)
       fileManagerIconPromise ??= OSService.FileManagerIcon().then(
         icon => (icon ? icon : null),
         () => null
