@@ -1,6 +1,8 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { applyLocale } from '@/i18n'
+import { useSettingsStore } from '@/stores/settings'
 
 import { createSettingsRuntime, PLACEHOLDER_SNAPSHOT } from '../index'
 
@@ -44,5 +46,26 @@ describe('settings placeholder & preview runtime i18n', () => {
     expect(enSnap.resolvedLocale).toBe('en')
     expect(enSnap.zoomPresets.map(item => item.label)).toEqual(['Compact', 'Standard', 'Comfortable', 'Large'])
     expect(enSnap.zoomPresets.every(item => !item.label.includes('i18n-404'))).toBe(true)
+  })
+
+  it('经 Pinia settings store 缓存读取 zoomPresets/presets 时，applyLocale 切换语种后响应式失效并刷新', async () => {
+    setActivePinia(createPinia())
+    const store = useSettingsStore()
+
+    await applyLocale('zh-CN')
+    expect(store.zoomPresets.map(item => item.label)).toEqual(['高效', '标准', '舒适', '关怀'])
+
+    await applyLocale('en')
+    expect(store.zoomPresets.map(item => item.label)).toEqual(['Compact', 'Standard', 'Comfortable', 'Large'])
+    expect(store.presets.map(item => item.label)).toEqual([
+      'Blue',
+      'Purple',
+      'Pink',
+      'Red',
+      'Orange',
+      'Yellow',
+      'Green',
+      'Gray'
+    ])
   })
 })
