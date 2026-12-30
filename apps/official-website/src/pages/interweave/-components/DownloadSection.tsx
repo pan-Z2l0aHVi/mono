@@ -1,3 +1,5 @@
+import { lucideArrowUpRight } from '@greypan/icons/lucide'
+
 import { interweaveImageUrl } from '@/utils/media'
 
 import { IW_SECTION_HEADING_CLASS, SITE_FOCUS_RING_CLASS } from '../-styles/classes'
@@ -166,15 +168,10 @@ export function DownloadSection() {
                       aria-hidden="true"
                       className={`[--wui-button-cursor:pointer] ${buttonStyleClass}`}
                     >
-                      <span>
-                        {item.cta}
-                        {!isDirectDownload && (
-                          <>
-                            {'\u00a0'}
-                            <span aria-hidden="true">↗</span>
-                          </>
-                        )}
-                      </span>
+                      <span>{item.cta}</span>
+                      {!isDirectDownload && (
+                        <web-ui-icon slot="suffix" icon={lucideArrowUpRight} size={15} aria-hidden="true"></web-ui-icon>
+                      )}
                     </web-ui-button>
                   </a>
                 )}
@@ -322,32 +319,29 @@ export function DownloadSection() {
                 href={release.checksumsAsset.downloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
+                className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
               >
                 <span>SHA-256 校验</span>
-                {'\u00a0'}
-                <span aria-hidden="true">↗</span>
+                <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
               </a>
             )}
             <a
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
+              className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
             >
               <span>查看源码</span>
-              {'\u00a0'}
-              <span aria-hidden="true">↗</span>
+              <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
             </a>
             <a
               href={releasePageHref}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${SITE_FOCUS_RING_CLASS} rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
+              className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md font-medium text-[var(--site-accent)] no-underline transition-opacity duration-150 hover:underline`}
             >
               <span>全部历史版本</span>
-              {'\u00a0'}
-              <span aria-hidden="true">↗</span>
+              <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
             </a>
           </div>
         </div>

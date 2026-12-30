@@ -187,7 +187,7 @@ export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
                 <web-ui-button
                   full
                   variant="ghost"
-                  className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
+                  className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:items-start [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
                 >
                   <span className="text-[17px] font-semibold leading-[1.45] tracking-[-0.015em] text-[var(--site-ink)]">
                     {item.question}
@@ -197,7 +197,8 @@ export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
                     icon={lucideChevronDown}
                     size={18}
                     aria-hidden="true"
-                    className={`shrink-0 text-[var(--site-ink-muted)] transition-transform duration-150 ${
+                    /* Align 18px chevron center with 17px/1.45 first-line text & adjacent 36px copy icon button */
+                    className={`mt-[3px] shrink-0 text-[var(--site-ink-muted)] transition-transform duration-150 ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   ></web-ui-icon>

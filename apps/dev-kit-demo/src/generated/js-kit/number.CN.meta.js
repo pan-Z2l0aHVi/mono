@@ -3,7 +3,7 @@
 // 重新生成：跑一次宿主构建（生成挂在 md-to-meta 的 Vite 插件上）。
 
 const meta = [
-  { label: 'h1', id: 'section-1', content: "number" },
+  { label: 'h1', id: 'section-1', content: "Number" },
   { label: 'p', content: "<a href=\"./number.md\">English</a> | 简体中文" },
   { label: 'p', content: "提供数值范围夹逼与字节数可读格式化工具函数。" },
   { label: 'h2', id: 'section-2', content: "示例" },

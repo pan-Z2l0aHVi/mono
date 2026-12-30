@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { ResourceKind } from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  SourceType
+} from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { System } from '../../stubs/wails-runtime'
 import { createLibraryRuntime, resetDemoLibraryState } from '../library'
 import { createSettingsRuntime, disposeDemoEmbedListener, resetDemoSettingsState } from '../settings'
@@ -44,6 +47,7 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
     const mcpGuide = enItems.find(item => item.id === 'res-mcp-guide')
     expect(mcpGuide?.title).toBe('Local MCP Server Setup & Tool Catalog')
     expect(mcpGuide?.tags.map(t => t.name)).toContain('MCP Ecosystem')
+    expect(mcpGuide?.sources[0]?.media_url).toMatch(/samples\/mcp-integration\.en\.md$/)
 
     // Custom title edit & custom tag should survive locale switch
     await library.resources.updateTitle('res-alpine-lake', 'My Custom Lake Title')
@@ -57,10 +61,41 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
     const zhMcpGuide = zhItems.find(item => item.id === 'res-mcp-guide')
     expect(zhMcpGuide?.title).toBe('本地 MCP 服务接入与工具清单')
     expect(zhMcpGuide?.tags.map(t => t.name)).toContain('MCP 生态')
+    expect(zhMcpGuide?.sources[0]?.media_url).toMatch(/samples\/mcp-integration\.md$/)
 
     const zhLake = zhItems.find(item => item.id === 'res-alpine-lake')
     expect(zhLake?.title).toBe('My Custom Lake Title')
     expect(zhLake?.tags.map(t => t.name)).toEqual(['山川自然', 'Custom Tag'])
+  })
+
+  it('aligns default MCP port with desktop production port 38415 and guards customized sources across locale switches', async () => {
+    const settings = createSettingsRuntime()
+    const snap = await settings.get()
+    expect(snap.mcpPort).toBe(38415)
+
+    await settings.update({ locale: 'zh-CN' })
+    const library = createLibraryRuntime()
+    const initialGuide = (await library.resources.list()).find(item => item.id === 'res-mcp-guide')
+    const source = initialGuide?.sources[0]
+    expect(source?.media_url).toMatch(/samples\/mcp-integration\.md$/)
+
+    // No-op replaceResourceSource must not freeze locale sync
+    await library.sources.replaceResourceSource(source!.id, source!.type, source!.location, false)
+    await settings.update({ locale: 'en' })
+    const enGuide = (await library.resources.list()).find(item => item.id === 'res-mcp-guide')
+    expect(enGuide?.sources[0]?.media_url).toMatch(/samples\/mcp-integration\.en\.md$/)
+
+    // Actual replaceResourceSource must freeze locale sync for that source
+    await library.sources.replaceResourceSource(
+      source!.id,
+      SourceType.SourceTypeFile,
+      '/Users/demo/custom-mcp.md',
+      false
+    )
+    await settings.update({ locale: 'zh-CN' })
+    const zhGuideAfterCustom = (await library.resources.list()).find(item => item.id === 'res-mcp-guide')
+    expect(zhGuideAfterCustom?.sources[0]?.location).toBe('/Users/demo/custom-mcp.md')
+    expect(zhGuideAfterCustom?.sources[0]?.media_url).toMatch(/samples\/mcp-integration\.en\.md$/)
   })
 
   it('recognizes both ?chrome=macos and ?chrome=mac in System.IsMac()', () => {

@@ -51,7 +51,7 @@ interface SourceSeed {
   readonly id: string
   readonly type: SourceType
   readonly location: string
-  readonly sampleFile?: string
+  readonly sampleFile?: string | Readonly<Record<ResolvedLocale, string>>
   readonly mediaUrl?: string
   readonly thumbnailFile?: string
   readonly isPreferred?: boolean
@@ -222,16 +222,16 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-coast-video',
     kind: ResourceKind.ResourceKindVideo,
-    sizeBytes: 4820910,
+    sizeBytes: 3432613,
     ageSec: 5 * HOUR + 40 * MIN,
     copy: {
       'zh-CN': {
         title: '海岸浪涌与金色礁石航拍',
-        note: '1080p 公开航拍片段，浪花拍岸的节奏感非常适合作为自然影像参考。'
+        note: '720p 公开航拍片段，浪花拍岸的节奏感非常适合作为自然影像参考。'
       },
       en: {
         title: 'Aerial Coastal Swell & Golden Cliffs',
-        note: '1080p public aerial footage with rhythmic surf breaking along the shore—great reference for natural motion.'
+        note: '720p public aerial footage with rhythmic surf breaking along the shore—great reference for natural motion.'
       }
     },
     tags: ['coast', 'footage'],
@@ -242,9 +242,9 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         location: PUBLIC_MEDIA.videoCoast,
         mediaUrl: PUBLIC_MEDIA.videoCoast,
         thumbnailFile: 'ocean-cliffs.webp',
-        width: 1920,
-        height: 1080,
-        durationMs: 15000
+        width: 1280,
+        height: 720,
+        durationMs: 21120
       }
     ]
   },
@@ -279,7 +279,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-forest-birds-audio',
     kind: ResourceKind.ResourceKindAudio,
-    sizeBytes: 386420,
+    sizeBytes: 118900,
     ageSec: 1 * DAY + 3 * HOUR,
     copy: {
       'zh-CN': {
@@ -298,7 +298,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         type: SourceType.SourceTypeURL,
         location: PUBLIC_MEDIA.audioForestBirds,
         mediaUrl: PUBLIC_MEDIA.audioForestBirds,
-        durationMs: 18000
+        durationMs: 3666
       }
     ]
   },
@@ -323,7 +323,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         id: 'src-mcp-guide',
         type: SourceType.SourceTypeFile,
         location: '/Users/demo/Notes/ai/mcp-integration.md',
-        sampleFile: 'mcp-integration.md'
+        sampleFile: { 'zh-CN': 'mcp-integration.md', en: 'mcp-integration.en.md' }
       }
     ]
   },
@@ -386,7 +386,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-valley-video',
     kind: ResourceKind.ResourceKindVideo,
-    sizeBytes: 6412000,
+    sizeBytes: 6023444,
     ageSec: 3 * DAY + 6 * HOUR,
     copy: {
       'zh-CN': {
@@ -406,9 +406,9 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         location: PUBLIC_MEDIA.videoValley,
         mediaUrl: PUBLIC_MEDIA.videoValley,
         thumbnailFile: 'mountain-cabin.webp',
-        width: 2560,
-        height: 1440,
-        durationMs: 14000
+        width: 1280,
+        height: 720,
+        durationMs: 20020
       }
     ]
   },
@@ -468,7 +468,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-ambient-music',
     kind: ResourceKind.ResourceKindAudio,
-    sizeBytes: 5912400,
+    sizeBytes: 4473313,
     ageSec: 6 * DAY + 11 * HOUR,
     copy: {
       'zh-CN': {
@@ -487,7 +487,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         type: SourceType.SourceTypeURL,
         location: PUBLIC_MEDIA.audioAmbientTrack,
         mediaUrl: PUBLIC_MEDIA.audioAmbientTrack,
-        durationMs: 372000
+        durationMs: 372715
       }
     ]
   },
@@ -550,7 +550,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-flower-video',
     kind: ResourceKind.ResourceKindVideo,
-    sizeBytes: 943718,
+    sizeBytes: 1128375,
     ageSec: 9 * DAY + 9 * HOUR,
     copy: {
       'zh-CN': {
@@ -570,9 +570,9 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         location: PUBLIC_MEDIA.videoFlower,
         mediaUrl: PUBLIC_MEDIA.videoFlower,
         thumbnailFile: 'fern-dewdrops.webp',
-        width: 640,
-        height: 360,
-        durationMs: 5000
+        width: 960,
+        height: 540,
+        durationMs: 5055
       }
     ]
   },
@@ -735,7 +735,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-rain-audio',
     kind: ResourceKind.ResourceKindAudio,
-    sizeBytes: 298400,
+    sizeBytes: 1819421,
     ageSec: 15 * DAY + 3 * HOUR,
     copy: {
       'zh-CN': {
@@ -754,7 +754,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         type: SourceType.SourceTypeURL,
         location: PUBLIC_MEDIA.audioRainWindow,
         mediaUrl: PUBLIC_MEDIA.audioRainWindow,
-        durationMs: 14000
+        durationMs: 151557
       }
     ]
   },
@@ -814,7 +814,7 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
   {
     id: 'res-wild-video',
     kind: ResourceKind.ResourceKindVideo,
-    sizeBytes: 5124800,
+    sizeBytes: 6159899,
     ageSec: 20 * DAY + 12 * HOUR,
     copy: {
       'zh-CN': {
@@ -834,9 +834,9 @@ const RESOURCE_SEEDS: readonly ResourceSeed[] = [
         location: PUBLIC_MEDIA.videoWild,
         mediaUrl: PUBLIC_MEDIA.videoWild,
         thumbnailFile: 'autumn-deer.webp',
-        width: 1920,
-        height: 1080,
-        durationMs: 16000
+        width: 1280,
+        height: 720,
+        durationMs: 20020
       }
     ]
   },
@@ -1095,10 +1095,27 @@ export function getLocalizedDemoResourceCopy(
   return copy ? { title: copy.title, note: copy.note } : undefined
 }
 
+function resolveLocalizedSampleFile(sampleFile: SourceSeed['sampleFile'], locale: ResolvedLocale): string | undefined {
+  if (!sampleFile) return undefined
+  return typeof sampleFile === 'string' ? sampleFile : sampleFile[locale]
+}
+
 function resolveSampleAssetUrl(file: string): string {
   return /\.webp$/i.test(file)
     ? (buildR2AssetUrl(`${SAMPLE_KEY_PREFIX}${file}`, DEFAULT_CDN_ORIGIN) ?? resolveSampleUrl(`samples/${file}`))
     : resolveSampleUrl(`samples/${file}`)
+}
+
+export function getLocalizedDemoSourceMediaUrl(
+  resourceId: string,
+  sourceId: string,
+  locale: ResolvedLocale
+): string | undefined {
+  const sourceSeed = RESOURCE_SEED_BY_ID.get(resourceId)?.sources.find(seed => seed.id === sourceId)
+  if (!sourceSeed) return undefined
+  if (sourceSeed.mediaUrl) return sourceSeed.mediaUrl
+  const file = resolveLocalizedSampleFile(sourceSeed.sampleFile, locale)
+  return file ? resolveSampleAssetUrl(file) : undefined
 }
 
 function resolveSampleThumbnailUrl(url: string | undefined): string | undefined {
@@ -1124,8 +1141,15 @@ function projectTag(key: TagKey, locale: ResolvedLocale): TagDTO {
   }
 }
 
-function projectSource(resourceId: string, timestamp: number, seed: SourceSeed, index: number): SourceDTO {
-  const mediaUrl = seed.mediaUrl ?? (seed.sampleFile ? resolveSampleAssetUrl(seed.sampleFile) : undefined)
+function projectSource(
+  resourceId: string,
+  timestamp: number,
+  seed: SourceSeed,
+  index: number,
+  locale: ResolvedLocale
+): SourceDTO {
+  const sampleFile = resolveLocalizedSampleFile(seed.sampleFile, locale)
+  const mediaUrl = seed.mediaUrl ?? (sampleFile ? resolveSampleAssetUrl(sampleFile) : undefined)
   const rawThumbnail = seed.thumbnailFile ? resolveSampleAssetUrl(seed.thumbnailFile) : undefined
   const thumbnailUrl = resolveSampleThumbnailUrl(rawThumbnail)
   return {
@@ -1160,7 +1184,7 @@ export function createInitialDemoResources(locale: ResolvedLocale = 'zh-CN'): Re
       note: copy.note,
       created_at: timestamp,
       updated_at: timestamp,
-      sources: seed.sources.map((sourceSeed, index) => projectSource(seed.id, timestamp, sourceSeed, index)),
+      sources: seed.sources.map((sourceSeed, index) => projectSource(seed.id, timestamp, sourceSeed, index, locale)),
       tags: seed.tags.map(tagKey => projectTag(tagKey, locale))
     }
   })

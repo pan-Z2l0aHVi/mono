@@ -120,7 +120,7 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   uiFontSize: 14,
   codeFontSize: 12,
   mcpEnabled: false,
-  mcpPort: 38416,
+  mcpPort: 38415,
   warnings: [],
   presets: buildPresets('zh-CN'),
   appearances: ['light', 'dark', 'system'],

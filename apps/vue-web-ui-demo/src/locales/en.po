@@ -894,6 +894,7 @@ msgstr "Ring and pie circular progress indicator"
 msgid "支持触摸与手势"
 msgstr "Touch & gestures"
 
+#: src/pages/components/index.vue
 #: src/pages/home/index.vue
 msgid "点击就地编辑"
 msgstr "Click to edit inline"
@@ -1037,3 +1038,15 @@ msgstr "Full"
 #: src/app/components/preferences-popover/index.vue
 msgid "减弱"
 msgstr "Reduced"
+
+#: src/pages/components/index.vue
+msgid "次要输入"
+msgstr "Secondary input"
+
+#: src/pages/components/index.vue
+msgid "禁用输入"
+msgstr "Disabled input"
+
+#: src/pages/components/index.vue
+msgid "禁用多行"
+msgstr "Disabled textarea"

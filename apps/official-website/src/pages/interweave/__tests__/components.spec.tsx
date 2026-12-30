@@ -86,16 +86,19 @@ describe('official-website Interweave components', () => {
     expect(macLink.getAttribute('download')).toBe(SAMPLE_RELEASE.macosAsset?.name)
     expect(macLink.getAttribute('target')).toBeNull()
     expect(macLink.textContent).not.toContain('↗')
+    expect(macLink.querySelector('web-ui-icon[slot="suffix"]')).toBeNull()
 
     expect(winLink.getAttribute('href')).toBe(SAMPLE_RELEASE.windowsAsset?.downloadUrl)
     expect(winLink.getAttribute('download')).toBe(SAMPLE_RELEASE.windowsAsset?.name)
     expect(winLink.getAttribute('target')).toBeNull()
     expect(winLink.textContent).not.toContain('↗')
+    expect(winLink.querySelector('web-ui-icon[slot="suffix"]')).toBeNull()
 
     expect(linuxLink.getAttribute('href')).toBe(SAMPLE_RELEASE.linuxAsset?.downloadUrl)
     expect(linuxLink.getAttribute('download')).toBe(SAMPLE_RELEASE.linuxAsset?.name)
     expect(linuxLink.getAttribute('target')).toBeNull()
     expect(linuxLink.textContent).not.toContain('↗')
+    expect(linuxLink.querySelector('web-ui-icon[slot="suffix"]')).toBeNull()
 
     const linuxNote = screen.getByRole('note', { name: 'Linux 安装与版本要求' })
     expect(linuxNote.textContent).toContain('Ubuntu 24.04 LTS+')
@@ -200,7 +203,8 @@ describe('official-website Interweave components', () => {
     expect(macLink.getAttribute('href')).toBe(RELEASES_FALLBACK_URL)
     expect(macLink.getAttribute('target')).toBe('_blank')
     expect(macLink.getAttribute('download')).toBeNull()
-    expect(macLink.textContent).toContain('↗')
+    expect(macLink.textContent).not.toContain('↗')
+    expect(macLink.querySelector('web-ui-icon[slot="suffix"]')).not.toBeNull()
   })
 
   it('SiteHeader and HeroSection unify download buttons with #download anchor and suffix download icon', () => {
