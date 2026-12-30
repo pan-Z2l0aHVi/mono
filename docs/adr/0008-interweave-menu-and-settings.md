@@ -1,40 +1,26 @@
-<!-- cspell:ignore HMENU HTMAXBUTTON -->
-
-# ADR-0008: Interweave 顶部菜单、Go 拥有设置与 Win11 Snap 特殊处理
+# ADR-0008: Interweave 顶部菜单、Go 拥有设置与窗口集成
 
 - **Date**: 2026-11-14
 - **Status**: 已接受
-- **关联**: [ADR-0007](./0007-interweave-backend.md)（Wails 暴露面 allowlist）
 
 ## 背景
 
-应用设置此前存于前端 `localStorage`，Go 侧无法读取也无法参与菜单构建；同时 macOS（屏幕顶部 NSMenu）与 Windows（HWND 菜单栏）对原生菜单与窗口标题栏的处理存在平台差异。
+应用设置此前存于前端 `localStorage`，Go 侧无法读取也无法参与菜单构建；同时 macOS/Linux 的原生菜单栏与 Windows 的标题栏/菜单栏模型存在显著差异，需要在跨平台一致体验与原生能力之间取得平衡。
 
 ## 决策
 
-### 1. 顶部菜单由 Go 拥有；macOS/Linux 走原生菜单，Windows 走 Frameless 一体化顶栏
-
-- **平台分支**：macOS/Linux 使用 `app.Menu.Set` 与 `window.SetMenu` 设置原生菜单；Windows 因 Win32 原生标题栏与 `HMENU` 无法合并同行，启用 `Frameless: true` + `Windows.NonClientRegionSupport: true` 并关闭 `UseApplicationMenu`，由前端 `WindowsTitleBar` 消费 Go 下发的菜单快照渲染一体化顶栏。
-- **解耦与多语言文案**：`backend/native/menu` 的 `DescribeForLocale(goos, locale)` 产出纯数据菜单树（便于单测断言；`Describe(goos)` 保留为默认 `i18n.ZhCN` 兼容入口），`Build` 负责物化。文案统一走 `backend/i18n`，不沿用 Wails 默认英文 role 生成器；role 条目仅挂系统 selector（`undo:`、`cut:`、`terminate:` 等），文案与快捷键仍由节点定义。视图菜单提供 `CommandReloadWindow`（macOS 为 `CmdOrCtrl+R`，其余平台为 `F5`）；不包含 `OpenDevTools` 与 AppKit `Find` role（`CmdOrCtrl+F` 交还网页原生）。
-- **命令与状态通道**：`backend/menu` 注册窄 Service 暴露 `ReportDisabledCommands`、`GetMenu` 与 `InvokeMenuItem`，菜单点击发统一事件 `{command, payload}`；`backend/native/menu` 不注册 Service。禁用集合属于呈现态，不持久化。
-
-### 2. 应用设置由 Go 拥有，纯前端布局记忆分离
-
-- **Go 拥有设置（`backend/settings/`）**：`locale`、`appearance`、`accent`、`reducedMotion`、`minimizeToTrayOnClose`、`autoLaunch`、`autoCheckUpdates`、`zoom`、`mcpEnabled` 与 `mcpPort` 由 Go 持有、校验并持久化至官方 `pkg/services/kvstore`（`AutoSave` 恒为 `false`，在 `backend/settings/store.go` 内通过 `TempPath`（`.tmp`）+ `os.Rename` 原子写入 `settings.json`，不直接暴露 `kvstore` 的 `Set`/`Clear`）。变更监听器在**锁外**调用以防菜单重建回读自死锁。前端 Pinia store 仅作为 Go 快照中转。
-- **dev / prod 数据隔离**：数据目录统一走 `application.Path(application.PathDataHome)`，由 Go `production` build tag 区分 `interweave/` 与 `interweave-dev/`（`library.db`、缩略图、`settings.json` 与 Windows `WebviewUserDataPath` 同构隔离；macOS dev 产物改写 `CFBundleIdentifier` 为 `com.greypan.interweave.dev`）。
-- **纯前端视图布局记忆**：Go 不消费的纯视图状态（侧边栏桌面折叠态/宽度、筛选排序面板展开态）由前端 Pinia store `useUiStore`（由原 `useLayoutStore` 演进，沿用 `localStorage` 命名空间 `interweave:layout`）同步持久化，保持首帧零闪烁且不耦合进 Go bindings。
-
-### 3. 启动遮罩与 runtime 注入时序
-
-- 设置拉取完成或超时（3s）前由纯 HTML/CSS 静态启动层遮住首帧，避免默认主题闪烁。
-- Go 侧在 `WebViewDidFinishNavigation` 后才注入 `window._wails`，首次渲染须挡在注入之后，平台、flags 与 bindings 仅在注入后读取。
-
-### 4. Windows 11 Snap Layouts 特殊处理
-
-- Windows 在 Frameless 自绘顶栏下同时开启 `Windows.NonClientRegionSupport` 与实验性 `Windows.WebView2CompositionHosting`，且**仅**为最大化按钮声明 `--wails-non-client-region: maximize`（触发 DWM `WM_NCHITTEST → HTMAXBUTTON` 分屏面板）；拖动底只用 `--wails-draggable`、不叠原生 `caption` 防双触发。
-- 因上游 composition hosting 存在原生文件拖放回归风险（上游 PR #6566 未合入前），提供环境变量 `INTERWEAVE_DISABLE_WINDOWS_SNAP=1` 一键关闭该非客户区路由作安全回退。
+- **顶部菜单由 Go 拥有，按平台分支渲染**：
+  - macOS / Linux 使用原生应用菜单与窗口菜单；
+  - Windows 因原生标题栏与菜单栏难以合并同行，采用无边框窗口并关闭原生菜单栏，由前端一体化顶栏消费 Go 下发的菜单快照渲染。
+- **菜单描述与物化解耦**：菜单模块产出纯数据多语言菜单树并统一使用 Go 侧国际化文案（不沿用 Wails 默认英文 role 文案），再由构建层物化；系统 role 节点仅挂载原生行为。`menu` 模块注册窄 Service 暴露禁用态同步、菜单快照读取与命令触发，统一经事件回传命令。
+- **应用设置归属 Go，纯前端布局记忆分离**：
+  - 语言、外观、强调色、托盘行为、自启、自动检查更新、缩放及 MCP 开关/端口等核心设置由 Go 持有、校验并原子持久化至应用数据目录（`kvstore` + 临时文件替换）；变更监听器在锁外触发以避免菜单重建回读死锁；前端状态库仅作快照中转。
+  - 开发态与正式态通过 Go build tag 隔离应用数据目录（数据库、缩略图、设置与 WebView 数据同构隔离）。
+  - 仅前端消费的纯视图状态（如侧边栏折叠与宽度、筛选面板展开态）留在前端 `localStorage` 同步持久化，保障首帧零闪烁。
+- **启动遮罩与注入时序**：设置就绪或超时前由静态启动层遮住首帧避免主题闪烁；前端首次渲染须等待 Wails runtime 注入完成。
+- **Windows 11 Snap Layouts 与安全回退**：Windows 无边框自绘顶栏启用非客户区支持及实验性 WebView2 composition hosting，仅为最大化按钮声明非客户区语义以支持分屏面板；拖动区不叠加原生 caption 防双触发。提供环境变量一键关闭该实验路由作为拖拽回归时的安全回退。
 
 ## 后果
 
-- 设置真值统一归属 Go 侧；菜单重建需整体替换，不能仅靠逐项 `Menu.Update()`。
+- 设置真值统一归属 Go 侧，菜单重建需整体替换而非依赖局部增量更新。
 - Windows 一体化顶栏与 Snap Layouts 依赖实机验证，可通过环境变量快速回退。

@@ -3,26 +3,20 @@
 - **Date**: 2026-10-29
 - **Status**: 已接受
 
-## 1. 仓库脚本执行面与依赖拓扑门禁
+## 背景
 
-- **按执行面组织**：根 `scripts/` 分为 `checks/`（门禁薄入口）、`policies/`（与本仓事实绑定的检查实例/工厂）、`workflow/` 与 `maintenance/`（提交发布与维护），`lib/` 仅保留 Node 启动前求值（如 `.mise.toml` `[env]` 模板）的 bootstrap helper。
-- **只读与 fail-closed 契约**：所有检查门禁只读取状态、不在检查阶段改写文件；遇到 Git 或文件发现失败等异常时必须 fail-closed 非零退出，不允许静默跳过。
-- **Layer-1 Manifest 依赖边界门禁**：workspace 包依赖边界仅在 `package.json` JSON 拓扑层校验全图（含 `devDependencies`）零循环依赖、公开包运行时/peer/optional 禁引私有包（`devDependencies` 豁免）以及 `packages/*` 禁引 `apps/*`；不自研源码级 AST import 扫描器或深层导入白名单，源码级隔离由 `pnpm` 严格模式与 `tsc` 兜底。
+随仓库演进，校验门禁、生成任务、维护脚本与策略规则容易混杂仓库私有事实和通用 monorepo 能力，导致脚本难以复用、测试与并行缓存，也容易在异常时静默跳过。
 
-## 2. @greypan/monorepo-kit 包边界与目录结构
+## 决策
 
-- **仓库事实零耦合**：`packages/monorepo-kit`（`private: true`，不进发布与 changeset 版本面）只保留任何 pnpm monorepo 通用的能力与判定；判断归属的唯一准则是**代码是否知道本仓的名字、路径或数据**——知道的留在 `scripts/policies/` 经参数注入，不知道的收进包内。
-- **入口与分区**：包 `exports` 仅暴露 `.`（Node 脚本）、`./vite`（Vite 求值期适配）与 `./a11y`（无障碍校验入口），不开放按目录粒度的通配子路径。`src/` 下一个能力一个目录（`index.ts` 为对外面，包内跨目录引用指到具体文件防成环）；`runner/` 仅保留链协议；`shared/` 仅留仓库根定位等纯函数。门禁消费 `vp pack` 产物，提交前/CI 须先构建防跑在旧 `dist/` 上。
-
-## 3. 嵌套 run 链协议与零配置端口插件
-
-复用 `@greypan/js-kit` 已冻结的 `definePlugin()` 函数闭包组合与 `andThen`（Rust `Result::and_then` 语义）范式，不另建注册表或列表聚合协议：
-
-- **唯一组合面与单基座**：`run`（签名 `() => Promise<Result<void, string>>`）是跨插件唯一重名键，每个判定通过 `defineRunner()` 起头并用 `.use()` 自带所需能力（不向触发层暴露未收窄的底层能力），`run` 执行顺序即 `.use()` 顺序，首个 `Err` 短路；仓库事实经 `.make({ root, env })` 注入，判据参数经 `defineXxx(options)` 传入。
-- **归因与分层入口**：失败以域名前缀（`go:`、`git:`、`turbo:`、`md:`、`changeset:`、`pack:`、`script:`、`i18n:`、`theme:`、`ts:`、`deps:`）与链尾 `defineCatch()`（`throw:`）归因；包内禁止直接写 `stdout`/`stderr`，成功静默通过（不维护只读语料指纹报表）。`.vite-hooks/pre-commit` 先以 `vp staged --no-concurrent` 完成暂存文件的 autofix 与 `cspell` 检查，再交由 `check-pre-commit` 单条短路链执行仓级策略；`check-policy` 先跑 `fullCheckout`，再逐项独立收集全部失败以便单轮 CI 暴露所有违规。
-- **确定性端口分槽插件**：`./vite` 导出的 `testPorts` 基于工作区根路径（兼容 linked worktree）的 SHA-256 哈希确定性分槽至 `23410..49140`（10 端口宽槽位，避开 macOS 默认临时端口段），并统一写入 `host: '127.0.0.1'` 与 `strictPort: false` 自动退避兜底，淘汰静态端口表与调用点扫描门禁。
+- **按执行面组织根脚本**：根 `scripts/` 划分为 `checks/`（门禁薄入口）、`policies/`（绑定本仓事实的策略实例）、`generate/`（产物生成脚本）、`workflow/`（提交与发布）、`maintenance/`（维护工具）与 `lib/`（Node 启动前求值的 bootstrap helper）。
+- **只读与 fail-closed 门禁**：所有检查门禁只读取状态、不在检查阶段改写文件；遇到 Git 或文件发现失败等异常时必须非零退出，禁止静默跳过。
+- **Manifest 级依赖拓扑门禁**：包依赖边界仅在 `package.json` 拓扑层校验全图零循环依赖、公开包运行时/peer/optional 禁引私有包（devDependencies 豁免）以及 `packages/*` 禁引 `apps/*`；不自研源码级 AST import 扫描器，源码级隔离由 `pnpm` 严格模式与 `tsc` 兜底。
+- **`@greypan/monorepo-kit` 包边界**：作为私有通用工具包，不耦合本仓名称、路径或数据（归属准则：知道仓库事实的留在 `scripts/policies/` 经参数注入）。仅暴露 `.`（Node 门禁）、`./vite`（Vite 求值期适配，含确定性测试端口分槽、dev HTTPS、分包与静态 SEO 等）与 `./a11y`（无障碍校验）三个子入口；内部按能力目录拆分，门禁消费构建产物。
+- **基于 `Result` 的链式执行协议**：复用 `@greypan/js-kit` 的闭包插件与 `Result` 组合范式，不另建注册表。跨插件统一通过单个运行键串联并按声明顺序执行；提交前钩子采用短路链（先完成暂存文件修复与拼写检查），CI 策略门禁先确认完整检出再独立收集全部失败以便单轮暴露违规。失败按域归因并捕获异常，包内不直接写标准输出，成功静默通过。
+- **确定性测试端口分槽**：通过 `./vite` 子入口基于工作区路径哈希确定性分配测试端口槽位并支持冲突退避，替代静态端口表与调用点扫描门禁。
 
 ## 后果
 
-- 通用检查能力与本仓策略彻底解耦，能力测试进入 turbo 依赖图并行缓存。
-- 漏 `.use()` 属于装配期遗漏，由入口比对与 review 兜底。
+- 通用检查能力与本仓策略解耦，可独立测试并纳入 turbo 依赖图并行缓存。
+- 装配阶段漏挂插件属于静态 review 与入口比对需关注的边界；变更工具包后须先构建再执行门禁。

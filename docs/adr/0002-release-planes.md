@@ -5,16 +5,18 @@
 
 ## 背景
 
-Changesets 生成共享的 Version PR，但 npm registry 发布与桌面端交付所需的权限、工作流和工具链不同，不能由同一条流水线串行承担。
+Changesets 生成共享的 Version PR，但 npm 包、桌面安装包、后端容器镜像与桌面应用扩展所需的权限、工作流和工具链不同，不能由同一条流水线串行承担。
 
 ## 决策
 
-- registry 发布、桌面端交付与后端 Go 服务容器镜像是相互独立的发布平面，各自拥有独立的工作流、权限、工具链和重试路径，并行执行：
+- 将交付拆分为相互独立的发布平面，各自拥有独立的工作流、权限、工具链与重试路径，并行执行：
   - **npm registry 发布**：公开包通过 Trusted Publishing 发布。
   - **桌面端交付**：Wails 安装程序通过 GitHub Release 发布。
-  - **后端 Go 服务容器镜像**（2026-12-10 演进补充，详见 [ADR-0019](./0019-backend-services-deployment.md)）：`apps/*-server/package.json` 版本号变更随 `changeset-release/main` Version PR 合并后触发 [`.github/workflows/backend-images.yml`](../../.github/workflows/backend-images.yml)，构建并推送多架构（`linux/amd64`、`linux/arm64`）纯 SemVer OCI 镜像至 GHCR（仅打 `X.Y.Z` 与最高稳定版 `latest`），并幂等创建 `<service>/vX.Y.Z` annotated Git tag 与 GitHub Release。
-- Version PR 的合并是唯一的正式发布授权；手动运行仅可用于验证产物，不构成正式发布。
+  - **后端 Go 服务容器镜像**：随 Version PR 合并触发，构建并推送多架构纯 SemVer OCI 镜像至 GHCR，并幂等创建服务级 Git tag 与 GitHub Release。
+  - **Interweave 扩展发布**：扩展版本变更随 Version PR 合并触发，校验扩展元数据版本同步后独立发布。
+- Version PR 的合并是唯一的正式发布授权；手动运行仅用于验证产物或补发确认，不替代正式发布流程。
 
 ## 后果
 
-- 三个平面并行执行，可独立重试，互不阻塞；实际发布结果以各 workflow 和发布产物为准。
+- 各发布平面并行执行、独立重试、互不阻塞；实际发布结果以各自 workflow 与产物为准。
+- 新增交付形态时应新增独立发布平面而非耦合既有流水线。
