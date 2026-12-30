@@ -39,7 +39,7 @@ grep -n "AUTO_RETRY_ERROR_CODES\|coverage\|attempt" .github/scripts/pr-review.mj
 
 ## 单仓 PR 自动推进队列（pr-auto-update-queue）
 
-- 作用：在 `CI` 完成后按共享纯函数 `.github/scripts/lib/auto-merge-eligibility.mjs` 对满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 的同仓 PR 自动开启原生 `auto-merge`（或在已 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定原子 squash 合并），不达标时自动撤销；并在下游以单头 FIFO 队列串行调用 `update-branch` 同步 `main`。详见 [ADR-0011](../../docs/adr/0011-codex-review-gate.md#零增量短路与单头-pr-自动推进队列)。
+- 作用：在 `CI` 完成后按共享纯函数 `.github/scripts/lib/auto-merge-eligibility.mjs` 对满足 `0 Block / 0 Should fix / 0 Nit / 0 uncovered` 的同仓 PR 自动开启原生 `auto-merge`（或在已 `CLEAN`/`HAS_HOOKS` 时以 `sha` 锁定原子 squash 合并），不达标时自动撤销；并在下游以单头 FIFO 队列串行调用 `update-branch` 同步 `main`。详见 [ADR-0011](../../docs/adr/0011-codex-review-gate.md)。
 - 仓库配置要求：
   1. 在仓库 Settings 开启 **Allow auto-merge**。
   2. 创建一个仅安装到本仓库的 GitHub App，最小权限设为 **Contents: Read and write** 与 **Pull requests: Read and write**。

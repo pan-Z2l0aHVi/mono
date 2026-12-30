@@ -1,53 +1,28 @@
-# ADR-0007: Interweave 后端分层、Wails allowlist 与 SQLite WAL
+# ADR-0007: Interweave 后端分层、Wails 暴露面与 SQLite WAL
 
 - **Date**: 2026-08-15
 - **Status**: 已接受
+- **关联文档**: [ADR-0008](./0008-interweave-menu-and-settings.md)、[ADR-0009](./0009-interweave-mcp-backend.md)、[ADR-0015](./0015-interweave-media-metadata-architecture.md)、[ADR-0020](./0020-interweave-extension-architecture.md)
 
-## 1. 能力模块边界
+## 背景
 
-`apps/interweave/backend/` 按能力边界组织为一等模块：
+Interweave 桌面端采用 Wails（Go 后端 + Web 前端），需要清晰划分产品领域逻辑、桌面系统能力、出站网络、扩展宿主与本地持久化边界，防止 SQLite 与系统能力演变为跨模块共享的黑盒。
 
-- `library/`：Interweave 产品能力（Resource、Source、语义标签、派生 Map、Sync 及其业务规则）；SQLite 持久化属于此模块内部实现。
-- `native/`：受控的桌面操作系统能力（文件选择、打开本地或外部目标、系统对话框、原生菜单构树）。
-- `settings/`：Go 拥有的应用设置契约与 Service（见 [ADR-0008](./0008-interweave-menu-and-settings.md)）。
-- `menu/`：顶部菜单命令契约与薄 Wails RPC 门面。
-- `extensions/`：扩展中心生命周期调度（`Service`）、宿主通用能力门面（`HostService`）与只读扩展资产路由（见 [ADR-0020](./0020-interweave-extension-architecture.md)）。
-- `remote/`：Go 侧出站 HTTP 能力（URL 元数据读取、SSRF 安全抓取）。
-- `i18n/`：Go 侧语言解析与基于 `go-i18n/v2` 的嵌入式国际化文案系统（`locales/active.<locale>.toml`）。
-- `mcp/`：内嵌本机只读 MCP Streamable HTTP 服务端（见 [ADR-0009](./0009-interweave-mcp-backend.md)），零 Wails 依赖，不注册 Wails Service。
-- `updater/`：应用内检查更新与一键更新内核（状态机、GitHub Releases 分页与 ETag 缓存、SHA-256 校验、CLI 分流及各平台安装/弹窗薄层）。
-- `internal/`：仅在后端多模块间复用的无领域 Go 工具。
+## 决策
 
-`native/` 内部按能力拆为 `clipboard`、`openwith`、`wallpaper`、`systemproxy`、`autostart`、`scopedpicker`、`opener`、`download`、`menu` 与私有辅助子包 `internal/`（`urlkind`、`xdg`）；`native/service/` 只保留 Wails Service facade 与 `OSService` 组合，子包不注册 Service，也不被前端直接调用。
-
-## 2. Wails 暴露面
-
-- frontend 仅可通过 Wails 生成的 Go Service bindings 直接调用来自 `library/`、`native/`、`settings/`、`menu/` 与 `extensions/` 的 Service；`main.go` 的 Wails Service 注册 allowlist 严格限定为这五个模块（Wails runtime bindings 不属于业务 allowlist；`extensions/` 并列暴露 `Service` 与 `HostService` 两个 Service）。
-- `remote/`、`internal/`、`backend/native/menu/` 与 `backend/mcp/`（见 [ADR-0009](./0009-interweave-mcp-backend.md)）禁止注册 Wails Service，frontend 禁止消费其 bindings。
-- 不建立独立泛化 `bridge/` 目录；前端的「添加 URL」等操作先调 `library/`，由 `library/` 按产品规则调用 `remote/`。
-
-## 3. library 内部分层
-
-`backend/library/` 内部保持单向依赖 `service → assets / core`、`assets → core / storage / formatprobe`、`core → storage / remote / formatprobe`、`remote → formatprobe`：
-
-- **watch**：文件系统监听（`fsnotify`）把变更翻译为「重判定 Source 可用性」请求，抖动合并后交回 `core` 写入口，不注册 Wails Service 也不直接写库。
-- **syncwatch**：同步目录跨平台监听（`watcher_darwin.go`、`watcher_linux.go`、`watcher_windows.go`、`watcher_other.go`），经防抖与唤醒心跳检测触发同步，调用 `core` 与 `storage`，不注册 Wails Service。
-- **core**：承载全部产品规则、事务边界、可用性判定、输入规范化与哨兵错误；`core` 不感知 Wails 或前端。
-- **assets**：展示资产层，拥有缩略图生成、内嵌封面提取后的转码、缓存键与原生回退策略；只经 `core` 暴露的产品判定决定哪些 Source 可进入缩略图链路。
-- **service**：纯 Wails 外观，只做参数直传、core → DTO 映射（`types.go`）与错误透传；不承载规则、不直接触碰 `storage` / `remote`。
-- **formatprobe**（`backend/internal/formatprobe`）：纯 Go 格式知识，唯一实现容器与编码解析；不依赖任何 library 包，也不注册 Service。分层与取舍见 [ADR-0015](./0015-interweave-media-metadata-architecture.md)。
-
-## 4. 领域模型与契约
-
-`core` 领域类型（`Resource` / `Source` / `Tag` / `TagAggregate` / `TagEdge`）与装配视图（`ResourceView` / `GlobalMap` / `LocalMap`）通过 `service` DTO 暴露为 Wails JSON 契约；公开方法签名与 DTO 变更须同步重新生成 bindings。
-
-## 5. 本地 SQLite 持久化与 WAL 并发模型
-
-- `backend/library` 使用单个本地 SQLite 数据库文件（`library.db`，位于标准 App 数据目录），作为 `library` 私有实现细节禁止被其他模块或前端直接访问。
-- 数据库初始化强制启用：`PRAGMA journal_mode = WAL;`、`PRAGMA foreign_keys = ON;`、`PRAGMA busy_timeout = 5000;`。
-- Go 运行时写操作通过受控互斥锁/串行化写入协调，避免多 goroutine 并发写触发 `SQLITE_BUSY`；读操作可并发执行。WAL 模式下备份必须采用 SQLite 一致性备份机制，不能假定仅复制主库文件即包含全部已提交数据。
+- **按能力划分一等模块**：`apps/interweave/backend/` 按职责拆分为资源库（`library/`）、受控桌面能力（`native/`）、应用设置（`settings/`）、顶部菜单门面（`menu/`）、扩展中心（`extensions/`）、出站 HTTP 与 SSRF 安全抓取（`remote/`）、国际化（`i18n/`）、内嵌只读 MCP 服务端（`mcp/`）、应用内更新（`updater/`）以及无领域复用工具（`internal/`）。`native/` 内部按系统能力拆分，仅由薄外观层对外组合暴露。
+- **收敛 Wails Service 暴露面**：前端仅能通过 Wails 生成的 bindings 调用 `library/`、`native/`、`settings/`、`menu/` 与 `extensions/`（含 macOS 专属的 Dock 状态服务）注册的 Service；`remote/`、`internal/`、`native/menu/` 与 `mcp/` 禁止注册 Wails Service。不设泛化 `bridge/` 层，如 URL 抓取等操作由 `library/` 按业务规则编排 `remote/`。
+- **`library/` 单向内部分层**：保持 `service → assets / core`、`assets → core / storage / formatprobe`、`core → storage / remote / formatprobe` 的单向依赖：
+  - `core` 承载全部业务规则、事务边界、可用性判定与输入规范化，不感知 Wails 或前端；
+  - `service` 仅作薄 Wails 外观（参数直传、DTO 映射、错误透传），不直接访问存储或网络；
+  - `assets` 负责缩略图生成、封面转码与缓存策略；
+  - `watch` / `syncwatch` 监听文件系统与同步目录，防抖后交回 `core` 写入口；`rss` 子域及协调器负责订阅拉取并复用 `core` 与 `storage`；
+  - `formatprobe` 作为纯 Go 格式解析工具，独立于业务包之外。
+- **领域模型经 DTO 契约暴露**：领域实体与装配视图通过 `service` 层 DTO 暴露为 Wails JSON 契约，变更公开契约须同步重新生成 bindings。
+- **私有 SQLite 与 WAL 并发模型**：`library/` 独占单个本地 SQLite 数据库文件（WAL 模式），禁止其他模块或前端直连。运行时连接参数（外键约束、忙等待超时、同步策略等）随 DSN 下发至连接池的每个连接，并配合写锁/串行化写入协调并发写入；WAL 模式下备份须采用 SQLite 一致性备份机制，不能仅复制主库文件。
 
 ## 后果
 
-- frontend 可见 Go API 收敛于明确 allowlist，MCP 与后台管线可直接复用 `core` 能力而无需经过 Wails service。
-- 规则、SQL 与 HTTP 各归其位，SQLite 不会退化为跨模块共享的全局数据库。
+- 前端可见 Go API 收敛于明确白名单，MCP 与后台协调器可直接复用 `core` 能力而无需绕经 Wails Service。
+- 业务规则、SQL 持久化、展示资产与出站 HTTP 各归其位，SQLite 不会退化为跨模块共享数据库。
+- 新增后台能力（如 `rss`）沿用同一单向分层与协调器模式接入，降低耦合风险。
