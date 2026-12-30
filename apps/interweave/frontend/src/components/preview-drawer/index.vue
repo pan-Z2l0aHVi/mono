@@ -359,16 +359,17 @@ async function fetchPreviewText(
     )
   }
 
+  let response: Response
   try {
-    const response = await fetch(url, { signal })
-    if (response.ok) return response
-    return await tryDesktopFallback(new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`))
+    response = await fetch(url, { signal })
   } catch (error) {
     if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
       throw error
     }
     return await tryDesktopFallback(error)
   }
+  if (response.ok) return response
+  return await tryDesktopFallback(new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`))
 }
 
 const session = createPreviewSession(
