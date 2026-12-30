@@ -14,11 +14,17 @@
 .wui-checkbox-group {
   display: flex;
   flex-direction: inherit;
+  flex-wrap: inherit;
   gap: inherit;
+
+  max-width: 100%;
 }
 
 :host([direction='horizontal']) {
   flex-direction: row;
   flex-wrap: wrap;
   gap: var(--wui-checkbox-group-horizontal-gap, var(--wui-space-4, 16px));
+
+  min-width: 0;
+  max-width: 100%;
 }

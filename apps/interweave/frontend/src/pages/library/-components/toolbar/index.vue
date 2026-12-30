@@ -176,7 +176,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
           <web-ui-button
             v-if="!(searchOpen && mobile)"
             ref="selectButtonRef"
-            :disabled="unavailable"
+            :disabled="unavailable || visibleCount === 0"
             @click="handleSelectionToggle"
             >选择</web-ui-button
           >

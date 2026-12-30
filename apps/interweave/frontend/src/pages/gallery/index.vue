@@ -152,7 +152,16 @@ const {
   visibleResources,
   resources: allGalleryResources,
   detailOpen,
-  stopResourceRename
+  stopResourceRename,
+  canExitOnEscape: () =>
+    !(
+      detailOpen.value ||
+      previewOpen.value ||
+      tagsOpen.value ||
+      advancedFilterOpen.value ||
+      restoreSession.open.value ||
+      searchOpen.value
+    )
 })
 
 const selectedResource = computed(

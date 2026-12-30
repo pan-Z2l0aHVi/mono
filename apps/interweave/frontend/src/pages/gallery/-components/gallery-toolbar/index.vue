@@ -201,7 +201,12 @@ function handleCardSizeChange(event: WebUiEvent<WebUiSelect, 'change'>) {
             <web-ui-option value="large" label="大">大</web-ui-option>
           </web-ui-select>
 
-          <web-ui-button v-if="!(searchOpen && mobile)" ref="selectButtonRef" @click="handleSelectionToggle">
+          <web-ui-button
+            v-if="!(searchOpen && mobile)"
+            ref="selectButtonRef"
+            :disabled="visibleCount === 0"
+            @click="handleSelectionToggle"
+          >
             选择
           </web-ui-button>
 

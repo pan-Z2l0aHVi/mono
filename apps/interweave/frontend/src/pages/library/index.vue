@@ -286,7 +286,19 @@ const {
   visibleResources,
   resources: computed(() => store.activeResources),
   detailOpen: detailOpenView,
-  stopResourceRename
+  stopResourceRename,
+  canExitOnEscape: () =>
+    !(
+      detailOpen.value ||
+      previewOpen.value ||
+      tagsOpen.value ||
+      advancedFilterOpen.value ||
+      confirmOpen.value ||
+      addOpen.value ||
+      Boolean(duplicatePrompt.value) ||
+      restoreSession.open.value ||
+      searchOpen.value
+    )
 })
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
 useWebPreviewSync({
