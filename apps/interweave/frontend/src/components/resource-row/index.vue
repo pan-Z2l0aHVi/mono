@@ -235,33 +235,49 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
         />
       </div>
 
-      <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-(--wui-color-text-secondary)">
-        <span v-if="source" class="inline-flex min-w-0 items-center gap-1">
-          <web-ui-icon :icon="sourceTypeIcon(source)" :size="12" class="shrink-0 text-(--wui-color-text-secondary)" />
-          <span>{{ sourceTypeLabel(source) }}</span>
-        </span>
-        <template v-if="kindLabel">
-          <span v-if="source" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
-          <span>{{ kindLabel }}</span>
-        </template>
-        <template v-if="source && fileExtension(source.location)">
-          <span aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
-          <span class="max-w-24 truncate" :title="fileExtension(source.location)">{{
-            fileExtension(source.location)
-          }}</span>
-        </template>
-        <template v-if="size">
-          <span v-if="source || kindLabel" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
-          <MonoDigits :text="size" whole />
-        </template>
-        <span v-if="source || kindLabel || size" aria-hidden="true" class="text-(--wui-color-text-tertiary)">·</span>
-        <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
-          ><MonoDigits :text="formatDate(resource.createdAt)"
-        /></time>
-        <span v-if="resource.sources.length > 1" aria-hidden="true" class="text-(--wui-color-text-tertiary)"> · </span>
-        <span v-if="resource.sources.length > 1"
-          ><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span
+      <div class="min-w-0 overflow-x-clip">
+        <div
+          data-resource-meta-row
+          class="resource-meta-row flex flex-wrap items-center gap-y-0.5 text-xs text-(--wui-color-text-secondary)"
         >
+          <span v-if="source" data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
+            <span class="inline-flex min-w-0 items-center gap-1">
+              <web-ui-icon
+                :icon="sourceTypeIcon(source)"
+                :size="12"
+                class="shrink-0 text-(--wui-color-text-secondary)"
+              />
+              <span>{{ sourceTypeLabel(source) }}</span>
+            </span>
+          </span>
+          <span v-if="kindLabel" data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
+            <span>{{ kindLabel }}</span>
+          </span>
+          <span
+            v-if="source && fileExtension(source.location)"
+            data-resource-meta-item
+            class="resource-meta-item inline-flex min-w-0 items-center"
+          >
+            <span class="max-w-24 truncate" :title="fileExtension(source.location)">{{
+              fileExtension(source.location)
+            }}</span>
+          </span>
+          <span v-if="size" data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
+            <MonoDigits :text="size" whole />
+          </span>
+          <span data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
+            <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
+              ><MonoDigits :text="formatDate(resource.createdAt)"
+            /></time>
+          </span>
+          <span
+            v-if="resource.sources.length > 1"
+            data-resource-meta-item
+            class="resource-meta-item inline-flex min-w-0 items-center"
+          >
+            <span><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span>
+          </span>
+        </div>
       </div>
     </div>
 
@@ -303,3 +319,21 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     </span>
   </div>
 </template>
+
+<style scoped>
+.resource-meta-row {
+  margin-inline-start: -14px;
+}
+
+.resource-meta-item::before {
+  content: '·' / '';
+
+  display: inline-block;
+  flex-shrink: 0;
+
+  width: 14px;
+
+  color: var(--wui-color-text-tertiary);
+  text-align: center;
+}
+</style>

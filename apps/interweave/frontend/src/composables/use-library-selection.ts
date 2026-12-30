@@ -1,6 +1,17 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 
 import type { ResourceView } from '@/stores/library'
+
+const OPEN_OVERLAY_SELECTOR =
+  'web-ui-dialog[open], web-ui-drawer[open], web-ui-context-menu[open], web-ui-select[open], web-ui-popover[open], web-ui-dropdown[open]'
+
+function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName.toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true
+  return Boolean(target.closest('web-ui-input, web-ui-textarea, web-ui-editable-text, [contenteditable="true"]'))
+}
 
 /**
  * 列表选择态的唯一 owner。
@@ -18,10 +29,12 @@ export interface LibrarySelectionDependencies {
   detailOpen: Ref<boolean>
   /** 详情 drawer 与列表行内可能挂着名字编辑器，进入选择态时统一收掉。 */
   stopResourceRename: () => void
+  /** 可选：当前是否允许按 Escape 退出多选态（页面有更高层弹窗/抽屉或搜索框展开时返回 false）。 */
+  canExitOnEscape?: () => boolean
 }
 
 export function useLibrarySelection(dependencies: LibrarySelectionDependencies) {
-  const { visibleResources, resources, detailOpen, stopResourceRename } = dependencies
+  const { visibleResources, resources, detailOpen, stopResourceRename, canExitOnEscape } = dependencies
 
   const selectionMode = ref(false)
   const checkedIds = ref<string[]>([])
@@ -39,6 +52,7 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
   )
 
   function toggleSelectionMode() {
+    if (!selectionMode.value && visibleResources.value.length === 0) return
     selectionMode.value = !selectionMode.value
     if (selectionMode.value) {
       stopResourceRename()
@@ -97,6 +111,32 @@ export function useLibrarySelection(dependencies: LibrarySelectionDependencies) 
       detailOpen.value = false
     }
     checkedIds.value = [...new Set([...checkedIds.value, ...visibleIds])]
+  }
+
+  // 当前可见列表被删空或清空时自动退出多选态，避免滞留在空多选栏。
+  watch(
+    () => visibleResources.value.length,
+    count => {
+      if (count === 0 && selectionMode.value) {
+        exitSelectionMode()
+      }
+    }
+  )
+
+  if (typeof window !== 'undefined') {
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !selectionMode.value) return
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (isEditableEventTarget(event.target)) return
+      if (canExitOnEscape && !canExitOnEscape()) return
+      if (typeof document !== 'undefined' && document.querySelector(OPEN_OVERLAY_SELECTOR)) return
+      event.preventDefault()
+      exitSelectionMode()
+    }
+    window.addEventListener('keydown', handleKeydown)
+    onScopeDispose(() => {
+      window.removeEventListener('keydown', handleKeydown)
+    }, true)
   }
 
   return {

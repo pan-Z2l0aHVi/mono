@@ -40,6 +40,7 @@ import { wallpaperCapableResource } from '@/utils/library/presentation'
 import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/utils/library/rename'
 import type { UniverseFocusTarget } from '@/utils/map-engine'
+import { MAP_PALETTES } from '@/utils/map-engine/palette'
 
 const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 
@@ -593,10 +594,12 @@ const noopEditorRef = () => {}
   </header>
 
   <div
+    data-map-viewport
     class="relative w-full overflow-hidden"
     :style="{
       marginTop: `-${headerHeight}px`,
-      height: 'var(--wui-layout-viewport-height, 100dvh)'
+      height: 'var(--wui-layout-viewport-height, 100dvh)',
+      backgroundColor: MAP_PALETTES.dark.background
     }"
   >
     <web-ui-theme appearance="dark" no-reveal>

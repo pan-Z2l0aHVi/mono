@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
@@ -182,5 +182,94 @@ describe('useLibrarySelection：派生判定', () => {
 
     selection.toggleChecked('r-healthy')
     expect(selection.canRestore.value).toBe(false)
+  })
+})
+
+describe('useLibrarySelection：空态禁用、删空自动退出与 Escape 退出', () => {
+  it('可见资源为空时 toggleSelectionMode 不会进入空多选态', () => {
+    const { selection } = useSetup([], [])
+    selection.toggleSelectionMode()
+    expect(selection.selectionMode.value).toBe(false)
+  })
+
+  it('多选过程中可见资源被删空时自动退出多选态并清空已选集合', async () => {
+    const scope = effectScope()
+    const visible = ref([resource('r-1')])
+    const all = ref([resource('r-1')])
+    const detailOpen = ref(false)
+    const selection = scope.run(() =>
+      useLibrarySelection({
+        visibleResources: visible,
+        resources: all,
+        detailOpen,
+        stopResourceRename: vi.fn<() => void>()
+      })
+    )!
+    try {
+      selection.toggleSelectionMode()
+      selection.toggleChecked('r-1')
+      expect(selection.selectionMode.value).toBe(true)
+      expect(selection.checkedIds.value).toEqual(['r-1'])
+
+      visible.value = []
+      await nextTick()
+      expect(selection.selectionMode.value).toBe(false)
+      expect(selection.checkedIds.value).toEqual([])
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('多选态下无更高层弹窗时按 Escape 退出多选；存在更高层弹窗或输入框聚焦时不退出', () => {
+    const scope = effectScope()
+    const allowEscape = ref(true)
+    const visible = ref([resource('r-1')])
+    const selection = scope.run(() =>
+      useLibrarySelection({
+        visibleResources: visible,
+        resources: visible,
+        detailOpen: ref(false),
+        stopResourceRename: vi.fn<() => void>(),
+        canExitOnEscape: () => allowEscape.value
+      })
+    )!
+    try {
+      selection.toggleSelectionMode()
+      selection.toggleChecked('r-1')
+
+      // 负向门槛 1：页面声明存在更高层抽屉/弹窗时不退出
+      allowEscape.value = false
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      expect(selection.selectionMode.value).toBe(true)
+
+      // 负向门槛 2：焦点在输入框内时不退出
+      allowEscape.value = true
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+      try {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        expect(selection.selectionMode.value).toBe(true)
+      } finally {
+        input.remove()
+      }
+
+      // 负向门槛 3：DOM 中存在打开的 web-ui-dialog 时不退出
+      const dialog = document.createElement('web-ui-dialog')
+      dialog.setAttribute('open', '')
+      document.body.appendChild(dialog)
+      try {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+        expect(selection.selectionMode.value).toBe(true)
+      } finally {
+        dialog.remove()
+      }
+
+      // 正常路径：无阻挡时按 Escape 立即退出并清空勾选
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      expect(selection.selectionMode.value).toBe(false)
+      expect(selection.checkedIds.value).toEqual([])
+    } finally {
+      scope.stop()
+    }
   })
 })
