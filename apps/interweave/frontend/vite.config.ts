@@ -83,6 +83,10 @@ export default defineConfig(({ command, mode }) => {
         '@greypan/md-to-meta > shiki/core',
         '@greypan/md-to-meta > shiki/engine/javascript',
         '@greypan/md-to-meta > @shikijs/transformers',
+        // @tanstack/query-core 与 ky 分别经 @tanstack/vue-query、@greypan/http 传递进来，
+        // 显式纳入预构建避免冷缓存 browser test 中途触发 re-optimize + reload 导致并发 iframe 超时。
+        '@tanstack/vue-query > @tanstack/query-core',
+        '@greypan/http > ky',
         // 仅测试模式注入浏览器测试辅助依赖，避免日常 dev 预打包。
         ...(isTest
           ? [
