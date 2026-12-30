@@ -678,6 +678,12 @@ const isDocumentEmpty = computed(() => {
   }
   return false
 })
+// 源码与文档预览使用纯色页面底色：只覆盖当前 preview drawer 自身面板背景（--wui-drawer-bg），
+// 并通过内容容器重置变量，避免向嵌套 drawer / dialog 继承。
+const isDocumentOrSourceSurface = computed(() => {
+  const kind = committedResource.value?.kind
+  return kind === 'document' || kind === 'json'
+})
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
@@ -994,6 +1000,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
     fullable
     controlled
     class="mobile:[--wui-drawer-height:80vh] mobile:[--wui-drawer-inset:0px] mobile:[--wui-drawer-radius:28px_28px_0_0] [--wui-drawer-width:max(60vw,320px)] [--wui-drawer-content-padding:0px] [--wui-empty-padding:0px] [--wui-drawer-drag-zone-size:32px]"
+    :class="{ '[--wui-drawer-bg:var(--wui-color-page)]': isDocumentOrSourceSurface }"
     @open-change="handleOpenChange"
   >
     <!--
@@ -1006,6 +1013,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
       tabindex="-1"
       autofocus
       class="grid h-full w-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[var(--wui-drawer-radius,28px)] outline-none mobile:h-(--wui-drawer-height)"
+      :class="{ '[--wui-drawer-bg:initial]': isDocumentOrSourceSurface }"
       :data-document-mode="isDocumentMode || undefined"
     >
       <div
