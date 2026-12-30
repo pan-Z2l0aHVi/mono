@@ -998,8 +998,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 
 		// 2. 更新校验失败时不得破坏原目录；已取消 ctx 不得发起 GitHub 回退
 		var ghHits int
-		var srv *httptest.Server
-		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/extensions/index.json":
 				_ = json.NewEncoder(w).Encode(map[string]any{
