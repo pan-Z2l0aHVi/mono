@@ -2755,58 +2755,49 @@ msgstr "Block actions menu"
 msgid "转换为"
 msgstr "Turn into"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "正文"
 msgstr "Text"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 1"
 msgstr "Heading 1"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 2"
 msgstr "Heading 2"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 3"
 msgstr "Heading 3"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "无序列表"
 msgstr "Bulleted list"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "有序列表"
 msgstr "Numbered list"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "待办清单"
 msgstr "To-do list"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "引用"
 msgstr "Quote"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "代码块"
 msgstr "Code block"
@@ -2840,7 +2831,9 @@ msgstr "Detected {0} extended Markdown syntax type(s); read-only protection acti
 msgid "继续编辑"
 msgstr "Continue editing"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "只读"
 msgstr "Read-only"
 
@@ -3723,3 +3716,11 @@ msgstr "The file was modified externally; auto-save has been paused."
 #: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "正在加载文档"
 msgstr "Loading document"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "取消勾选待办事项"
+msgstr "Uncheck to-do item"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "勾选待办事项"
+msgstr "Check to-do item"

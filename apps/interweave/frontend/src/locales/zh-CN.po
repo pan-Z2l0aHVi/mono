@@ -2755,58 +2755,49 @@ msgstr "块操作菜单"
 msgid "转换为"
 msgstr "转换为"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "正文"
 msgstr "正文"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 1"
 msgstr "标题 1"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 2"
 msgstr "标题 2"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "标题 3"
 msgstr "标题 3"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "无序列表"
 msgstr "无序列表"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "有序列表"
 msgstr "有序列表"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "待办清单"
 msgstr "待办清单"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 #: ../extensions/rich-text-editor/src/components/FloatingToolbar.vue
 msgid "引用"
 msgstr "引用"
 
-#: ../extensions/rich-text-editor/src/components/BlockGutter.vue
 #: ../extensions/rich-text-editor/src/components/SlashCommandMenu.vue
 msgid "代码块"
 msgstr "代码块"
@@ -2840,7 +2831,9 @@ msgstr "检测到 {0} 类扩展 Markdown 语法，当前为只读保护"
 msgid "继续编辑"
 msgstr "继续编辑"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "只读"
 msgstr "只读"
 
@@ -3723,3 +3716,11 @@ msgstr "文件已被外部修改，自动保存已暂停。"
 #: src/components/preview-drawer/components/preview-raw-editor/index.vue
 msgid "正在加载文档"
 msgstr "正在加载文档"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "取消勾选待办事项"
+msgstr "取消勾选待办事项"
+
+#: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
+msgid "勾选待办事项"
+msgstr "勾选待办事项"
