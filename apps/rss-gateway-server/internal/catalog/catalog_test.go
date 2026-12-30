@@ -179,8 +179,8 @@ func TestNamespaceFetcherStreamingAndFilters(t *testing.T) {
 	n := testNormalizer(t)
 	secret := "rsshub-secret-key-abc123"
 
-	var sawKey string
-	var sawAcceptEncoding string
+	sawKeyCh := make(chan string, 1)
+	sawAcceptEncodingCh := make(chan string, 1)
 	payload := `{
 		"good": {
 			"name": "Good Site",
@@ -212,8 +212,8 @@ func TestNamespaceFetcherStreamingAndFilters(t *testing.T) {
 	}`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sawKey = r.URL.Query().Get("key")
-		sawAcceptEncoding = r.Header.Get("Accept-Encoding")
+		sawKeyCh <- r.URL.Query().Get("key")
+		sawAcceptEncodingCh <- r.Header.Get("Accept-Encoding")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(payload))
 	}))
@@ -233,10 +233,10 @@ func TestNamespaceFetcherStreamingAndFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch failed: %v", err)
 	}
-	if sawKey != secret {
+	if sawKey := <-sawKeyCh; sawKey != secret {
 		t.Fatalf("expected access key query param, got %q", sawKey)
 	}
-	if sawAcceptEncoding != "identity" {
+	if sawAcceptEncoding := <-sawAcceptEncodingCh; sawAcceptEncoding != "identity" {
 		t.Fatalf("expected Accept-Encoding: identity, got %q", sawAcceptEncoding)
 	}
 

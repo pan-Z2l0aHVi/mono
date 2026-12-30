@@ -69,3 +69,12 @@ func ContainsAnySecretString(text string, forms [][]byte) bool {
 	}
 	return false
 }
+
+// PlatformFromKey extracts the lowercased first path segment from a canonical
+// RSSHub key or path (for example "/Zhihu/hot?limit=10" -> "zhihu").
+func PlatformFromKey(key string) string {
+	pathOnly, _, _ := strings.Cut(key, "?")
+	trimmed := strings.TrimPrefix(pathOnly, "/")
+	seg, _, _ := strings.Cut(trimmed, "/")
+	return strings.ToLower(seg)
+}

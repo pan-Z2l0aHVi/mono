@@ -119,14 +119,10 @@ func normalizeDescription(raw string) string {
 }
 
 func normalizePlatform(raw, canonicalPath string) string {
-	p := strings.ToLower(strings.TrimSpace(raw))
-	if p != "" {
+	if p := strings.ToLower(strings.TrimSpace(raw)); p != "" {
 		return p
 	}
-	pathOnly, _, _ := strings.Cut(canonicalPath, "?")
-	trimmed := strings.TrimPrefix(pathOnly, "/")
-	seg, _, _ := strings.Cut(trimmed, "/")
-	return strings.ToLower(seg)
+	return source.PlatformFromKey(canonicalPath)
 }
 
 func normalizeSiteURL(raw string, normalizer *source.Normalizer, secretsRaw []string, secretForms [][]byte) string {

@@ -1,9 +1,10 @@
 package service
 
 import (
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/source"
 )
 
 type feedCandidate struct {
@@ -210,15 +211,8 @@ func (r *feedRegistry) snapshotActive() ([]ActiveSource, uint64, bool) {
 			Title:       picked.Title,
 			Description: picked.Description,
 			SiteURL:     picked.SiteURL,
-			Platform:    platformFromKey(key),
+			Platform:    source.PlatformFromKey(key),
 		})
 	}
 	return out, r.generation, fresh
-}
-
-func platformFromKey(key string) string {
-	pathOnly, _, _ := strings.Cut(key, "?")
-	trimmed := strings.TrimPrefix(pathOnly, "/")
-	seg, _, _ := strings.Cut(trimmed, "/")
-	return strings.ToLower(seg)
 }
