@@ -1,0 +1,56 @@
+[
+  {
+    "source": "/bbc/world-asia",
+    "title": "BBC News · Asia",
+    "description": "Latest Asia news and analysis from BBC",
+    "platform": "bbc",
+    "site_url": "https://www.bbc.com/news/world/asia",
+    "aliases": ["bbc", "英国广播公司", "国际新闻", "亚洲新闻"],
+    "weight": 85
+  },
+  {
+    "source": "/reuters/world",
+    "title": "Reuters · World News",
+    "description": "Breaking international news from Reuters",
+    "platform": "reuters",
+    "site_url": "https://www.reuters.com/world/",
+    "aliases": ["reuters", "路透社", "国际新闻", "全球新闻"],
+    "weight": 85
+  },
+  {
+    "source": "/thepaper/featured",
+    "title": "澎湃新闻 · 精选",
+    "description": "澎湃新闻时政与社会深度精选报道",
+    "platform": "thepaper",
+    "site_url": "https://www.thepaper.cn/",
+    "aliases": ["澎湃新闻", "澎湃", "时政", "中文新闻"],
+    "weight": 80
+  },
+  {
+    "source": "/solidot/www",
+    "title": "Solidot · 奇客的资讯",
+    "description": "面向极客的科技与开源快讯",
+    "platform": "solidot",
+    "site_url": "https://www.solidot.org/",
+    "aliases": ["solidot", "奇客", "极客新闻", "开源资讯"],
+    "weight": 80
+  },
+  {
+    "source": "/zaobao/realtime/china",
+    "title": "联合早报 · 中国实时新闻",
+    "description": "联合早报即时中国与两岸新闻",
+    "platform": "zaobao",
+    "site_url": "https://www.zaobao.com/realtime/china",
+    "aliases": ["联合早报", "早报", "zaobao", "中文新闻"],
+    "weight": 80
+  },
+  {
+    "source": "/caixin/latest",
+    "title": "财新网 · 最新文章",
+    "description": "财新网财经与商业深度资讯",
+    "platform": "caixin",
+    "site_url": "https://www.caixin.com/",
+    "aliases": ["财新", "财新网", "财经", "商业新闻"],
+    "weight": 80
+  }
+]

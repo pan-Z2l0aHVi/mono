@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/cache"
+	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/catalog"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/config"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/feedproxy"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/miniflux"
@@ -161,6 +163,39 @@ func run() error {
 		return fmt.Errorf("init service: %w", err)
 	}
 
+	catalogSvc, err := catalog.New(catalog.Options{
+		Normalizer:       normalizer,
+		RSSHubBaseURL:    cfg.RSSHubBaseURL,
+		RSSHubAccessKey:  cfg.RSSHubAccessKey,
+		SeedDir:          cfg.CatalogSeedDir,
+		RefreshInterval:  cfg.CatalogRefreshInterval,
+		NamespaceMaxByte: cfg.CatalogNamespaceMaxBytes,
+		NamespaceTimeout: cfg.CatalogNamespaceTimeout,
+		MaxResponseBytes: cfg.MaxResponseBytes,
+		Secrets:          cfg.SecretValues(),
+		ActiveSources: func(ctx context.Context) ([]catalog.ActiveSource, uint64) {
+			active, gen := svc.ActiveSources(ctx)
+			if len(active) == 0 {
+				return nil, gen
+			}
+			out := make([]catalog.ActiveSource, len(active))
+			for i, a := range active {
+				out[i] = catalog.ActiveSource{
+					Source:      a.Source,
+					Title:       a.Title,
+					Description: a.Description,
+					SiteURL:     a.SiteURL,
+					Platform:    a.Platform,
+				}
+			}
+			return out, gen
+		},
+		Logger: logger,
+	})
+	if err != nil {
+		return fmt.Errorf("init catalog: %w", err)
+	}
+
 	draining := &atomic.Bool{}
 
 	proxyHandler, err := feedproxy.New(feedproxy.Options{
@@ -181,6 +216,7 @@ func run() error {
 	router, err := server.NewRouter(server.RouterOptions{
 		Normalizer:            normalizer,
 		Service:               svc,
+		Catalog:               catalogSvc,
 		GatewayToken:          cfg.GatewayToken,
 		CacheTTL:              cfg.CacheTTL,
 		MaxConcurrentRequests: cfg.MaxConcurrentRequests,
@@ -204,10 +240,30 @@ func run() error {
 		ShutdownTimeout:    cfg.ShutdownTimeout,
 		Draining:           draining,
 		BeginShutdown:      svc.BeginShutdown,
-		CancelInFlight:     svc.CancelInFlight,
-		WaitShutdown:       svc.WaitShutdown,
-		CloseL2:            closeL2,
-		Logger:             logger,
+		CancelInFlight: func() {
+			svc.CancelInFlight()
+			catalogSvc.CancelInFlight()
+		},
+		WaitShutdown: func(ctx context.Context) bool {
+			var (
+				wg  sync.WaitGroup
+				ok1 bool
+				ok2 bool
+			)
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				ok1 = svc.WaitShutdown(ctx)
+			}()
+			go func() {
+				defer wg.Done()
+				ok2 = catalogSvc.WaitShutdown(ctx)
+			}()
+			wg.Wait()
+			return ok1 && ok2
+		},
+		CloseL2: closeL2,
+		Logger:  logger,
 	})
 	if err != nil {
 		return fmt.Errorf("init runtime: %w", err)
@@ -216,6 +272,7 @@ func run() error {
 	sigCtx, stopSig := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSig()
 
+	catalogSvc.Start()
 	return rt.Run(sigCtx)
 }
 

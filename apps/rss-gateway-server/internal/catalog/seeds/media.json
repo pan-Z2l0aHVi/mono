@@ -1,0 +1,47 @@
+[
+  {
+    "source": "/bilibili/hot-search",
+    "title": "哔哩哔哩 · 热搜",
+    "description": "B站实时热门搜索榜单",
+    "platform": "bilibili",
+    "site_url": "https://www.bilibili.com/",
+    "aliases": ["b站", "哔哩哔哩", "bilibili", "b站热搜", "二次元"],
+    "weight": 90
+  },
+  {
+    "source": "/bilibili/ranking/0/3/1",
+    "title": "哔哩哔哩 · 全站排行榜",
+    "description": "B站全站热门视频排行榜",
+    "platform": "bilibili",
+    "site_url": "https://www.bilibili.com/v/popular/rank/all",
+    "aliases": ["b站", "哔哩哔哩", "bilibili", "b站排行", "热门视频"],
+    "weight": 85
+  },
+  {
+    "source": "/bangumi/tv/calendar/today",
+    "title": "Bangumi · 每日放送",
+    "description": "番组计划今日新番放送表",
+    "platform": "bangumi",
+    "site_url": "https://bgm.tv/calendar",
+    "aliases": ["bangumi", "番组计划", "新番", "动漫", "追番"],
+    "weight": 80
+  },
+  {
+    "source": "/douban/movie/playing",
+    "title": "豆瓣电影 · 正在热映",
+    "description": "豆瓣影院正在热映电影与评分",
+    "platform": "douban",
+    "site_url": "https://movie.douban.com/cinema/nowplaying/",
+    "aliases": ["豆瓣电影", "热映电影", "院线", "电影"],
+    "weight": 80
+  },
+  {
+    "source": "/gcores/category/news",
+    "title": "机核 · 资讯",
+    "description": "机核网游戏与次文化资讯",
+    "platform": "gcores",
+    "site_url": "https://www.gcores.com/news",
+    "aliases": ["机核", "机核网", "gcores", "游戏资讯"],
+    "weight": 75
+  }
+]

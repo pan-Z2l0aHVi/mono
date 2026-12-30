@@ -1,0 +1,74 @@
+[
+  {
+    "source": "/truthsocial/user/realDonaldTrump",
+    "title": "Donald J. Trump · Truth Social",
+    "description": "Donald J. Trump posts on Truth Social",
+    "platform": "truthsocial",
+    "site_url": "https://truthsocial.com/@realDonaldTrump",
+    "aliases": ["trump", "donald trump", "川普", "特朗普", "真实社交"],
+    "weight": 100
+  },
+  {
+    "source": "/zhihu/hot",
+    "title": "知乎 · 热榜",
+    "description": "知乎每日热门话题与讨论榜单",
+    "platform": "zhihu",
+    "site_url": "https://www.zhihu.com/hot",
+    "aliases": ["知乎热榜", "zhihu hot", "知乎"],
+    "weight": 95
+  },
+  {
+    "source": "/v2ex/topics/hot",
+    "title": "V2EX · 最热主题",
+    "description": "V2EX 社区热门技术与生活讨论",
+    "platform": "v2ex",
+    "site_url": "https://www.v2ex.com/?tab=hot",
+    "aliases": ["v2ex", "v站", "最热主题", "热门"],
+    "weight": 85
+  },
+  {
+    "source": "/v2ex/topics/latest",
+    "title": "V2EX · 最新主题",
+    "description": "V2EX 社区最新发布主题",
+    "platform": "v2ex",
+    "site_url": "https://www.v2ex.com/?tab=all",
+    "aliases": ["v2ex", "v站", "最新主题"],
+    "weight": 70
+  },
+  {
+    "source": "/hackernews/best",
+    "title": "Hacker News · Best",
+    "description": "Highest-voted stories on Hacker News",
+    "platform": "hackernews",
+    "site_url": "https://news.ycombinator.com/best",
+    "aliases": ["hn", "hacker news", "黑客新闻", "科技社区"],
+    "weight": 90
+  },
+  {
+    "source": "/hackernews/newest",
+    "title": "Hacker News · Newest",
+    "description": "Latest submissions on Hacker News",
+    "platform": "hackernews",
+    "site_url": "https://news.ycombinator.com/newest",
+    "aliases": ["hn", "hacker news", "最新"],
+    "weight": 65
+  },
+  {
+    "source": "/producthunt/today",
+    "title": "Product Hunt · Today",
+    "description": "Today's top new products on Product Hunt",
+    "platform": "producthunt",
+    "site_url": "https://www.producthunt.com/",
+    "aliases": ["product hunt", "ph", "新产品", "独立开发"],
+    "weight": 80
+  },
+  {
+    "source": "/douban/explore",
+    "title": "豆瓣 · 浏览发现",
+    "description": "豆瓣精选热门内容与书影音讨论",
+    "platform": "douban",
+    "site_url": "https://www.douban.com/explore/",
+    "aliases": ["豆瓣", "豆瓣发现", "书影音"],
+    "weight": 75
+  }
+]

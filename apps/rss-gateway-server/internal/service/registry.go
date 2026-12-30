@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -159,4 +160,65 @@ func (r *feedRegistry) removeCandidate(key string, feedID int64) bool {
 		r.generation++
 	}
 	return changed
+}
+
+// ActiveSource is a read-only projection of an enabled canonical Miniflux feed.
+type ActiveSource struct {
+	Source      string
+	Title       string
+	Description string
+	SiteURL     string
+	Platform    string
+}
+
+func (r *feedRegistry) snapshotActive() ([]ActiveSource, uint64, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	fresh := !r.loadedAt.IsZero() && r.now().Sub(r.loadedAt) < r.ttl
+	if len(r.candidates) == 0 {
+		return nil, r.generation, fresh
+	}
+
+	out := make([]ActiveSource, 0, len(r.candidates))
+	for key, items := range r.candidates {
+		if r.legacyKeys[key] > 0 || len(items) == 0 {
+			continue
+		}
+		var picked *feedCandidate
+		if chosenID, ok := r.chosen[key]; ok {
+			for i := range items {
+				if items[i].ID == chosenID && !items[i].Disabled {
+					picked = &items[i]
+					break
+				}
+			}
+		}
+		if picked == nil {
+			for i := range items {
+				if !items[i].Disabled {
+					picked = &items[i]
+					break
+				}
+			}
+		}
+		if picked == nil {
+			continue
+		}
+		out = append(out, ActiveSource{
+			Source:      key,
+			Title:       picked.Title,
+			Description: picked.Description,
+			SiteURL:     picked.SiteURL,
+			Platform:    platformFromKey(key),
+		})
+	}
+	return out, r.generation, fresh
+}
+
+func platformFromKey(key string) string {
+	pathOnly, _, _ := strings.Cut(key, "?")
+	trimmed := strings.TrimPrefix(pathOnly, "/")
+	seg, _, _ := strings.Cut(trimmed, "/")
+	return strings.ToLower(seg)
 }

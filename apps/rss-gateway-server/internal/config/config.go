@@ -5,37 +5,42 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const (
-	DefaultAppEnv                      = "production"
-	DefaultLogLevel                    = "info"
-	DefaultLogFormat                   = "json"
-	DefaultHTTPAddr                    = ":8086"
-	DefaultFeedProxyAddr               = ":8087"
-	DefaultUpstreamTimeout             = 60 * time.Second
-	DefaultMaxUpstreamBodyBytes  int64 = 8 << 20 // 8 MiB
-	DefaultMaxConcurrentSource         = 2
-	DefaultMaxResponseBytes      int64 = 10 << 20 // 10 MiB
-	DefaultMaxConcurrentRequests       = 32
-	DefaultResponseMemoryBudget  int64 = 48 << 20 // 48 MiB
-	DefaultMaxConcurrentL2             = 2
-	DefaultFeedProxyTimeout            = 20 * time.Second
-	DefaultFeedProxyMaxBodyBytes int64 = 8 << 20 // 8 MiB
-	DefaultFeedProxyMaxConns           = 2
-	DefaultCacheTTL                    = 45 * time.Second
-	DefaultCacheMaxEntries             = 256
-	DefaultCacheMaxBytes         int64 = 32 << 20 // 32 MiB
-	DefaultRedisKeyPrefix              = "rss-gateway:"
-	DefaultRedisTimeout                = 500 * time.Millisecond
-	DefaultRedisFailureThreshold       = 3
-	DefaultRedisCooldown               = 30 * time.Second
-	DefaultSourceBlockedPrefixes       = "/transform,/rsshub/transform"
-	DefaultShutdownDrainDelay          = time.Duration(0)
-	DefaultShutdownTimeout             = 15 * time.Second
+	DefaultAppEnv                         = "production"
+	DefaultLogLevel                       = "info"
+	DefaultLogFormat                      = "json"
+	DefaultHTTPAddr                       = ":8086"
+	DefaultFeedProxyAddr                  = ":8087"
+	DefaultUpstreamTimeout                = 60 * time.Second
+	DefaultMaxUpstreamBodyBytes     int64 = 8 << 20 // 8 MiB
+	DefaultMaxConcurrentSource            = 2
+	DefaultMaxResponseBytes         int64 = 10 << 20 // 10 MiB
+	DefaultMaxConcurrentRequests          = 32
+	DefaultResponseMemoryBudget     int64 = 48 << 20 // 48 MiB
+	DefaultMaxConcurrentL2                = 2
+	DefaultFeedProxyTimeout               = 20 * time.Second
+	DefaultFeedProxyMaxBodyBytes    int64 = 8 << 20 // 8 MiB
+	DefaultFeedProxyMaxConns              = 2
+	DefaultCacheTTL                       = 45 * time.Second
+	DefaultCacheMaxEntries                = 256
+	DefaultCacheMaxBytes            int64 = 32 << 20 // 32 MiB
+	DefaultRedisKeyPrefix                 = "rss-gateway:"
+	DefaultRedisTimeout                   = 500 * time.Millisecond
+	DefaultRedisFailureThreshold          = 3
+	DefaultRedisCooldown                  = 30 * time.Second
+	DefaultSourceBlockedPrefixes          = "/transform,/rsshub/transform"
+	DefaultShutdownDrainDelay             = time.Duration(0)
+	DefaultShutdownTimeout                = 15 * time.Second
+	DefaultCatalogRefreshInterval         = 6 * time.Hour
+	DefaultCatalogNamespaceMaxBytes int64 = 16 << 20 // 16 MiB
+	MaxCatalogNamespaceMaxBytes     int64 = 24 << 20 // 24 MiB
+	DefaultCatalogNamespaceTimeout        = 15 * time.Second
 )
 
 // Config holds validated runtime configuration for rss-gateway-server.
@@ -82,6 +87,11 @@ type Config struct {
 	SourceBlockedPrefixes []string
 	ShutdownDrainDelay    time.Duration
 	ShutdownTimeout       time.Duration
+
+	CatalogSeedDir           string
+	CatalogRefreshInterval   time.Duration
+	CatalogNamespaceMaxBytes int64
+	CatalogNamespaceTimeout  time.Duration
 }
 
 // Summary returns an allowlisted, secret-free summary safe for structured startup logs.
@@ -113,6 +123,10 @@ func (c Config) Summary() map[string]any {
 		"source_blocked_prefixes_count":  len(c.SourceBlockedPrefixes),
 		"shutdown_drain_delay":           c.ShutdownDrainDelay.String(),
 		"shutdown_timeout":               c.ShutdownTimeout.String(),
+		"catalog_seed_dir_configured":    c.CatalogSeedDir != "",
+		"catalog_refresh_interval":       c.CatalogRefreshInterval.String(),
+		"catalog_namespace_max_bytes":    c.CatalogNamespaceMaxBytes,
+		"catalog_namespace_timeout":      c.CatalogNamespaceTimeout.String(),
 	}
 }
 
@@ -275,6 +289,39 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.ShutdownTimeout, err = durationPositive(lookup, "SHUTDOWN_TIMEOUT", DefaultShutdownTimeout); err != nil {
 		return Config{}, err
+	}
+
+	if rawSeedDir, ok := lookup("CATALOG_SEED_DIR"); ok && strings.TrimSpace(rawSeedDir) != "" {
+		trimmed := strings.TrimSpace(rawSeedDir)
+		if containsControl(trimmed) {
+			return Config{}, fmt.Errorf("CATALOG_SEED_DIR must not contain control characters")
+		}
+		if !filepath.IsAbs(trimmed) {
+			return Config{}, fmt.Errorf("CATALOG_SEED_DIR must be an absolute path")
+		}
+		info, statErr := os.Stat(trimmed)
+		if statErr != nil || !info.IsDir() {
+			return Config{}, fmt.Errorf("CATALOG_SEED_DIR must be an existing readable directory")
+		}
+		cfg.CatalogSeedDir = trimmed
+	}
+	if cfg.CatalogRefreshInterval, err = durationPositive(lookup, "CATALOG_REFRESH_INTERVAL", DefaultCatalogRefreshInterval); err != nil {
+		return Config{}, err
+	}
+	if cfg.CatalogRefreshInterval < time.Minute {
+		return Config{}, fmt.Errorf("CATALOG_REFRESH_INTERVAL must be at least 1m")
+	}
+	if cfg.CatalogNamespaceMaxBytes, err = int64Positive(lookup, "CATALOG_NAMESPACE_MAX_BYTES", DefaultCatalogNamespaceMaxBytes); err != nil {
+		return Config{}, err
+	}
+	if cfg.CatalogNamespaceMaxBytes > MaxCatalogNamespaceMaxBytes {
+		return Config{}, fmt.Errorf("CATALOG_NAMESPACE_MAX_BYTES must be at most %d", MaxCatalogNamespaceMaxBytes)
+	}
+	if cfg.CatalogNamespaceTimeout, err = durationPositive(lookup, "CATALOG_NAMESPACE_TIMEOUT", DefaultCatalogNamespaceTimeout); err != nil {
+		return Config{}, err
+	}
+	if cfg.CatalogNamespaceTimeout < time.Second || cfg.CatalogNamespaceTimeout > 60*time.Second {
+		return Config{}, fmt.Errorf("CATALOG_NAMESPACE_TIMEOUT must be between 1s and 60s")
 	}
 
 	return cfg, nil

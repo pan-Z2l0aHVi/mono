@@ -10,6 +10,9 @@
   - 响应除 `entries`/`total`/`limit`/`offset` 外包含 `has_more` 与 `max_entry_id`（空页时强制 `has_more: false`、`max_entry_id: 0`，调用方仅在 `max_entry_id > 0` 时推进游标）。
   - 显式传入 `after_id` 或 `changed_after` 时自动切至 `order=id&direction=asc` 游标模式并绕过 L1/L2 缓存（保留 `singleflight` 与 `ETag`/`304`）；`after_id` 与 `offset > 0` 互斥（HTTP 400）。
   - `include_content=false` 省略每条 `entry.content` 以缩减出站体积（上游 Miniflux 响应仍受 `MAX_UPSTREAM_BODY_BYTES` 约束）；并发游标同步建议控制在 `≤ MAX_CONCURRENCY` 并遵循 `503 + Retry-After` 退避。
+- **源发现与搜索 API**：`GET /v1/sources?q=<keyword>&limit=<1..100>&offset=<0..1000000>`，沿用相同的 Bearer 鉴权、严格 query 校验与强 `ETag`/`304` 语义。
+  - 每张卡片仅返回 `{ source, title, description?, platform, site_url? }`（不暴露内部来源、归档状态或上游 `feed_url`）；`source` 为规范相对路径（如 `/zhihu/hot`），可直接透传至 `GET /v1/entries?source=...`（注：`GET /v1/entries` 响应体中 `source` 为完整公开 URL，两者均被规范化器接受）。
+  - 发现目录在进程内组合三层数据并按 `精选种子 > Miniflux 活跃规范源 > 内网 RSSHub /api/namespace` 合并去重：支持 `CATALOG_SEED_DIR` 只读目录覆盖/追加及 `CATALOG_REFRESH_INTERVAL`（默认 `6h`）、`CATALOG_NAMESPACE_MAX_BYTES`（默认 `16 MiB`，上限 `24 MiB`）、`CATALOG_NAMESPACE_TIMEOUT`（默认 `15s`）可选配置，流式拉取 `/api/namespace` 并自动过滤 `antiCrawler`、`requirePuppeteer`、`nsfw`、必填 `requireConfig` 与带参路由。
 - **内网 Feed Proxy**：与网关同二进制，监听 `FEED_PROXY_ADDR`（默认 `:8087`，不发布宿主机），校验 Basic Auth（username `rss-gateway` / password `FEED_PROXY_TOKEN`），剔除入站 `key`/`token` 后注入当前 `RSSHUB_ACCESS_KEY`，内部跟随同源重定向（≤3 跳），扫描响应体回显并限制大小与并发。
 - **Miniflux 集成**：仅调用 `GET`、`POST /v1/feeds` 与只读 entries 查询，绝不调用 `PUT`/`PATCH`/`DELETE`，避免 Miniflux 2.3.7 后台刷新覆盖 `feed_url` 的竞态。
 - **缓存与预算**：L1 内存 TTL/LRU + singleflight + 强 ETag/304；可选独立 Redis L2（`REDIS_URL`，默认关闭，禁止连接 `rsshub-redis`），带 Lua 原子长度检查、envelope 完整性校验与熔断器。

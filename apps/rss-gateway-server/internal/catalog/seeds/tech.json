@@ -1,0 +1,83 @@
+[
+  {
+    "source": "/github/trending/daily/any",
+    "title": "GitHub · Trending Daily",
+    "description": "Daily trending open-source repositories on GitHub",
+    "platform": "github",
+    "site_url": "https://github.com/trending",
+    "aliases": ["github", "github趋势", "开源", "热门仓库", "trending"],
+    "weight": 95
+  },
+  {
+    "source": "/github/trending/weekly/any",
+    "title": "GitHub · Trending Weekly",
+    "description": "Weekly trending open-source repositories on GitHub",
+    "platform": "github",
+    "site_url": "https://github.com/trending?since=weekly",
+    "aliases": ["github", "github周榜", "开源周榜", "trending"],
+    "weight": 80
+  },
+  {
+    "source": "/36kr/newsflashes",
+    "title": "36氪 · 快讯",
+    "description": "36氪科技与创投实时快讯",
+    "platform": "36kr",
+    "site_url": "https://36kr.com/newsflashes",
+    "aliases": ["36氪", "36kr", "科技快讯", "创投"],
+    "weight": 85
+  },
+  {
+    "source": "/sspai/index",
+    "title": "少数派 · 首页推荐",
+    "description": "少数派数字生活与效率工具精选文章",
+    "platform": "sspai",
+    "site_url": "https://sspai.com/",
+    "aliases": ["少数派", "sspai", "效率工具", "数码"],
+    "weight": 85
+  },
+  {
+    "source": "/sspai/matrix",
+    "title": "少数派 · Matrix 精选",
+    "description": "少数派 Matrix 社区作者精选文章",
+    "platform": "sspai",
+    "site_url": "https://sspai.com/matrix",
+    "aliases": ["少数派", "matrix", "sspai"],
+    "weight": 75
+  },
+  {
+    "source": "/infoq/recommend",
+    "title": "InfoQ · 推荐",
+    "description": "InfoQ 软件架构与工程实践推荐内容",
+    "platform": "infoq",
+    "site_url": "https://www.infoq.cn/",
+    "aliases": ["infoq", "架构", "软件工程", "技术资讯"],
+    "weight": 75
+  },
+  {
+    "source": "/lobsters",
+    "title": "Lobsters · Front Page",
+    "description": "Computing-focused community news and discussions",
+    "platform": "lobsters",
+    "site_url": "https://lobste.rs/",
+    "aliases": ["lobsters", "编程社区", "技术新闻"],
+    "weight": 70
+  },
+  {
+    "source": "/ruanyifeng/blog",
+    "title": "阮一峰的网络日志",
+    "description": "阮一峰技术博客与科技爱好者周刊",
+    "platform": "ruanyifeng",
+    "site_url": "https://www.ruanyifeng.com/blog/",
+    "aliases": ["阮一峰", "科技爱好者周刊", "技术博客"],
+    "weight": 90
+  },
+  {
+    "source": "/cloudflare/blog",
+    "title": "Cloudflare Blog",
+    "description": "Engineering, security, and internet infrastructure articles from Cloudflare",
+    "platform": "cloudflare",
+    "site_url": "https://blog.cloudflare.com/",
+    "aliases": ["cloudflare", "cf", "网络基础设施", "安全博客"],
+    "weight": 80
+  }
+]

@@ -8,12 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -92,8 +91,13 @@ type Service struct {
 	createCooldownMu  sync.Mutex
 	createCooldown    map[string]createCooldownEntry
 
-	entriesSF singleflight.Group
-	ensureSF  singleflight.Group
+	entriesSF               singleflight.Group
+	ensureSF                singleflight.Group
+	registryRefreshInFlight atomic.Bool
+
+	registryCooldownMu    sync.Mutex
+	registryCooldownUntil time.Time
+	registryCooldownTTL   time.Duration
 
 	lifecycleMu   sync.Mutex
 	closing       bool
@@ -212,24 +216,25 @@ func New(opts Options) (*Service, error) {
 	}
 
 	return &Service{
-		normalizer:        opts.Normalizer,
-		miniflux:          opts.Miniflux,
-		l1:                opts.L1,
-		l2:                opts.L2,
-		feedProxyToken:    opts.FeedProxyToken,
-		secretsRaw:        rawSecrets,
-		secretForms:       buildSecretForms(rawSecrets),
-		cacheTTL:          opts.CacheTTL,
-		sharedTimeout:     opts.UpstreamTimeout + 5*time.Second,
-		maxResponseBytes:  opts.MaxResponseBytes,
-		sourceSem:         make(chan struct{}, opts.MaxConcurrency),
-		logger:            logger,
-		registry:          newFeedRegistry(regTTL, nowFn),
-		now:               nowFn,
-		createCooldownTTL: cooldownTTL,
-		createCooldown:    make(map[string]createCooldownEntry),
-		serviceCtx:        serviceCtx,
-		cancelService:     cancelService,
+		normalizer:          opts.Normalizer,
+		miniflux:            opts.Miniflux,
+		l1:                  opts.L1,
+		l2:                  opts.L2,
+		feedProxyToken:      opts.FeedProxyToken,
+		secretsRaw:          rawSecrets,
+		secretForms:         source.BuildSecretForms(rawSecrets),
+		cacheTTL:            opts.CacheTTL,
+		sharedTimeout:       opts.UpstreamTimeout + 5*time.Second,
+		maxResponseBytes:    opts.MaxResponseBytes,
+		sourceSem:           make(chan struct{}, opts.MaxConcurrency),
+		logger:              logger,
+		registry:            newFeedRegistry(regTTL, nowFn),
+		now:                 nowFn,
+		createCooldownTTL:   cooldownTTL,
+		createCooldown:      make(map[string]createCooldownEntry),
+		registryCooldownTTL: 30 * time.Second,
+		serviceCtx:          serviceCtx,
+		cancelService:       cancelService,
 	}, nil
 }
 
@@ -259,6 +264,60 @@ func (s *Service) WaitShutdown(ctx context.Context) bool {
 	case <-ctx.Done():
 		return false
 	}
+}
+
+// ActiveSources returns the current snapshot of enabled canonical Miniflux feeds
+// without blocking the caller. If the registry is uninitialized or expired, a
+// non-blocking best-effort background refresh is scheduled (guarded by shutdown
+// lifecycle, panic recovery, singleflight, and a failure cooldown).
+func (s *Service) ActiveSources(_ context.Context) ([]ActiveSource, uint64) {
+	sources, gen, fresh := s.registry.snapshotActive()
+	if !fresh {
+		s.triggerBackgroundRegistryRefresh()
+	}
+	return sources, gen
+}
+
+func (s *Service) triggerBackgroundRegistryRefresh() {
+	s.registryCooldownMu.Lock()
+	if s.now().Before(s.registryCooldownUntil) {
+		s.registryCooldownMu.Unlock()
+		return
+	}
+	s.registryCooldownMu.Unlock()
+
+	if !s.registryRefreshInFlight.CompareAndSwap(false, true) {
+		return
+	}
+
+	s.lifecycleMu.Lock()
+	if s.closing {
+		s.lifecycleMu.Unlock()
+		s.registryRefreshInFlight.Store(false)
+		return
+	}
+	s.sharedWG.Add(1)
+	s.lifecycleMu.Unlock()
+
+	go func() {
+		defer s.sharedWG.Done()
+		defer s.registryRefreshInFlight.Store(false)
+		defer func() {
+			if rec := recover(); rec != nil {
+				s.logger.Error("background_registry_refresh_panic")
+			}
+		}()
+
+		refreshCtx, cancel := context.WithTimeout(s.serviceCtx, 5*time.Second)
+		defer cancel()
+
+		if _, err := s.refreshRegistry(refreshCtx); err != nil {
+			s.registryCooldownMu.Lock()
+			s.registryCooldownUntil = s.now().Add(s.registryCooldownTTL)
+			s.registryCooldownMu.Unlock()
+			s.logger.Warn("background_registry_refresh_failed")
+		}
+	}()
 }
 
 func (s *Service) GetEntries(ctx context.Context, req EntriesRequest) (EntriesResult, error) {
@@ -505,7 +564,7 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 		return EntriesResult{}, ErrUpstreamError
 	}
 
-	if containsAnyBytes(payload, s.secretForms) {
+	if source.ContainsAnySecret(payload, s.secretForms) {
 		s.logger.Warn("response_secret_reflection_blocked", "feed_id", feed.ID)
 		return EntriesResult{}, ErrUpstreamError
 	}
@@ -838,54 +897,6 @@ func (s *Service) mapMinifluxError(action string, err error) error {
 func computeETag(payload []byte) string {
 	sum := sha256.Sum256(payload)
 	return `"` + hex.EncodeToString(sum[:16]) + `"`
-}
-
-func buildSecretForms(secrets []string) [][]byte {
-	seen := make(map[string]struct{}, len(secrets)*3)
-	var out [][]byte
-	add := func(s string) {
-		if s == "" {
-			return
-		}
-		if _, exists := seen[s]; exists {
-			return
-		}
-		seen[s] = struct{}{}
-		out = append(out, []byte(s))
-	}
-	for _, secret := range secrets {
-		if secret == "" {
-			continue
-		}
-		add(secret)
-		add(url.QueryEscape(secret))
-		add(url.PathEscape(secret))
-		add(html.EscapeString(secret))
-		// JSON-escaped form (e.g., for quotes, backslashes, control chars, or non-ASCII).
-		if encoded, err := json.Marshal(secret); err == nil && len(encoded) >= 2 {
-			add(string(encoded[1 : len(encoded)-1]))
-		}
-		// HTML-safe JSON escaped variant just in case upstream encodes < > &.
-		var buf bytes.Buffer
-		enc := json.NewEncoder(&buf)
-		enc.SetEscapeHTML(true)
-		if err := enc.Encode(secret); err == nil {
-			trimmed := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
-			if len(trimmed) >= 2 {
-				add(string(trimmed[1 : len(trimmed)-1]))
-			}
-		}
-	}
-	return out
-}
-
-func containsAnyBytes(body []byte, forms [][]byte) bool {
-	for _, f := range forms {
-		if bytes.Contains(body, f) {
-			return true
-		}
-	}
-	return false
 }
 
 func buildEntriesCacheKey(req EntriesRequest) string {

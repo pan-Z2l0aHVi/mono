@@ -197,3 +197,72 @@ func TestLoadValidRedisURLNormalized(t *testing.T) {
 		t.Fatalf("expected redis_enabled=true in summary")
 	}
 }
+
+func TestLoadCatalogConfig(t *testing.T) {
+	seedDir := t.TempDir()
+	env := validEnv()
+	env["UPSTREAM_TIMEOUT"] = "10s"
+	env["FEED_PROXY_TIMEOUT"] = "10s"
+	env["CATALOG_SEED_DIR"] = seedDir
+	env["CATALOG_REFRESH_INTERVAL"] = "2h"
+	env["CATALOG_NAMESPACE_MAX_BYTES"] = "8388608"
+	env["CATALOG_NAMESPACE_TIMEOUT"] = "15s"
+
+	cfg, err := Load(mapLookup(env))
+	if err != nil {
+		t.Fatalf("unexpected error with valid catalog config (even when UPSTREAM_TIMEOUT=10s): %v", err)
+	}
+	if cfg.CatalogSeedDir != seedDir || cfg.CatalogRefreshInterval != 2*time.Hour || cfg.CatalogNamespaceMaxBytes != 8388608 || cfg.CatalogNamespaceTimeout != 15*time.Second {
+		t.Fatalf("unexpected catalog config: %+v", cfg.Summary())
+	}
+	summary := cfg.Summary()
+	if summary["catalog_seed_dir_configured"] != true {
+		t.Fatalf("expected catalog_seed_dir_configured=true, got %v", summary["catalog_seed_dir_configured"])
+	}
+	for k, v := range summary {
+		if str, ok := v.(string); ok && strings.Contains(str, seedDir) {
+			t.Fatalf("summary key %q leaked raw CATALOG_SEED_DIR path", k)
+		}
+	}
+
+	invalidCases := []struct {
+		name     string
+		mutate   func(map[string]string)
+		mustName string
+	}{
+		{
+			name:     "relative CATALOG_SEED_DIR rejected",
+			mutate:   func(m map[string]string) { m["CATALOG_SEED_DIR"] = "relative/seeds" },
+			mustName: "CATALOG_SEED_DIR",
+		},
+		{
+			name:     "nonexistent CATALOG_SEED_DIR rejected",
+			mutate:   func(m map[string]string) { m["CATALOG_SEED_DIR"] = "/nonexistent/rss-gateway-seeds-dir" },
+			mustName: "CATALOG_SEED_DIR",
+		},
+		{
+			name:     "CATALOG_REFRESH_INTERVAL below 1m rejected",
+			mutate:   func(m map[string]string) { m["CATALOG_REFRESH_INTERVAL"] = "30s" },
+			mustName: "CATALOG_REFRESH_INTERVAL",
+		},
+		{
+			name:     "CATALOG_NAMESPACE_MAX_BYTES above 24MiB rejected",
+			mutate:   func(m map[string]string) { m["CATALOG_NAMESPACE_MAX_BYTES"] = "33554432" },
+			mustName: "CATALOG_NAMESPACE_MAX_BYTES",
+		},
+		{
+			name:     "CATALOG_NAMESPACE_TIMEOUT above 60s rejected",
+			mutate:   func(m map[string]string) { m["CATALOG_NAMESPACE_TIMEOUT"] = "61s" },
+			mustName: "CATALOG_NAMESPACE_TIMEOUT",
+		},
+	}
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := validEnv()
+			tc.mutate(e)
+			if _, err := Load(mapLookup(e)); err == nil || !strings.Contains(err.Error(), tc.mustName) {
+				t.Fatalf("expected error mentioning %s, got %v", tc.mustName, err)
+			}
+		})
+	}
+}
