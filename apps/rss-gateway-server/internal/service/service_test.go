@@ -30,7 +30,7 @@ type fakeMiniflux struct {
 	countErr    error
 	listHook    func(ctx context.Context) ([]miniflux.Feed, error)
 	createHook  func(ctx context.Context, feedURL, user, pass string) (int64, error)
-	entriesHook func(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error)
+	entriesHook func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error)
 	lastFeedURL string
 	lastUser    string
 	lastPass    string
@@ -103,14 +103,14 @@ func (f *fakeMiniflux) CreateFeed(ctx context.Context, feedURL, username, passwo
 	return id, nil
 }
 
-func (f *fakeMiniflux) ListFeedEntries(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error) {
+func (f *fakeMiniflux) ListFeedEntries(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
 	f.entriesCall.Add(1)
 	if f.entriesHook != nil {
-		return f.entriesHook(ctx, feedID, limit, offset)
+		return f.entriesHook(ctx, feedID, opts)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if limit == 1 && f.countErr != nil {
+	if opts.Limit == 1 && f.countErr != nil {
 		return miniflux.EntriesPage{}, f.countErr
 	}
 	if p, ok := f.entriesByID[feedID]; ok {
@@ -142,7 +142,7 @@ func TestGetEntriesFirstCreateSingleflightAndAllowlist(t *testing.T) {
 	var mf *fakeMiniflux
 	mf = &fakeMiniflux{
 		nextID: 10,
-		entriesHook: func(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error) {
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
 			select {
 			case <-entered:
 			default:
@@ -256,7 +256,7 @@ func TestGetEntriesLatecomerHitsL1InsideSingleflightEvenWhenSemaphoreFull(t *tes
 	mf := &fakeMiniflux{}
 	l1 := cache.NewL1(45*time.Second, 16, 1<<20)
 	canon, _ := norm.ParseClientSource("/race/l1")
-	cacheKey := canon.Key + "\n50\n0"
+	cacheKey := buildEntriesCacheKey(EntriesRequest{Canonical: canon, Limit: 50, Offset: 0})
 
 	// Pre-populate L1 as if an earlier leader just finished and wrote L1 before a latecomer
 	// (which already missed outer L1) entered doShared.
@@ -332,7 +332,7 @@ func TestGetEntries404SelfHealsStaleFeed(t *testing.T) {
 	mf.mu.Lock()
 	mf.feeds = nil
 	delete(mf.entriesByID, 10)
-	mf.entriesHook = func(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error) {
+	mf.entriesHook = func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
 		if feedID == 10 {
 			return miniflux.EntriesPage{}, &miniflux.UpstreamError{Action: "list_entries", Status: http.StatusNotFound}
 		}
@@ -357,7 +357,7 @@ func TestGetEntries404SelfHealsStaleFeed(t *testing.T) {
 	mfAlways404 := &fakeMiniflux{
 		nextID: 20,
 		feeds:  []miniflux.Feed{{ID: 20, FeedURL: canon.FeedURL}},
-		entriesHook: func(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error) {
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
 			return miniflux.EntriesPage{}, &miniflux.UpstreamError{Action: "list_entries", Status: http.StatusNotFound}
 		},
 	}
@@ -699,7 +699,7 @@ func TestShutdownRejectsNewTasksAndWaitsWithoutRace(t *testing.T) {
 
 	mf := &fakeMiniflux{
 		feeds: []miniflux.Feed{{ID: 1, FeedURL: "http://gateway:8087/slow/route"}},
-		entriesHook: func(ctx context.Context, feedID int64, limit, offset int) (miniflux.EntriesPage, error) {
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
 			close(started)
 			<-release
 			return miniflux.EntriesPage{Total: 0, Entries: []miniflux.Entry{}}, nil
@@ -777,7 +777,7 @@ func TestGetEntriesL2HitBackfillsL1(t *testing.T) {
 	mf := &fakeMiniflux{}
 	l1 := cache.NewL1(45*time.Second, 16, 1<<20)
 	canon, _ := norm.ParseClientSource("/l2/route")
-	key := canon.Key + "\n10\n0"
+	key := buildEntriesCacheKey(EntriesRequest{Canonical: canon, Limit: 10, Offset: 0})
 	payload := []byte(`{"source":"https://rss.greypan.com/l2/route","feed":{"id":1,"title":"L2"},"entries":[],"total":0,"limit":10,"offset":0}`)
 	l2 := &stubL2{data: map[string][]byte{key: payload}}
 
@@ -806,5 +806,260 @@ func TestGetEntriesL2HitBackfillsL1(t *testing.T) {
 	}
 	if res2.ETag != res1.ETag || l2.gets.Load() != 1 || !res2.HasMaxAge || res2.MaxAge <= 0 || res2.MaxAge > 45*time.Second {
 		t.Fatalf("expected second request served from L1 with remaining MaxAge, l2 gets=%d hasMaxAge=%v maxAge=%v", l2.gets.Load(), res2.HasMaxAge, res2.MaxAge)
+	}
+}
+
+func TestGetEntriesIncrementalCursorModesAndCacheIsolation(t *testing.T) {
+	norm := newTestNormalizer(t)
+	canon, err := norm.ParseClientSource("/cursor/demo")
+	if err != nil {
+		t.Fatalf("ParseClientSource: %v", err)
+	}
+
+	var mu sync.Mutex
+	var seenOpts []miniflux.ListEntriesOptions
+	mf := &fakeMiniflux{
+		feeds: []miniflux.Feed{{ID: 11, FeedURL: canon.FeedURL, Title: "Cursor Feed"}},
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
+			mu.Lock()
+			seenOpts = append(seenOpts, opts)
+			mu.Unlock()
+			return miniflux.EntriesPage{
+				Total: 10,
+				Entries: []miniflux.Entry{
+					{ID: 101, Title: "A", URL: "https://example.com/a", Content: "<p>a</p>"},
+					{ID: 105, Title: "B", URL: "https://example.com/b", Content: "<p>b</p>"},
+				},
+			}, nil
+		},
+	}
+
+	l1 := cache.NewL1(45*time.Second, 16, 1<<20)
+	svc, err := New(Options{
+		Normalizer:     norm,
+		Miniflux:       mf,
+		L1:             l1,
+		FeedProxyToken: "proxy-token-32-chars-minimum-123456",
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	// 1. Default browse mode: published_at desc (empty Order/Direction -> client default), cacheable.
+	resDefault, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0})
+	if err != nil {
+		t.Fatalf("default GetEntries: %v", err)
+	}
+	if !resDefault.Cacheable {
+		t.Fatal("default request must be cacheable")
+	}
+	// Repeat default request hits L1 cache (no extra upstream call).
+	if _, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0}); err != nil {
+		t.Fatalf("cached default GetEntries: %v", err)
+	}
+
+	// 2. Explicit after_id=0: must NOT hit default cache, must switch to id asc without after_entry_id, non-cacheable.
+	resAfterZero, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0, HasAfterID: true, AfterID: 0})
+	if err != nil {
+		t.Fatalf("after_id=0 GetEntries: %v", err)
+	}
+	if resAfterZero.Cacheable || resAfterZero.ETag == "" {
+		t.Fatalf("after_id=0 must be non-cacheable with strong ETag, got %+v", resAfterZero)
+	}
+
+	// 3. Explicit changed_after=0: symmetric with after_id=0 (id asc, no changed_after sent, non-cacheable).
+	resChangedZero, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0, HasChangedAfter: true, ChangedAfter: 0})
+	if err != nil {
+		t.Fatalf("changed_after=0 GetEntries: %v", err)
+	}
+	if resChangedZero.Cacheable {
+		t.Fatal("changed_after=0 must be non-cacheable")
+	}
+
+	// 4. Positive after_id + changed_after: both forwarded with id asc, non-cacheable (second call still hits upstream).
+	cursorReq := EntriesRequest{
+		Canonical:       canon,
+		Limit:           2,
+		Offset:          0,
+		HasAfterID:      true,
+		AfterID:         50,
+		HasChangedAfter: true,
+		ChangedAfter:    1700000000,
+	}
+	if _, err := svc.GetEntries(context.Background(), cursorReq); err != nil {
+		t.Fatalf("cursor GetEntries 1: %v", err)
+	}
+	if _, err := svc.GetEntries(context.Background(), cursorReq); err != nil {
+		t.Fatalf("cursor GetEntries 2: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seenOpts) != 5 {
+		t.Fatalf("expected 5 upstream ListFeedEntries calls (1 cached hit skipped), got %d", len(seenOpts))
+	}
+	if seenOpts[0].Order != "" || seenOpts[0].Direction != "" || seenOpts[0].AfterEntryID != 0 || seenOpts[0].ChangedAfter != 0 {
+		t.Fatalf("unexpected default opts: %+v", seenOpts[0])
+	}
+	if seenOpts[1].Order != "id" || seenOpts[1].Direction != "asc" || seenOpts[1].AfterEntryID != 0 {
+		t.Fatalf("unexpected after_id=0 opts: %+v", seenOpts[1])
+	}
+	if seenOpts[2].Order != "id" || seenOpts[2].Direction != "asc" || seenOpts[2].ChangedAfter != 0 {
+		t.Fatalf("unexpected changed_after=0 opts: %+v", seenOpts[2])
+	}
+	if seenOpts[3].Order != "id" || seenOpts[3].Direction != "asc" || seenOpts[3].AfterEntryID != 50 || seenOpts[3].ChangedAfter != 1700000000 {
+		t.Fatalf("unexpected combined cursor opts: %+v", seenOpts[3])
+	}
+}
+
+func TestGetEntriesHasMoreMaxEntryIDAndOmitContent(t *testing.T) {
+	norm := newTestNormalizer(t)
+	canon, err := norm.ParseClientSource("/meta/demo")
+	if err != nil {
+		t.Fatalf("ParseClientSource: %v", err)
+	}
+
+	var currentPage miniflux.EntriesPage
+	mf := &fakeMiniflux{
+		feeds: []miniflux.Feed{{ID: 21, FeedURL: canon.FeedURL, Title: "Meta Feed"}},
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
+			return currentPage, nil
+		},
+	}
+	svc, err := New(Options{
+		Normalizer:     norm,
+		Miniflux:       mf,
+		L1:             cache.NewL1(45*time.Second, 16, 1<<20),
+		FeedProxyToken: "proxy-token-32-chars-minimum-123456",
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	// Partial page with empty content string on one entry.
+	currentPage = miniflux.EntriesPage{
+		Total: 5,
+		Entries: []miniflux.Entry{
+			{ID: 300, Title: "Newest", URL: "https://example.com/300", Content: ""},
+			{ID: 150, Title: "Older", URL: "https://example.com/150", Content: "<p>body</p>"},
+		},
+	}
+	resFull, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0})
+	if err != nil {
+		t.Fatalf("full GetEntries: %v", err)
+	}
+	var parsedFull map[string]any
+	if err := json.Unmarshal(resFull.Payload, &parsedFull); err != nil {
+		t.Fatalf("unmarshal full: %v", err)
+	}
+	if parsedFull["has_more"] != true || parsedFull["max_entry_id"] != float64(300) {
+		t.Fatalf("unexpected has_more/max_entry_id: %v %v", parsedFull["has_more"], parsedFull["max_entry_id"])
+	}
+	fullEntries := parsedFull["entries"].([]any)
+	firstFull := fullEntries[0].(map[string]any)
+	if v, ok := firstFull["content"]; !ok || v != "" {
+		t.Fatalf("default mode must retain empty content key, got ok=%v val=%v", ok, v)
+	}
+
+	// OmitContent=true must NOT hit the OmitContent=false L1 entry, and must omit "content" key.
+	resLite, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0, OmitContent: true})
+	if err != nil {
+		t.Fatalf("lite GetEntries: %v", err)
+	}
+	if !resLite.Cacheable {
+		t.Fatal("first-page include_content=false must be cacheable")
+	}
+	var parsedLite map[string]any
+	if err := json.Unmarshal(resLite.Payload, &parsedLite); err != nil {
+		t.Fatalf("unmarshal lite: %v", err)
+	}
+	liteEntries := parsedLite["entries"].([]any)
+	for i, raw := range liteEntries {
+		if _, hasContent := raw.(map[string]any)["content"]; hasContent {
+			t.Fatalf("entry %d must omit content when OmitContent=true", i)
+		}
+	}
+
+	// Empty page with stale total > 0 must force has_more=false and max_entry_id=0.
+	currentPage = miniflux.EntriesPage{Total: 10, Entries: []miniflux.Entry{}}
+	resEmpty, err := svc.GetEntries(context.Background(), EntriesRequest{Canonical: canon, Limit: 2, Offset: 0, HasAfterID: true, AfterID: 300})
+	if err != nil {
+		t.Fatalf("empty page GetEntries: %v", err)
+	}
+	var parsedEmpty map[string]any
+	if err := json.Unmarshal(resEmpty.Payload, &parsedEmpty); err != nil {
+		t.Fatalf("unmarshal empty: %v", err)
+	}
+	if parsedEmpty["has_more"] != false || parsedEmpty["max_entry_id"] != float64(0) {
+		t.Fatalf("empty page must force has_more=false and max_entry_id=0, got %v %v", parsedEmpty["has_more"], parsedEmpty["max_entry_id"])
+	}
+
+	// OmitContent=true must still fail-closed if e.Content leaks Miniflux origin.
+	currentPage = miniflux.EntriesPage{
+		Total: 1,
+		Entries: []miniflux.Entry{{
+			ID:      301,
+			Title:   "Leak",
+			URL:     "https://example.com/301",
+			Content: `<img src="https://read.greypan.com/proxy/abc">`,
+		}},
+	}
+	if _, err := svc.GetEntries(context.Background(), EntriesRequest{
+		Canonical:   canon,
+		Limit:       2,
+		Offset:      0,
+		HasAfterID:  true,
+		AfterID:     300,
+		OmitContent: true,
+	}); !errors.Is(err, ErrUpstreamError) {
+		t.Fatalf("expected ErrUpstreamError when content contains miniflux origin even with OmitContent=true, got %v", err)
+	}
+}
+
+func TestGetEntries404RecoveryPreservesCursorOptions(t *testing.T) {
+	norm := newTestNormalizer(t)
+	canon, err := norm.ParseClientSource("/recover/cursor")
+	if err != nil {
+		t.Fatalf("ParseClientSource: %v", err)
+	}
+
+	var calls int
+	var retryOpts miniflux.ListEntriesOptions
+	var mf *fakeMiniflux
+	mf = &fakeMiniflux{
+		feeds: []miniflux.Feed{{ID: 1, FeedURL: canon.FeedURL, Title: "Old"}},
+		entriesHook: func(ctx context.Context, feedID int64, opts miniflux.ListEntriesOptions) (miniflux.EntriesPage, error) {
+			calls++
+			if calls == 1 {
+				mf.mu.Lock()
+				mf.feeds = []miniflux.Feed{{ID: 2, FeedURL: canon.FeedURL, Title: "New"}}
+				mf.mu.Unlock()
+				return miniflux.EntriesPage{}, &miniflux.UpstreamError{Action: "list_entries", Status: http.StatusNotFound}
+			}
+			retryOpts = opts
+			return miniflux.EntriesPage{Total: 1, Entries: []miniflux.Entry{{ID: 88, Title: "Recovered", URL: "https://example.com/88"}}}, nil
+		},
+	}
+
+	svc, err := New(Options{
+		Normalizer:     norm,
+		Miniflux:       mf,
+		FeedProxyToken: "proxy-token-32-chars-minimum-123456",
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if _, err := svc.GetEntries(context.Background(), EntriesRequest{
+		Canonical:       canon,
+		Limit:           20,
+		HasAfterID:      true,
+		AfterID:         77,
+		HasChangedAfter: true,
+		ChangedAfter:    1700000001,
+	}); err != nil {
+		t.Fatalf("404 recovery failed: %v", err)
+	}
+	if retryOpts.AfterEntryID != 77 || retryOpts.ChangedAfter != 1700000001 || retryOpts.Order != "id" || retryOpts.Direction != "asc" {
+		t.Fatalf("404 retry did not preserve ListEntriesOptions: %+v", retryOpts)
 	}
 }

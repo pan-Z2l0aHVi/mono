@@ -379,3 +379,88 @@ func TestRuntimeGracefulShutdown(t *testing.T) {
 		t.Fatalf("expected all shutdown hooks invoked")
 	}
 }
+
+func TestRouterIncrementalSyncAndIncludeContentParams(t *testing.T) {
+	var gotReq service.EntriesRequest
+	r := newTestRouter(t, &stubEntries{
+		fn: func(ctx context.Context, req service.EntriesRequest) (service.EntriesResult, error) {
+			gotReq = req
+			return service.EntriesResult{
+				Payload:   []byte(`{"entries":[],"has_more":false,"max_entry_id":0}`),
+				ETag:      `"cursor-etag"`,
+				Cacheable: false,
+			}, nil
+		},
+	}, nil)
+
+	// Valid cursor + include_content=false + ETag/304 + non-cacheable Cache-Control.
+	req := httptest.NewRequest(http.MethodGet, "/v1/entries?source=/a/b&after_id=100&changed_after=1700000000&include_content=false", nil)
+	req.Header.Set("Authorization", "Bearer gateway-token-16b")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !gotReq.HasAfterID || gotReq.AfterID != 100 || !gotReq.HasChangedAfter || gotReq.ChangedAfter != 1700000000 || !gotReq.OmitContent {
+		t.Fatalf("unexpected parsed EntriesRequest: %+v", gotReq)
+	}
+	if cc := w.Header().Get("Cache-Control"); cc != "private, max-age=0, must-revalidate" {
+		t.Fatalf("unexpected Cache-Control for cursor query: %q", cc)
+	}
+
+	// If-None-Match on cursor query returns 304.
+	req304 := httptest.NewRequest(http.MethodGet, "/v1/entries?source=/a/b&after_id=100", nil)
+	req304.Header.Set("Authorization", "Bearer gateway-token-16b")
+	req304.Header.Set("If-None-Match", `"cursor-etag"`)
+	w304 := httptest.NewRecorder()
+	r.ServeHTTP(w304, req304)
+	if w304.Code != http.StatusNotModified {
+		t.Fatalf("expected 304, got %d", w304.Code)
+	}
+
+	// Explicit after_id=0 and changed_after=0 set Has* flags; pure changed_after allows offset > 0.
+	reqZero := httptest.NewRequest(http.MethodGet, "/v1/entries?source=/a/b&changed_after=0&offset=10&include_content=true", nil)
+	reqZero.Header.Set("Authorization", "Bearer gateway-token-16b")
+	wZero := httptest.NewRecorder()
+	r.ServeHTTP(wZero, reqZero)
+	if wZero.Code != http.StatusOK || !gotReq.HasChangedAfter || gotReq.ChangedAfter != 0 || gotReq.Offset != 10 || gotReq.OmitContent {
+		t.Fatalf("unexpected changed_after=0+offset=10 result: code=%d req=%+v", wZero.Code, gotReq)
+	}
+
+	// Invalid cases: strict validation & mutual exclusion.
+	badCases := []struct {
+		query string
+		code  string
+	}{
+		{"source=/a/b&after_id=", "invalid_after_id"},
+		{"source=/a/b&after_id=-1", "invalid_after_id"},
+		{"source=/a/b&after_id=+5", "invalid_after_id"},
+		{"source=/a/b&after_id=%2B5", "invalid_after_id"},
+		{"source=/a/b&after_id=abc", "invalid_after_id"},
+		{"source=/a/b&after_id=99999999999999999999999", "invalid_after_id"},
+		{"source=/a/b&changed_after=", "invalid_changed_after"},
+		{"source=/a/b&changed_after=-1", "invalid_changed_after"},
+		{"source=/a/b&changed_after=253402300800", "invalid_changed_after"},
+		{"source=/a/b&include_content=", "invalid_include_content"},
+		{"source=/a/b&include_content=1", "invalid_include_content"},
+		{"source=/a/b&include_content=TRUE", "invalid_include_content"},
+		{"source=/a/b&include_content=%20false", "invalid_include_content"},
+		{"source=/a/b&after_id=0&offset=1", "invalid_request"},
+		{"source=/a/b&after_id=10&offset=5", "invalid_request"},
+		{"source=/a/b&after_id=1&after_id=2", "invalid_request"},
+	}
+	for _, tc := range badCases {
+		reqBad := httptest.NewRequest(http.MethodGet, "/v1/entries?"+tc.query, nil)
+		reqBad.Header.Set("Authorization", "Bearer gateway-token-16b")
+		wBad := httptest.NewRecorder()
+		r.ServeHTTP(wBad, reqBad)
+		if wBad.Code != http.StatusBadRequest {
+			t.Fatalf("%s: expected 400, got %d", tc.query, wBad.Code)
+		}
+		var env httpx.ErrorEnvelope
+		_ = json.Unmarshal(wBad.Body.Bytes(), &env)
+		if env.Error.Code != tc.code {
+			t.Fatalf("%s: expected code %q, got %q", tc.query, tc.code, env.Error.Code)
+		}
+	}
+}

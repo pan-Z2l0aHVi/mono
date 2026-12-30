@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -29,6 +30,7 @@ const (
 	maxLimit         = 200
 	minOffset        = 0
 	maxOffset        = 1000000
+	maxChangedAfter  = int64(253402300799) // 9999-12-31T23:59:59Z
 	maxRequestBytes  = 1024
 	readyTimeout     = 2 * time.Second
 	jsonContentType  = "application/json; charset=utf-8"
@@ -204,11 +206,35 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 			httpx.WriteError(c, http.StatusBadRequest, "invalid_offset", "offset must be an integer between 0 and 1000000")
 			return
 		}
+		afterID, hasAfterID, err := parseStrictOptionalInt64(queryParams, "after_id", math.MaxInt64)
+		if err != nil {
+			httpx.WriteError(c, http.StatusBadRequest, "invalid_after_id", "after_id must be a non-negative integer")
+			return
+		}
+		changedAfter, hasChangedAfter, err := parseStrictOptionalInt64(queryParams, "changed_after", maxChangedAfter)
+		if err != nil {
+			httpx.WriteError(c, http.StatusBadRequest, "invalid_changed_after", "changed_after must be a Unix timestamp in seconds between 0 and 253402300799")
+			return
+		}
+		includeContent, err := parseStrictOptionalBool(queryParams, "include_content", true)
+		if err != nil {
+			httpx.WriteError(c, http.StatusBadRequest, "invalid_include_content", "include_content must be true or false")
+			return
+		}
+		if hasAfterID && offset > 0 {
+			httpx.WriteError(c, http.StatusBadRequest, "invalid_request", "offset cannot be combined with after_id")
+			return
+		}
 
 		res, err := opts.Service.GetEntries(c.Request.Context(), service.EntriesRequest{
-			Canonical: canon,
-			Limit:     limit,
-			Offset:    offset,
+			Canonical:       canon,
+			Limit:           limit,
+			Offset:          offset,
+			AfterID:         afterID,
+			HasAfterID:      hasAfterID,
+			ChangedAfter:    changedAfter,
+			HasChangedAfter: hasChangedAfter,
+			OmitContent:     !includeContent,
 		})
 		if err != nil {
 			writeServiceError(c, err)
@@ -293,7 +319,7 @@ func parseQueryStrict(raw string) (map[string][]string, error) {
 
 // validateEntriesQuery enforces deterministic precedence:
 // 1. forbid token/key query parameters (case-insensitive)
-// 2. forbid any parameter outside {source, limit, offset}
+// 2. forbid any parameter outside {source, limit, offset, after_id, changed_after, include_content}
 // 3. forbid duplicate parameters
 func validateEntriesQuery(params map[string][]string) string {
 	for k := range params {
@@ -303,7 +329,7 @@ func validateEntriesQuery(params map[string][]string) string {
 	}
 	for k := range params {
 		switch k {
-		case "source", "limit", "offset":
+		case "source", "limit", "offset", "after_id", "changed_after", "include_content":
 		default:
 			return "unknown query parameter"
 		}
@@ -383,5 +409,44 @@ func allowedMethodsForPath(path string) string {
 		return "GET"
 	default:
 		return ""
+	}
+}
+
+func parseStrictOptionalInt64(params map[string][]string, key string, maxVal int64) (int64, bool, error) {
+	vals, ok := params[key]
+	if !ok {
+		return 0, false, nil
+	}
+	if len(vals) == 0 || vals[0] == "" {
+		return 0, false, errors.New("empty integer")
+	}
+	raw := vals[0]
+	for i := 0; i < len(raw); i++ {
+		if raw[i] < '0' || raw[i] > '9' {
+			return 0, false, errors.New("non-digit character")
+		}
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n < 0 || n > maxVal {
+		return 0, false, errors.New("out of range")
+	}
+	return n, true, nil
+}
+
+func parseStrictOptionalBool(params map[string][]string, key string, def bool) (bool, error) {
+	vals, ok := params[key]
+	if !ok {
+		return def, nil
+	}
+	if len(vals) == 0 {
+		return false, errors.New("empty boolean")
+	}
+	switch vals[0] {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, errors.New("invalid boolean")
 	}
 }
