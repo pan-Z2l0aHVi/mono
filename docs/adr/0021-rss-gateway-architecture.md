@@ -11,7 +11,7 @@
 ## 决策
 
 - **双监听隔离网关**：`apps/rss-gateway-server` 为单二进制 Go 服务，隔离两个监听端点：
-  - 公网 JSON API 仅暴露 `GET /v1/entries` 与内部健康探针，仅接受 Bearer Token 认证，禁止 query token 与 CORS。
+  - 公网 JSON API 仅暴露 `GET /v1/entries`、`GET /v1/sources` 与内部健康探针，仅接受 Bearer Token 认证，禁止 query token 与 CORS。
   - 内网 Feed Proxy 不对外发布，仅接受带 Basic Auth 的 `GET` 请求；入站剥离外部密钥参数后注入当前上游访问密钥，限制同源重定向跳数、响应体积与并发，扫描响应体密钥回显且日志脱敏。
 - **密钥隔离原则**：上游访问密钥仅存在于网关环境与发往 RSSHub 的请求中，绝不写入 Miniflux `feed_url` 或网关响应；密钥轮换无需调用 Miniflux 更新接口。
 - **Miniflux 只读 + 创建边界**：网关对 Miniflux 仅执行只读查询与 `POST /v1/feeds`，绝不调用 `PUT`、`PATCH` 或 `DELETE`。含直连地址或密钥参数的遗留订阅源通过冲突状态码拦截并要求人工迁移；部署侧强制关闭 Miniflux 媒体代理并允许内网抓取，网关在响应边界 fail-closed 拦截上游域名与密钥反射。

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/catalog"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/httpx"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/middleware"
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/service"
@@ -25,26 +26,33 @@ import (
 )
 
 const (
-	defaultLimit     = 50
-	minLimit         = 1
-	maxLimit         = 200
-	minOffset        = 0
-	maxOffset        = 1000000
-	maxChangedAfter  = int64(253402300799) // 9999-12-31T23:59:59Z
-	maxRequestBytes  = 1024
-	readyTimeout     = 2 * time.Second
-	jsonContentType  = "application/json; charset=utf-8"
-	retryAfterShort  = "5"
-	methodNotAllowed = "method not allowed"
+	defaultLimit        = 50
+	minLimit            = 1
+	maxLimit            = 200
+	defaultSourcesLimit = 20
+	maxSourcesLimit     = 100
+	minOffset           = 0
+	maxOffset           = 1000000
+	maxChangedAfter     = int64(253402300799) // 9999-12-31T23:59:59Z
+	maxRequestBytes     = 1024
+	readyTimeout        = 2 * time.Second
+	jsonContentType     = "application/json; charset=utf-8"
+	retryAfterShort     = "5"
+	methodNotAllowed    = "method not allowed"
 )
 
 type EntriesProvider interface {
 	GetEntries(ctx context.Context, req service.EntriesRequest) (service.EntriesResult, error)
 }
 
+type CatalogProvider interface {
+	SearchSources(ctx context.Context, req catalog.SearchRequest) (catalog.SearchResult, error)
+}
+
 type RouterOptions struct {
 	Normalizer            *source.Normalizer
 	Service               EntriesProvider
+	Catalog               CatalogProvider
 	GatewayToken          string
 	CacheTTL              time.Duration
 	MaxConcurrentRequests int
@@ -129,8 +137,9 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 	router.NoRoute(func(c *gin.Context) {
 		httpx.WriteNotFound(c)
 	})
+	hasCatalog := opts.Catalog != nil
 	router.NoMethod(func(c *gin.Context) {
-		if allow := allowedMethodsForPath(c.Request.URL.Path); allow != "" {
+		if allow := allowedMethodsForPath(c.Request.URL.Path, hasCatalog); allow != "" {
 			c.Header("Allow", allow)
 		}
 		httpx.WriteError(c, http.StatusMethodNotAllowed, "method_not_allowed", methodNotAllowed)
@@ -270,6 +279,71 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 		c.Data(http.StatusOK, jsonContentType, res.Payload)
 	})
 
+	if opts.Catalog != nil {
+		v1.GET("/sources", func(c *gin.Context) {
+			if !checkBearerAuth(c.GetHeader("Authorization"), tokenDigest) {
+				c.Header("WWW-Authenticate", "Bearer")
+				httpx.WriteError(c, http.StatusUnauthorized, "unauthenticated", "authentication required")
+				return
+			}
+
+			queryParams, err := parseQueryStrict(c.Request.URL.RawQuery)
+			if err != nil {
+				httpx.WriteError(c, http.StatusBadRequest, "invalid_request", "invalid query string")
+				return
+			}
+			if msg := validateSourcesQuery(queryParams); msg != "" {
+				httpx.WriteError(c, http.StatusBadRequest, "invalid_request", msg)
+				return
+			}
+
+			rawQ := firstQueryValue(queryParams, "q")
+			if _, err := catalog.ParseQuery(rawQ); err != nil {
+				httpx.WriteError(c, http.StatusBadRequest, "invalid_q", "q must be valid UTF-8 without control characters, up to 128 characters and 16 terms")
+				return
+			}
+
+			limit, err := parseBoundedInt(firstQueryValue(queryParams, "limit"), defaultSourcesLimit, minLimit, maxSourcesLimit)
+			if err != nil {
+				httpx.WriteError(c, http.StatusBadRequest, "invalid_limit", "limit must be an integer between 1 and 100")
+				return
+			}
+			offset, err := parseBoundedInt(firstQueryValue(queryParams, "offset"), 0, minOffset, maxOffset)
+			if err != nil {
+				httpx.WriteError(c, http.StatusBadRequest, "invalid_offset", "offset must be an integer between 0 and 1000000")
+				return
+			}
+
+			res, err := opts.Catalog.SearchSources(c.Request.Context(), catalog.SearchRequest{
+				Query:  rawQ,
+				Limit:  limit,
+				Offset: offset,
+			})
+			if err != nil {
+				writeCatalogError(c, err)
+				return
+			}
+
+			cacheControl := fmt.Sprintf("private, max-age=%d", int(opts.CacheTTL/time.Second))
+			c.Header("ETag", res.ETag)
+			c.Header("Cache-Control", cacheControl)
+
+			if matchesIfNoneMatch(c.GetHeader("If-None-Match"), res.ETag) {
+				c.Status(http.StatusNotModified)
+				return
+			}
+
+			release, ok := respBudget.tryAcquire(int64(len(res.Payload)))
+			if !ok {
+				httpx.WriteErrorWithRetryAfter(c, http.StatusServiceUnavailable, "service_unavailable", "response memory budget saturated", retryAfterShort)
+				return
+			}
+			defer release()
+
+			c.Data(http.StatusOK, jsonContentType, res.Payload)
+		})
+	}
+
 	return router, nil
 }
 
@@ -403,12 +477,49 @@ func matchesIfNoneMatch(header, etag string) bool {
 	return false
 }
 
-func allowedMethodsForPath(path string) string {
+func allowedMethodsForPath(path string, hasCatalog bool) string {
 	switch path {
 	case "/health/live", "/health/ready", "/v1/entries":
 		return "GET"
+	case "/v1/sources":
+		if hasCatalog {
+			return "GET"
+		}
+		return ""
 	default:
 		return ""
+	}
+}
+
+func validateSourcesQuery(params map[string][]string) string {
+	for k := range params {
+		if strings.EqualFold(k, "token") || strings.EqualFold(k, "key") {
+			return "query token parameters are not allowed"
+		}
+	}
+	for k := range params {
+		switch k {
+		case "q", "limit", "offset":
+		default:
+			return "unknown query parameter"
+		}
+	}
+	for _, vals := range params {
+		if len(vals) > 1 {
+			return "duplicate query parameter"
+		}
+	}
+	return ""
+}
+
+func writeCatalogError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, catalog.ErrInvalidQuery):
+		httpx.WriteError(c, http.StatusBadRequest, "invalid_q", "q must be valid UTF-8 without control characters, up to 128 characters and 16 terms")
+	case errors.Is(err, catalog.ErrUpstreamError):
+		httpx.WriteError(c, http.StatusBadGateway, "upstream_error", "upstream request failed")
+	default:
+		writeServiceError(c, err)
 	}
 }
 
