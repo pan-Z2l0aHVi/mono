@@ -58,7 +58,7 @@ func makeBuiltinTestFS() fstest.MapFS {
 		"text-editor/manifest.json": &fstest.MapFile{
 			Data: []byte(`{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.1.0",
 				"description": "Catalog description",
@@ -76,12 +76,12 @@ func TestInstallBuiltin_PaginationSemVerProgressChecksumsAndUninstall(t *testing
 	t.Parallel()
 
 	userDir := t.TempDir()
-	extID := "builtin.document-editor"
+	extID := "builtin.text-editor"
 
 	zipV020 := buildExtensionZipBytes(t, map[string]string{
 		"manifest.json": `{
 			"schemaVersion": 1,
-			"id": "builtin.document-editor",
+			"id": "builtin.text-editor",
 			"name": "纯文本编辑",
 			"version": "0.2.0",
 			"description": "Downloaded v0.2.0 description",
@@ -105,17 +105,17 @@ func TestInstallBuiltin_PaginationSemVerProgressChecksumsAndUninstall(t *testing
 				w.Header().Set("Link", fmt.Sprintf(`<%s/repos/pan-Z2l0aHVi/mono/releases?page=2>; rel="next"`, srv.URL))
 				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
 					{
-						TagName: "ext/builtin.document-editor/v0.3.0",
+						TagName: "ext/builtin.text-editor/v0.3.0",
 						Draft:   true,
 						Assets:  []githubReleaseAsset{{Name: extID + "-v0.3.0.zip", BrowserDownloadURL: srv.URL + "/bad.zip"}},
 					},
 					{
-						TagName:    "ext/builtin.document-editor/v0.2.1",
+						TagName:    "ext/builtin.text-editor/v0.2.1",
 						Prerelease: true,
 						Assets:     []githubReleaseAsset{{Name: extID + "-v0.2.1.zip", BrowserDownloadURL: srv.URL + "/bad.zip"}},
 					},
 					{
-						TagName: "ext/builtin.document-editor/v0.1.5",
+						TagName: "ext/builtin.text-editor/v0.1.5",
 						Assets:  []githubReleaseAsset{{Name: extID + "-v0.1.5.zip", BrowserDownloadURL: srv.URL + "/old.zip"}},
 					},
 				})
@@ -123,7 +123,7 @@ func TestInstallBuiltin_PaginationSemVerProgressChecksumsAndUninstall(t *testing
 			}
 			_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
 				{
-					TagName: "ext/builtin.document-editor/v0.2.0",
+					TagName: "ext/builtin.text-editor/v0.2.0",
 					Assets: []githubReleaseAsset{
 						{
 							Name:               extID + "-v0.2.0.zip",
@@ -275,7 +275,7 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 			ReleasesAPIBaseURL: srv.URL,
 			AllowCustomHost:    true,
 		})
-		_, err := svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+		_, err := svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		if !errors.Is(err, ErrReleaseRateLimited) {
 			t.Fatalf("expected ErrReleaseRateLimited, got %v", err)
 		}
@@ -285,7 +285,7 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 		badZip := buildExtensionZipBytes(t, map[string]string{
 			"manifest.json": `{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"description": "Tampered",
@@ -298,9 +298,9 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/repos/pan-Z2l0aHVi/mono/releases" {
 				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{{
-					TagName: "ext/builtin.document-editor/v0.2.0",
+					TagName: "ext/builtin.text-editor/v0.2.0",
 					Assets: []githubReleaseAsset{{
-						Name:               "builtin.document-editor-v0.2.0.zip",
+						Name:               "builtin.text-editor-v0.2.0.zip",
 						BrowserDownloadURL: srv.URL + "/bad.zip",
 					}},
 				}})
@@ -317,11 +317,11 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 			ReleasesAPIBaseURL: srv.URL,
 			AllowCustomHost:    true,
 		})
-		_, err := svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+		_, err := svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		if !errors.Is(err, ErrReleaseChecksumMismatch) {
 			t.Fatalf("expected ErrReleaseChecksumMismatch, got %v", err)
 		}
-		if _, statErr := os.Stat(filepath.Join(userDir, "builtin.document-editor")); !errors.Is(statErr, os.ErrNotExist) {
+		if _, statErr := os.Stat(filepath.Join(userDir, "builtin.text-editor")); !errors.Is(statErr, os.ErrNotExist) {
 			t.Fatalf("expected target dir not created on checksum error, got %v", statErr)
 		}
 	})
@@ -347,15 +347,15 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+			_, _ = svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		}()
 
 		<-started
-		_, err := svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+		_, err := svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		if !errors.Is(err, ErrInstallInProgress) {
 			t.Fatalf("expected ErrInstallInProgress on concurrent install, got %v", err)
 		}
-		if err := svc.Uninstall("builtin.document-editor"); !errors.Is(err, ErrInstallInProgress) {
+		if err := svc.Uninstall("builtin.text-editor"); !errors.Is(err, ErrInstallInProgress) {
 			t.Fatalf("expected ErrInstallInProgress on uninstall during install, got %v", err)
 		}
 		close(release)
@@ -368,7 +368,7 @@ func TestUninstallThirdPartyAndCleanupDownloadTemps(t *testing.T) {
 
 	userDir := t.TempDir()
 	// 放一个残留 .download-* 临时文件，验证 NewService 启动时会被清理
-	staleDownload := filepath.Join(userDir, ".download-builtin.document-editor-123.zip")
+	staleDownload := filepath.Join(userDir, ".download-builtin.text-editor-123.zip")
 	if err := os.WriteFile(staleDownload, []byte("partial"), 0o600); err != nil {
 		t.Fatalf("write stale download: %v", err)
 	}
@@ -417,7 +417,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		zipBytes := buildExtensionZipBytes(t, map[string]string{
 			"manifest.json": `{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"description": "无校验包",
@@ -432,10 +432,10 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			if r.URL.Path == "/repos/pan-Z2l0aHVi/mono/releases" {
 				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
 					{
-						TagName: "ext/builtin.document-editor/v0.2.0",
+						TagName: "ext/builtin.text-editor/v0.2.0",
 						Assets: []githubReleaseAsset{
 							{
-								Name:               "builtin.document-editor-v0.2.0.zip",
+								Name:               "builtin.text-editor-v0.2.0.zip",
 								Size:               int64(len(zipBytes)),
 								BrowserDownloadURL: srv.URL + "/dl/ext.zip",
 							},
@@ -454,7 +454,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			ReleasesAPIBaseURL: srv.URL,
 			AllowCustomHost:    true,
 		})
-		_, err := svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+		_, err := svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		if !errors.Is(err, ErrReleaseChecksumMismatch) {
 			t.Fatalf("expected ErrReleaseChecksumMismatch when checksums missing, got %v", err)
 		}
@@ -464,7 +464,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		zipBytes := buildExtensionZipBytes(t, map[string]string{
 			"manifest.json": `{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"description": "独立校验失败",
@@ -480,10 +480,10 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			case "/repos/pan-Z2l0aHVi/mono/releases":
 				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
 					{
-						TagName: "ext/builtin.document-editor/v0.2.0",
+						TagName: "ext/builtin.text-editor/v0.2.0",
 						Assets: []githubReleaseAsset{
 							{
-								Name:               "builtin.document-editor-v0.2.0.zip",
+								Name:               "builtin.text-editor-v0.2.0.zip",
 								Size:               int64(len(zipBytes)),
 								BrowserDownloadURL: srv.URL + "/dl/ext.zip",
 							},
@@ -498,7 +498,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			case "/dl/ext.zip":
 				_, _ = w.Write(zipBytes)
 			case "/dl/checksums.txt":
-				_, _ = w.Write([]byte("0000000000000000000000000000000000000000000000000000000000000000  builtin.document-editor-v0.2.0.zip\n"))
+				_, _ = w.Write([]byte("0000000000000000000000000000000000000000000000000000000000000000  builtin.text-editor-v0.2.0.zip\n"))
 			}
 		}))
 		defer srv.Close()
@@ -509,7 +509,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			ReleasesAPIBaseURL: srv.URL,
 			AllowCustomHost:    true,
 		})
-		_, err := svc.InstallBuiltin(context.Background(), "builtin.document-editor")
+		_, err := svc.InstallBuiltin(context.Background(), "builtin.text-editor")
 		if !errors.Is(err, ErrReleaseChecksumMismatch) {
 			t.Fatalf("expected ErrReleaseChecksumMismatch on standalone mismatch, got %v", err)
 		}
@@ -521,13 +521,13 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		if err := os.WriteFile(outsideFile, []byte("<svg>secret</svg>"), 0o600); err != nil {
 			t.Fatalf("write outside file: %v", err)
 		}
-		extDir := filepath.Join(userDir, "builtin.document-editor")
+		extDir := filepath.Join(userDir, "builtin.text-editor")
 		if err := os.MkdirAll(extDir, 0o750); err != nil {
 			t.Fatalf("mkdir extDir: %v", err)
 		}
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
-			"id": "builtin.document-editor",
+			"id": "builtin.text-editor",
 			"name": "纯文本编辑",
 			"version": "0.2.0",
 			"description": "symlink test",
@@ -548,7 +548,7 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		})
 
 		handler := NewAssetMiddleware(svc, builtinFS, userDir)(http.NotFoundHandler())
-		req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.document-editor/logo.svg", nil)
+		req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.text-editor/logo.svg", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
@@ -594,13 +594,13 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 
 	t.Run("CheckUpdates and UpdateBuiltin use R2 first, normalize uppercase sha256, preserve disabled state, and emit update events", func(t *testing.T) {
 		userDir := t.TempDir()
-		extDir := filepath.Join(userDir, "builtin.document-editor")
+		extDir := filepath.Join(userDir, "builtin.text-editor")
 		if err := os.MkdirAll(extDir, 0o750); err != nil {
 			t.Fatalf("mkdir extDir: %v", err)
 		}
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
-			"id": "builtin.document-editor",
+			"id": "builtin.text-editor",
 			"name": "纯文本编辑",
 			"version": "0.1.0",
 			"description": "old version",
@@ -610,7 +610,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			t.Fatalf("write old manifest: %v", err)
 		}
 		// 显式置为禁用态，验证更新后不会被静默重新启用。
-		if err := writeEnabledState(userDir, "builtin.document-editor", false); err != nil {
+		if err := writeEnabledState(userDir, "builtin.text-editor", false); err != nil {
 			t.Fatalf("write state.json: %v", err)
 		}
 		// 安装一个第三方扩展，验证 CheckUpdates 不会包含它。
@@ -632,7 +632,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		zipV2 := buildExtensionZipBytes(t, map[string]string{
 			"manifest.json": `{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"description": "new version",
@@ -652,17 +652,17 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 					"schemaVersion": 1,
 					"updatedAt":     "2026-12-30T00:00:00Z",
 					"extensions": map[string]any{
-						"builtin.document-editor": map[string]any{
-							"id":            "builtin.document-editor",
+						"builtin.text-editor": map[string]any{
+							"id":            "builtin.text-editor",
 							"hasBackend":    false,
 							"latestVersion": "0.2.0",
 							"versions": map[string]any{
 								"0.2.0": map[string]any{
 									"version":    "0.2.0",
-									"releaseUrl": "https://github.com/pan-Z2l0aHVi/mono/releases/tag/ext%2Fbuiltin.document-editor%2Fv0.2.0",
+									"releaseUrl": "https://github.com/pan-Z2l0aHVi/mono/releases/tag/ext%2Fbuiltin.text-editor%2Fv0.2.0",
 									"assets": map[string]any{
 										"universal": map[string]any{
-											"name":        "builtin.document-editor-v0.2.0.zip",
+											"name":        "builtin.text-editor-v0.2.0.zip",
 											"downloadUrl": srv.URL + "/dl/v2.zip",
 											"sizeBytes":   len(zipV2),
 											"sha256":      upperSHA,
@@ -706,14 +706,14 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CheckUpdates failed: %v", err)
 		}
-		if len(updates) != 1 || updates[0].ID != "builtin.document-editor" || !updates[0].HasUpdate || updates[0].LatestVersion != "0.2.0" || updates[0].Source != "r2" {
+		if len(updates) != 1 || updates[0].ID != "builtin.text-editor" || !updates[0].HasUpdate || updates[0].LatestVersion != "0.2.0" || updates[0].Source != "r2" {
 			t.Fatalf("unexpected updates: %+v", updates)
 		}
 		if githubHits != 0 {
 			t.Fatalf("expected 0 github hits when R2 succeeded, got %d", githubHits)
 		}
 
-		res, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		res, err := svc.UpdateBuiltin(context.Background(), "builtin.text-editor")
 		if err != nil {
 			t.Fatalf("UpdateBuiltin failed: %v", err)
 		}
@@ -725,7 +725,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		}
 
 		// 再次调用 UpdateBuiltin 应幂等返回 Updated=false，不重复下载或报错。
-		res2, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		res2, err := svc.UpdateBuiltin(context.Background(), "builtin.text-editor")
 		if err != nil {
 			t.Fatalf("second UpdateBuiltin failed: %v", err)
 		}
@@ -751,13 +751,13 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 
 	t.Run("R2 invalid sha256 and download 404 both fall back to GitHub Releases", func(t *testing.T) {
 		userDir := t.TempDir()
-		extDir := filepath.Join(userDir, "builtin.document-editor")
+		extDir := filepath.Join(userDir, "builtin.text-editor")
 		if err := os.MkdirAll(extDir, 0o750); err != nil {
 			t.Fatalf("mkdir extDir: %v", err)
 		}
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
-			"id": "builtin.document-editor",
+			"id": "builtin.text-editor",
 			"name": "纯文本编辑",
 			"version": "0.1.0",
 			"description": "old",
@@ -770,7 +770,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		zipV2 := buildExtensionZipBytes(t, map[string]string{
 			"manifest.json": `{
 				"schemaVersion": 1,
-				"id": "builtin.document-editor",
+				"id": "builtin.text-editor",
 				"name": "纯文本编辑",
 				"version": "0.2.0",
 				"description": "from github",
@@ -794,8 +794,8 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"schemaVersion": 1,
 					"extensions": map[string]any{
-						"builtin.document-editor": map[string]any{
-							"id":            "builtin.document-editor",
+						"builtin.text-editor": map[string]any{
+							"id":            "builtin.text-editor",
 							"hasBackend":    false,
 							"latestVersion": "0.2.0",
 							"versions": map[string]any{
@@ -803,7 +803,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 									"version": "0.2.0",
 									"assets": map[string]any{
 										"universal": map[string]any{
-											"name":        "builtin.document-editor-v0.2.0.zip",
+											"name":        "builtin.text-editor-v0.2.0.zip",
 											"downloadUrl": dlURL,
 											"sizeBytes":   len(zipV2),
 											"sha256":      sha,
@@ -819,10 +819,10 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			case "/repos/pan-Z2l0aHVi/mono/releases":
 				_ = json.NewEncoder(w).Encode([]githubReleaseEntry{
 					{
-						TagName: "ext/builtin.document-editor/v0.2.0",
+						TagName: "ext/builtin.text-editor/v0.2.0",
 						Assets: []githubReleaseAsset{
 							{
-								Name:               "builtin.document-editor-v0.2.0.zip",
+								Name:               "builtin.text-editor-v0.2.0.zip",
 								Size:               int64(len(zipV2)),
 								BrowserDownloadURL: srv.URL + "/dl/gh.zip",
 							},
@@ -853,7 +853,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		}
 
 		mode = "download404"
-		res, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor")
+		res, err := svc.UpdateBuiltin(context.Background(), "builtin.text-editor")
 		if err != nil {
 			t.Fatalf("UpdateBuiltin download404 fallback failed: %v", err)
 		}
@@ -920,13 +920,13 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 
 	t.Run("R2 backend platform matching, schema/size/hash failures fall back, failed update preserves old dir, and cancelled ctx does not fall back", func(t *testing.T) {
 		userDir := t.TempDir()
-		extDir := filepath.Join(userDir, "builtin.document-editor")
+		extDir := filepath.Join(userDir, "builtin.text-editor")
 		if err := os.MkdirAll(extDir, 0o750); err != nil {
 			t.Fatalf("mkdir extDir: %v", err)
 		}
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
-			"id": "builtin.document-editor",
+			"id": "builtin.text-editor",
 			"name": "纯文本编辑",
 			"version": "0.1.0",
 			"description": "original",
@@ -947,8 +947,8 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		rel, err := d.resolveReleaseFromR2Index(&r2ExtensionsIndexDTO{
 			SchemaVersion: 1,
 			Extensions: map[string]r2ExtensionCatalogDTO{
-				"builtin.document-editor": {
-					ID:            "builtin.document-editor",
+				"builtin.text-editor": {
+					ID:            "builtin.text-editor",
 					HasBackend:    true,
 					LatestVersion: stringPtr("0.2.0"),
 					Versions: map[string]r2ExtensionVersionDTO{
@@ -956,7 +956,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 							Version: "0.2.0",
 							Assets: map[string]r2ExtAssetDTO{
 								"darwin-arm64": {
-									Name:        "builtin.document-editor-v0.2.0-darwin-arm64.zip",
+									Name:        "builtin.text-editor-v0.2.0-darwin-arm64.zip",
 									DownloadURL: "https://cdn.greypan.com/ext.zip",
 									SizeBytes:   123,
 									SHA256:      validHash,
@@ -966,15 +966,15 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 					},
 				},
 			},
-		}, "builtin.document-editor")
-		if err != nil || rel.asset.Name != "builtin.document-editor-v0.2.0-darwin-arm64.zip" {
+		}, "builtin.text-editor")
+		if err != nil || rel.asset.Name != "builtin.text-editor-v0.2.0-darwin-arm64.zip" {
 			t.Fatalf("expected darwin-arm64 match, got rel=%+v err=%v", rel, err)
 		}
 		if _, err := d.resolveReleaseFromR2Index(&r2ExtensionsIndexDTO{
 			SchemaVersion: 1,
 			Extensions: map[string]r2ExtensionCatalogDTO{
-				"builtin.document-editor": {
-					ID:            "builtin.document-editor",
+				"builtin.text-editor": {
+					ID:            "builtin.text-editor",
 					HasBackend:    false,
 					LatestVersion: stringPtr("0.2.0"),
 					Versions: map[string]r2ExtensionVersionDTO{
@@ -982,7 +982,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 							Version: "0.2.0",
 							Assets: map[string]r2ExtAssetDTO{
 								"universal": {
-									Name:        "builtin.document-editor-v0.2.0.zip",
+									Name:        "builtin.text-editor-v0.2.0.zip",
 									DownloadURL: "https://cdn.greypan.com/ext.zip",
 									SizeBytes:   maxZipFileBytes + 1,
 									SHA256:      validHash,
@@ -992,7 +992,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 					},
 				},
 			},
-		}, "builtin.document-editor"); !errors.Is(err, ErrPackageTooLarge) {
+		}, "builtin.text-editor"); !errors.Is(err, ErrPackageTooLarge) {
 			t.Fatalf("expected ErrPackageTooLarge for oversized R2 asset, got %v", err)
 		}
 
@@ -1019,7 +1019,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			ReleasesAPIBaseURL:   srv.URL,
 			AllowCustomHost:      true,
 		})
-		if _, err := svc.UpdateBuiltin(context.Background(), "builtin.document-editor"); err == nil {
+		if _, err := svc.UpdateBuiltin(context.Background(), "builtin.text-editor"); err == nil {
 			t.Fatal("expected UpdateBuiltin to fail when both R2 and GitHub fail")
 		}
 		rawManifest, readErr := os.ReadFile(filepath.Join(extDir, "manifest.json"))

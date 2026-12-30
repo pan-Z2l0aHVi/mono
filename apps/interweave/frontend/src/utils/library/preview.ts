@@ -33,7 +33,7 @@ export interface PreviewTarget {
 /**
  * Markdown 扩展名清单：预览时按文档渲染而不是按字符展示。
  */
-const MARKDOWN_EXTENSIONS = new Set(['MD', 'MARKDOWN'])
+const MARKDOWN_EXTENSIONS = new Set(['MD', 'MARKDOWN', 'MDX'])
 
 /**
  * 代码扩展名 → shiki 语言。只收「值得着色且语言在运行时白名单内」的类型；

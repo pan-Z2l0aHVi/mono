@@ -41,21 +41,21 @@ await withTempMissingChangelog(async missingChangelogPath => {
 
   const res = await publishExtensionRelease({
     repository: 'pan-Z2l0aHVi/mono',
-    manifestId: 'builtin.document-editor',
+    manifestId: 'builtin.text-editor',
     dirName: 'text-editor',
     version: '0.2.0',
     mergeSha: SHA,
-    assets: ['release/builtin.document-editor-v0.2.0.zip'],
+    assets: ['release/builtin.text-editor-v0.2.0.zip'],
     changelogPath: missingChangelogPath,
     adapter
   })
 
-  assert.deepEqual(res, { tag: 'ext/builtin.document-editor/v0.2.0', createdRelease: true })
+  assert.deepEqual(res, { tag: 'ext/builtin.text-editor/v0.2.0', createdRelease: true })
   const releaseCall = calls.find(c => c[0] === 'createRelease')
   assert.ok(releaseCall)
-  assert.equal(releaseCall[1].tag, 'ext/builtin.document-editor/v0.2.0')
-  assert.equal(releaseCall[1].title, 'ext/builtin.document-editor v0.2.0')
-  assert.deepEqual(releaseCall[1].assets, ['release/builtin.document-editor-v0.2.0.zip'])
+  assert.equal(releaseCall[1].tag, 'ext/builtin.text-editor/v0.2.0')
+  assert.equal(releaseCall[1].title, 'ext/builtin.text-editor v0.2.0')
+  assert.deepEqual(releaseCall[1].assets, ['release/builtin.text-editor-v0.2.0.zip'])
   assert.equal(releaseCall[1].prerelease, false)
   // Missing CHANGELOG.md must leave notes undefined so gh release create uses --generate-notes
   assert.equal(releaseCall[1].notes, undefined)
@@ -80,14 +80,14 @@ await withTempMissingChangelog(async missingChangelogPath => {
 
   const res = await publishExtensionRelease({
     repository: 'pan-Z2l0aHVi/mono',
-    manifestId: 'builtin.document-editor',
+    manifestId: 'builtin.text-editor',
     dirName: 'text-editor',
     version: '0.2.0',
     mergeSha: SHA,
     adapter
   })
 
-  assert.deepEqual(res, { tag: 'ext/builtin.document-editor/v0.2.0', createdRelease: false })
+  assert.deepEqual(res, { tag: 'ext/builtin.text-editor/v0.2.0', createdRelease: false })
 }
 
 // 3. Rejects mismatched existing tag SHA
@@ -107,7 +107,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
     () =>
       publishExtensionRelease({
         repository: 'pan-Z2l0aHVi/mono',
-        manifestId: 'builtin.document-editor',
+        manifestId: 'builtin.text-editor',
         dirName: 'text-editor',
         version: '0.2.0',
         mergeSha: SHA,
@@ -139,7 +139,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
 
   const res = await publishExtensionRelease({
     repository: 'pan-Z2l0aHVi/mono',
-    manifestId: 'builtin.document-editor',
+    manifestId: 'builtin.text-editor',
     dirName: 'text-editor',
     version: '0.2.0',
     mergeSha: SHA,
@@ -152,7 +152,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
     }
   })
 
-  assert.deepEqual(res, { tag: 'ext/builtin.document-editor/v0.2.0', createdRelease: true })
+  assert.deepEqual(res, { tag: 'ext/builtin.text-editor/v0.2.0', createdRelease: true })
   assert.equal(postPushAttempts, 3)
   assert.deepEqual(sleeps, [100, 200])
 })
@@ -175,7 +175,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
     () =>
       publishExtensionRelease({
         repository: 'pan-Z2l0aHVi/mono',
-        manifestId: 'builtin.document-editor',
+        manifestId: 'builtin.text-editor',
         dirName: 'text-editor',
         version: '0.2.0',
         mergeSha: SHA,
@@ -196,7 +196,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
   const commands = []
   const adapter = createGhExtensionAdapter({
     repository: 'pan-Z2l0aHVi/mono',
-    manifestId: 'builtin.document-editor',
+    manifestId: 'builtin.text-editor',
     version: '0.2.0',
     mergeSha: SHA,
     spawn(command, args) {
@@ -205,7 +205,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
     }
   })
 
-  adapter.createAnnotatedTag('ext/builtin.document-editor/v0.2.0')
+  adapter.createAnnotatedTag('ext/builtin.text-editor/v0.2.0')
   assert.equal(commands.length, 2)
   assert.deepEqual(commands[1], [
     'git',
@@ -213,7 +213,7 @@ await withTempMissingChangelog(async missingChangelogPath => {
       'push',
       '--no-verify',
       'origin',
-      'refs/tags/ext/builtin.document-editor/v0.2.0:refs/tags/ext/builtin.document-editor/v0.2.0'
+      'refs/tags/ext/builtin.text-editor/v0.2.0:refs/tags/ext/builtin.text-editor/v0.2.0'
     ]
   ])
 }

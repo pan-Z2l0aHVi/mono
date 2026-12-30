@@ -336,7 +336,7 @@ describe('PreviewDrawer', () => {
       resourceOf(fileSource({ location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument)
     )
     await flush()
-    expect(text.host.querySelector('pre')?.textContent).toBe('内容')
+    expect((text.host.querySelector('textarea') as HTMLTextAreaElement | null)?.value).toBe('内容')
 
     // 网页 iframe 已退役，抽屉不再挂载 iframe。
     const url = await mountDrawer(
@@ -707,23 +707,18 @@ describe('PreviewDrawer', () => {
     }
   })
 
-  it('音频与文本预览加载态 spinner 统一使用 box 变体并支持防闪烁延迟', async () => {
+  it('音频预览加载态 spinner 使用 box 变体并支持防闪烁延迟', async () => {
     vi.useFakeTimers()
     try {
       const audioLoading = await mountDrawer(
         resourceOf(fileSource({ id: 'src-aud-load', location: '/tmp/track.mp3' }), ResourceKind.ResourceKindAudio)
       )
-      const textLoading = await mountDrawer(
-        resourceOf(fileSource({ id: 'src-txt-load', location: '/tmp/notes.txt' }), ResourceKind.ResourceKindDocument)
-      )
       expect(audioLoading.host.querySelector('web-ui-spinner')).toBeNull()
-      expect(textLoading.host.querySelector('web-ui-spinner')).toBeNull()
 
       vi.advanceTimersByTime(250)
       await nextTick()
 
       expect(audioLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
-      expect(textLoading.host.querySelector('web-ui-spinner')?.getAttribute('variant')).toBe('box')
     } finally {
       vi.useRealTimers()
     }
