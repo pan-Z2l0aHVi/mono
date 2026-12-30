@@ -57,11 +57,41 @@ function resolveBrowserPreviewLocale(pref: LocalePreference): ResolvedLocale {
 }
 
 /**
+ * 延迟求值占位快照里的强调色名称，避免在模块顶层（wuchale catalog 尚未加载前）
+ * 提前调用翻译函数并把 `[i18n-404:*]` 永久固化进常量；同时让语种切换后读取即时生效。
+ */
+function createPlaceholderPresets(): AccentPreset[] {
+  return [
+    { value: '#0088fe', label: '蓝', onAccent: '#ffffff' },
+    { value: '#a54ca4', label: '紫', onAccent: '#ffffff' },
+    { value: '#f54096', label: '粉', onAccent: '#ffffff' },
+    { value: '#ff4b53', label: '红', onAccent: '#ffffff' },
+    { value: '#ff8616', label: '橙', onAccent: '#ffffff' },
+    { value: '#ffbe00', label: '黄', onAccent: '#000000' },
+    { value: '#61bf45', label: '绿', onAccent: '#000000' },
+    { value: '#8c8c8c', label: '灰', onAccent: '#ffffff' }
+  ]
+}
+
+/** 延迟求值占位快照里的界面缩放刻度文案，避免模块导入期固化 `[i18n-404:*]`。 */
+function createPlaceholderZoomPresets(): ZoomPreset[] {
+  return [
+    { value: 90, label: '高效' },
+    { value: 100, label: '标准' },
+    { value: 110, label: '舒适' },
+    { value: 120, label: '关怀' }
+  ]
+}
+
+/**
  * 快照到达之前的占位。
  *
  * 它只在两种窗口里可见：Go 还没返回，或读取彻底失败。正常路径上 Go 的快照会立刻覆盖它，
  * 所以这里不是第二份真相，而是一份「至少别渲染成空」的兜底。强调色的白名单、缩放的档位
  * 与默认值仍由 Go 拥有（backend/settings），新增色板或档位只需改 Go。
+ *
+ * `presets` 与 `zoomPresets` 通过 getter 在读取期才触发 wuchale 翻译，避免模块初始化早于
+ * `applyLocale()` 时固化 `[i18n-404:*]` 占位符。
  */
 export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   locale: 'system',
@@ -80,23 +110,13 @@ export const PLACEHOLDER_SNAPSHOT: Snapshot = {
   mcpEnabled: false,
   mcpPort: 38416,
   warnings: [],
-  presets: [
-    { value: '#0088fe', label: '蓝', onAccent: '#ffffff' },
-    { value: '#a54ca4', label: '紫', onAccent: '#ffffff' },
-    { value: '#f54096', label: '粉', onAccent: '#ffffff' },
-    { value: '#ff4b53', label: '红', onAccent: '#ffffff' },
-    { value: '#ff8616', label: '橙', onAccent: '#ffffff' },
-    { value: '#ffbe00', label: '黄', onAccent: '#000000' },
-    { value: '#61bf45', label: '绿', onAccent: '#000000' },
-    { value: '#8c8c8c', label: '灰', onAccent: '#ffffff' }
-  ],
+  get presets(): AccentPreset[] {
+    return createPlaceholderPresets()
+  },
   appearances: ['light', 'dark', 'system'],
-  zoomPresets: [
-    { value: 90, label: '高效' },
-    { value: 100, label: '标准' },
-    { value: 110, label: '舒适' },
-    { value: 120, label: '关怀' }
-  ]
+  get zoomPresets(): ZoomPreset[] {
+    return createPlaceholderZoomPresets()
+  }
 }
 
 export interface SettingsPatchInput {
@@ -222,19 +242,52 @@ class WailsSettingsRuntime implements SettingsRuntime {
   }
 }
 
+type PreviewSnapshotState = Omit<Snapshot, 'presets' | 'zoomPresets'>
+
 class PreviewSettingsRuntime implements SettingsRuntime {
   readonly isAvailable = false
-  private snapshot: Snapshot = PLACEHOLDER_SNAPSHOT
+  private state: PreviewSnapshotState = {
+    locale: PLACEHOLDER_SNAPSHOT.locale,
+    resolvedLocale: PLACEHOLDER_SNAPSHOT.resolvedLocale,
+    locales: [...PLACEHOLDER_SNAPSHOT.locales],
+    appearance: PLACEHOLDER_SNAPSHOT.appearance,
+    accent: PLACEHOLDER_SNAPSHOT.accent,
+    reducedMotion: PLACEHOLDER_SNAPSHOT.reducedMotion,
+    videoThumbnailRandomFrame: PLACEHOLDER_SNAPSHOT.videoThumbnailRandomFrame,
+    minimizeToTrayOnClose: PLACEHOLDER_SNAPSHOT.minimizeToTrayOnClose,
+    autoLaunch: PLACEHOLDER_SNAPSHOT.autoLaunch,
+    autoCheckUpdates: PLACEHOLDER_SNAPSHOT.autoCheckUpdates,
+    zoom: PLACEHOLDER_SNAPSHOT.zoom,
+    uiFontSize: PLACEHOLDER_SNAPSHOT.uiFontSize,
+    codeFontSize: PLACEHOLDER_SNAPSHOT.codeFontSize,
+    mcpEnabled: PLACEHOLDER_SNAPSHOT.mcpEnabled,
+    mcpPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+    warnings: [...PLACEHOLDER_SNAPSHOT.warnings],
+    appearances: [...PLACEHOLDER_SNAPSHOT.appearances]
+  }
   private listeners = new Set<(snapshot: Snapshot) => void>()
 
+  private buildSnapshot(): Snapshot {
+    // 每次返回的新快照保留 getter，确保 presets / zoomPresets 随 wuchale 响应式 catalog 即时切换语种。
+    return {
+      ...this.state,
+      get presets(): AccentPreset[] {
+        return createPlaceholderPresets()
+      },
+      get zoomPresets(): ZoomPreset[] {
+        return createPlaceholderZoomPresets()
+      }
+    }
+  }
+
   async get(): Promise<Snapshot> {
-    return this.snapshot
+    return this.buildSnapshot()
   }
 
   async update(patch: SettingsPatchInput): Promise<Snapshot> {
-    const nextLocale = patch.locale ?? this.snapshot.locale
-    this.snapshot = {
-      ...this.snapshot,
+    const nextLocale = patch.locale ?? this.state.locale
+    this.state = {
+      ...this.state,
       ...(patch.locale === undefined
         ? {}
         : { locale: nextLocale, resolvedLocale: resolveBrowserPreviewLocale(nextLocale) }),
@@ -253,8 +306,9 @@ class PreviewSettingsRuntime implements SettingsRuntime {
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }
-    for (const listener of this.listeners) listener(this.snapshot)
-    return this.snapshot
+    const next = this.buildSnapshot()
+    for (const listener of this.listeners) listener(next)
+    return next
   }
 
   onChanged(listener: (snapshot: Snapshot) => void): () => void {
@@ -266,7 +320,7 @@ class PreviewSettingsRuntime implements SettingsRuntime {
     return {
       state: 'stopped',
       listenAddr: '',
-      desiredPort: this.snapshot.mcpPort,
+      desiredPort: this.state.mcpPort,
       lastError: '',
       updatedAt: ''
     }
