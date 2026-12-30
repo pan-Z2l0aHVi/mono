@@ -326,13 +326,79 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
       const bodyRect = dialogBody.getBoundingClientRect()
       const segRect = segmented.getBoundingClientRect()
       expect(segRect.right).toBeLessThanOrEqual(bodyRect.right + 1)
+      expect(host.textContent).toContain('Automatic Ingestion')
+      expect(host.textContent).toContain('RSS Subscriptions')
       for (const entry of host.querySelectorAll<HTMLElement>('[data-settings-library-entry]')) {
         const rect = entry.getBoundingClientRect()
         expect(rect.left).toBeGreaterThanOrEqual(bodyRect.left - 1)
         expect(rect.right).toBeLessThanOrEqual(bodyRect.right + 1)
+        const desc = entry.querySelectorAll<HTMLElement>('span.text-xs')[0]
+        expect(desc).toBeTruthy()
+        expect(getComputedStyle(desc!).textOverflow).not.toBe('ellipsis')
+        expect(desc!.scrollWidth).toBeLessThanOrEqual(desc!.clientWidth + 1)
       }
+      await userEvent.click(findTabTrigger(segmented, 'appearance'))
+      await vi.waitFor(() => {
+        expect(host.textContent).toContain('Text Font Size')
+      })
+      expect(host.textContent).toContain('Code Font Size')
+      expect(host.textContent).toContain('Random Video Thumbnail Frame')
     } finally {
       await applyLocale('zh-CN')
     }
+  })
+
+  it('常规标签页动态开启 MCP 展开后滚动容器即时可滚动到底部看到服务地址', async () => {
+    await page.viewport(1280, 800)
+    setActivePinia(createPinia())
+    const settings = useSettingsStore()
+    settings.snapshot = { ...settings.snapshot, mcpEnabled: false }
+    const host = document.createElement('div')
+    document.body.append(host)
+    hosts.push(host)
+
+    const app = createApp({
+      render: () => h(SettingsDialog, { open: true })
+    })
+    apps.push(app)
+    app.mount(host)
+    await nextTick()
+
+    const dialog = query<WebUiDialog>(host, 'web-ui-dialog')
+    await dialog.updateComplete
+    const dialogBody = query<HTMLElement>(dialog.shadowRoot, '.wui-dialog-body')
+    await vi.waitFor(() => {
+      expect(dialogBody.getAnimations().length).toBe(0)
+    })
+
+    const viewport = query<HTMLElement>(host, '[data-overlayscrollbars-viewport]')
+
+    // 动态开启 MCP 并上报运行中状态（含服务地址行）
+    settings.snapshot = { ...settings.snapshot, mcpEnabled: true }
+    settings.mcpStatus = {
+      state: 'running',
+      listenAddr: '127.0.0.1:52384',
+      desiredPort: 52384,
+      lastError: '',
+      updatedAt: ''
+    }
+    await nextTick()
+    const collapse = query<HTMLElement>(host, 'web-ui-collapse')
+    await vi.waitFor(
+      () => {
+        expect(collapse.hasAttribute('data-wui-transitioning')).toBe(false)
+        expect(collapse.getBoundingClientRect().height).toBeGreaterThan(80)
+      },
+      { timeout: 2000 }
+    )
+    await nextFrame()
+
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
+    expect(['auto', 'scroll']).toContain(getComputedStyle(viewport).overflowY)
+    viewport.scrollTop = viewport.scrollHeight
+    await nextFrame()
+    expect(viewport.scrollTop).toBeGreaterThan(0)
+    const endpointCode = query<HTMLElement>(host, 'code')
+    expect(endpointCode.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1)
   })
 })

@@ -1,6 +1,5 @@
-// @vitest-environment jsdom
-
 import type { WebUiDialog } from '@greypan/web-ui'
+// @vitest-environment jsdom
 import { toast } from '@greypan/web-ui/components/toast'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
@@ -11,6 +10,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/menu-actions'
 import { __resetUndoToastManagerForTest, scheduleUndoable } from '@/composables/use-undo-toast'
 import { pendingWindowFileDrops } from '@/composables/window-file-drop'
+import type * as I18nModule from '@/i18n'
 import type * as menuStateModule from '@/services/menu/state'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
@@ -22,6 +22,7 @@ const menuHandlers = vi.hoisted(() => ({
 }))
 const openExternal = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
 const writeClipboardText = vi.hoisted(() => vi.fn<(text: string) => Promise<void>>(async () => {}))
+const localeReadyControl = vi.hoisted(() => ({ set: null as ((value: boolean | null) => void) | null }))
 
 /** 壳注册的 handlers；用例里直接拿到那一份，避免再造一套映射。 */
 function menuHandlers_(): Record<string, () => void> {
@@ -38,6 +39,19 @@ async function flushUntil(predicate: () => boolean, message: string) {
   }
   if (!predicate()) throw new Error(message)
 }
+
+vi.mock('@/i18n', async importOriginal => {
+  const actual = await importOriginal<typeof I18nModule>()
+  const { computed, ref } = await import('vue')
+  const override = ref<boolean | null>(null)
+  localeReadyControl.set = value => {
+    override.value = value
+  }
+  return {
+    ...actual,
+    localeReady: computed(() => (override.value !== null ? override.value : actual.localeReady.value))
+  }
+})
 
 vi.mock('@/services/library', () => ({
   createLibraryRuntime: () => ({
@@ -880,5 +894,29 @@ describe('AppLayout：全局撤销快捷键与退出冲刷', () => {
     window.dispatchEvent(new Event('beforeunload'))
     window.dispatchEvent(new Event('pagehide'))
     expect(onCommit).toHaveBeenCalledTimes(1)
+  })
+
+  it('设置回退警告 Toast 等待 localeReady 就绪后再弹出，避免冷启动露出 i18n-404', async () => {
+    localeReadyControl.set?.(false)
+    const warningSpy = vi.spyOn(toast, 'warning').mockImplementation(() => 'mock-toast')
+    try {
+      await mountLayout()
+      const settings = useSettingsStore()
+      settings.applySnapshot({
+        ...settings.snapshot,
+        warnings: ['accent 无效，已回退到默认值']
+      })
+      settings.loaded = true
+      await nextTick()
+      expect(warningSpy).not.toHaveBeenCalled()
+
+      localeReadyControl.set?.(true)
+      await nextTick()
+      expect(warningSpy).toHaveBeenCalledWith('设置已回退到默认值', {
+        message: 'accent 无效，已回退到默认值'
+      })
+    } finally {
+      localeReadyControl.set?.(null)
+    }
   })
 })

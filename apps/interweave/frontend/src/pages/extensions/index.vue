@@ -65,19 +65,19 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       id: 'mock.document-editor',
       name: '纯文本编辑',
       version: '0.2.0',
-      summary: '在预览中直接编辑纯文本，支持自动保存',
-      description: '在预览中直接编辑纯文本文件，提供实时自动保存、撤销重做与只读保护，无需切换外部编辑器。',
+      summary: '纯文本快速编辑与自动保存',
+      description: '在预览中直接编辑纯文本文件，支持自动保存、撤销重做与只读保护。',
       locales: {
         'zh-CN': {
           name: '纯文本编辑',
-          summary: '在预览中直接编辑纯文本，支持自动保存',
-          description: '在预览中直接编辑纯文本文件，提供实时自动保存、撤销重做与只读保护，无需切换外部编辑器。'
+          summary: '纯文本快速编辑与自动保存',
+          description: '在预览中直接编辑纯文本文件，支持自动保存、撤销重做与只读保护。'
         },
         en: {
           name: 'Text Editor',
-          summary: 'Edit plain text inline with auto-save',
+          summary: 'Plain-text editing with auto-save',
           description:
-            'Edit plain text files directly in preview with automatic saving, undo/redo history, and read-only protection.'
+            'Edit plain-text files directly in preview with auto-save, undo history, and read-only protection.'
         }
       },
       connectivity: 'offline',
@@ -131,21 +131,18 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       id: 'mock.code-editor',
       name: '代码编辑',
       version: '0.1.0',
-      summary: '多语言代码编辑，高亮与自动保存',
-      description:
-        '轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。',
+      summary: '多语言代码高亮与编辑',
+      description: '支持常见编程语言与配置文件的语法高亮、行号、明暗主题同步与自动保存。',
       locales: {
         'zh-CN': {
           name: '代码编辑',
-          summary: '多语言代码编辑，高亮与自动保存',
-          description:
-            '轻量流畅的代码编辑器，支持语法高亮、行号、明暗主题同步、自动保存与撤销重做，覆盖常见编程语言与配置文件格式。'
+          summary: '多语言代码高亮与编辑',
+          description: '支持常见编程语言与配置文件的语法高亮、行号、明暗主题同步与自动保存。'
         },
         en: {
           name: 'Code Editor',
-          summary: 'Multi-language code editing with auto-save',
-          description:
-            'Fast, lightweight code editor with syntax highlighting, line numbers, light/dark theme syncing, auto-save, and undo/redo across common languages and config formats.'
+          summary: 'Syntax-highlighted code editor',
+          description: 'Edit code and config files with syntax highlighting, line numbers, theme sync, and auto-save.'
         }
       },
       connectivity: 'offline',
@@ -377,6 +374,8 @@ const installedItems = computed<ExtensionState[]>(() => {
   )
   return [...MOCK_EXTENSIONS, ...promoted].filter(item => !removedMockIds.value.includes(item.manifest.id))
 })
+
+const hasInstalledBuiltinExtensions = computed(() => installedItems.value.some(item => item.source === 'builtin'))
 
 const availableItems = computed<ExtensionState[]>(() => {
   if (!isShowingMock.value) {
@@ -679,7 +678,7 @@ function handleDirtyUpdateDialogClosed() {
 }
 
 async function handleUpdateAllExtensions() {
-  if (updatingAll.value) return
+  if (updatingAll.value || !hasInstalledBuiltinExtensions.value) return
   if (!extensionsStore.isAvailable) {
     toast.info('当前运行环境不支持检查扩展更新')
     return
@@ -843,7 +842,7 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
         variant="ghost"
         class="[--wui-button-color:var(--wui-color-accent)] [--wui-icon-color:var(--wui-color-accent)]"
         data-update-all-extensions-button
-        :disabled="updatingAll"
+        :disabled="updatingAll || !hasInstalledBuiltinExtensions"
         :loading="updatingAll"
         @click="handleUpdateAllExtensions"
       >

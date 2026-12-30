@@ -2274,12 +2274,12 @@ msgstr "When enabled, video thumbnails capture a random frame for preview cachin
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "视频缩略图随机截帧说明"
-msgstr "About random video thumbnail frame"
+msgstr "About Random Video Thumbnail Frame"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "视频缩略图随机截帧"
-msgstr "Random video thumbnail frame"
+msgstr "Random Video Thumbnail Frame"
 
 #: src/components/resource-link-dialog/index.vue
 msgid "添加 1 条链接"
@@ -3192,7 +3192,7 @@ msgstr "{0} (Protected RSS subscription tag; cannot be deleted or renamed)"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动入库"
-msgstr "Automatic ingestion"
+msgstr "Automatic Ingestion"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "持续监听本地目录并同步新增与变更文件"
@@ -3203,7 +3203,7 @@ msgstr "Watch local folders and sync added or updated files automatically"
 #: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "RSS 订阅"
-msgstr "RSS subscriptions"
+msgstr "RSS Subscriptions"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签"
@@ -3435,7 +3435,7 @@ msgstr "Monitors local changes one-way without modifying local files. Pauses aut
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "自动同步文件夹说明"
-msgstr "About auto-sync folders"
+msgstr "About Auto-Sync Folders"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"
@@ -3443,7 +3443,7 @@ msgstr "Periodically fetch articles and media from RSS, Atom, or JSON Feeds and 
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "RSS 订阅说明"
-msgstr "About RSS subscriptions"
+msgstr "About RSS Subscriptions"
 
 #. 0: tag
 #: src/components/resource-advanced-filter-drawer/index.vue
@@ -3521,12 +3521,12 @@ msgstr "Typography"
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "文本字体大小"
-msgstr "Text font size"
+msgstr "Text Font Size"
 
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "代码字体大小"
-msgstr "Code font size"
+msgstr "Code Font Size"
 
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "支持 RSS / Atom / JSON Feed"
