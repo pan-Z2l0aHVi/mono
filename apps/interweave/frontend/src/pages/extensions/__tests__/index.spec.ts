@@ -8,6 +8,10 @@ import { applyLocale } from '@/i18n'
 import type { ExtensionEvent, ExtensionsRuntime, ExtensionState } from '@/services/extensions'
 import { useExtensionsStore } from '@/stores/extensions'
 
+import codeEditorManifest from '../../../../../extensions/code-editor/manifest.json'
+import richTextEditorManifest from '../../../../../extensions/rich-text-editor/manifest.json'
+import textEditorManifest from '../../../../../extensions/text-editor/manifest.json'
+
 const { mockCanGoBack, mockCanGoForward } = vi.hoisted(() => ({
   mockCanGoBack: { value: false },
   mockCanGoForward: { value: false }
@@ -1007,5 +1011,102 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('1 个因有未保存编辑已跳过'))
 
     app.unmount()
+  })
+
+  it('未安装任何扩展或仅安装第三方扩展时禁用「更新全部」按钮且点击不触发检查更新', async () => {
+    const checkUpdates = vi.fn<() => Promise<[]>>(async () => [])
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(
+      makeRuntime({
+        list: async () => [
+          {
+            manifest: {
+              schemaVersion: 1,
+              id: 'builtin.document-editor',
+              name: '纯文本编辑',
+              version: '0.2.0',
+              summary: '纯文本快速编辑与自动保存',
+              description: '在预览中直接编辑纯文本文件。',
+              connectivity: 'offline'
+            },
+            source: 'builtin',
+            installed: false,
+            enabled: false
+          }
+        ],
+        checkUpdates
+      })
+    )
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(router)
+    app.mount(container)
+    await flush()
+    try {
+      const updateAllBtn = container.querySelector('[data-update-all-extensions-button]') as HTMLButtonElement
+      expect(updateAllBtn).not.toBeNull()
+      expect(updateAllBtn.disabled || updateAllBtn.hasAttribute('disabled')).toBe(true)
+
+      updateAllBtn.click()
+      await flush()
+      expect(checkUpdates).not.toHaveBeenCalled()
+
+      // 仅安装第三方扩展时同样禁用
+      store.items = [
+        {
+          manifest: {
+            schemaVersion: 1,
+            id: 'third.sample',
+            name: 'Third Sample',
+            version: '1.0.0',
+            summary: 'Sample summary',
+            description: 'Sample description',
+            connectivity: 'offline'
+          },
+          source: 'third-party',
+          installed: true,
+          enabled: true
+        }
+      ]
+      await flush()
+      expect(updateAllBtn.disabled || updateAllBtn.hasAttribute('disabled')).toBe(true)
+
+      // 安装内置扩展后恢复可用
+      store.items = [
+        {
+          ...store.items[0]!,
+          manifest: { ...store.items[0]!.manifest, id: 'builtin.document-editor' },
+          source: 'builtin',
+          installed: true
+        }
+      ]
+      await flush()
+      expect(updateAllBtn.disabled || updateAllBtn.hasAttribute('disabled')).toBe(false)
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('内置扩展清单文案不含底层框架实现细节且中英文简介精炼', () => {
+    const forbidden = /lexical|codemirror|web component|gfm/i
+    for (const manifest of [codeEditorManifest, richTextEditorManifest, textEditorManifest]) {
+      for (const text of [
+        manifest.summary,
+        manifest.description,
+        manifest.locales['zh-CN'].summary,
+        manifest.locales['zh-CN'].description,
+        manifest.locales.en.summary,
+        manifest.locales.en.description
+      ]) {
+        expect(text.trim().length).toBeGreaterThan(0)
+        expect(text).not.toMatch(forbidden)
+      }
+    }
   })
 })

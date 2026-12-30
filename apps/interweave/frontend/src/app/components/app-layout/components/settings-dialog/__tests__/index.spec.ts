@@ -14,6 +14,7 @@ import type {
   WebUiTooltip,
   WebUiButton
 } from '@greypan/web-ui'
+import { toast } from '@greypan/web-ui/components/toast'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -657,4 +658,31 @@ describe('SettingsDialog', () => {
 
   // 高度契约（--wui-dialog-max-height 语义）不在 jsdom 里钉 CSS 值：具体高度由浏览器
   // 验证与 packages/web-ui 的 dialog-content-height.browser.spec.ts 覆盖（test-authoring §4）。
+
+  it('英文模式下复制 MCP 服务地址失败时弹出英文 Toast 而非中文', async () => {
+    await applyLocale('en')
+    const warningSpy = vi.spyOn(toast, 'warning').mockImplementation(() => 'mock-toast')
+    writeClipboardText.mockRejectedValueOnce(new Error('clipboard unavailable'))
+    const store = useSettingsStore()
+    store.snapshot = { ...store.snapshot, mcpEnabled: true }
+    store.mcpStatus = {
+      state: 'running',
+      listenAddr: '127.0.0.1:52384',
+      desiredPort: 52384,
+      lastError: '',
+      updatedAt: ''
+    }
+    const mounted = mountDialog(() => {})
+    try {
+      await nextTick()
+      const copyBtn = buttonByLabel(mounted.host, 'Copy MCP server address')
+      copyBtn.click()
+      await vi.waitFor(() => {
+        expect(warningSpy).toHaveBeenCalledWith('Unable to write to clipboard. Please try again.')
+      })
+    } finally {
+      mounted.close()
+      await applyLocale('zh-CN')
+    }
+  })
 })

@@ -40,7 +40,14 @@ watch(
 
 // 启动层退场与启动期揭示压制都由 useStartupRevealSuppression 编排；绑定的
 // 「存在/移除」契约与摘除条件见它的 docblock。
-const { suppressed } = useStartupRevealSuppression(() => settings.loadSettled && localeReady.value)
+const { suppressed } = useStartupRevealSuppression(() => settings.loadSettled && localeReady.value, {
+  onTimeout: () => {
+    if (localeReady.value) return
+    void applyLocale(PLACEHOLDER_SNAPSHOT.resolvedLocale).catch(cause => {
+      console.error('[i18n] failed to apply fallback locale:', cause)
+    })
+  }
+})
 
 // 整页 scrollbar 接管的是 document 的滚动元素，不是某个 DOM 容器，所以没有可渲染的宿主元素，
 // 只能直接初始化 body。资源库列表的 virtua WindowVirtualizer 读的是 document.scrollingElement
@@ -154,6 +161,7 @@ watch(
     :no-reveal="suppressed || isLinuxPlatform() || undefined"
     :style="themeStyle"
   >
-    <AppLayout />
+    <!-- 等首个 locale catalog 提交完毕后再挂载主壳层，避免首帧与启动期提示露出 [i18n-404:*] 占位符。 -->
+    <AppLayout v-if="localeReady" />
   </web-ui-theme>
 </template>

@@ -61,12 +61,19 @@ function themeElement(host: HTMLElement): Element | null {
 
 const runtimeStub = vi.hoisted(() => ({ current: undefined as unknown }))
 const applyLocaleSpy = vi.hoisted(() => vi.fn<(locale: Parameters<typeof I18nModule.applyLocale>[0]) => void>())
+const localeReadyControl = vi.hoisted(() => ({ set: null as ((value: boolean | null) => void) | null }))
 const mounted: VueApp[] = []
 
 vi.mock('@/i18n', async importOriginal => {
   const actual = await importOriginal<typeof I18nModule>()
+  const { computed, ref } = await import('vue')
+  const override = ref<boolean | null>(null)
+  localeReadyControl.set = value => {
+    override.value = value
+  }
   return {
     ...actual,
+    localeReady: computed(() => (override.value !== null ? override.value : actual.localeReady.value)),
     applyLocale: (locale: Parameters<typeof actual.applyLocale>[0]) => {
       applyLocaleSpy(locale)
       return actual.applyLocale(locale)
@@ -88,7 +95,9 @@ vi.mock('@/services/settings', async importOriginal => {
 // 壳的整页排版（layout / 导航 / router）不属于本用例的接线面。
 vi.mock('@/app/components/app-layout/index.vue', async () => {
   const { defineComponent, h } = await import('vue')
-  return { default: defineComponent({ name: 'AppLayout', setup: () => () => h('div') }) }
+  return {
+    default: defineComponent({ name: 'AppLayout', setup: () => () => h('div', { 'data-app-layout-stub': '' }) })
+  }
 })
 
 // 整页 scrollbar 接管要真实布局，jsdom 下无意义。
@@ -132,6 +141,7 @@ function mountApp(host: HTMLElement, snapshot: Snapshot) {
 beforeEach(() => {
   runtimeStub.current = undefined
   applyLocaleSpy.mockClear()
+  localeReadyControl.set?.(null)
   // 主题组件 / root-sync 会读系统偏好媒体查询。
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -320,5 +330,60 @@ describe('App 模板：no-reveal 绑定', () => {
     await nextTick()
     expect(applyLocaleSpy).toHaveBeenCalledWith(PLACEHOLDER_SNAPSHOT.resolvedLocale)
     expect(theme!.hasAttribute('no-reveal')).toBe(false)
+  })
+
+  it('localeReady 就绪前不挂载 AppLayout，就绪后再挂载以避免首帧 i18n-404 占位符', async () => {
+    localeReadyControl.set?.(false)
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    mountApp(host, { ...PLACEHOLDER_SNAPSHOT })
+    await settle()
+    expect(host.querySelector('[data-app-layout-stub]')).toBeNull()
+
+    localeReadyControl.set?.(true)
+    await settle()
+    expect(host.querySelector('[data-app-layout-stub]')).not.toBeNull()
+  })
+
+  it('启动期设置加载挂起超时后兜底加载默认语种并挂载 AppLayout，避免白屏', async () => {
+    vi.useFakeTimers()
+    try {
+      mountLayer()
+      localeReadyControl.set?.(false)
+      const host = document.createElement('div')
+      document.body.append(host)
+
+      runtimeStub.current = {
+        isAvailable: true,
+        get: () => new Promise<Snapshot>(() => {}),
+        update: async () => PLACEHOLDER_SNAPSHOT,
+        onChanged: () => () => {},
+        getMCPStatus: async () => ({
+          state: 'stopped',
+          listenAddr: '',
+          desiredPort: PLACEHOLDER_SNAPSHOT.mcpPort,
+          lastError: '',
+          updatedAt: ''
+        }),
+        retryMCP: async () => {},
+        onMCPStatusChanged: () => () => {}
+      }
+      const app = createApp(App)
+      app.use(createPinia())
+      mounted.push(app)
+      app.mount(host)
+
+      expect(host.querySelector('[data-app-layout-stub]')).toBeNull()
+      expect(applyLocaleSpy).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(3500)
+      expect(applyLocaleSpy).toHaveBeenCalledWith(PLACEHOLDER_SNAPSHOT.resolvedLocale)
+      localeReadyControl.set?.(true)
+      await nextTick()
+      expect(host.querySelector('[data-app-layout-stub]')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

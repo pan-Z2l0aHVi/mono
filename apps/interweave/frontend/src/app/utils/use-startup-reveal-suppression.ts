@@ -38,7 +38,10 @@ import { dismissStartupLayer, scheduleStartupTimeout } from './startup-layer'
 /** 超时撤层后压制兜底解除的截止时长。 */
 export const SUPPRESSION_DEADLINE_MS = 2000
 
-export function useStartupRevealSuppression(isLoaded: () => boolean): { suppressed: Ref<boolean> } {
+export function useStartupRevealSuppression(
+  isLoaded: () => boolean,
+  options?: { onTimeout?: () => void }
+): { suppressed: Ref<boolean> } {
   const suppressed = ref(true)
   let cancelTimeout: (() => void) | undefined
   let deadlineTimer: number | undefined
@@ -59,6 +62,7 @@ export function useStartupRevealSuppression(isLoaded: () => boolean): { suppress
   const arm = () => {
     cancelTimeout = scheduleStartupTimeout(() => {
       // 超时只撤层：压制由 2s 截止解除，覆盖「load 挂起既不 resolve 也不 reject」的形态。
+      options?.onTimeout?.()
       dismissStartupLayer()
       deadlineTimer = window.setTimeout(releaseSuppression, SUPPRESSION_DEADLINE_MS)
     })

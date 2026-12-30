@@ -26,7 +26,7 @@ import { useMcpUiFilterSync } from '@/composables/use-mcp-ui-filter-sync'
 import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
 import { commitAllPending, hasPendingUndo, undoLatest, type UndoToastScope } from '@/composables/use-undo-toast'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
-import { webUiLayoutAriaLabels } from '@/i18n'
+import { localeReady, webUiLayoutAriaLabels } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
 import { onMenuCommand } from '@/services/menu'
 import { createMenuStateReporter, createMenuStateRuntime } from '@/services/menu/state'
@@ -318,9 +318,9 @@ const DOCUMENTATION_URL = 'https://github.com/pan-Z2l0aHVi/mono/tree/main/apps/i
  */
 let warningsTaken = false
 watch(
-  () => settings.loaded,
-  loaded => {
-    if (!loaded || warningsTaken) return
+  () => settings.loaded && localeReady.value,
+  ready => {
+    if (!ready || warningsTaken) return
     warningsTaken = true
     const warnings = settings.takeWarnings()
     // 首参进 heading（单行、nowrap + ellipsis），逐条明细必须走 message 才能换行展示。
@@ -334,8 +334,9 @@ watch(
  * 不集中提示就只剩「控件静默回滚」。提示一次后清空，下一次失败会再次触发。
  */
 watch(
-  () => settings.error,
-  () => {
+  () => [settings.error, localeReady.value] as const,
+  ([, ready]) => {
+    if (!ready) return
     const error = settings.takeError()
     if (error) toast.error(error)
   },

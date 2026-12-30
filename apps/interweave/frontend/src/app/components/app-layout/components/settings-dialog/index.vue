@@ -17,7 +17,7 @@ import type {
   WebUiSwitch
 } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
-import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
+import { OverlayScrollbarsComponent, type OverlayScrollbarsComponentRef } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -87,6 +87,35 @@ function clearPortCommitTimer() {
     portCommitTimer = null
   }
 }
+
+const scrollbarsRef = ref<OverlayScrollbarsComponentRef | null>(null)
+const scrollContentRef = ref<HTMLElement | null>(null)
+
+// web-ui-collapse 展开/收起发生在 Shadow DOM 内，OverlayScrollbars 默认的 light DOM 观察不会触发
+// 高度重算；监听内容容器尺寸变化并强制更新滚动实例，保证动态展开 MCP 后即时可滚。
+watch(
+  scrollContentRef,
+  (el, _prev, onCleanup) => {
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let rafId: number | null = null
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) return
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        scrollbarsRef.value?.osInstance()?.update(true)
+      })
+    })
+    observer.observe(el)
+    onCleanup(() => {
+      observer.disconnect()
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    })
+  },
+  { flush: 'post' }
+)
 
 onScopeDispose(() => {
   clearPortCommitTimer()
@@ -388,11 +417,15 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
       </web-ui-segmented>
 
       <OverlayScrollbarsComponent
+        ref="scrollbarsRef"
         :options="appScrollbarsOptions"
         class="-mx-1.5 min-h-0 min-w-0 flex-1 overflow-y-auto [--app-scrollbar-padding-axis:12px]"
       >
         <!-- w-0 min-w-full：占位宽归零，避免英文长文案的 max-content 撑宽 dialog 的隐式网格列。 -->
-        <div :class="['flex w-0 min-w-full flex-col p-1.5 pb-0', isLibrarySubpage ? 'h-full' : 'min-h-full']">
+        <div
+          ref="scrollContentRef"
+          :class="['flex w-0 min-w-full flex-col p-1.5 pb-0', isLibrarySubpage ? 'h-full' : 'min-h-full']"
+        >
           <!-- 通用：「语言」放在首位，其下为托盘行为与可折叠的本地 MCP 服务配置。 -->
           <div v-if="activeTab === 'general'" class="flex flex-col">
             <p :class="settingsCaptionClass">通用</p>
@@ -723,7 +756,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                     </span>
                     <div class="flex min-w-0 flex-col gap-0.5">
                       <span class="truncate text-sm font-medium text-(--wui-color-text)">自动同步文件夹</span>
-                      <span class="truncate text-xs text-(--wui-color-text-secondary)">
+                      <span class="text-xs leading-4 text-(--wui-color-text-secondary)">
                         持续监听本地目录并同步新增与变更文件
                       </span>
                     </div>
@@ -753,7 +786,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                     </span>
                     <div class="flex min-w-0 flex-col gap-0.5">
                       <span class="truncate text-sm font-medium text-(--wui-color-text)">RSS 订阅</span>
-                      <span class="truncate text-xs text-(--wui-color-text-secondary)">
+                      <span class="text-xs leading-4 text-(--wui-color-text-secondary)">
                         定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签
                       </span>
                     </div>
