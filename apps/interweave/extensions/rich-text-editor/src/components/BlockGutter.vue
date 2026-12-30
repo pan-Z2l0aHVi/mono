@@ -390,7 +390,7 @@ defineExpose({ close, hideAll })
         variant="ghost"
         size="24"
         class="iw-rte-gutter-btn iw-rte-gutter-drag"
-        :draggable="!isCompactMobile"
+        :draggable="!isCompactMobile || undefined"
         aria-label="拖拽排序或打开块菜单"
         data-testid="gutter-handle-btn"
         @dragstart="handleDragStart"
