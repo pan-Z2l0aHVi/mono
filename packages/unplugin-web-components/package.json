@@ -1,6 +1,6 @@
 {
   "name": "@greypan/unplugin-web-components",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Vite and Webpack plugin for automatic on-demand importing of Lit and custom Web Components in React, Vue, and Vite HTML entries.",
   "license": "MIT",
   "author": {
