@@ -567,8 +567,13 @@ const noopEditorRef = () => {}
 </script>
 
 <template>
+  <!-- 仅在真正渲染星图画布时套用星图专属暗色主题；空态/加载态直接继承外层全局主题。 -->
   <header ref="headerRef" slot="header" class="w-full">
-    <web-ui-theme appearance="dark" no-reveal class="block w-full">
+    <component
+      :is="hasCanvas ? 'web-ui-theme' : 'div'"
+      v-bind="hasCanvas ? { appearance: 'dark', 'no-reveal': '' } : {}"
+      class="contents"
+    >
       <MapHeader
         ref="headerCompRef"
         :candidates="searchCandidates"
@@ -590,7 +595,7 @@ const noopEditorRef = () => {}
         @preview-change="searchPreviewIds = $event"
         @commit-candidate="handleCommitSearchCandidate"
       />
-    </web-ui-theme>
+    </component>
   </header>
 
   <div
@@ -599,10 +604,14 @@ const noopEditorRef = () => {}
     :style="{
       marginTop: `-${headerHeight}px`,
       height: 'var(--wui-layout-viewport-height, 100dvh)',
-      backgroundColor: MAP_PALETTES.dark.background
+      backgroundColor: hasCanvas ? MAP_PALETTES.dark.background : undefined
     }"
   >
-    <web-ui-theme appearance="dark" no-reveal>
+    <component
+      :is="hasCanvas ? 'web-ui-theme' : 'div'"
+      v-bind="hasCanvas ? { appearance: 'dark', 'no-reveal': '' } : {}"
+      class="contents"
+    >
       <div
         v-if="loading && !hasLoadedOnce"
         class="grid h-full place-items-center"
@@ -659,7 +668,7 @@ const noopEditorRef = () => {}
         <div aria-hidden="true" class="map-dof-layer map-dof-inner" />
         <div aria-hidden="true" class="map-dof-layer map-dof-outer" />
       </template>
-    </web-ui-theme>
+    </component>
 
     <!-- 资源探索抽屉（继承全局 theme） -->
     <MapResourceDrawer
