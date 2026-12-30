@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentWithTab,
-  isolateHistory,
-  redo,
-  redoDepth,
-  undo,
-  undoDepth
-} from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { Compartment, EditorState, Text, type Extension } from '@codemirror/state'
 import {
@@ -23,8 +13,7 @@ import {
   placeholder,
   type ViewUpdate
 } from '@codemirror/view'
-import { lucideRedo2, lucideUndo2 } from '@greypan/icons/lucide'
-import { radixIconsReset } from '@greypan/icons/radix-icons'
+import appScrollbarsOptions, { OverlayScrollbars } from '@greypan/app-scrollbars'
 import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -32,7 +21,6 @@ import { loadLanguageExtension, resolveLanguageId, type CodeLanguageId } from '.
 import { createEditorThemeExtension, resolveIsDark, resolveSystemPrefersDark, watchSystemColorScheme } from './theme'
 
 const AUTOSAVE_DEBOUNCE_MS = 300
-const SAVING_INDICATOR_DELAY_MS = 180
 
 const props = defineProps<{
   host: ExtensionHost
@@ -51,27 +39,21 @@ const loadError = ref('')
 const saveError = ref('')
 const conflictError = ref(false)
 const isComposing = ref(false)
-const showSavingStatus = ref(false)
-const canUndo = ref(false)
-const canRedo = ref(false)
-const isModifiedFromInitial = ref(false)
 const hasUnsavedChanges = ref(false)
-const activeLanguageId = ref<CodeLanguageId | null>(null)
 const systemPrefersDark = ref(resolveSystemPrefersDark())
 
 let loadSeq = 0
 let languageSeq = 0
 let sessionSeq = 0
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
-let savingIndicatorTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSave = false
 let inFlightSavePromise: Promise<void> | null = null
 let lastToastedError = ''
 let unmounted = false
 let loadedResource: { id: string; sourceId?: string } | null = null
 let editorView: EditorView | null = null
+let overlayScrollbars: OverlayScrollbars | null = null
 let stopSystemColorWatch: (() => void) | null = null
-let initialDoc: Text = Text.empty
 let savedDoc: Text = Text.empty
 
 const latestRevisionByKey = new Map<string, string>()
@@ -86,15 +68,8 @@ const isReadonly = computed(() => Boolean(props.host.readonly))
 const isInteractive = computed(() => !loading.value && !loadError.value && !conflictError.value && !isReadonly.value)
 const isDark = computed(() => resolveIsDark(props.host.ui.theme, systemPrefersDark.value))
 
-const undoDisabled = computed(() => !isInteractive.value || !canUndo.value)
-const redoDisabled = computed(() => !isInteractive.value || !canRedo.value)
-const revertDisabled = computed(() => !isInteractive.value || !isModifiedFromInitial.value)
-
 const editorPlaceholder = computed(() => '开始输入代码…')
 const editorAriaLabel = computed(() => '代码编辑器')
-const historyGroupAriaLabel = computed(() => '编辑历史')
-const undoLabel = computed(() => '撤销')
-const redoLabel = computed(() => '重做')
 
 const textEncoder = new TextEncoder()
 
@@ -108,11 +83,8 @@ function getCurrentDocText(): string {
 }
 
 function syncDocDerivedFlags(state: EditorState) {
-  canUndo.value = undoDepth(state) > 0
-  canRedo.value = redoDepth(state) > 0
   // 使用 CM6 Text.eq() 做结构化零拷贝判脏，避免大文件等长替换时分配全文字符串。
   hasUnsavedChanges.value = !state.doc.eq(savedDoc)
-  isModifiedFromInitial.value = !state.doc.eq(initialDoc)
 }
 
 function canAutoSave(): boolean {
@@ -128,13 +100,6 @@ function clearDebounceTimer() {
   if (debounceTimer !== null) {
     clearTimeout(debounceTimer)
     debounceTimer = null
-  }
-}
-
-function clearSavingIndicatorTimer() {
-  if (savingIndicatorTimer !== null) {
-    clearTimeout(savingIndicatorTimer)
-    savingIndicatorTimer = null
   }
 }
 
@@ -176,11 +141,6 @@ function handleEditorUpdate(update: ViewUpdate) {
     syncDocDerivedFlags(update.state)
     saveError.value = ''
     scheduleAutoSave()
-    return
-  }
-  if (update.transactions.length > 0) {
-    canUndo.value = undoDepth(update.state) > 0
-    canRedo.value = redoDepth(update.state) > 0
   }
 }
 
@@ -253,6 +213,8 @@ function ensureEditorView(docText: string, languageExt: Extension = []) {
   // 1) 若旧 view.dom 已脱离当前 container，必须销毁重建以免切资源白屏；
   // 2) 必须显式指定 root: document，避免 CM6 将样式挂载进 ShadowRoot 导致 light DOM 失焦/错位/无高亮。
   if (editorView && editorView.dom.parentElement !== container) {
+    overlayScrollbars?.destroy()
+    overlayScrollbars = null
     editorView.destroy()
     editorView = null
   }
@@ -262,10 +224,25 @@ function ensureEditorView(docText: string, languageExt: Extension = []) {
       parent: container,
       root: document
     })
+    overlayScrollbars = OverlayScrollbars(
+      {
+        target: editorView.dom,
+        elements: {
+          viewport: editorView.scrollDOM
+        }
+      },
+      {
+        ...appScrollbarsOptions,
+        overflow: {
+          x: 'scroll',
+          y: 'scroll'
+        }
+      }
+    )
   } else {
     editorView.setState(nextState)
+    overlayScrollbars?.update(true)
   }
-  initialDoc = editorView.state.doc
   savedDoc = editorView.state.doc
   syncDocDerivedFlags(editorView.state)
 }
@@ -273,7 +250,6 @@ function ensureEditorView(docText: string, languageExt: Extension = []) {
 async function applyLanguageForResource(pathOrName: string) {
   const seq = ++languageSeq
   const langId = resolveLanguageId(pathOrName)
-  activeLanguageId.value = langId
   if (!langId) {
     editorView?.dispatch({ effects: languageCompartment.reconfigure([]) })
     return
@@ -486,10 +462,8 @@ async function loadDocument() {
   languageSeq += 1
   sessionSeq += 1
   clearDebounceTimer()
-  clearSavingIndicatorTimer()
   pendingSave = false
   saving.value = false
-  showSavingStatus.value = false
   isComposing.value = false
   saveError.value = ''
   conflictError.value = false
@@ -500,8 +474,6 @@ async function loadDocument() {
 
   const resource = props.host.context.resource
   if (!resource || !resource.available) {
-    activeLanguageId.value = null
-    initialDoc = Text.empty
     savedDoc = Text.empty
     loading.value = false
     loadError.value = '本地文件当前不可用，无法编辑。'
@@ -510,7 +482,6 @@ async function loadDocument() {
   }
 
   const resourcePath = resource.path || resource.title
-  activeLanguageId.value = resolveLanguageId(resourcePath)
 
   try {
     const doc = await props.host.fs.readText(resource.id, resource.sourceId)
@@ -523,49 +494,17 @@ async function loadDocument() {
     lineEnding.value = doc.lineEnding || '\n'
     hasBOM.value = Boolean(doc.hasBOM)
     hasUnsavedChanges.value = false
-    isModifiedFromInitial.value = false
-    canUndo.value = false
-    canRedo.value = false
     loading.value = false
     ensureEditorView(doc.content)
     void applyLanguageForResource(resourcePath)
     syncDirtyState()
   } catch (error) {
     if (unmounted || props.host.signal.aborted || seq !== loadSeq) return
-    activeLanguageId.value = null
-    initialDoc = Text.empty
     savedDoc = Text.empty
     loading.value = false
     loadError.value = error instanceof Error ? error.message : String(error)
     syncDirtyState()
   }
-}
-
-function handleUndo() {
-  if (undoDisabled.value || !editorView) return
-  undo(editorView)
-  editorView.focus()
-}
-
-function handleRedo() {
-  if (redoDisabled.value || !editorView) return
-  redo(editorView)
-  editorView.focus()
-}
-
-function handleRevertToInitial() {
-  if (revertDisabled.value || !editorView) return
-  if (editorView.state.doc.eq(initialDoc)) return
-  editorView.dispatch({
-    changes: {
-      from: 0,
-      to: editorView.state.doc.length,
-      insert: initialDoc
-    },
-    annotations: isolateHistory.of('full'),
-    userEvent: 'input'
-  })
-  editorView.focus()
 }
 
 function handleRetrySave() {
@@ -628,20 +567,6 @@ watch([editorPlaceholder, editorAriaLabel], ([nextPlaceholder, nextAriaLabel]) =
   })
 })
 
-watch([saving, saveError, conflictError, isReadonly], ([isSaving, hasError, hasConflict, readonly]) => {
-  clearSavingIndicatorTimer()
-  if (!isSaving || hasError || hasConflict || readonly) {
-    showSavingStatus.value = false
-    return
-  }
-  savingIndicatorTimer = setTimeout(() => {
-    savingIndicatorTimer = null
-    if (saving.value && !saveError.value && !conflictError.value && !isReadonly.value) {
-      showSavingStatus.value = true
-    }
-  }, SAVING_INDICATOR_DELAY_MS)
-})
-
 onMounted(() => {
   stopSystemColorWatch = watchSystemColorScheme(prefersDark => {
     systemPrefersDark.value = prefersDark
@@ -651,11 +576,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearDebounceTimer()
-  clearSavingIndicatorTimer()
   stopSystemColorWatch?.()
   stopSystemColorWatch = null
   const snapshot = !props.host.signal.aborted && canAutoSave() ? captureCurrentSnapshot() : null
   unmounted = true
+  overlayScrollbars?.destroy()
+  overlayScrollbars = null
   editorView?.destroy()
   editorView = null
   if (snapshot) {
@@ -669,105 +595,20 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 w-full flex-col text-(--wui-color-text)" data-extension-id="builtin.code-editor">
-    <div class="flex shrink-0 items-center justify-between gap-3 border-b border-(--interweave-divider) px-4 py-2.5">
-      <div class="flex min-w-0 items-center gap-2.5">
-        <web-ui-button-group :aria-label="historyGroupAriaLabel">
-          <web-ui-tooltip :content="undoLabel" portal>
-            <web-ui-button icon :disabled="undoDisabled" :aria-label="undoLabel" data-action="undo" @click="handleUndo">
-              <web-ui-icon :icon="lucideUndo2" :size="16" />
-            </web-ui-button>
-          </web-ui-tooltip>
-          <web-ui-tooltip :content="redoLabel" portal>
-            <web-ui-button icon :disabled="redoDisabled" :aria-label="redoLabel" data-action="redo" @click="handleRedo">
-              <web-ui-icon :icon="lucideRedo2" :size="16" />
-            </web-ui-button>
-          </web-ui-tooltip>
-        </web-ui-button-group>
-        <span
-          v-if="activeLanguageId"
-          class="truncate font-mono text-xs uppercase tracking-wide text-(--wui-color-text-secondary)"
-          data-language-badge
-        >
-          {{ activeLanguageId }}
-        </span>
-      </div>
-
-      <div class="flex min-w-0 items-center gap-2">
-        <div class="inline-flex min-w-16 shrink-0 items-center justify-end whitespace-nowrap" data-save-status-slot>
-          <web-ui-button
-            v-if="saveError"
-            variant="ghost"
-            size="24"
-            class="text-(--wui-color-danger)"
-            :disabled="isReadonly"
-            data-action="retry-save"
-            @click="handleRetrySave"
-          >
-            保存失败 · 重试
-          </web-ui-button>
-          <span v-else-if="conflictError" class="text-xs text-(--wui-color-danger)" data-save-status="conflict">
-            已暂停
-          </span>
-          <span
-            v-else-if="isReadonly && hasUnsavedChanges"
-            class="text-xs text-(--wui-color-text-secondary)"
-            data-save-status="readonly-unsaved"
-          >
-            只读 · 未保存
-          </span>
-          <span
-            v-else-if="!loading && !loadError && isReadonly"
-            class="text-xs text-(--wui-color-text-secondary)"
-            data-save-status="readonly"
-            data-testid="status-readonly"
-          >
-            只读
-          </span>
-          <span
-            v-else-if="showSavingStatus"
-            class="text-xs text-(--wui-color-text-secondary)"
-            data-save-status="saving"
-          >
-            保存中…
-          </span>
-          <span
-            v-else-if="!loading && !loadError && hasUnsavedChanges"
-            class="text-xs text-(--wui-color-text-tertiary)"
-            data-save-status="unsaved"
-          >
-            未保存
-          </span>
-          <span
-            v-else-if="!loading && !loadError"
-            class="text-xs text-(--wui-color-text-secondary)"
-            data-save-status="saved"
-          >
-            已保存
-          </span>
-        </div>
-
-        <web-ui-button
-          variant="secondary"
-          size="28"
-          :disabled="revertDisabled"
-          data-action="revert"
-          @click="handleRevertToInitial"
-        >
-          <web-ui-icon slot="prefix" :icon="radixIconsReset" :size="14" />
-          撤销改动
-        </web-ui-button>
-      </div>
-    </div>
-
+  <div
+    class="relative flex h-full min-h-0 w-full flex-col text-(--wui-color-text)"
+    data-extension-id="builtin.code-editor"
+  >
     <div
-      v-if="conflictError"
-      class="flex shrink-0 items-center justify-between gap-3 border-b border-(--interweave-divider) bg-[color-mix(in_srgb,var(--wui-color-danger)_12%,transparent)] px-4 py-2 text-xs text-(--wui-color-danger)"
-      data-conflict-banner="true"
+      v-if="conflictError || saveError"
+      class="wui-glass absolute right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-danger-tint,var(--wui-color-danger))"
+      :data-conflict-banner="conflictError ? 'true' : undefined"
       role="alert"
     >
-      <span>文件已被外部修改，自动保存已暂停，请重新加载最新内容。</span>
+      <span v-if="conflictError">文件已被外部修改，自动保存已暂停。</span>
+      <span v-else>{{ saveError }}</span>
       <web-ui-button
+        v-if="conflictError"
         variant="secondary"
         size="24"
         :disabled="isReadonly || saving"
@@ -775,6 +616,16 @@ defineExpose({
         @click="handleReload"
       >
         重新加载
+      </web-ui-button>
+      <web-ui-button
+        v-else
+        variant="secondary"
+        size="24"
+        :disabled="isReadonly || saving"
+        data-action="retry-save"
+        @click="handleRetrySave"
+      >
+        重试
       </web-ui-button>
     </div>
 

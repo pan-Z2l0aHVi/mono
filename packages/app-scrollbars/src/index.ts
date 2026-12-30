@@ -2,6 +2,8 @@ import './style.css'
 
 import { ClickScrollPlugin, OverlayScrollbars, type PartialOptions } from 'overlayscrollbars'
 
+export { OverlayScrollbars }
+
 /**
  * `scrollbars.theme` 的取值，同时也是 `src/style.css` 里主题类的名字。
  */

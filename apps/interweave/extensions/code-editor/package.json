@@ -43,6 +43,7 @@
     "@codemirror/legacy-modes": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
+    "@greypan/app-scrollbars": "workspace:*",
     "@lezer/highlight": "catalog:"
   },
   "peerDependencies": {
