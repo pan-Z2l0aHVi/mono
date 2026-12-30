@@ -8,7 +8,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import type { LibraryRuntime } from '@/services/library'
@@ -87,8 +87,15 @@ describe('MapPage 浅色外观下空态星图深色底色对比度', () => {
     app.mount(host)
     cleanup = () => app.unmount()
 
-    await new Promise(resolve => setTimeout(resolve, 120))
-    await nextTick()
+    await expect
+      .poll(
+        () =>
+          host
+            ?.querySelector<HTMLElement>('[data-map-viewport]')
+            ?.querySelector('web-ui-empty')
+            ?.shadowRoot?.querySelector<HTMLElement>('.empty-title') ?? null
+      )
+      .not.toBeNull()
 
     const viewport = host.querySelector<HTMLElement>('[data-map-viewport]')
     expect(viewport).not.toBeNull()
