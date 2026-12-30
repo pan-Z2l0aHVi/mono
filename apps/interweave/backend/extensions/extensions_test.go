@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -371,7 +372,7 @@ func TestHostServiceReadOnlyProtection(t *testing.T) {
 		sourceID string
 		path     string
 	}{sourceID: "src-ro-dir", path: dirFile}
-	if os.Geteuid() != 0 {
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
 		dirDoc, err := host.ReadResourceText(context.Background(), "res-ro-dir", "")
 		if err != nil {
 			t.Fatalf("ReadResourceText in readonly dir failed: %v", err)
