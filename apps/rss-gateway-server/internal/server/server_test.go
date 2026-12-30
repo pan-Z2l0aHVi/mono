@@ -94,18 +94,30 @@ func TestRouterAuthValidationETagAndNoCORS(t *testing.T) {
 		t.Fatalf("OPTIONS must return 405 without CORS, got %d %v", wOpt.Code, wOpt.Header())
 	}
 
-	// Missing source / invalid source / invalid limit / invalid offset.
+	// Missing source / strict query validation / invalid source / invalid limit / invalid offset.
 	badCases := []struct {
-		url  string
-		code string
+		url     string
+		code    string
+		wantMsg string
 	}{
-		{"/v1/entries", "invalid_request"},
-		{"/v1/entries?source=/a/b&x=%ZZ", "invalid_request"},
-		{"/v1/entries?source=https://evil.com/a", "invalid_source"},
-		{"/v1/entries?source=/a/b&limit=0", "invalid_limit"},
-		{"/v1/entries?source=/a/b&limit=201", "invalid_limit"},
-		{"/v1/entries?source=/a/b&offset=-1", "invalid_offset"},
-		{"/v1/entries?source=/a/b&offset=1000001", "invalid_offset"},
+		{"/v1/entries", "invalid_request", "source query parameter is required"},
+		{"/v1/entries?source=/a/b&x=%ZZ", "invalid_request", "invalid query string"},
+		{"/v1/entries?source=/a/b;limit=1", "invalid_request", "invalid query string"},
+		{"/v1/entries?source=/a/b&token=secret", "invalid_request", "query token parameters are not allowed"},
+		{"/v1/entries?source=/a/b&TOKEN=secret", "invalid_request", "query token parameters are not allowed"},
+		{"/v1/entries?source=/a/b&key=secret", "invalid_request", "query token parameters are not allowed"},
+		{"/v1/entries?source=/a/b&%74oken=secret", "invalid_request", "query token parameters are not allowed"},
+		{"/v1/entries?source=/a/b&foo=1&token=secret&source=/c/d", "invalid_request", "query token parameters are not allowed"},
+		{"/v1/entries?source=/a/b&foo=1", "invalid_request", "unknown query parameter"},
+		{"/v1/entries?source=/a/b&foo=1&source=/c/d", "invalid_request", "unknown query parameter"},
+		{"/v1/entries?source=/a/b&source=/c/d", "invalid_request", "duplicate query parameter"},
+		{"/v1/entries?source=/a/b&%73ource=/c/d", "invalid_request", "duplicate query parameter"},
+		{"/v1/entries?source=/a/b&limit=10&limit=20", "invalid_request", "duplicate query parameter"},
+		{"/v1/entries?source=https://evil.com/a", "invalid_source", ""},
+		{"/v1/entries?source=/a/b&limit=0", "invalid_limit", ""},
+		{"/v1/entries?source=/a/b&limit=201", "invalid_limit", ""},
+		{"/v1/entries?source=/a/b&offset=-1", "invalid_offset", ""},
+		{"/v1/entries?source=/a/b&offset=1000001", "invalid_offset", ""},
 	}
 	for _, tc := range badCases {
 		wBad := httptest.NewRecorder()
@@ -120,15 +132,18 @@ func TestRouterAuthValidationETagAndNoCORS(t *testing.T) {
 		if env.Error.Code != tc.code {
 			t.Fatalf("%s: expected code %q, got %q", tc.url, tc.code, env.Error.Code)
 		}
+		if tc.wantMsg != "" && env.Error.Message != tc.wantMsg {
+			t.Fatalf("%s: expected message %q, got %q", tc.url, tc.wantMsg, env.Error.Message)
+		}
 	}
 
-	// 200 OK with strong ETag & private max-age=45.
+	// 200 OK with strong ETag & private max-age=45 (fallback when HasMaxAge is false) and no Age header.
 	wOK := httptest.NewRecorder()
 	reqOK := httptest.NewRequest(http.MethodGet, "/v1/entries?source=/a/b", nil)
 	reqOK.Header.Set("Authorization", "Bearer gateway-token-16b")
 	r.ServeHTTP(wOK, reqOK)
-	if wOK.Code != http.StatusOK || wOK.Header().Get("ETag") != etag || wOK.Header().Get("Cache-Control") != "private, max-age=45" {
-		t.Fatalf("unexpected 200 response: code=%d etag=%q cc=%q", wOK.Code, wOK.Header().Get("ETag"), wOK.Header().Get("Cache-Control"))
+	if wOK.Code != http.StatusOK || wOK.Header().Get("ETag") != etag || wOK.Header().Get("Cache-Control") != "private, max-age=45" || wOK.Header().Get("Age") != "" {
+		t.Fatalf("unexpected 200 response: code=%d etag=%q cc=%q age=%q", wOK.Code, wOK.Header().Get("ETag"), wOK.Header().Get("Cache-Control"), wOK.Header().Get("Age"))
 	}
 
 	// 304 Not Modified for weak/strong/list If-None-Match.
@@ -155,6 +170,51 @@ func TestRouterAuthValidationETagAndNoCORS(t *testing.T) {
 	r.ServeHTTP(wNC, reqNC)
 	if wNC.Code != http.StatusOK || wNC.Header().Get("Cache-Control") != "private, max-age=0, must-revalidate" {
 		t.Fatalf("unexpected non-cacheable Cache-Control: %q", wNC.Header().Get("Cache-Control"))
+	}
+}
+
+func TestRouterUsesRemainingMaxAgeWithoutAgeHeader(t *testing.T) {
+	payload := []byte(`{"source":"https://rss.greypan.com/a/b","feed":{"id":1,"title":"T"},"entries":[],"total":0,"limit":50,"offset":0}`)
+	etag := `"0123456789abcdef0123456789abcdef"`
+
+	cases := []struct {
+		name      string
+		maxAge    time.Duration
+		hasMaxAge bool
+		wantCC    string
+	}{
+		{"remaining_17s", 17*time.Second + 900*time.Millisecond, true, "private, max-age=17"},
+		{"negative_clamped_to_zero", -3 * time.Second, true, "private, max-age=0"},
+		{"unset_falls_back_to_cache_ttl", 0, false, "private, max-age=45"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newTestRouter(t, &stubEntries{
+				fn: func(ctx context.Context, req service.EntriesRequest) (service.EntriesResult, error) {
+					return service.EntriesResult{
+						Payload:   payload,
+						ETag:      etag,
+						Cacheable: true,
+						MaxAge:    tc.maxAge,
+						HasMaxAge: tc.hasMaxAge,
+					}, nil
+				},
+			}, nil)
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/v1/entries?source=/a/b", nil)
+			req.Header.Set("Authorization", "Bearer gateway-token-16b")
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d", w.Code)
+			}
+			if got := w.Header().Get("Cache-Control"); got != tc.wantCC {
+				t.Fatalf("Cache-Control = %q, want %q", got, tc.wantCC)
+			}
+			if age := w.Header().Get("Age"); age != "" {
+				t.Fatalf("Age header must not be emitted, got %q", age)
+			}
+		})
 	}
 }
 

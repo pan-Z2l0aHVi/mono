@@ -51,21 +51,26 @@ func NewL1(ttl time.Duration, maxEntries int, maxBytes int64) *L1Cache {
 	}
 }
 
-func (c *L1Cache) Get(key string) (Item, bool) {
+func (c *L1Cache) Get(key string) (Item, time.Duration, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	elem, ok := c.items[key]
 	if !ok {
-		return Item{}, false
+		return Item{}, 0, false
 	}
 	entry := elem.Value.(*l1Entry)
-	if !c.now().Before(entry.expiresAt) {
+	now := c.now()
+	if !now.Before(entry.expiresAt) {
 		c.removeElement(elem)
-		return Item{}, false
+		return Item{}, 0, false
+	}
+	remaining := entry.expiresAt.Sub(now)
+	if remaining < 0 {
+		remaining = 0
 	}
 	c.order.MoveToFront(elem)
-	return entry.item, true
+	return entry.item, remaining, true
 }
 
 func (c *L1Cache) Set(key string, item Item) {

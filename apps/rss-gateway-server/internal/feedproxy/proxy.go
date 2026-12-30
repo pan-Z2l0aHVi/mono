@@ -9,12 +9,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -145,16 +147,41 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	logPath := "[invalid]"
 	status := http.StatusOK
 	upstreamStatus := 0
+	wroteHeader := false
+	panicked := false
+	writeStatus := func(code int) {
+		status = code
+		wroteHeader = true
+		w.WriteHeader(code)
+	}
 
 	defer func() {
-		p.logger.Info("feedproxy_request",
+		if recovered := recover(); recovered != nil {
+			panicked = true
+			p.logger.Error("feedproxy_panic_recovered",
+				"request_id", reqID,
+				"method", r.Method,
+				"path", logPath,
+				"panic_type", fmt.Sprintf("%T", recovered),
+				"stack", string(debug.Stack()),
+			)
+			if !wroteHeader {
+				w.Header().Set("Cache-Control", "no-store")
+				writeStatus(http.StatusInternalServerError)
+			}
+		}
+		args := []any{
 			"request_id", reqID,
 			"method", r.Method,
 			"path", logPath,
 			"status", status,
 			"duration_ms", time.Since(started).Milliseconds(),
 			"upstream_status", upstreamStatus,
-		)
+		}
+		if panicked {
+			args = append(args, "panicked", true)
+		}
+		p.logger.Info("feedproxy_request", args...)
 	}()
 
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -163,32 +190,28 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusMethodNotAllowed
-		w.WriteHeader(status)
+		writeStatus(http.StatusMethodNotAllowed)
 		return
 	}
 
 	if p.draining != nil && p.draining.Load() {
 		w.Header().Set("Retry-After", "5")
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusServiceUnavailable
-		w.WriteHeader(status)
+		writeStatus(http.StatusServiceUnavailable)
 		return
 	}
 
 	if !p.checkBasicAuth(r) {
 		w.Header().Set("WWW-Authenticate", `Basic realm="rss-gateway-feed-proxy"`)
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusUnauthorized
-		w.WriteHeader(status)
+		writeStatus(http.StatusUnauthorized)
 		return
 	}
 
 	canon, err := p.normalizer.ParseProxyRequest(r.URL)
 	if err != nil {
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusBadRequest
-		w.WriteHeader(status)
+		writeStatus(http.StatusBadRequest)
 		return
 	}
 	logPath = canon.Path
@@ -199,8 +222,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.Header().Set("Retry-After", "5")
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusServiceUnavailable
-		w.WriteHeader(status)
+		writeStatus(http.StatusServiceUnavailable)
 		return
 	}
 
@@ -213,16 +235,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		targetURL, buildErr := p.buildUpstreamURL(currentCanon)
 		if buildErr != nil {
 			w.Header().Set("Cache-Control", "no-store")
-			status = http.StatusBadGateway
-			w.WriteHeader(status)
+			writeStatus(http.StatusBadGateway)
 			return
 		}
 
 		req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, targetURL.String(), nil)
 		if reqErr != nil {
 			w.Header().Set("Cache-Control", "no-store")
-			status = http.StatusBadGateway
-			w.WriteHeader(status)
+			writeStatus(http.StatusBadGateway)
 			return
 		}
 		for _, hdr := range allowedRequestHeaders {
@@ -236,11 +256,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			w.Header().Set("Cache-Control", "no-store")
 			if isTimeoutError(err) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				status = http.StatusGatewayTimeout
+				writeStatus(http.StatusGatewayTimeout)
 			} else {
-				status = http.StatusBadGateway
+				writeStatus(http.StatusBadGateway)
 			}
-			w.WriteHeader(status)
 			return
 		}
 
@@ -255,16 +274,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		if hop == maxRedirects {
 			w.Header().Set("Cache-Control", "no-store")
-			status = http.StatusBadGateway
-			w.WriteHeader(status)
+			writeStatus(http.StatusBadGateway)
 			return
 		}
 
 		nextCanon, valErr := p.normalizer.ValidateRedirectTarget(targetURL, loc)
 		if valErr != nil {
 			w.Header().Set("Cache-Control", "no-store")
-			status = http.StatusBadGateway
-			w.WriteHeader(status)
+			writeStatus(http.StatusBadGateway)
 			return
 		}
 		currentCanon = nextCanon
@@ -272,8 +289,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if resp == nil {
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusBadGateway
-		w.WriteHeader(status)
+		writeStatus(http.StatusBadGateway)
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -283,8 +299,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if resp.StatusCode != http.StatusNotModified {
 			w.Header().Set("Cache-Control", "no-store")
 		}
-		status = resp.StatusCode
-		w.WriteHeader(status)
+		writeStatus(resp.StatusCode)
 		return
 	}
 
@@ -294,8 +309,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			enc := strings.TrimSpace(strings.ToLower(part))
 			if enc != "" && enc != "identity" {
 				w.Header().Set("Cache-Control", "no-store")
-				status = http.StatusBadGateway
-				w.WriteHeader(status)
+				writeStatus(http.StatusBadGateway)
 				return
 			}
 		}
@@ -305,17 +319,15 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Cache-Control", "no-store")
 		if isTimeoutError(err) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			status = http.StatusGatewayTimeout
+			writeStatus(http.StatusGatewayTimeout)
 		} else {
-			status = http.StatusBadGateway
+			writeStatus(http.StatusBadGateway)
 		}
-		w.WriteHeader(status)
 		return
 	}
 	if int64(len(body)) > p.maxBodyBytes {
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusBadGateway
-		w.WriteHeader(status)
+		writeStatus(http.StatusBadGateway)
 		return
 	}
 
@@ -326,14 +338,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"upstream_status", upstreamStatus,
 		)
 		w.Header().Set("Cache-Control", "no-store")
-		status = http.StatusBadGateway
-		w.WriteHeader(status)
+		writeStatus(http.StatusBadGateway)
 		return
 	}
 
 	copyAllowedHeaders(w.Header(), resp.Header)
-	status = resp.StatusCode
-	w.WriteHeader(status)
+	writeStatus(resp.StatusCode)
 	_, _ = w.Write(body)
 }
 

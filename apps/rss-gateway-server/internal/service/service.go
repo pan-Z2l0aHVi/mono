@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strconv"
 	"sync"
@@ -23,7 +24,12 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/rss-gateway-server/internal/source"
 )
 
-const defaultRegistryTTL = 5 * time.Minute
+const (
+	defaultRegistryTTL           = 5 * time.Minute
+	defaultCreateFailureCooldown = 20 * time.Second
+	maxCreateCooldownEntries     = 256
+	maxRegistryRefreshAttempts   = 2
+)
 
 var (
 	ErrSourceDisabled          = errors.New("source feed is disabled")
@@ -45,19 +51,25 @@ type MinifluxAPI interface {
 }
 
 type Options struct {
-	Normalizer       *source.Normalizer
-	Miniflux         MinifluxAPI
-	L1               *cache.L1Cache
-	L2               cache.L2Cache
-	FeedProxyToken   string
-	Secrets          []string
-	CacheTTL         time.Duration
-	UpstreamTimeout  time.Duration
-	MaxResponseBytes int64
-	MaxConcurrency   int
-	RegistryTTL      time.Duration
-	Logger           *slog.Logger
-	Now              func() time.Time
+	Normalizer            *source.Normalizer
+	Miniflux              MinifluxAPI
+	L1                    *cache.L1Cache
+	L2                    cache.L2Cache
+	FeedProxyToken        string
+	Secrets               []string
+	CacheTTL              time.Duration
+	UpstreamTimeout       time.Duration
+	MaxResponseBytes      int64
+	MaxConcurrency        int
+	RegistryTTL           time.Duration
+	CreateFailureCooldown time.Duration
+	Logger                *slog.Logger
+	Now                   func() time.Time
+}
+
+type createCooldownEntry struct {
+	err       error
+	expiresAt time.Time
 }
 
 type Service struct {
@@ -74,6 +86,11 @@ type Service struct {
 	sourceSem        chan struct{}
 	logger           *slog.Logger
 	registry         *feedRegistry
+	now              func() time.Time
+
+	createCooldownTTL time.Duration
+	createCooldownMu  sync.Mutex
+	createCooldown    map[string]createCooldownEntry
 
 	entriesSF singleflight.Group
 	ensureSF  singleflight.Group
@@ -95,6 +112,8 @@ type EntriesResult struct {
 	Payload   []byte
 	ETag      string
 	Cacheable bool
+	MaxAge    time.Duration
+	HasMaxAge bool
 }
 
 // Public wire types (strict allowlist; never include feed_url, user_id, username, or password).
@@ -163,6 +182,14 @@ func New(opts Options) (*Service, error) {
 	if regTTL <= 0 {
 		regTTL = defaultRegistryTTL
 	}
+	cooldownTTL := opts.CreateFailureCooldown
+	if cooldownTTL <= 0 {
+		cooldownTTL = defaultCreateFailureCooldown
+	}
+	nowFn := opts.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
 	logger := opts.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -178,21 +205,24 @@ func New(opts Options) (*Service, error) {
 	}
 
 	return &Service{
-		normalizer:       opts.Normalizer,
-		miniflux:         opts.Miniflux,
-		l1:               opts.L1,
-		l2:               opts.L2,
-		feedProxyToken:   opts.FeedProxyToken,
-		secretsRaw:       rawSecrets,
-		secretForms:      buildSecretForms(rawSecrets),
-		cacheTTL:         opts.CacheTTL,
-		sharedTimeout:    opts.UpstreamTimeout + 5*time.Second,
-		maxResponseBytes: opts.MaxResponseBytes,
-		sourceSem:        make(chan struct{}, opts.MaxConcurrency),
-		logger:           logger,
-		registry:         newFeedRegistry(regTTL, opts.Now),
-		serviceCtx:       serviceCtx,
-		cancelService:    cancelService,
+		normalizer:        opts.Normalizer,
+		miniflux:          opts.Miniflux,
+		l1:                opts.L1,
+		l2:                opts.L2,
+		feedProxyToken:    opts.FeedProxyToken,
+		secretsRaw:        rawSecrets,
+		secretForms:       buildSecretForms(rawSecrets),
+		cacheTTL:          opts.CacheTTL,
+		sharedTimeout:     opts.UpstreamTimeout + 5*time.Second,
+		maxResponseBytes:  opts.MaxResponseBytes,
+		sourceSem:         make(chan struct{}, opts.MaxConcurrency),
+		logger:            logger,
+		registry:          newFeedRegistry(regTTL, nowFn),
+		now:               nowFn,
+		createCooldownTTL: cooldownTTL,
+		createCooldown:    make(map[string]createCooldownEntry),
+		serviceCtx:        serviceCtx,
+		cancelService:     cancelService,
 	}, nil
 }
 
@@ -229,8 +259,14 @@ func (s *Service) GetEntries(ctx context.Context, req EntriesRequest) (EntriesRe
 	cacheable := req.Offset == 0 && req.Limit <= 100
 
 	if cacheable && s.l1 != nil {
-		if item, ok := s.l1.Get(cacheKey); ok {
-			return EntriesResult{Payload: item.Payload, ETag: item.ETag, Cacheable: true}, nil
+		if item, remaining, ok := s.l1.Get(cacheKey); ok {
+			return EntriesResult{
+				Payload:   item.Payload,
+				ETag:      item.ETag,
+				Cacheable: true,
+				MaxAge:    remaining,
+				HasMaxAge: true,
+			}, nil
 		}
 	}
 
@@ -244,11 +280,32 @@ func (s *Service) GetEntries(ctx context.Context, req EntriesRequest) (EntriesRe
 			if s.l1 != nil {
 				s.l1.Set(cacheKey, cache.Item{Payload: payload, ETag: etag})
 			}
-			return EntriesResult{Payload: payload, ETag: etag, Cacheable: true}, nil
+			return EntriesResult{
+				Payload:   payload,
+				ETag:      etag,
+				Cacheable: true,
+				MaxAge:    s.cacheTTL,
+				HasMaxAge: true,
+			}, nil
 		}
 	}
 
 	val, err := s.doShared(ctx, cacheKey, func(taskCtx context.Context) (EntriesResult, error) {
+		// Re-check L1 inside singleflight before acquiring sourceSem to close the
+		// race window where a prior leader populated L1 and exited just before this
+		// follower entered DoChan.
+		if cacheable && s.l1 != nil {
+			if item, remaining, ok := s.l1.Get(cacheKey); ok {
+				return EntriesResult{
+					Payload:   item.Payload,
+					ETag:      item.ETag,
+					Cacheable: true,
+					MaxAge:    remaining,
+					HasMaxAge: true,
+				}, nil
+			}
+		}
+
 		select {
 		case s.sourceSem <- struct{}{}:
 			defer func() { <-s.sourceSem }()
@@ -320,14 +377,36 @@ func (s *Service) doShared(ctx context.Context, key string, fn func(context.Cont
 }
 
 func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheable bool) (EntriesResult, error) {
-	feed, err := s.ensureFeed(ctx, req.Canonical)
+	feed, err := s.ensureFeed(ctx, req.Canonical, false)
 	if err != nil {
 		return EntriesResult{}, err
 	}
 
 	page, err := s.miniflux.ListFeedEntries(ctx, feed.ID, req.Limit, req.Offset)
 	if err != nil {
-		return EntriesResult{}, s.mapMinifluxError("list_entries", err)
+		var upErr *miniflux.UpstreamError
+		if errors.As(err, &upErr) && upErr.Status == http.StatusNotFound {
+			staleFeedID := feed.ID
+			s.logger.Warn("feed_not_found_retrying", "feed_id", staleFeedID)
+			s.registry.removeCandidate(req.Canonical.Key, staleFeedID)
+
+			refreshedFeed, refreshErr := s.ensureFeed(ctx, req.Canonical, true)
+			if refreshErr == nil && refreshedFeed.ID == staleFeedID {
+				// Coalescing into an older ensureSF flight may return the deleted feed ID;
+				// run at most one additional forced ensureFeed call.
+				refreshedFeed, refreshErr = s.ensureFeed(ctx, req.Canonical, true)
+			}
+			if refreshErr != nil {
+				return EntriesResult{}, refreshErr
+			}
+			feed = refreshedFeed
+			page, err = s.miniflux.ListFeedEntries(ctx, feed.ID, req.Limit, req.Offset)
+			if err != nil {
+				return EntriesResult{}, s.mapMinifluxError("list_entries", err)
+			}
+		} else {
+			return EntriesResult{}, s.mapMinifluxError("list_entries", err)
+		}
 	}
 
 	// Media proxy boundary check (fail-closed) and strict field allowlisting.
@@ -417,12 +496,14 @@ func (s *Service) fetchAndBuild(ctx context.Context, req EntriesRequest, cacheab
 		Payload:   payload,
 		ETag:      computeETag(payload),
 		Cacheable: cacheable,
+		MaxAge:    s.cacheTTL,
+		HasMaxAge: cacheable,
 	}, nil
 }
 
-func (s *Service) ensureFeed(ctx context.Context, canon source.Canonical) (feedCandidate, error) {
+func (s *Service) ensureFeed(ctx context.Context, canon source.Canonical, forceRefresh bool) (feedCandidate, error) {
 	v, err, _ := s.ensureSF.Do(canon.Key, func() (any, error) {
-		return s.ensureFeedLocked(ctx, canon)
+		return s.ensureFeedLocked(ctx, canon, forceRefresh)
 	})
 	if err != nil {
 		return feedCandidate{}, err
@@ -430,30 +511,56 @@ func (s *Service) ensureFeed(ctx context.Context, canon source.Canonical) (feedC
 	return v.(feedCandidate), nil
 }
 
-func (s *Service) ensureFeedLocked(ctx context.Context, canon source.Canonical) (feedCandidate, error) {
+func (s *Service) ensureFeedLocked(ctx context.Context, canon source.Canonical, forceRefresh bool) (feedCandidate, error) {
 	res := s.registry.lookup(canon.Key)
-	if res.fresh {
+	if !forceRefresh && res.fresh {
 		cand, found, err := s.resolveFromLookup(ctx, canon.Key, res)
 		if err != nil || found {
 			return cand, err
 		}
+		if coolErr, cooling := s.checkCreateCooldown(canon.Key); cooling {
+			return feedCandidate{}, coolErr
+		}
 	}
 
-	// Refresh registry on miss or stale snapshot.
-	if err := s.refreshRegistry(ctx); err != nil {
-		return feedCandidate{}, err
+	// Refresh registry on miss, stale snapshot, or forced recovery.
+	// Retry once if a concurrent mutation prevented replaceIfUnchanged from applying,
+	// and fail closed rather than calling CreateFeed on an unapplied snapshot.
+	applied := false
+	for attempt := 0; attempt < maxRegistryRefreshAttempts; attempt++ {
+		var refreshErr error
+		applied, refreshErr = s.refreshRegistry(ctx)
+		if refreshErr != nil {
+			return feedCandidate{}, refreshErr
+		}
+		res = s.registry.lookup(canon.Key)
+		cand, found, resolveErr := s.resolveFromLookup(ctx, canon.Key, res)
+		if resolveErr != nil || found {
+			return cand, resolveErr
+		}
+		if applied {
+			break
+		}
 	}
-	res = s.registry.lookup(canon.Key)
-	cand, found, err := s.resolveFromLookup(ctx, canon.Key, res)
-	if err != nil || found {
-		return cand, err
+	if !applied {
+		return feedCandidate{}, ErrUpstreamUnavailable
+	}
+
+	if coolErr, cooling := s.checkCreateCooldown(canon.Key); cooling {
+		return feedCandidate{}, coolErr
 	}
 
 	// Create new canonical feed pointing to internal feed proxy (never contains RSSHUB_ACCESS_KEY).
 	feedID, err := s.miniflux.CreateFeed(ctx, canon.FeedURL, feedproxy.BasicAuthUsername, s.feedProxyToken)
 	if err != nil {
+		// miniflux.Client.doJSON wraps transport/read errors as ErrUnavailable without
+		// preserving ctx.Err(); check ctx.Err() first so cancellations and timeouts do
+		// not run a secondary refresh or pollute createCooldown.
+		if ctx.Err() != nil {
+			return feedCandidate{}, ctx.Err()
+		}
 		// On create failure (possible duplicate/race), refresh once and re-check.
-		if refreshErr := s.refreshRegistry(ctx); refreshErr == nil {
+		if _, refreshErr := s.refreshRegistry(ctx); refreshErr == nil {
 			res = s.registry.lookup(canon.Key)
 			cand, found, resolveErr := s.resolveFromLookup(ctx, canon.Key, res)
 			if resolveErr != nil {
@@ -463,7 +570,11 @@ func (s *Service) ensureFeedLocked(ctx context.Context, canon source.Canonical) 
 				return cand, nil
 			}
 		}
-		return feedCandidate{}, s.mapMinifluxError("create_feed", err)
+		mappedErr := s.mapMinifluxError("create_feed", err)
+		if ctx.Err() == nil {
+			s.recordCreateCooldown(canon.Key, mappedErr)
+		}
+		return feedCandidate{}, mappedErr
 	}
 
 	created, err := s.miniflux.GetFeed(ctx, feedID)
@@ -477,7 +588,7 @@ func (s *Service) ensureFeedLocked(ctx context.Context, canon source.Canonical) 
 		return feedCandidate{}, ErrUpstreamError
 	}
 
-	cand = feedCandidate{
+	cand := feedCandidate{
 		ID:             created.ID,
 		Title:          created.Title,
 		SiteURL:        created.SiteURL,
@@ -488,6 +599,7 @@ func (s *Service) ensureFeedLocked(ctx context.Context, canon source.Canonical) 
 		ExactCanonical: created.FeedURL == canon.FeedURL,
 	}
 	s.registry.upsertCanonical(canon.Key, cand)
+	s.clearCreateCooldown(canon.Key)
 	if cand.Disabled {
 		return feedCandidate{}, ErrSourceDisabled
 	}
@@ -540,6 +652,7 @@ func (s *Service) selectBestCandidate(ctx context.Context, enabled []feedCandida
 	var best scored
 	hasBest := false
 
+	// Note: a 404 during multi-candidate scoring is a rare race and fails closed with ErrUpstreamError.
 	for _, c := range enabled {
 		page, err := s.miniflux.ListFeedEntries(ctx, c.ID, 1, 0)
 		if err != nil {
@@ -567,11 +680,11 @@ func isBetterCandidate(a feedCandidate, aTotal int, b feedCandidate, bTotal int)
 	return a.ID > b.ID
 }
 
-func (s *Service) refreshRegistry(ctx context.Context) error {
+func (s *Service) refreshRegistry(ctx context.Context) (bool, error) {
 	expectedGen := s.registry.currentGeneration()
 	feeds, err := s.miniflux.ListFeeds(ctx)
 	if err != nil {
-		return s.mapMinifluxError("list_feeds", err)
+		return false, s.mapMinifluxError("list_feeds", err)
 	}
 
 	candidates := make(map[string][]feedCandidate)
@@ -609,8 +722,81 @@ func (s *Service) refreshRegistry(ctx context.Context) error {
 		s.logger.Warn("registry_legacy_feeds_detected", "count", legacyCount)
 	}
 
-	s.registry.replaceIfUnchanged(expectedGen, candidates, legacyKeys)
-	return nil
+	applied := s.registry.replaceIfUnchanged(expectedGen, candidates, legacyKeys)
+	if applied {
+		s.clearCreateCooldownForCandidates(candidates)
+	}
+	return applied, nil
+}
+
+func (s *Service) checkCreateCooldown(key string) (error, bool) {
+	s.createCooldownMu.Lock()
+	defer s.createCooldownMu.Unlock()
+
+	entry, ok := s.createCooldown[key]
+	if !ok {
+		return nil, false
+	}
+	if !s.now().Before(entry.expiresAt) {
+		delete(s.createCooldown, key)
+		return nil, false
+	}
+	return entry.err, true
+}
+
+func (s *Service) recordCreateCooldown(key string, err error) {
+	if s.createCooldownTTL <= 0 || err == nil {
+		return
+	}
+	s.createCooldownMu.Lock()
+	defer s.createCooldownMu.Unlock()
+
+	now := s.now()
+	if _, exists := s.createCooldown[key]; !exists && len(s.createCooldown) >= maxCreateCooldownEntries {
+		for k, v := range s.createCooldown {
+			if !now.Before(v.expiresAt) {
+				delete(s.createCooldown, k)
+			}
+		}
+		if len(s.createCooldown) >= maxCreateCooldownEntries {
+			var oldestKey string
+			var oldestExp time.Time
+			first := true
+			for k, v := range s.createCooldown {
+				if first || v.expiresAt.Before(oldestExp) {
+					oldestKey = k
+					oldestExp = v.expiresAt
+					first = false
+				}
+			}
+			if !first {
+				delete(s.createCooldown, oldestKey)
+			}
+		}
+	}
+	s.createCooldown[key] = createCooldownEntry{
+		err:       err,
+		expiresAt: now.Add(s.createCooldownTTL),
+	}
+}
+
+func (s *Service) clearCreateCooldown(key string) {
+	s.createCooldownMu.Lock()
+	delete(s.createCooldown, key)
+	s.createCooldownMu.Unlock()
+}
+
+func (s *Service) clearCreateCooldownForCandidates(candidates map[string][]feedCandidate) {
+	s.createCooldownMu.Lock()
+	defer s.createCooldownMu.Unlock()
+	if len(s.createCooldown) == 0 {
+		return
+	}
+	for key := range s.createCooldown {
+		if len(candidates[key]) > 0 {
+			delete(s.createCooldown, key)
+		}
+	}
 }
 
 func (s *Service) mapMinifluxError(action string, err error) error {

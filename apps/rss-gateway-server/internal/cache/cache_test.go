@@ -23,23 +23,24 @@ func TestL1TTLAndLRUEviction(t *testing.T) {
 
 	c.Set("a", Item{Payload: []byte("1234"), ETag: `"a"`})
 	c.Set("b", Item{Payload: []byte("5678"), ETag: `"b"`})
-	// Touch "a" so "b" becomes LRU.
-	if item, ok := c.Get("a"); !ok || string(item.Payload) != "1234" {
-		t.Fatalf("expected hit for a")
+	// Advance 3s and touch "a" so "b" becomes LRU and remaining TTL decays accurately.
+	now = now.Add(3 * time.Second)
+	if item, rem, ok := c.Get("a"); !ok || string(item.Payload) != "1234" || rem != 7*time.Second {
+		t.Fatalf("expected hit for a with 7s remaining, got ok=%v payload=%q rem=%v", ok, string(item.Payload), rem)
 	}
 	// Adding "c" evicts "b" due to maxEntries=2 and maxBytes=10.
 	c.Set("c", Item{Payload: []byte("9012"), ETag: `"c"`})
-	if _, ok := c.Get("b"); ok {
+	if _, _, ok := c.Get("b"); ok {
 		t.Fatalf("expected b evicted")
 	}
-	if _, ok := c.Get("a"); !ok {
-		t.Fatalf("expected a retained")
+	if _, rem, ok := c.Get("a"); !ok || rem != 7*time.Second {
+		t.Fatalf("expected a retained with 7s remaining, got ok=%v rem=%v", ok, rem)
 	}
 
-	// TTL expiration.
-	now = now.Add(11 * time.Second)
-	if _, ok := c.Get("a"); ok {
-		t.Fatalf("expected a expired")
+	// Exact TTL boundary expires.
+	now = now.Add(7 * time.Second)
+	if _, rem, ok := c.Get("a"); ok || rem != 0 {
+		t.Fatalf("expected a expired at boundary, got ok=%v rem=%v", ok, rem)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -135,7 +136,6 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 
 	tokenDigest := sha256.Sum256([]byte(opts.GatewayToken))
 	respBudget := newWeightedBudget(opts.ResponseMemoryBudget)
-	maxAgeStr := fmt.Sprintf("private, max-age=%d", int(opts.CacheTTL.Seconds()))
 
 	router.GET("/health/live", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -171,13 +171,19 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 			return
 		}
 
-		// Re-parse raw query strictly to catch invalid percent-encoding.
-		if _, err := parseQueryStrict(c.Request.URL.RawQuery); err != nil {
+		// Re-parse raw query strictly to catch invalid percent-encoding, forbidden
+		// token/key query parameters, unknown parameters, and duplicates.
+		queryParams, err := parseQueryStrict(c.Request.URL.RawQuery)
+		if err != nil {
 			httpx.WriteError(c, http.StatusBadRequest, "invalid_request", "invalid query string")
 			return
 		}
+		if msg := validateEntriesQuery(queryParams); msg != "" {
+			httpx.WriteError(c, http.StatusBadRequest, "invalid_request", msg)
+			return
+		}
 
-		rawSource := c.Query("source")
+		rawSource := firstQueryValue(queryParams, "source")
 		if strings.TrimSpace(rawSource) == "" {
 			httpx.WriteError(c, http.StatusBadRequest, "invalid_request", "source query parameter is required")
 			return
@@ -188,12 +194,12 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 			return
 		}
 
-		limit, err := parseBoundedInt(c.Query("limit"), defaultLimit, minLimit, maxLimit)
+		limit, err := parseBoundedInt(firstQueryValue(queryParams, "limit"), defaultLimit, minLimit, maxLimit)
 		if err != nil {
 			httpx.WriteError(c, http.StatusBadRequest, "invalid_limit", "limit must be an integer between 1 and 200")
 			return
 		}
-		offset, err := parseBoundedInt(c.Query("offset"), 0, minOffset, maxOffset)
+		offset, err := parseBoundedInt(firstQueryValue(queryParams, "offset"), 0, minOffset, maxOffset)
 		if err != nil {
 			httpx.WriteError(c, http.StatusBadRequest, "invalid_offset", "offset must be an integer between 0 and 1000000")
 			return
@@ -218,7 +224,14 @@ func NewRouter(opts RouterOptions) (*gin.Engine, error) {
 
 		cacheControl := "private, max-age=0, must-revalidate"
 		if res.Cacheable {
-			cacheControl = maxAgeStr
+			ttl := opts.CacheTTL
+			if res.HasMaxAge {
+				ttl = res.MaxAge
+			}
+			if ttl < 0 {
+				ttl = 0
+			}
+			cacheControl = fmt.Sprintf("private, max-age=%d", int(ttl/time.Second))
 		}
 		c.Header("ETag", res.ETag)
 		c.Header("Cache-Control", cacheControl)
@@ -256,20 +269,20 @@ func parseQueryStrict(raw string) (map[string][]string, error) {
 	}
 	out := make(map[string][]string)
 	for raw != "" {
-		var key string
-		key, raw, _ = strings.Cut(raw, "&")
-		if strings.Contains(key, ";") {
+		var part string
+		part, raw, _ = strings.Cut(raw, "&")
+		if strings.Contains(part, ";") {
 			return nil, errors.New("semicolon in query")
 		}
-		if key == "" {
+		if part == "" {
 			continue
 		}
-		k, v, _ := strings.Cut(key, "=")
-		dk, err := unescapeQuery(k)
+		k, v, _ := strings.Cut(part, "=")
+		dk, err := url.QueryUnescape(k)
 		if err != nil {
 			return nil, err
 		}
-		dv, err := unescapeQuery(v)
+		dv, err := url.QueryUnescape(v)
 		if err != nil {
 			return nil, err
 		}
@@ -278,20 +291,36 @@ func parseQueryStrict(raw string) (map[string][]string, error) {
 	return out, nil
 }
 
-func unescapeQuery(s string) (string, error) {
-	for i := 0; i < len(s); i++ {
-		if s[i] == '%' {
-			if i+2 >= len(s) || !isHex(s[i+1]) || !isHex(s[i+2]) {
-				return "", errors.New("invalid escape")
-			}
-			i += 2
+// validateEntriesQuery enforces deterministic precedence:
+// 1. forbid token/key query parameters (case-insensitive)
+// 2. forbid any parameter outside {source, limit, offset}
+// 3. forbid duplicate parameters
+func validateEntriesQuery(params map[string][]string) string {
+	for k := range params {
+		if strings.EqualFold(k, "token") || strings.EqualFold(k, "key") {
+			return "query token parameters are not allowed"
 		}
 	}
-	return s, nil
+	for k := range params {
+		switch k {
+		case "source", "limit", "offset":
+		default:
+			return "unknown query parameter"
+		}
+	}
+	for _, vals := range params {
+		if len(vals) > 1 {
+			return "duplicate query parameter"
+		}
+	}
+	return ""
 }
 
-func isHex(b byte) bool {
-	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
+func firstQueryValue(params map[string][]string, key string) string {
+	if vals := params[key]; len(vals) > 0 {
+		return vals[0]
+	}
+	return ""
 }
 
 func parseBoundedInt(raw string, def, minVal, maxVal int) (int, error) {
