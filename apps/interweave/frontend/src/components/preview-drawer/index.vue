@@ -466,6 +466,7 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
         if (resourceChanged) emit('update:resource', committedResource.value)
         return
       }
+      rawEditorRef.value?.discardPendingSave()
       resetExtensionSessionState()
       committedOpen.value = false
       committedResource.value = nextResource
@@ -484,6 +485,7 @@ watch([() => props.open, () => props.resource] as const, ([nextOpen, nextResourc
         emit('update:resource', committedResource.value)
         return
       }
+      rawEditorRef.value?.discardPendingSave()
       resetExtensionSessionState()
       committedResource.value = nextResource
     })
@@ -677,6 +679,16 @@ const isDocumentEmpty = computed(() => {
     return current.nodes.length === 0 && !current.truncated
   }
   return false
+})
+const rawEditorNotice = computed(() => {
+  const current = state.value
+  if (current.kind === 'text' && current.status === 'ready') return current.notice
+  if (current.kind === 'code' && current.status === 'ready') return current.notice
+  if (current.kind === 'markdown') {
+    if (current.status === 'ready') return current.notice
+    if (current.status === 'failed' && current.fallbackText !== undefined) return current.error
+  }
+  return ''
 })
 // 源码与文档预览使用纯色页面底色：只覆盖当前 preview drawer 自身面板背景（--wui-drawer-bg），
 // 并通过内容容器重置变量，避免向嵌套 drawer / dialog 继承。
@@ -941,6 +953,7 @@ async function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
       message: '关闭预览将丢弃尚未保存的编辑内容，是否继续？'
     })
     if (result !== 'proceed') return
+    rawEditorRef.value?.discardPendingSave()
     resetExtensionSessionState()
   } else {
     pendingGuardEpoch += 1
@@ -1287,6 +1300,15 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <web-ui-button variant="secondary" size="24" data-action="open-extensions" @click="emit('openExtensions')">
               {{ openExtensionsLabel }}
             </web-ui-button>
+          </div>
+          <div
+            v-if="rawEditorNotice"
+            role="status"
+            data-raw-notice
+            class="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
+          >
+            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
+            <span class="min-w-0 wrap-anywhere">{{ rawEditorNotice }}</span>
           </div>
           <span v-if="isDocumentEmpty" data-empty-document-state class="sr-only">空文件</span>
           <div class="min-h-0 flex-1 overflow-hidden">

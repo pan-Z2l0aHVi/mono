@@ -19,6 +19,8 @@ import {
 import { $getNearestNodeFromDOMNode, $getNodeByKey, type LexicalEditor } from 'lexical'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
+import { resolveTableDragTargetIndex } from '../editor/table-drag'
+
 const TABLE_ROW_DND_MIME = 'application/x-interweave-table-row'
 const TABLE_COL_DND_MIME = 'application/x-interweave-table-col'
 const HANDLE_THICKNESS = 12
@@ -286,20 +288,21 @@ function handleDragOver(event: DragEvent) {
 
   if (dragState.axis === 'row') {
     const midY = hit.cellRect.top + hit.cellRect.height / 2
-    dragState.targetIndex = hit.rowIndex
+    const after = event.clientY >= midY
+    dragState.targetIndex = resolveTableDragTargetIndex(dragState.originIndex, hit.rowIndex, after)
     dropLine.value = {
       axis: 'row',
-      pos:
-        (event.clientY < midY ? hit.cellRect.top : hit.cellRect.bottom) - cRect.top + props.scrollContainer.scrollTop,
+      pos: (after ? hit.cellRect.bottom : hit.cellRect.top) - cRect.top + props.scrollContainer.scrollTop,
       start: hit.tableRect.left - cRect.left,
       length: hit.tableRect.width
     }
   } else {
     const midX = hit.cellRect.left + hit.cellRect.width / 2
-    dragState.targetIndex = hit.colIndex
+    const after = event.clientX >= midX
+    dragState.targetIndex = resolveTableDragTargetIndex(dragState.originIndex, hit.colIndex, after)
     dropLine.value = {
       axis: 'col',
-      pos: event.clientX < midX ? hit.cellRect.left - cRect.left : hit.cellRect.right - cRect.left,
+      pos: (after ? hit.cellRect.right : hit.cellRect.left) - cRect.left,
       start: hit.tableRect.top - cRect.top + props.scrollContainer.scrollTop,
       length: hit.tableRect.height
     }

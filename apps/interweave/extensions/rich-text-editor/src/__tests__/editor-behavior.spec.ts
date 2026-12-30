@@ -3,6 +3,7 @@ import { $createTextNode, $getRoot } from 'lexical'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { createRichTextEditor } from '../editor/create-rich-editor'
+import { resolveTableDragTargetIndex } from '../editor/table-drag'
 
 function seedBullet(typed: string): ReturnType<typeof createRichTextEditor> {
   const instance = createRichTextEditor({ editable: true })
@@ -63,5 +64,20 @@ describe('bullet to checklist shortcut', () => {
     } finally {
       dispose()
     }
+  })
+})
+
+describe('table drag target index', () => {
+  it.each([
+    [0, 1, true, 1],
+    [0, 1, false, 0],
+    [1, 2, true, 2],
+    [1, 2, false, 1],
+    [2, 0, true, 1],
+    [2, 0, false, 0],
+    [2, 1, true, 2],
+    [2, 1, false, 1]
+  ])('origin %i to hit %i after=%s resolves to final index %i', (origin, hit, after, expected) => {
+    expect(resolveTableDragTargetIndex(origin, hit, after)).toBe(expected)
   })
 })

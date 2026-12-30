@@ -46,6 +46,7 @@ let pendingSave = false
 let inFlightSavePromise: Promise<void> | null = null
 let lastToastedError = ''
 let unmounted = false
+let discardPendingOnUnmount = false
 let loadedResource: { id: string; sourceId: string } | null = null
 
 const latestRevisionByKey = new Map<string, string>()
@@ -397,9 +398,15 @@ watch(
   }
 )
 
+function discardPendingSave() {
+  discardPendingOnUnmount = true
+  clearDebounceTimer()
+  pendingSave = false
+}
+
 onBeforeUnmount(() => {
   clearDebounceTimer()
-  const snapshot = canAutoSave() ? captureCurrentSnapshot() : null
+  const snapshot = !discardPendingOnUnmount && canAutoSave() ? captureCurrentSnapshot() : null
   unmounted = true
   emit('dirty-change', false)
   if (snapshot) {
@@ -410,7 +417,8 @@ onBeforeUnmount(() => {
 void loadDocument()
 
 defineExpose({
-  flush
+  flush,
+  discardPendingSave
 })
 </script>
 

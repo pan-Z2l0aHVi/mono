@@ -76,7 +76,7 @@ function mountEditor(options: {
   const source = ref(options.source ?? makeSource())
   const dirtyEvents: boolean[] = []
   const savedSpy = vi.fn<() => void>()
-  const editorRef = ref<{ flush: () => Promise<void> } | null>(null)
+  const editorRef = ref<{ flush: () => Promise<void>; discardPendingSave: () => void } | null>(null)
   container = document.createElement('div')
   document.body.appendChild(container)
   const app = createApp({
@@ -306,6 +306,23 @@ describe('PreviewRawEditor', () => {
     await vi.advanceTimersByTimeAsync(400)
     expect(writeResourceText).not.toHaveBeenCalled()
     app.unmount()
+  })
+
+  it('skips the unmount save after discardPendingSave is called', async () => {
+    vi.useFakeTimers()
+    const runtime = makeRuntime()
+    const { app, editorRef } = mountEditor({ runtime })
+    await settle()
+    const textarea = container!.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = 'discarded draft'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    editorRef.value?.discardPendingSave()
+    app.unmount()
+    await settle()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(runtime.writeResourceText).not.toHaveBeenCalled()
   })
 
   it('shows a box-variant loading spinner while reading the local file', async () => {

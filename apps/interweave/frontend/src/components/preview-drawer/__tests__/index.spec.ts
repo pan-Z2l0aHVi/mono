@@ -348,6 +348,20 @@ describe('PreviewDrawer', () => {
     expect(url.host.querySelector('iframe')).toBeNull()
   })
 
+  it('shows the truncation notice above the raw editor for oversized local text', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<() => Promise<Response>>(async () => new Response('a'.repeat(512 * 1024 + 64), { status: 200 }))
+    )
+    const text = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/big.txt' }), ResourceKind.ResourceKindDocument)
+    )
+    await vi.waitFor(() => {
+      expect(text.host.querySelector('[data-preview-raw-editor]')).not.toBeNull()
+      expect(text.host.querySelector('[data-raw-notice]')?.textContent).toContain('文件过大')
+    })
+  })
+
   it('预览未打开时不挂载媒体节点', async () => {
     const video = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo),

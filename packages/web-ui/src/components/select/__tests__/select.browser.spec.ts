@@ -722,4 +722,42 @@ describe('WebUiSelect 组件（浏览器）', () => {
 
     select.hide({ instant: true })
   })
+
+  it('re-attached local select keeps wheel scroll containment', async () => {
+    const select = document.createElement('web-ui-select')
+    select.noScrollLock = true
+    select.innerHTML = Array.from(
+      { length: 16 },
+      (_, i) => `<web-ui-option value="${i}">Option ${i + 1}</web-ui-option>`
+    ).join('')
+    document.body.append(select)
+    await select.updateComplete
+    select.show({ instant: true })
+    await select.updateComplete
+    await pollUntil(
+      () => Boolean(select.shadowRoot?.querySelector('.select-overlay:not([hidden])')),
+      'select 面板未挂载'
+    )
+    const scroll = query<HTMLElement>(select.shadowRoot!, '.select-scroll')
+    const first = new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(first)
+    expect(first.defaultPrevented).toBe(true)
+
+    select.hide({ instant: true })
+    select.remove()
+    document.body.append(select)
+    await select.updateComplete
+    select.show({ instant: true })
+    await select.updateComplete
+    await pollUntil(
+      () => Boolean(select.shadowRoot?.querySelector('.select-overlay:not([hidden])')),
+      '重连后 select 面板未挂载'
+    )
+    const reconnectedScroll = query<HTMLElement>(select.shadowRoot!, '.select-scroll')
+    const second = new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true })
+    reconnectedScroll.dispatchEvent(second)
+    expect(second.defaultPrevented).toBe(true)
+    select.hide({ instant: true })
+    select.remove()
+  })
 })

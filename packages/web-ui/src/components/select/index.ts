@@ -170,6 +170,7 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   @state() private _selectedLabel = ''
   @state() private _hasTriggerSlot = false
   private _disposeLocalScrollContainment?: () => void
+  private _localScrollTarget: HTMLElement | null = null
 
   private static _nextInstanceId = 0
 
@@ -276,6 +277,9 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     super.connectedCallback()
     this._session.connect()
     this.addEventListener('keydown', this._onKeydown)
+    void this.updateComplete.then(() => {
+      if (this.isConnected) this._syncLocalScrollContainment()
+    })
   }
 
   override disconnectedCallback() {
@@ -283,15 +287,23 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
     this.removeEventListener('keydown', this._onKeydown)
     this._disposeLocalScrollContainment?.()
     this._disposeLocalScrollContainment = undefined
+    this._localScrollTarget = null
     this._session.disconnect()
   }
 
-  override firstUpdated() {
-    const localScroll = this.shadowRoot?.querySelector<HTMLElement>('.select-scroll')
+  private _syncLocalScrollContainment() {
+    const localScroll = this.shadowRoot?.querySelector<HTMLElement>('.select-scroll') ?? null
+    if (localScroll === this._localScrollTarget) return
+    this._disposeLocalScrollContainment?.()
+    this._disposeLocalScrollContainment = undefined
+    this._localScrollTarget = localScroll
     if (localScroll) {
-      this._disposeLocalScrollContainment?.()
       this._disposeLocalScrollContainment = bindWheelScrollContainment(localScroll)
     }
+  }
+
+  override firstUpdated() {
+    this._syncLocalScrollContainment()
     this._session.firstUpdated()
   }
 

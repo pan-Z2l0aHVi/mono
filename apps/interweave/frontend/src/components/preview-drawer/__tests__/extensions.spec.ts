@@ -755,4 +755,62 @@ describe('PreviewDrawer extension preview slot', () => {
     vi.unstubAllGlobals()
     errorSpy.mockRestore()
   })
+
+  it('does not write back after a failed flush when the user confirms discarding on close', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const readResourceText = vi.fn<ExtensionsRuntime['readResourceText']>(async () => ({
+      content: 'original content',
+      revision: 'rev-1',
+      lineEnding: '\n',
+      hasBOM: false
+    }))
+    const writeResourceText = vi
+      .fn<ExtensionsRuntime['writeResourceText']>()
+      .mockRejectedValue(new Error('disk temporarily busy'))
+    const runtime = makeRuntime({
+      list: vi.fn<ExtensionsRuntime['list']>(async () => []),
+      readResourceText,
+      writeResourceText
+    })
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          resource: makeMarkdownResource(),
+          extensionsRuntime: runtime,
+          openExternal: async () => {}
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+    await vi.waitFor(() => {
+      expect(container!.querySelector<HTMLTextAreaElement>('[data-preview-raw-editor] textarea')).not.toBeNull()
+    })
+
+    const textarea = container.querySelector<HTMLTextAreaElement>('[data-preview-raw-editor] textarea')!
+    textarea.value = 'discarded draft'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+
+    const drawer = container.querySelector('web-ui-drawer')!
+    drawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flush()
+    await flush()
+
+    expect(confirmSpy).toHaveBeenCalled()
+    expect(writeResourceText).toHaveBeenCalledTimes(1)
+    app.unmount()
+    confirmSpy.mockRestore()
+  })
 })
