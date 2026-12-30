@@ -597,4 +597,35 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
 
     app.unmount()
   })
+
+  it('shows persistent readonly badge and keeps CM6 non-editable when host.readonly is true', async () => {
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-2', sizeBytes: 1 }))
+    const host = makeHost({
+      readonly: true,
+      fs: {
+        readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+          content: 'const locked = true\n',
+          revision: 'rev-1',
+          lineEnding: '\n',
+          hasBOM: false,
+          readOnly: true
+        })),
+        writeText
+      }
+    })
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(CodeEditor, { host }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    const badge = container.querySelector('[data-testid="status-readonly"]')
+    expect(badge?.textContent?.trim()).toBe('只读')
+    const view = getEditorView(container)
+    expect(view.state.readOnly).toBe(true)
+    expect(writeText).not.toHaveBeenCalled()
+
+    app.unmount()
+  })
 })

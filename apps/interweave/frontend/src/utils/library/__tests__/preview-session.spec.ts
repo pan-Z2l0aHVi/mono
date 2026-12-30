@@ -8,7 +8,9 @@ import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import {
   createPreviewSession,
+  PreviewTextFetchError,
   type PreviewRendererPort,
+  type PreviewTextFetchContext,
   type PreviewTextResponse,
   type RawPreviewMarkdownNode
 } from '../preview-session'
@@ -417,7 +419,8 @@ describe('createPreviewSession', () => {
       expect(notFoundSession.state.value).toEqual({
         kind: 'text',
         status: 'failed',
-        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
+        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。',
+        failureKind: 'transport'
       })
     } finally {
       notFoundSession.dispose()
@@ -433,10 +436,64 @@ describe('createPreviewSession', () => {
       expect(networkErrSession.state.value).toEqual({
         kind: 'text',
         status: 'failed',
-        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
+        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。',
+        failureKind: 'transport'
       })
     } finally {
       networkErrSession.dispose()
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('text 模式向 fetchText 传递来源快照并透传 PreviewTextFetchError 分类', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const receivedContexts: Array<PreviewTextFetchContext | undefined> = []
+    const res = resourceOf(
+      fileSource({ id: 'src-ctx', location: '/tmp/notes.txt', available: true }),
+      ResourceKind.ResourceKindDocument
+    )
+
+    const tooLargeSession = createPreviewSession(
+      { open: () => true, resource: () => res },
+      {
+        fetchText: async (_url, _signal, ctx) => {
+          receivedContexts.push(ctx)
+          throw new PreviewTextFetchError('too-large', 'file size exceeds 512KB')
+        }
+      }
+    )
+    const invalidUtf8Session = createPreviewSession(
+      { open: () => true, resource: () => res },
+      {
+        fetchText: async () => {
+          throw new PreviewTextFetchError('invalid-utf8', 'file is not valid UTF-8')
+        }
+      }
+    )
+    try {
+      await flush()
+      expect(receivedContexts[0]).toEqual({
+        resourceId: res.id,
+        sourceId: 'src-ctx',
+        sourceType: 'file',
+        location: '/tmp/notes.txt',
+        available: true
+      })
+      expect(tooLargeSession.state.value).toEqual({
+        kind: 'text',
+        status: 'failed',
+        error: '文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。',
+        failureKind: 'too-large'
+      })
+      expect(invalidUtf8Session.state.value).toEqual({
+        kind: 'text',
+        status: 'failed',
+        error: '文件不是有效的 UTF-8 文本，无法在应用内预览。',
+        failureKind: 'invalid-utf8'
+      })
+    } finally {
+      tooLargeSession.dispose()
+      invalidUtf8Session.dispose()
       errorSpy.mockRestore()
     }
   })

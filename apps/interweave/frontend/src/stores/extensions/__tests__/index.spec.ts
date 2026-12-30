@@ -7,7 +7,12 @@ import {
   type ExtensionsRuntime,
   type ExtensionState
 } from '@/services/extensions'
-import { extractNormalizedExtension, resolvePreviewExtension, useExtensionsStore } from '@/stores/extensions'
+import {
+  extractNormalizedExtension,
+  findInactivePreviewExtension,
+  resolvePreviewExtension,
+  useExtensionsStore
+} from '@/stores/extensions'
 
 function makeExt(overrides: Partial<ExtensionState> & { id: string }): ExtensionState {
   const enabled = overrides.enabled ?? true
@@ -79,6 +84,23 @@ describe('extractNormalizedExtension & resolvePreviewExtension & resolveExtensio
       makeExt({ id: 'third.a', source: 'third-party', installed: true, enabled: true })
     ]
     expect(resolvePreviewExtension(list, 'doc.txt')?.extension.manifest.id).toBe('third.a')
+  })
+
+  it('findInactivePreviewExtension prefers disabled over not-installed and ignores enabled extensions', () => {
+    const enabled = makeExt({ id: 'builtin.enabled', installed: true, enabled: true })
+    const disabled = makeExt({ id: 'builtin.disabled', installed: true, enabled: false })
+    const uninstalled = makeExt({ id: 'builtin.uninstalled', installed: false, enabled: false })
+
+    expect(findInactivePreviewExtension([enabled], '/tmp/a.txt')).toBeNull()
+    expect(findInactivePreviewExtension([uninstalled, disabled], '/tmp/a.txt')).toMatchObject({
+      reason: 'disabled',
+      extension: { manifest: { id: 'builtin.disabled' } }
+    })
+    expect(findInactivePreviewExtension([uninstalled], '/tmp/a.txt')).toMatchObject({
+      reason: 'not-installed',
+      extension: { manifest: { id: 'builtin.uninstalled' } }
+    })
+    expect(findInactivePreviewExtension([disabled, uninstalled], '/tmp/a.png')).toBeNull()
   })
 
   it('appends version query only to relative logo paths and leaves http/data URLs untouched', () => {

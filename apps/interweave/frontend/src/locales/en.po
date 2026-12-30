@@ -2890,7 +2890,9 @@ msgstr "Detected {0} extended Markdown syntax type(s); read-only protection acti
 msgid "继续编辑"
 msgstr "Continue editing"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/text-editor/src/preview.vue
 msgid "只读"
 msgstr "Read-only"
 
@@ -3600,3 +3602,50 @@ msgstr "This extension has unsaved edits and will reload after updating. Continu
 #: src/pages/extensions/index.vue
 msgid "继续更新"
 msgstr "Continue Updating"
+#: src/utils/library/preview-session.ts
+msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
+msgstr "This file exceeds the built-in preview limit (512KB). Open it in the default system app to view."
+
+#: src/utils/library/preview-session.ts
+msgid "文件不是有效的 UTF-8 文本，无法在应用内预览。"
+msgstr "This file is not valid UTF-8 text and cannot be previewed in the app."
+
+#: src/components/preview-drawer/index.vue
+msgid "前往扩展中心"
+msgstr "Go to Extensions"
+
+#: src/components/preview-drawer/index.vue
+msgid "文件过大，无法预览"
+msgstr "File too large to preview"
+
+#: src/components/preview-drawer/index.vue
+msgid "无法解析文本编码"
+msgstr "Unable to decode text"
+
+#: src/components/preview-drawer/index.vue
+msgid "预览扩展未启用"
+msgstr "Preview extension disabled"
+
+#: src/components/preview-drawer/index.vue
+msgid "预览扩展未安装"
+msgstr "Preview extension not installed"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展已被禁用，请在扩展中心重新启用，或使用系统默认应用打开。"
+msgstr "The preview extension for this file type is disabled. Re-enable it in Extensions, or open the file in the default system app."
+
+#: src/components/preview-drawer/index.vue
+msgid "尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。"
+msgstr "The preview extension for this file type is not installed. Install it in Extensions, or open the file in the default system app."
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未启用，当前为只读预览。"
+msgstr "The preview extension is disabled. Showing a read-only preview."
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未安装，当前为只读预览。"
+msgstr "The preview extension is not installed. Showing a read-only preview."
+
+#: src/components/preview-drawer/index.vue
+msgid "空文件"
+msgstr "Empty file"

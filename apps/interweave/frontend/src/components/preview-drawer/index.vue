@@ -14,7 +14,13 @@ import {
   type ExtensionsRuntime
 } from '@/services/extensions'
 import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
-import { resolvePreviewExtension, useExtensionsStore, type MatchedExtensionSlot } from '@/stores/extensions'
+import {
+  findInactivePreviewExtension,
+  resolvePreviewExtension,
+  useExtensionsStore,
+  type InactivePreviewExtensionMatch,
+  type MatchedExtensionSlot
+} from '@/stores/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import {
   getMediaMemoryKey,
@@ -27,7 +33,13 @@ import {
 import { onAccentFor, useSettingsStore } from '@/stores/settings'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
-import { createPreviewSession } from '@/utils/library/preview-session'
+import {
+  createPreviewSession,
+  PreviewTextFetchError,
+  type PreviewTextFailureKind,
+  type PreviewTextFetchContext,
+  type PreviewTextResponse
+} from '@/utils/library/preview-session'
 
 import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
@@ -82,6 +94,7 @@ const emit = defineEmits<{
   download: [resource: ResourceView]
   copyLocation: [source: ResourceSourceView]
   mediaPlaybackError: [resource: ResourceView]
+  openExtensions: []
 }>()
 
 const committedOpen = ref(props.open)
@@ -307,12 +320,64 @@ function stopActiveMedia() {
   stopMediaElement(audioRef.value)
   activeMedia = null
 }
+const activePinia = getActivePinia()
+const extensionsStore = activePinia ? useExtensionsStore() : null
+const settingsStore = activePinia ? useSettingsStore() : null
+const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
+
+function classifyReadResourceTextError(error: unknown): PreviewTextFailureKind {
+  const msg = error instanceof Error ? error.message : String(error)
+  if (msg.includes('exceeds 512KB')) return 'too-large'
+  if (msg.includes('not valid UTF-8')) return 'invalid-utf8'
+  return 'io'
+}
+
+async function fetchPreviewText(
+  url: string,
+  signal: AbortSignal,
+  context?: PreviewTextFetchContext
+): Promise<PreviewTextResponse> {
+  const tryDesktopFallback = async (originalError: unknown): Promise<PreviewTextResponse> => {
+    if (signal.aborted) {
+      throw originalError instanceof Error ? originalError : new DOMException('Aborted', 'AbortError')
+    }
+    const rt = resolvedExtensionsRuntime.value
+    if (context?.sourceType === 'file' && context.available && rt.isAvailable) {
+      try {
+        const doc = await rt.readResourceText(context.resourceId, context.sourceId)
+        return new Response(doc.content, { status: 200 })
+      } catch (fallbackError) {
+        const kind = classifyReadResourceTextError(fallbackError)
+        const msg = fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
+        throw new PreviewTextFetchError(kind, msg)
+      }
+    }
+    if (originalError instanceof PreviewTextFetchError) throw originalError
+    throw new PreviewTextFetchError(
+      'transport',
+      originalError instanceof Error ? originalError.message : String(originalError)
+    )
+  }
+
+  try {
+    const response = await fetch(url, { signal })
+    if (response.ok) return response
+    return await tryDesktopFallback(new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`))
+  } catch (error) {
+    if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+      throw error
+    }
+    return await tryDesktopFallback(error)
+  }
+}
+
 const session = createPreviewSession(
   {
     open: () => committedOpen.value,
     resource: () => committedResource.value
   },
   {
+    fetchText: fetchPreviewText,
     openExternal: target => props.openExternal(target)
   }
 )
@@ -322,13 +387,10 @@ const isPreviewLoading = computed(
 )
 const showLoadingSpinner = useDelayedLoading(isPreviewLoading)
 
-const activePinia = getActivePinia()
-const extensionsStore = activePinia ? useExtensionsStore() : null
-const settingsStore = activePinia ? useSettingsStore() : null
-const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
 const extensionSlotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
 const extensionLoadFailed = ref(false)
 const extensionDirty = ref(false)
+const isDocumentReadonly = ref(false)
 const salvagedExtension = ref<MatchedExtensionSlot | null>(null)
 let extensionSavedSinceOpen = false
 let extensionAbortController = new AbortController()
@@ -352,6 +414,7 @@ function resetExtensionSessionState() {
   extensionAbortController = new AbortController()
   extensionLoadFailed.value = false
   extensionDirty.value = false
+  isDocumentReadonly.value = false
   salvagedExtension.value = null
   extensionSavedSinceOpen = false
 }
@@ -474,6 +537,7 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
   const rt = resolvedExtensionsRuntime.value
   const extId = active.extension.manifest.id
   const isReadonlySalvage = Boolean(salvagedExtension.value)
+  const isEffectiveReadonly = isReadonlySalvage || isDocumentReadonly.value
   const hasCustomAccent = Boolean(
     settingsStore && settingsStore.accent && settingsStore.accent !== PLACEHOLDER_SNAPSHOT.accent
   )
@@ -496,19 +560,52 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
       arg3: active.slot.arg3
     },
     fs: {
-      readText: (resourceId, sourceId) => rt.readResourceText(resourceId, sourceId ?? source.id),
-      writeText: (resourceId, content, revision, meta) => {
-        if (isReadonlySalvage) {
-          return Promise.reject(new Error('Extension is disabled (read-only salvage mode)'))
+      readText: async (resourceId, sourceId) => {
+        const reqResourceId = resource.id
+        const reqSourceId = source.id
+        const reqSignal = extensionAbortController.signal
+        const doc = await rt.readResourceText(resourceId, sourceId ?? source.id)
+        if (
+          !reqSignal.aborted &&
+          committedResource.value?.id === reqResourceId &&
+          session.source.value?.id === reqSourceId
+        ) {
+          isDocumentReadonly.value = Boolean(doc.readOnly)
         }
-        return rt.writeResourceText({
-          resourceId,
-          sourceId: meta?.sourceId ?? source.id,
-          content,
-          revision,
-          lineEnding: meta?.lineEnding,
-          hasBOM: meta?.hasBOM
-        })
+        return doc
+      },
+      writeText: async (resourceId, content, revision, meta) => {
+        if (isEffectiveReadonly) {
+          throw new Error(
+            isReadonlySalvage
+              ? 'Extension is disabled (read-only salvage mode)'
+              : 'EXTENSION_READ_ONLY_FILE: File is read-only'
+          )
+        }
+        const reqResourceId = resource.id
+        const reqSourceId = source.id
+        const reqSignal = extensionAbortController.signal
+        try {
+          return await rt.writeResourceText({
+            resourceId,
+            sourceId: meta?.sourceId ?? source.id,
+            content,
+            revision,
+            lineEnding: meta?.lineEnding,
+            hasBOM: meta?.hasBOM
+          })
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error)
+          if (
+            msg.includes('EXTENSION_READ_ONLY_FILE') &&
+            !reqSignal.aborted &&
+            committedResource.value?.id === reqResourceId &&
+            session.source.value?.id === reqSourceId
+          ) {
+            isDocumentReadonly.value = true
+          }
+          throw error
+        }
       }
     },
     ui: {
@@ -538,7 +635,7 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
     onSaved() {
       extensionSavedSinceOpen = true
     },
-    readonly: isReadonlySalvage,
+    readonly: isEffectiveReadonly,
     signal: extensionAbortController.signal
   }
 })
@@ -559,6 +656,23 @@ const isDocumentMode = computed(
     !activePreviewExtension.value &&
     (state.value.kind === 'text' || state.value.kind === 'markdown' || state.value.kind === 'code')
 )
+const inactivePreviewExtension = computed<InactivePreviewExtensionMatch | null>(() => {
+  if (activePreviewExtension.value || !committedOpen.value || !committedResource.value || !extensionsStore) {
+    return null
+  }
+  const source = session.source.value
+  if (!source || source.type !== 'file' || !source.available || !source.location) return null
+  return findInactivePreviewExtension(extensionsStore.items, source.location)
+})
+const isDocumentEmpty = computed(() => {
+  const current = state.value
+  if (current.kind === 'text' && current.status === 'ready') return current.text === ''
+  if (current.kind === 'code' && current.status === 'ready') return current.code === ''
+  if (current.kind === 'markdown' && current.status === 'ready') {
+    return current.nodes.length === 0 && !current.truncated
+  }
+  return false
+})
 const openInDefaultAppLabel = computed(() =>
   defaultOpenWithName.value ? `使用 ${defaultOpenWithName.value} 打开` : '在系统默认应用中打开'
 )
@@ -620,6 +734,52 @@ const failedPreviewAction = computed(() => {
     run: () => props.openExternal(source.location)
   }
 })
+const openExtensionsLabel = computed(() => '前往扩展中心')
+const documentFailedView = computed(() => {
+  const current = state.value
+  if (
+    (current.kind !== 'text' && current.kind !== 'markdown' && current.kind !== 'code') ||
+    current.status !== 'failed'
+  ) {
+    return null
+  }
+  if (current.failureKind === 'too-large') {
+    return {
+      title: '文件过大，无法预览',
+      description: current.error,
+      action: failedPreviewAction.value,
+      secondaryAction: null
+    }
+  }
+  if (current.failureKind === 'invalid-utf8') {
+    return {
+      title: '无法解析文本编码',
+      description: current.error,
+      action: failedPreviewAction.value,
+      secondaryAction: null
+    }
+  }
+  if (current.failureKind === 'transport' && inactivePreviewExtension.value && session.source.value?.available) {
+    const isDisabled = inactivePreviewExtension.value.reason === 'disabled'
+    return {
+      title: isDisabled ? '预览扩展未启用' : '预览扩展未安装',
+      description: isDisabled
+        ? '对应的预览扩展已被禁用，请在扩展中心重新启用，或使用系统默认应用打开。'
+        : '尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。',
+      action: {
+        label: openExtensionsLabel.value,
+        run: () => emit('openExtensions')
+      },
+      secondaryAction: failedPreviewAction.value
+    }
+  }
+  return {
+    title: '无法读取这个文件',
+    description: current.error,
+    action: failedPreviewAction.value,
+    secondaryAction: null
+  }
+})
 
 /*
  * 图像预览的玻璃控制组（缩小/放大、逆/顺时针旋转、复原）。控制状态读 PreviewImage
@@ -641,9 +801,7 @@ useMediaPreviewShortcuts({
   state,
   drawerRef,
   videoRef,
-  videoFocusRef,
-  audioRef,
-  audioFocusRef
+  audioRef
 })
 
 function getDeepActiveElement(root: Document | ShadowRoot = document): Element | null {
@@ -1109,13 +1267,35 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         <PreviewEmptyState
           v-else-if="state.status === 'failed'"
           fill="document"
-          title="无法读取这个文件"
-          :description="state.error"
+          :title="documentFailedView?.title ?? '无法读取这个文件'"
+          :description="documentFailedView?.description ?? state.error"
           :icon="unavailableResourceIcon(committedResource.kind)"
-          :action-label="failedPreviewAction?.label"
-          @action="failedPreviewAction?.run()"
+          :action-label="documentFailedView?.action?.label"
+          :secondary-action-label="documentFailedView?.secondaryAction?.label"
+          @action="documentFailedView?.action?.run()"
+          @secondary-action="documentFailedView?.secondaryAction?.run()"
         />
         <template v-else>
+          <div
+            v-if="inactivePreviewExtension"
+            role="status"
+            data-inactive-extension-banner
+            class="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
+          >
+            <div class="flex min-w-0 items-center gap-2">
+              <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
+              <span class="min-w-0 wrap-anywhere">
+                {{
+                  inactivePreviewExtension.reason === 'disabled'
+                    ? '对应的预览扩展未启用，当前为只读预览。'
+                    : '对应的预览扩展未安装，当前为只读预览。'
+                }}
+              </span>
+            </div>
+            <web-ui-button variant="secondary" size="24" data-action="open-extensions" @click="emit('openExtensions')">
+              {{ openExtensionsLabel }}
+            </web-ui-button>
+          </div>
           <div
             v-if="state.notice"
             role="status"
@@ -1124,8 +1304,15 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
             <span class="min-w-0 wrap-anywhere">{{ state.notice }}</span>
           </div>
+          <div
+            v-if="isDocumentEmpty"
+            data-empty-document-state
+            class="grid min-h-48 place-items-center px-6 py-12 text-sm text-(--wui-color-text-tertiary)"
+          >
+            空文件
+          </div>
           <pre
-            v-if="state.kind === 'text'"
+            v-else-if="state.kind === 'text'"
             class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
             >{{ state.text }}</pre>
           <PreviewMarkdown

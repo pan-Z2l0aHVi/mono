@@ -14,45 +14,54 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
  */
 
 // vi.mock 会被提升到文件顶：工厂里引用的桩必须经 vi.hoisted 声明。
-const { dialogsOpenFile, eventsOn, resourceService, sourceService, tagService, osService, hasWailsRuntime } =
-  vi.hoisted(() => ({
-    dialogsOpenFile: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-    eventsOn: vi.fn<(name: string, callback: unknown) => () => void>(),
-    resourceService: {
-      GetResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      CreateResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      UpdateResourceTitle: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      UpdateResourceNote: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      DeleteResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      FindResourceLocationMatches: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      PrepareFilePreview: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ReleaseFilePreview: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ListResources: vi.fn<(...args: unknown[]) => Promise<unknown>>()
-    },
-    sourceService: {
-      RefreshSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ReplaceSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      StartRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      PollRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      CancelRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      DiscardRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ReplaceScannedFileSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ProbeURLSourceOnOpen: vi.fn<(...args: unknown[]) => Promise<unknown>>()
-    },
-    tagService: { SetResourceTags: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
-    osService: {
-      GetClipboardFilePaths: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      WriteClipboardFilePath: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ReadClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      WriteClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      DefaultOpenWith: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      DefaultOpenWithIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      FileManagerIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      ShowInFileManager: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-      OpenExternal: vi.fn<(...args: unknown[]) => Promise<unknown>>()
-    },
-    hasWailsRuntime: vi.fn<() => boolean>(() => true)
-  }))
+const {
+  dialogsOpenFile,
+  eventsOn,
+  resourceService,
+  sourceService,
+  tagService,
+  osService,
+  hasWailsRuntime,
+  isLinuxPlatform
+} = vi.hoisted(() => ({
+  dialogsOpenFile: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  eventsOn: vi.fn<(name: string, callback: unknown) => () => void>(),
+  resourceService: {
+    GetResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    CreateResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    UpdateResourceTitle: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    UpdateResourceNote: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    DeleteResource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    FindResourceLocationMatches: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    PrepareFilePreview: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ReleaseFilePreview: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ListResources: vi.fn<(...args: unknown[]) => Promise<unknown>>()
+  },
+  sourceService: {
+    RefreshSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ReplaceSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    StartRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    PollRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    CancelRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    DiscardRecoveryScan: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ReplaceScannedFileSource: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ProbeURLSourceOnOpen: vi.fn<(...args: unknown[]) => Promise<unknown>>()
+  },
+  tagService: { SetResourceTags: vi.fn<(...args: unknown[]) => Promise<unknown>>() },
+  osService: {
+    GetClipboardFilePaths: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    WriteClipboardFilePath: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ReadClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    WriteClipboardText: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    DefaultOpenWith: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    DefaultOpenWithIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    FileManagerIcon: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    ShowInFileManager: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    OpenExternal: vi.fn<(...args: unknown[]) => Promise<unknown>>()
+  },
+  hasWailsRuntime: vi.fn<() => boolean>(() => true),
+  isLinuxPlatform: vi.fn<() => boolean>(() => false)
+}))
 
 vi.mock('@wailsio/runtime', async importOriginal => ({
   // bindings 的 models.ts 也从 runtime 取 Create 等工具：保留原实现，只换掉本 spec 的两个接缝。
@@ -69,7 +78,10 @@ vi.mock('../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backe
 vi.mock('../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service', () => ({
   OSService: osService
 }))
-vi.mock('../../runtime', () => ({ hasWailsRuntime: () => hasWailsRuntime() }))
+vi.mock('../../runtime', () => ({
+  hasWailsRuntime: () => hasWailsRuntime(),
+  isLinuxPlatform: () => isLinuxPlatform()
+}))
 
 import { createWailsLibraryRuntime } from '../wails'
 
@@ -81,6 +93,7 @@ function runtime(available = true) {
 }
 
 beforeEach(() => {
+  isLinuxPlatform.mockReturnValue(false)
   eventsOn.mockImplementation((_name: string, _callback: unknown) => {
     const disposer = vi.fn<() => void>()
     return disposer
@@ -313,5 +326,29 @@ describe('「打开方式」图标缓存', () => {
     // 最旧 target 已被淘汰，再取必须重新请求。
     await rt.system.defaultOpenWithIcon(oldest)
     expect(osService.DefaultOpenWithIcon).toHaveBeenCalledTimes(limit + 2)
+  })
+})
+
+describe('system 图标绑定平台降级', () => {
+  it('Linux 平台直接跳过 DefaultOpenWithIcon 与 FileManagerIcon IPC 并返回 null', async () => {
+    isLinuxPlatform.mockReturnValue(true)
+    const rt = runtime(true)
+
+    await expect(rt.system.defaultOpenWithIcon('/tmp/demo.txt')).resolves.toBeNull()
+    await expect(rt.system.fileManagerIcon()).resolves.toBeNull()
+    expect(osService.DefaultOpenWithIcon).not.toHaveBeenCalled()
+    expect(osService.FileManagerIcon).not.toHaveBeenCalled()
+  })
+
+  it('非 Linux 平台正常调用图标 IPC 并返回非空结果', async () => {
+    isLinuxPlatform.mockReturnValue(false)
+    osService.DefaultOpenWithIcon.mockResolvedValueOnce('data:image/png;base64,AAA')
+    osService.FileManagerIcon.mockResolvedValueOnce('data:image/png;base64,BBB')
+    const rt = runtime(true)
+
+    await expect(rt.system.defaultOpenWithIcon('/tmp/non-linux.txt')).resolves.toBe('data:image/png;base64,AAA')
+    await expect(rt.system.fileManagerIcon()).resolves.toBe('data:image/png;base64,BBB')
+    expect(osService.DefaultOpenWithIcon).toHaveBeenCalledWith('/tmp/non-linux.txt')
+    expect(osService.FileManagerIcon).toHaveBeenCalledTimes(1)
   })
 })

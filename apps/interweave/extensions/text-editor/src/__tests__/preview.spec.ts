@@ -355,4 +355,40 @@ describe('builtin.document-editor preview UI & manifest', () => {
 
     app.unmount()
   })
+
+  it('shows persistent readonly badge and blocks input when host.readonly is true', async () => {
+    const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-2', sizeBytes: 1 }))
+    const host = makeHost({
+      readonly: true,
+      fs: {
+        readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+          content: 'locked content',
+          revision: 'rev-1',
+          lineEnding: '\n',
+          hasBOM: false,
+          readOnly: true
+        })),
+        writeText
+      }
+    })
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(PlainTextEditor, { host }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    const badge = container.querySelector('[data-testid="status-readonly"]')
+    expect(badge?.textContent?.trim()).toBe('只读')
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.readOnly).toBe(true)
+
+    textarea.value = 'mutated'
+    textarea.dispatchEvent(new Event('input'))
+    await flushMicrotasks()
+    expect(textarea.value).toBe('locked content')
+    expect(writeText).not.toHaveBeenCalled()
+
+    app.unmount()
+  })
 })

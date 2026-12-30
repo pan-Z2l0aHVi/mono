@@ -2890,7 +2890,9 @@ msgstr "检测到 {0} 类扩展 Markdown 语法，当前为只读保护"
 msgid "继续编辑"
 msgstr "继续编辑"
 
+#: ../extensions/code-editor/src/preview.vue
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
+#: ../extensions/text-editor/src/preview.vue
 msgid "只读"
 msgstr "只读"
 
@@ -3600,3 +3602,50 @@ msgstr "当前该扩展存在未保存的编辑内容，更新后将重新加载
 #: src/pages/extensions/index.vue
 msgid "继续更新"
 msgstr "继续更新"
+#: src/utils/library/preview-session.ts
+msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
+msgstr "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
+
+#: src/utils/library/preview-session.ts
+msgid "文件不是有效的 UTF-8 文本，无法在应用内预览。"
+msgstr "文件不是有效的 UTF-8 文本，无法在应用内预览。"
+
+#: src/components/preview-drawer/index.vue
+msgid "前往扩展中心"
+msgstr "前往扩展中心"
+
+#: src/components/preview-drawer/index.vue
+msgid "文件过大，无法预览"
+msgstr "文件过大，无法预览"
+
+#: src/components/preview-drawer/index.vue
+msgid "无法解析文本编码"
+msgstr "无法解析文本编码"
+
+#: src/components/preview-drawer/index.vue
+msgid "预览扩展未启用"
+msgstr "预览扩展未启用"
+
+#: src/components/preview-drawer/index.vue
+msgid "预览扩展未安装"
+msgstr "预览扩展未安装"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展已被禁用，请在扩展中心重新启用，或使用系统默认应用打开。"
+msgstr "对应的预览扩展已被禁用，请在扩展中心重新启用，或使用系统默认应用打开。"
+
+#: src/components/preview-drawer/index.vue
+msgid "尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。"
+msgstr "尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未启用，当前为只读预览。"
+msgstr "对应的预览扩展未启用，当前为只读预览。"
+
+#: src/components/preview-drawer/index.vue
+msgid "对应的预览扩展未安装，当前为只读预览。"
+msgstr "对应的预览扩展未安装，当前为只读预览。"
+
+#: src/components/preview-drawer/index.vue
+msgid "空文件"
+msgstr "空文件"

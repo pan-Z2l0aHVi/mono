@@ -18,6 +18,12 @@ export interface MatchedExtensionSlot {
   slot: FrontendSlotConfig
 }
 
+export interface InactivePreviewExtensionMatch {
+  extension: ExtensionState
+  slot: FrontendSlotConfig
+  reason: 'disabled' | 'not-installed'
+}
+
 /**
  * 从路径或文件名提取归一化小写后缀（含前导点），无后缀返回空串。
  */
@@ -70,6 +76,45 @@ export function resolvePreviewExtension(
 
   if (candidates.length === 0) return null
   candidates.sort((a, b) => {
+    if (a.extension.source !== b.extension.source) {
+      return a.extension.source === 'third-party' ? -1 : 1
+    }
+    return a.extension.manifest.id.localeCompare(b.extension.manifest.id)
+  })
+  return candidates[0] ?? null
+}
+
+/**
+ * 在无已启用预览扩展时，探测是否有匹配当前文件后缀但处于未启用或未安装状态的预览扩展。
+ * 优先返回已安装但未启用（disabled），次之返回未安装（not-installed）。
+ */
+export function findInactivePreviewExtension(
+  extensions: readonly ExtensionState[],
+  filePathOrName: string
+): InactivePreviewExtensionMatch | null {
+  const ext = extractNormalizedExtension(filePathOrName)
+  if (!ext) return null
+
+  const candidates: InactivePreviewExtensionMatch[] = []
+  for (const item of extensions) {
+    if (item.installed && item.enabled) continue
+    const slot = item.manifest.frontend?.preview
+    if (!slot || !slot.entry) continue
+    const supported = normalizeArg1Extensions(slot.arg1)
+    if (supported.includes(ext)) {
+      candidates.push({
+        extension: item,
+        slot,
+        reason: item.installed ? 'disabled' : 'not-installed'
+      })
+    }
+  }
+
+  if (candidates.length === 0) return null
+  candidates.sort((a, b) => {
+    if (a.reason !== b.reason) {
+      return a.reason === 'disabled' ? -1 : 1
+    }
     if (a.extension.source !== b.extension.source) {
       return a.extension.source === 'third-party' ? -1 : 1
     }

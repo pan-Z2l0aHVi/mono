@@ -34,7 +34,7 @@ func DefaultName(ctx context.Context, target string) (string, error) {
 // DefaultIcon 返回操作系统为 target 选定的默认应用图标的 PNG data URL。
 //
 // 与 DefaultName 同源解析（同一套系统关联），供「打开方式」菜单项展示真实应用图标；
-// 未实现图标能力的平台返回错误，由前端回落抽象图标。只读取系统关联，不启动任何进程。
+// 未实现图标能力的平台返回空字符串与 nil，由前端回落抽象图标。只读取系统关联，不启动任何进程。
 func DefaultIcon(ctx context.Context, target string) (string, error) {
 	if strings.TrimSpace(target) == "" {
 		return "", fmt.Errorf("target path or URL cannot be empty")
@@ -47,7 +47,7 @@ func DefaultIcon(ctx context.Context, target string) (string, error) {
 
 // FileManagerIcon 返回系统文件管理器（macOS 为访达）的应用图标 PNG data URL。
 //
-// 供「在访达中打开」菜单项展示真实图标；未实现图标能力的平台返回错误，由前端回落抽象图标。
+// 供「在访达中打开」菜单项展示真实图标；未实现图标能力的平台返回空字符串与 nil，由前端回落抽象图标。
 func FileManagerIcon(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err

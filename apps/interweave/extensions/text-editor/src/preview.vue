@@ -517,6 +517,14 @@ defineExpose({
             只读 · 未保存
           </span>
           <span
+            v-else-if="!loading && !loadError && isReadonly"
+            class="text-xs text-(--wui-color-text-secondary)"
+            data-save-status="readonly"
+            data-testid="status-readonly"
+          >
+            只读
+          </span>
+          <span
             v-else-if="showSavingStatus"
             class="text-xs text-(--wui-color-text-secondary)"
             data-save-status="saving"

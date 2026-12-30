@@ -572,4 +572,187 @@ describe('PreviewDrawer extension preview slot', () => {
 
     app.unmount()
   })
+
+  it('propagates readOnly from readResourceText, converges on runtime EXTENSION_READ_ONLY_FILE, and ignores stale readText responses', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    let resolveSlowRead: ((doc: any) => void) | null = null
+    let readCount = 0
+    const writeResourceText = vi.fn<ExtensionsRuntime['writeResourceText']>(async () => {
+      throw new Error('EXTENSION_READ_ONLY_FILE: file is read-only')
+    })
+    const latestHost: { current: ExtensionHost | null } = { current: null }
+
+    const runtime = makeRuntime({
+      readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(async resourceId => {
+        readCount += 1
+        if (resourceId === 'res-ro') {
+          return { content: 'locked', revision: 'r1', lineEnding: '\n', hasBOM: false, readOnly: true }
+        }
+        if (resourceId === 'res-slow-ro') {
+          return new Promise(resolve => {
+            resolveSlowRead = resolve
+          })
+        }
+        return { content: 'writable', revision: 'r2', lineEnding: '\n', hasBOM: false, readOnly: false }
+      }),
+      writeResourceText,
+      loadModule: vi.fn<(...args: any[]) => any>(async () => ({
+        mount(el: HTMLElement, host: ExtensionHost) {
+          latestHost.current = host
+          const marker = document.createElement('div')
+          marker.dataset.readonly = String(Boolean(host.readonly))
+          el.appendChild(marker)
+          return {
+            update(nextHost: ExtensionHost) {
+              latestHost.current = nextHost
+              marker.dataset.readonly = String(Boolean(nextHost.readonly))
+            },
+            unmount() {
+              marker.remove()
+            }
+          }
+        }
+      }))
+    })
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    const currentRes = ref<ResourceView>({ ...makeMarkdownResource(), id: 'res-ro' })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          resource: currentRes.value,
+          extensionsRuntime: runtime,
+          openExternal: async () => {}
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    // 1. readResourceText returns readOnly=true -> host.readonly flips true & writeText is blocked locally
+    const doc = await latestHost.current!.fs.readText('res-ro')
+    await flush()
+    expect(doc.readOnly).toBe(true)
+    expect(latestHost.current!.readonly).toBe(true)
+    await expect(latestHost.current!.fs.writeText('res-ro', 'x', 'r1')).rejects.toThrow('EXTENSION_READ_ONLY_FILE')
+    expect(writeResourceText).not.toHaveBeenCalled()
+
+    // 2. Switch to writable resource -> readonly resets to false; runtime write rejection flips readonly back to true
+    currentRes.value = { ...makeMarkdownResource(), id: 'res-rw' }
+    await flush()
+    expect(latestHost.current!.readonly).toBe(false)
+    await expect(latestHost.current!.fs.writeText('res-rw', 'x', 'r2')).rejects.toThrow('EXTENSION_READ_ONLY_FILE')
+    await flush()
+    expect(writeResourceText).toHaveBeenCalledTimes(1)
+    expect(latestHost.current!.readonly).toBe(true)
+
+    // 3. Stale readText resolving after resource switch must NOT pollute new resource's readonly state
+    currentRes.value = { ...makeMarkdownResource(), id: 'res-slow-ro' }
+    await flush()
+    const slowReadPromise = latestHost.current!.fs.readText('res-slow-ro')
+    expect(readCount).toBeGreaterThanOrEqual(2)
+    currentRes.value = { ...makeMarkdownResource(), id: 'res-fresh-rw' }
+    await flush()
+    resolveSlowRead!({ content: 'stale', revision: 'r-stale', lineEnding: '\n', hasBOM: false, readOnly: true })
+    await slowReadPromise
+    await flush()
+    expect(latestHost.current!.readonly).toBe(false)
+
+    app.unmount()
+  })
+
+  it('falls back to readResourceText on HTTP 403, renders 0-byte empty state and inactive extension banner, and never masks 512KB / UTF-8 errors', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('Forbidden', { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+
+    const disabledExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'builtin.document-editor',
+        name: 'Text Editor',
+        version: '0.1.0',
+        description: 'Plain text',
+        connectivity: 'offline',
+        frontend: { preview: { entry: './dist/preview.js', arg1: ['.txt'] } }
+      },
+      source: 'builtin',
+      installed: true,
+      enabled: false
+    }
+
+    const readResourceText = vi.fn<ExtensionsRuntime['readResourceText']>(async resourceId => {
+      if (resourceId === 'res-empty') {
+        return { content: '', revision: 'r0', lineEnding: '\n', hasBOM: false }
+      }
+      if (resourceId === 'res-large') {
+        throw new Error('file size exceeds 512KB limit')
+      }
+      if (resourceId === 'res-utf8') {
+        throw new Error('file is not valid UTF-8 text')
+      }
+      return { content: 'fallback ok', revision: 'r1', lineEnding: '\n', hasBOM: false }
+    })
+
+    const runtime = makeRuntime({
+      isAvailable: true,
+      list: vi.fn<ExtensionsRuntime['list']>(async () => [disabledExt]),
+      readResourceText
+    })
+    store.setRuntimeForTest(runtime)
+    await store.ensureLoaded()
+
+    const openExtensionsSpy = vi.fn<() => void>()
+    const currentRes = ref<ResourceView>({ ...makeMarkdownResource(), id: 'res-empty' })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          resource: currentRes.value,
+          extensionsRuntime: runtime,
+          openExternal: async () => {},
+          onOpenExtensions: openExtensionsSpy
+        })
+    })
+    app.use(pinia)
+    app.mount(container)
+    await flush()
+
+    // 1. 0-byte empty file via fallback shows banner + soft empty document state
+    expect(container.querySelector('[data-inactive-extension-banner]')?.textContent).toContain('对应的预览扩展未启用')
+    expect(container.querySelector('[data-empty-document-state]')?.textContent?.trim()).toBe('空文件')
+    const openExtBtn = container.querySelector<HTMLElement>('[data-action="open-extensions"]')
+    expect(openExtBtn).not.toBeNull()
+    openExtBtn!.click()
+    expect(openExtensionsSpy).toHaveBeenCalledTimes(1)
+
+    // 2. Fallback error "exceeds 512KB" -> accurate too-large error, NOT extension disabled
+    currentRes.value = { ...makeMarkdownResource(), id: 'res-large' }
+    await flush()
+    expect(container.querySelector('web-ui-empty')?.getAttribute('title')).toBe('文件过大，无法预览')
+
+    // 3. Fallback error "not valid UTF-8" -> accurate encoding error, NOT extension disabled
+    currentRes.value = { ...makeMarkdownResource(), id: 'res-utf8' }
+    await flush()
+    expect(container.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法解析文本编码')
+
+    app.unmount()
+    vi.unstubAllGlobals()
+    errorSpy.mockRestore()
+  })
 })

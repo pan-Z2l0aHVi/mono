@@ -152,4 +152,66 @@ describe('PreviewDrawer 失败态空视图垂直居中布局', () => {
       host.remove()
     }
   })
+
+  it('打开视频预览时不会自动聚焦播放器容器导致出现焦点环，且容器仍支持键盘聚焦', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const source = {
+      id: 's-video-focus',
+      type: 'file' as const,
+      location: '/tmp/sample.mp4',
+      available: true,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: 'data:video/mp4;base64,',
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const app = createApp({
+      render: () =>
+        h(PreviewDrawer, {
+          open: true,
+          mobile: false,
+          openExternal: async () => {},
+          resource: {
+            id: 'r-video-focus',
+            title: '焦点环测试视频',
+            note: '',
+            createdAt: 0,
+            updatedAt: 0,
+            sources: [source],
+            preferred: source,
+            tags: [],
+            tagNames: [],
+            available: true,
+            kind: ResourceKind.ResourceKindVideo,
+            sizeBytes: 1024
+          }
+        })
+    })
+    try {
+      app.mount(host)
+      await nextTick()
+
+      const drawer = host.querySelector('web-ui-drawer')!
+      const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+      await waitFor(() => panel.open, 'drawer panel open')
+
+      const videoBox = host.querySelector<HTMLElement>('[data-video-focus-box]')!
+      const video = host.querySelector<HTMLVideoElement>('video')!
+      expect(videoBox).toBeTruthy()
+      expect(video).toBeTruthy()
+
+      video.dispatchEvent(new Event('loadeddata'))
+      await nextTick()
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+      expect(document.activeElement).not.toBe(videoBox)
+      expect(videoBox.matches(':focus-visible')).toBe(false)
+      expect(videoBox.getAttribute('tabindex')).toBe('0')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

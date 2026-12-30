@@ -11,6 +11,7 @@ const props = withDefaults(
     description?: string
     icon: WebUiIcon['icon']
     actionLabel?: string | null
+    secondaryActionLabel?: string | null
     fill?: 'full' | 'min-full' | 'document'
   }>(),
   {
@@ -20,6 +21,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   action: []
+  secondaryAction: []
 }>()
 
 const containerSizeClass = computed(() => {
@@ -34,7 +36,7 @@ const containerSizeClass = computed(() => {
     <web-ui-empty :size="72" :title="title" :description="description">
       <web-ui-icon slot="icon" :icon="icon" :size="40" />
       <ConvergeButton
-        v-if="actionLabel"
+        v-if="actionLabel && !secondaryActionLabel"
         slot="action"
         variant="primary"
         class="[--wui-button-cursor:pointer]"
@@ -45,6 +47,31 @@ const containerSizeClass = computed(() => {
         </template>
         {{ actionLabel }}
       </ConvergeButton>
+      <div
+        v-else-if="actionLabel || secondaryActionLabel"
+        slot="action"
+        class="flex flex-wrap items-center justify-center gap-2"
+      >
+        <ConvergeButton
+          v-if="actionLabel"
+          variant="primary"
+          class="[--wui-button-cursor:pointer]"
+          @click="emit('action')"
+        >
+          <template #suffix>
+            <web-ui-icon :icon="lucideArrowRight" />
+          </template>
+          {{ actionLabel }}
+        </ConvergeButton>
+        <ConvergeButton
+          v-if="secondaryActionLabel"
+          variant="secondary"
+          class="[--wui-button-cursor:pointer]"
+          @click="emit('secondaryAction')"
+        >
+          {{ secondaryActionLabel }}
+        </ConvergeButton>
+      </div>
     </web-ui-empty>
   </div>
 </template>
