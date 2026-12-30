@@ -142,7 +142,7 @@ describe('WebComponentRegistry & WebComponentNode', () => {
     }
   })
 
-  it('limits callout/提示框 slash keywords to iw-callout and uses only tag/id for other custom components', () => {
+  it('hides builtin iw-callout from slash menu while exposing other registered custom components', () => {
     ensureBuiltinWebComponentsRegistered()
     registerWebComponent({
       id: 'badge',
@@ -151,13 +151,7 @@ describe('WebComponentRegistry & WebComponentNode', () => {
     })
 
     const items = getSlashCommandItems()
-    const calloutMatches = filterSlashCommands(items, '提示框').map(item => item.id)
-    expect(calloutMatches).toContain('web-component:iw-callout')
-    expect(calloutMatches).not.toContain(`web-component:${TEST_TAG}`)
-
-    const calloutEnMatches = filterSlashCommands(items, 'callout').map(item => item.id)
-    expect(calloutEnMatches).toContain('web-component:iw-callout')
-    expect(calloutEnMatches).not.toContain(`web-component:${TEST_TAG}`)
+    expect(items.map(item => item.id)).not.toContain('web-component:iw-callout')
 
     const badgeMatches = filterSlashCommands(items, 'badge').map(item => item.id)
     expect(badgeMatches).toContain(`web-component:${TEST_TAG}`)

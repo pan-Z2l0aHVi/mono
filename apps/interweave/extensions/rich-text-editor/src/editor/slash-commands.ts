@@ -24,6 +24,7 @@ export type SlashCommandId =
   | 'code'
   | 'hr'
   | 'table'
+  | 'image'
   | `web-component:${string}`
 
 export interface SlashCommandItem {
@@ -53,19 +54,18 @@ export function getSlashCommandItems(): SlashCommandItem[] {
     { id: 'quote', kind: 'quote', keywords: ['quote', 'blockquote', '引用'] },
     { id: 'code', kind: 'code', keywords: ['code', 'codeblock', '代码块', '代码'] },
     { id: 'table', kind: 'table', keywords: ['table', 'grid', '表格'] },
+    { id: 'image', kind: 'image', keywords: ['image', 'img', 'picture', 'photo', '图片', '插图'] },
     { id: 'hr', kind: 'hr', keywords: ['hr', 'divider', 'line', '分隔线', '分割线'] }
   ]
 
   for (const def of listWebComponentDefinitions()) {
-    const isCallout = def.tag === 'iw-callout' || def.id === 'callout'
-    const keywords = isCallout
-      ? [def.tag, def.id, 'callout', 'component', 'widget', '提示框', '组件', '卡片']
-      : [def.tag, def.id]
+    // 隐藏内置示例提示框组件，避免出现在 `/` 菜单中干扰正常编辑
+    if (def.tag === 'iw-callout' || def.id === 'callout') continue
     base.push({
       id: `web-component:${def.tag}`,
       kind: 'web-component',
       tag: def.tag,
-      keywords
+      keywords: [def.tag, def.id]
     })
   }
 
@@ -179,6 +179,10 @@ export function executeSlashCommand(editor: LexicalEditor, item: SlashCommandIte
       attributes: def?.defaultAttributes,
       content: def?.defaultContent ?? ''
     })
+    return
+  }
+
+  if (item.kind === 'image') {
     return
   }
 

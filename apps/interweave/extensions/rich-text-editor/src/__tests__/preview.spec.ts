@@ -170,7 +170,7 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
   it('enters protected readonly mode on lossy Markdown and unlocks only after user confirmation', async () => {
     const mock = createMockHost()
     mock.readText.mockResolvedValueOnce({
-      content: '---\ntitle: Test\n---\n\n![img](./a.png)\n\n正文',
+      content: '---\ntitle: Test\n---\n\n正文含 ![img](./a.png) 内嵌图片',
       revision: 'rev-lossy',
       lineEnding: '\n',
       hasBOM: false

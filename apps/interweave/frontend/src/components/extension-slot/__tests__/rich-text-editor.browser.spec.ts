@@ -121,10 +121,12 @@ describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', 
     expect(container.querySelector('table')).not.toBeNull()
     expect(container.querySelectorAll('li').length).toBeGreaterThanOrEqual(2)
 
-    // Verify focus outline is clean
+    // Verify focus outline is clean and root element is actually contenteditable
     const surface = container.querySelector<HTMLElement>('[data-testid="rich-text-editor-surface"]')!
+    expect(surface.getAttribute('contenteditable')).toBe('true')
     surface.focus()
     expect(getComputedStyle(surface).outlineStyle).toBe('none')
+    await nextTick()
 
     // Select text in paragraph to trigger FloatingToolbar
     const paragraphs = [...surface.querySelectorAll('p')]

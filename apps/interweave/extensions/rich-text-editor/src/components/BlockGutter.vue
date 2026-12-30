@@ -91,14 +91,38 @@ function positionGutterForElement(el: HTMLElement) {
     // On mobile (< 640px), anchor compact button at top-right of active block so it never clips left edge
     gutterLeftPx.value = Math.max(8, container.clientWidth - 40)
   } else {
-    gutterLeftPx.value = Math.max(4, rect.left - containerRect.left - 44)
+    gutterLeftPx.value = Math.max(20, rect.left - containerRect.left - 58)
   }
+}
+
+function isPointerInsideTableCorridor(clientX: number, clientY: number): boolean {
+  const rootEl = props.editor?.getRootElement()
+  if (!rootEl) return false
+  for (const tableEl of rootEl.querySelectorAll('table')) {
+    const rect = tableEl.getBoundingClientRect()
+    if (
+      clientX >= rect.left - 36 &&
+      clientX <= rect.right + 12 &&
+      clientY >= rect.top - 32 &&
+      clientY <= rect.bottom + 12
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 function handlePointerMove(event: PointerEvent) {
   if (!props.interactive || !props.editor || !props.scrollContainer) return
   if (props.scrollContainer.clientWidth < 640) return
   if (menuOpen.value) return
+  if (
+    (event.target instanceof Element && event.target.closest('table, [data-table-controls="true"]')) ||
+    isPointerInsideTableCorridor(event.clientX, event.clientY)
+  ) {
+    activeNodeKey.value = null
+    return
+  }
 
   const hit = findTopLevelBlockElement(event.clientY)
   if (!hit) return
@@ -328,15 +352,17 @@ defineExpose({ close, hideAll })
 <template>
   <div
     v-if="interactive && activeNodeKey"
-    class="iw-rte-block-gutter"
+    class="iw-rte-block-gutter wui-no-select"
     :class="{ 'is-compact': isCompactMobile }"
     data-block-gutter="true"
     data-testid="block-gutter"
     :style="{ top: `${gutterTopPx}px`, left: `${gutterLeftPx}px` }"
   >
-    <button
+    <web-ui-button
       v-if="!isCompactMobile"
-      type="button"
+      icon
+      variant="ghost"
+      size="24"
       class="iw-rte-gutter-btn"
       aria-label="在下方插入新块"
       data-testid="gutter-add-btn"
@@ -344,10 +370,12 @@ defineExpose({ close, hideAll })
       @click="handlePlusClick"
     >
       <web-ui-icon :icon="lucidePlus" :size="14" />
-    </button>
+    </web-ui-button>
 
-    <button
-      type="button"
+    <web-ui-button
+      icon
+      variant="ghost"
+      size="24"
       class="iw-rte-gutter-btn iw-rte-gutter-drag"
       :draggable="!isCompactMobile"
       aria-label="拖拽排序或打开块菜单"
@@ -356,7 +384,7 @@ defineExpose({ close, hideAll })
       @click="toggleBlockMenu"
     >
       <web-ui-icon :icon="lucideGripVertical" :size="14" />
-    </button>
+    </web-ui-button>
   </div>
 
   <div
@@ -368,7 +396,7 @@ defineExpose({ close, hideAll })
 
   <div
     v-if="menuOpen && interactive"
-    class="iw-rte-block-menu"
+    class="iw-rte-block-menu wui-glass wui-no-select"
     data-block-menu="true"
     data-testid="block-menu"
     role="menu"
@@ -429,31 +457,18 @@ defineExpose({ close, hideAll })
 }
 
 .iw-rte-gutter-btn {
-  cursor: pointer;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: 4px;
-
-  color: var(--wui-color-text-secondary, #6b7280);
+  --wui-button-color: var(--wui-color-text-secondary);
+  --wui-icon-color: var(--wui-color-text-secondary);
 
   opacity: 0.72;
-  background: transparent;
-
-  transition:
-    opacity 120ms ease,
-    background-color 120ms ease;
+  transition: opacity var(--wui-duration-press, 120ms) ease;
 }
 
 .iw-rte-gutter-btn:hover {
-  color: var(--wui-color-text, inherit);
+  --wui-button-color: var(--wui-color-text);
+  --wui-icon-color: var(--wui-color-text);
+
   opacity: 1;
-  background: var(--wui-color-surface-hover, rgb(128 128 128 / 0.14));
 }
 
 .iw-rte-gutter-drag {
@@ -475,45 +490,42 @@ defineExpose({ close, hideAll })
   height: 2px;
   border-radius: 9999px;
 
-  background: var(--wui-color-accent, #3b82f6);
+  background: var(--wui-color-accent);
 }
 
 .iw-rte-block-menu {
+  --wui-glass-corner-radius: 16px;
   position: absolute;
   z-index: 45;
 
-  width: 200px;
+  width: 212px;
   padding: 6px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.24));
-  border-radius: 8px;
+  border-radius: 16px;
 
-  color: var(--wui-color-text, inherit);
-
-  background: var(--wui-color-surface, var(--wui-color-surface, #fff));
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.16);
+  color: var(--wui-color-text);
 }
 
 .iw-rte-menu-section-title {
-  padding: 3.2px 6px;
-  font-size: 11.2px;
-  color: var(--wui-color-text-secondary, #6b7280);
+  padding: 4px 8px;
+  font-size: var(--wui-font-size-caption, 12px);
+  color: var(--wui-color-text-secondary);
 }
 
 .iw-rte-menu-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
   padding: 2px;
 }
 
 .iw-rte-menu-chip {
   cursor: pointer;
 
-  padding: 4px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  padding: 5px 4px;
+  border: none;
+  border-radius: 8px;
 
-  font-size: 12px;
+  font-size: var(--wui-font-size-caption, 12px);
   color: inherit;
   text-align: center;
 
@@ -521,13 +533,17 @@ defineExpose({ close, hideAll })
 }
 
 .iw-rte-menu-chip:hover {
-  background: var(--wui-color-surface-hover, rgb(128 128 128 / 0.14));
+  background: var(--wui-color-state-layer-hover);
+}
+
+.iw-rte-menu-chip:active {
+  background: var(--wui-color-state-layer-active);
 }
 
 .iw-rte-menu-divider {
   height: 1px;
-  margin: 6px 0;
-  background: var(--wui-color-border, rgb(128 128 128 / 0.2));
+  margin: 6px 4px;
+  background: var(--wui-color-border);
 }
 
 .iw-rte-menu-item {
@@ -540,9 +556,9 @@ defineExpose({ close, hideAll })
   width: 100%;
   padding: 6px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
 
-  font-size: 13px;
+  font-size: var(--wui-font-size-readout, 13px);
   color: inherit;
   text-align: left;
 
@@ -550,10 +566,14 @@ defineExpose({ close, hideAll })
 }
 
 .iw-rte-menu-item:hover {
-  background: var(--wui-color-surface-hover, rgb(128 128 128 / 0.14));
+  background: var(--wui-color-state-layer-hover);
+}
+
+.iw-rte-menu-item:active {
+  background: var(--wui-color-state-layer-active);
 }
 
 .iw-rte-menu-item-danger {
-  color: #ef4444;
+  color: var(--wui-color-danger);
 }
 </style>

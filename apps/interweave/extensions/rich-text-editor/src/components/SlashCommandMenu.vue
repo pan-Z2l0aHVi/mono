@@ -1,5 +1,19 @@
 <script setup lang="ts">
 import {
+  lucideCheckSquare,
+  lucideCode,
+  lucideHeading1,
+  lucideHeading2,
+  lucideHeading3,
+  lucideImage,
+  lucideList,
+  lucideListOrdered,
+  lucideMinus,
+  lucidePilcrow,
+  lucideQuote,
+  lucideTable
+} from '@greypan/icons/lucide'
+import {
   COMMAND_PRIORITY_HIGH,
   getDOMSelection,
   getDOMSelectionRange,
@@ -9,8 +23,9 @@ import {
   KEY_ESCAPE_COMMAND,
   type LexicalEditor
 } from 'lexical'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { INSERT_IMAGE_COMMAND, sanitizeImageUrl } from '../editor/nodes/image-node'
 import {
   detectSlashTrigger,
   executeSlashCommand,
@@ -26,6 +41,15 @@ const props = defineProps<{
   isComposing: boolean
 }>()
 
+type DropdownElement = HTMLElement & {
+  show?: (options?: { instant?: boolean; takeFocus?: boolean }) => void
+  hide?: (options?: { instant?: boolean }) => void
+}
+
+const dropdownRef = ref<DropdownElement | null>(null)
+const itemElements = new Map<string, HTMLElement>()
+let openSeq = 0
+
 const visible = ref(false)
 const query = ref('')
 const replaceLength = ref(1)
@@ -33,6 +57,26 @@ const selectedIndex = ref(0)
 const topPx = ref(0)
 const leftPx = ref(0)
 const dismissedUntilChange = ref(false)
+
+const showImageForm = ref(false)
+const imageUrl = ref('')
+const imageAlt = ref('')
+const imageError = ref(false)
+const imageUrlInputRef = ref<(HTMLElement & { focus?: () => void }) | null>(null)
+
+function setItemRef(id: string, el: unknown) {
+  if (el instanceof HTMLElement) {
+    itemElements.set(id, el)
+  } else {
+    itemElements.delete(id)
+  }
+}
+
+function scrollSelectedItemIntoView() {
+  const item = filteredItems.value[selectedIndex.value]
+  if (!item) return
+  itemElements.get(item.id)?.scrollIntoView({ block: 'nearest' })
+}
 
 const allItems = ref<SlashCommandItem[]>(getSlashCommandItems())
 const filteredItems = computed(() => filterSlashCommands(allItems.value, query.value))
@@ -59,11 +103,43 @@ function labelForItem(item: SlashCommandItem): string {
       return '代码块'
     case 'table':
       return '表格 (3×3)'
+    case 'image':
+      return '图片'
     case 'hr':
       return '分隔线'
     default:
-      if (item.tag === 'iw-callout') return '提示框组件'
       return item.tag ? `自定义组件 <${item.tag}>` : item.id
+  }
+}
+
+function iconForItem(item: SlashCommandItem) {
+  switch (item.id) {
+    case 'paragraph':
+      return lucidePilcrow
+    case 'h1':
+      return lucideHeading1
+    case 'h2':
+      return lucideHeading2
+    case 'h3':
+      return lucideHeading3
+    case 'bullet':
+      return lucideList
+    case 'number':
+      return lucideListOrdered
+    case 'check':
+      return lucideCheckSquare
+    case 'quote':
+      return lucideQuote
+    case 'code':
+      return lucideCode
+    case 'table':
+      return lucideTable
+    case 'image':
+      return lucideImage
+    case 'hr':
+      return lucideMinus
+    default:
+      return lucideCode
   }
 }
 
@@ -89,6 +165,8 @@ function hintForItem(item: SlashCommandItem): string {
       return '```'
     case 'table':
       return '| | |'
+    case 'image':
+      return '![ ]'
     case 'hr':
       return '---'
     default:
@@ -97,7 +175,11 @@ function hintForItem(item: SlashCommandItem): string {
 }
 
 function close() {
-  visible.value = false
+  openSeq += 1
+  if (visible.value) {
+    visible.value = false
+    dropdownRef.value?.hide?.({ instant: true })
+  }
   selectedIndex.value = 0
 }
 
@@ -168,13 +250,19 @@ function syncSlashMenu() {
     }
   }
 
-  const menuWidth = 240
-  topPx.value = Math.max(8, anchorBottom - containerRect.top + container.scrollTop + 6)
-  leftPx.value = Math.min(
-    Math.max(8, anchorLeft - containerRect.left),
-    Math.max(8, container.clientWidth - menuWidth - 8)
-  )
+  const wasVisible = visible.value
+  topPx.value = Math.max(0, anchorBottom - containerRect.top + container.scrollTop)
+  leftPx.value = Math.max(0, anchorLeft - containerRect.left)
   visible.value = true
+
+  if (!wasVisible) {
+    const seq = ++openSeq
+    void nextTick(() => {
+      if (seq !== openSeq || !visible.value) return
+      dropdownRef.value?.show?.({ instant: true, takeFocus: false })
+      scrollSelectedItemIntoView()
+    })
+  }
 }
 
 function selectItem(item: SlashCommandItem) {
@@ -182,6 +270,63 @@ function selectItem(item: SlashCommandItem) {
   const len = replaceLength.value
   close()
   executeSlashCommand(props.editor, item, len)
+  if (item.kind === 'image') {
+    imageUrl.value = ''
+    imageAlt.value = ''
+    imageError.value = false
+    showImageForm.value = true
+    void nextTick(() => {
+      imageUrlInputRef.value?.focus?.()
+    })
+  }
+}
+
+function handleImageUrlInput(event: Event) {
+  const detailValue = (event as CustomEvent<{ value?: string }>).detail?.value
+  const targetValue = (event.target as { value?: string } | null)?.value
+  imageUrl.value = detailValue ?? targetValue ?? ''
+  if (imageError.value) imageError.value = false
+}
+
+function handleImageAltInput(event: Event) {
+  const detailValue = (event as CustomEvent<{ value?: string }>).detail?.value
+  const targetValue = (event.target as { value?: string } | null)?.value
+  imageAlt.value = detailValue ?? targetValue ?? ''
+}
+
+function closeImageForm() {
+  showImageForm.value = false
+  imageError.value = false
+  props.editor?.focus()
+}
+
+function submitImage() {
+  if (!props.editor || !props.interactive) return
+  const safe = sanitizeImageUrl(imageUrl.value)
+  if (!safe) {
+    imageError.value = true
+    return
+  }
+  props.editor.dispatchCommand(INSERT_IMAGE_COMMAND, {
+    src: safe,
+    alt: imageAlt.value.trim(),
+    width: null,
+    align: 'left'
+  })
+  showImageForm.value = false
+  imageError.value = false
+}
+
+function handleImageKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeImageForm()
+    return
+  }
+  if (event.key === 'Enter' && !event.isComposing && event.target === event.currentTarget) {
+    event.preventDefault()
+    submitImage()
+  }
 }
 
 let unregisters: Array<() => void> = []
@@ -252,6 +397,11 @@ watch(
   { immediate: true }
 )
 
+watch(selectedIndex, () => {
+  if (!visible.value) return
+  scrollSelectedItemIntoView()
+})
+
 watch(
   () => props.isComposing,
   composing => {
@@ -264,91 +414,134 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  openSeq += 1
+  dropdownRef.value?.hide?.({ instant: true })
   cleanupListeners()
+  itemElements.clear()
 })
 
 defineExpose({ close, syncSlashMenu })
 </script>
 
 <template>
-  <div
-    v-if="visible && filteredItems.length > 0"
-    class="iw-rte-slash-menu"
-    data-testid="slash-menu"
-    role="listbox"
-    aria-label="插入块命令菜单"
+  <web-ui-dropdown
+    ref="dropdownRef"
+    class="iw-rte-slash-dropdown"
+    trigger="none"
+    placement="bottom-start"
     :style="{ top: `${topPx}px`, left: `${leftPx}px` }"
-    @mousedown.prevent
+    data-testid="slash-menu"
+    aria-label="插入块命令菜单"
   >
-    <button
+    <span slot="trigger" class="iw-rte-slash-anchor" aria-hidden="true" />
+    <web-ui-dropdown-item
       v-for="(item, idx) in filteredItems"
       :key="item.id"
-      type="button"
-      role="option"
-      class="iw-rte-slash-item"
-      :class="{ 'is-selected': idx === selectedIndex }"
-      :aria-selected="idx === selectedIndex"
+      :ref="(el: unknown) => setItemRef(item.id, el)"
+      :active="idx === selectedIndex || undefined"
       :data-testid="`slash-item-${item.id}`"
       @mouseenter="selectedIndex = idx"
+      @mousedown.prevent
       @click="selectItem(item)"
     >
-      <span class="iw-rte-slash-label">{{ labelForItem(item) }}</span>
-      <span class="iw-rte-slash-hint">{{ hintForItem(item) }}</span>
-    </button>
-  </div>
+      <web-ui-icon slot="prefix" :icon="iconForItem(item)" :size="16" />
+      <span>{{ labelForItem(item) }}</span>
+      <span slot="suffix" class="iw-rte-slash-hint">{{ hintForItem(item) }}</span>
+    </web-ui-dropdown-item>
+  </web-ui-dropdown>
+
+  <form
+    v-if="showImageForm"
+    class="iw-rte-image-popover wui-no-select"
+    role="dialog"
+    aria-label="插入图片"
+    data-testid="slash-image-popover"
+    :style="{ top: `${topPx + 6}px`, left: `${leftPx}px` }"
+    @mousedown.stop
+    @submit.prevent="submitImage"
+  >
+    <div class="iw-rte-image-popover-title">插入图片</div>
+    <web-ui-input
+      ref="imageUrlInputRef"
+      variant="secondary"
+      :value="imageUrl"
+      :class="{ 'is-invalid': imageError }"
+      placeholder="输入图片 URL 或 data:image/..."
+      aria-label="图片地址"
+      @input="handleImageUrlInput"
+      @keydown="handleImageKeydown"
+    />
+    <web-ui-input
+      variant="secondary"
+      :value="imageAlt"
+      placeholder="可选：图片说明（alt）"
+      aria-label="图片说明"
+      @input="handleImageAltInput"
+      @keydown="handleImageKeydown"
+    />
+    <div v-if="imageError" class="iw-rte-image-popover-error">请输入有效的 http(s) 图片地址</div>
+    <div class="iw-rte-image-popover-actions">
+      <web-ui-button variant="ghost" size="28" @click="closeImageForm">取消</web-ui-button>
+      <web-ui-button variant="primary" size="28" @click="submitImage">插入</web-ui-button>
+    </div>
+  </form>
 </template>
 
 <style scoped>
-.iw-rte-slash-menu {
+.iw-rte-slash-dropdown {
+  --wui-overlay-min-width: 248px;
+  --wui-dropdown-max-height: 280px;
   position: absolute;
   z-index: 45;
-
-  overflow-y: auto;
-
-  width: 240px;
-  max-height: 280px;
-  padding: 6px;
-  border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.24));
-  border-radius: 8px;
-
-  color: var(--wui-color-text, inherit);
-
-  background: var(--wui-color-surface, var(--wui-color-surface, #fff));
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.16);
 }
 
-.iw-rte-slash-item {
-  cursor: pointer;
-
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-
-  width: 100%;
-  padding: 6.4px 8px;
-  border: none;
-  border-radius: 6px;
-
-  font-size: 13px;
-  color: inherit;
-  text-align: left;
-
-  background: transparent;
-}
-
-.iw-rte-slash-item.is-selected,
-.iw-rte-slash-item:hover {
-  background: color-mix(in srgb, var(--wui-color-accent, #3b82f6) 14%, transparent);
-}
-
-.iw-rte-slash-label {
-  font-weight: 500;
+.iw-rte-slash-anchor {
+  pointer-events: none;
+  display: block;
+  width: 0;
+  height: 0;
 }
 
 .iw-rte-slash-hint {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  color: var(--wui-color-text-secondary, #6b7280);
+  font-size: var(--wui-font-size-caption, 12px);
+}
+
+.iw-rte-image-popover {
+  --wui-control-size: 32px;
+  --wui-input-width: 100%;
+  position: absolute;
+  z-index: 50;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  width: 296px;
+  padding: 12px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: 16px;
+
+  color: var(--wui-color-text);
+
+  background: var(--wui-color-surface-overlay, var(--wui-color-surface, #fff));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+}
+
+.iw-rte-image-popover-title {
+  font-size: var(--wui-font-size-readout, 13px);
+  font-weight: 600;
+}
+
+.iw-rte-image-popover-error {
+  font-size: var(--wui-font-size-caption, 12px);
+  color: var(--wui-color-danger-tint, var(--wui-color-danger));
+}
+
+.iw-rte-image-popover-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 </style>

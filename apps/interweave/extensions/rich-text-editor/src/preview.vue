@@ -8,6 +8,7 @@ import BlockGutter from './components/BlockGutter.vue'
 import FloatingStatusPill from './components/FloatingStatusPill.vue'
 import FloatingToolbar from './components/FloatingToolbar.vue'
 import SlashCommandMenu from './components/SlashCommandMenu.vue'
+import TableControls from './components/TableControls.vue'
 import WebComponentEditPopover from './components/WebComponentEditPopover.vue'
 import { useDocumentSave, type DocumentErrorCode } from './composables/use-document-save'
 import { updateWebComponentBlock } from './editor/block-ops'
@@ -307,6 +308,7 @@ defineExpose({
           ref="editorRootRef"
           class="iw-rte-editor"
           data-testid="rich-text-editor-surface"
+          :contenteditable="doc.isInteractive.value ? 'true' : 'false'"
           role="textbox"
           aria-multiline="true"
           :aria-label="editorAriaLabel"
@@ -325,6 +327,12 @@ defineExpose({
         :scroll-container="scrollContainerRef"
         :interactive="doc.isInteractive.value"
         :session-seq="dndSessionSeq"
+      />
+
+      <TableControls
+        :editor="editorRef"
+        :scroll-container="scrollContainerRef"
+        :interactive="doc.isInteractive.value"
       />
 
       <FloatingToolbar
@@ -412,7 +420,7 @@ defineExpose({
   box-sizing: border-box;
   width: 100%;
   min-height: 100%;
-  padding: 24px 48px 64px;
+  padding: 24px 48px 64px 84px;
 }
 
 .iw-rte-editor-wrap {
@@ -648,5 +656,151 @@ defineExpose({
 
 .iw-rte-editor :deep(.iw-rte-web-component-wrapper) {
   margin: 8px 0;
+}
+
+.iw-rte-editor :deep(.iw-rte-image-block) {
+  display: flex;
+  justify-content: flex-start;
+  margin: 14px 0;
+}
+
+.iw-rte-editor :deep(.iw-rte-image-block[data-align='center']) {
+  justify-content: center;
+}
+
+.iw-rte-editor :deep(.iw-rte-image-block[data-align='right']) {
+  justify-content: flex-end;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-frame) {
+  position: relative;
+
+  display: inline-block;
+
+  max-width: 100%;
+  border-radius: 8px;
+
+  line-height: 0;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-frame[data-selected]),
+.iw-rte-editor :deep(.iw-rte-img-frame[data-resizing]) {
+  outline: 2px solid var(--wui-color-accent, #0088fe);
+  outline-offset: 2px;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-el) {
+  user-select: none;
+
+  display: block;
+
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-handle) {
+  cursor: ew-resize;
+
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+
+  width: 6px;
+  height: 36%;
+  min-height: 24px;
+  max-height: 56px;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 9999px;
+
+  opacity: 0;
+  background: rgb(0 0 0 / 0.52);
+
+  transition: opacity 140ms ease;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-handle-left) {
+  left: 6px;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-handle-right) {
+  right: 6px;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-frame:hover .iw-rte-img-handle),
+.iw-rte-editor :deep(.iw-rte-img-frame[data-selected] .iw-rte-img-handle),
+.iw-rte-editor :deep(.iw-rte-img-frame[data-resizing] .iw-rte-img-handle) {
+  opacity: 1;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-toolbar) {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 20;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+
+  width: max-content;
+  max-width: min(92vw, 420px);
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+
+  color: #f8fafc;
+  white-space: nowrap;
+
+  opacity: 0;
+  background: rgb(24 24 27 / 0.84);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.24);
+
+  transition: opacity 140ms ease;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-frame:hover .iw-rte-img-toolbar),
+.iw-rte-editor :deep(.iw-rte-img-frame[data-selected] .iw-rte-img-toolbar) {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-btn) {
+  cursor: pointer;
+
+  padding: 4px 8px;
+  border: none;
+  border-radius: 9999px;
+
+  font-size: 12px;
+  line-height: 1;
+  color: inherit;
+  white-space: nowrap;
+
+  background: transparent;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-btn:hover) {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.iw-rte-editor :deep(.iw-rte-img-btn[data-active='true']) {
+  color: #fff;
+  background: var(--wui-color-accent, #0088fe);
+}
+
+.iw-rte-editor :deep(.iw-rte-img-btn[data-danger='true']) {
+  color: #ff6b6b;
+}
+
+.iw-rte-editor :deep(.iw-rte-img-sep) {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: rgb(255 255 255 / 0.2);
 }
 </style>

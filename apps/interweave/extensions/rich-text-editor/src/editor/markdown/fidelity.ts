@@ -1,5 +1,11 @@
+import { sanitizeImageUrl } from '../nodes/image-node'
 import { getWebComponentDefinition } from '../nodes/web-component-node'
-import { isForbiddenAttributeName, isValidCustomElementTag, sanitizeComponentAttributes } from '../security'
+import {
+  isForbiddenAttributeName,
+  isValidCustomElementTag,
+  sanitizeComponentAttributes,
+  unescapeHtmlAttr
+} from '../security'
 
 export type LossySyntaxKind =
   | 'frontmatter'
@@ -42,6 +48,28 @@ const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 const AUTOLINK_RE = /<(?:https?:\/\/[^\s<>]+|[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)>/g
 const TABLE_ROW_RE = /^\s*\|.*\|\s*$/
 const TABLE_DIVIDER_CELL_RE = /^:?-{1,}:?$/
+const SUPPORTED_MD_IMAGE_LINE_RE = /^!\[[^\]]*\]\(([^)\s]+)\)$/
+const SUPPORTED_HTML_IMAGE_LINE_RE = /^<img\s+([^>]*?)\s*\/?>$/i
+const SUPPORTED_HTML_IMAGE_ATTRS = new Set(['src', 'alt', 'width', 'data-align', 'align'])
+
+/**
+ * Standalone images represented losslessly by ImageNode: `![alt](src)` (no title) or a bare
+ * `<img>` tag with only supported attributes. Inline images and reference-style images remain lossy.
+ */
+function isSupportedStandaloneImageLine(strippedLine: string): boolean {
+  const line = strippedLine.trimEnd()
+  if (!line || line !== line.trimStart()) return false
+  const mdMatch = SUPPORTED_MD_IMAGE_LINE_RE.exec(line)
+  if (mdMatch) {
+    return sanitizeImageUrl(mdMatch[1]) !== null
+  }
+  const htmlMatch = SUPPORTED_HTML_IMAGE_LINE_RE.exec(line)
+  if (!htmlMatch) return false
+  const attrs = parseHtmlAttributes(htmlMatch[1] ?? '')
+  const keys = Object.keys(attrs)
+  if (keys.some(key => !SUPPORTED_HTML_IMAGE_ATTRS.has(key))) return false
+  return sanitizeImageUrl(unescapeHtmlAttr(attrs.src ?? '')) !== null
+}
 
 export function hasUnescapedPipe(line: string): boolean {
   for (let i = 0; i < line.length; i++) {
@@ -391,6 +419,7 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
 
     // Inline checks on code-stripped line
     const stripped = stripInlineCodeSpans(rawLine)
+    const supportedStandaloneImage = isSupportedStandaloneImageLine(stripped)
 
     // Table <br>
     if (isTableRow) {
@@ -406,10 +435,12 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
       addFinding('html_comment', commentMatches.length)
     }
 
-    // Images
-    const imageMatches = stripped.match(IMAGE_RE)
-    if (imageMatches) {
-      addFinding('image', imageMatches.length)
+    // Images (standalone Markdown/HTML images are represented by ImageNode and round-trip losslessly)
+    if (!supportedStandaloneImage) {
+      const imageMatches = stripped.match(IMAGE_RE)
+      if (imageMatches) {
+        addFinding('image', imageMatches.length)
+      }
     }
 
     // Footnote references
@@ -430,11 +461,12 @@ export function detectLossyMarkdown(markdown: string): FidelityReport {
       addFinding('autolink', autolinkMatches.length)
     }
 
-    // Raw HTML tags (excluding already-counted autolinks, comments, and table <br>)
+    // Raw HTML tags (excluding already-counted autolinks, comments, table <br>, and supported <img>)
     const withoutCommentsAndAutolinks = stripped
       .replace(HTML_COMMENT_RE, '')
       .replace(AUTOLINK_RE, '')
       .replace(isTableRow ? TABLE_BR_RE : /$^/, '')
+      .replace(supportedStandaloneImage ? SUPPORTED_HTML_IMAGE_LINE_RE : /$^/, '')
     const rawHtmlMatches = withoutCommentsAndAutolinks.match(INLINE_HTML_TAG_RE)
     if (rawHtmlMatches) {
       addFinding('raw_html', rawHtmlMatches.length)
