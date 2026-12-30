@@ -24,6 +24,7 @@ type ProxyFunc func(*http.Request) (*url.URL, error)
 // ServiceOptions 配置扩展生命周期 Service。
 type ServiceOptions struct {
 	BuiltinManifestFS    fs.FS
+	BuiltinAssetsFS      fs.FS
 	UserDir              string
 	EventEmitter         EventEmitter
 	ReleasesRepository   string
@@ -39,6 +40,7 @@ type ServiceOptions struct {
 type Service struct {
 	mu                sync.RWMutex
 	builtinManifestFS fs.FS
+	builtinAssetsFS   fs.FS
 	userDir           string
 	emitter           EventEmitter
 	revision          uint64
@@ -51,7 +53,7 @@ type Service struct {
 // NewService 初始化扩展生命周期 Service，清理遗留临时文件并加载内置与第三方扩展。
 func NewService(opts ServiceOptions) *Service {
 	cleanupStaleStateTemps(opts.UserDir)
-	discovered, catalog := discoverExtensions(opts.BuiltinManifestFS, opts.UserDir)
+	discovered, catalog := discoverExtensions(opts.BuiltinManifestFS, opts.BuiltinAssetsFS, opts.UserDir)
 	goos := strings.TrimSpace(opts.GOOS)
 	if goos == "" {
 		goos = runtime.GOOS
@@ -62,6 +64,7 @@ func NewService(opts ServiceOptions) *Service {
 	}
 	return &Service{
 		builtinManifestFS: opts.BuiltinManifestFS,
+		builtinAssetsFS:   opts.BuiltinAssetsFS,
 		userDir:           opts.UserDir,
 		emitter:           opts.EventEmitter,
 		states:            discovered,
@@ -178,6 +181,7 @@ func (s *Service) Uninstall(id string) error {
 				Source:    SourceBuiltin,
 				Installed: false,
 				Enabled:   false,
+				SizeBytes: fsSubdirSizeBytes(s.builtinAssetsFS, id),
 			}
 		} else {
 			delete(s.states, id)

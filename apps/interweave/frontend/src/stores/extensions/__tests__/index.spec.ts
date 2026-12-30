@@ -44,7 +44,7 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
     updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
-    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    chooseExtensionPackages: vi.fn<(...args: any[]) => any>(async () => []),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
     readResourceText: vi.fn<(...args: any[]) => any>(),
@@ -64,17 +64,17 @@ describe('extractNormalizedExtension & resolvePreviewExtension & resolveExtensio
   })
 
   it('ignores uninstalled or disabled extensions and non-matching file types', () => {
-    const disabledList = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: false })]
+    const disabledList = [makeExt({ id: 'builtin.text-editor', installed: true, enabled: false })]
     expect(resolvePreviewExtension(disabledList, '/a/note.txt')).toBeNull()
 
-    const uninstalledList = [makeExt({ id: 'builtin.document-editor', installed: false, enabled: true })]
+    const uninstalledList = [makeExt({ id: 'builtin.text-editor', installed: false, enabled: true })]
     expect(resolvePreviewExtension(uninstalledList, '/a/note.txt')).toBeNull()
 
-    const enabledList = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })]
+    const enabledList = [makeExt({ id: 'builtin.text-editor', installed: true, enabled: true })]
     expect(resolvePreviewExtension(enabledList, '/a/app.ts')).toBeNull()
     expect(resolvePreviewExtension(enabledList, '/a/readme.md')).toBeNull()
-    expect(resolvePreviewExtension(enabledList, '/a/note.TXT')?.extension.manifest.id).toBe('builtin.document-editor')
-    expect(resolvePreviewExtension(enabledList, '/a/app.log')?.extension.manifest.id).toBe('builtin.document-editor')
+    expect(resolvePreviewExtension(enabledList, '/a/note.TXT')?.extension.manifest.id).toBe('builtin.text-editor')
+    expect(resolvePreviewExtension(enabledList, '/a/app.log')?.extension.manifest.id).toBe('builtin.text-editor')
   })
 
   it('prefers third-party over builtin, then lexicographical id', () => {
@@ -124,7 +124,7 @@ describe('useExtensionsStore', () => {
 
   it('loads extensions, toggles enabled state, and applies monotonic events', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
-    const items = [makeExt({ id: 'builtin.document-editor', installed: true, enabled: false })]
+    const items = [makeExt({ id: 'builtin.text-editor', installed: true, enabled: false })]
     const setEnabledMock = vi.fn<(...args: any[]) => any>(async () => {})
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => items.map(i => ({ ...i }))),
@@ -145,19 +145,19 @@ describe('useExtensionsStore', () => {
     expect(store.items).toHaveLength(1)
     expect(store.items[0]?.enabled).toBe(false)
 
-    await store.setEnabled('builtin.document-editor', true)
-    expect(setEnabledMock).toHaveBeenCalledWith('builtin.document-editor', true)
+    await store.setEnabled('builtin.text-editor', true)
+    expect(setEnabledMock).toHaveBeenCalledWith('builtin.text-editor', true)
     expect(store.items[0]?.enabled).toBe(true)
 
     // 较新 revision 生效，较旧 revision 被忽略
     listenerBox.current?.({
       action: 'enabled',
       revision: 5,
-      payload: { id: 'builtin.document-editor', enabled: false }
+      payload: { id: 'builtin.text-editor', enabled: false }
     })
     expect(store.items[0]?.enabled).toBe(false)
 
-    listenerBox.current?.({ action: 'enabled', revision: 3, payload: { id: 'builtin.document-editor', enabled: true } })
+    listenerBox.current?.({ action: 'enabled', revision: 3, payload: { id: 'builtin.text-editor', enabled: true } })
     expect(store.items[0]?.enabled).toBe(false)
 
     unbind()
@@ -165,8 +165,8 @@ describe('useExtensionsStore', () => {
 
   it('tracks builtin install progress, ignores late progress events, and deduplicates local installed asset bump', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
-    const uninstalledExt = makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })
-    const installedExt = makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })
+    const uninstalledExt = makeExt({ id: 'builtin.text-editor', installed: false, enabled: false })
+    const installedExt = makeExt({ id: 'builtin.text-editor', installed: true, enabled: true })
     let backendList: ExtensionState[] = [uninstalledExt]
 
     let resolveInstall: ((val: ExtensionState) => void) | null = null
@@ -200,21 +200,21 @@ describe('useExtensionsStore', () => {
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 100, total: 1000, percent: 10 }
+      payload: { id: 'builtin.text-editor', downloaded: 100, total: 1000, percent: 10 }
     })
-    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+    expect(store.installingProgressMap['builtin.text-editor']).toBeUndefined()
 
     // 开始安装：进入 installingIds，实时进度事件生效
-    const installPromise = store.installBuiltin('builtin.document-editor')
-    expect(store.installingIds.has('builtin.document-editor')).toBe(true)
+    const installPromise = store.installBuiltin('builtin.text-editor')
+    expect(store.installingIds.has('builtin.text-editor')).toBe(true)
 
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 512, total: 1024, percent: 50 }
+      payload: { id: 'builtin.text-editor', downloaded: 512, total: 1024, percent: 50 }
     })
-    expect(store.installingProgressMap['builtin.document-editor']).toEqual({
-      id: 'builtin.document-editor',
+    expect(store.installingProgressMap['builtin.text-editor']).toEqual({
+      id: 'builtin.text-editor',
       downloaded: 512,
       total: 1024,
       percent: 50
@@ -225,48 +225,48 @@ describe('useExtensionsStore', () => {
     resolveInstall!(installedExt)
     await installPromise
 
-    expect(store.installingIds.has('builtin.document-editor')).toBe(false)
-    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+    expect(store.installingIds.has('builtin.text-editor')).toBe(false)
+    expect(store.installingProgressMap['builtin.text-editor']).toBeUndefined()
     expect(store.installedExtensions).toHaveLength(1)
     expect(store.uninstalledExtensions).toHaveLength(0)
-    const versionAfterLocal = store.assetVersionMap['builtin.document-editor']
+    const versionAfterLocal = store.assetVersionMap['builtin.text-editor']
     expect(versionAfterLocal).toBeTruthy()
 
     // 安装完成后晚到的 install_progress 事件不得复活进度条
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 1024, total: 1024, percent: 100 }
+      payload: { id: 'builtin.text-editor', downloaded: 1024, total: 1024, percent: 100 }
     })
-    expect(store.installingProgressMap['builtin.document-editor']).toBeUndefined()
+    expect(store.installingProgressMap['builtin.text-editor']).toBeUndefined()
 
     // 同一次本地安装紧随其后的 installed 事件不得二次递增资产版本
     listenerBox.current?.({
       action: 'installed',
       revision: 12,
-      payload: { id: 'builtin.document-editor', installed: true, enabled: true }
+      payload: { id: 'builtin.text-editor', installed: true, enabled: true }
     })
     await Promise.resolve()
     await Promise.resolve()
-    expect(store.assetVersionMap['builtin.document-editor']).toBe(versionAfterLocal)
+    expect(store.assetVersionMap['builtin.text-editor']).toBe(versionAfterLocal)
 
     // 外部窗口触发的 installed 事件应递增资产版本
     listenerBox.current?.({
       action: 'installed',
       revision: 13,
-      payload: { id: 'builtin.document-editor', installed: true, enabled: true }
+      payload: { id: 'builtin.text-editor', installed: true, enabled: true }
     })
     await Promise.resolve()
     await Promise.resolve()
-    expect(store.assetVersionMap['builtin.document-editor']).not.toBe(versionAfterLocal)
+    expect(store.assetVersionMap['builtin.text-editor']).not.toBe(versionAfterLocal)
 
     unbind()
   })
 
   it('uninstall refreshes list without bumping assetVersionMap or clearing dirtyExtensionIds', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
-    const installedExt = makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })
-    const uninstalledExt = makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })
+    const installedExt = makeExt({ id: 'builtin.text-editor', installed: true, enabled: true })
+    const uninstalledExt = makeExt({ id: 'builtin.text-editor', installed: false, enabled: false })
     let backendList: ExtensionState[] = [installedExt]
 
     const uninstallMock = vi.fn<ExtensionsRuntime['uninstall']>(async () => {
@@ -290,12 +290,12 @@ describe('useExtensionsStore', () => {
     const unbind = store.bindEvents()
     await store.ensureLoaded()
 
-    store.markExtensionDirty('builtin.document-editor', true)
-    const versionBefore = store.assetVersionMap['builtin.document-editor']
+    store.markExtensionDirty('builtin.text-editor', true)
+    const versionBefore = store.assetVersionMap['builtin.text-editor']
 
-    await store.uninstall('builtin.document-editor')
-    expect(uninstallMock).toHaveBeenCalledWith('builtin.document-editor')
-    expect(store.uninstallingIds.has('builtin.document-editor')).toBe(false)
+    await store.uninstall('builtin.text-editor')
+    expect(uninstallMock).toHaveBeenCalledWith('builtin.text-editor')
+    expect(store.uninstallingIds.has('builtin.text-editor')).toBe(false)
     expect(store.items[0]?.installed).toBe(false)
     expect(store.items[0]?.enabled).toBe(false)
 
@@ -304,13 +304,13 @@ describe('useExtensionsStore', () => {
     listenerBox.current?.({
       action: 'uninstalled',
       revision: 25,
-      payload: { id: 'builtin.document-editor', source: 'builtin' }
+      payload: { id: 'builtin.text-editor', source: 'builtin' }
     })
     await Promise.resolve()
     await Promise.resolve()
     expect(listMock).toHaveBeenCalledTimes(listCallsBeforeEvent + 1)
-    expect(store.isExtensionDirty('builtin.document-editor')).toBe(true)
-    expect(store.assetVersionMap['builtin.document-editor']).toBe(versionBefore)
+    expect(store.isExtensionDirty('builtin.text-editor')).toBe(true)
+    expect(store.assetVersionMap['builtin.text-editor']).toBe(versionBefore)
 
     unbind()
   })
@@ -340,12 +340,12 @@ describe('useExtensionsStore', () => {
     const second = store.refresh()
 
     // 第二次请求先返回（新状态：已安装）
-    resolveSecond!([makeExt({ id: 'builtin.document-editor', installed: true, enabled: true })])
+    resolveSecond!([makeExt({ id: 'builtin.text-editor', installed: true, enabled: true })])
     await second
     expect(store.items[0]?.installed).toBe(true)
 
     // 第一次请求后返回（旧状态：未安装）必须被丢弃
-    resolveFirst!([makeExt({ id: 'builtin.document-editor', installed: false, enabled: false })])
+    resolveFirst!([makeExt({ id: 'builtin.text-editor', installed: false, enabled: false })])
     await first
     expect(store.items[0]?.installed).toBe(true)
   })
@@ -521,13 +521,13 @@ describe('useExtensionsStore', () => {
   it('tracks available updates with equality guard, pairs update progress by phase, and clears on updated/uninstalled', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
     const v1 = makeExt({
-      id: 'builtin.document-editor',
+      id: 'builtin.text-editor',
       source: 'builtin',
       installed: true,
       enabled: false,
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.1.0',
         description: 'desc',
@@ -535,13 +535,13 @@ describe('useExtensionsStore', () => {
       }
     })
     const v2 = makeExt({
-      id: 'builtin.document-editor',
+      id: 'builtin.text-editor',
       source: 'builtin',
       installed: true,
       enabled: false,
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.2.0',
         description: 'desc',
@@ -587,7 +587,7 @@ describe('useExtensionsStore', () => {
     expect(checkUpdates).toHaveBeenCalledTimes(1)
     resolveCheck([
       {
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         currentVersion: '0.1.0',
         latestVersion: '0.2.0',
         hasUpdate: true,
@@ -602,38 +602,38 @@ describe('useExtensionsStore', () => {
       }
     ])
     await Promise.all([p1, p2])
-    expect(store.hasAvailableUpdate('builtin.document-editor')).toBe(true)
+    expect(store.hasAvailableUpdate('builtin.text-editor')).toBe(true)
     expect(store.hasAvailableUpdate('builtin.other')).toBe(false)
 
     // 更新中：phase='update' 进度即使在已安装态下也不能被丢弃；phase='install' 尾包必须被忽略
-    const updatePromise = store.updateBuiltin('builtin.document-editor')
+    const updatePromise = store.updateBuiltin('builtin.text-editor')
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 50, total: 100, percent: 50, phase: 'update' }
+      payload: { id: 'builtin.text-editor', downloaded: 50, total: 100, percent: 50, phase: 'update' }
     })
-    expect(store.installingProgressMap['builtin.document-editor']?.percent).toBe(50)
+    expect(store.installingProgressMap['builtin.text-editor']?.percent).toBe(50)
 
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 99, total: 100, percent: 99, phase: 'install' }
+      payload: { id: 'builtin.text-editor', downloaded: 99, total: 100, percent: 99, phase: 'install' }
     })
-    expect(store.installingProgressMap['builtin.document-editor']?.percent).toBe(50)
+    expect(store.installingProgressMap['builtin.text-editor']?.percent).toBe(50)
 
     resolveUpdate({ extension: v2, updated: true, previousVersion: '0.1.0' })
     const res = await updatePromise
     expect(res.updated).toBe(true)
-    expect(store.hasAvailableUpdate('builtin.document-editor')).toBe(false)
+    expect(store.hasAvailableUpdate('builtin.text-editor')).toBe(false)
     expect(store.items[0]?.manifest.version).toBe('0.2.0')
     expect(store.items[0]?.enabled).toBe(false)
-    expect(store.assetVersionMap['builtin.document-editor']).toBeTruthy()
-    expect(store.updatingIds.has('builtin.document-editor')).toBe(false)
+    expect(store.assetVersionMap['builtin.text-editor']).toBeTruthy()
+    expect(store.updatingIds.has('builtin.text-editor')).toBe(false)
 
     // 外部 updated 事件清理 availableUpdates
     store.availableUpdates = {
-      'builtin.document-editor': {
-        id: 'builtin.document-editor',
+      'builtin.text-editor': {
+        id: 'builtin.text-editor',
         currentVersion: '0.2.0',
         latestVersion: '0.3.0',
         hasUpdate: true
@@ -642,15 +642,15 @@ describe('useExtensionsStore', () => {
     listenerBox.current?.({
       action: 'updated',
       revision: 30,
-      payload: { id: 'builtin.document-editor', version: '0.3.0' }
+      payload: { id: 'builtin.text-editor', version: '0.3.0' }
     })
     await Promise.resolve()
-    expect(store.hasAvailableUpdate('builtin.document-editor')).toBe(false)
+    expect(store.hasAvailableUpdate('builtin.text-editor')).toBe(false)
 
     // uninstalled 事件清理 availableUpdates
     store.availableUpdates = {
-      'builtin.document-editor': {
-        id: 'builtin.document-editor',
+      'builtin.text-editor': {
+        id: 'builtin.text-editor',
         currentVersion: '0.2.0',
         latestVersion: '0.3.0',
         hasUpdate: true
@@ -659,10 +659,10 @@ describe('useExtensionsStore', () => {
     listenerBox.current?.({
       action: 'uninstalled',
       revision: 31,
-      payload: { id: 'builtin.document-editor', source: 'builtin' }
+      payload: { id: 'builtin.text-editor', source: 'builtin' }
     })
     await Promise.resolve()
-    expect(store.hasAvailableUpdate('builtin.document-editor')).toBe(false)
+    expect(store.hasAvailableUpdate('builtin.text-editor')).toBe(false)
 
     unbind()
   })
@@ -670,13 +670,13 @@ describe('useExtensionsStore', () => {
   it('bypasses inflight check on force=true, dedupes local updated event, and does not suppress external events on updated=false', async () => {
     const listenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
     const v1 = makeExt({
-      id: 'builtin.document-editor',
+      id: 'builtin.text-editor',
       source: 'builtin',
       installed: true,
       enabled: true,
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.1.0',
         description: 'desc',
@@ -685,7 +685,7 @@ describe('useExtensionsStore', () => {
     })
     const v2 = makeExt({
       ...v1,
-      id: 'builtin.document-editor',
+      id: 'builtin.text-editor',
       manifest: { ...v1.manifest, version: '0.2.0' }
     })
 
@@ -722,37 +722,37 @@ describe('useExtensionsStore', () => {
     const p1 = store.checkUpdates()
     const p2 = store.checkUpdates({ force: true })
     expect(checkUpdates).toHaveBeenCalledTimes(2)
-    resolvers[1]!([{ id: 'builtin.document-editor', currentVersion: '0.1.0', latestVersion: '0.2.0', hasUpdate: true }])
+    resolvers[1]!([{ id: 'builtin.text-editor', currentVersion: '0.1.0', latestVersion: '0.2.0', hasUpdate: true }])
     await p2
     resolvers[0]!([])
     await p1
-    expect(store.hasAvailableUpdate('builtin.document-editor')).toBe(true)
+    expect(store.hasAvailableUpdate('builtin.text-editor')).toBe(true)
 
     // updated=false 不递增 assetVersionMap，且不会抑制随后到达的外部 updated 事件
-    await store.updateBuiltin('builtin.document-editor')
-    expect(store.assetVersionMap['builtin.document-editor']).toBeUndefined()
+    await store.updateBuiltin('builtin.text-editor')
+    expect(store.assetVersionMap['builtin.text-editor']).toBeUndefined()
     listenerBox.current?.({
       action: 'updated',
       revision: 10,
-      payload: { id: 'builtin.document-editor', version: '0.2.0' }
+      payload: { id: 'builtin.text-editor', version: '0.2.0' }
     })
     await Promise.resolve()
     await Promise.resolve()
-    expect(store.assetVersionMap['builtin.document-editor']).toBeTruthy()
+    expect(store.assetVersionMap['builtin.text-editor']).toBeTruthy()
 
     // 本地 updated=true 后紧随的同 id updated 事件会被去重，不重复 bump
-    const beforeLocal = store.assetVersionMap['builtin.document-editor']
-    await store.updateBuiltin('builtin.document-editor')
-    const afterLocal = store.assetVersionMap['builtin.document-editor']
+    const beforeLocal = store.assetVersionMap['builtin.text-editor']
+    await store.updateBuiltin('builtin.text-editor')
+    const afterLocal = store.assetVersionMap['builtin.text-editor']
     expect(afterLocal).not.toBe(beforeLocal)
     listenerBox.current?.({
       action: 'updated',
       revision: 11,
-      payload: { id: 'builtin.document-editor', version: '0.2.0' }
+      payload: { id: 'builtin.text-editor', version: '0.2.0' }
     })
     await Promise.resolve()
     await Promise.resolve()
-    expect(store.assetVersionMap['builtin.document-editor']).toBe(afterLocal)
+    expect(store.assetVersionMap['builtin.text-editor']).toBe(afterLocal)
 
     unbind()
   })

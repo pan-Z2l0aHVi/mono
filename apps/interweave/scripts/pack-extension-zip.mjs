@@ -146,6 +146,28 @@ export function packExtensionZip({ extensionDir, outDir, platform = '' }) {
       fs.copyFileSync(item.full, target)
     }
 
+    if (typeof manifest.logo === 'string') {
+      const rawLogo = manifest.logo.trim()
+      if (rawLogo && !/^(?:https?:|data:)/i.test(rawLogo)) {
+        const cleanLogo = rawLogo.replace(/^\.\/+/, '')
+        if (
+          !cleanLogo ||
+          cleanLogo.startsWith('/') ||
+          cleanLogo.includes('\\') ||
+          cleanLogo.split('/').some(seg => !seg || seg === '.' || seg === '..')
+        ) {
+          throw new Error(`Invalid manifest.logo path: ${manifest.logo}`)
+        }
+        const srcLogo = path.join(absExtDir, cleanLogo)
+        if (!fs.existsSync(srcLogo)) {
+          throw new Error(`Missing manifest.logo file: ${srcLogo}`)
+        }
+        const dstLogo = path.join(stageDir, cleanLogo)
+        fs.mkdirSync(path.dirname(dstLogo), { recursive: true })
+        fs.copyFileSync(srcLogo, dstLogo)
+      }
+    }
+
     const hasBackend = Boolean(manifest.backend && typeof manifest.backend.entry === 'string' && manifest.backend.entry)
     let binRelPath = ''
     if (hasBackend) {

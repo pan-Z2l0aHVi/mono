@@ -10,7 +10,6 @@ import { useExtensionsStore } from '@/stores/extensions'
 
 import codeEditorManifest from '../../../../../extensions/code-editor/manifest.json'
 import richTextEditorManifest from '../../../../../extensions/rich-text-editor/manifest.json'
-import textEditorManifest from '../../../../../extensions/text-editor/manifest.json'
 
 const { mockCanGoBack, mockCanGoForward } = vi.hoisted(() => ({
   mockCanGoBack: { value: false },
@@ -67,7 +66,7 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
     updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
-    chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
+    chooseExtensionPackages: vi.fn<(...args: any[]) => any>(async () => []),
     importPackage: vi.fn<(...args: any[]) => any>(),
     invoke: vi.fn<(...args: any[]) => any>(),
     readResourceText: vi.fn<(...args: any[]) => any>(),
@@ -110,7 +109,7 @@ describe('ExtensionsPage (/extensions)', () => {
       {
         manifest: {
           schemaVersion: 1,
-          id: 'builtin.document-editor',
+          id: 'builtin.text-editor',
           name: '纯文本编辑',
           version: '0.2.0',
           description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log',
@@ -136,11 +135,11 @@ describe('ExtensionsPage (/extensions)', () => {
         enabled: false
       }
     ]
-    const chooseExtensionPackage = vi.fn<() => Promise<string | null>>(async () => null)
+    const chooseExtensionPackages = vi.fn<() => Promise<string[]>>(async () => [])
     const importPackage = vi.fn<ExtensionsRuntime['importPackage']>()
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => items),
-      chooseExtensionPackage,
+      chooseExtensionPackages,
       importPackage
     })
 
@@ -194,7 +193,7 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(importBtn?.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
     importBtn?.click()
     await flush()
-    expect(chooseExtensionPackage).toHaveBeenCalledTimes(1)
+    expect(chooseExtensionPackages).toHaveBeenCalledTimes(1)
     expect(importPackage).not.toHaveBeenCalled()
     expect(successSpy).not.toHaveBeenCalled()
     expect(errorSpy).not.toHaveBeenCalled()
@@ -233,7 +232,7 @@ describe('ExtensionsPage (/extensions)', () => {
     const installedSummary = installedCard.querySelector('[data-extension-summary]')!
     expect(installedSummary.className).toContain('truncate')
     expect(installedCard.querySelector('[data-extension-logo]')?.getAttribute('src')).toBe(
-      '/extensions-assets/builtin.document-editor/logo.svg'
+      '/extensions-assets/builtin.text-editor/logo.svg'
     )
     expect(installedCard.querySelector('[data-extension-source]')).toBeNull()
     expect(installedCard.querySelector('[data-extension-connectivity]')).toBeNull()
@@ -279,7 +278,7 @@ describe('ExtensionsPage (/extensions)', () => {
     const uninstalledExt: ExtensionState = {
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.2.0',
         description: '纯文本编辑扩展',
@@ -356,7 +355,7 @@ describe('ExtensionsPage (/extensions)', () => {
     listenerBox.current?.({
       action: 'install_progress',
       revision: 0,
-      payload: { id: 'builtin.document-editor', downloaded: 512 * 1024, total: 1024 * 1024, percent: 50 }
+      payload: { id: 'builtin.text-editor', downloaded: 512 * 1024, total: 1024 * 1024, percent: 50 }
     })
     await nextTick()
     expect(container.querySelector('[data-extension-install-progress]')?.textContent).toContain('0.5 / 1.0 MB')
@@ -366,7 +365,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     expect(successSpy).toHaveBeenCalledWith('已安装「纯文本编辑」')
     expect(container.querySelector('[data-extension-available-card]')).toBeNull()
-    const installedCard = container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')
+    const installedCard = container.querySelector('[data-extension-card][data-extension-id="builtin.text-editor"]')
     expect(installedCard).not.toBeNull()
     expect(installedCard?.querySelector('[data-extension-uninstall-button]')?.textContent?.trim()).toBe('卸载')
 
@@ -378,7 +377,7 @@ describe('ExtensionsPage (/extensions)', () => {
     const builtinInstalled: ExtensionState = {
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.2.0',
         description: '纯文本编辑',
@@ -404,7 +403,7 @@ describe('ExtensionsPage (/extensions)', () => {
     let backendList: ExtensionState[] = [builtinInstalled, thirdInstalled]
 
     const uninstallMock = vi.fn<ExtensionsRuntime['uninstall']>(async id => {
-      if (id === 'builtin.document-editor') {
+      if (id === 'builtin.text-editor') {
         backendList = backendList.map(item =>
           item.manifest.id === id ? { ...item, installed: false, enabled: false } : item
         )
@@ -438,17 +437,17 @@ describe('ExtensionsPage (/extensions)', () => {
     await flush()
 
     // 1. 点击卡片「卸载」按钮卸载内置扩展：无确认弹窗，直接回到「未安装」
-    const builtinCard = container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')!
+    const builtinCard = container.querySelector('[data-extension-card][data-extension-id="builtin.text-editor"]')!
     const builtinUninstallBtn = builtinCard.querySelector('[data-extension-uninstall-button]') as HTMLElement
     builtinUninstallBtn.click()
     await flush()
 
-    expect(uninstallMock).toHaveBeenCalledWith('builtin.document-editor')
+    expect(uninstallMock).toHaveBeenCalledWith('builtin.text-editor')
     expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
     expect(infoSpy).toHaveBeenCalledWith('已卸载「纯文本编辑」')
-    expect(container.querySelector('[data-extension-card][data-extension-id="builtin.document-editor"]')).toBeNull()
+    expect(container.querySelector('[data-extension-card][data-extension-id="builtin.text-editor"]')).toBeNull()
     expect(
-      container.querySelector('[data-extension-available-card][data-extension-id="builtin.document-editor"]')
+      container.querySelector('[data-extension-available-card][data-extension-id="builtin.text-editor"]')
     ).not.toBeNull()
 
     // 2. 通过右键菜单「卸载」卸载第三方扩展：无确认弹窗，直接从列表移除
@@ -491,7 +490,7 @@ describe('ExtensionsPage (/extensions)', () => {
     }))
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => []),
-      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/markdown-pro.zip'),
+      chooseExtensionPackages: vi.fn<() => Promise<string[]>>(async () => ['/tmp/markdown-pro.zip']),
       importPackage
     })
 
@@ -581,7 +580,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => [existingExt]),
-      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/demo-v2.zip'),
+      chooseExtensionPackages: vi.fn<() => Promise<string[]>>(async () => ['/tmp/demo-v2.zip']),
       importPackage
     })
 
@@ -670,7 +669,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     const rt = makeRuntime({
       list: vi.fn<(...args: any[]) => any>(async () => []),
-      chooseExtensionPackage: vi.fn<() => Promise<string | null>>(async () => '/tmp/bad.zip'),
+      chooseExtensionPackages: vi.fn<() => Promise<string[]>>(async () => ['/tmp/bad.zip']),
       importPackage
     })
 
@@ -705,11 +704,11 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(errorSpy).toHaveBeenLastCalledWith('导入失败：所选文件不是有效的 .zip 扩展包')
 
     // 非 Wails 环境拦截
-    const unavailableChoose = vi.fn<() => Promise<string | null>>()
+    const unavailableChoose = vi.fn<() => Promise<string[]>>()
     store.setRuntimeForTest(
       makeRuntime({
         isAvailable: false,
-        chooseExtensionPackage: unavailableChoose
+        chooseExtensionPackages: unavailableChoose
       })
     )
     importBtn.click()
@@ -905,7 +904,7 @@ describe('ExtensionsPage (/extensions)', () => {
     const builtinExt: ExtensionState = {
       manifest: {
         schemaVersion: 1,
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         name: '纯文本编辑',
         version: '0.1.0',
         summary: '编辑文本',
@@ -933,7 +932,7 @@ describe('ExtensionsPage (/extensions)', () => {
 
     const checkUpdates = vi.fn<() => Promise<any[]>>(async () => [
       {
-        id: 'builtin.document-editor',
+        id: 'builtin.text-editor',
         currentVersion: '0.1.0',
         latestVersion: '0.2.0',
         hasUpdate: true,
@@ -970,7 +969,7 @@ describe('ExtensionsPage (/extensions)', () => {
     // 挂载时自动静默检查一次
     expect(checkUpdates).toHaveBeenCalledTimes(1)
 
-    const builtinCard = container.querySelector('[data-extension-id="builtin.document-editor"]')!
+    const builtinCard = container.querySelector('[data-extension-id="builtin.text-editor"]')!
     const thirdPartyCard = container.querySelector('[data-extension-id="third.demo"]')!
 
     // 内置扩展有新版本时卡片显示「更新」按钮；三方扩展绝对不显示
@@ -994,7 +993,7 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(container.querySelector('[data-extension-context-menu] [data-extension-action="update"]')).toBeNull()
 
     // 脏编辑保护：点击「更新」先弹确认框，取消不调用 updateBuiltin
-    store.markExtensionDirty('builtin.document-editor', true)
+    store.markExtensionDirty('builtin.text-editor', true)
     const updateBtn = builtinCard.querySelector('[data-extension-update-button]') as HTMLElement
     updateBtn.click()
     await flush()
@@ -1093,9 +1092,102 @@ describe('ExtensionsPage (/extensions)', () => {
     }
   })
 
+  it('shows extension size on card and detail drawer, suppresses focus ring on pointer click close, and imports multiple zips', async () => {
+    const extA: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'builtin.code-editor',
+        name: '代码编辑',
+        version: '0.1.0',
+        summary: '代码编辑器',
+        description: '代码编辑器说明',
+        connectivity: 'offline'
+      },
+      source: 'builtin',
+      installed: false,
+      enabled: false,
+      sizeBytes: 405 * 1024
+    }
+    const importPackage = vi.fn<ExtensionsRuntime['importPackage']>(async zipPath => ({
+      status: 'imported',
+      overwritten: false,
+      extension: {
+        manifest: {
+          schemaVersion: 1,
+          id: zipPath.includes('a.zip') ? 'test.a' : 'test.b',
+          name: zipPath.includes('a.zip') ? '测试 A' : '测试 B',
+          version: '0.1.0',
+          description: 'desc',
+          connectivity: 'offline'
+        },
+        source: 'third-party',
+        installed: true,
+        enabled: true,
+        sizeBytes: 12 * 1024
+      }
+    }))
+    const chooseExtensionPackages = vi.fn<() => Promise<string[]>>(async () => ['/tmp/a.zip', '/tmp/b.zip'])
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(
+      makeRuntime({
+        list: vi.fn<() => Promise<ExtensionState[]>>(async () => [extA]),
+        chooseExtensionPackages,
+        importPackage
+      })
+    )
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const card = container.querySelector('[data-extension-id="builtin.code-editor"]') as HTMLElement
+    const sizeEl = card.querySelector('[data-extension-size]') as HTMLElement
+    expect(sizeEl).not.toBeNull()
+    expect(sizeEl.className).toContain('text-[12px]')
+    expect(sizeEl.textContent?.trim()).toBe('405 KB')
+
+    // 鼠标点击打开抽屉并关闭：卡片携带抑制焦点框类；按 Tab 后自动解除抑制
+    card.click()
+    await flush()
+    expect(card.className).toContain('focus-visible:outline-none!')
+    const drawer = container.querySelector('[data-extension-detail-drawer]')!
+    expect(drawer.querySelector('[data-extension-detail-row="size"]')?.textContent).toContain('405 KB')
+    drawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flush()
+    expect(card.className).toContain('focus-visible:outline-none!')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    await flush()
+    expect(card.className).not.toContain('focus-visible:outline-none!')
+
+    // 键盘 Enter 打开抽屉：不抑制焦点框
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush()
+    expect(card.className).not.toContain('focus-visible:outline-none!')
+
+    // 多选导入两个 zip
+    const successSpy = vi.spyOn(toast, 'success')
+    const importBtn = container.querySelector('[data-import-extension-button]') as HTMLElement
+    importBtn.click()
+    await flush()
+    await flush()
+    expect(chooseExtensionPackages).toHaveBeenCalledTimes(1)
+    expect(importPackage).toHaveBeenCalledTimes(2)
+    expect(successSpy).toHaveBeenCalledWith(expect.stringContaining('已导入 2 个'))
+
+    app.unmount()
+  })
+
   it('内置扩展清单文案不含底层框架实现细节且中英文简介精炼', () => {
     const forbidden = /lexical|codemirror|web component|gfm/i
-    for (const manifest of [codeEditorManifest, richTextEditorManifest, textEditorManifest]) {
+    for (const manifest of [codeEditorManifest, richTextEditorManifest]) {
       for (const text of [
         manifest.summary,
         manifest.description,

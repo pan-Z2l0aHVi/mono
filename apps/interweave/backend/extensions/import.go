@@ -147,6 +147,7 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 		Source:    SourceThirdParty,
 		Installed: true,
 		Enabled:   true,
+		SizeBytes: dirSizeBytes(targetDir),
 	}
 	s.states[manifest.ID] = installed
 	s.revision++
