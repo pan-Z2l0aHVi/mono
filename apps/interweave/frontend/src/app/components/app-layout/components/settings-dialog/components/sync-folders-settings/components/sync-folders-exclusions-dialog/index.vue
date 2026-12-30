@@ -73,8 +73,9 @@ watch(
 watch(
   [() => props.folder, exclusionsTab, manualExclusions, deletedFileExclusions],
   ([folder, tab, manualList, deletedList]) => {
+    if (!folder) return
     void previewLease.clear()
-    if (!folder || !props.runtime.isAvailable || typeof props.runtime.resources?.prepareFilePreview !== 'function') {
+    if (!props.runtime.isAvailable || typeof props.runtime.resources?.prepareFilePreview !== 'function') {
       return
     }
     const targetFolderId = folder.id
@@ -100,6 +101,12 @@ function handleExclusionsOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'
   if (event.target !== event.currentTarget) return
   if (!event.detail.open) {
     emit('close')
+  }
+}
+
+function handleExclusionsClosed() {
+  if (!props.folder) {
+    void previewLease.clear()
   }
 }
 
@@ -268,6 +275,7 @@ async function handleClearDeletedFiles() {
     .ariaCloseLabel="webUiCloseLabel()"
     class="[--wui-dialog-width:min(90vw,480px)] [--wui-dialog-padding-top:20px] [--wui-dialog-padding-bottom:20px] [--wui-dialog-desc-focus-padding:6px] [--wui-dialog-desc-gap:16px] [--wui-dialog-title-gap:8px] [--wui-dialog-max-height:max(0px,calc(min(90vh,520px)_-_116px_-_var(--wui-control-size,36px)))]"
     @open-change="handleExclusionsOpenChange"
+    @closed="handleExclusionsClosed"
   >
     <div slot="header" class="flex min-w-0 items-baseline gap-2 font-normal">
       <h2 class="m-0 shrink-0 font-semibold text-(--wui-color-text)">过滤规则</h2>

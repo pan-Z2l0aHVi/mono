@@ -79,6 +79,7 @@ function candidateFilename(path: string) {
   return path.split(/[\\/]/).pop() || path
 }
 const renderedCandidateItem = useLingering(candidateItem)
+const renderedConflictPrompt = useLingering(conflictPrompt)
 const pendingColumnScroll = useOverlayScrollbarsViewport()
 const readyColumnScroll = useOverlayScrollbarsViewport()
 
@@ -124,8 +125,12 @@ function openRowImagePreview(item: LibraryRestoreQueueItem) {
 watch(
   () => props.open,
   open => {
-    if (open) renderedCandidateItem.value = null
-    else closeRowImagePreview()
+    if (open) {
+      if (!candidateItem.value) renderedCandidateItem.value = null
+      if (!conflictPrompt.value) renderedConflictPrompt.value = null
+    } else {
+      closeRowImagePreview()
+    }
   },
   { immediate: true }
 )
@@ -439,7 +444,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     @open-change="!$event.detail.open && !busy && session.dismissConflictPrompt()"
   >
     <span slot="header">目标位置已被其他资源占用</span>
-    <div v-if="conflictPrompt" class="grid gap-2.5 text-sm leading-6 text-(--wui-color-text-secondary)">
+    <div v-if="renderedConflictPrompt" class="grid gap-2.5 text-sm leading-6 text-(--wui-color-text-secondary)">
       <p class="m-0">
         确认接管后，以下资源中的冲突来源将被清空或移除（仅单来源的资源会变为未关联来源占位，名称、标签与备注保留）：
       </p>
@@ -447,7 +452,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
         class="m-0 list-none rounded-xl bg-[color-mix(in_srgb,var(--wui-color-text)_4%,transparent)] p-2.5 text-xs text-(--wui-color-text)"
       >
         <li
-          v-for="conflict in conflictPrompt.conflicts"
+          v-for="conflict in renderedConflictPrompt.conflicts"
           :key="conflict.source_id"
           class="min-w-0 py-1 wrap-anywhere not-last:border-b not-last:border-(--interweave-divider)"
         >
