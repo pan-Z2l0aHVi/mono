@@ -1,4 +1,4 @@
-# number
+# Number
 
 [English](./number.md) | 简体中文
 

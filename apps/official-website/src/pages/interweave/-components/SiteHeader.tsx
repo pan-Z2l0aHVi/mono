@@ -40,7 +40,7 @@ export function SiteHeader() {
           </span>
         </a>
 
-        <nav aria-label="主导航" className="hidden items-center md:flex md:gap-5 lg:gap-7">
+        <nav aria-label="主导航" className="hidden items-center lg:flex lg:gap-6 xl:gap-7">
           <a
             href="#demo"
             className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
