@@ -31,21 +31,6 @@
   --converge-distance: var(--interweave-converge-distance, 3px);
 }
 
-.converge-button[data-converge='prefix'] {
-  --converge-label-x: calc(var(--converge-distance) * -1);
-  --converge-prefix-x: var(--converge-distance);
-}
-
-.converge-button[data-converge='suffix'] {
-  --converge-label-x: var(--converge-distance);
-  --converge-suffix-x: calc(var(--converge-distance) * -1);
-}
-
-.converge-button[data-converge='both'] {
-  --converge-prefix-x: var(--converge-distance);
-  --converge-suffix-x: calc(var(--converge-distance) * -1);
-}
-
 .converge-label,
 .converge-prefix,
 .converge-suffix {
@@ -60,6 +45,42 @@
 .converge-suffix {
   display: inline-flex;
   align-items: center;
+}
+
+.converge-button[data-converge='prefix'] {
+  --converge-label-x: calc(var(--converge-distance) * -1);
+  --converge-prefix-x: var(--converge-distance);
+}
+
+/*
+ * web-ui-button 内部的 `.label` 带有 `overflow: hidden`（用于宽度受限时的省略号截断）。
+ * 文案向图标侧位移时，先在 `.converge-label` 同侧预留等宽内边距、再把图标反向拉回等宽外边距，
+ * 保证静止态视觉间距与按钮总宽不变，同时悬停位移后文字完全落在 `.label` 可见区、不被裁切。
+ */
+.converge-button[data-converge='prefix'] .converge-label {
+  padding-inline-start: var(--converge-distance);
+}
+
+.converge-button[data-converge='prefix'] .converge-prefix {
+  margin-inline-end: calc(var(--converge-distance) * -1);
+}
+
+.converge-button[data-converge='suffix'] {
+  --converge-label-x: var(--converge-distance);
+  --converge-suffix-x: calc(var(--converge-distance) * -1);
+}
+
+.converge-button[data-converge='suffix'] .converge-label {
+  padding-inline-end: var(--converge-distance);
+}
+
+.converge-button[data-converge='suffix'] .converge-suffix {
+  margin-inline-start: calc(var(--converge-distance) * -1);
+}
+
+.converge-button[data-converge='both'] {
+  --converge-prefix-x: var(--converge-distance);
+  --converge-suffix-x: calc(var(--converge-distance) * -1);
 }
 
 @media (hover: hover) and (pointer: fine) {

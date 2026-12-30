@@ -122,10 +122,11 @@ describe('ConvergeButton', () => {
     }
   })
 
-  it('只有 suffix 时，文字右移、图标左移', async () => {
+  it('只有 suffix 时，文字右移、图标左移，且文字不被按钮内部裁剪', async () => {
     const view = await mount({ suffix: true })
     try {
       const initial = view.positions()
+      const shadowLabel = view.button.shadowRoot!.querySelector<HTMLElement>('.label')!
       await userEvent.hover(view.button)
       await waitFor(() => {
         const current = view.positions()
@@ -134,6 +135,9 @@ describe('ConvergeButton', () => {
       const current = view.positions()
       expect(current.label).toBeGreaterThan(initial.label + 1)
       expect(current.suffix).toBeLessThan(initial.suffix - 1)
+      const range = document.createRange()
+      range.selectNodeContents(view.label)
+      expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(shadowLabel.getBoundingClientRect().right + 0.5)
     } finally {
       view.unmount()
     }
