@@ -130,6 +130,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
 
   private readonly _surfaces = new Set<DropdownMenuSurface>()
   private _takeFocusOnOpen = true
+  private _nextOpenTakeFocus?: boolean
   private _pendingNotify: boolean | undefined
   private _skipFocusRestoreOnClose = false
   private _pointerInteraction?: PointerInteraction
@@ -165,7 +166,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
         isInstant: meta.instant,
         notify: meta.notify,
         suppressFocusVisible: meta.source === 'imperative' ? true : !meta.instant,
-        takeFocus: meta.source !== 'hover',
+        takeFocus: this._nextOpenTakeFocus ?? meta.source !== 'hover',
         automatic: meta.automatic
       }),
     requestClose: meta => this._closeAll(meta.notify)
@@ -351,8 +352,13 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
   }
 
   /** 命令式打开：派发 `open-change`。`none` 下同样可用。 */
-  show(options?: { instant?: boolean }): void {
-    this._triggerController.show(options)
+  show(options?: { instant?: boolean; takeFocus?: boolean }): void {
+    this._nextOpenTakeFocus = options?.takeFocus
+    try {
+      this._triggerController.show(options)
+    } finally {
+      this._nextOpenTakeFocus = undefined
+    }
   }
 
   /** 命令式收起全部层级：派发 `open-change`。 */

@@ -682,4 +682,44 @@ describe('WebUiSelect 组件（浏览器）', () => {
     await select.updateComplete
     expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
   })
+
+  it.each([false, true])('portal=%s 时滚轮到达列表顶部/底部阻止滚动穿透', async isPortal => {
+    const select = document.createElement('web-ui-select')
+    select.portal = isPortal
+    select.noScrollLock = true
+    select.innerHTML = Array.from(
+      { length: 16 },
+      (_, i) => `<web-ui-option value="${i}">Option ${i + 1}</web-ui-option>`
+    ).join('')
+    document.body.append(select)
+    await select.updateComplete
+
+    select.show({ instant: true })
+    await select.updateComplete
+    await pollUntil(
+      () =>
+        Boolean(
+          isPortal ? getPortalPanel('listbox') : select.shadowRoot?.querySelector('.select-overlay:not([hidden])')
+        ),
+      'select 面板未挂载'
+    )
+    const panel = isPortal ? getPortalPanel('listbox')! : query<HTMLElement>(select.shadowRoot, '.select-overlay')
+    const scroll = query<HTMLElement>(panel, '.select-scroll')
+    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight)
+
+    const topWheel = new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(topWheel)
+    expect(topWheel.defaultPrevented).toBe(true)
+
+    const midWheel = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(midWheel)
+    expect(midWheel.defaultPrevented).toBe(false)
+
+    scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight
+    const bottomWheel = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })
+    scroll.dispatchEvent(bottomWheel)
+    expect(bottomWheel.defaultPrevented).toBe(true)
+
+    select.hide({ instant: true })
+  })
 })

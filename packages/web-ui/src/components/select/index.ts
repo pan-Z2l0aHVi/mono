@@ -24,6 +24,7 @@ import {
   normalizeTriggerSet
 } from '@/shared/overlay/overlay-props'
 import { MENU_ITEM_OVERLAY_VARIABLES, type OverlayContainer } from '@/shared/overlay/portal'
+import { bindWheelScrollContainment } from '@/shared/scroll-lock/contain-wheel'
 import { scrollbarStyle } from '@/shared/scrollbar'
 
 import style from './style.css?inline'
@@ -168,6 +169,7 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   @state() private _activeIndex = -1
   @state() private _selectedLabel = ''
   @state() private _hasTriggerSlot = false
+  private _disposeLocalScrollContainment?: () => void
 
   private static _nextInstanceId = 0
 
@@ -279,10 +281,17 @@ export class WebUiSelect extends defineOverlayDelayProps(FormAssociated(LitEleme
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.removeEventListener('keydown', this._onKeydown)
+    this._disposeLocalScrollContainment?.()
+    this._disposeLocalScrollContainment = undefined
     this._session.disconnect()
   }
 
   override firstUpdated() {
+    const localScroll = this.shadowRoot?.querySelector<HTMLElement>('.select-scroll')
+    if (localScroll) {
+      this._disposeLocalScrollContainment?.()
+      this._disposeLocalScrollContainment = bindWheelScrollContainment(localScroll)
+    }
     this._session.firstUpdated()
   }
 

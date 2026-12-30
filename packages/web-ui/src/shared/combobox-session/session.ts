@@ -8,6 +8,7 @@ import { hasOverlayContent as checkOverlayContent } from '@/shared/overlay/conte
 import { defineOpenOverlay } from '@/shared/overlay/open-overlay'
 import { applyOverlayVariables, defineOverlayPortal, type OverlayPortal } from '@/shared/overlay/portal'
 import { defineTriggerController } from '@/shared/overlay/trigger-controller'
+import { bindWheelScrollContainment } from '@/shared/scroll-lock/contain-wheel'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 
 import { createComboboxNavigation } from './navigation'
@@ -101,6 +102,7 @@ export const defineComboboxSession = () =>
       host.portal.setupPanel?.(nextPortal.panel)
       const scroll = document.createElement('div')
       scroll.className = host.portal.scrollClassName
+      bindWheelScrollContainment(scroll)
       const content = document.createElement('div')
       content.className = host.portal.contentClassName
       portalContent = content
