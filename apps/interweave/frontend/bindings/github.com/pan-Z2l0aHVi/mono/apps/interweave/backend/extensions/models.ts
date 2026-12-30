@@ -116,6 +116,45 @@ export class ExtensionState {
 }
 
 /**
+ * ExtensionUpdateInfo 描述单个已安装内置扩展的更新检查结果。
+ */
+export class ExtensionUpdateInfo {
+    "id": string;
+    "currentVersion": string;
+    "latestVersion": string;
+    "hasUpdate": boolean;
+    "sizeBytes"?: number;
+    "releaseUrl"?: string;
+    "source"?: string;
+
+    /** Creates a new ExtensionUpdateInfo instance. */
+    constructor($$source: Partial<ExtensionUpdateInfo> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("currentVersion" in $$source)) {
+            this["currentVersion"] = "";
+        }
+        if (!("latestVersion" in $$source)) {
+            this["latestVersion"] = "";
+        }
+        if (!("hasUpdate" in $$source)) {
+            this["hasUpdate"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ExtensionUpdateInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ExtensionUpdateInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ExtensionUpdateInfo($$parsedSource as Partial<ExtensionUpdateInfo>);
+    }
+}
+
+/**
  * FrontendSlotConfig 描述扩展在某个前端接入点的入口与通用参数。
  */
 export class FrontendSlotConfig {
@@ -339,6 +378,42 @@ export enum Source {
     SourceBuiltin = "builtin",
     SourceThirdParty = "third-party",
 };
+
+/**
+ * UpdateExtensionResult 是 Service.UpdateBuiltin 的结构化返回结果。
+ */
+export class UpdateExtensionResult {
+    "extension": ExtensionState;
+    "updated": boolean;
+    "previousVersion": string;
+
+    /** Creates a new UpdateExtensionResult instance. */
+    constructor($$source: Partial<UpdateExtensionResult> = {}) {
+        if (!("extension" in $$source)) {
+            this["extension"] = (new ExtensionState());
+        }
+        if (!("updated" in $$source)) {
+            this["updated"] = false;
+        }
+        if (!("previousVersion" in $$source)) {
+            this["previousVersion"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UpdateExtensionResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UpdateExtensionResult {
+        const $$createField0_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("extension" in $$parsedSource) {
+            $$parsedSource["extension"] = $$createField0_0($$parsedSource["extension"]);
+        }
+        return new UpdateExtensionResult($$parsedSource as Partial<UpdateExtensionResult>);
+    }
+}
 
 /**
  * WriteResourceTextInput 是 HostService.WriteResourceText 的入参结构。

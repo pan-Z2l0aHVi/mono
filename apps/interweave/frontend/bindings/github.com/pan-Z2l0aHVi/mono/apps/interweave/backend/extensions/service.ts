@@ -19,6 +19,17 @@ import * as json$0 from "../../../../../../../encoding/json/models.js";
 import * as $models from "./models.js";
 
 /**
+ * CheckUpdates 检查所有已安装内置扩展的可用更新（R2 索引优先 + GitHub Releases API 回退）。
+ * 采用 best-effort 部分成功语义：单个扩展缺失或回退失败时跳过并记日志，
+ * 仅在全部目标扩展均因网络/限流失败且无任何成功结果时返回错误。
+ */
+export function CheckUpdates(): $CancellablePromise<$models.ExtensionUpdateInfo[]> {
+    return $Call.ByID(1703273213).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * ImportPackage 校验并从本地 .zip 包原子导入第三方扩展，导入成功后直接处于已安装启用态。
  * 
  * 行为契约：
@@ -29,18 +40,16 @@ import * as $models from "./models.js";
  */
 export function ImportPackage(zipPath: string, overwrite: boolean, expectedID: string): $CancellablePromise<$models.ImportPackageResult> {
     return $Call.ByID(3539681242, zipPath, overwrite, expectedID).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
 /**
- * InstallBuiltin 从本仓 GitHub Releases 下载并安装指定的内置扩展。
- * 下载期间通过 extensions:event（action="install_progress"）推送进度，
- * 校验并原子落盘至 userDir/<id>/ 后更新为已安装启用态并广播 action="installed"。
+ * InstallBuiltin 从 R2（回退 GitHub Releases）下载并安装指定的内置扩展。
  */
 export function InstallBuiltin(id: string): $CancellablePromise<$models.ExtensionState> {
     return $Call.ByID(3445312093, id).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -56,7 +65,7 @@ export function Invoke(extensionID: string, action: string, $2: json$0.RawMessag
  */
 export function List(): $CancellablePromise<$models.ExtensionState[]> {
     return $Call.ByID(1705236707).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
@@ -76,7 +85,20 @@ export function Uninstall(id: string): $CancellablePromise<void> {
     return $Call.ByID(3997996695, id);
 }
 
+/**
+ * UpdateBuiltin 检查并原子更新指定的已安装内置扩展，保留用户原有的启停状态。
+ * 若远端无更新版本则幂等返回 Updated=false，不执行下载或覆盖。
+ */
+export function UpdateBuiltin(id: string): $CancellablePromise<$models.UpdateExtensionResult> {
+    return $Call.ByID(3611962077, id).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
 // Private type creation functions
-const $$createType0 = $models.ImportPackageResult.createFrom;
-const $$createType1 = $models.ExtensionState.createFrom;
-const $$createType2 = $Create.Array($$createType1);
+const $$createType0 = $models.ExtensionUpdateInfo.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.ImportPackageResult.createFrom;
+const $$createType3 = $models.ExtensionState.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $models.UpdateExtensionResult.createFrom;

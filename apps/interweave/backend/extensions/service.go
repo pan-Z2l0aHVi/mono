@@ -23,15 +23,16 @@ type ProxyFunc func(*http.Request) (*url.URL, error)
 
 // ServiceOptions 配置扩展生命周期 Service。
 type ServiceOptions struct {
-	BuiltinManifestFS  fs.FS
-	UserDir            string
-	EventEmitter       EventEmitter
-	ReleasesRepository string
-	ReleasesAPIBaseURL string
-	Proxy              ProxyFunc
-	GOOS               string
-	GOARCH             string
-	AllowCustomHost    bool
+	BuiltinManifestFS    fs.FS
+	UserDir              string
+	EventEmitter         EventEmitter
+	ReleasesRepository   string
+	ReleasesIndexBaseURL string
+	ReleasesAPIBaseURL   string
+	Proxy                ProxyFunc
+	GOOS                 string
+	GOARCH               string
+	AllowCustomHost      bool
 }
 
 // Service 管理扩展清单发现、安装/卸载持久化与插件自有后端调用分发。
@@ -68,6 +69,7 @@ func NewService(opts ServiceOptions) *Service {
 		installing:        make(map[string]struct{}),
 		releaseClient: newReleaseDownloader(releaseDownloaderOptions{
 			Repository:      opts.ReleasesRepository,
+			IndexBaseURL:    opts.ReleasesIndexBaseURL,
 			APIBaseURL:      opts.ReleasesAPIBaseURL,
 			Proxy:           opts.Proxy,
 			GOOS:            goos,

@@ -84,12 +84,31 @@ type ExtensionEvent struct {
 	Payload  any    `json:"payload"`
 }
 
-// InstallProgressPayload 描述内置扩展从 GitHub Releases 下载时的进度事件载荷。
+// InstallProgressPayload 描述内置扩展从 R2 或 GitHub Releases 下载时的进度事件载荷。
 type InstallProgressPayload struct {
 	ID         string `json:"id"`
 	Downloaded int64  `json:"downloaded"`
 	Total      int64  `json:"total"`
 	Percent    int    `json:"percent"`
+	Phase      string `json:"phase,omitempty"`
+}
+
+// ExtensionUpdateInfo 描述单个已安装内置扩展的更新检查结果。
+type ExtensionUpdateInfo struct {
+	ID             string `json:"id"`
+	CurrentVersion string `json:"currentVersion"`
+	LatestVersion  string `json:"latestVersion"`
+	HasUpdate      bool   `json:"hasUpdate"`
+	SizeBytes      int64  `json:"sizeBytes,omitempty"`
+	ReleaseURL     string `json:"releaseUrl,omitempty"`
+	Source         string `json:"source,omitempty"`
+}
+
+// UpdateExtensionResult 是 Service.UpdateBuiltin 的结构化返回结果。
+type UpdateExtensionResult struct {
+	Extension       ExtensionState `json:"extension"`
+	Updated         bool           `json:"updated"`
+	PreviousVersion string         `json:"previousVersion"`
 }
 
 // ImportStatus 表示扩展包导入的结果状态。

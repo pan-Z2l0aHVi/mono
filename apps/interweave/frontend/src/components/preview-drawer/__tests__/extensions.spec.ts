@@ -74,6 +74,8 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     list: vi.fn<(...args: any[]) => any>(async () => [makeBuiltinDocEditor(true)]),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
     installBuiltin: vi.fn<(...args: any[]) => any>(),
+    checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
+    updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),

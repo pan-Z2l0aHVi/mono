@@ -462,13 +462,17 @@ func ensureStagingRegularFile(stagingDir, cleanRel string) error {
 }
 
 func writeStagingEnabledState(stagingDir string) error {
-	data, err := json.MarshalIndent(persistedState{Enabled: true}, "", "  ")
+	return writeStagingState(stagingDir, true)
+}
+
+func writeStagingState(stagingDir string, enabled bool) error {
+	data, err := json.MarshalIndent(persistedState{Enabled: enabled}, "", "  ")
 	if err != nil {
-		return fmt.Errorf("marshal imported extension state: %w", err)
+		return fmt.Errorf("marshal extension state: %w", err)
 	}
 	data = append(data, '\n')
 	if err := os.WriteFile(filepath.Join(stagingDir, "state.json"), data, 0o600); err != nil {
-		return fmt.Errorf("write imported extension state: %w", err)
+		return fmt.Errorf("write extension state: %w", err)
 	}
 	return nil
 }

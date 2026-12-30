@@ -60,6 +60,8 @@ function makeRuntime(overrides: Partial<ExtensionsRuntime> = {}): ExtensionsRunt
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
     installBuiltin: vi.fn<(...args: any[]) => any>(),
+    checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
+    updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),
@@ -254,7 +256,9 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(installBtn.getAttribute('variant')).toBe('secondary')
     expect(installBtn.className).toContain('--wui-color-accent')
 
-    // 右键菜单项必须挂载在 slot="context-menu-hidden" 下
+    // 右键菜单项必须挂载在 slot="context-menu-hidden" 下；仅内置已安装扩展显示「更新」
+    installedCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await flush()
     const ctxMenu = container.querySelector('[data-extension-context-menu]')
     expect(ctxMenu?.querySelector(':scope > [slot="context-menu-hidden"]')).not.toBeNull()
     expect(ctxMenu?.querySelector('[data-extension-action="update"] web-ui-icon[slot="prefix"]')).not.toBeNull()
@@ -889,6 +893,118 @@ describe('ExtensionsPage (/extensions)', () => {
     await flush()
     expect(installBuiltin).toHaveBeenCalledWith('builtin.code-editor')
     expect(drawer.hasAttribute('open')).toBe(false)
+
+    app.unmount()
+  })
+
+  it('auto-checks updates silently, shows update button on builtin card/drawer only when available, and hides all update entries for third-party', async () => {
+    const builtinExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'builtin.document-editor',
+        name: '纯文本编辑',
+        version: '0.1.0',
+        summary: '编辑文本',
+        description: '完整说明',
+        connectivity: 'offline'
+      },
+      source: 'builtin',
+      installed: true,
+      enabled: true
+    }
+    const thirdPartyExt: ExtensionState = {
+      manifest: {
+        schemaVersion: 1,
+        id: 'third.demo',
+        name: '三方演示',
+        version: '1.0.0',
+        summary: '三方扩展',
+        description: '本地安装的三方扩展',
+        connectivity: 'offline'
+      },
+      source: 'third-party',
+      installed: true,
+      enabled: true
+    }
+
+    const checkUpdates = vi.fn<() => Promise<any[]>>(async () => [
+      {
+        id: 'builtin.document-editor',
+        currentVersion: '0.1.0',
+        latestVersion: '0.2.0',
+        hasUpdate: true,
+        source: 'r2'
+      }
+    ])
+    const updateBuiltin = vi.fn<() => Promise<any>>(async () => ({
+      extension: { ...builtinExt, manifest: { ...builtinExt.manifest, version: '0.2.0' } },
+      updated: true,
+      previousVersion: '0.1.0'
+    }))
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(
+      makeRuntime({
+        list: vi.fn<() => Promise<ExtensionState[]>>(async () => [builtinExt, thirdPartyExt]),
+        checkUpdates,
+        updateBuiltin
+      })
+    )
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(router)
+    app.mount(container)
+    await flush()
+    await flush()
+
+    // 挂载时自动静默检查一次
+    expect(checkUpdates).toHaveBeenCalledTimes(1)
+
+    const builtinCard = container.querySelector('[data-extension-id="builtin.document-editor"]')!
+    const thirdPartyCard = container.querySelector('[data-extension-id="third.demo"]')!
+
+    // 内置扩展有新版本时卡片显示「更新」按钮；三方扩展绝对不显示
+    expect(builtinCard.querySelector('[data-extension-update-button]')).not.toBeNull()
+    expect(thirdPartyCard.querySelector('[data-extension-update-button]')).toBeNull()
+
+    // 打开内置扩展详情抽屉：显示「更新」按钮
+    ;(builtinCard as HTMLElement).click()
+    await flush()
+    const drawer = container.querySelector('[data-extension-detail-drawer]')!
+    expect(drawer.querySelector('[data-extension-detail-update-button]')).not.toBeNull()
+
+    // 打开三方扩展详情抽屉：隐藏「更新」按钮
+    ;(thirdPartyCard as HTMLElement).click()
+    await flush()
+    expect(drawer.querySelector('[data-extension-detail-update-button]')).toBeNull()
+
+    // 右键三方扩展卡片：隐藏「更新」菜单项
+    thirdPartyCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await flush()
+    expect(container.querySelector('[data-extension-context-menu] [data-extension-action="update"]')).toBeNull()
+
+    // 脏编辑保护：点击「更新」先弹确认框，取消不调用 updateBuiltin
+    store.markExtensionDirty('builtin.document-editor', true)
+    const updateBtn = builtinCard.querySelector('[data-extension-update-button]') as HTMLElement
+    updateBtn.click()
+    await flush()
+    expect(updateBuiltin).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-dirty-update-extension-dialog]')?.hasAttribute('open')).toBe(true)
+
+    // 点击「更新全部」跳过脏扩展并提示汇总
+    const infoSpy = vi.spyOn(toast, 'info')
+    const updateAllBtn = container.querySelector('[data-update-all-extensions-button]') as HTMLElement
+    updateAllBtn.click()
+    await flush()
+    expect(checkUpdates).toHaveBeenCalledTimes(2)
+    expect(updateBuiltin).not.toHaveBeenCalled()
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('1 个因有未保存编辑已跳过'))
 
     app.unmount()
   })

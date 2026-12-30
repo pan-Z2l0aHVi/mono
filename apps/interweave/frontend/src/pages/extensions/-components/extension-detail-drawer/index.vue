@@ -23,6 +23,8 @@ const props = defineProps<{
   mobile: boolean
   logoUrl: string | null
   installing: boolean
+  updating: boolean
+  hasUpdate: boolean
   installProgress: ExtensionInstallProgressPayload
   installProgressText: string
   uninstalling: boolean
@@ -71,6 +73,7 @@ const connectivityLabel = computed(() => {
 const statusLabel = computed(() => {
   const ext = renderedExtension.value
   if (!ext) return ''
+  if (props.updating) return '更新中'
   if (props.installing) return '下载中'
   return ext.installed ? '已安装' : '未安装'
 })
@@ -178,19 +181,56 @@ const quickButtonClass =
           </div>
         </div>
 
-        <div v-if="renderedExtension.installed" class="mb-3 grid grid-cols-2 gap-2.5">
-          <button type="button" :class="quickButtonClass" @click="emit('update', renderedExtension)">
-            <span class="grid size-[22px] place-items-center" aria-hidden="true">
-              <web-ui-icon :icon="lucideRefreshCw" :size="18" />
-            </span>
-            <span>更新</span>
-          </button>
-          <button type="button" :class="quickButtonClass" @click="emit('export', renderedExtension)">
-            <span class="grid size-[22px] place-items-center" aria-hidden="true">
-              <web-ui-icon :icon="lucideUpload" :size="18" />
-            </span>
-            <span>导出</span>
-          </button>
+        <div v-if="renderedExtension.installed" class="mb-3">
+          <div
+            v-if="updating"
+            data-extension-detail-update-progress
+            class="flex items-center justify-between gap-3 rounded-[18px] bg-(--wui-color-surface) px-4 py-3"
+          >
+            <span class="text-sm text-(--wui-color-text)">正在更新…</span>
+            <div class="inline-flex shrink-0 items-center gap-2">
+              <web-ui-progress-circle
+                v-if="installProgress.total > 0"
+                variant="ring"
+                value-placement="left"
+                :value="installProgress.percent"
+                :max="100"
+                class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium tabular-nums text-(--wui-color-text-secondary)"
+              >
+                {{ installProgressText }}
+              </web-ui-progress-circle>
+              <template v-else>
+                <span class="text-xs font-medium tabular-nums text-(--wui-color-text-secondary)">
+                  {{ installProgressText }}
+                </span>
+                <web-ui-spinner :size="14" />
+              </template>
+            </div>
+          </div>
+          <div
+            v-else
+            class="grid gap-2.5"
+            :class="renderedExtension.source === 'builtin' && hasUpdate ? 'grid-cols-2' : 'grid-cols-1'"
+          >
+            <button
+              v-if="renderedExtension.source === 'builtin' && hasUpdate"
+              type="button"
+              data-extension-detail-update-button
+              :class="quickButtonClass"
+              @click="emit('update', renderedExtension)"
+            >
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideRefreshCw" :size="18" />
+              </span>
+              <span>更新</span>
+            </button>
+            <button type="button" :class="quickButtonClass" @click="emit('export', renderedExtension)">
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideUpload" :size="18" />
+              </span>
+              <span>导出</span>
+            </button>
+          </div>
         </div>
         <div v-else class="mb-3">
           <div

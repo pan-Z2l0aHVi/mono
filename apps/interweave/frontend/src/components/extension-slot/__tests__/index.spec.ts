@@ -89,6 +89,8 @@ function makeRuntime(loader: ExtensionsRuntime['loadModule']): ExtensionsRuntime
     list: vi.fn<(...args: any[]) => any>(async () => []),
     setEnabled: vi.fn<(...args: any[]) => any>(async () => {}),
     installBuiltin: vi.fn<(...args: any[]) => any>(),
+    checkUpdates: vi.fn<(...args: any[]) => any>(async () => []),
+    updateBuiltin: vi.fn<(...args: any[]) => any>(),
     uninstall: vi.fn<(...args: any[]) => any>(async () => {}),
     chooseExtensionPackage: vi.fn<(...args: any[]) => any>(async () => null),
     importPackage: vi.fn<(...args: any[]) => any>(),
