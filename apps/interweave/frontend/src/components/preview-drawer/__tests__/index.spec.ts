@@ -4,11 +4,13 @@ import { fluentMusicNoteOff220Regular } from '@greypan/icons/fluent'
 import { tablerMovieOff } from '@greypan/icons/tabler'
 import { vadivamImageOff } from '@greypan/icons/vadivam'
 import type { WebUiButton, WebUiDrawer, WebUiDropdown, WebUiIcon } from '@greypan/web-ui'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { KeepAlive, createApp, h, nextTick, ref, type App } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
+import type { ExtensionsRuntime } from '@/services/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useMediaMemoryStore } from '@/stores/media-memory'
 import { recordLoadedThumbnail, resetThumbnailState } from '@/utils/library/thumbnail-state'
@@ -26,6 +28,7 @@ interface MountOptions {
   onShowInFileManager?: (source: ResourceSourceView) => void
   onCopy?: (resource: ResourceView) => void
   onCopyLocation?: (source: ResourceSourceView) => void
+  extensionsRuntime?: ExtensionsRuntime
 }
 
 interface Mounted {
@@ -166,7 +169,8 @@ async function mountDrawer(initial: ResourceView | null, options: MountOptions =
           onDetail: options.onDetail,
           onShowInFileManager: options.onShowInFileManager,
           onCopy: options.onCopy,
-          onCopyLocation: options.onCopyLocation
+          onCopyLocation: options.onCopyLocation,
+          extensionsRuntime: options.extensionsRuntime
         })
     }
   })
@@ -360,6 +364,28 @@ describe('PreviewDrawer', () => {
       expect(text.host.querySelector('[data-preview-raw-editor]')).not.toBeNull()
       expect(text.host.querySelector('[data-raw-notice]')?.textContent).toContain('文件过大')
     })
+  })
+
+  it('reads local text once through the runtime without fetching the media URL', async () => {
+    const fetchMock = vi.fn<() => Promise<Response>>(async () => new Response('should not be fetched', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const readResourceText = vi.fn<ExtensionsRuntime['readResourceText']>(async () => ({
+      content: 'Editable content',
+      revision: 'rev-1',
+      lineEnding: '\n',
+      hasBOM: false
+    }))
+    const runtime = fromPartial<ExtensionsRuntime>({ isAvailable: true, readResourceText })
+    const text = await mountDrawer(
+      resourceOf(fileSource({ location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument),
+      { extensionsRuntime: runtime }
+    )
+    await vi.waitFor(() => {
+      expect(text.host.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Editable content')
+    })
+    expect(readResourceText).toHaveBeenCalledTimes(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(text.host.querySelector<HTMLTextAreaElement>('textarea')?.readOnly).toBe(false)
   })
 
   it('预览未打开时不挂载媒体节点', async () => {

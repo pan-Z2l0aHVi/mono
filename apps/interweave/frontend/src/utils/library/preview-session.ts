@@ -2,27 +2,7 @@ import { computed, effectScope, ref, watch, type ComputedRef } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { allowedImageTarget, allowedLinkTarget, sanitizeInlineHtml } from './markdown-html'
-import {
-  readTextPreview,
-  resolvePreviewTarget,
-  TEXT_PREVIEW_BYTE_LIMIT,
-  type PreviewEmptyReason,
-  type PreviewMode,
-  type TextPreviewBody
-} from './preview'
-import { createDefaultPreviewRenderer, type PreviewRendererPort, type RawPreviewMarkdownNode } from './preview-runtime'
-
-export type { PreviewRendererPort, RawPreviewMarkdownNode } from './preview-runtime'
-
-export type SafeMarkdownNode =
-  | { label: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'; id?: string; html: string }
-  | { label: 'p' | 'th' | 'td'; html: string }
-  | { label: 'ul' | 'ol' | 'blockquote' | 'table' | 'tr'; children: SafeMarkdownNode[] }
-  | { label: 'li'; html?: string; children?: SafeMarkdownNode[] }
-  | { label: 'hr' }
-  | { label: 'img'; src: string; alt: string; href?: string }
-  | { label: 'codeblock'; html: string }
+import { resolvePreviewTarget, type PreviewEmptyReason, type PreviewMode } from './preview'
 
 export type PreviewState =
   | { kind: 'closed' }
@@ -40,59 +20,7 @@ export type PreviewState =
   | { kind: 'image'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed' }
   | { kind: 'video'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed'; portrait: boolean }
   | { kind: 'audio'; mediaKey: string; src: string; status: 'loading' | 'ready' | 'failed' }
-  | { kind: 'text'; status: 'loading' }
-  | { kind: 'text'; status: 'failed'; error: string; failureKind?: PreviewTextFailureKind }
-  | { kind: 'text'; status: 'ready'; text: string; truncated: boolean; notice: string }
-  | { kind: 'markdown'; status: 'loading' }
-  | { kind: 'markdown'; status: 'failed'; error: string; fallbackText?: string; failureKind?: PreviewTextFailureKind }
-  | { kind: 'markdown'; status: 'ready'; nodes: SafeMarkdownNode[]; truncated: boolean; notice: string }
-  | { kind: 'code'; status: 'loading' }
-  | { kind: 'code'; status: 'failed'; error: string; failureKind?: PreviewTextFailureKind }
-  | {
-      kind: 'code'
-      status: 'ready'
-      code: string
-      highlightedHtml: string | null
-      overHighlightLimit: boolean
-      truncated: boolean
-      notice: string
-    }
-
-export type PreviewTextFailureKind = 'io' | 'too-large' | 'invalid-utf8' | 'transport'
-
-export interface PreviewTextFetchContext {
-  resourceId: string
-  sourceId: string
-  sourceType: 'file' | 'url'
-  location: string
-  available: boolean
-}
-
-export class PreviewTextFetchError extends Error {
-  readonly failureKind: PreviewTextFailureKind
-
-  constructor(failureKind: PreviewTextFailureKind, message: string) {
-    super(message)
-    this.name = 'PreviewTextFetchError'
-    this.failureKind = failureKind
-  }
-}
-
-export interface PreviewTextResponse extends TextPreviewBody {
-  ok: boolean
-  status: number
-}
-
-export interface PreviewSessionPorts {
-  fetchText(url: string, signal: AbortSignal, context?: PreviewTextFetchContext): Promise<PreviewTextResponse>
-  renderer: PreviewRendererPort
-  openExternal(target: string): Promise<void>
-  limits?: {
-    textByteLimit?: number
-    highlightByteLimit?: number
-    highlightLineLimit?: number
-  }
-}
+  | { kind: 'text' | 'markdown' | 'code'; status: 'loading' }
 
 export interface PreviewSessionInput {
   open: () => boolean
@@ -106,13 +34,10 @@ export interface PreviewSession {
   onMediaLoaded(mediaKey: string): void
   onMediaError(mediaKey: string): void
   onVideoMetadata(mediaKey: string, width: number, height: number): void
-  openMarkdownLink(href: string): void
   reload(): void
   dispose(): void
 }
 
-const DEFAULT_HIGHLIGHT_BYTE_LIMIT = 128 * 1024
-const DEFAULT_HIGHLIGHT_LINE_LIMIT = 5000
 const EXTERNAL_OPEN_EMPTY_REASONS = new Set<PreviewEmptyReason>(['unsupported-kind', 'media-unavailable'])
 
 function isRemoteImageProxyPathname(pathname: string): boolean {
@@ -156,105 +81,15 @@ function getEmptyCopy(reason: PreviewEmptyReason): { title: string; description:
   return map[reason]
 }
 
-function noticeFor(_mode: 'text' | 'markdown' | 'code', truncated: boolean): string {
-  return truncated ? '文件过大，仅显示开头部分。' : ''
-}
-
-function textFailureDescription(kind: PreviewTextFailureKind): string {
-  if (kind === 'too-large') {
-    return '文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。'
-  }
-  if (kind === 'invalid-utf8') {
-    return '文件不是有效的 UTF-8 文本，无法在应用内预览。'
-  }
-  return '请检查文件是否仍在原位置，或尝试找回文件后重新预览。'
-}
-
-function sanitizeMarkdownNode(node: RawPreviewMarkdownNode): SafeMarkdownNode | null {
-  switch (node.label) {
-    case 'h1':
-    case 'h2':
-    case 'h3':
-    case 'h4':
-    case 'h5':
-    case 'h6':
-      return {
-        label: node.label,
-        id: node.id,
-        html: sanitizeInlineHtml(node.content ?? '').html
-      }
-    case 'p':
-    case 'th':
-    case 'td':
-      return {
-        label: node.label,
-        html: sanitizeInlineHtml(node.content ?? '').html
-      }
-    case 'ul':
-    case 'ol':
-    case 'blockquote':
-    case 'table':
-    case 'tr':
-      return {
-        label: node.label,
-        children: sanitizeMarkdownNodes(node.children ?? [])
-      }
-    case 'li':
-      if (node.children) {
-        return { label: 'li', children: sanitizeMarkdownNodes(node.children) }
-      }
-      return { label: 'li', html: sanitizeInlineHtml(node.content ?? '').html }
-    case 'hr':
-      return { label: 'hr' }
-    case 'img': {
-      const src = allowedImageTarget(node.src ?? '')
-      if (src === null) return null
-      const href = node.href === undefined ? null : allowedLinkTarget(node.href)
-      return { label: 'img', src, alt: node.alt ?? '', ...(href ? { href } : {}) }
-    }
-    case 'codeblock':
-      return { label: 'codeblock', html: node.content ?? '' }
-    default:
-      return null
-  }
-}
-
-function sanitizeMarkdownNodes(nodes: readonly RawPreviewMarkdownNode[]): SafeMarkdownNode[] {
-  const result: SafeMarkdownNode[] = []
-  for (const node of nodes) {
-    const safe = sanitizeMarkdownNode(node)
-    if (safe) result.push(safe)
-  }
-  return result
-}
-
-async function defaultFetchText(url: string, signal: AbortSignal): Promise<PreviewTextResponse> {
-  return await fetch(url, { signal })
-}
-
-export function createPreviewSession(
-  input: PreviewSessionInput,
-  ports: Partial<PreviewSessionPorts> = {}
-): PreviewSession {
-  const fetchText = ports.fetchText ?? defaultFetchText
-  const renderer = ports.renderer ?? createDefaultPreviewRenderer()
-  const openExternal = ports.openExternal ?? (async () => {})
-  const textByteLimit = ports.limits?.textByteLimit ?? TEXT_PREVIEW_BYTE_LIMIT
-  const highlightByteLimit = ports.limits?.highlightByteLimit ?? DEFAULT_HIGHLIGHT_BYTE_LIMIT
-  const highlightLineLimit = ports.limits?.highlightLineLimit ?? DEFAULT_HIGHLIGHT_LINE_LIMIT
-
+/**
+ * 预览会话状态机：负责媒体/空态与文本类资源的模式判定。
+ * 文本/Markdown/代码的实际读取与编辑由 PreviewRawEditor 独占（一次 readResourceText），
+ * 这里只给出 loading 占位，不再预取全文或做 Markdown AST / shiki 高亮。
+ */
+export function createPreviewSession(input: PreviewSessionInput): PreviewSession {
   const scope = effectScope(true)
   const currentState = ref<PreviewState>({ kind: 'closed' })
   const reloadEpoch = ref(0)
-  let generation = 0
-  let abortController: AbortController | null = null
-
-  function cancelInFlight(): number {
-    generation += 1
-    abortController?.abort()
-    abortController = null
-    return generation
-  }
 
   const target = scope.run(() => computed(() => resolvePreviewTarget(input.resource())))!
   const effectiveSrc = scope.run(() => computed(() => target.value.mediaUrl ?? target.value.externalTarget ?? ''))!
@@ -280,108 +115,6 @@ export function createPreviewSession(
   const mode = scope.run(() => computed(() => target.value.mode))!
   const source = scope.run(() => computed(() => target.value.source))!
 
-  async function loadTextPipeline(
-    mode: 'text' | 'markdown' | 'code',
-    mediaUrl: string,
-    language: string | undefined,
-    request: number,
-    context?: PreviewTextFetchContext
-  ): Promise<void> {
-    const controller = new AbortController()
-    abortController = controller
-    currentState.value = { kind: mode, status: 'loading' }
-
-    let previewText: string
-    let truncated: boolean
-    let byteLength: number
-    try {
-      const response = await fetchText(mediaUrl, controller.signal, context)
-      if (!response.ok) throw new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`)
-      const preview = await readTextPreview(response, textByteLimit)
-      if (request !== generation) return
-      previewText = preview.text
-      truncated = preview.truncated
-      byteLength = preview.byteLength
-    } catch (cause) {
-      if (request !== generation) return
-      console.error('读取文件预览失败', cause)
-      const failureKind: PreviewTextFailureKind =
-        cause instanceof PreviewTextFetchError ? cause.failureKind : cause instanceof TypeError ? 'transport' : 'io'
-      currentState.value = {
-        kind: mode,
-        status: 'failed',
-        error: textFailureDescription(failureKind),
-        failureKind
-      }
-      return
-    }
-
-    const notice = noticeFor(mode, truncated)
-
-    if (mode === 'text') {
-      currentState.value = { kind: 'text', status: 'ready', text: previewText, truncated, notice }
-      return
-    }
-
-    if (mode === 'markdown') {
-      try {
-        const parsed = await renderer.parseMarkdown(previewText)
-        if (request !== generation) return
-        const nodes = sanitizeMarkdownNodes(parsed.nodes)
-        currentState.value = { kind: 'markdown', status: 'ready', nodes, truncated, notice }
-      } catch (cause) {
-        if (request !== generation) return
-        console.error('解析 Markdown 预览失败', cause)
-        currentState.value = {
-          kind: 'markdown',
-          status: 'failed',
-          error: '无法按文档渲染，请改用纯文本预览。',
-          fallbackText: previewText
-        }
-      }
-      return
-    }
-
-    const overHighlightLimit = byteLength > highlightByteLimit || previewText.split('\n').length > highlightLineLimit
-    if (!language || overHighlightLimit) {
-      currentState.value = {
-        kind: 'code',
-        status: 'ready',
-        code: previewText,
-        highlightedHtml: null,
-        overHighlightLimit,
-        truncated,
-        notice
-      }
-      return
-    }
-
-    try {
-      const highlightedHtml = await renderer.highlightCode(previewText, language)
-      if (request !== generation) return
-      currentState.value = {
-        kind: 'code',
-        status: 'ready',
-        code: previewText,
-        highlightedHtml,
-        overHighlightLimit: false,
-        truncated,
-        notice
-      }
-    } catch {
-      if (request !== generation) return
-      currentState.value = {
-        kind: 'code',
-        status: 'ready',
-        code: previewText,
-        highlightedHtml: null,
-        overHighlightLimit: false,
-        truncated,
-        notice
-      }
-    }
-  }
-
   scope.run(() => {
     watch(
       [() => input.open(), () => target.value.source?.id ?? null, () => target.value.source?.location ?? ''],
@@ -404,11 +137,9 @@ export function createPreviewSession(
         () => target.value.source?.location ?? '',
         () => updatedAtKey.value,
         () => target.value.emptyReason ?? null,
-        () => target.value.language ?? '',
         () => reloadEpoch.value
       ],
       ([open]) => {
-        const request = cancelInFlight()
         if (!open) {
           currentState.value = { kind: 'closed' }
           return
@@ -457,23 +188,11 @@ export function createPreviewSession(
           }
           return
         }
-        if (
-          (resolved.mode === 'text' || resolved.mode === 'markdown' || resolved.mode === 'code') &&
-          resolved.mediaUrl
-        ) {
-          const currentResource = input.resource()
-          const context: PreviewTextFetchContext | undefined =
-            currentResource && resolved.source
-              ? {
-                  resourceId: currentResource.id,
-                  sourceId: resolved.source.id,
-                  sourceType: resolved.source.type,
-                  location: resolved.source.location,
-                  available: Boolean(resolved.source.available)
-                }
-              : undefined
-          void loadTextPipeline(resolved.mode, resolved.mediaUrl, resolved.language, request, context)
+        if (resolved.mode === 'text' || resolved.mode === 'markdown' || resolved.mode === 'code') {
+          currentState.value = { kind: resolved.mode, status: 'loading' }
+          return
         }
+        currentState.value = { kind: 'closed' }
       },
       { immediate: true }
     )
@@ -500,18 +219,11 @@ export function createPreviewSession(
     }
   }
 
-  function openMarkdownLink(href: string) {
-    const targetHref = allowedLinkTarget(href)
-    if (targetHref === null) return
-    void openExternal(targetHref)
-  }
-
   function reload() {
     reloadEpoch.value += 1
   }
 
   function dispose() {
-    cancelInFlight()
     scope.stop()
   }
 
@@ -522,7 +234,6 @@ export function createPreviewSession(
     onMediaLoaded,
     onMediaError,
     onVideoMetadata,
-    openMarkdownLink,
     reload,
     dispose
   }

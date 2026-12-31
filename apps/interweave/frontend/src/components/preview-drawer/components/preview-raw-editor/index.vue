@@ -5,8 +5,9 @@ import { toast } from '@greypan/web-ui/components/toast'
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { ExtensionsRuntime } from '@/services/extensions'
+import type { ExtensionsRuntime, ResourceTextDocument } from '@/services/extensions'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
+import { loadRawDocument, type RawDocumentViewState } from '@/utils/library/raw-document'
 
 const AUTOSAVE_DEBOUNCE_MS = 300
 
@@ -16,13 +17,12 @@ const props = defineProps<{
   runtime: ExtensionsRuntime
   /** 代码文件关闭软换行以支持横向滚动；纯文本/Markdown 保持软换行。 */
   noWrap?: boolean
-  /** 可选只读降级文本（当文件超过可编辑上限或后端暂不可写时使用）。 */
-  fallbackText?: string
 }>()
 
 const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
   saved: []
+  'load-state': [state: RawDocumentViewState]
 }>()
 
 const content = ref('')
@@ -40,6 +40,7 @@ const conflictError = ref(false)
 const isComposing = ref(false)
 
 let loadSeq = 0
+let loadAbort: AbortController | null = null
 let sessionSeq = 0
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSave = false
@@ -270,9 +271,36 @@ async function flush(): Promise<void> {
   }
 }
 
+function applyDocument(doc: ResourceTextDocument) {
+  const key = resourceKeyOf(props.resource.id, props.source.id)
+  loadedResource = { id: props.resource.id, sourceId: props.source.id }
+  latestRevisionByKey.set(key, doc.revision)
+  content.value = doc.content
+  savedContent.value = doc.content
+  revision.value = doc.revision
+  lineEnding.value = doc.lineEnding || '\n'
+  hasBOM.value = Boolean(doc.hasBOM)
+  readonlyMode.value = Boolean(doc.readOnly)
+  loading.value = false
+  syncDirtyState()
+}
+
+function enterReadOnlyFallback(text: string, notice: string) {
+  content.value = text
+  savedContent.value = text
+  readonlyMode.value = true
+  loading.value = false
+  loadError.value = ''
+  emit('load-state', { status: 'ready', empty: text === '', notice })
+  syncDirtyState()
+}
+
 async function loadDocument() {
   const seq = ++loadSeq
   sessionSeq += 1
+  loadAbort?.abort()
+  const abort = new AbortController()
+  loadAbort = abort
   clearDebounceTimer()
   pendingSave = false
   saveError.value = ''
@@ -282,47 +310,44 @@ async function loadDocument() {
   loadedResource = null
   loading.value = true
   loadError.value = ''
+  emit('load-state', { status: 'loading' })
 
   if (!props.source.available) {
     loading.value = false
     loadError.value = '本地文件当前不可用，无法编辑。'
+    emit('load-state', { status: 'failed', failureKind: 'io', error: loadError.value })
     syncDirtyState()
     return
   }
 
   try {
-    const doc = await props.runtime.readResourceText(props.resource.id, props.source.id)
+    const result = await loadRawDocument({
+      runtime: props.runtime,
+      resourceId: props.resource.id,
+      source: props.source,
+      signal: abort.signal
+    })
     if (unmounted || seq !== loadSeq) return
-    const key = resourceKeyOf(props.resource.id, props.source.id)
-    loadedResource = { id: props.resource.id, sourceId: props.source.id }
-    latestRevisionByKey.set(key, doc.revision)
-    content.value = doc.content
-    savedContent.value = doc.content
-    revision.value = doc.revision
-    lineEnding.value = doc.lineEnding || '\n'
-    hasBOM.value = Boolean(doc.hasBOM)
-    readonlyMode.value = Boolean(doc.readOnly)
-    loading.value = false
-    syncDirtyState()
-  } catch (error) {
-    if (unmounted || seq !== loadSeq) return
-    if (props.fallbackText !== undefined) {
-      enterReadOnlyFallback(props.fallbackText)
+    if (result.status === 'ready') {
+      applyDocument(result.document)
+      emit('load-state', { status: 'ready', empty: content.value === '', notice: '' })
+      return
+    }
+    if (result.status === 'fallback') {
+      enterReadOnlyFallback(result.text, result.notice)
       return
     }
     loading.value = false
+    loadError.value = result.error
+    emit('load-state', { status: 'failed', failureKind: result.failureKind, error: result.error })
+    syncDirtyState()
+  } catch (error) {
+    if (unmounted || seq !== loadSeq || abort.signal.aborted) return
+    loading.value = false
     loadError.value = error instanceof Error ? error.message : String(error)
+    emit('load-state', { status: 'failed', failureKind: 'io', error: loadError.value })
     syncDirtyState()
   }
-}
-
-function enterReadOnlyFallback(text: string) {
-  content.value = text
-  savedContent.value = text
-  readonlyMode.value = true
-  loading.value = false
-  loadError.value = ''
-  syncDirtyState()
 }
 
 function onInput(event: Event) {
@@ -379,15 +404,6 @@ watch(content, () => {
   scheduleAutoSave()
 })
 
-// 本地读取失败可能早于上层预览会话的降级文本就绪；文本晚到时切换到只读降级视图。
-watch(
-  () => props.fallbackText,
-  text => {
-    if (text === undefined || !loadError.value) return
-    enterReadOnlyFallback(text)
-  }
-)
-
 watch(
   () => [props.resource.id, props.source.id] as const,
   (nextKey, prevKey) => {
@@ -406,6 +422,7 @@ function discardPendingSave() {
 
 onBeforeUnmount(() => {
   clearDebounceTimer()
+  loadAbort?.abort()
   const snapshot = !discardPendingOnUnmount && canAutoSave() ? captureCurrentSnapshot() : null
   unmounted = true
   emit('dirty-change', false)

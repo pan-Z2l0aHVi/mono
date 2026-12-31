@@ -1,19 +1,12 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
 import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import {
-  createPreviewSession,
-  PreviewTextFetchError,
-  type PreviewRendererPort,
-  type PreviewTextFetchContext,
-  type PreviewTextResponse,
-  type RawPreviewMarkdownNode
-} from '../preview-session'
+import { createPreviewSession } from '../preview-session'
 
 function fileSource(overrides: Partial<ResourceSourceView> = {}): ResourceSourceView {
   return {
@@ -47,63 +40,55 @@ function resourceOf(preferred: ResourceSourceView | null, kind: ResourceKind, id
   }
 }
 
-function textResponse(content: string, status = 200): PreviewTextResponse {
-  const bytes = new TextEncoder().encode(content)
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    body: null,
-    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-  }
-}
-
-function createDeferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-async function flush(): Promise<void> {
-  await Promise.resolve()
-  await nextTick()
-  await new Promise<void>(resolve => setImmediate(resolve))
-  await nextTick()
-}
-
 describe('createPreviewSession', () => {
-  it('open 为 false 时保持 closed 且不触发 fetch，关闭时取消在途请求', async () => {
-    const signals: AbortSignal[] = []
-    const fetchText = vi.fn<(url: string, signal: AbortSignal) => Promise<PreviewTextResponse>>((_url, signal) => {
-      signals.push(signal)
-      return new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })
-    })
+  it('open 为 false 时保持 closed，打开后文本类模式仅进入 loading 并在关闭时回到 closed', async () => {
     const open = ref(false)
     const resource = ref<ResourceView | null>(resourceOf(fileSource(), ResourceKind.ResourceKindDocument))
-    const session = createPreviewSession({ open: () => open.value, resource: () => resource.value }, { fetchText })
+    const session = createPreviewSession({ open: () => open.value, resource: () => resource.value })
 
     try {
       expect(session.state.value).toEqual({ kind: 'closed' })
-      expect(fetchText).not.toHaveBeenCalled()
+      expect(session.mode.value).toBe('text')
 
       open.value = true
       await nextTick()
-      expect(fetchText).toHaveBeenCalledTimes(1)
       expect(session.state.value).toEqual({ kind: 'text', status: 'loading' })
-      expect(signals[0]?.aborted).toBe(false)
 
       open.value = false
       await nextTick()
-      expect(signals[0]?.aborted).toBe(true)
       expect(session.state.value).toEqual({ kind: 'closed' })
     } finally {
       session.dispose()
     }
+  })
+
+  it('Markdown 与源码文件只产出对应 loading 占位，不预取或解析内容', () => {
+    const markdown = createPreviewSession({
+      open: () => true,
+      resource: () => resourceOf(fileSource({ location: '/tmp/doc.md' }), ResourceKind.ResourceKindDocument)
+    })
+    const code = createPreviewSession({
+      open: () => true,
+      resource: () => resourceOf(fileSource({ location: '/tmp/app.ts' }), ResourceKind.ResourceKindDocument)
+    })
+    try {
+      expect(markdown.state.value).toEqual({ kind: 'markdown', status: 'loading' })
+      expect(code.state.value).toEqual({ kind: 'code', status: 'loading' })
+    } finally {
+      markdown.dispose()
+      code.dispose()
+    }
+  })
+
+  it('dispose 停止 effectScope，后续资源切换不再更新状态', async () => {
+    const resource = ref<ResourceView | null>(resourceOf(fileSource(), ResourceKind.ResourceKindDocument))
+    const session = createPreviewSession({ open: () => true, resource: () => resource.value })
+    expect(session.state.value).toEqual({ kind: 'text', status: 'loading' })
+
+    session.dispose()
+    resource.value = resourceOf(null, ResourceKind.ResourceKindDocument)
+    await nextTick()
+    expect(session.state.value).toEqual({ kind: 'text', status: 'loading' })
   })
 
   it('直链图片模式同 source.id 经 ReplaceSource 替换 location 时重建 mediaKey 与 src', async () => {
@@ -181,41 +166,24 @@ describe('createPreviewSession', () => {
       emptySession.dispose()
     }
 
-    // 2. 本地 file code 来源 ReplaceSource（保留 source.id 与 mediaUrl，仅改 location）刷新语言与内容
-    let fetchCount = 0
-    const highlightCode = vi.fn<PreviewRendererPort['highlightCode']>(async (_code, lang) => `<pre>${lang}</pre>`)
-    const fetchText = vi.fn<(url: string, signal: AbortSignal) => Promise<PreviewTextResponse>>(async () => {
-      fetchCount += 1
-      return textResponse(fetchCount === 1 ? 'const a = 1' : 'print(1)')
-    })
+    // 2. 本地 file 来源 ReplaceSource 仅改 location 时重新解析预览模式
     const codeResource = ref<ResourceView | null>(
       resourceOf(
         fileSource({ id: 'src-file', location: '/tmp/a.ts', mediaUrl: '/resource-media/src-file' }),
         ResourceKind.ResourceKindDocument
       )
     )
-    const codeSession = createPreviewSession(
-      { open: () => true, resource: () => codeResource.value },
-      { fetchText, renderer: { parseMarkdown: async () => ({ nodes: [] }), highlightCode } }
-    )
+    const codeSession = createPreviewSession({ open: () => true, resource: () => codeResource.value })
 
     try {
-      await flush()
-      expect(highlightCode).toHaveBeenLastCalledWith('const a = 1', 'ts')
-      expect(codeSession.state.value).toMatchObject({ kind: 'code', status: 'ready', highlightedHtml: '<pre>ts</pre>' })
+      expect(codeSession.state.value).toEqual({ kind: 'code', status: 'loading' })
 
       codeResource.value = resourceOf(
-        fileSource({ id: 'src-file', location: '/tmp/b.py', mediaUrl: '/resource-media/src-file' }),
+        fileSource({ id: 'src-file', location: '/tmp/b.txt', mediaUrl: '/resource-media/src-file' }),
         ResourceKind.ResourceKindDocument
       )
-      await flush()
-      expect(fetchText).toHaveBeenCalledTimes(2)
-      expect(highlightCode).toHaveBeenLastCalledWith('print(1)', 'python')
-      expect(codeSession.state.value).toMatchObject({
-        kind: 'code',
-        status: 'ready',
-        highlightedHtml: '<pre>python</pre>'
-      })
+      await nextTick()
+      expect(codeSession.state.value).toEqual({ kind: 'text', status: 'loading' })
     } finally {
       codeSession.dispose()
     }
@@ -367,138 +335,7 @@ describe('createPreviewSession', () => {
     }
   })
 
-  it('text 模式支持 ready、截断提示以及非 2xx 与网络错误失败态', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ id: 'txt-1', location: '/tmp/note.txt' }), ResourceKind.ResourceKindDocument)
-    )
-
-    // 正常 ready
-    const readySession = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      { fetchText: async () => textResponse('hello world'), limits: { textByteLimit: 100 } }
-    )
-    try {
-      await flush()
-      expect(readySession.state.value).toEqual({
-        kind: 'text',
-        status: 'ready',
-        text: 'hello world',
-        truncated: false,
-        notice: ''
-      })
-    } finally {
-      readySession.dispose()
-    }
-
-    // 超限截断
-    const truncatedSession = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      { fetchText: async () => textResponse('abcdefghij'), limits: { textByteLimit: 4 } }
-    )
-    try {
-      await flush()
-      expect(truncatedSession.state.value).toEqual({
-        kind: 'text',
-        status: 'ready',
-        text: 'abcd',
-        truncated: true,
-        notice: '文件过大，仅显示开头部分。'
-      })
-    } finally {
-      truncatedSession.dispose()
-    }
-
-    // 非 2xx
-    const notFoundSession = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      { fetchText: async () => textResponse('missing', 404) }
-    )
-    try {
-      await flush()
-      expect(notFoundSession.state.value).toEqual({
-        kind: 'text',
-        status: 'failed',
-        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。',
-        failureKind: 'transport'
-      })
-    } finally {
-      notFoundSession.dispose()
-    }
-
-    // 网络异常
-    const networkErrSession = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      { fetchText: async () => Promise.reject(new TypeError('network down')) }
-    )
-    try {
-      await flush()
-      expect(networkErrSession.state.value).toEqual({
-        kind: 'text',
-        status: 'failed',
-        error: '请检查文件是否仍在原位置，或尝试找回文件后重新预览。',
-        failureKind: 'transport'
-      })
-    } finally {
-      networkErrSession.dispose()
-      errorSpy.mockRestore()
-    }
-  })
-
-  it('text 模式向 fetchText 传递来源快照并透传 PreviewTextFetchError 分类', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const receivedContexts: Array<PreviewTextFetchContext | undefined> = []
-    const res = resourceOf(
-      fileSource({ id: 'src-ctx', location: '/tmp/notes.txt', available: true }),
-      ResourceKind.ResourceKindDocument
-    )
-
-    const tooLargeSession = createPreviewSession(
-      { open: () => true, resource: () => res },
-      {
-        fetchText: async (_url, _signal, ctx) => {
-          receivedContexts.push(ctx)
-          throw new PreviewTextFetchError('too-large', 'file size exceeds 512KB')
-        }
-      }
-    )
-    const invalidUtf8Session = createPreviewSession(
-      { open: () => true, resource: () => res },
-      {
-        fetchText: async () => {
-          throw new PreviewTextFetchError('invalid-utf8', 'file is not valid UTF-8')
-        }
-      }
-    )
-    try {
-      await flush()
-      expect(receivedContexts[0]).toEqual({
-        resourceId: res.id,
-        sourceId: 'src-ctx',
-        sourceType: 'file',
-        location: '/tmp/notes.txt',
-        available: true
-      })
-      expect(tooLargeSession.state.value).toEqual({
-        kind: 'text',
-        status: 'failed',
-        error: '文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。',
-        failureKind: 'too-large'
-      })
-      expect(invalidUtf8Session.state.value).toEqual({
-        kind: 'text',
-        status: 'failed',
-        error: '文件不是有效的 UTF-8 文本，无法在应用内预览。',
-        failureKind: 'invalid-utf8'
-      })
-    } finally {
-      tooLargeSession.dispose()
-      invalidUtf8Session.dispose()
-      errorSpy.mockRestore()
-    }
-  })
-
-  it('覆盖全部 5 种 emptyReason 与 canRecover 判定', async () => {
+  it('覆盖全部 5 种 emptyReason 与 canRecover 判定', () => {
     const cases: Array<{
       resource: ResourceView
       reason: 'no-source' | 'empty-location' | 'source-unavailable' | 'media-unavailable' | 'unsupported-kind'
@@ -552,277 +389,6 @@ describe('createPreviewSession', () => {
       } finally {
         session.dispose()
       }
-    }
-  })
-
-  it('快切文档时仅保留最新代次解析结果，避免旧解析乱序覆盖', async () => {
-    const firstParse = createDeferred<{ nodes: RawPreviewMarkdownNode[] }>()
-    const secondParse = createDeferred<{ nodes: RawPreviewMarkdownNode[] }>()
-    let call = 0
-    const renderer: PreviewRendererPort = {
-      parseMarkdown: vi.fn<PreviewRendererPort['parseMarkdown']>(() => {
-        call += 1
-        return call === 1 ? firstParse.promise : secondParse.promise
-      }),
-      highlightCode: vi.fn<PreviewRendererPort['highlightCode']>(async code => code)
-    }
-    const fetchText = vi.fn<(url: string, signal: AbortSignal) => Promise<PreviewTextResponse>>(async url =>
-      textResponse(`# ${url}`)
-    )
-
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ id: 's1', location: '/tmp/1.md', mediaUrl: '/m/1' }), ResourceKind.ResourceKindDocument)
-    )
-    const session = createPreviewSession({ open: () => true, resource: () => resource.value }, { fetchText, renderer })
-
-    try {
-      await flush()
-      // fetch 已完成但 parse 未完成，状态仍停在 loading（不闪烁空白）。
-      expect(session.state.value).toEqual({ kind: 'markdown', status: 'loading' })
-
-      resource.value = resourceOf(
-        fileSource({ id: 's2', location: '/tmp/2.md', mediaUrl: '/m/2' }),
-        ResourceKind.ResourceKindDocument,
-        'resource-2'
-      )
-      await flush()
-
-      secondParse.resolve({ nodes: [{ label: 'h1', content: '新标题' }] })
-      await flush()
-      expect(session.state.value).toMatchObject({
-        kind: 'markdown',
-        status: 'ready',
-        nodes: [{ label: 'h1', html: '新标题' }]
-      })
-
-      // 迟到的旧文档解析不得覆盖新结果。
-      firstParse.resolve({ nodes: [{ label: 'h1', content: '旧标题' }] })
-      await flush()
-      expect(session.state.value).toMatchObject({
-        kind: 'markdown',
-        status: 'ready',
-        nodes: [{ label: 'h1', html: '新标题' }]
-      })
-    } finally {
-      session.dispose()
-    }
-  })
-
-  it('Markdown 一次性清洗剔除 XSS 与 img mailto，并支持失败后重开恢复', async () => {
-    let shouldFail = true
-    const renderer: PreviewRendererPort = {
-      parseMarkdown: vi.fn<PreviewRendererPort['parseMarkdown']>(async () => {
-        if (shouldFail) throw new Error('chunk load failed')
-        return {
-          nodes: [
-            { label: 'p', content: '<strong>ok</strong><script>alert(1)</script><img src="mailto:a@b.c">' },
-            { label: 'img', src: 'mailto:a@b.c', alt: 'bad' },
-            { label: 'img', src: 'https://example.com/ok.png', alt: 'ok' }
-          ]
-        }
-      }),
-      highlightCode: vi.fn<PreviewRendererPort['highlightCode']>(async code => code)
-    }
-    const open = ref(true)
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ location: '/tmp/doc.md' }), ResourceKind.ResourceKindDocument)
-    )
-    const session = createPreviewSession(
-      { open: () => open.value, resource: () => resource.value },
-      { fetchText: async () => textResponse('# doc'), renderer }
-    )
-
-    try {
-      await flush()
-      expect(session.state.value).toMatchObject({ kind: 'markdown', status: 'failed', fallbackText: '# doc' })
-
-      shouldFail = false
-      open.value = false
-      await nextTick()
-      open.value = true
-      await flush()
-
-      expect(session.state.value).toMatchObject({
-        kind: 'markdown',
-        status: 'ready',
-        nodes: [
-          { label: 'p', html: '<strong>ok</strong>alert(1)' },
-          { label: 'img', src: 'https://example.com/ok.png', alt: 'ok' }
-        ]
-      })
-    } finally {
-      session.dispose()
-    }
-  })
-
-  it('链接图片保留安全 href，不安全链接只丢链接保留图片', async () => {
-    const renderer: PreviewRendererPort = {
-      parseMarkdown: vi.fn<PreviewRendererPort['parseMarkdown']>(async () => ({
-        nodes: [
-          { label: 'img', src: 'https://example.com/ok.png', alt: 'ok', href: 'https://example.com/demo' },
-          { label: 'img', src: 'https://example.com/ok.png', alt: 'bad', href: 'file:///etc/passwd' }
-        ]
-      })),
-      highlightCode: vi.fn<PreviewRendererPort['highlightCode']>(async code => code)
-    }
-    const open = ref(true)
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ location: '/tmp/doc.md' }), ResourceKind.ResourceKindDocument)
-    )
-    const session = createPreviewSession(
-      { open: () => open.value, resource: () => resource.value },
-      { fetchText: async () => textResponse('# doc'), renderer }
-    )
-
-    try {
-      await flush()
-      expect(session.state.value).toMatchObject({
-        kind: 'markdown',
-        status: 'ready',
-        nodes: [
-          { label: 'img', src: 'https://example.com/ok.png', alt: 'ok', href: 'https://example.com/demo' },
-          { label: 'img', src: 'https://example.com/ok.png', alt: 'bad' }
-        ]
-      })
-    } finally {
-      session.dispose()
-    }
-  })
-
-  it('代码预览超过字节/行数阈值或着色失败时降级纯文本不留白', async () => {
-    const highlightCode = vi.fn<PreviewRendererPort['highlightCode']>(async () => '<pre>highlighted</pre>')
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ location: '/tmp/big.ts' }), ResourceKind.ResourceKindDocument)
-    )
-    const session = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      {
-        fetchText: async () => textResponse('1234567890'),
-        renderer: { parseMarkdown: async () => ({ nodes: [] }), highlightCode },
-        limits: { highlightByteLimit: 5 }
-      }
-    )
-
-    try {
-      await flush()
-      expect(highlightCode).not.toHaveBeenCalled()
-      expect(session.state.value).toMatchObject({
-        kind: 'code',
-        status: 'ready',
-        code: '1234567890',
-        highlightedHtml: null,
-        overHighlightLimit: true
-      })
-    } finally {
-      session.dispose()
-    }
-
-    const failingHighlight = vi.fn<PreviewRendererPort['highlightCode']>(async () => {
-      throw new Error('shiki failed')
-    })
-    const session2 = createPreviewSession(
-      { open: () => true, resource: () => resource.value },
-      {
-        fetchText: async () => textResponse('const x = 1'),
-        renderer: { parseMarkdown: async () => ({ nodes: [] }), highlightCode: failingHighlight }
-      }
-    )
-    try {
-      await flush()
-      expect(failingHighlight).toHaveBeenCalledWith('const x = 1', 'ts')
-      expect(session2.state.value).toMatchObject({
-        kind: 'code',
-        status: 'ready',
-        code: 'const x = 1',
-        highlightedHtml: null,
-        overHighlightLimit: false
-      })
-    } finally {
-      session2.dispose()
-    }
-  })
-
-  it('dispose 中止在途 fetch、丢弃滞后解析/着色并停止 effectScope', async () => {
-    // 1. 中止 fetchText 且停止 scope 响应
-    const capturedSignals: AbortSignal[] = []
-    const fetchText = vi.fn<(url: string, signal: AbortSignal) => Promise<PreviewTextResponse>>((_url, signal) => {
-      capturedSignals.push(signal)
-      return new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })
-    })
-    const resource = ref<ResourceView | null>(
-      resourceOf(fileSource({ id: 'd1', location: '/tmp/a.txt' }), ResourceKind.ResourceKindDocument)
-    )
-    const session1 = createPreviewSession({ open: () => true, resource: () => resource.value }, { fetchText })
-    expect(fetchText).toHaveBeenCalledTimes(1)
-    expect(capturedSignals[0]?.aborted).toBe(false)
-
-    session1.dispose()
-    expect(capturedSignals[0]?.aborted).toBe(true)
-
-    resource.value = resourceOf(
-      fileSource({ id: 'd2', location: '/tmp/b.txt', mediaUrl: '/m/b' }),
-      ResourceKind.ResourceKindDocument,
-      'resource-2'
-    )
-    await nextTick()
-    expect(fetchText).toHaveBeenCalledTimes(1)
-
-    // 2. 丢弃在途 parseMarkdown 与 highlightCode 滞后回写
-    const pendingParse = createDeferred<{ nodes: RawPreviewMarkdownNode[] }>()
-    const pendingHighlight = createDeferred<string>()
-    const mdSession = createPreviewSession(
-      {
-        open: () => true,
-        resource: () => resourceOf(fileSource({ location: '/tmp/a.md' }), ResourceKind.ResourceKindDocument)
-      },
-      {
-        fetchText: async () => textResponse('# hi'),
-        renderer: { parseMarkdown: () => pendingParse.promise, highlightCode: async c => c }
-      }
-    )
-    await flush()
-    expect(mdSession.state.value).toEqual({ kind: 'markdown', status: 'loading' })
-    mdSession.dispose()
-    pendingParse.resolve({ nodes: [{ label: 'h1', content: 'stale' }] })
-    await flush()
-    expect(mdSession.state.value).toEqual({ kind: 'markdown', status: 'loading' })
-
-    const codeSession = createPreviewSession(
-      {
-        open: () => true,
-        resource: () => resourceOf(fileSource({ location: '/tmp/a.ts' }), ResourceKind.ResourceKindDocument)
-      },
-      {
-        fetchText: async () => textResponse('const x = 1'),
-        renderer: { parseMarkdown: async () => ({ nodes: [] }), highlightCode: () => pendingHighlight.promise }
-      }
-    )
-    await flush()
-    expect(codeSession.state.value).toEqual({ kind: 'code', status: 'loading' })
-    codeSession.dispose()
-    pendingHighlight.resolve('<pre>stale</pre>')
-    await flush()
-    expect(codeSession.state.value).toEqual({ kind: 'code', status: 'loading' })
-  })
-
-  it('openMarkdownLink 二次白名单校验，拦截危险协议，放行 https/mailto', () => {
-    const openExternal = vi.fn<(target: string) => Promise<void>>(async () => {})
-    const session = createPreviewSession({ open: () => false, resource: () => null }, { openExternal })
-
-    try {
-      session.openMarkdownLink('javascript:alert(1)')
-      session.openMarkdownLink('file:///etc/passwd')
-      session.openMarkdownLink('/relative')
-      expect(openExternal).not.toHaveBeenCalled()
-
-      session.openMarkdownLink('https://example.com/ok')
-      session.openMarkdownLink('mailto:a@b.c')
-      expect(openExternal).toHaveBeenNthCalledWith(1, 'https://example.com/ok')
-      expect(openExternal).toHaveBeenNthCalledWith(2, 'mailto:a@b.c')
-    } finally {
-      session.dispose()
     }
   })
 
